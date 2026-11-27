@@ -142,14 +142,33 @@ class ChatViewModelSaveFailureTest {
     }
 
     @Test
-    fun deleteAllKeepsFilesAndSaveNoticeWhenSaveFails() = runTest(testDispatcher) {
+    fun deleteAllReportsNotClearedAndKeepsFilesWhenSaveFails() = runTest(testDispatcher) {
         val model = vm(FailingStore(initial = listOf(chatWithPhoto("one"))))
         advanceUntilIdle()
-        model.deleteAllLocalData()
+        var result: Boolean? = null
+        model.deleteAllLocalData { result = it }
         advanceUntilIdle()
+        assertEquals(false, result)
         assertTrue(deletedFiles.isEmpty())
         assertTrue(model.uiState.value.conversations.any { it.id == "one" })
-        assertEquals(SAVE_NOTICE, model.uiState.value.notice)
+        assertEquals(
+            "Couldn't delete your chats because they couldn't be saved. " +
+                "Saved keys and connection settings were cleared.",
+            model.uiState.value.notice
+        )
+        assertFalse(model.uiState.value.hasToken)
+        assertFalse(model.uiState.value.readiness.configured)
+    }
+
+    @Test
+    fun deleteAllReportsClearedWhenSaveWorks() = runTest(testDispatcher) {
+        val model = vm(FailingStore(failSaves = false, initial = listOf(chatWithPhoto("one"))))
+        advanceUntilIdle()
+        var result: Boolean? = null
+        model.deleteAllLocalData { result = it }
+        advanceUntilIdle()
+        assertEquals(true, result)
+        assertEquals("All local data deleted.", model.uiState.value.notice)
     }
 
     @Test

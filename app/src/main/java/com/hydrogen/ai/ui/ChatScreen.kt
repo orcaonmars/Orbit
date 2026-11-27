@@ -1056,14 +1056,18 @@ fun ChatScreen(
                 settingsSession = false
                 settingsQuery = ""
                 privacyFromAbout = false
-                viewModel.deleteAllLocalData()
-                savedConnections = emptyList()
-                scope.launch(Dispatchers.IO) {
-                    listOf("hydrogen_connections.json", "hydrogen_prompts.json", "hydrogen_personas.json")
-                        .forEach { runCatching { File(context.filesDir, it).delete() } }
-                    // Orphaned attachment copies and camera captures too; the folders themselves stay.
-                    listOf(File(context.filesDir, "hydrogen_attachments"), File(context.cacheDir, "camera"))
-                        .forEach { dir -> dir.listFiles()?.forEach { runCatching { it.deleteRecursively() } } }
+                // Files go only after the chats were really cleared; a failed save keeps them with the chats.
+                viewModel.deleteAllLocalData { cleared ->
+                    if (cleared) {
+                        savedConnections = emptyList()
+                        scope.launch(Dispatchers.IO) {
+                            listOf("hydrogen_connections.json", "hydrogen_prompts.json", "hydrogen_personas.json")
+                                .forEach { runCatching { File(context.filesDir, it).delete() } }
+                            // Orphaned attachment copies and camera captures too; the folders themselves stay.
+                            listOf(File(context.filesDir, "hydrogen_attachments"), File(context.cacheDir, "camera"))
+                                .forEach { dir -> dir.listFiles()?.forEach { runCatching { it.deleteRecursively() } } }
+                        }
+                    }
                 }
             },
             onDismiss = closePrivacy

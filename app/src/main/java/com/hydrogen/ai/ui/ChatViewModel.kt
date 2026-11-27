@@ -111,6 +111,8 @@ internal val KEY_RELAY_CATEGORIES = setOf(
     ProviderErrorCategory.UNAUTHORIZED_RELAY_401
 )
 
+private const val DELETE_ALL_NOT_SAVED_NOTICE =
+    "Couldn't delete your chats because they couldn't be saved. Saved keys and connection settings were cleared."
 private const val SAVE_FAILED_NOTICE = "Couldn't save your chats. Free up storage and try again."
 
 class ChatViewModel(
@@ -322,7 +324,7 @@ class ChatViewModel(
      * [onDeleteLocalAttachment]), memory, saved API keys, the connection settings and the PC pairing. Files the
      * screen owns (saved prompts, personas, saved connections) are removed by the caller.
      */
-    fun deleteAllLocalData() {
+    fun deleteAllLocalData(onFinished: (Boolean) -> Unit = {}) {
         cancelEditing()
         val job = activeSendJob
         activeSendJob = null
@@ -354,9 +356,12 @@ class ChatViewModel(
                         hasToken = false,
                         maskedTokenLabel = maskSecretToken(null),
                         backupKeyLabels = emptyList(),
-                        capabilities = freshConfig.capabilities()
+                        capabilities = freshConfig.capabilities(),
+                        readiness = buildBaselineReadiness(freshConfig, false, computeWorkMode(it.companion)),
+                        notice = DELETE_ALL_NOT_SAVED_NOTICE
                     )
                 }
+                onFinished(false)
                 return@launch
             }
             runCatching { conversationStore.deleteKeptCopies() }
@@ -390,6 +395,7 @@ class ChatViewModel(
                 )
             }
             attachmentUris.forEach(onDeleteLocalAttachment)
+            onFinished(true)
         }
     }
 
