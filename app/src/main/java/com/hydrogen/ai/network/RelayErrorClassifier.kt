@@ -87,7 +87,7 @@ object RelayErrorClassifier {
         "invalid_request_error", "invalid_argument", "context_length_exceeded" -> 400
         "authentication_error", "invalid_api_key", "unauthenticated" -> 401
         "billing_error", "insufficient_quota", "insufficient_credits", "insufficient_funds" -> 402
-        "permission_error", "permission_denied", "insufficient_scope" -> 403
+        "permission_error", "permission_denied", "insufficient_scope", "verification_required", "client_not_allowed" -> 403
         "not_found_error", "model_not_found", "not_found" -> 404
         "request_too_large" -> 413
         "rate_limit_error", "rate_limit_exceeded", "resource_exhausted" -> 429
@@ -313,7 +313,21 @@ object RelayErrorClassifier {
                 }
             }
 
-            403 -> if (bodyLower.contains("insufficient_scope") || bodyLower.contains("missing_scope")) {
+            403 -> if (bodyLower.contains("verification_required") || bodyLower.contains("requires a verified account")) {
+                error(
+                    ProviderErrorCategory.FORBIDDEN_403,
+                    "${svc ?: "This service"} requires a verified account for this model. Verify your account on " +
+                        "the ${svc ?: "service"} dashboard, then try again.",
+                    "provider_account"
+                )
+            } else if (bodyLower.contains("client_not_allowed")) {
+                error(
+                    ProviderErrorCategory.FORBIDDEN_403,
+                    "${svc ?: "This service"} doesn't allow Orbit to connect to this endpoint (it requires a " +
+                        "supported coding client). Pick another service.",
+                    "provider_client"
+                )
+            } else if (bodyLower.contains("insufficient_scope") || bodyLower.contains("missing_scope")) {
                 error(
                     ProviderErrorCategory.FORBIDDEN_403,
                     "Your ${svc ?: "service"} key doesn't have permission to chat. Make a key with the inference " +

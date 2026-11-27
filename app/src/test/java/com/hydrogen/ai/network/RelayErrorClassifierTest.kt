@@ -158,4 +158,57 @@ class RelayErrorClassifierTest {
     @Test fun isTransientError_unrecognizedCategory_returnsFalse() {
         assertFalse(RelayErrorClassifier.isTransientError(ProviderErrorCategory.UNCONFIGURED))
     }
+
+    @Test fun vyceAi403VerificationRequiredIsClassifiedForDashboardVerification() {
+        val body = """{"error":{"type":"permission_error","code":"verification_required","message":"This model requires a verified account. Verify with Discord or Google in your dashboard to unlock it."}}"""
+        val error = RelayErrorClassifier.classifyHttpError(
+            statusCode = 403,
+            responseBody = body,
+            serviceName = "VyceAI"
+        )
+        assertEquals(ProviderErrorCategory.FORBIDDEN_403, error.category)
+        assertEquals(403, error.httpStatus)
+        assertEquals("provider_account", error.sourceLayer)
+        assertTrue(error.userMessage.contains("VyceAI"))
+        assertTrue(error.userMessage.contains("Verify your account"))
+        assertTrue(error.userMessage.contains("dashboard"))
+        assertFalse(RelayErrorClassifier.isTransientError(error.category))
+    }
+
+    @Test fun sseVerificationRequiredErrorEnvelopeIsClassified() {
+        val payload = """{"error":{"type":"permission_error","code":"verification_required","message":"This model requires a verified account. Verify with Discord or Google in your dashboard to unlock it."}}"""
+        val error = RelayErrorClassifier.classifySseErrorPayload(
+            dataPayload = payload,
+            serviceName = "VyceAI"
+        )
+        assertEquals(ProviderErrorCategory.FORBIDDEN_403, error?.category)
+        assertEquals(403, error?.httpStatus)
+        assertEquals("provider_account", error?.sourceLayer)
+    }
+
+    @Test fun xingChi403ClientNotAllowedIsClassifiedClearly() {
+        val body = """{"error":{"type":"permission_error","code":"client_not_allowed","message":"Only supported coding clients are allowed."}}"""
+        val error = RelayErrorClassifier.classifyHttpError(
+            statusCode = 403,
+            responseBody = body,
+            serviceName = "XingChi"
+        )
+        assertEquals(ProviderErrorCategory.FORBIDDEN_403, error.category)
+        assertEquals(403, error.httpStatus)
+        assertEquals("provider_client", error.sourceLayer)
+        assertTrue(error.userMessage.contains("XingChi"))
+        assertTrue(error.userMessage.contains("coding client"))
+        assertFalse(RelayErrorClassifier.isTransientError(error.category))
+    }
+
+    @Test fun sseClientNotAllowedErrorEnvelopeIsClassified() {
+        val payload = """{"error":{"code":"client_not_allowed","message":"Only supported coding clients are allowed."}}"""
+        val error = RelayErrorClassifier.classifySseErrorPayload(
+            dataPayload = payload,
+            serviceName = "XingChi"
+        )
+        assertEquals(ProviderErrorCategory.FORBIDDEN_403, error?.category)
+        assertEquals(403, error?.httpStatus)
+        assertEquals("provider_client", error?.sourceLayer)
+    }
 }
