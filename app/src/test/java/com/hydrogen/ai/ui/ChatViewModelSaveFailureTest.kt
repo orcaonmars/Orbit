@@ -3,7 +3,10 @@ package com.hydrogen.ai.ui
 import com.hydrogen.ai.data.ConversationStore
 import com.hydrogen.ai.data.InMemoryRelayCredentialStore
 import com.hydrogen.ai.data.RelayConfigStore
+import com.hydrogen.ai.model.AttachmentManifestItem
+import com.hydrogen.ai.model.ChatMessage
 import com.hydrogen.ai.model.Conversation
+import com.hydrogen.ai.model.MessageRole
 import com.hydrogen.ai.model.ProviderRoute
 import com.hydrogen.ai.model.RelayConfig
 import com.hydrogen.ai.network.ChatBackend
@@ -35,9 +38,12 @@ class ChatViewModelSaveFailureTest {
     @Before fun setUp() = Dispatchers.setMain(testDispatcher)
     @After fun tearDown() = Dispatchers.resetMain()
 
-    private class FailingStore(var failSaves: Boolean = true) : ConversationStore {
+    private class FailingStore(
+        var failSaves: Boolean = true,
+        private val initial: List<Conversation> = emptyList()
+    ) : ConversationStore {
         var attempts = 0
-        override suspend fun loadConversations(): List<Conversation> = emptyList()
+        override suspend fun loadConversations(): List<Conversation> = initial
         override suspend fun saveConversations(conversations: List<Conversation>) {
             attempts++
             if (failSaves) throw IOException("No space left on device")
@@ -63,11 +69,14 @@ class ChatViewModelSaveFailureTest {
         )
     }
 
+    private val deletedFiles = mutableListOf<String>()
+
     private fun vm(store: ConversationStore) = ChatViewModel(
         store,
         FakeConfigStore(RelayConfig(route = ProviderRoute.GOOGLE_AI_STUDIO_DIRECT, modelId = "gemini-2.5-flash")),
         InMemoryRelayCredentialStore(mapOf(ProviderRoute.GOOGLE_AI_STUDIO_DIRECT to "test-key")),
-        backend
+        backend,
+        onDeleteLocalAttachment = { deletedFiles += it }
     ) { 500L }
 
     @Test
@@ -78,7 +87,7 @@ class ChatViewModelSaveFailureTest {
         assertFalse(state.isLoading)
         assertTrue(state.conversations.isNotEmpty())
         assertNotNull(state.notice)
-        assertTrue(state.notice!!.contains("save"))
+        assertEquals(SAVE_NOTICE, state.notice)
     }
 
     @Test
@@ -92,7 +101,7 @@ class ChatViewModelSaveFailureTest {
         advanceUntilIdle()
         val state = model.uiState.value
         assertEquals(before + 1, state.conversations.size)
-        assertNotNull(state.notice)
+        assertEquals(SAVE_NOTICE, state.notice)
     }
 
     @Test
@@ -106,6 +115,53 @@ class ChatViewModelSaveFailureTest {
         advanceUntilIdle()
         val texts = model.uiState.value.activeConversation!!.messages.map { it.content }
         assertTrue(texts.contains("Finished reply"))
-        assertNotNull(model.uiState.value.notice)
+        assertEquals(SAVE_NOTICE, model.uiState.value.notice)
+    }
+
+    private fun chatWithPhoto(id: String) = Conversation(
+        id = id, title = "Chat $id", createdAtEpochMs = 1L, updatedAtEpochMs = 2L,
+        messages = listOf(
+            ChatMessage(
+                id = "m-$id", correlationId = "c-$id", role = MessageRole.USER, content = "look",
+                createdAtEpochMs = 2L,
+                attachments = listOf(AttachmentManifestItem("a-$id", "p.png", "image/png", 1L, "file:/tmp/$id.png"))
+            )
+        )
+    )
+
+    @Test
+    fun deleteOneChatKeepsChatAndFilesWhenSaveFails() = runTest(testDispatcher) {
+        val model = vm(FailingStore(initial = listOf(chatWithPhoto("one"))))
+        advanceUntilIdle()
+        model.clearNotice()
+        model.deleteConversation("one")
+        advanceUntilIdle()
+        assertTrue(deletedFiles.isEmpty())
+        assertTrue(model.uiState.value.conversations.any { it.id == "one" })
+        assertEquals(SAVE_NOTICE, model.uiState.value.notice)
+    }
+
+    @Test
+    fun deleteAllKeepsFilesAndSaveNoticeWhenSaveFails() = runTest(testDispatcher) {
+        val model = vm(FailingStore(initial = listOf(chatWithPhoto("one"))))
+        advanceUntilIdle()
+        model.deleteAllLocalData()
+        advanceUntilIdle()
+        assertTrue(deletedFiles.isEmpty())
+        assertTrue(model.uiState.value.conversations.any { it.id == "one" })
+        assertEquals(SAVE_NOTICE, model.uiState.value.notice)
+    }
+
+    @Test
+    fun archiveAndMoveKeepSaveNoticeWhenSaveFails() = runTest(testDispatcher) {
+        val model = vm(FailingStore(initial = listOf(chatWithPhoto("one"), chatWithPhoto("two"))))
+        advanceUntilIdle()
+        model.setArchived("one", true)
+        advanceUntilIdle()
+        assertEquals(SAVE_NOTICE, model.uiState.value.notice)
+    }
+
+    private companion object {
+        const val SAVE_NOTICE = "Couldn't save your chats. Free up storage and try again."
     }
 }

@@ -277,13 +277,15 @@ class ChatViewModel(
      * Every chat save goes through here. A failed write (full disk, locked file) must neither crash the app
      * nor go unnoticed: the chats stay in memory and the person is told once.
      */
-    private suspend fun persistConversations(conversations: List<Conversation>) {
-        try {
+    private suspend fun persistConversations(conversations: List<Conversation>): Boolean {
+        return try {
             conversationStore.saveConversations(conversations)
+            true
         } catch (cancelled: kotlinx.coroutines.CancellationException) {
             throw cancelled
         } catch (_: Exception) {
             _uiState.update { it.copy(notice = SAVE_FAILED_NOTICE) }
+            false
         }
     }
 
@@ -342,7 +344,21 @@ class ChatViewModel(
                     current.draftBeforeEdit?.attachments.orEmpty().map { it.localUri }
                 ).distinct()
             val fresh = listOf(newBlankConversation(clock(), freshConfig))
-            persistConversations(fresh)
+            if (!persistConversations(fresh)) {
+                // The old chats are still on disk, so do not wipe the rest or claim they are gone.
+                // Keys and connection settings were already cleared above; show that in the screen.
+                _uiState.update {
+                    it.copy(
+                        isSending = false,
+                        relayConfig = freshConfig,
+                        hasToken = false,
+                        maskedTokenLabel = maskSecretToken(null),
+                        backupKeyLabels = emptyList(),
+                        capabilities = freshConfig.capabilities()
+                    )
+                }
+                return@launch
+            }
             runCatching { conversationStore.deleteKeptCopies() }
             memorySaveLock.withLock { memoryStore.save(UserMemoryState()) }
             personalSaveLock.withLock { runCatching { personalStore.save(PersonalProfile()) } }
@@ -898,11 +914,11 @@ class ChatViewModel(
         val leavingActive = archived && _uiState.value.activeConversationId == conversationId
         if (leavingActive) cancelEditing()
         viewModelScope.launch {
-            persistConversations(_uiState.value.conversations.map(change))
+            val saved = persistConversations(_uiState.value.conversations.map(change))
             _uiState.update { state ->
                 state.copy(
                     conversations = state.conversations.map(change),
-                    notice = if (archived) "Chat archived. Find it under Archived chats." else "Chat moved back to your list."
+                    notice = if (!saved) state.notice else if (archived) "Chat archived. Find it under Archived chats." else "Chat moved back to your list."
                 )
             }
             if (leavingActive && _uiState.value.activeConversationId == conversationId) {
@@ -993,12 +1009,12 @@ class ChatViewModel(
         if (projectId != null && state.projects.none { it.id == projectId }) return
         val move: (Conversation) -> Conversation = { if (it.id == conversationId) it.copy(projectId = projectId) else it }
         viewModelScope.launch {
-            persistConversations(_uiState.value.conversations.map(move))
+            val saved = persistConversations(_uiState.value.conversations.map(move))
             val name = projectId?.let { id -> _uiState.value.projects.firstOrNull { it.id == id }?.name }
             _uiState.update { s ->
                 s.copy(
                     conversations = s.conversations.map(move),
-                    notice = if (name != null) "Moved to $name." else "Removed from the project."
+                    notice = if (!saved) s.notice else if (name != null) "Moved to $name." else "Removed from the project."
                 )
             }
         }
@@ -1030,7 +1046,11 @@ class ChatViewModel(
             } else {
                 remaining
             }
-            persistConversations(nextList)
+            // If the save failed the chat is still on disk: keep it (and its files) here too, so what you see is what is kept.
+            if (!persistConversations(nextList)) {
+                if (cancellingActiveSend) _uiState.update { it.copy(isSending = false) }
+                return@launch
+            }
             val deletingActive = current.activeConversationId == conversationId
             val deletedDraftUris = current.parkedDrafts[conversationId]?.attachments.orEmpty().map { it.localUri } +
                 (if (deletingActive) current.stagedAttachments.map { it.localUri } else emptyList())

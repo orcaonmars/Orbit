@@ -923,8 +923,6 @@ private fun ConnectionStatusRow(readiness: ProviderReadiness, isCurrent: Boolean
                     text = readiness.statusDetail,
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    maxLines = 4,
-                    overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.padding(top = 4.dp)
                 )
             }

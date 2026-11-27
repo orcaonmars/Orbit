@@ -10,15 +10,18 @@ import java.net.Socket
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicBoolean
+import java.util.concurrent.atomic.AtomicReference
 import kotlin.concurrent.thread
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
 import org.junit.After
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
@@ -110,13 +113,30 @@ class CancelClosesSocketTest {
     }
 
     @Test
-    fun stopIsNotReportedAsANetworkError() {
-        // cancelAfterAccept asserts the outcome is a CancellationException rather than a returned Failure card.
+    fun stopIsNotReportedAsANetworkError() = runBlocking {
+        // Record what the backend itself did. Cancelling a Deferred makes await() throw whatever the body returned,
+        // so only the body's own outcome shows whether Stop turned into a returned error card.
+        // Note: sendChat is a withContext(IO) call, which itself turns a returned value into CancellationException once
+        // the job is cancelled, so this guards that contract rather than the inner catch blocks.
         val backend = HttpGeminiHydrogenRelayBackend(connectTimeoutMs = 5_000, readTimeoutMs = 60_000)
-        cancelAfterAccept {
-            val r = backend.sendChat(request(), relayConfig(OpenAiProtocol.CHAT_COMPLETIONS), "sk-test-FAKE")
-            r
+        val returned = AtomicReference<ChatDispatchResult?>(null)
+        val threw = AtomicReference<Throwable?>(null)
+        val job = launch(Dispatchers.IO) {
+            try {
+                returned.set(
+                    backend.sendChat(request(), relayConfig(OpenAiProtocol.CHAT_COMPLETIONS), "sk-test-FAKE")
+                )
+            } catch (t: Throwable) {
+                threw.set(t)
+                throw t
+            }
         }
+        assertTrue("server never accepted", accepted.await(5, TimeUnit.SECONDS))
+        Thread.sleep(200)
+        job.cancel()
+        withTimeout(3_000) { job.join() }
+        assertNull("backend returned a result instead of cancelling: ${returned.get()}", returned.get())
+        assertTrue("expected CancellationException, got ${threw.get()}", threw.get() is CancellationException)
     }
 
     @Test
