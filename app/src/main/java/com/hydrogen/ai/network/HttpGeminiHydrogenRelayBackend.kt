@@ -246,27 +246,30 @@ class HttpGeminiHydrogenRelayBackend(
                 setRequestProperty("X-Correlation-Id", request.correlationId)
                 setRequestProperty("Idempotency-Key", request.correlationId)
             }
-            conn.outputStream.use { it.write(payloadBuild.body!!.toString().toByteArray(Charsets.UTF_8)) }
-            val code = conn.responseCode
-            if (code !in 200..299) {
-                val body = readStream(conn, true)
-                return ChatDispatchResult.Failure(
-                    RelayErrorClassifier.classifyHttpError(
-                        code, body, conn.getHeaderField("Retry-After"), ProviderRoute.GEMINI_HYDROGEN_RELAY,
-                        serviceNameOf(baseUrl)
+            val live: HttpURLConnection = conn
+            withCancellableConnection(live) {
+                live.outputStream.use { it.write(payloadBuild.body!!.toString().toByteArray(Charsets.UTF_8)) }
+                val code = live.responseCode
+                if (code !in 200..299) {
+                    val body = readStream(live, true)
+                    return ChatDispatchResult.Failure(
+                        RelayErrorClassifier.classifyHttpError(
+                            code, body, live.getHeaderField("Retry-After"), ProviderRoute.GEMINI_HYDROGEN_RELAY,
+                            serviceNameOf(baseUrl)
+                        )
                     )
+                }
+                SseStreamReader.handleSuccessResponse(
+                    conn = live,
+                    useStream = useStream,
+                    model = model,
+                    usedVision = payloadBuild.usedVision,
+                    sourceLayer = "relay",
+                    onStreamDelta = onStreamDelta,
+                    route = ProviderRoute.GEMINI_HYDROGEN_RELAY,
+                    serviceName = serviceNameOf(baseUrl)
                 )
             }
-            SseStreamReader.handleSuccessResponse(
-                conn = conn,
-                useStream = useStream,
-                model = model,
-                usedVision = payloadBuild.usedVision,
-                sourceLayer = "relay",
-                onStreamDelta = onStreamDelta,
-                route = ProviderRoute.GEMINI_HYDROGEN_RELAY,
-                serviceName = serviceNameOf(baseUrl)
-            )
         } catch (ce: CancellationException) {
             throw ce
         } catch (e: IOException) {
@@ -314,23 +317,25 @@ class HttpGeminiHydrogenRelayBackend(
                 setRequestProperty("Idempotency-Key", request.correlationId)
             }
             conn = connection
-            connection.outputStream.use { it.write(body.toString().toByteArray(Charsets.UTF_8)) }
-            val code = connection.responseCode
-            if (code !in 200..299) {
-                val text = readStream(connection, true)
-                ChatDispatchResult.Failure(
-                    OpenAiResponsesProtocol.httpError(code, text, connection.getHeaderField("Retry-After"), service)
-                )
-            } else {
-                OpenAiResponsesProtocol.readSuccess(
-                    contentType = connection.contentType,
-                    useStream = useStream,
-                    openBody = { connection.inputStream },
-                    model = model,
-                    usedVision = payloadBuild.usedVision,
-                    serviceName = service,
-                    onStreamDelta = onStreamDelta
-                )
+            withCancellableConnection(connection) {
+                connection.outputStream.use { it.write(body.toString().toByteArray(Charsets.UTF_8)) }
+                val code = connection.responseCode
+                if (code !in 200..299) {
+                    val text = readStream(connection, true)
+                    ChatDispatchResult.Failure(
+                        OpenAiResponsesProtocol.httpError(code, text, connection.getHeaderField("Retry-After"), service)
+                    )
+                } else {
+                    OpenAiResponsesProtocol.readSuccess(
+                        contentType = connection.contentType,
+                        useStream = useStream,
+                        openBody = { connection.inputStream },
+                        model = model,
+                        usedVision = payloadBuild.usedVision,
+                        serviceName = service,
+                        onStreamDelta = onStreamDelta
+                    )
+                }
             }
         } catch (ce: CancellationException) {
             throw ce

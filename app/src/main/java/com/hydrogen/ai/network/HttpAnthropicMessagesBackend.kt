@@ -197,23 +197,26 @@ class HttpAnthropicMessagesBackend(
             val bodyJson = built.body!!.let { body ->
                 if (stream) JsonObject(body + ("stream" to JsonPrimitive(true))) else body
             }
-            conn.outputStream.use { it.write(bodyJson.toString().toByteArray(Charsets.UTF_8)) }
-            val code = conn.responseCode
-            if (code !in 200..299) {
-                val errorBody = readBody(conn, true)
-                val error = RelayErrorClassifier.classifyHttpError(
-                    code, errorBody, conn.getHeaderField("Retry-After"), ProviderRoute.ANTHROPIC_MESSAGES, service
-                )
-                val failure = ChatDispatchResult.Failure(error.copy(technicalDetail = SecretRedactor.redact(error.technicalDetail, listOf(key))))
-                return if (allowRetry && shouldRetrySafer(code, errorBody, built)) Attempt.RetrySafer(failure) else Attempt.Done(failure)
+            val live: HttpURLConnection = conn
+            withCancellableConnection(live) {
+                live.outputStream.use { it.write(bodyJson.toString().toByteArray(Charsets.UTF_8)) }
+                val code = live.responseCode
+                if (code !in 200..299) {
+                    val errorBody = readBody(live, true)
+                    val error = RelayErrorClassifier.classifyHttpError(
+                        code, errorBody, live.getHeaderField("Retry-After"), ProviderRoute.ANTHROPIC_MESSAGES, service
+                    )
+                    val failure = ChatDispatchResult.Failure(error.copy(technicalDetail = SecretRedactor.redact(error.technicalDetail, listOf(key))))
+                    return if (allowRetry && shouldRetrySafer(code, errorBody, built)) Attempt.RetrySafer(failure) else Attempt.Done(failure)
+                }
+                val type = live.contentType?.lowercase().orEmpty()
+                val outcome = if (stream && type.contains("text/event-stream")) {
+                    readEventStream(live.inputStream, service, onStreamDelta)
+                } else {
+                    parseCompleteReply(readBody(live, false), service)
+                }
+                Attempt.Done(outcome.toResult(code, model, built.usedVision, wasStreamed = stream && type.contains("text/event-stream"), service))
             }
-            val type = conn.contentType?.lowercase().orEmpty()
-            val outcome = if (stream && type.contains("text/event-stream")) {
-                readEventStream(conn.inputStream, service, onStreamDelta)
-            } else {
-                parseCompleteReply(readBody(conn, false), service)
-            }
-            Attempt.Done(outcome.toResult(code, model, built.usedVision, wasStreamed = stream && type.contains("text/event-stream"), service))
         } catch (ce: CancellationException) {
             throw ce
         } catch (e: IOException) {

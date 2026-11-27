@@ -169,35 +169,38 @@ class HttpGoogleAiStudioBackend(
                 setRequestProperty("x-goog-api-key", apiKey)
                 setRequestProperty("X-Correlation-Id", request.correlationId)
             }
-            conn.outputStream.use { it.write(payloadBuild.body!!.toString().toByteArray(Charsets.UTF_8)) }
-            val code = conn.responseCode
-            if (code !in 200..299) {
-                val errBody = readStream(conn, true)
-                return@withContext ChatDispatchResult.Failure(
-                    RelayErrorClassifier.classifyHttpError(
-                        code, errBody, conn.getHeaderField("Retry-After"), ProviderRoute.GOOGLE_AI_STUDIO_DIRECT
+            val live: HttpURLConnection = conn
+            withCancellableConnection(live) {
+                live.outputStream.use { it.write(payloadBuild.body!!.toString().toByteArray(Charsets.UTF_8)) }
+                val code = live.responseCode
+                if (code !in 200..299) {
+                    val errBody = readStream(live, true)
+                    return@withContext ChatDispatchResult.Failure(
+                        RelayErrorClassifier.classifyHttpError(
+                            code, errBody, live.getHeaderField("Retry-After"), ProviderRoute.GOOGLE_AI_STUDIO_DIRECT
+                        )
                     )
+                }
+                var sources = emptyList<WebSource>()
+                val collectSources: (String) -> Unit = { payload -> sources = GroundingSources.collect(payload, sources) }
+                val result = SseStreamReader.handleSuccessResponse(
+                    conn = live,
+                    useStream = useStream,
+                    model = model,
+                    usedVision = payloadBuild.usedVision,
+                    sourceLayer = "upstream_google",
+                    onStreamDelta = onStreamDelta,
+                    route = ProviderRoute.GOOGLE_AI_STUDIO_DIRECT,
+                    onRawEvent = if (webSearch) collectSources else null,
+                    serviceName = SERVICE_NAME
                 )
-            }
-            var sources = emptyList<WebSource>()
-            val collectSources: (String) -> Unit = { payload -> sources = GroundingSources.collect(payload, sources) }
-            val result = SseStreamReader.handleSuccessResponse(
-                conn = conn,
-                useStream = useStream,
-                model = model,
-                usedVision = payloadBuild.usedVision,
-                sourceLayer = "upstream_google",
-                onStreamDelta = onStreamDelta,
-                route = ProviderRoute.GOOGLE_AI_STUDIO_DIRECT,
-                onRawEvent = if (webSearch) collectSources else null,
-                serviceName = SERVICE_NAME
-            )
-            if (result is ChatDispatchResult.Success && sources.isNotEmpty()) {
-                val footer = GroundingSources.toMarkdownFooter(sources)
-                if (result.wasStreamed) onStreamDelta(StreamDelta(textDelta = footer))
-                result.copy(assistantText = result.assistantText + footer)
-            } else {
-                result
+                if (result is ChatDispatchResult.Success && sources.isNotEmpty()) {
+                    val footer = GroundingSources.toMarkdownFooter(sources)
+                    if (result.wasStreamed) onStreamDelta(StreamDelta(textDelta = footer))
+                    result.copy(assistantText = result.assistantText + footer)
+                } else {
+                    result
+                }
             }
         } catch (ce: CancellationException) {
             throw ce
