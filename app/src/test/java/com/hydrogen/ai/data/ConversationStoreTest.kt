@@ -107,3 +107,32 @@ class ConversationStoreTest {
         assertTrue(!java.io.File(root, "conversations.json.tmp").exists())
     }
 }
+
+class ConversationStoreSaveFailureTest {
+    @get:Rule val temporaryFolder = TemporaryFolder()
+
+    private fun conv(id: String) = Conversation(
+        id = id, title = "T $id", createdAtEpochMs = 1L, updatedAtEpochMs = 5L,
+        messages = listOf(
+            ChatMessage(
+                id = "m-$id", correlationId = "r-$id", role = MessageRole.USER,
+                content = "Hello $id", createdAtEpochMs = 5L
+            )
+        )
+    )
+
+    @Test fun failedMoveKeepsPreviousFileAndLeavesNoTempFile() = runTest {
+        val root = temporaryFolder.newFolder()
+        FileConversationStore(root).saveConversations(listOf(conv("good")))
+        val failing = FileConversationStore(root, replaceFile = { _, _ -> throw java.io.IOException("disk full") })
+        var thrown = false
+        try {
+            failing.saveConversations(listOf(conv("new")))
+        } catch (_: java.io.IOException) {
+            thrown = true
+        }
+        assertTrue(thrown)
+        assertEquals(listOf("good"), FileConversationStore(root).loadConversations().map { it.id })
+        assertEquals(listOf("conversations.json"), root.list().orEmpty().toList())
+    }
+}

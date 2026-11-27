@@ -3,7 +3,6 @@ package com.hydrogen.ai.data
 import com.hydrogen.ai.model.Conversation
 import java.io.File
 import java.nio.file.Files
-import java.nio.file.StandardCopyOption
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.sync.Mutex
@@ -42,7 +41,9 @@ private data class ConversationEnvelope(
 class FileConversationStore(
     private val storageDir: File,
     private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO,
-    private val clock: () -> Long = System::currentTimeMillis
+    private val clock: () -> Long = System::currentTimeMillis,
+    /** Test seam for the final move; null uses the normal atomic replace. */
+    private val replaceFile: ((java.nio.file.Path, java.nio.file.Path) -> Unit)? = null
 ) : ConversationStore {
 
     private val mutex = Mutex()
@@ -113,21 +114,11 @@ class FileConversationStore(
                         conversations = conversations.sortedByDescending { it.updatedAtEpochMs }
                     )
                 )
-                val tmpFile = File(storageDir, "conversations.json.tmp")
-                tmpFile.writeText(payload, Charsets.UTF_8)
-                try {
-                    Files.move(
-                        tmpFile.toPath(),
-                        storeFile.toPath(),
-                        StandardCopyOption.REPLACE_EXISTING,
-                        StandardCopyOption.ATOMIC_MOVE
-                    )
-                } catch (_: Exception) {
-                    Files.move(
-                        tmpFile.toPath(),
-                        storeFile.toPath(),
-                        StandardCopyOption.REPLACE_EXISTING
-                    )
+                // Replaces atomically without deleting the previous file first, and removes its own temp file on failure.
+                if (replaceFile != null) {
+                    SafeFileReplace.writeText(storeFile, payload, replaceFile)
+                } else {
+                    SafeFileReplace.writeText(storeFile, payload)
                 }
             }
         }
