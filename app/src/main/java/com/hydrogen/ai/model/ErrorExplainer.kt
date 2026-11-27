@@ -38,11 +38,20 @@ object ErrorExplainer {
                 "Pick a model that can do this. For images, pick one that can see images.",
                 "Or remove the attachment and send text only."
             )
-            ProviderErrorCategory.BAD_REQUEST_400 -> listOf(
-                "Tap Retry once.",
-                "If it fails again, remove attachments or start a new chat.",
-                "If it keeps happening, tap Copy details and keep it for help."
-            )
+            ProviderErrorCategory.BAD_REQUEST_400 -> if (error.sourceLayer == "provider_reasoning") {
+                listOf(
+                    "Open the reasoning menu in the composer, or Models and providers, and select Automatic.",
+                    "Or pick a model that supports the reasoning setting you chose.",
+                    "If it keeps happening, tap Copy details and keep it for help."
+                )
+            } else {
+                // The card says retrying unchanged won't help, so every step changes something first.
+                listOf(
+                    "Shorten the message or remove attachments.",
+                    "Or pick another model, or start a new chat.",
+                    "If it keeps happening, tap Copy details and keep it for help."
+                )
+            }
             ProviderErrorCategory.UNAUTHORIZED_RELAY_401 -> listOf(
                 "Open Models and providers.",
                 "Paste the key your server expects. If your server doesn't use a key, clear it."

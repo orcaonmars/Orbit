@@ -2523,6 +2523,16 @@ private fun ChatBodyContent(
         if (findOpen) com.hydrogen.ai.model.ChatFind.matches(shownMessages, findQuery) else emptyList()
     }
     val selectedMatch = findMatches.getOrNull(findPosition.coerceIn(0, (findMatches.size - 1).coerceAtLeast(0)))
+    // Failure steps name the current connection's service and key page (same lookups the settings sheet uses).
+    val errorService = remember(state.relayConfig.route, state.relayConfig.effectiveBaseUrl) {
+        com.hydrogen.ai.model.ProviderPresets.serviceNameFor(state.relayConfig.route, state.relayConfig.effectiveBaseUrl)
+    }
+    val errorKeyPage = remember(state.relayConfig) {
+        errorService?.let { keyPageFor(com.hydrogen.ai.model.ProviderPresets.detect(state.relayConfig)) }
+    }
+    val errorOwnServer = remember(state.relayConfig.effectiveBaseUrl, errorService) {
+        errorService == null && com.hydrogen.ai.model.LocalServerPresets.isPrivateServer(state.relayConfig.effectiveBaseUrl)
+    }
     var showCompare by remember { mutableStateOf(false) }
     val canCompare = !state.isSending && CompareModelsPolicy.canCompare(messages)
     if (showCompare && canCompare) {
@@ -2742,6 +2752,9 @@ private fun ChatBodyContent(
                         isSpeaking = speaker.speakingId == message.id,
                         onToggleSpeak = { speaker.toggle(message.id, PdfMarkdown.plainText(message.content)) },
                         onOpenSettings = onOpenSettings,
+                        serviceName = errorService,
+                        keyPage = errorKeyPage,
+                        ownServer = errorOwnServer,
                         extra = askPc?.let { proposal ->
                             {
                                 AskPcSuggestionCard(
@@ -3315,6 +3328,10 @@ private fun MessageItem(
     /** The user asked for a PDF and the reply has none: offer to make one from it. */
     offerPdf: Boolean = false,
     onOpenSettings: () -> Unit = {},
+    /** The connection's hosted service, key page and own-server flag, so failure steps name the right place. */
+    serviceName: String? = null,
+    keyPage: String? = null,
+    ownServer: Boolean = false,
     /** Shown between an assistant reply and its action row (the "Ask your PC" card). */
     extra: (@Composable () -> Unit)? = null,
     modifier: Modifier = Modifier
@@ -3404,7 +3421,7 @@ private fun MessageItem(
                 )
             }
             if (message.status == MessageStatus.FAILED || message.status == MessageStatus.CANCELLED) {
-                MessageStatusContent(message, isSending, onRetry, showBody = false, onOpenSettings = onOpenSettings)
+                MessageStatusContent(message, isSending, onRetry, showBody = false, onOpenSettings = onOpenSettings, serviceName = serviceName, keyPage = keyPage, ownServer = ownServer)
             }
         }
     } else {
@@ -3459,7 +3476,7 @@ private fun MessageItem(
                     color = OrbitTheme.colors.faint, modifier = Modifier.padding(start = 30.dp))
             }
             MessageAttachments(message)
-            MessageStatusContent(message, isSending, onRetry, showBody = true, onOpenSettings = onOpenSettings)
+            MessageStatusContent(message, isSending, onRetry, showBody = true, onOpenSettings = onOpenSettings, serviceName = serviceName, keyPage = keyPage, ownServer = ownServer)
             extra?.invoke()
             if (offerPdf) MakePdfOffer(PdfMarkdown.plainText(message.content))
             MessageActions(message, isSending, onRetry, canRegenerate, isSpeaking, onToggleSpeak, onCompare, onBranch, shareText)
@@ -3642,7 +3659,10 @@ private fun MessageStatusContent(
     isSending: Boolean,
     onRetry: () -> Unit,
     showBody: Boolean,
-    onOpenSettings: () -> Unit = {}
+    onOpenSettings: () -> Unit = {},
+    serviceName: String? = null,
+    keyPage: String? = null,
+    ownServer: Boolean = false
 ) {
     val muted = MaterialTheme.colorScheme.onSurfaceVariant
     when (message.status) {
@@ -3722,7 +3742,9 @@ private fun MessageStatusContent(
                     ).joinToString(", ")
                     var showDetail by remember(message.id) { mutableStateOf(false) }
                     // Step-by-step help for this kind of failure, folded away with the raw detail.
-                    val steps = remember(err) { err?.let { com.hydrogen.ai.model.ErrorExplainer.steps(it) }.orEmpty() }
+                    val steps = remember(err, serviceName, keyPage, ownServer) {
+                        err?.let { com.hydrogen.ai.model.ErrorExplainer.steps(it, serviceName, keyPage, ownServer) }.orEmpty()
+                    }
                     if (showDetail) {
                         steps.forEachIndexed { index, step ->
                             Text(

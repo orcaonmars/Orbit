@@ -2,7 +2,10 @@ package com.hydrogen.ai.ui
 
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.relocation.BringIntoViewRequester
+import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -95,7 +98,7 @@ internal fun keyPageFor(preset: ProviderPreset): String? = when (preset) {
 }
 private const val MAX_MODEL_CHOICES = 8
 
-@OptIn(ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalFoundationApi::class)
 @Composable
 fun RelaySettingsSheet(
     relayConfig: RelayConfig,
@@ -267,6 +270,16 @@ fun RelaySettingsSheet(
     val shapes = OrbitTheme.shapes
     val catalogScroll = rememberScrollState()
     val detailsScroll = rememberScrollState()
+    val resultRequester = remember { BringIntoViewRequester() }
+    var awaitingTestResult by remember { mutableStateOf(false) }
+    // After "Save and test connection" the result lands below the button, often off screen: scroll to it.
+    LaunchedEffect(isCheckingHealth, readiness.lastVerifiedAtEpochMs) {
+        if (awaitingTestResult && !isCheckingHealth && readiness.lastVerifiedAtEpochMs != null) {
+            awaitingTestResult = false
+            kotlinx.coroutines.yield()
+            runCatching { resultRequester.bringIntoView() }
+        }
+    }
     LaunchedEffect(preset, showCatalog) { if (!showCatalog) detailsScroll.scrollTo(0) }
     ModalBottomSheet(
         onDismissRequest = onDismiss,
@@ -625,7 +638,7 @@ fun RelaySettingsSheet(
             SectionLabel("3. Connect")
             Button(
                 shape = com.hydrogen.ai.ui.OrbitButtonShape,
-                onClick = { if (persistDraftIfValid()) { onCheckHealth() } },
+                onClick = { if (persistDraftIfValid()) { awaitingTestResult = true; onCheckHealth() } },
                 enabled = !isCheckingHealth && !modelList.isLoading,
                 modifier = Modifier.fillMaxWidth().height(48.dp)
             ) { Text(if (isCheckingHealth) "Checking connection…" else "Save and test connection") }
@@ -635,11 +648,16 @@ fun RelaySettingsSheet(
                 modifier = Modifier.fillMaxWidth()
             ) { Text("Save and close") }
             if (currentConnection && readiness.lastVerifiedAtEpochMs != null) {
-                ConnectionStatusRow(readiness = readiness, isCurrent = true)
-                Text(readiness.statusDetail, style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant)
-                Text("A successful connection confirms access, not remaining generation quota. Send a short chat to check inference.",
-                    style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Column(
+                    modifier = Modifier.bringIntoViewRequester(resultRequester),
+                    verticalArrangement = Arrangement.spacedBy(4.dp)
+                ) {
+                    ConnectionStatusRow(readiness = readiness, isCurrent = true)
+                    com.hydrogen.ai.model.ConnectionResultNotes.of(readiness).forEach { note ->
+                        Text(note, style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                }
             }
             TextButton(onClick = { showAdvanced = !showAdvanced }) {
                 Text(if (showAdvanced) "Hide advanced settings" else "Advanced settings")
