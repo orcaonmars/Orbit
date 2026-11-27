@@ -169,6 +169,36 @@ class OpenAiResponsesProtocolTest {
     }
 
     @Test
+    fun unfinishedOrCancelledJsonResponsesDoNotSucceedWithPartialOutput() {
+        listOf("queued", "in_progress", "cancelled").forEach { status ->
+            val result = OpenAiResponsesProtocol.finishJsonBody(
+                """{"status":"$status","output":[
+                    {"type":"message","role":"assistant","content":[
+                        {"type":"output_text","text":"Partial answer"}
+                    ]}
+                ]}""",
+                "m", false, null
+            )
+            assertTrue("status=$status must fail", result is ChatDispatchResult.Failure)
+        }
+    }
+
+    @Test
+    fun completedAndIncompleteJsonResponsesStillSucceedWithOutput() {
+        listOf("completed", "incomplete").forEach { status ->
+            val result = OpenAiResponsesProtocol.finishJsonBody(
+                """{"status":"$status","output":[
+                    {"type":"message","role":"assistant","content":[
+                        {"type":"output_text","text":"Answer"}
+                    ]}
+                ]}""",
+                "m", false, null
+            )
+            assertTrue("status=$status must succeed", result is ChatDispatchResult.Success)
+        }
+    }
+
+    @Test
     fun usageIsReadWhenPresentAndNullWhenNot() {
         val withUsage = json.parseToJsonElement(
             """{"usage":{"input_tokens":10,"output_tokens":4,"output_tokens_details":{"reasoning_tokens":2}}}"""

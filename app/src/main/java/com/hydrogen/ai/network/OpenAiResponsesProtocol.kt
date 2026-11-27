@@ -331,6 +331,9 @@ internal object OpenAiResponsesProtocol {
         if (status == "failed") {
             return ChatDispatchResult.Failure(errorFrom(root["error"], serviceName, FAILED_MESSAGE))
         }
+        if (status == "queued" || status == "in_progress" || status == "cancelled") {
+            return emptyReply(serviceName, "status=$status; response did not complete")
+        }
         val acc = Accumulator()
         acc.accept(ResponsesEvent.Finished(root, incomplete = status == "incomplete"))
         return finish(acc, model, usedVision, streamed = false, serviceName = serviceName)
