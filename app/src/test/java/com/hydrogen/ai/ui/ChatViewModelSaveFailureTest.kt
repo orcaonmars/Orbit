@@ -146,9 +146,11 @@ class ChatViewModelSaveFailureTest {
         val model = vm(FailingStore(initial = listOf(chatWithPhoto("one"))))
         advanceUntilIdle()
         var result: Boolean? = null
-        model.deleteAllLocalData { result = it }
+        var cleanupAttempted = false
+        model.deleteAllLocalData(onDeleteScreenData = { cleanupAttempted = true }) { result = it }
         advanceUntilIdle()
         assertEquals(false, result)
+        assertFalse(cleanupAttempted)
         assertTrue(deletedFiles.isEmpty())
         assertTrue(model.uiState.value.conversations.any { it.id == "one" })
         assertEquals(
@@ -169,6 +171,24 @@ class ChatViewModelSaveFailureTest {
         advanceUntilIdle()
         assertEquals(true, result)
         assertEquals("All local data deleted.", model.uiState.value.notice)
+    }
+
+    @Test
+    fun deleteAllReportsPartialFailureButStillAttemptsOtherCleanup() = runTest(testDispatcher) {
+        val model = vm(FailingStore(failSaves = false, initial = listOf(chatWithPhoto("one"))))
+        advanceUntilIdle()
+        var result: Boolean? = null
+        var screenCleanupAttempted = false
+        model.deleteAllLocalData(onDeleteScreenData = {
+            screenCleanupAttempted = true
+            throw IOException("Cannot remove cache")
+        }) { result = it }
+        advanceUntilIdle()
+        assertEquals(false, result)
+        assertTrue(screenCleanupAttempted)
+        assertTrue(deletedFiles.isNotEmpty())
+        assertTrue(model.uiState.value.conversations.single().messages.isEmpty())
+        assertTrue(model.uiState.value.notice.orEmpty().contains("Some local data couldn't be deleted"))
     }
 
     @Test

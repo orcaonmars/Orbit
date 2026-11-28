@@ -94,7 +94,8 @@ data class ChatUiState(
     /** Projects: chats that share instructions and files. Device-local. */
     val projects: List<com.hydrogen.ai.model.Project> = emptyList(),
     /** Settings → Error log: recent failures, newest first. Device-local, with no chat text or keys. */
-    val errorLog: List<com.hydrogen.ai.model.ErrorLogEntry> = emptyList()
+    val errorLog: List<com.hydrogen.ai.model.ErrorLogEntry> = emptyList(),
+    val isDeletingLocalData: Boolean = false
 ) {
     /** The open chat's project, if it has one that still exists. */
     val activeProject: com.hydrogen.ai.model.Project?

@@ -22,6 +22,11 @@ class SavedConnectionStore(private val file: File) {
     }
 
     @Synchronized
+    fun deleteAll() {
+        SafeFileReplace.deleteSnapshot(file)
+    }
+
+    @Synchronized
     fun save(connections: List<SavedConnection>) {
         SafeFileReplace.writeText(file, SavedConnections.encode(connections))
     }

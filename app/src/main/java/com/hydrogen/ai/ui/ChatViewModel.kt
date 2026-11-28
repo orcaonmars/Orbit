@@ -324,78 +324,110 @@ class ChatViewModel(
      * [onDeleteLocalAttachment]), memory, saved API keys, the connection settings and the PC pairing. Files the
      * screen owns (saved prompts, personas, saved connections) are removed by the caller.
      */
-    fun deleteAllLocalData(onFinished: (Boolean) -> Unit = {}) {
+    fun deleteAllLocalData(
+        onDeleteScreenData: suspend () -> Unit = {},
+        onFinished: (Boolean) -> Unit = {}
+    ) {
+        if (_uiState.value.isDeletingLocalData) {
+            onFinished(false)
+            return
+        }
         cancelEditing()
+        _uiState.update { it.copy(isDeletingLocalData = true) }
         val job = activeSendJob
         activeSendJob = null
         activeSendTarget = null
         job?.cancel()
-        clearLocalCompanionSession()
+        cancelCompanionPollingJobs()
         (credentialStore as? CompositeRelayCredentialStore)?.persistEnabled = false
-        credentialStore.clearAllTokens()
         val freshConfig = RelayConfig()
-        configStore.saveConfig(freshConfig)
         viewModelScope.launch {
-            val current = _uiState.value
-            val attachmentUris = (
-                current.conversations.flatMap { c ->
-                    MessageVersions.everyMessage(c.messages).flatMap { m -> m.attachments.map { it.localUri } }.toList()
-                } +
-                    current.stagedAttachments.map { it.localUri } +
-                    current.parkedDrafts.values.flatMap { it.attachments }.map { it.localUri } +
-                    current.draftBeforeEdit?.attachments.orEmpty().map { it.localUri }
-                ).distinct()
-            val fresh = listOf(newBlankConversation(clock(), freshConfig))
-            if (!persistConversations(fresh)) {
-                // The old chats are still on disk, so do not wipe the rest or claim they are gone.
-                // Keys and connection settings were already cleared above; show that in the screen.
+            try {
+                // Wait for cancellation finalizers before writing a new, empty chat snapshot.
+                job?.join()
+                val failures = mutableListOf<String>()
+                suspend fun attempt(label: String, block: suspend () -> Unit) {
+                    try {
+                        block()
+                    } catch (cancelled: CancellationException) {
+                        throw cancelled
+                    } catch (_: Exception) {
+                        failures.add(label)
+                    }
+                }
+                attempt("PC pairing") { companionSessionStore.clearSessionForPrivacy() }
+                clearLocalCompanionState()
+                attempt("API keys") { credentialStore.clearAllTokensForPrivacy() }
+                attempt("connection settings") { configStore.resetForPrivacy() }
+                val current = _uiState.value
+                val attachmentUris = (
+                    current.conversations.flatMap { c ->
+                        MessageVersions.everyMessage(c.messages).flatMap { m -> m.attachments.map { it.localUri } }.toList()
+                    } +
+                        current.stagedAttachments.map { it.localUri } +
+                        current.parkedDrafts.values.flatMap { it.attachments }.map { it.localUri } +
+                        current.draftBeforeEdit?.attachments.orEmpty().map { it.localUri }
+                    ).distinct()
+                val fresh = listOf(newBlankConversation(clock(), freshConfig))
+                if (!persistConversations(fresh)) {
+                    // The old chats are still on disk, so do not wipe the rest or claim they are gone.
+                    // Keys and connection settings were already cleared above; show that in the screen.
+                    _uiState.update {
+                        it.copy(
+                            isSending = false,
+                            relayConfig = freshConfig,
+                            hasToken = false,
+                            maskedTokenLabel = maskSecretToken(null),
+                            backupKeyLabels = emptyList(),
+                            capabilities = freshConfig.capabilities(),
+                            readiness = buildBaselineReadiness(freshConfig, false, computeWorkMode(it.companion)),
+                            notice = if (failures.isEmpty()) DELETE_ALL_NOT_SAVED_NOTICE
+                            else "Couldn't delete your chats or clear all connection data. Free up storage and try again."
+                        )
+                    }
+                    onFinished(false)
+                    return@launch
+                }
                 _uiState.update {
                     it.copy(
+                        personal = PersonalProfile(),
+                        projects = emptyList(),
+                        errorLog = emptyList(),
                         isSending = false,
+                        conversations = fresh,
+                        activeConversationId = fresh.first().id,
+                        draftText = "",
+                        parkedDrafts = emptyMap(),
+                        draftBeforeEdit = null,
+                        editingMessageId = null,
+                        stagedAttachments = emptyList(),
+                        preflightWarnings = emptyList(),
+                        memoryItems = emptyList(),
+                        memoryEnabled = true,
                         relayConfig = freshConfig,
                         hasToken = false,
                         maskedTokenLabel = maskSecretToken(null),
                         backupKeyLabels = emptyList(),
                         capabilities = freshConfig.capabilities(),
                         readiness = buildBaselineReadiness(freshConfig, false, computeWorkMode(it.companion)),
-                        notice = DELETE_ALL_NOT_SAVED_NOTICE
+                        notice = null
                     )
                 }
-                onFinished(false)
-                return@launch
+                attempt("recovery copies") { conversationStore.deleteKeptCopies() }
+                attempt("memory") { memorySaveLock.withLock { memoryStore.save(UserMemoryState()) } }
+                attempt("personal profile") { personalSaveLock.withLock { personalStore.save(PersonalProfile()) } }
+                attempt("projects") { projectSaveLock.withLock { projectStore.save(emptyList()) } }
+                attempt("error log") { errorLogLock.withLock { errorLogStore.save(emptyList()) } }
+                attachmentUris.forEach { uri -> attempt("attachments") { onDeleteLocalAttachment(uri) } }
+                attempt("saved connections, prompts, personas or cached files") { onDeleteScreenData() }
+                val complete = failures.isEmpty()
+                val notice = if (complete) "All local data deleted."
+                else "Some local data couldn't be deleted: ${failures.distinct().joinToString(", ")}. Retry in Privacy and data."
+                _uiState.update { it.copy(notice = notice) }
+                onFinished(complete)
+            } finally {
+                _uiState.update { it.copy(isDeletingLocalData = false) }
             }
-            runCatching { conversationStore.deleteKeptCopies() }
-            memorySaveLock.withLock { memoryStore.save(UserMemoryState()) }
-            personalSaveLock.withLock { runCatching { personalStore.save(PersonalProfile()) } }
-            projectSaveLock.withLock { runCatching { projectStore.save(emptyList()) } }
-            errorLogLock.withLock { runCatching { errorLogStore.save(emptyList()) } }
-            _uiState.update {
-                it.copy(
-                    personal = PersonalProfile(),
-                    projects = emptyList(),
-                    errorLog = emptyList(),
-                    isSending = false,
-                    conversations = fresh,
-                    activeConversationId = fresh.first().id,
-                    draftText = "",
-                    parkedDrafts = emptyMap(),
-                    draftBeforeEdit = null,
-                    editingMessageId = null,
-                    stagedAttachments = emptyList(),
-                    preflightWarnings = emptyList(),
-                    memoryItems = emptyList(),
-                    memoryEnabled = true,
-                    relayConfig = freshConfig,
-                    hasToken = false,
-                    maskedTokenLabel = maskSecretToken(null),
-                    backupKeyLabels = emptyList(),
-                    capabilities = freshConfig.capabilities(),
-                    readiness = buildBaselineReadiness(freshConfig, false, computeWorkMode(it.companion)),
-                    notice = "All local data deleted."
-                )
-            }
-            attachmentUris.forEach(onDeleteLocalAttachment)
-            onFinished(true)
         }
     }
 
@@ -1535,6 +1567,10 @@ class ChatViewModel(
     fun clearLocalCompanionSession() {
         cancelCompanionPollingJobs()
         companionSessionStore.clearSession()
+        clearLocalCompanionState()
+    }
+
+    private fun clearLocalCompanionState() {
         _uiState.update {
             val updatedCompanion = it.companion.copy(
                 session = null,
@@ -2269,7 +2305,7 @@ class ChatViewModel(
 
     fun sendMessage() {
         val state = _uiState.value
-        if (state.isSending) return
+        if (state.isSending || state.isDeletingLocalData) return
         val trimmedDraft = state.draftText.trim()
         val attachments = state.stagedAttachments
         if (trimmedDraft.isEmpty() && attachments.isEmpty()) return

@@ -10,6 +10,8 @@ import java.util.concurrent.ConcurrentHashMap
 interface RelayConfigStore {
     fun loadConfig(): RelayConfig
     fun saveConfig(config: RelayConfig)
+    /** Privacy deletion must complete before reporting success. */
+    suspend fun resetForPrivacy() { saveConfig(RelayConfig()) }
 }
 
 interface RelayCredentialStore {
@@ -32,6 +34,7 @@ interface RelayCredentialStore {
         ProviderRoute.entries.forEach { setToken(it, null) }
         clearPersistedTokens()
     }
+    suspend fun clearAllTokensForPrivacy() { clearAllTokens() }
 }
 
 class InMemoryRelayCredentialStore(
@@ -129,6 +132,11 @@ class CompositeRelayCredentialStore(
         persistentStore.clearPersistedTokens()
     }
 
+    override suspend fun clearAllTokensForPrivacy() {
+        memoryStore.clearAllTokens()
+        persistentStore.clearAllTokensForPrivacy()
+    }
+
     override fun getToken(route: ProviderRoute): String? {
         return memoryStore.getToken(route) ?: if (persistEnabled) {
             persistentStore.getToken(route)?.also { memoryStore.setToken(route, it) }
@@ -210,6 +218,10 @@ class SharedPrefsRelayConfigStore(context: Context) : RelayConfigStore {
             .putStringSet("openrouter_reasoning_models", config.openRouterReasoningModels.take(2000).toSet())
             .putString(KEY_OPENAI_PROTOCOL, config.openAiProtocol.name)
             .apply()
+    }
+
+    override suspend fun resetForPrivacy() = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+        if (!prefs.edit().clear().commit()) throw java.io.IOException("Could not clear connection settings")
     }
 
     companion object {

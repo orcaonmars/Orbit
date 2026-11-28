@@ -5,6 +5,8 @@ import com.hydrogen.ai.data.InMemoryRelayCredentialStore
 import com.hydrogen.ai.data.InMemoryUserMemoryStore
 import com.hydrogen.ai.data.RelayConfigStore
 import com.hydrogen.ai.data.UserMemoryState
+import com.hydrogen.ai.data.UserMemoryStore
+import java.io.IOException
 import com.hydrogen.ai.model.Conversation
 import com.hydrogen.ai.model.MemoryItem
 import com.hydrogen.ai.model.ProviderRoute
@@ -14,11 +16,13 @@ import com.hydrogen.ai.network.ChatDispatchRequest
 import com.hydrogen.ai.network.ChatDispatchResult
 import com.hydrogen.ai.network.RelayHealthResult
 import com.hydrogen.ai.network.StreamDelta
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.resetMain
+import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
 import org.junit.After
@@ -70,6 +74,49 @@ class ChatViewModelDeleteAllTest {
             bearerToken: String?,
             onStreamDelta: suspend (StreamDelta) -> Unit
         ): ChatDispatchResult = ChatDispatchResult.Success(assistantText = "ok", modelId = config.modelId, wasStreamed = false)
+    }
+
+    @Test
+    fun memoryWriteFailureDoesNotPreventScreenCleanupOrClaimSuccess() = runTest(testDispatcher) {
+        val conversations = FakeConversationStore()
+        val config = FakeConfigStore(RelayConfig())
+        val creds = InMemoryRelayCredentialStore("test")
+        val memory = object : UserMemoryStore {
+            override suspend fun load() = UserMemoryState(items = listOf(MemoryItem("a", "private", 1L)))
+            override suspend fun save(state: UserMemoryState) { throw IOException("Disk failure") }
+        }
+        val vm = ChatViewModel(conversations, config, creds, OkBackend(), memoryStore = memory) { 1_000L }
+        advanceUntilIdle()
+        var screenCleanup = false
+        var complete: Boolean? = null
+        vm.deleteAllLocalData(onDeleteScreenData = { screenCleanup = true }) { complete = it }
+        advanceUntilIdle()
+        assertTrue(screenCleanup)
+        assertEquals(false, complete)
+        assertTrue(vm.uiState.value.notice.orEmpty().contains("memory"))
+        assertFalse(vm.uiState.value.hasToken)
+        assertTrue(vm.uiState.value.memoryItems.isEmpty())
+        assertTrue(conversations.saved.single().messages.isEmpty())
+    }
+
+    @Test
+    fun deletionStaysInProgressUntilScreenCleanupAndRejectsDuplicateRequests() = runTest(testDispatcher) {
+        val vm = ChatViewModel(FakeConversationStore(), FakeConfigStore(RelayConfig()),
+            InMemoryRelayCredentialStore("test"), OkBackend()) { 1_000L }
+        advanceUntilIdle()
+        val resume = CompletableDeferred<Unit>()
+        var complete: Boolean? = null
+        var duplicate: Boolean? = null
+        vm.deleteAllLocalData(onDeleteScreenData = { resume.await() }) { complete = it }
+        runCurrent()
+        assertTrue(vm.uiState.value.isDeletingLocalData)
+        vm.deleteAllLocalData { duplicate = it }
+        assertEquals(false, duplicate)
+        assertNull(complete)
+        resume.complete(Unit)
+        advanceUntilIdle()
+        assertEquals(true, complete)
+        assertFalse(vm.uiState.value.isDeletingLocalData)
     }
 
     @Test

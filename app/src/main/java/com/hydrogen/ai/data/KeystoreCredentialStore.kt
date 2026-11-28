@@ -127,6 +127,10 @@ class AndroidKeystoreCredentialStore(context: Context) : RelayCredentialStore {
         prefs.edit().clear().apply()
     }
 
+    override suspend fun clearAllTokensForPrivacy() = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+        if (!prefs.edit().clear().commit()) throw java.io.IOException("Could not clear saved credentials")
+    }
+
     private fun keyFor(route: ProviderRoute): String = "enc_token_${route.name}"
 
     private fun getOrCreateSecretKey(): SecretKey {

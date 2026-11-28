@@ -272,6 +272,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.hydrogen.ai.data.AttachmentImportResult
 import com.hydrogen.ai.data.ChatBackupCodec
 import com.hydrogen.ai.data.LocalAttachmentStorage
+import com.hydrogen.ai.data.LocalDataCleanup
 import com.hydrogen.ai.data.DocumentImporter
 import com.hydrogen.ai.data.DocumentImportResult
 import com.hydrogen.ai.data.PromptLibraryStore
@@ -401,7 +402,8 @@ fun ChatScreen(
     }
     var savedConnections by remember { mutableStateOf<List<SavedConnection>>(emptyList()) }
     // Every working server + model is remembered (never its key) so the switcher can jump back to it.
-    LaunchedEffect(state.relayConfig, state.hasToken) {
+    LaunchedEffect(state.relayConfig, state.hasToken, state.isDeletingLocalData) {
+        if (state.isDeletingLocalData) return@LaunchedEffect
         val current = SavedConnections.from(state.relayConfig, state.hasToken, System.currentTimeMillis())
         savedConnections = withContext(Dispatchers.IO) {
             if (current == null) connectionStore.load()
@@ -1077,20 +1079,34 @@ fun ChatScreen(
                 settingsQuery = ""
                 privacyFromAbout = false
                 // Files go only after the chats were really cleared; a failed save keeps them with the chats.
-                viewModel.deleteAllLocalData { cleared ->
-                    if (cleared) {
-                        savedConnections = emptyList()
-                        scope.launch(Dispatchers.IO) {
-                            listOf("hydrogen_connections.json", "hydrogen_prompts.json", "hydrogen_personas.json")
-                                .forEach { runCatching { File(context.filesDir, it).delete() } }
-                            // Orphaned attachment copies and camera captures too; the folders themselves stay.
-                            listOf(File(context.filesDir, "hydrogen_attachments"), File(context.cacheDir, "camera"))
-                                .forEach { dir -> dir.listFiles()?.forEach { runCatching { it.deleteRecursively() } } }
+                viewModel.deleteAllLocalData(onDeleteScreenData = {
+                    try {
+                        withContext(Dispatchers.IO) {
+                            LocalDataCleanup.deleteScreenFiles(context.filesDir, context.cacheDir, connectionStore::deleteAll)
                         }
+                    } finally {
+                        savedConnections = emptyList()
                     }
-                }
+                })
             },
             onDismiss = closePrivacy
+        )
+    }
+    if (state.isDeletingLocalData) {
+        AlertDialog(
+            onDismissRequest = {},
+            title = { Text("Deleting local data") },
+            text = {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    CircularProgressIndicator(modifier = Modifier.size(24.dp), strokeWidth = 2.dp)
+                    Spacer(Modifier.width(16.dp))
+                    Text("Please wait while Orbit clears its private storage.")
+                }
+            },
+            confirmButton = {},
+            properties = androidx.compose.ui.window.DialogProperties(
+                dismissOnBackPress = false, dismissOnClickOutside = false
+            )
         )
     }
     if (state.whatsNew) {

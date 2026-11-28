@@ -100,7 +100,14 @@ class FileConversationStore(
     override suspend fun deleteKeptCopies() {
         mutex.withLock {
             withContext(ioDispatcher) {
-                storageDir.listFiles { file -> file.name.startsWith(KEPT_PREFIX) }?.forEach { it.delete() }
+                if (Files.notExists(storageDir.toPath())) return@withContext
+                val copies = storageDir.listFiles { file ->
+                    file.name.startsWith(KEPT_PREFIX) || file.name == "conversations.json.tmp" ||
+                        (file.name.startsWith("conversations.json.") && file.name.endsWith(".tmp"))
+                } ?: throw IOException("Cannot list chat recovery copies")
+                val attempts = DeletionAttempts()
+                copies.forEach { file -> attempts.run { Files.deleteIfExists(file.toPath()) } }
+                attempts.finish()
             }
         }
     }

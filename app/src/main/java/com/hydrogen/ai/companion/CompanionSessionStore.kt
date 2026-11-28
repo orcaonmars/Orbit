@@ -16,6 +16,7 @@ interface CompanionSessionStore {
     fun loadSession(): CompanionSession?
     fun saveSession(session: CompanionSession)
     fun clearSession()
+    suspend fun clearSessionForPrivacy() { clearSession() }
 }
 
 class InMemoryCompanionSessionStore(
@@ -118,6 +119,19 @@ class AndroidKeystoreCompanionSessionStore(context: Context) : CompanionSessionS
             .remove(KEY_PAIRED_AT)
             .remove(KEY_ENC_SESSION_KEY)
             .apply()
+    }
+
+    override suspend fun clearSessionForPrivacy() = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+        val committed = prefs.edit()
+            .remove(KEY_SESSION_URL)
+            .remove(KEY_DEVICE_ID)
+            .remove(KEY_SESSION_DEVICE_NAME)
+            .remove(KEY_KEY_ID)
+            .remove(KEY_TRANSPORT)
+            .remove(KEY_PAIRED_AT)
+            .remove(KEY_ENC_SESSION_KEY)
+            .commit()
+        if (!committed) throw java.io.IOException("Could not clear saved PC pairing")
     }
 
     private fun encryptSessionKey(sessionKeyBytes: ByteArray): String {

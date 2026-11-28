@@ -46,12 +46,17 @@ internal object SafeFileReplace {
     fun deleteSnapshot(target: File) {
         val destination = target.absoluteFile
         val parent = destination.parentFile ?: throw IOException("No parent directory")
-        val abandoned = parent.listFiles { entry ->
-            entry.name == destination.name + ".tmp" ||
-                (entry.name.startsWith(destination.name + ".") && entry.name.endsWith(".tmp"))
+        if (Files.notExists(parent.toPath())) return
+        val attempts = DeletionAttempts()
+        attempts.run {
+            val abandoned = parent.listFiles { entry ->
+                entry.name == destination.name + ".tmp" ||
+                    (entry.name.startsWith(destination.name + ".") && entry.name.endsWith(".tmp"))
+            } ?: throw IOException("Cannot list saved data copies")
+            abandoned.forEach { attempts.run { Files.deleteIfExists(it.toPath()) } }
         }
-        abandoned?.forEach { Files.deleteIfExists(it.toPath()) }
-        Files.deleteIfExists(destination.toPath())
+        attempts.run { Files.deleteIfExists(destination.toPath()) }
+        attempts.finish()
     }
 
     private fun replaceFile(source: Path, destination: Path) {

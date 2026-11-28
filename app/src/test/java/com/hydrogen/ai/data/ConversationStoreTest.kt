@@ -120,7 +120,9 @@ class ConversationStoreTest {
         assertEquals(2, keptCopies(root).size)
 
         store.saveConversations(listOf(conversation("keep", 9L)))
+        val stale = java.io.File(root, "conversations.json.test.tmp").apply { writeText("sensitive stale data") }
         store.deleteKeptCopies()
+        assertTrue(!stale.exists())
         assertTrue(keptCopies(root).isEmpty())
         assertEquals(listOf("keep"), store.loadConversations().map { it.id })
     }
