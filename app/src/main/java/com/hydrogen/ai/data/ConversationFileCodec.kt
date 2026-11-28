@@ -15,11 +15,13 @@ import kotlinx.serialization.json.JsonObject
 data class ChatsLoadProblem(
     val unreadable: Boolean = false,
     val skippedChats: Int = 0,
-    val skippedMessages: Int = 0
+    val skippedMessages: Int = 0,
+    val preservationFailed: Boolean = false
 ) {
     /** The one-off notice shown after starting. Plain words; the kept copy is why nothing is lost. */
     val notice: String
         get() = when {
+            preservationFailed -> "Orbit could not make a backup of the damaged chats file. The original is still on this device. New changes cannot be saved until the file is preserved. Free up storage and try again."
             unreadable -> "Orbit couldn't read your saved chats, so it started fresh. A copy of the old file is kept on this phone."
             skippedChats > 0 && skippedMessages > 0 ->
                 "${count(skippedChats, "saved chat")} and ${count(skippedMessages, "message")} couldn't be read and were left out. A copy is kept on this phone."

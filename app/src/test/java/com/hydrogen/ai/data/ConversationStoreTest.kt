@@ -83,6 +83,33 @@ class ConversationStoreTest {
         assertEquals(1, keptCopies(root).size)
     }
 
+    @Test fun failedPreservationRefusesOverwriteThenRetriesWithoutLosingOriginal() = runTest {
+        val root = temporaryFolder.newFolder()
+        val damaged = "not readable json".toByteArray()
+        val existing = "another backup".toByteArray()
+        val primary = java.io.File(root, "conversations.json").apply { writeBytes(damaged) }
+        val backup = java.io.File(root, "conversations.unreadable-1234.json").apply { writeBytes(existing) }
+        var now = 1234L
+        val store = FileConversationStore(root, clock = { now })
+        assertTrue(store.loadConversations().isEmpty())
+        assertEquals(ChatsLoadProblem(unreadable = true, preservationFailed = true), store.lastLoadProblem())
+        assertTrue(store.lastLoadProblem()!!.notice.contains("original is still"))
+        var blocked = false
+        try { store.saveConversations(listOf(conversation("new", 5L))) }
+        catch (_: java.io.IOException) { blocked = true }
+        assertTrue(blocked)
+        assertTrue(damaged.contentEquals(primary.readBytes()))
+        assertTrue(existing.contentEquals(backup.readBytes()))
+
+        // No restart required once preservation is possible.
+        now = 1235L
+        store.saveConversations(listOf(conversation("new", 5L)))
+        assertTrue(existing.contentEquals(backup.readBytes()))
+        assertTrue(damaged.contentEquals(java.io.File(root, "conversations.unreadable-1235.json").readBytes()))
+        assertEquals(false, store.lastLoadProblem()?.preservationFailed)
+        assertEquals(listOf("new"), FileConversationStore(root).loadConversations().map { it.id })
+    }
+
     @Test fun deleteKeptCopiesRemovesOnlyTheCopies() = runTest {
         val root = temporaryFolder.newFolder()
         java.io.File(root, "conversations.json").writeText("not json")

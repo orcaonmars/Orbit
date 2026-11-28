@@ -2,6 +2,7 @@ package com.hydrogen.ai.data
 
 import com.hydrogen.ai.model.Conversation
 import java.io.File
+import java.io.IOException
 import java.nio.file.Files
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
@@ -54,6 +55,7 @@ class FileConversationStore(
     }
 
     @Volatile private var loadProblem: ChatsLoadProblem? = null
+    private var unpreservedDamagedPrimary = false
 
     private val storeFile: File
         get() = File(storageDir, "conversations.json")
@@ -66,6 +68,7 @@ class FileConversationStore(
     override suspend fun loadConversations(): List<Conversation> = mutex.withLock {
         withContext(ioDispatcher) {
             loadProblem = null
+            unpreservedDamagedPrimary = false
             if (!storeFile.exists()) return@withContext emptyList()
             val raw = try {
                 storeFile.readText(Charsets.UTF_8)
@@ -78,14 +81,18 @@ class FileConversationStore(
                 ConversationFileCodec.decode(raw, json)
             }
             if (decoded.problem != null) {
-                val kept = File(storageDir, "$KEPT_PREFIX${clock()}.json").toPath()
-                // A file that can't be read can usually still be renamed, so the next save never writes over it.
-                runCatching { Files.copy(storeFile.toPath(), kept) }
-                    .onFailure { runCatching { Files.move(storeFile.toPath(), kept) } }
-                loadProblem = decoded.problem
+                unpreservedDamagedPrimary = !preserveDamagedPrimary()
+                loadProblem = decoded.problem.copy(preservationFailed = unpreservedDamagedPrimary)
             }
             decoded.conversations.sortedByDescending { it.updatedAtEpochMs }
         }
+    }
+
+    /** Never replace an existing backup. A failed copy or move must not permit a subsequent overwrite. */
+    private fun preserveDamagedPrimary(): Boolean {
+        val kept = File(storageDir, "$KEPT_PREFIX${clock()}.json").toPath()
+        return runCatching { Files.copy(storeFile.toPath(), kept) }.isSuccess ||
+            runCatching { Files.move(storeFile.toPath(), kept) }.isSuccess
     }
 
     override fun lastLoadProblem(): ChatsLoadProblem? = loadProblem
@@ -105,6 +112,14 @@ class FileConversationStore(
     override suspend fun saveConversations(conversations: List<Conversation>) {
         mutex.withLock {
             withContext(ioDispatcher) {
+                if (unpreservedDamagedPrimary) {
+                    // Retry when the device can write again, without losing the original bytes.
+                    if (!preserveDamagedPrimary()) {
+                        throw IOException("Cannot overwrite damaged conversations before preserving them")
+                    }
+                    unpreservedDamagedPrimary = false
+                    loadProblem = loadProblem?.copy(preservationFailed = false)
+                }
                 if (!storageDir.exists()) {
                     storageDir.mkdirs()
                 }

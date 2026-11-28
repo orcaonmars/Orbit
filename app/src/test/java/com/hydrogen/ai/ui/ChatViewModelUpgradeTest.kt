@@ -152,6 +152,18 @@ class ChatViewModelUpgradeTest {
         assertNull(reread.lastLoadProblem())
     }
 
+    @Test fun failedBackupLeavesDamagedPrimaryAndShowsTruthfulRecoveryNotice() = runTest(testDispatcher) {
+        val original = "not a chats file"
+        val root = chatsFolder(original)
+        val previous = java.io.File(root, "conversations.unreadable-77.json").apply { writeText("previous backup") }
+        val vm = viewModel(root, InMemoryAppVersionStore())
+        val state = vm.uiState.value
+        assertFalse(state.isLoading)
+        assertEquals(ChatsLoadProblem(unreadable = true, preservationFailed = true).notice, state.notice)
+        assertEquals(original, java.io.File(root, "conversations.json").readText())
+        assertEquals("previous backup", previous.readText())
+    }
+
     @Test fun anUnreadableFileStartsFreshKeepsACopyAndDeleteAllRemovesIt() = runTest(testDispatcher) {
         val root = chatsFolder("this is not a chats file")
         val vm = viewModel(root, InMemoryAppVersionStore())

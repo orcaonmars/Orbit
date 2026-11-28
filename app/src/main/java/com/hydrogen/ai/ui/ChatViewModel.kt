@@ -177,8 +177,8 @@ class ChatViewModel(
             val companionConfig = companionSessionStore.loadConfig()
             val companionSession = companionSessionStore.loadSession()
             val loaded = conversationStore.loadConversations()
-            // The store already kept a copy of anything it couldn't read; saving now writes back a clean file so the
-            // next start doesn't keep another copy.
+            // The store preserves damaged bytes before any write; a failed preservation blocks saving until a retry.
+            // A successful recovery writes a clean file so the next start doesn't keep another copy.
             val loadProblem = conversationStore.lastLoadProblem()
             val now = clock()
             val (reconciled, didReconcile) = reconcileInterruptedConversations(loaded, now)
@@ -210,7 +210,7 @@ class ChatViewModel(
             _uiState.update {
                 it.copy(
                     whatsNew = showWhatsNew,
-                    notice = loadProblem?.notice ?: it.notice,
+                    notice = conversationStore.lastLoadProblem()?.notice ?: loadProblem?.notice ?: it.notice,
                     personal = personal,
                     projects = projects,
                     errorLog = errorLog,
