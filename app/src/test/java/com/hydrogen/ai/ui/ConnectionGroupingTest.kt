@@ -62,4 +62,12 @@ class ConnectionGroupingTest {
     fun noModelsMeansNoGroups() {
         assertTrue(groupByServer(emptyList()).isEmpty())
     }
+
+    @Test
+    fun multipleLocalServersKeepDistinctProviderNames() {
+        assertEquals("Local server", providerName("LM Studio, 192.168.1.10", local = true, multipleLocal = false))
+        assertEquals("LM Studio, 192.168.1.10", providerName("LM Studio, 192.168.1.10", local = true, multipleLocal = true))
+        assertEquals("Ollama, 192.168.1.10", providerName("Ollama, 192.168.1.10", local = true, multipleLocal = true))
+        assertEquals("Google AI Studio", providerName("Google AI Studio", local = false, multipleLocal = true))
+    }
 }

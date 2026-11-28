@@ -104,6 +104,9 @@ fun ConnectionSwitcherSheet(
     val serverOf = remember(groups) {
         groups.flatMap { (server, models) -> models.map { it.key to server } }.toMap()
     }
+    val multipleLocalServers = remember(groups) {
+        groups.count { isLocalConnection(it.second.first()) } > 1
+    }
     val goBack = { selectedServer = null; query = "" }
     ModalBottomSheet(
         onDismissRequest = { if (chosen != null) goBack() else onDismiss() },
@@ -133,7 +136,7 @@ fun ConnectionSwitcherSheet(
                     }
                 }
                 Text(
-                    chosen?.let { providerName(it.first, isLocalConnection(it.second.first())) }
+                    chosen?.let { providerName(it.first, isLocalConnection(it.second.first()), multipleLocalServers) }
                         ?: stringResource(R.string.switcher_title),
                     style = MaterialTheme.typography.titleLarge,
                     maxLines = 1,
@@ -145,7 +148,7 @@ fun ConnectionSwitcherSheet(
                 )
                 if (chosen != null) {
                     ProviderMenu(
-                        name = providerName(chosen.first, isLocalConnection(chosen.second.first())),
+                        name = providerName(chosen.first, isLocalConnection(chosen.second.first()), multipleLocalServers),
                         onDelete = { deletingProvider = chosen }
                     )
                 }
@@ -182,7 +185,7 @@ fun ConnectionSwitcherSheet(
                         connection = connection,
                         selected = selected,
                         caption = if (withServer) {
-                            serverOf[connection.key]?.let { providerName(it, isLocalConnection(connection)) }
+                            serverOf[connection.key]?.let { providerName(it, isLocalConnection(connection), multipleLocalServers) }
                         } else null,
                         onClick = {
                             haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
@@ -233,6 +236,7 @@ fun ConnectionSwitcherSheet(
                             ProviderRow(
                                 server = name,
                                 local = isLocalConnection(models.first()),
+                                multipleLocal = multipleLocalServers,
                                 count = models.size,
                                 favorites = models.count { it.pinned },
                                 active = models.any { SavedConnections.isCurrent(it, current) },
@@ -288,7 +292,7 @@ fun ConnectionSwitcherSheet(
     deletingProvider?.let { (server, models) ->
         val inUse = models.any { SavedConnections.isCurrent(it, current) }
         val replacement = if (inUse) SavedConnections.replacementFor(connections, models) else null
-        val name = providerName(server, isLocalConnection(models.first()))
+        val name = providerName(server, isLocalConnection(models.first()), multipleLocalServers)
         DeleteDialog(
             title = if (inUse && replacement == null) "Can't delete this provider" else "Delete $name?",
             body = deleteProviderText(name, models.size, inUse, replacement?.let(::displayName)),
@@ -388,8 +392,12 @@ private fun DeleteMenuItem(label: String, description: String, onClick: () -> Un
     )
 }
 
-/** A private address reads as the device it is, not as an IP the owner has to decode. */
-private fun providerName(server: String, local: Boolean): String = if (local) "Local server" else server
+/**
+ * A single private address reads as "Local server", not as an IP the owner has to decode. When multiple local
+ * servers are saved, each keeps its distinct server label so rows and menus don't collide.
+ */
+internal fun providerName(server: String, local: Boolean, multipleLocal: Boolean = false): String =
+    if (local && !multipleLocal) "Local server" else server
 
 /**
  * Saved connections grouped by the server they run on. Servers keep the order of their most recently used model and
@@ -476,6 +484,7 @@ private fun ServerLabel(server: String, local: Boolean) {
 private fun ProviderRow(
     server: String,
     local: Boolean,
+    multipleLocal: Boolean,
     count: Int,
     favorites: Int,
     active: Boolean,
@@ -483,6 +492,7 @@ private fun ProviderRow(
     onDelete: () -> Unit
 ) {
     val orbit = OrbitTheme.colors
+    val title = providerName(server, local, multipleLocal)
     Row(
         verticalAlignment = Alignment.CenterVertically,
         modifier = Modifier
@@ -509,14 +519,14 @@ private fun ProviderRow(
         Spacer(Modifier.width(14.dp))
         Column(Modifier.weight(1f)) {
             Text(
-                providerName(server, local),
+                title,
                 style = MaterialTheme.typography.bodyLarge,
                 color = orbit.text,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis
             )
             val detail = listOfNotNull(
-                server.takeIf { local },
+                server.takeIf { local && title != server },
                 pluralStringResource(R.plurals.switcher_model_count, count, count),
                 (if (favorites == 1) "1 favorite" else "$favorites favorites").takeIf { favorites > 0 },
                 stringResource(R.string.switcher_in_use).takeIf { active }
@@ -524,7 +534,7 @@ private fun ProviderRow(
             Text(detail, style = MaterialTheme.typography.labelMedium, color = orbit.muted,
                 maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
-        ProviderMenu(name = providerName(server, local), onDelete = onDelete)
+        ProviderMenu(name = title, onDelete = onDelete)
     }
 }
 
