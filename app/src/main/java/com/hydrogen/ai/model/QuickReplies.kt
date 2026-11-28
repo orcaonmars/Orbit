@@ -39,6 +39,8 @@ object QuickReplies {
         val sentence = last.trim().trimEnd('*', '_').trimEnd()
         if (!sentence.endsWith("?")) return false
         val start = sentence.trimStart { !it.isLetter() }.lowercase().replace(leadIn, "")
-        return offerStarts.any { start.startsWith(it) }
+        return offerStarts.any { prefix ->
+            start.startsWith(prefix) && (start.length == prefix.length || !start[prefix.length].isLetter())
+        }
     }
 }

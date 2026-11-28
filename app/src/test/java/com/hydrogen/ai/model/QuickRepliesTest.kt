@@ -64,4 +64,13 @@ class QuickRepliesTest {
         assertEquals(listOf("Yes, please", "No, thanks", "Explain this code"), replies)
         assertEquals(replies.size, replies.distinct().size)
     }
+
+    @Test
+    fun offer_detection_requires_word_boundary() {
+        assertFalse(QuickReplies.endsWithOffer("Should it be sorted ascending or descending?"))
+        assertFalse(QuickReplies.endsWithOffer("Can it run offline?"))
+        assertFalse(QuickReplies.endsWithOffer("Would your team prefer option A or B?"))
+        assertFalse(QuickReplies.suggest("Should it be public or private?").contains(QuickReplies.YES))
+        assertTrue(QuickReplies.endsWithOffer("Should I add tests?"))
+    }
 }
