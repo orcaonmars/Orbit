@@ -2,7 +2,6 @@ package com.hydrogen.ai.network
 
 import com.hydrogen.ai.model.AttachmentManifestItem
 import com.hydrogen.ai.model.ImageSheetPlanner
-import com.hydrogen.ai.model.MessageRole
 
 /** Draws several photos into one numbered grid image. */
 interface ImageSheetComposer {
@@ -27,9 +26,7 @@ class DispatchImagePacker(private val composer: ImageSheetComposer?) {
 
     suspend fun pack(request: ChatDispatchRequest, cap: Int): Packed {
         val omitted = request.omittedAttachmentIds
-        val currentIndex = request.messages.indexOfLast { msg ->
-            msg.role == MessageRole.USER && msg.attachments.any { it.id !in omitted }
-        }
+        val currentIndex = HistoryImages.newestUserIndex(request.messages)
         if (currentIndex < 0) return Packed(request, emptyList())
         val current = request.messages[currentIndex]
         val images = current.attachments.filter { it.id !in omitted }
@@ -40,6 +37,16 @@ class DispatchImagePacker(private val composer: ImageSheetComposer?) {
         // The message being sent comes first: drop earlier photos, oldest first, before combining any of its own.
         val earlierRoom = (cap - images.size).coerceAtLeast(0)
         val earlierDropped = earlier.dropLast(earlierRoom).map { it.id }
+        if (images.isEmpty()) {
+            val excluded = omitted + earlierDropped
+            return Packed(
+                request.copy(
+                    attachments = request.attachments.filterNot { it.id in excluded },
+                    omittedAttachmentIds = excluded
+                ),
+                emptyList()
+            )
+        }
         val slots = (cap - (earlier.size - earlierDropped.size)).coerceAtLeast(0)
         // Without a way to draw grids, send the first photos that fit.
         val plan = if (composer != null) ImageSheetPlanner.plan(images, slots)

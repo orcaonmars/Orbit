@@ -232,4 +232,38 @@ class ImageOverflowTest {
         assertEquals("[Orbit note: 2 of the 9 photos could not be included.]", sent.content)
         assertEquals(setOf("p8", "p9"), packed.request.omittedAttachmentIds)
     }
+
+    @Test fun textOnlyFollowUpDoesNotRepackEarlierMessageWithOverflowPhotos() = runTest {
+        val composer = FakeComposer()
+        val history = listOf(
+            user("old", "Compare these", (1..10).map(::image)),
+            user("followUp", "Which one is sharpest?", emptyList())
+        )
+        val packed = DispatchImagePacker(composer).pack(request(history), 8)
+        assertTrue(composer.made.isEmpty())
+        assertTrue(packed.temporary.isEmpty())
+        assertEquals("Compare these", packed.request.messages[0].content)
+        assertEquals("Which one is sharpest?", packed.request.messages[1].content)
+        assertEquals(setOf("p1", "p2"), packed.request.omittedAttachmentIds)
+        assertEquals((3..10).map { "p$it" }, packed.request.attachments.map { it.id })
+        assertTrue(packed.request.attachments.size <= 8)
+    }
+
+    @Test fun textOnlyFollowUpDropsOldestAcrossMultipleEarlierMessages() = runTest {
+        val composer = FakeComposer()
+        val history = listOf(
+            user("old1", "Batch 1", (1..5).map(::image)),
+            user("old2", "Batch 2", (6..11).map(::image)),
+            user("followUp", "Summarize all", emptyList())
+        )
+        val packed = DispatchImagePacker(composer).pack(request(history), 8)
+        assertTrue(composer.made.isEmpty())
+        assertTrue(packed.temporary.isEmpty())
+        assertEquals("Batch 1", packed.request.messages[0].content)
+        assertEquals("Batch 2", packed.request.messages[1].content)
+        assertEquals("Summarize all", packed.request.messages[2].content)
+        assertEquals(setOf("p1", "p2", "p3"), packed.request.omittedAttachmentIds)
+        assertEquals((4..11).map { "p$it" }, packed.request.attachments.map { it.id })
+        assertTrue(packed.request.attachments.size <= 8)
+    }
 }
