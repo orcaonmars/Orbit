@@ -3773,6 +3773,7 @@ private fun MessageStatusContent(
                             err.category == ProviderErrorCategory.UNAUTHORIZED_UPSTREAM_401 ||
                             err.category == ProviderErrorCategory.OUT_OF_CREDITS ||
                             err.category == ProviderErrorCategory.BILLING_NOT_VERIFIED ||
+                            err.category == ProviderErrorCategory.PAYMENT_REQUIRED_402 ||
                             err.category == ProviderErrorCategory.MODEL_NOT_FOUND ||
                             err.category == ProviderErrorCategory.REGION_UNAVAILABLE ||
                             err.sourceLayer == "local_model"

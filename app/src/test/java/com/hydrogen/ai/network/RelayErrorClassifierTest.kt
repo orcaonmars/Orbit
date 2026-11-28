@@ -8,6 +8,55 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class RelayErrorClassifierTest {
+
+    @Test fun generic402DoesNotClaimExhaustedCredits() {
+        for (body in listOf("", "Payment Required", "billing_error", """{"error":{"code":402,"message":"Payment required"}}""")) {
+            val error = RelayErrorClassifier.classifyHttpError(402, body)
+            assertEquals(ProviderErrorCategory.PAYMENT_REQUIRED_402, error.category)
+            assertEquals(402, error.httpStatus)
+            assertEquals(RelayErrorClassifier.LAYER_BILLING, error.sourceLayer)
+            assertTrue(error.userMessage.contains("didn't confirm"))
+            assertFalse(RelayErrorClassifier.isTransientError(error.category))
+        }
+    }
+
+    @Test fun explicit402QuotaAndBillingSignalsStillIdentifyCredits() {
+        for (signal in listOf(
+            "insufficient_quota", "insufficient_credits",
+            "credit balance is too low", "insufficient balance", "insufficient credits", "billing_hard_limit"
+        )) {
+            val error = RelayErrorClassifier.classifyHttpError(402, signal)
+            assertEquals(ProviderErrorCategory.OUT_OF_CREDITS, error.category)
+            assertEquals(RelayErrorClassifier.LAYER_BILLING, error.sourceLayer)
+        }
+    }
+
+    @Test fun explicit402InsufficientFundsPreservesAllowanceExplanation() {
+        val error = RelayErrorClassifier.classifyHttpError(
+            402, """{"error":{"code":"insufficient_funds"}}""", serviceName = "Clean APIs"
+        )
+        assertEquals(ProviderErrorCategory.OUT_OF_CREDITS, error.category)
+        assertEquals(RelayErrorClassifier.LAYER_BILLING, error.sourceLayer)
+        assertTrue(error.userMessage.contains("plan allowance and your balance are both used up"))
+    }
+
+    @Test fun billingVerification402TakesPrecedenceOverCreditSignals() {
+        val error = RelayErrorClassifier.classifyHttpError(
+            402, """{"error":{"code":"insufficient_funds","message":"Billing verification failed. Please check your payment method."}}"""
+        )
+        assertEquals(ProviderErrorCategory.BILLING_NOT_VERIFIED, error.category)
+        assertEquals(RelayErrorClassifier.LAYER_BILLING, error.sourceLayer)
+        assertTrue(error.userMessage.contains("This is not used-up usage"))
+    }
+
+    @Test fun explicitContentFilter402TakesPrecedenceOverBilling() {
+        val error = RelayErrorClassifier.classifyHttpError(
+            402, """{"error":{"code":"content_filter","message":"Billing verification failed: insufficient_funds"}}"""
+        )
+        assertEquals(ProviderErrorCategory.CONTENT_FILTERED, error.category)
+        assertEquals("provider_policy", error.sourceLayer)
+    }
+
     @Test fun dailyRequestQuotaIsDistinguishedFromRateLimit() {
         val error = RelayErrorClassifier.classifyHttpError(
             429, """{"error":{"message":"Quota exceeded for metric generate_content_free_tier_requests, requests per day limit exceeded"}}"""

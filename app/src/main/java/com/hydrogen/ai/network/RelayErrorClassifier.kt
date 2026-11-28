@@ -48,6 +48,7 @@ object RelayErrorClassifier {
         ProviderErrorCategory.REQUEST_TOO_LARGE -> false
         ProviderErrorCategory.UNKNOWN_PROTOCOL -> false
         ProviderErrorCategory.OUT_OF_CREDITS -> false
+        ProviderErrorCategory.PAYMENT_REQUIRED_402 -> false
         ProviderErrorCategory.BILLING_NOT_VERIFIED -> false
         ProviderErrorCategory.REGION_UNAVAILABLE -> false
         else -> false
@@ -171,6 +172,15 @@ object RelayErrorClassifier {
                     "website, or pick another service. Orbit never pays for anything."
             }
             return error(ProviderErrorCategory.OUT_OF_CREDITS, message, LAYER_BILLING)
+        }
+
+        if (statusCode == 402) {
+            return error(
+                ProviderErrorCategory.PAYMENT_REQUIRED_402,
+                "${svc ?: "The service"} returned a payment-required response, but it didn't confirm that your credits " +
+                    "are exhausted. Check your plan, balance and payment status on its dashboard, or pick another model.",
+                LAYER_BILLING
+            )
         }
 
         // OpenRouter passes on a 429 from the provider behind a model ("google/gemma-4-31b-it:free is temporarily
@@ -436,11 +446,10 @@ object RelayErrorClassifier {
         (status == 402 || status == 403) && BILLING_CHECK_WORDS.any { body.contains(it) }
 
     private fun looksOutOfCredits(status: Int, body: String): Boolean {
-        if (status == 402) return true
         // A 5xx is the service or the provider behind it failing. Billing words quoted from that provider (Clean APIs
         // "provider_error", an OpenRouter upstream) describe someone else's account, not this key's allowance.
         if (status in 500..599 || body.contains("provider_error")) return false
-        if (body.contains("insufficient_quota") || body.contains("billing_error") ||
+        if (body.contains("insufficient_quota") ||
             body.contains("credit balance is too low") || body.contains("insufficient balance") ||
             body.contains("insufficient credits") || body.contains("insufficient_credits") ||
             body.contains("billing_hard_limit")

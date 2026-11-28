@@ -65,6 +65,14 @@ class ErrorExplainerConsistencyTest {
     }
 
     @Test
+    fun genericPaymentRequiredStepsDoNotClaimCreditsAreExhausted() {
+        val error = RelayErrorClassifier.classifyHttpError(402, "Payment required", serviceName = "Test service")
+        val steps = ErrorExplainer.steps(error, "Test service")
+        assertTrue(steps.any { it.contains("balance") && it.contains("billing") })
+        assertTrue(steps.none { it.contains("server address") || it.contains("out of credits") })
+    }
+
+    @Test
     fun everyCategoryStillHasSteps() {
         for (category in ProviderErrorCategory.entries) {
             assertTrue("$category has no steps", ErrorExplainer.steps(errorFor(category)).isNotEmpty())

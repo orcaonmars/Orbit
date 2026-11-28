@@ -94,6 +94,12 @@ object ErrorExplainer {
                 "Or pick a service with a free tier, or a model on your PC.",
                 "Orbit never pays for anything and never switches services by itself."
             )
+            ProviderErrorCategory.PAYMENT_REQUIRED_402 -> listOf(
+                "Check the plan, balance and billing status on $site.",
+                "If you have usable credits, check whether your selected model is included in the plan.",
+                "If the account looks fine there, contact $svc support with the error details.",
+                "Orbit never pays for anything or changes plans by itself."
+            )
             ProviderErrorCategory.BILLING_NOT_VERIFIED -> listOf(
                 "Open $site and check the payment method or account verification on its billing page.",
                 "A free allowance can't be used until that check passes, and Orbit can't fix it from this phone.",
