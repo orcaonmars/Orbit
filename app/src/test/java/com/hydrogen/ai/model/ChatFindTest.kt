@@ -26,4 +26,35 @@ class ChatFindTest {
         assertTrue(result.startsWith("..."))
         assertTrue(ChatFind.preview(message(MessageRole.USER, "abc"), "missing").isEmpty())
     }
+
+    @Test fun trimmedMaxLengthQueryMatchesAndPreviewsConsistently() {
+        val term = "a".repeat(ChatFind.MAX_QUERY_LENGTH)
+        val paddedQuery = "  $term  "
+        val msg = message(MessageRole.ASSISTANT, "prefix $term suffix")
+        assertEquals(listOf(0), ChatFind.matches(listOf(msg), paddedQuery))
+        assertTrue(ChatFind.preview(msg, paddedQuery).isNotEmpty())
+        val overLimit = "a".repeat(ChatFind.MAX_QUERY_LENGTH + 1)
+        assertTrue(ChatFind.matches(listOf(msg), overLimit).isEmpty())
+        assertTrue(ChatFind.preview(msg, overLimit).isEmpty())
+    }
+
+    @Test fun diacriticAndLigatureQueriesMatchAndPreview() {
+        val msg = message(MessageRole.ASSISTANT, "Updated Résumé for Friedrichstraße office")
+        assertEquals(listOf(0), ChatFind.matches(listOf(msg), "resume strasse"))
+        assertTrue(ChatFind.preview(msg, "resume").contains("Résumé"))
+        assertTrue(ChatFind.preview(msg, "strasse").contains("Friedrichstraße"))
+    }
+
+    @Test fun previewNeverSplitsSurrogatePairs() {
+        val content = "x" + "\uD83D\uDE00".repeat(30) + " target " + "\uD83D\uDE00".repeat(30)
+        val result = ChatFind.preview(message(MessageRole.ASSISTANT, content), "target", maxChars = 40)
+        assertTrue(result.contains("target"))
+        for (i in result.indices) {
+            if (Character.isHighSurrogate(result[i])) {
+                assertTrue(i + 1 < result.length && Character.isLowSurrogate(result[i + 1]))
+            } else if (Character.isLowSurrogate(result[i])) {
+                assertTrue(i > 0 && Character.isHighSurrogate(result[i - 1]))
+            }
+        }
+    }
 }

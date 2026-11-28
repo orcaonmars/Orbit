@@ -35,6 +35,10 @@ object ChatSearch {
         return matchRanges(text, needle, 1).isNotEmpty()
     }
 
+    internal fun firstMatchIndex(text: String, query: String): Int? =
+        matchRanges(text, query, 1).firstOrNull()?.first
+            ?: text.indexOf(query, ignoreCase = true).takeIf { it >= 0 && query.isNotBlank() }
+
     private fun matchRanges(text: String, query: String, limit: Int): List<IntRange> {
         val needle = query.trim()
         if (needle.isEmpty() || text.isEmpty()) return emptyList()
