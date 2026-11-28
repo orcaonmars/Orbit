@@ -127,6 +127,8 @@ object GroundingSources {
         val scheme = uri.scheme?.lowercase() ?: return null
         if (scheme != "http" && scheme != "https") return null
         if (uri.isOpaque) return null
+        if (uri.rawUserInfo != null) return null
+        if (uri.port != -1 && uri.port !in 1..65535) return null
 
         val host = uri.host?.trim()?.lowercase()?.takeIf { it.isNotEmpty() } ?: return null
         return host.removePrefix("www.").ifBlank { host }

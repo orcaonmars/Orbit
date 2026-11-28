@@ -89,6 +89,32 @@ class GroundingSourcesTest {
     }
 
     @Test
+    fun userInfoAndInvalidPortUrlsAreDropped() {
+        val candidate = obj(
+            """
+            {
+              "groundingMetadata": {
+                "groundingChunks": [
+                  {"web": {"uri": "https://user@example.com/path", "title": "User"}},
+                  {"web": {"uri": "https://user:pass@example.com/path", "title": "UserPass"}},
+                  {"web": {"uri": "https://example.com:0/zero", "title": "ZeroPort"}},
+                  {"web": {"uri": "https://example.com:99999/overflow", "title": "HighPort"}},
+                  {"web": {"uri": "https://example.com:443/ok", "title": "ValidHttpsPort"}},
+                  {"web": {"uri": "http://example.org:8080/ok", "title": "ValidHttpPort"}}
+                ]
+              }
+            }
+            """.trimIndent()
+        )
+
+        val sources = GroundingSources.parse(candidate)
+        assertEquals(
+            listOf("https://example.com:443/ok", "http://example.org:8080/ok"),
+            sources.map { it.url }
+        )
+    }
+
+    @Test
     fun duplicateUrlsAreDedupedKeepingFirst() {
         val candidate = obj(
             """
