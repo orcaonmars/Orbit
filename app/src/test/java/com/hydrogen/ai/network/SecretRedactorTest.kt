@@ -62,4 +62,17 @@ class SecretRedactorTest {
         val safeText = "HTTP 401 Unauthorized: invalid authentication credentials provided"
         assertEquals(safeText, SecretRedactor.redact(safeText))
     }
+
+    @Test
+    fun redactHidesNonBearerAuthorizationSchemesWithoutAffectingNormalText() {
+        val cases = listOf(
+            "Authorization: Basic dXNlcjpzZWNyZXQ=" to "Authorization: Basic [hidden]",
+            "Authorization: Token synth-token-9876" to "Authorization: Token [hidden]",
+            "Authorization: ApiKey synth-key-5432" to "Authorization: ApiKey [hidden]",
+            """{"authorization": "Basic dXNlcjpzZWNyZXQ="}""" to """{"authorization": "Basic [hidden]"}"""
+        )
+        for ((input, expected) in cases) assertEquals(expected, SecretRedactor.redact(input))
+        val normal = "Basic authentication failed for token endpoint"
+        assertEquals(normal, SecretRedactor.redact(normal))
+    }
 }
