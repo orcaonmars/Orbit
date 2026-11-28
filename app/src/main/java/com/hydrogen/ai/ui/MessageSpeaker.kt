@@ -134,8 +134,10 @@ class MessageSpeaker(context: Context) {
 
     private fun ensureEngine() {
         if (tts != null) return
-        tts = TextToSpeech(appContext) { status ->
+        var created: TextToSpeech? = null
+        created = TextToSpeech(appContext) { status ->
             main.post {
+                if (!isCurrentEngine(tts, created)) return@post
                 if (status == TextToSpeech.SUCCESS) {
                     ready = true
                     tts?.setOnUtteranceProgressListener(listener)
@@ -153,6 +155,7 @@ class MessageSpeaker(context: Context) {
                 pending = null
             }
         }
+        tts = created
     }
 
     /** Swaps the engine's default voice for its best installed on-device voice in the phone's language, if any. */
@@ -243,6 +246,10 @@ class MessageSpeaker(context: Context) {
         override fun onError(utteranceId: String?, errorCode: Int) = fail(utteranceId)
     }
 
+    internal companion object {
+        fun isCurrentEngine(active: Any?, callbackEngine: Any?): Boolean =
+            active != null && active === callbackEngine
+    }
 }
 
 @Composable
