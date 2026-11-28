@@ -1,5 +1,6 @@
 package com.hydrogen.ai.ui
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -45,6 +46,7 @@ import androidx.compose.ui.unit.dp
 import com.hydrogen.ai.R
 import androidx.compose.ui.res.stringResource
 import com.hydrogen.ai.ui.components.OrbitSearchField
+import com.hydrogen.ai.ui.components.OrbitSectionHeader
 import com.hydrogen.ai.ui.theme.OrbitTheme
 import com.hydrogen.ai.model.MemoryItem
 import com.hydrogen.ai.model.UserMemory
@@ -75,6 +77,7 @@ fun MemorySheet(
     var confirmClear by remember { mutableStateOf(false) }
     val visible = remember(items, query, editingId) { UserMemory.search(items, query).let { matches -> items.filter { it in matches || it.id == editingId } } }
     val space = OrbitTheme.space
+    val orbit = OrbitTheme.colors
 
     ModalBottomSheet(
         onDismissRequest = onDismiss,
@@ -98,23 +101,31 @@ fun MemorySheet(
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
 
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .heightIn(min = 56.dp)
-                    .toggleable(value = enabled, role = Role.Switch, onValueChange = onSetEnabled),
-                verticalAlignment = Alignment.CenterVertically
+            Surface(
+                shape = RoundedCornerShape(12.dp),
+                color = MaterialTheme.colorScheme.surface,
+                border = BorderStroke(1.dp, orbit.line),
+                modifier = Modifier.fillMaxWidth()
             ) {
-                Column(modifier = Modifier.weight(1f)) {
-                    Text("Use memory in chats", style = MaterialTheme.typography.bodyLarge)
-                    Text(
-                        if (enabled) "On: notes are added to every chat." else "Off: notes are kept but not sent.",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(min = 56.dp)
+                        .toggleable(value = enabled, role = Role.Switch, onValueChange = onSetEnabled)
+                        .padding(horizontal = 14.dp, vertical = 8.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text("Use memory in chats", style = MaterialTheme.typography.bodyLarge)
+                        Text(
+                            if (enabled) "On: notes are added to every chat." else "Off: notes are kept but not sent.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                    // The whole row toggles; the switch itself is decorative for accessibility.
+                    Switch(checked = enabled, onCheckedChange = null)
                 }
-                // The whole row toggles; the switch itself is decorative for accessibility.
-                Switch(checked = enabled, onCheckedChange = null)
             }
 
             val submitNew: () -> Unit = {
@@ -122,7 +133,7 @@ fun MemorySheet(
                     if (onAdd(newText)) {
                         newText = ""
                     } else {
-                        addError = "That note is already saved."
+                        addError = "That note could not be added. Check for duplicates."
                     }
                 }
             }
@@ -155,17 +166,31 @@ fun MemorySheet(
                 modifier = Modifier.fillMaxWidth()
             )
 
-            Text(
-                "Saved notes (${items.size} of ${UserMemory.MAX_ITEMS})",
-                style = MaterialTheme.typography.titleSmall,
-                modifier = Modifier.semantics { heading() }
+            OrbitSectionHeader(
+                label = "Saved notes (${items.size} of ${UserMemory.MAX_ITEMS})"
             )
             if (items.isEmpty()) {
-                Text(
-                    "Nothing saved yet.",
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
+                Surface(
+                    shape = RoundedCornerShape(12.dp),
+                    color = MaterialTheme.colorScheme.surface,
+                    border = BorderStroke(1.dp, orbit.line),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Column(
+                        modifier = Modifier.padding(16.dp),
+                        verticalArrangement = Arrangement.spacedBy(4.dp)
+                    ) {
+                        Text(
+                            "Nothing saved yet.",
+                            style = MaterialTheme.typography.bodyMedium
+                        )
+                        Text(
+                            "Add a note above to keep it on this phone.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                }
             }
             if (items.size >= 4 || query.isNotEmpty()) {
                 OrbitSearchField(
@@ -176,7 +201,19 @@ fun MemorySheet(
                 )
             }
             if (items.isNotEmpty() && visible.isEmpty()) {
-                Text(stringResource(R.string.memory_no_matches), color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Surface(
+                    shape = RoundedCornerShape(12.dp),
+                    color = MaterialTheme.colorScheme.surface,
+                    border = BorderStroke(1.dp, orbit.line),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Text(
+                        stringResource(R.string.memory_no_matches),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(16.dp)
+                    )
+                }
             }
             visible.sortedByDescending { it.pinned }.forEach { item ->
                 Surface(
@@ -241,7 +278,10 @@ fun MemorySheet(
                                 Icon(OrbitIcons.Delete, contentDescription = "Delete note: ${item.text.take(40)}")
                             }
                         }
-                        TextButton(onClick = { onSetPinned(item.id, !item.pinned) }, modifier = Modifier.padding(horizontal = space.s)) {
+                        TextButton(
+                            onClick = { onSetPinned(item.id, !item.pinned) },
+                            modifier = Modifier.padding(horizontal = space.s).heightIn(min = 48.dp)
+                        ) {
                             Text(stringResource(if (item.pinned) R.string.memory_unpin else R.string.memory_pin))
                         }
                         }

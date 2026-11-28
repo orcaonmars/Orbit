@@ -83,6 +83,9 @@ import com.hydrogen.ai.model.StartGreeting
 import com.hydrogen.ai.model.StartIdea
 import com.hydrogen.ai.model.StartIdeas
 import com.hydrogen.ai.model.Personal
+import com.hydrogen.ai.ui.theme.LocalOrbitMotionTokens
+import com.hydrogen.ai.ui.theme.LocalOrbitShapeTokens
+import com.hydrogen.ai.ui.theme.LocalOrbitSpacing
 import com.hydrogen.ai.ui.theme.OrbitTheme
 import com.hydrogen.ai.ui.voice.DictationToolbar
 import com.hydrogen.ai.ui.voice.InAppSpeech
@@ -2895,6 +2898,53 @@ private val ONBOARDING_CHOICES = listOf(
     OnboardingChoice(ProviderPreset.CUSTOM, "Another service", "Any OpenAI-compatible URL and key.", OrbitIcons.Cloud)
 )
 
+internal data class EmptyChatLayoutSpec(
+    val heroSizeDp: Int,
+    val topSpacerDp: Int,
+    val verticalPaddingDp: Int,
+    val showHero: Boolean,
+    val showPromptCards: Boolean
+)
+
+internal object EmptyChatLayoutPolicy {
+    fun resolve(
+        maxHeightDp: Float,
+        fontScale: Float,
+        configured: Boolean,
+        temporary: Boolean,
+        hasProject: Boolean,
+        showAssistants: Boolean
+    ): EmptyChatLayoutSpec {
+        val compactHeight = maxHeightDp < 520f
+        val largeFont = fontScale >= 1.5f
+        val heroSizeDp = when {
+            compactHeight && largeFont -> 120
+            compactHeight -> 144
+            largeFont -> 160
+            else -> 196
+        }
+        val topSpacerDp = when {
+            compactHeight || largeFont -> 4
+            maxHeightDp >= 720f -> 36
+            else -> 16
+        }
+        val verticalPaddingDp = if (compactHeight || largeFont) 12 else 24
+        return EmptyChatLayoutSpec(
+            heroSizeDp = heroSizeDp,
+            topSpacerDp = topSpacerDp,
+            verticalPaddingDp = verticalPaddingDp,
+            showHero = configured,
+            showPromptCards = configured && !temporary && !hasProject && !showAssistants
+        )
+    }
+
+    fun cardEntranceDelayMs(index: Int, reducedMotion: Boolean): Long =
+        if (reducedMotion) 0L else 100L + 60L * index.coerceAtLeast(0)
+
+    fun cardEntranceDurationMs(reducedMotion: Boolean, standardLongMs: Int): Int =
+        if (reducedMotion) 0 else standardLongMs
+}
+
 /**
  * The tappable cards on the start screen (docs/ORBIT_DESIGN.md, "Empty state"): `surface` with a hairline,
  * radius 14, a small accent icon, a title and a quiet hint. [stacked] puts the icon above the text for the
@@ -2910,22 +2960,35 @@ private fun StartCard(
     stacked: Boolean = false
 ) {
     val orbit = OrbitTheme.colors
+    val spacing = LocalOrbitSpacing.current
+    val shapes = LocalOrbitShapeTokens.current
     Surface(
         onClick = onClick,
-        shape = RoundedCornerShape(14.dp),
+        shape = shapes.l,
         color = orbit.surface,
         contentColor = orbit.text,
         border = BorderStroke(1.dp, orbit.line),
-        modifier = modifier.heightIn(min = 48.dp)
+        modifier = modifier.heightIn(min = spacing.huge)
     ) {
+        val iconBadge: @Composable () -> Unit = {
+            Box(
+                modifier = Modifier
+                    .size(34.dp)
+                    .clip(shapes.m)
+                    .background(orbit.accent.copy(alpha = if (orbit.dark) 0.16f else 0.10f)),
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(icon, contentDescription = null, tint = orbit.accent, modifier = Modifier.size(18.dp))
+            }
+        }
         val text: @Composable () -> Unit = {
             Column {
                 Text(
                     text = title,
-                    style = MaterialTheme.typography.labelLarge,
+                    style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Medium),
                     color = orbit.text
                 )
-                Spacer(Modifier.height(2.dp))
+                Spacer(Modifier.height(spacing.xxs))
                 Text(
                     text = detail,
                     style = MaterialTheme.typography.bodySmall,
@@ -2934,18 +2997,18 @@ private fun StartCard(
             }
         }
         if (stacked) {
-            Column(modifier = Modifier.padding(start = 14.dp, end = 14.dp, top = 14.dp, bottom = 14.dp)) {
-                Icon(icon, contentDescription = null, tint = orbit.accent, modifier = Modifier.size(16.dp))
-                Spacer(Modifier.height(10.dp))
+            Column(modifier = Modifier.padding(spacing.l)) {
+                iconBadge()
+                Spacer(Modifier.height(spacing.m))
                 text()
             }
         } else {
             Row(
-                modifier = Modifier.padding(horizontal = 16.dp, vertical = 14.dp),
+                modifier = Modifier.padding(horizontal = spacing.l, vertical = spacing.m),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Icon(icon, contentDescription = null, tint = orbit.accent, modifier = Modifier.size(18.dp))
-                Spacer(Modifier.width(14.dp))
+                iconBadge()
+                Spacer(Modifier.width(spacing.m))
                 text()
             }
         }
@@ -3036,38 +3099,58 @@ private fun EmptyChatPlaceholder(
         )
     }
     val orbit = OrbitTheme.colors
+    val spacing = LocalOrbitSpacing.current
+    val motion = LocalOrbitMotionTokens.current
+    val reducedMotion = rememberReducedMotion()
     val now = rememberLocalMinute()
-    Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .verticalScroll(rememberScrollState())
-            .padding(horizontal = 20.dp, vertical = 24.dp),
-        horizontalAlignment = Alignment.CenterHorizontally
-    ) {
-        // Spare height splits 2:3 above and below, so the greeting sits about 40% down rather than dead centre.
-        // When the content is taller than the screen both spacers shrink to nothing and the page scrolls.
-        Spacer(Modifier.weight(2f))
-        if (!configured) { HorizonArc(time = now); Spacer(Modifier.height(18.dp)) }
-        else { OrbitHero(); Spacer(Modifier.height(18.dp)) }
-        // One of the short questions under the greeting, picked once per new chat.
-        val startLine = rememberSaveable { StartGreeting.SUBLINES.random() }
-        Text(
-            text = when {
-                !configured -> "Welcome to Orbit"
-                temporary -> TemporaryChatCopy.TITLE
-                project != null -> project.name
-                else -> StartGreeting.greeting(now.hour, firstName)
-            },
-            style = MaterialTheme.typography.headlineMedium.copy(
-                fontSize = 34.sp, lineHeight = 40.sp, fontWeight = FontWeight.Medium, letterSpacing = (-0.9).sp
-            ),
-            color = orbit.text,
-            textAlign = TextAlign.Center,
-            modifier = Modifier.semantics { heading() }
+    BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
+        val layout = EmptyChatLayoutPolicy.resolve(
+            maxHeightDp = maxHeight.value,
+            fontScale = LocalDensity.current.fontScale,
+            configured = configured,
+            temporary = temporary,
+            hasProject = project != null,
+            showAssistants = showAssistants
         )
-        Spacer(Modifier.height(8.dp))
-        Crossfade(targetState = if (configured) persona else null, label = "start-subline") { shown ->
-            val subline = when {
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .verticalScroll(rememberScrollState())
+                .padding(horizontal = spacing.xl, vertical = layout.verticalPaddingDp.dp),
+            horizontalAlignment = Alignment.CenterHorizontally
+        ) {
+            if (layout.topSpacerDp > 0) Spacer(Modifier.height(layout.topSpacerDp.dp))
+            if (!layout.showHero) {
+                HorizonArc(time = now)
+                Spacer(Modifier.height(spacing.l))
+            } else {
+                OrbitHero(size = layout.heroSizeDp.dp)
+                Spacer(Modifier.height(spacing.m))
+                Spacer(Modifier.height(spacing.l))
+            }
+            // One of the short questions under the greeting, picked once per new chat.
+            val startLine = rememberSaveable { StartGreeting.SUBLINES.random() }
+            Text(
+                text = when {
+                    !configured -> "Welcome to Orbit"
+                    temporary -> TemporaryChatCopy.TITLE
+                    project != null -> project.name
+                    else -> StartGreeting.greeting(now.hour, firstName)
+                },
+                style = MaterialTheme.typography.headlineMedium.copy(
+                    fontSize = 32.sp, lineHeight = 38.sp, fontWeight = FontWeight.Medium, letterSpacing = (-0.8).sp
+                ),
+                color = orbit.text,
+                textAlign = TextAlign.Center,
+                modifier = Modifier.semantics { heading() }
+            )
+            Spacer(Modifier.height(spacing.s))
+            Crossfade(
+                targetState = if (configured) persona else null,
+                animationSpec = tween(if (reducedMotion) 0 else motion.standardMs),
+                label = "start-subline"
+            ) { shown ->
+                val subline = when {
                     !configured -> "Where should your AI run? Pick one to get started."
                     temporary -> TemporaryChatCopy.START_LINE
                     shown != null -> shown.greeting
@@ -3075,132 +3158,147 @@ private fun EmptyChatPlaceholder(
                     project != null -> ProjectCopy.startLine(project)
                     else -> startLine
                 }
-            if (subline.isNotEmpty()) Text(
-                text = subline,
-                style = MaterialTheme.typography.bodyLarge.copy(fontSize = 17.sp),
-                color = orbit.muted,
-                textAlign = TextAlign.Center,
-                modifier = Modifier.fillMaxWidth()
-            )
-        }
-        if (configured) {
-            // A persona never overwrites instructions the user wrote; those are edited in Chat instructions.
-            if (onPickPersona != null && !customInstructions) {
-                Spacer(Modifier.height(20.dp))
-                TextButton(
-                    onClick = { showAssistants = !showAssistants },
-                    colors = androidx.compose.material3.ButtonDefaults.textButtonColors(contentColor = orbit.faint)
+                if (subline.isNotEmpty()) Text(
+                    text = subline,
+                    style = MaterialTheme.typography.bodyLarge,
+                    color = orbit.muted,
+                    textAlign = TextAlign.Center,
+                    modifier = Modifier.widthIn(max = 380.dp).fillMaxWidth()
+                )
+            }
+            Spacer(Modifier.height(spacing.xxl))
+            if (layout.showPromptCards) {
+                // Three quiet starting points, a fresh set for each new chat. A tap fills the composer; nothing is sent.
+                val ideaSeed = rememberSaveable { kotlin.random.Random.nextLong() }
+                val ideas = remember(ideaSeed) { StartIdeas.pick(ideaSeed) }
+                Column(
+                    verticalArrangement = Arrangement.spacedBy(spacing.m),
+                    modifier = Modifier
+                        .widthIn(max = 420.dp)
+                        .fillMaxWidth()
                 ) {
                     Text(
-                        persona?.let { "Assistant: "+it.name } ?: "Choose an assistant",
-                        style = MaterialTheme.typography.labelLarge
+                        text = "Start with a prompt",
+                        style = MaterialTheme.typography.labelMedium,
+                        color = orbit.faint,
+                        modifier = Modifier.padding(start = spacing.xs)
                     )
-                    Icon(if (showAssistants) OrbitIcons.ChevronUp else OrbitIcons.ChevronDown,
-                        contentDescription = null, modifier = Modifier.size(16.dp))
-                }
-                if (showAssistants) PersonaPicker(
-                    active = persona,
-                    onPick = onPickPersona,
-                    modifier = Modifier.bleedHorizontally(20.dp),
-                    contentPadding = PaddingValues(horizontal = 20.dp),
-                    custom = customPersonas,
-                    onCreate = { editingPersona = null; showEditor = true }
-                )
-                if (showAssistants && persona != null) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        TextButton(onClick = { sharePersona(context, persona) }) {
-                            Icon(OrbitIcons.Share, contentDescription = null, modifier = Modifier.size(16.dp))
-                            Spacer(Modifier.width(6.dp))
-                            Text("Share ${persona.name}", style = MaterialTheme.typography.labelMedium)
-                        }
-                        if (CustomPersonaLibrary.isCustom(persona.id)) {
-                            TextButton(onClick = { editingPersona = persona; showEditor = true }) {
-                                Text("Edit", style = MaterialTheme.typography.labelMedium)
+                    ideas.forEachIndexed { i, idea ->
+                        val shown = remember(idea.id) { Animatable(if (reducedMotion) 1f else 0f) }
+                        LaunchedEffect(idea.id, reducedMotion) {
+                            if (reducedMotion) {
+                                shown.snapTo(1f)
+                            } else {
+                                kotlinx.coroutines.delay(EmptyChatLayoutPolicy.cardEntranceDelayMs(i, reducedMotion = false))
+                                shown.animateTo(
+                                    1f,
+                                    tween(
+                                        durationMillis = EmptyChatLayoutPolicy.cardEntranceDurationMs(false, motion.longMs),
+                                        easing = motion.standardEasing
+                                    )
+                                )
                             }
-                            TextButton(onClick = {
-                                updateCustomPersonas(CustomPersonaLibrary.remove(customPersonas, persona.id))
-                                onPickPersona(null)
-                            }) {
-                                Text("Remove", style = MaterialTheme.typography.labelMedium)
+                        }
+                        StartCard(
+                            icon = startIdeaIcon(idea.kind),
+                            title = idea.title,
+                            detail = idea.detail,
+                            onClick = { onUsePrompt(idea.draft) },
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .graphicsLayer {
+                                    alpha = shown.value
+                                    translationY = (1f - shown.value) * 12.dp.toPx()
+                                }
+                        )
+                    }
+                }
+            }
+            if (configured) {
+                // A persona never overwrites instructions the user wrote; those are edited in Chat instructions.
+                if (onPickPersona != null && !customInstructions) {
+                    Spacer(Modifier.height(spacing.l))
+                    TextButton(
+                        onClick = { showAssistants = !showAssistants },
+                        colors = androidx.compose.material3.ButtonDefaults.textButtonColors(contentColor = orbit.muted)
+                    ) {
+                        Text(
+                            persona?.let { "Assistant: " + it.name } ?: "Choose an assistant",
+                            style = MaterialTheme.typography.labelLarge
+                        )
+                        Icon(
+                            if (showAssistants) OrbitIcons.ChevronUp else OrbitIcons.ChevronDown,
+                            contentDescription = null,
+                            modifier = Modifier.size(16.dp)
+                        )
+                    }
+                    if (showAssistants) PersonaPicker(
+                        active = persona,
+                        onPick = onPickPersona,
+                        modifier = Modifier.bleedHorizontally(spacing.xl),
+                        contentPadding = PaddingValues(horizontal = spacing.xl),
+                        custom = customPersonas,
+                        onCreate = { editingPersona = null; showEditor = true }
+                    )
+                    if (showAssistants && persona != null) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            TextButton(onClick = { sharePersona(context, persona) }) {
+                                Icon(OrbitIcons.Share, contentDescription = null, modifier = Modifier.size(16.dp))
+                                Spacer(Modifier.width(6.dp))
+                                Text("Share ${persona.name}", style = MaterialTheme.typography.labelMedium)
+                            }
+                            if (CustomPersonaLibrary.isCustom(persona.id)) {
+                                TextButton(onClick = { editingPersona = persona; showEditor = true }) {
+                                    Text("Edit", style = MaterialTheme.typography.labelMedium)
+                                }
+                                TextButton(onClick = {
+                                    updateCustomPersonas(CustomPersonaLibrary.remove(customPersonas, persona.id))
+                                    onPickPersona(null)
+                                }) {
+                                    Text("Remove", style = MaterialTheme.typography.labelMedium)
+                                }
                             }
                         }
                     }
                 }
             }
-        }
-        Spacer(Modifier.height(24.dp))
-        if (configured && !temporary && project == null && !showAssistants) {
-            // Three quiet starting points, a fresh set for each new chat. A tap fills the composer; nothing is sent.
-            val ideaSeed = rememberSaveable { kotlin.random.Random.nextLong() }
-            val ideas = remember(ideaSeed) { StartIdeas.pick(ideaSeed) }
-            val still = rememberReducedMotion()
-            Column(
-                verticalArrangement = Arrangement.spacedBy(10.dp),
-                modifier = Modifier
-                    .widthIn(max = 420.dp)
-                    .fillMaxWidth()
-            ) {
-                ideas.forEachIndexed { i, idea ->
-                    val shown = remember(idea.id) { Animatable(if (still) 1f else 0f) }
-                    LaunchedEffect(idea.id) {
-                        if (!still) {
-                            kotlinx.coroutines.delay(140L + 70L * i)
-                            shown.animateTo(1f, tween(520, easing = androidx.compose.animation.core.CubicBezierEasing(0.2f, 0f, 0f, 1f)))
-                        }
+            if (!configured) {
+                Column(
+                    verticalArrangement = Arrangement.spacedBy(spacing.m),
+                    modifier = Modifier
+                        .widthIn(max = 420.dp)
+                        .fillMaxWidth()
+                ) {
+                    ONBOARDING_CHOICES.forEach { choice ->
+                        StartCard(
+                            icon = choice.icon,
+                            title = choice.title,
+                            detail = choice.detail,
+                            onClick = { onSetupProvider(choice.preset) },
+                            modifier = Modifier.fillMaxWidth()
+                        )
                     }
-                    StartCard(
-                        icon = startIdeaIcon(idea.kind),
-                        title = idea.title,
-                        detail = idea.detail,
-                        onClick = { onUsePrompt(idea.draft) },
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .graphicsLayer {
-                                alpha = shown.value
-                                translationY = (1f - shown.value) * 14.dp.toPx()
-                            }
-                    )
                 }
-            }
-        }
-        if (!configured) {
-            Column(
-                verticalArrangement = Arrangement.spacedBy(10.dp),
-                modifier = Modifier
-                    .widthIn(max = 420.dp)
-                    .fillMaxWidth()
-            ) {
-                ONBOARDING_CHOICES.forEach { choice ->
-                    StartCard(
-                        icon = choice.icon,
-                        title = choice.title,
-                        detail = choice.detail,
-                        onClick = { onSetupProvider(choice.preset) },
-                        modifier = Modifier.fillMaxWidth()
-                    )
-                }
-            }
-            Spacer(Modifier.height(12.dp))
-            Text(
-                text = "Then load the models, pick one and say hi. No account needed, and keys stay on this phone.",
-                style = MaterialTheme.typography.bodySmall,
-                color = orbit.muted,
-                textAlign = TextAlign.Center
-            )
-            TextButton(onClick = onOpenSettings) { Text("All providers and settings") }
-        }
-        Spacer(Modifier.weight(3f))
-        // The model already shows in the header, so the foot of the page only offers pairing until a PC is paired.
-        if (!companion.isPaired && !temporary) {
-            Spacer(Modifier.height(20.dp))
-            TextButton(onClick = onOpenCompanion) {
-                Icon(OrbitIcons.Computer, contentDescription = null, tint = orbit.muted, modifier = Modifier.size(16.dp))
-                Spacer(Modifier.width(6.dp))
+                Spacer(Modifier.height(spacing.m))
                 Text(
-                    text = "Pair your Windows PC",
-                    style = MaterialTheme.typography.labelMedium,
-                    color = orbit.muted
+                    text = "Choose a provider, enter its key if required, and select a model. Orbit does not require its own account.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = orbit.muted,
+                    textAlign = TextAlign.Center
                 )
+                TextButton(onClick = onOpenSettings) { Text("All providers and settings") }
+            }
+            if (!companion.isPaired && !temporary) {
+                Spacer(Modifier.height(spacing.m))
+                TextButton(onClick = onOpenCompanion) {
+                    Icon(OrbitIcons.Computer, contentDescription = null, tint = orbit.muted, modifier = Modifier.size(16.dp))
+                    Spacer(Modifier.width(6.dp))
+                    Text(
+                        text = "Pair your Windows PC",
+                        style = MaterialTheme.typography.labelMedium,
+                        color = orbit.muted
+                    )
+                }
             }
         }
     }

@@ -67,6 +67,7 @@ import com.hydrogen.ai.data.TextReadResult
 import com.hydrogen.ai.model.Project
 import com.hydrogen.ai.model.ProjectImportBudget
 import com.hydrogen.ai.model.Projects
+import com.hydrogen.ai.ui.components.OrbitSectionHeader
 import com.hydrogen.ai.ui.theme.OrbitTheme
 import java.text.NumberFormat
 import kotlinx.coroutines.launch
@@ -315,6 +316,11 @@ fun ProjectSheet(
                 label = { Text(ProjectCopy.NAME) },
                 singleLine = true,
                 isError = name.isNotEmpty() && !nameOk,
+                supportingText = if (name.isNotEmpty() && !nameOk) {
+                    { Text("Enter a project name.") }
+                } else {
+                    null
+                },
                 keyboardOptions = KeyboardOptions(
                     capitalization = KeyboardCapitalization.Sentences,
                     imeAction = ImeAction.Next
@@ -378,18 +384,26 @@ private fun ProjectFilesSection(
     onRemove: (String) -> Unit
 ) {
     val numbers = remember { NumberFormat.getIntegerInstance() }
-    Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 4.dp)) {
-        Text(
-            ProjectCopy.FILES,
-            style = MaterialTheme.typography.titleSmall,
-            modifier = Modifier
-                .weight(1f)
-                .semantics { heading() }
+    val orbit = OrbitTheme.colors
+    Row(
+        verticalAlignment = Alignment.Bottom,
+        modifier = Modifier.fillMaxWidth()
+    ) {
+        OrbitSectionHeader(
+            label = "${ProjectCopy.FILES} (${project.files.size} / ${Projects.MAX_FILES})",
+            modifier = Modifier.weight(1f)
         )
         if (reading) {
-            CircularProgressIndicator(strokeWidth = 2.dp, modifier = Modifier.size(20.dp))
+            CircularProgressIndicator(
+                strokeWidth = 2.dp,
+                modifier = Modifier.padding(bottom = 8.dp).size(20.dp)
+            )
         } else {
-            TextButton(onClick = onAdd, enabled = project.files.size < Projects.MAX_FILES) {
+            TextButton(
+                onClick = onAdd,
+                enabled = project.files.size < Projects.MAX_FILES,
+                modifier = Modifier.heightIn(min = 48.dp)
+            ) {
                 Icon(OrbitIcons.Add, contentDescription = null, modifier = Modifier.size(18.dp))
                 Spacer(Modifier.size(6.dp))
                 Text(ProjectCopy.ADD_FILES)
@@ -397,11 +411,19 @@ private fun ProjectFilesSection(
         }
     }
     if (project.files.isEmpty()) {
-        Text(
-            ProjectCopy.FILES_EMPTY,
-            style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant
-        )
+        Surface(
+            shape = RoundedCornerShape(12.dp),
+            color = MaterialTheme.colorScheme.surface,
+            border = BorderStroke(1.dp, orbit.line),
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Text(
+                ProjectCopy.FILES_EMPTY,
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(16.dp)
+            )
+        }
         return
     }
     val entries = remember(project.files) { Projects.fileContext(project) }
@@ -463,11 +485,14 @@ private fun ProjectFilesSection(
         Surface(
             shape = RoundedCornerShape(12.dp),
             color = MaterialTheme.colorScheme.surface,
+            border = BorderStroke(1.dp, orbit.line),
             modifier = Modifier.fillMaxWidth()
         ) {
             Row(
                 verticalAlignment = Alignment.CenterVertically,
-                modifier = Modifier.padding(start = 14.dp, top = 6.dp, bottom = 6.dp, end = 4.dp)
+                modifier = Modifier
+                    .heightIn(min = 56.dp)
+                    .padding(start = 14.dp, top = 6.dp, bottom = 6.dp, end = 4.dp)
             ) {
                 Icon(
                     com.hydrogen.ai.ui.OrbitIcons.File,
@@ -478,8 +503,10 @@ private fun ProjectFilesSection(
                 Column(
                     modifier = Modifier
                         .weight(1f)
+                        .heightIn(min = 48.dp)
                         .clickable(role = Role.Button, onClickLabel = stringResource(R.string.project_open_file)) { previewId = file.id }
-                        .padding(horizontal = 12.dp, vertical = 6.dp)
+                        .padding(horizontal = 12.dp, vertical = 6.dp),
+                    verticalArrangement = Arrangement.Center
                 ) {
                     Text(
                         file.name,
