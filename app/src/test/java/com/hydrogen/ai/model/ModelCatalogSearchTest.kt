@@ -17,4 +17,57 @@ class ModelCatalogSearchTest {
         assertEquals(ids, ModelCatalogSearch.filter(ids, " "))
         assertEquals(emptyList<String>(), ModelCatalogSearch.filter(ids, "missing"))
     }
+
+    @Test fun searchNormalizesSeparatorsAndCompactForms() {
+        val ids = listOf(
+            "anthropic/claude-sonnet-4-5",
+            "openai/gpt-4o",
+            "meta-llama/llama-3.1-8b-instruct",
+        )
+        assertEquals(listOf("anthropic/claude-sonnet-4-5"), ModelCatalogSearch.filter(ids, "claude sonnet 4.5"))
+        assertEquals(listOf("openai/gpt-4o"), ModelCatalogSearch.filter(ids, "gpt4o"))
+        assertEquals(listOf("meta-llama/llama-3.1-8b-instruct"), ModelCatalogSearch.filter(ids, "llama3"))
+    }
+
+    @Test fun separatorOnlyQueryReturnsCatalogUnchanged() {
+        val ids = listOf("openai/gpt-4o", "anthropic/claude-sonnet-4-5", "openai/gpt-4o")
+        assertEquals(ids, ModelCatalogSearch.filter(ids, " -_./: \t\n "))
+    }
+
+    @Test fun exactMatchRanksAheadOfLongerVariants() {
+        val ids = listOf(
+            "openai/gpt-4o-mini-search-preview",
+            "openai/gpt-4o-2024-11-20",
+            "openai/gpt-4o",
+            "custom/my-gpt-4o-wrapper",
+            "custom/x-mygpt-4o",
+        )
+        assertEquals(
+            listOf(
+                "openai/gpt-4o",
+                "openai/gpt-4o-mini-search-preview",
+                "openai/gpt-4o-2024-11-20",
+                "custom/my-gpt-4o-wrapper",
+                "custom/x-mygpt-4o",
+            ),
+            ModelCatalogSearch.filter(ids, "gpt-4o"),
+        )
+    }
+
+    @Test fun multiTermQueriesAndTiesPreserveCatalogOrderAndDuplicates() {
+        val ids = listOf(
+            "meta-llama/llama-3.3-70b-instruct",
+            "meta-llama/llama-3.1-8b-instruct",
+            "meta-llama/llama-3.1-8b-instruct",
+            "meta-llama/llama-3.1-70b-instruct",
+        )
+        assertEquals(
+            listOf(
+                "meta-llama/llama-3.1-8b-instruct",
+                "meta-llama/llama-3.1-8b-instruct",
+                "meta-llama/llama-3.1-70b-instruct",
+            ),
+            ModelCatalogSearch.filter(ids, "llama 3.1 instruct"),
+        )
+    }
 }

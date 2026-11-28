@@ -37,7 +37,7 @@ internal fun orbitColorScheme(p: OrbitPalette): ColorScheme {
         onPrimary = p.bg,
         primaryContainer = accentContainer,
         onPrimaryContainer = p.text,
-        inversePrimary = p.accent,
+        inversePrimary = p.bg,
         secondary = p.muted,
         onSecondary = p.bg,
         secondaryContainer = p.surface2,

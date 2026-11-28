@@ -129,4 +129,68 @@ class DictationTest {
         assertEquals(Dictation.NO_SPEECH_MESSAGE, Dictation.errorMessage(Dictation.Error.NO_MATCH))
         assertEquals(Dictation.MIC_PERMISSION_MESSAGE, Dictation.errorMessage(Dictation.Error.INSUFFICIENT_PERMISSIONS))
     }
+
+    @Test
+    fun autoStopHandlesClockRegressionClampingBoundariesAndExtremeLongs() {
+        assertTrue(Dictation.shouldAutoStop(nowMs = 999, startedMs = 1_000, lastSpeechMs = null))
+        assertTrue(Dictation.shouldAutoStop(nowMs = 999, startedMs = 1_000, lastSpeechMs = 999))
+
+        assertFalse(Dictation.shouldAutoStop(nowMs = 1_000, startedMs = 1_000, lastSpeechMs = null))
+        assertFalse(Dictation.shouldAutoStop(nowMs = 1_000, startedMs = 1_000, lastSpeechMs = 1_000))
+
+        assertFalse(Dictation.shouldAutoStop(nowMs = 4_000, startedMs = 1_000, lastSpeechMs = 9_000))
+        assertTrue(Dictation.shouldAutoStop(nowMs = 4_000, startedMs = 1_000, lastSpeechMs = 0))
+        assertFalse(Dictation.shouldAutoStop(nowMs = 3_999, startedMs = 1_000, lastSpeechMs = 0))
+
+        assertFalse(Dictation.shouldAutoStop(nowMs = Dictation.FIRST_WORD_WAIT_MS - 1, startedMs = 0, lastSpeechMs = null))
+        assertTrue(Dictation.shouldAutoStop(nowMs = Dictation.FIRST_WORD_WAIT_MS, startedMs = 0, lastSpeechMs = null))
+        assertFalse(Dictation.shouldAutoStop(nowMs = Dictation.SILENCE_STOP_MS - 1, startedMs = 0, lastSpeechMs = 0))
+        assertTrue(Dictation.shouldAutoStop(nowMs = Dictation.SILENCE_STOP_MS, startedMs = 0, lastSpeechMs = 0))
+        assertFalse(
+            Dictation.shouldAutoStop(
+                nowMs = Dictation.MAX_DICTATION_MS - 1,
+                startedMs = 0,
+                lastSpeechMs = Dictation.MAX_DICTATION_MS - 1
+            )
+        )
+        assertTrue(
+            Dictation.shouldAutoStop(
+                nowMs = Dictation.MAX_DICTATION_MS,
+                startedMs = 0,
+                lastSpeechMs = Dictation.MAX_DICTATION_MS
+            )
+        )
+
+        assertTrue(Dictation.shouldAutoStop(nowMs = Long.MAX_VALUE, startedMs = Long.MIN_VALUE, lastSpeechMs = null))
+        assertTrue(Dictation.shouldAutoStop(nowMs = Long.MAX_VALUE, startedMs = Long.MIN_VALUE, lastSpeechMs = Long.MAX_VALUE))
+        assertTrue(Dictation.shouldAutoStop(nowMs = Long.MIN_VALUE, startedMs = Long.MAX_VALUE, lastSpeechMs = null))
+        assertFalse(Dictation.shouldAutoStop(nowMs = Long.MIN_VALUE, startedMs = Long.MIN_VALUE, lastSpeechMs = Long.MIN_VALUE))
+        assertFalse(Dictation.shouldAutoStop(nowMs = Long.MAX_VALUE, startedMs = Long.MAX_VALUE, lastSpeechMs = Long.MIN_VALUE))
+    }
+
+    @Test
+    fun pushLevelAndSmoothGuardAgainstNaNAndInfinity() {
+        assertEquals(Dictation.MIN_LEVEL, Dictation.pushLevel(emptyList(), Float.NaN).single(), 0.0001f)
+        assertEquals(1f, Dictation.pushLevel(emptyList(), Float.POSITIVE_INFINITY).single(), 0.0001f)
+        assertEquals(0f, Dictation.pushLevel(emptyList(), Float.NEGATIVE_INFINITY).single(), 0.0001f)
+
+        assertEquals(0.4f, Dictation.smooth(0.4f, Float.NaN), 0.0001f)
+        assertEquals(Dictation.MIN_LEVEL, Dictation.smooth(Float.NaN, Float.NaN), 0.0001f)
+        assertEquals(1f, Dictation.smooth(0.4f, Float.POSITIVE_INFINITY), 0.0001f)
+        assertEquals(0f, Dictation.smooth(0.4f, Float.NEGATIVE_INFINITY), 0.0001f)
+        assertEquals(1f, Dictation.smooth(Float.POSITIVE_INFINITY, Float.POSITIVE_INFINITY), 0.0001f)
+        assertEquals(0f, Dictation.smooth(Float.NEGATIVE_INFINITY, Float.NEGATIVE_INFINITY), 0.0001f)
+    }
+
+    @Test
+    fun transcriptHandlesBlankCommittedAndDoesNotSplitSurrogatePairs() {
+        assertEquals("partial words", Dictation.transcript("   ", "partial words"))
+
+        val max = VoiceInputPolicy.MAX_TRANSCRIPT_CHARS
+        val prefix = "a".repeat(max - 1)
+        val withEmoji = "$prefix😀"
+        val capped = Dictation.transcript(withEmoji, "")!!
+        assertEquals(max - 1, capped.length)
+        assertFalse(capped.last().isHighSurrogate())
+    }
 }

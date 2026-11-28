@@ -46,4 +46,12 @@ class RegeneratePolicyTest {
         val busy = msg("a1", MessageRole.ASSISTANT, MessageStatus.FAILED).copy(hasSideEffectsInProgress = true)
         assertNull(RegeneratePolicy.modeFor(listOf(msg("u1", MessageRole.USER), busy), "a1"))
     }
+
+    @Test
+    fun failedAndCancelledUserMessagesCannotBeRetried() {
+        val failedUser = listOf(msg("u1", MessageRole.USER, MessageStatus.FAILED))
+        assertNull(RegeneratePolicy.modeFor(failedUser, "u1"))
+        val cancelledUser = listOf(msg("u1", MessageRole.USER, MessageStatus.CANCELLED))
+        assertNull(RegeneratePolicy.modeFor(cancelledUser, "u1"))
+    }
 }

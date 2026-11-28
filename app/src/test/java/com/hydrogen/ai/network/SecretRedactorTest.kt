@@ -75,4 +75,77 @@ class SecretRedactorTest {
         val normal = "Basic authentication failed for token endpoint"
         assertEquals(normal, SecretRedactor.redact(normal))
     }
+
+    @Test
+    fun redactOverlappingKnownSecretsLongestFirstInBothOrders() {
+        val shortKey = "sk-abcdef"
+        val longKey = "sk-abcdef123456"
+        val input = "rejected $longKey and $shortKey"
+
+        assertEquals(
+            "rejected [hidden] and [hidden]",
+            SecretRedactor.redact(input, listOf("  $shortKey  ", longKey, shortKey, "12345"))
+        )
+        assertEquals(
+            "rejected [hidden] and [hidden]",
+            SecretRedactor.redact(input, listOf(longKey, shortKey))
+        )
+    }
+
+    @Test
+    fun redactUrlEncodedAndJsonEscapedKnownSecrets() {
+        val secret = "abc+def/ghi=123"
+        val input = """url=https://example.invalid/?k=abc%2Bdef%2Fghi%3D123 json={"k":"abc+def\/ghi=123"}"""
+        val expected = """url=https://example.invalid/?k=[hidden] json={"k":"[hidden]"}"""
+
+        assertEquals(expected, SecretRedactor.redact(input, listOf(secret)))
+    }
+
+    @Test
+    fun redactNewProviderAndJwtTokenShapesWithoutFalsePositives() {
+        val cases = listOf(
+            "key pplx-1234567890abcdef" to "key [hidden]",
+            "ghp ghp_1234567890abcdef1234" to "ghp [hidden]",
+            "gho gho_1234567890abcdef1234" to "gho [hidden]",
+            "ghs ghs_1234567890abcdef1234" to "ghs [hidden]",
+            "pat github_pat_1234567890abcdef1234" to "pat [hidden]",
+            "oauth ya29.a0AfH6SMB1234567890abcdef" to "oauth [hidden]",
+            "rep r8_1234567890abcdef" to "rep [hidden]",
+            "jwt eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiIxMjM0NTY3ODkwIn0.SflKxwRJSMeKKF2QT4fwpMeJf36POk6yJV_adQssw5c" to "jwt [hidden]"
+        )
+        for ((input, expected) in cases) {
+            assertEquals(expected, SecretRedactor.redact(input))
+        }
+
+        val safeStrings = listOf(
+            "ghp",
+            "pplx",
+            "eyJ",
+            "ya29",
+            "Model gpt-4o failed on /v1/chat/completions with normal prose"
+        )
+        for (safe in safeStrings) {
+            assertEquals(safe, SecretRedactor.redact(safe))
+        }
+    }
+
+    @Test
+    fun redactIsIdempotentOverMixedSample() {
+        val sample = """
+            Authorization: Bearer ghp_1234567890abcdef1234
+            x-api-key: abc+def/ghi=123
+            url: https://example.invalid/?k=abc%2Bdef%2Fghi%3D123
+            jwt: eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiIxMjM0NTY3ODkwIn0.SflKxwRJSMeKKF2QT4fwpMeJf36POk6yJV_adQssw5c
+            model: gpt-4o
+            note: ghp pplx eyJ ya29
+        """.trimIndent()
+        val secrets = listOf("abc+def/ghi=123", "abc+def")
+
+        val once = SecretRedactor.redact(sample, secrets)
+        val twice = SecretRedactor.redact(once, secrets)
+
+        assertEquals(once, twice)
+        assertFalse(once.contains("ghp_1234567890abcdef1234"))
+        assertFalse(once.contains("abc%2Bdef%2Fghi%3D123"))
+    }
 }

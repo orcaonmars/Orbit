@@ -26,6 +26,7 @@ class ProviderCatalogWhitespaceTest {
     }
 
     @Test fun whitespaceOnlyQueryShowsAllPresets() {
+        assertEquals(ProviderPreset.entries, ProviderCatalog.search(""))
         assertEquals(ProviderPreset.entries, ProviderCatalog.search("\t\n\r   "))
     }
 }

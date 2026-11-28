@@ -13,7 +13,6 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import com.hydrogen.ai.ui.theme.LocalOrbitPalette
@@ -38,29 +37,37 @@ fun OrbitTextField(
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
     singleLine: Boolean = true,
-    placeholder: String? = null
+    placeholder: String? = null,
+    isError: Boolean = false,
+    supportingText: String? = null
 ) {
     val colors = OrbitTheme.colors
+    val errorColor = MaterialTheme.colorScheme.error
     OutlinedTextField(
         value = value,
         onValueChange = onValueChange,
         modifier = modifier.fillMaxWidth(),
         enabled = enabled,
         singleLine = singleLine,
+        isError = isError,
         label = { Text(label) },
         placeholder = if (placeholder != null) ({ Text(placeholder) }) else null,
+        supportingText = if (supportingText != null) ({ Text(supportingText) }) else null,
         shape = RoundedCornerShape(18.dp),
         colors = OutlinedTextFieldDefaults.colors(
             focusedBorderColor = colors.accent,
             unfocusedBorderColor = colors.line,
             disabledBorderColor = colors.line.copy(alpha = 0.5f),
-            errorBorderColor = Color.Transparent,
+            errorBorderColor = errorColor,
             focusedTextColor = colors.text,
             unfocusedTextColor = colors.text,
             disabledTextColor = colors.muted,
             focusedLabelColor = colors.accent,
             unfocusedLabelColor = colors.muted,
-            cursorColor = colors.accent
+            errorLabelColor = errorColor,
+            errorSupportingTextColor = errorColor,
+            cursorColor = colors.accent,
+            errorCursorColor = errorColor
         )
     )
 }

@@ -54,13 +54,22 @@ object PromptPackCodec {
      * library and how many prompts were actually added.
      */
     fun mergeInto(existing: List<SavedPrompt>, imported: List<SharedPrompt>, idPrefix: String): Pair<List<SavedPrompt>, Int> {
+        val remaining = (PromptLibrary.MAX_PROMPTS - existing.size).coerceAtLeast(0)
+        if (remaining == 0) return existing.take(PromptLibrary.MAX_PROMPTS) to 0
         val known = existing.map { it.text.trim() }.toMutableSet()
+        val usedIds = existing.map { it.id }.toMutableSet()
         val added = imported.mapIndexedNotNull { index, prompt ->
             val text = prompt.text.take(PromptLibrary.MAX_TEXT_LENGTH)
-            if (!known.add(text.trim())) return@mapIndexedNotNull null
+            if (text.isBlank() || !known.add(text.trim())) return@mapIndexedNotNull null
+            var id = "$idPrefix-$index"
+            var suffix = 1
+            while (!usedIds.add(id)) {
+                id = "$idPrefix-$index-$suffix"
+                suffix++
+            }
             val title = PromptLibrary.titleFor(prompt.title) ?: PromptLibrary.titleFor(text) ?: "Prompt"
-            SavedPrompt(id = "$idPrefix-$index", title = title, text = text)
-        }
+            SavedPrompt(id = id, title = title, text = text)
+        }.take(remaining)
         return (added + existing).take(PromptLibrary.MAX_PROMPTS) to added.size
     }
 

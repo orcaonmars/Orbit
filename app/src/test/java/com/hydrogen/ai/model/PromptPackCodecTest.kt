@@ -133,4 +133,30 @@ class PromptPackCodecTest {
         val saved = listOf(SavedPrompt("id-1", "Summarize", "Summarize this"))
         assertEquals(listOf(SharedPrompt("Summarize", "Summarize this")), PromptPackCodec.fromSaved(saved))
     }
+
+    @Test
+    fun mergeAvoidsDuplicateIdsAndPreservesExistingPromptsOnReload() {
+        val existing = listOf(SavedPrompt("imp-1-0", "Existing", "Existing prompt"))
+        val imported = listOf(SharedPrompt("Imported", "Imported prompt"))
+        val (merged, added) = PromptPackCodec.mergeInto(existing, imported, idPrefix = "imp-1")
+        assertEquals(1, added)
+        assertEquals(2, merged.map { it.id }.distinct().size)
+        val reloaded = PromptLibrary.decode(PromptLibrary.encode(merged))
+        assertEquals(merged, reloaded)
+    }
+
+    @Test
+    fun mergePreservesExistingPromptsAtLibraryLimit() {
+        val existing = (1..PromptLibrary.MAX_PROMPTS - 1).map {
+            SavedPrompt("existing-$it", "Prompt $it", "Body $it")
+        }
+        val imported = listOf(
+            SharedPrompt("New 1", "New body 1"),
+            SharedPrompt("New 2", "New body 2")
+        )
+        val (merged, added) = PromptPackCodec.mergeInto(existing, imported, idPrefix = "imp-limit")
+        assertEquals(1, added)
+        assertEquals(PromptLibrary.MAX_PROMPTS, merged.size)
+        assertEquals(existing, merged.drop(1))
+    }
 }

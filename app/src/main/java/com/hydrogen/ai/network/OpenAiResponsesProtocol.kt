@@ -122,6 +122,9 @@ internal object OpenAiResponsesProtocol {
                 val nested = (obj["response"] as? JsonObject)?.get("error")
                 ResponsesEvent.Failed(errorFrom(nested ?: obj["error"], serviceName, FAILED_MESSAGE))
             }
+            "response.cancelled" -> ResponsesEvent.Failed(
+                emptyReply(serviceName, "status=cancelled; response did not complete").error
+            )
             // A stream-level error event: {"type":"error","code":...,"message":...}.
             "error" -> ResponsesEvent.Failed(errorFrom(obj, serviceName, FAILED_MESSAGE))
             else -> ResponsesEvent.Ignored

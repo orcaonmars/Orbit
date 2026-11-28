@@ -48,4 +48,14 @@ class OrbitInputComponentsTest {
         assertTrue(source.contains("LargeTextSearchPreview"))
         assertTrue(source.contains("fontScale = 1.5f"))
     }
+
+    @Test fun disabledStateUsesExplicitColorsAndSuppressesSelectedSurface() {
+        val source = source(component)
+        assertTrue(source.contains("disabledBorderColor = colors.line.copy(alpha = 0.5f)"))
+        assertTrue(source.contains("disabledTextColor = colors.muted"))
+        assertTrue(source.contains("disabledLabelColor = colors.muted.copy(alpha = 0.5f)"))
+        assertTrue(source.contains("tint = if (enabled) colors.muted else colors.muted.copy(alpha = 0.5f)"))
+        assertTrue(source.contains("if (enabled && selected) colors.surface2 else Color.Transparent"))
+        assertTrue(source.contains("!enabled -> colors.muted.copy(alpha = 0.5f)"))
+    }
 }

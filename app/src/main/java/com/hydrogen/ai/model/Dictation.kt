@@ -43,7 +43,8 @@ object Dictation {
 
     /** Adds the newest level on the right and keeps the last [size]; the oldest drops off the left. */
     fun pushLevel(history: List<Float>, level: Float, size: Int = BAR_COUNT): List<Float> {
-        val next = history + level.coerceIn(0f, 1f)
+        val safeLevel = if (level.isNaN()) MIN_LEVEL else level.coerceIn(0f, 1f)
+        val next = history + safeLevel
         return if (next.size > size) next.takeLast(size) else next
     }
 
@@ -55,8 +56,10 @@ object Dictation {
 
     /** Eases the orb toward the newest level: quick to rise, slower to fall, so it doesn't flicker. */
     fun smooth(previous: Float, target: Float): Float {
-        val weight = if (target > previous) 0.55f else 0.2f
-        return (previous + (target - previous) * weight).coerceIn(0f, 1f)
+        val base = if (previous.isNaN()) MIN_LEVEL else previous.coerceIn(0f, 1f)
+        if (target.isNaN()) return base
+        val weight = if (target > base) 0.55f else 0.2f
+        return (base + (target - base) * weight).coerceIn(0f, 1f)
     }
 
     /** Timer text: "0:07", "1:05", "12:00". */
@@ -83,11 +86,14 @@ object Dictation {
      * when nothing has been heard yet, and always at [MAX_DICTATION_MS].
      */
     fun shouldAutoStop(nowMs: Long, startedMs: Long, lastSpeechMs: Long?): Boolean {
-        if (nowMs - startedMs >= MAX_DICTATION_MS) return true
+        if (nowMs < startedMs) return true
+        val elapsed = (nowMs - startedMs).toULong()
+        if (elapsed >= MAX_DICTATION_MS.toULong()) return true
         return if (lastSpeechMs == null) {
-            nowMs - startedMs >= FIRST_WORD_WAIT_MS
+            elapsed >= FIRST_WORD_WAIT_MS.toULong()
         } else {
-            nowMs - lastSpeechMs >= SILENCE_STOP_MS
+            val clampedLastSpeech = lastSpeechMs.coerceIn(startedMs, nowMs)
+            (nowMs - clampedLastSpeech).toULong() >= SILENCE_STOP_MS.toULong()
         }
     }
 
@@ -96,8 +102,14 @@ object Dictation {
         parts.mapNotNull { part -> part?.trim()?.takeIf { it.isNotEmpty() } }.joinToString(" ")
 
     /** The text to keep when listening ends: what was heard so far, capped, or null if nothing. */
-    fun transcript(committed: String, partial: String): String? =
-        join(committed, partial).takeIf { it.isNotEmpty() }?.take(VoiceInputPolicy.MAX_TRANSCRIPT_CHARS)
+    fun transcript(committed: String, partial: String): String? {
+        val text = join(committed, partial)
+        if (text.isEmpty()) return null
+        val max = VoiceInputPolicy.MAX_TRANSCRIPT_CHARS
+        if (text.length <= max) return text
+        val end = if (max > 0 && text[max - 1].isHighSurrogate()) max - 1 else max
+        return text.substring(0, end).takeIf { it.isNotEmpty() }
+    }
 
     /**
      * SpeechRecognizer error codes (same values as android.speech.SpeechRecognizer.ERROR_*), kept here so the

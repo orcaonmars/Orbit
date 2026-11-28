@@ -8,19 +8,56 @@ package com.hydrogen.ai.model
 object VoiceInputPolicy {
     const val MAX_TRANSCRIPT_CHARS = 5_000
 
+    private val CLOSING_PUNCTUATION = setOf(
+        ','.code, '.'.code, '?'.code, '!'.code, ':'.code, ';'.code,
+        '，'.code, '。'.code, '、'.code, '．'.code, '？'.code, '！'.code, '：'.code, '；'.code
+    )
+
     /** The recognizer's best (first non-blank) result, trimmed and capped; null if nothing usable. */
     fun bestTranscript(results: List<String?>?): String? =
         results.orEmpty()
             .firstNotNullOfOrNull { candidate -> candidate?.trim()?.takeIf { it.isNotEmpty() } }
-            ?.take(MAX_TRANSCRIPT_CHARS)
+            ?.let { capCodePointSafe(it, MAX_TRANSCRIPT_CHARS) }
 
     /** Appends dictated text to the draft with exactly one separating space. */
     fun mergeIntoDraft(draft: String, transcript: String): String {
         val spoken = transcript.trim()
         if (spoken.isEmpty()) return draft
         if (draft.isBlank()) return spoken
-        val separator = if (draft.last().isWhitespace()) "" else " "
+        val lastDraftCp = draft.codePointBefore(draft.length)
+        val firstSpokenCp = spoken.codePointAt(0)
+        val needsSpace = !Character.isWhitespace(lastDraftCp) &&
+            !isClosingPunctuation(firstSpokenCp) &&
+            !isOpeningPunctuation(lastDraftCp) &&
+            !(isCjkNoSpaceScript(lastDraftCp) && isCjkNoSpaceScript(firstSpokenCp))
+        val separator = if (needsSpace) " " else ""
         return draft + separator + spoken
+    }
+
+    private fun capCodePointSafe(text: String, maxChars: Int): String {
+        if (text.length <= maxChars) return text
+        val end = if (maxChars > 0 && text[maxChars - 1].isHighSurrogate()) maxChars - 1 else maxChars
+        return text.substring(0, end)
+    }
+
+    private fun isClosingPunctuation(codePoint: Int): Boolean {
+        if (codePoint in CLOSING_PUNCTUATION) return true
+        val type = Character.getType(codePoint)
+        return type == Character.END_PUNCTUATION.toInt() ||
+            type == Character.FINAL_QUOTE_PUNCTUATION.toInt()
+    }
+
+    private fun isOpeningPunctuation(codePoint: Int): Boolean {
+        val type = Character.getType(codePoint)
+        return type == Character.START_PUNCTUATION.toInt() ||
+            type == Character.INITIAL_QUOTE_PUNCTUATION.toInt()
+    }
+
+    private fun isCjkNoSpaceScript(codePoint: Int): Boolean = when (Character.UnicodeScript.of(codePoint)) {
+        Character.UnicodeScript.HAN,
+        Character.UnicodeScript.HIRAGANA,
+        Character.UnicodeScript.KATAKANA -> true
+        else -> false
     }
 
     /** The mic takes the Send button's place while there is nothing to send. */

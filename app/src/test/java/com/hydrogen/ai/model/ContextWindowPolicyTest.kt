@@ -225,4 +225,101 @@ class ContextWindowPolicyTest {
         assertEquals(Int.MAX_VALUE, maxExactFitPlan.usedChars)
         assertFalse(maxExactFitPlan.overBudget)
     }
+
+    @Test
+    fun leadingToolAndFunctionItemsAreSkipped() {
+        val items = listOf(
+            Item(role = "user", chars = 2_000),
+            Item(role = "tool", chars = 300),
+            Item(role = "function", chars = 200),
+            Item(role = "user", chars = 400),
+            Item(role = "assistant", chars = 150)
+        )
+
+        val plan = ContextWindowPolicy.plan(
+            items = items,
+            budgetChars = 1_200,
+            systemPromptChars = 100
+        )
+
+        assertEquals(
+            Plan(keepFromIndex = 3, droppedCount = 3, usedChars = 650, overBudget = false),
+            plan
+        )
+    }
+
+    @Test
+    fun leadingAssistantAndToolSequenceIsSkippedAndSystemCanStartWindow() {
+        val items = listOf(
+            Item(role = "user", chars = 2_000),
+            Item(role = "assistant", chars = 250),
+            Item(role = "tool", chars = 300),
+            Item(role = "system", chars = 150),
+            Item(role = "user", chars = 200)
+        )
+
+        val plan = ContextWindowPolicy.plan(
+            items = items,
+            budgetChars = 1_200,
+            systemPromptChars = 50
+        )
+
+        assertEquals(
+            Plan(keepFromIndex = 3, droppedCount = 3, usedChars = 400, overBudget = false),
+            plan
+        )
+    }
+
+    @Test
+    fun allToolHistoryKeepsNewestItemEvenWhenOverBudget() {
+        val allToolsFit = listOf(
+            Item(role = "tool", chars = 100),
+            Item(role = "tool", chars = 200)
+        )
+        val fitPlan = ContextWindowPolicy.plan(
+            items = allToolsFit,
+            budgetChars = 1_000,
+            systemPromptChars = 50
+        )
+        assertEquals(
+            Plan(keepFromIndex = 1, droppedCount = 1, usedChars = 250, overBudget = false),
+            fitPlan
+        )
+
+        val allToolsOver = listOf(
+            Item(role = "tool", chars = 100),
+            Item(role = "tool", chars = 900)
+        )
+        val overPlan = ContextWindowPolicy.plan(
+            items = allToolsOver,
+            budgetChars = 500,
+            systemPromptChars = 100
+        )
+        assertEquals(
+            Plan(keepFromIndex = 1, droppedCount = 1, usedChars = 1_000, overBudget = true),
+            overPlan
+        )
+    }
+
+    @Test
+    fun mixedCaseAndPaddedLeadingRolesAreSkipped() {
+        val items = listOf(
+            Item(role = "user", chars = 2_000),
+            Item(role = "  ASSISTANT  ", chars = 100),
+            Item(role = " ToOl ", chars = 150),
+            Item(role = "\tFunction\n", chars = 200),
+            Item(role = " USER ", chars = 300)
+        )
+
+        val plan = ContextWindowPolicy.plan(
+            items = items,
+            budgetChars = 1_000,
+            systemPromptChars = 75
+        )
+
+        assertEquals(
+            Plan(keepFromIndex = 4, droppedCount = 4, usedChars = 375, overBudget = false),
+            plan
+        )
+    }
 }

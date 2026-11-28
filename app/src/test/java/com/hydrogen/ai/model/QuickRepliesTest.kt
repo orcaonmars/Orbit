@@ -73,4 +73,47 @@ class QuickRepliesTest {
         assertFalse(QuickReplies.suggest("Should it be public or private?").contains(QuickReplies.YES))
         assertTrue(QuickReplies.endsWithOffer("Should I add tests?"))
     }
+
+    @Test
+    fun either_or_offers_do_not_suggest_yes_or_no() {
+        val replies = QuickReplies.suggest("Would you like the Python or the JavaScript version?")
+        assertFalse(replies.contains(QuickReplies.YES))
+        assertFalse(replies.contains(QuickReplies.NO))
+        assertEquals(listOf(QuickReplies.MORE), replies)
+    }
+
+    @Test
+    fun or_not_and_or_so_offers_still_suggest_yes_and_no() {
+        assertEquals(
+            listOf(QuickReplies.YES, QuickReplies.NO, QuickReplies.MORE),
+            QuickReplies.suggest("Would you like me to continue or not?")
+        )
+        assertTrue(QuickReplies.endsWithOffer("Should I add 5 examples or so?"))
+    }
+
+    @Test
+    fun trailing_decorations_do_not_defeat_offer_detection() {
+        assertTrue(QuickReplies.endsWithOffer("Shall I continue? 😊"))
+        assertTrue(QuickReplies.endsWithOffer("Want me to add tests?\""))
+        assertTrue(QuickReplies.endsWithOffer("(Should I go on?)"))
+    }
+
+    @Test
+    fun list_quote_and_numbered_prefixes_work() {
+        assertTrue(QuickReplies.endsWithOffer("- Would you like a summary?"))
+        assertTrue(QuickReplies.endsWithOffer("> Shall I proceed?"))
+        assertTrue(QuickReplies.endsWithOffer("3. Shall I proceed?"))
+    }
+
+    @Test
+    fun inline_backticks_do_not_suggest_explain_code() {
+        assertFalse(QuickReplies.suggest("Wrap code in ``` to format it.").contains(QuickReplies.EXPLAIN_CODE))
+        assertTrue(QuickReplies.suggest("Example:\n```kotlin\nval x = 1\n```").contains(QuickReplies.EXPLAIN_CODE))
+    }
+
+    @Test
+    fun rhetorical_questions_are_not_offers() {
+        assertFalse(QuickReplies.endsWithOffer("Isn't that interesting?"))
+        assertFalse(QuickReplies.suggest("Who wouldn't want that?").contains(QuickReplies.YES))
+    }
 }

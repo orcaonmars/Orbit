@@ -208,6 +208,23 @@ class ResponsesBackendMockServerTest {
     }
 
     @Test
+    fun cancelledStreamEventAfterPartialTextFailsInsteadOfReturningPartialText() = runBlocking {
+        route("/v1/responses") { ex ->
+            sseHeaders(ex)
+            ex.responseBody.write((
+                frame("""{"type":"response.output_text.delta","delta":"Par"}""") +
+                    frame("""{"type":"response.cancelled","response":{"status":"cancelled"}}""")
+                ).toByteArray(Charsets.UTF_8))
+            ex.responseBody.close()
+        }
+
+        val failure = failureOf(backend.sendChat(request(), config(), "test-token") { })
+
+        assertEquals(ProviderErrorCategory.UNKNOWN_PROTOCOL, failure.category)
+        assertTrue(failure.technicalDetail.orEmpty().contains("status=cancelled"))
+    }
+
+    @Test
     fun unauthorizedKeyIsAnAuthErrorNotATransientOne() = runBlocking {
         route("/v1/responses") { ex ->
             reply(ex, 401, """{"error":{"message":"Incorrect API key provided","type":"invalid_request_error","code":"invalid_api_key"}}""")

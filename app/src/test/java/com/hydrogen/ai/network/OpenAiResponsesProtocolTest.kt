@@ -150,6 +150,16 @@ class OpenAiResponsesProtocolTest {
     }
 
     @Test
+    fun responseCancelledEventIsTreatedAsTerminalFailure() {
+        val event = OpenAiResponsesProtocol.parseEvent(
+            """{"type":"response.cancelled","response":{"status":"cancelled"}}""",
+            null, null
+        ) as OpenAiResponsesProtocol.ResponsesEvent.Failed
+        assertEquals(ProviderErrorCategory.UNKNOWN_PROTOCOL, event.error.category)
+        assertTrue(event.error.technicalDetail.orEmpty().contains("status=cancelled"))
+    }
+
+    @Test
     fun errorFromMissingObjectFallsBackToUnknownProtocol() {
         val error = OpenAiResponsesProtocol.errorFrom(null, null, "fallback text")
         assertEquals(ProviderErrorCategory.UNKNOWN_PROTOCOL, error.category)

@@ -29,6 +29,17 @@ class OrbitFormComponentsTest {
         assertTrue(source.contains("unfocusedBorderColor = colors.line"))
     }
 
+    @Test fun textFieldSupportsVisibleErrorStateAndSupportingText() {
+        val source = source(component)
+        assertTrue(source.contains("isError: Boolean = false"))
+        assertTrue(source.contains("supportingText: String? = null"))
+        assertTrue(source.contains("isError = isError"))
+        assertTrue(source.contains("supportingText = if (supportingText != null)"))
+        assertTrue(source.contains("val errorColor = MaterialTheme.colorScheme.error"))
+        assertTrue(source.contains("errorBorderColor = errorColor"))
+        assertFalse(source.contains("errorBorderColor = Color.Transparent"))
+    }
+
     @Test fun textFieldPreviewsCoverPaperNightAndLargeFont() {
         val source = source(component)
         assertTrue(source.contains("PaperFormFieldPreview"))

@@ -14,7 +14,9 @@ object RegeneratePolicy {
         val message = messages[index]
         if (message.hasSideEffectsInProgress) return null
         return when (message.status) {
-            MessageStatus.FAILED, MessageStatus.CANCELLED -> Mode.RETRY
+            MessageStatus.FAILED, MessageStatus.CANCELLED -> Mode.RETRY.takeIf {
+                message.role == MessageRole.ASSISTANT
+            }
             MessageStatus.COMPLETED -> Mode.REGENERATE.takeIf {
                 message.role == MessageRole.ASSISTANT &&
                     index == messages.lastIndex &&

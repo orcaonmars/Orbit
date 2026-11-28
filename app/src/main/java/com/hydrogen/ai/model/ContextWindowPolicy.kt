@@ -58,7 +58,7 @@ object ContextWindowPolicy {
             }
         }
 
-        while (keepFrom < lastIndex && isAssistantRole(items[keepFrom].role)) {
+        while (keepFrom < lastIndex && shouldSkipLeadingRole(items[keepFrom].role)) {
             usedLong -= itemCostLong(items[keepFrom])
             keepFrom++
         }
@@ -81,6 +81,10 @@ object ContextWindowPolicy {
         return rawCost.coerceAtMost(Int.MAX_VALUE.toLong())
     }
 
-    private fun isAssistantRole(role: String): Boolean =
-        role.trim().equals("assistant", ignoreCase = true)
+    private fun shouldSkipLeadingRole(role: String): Boolean {
+        val normalized = role.trim()
+        return normalized.equals("assistant", ignoreCase = true) ||
+            normalized.equals("tool", ignoreCase = true) ||
+            normalized.equals("function", ignoreCase = true)
+    }
 }

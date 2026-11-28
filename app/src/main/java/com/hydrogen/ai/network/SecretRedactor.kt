@@ -1,5 +1,7 @@
 package com.hydrogen.ai.network
 
+import java.net.URLEncoder
+
 /**
  * Hides API keys and tokens in text that may be shown, copied or saved (error details, the error log, a support
  * report). Some services echo part of a rejected key in their error message, and a pasted curl line can carry one.
@@ -22,6 +24,12 @@ object SecretRedactor {
         Regex("""nvapi-[A-Za-z0-9_\-]{10,}"""),
         Regex("""fw_[A-Za-z0-9]{10,}"""),
         Regex("""csk-[A-Za-z0-9]{10,}"""),
+        Regex("""pplx-[A-Za-z0-9]{10,}"""),
+        Regex("""github_pat_[A-Za-z0-9_]{16,}"""),
+        Regex("""gh[pos]_[A-Za-z0-9]{16,}"""),
+        Regex("""ya29\.[A-Za-z0-9_\-\.]{16,}"""),
+        Regex("""r8_[A-Za-z0-9]{10,}"""),
+        Regex("""eyJ[A-Za-z0-9_\-]{6,}\.eyJ[A-Za-z0-9_\-]{6,}\.[A-Za-z0-9_\-]{6,}"""),
         // Shorter key-shaped URL segments must not leak in diagnostic paths.
         // Keep the separators so the remaining route is still useful.
         Regex("""(?i)(?<=/)sk-[A-Za-z0-9_\-]{6,}(?=[/?#\s"'>,;)]|$)""")
@@ -39,9 +47,18 @@ object SecretRedactor {
     fun redact(text: String, knownSecrets: Collection<String?> = emptyList()): String {
         if (text.isEmpty()) return text
         var out = text
+        val candidates = linkedSetOf<String>()
         for (secret in knownSecrets) {
             val s = secret?.trim().orEmpty()
-            if (s.length >= 6) out = out.replace(s, HIDDEN)
+            if (s.length < 6) continue
+            candidates.add(s)
+            val urlEncoded = runCatching { URLEncoder.encode(s, "UTF-8") }.getOrNull()
+            if (!urlEncoded.isNullOrEmpty() && urlEncoded != s) candidates.add(urlEncoded)
+            val jsonEscaped = escapeJson(s)
+            if (jsonEscaped != s) candidates.add(jsonEscaped)
+        }
+        for (candidate in candidates.sortedByDescending { it.length }) {
+            out = out.replace(candidate, HIDDEN)
         }
         for (pattern in LABELLED) {
             out = pattern.replace(out) { m -> m.groupValues[1] + HIDDEN }
@@ -50,5 +67,20 @@ object SecretRedactor {
             out = pattern.replace(out, HIDDEN)
         }
         return out
+    }
+
+    private fun escapeJson(value: String): String = buildString(value.length + 8) {
+        for (ch in value) {
+            when (ch) {
+                '\\' -> append("\\\\")
+                '"' -> append("\\\"")
+                '/' -> append("\\/")
+                '\b' -> append("\\b")
+                '\n' -> append("\\n")
+                '\r' -> append("\\r")
+                '\t' -> append("\\t")
+                else -> append(ch)
+            }
+        }
     }
 }

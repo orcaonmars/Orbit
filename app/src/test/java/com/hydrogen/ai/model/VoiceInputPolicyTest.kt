@@ -18,11 +18,56 @@ class VoiceInputPolicyTest {
     }
 
     @Test
+    fun bestTranscriptDoesNotSplitSurrogatePairAtCap() {
+        val splitAtBoundary = "a".repeat(VoiceInputPolicy.MAX_TRANSCRIPT_CHARS - 1) + "\uD83D\uDE00"
+        val capped = VoiceInputPolicy.bestTranscript(listOf(splitAtBoundary))!!
+        assertEquals(VoiceInputPolicy.MAX_TRANSCRIPT_CHARS - 1, capped.length)
+        assertFalse(capped.last().isHighSurrogate())
+
+        val fitsAtBoundary = "a".repeat(VoiceInputPolicy.MAX_TRANSCRIPT_CHARS - 2) + "\uD83D\uDE00b"
+        val intact = VoiceInputPolicy.bestTranscript(listOf(fitsAtBoundary))!!
+        assertEquals(VoiceInputPolicy.MAX_TRANSCRIPT_CHARS, intact.length)
+        assertTrue(intact.endsWith("\uD83D\uDE00"))
+    }
+
+    @Test
     fun appendsToDraftWithOneSpace() {
         assertEquals("hi there", VoiceInputPolicy.mergeIntoDraft("", " hi there "))
         assertEquals("hi there", VoiceInputPolicy.mergeIntoDraft("   ", "hi there"))
         assertEquals("Summarize this and more", VoiceInputPolicy.mergeIntoDraft("Summarize this", "and more"))
         assertEquals("line one\nmore", VoiceInputPolicy.mergeIntoDraft("line one\n", "more"))
+    }
+
+    @Test
+    fun mergeIntoDraftOmitsSpaceBeforeClosingPunctuation() {
+        listOf(",", ".", "?", "!", ":", ";", ")", "]", "}", "”", "’", "，", "。").forEach { punct ->
+            assertEquals("Hello$punct", VoiceInputPolicy.mergeIntoDraft("Hello", punct))
+        }
+    }
+
+    @Test
+    fun mergeIntoDraftOmitsSpaceAfterOpeningBracketsAndQuotes() {
+        listOf("(", "[", "{", "“", "‘").forEach { open ->
+            assertEquals("${open}text", VoiceInputPolicy.mergeIntoDraft(open, "text"))
+        }
+    }
+
+    @Test
+    fun mergeIntoDraftOmitsSpaceBetweenCjkScripts() {
+        assertEquals("你好世界", VoiceInputPolicy.mergeIntoDraft("你好", "世界"))
+        assertEquals("こんにちは世界", VoiceInputPolicy.mergeIntoDraft("こんにちは", "世界"))
+        assertEquals("カタカナテスト", VoiceInputPolicy.mergeIntoDraft("カタカナ", "テスト"))
+    }
+
+    @Test
+    fun mergeIntoDraftKeepsSpaceForKoreanHangul() {
+        assertEquals("안녕 하세요", VoiceInputPolicy.mergeIntoDraft("안녕", "하세요"))
+    }
+
+    @Test
+    fun mergeIntoDraftHandlesSupplementaryEmojiAtDraftEnd() {
+        assertEquals("Hello \uD83D\uDE00 world", VoiceInputPolicy.mergeIntoDraft("Hello \uD83D\uDE00", "world"))
+        assertEquals("Hello \uD83D\uDE00!", VoiceInputPolicy.mergeIntoDraft("Hello \uD83D\uDE00", "!"))
     }
 
     @Test

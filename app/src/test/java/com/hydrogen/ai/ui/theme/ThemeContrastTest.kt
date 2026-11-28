@@ -53,6 +53,8 @@ class ThemeContrastTest {
         Triple("onPrimaryContainer/primaryContainer", s.onPrimaryContainer, s.primaryContainer),
         Triple("onSecondaryContainer/secondaryContainer", s.onSecondaryContainer, s.secondaryContainer),
         Triple("onTertiaryContainer/tertiaryContainer", s.onTertiaryContainer, s.tertiaryContainer),
+        Triple("inverseOnSurface/inverseSurface", s.inverseOnSurface, s.inverseSurface),
+        Triple("inversePrimary/inverseSurface", s.inversePrimary, s.inverseSurface),
         Triple("onError/error", s.onError, s.error),
         Triple("onErrorContainer/errorContainer", s.onErrorContainer, s.errorContainer),
         // TextButtons, links and switches read primary/tertiary as text on the page and on sheets.
@@ -157,5 +159,14 @@ class ThemeContrastTest {
         assertEquals(paper.accent, scheme.tertiary)
         assertEquals(paper.bg, scheme.background)
         assertEquals(paper.text, scheme.onSurface)
+    }
+
+    @Test
+    fun inversePrimaryContrastsOnInverseSurface() {
+        for ((label, palette) in everyPalette) {
+            val scheme = orbitColorScheme(palette)
+            assertEquals(label, palette.bg, scheme.inversePrimary)
+            assertEquals(label, palette.text, scheme.inverseSurface)
+        }
     }
 }

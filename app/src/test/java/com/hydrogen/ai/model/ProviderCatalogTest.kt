@@ -80,4 +80,47 @@ class ProviderCatalogTest {
         assertEquals(listOf(ProviderPreset.CUSTOM, ProviderPreset.CUSTOM_ANTHROPIC),
             ProviderCatalog.search("custom providers"))
     }
+
+    private fun hostPresets(): List<ProviderPreset> =
+        ProviderPreset.entries.filter { preset ->
+            val label = preset.hostLabel.trim()
+            val host = label.substringBefore(':')
+            val port = if (':' in label) label.substringAfter(':') else null
+            val validPort = port == null || (port.isNotEmpty() && port.all { it.isDigit() } && port.toIntOrNull() in 1..65535)
+            validPort && !host.any { it.isWhitespace() } && (host.equals("localhost", ignoreCase = true) || '.' in host)
+        }
+
+    @Test fun pasted_url_with_secret_matches_host_preset_and_never_matches_secret() {
+        val presetsWithHosts = hostPresets()
+        assertTrue(presetsWithHosts.isNotEmpty())
+        for (preset in presetsWithHosts) {
+            assertTrue(preset in ProviderCatalog.search("https://${preset.hostLabel}/v1?key=SECRET"))
+        }
+        assertEquals(emptyList<ProviderPreset>(), ProviderCatalog.search("SECRET"))
+    }
+
+    @Test fun subdomain_and_uppercase_urls_match_host_presets() {
+        for (preset in hostPresets()) {
+            assertTrue(preset in ProviderCatalog.search("HTTPS://${preset.hostLabel.uppercase()}/V1"))
+            val host = preset.hostLabel.substringBefore(':')
+            if ('.' in host && !host.split('.').all { it.all(Char::isDigit) }) {
+                assertTrue(preset in ProviderCatalog.search("https://sub.${preset.hostLabel}/v1"))
+            }
+        }
+    }
+
+    @Test fun mismatched_port_excludes_preset_with_port() {
+        for (preset in hostPresets().filter { ':' in it.hostLabel }) {
+            val host = preset.hostLabel.substringBefore(':')
+            val port = preset.hostLabel.substringAfter(':').toInt()
+            val wrongPort = if (port == 65535) 65534 else port + 1
+            assertFalse(preset in ProviderCatalog.search("http://$host:$wrongPort/v1"))
+        }
+    }
+
+    @Test fun diacritic_query_matches_ascii_preset_title() {
+        val target = ProviderPreset.entries.first { 'a' in it.title.lowercase() }
+        val accented = target.title.replaceFirst('a', 'á', ignoreCase = true)
+        assertTrue(target in ProviderCatalog.search(accented))
+    }
 }

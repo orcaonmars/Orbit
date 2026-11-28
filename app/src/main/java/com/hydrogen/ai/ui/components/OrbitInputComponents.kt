@@ -40,7 +40,7 @@ fun OrbitIconButton(
         onClick = onClick,
         enabled = enabled,
         modifier = modifier.size(48.dp).background(
-            if (selected) colors.surface2 else Color.Transparent,
+            if (enabled && selected) colors.surface2 else Color.Transparent,
             RoundedCornerShape(12.dp)
         )
     ) {
@@ -48,7 +48,11 @@ fun OrbitIconButton(
             imageVector = icon,
             contentDescription = contentDescription,
             modifier = Modifier.size(24.dp),
-            tint = if (enabled && selected) colors.text else colors.muted
+            tint = when {
+                !enabled -> colors.muted.copy(alpha = 0.5f)
+                selected -> colors.text
+                else -> colors.muted
+            }
         )
     }
 }
@@ -79,7 +83,7 @@ fun OrbitSearchField(
             Icon(
                 imageVector = OrbitIcons.Search,
                 contentDescription = null,
-                tint = colors.muted
+                tint = if (enabled) colors.muted else colors.muted.copy(alpha = 0.5f)
             )
         },
         trailingIcon = {
@@ -95,10 +99,13 @@ fun OrbitSearchField(
         colors = OutlinedTextFieldDefaults.colors(
             focusedBorderColor = colors.accent,
             unfocusedBorderColor = colors.line,
+            disabledBorderColor = colors.line.copy(alpha = 0.5f),
             focusedTextColor = colors.text,
             unfocusedTextColor = colors.text,
+            disabledTextColor = colors.muted,
             focusedLabelColor = colors.accent,
             unfocusedLabelColor = colors.muted,
+            disabledLabelColor = colors.muted.copy(alpha = 0.5f),
             cursorColor = colors.accent
         )
     )

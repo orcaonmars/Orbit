@@ -1,5 +1,6 @@
 package com.hydrogen.ai.model
 
+import java.util.Locale
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -13,5 +14,50 @@ class SettingsSearchTest {
         assertTrue(SettingsSearch.matches(" PREFERENCES  text ", "Preferences", "Appearance", "Theme and text size"))
         assertTrue(SettingsSearch.matches("api model", "Connections", "Models and API keys"))
         assertFalse(SettingsSearch.matches("api privacy", "Connections", "Models and API keys"))
+    }
+
+    @Test fun foldsAccentsAndCompatibilityForms() {
+        assertTrue(SettingsSearch.matches("modele", "Modèle"))
+        assertTrue(SettingsSearch.matches("cafe", "Café"))
+        assertTrue(SettingsSearch.matches("api", "ＡＰＩ"))
+    }
+
+    @Test fun matchesWifiIgnoringHyphenAndSpaces() {
+        assertTrue(SettingsSearch.matches("wifi", "Network", "Wi-Fi"))
+        assertTrue(SettingsSearch.matches("wi-fi", "Network", "Wi-Fi"))
+    }
+
+    @Test fun matchesHyphenAndPhraseCases() {
+        assertTrue(SettingsSearch.matches("text to speech", "Accessibility", "Text-to-speech"))
+        assertTrue(SettingsSearch.matches("api-key", "Connections", "API key"))
+    }
+
+    @Test fun ignoresStrayPunctuation() {
+        assertTrue(SettingsSearch.matches("privacy.", "Privacy", "Data controls"))
+        assertTrue(SettingsSearch.matches("\"privacy\"", "Privacy", "Data controls"))
+    }
+
+    @Test fun doesNotMatchAcrossLabelBoundaries() {
+        assertFalse(SettingsSearch.matches("keyboard", "key", "board"))
+    }
+
+    @Test fun matchesCjkSubstrings() {
+        assertTrue(SettingsSearch.matches("設定", "アプリ設定", "外観"))
+    }
+
+    @Test fun punctuationOnlyQueryMatchesEverything() {
+        assertTrue(SettingsSearch.matches("...\"-", "Appearance", "Theme and text size"))
+    }
+
+    @Test fun handlesTurkishDefaultLocale() {
+        val previous = Locale.getDefault()
+        try {
+            Locale.setDefault(Locale("tr", "TR"))
+            assertTrue(SettingsSearch.matches("api", "API"))
+            assertTrue(SettingsSearch.matches("privacy", "PRIVACY"))
+            assertTrue(SettingsSearch.matches("internet", "İnternet"))
+        } finally {
+            Locale.setDefault(previous)
+        }
     }
 }
