@@ -52,7 +52,13 @@ object PdfTextExtractor {
             out.pageBreak()
             val mark = out.length
             ContentParser(content, out, doc).run()
-            if (out.length > mark) pages++
+            if (out.length > mark) {
+                val pageLen = out.length - mark
+                if (out.countPrintableFrom(mark) * 5 < pageLen * 3) {
+                    return Result("", pages + 1, false, REASON_UNREADABLE)
+                }
+                pages++
+            }
         }
 
         val raw = out.finish()
@@ -256,6 +262,14 @@ object PdfTextExtractor {
         var full = false
             private set
         val length get() = sb.length
+
+        fun countPrintableFrom(mark: Int): Int {
+            var count = 0
+            for (idx in mark until sb.length) {
+                if (isPrintable(sb[idx])) count++
+            }
+            return count
+        }
 
         fun text(t: String) {
             for (c in t) {

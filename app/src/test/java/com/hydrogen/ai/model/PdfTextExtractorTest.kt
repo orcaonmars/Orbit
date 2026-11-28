@@ -183,6 +183,36 @@ class PdfTextExtractorTest {
     }
 
     @Test
+    fun partiallyUnreadableDocumentReportsUnreadableInsteadOfDroppingPage() {
+        val readablePage = content("BT (Cover page with plenty of readable text so overall ratio stays high) Tj ET")
+        val unreadablePage = content("BT <0102030405060708090A0B0C> Tj ET")
+        val r = PdfTextExtractor.extract(pdf(readablePage, unreadablePage))
+        assertEquals(PdfTextExtractor.REASON_UNREADABLE, r.reason)
+        assertEquals("", r.text)
+        assertEquals(2, r.pagesWithText)
+    }
+
+    @Test
+    fun perPagePrintableThresholdBoundary() {
+        val firstPage = content("BT (Readable first page with enough text to dominate overall ratio) Tj ET")
+        val atBoundary = PdfTextExtractor.extract(
+            pdf(firstPage, content("BT (abcdef) Tj <01020304> Tj ET"))
+        )
+        assertNull(atBoundary.reason)
+        assertEquals(2, atBoundary.pagesWithText)
+        assertEquals(
+            "Readable first page with enough text to dominate overall ratio\n\nabcdef",
+            atBoundary.text
+        )
+
+        val belowBoundary = PdfTextExtractor.extract(
+            pdf(firstPage, content("BT (abcde) Tj <0102030405> Tj ET"))
+        )
+        assertEquals(PdfTextExtractor.REASON_UNREADABLE, belowBoundary.reason)
+        assertEquals("", belowBoundary.text)
+    }
+
+    @Test
     fun noTextOperatorsMeansNoText() {
         val r = PdfTextExtractor.extract(pdf(content("0 0 m 100 100 l S")))
         assertEquals(PdfTextExtractor.REASON_NO_TEXT, r.reason)
