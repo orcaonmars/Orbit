@@ -81,4 +81,21 @@ class GoogleModelCatalogTest {
         assertEquals(ids.distinct(), ids)
         assertTrue(ids.drop(1).all { it.startsWith("gemini") && "embedding" !in it })
     }
+
+    @Test
+    fun ignoresNonStringNamesAndNormalizesWhitespaceAroundPrefix() {
+        val body = """
+            {"models": [
+              {"name": null, "supportedGenerationMethods": ["generateContent"]},
+              {"name": 123, "supportedGenerationMethods": ["generateContent"]},
+              {"name": true, "supportedGenerationMethods": ["generateContent"]},
+              {"name": "   ", "supportedGenerationMethods": ["generateContent"]},
+              {"name": "models/  ", "supportedGenerationMethods": ["generateContent"]},
+              {"name": "  models/gemini-2.5-flash  ", "supportedGenerationMethods": ["generateContent"]},
+              {"name": "models/gemini-2.5-flash", "supportedGenerationMethods": ["generateContent"]}
+            ]}
+        """.trimIndent()
+
+        assertEquals(listOf("gemini-2.5-flash"), GoogleModelCatalog.parse(body))
+    }
 }

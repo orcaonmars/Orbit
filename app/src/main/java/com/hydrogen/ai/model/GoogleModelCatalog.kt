@@ -27,11 +27,12 @@ object GoogleModelCatalog {
             ?: return emptyList()
         val ids = models.mapNotNull { element ->
             val model = element as? JsonObject ?: return@mapNotNull null
-            val name = runCatching { model["name"]?.jsonPrimitive?.content }.getOrNull() ?: return@mapNotNull null
+            val name = runCatching { model["name"]?.jsonPrimitive?.takeIf { it.isString }?.content }.getOrNull()
+                ?: return@mapNotNull null
             val methods = (model["supportedGenerationMethods"] as? JsonArray)
-                ?.mapNotNull { runCatching { it.jsonPrimitive.content }.getOrNull() }
+                ?.mapNotNull { runCatching { it.jsonPrimitive.takeIf { p -> p.isString }?.content }.getOrNull() }
                 .orEmpty()
-            val id = name.removePrefix("models/").trim()
+            val id = name.trim().removePrefix("models/").trim()
             id.takeIf {
                 it.isNotEmpty() && "generateContent" in methods &&
                     NON_CHAT_MARKERS.none { marker -> it.lowercase().contains(marker) }
