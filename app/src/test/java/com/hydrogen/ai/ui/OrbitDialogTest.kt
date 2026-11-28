@@ -65,4 +65,11 @@ class OrbitDialogTest {
         assertTrue(src.contains("DialogPreview(destructive = true)"))
         assertTrue(src.contains("confirmLabel = if (destructive) \"Delete\" else \"Move\""))
     }
+
+    @Test fun dialogMessageIsVerticallyScrollable() {
+        val src = source(component)
+        assertTrue(src.contains("import androidx.compose.foundation.rememberScrollState"))
+        assertTrue(src.contains("import androidx.compose.foundation.verticalScroll"))
+        assertTrue(src.contains("Modifier.verticalScroll(rememberScrollState())"))
+    }
 }
