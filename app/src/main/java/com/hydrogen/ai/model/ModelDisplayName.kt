@@ -10,10 +10,10 @@ object ModelDisplayName {
     const val MAX_CHARS = 48
 
     fun of(modelId: String): String {
-        val trimmed = modelId.trim().trimEnd('/', '\\')
+        val trimmed = modelId.trim { it.isWhitespace() || it == '/' || it == '\\' }
         if (trimmed.isEmpty()) return PLACEHOLDER
-        val lastSegment = trimmed.substringAfterLast('/').substringAfterLast('\\').ifBlank { trimmed }
-        val withoutTag = lastSegment.removeSuffix(":latest").ifBlank { lastSegment }
+        val lastSegment = trimmed.substringAfterLast('/').substringAfterLast('\\').trim().ifEmpty { trimmed }
+        val withoutTag = lastSegment.removeSuffix(":latest").trim().ifEmpty { lastSegment }
         return cap(withoutTag)
     }
 
