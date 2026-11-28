@@ -5,8 +5,11 @@ import com.hydrogen.ai.model.MessageRole
 import com.hydrogen.ai.model.OpenAiProtocol
 import com.hydrogen.ai.model.ProviderRoute
 import com.hydrogen.ai.model.RelayConfig
+import java.io.IOException
+import java.net.HttpURLConnection
 import java.net.ServerSocket
 import java.net.Socket
+import java.net.URL
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicBoolean
@@ -15,6 +18,7 @@ import kotlin.concurrent.thread
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.async
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
@@ -22,6 +26,7 @@ import kotlinx.coroutines.withTimeout
 import org.junit.After
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
@@ -37,6 +42,48 @@ class CancelClosesSocketTest {
     private val clientClosed = CountDownLatch(1)
     private val stop = AtomicBoolean(false)
     private lateinit var serverThread: Thread
+
+    private fun fakeConnection() = object : HttpURLConnection(URL("http://127.0.0.1/")) {
+        override fun connect() {}
+        override fun disconnect() {}
+        override fun usingProxy() = false
+    }
+
+    @Test
+    fun cancelledConnectionTranslatesIOException() = runBlocking {
+        val original = IOException("socket closed")
+        var outcome: Throwable? = null
+        val job = launch(start = CoroutineStart.UNDISPATCHED) {
+            val requestJob = coroutineContext[Job]!!
+            try {
+                withCancellableConnection(fakeConnection()) {
+                    requestJob.cancel()
+                    throw original
+                }
+            } catch (t: Throwable) {
+                // Observe the helper directly, before coroutine completion can impose cancellation.
+                outcome = t
+            }
+        }
+        job.join()
+        assertTrue("expected CancellationException, got $outcome", outcome is CancellationException)
+        assertSame(original, outcome?.cause)
+    }
+
+    @Test
+    fun activeConnectionPreservesIOExceptionIdentity() = runBlocking {
+        val original = IOException("network failure")
+        var outcome: Throwable? = null
+        try {
+            withCancellableConnection(fakeConnection()) {
+                throw original
+            }
+        } catch (t: Throwable) {
+            outcome = t
+        }
+        assertTrue(coroutineContext[Job]!!.isActive)
+        assertSame(original, outcome)
+    }
 
     @Before
     fun start() {
