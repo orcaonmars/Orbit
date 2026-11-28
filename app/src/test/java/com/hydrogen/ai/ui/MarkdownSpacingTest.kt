@@ -1,6 +1,7 @@
 package com.hydrogen.ai.ui
 
 import com.hydrogen.ai.model.MarkdownParser
+import com.hydrogen.ai.model.MdAlign
 import com.hydrogen.ai.model.MdBlock
 import com.hydrogen.ai.model.MdSpan
 import org.junit.Assert.assertEquals
@@ -11,6 +12,12 @@ class MarkdownSpacingTest {
     private val paragraph = MdBlock.Paragraph(listOf(MdSpan("Text")))
     private val item = MdBlock.ListItem("•", 0, listOf(MdSpan("Item")))
     private val heading = MdBlock.Heading(2, listOf(MdSpan("Title")))
+    private val code = MdBlock.CodeBlock("kotlin", "val x = 1", closed = true)
+    private val table = MdBlock.Table(
+        header = listOf(listOf(MdSpan("Col"))),
+        align = listOf(MdAlign.START),
+        rows = listOf(listOf(listOf(MdSpan("Val"))))
+    )
 
     @Test
     fun paragraphsAreTwelveApart() {
@@ -42,5 +49,37 @@ class MarkdownSpacingTest {
         val blocks = MarkdownParser.parse("Intro\n\n- one\n- two\n\n## Next\n\nMore")
         val gaps = blocks.zipWithNext { a, b -> markdownBlockGap(a, b) }
         assertEquals(listOf(12, 6, 16, 12), gaps)
+    }
+
+    @Test
+    fun framedBlocksGetSixteenFromProseAndTwelveUnderHeadings() {
+        assertEquals(16, markdownBlockGap(paragraph, code))
+        assertEquals(16, markdownBlockGap(code, paragraph))
+        assertEquals(12, markdownBlockGap(heading, code))
+        assertEquals(16, markdownBlockGap(paragraph, table))
+        assertEquals(16, markdownBlockGap(table, paragraph))
+        assertEquals(12, markdownBlockGap(heading, table))
+        assertEquals(24, markdownBlockGap(MdBlock.Rule, code))
+        assertEquals(24, markdownBlockGap(table, MdBlock.Rule))
+    }
+
+    @Test
+    fun listIndentLevelIsClampedForDeepNesting() {
+        assertEquals(0, listIndentLevel(-2))
+        assertEquals(0, listIndentLevel(0))
+        assertEquals(3, listIndentLevel(3))
+        assertEquals(4, listIndentLevel(4))
+        assertEquals(4, listIndentLevel(9))
+    }
+
+    @Test
+    fun tableColumnWidthScalesForLargeFontsWithoutClipping() {
+        assertEquals(48f, tableColumnWidthDp(10f, 1.0f), 0.01f)
+        assertEquals(124f, tableColumnWidthDp(100f, 1.0f), 0.01f)
+        assertEquals(244f, tableColumnWidthDp(400f, 1.0f), 0.01f)
+
+        assertEquals(60f, tableColumnWidthDp(10f, 1.5f), 0.01f)
+        assertEquals(354f, tableColumnWidthDp(400f, 1.5f), 0.01f)
+        assertEquals(354f, tableColumnWidthDp(400f, 2.0f), 0.01f)
     }
 }

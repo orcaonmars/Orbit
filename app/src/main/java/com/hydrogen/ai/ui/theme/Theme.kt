@@ -12,7 +12,6 @@ import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.remember
 import androidx.compose.ui.graphics.lerp
-import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.sp
 import com.hydrogen.ai.model.AppearancePrefs
@@ -70,7 +69,7 @@ internal fun orbitColorScheme(p: OrbitPalette): ColorScheme {
         surfaceContainerLowest = p.bg,
         surfaceContainerLow = p.sidebar,
         surfaceContainer = p.surface,
-        surfaceContainerHigh = p.surface,
+        surfaceContainerHigh = p.raised,
         surfaceContainerHighest = p.surface2
     )
 }
@@ -91,9 +90,14 @@ internal val OrbitTypography = base.copy(
     titleLarge = base.titleLarge.copy(fontSize = 21.sp, lineHeight = 28.sp, fontWeight = FontWeight.SemiBold, letterSpacing = 0.sp),
     titleMedium = base.titleMedium.copy(fontSize = 18.sp, lineHeight = 24.sp, fontWeight = FontWeight.SemiBold, letterSpacing = 0.sp),
     titleSmall = base.titleSmall.copy(fontSize = 16.sp, lineHeight = 22.sp, fontWeight = FontWeight.SemiBold, letterSpacing = 0.sp),
-    headlineSmall = TextStyle(fontSize = 24.sp, lineHeight = 30.sp, fontWeight = FontWeight.SemiBold),
+    headlineSmall = base.headlineSmall.copy(
+        fontSize = 24.sp,
+        lineHeight = 30.sp,
+        fontWeight = FontWeight.SemiBold,
+        letterSpacing = 0.sp
+    ),
     // The empty-chat greeting.
-    headlineMedium = TextStyle(
+    headlineMedium = base.headlineMedium.copy(
         fontSize = 28.sp,
         lineHeight = 34.sp,
         fontWeight = FontWeight.SemiBold,

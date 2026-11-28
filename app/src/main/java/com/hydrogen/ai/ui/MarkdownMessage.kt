@@ -113,14 +113,20 @@ fun MarkdownMessage(content: String, modifier: Modifier = Modifier) {
 
 /**
  * Space in dp above [next] when it follows [previous]. Items of one list sit 6 apart, a heading gets 16 so it groups
- * with what follows it, a rule gets 24 on each side, and everything else is 12 (the paragraph spacing).
+ * with what follows it, framed blocks (code/tables) get 16 from surrounding blocks unless directly under a heading,
+ * a rule gets 24 on each side, and everything else is 12 (the paragraph spacing).
  */
 internal fun markdownBlockGap(previous: MdBlock, next: MdBlock): Int = when {
     previous is MdBlock.Rule || next is MdBlock.Rule -> 24
     next is MdBlock.Heading -> 16
+    previous is MdBlock.Heading -> 12
+    previous is MdBlock.CodeBlock || next is MdBlock.CodeBlock ||
+        previous is MdBlock.Table || next is MdBlock.Table -> 16
     previous is MdBlock.ListItem && next is MdBlock.ListItem -> 6
     else -> 12
 }
+
+internal fun listIndentLevel(indent: Int): Int = indent.coerceIn(0, MAX_LIST_INDENT)
 
 @Composable
 private fun MarkdownBlock(block: MdBlock) {
@@ -138,7 +144,7 @@ private fun MarkdownBlock(block: MdBlock) {
             fontWeight = FontWeight.SemiBold,
             modifier = Modifier.semantics { heading() }
         )
-        is MdBlock.ListItem -> Row(modifier = Modifier.padding(start = OrbitTheme.space.m * block.indent)) {
+        is MdBlock.ListItem -> Row(modifier = Modifier.padding(start = OrbitTheme.space.m * listIndentLevel(block.indent))) {
             Text(
                 text = block.marker,
                 style = body,
@@ -150,12 +156,12 @@ private fun MarkdownBlock(block: MdBlock) {
         is MdBlock.Quote -> Row(modifier = Modifier.height(IntrinsicSize.Min)) {
             Box(
                 modifier = Modifier
-                    .width(2.dp)
+                    .width(OrbitTheme.space.xxs)
                     .fillMaxHeight()
                     .background(orbit.line)
             )
-            Spacer(Modifier.width(12.dp))
-            Text(text = rememberAnnotated(block.spans), style = body, color = orbit.muted)
+            Spacer(Modifier.width(OrbitTheme.space.m))
+            Text(text = rememberAnnotated(block.spans), style = body, color = orbit.muted, modifier = Modifier.weight(1f))
         }
         is MdBlock.CodeBlock -> CodeBlockView(block)
         MdBlock.Rule -> HorizontalDivider(thickness = 1.dp, color = orbit.line)
@@ -178,11 +184,11 @@ private fun TableView(table: MdBlock.Table) {
         val sample = listOf(table.header) + table.rows.take(MEASURED_TABLE_ROWS)
         table.align.indices.map { c ->
             val widest = sample.withIndex().maxOf { (r, row) ->
-                val text = row[c].joinToString("") { it.text }
+                val text = row.getOrNull(c).orEmpty().joinToString("") { it.text }
                 val style = if (r == 0) cellStyle.copy(fontWeight = FontWeight.SemiBold) else cellStyle
                 measurer.measure(text, style, maxLines = 1, softWrap = false).size.width
             }
-            with(density) { widest.toDp() }.coerceIn(24.dp, 220.dp) + (TABLE_CELL_PADDING_H * 2).dp
+            tableColumnWidthDp(with(density) { widest.toDp() }.value, density.fontScale).dp
         }
     }
     val naturalWidth = widths.fold(0.dp) { a, b -> a + b }
@@ -236,9 +242,19 @@ private fun TableView(table: MdBlock.Table) {
     }
 }
 
+private const val MAX_LIST_INDENT = 4
 private const val MEASURED_TABLE_ROWS = 100
 private const val TABLE_CELL_PADDING_H = 12
 private const val TABLE_CELL_PADDING_V = 10
+private const val TABLE_MIN_COL_DP = 24f
+private const val TABLE_MAX_COL_DP = 220f
+
+internal fun tableColumnWidthDp(measuredWidthDp: Float, fontScale: Float): Float {
+    val scale = fontScale.coerceAtLeast(1f)
+    val minContent = (TABLE_MIN_COL_DP * scale).coerceAtMost(TABLE_MAX_COL_DP)
+    val maxContent = TABLE_MAX_COL_DP * scale.coerceAtMost(1.5f)
+    return measuredWidthDp.coerceIn(minContent, maxContent) + (TABLE_CELL_PADDING_H * 2)
+}
 
 @Composable
 private fun TableRow(cells: List<List<MdSpan>>, align: List<MdAlign>, widths: List<Dp>, header: Boolean, width: Dp) {
@@ -250,13 +266,13 @@ private fun TableRow(cells: List<List<MdSpan>>, align: List<MdAlign>, widths: Li
                 text = rememberAnnotated(spans),
                 style = MaterialTheme.typography.bodyMedium,
                 fontWeight = if (header) FontWeight.SemiBold else null,
-                textAlign = when (align[c]) {
+                textAlign = when (align.getOrElse(c) { MdAlign.START }) {
                     MdAlign.START -> TextAlign.Start
                     MdAlign.CENTER -> TextAlign.Center
                     MdAlign.END -> TextAlign.End
                 },
                 modifier = Modifier
-                    .width(widths[c])
+                    .width(widths.getOrElse(c) { (TABLE_MIN_COL_DP + TABLE_CELL_PADDING_H * 2).dp })
                     .padding(horizontal = TABLE_CELL_PADDING_H.dp, vertical = TABLE_CELL_PADDING_V.dp)
             )
         }

@@ -7,7 +7,6 @@ import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -43,18 +42,19 @@ fun OrbitListRow(
     showChevron: Boolean = false
 ) {
     val palette = OrbitTheme.colors
+    val space = OrbitTheme.space
     Surface(
         onClick = onClick,
         enabled = enabled,
         modifier = modifier.fillMaxWidth().defaultMinSize(minHeight = 56.dp),
-        shape = RoundedCornerShape(12.dp),
+        shape = OrbitTheme.shapes.m,
         color = if (selected) palette.surface2 else palette.surface,
         contentColor = if (enabled) palette.text else palette.muted
     ) {
         Row(
-            modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
+            modifier = Modifier.padding(horizontal = space.l, vertical = space.m),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(12.dp)
+            horizontalArrangement = Arrangement.spacedBy(space.m)
         ) {
             if (leadingIcon != null) {
                 Icon(
@@ -66,7 +66,7 @@ fun OrbitListRow(
             }
             Column(
                 modifier = Modifier.weight(1f),
-                verticalArrangement = Arrangement.spacedBy(2.dp)
+                verticalArrangement = Arrangement.spacedBy(space.xxs)
             ) {
                 Text(title, style = MaterialTheme.typography.bodyLarge)
                 if (subtitle != null) {

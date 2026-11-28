@@ -30,6 +30,7 @@ import com.hydrogen.ai.ui.components.OrbitDivider
 import com.hydrogen.ai.ui.components.OrbitEmptyState
 import com.hydrogen.ai.ui.components.OrbitListRow
 import com.hydrogen.ai.ui.components.OrbitSearchField
+import com.hydrogen.ai.ui.components.OrbitSectionHeader
 import com.hydrogen.ai.ui.theme.OrbitTheme
 
 private data class SettingsDestination(
@@ -98,7 +99,8 @@ fun StudioSettingsScreen(
         Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding(),
             horizontalAlignment = Alignment.CenterHorizontally) {
             Row(Modifier.widthIn(max = 640.dp).fillMaxWidth().padding(horizontal = space.l, vertical = space.s),
-                verticalAlignment = Alignment.CenterVertically) {
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(space.s)) {
                 Text(stringResource(R.string.studio_settings), style = MaterialTheme.typography.titleLarge,
                     modifier = Modifier.weight(1f).semantics { heading() })
                 TextButton(onClick = onDismiss) { Text(stringResource(R.string.studio_settings_done)) }
@@ -107,16 +109,15 @@ fun StudioSettingsScreen(
                 stringResource(R.string.studio_settings_clear_search),
                 modifier = Modifier.widthIn(max = 640.dp).padding(horizontal = space.l, vertical = space.s))
             Column(Modifier.weight(1f).widthIn(max = 640.dp).fillMaxWidth()
-                .verticalScroll(rememberScrollState()).padding(space.l),
-                verticalArrangement = Arrangement.spacedBy(space.xl)) {
+                .verticalScroll(rememberScrollState()).padding(horizontal = space.l, vertical = space.s),
+                verticalArrangement = Arrangement.spacedBy(space.xs)) {
                 if (sections.isEmpty()) {
                     OrbitEmptyState(stringResource(R.string.studio_settings_no_results),
                         stringResource(R.string.studio_settings_search_hint))
                 }
                 sections.forEach { (title, rows) ->
-                    Column(verticalArrangement = Arrangement.spacedBy(space.s)) {
-                        Text(title, color = colors.muted, style = MaterialTheme.typography.labelMedium,
-                            modifier = Modifier.padding(horizontal = space.xs).semantics { heading() })
+                    Column {
+                        OrbitSectionHeader(label = title, modifier = Modifier.padding(horizontal = space.xs))
                         Surface(shape = OrbitTheme.shapes.l, color = colors.surface,
                             modifier = Modifier.fillMaxWidth()) {
                             Column {

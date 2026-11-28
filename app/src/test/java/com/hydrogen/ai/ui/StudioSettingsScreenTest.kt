@@ -1,0 +1,45 @@
+package com.hydrogen.ai.ui
+
+import java.nio.file.Files
+import java.nio.file.Paths
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+/** Source-contract regression checks for StudioSettingsScreen hierarchy and Orbit components. */
+class StudioSettingsScreenTest {
+    private val source = String(
+        Files.readAllBytes(Paths.get("src/main/java/com/hydrogen/ai/ui/StudioSettingsScreen.kt")),
+        Charsets.UTF_8
+    )
+
+    @Test fun usesOrbitComponentsAndSemanticTokens() {
+        assertTrue(source.contains("OrbitSectionHeader("))
+        assertTrue(source.contains("OrbitListRow("))
+        assertTrue(source.contains("OrbitDivider("))
+        assertTrue(source.contains("OrbitSearchField("))
+        assertTrue(source.contains("OrbitEmptyState("))
+        assertTrue(source.contains("OrbitTheme.colors"))
+        assertTrue(source.contains("OrbitTheme.space"))
+        assertTrue(source.contains("OrbitTheme.shapes.l"))
+        assertFalse(source.contains("Color(0x"))
+    }
+
+    @Test fun preservesGroupedCategoriesAndAllDestinations() {
+        assertTrue(source.contains("R.string.studio_settings_preferences"))
+        assertTrue(source.contains("R.string.studio_settings_connections"))
+        assertTrue(source.contains("R.string.studio_settings_data"))
+        assertTrue(source.contains("R.string.studio_settings_information"))
+        assertTrue(source.contains("onPersonal"))
+        assertTrue(source.contains("onMemory"))
+        assertTrue(source.contains("onAppearance"))
+        assertTrue(source.contains("onModels"))
+        assertTrue(source.contains("onCompanion"))
+        assertTrue(source.contains("onPrivacy"))
+        assertTrue(source.contains("onBackup"))
+        assertTrue(source.contains("onRestore"))
+        assertTrue(source.contains("onExportMarkdown"))
+        assertTrue(source.contains("onAbout"))
+        assertTrue(source.contains("onDismiss"))
+    }
+}
