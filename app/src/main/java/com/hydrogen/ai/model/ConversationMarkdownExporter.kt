@@ -27,7 +27,7 @@ object ConversationMarkdownExporter {
             if (names.isNotEmpty()) {
                 append("Attachments: ").append(names.joinToString(", ")).append("\n\n")
             }
-            if (body.isNotEmpty()) append(body).append('\n')
+            if (body.isNotEmpty()) append(closeOpenCodeFence(body)).append('\n')
             when (message.status) {
                 MessageStatus.FAILED -> append("\n_(request failed)_\n")
                 MessageStatus.CANCELLED -> append("\n_(cancelled; partial output)_\n")
@@ -79,4 +79,34 @@ object ConversationMarkdownExporter {
 
     private fun singleLine(value: String): String =
         value.replace(Regex("[\\r\\n]+"), " ").trim()
+
+    /** Closes any unclosed fenced code block in [body] so it cannot swallow following Markdown structure. */
+    private fun closeOpenCodeFence(body: String): String {
+        var openChar: Char? = null
+        var openLen = 0
+        for (line in body.lines()) {
+            val trimmed = line.trimStart(' ')
+            if (line.length - trimmed.length > 3) continue
+            if (openChar == null) {
+                val first = trimmed.firstOrNull()
+                if (first == '`' || first == '~') {
+                    val runLen = trimmed.takeWhile { it == first }.length
+                    if (runLen >= 3) {
+                        val rest = trimmed.substring(runLen)
+                        if (first == '~' || !rest.contains('`')) {
+                            openChar = first
+                            openLen = runLen
+                        }
+                    }
+                }
+            } else if (trimmed.startsWith(openChar.toString().repeat(openLen))) {
+                val runLen = trimmed.takeWhile { it == openChar }.length
+                if (runLen >= openLen && trimmed.substring(runLen).all { it == ' ' || it == '\t' }) {
+                    openChar = null
+                    openLen = 0
+                }
+            }
+        }
+        return if (openChar != null) body + "\n" + openChar.toString().repeat(openLen) else body
+    }
 }

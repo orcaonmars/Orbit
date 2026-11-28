@@ -90,4 +90,29 @@ class ConversationMarkdownExporterHardeningTest {
         )
         assertFalse(md.contains("Attachments:"))
     }
+
+    @Test
+    fun unclosedBacktickFenceIsClosedBeforeFollowingStatusAndMessages() {
+        val partial = msg("Here is code:\n```kotlin\nval x = 1")
+            .copy(role = MessageRole.ASSISTANT, status = MessageStatus.CANCELLED)
+        val followUp = msg("Next question")
+        val md = ConversationMarkdownExporter.export(
+            conv("T", messages = listOf(partial, followUp))
+        )
+        assertTrue(
+            "Expected unclosed fence to be closed before status:\n$md",
+            md.contains("val x = 1\n```\n\n_(cancelled; partial output)_\n\n## You\n\nNext question\n")
+        )
+    }
+
+    @Test
+    fun unclosedTildeAndLongerFencesAreClosedWithMatchingDelimiter() {
+        val fourBackticks = msg("````md\n```\ninner")
+        val tildeFence = msg("~~~txt\nunclosed").copy(role = MessageRole.ASSISTANT)
+        val md = ConversationMarkdownExporter.export(
+            conv("T", messages = listOf(fourBackticks, tildeFence))
+        )
+        assertTrue("Expected 4-backtick fence to be closed:\n$md", md.contains("inner\n````\n"))
+        assertTrue("Expected tilde fence to be closed:\n$md", md.contains("unclosed\n~~~\n"))
+    }
 }
