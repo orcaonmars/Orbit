@@ -85,7 +85,7 @@ private const val GOOGLE_KEY_PAGE = "https://aistudio.google.com/apikey"
 internal fun savedProviderEndpoint(target: SavedConnection): String {
     if (target.route == ProviderRoute.GOOGLE_AI_STUDIO_DIRECT) return SavedConnections.serverLabel(target)
     val uri = runCatching { java.net.URI(target.baseUrl) }.getOrNull() ?: return "Saved server"
-    val host = uri.host ?: return "Saved server"
+    val host = uri.host?.lowercase(java.util.Locale.ROOT) ?: return "Saved server"
     return host + (if (uri.port >= 0) ":" + uri.port else "") +
         uri.rawPath.orEmpty().trimEnd('/')
 }

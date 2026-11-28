@@ -59,6 +59,19 @@ class ConnectionGroupingTest {
     }
 
     @Test
+    fun groupsAndSearchUseEndpointIdentityAndDisplayDistinctPaths() {
+        val a = relay("HTTPS://EXAMPLE.COM/Tenant/v1", "first")
+        val same = relay("https://example.com/Tenant", "second")
+        val different = relay("https://example.com/tenant/v1", "third")
+        val groups = groupByServer(listOf(a, same, different))
+        assertEquals(2, groups.size)
+        assertEquals(listOf(a, same), groups[0].second)
+        assertEquals("example.com/Tenant/v1", groups[0].first)
+        assertEquals("example.com/tenant/v1", groups[1].first)
+        assertEquals(listOf(a, same, different), searchConnections(listOf(a, same, different), "tenant"))
+    }
+
+    @Test
     fun noModelsMeansNoGroups() {
         assertTrue(groupByServer(emptyList()).isEmpty())
     }

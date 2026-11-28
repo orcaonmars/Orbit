@@ -412,7 +412,8 @@ internal fun searchConnections(connections: List<SavedConnection>, query: String
             connection.label,
             connection.modelId,
             ModelDisplayName.friendly(connection.modelId),
-            SavedConnections.serverLabel(connection)
+            SavedConnections.serverLabel(connection),
+            savedProviderEndpoint(connection)
         ).joinToString(" "))
         terms.all { it in haystack }
     }
@@ -423,9 +424,16 @@ internal fun groupByServer(connections: List<SavedConnection>): List<Pair<String
     val endpoints = connections.groupBy { connection ->
         connection.route to if (connection.route == ProviderRoute.GOOGLE_AI_STUDIO_DIRECT) {
             "google-direct"
-        } else ProviderPresets.normalizeBaseUrl(connection.baseUrl)
+        } else ProviderPresets.endpointIdentity(connection.baseUrl)
     }.values.toList()
-    val labels = endpoints.map { SavedConnections.serverLabel(it.first()) }
+    val baseLabels = endpoints.map { SavedConnections.serverLabel(it.first()) }
+    val baseCounts = baseLabels.groupingBy { it }.eachCount()
+    // When distinct endpoints share a host label, show the actual safe endpoint rather than
+    // arbitrary numbers that change whenever the recently-used order changes.
+    val labels = endpoints.mapIndexed { index, models ->
+        if ((baseCounts[baseLabels[index]] ?: 0) > 1) savedProviderEndpoint(models.first())
+        else baseLabels[index]
+    }
     val labelCounts = labels.groupingBy { it }.eachCount()
     val seen = mutableMapOf<String, Int>()
     return endpoints.mapIndexed { index, models ->

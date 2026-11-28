@@ -31,6 +31,20 @@ class ProviderPresetsTest {
     }
 
     @Test
+    fun endpoint_identity_folds_only_scheme_and_host() {
+        assertEquals("https://example.com/Tenant", ProviderPresets.endpointIdentity("HTTPS://EXAMPLE.COM/Tenant/v1/"))
+        assertEquals("https://example.com/Tenant/%2f", ProviderPresets.endpointIdentity("https://EXAMPLE.com/Tenant/%2f"))
+        assertEquals("https://User:Pass@example.com/Tenant?Token=ABC#Top",
+            ProviderPresets.endpointIdentity("HTTPS://User:Pass@EXAMPLE.COM/Tenant?Token=ABC#Top"))
+        assertEquals("https://[2001:db8::1]:8443/Route",
+            ProviderPresets.endpointIdentity("HTTPS://[2001:DB8::1]:8443/Route/v1"))
+        assertEquals("bad Address", ProviderPresets.endpointIdentity("bad Address"))
+        assertEquals(ProviderPreset.OPENROUTER, ProviderPresets.hostedPresetFor("HTTPS://OPENROUTER.AI/api/v1"))
+        assertNull(ProviderPresets.hostedPresetFor("https://openrouter.ai/API/v1"))
+        assertEquals(ProviderPreset.CUSTOM, ProviderPresets.detect(relay("https://openrouter.ai/API/v1")))
+    }
+
+    @Test
     fun normalize_accepts_a_full_endpoint_copied_from_docs() {
         assertEquals("https://api.example.com", ProviderPresets.normalizeBaseUrl("https://api.example.com/v1/chat/completions"))
         assertEquals("https://api.example.com/openai", ProviderPresets.normalizeBaseUrl("https://api.example.com/openai/v1/models/"))

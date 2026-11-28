@@ -55,6 +55,21 @@ class SavedConnectionsTest {
     }
 
     @Test
+    fun saved_connections_keep_case_sensitive_paths_distinct() {
+        val a = SavedConnections.from(relay("https://api.example.com/Tenant/v1", "m"), true, 1L)!!
+        val b = SavedConnections.from(relay("HTTPS://API.EXAMPLE.COM/tenant/v1", "m"), false, 2L)!!
+        val aAgain = a.copy(baseUrl = "HTTPS://API.EXAMPLE.COM/Tenant/v1")
+        assertTrue(a.sameTarget(aAgain))
+        assertTrue(SavedConnections.sameServer(a, aAgain))
+        assertFalse(a.sameTarget(b))
+        assertFalse(SavedConnections.sameServer(a, b))
+        val list = SavedConnections.remember(SavedConnections.remember(emptyList(), a), b)
+        assertEquals(listOf(b, a), SavedConnections.decode(SavedConnections.encode(list)))
+        assertEquals(listOf(b), SavedConnections.removeServer(list, a))
+        assertFalse(SavedConnections.isCurrent(a, relay(b.baseUrl, b.modelId)))
+    }
+
+    @Test
     fun remove_and_isCurrent_match_on_server_and_model() {
         val config = relay("http://10.0.2.2:1234", "a")
         val a = SavedConnections.from(config, false, 1L)!!

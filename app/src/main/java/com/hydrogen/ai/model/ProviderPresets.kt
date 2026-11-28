@@ -358,7 +358,7 @@ object ProviderPresets {
         }
         val url = normalizeBaseUrl(config.baseUrl).lowercase()
         if (url.isEmpty()) return ProviderPreset.HYDROGEN_RELAY
-        hostedPresetFor(url)?.let { return it }
+        hostedPresetFor(config.baseUrl)?.let { return it }
         when (LocalServerPresets.matchingPreset(url)?.label) {
             "LM Studio" -> return ProviderPreset.LM_STUDIO
             "Ollama" -> return ProviderPreset.OLLAMA
@@ -375,10 +375,10 @@ object ProviderPresets {
 
     /** The OpenAI-format hosted card whose official address is exactly [baseUrl] (a pasted ".../v1" counts). */
     fun hostedPresetFor(baseUrl: String): ProviderPreset? {
-        val url = normalizeBaseUrl(baseUrl).lowercase()
+        val url = endpointIdentity(baseUrl)
         if (url.isEmpty()) return null
         return ProviderPreset.entries.firstOrNull {
-            it.isHosted && it.route == ProviderRoute.GEMINI_HYDROGEN_RELAY && it.defaultBaseUrl.lowercase() == url
+            it.isHosted && it.route == ProviderRoute.GEMINI_HYDROGEN_RELAY && endpointIdentity(it.defaultBaseUrl) == url
         }
     }
 
@@ -412,6 +412,28 @@ object ProviderPresets {
         }
         if (url.lowercase().endsWith("/v1")) url = url.dropLast(3).trimEnd('/')
         return url
+    }
+
+    /**
+     * Stable endpoint identity for saved connections and provider groups. DNS host names and schemes
+     * are case-insensitive, but paths and raw URL components are not. Do not use this for credential
+     * scope: keys intentionally use [originOf], and invalid addresses remain distinct.
+     */
+    fun endpointIdentity(raw: String): String {
+        val normalized = normalizeBaseUrl(raw)
+        val uri = runCatching { java.net.URI(normalized) }.getOrNull() ?: return normalized
+        val scheme = uri.scheme ?: return normalized
+        val authority = uri.rawAuthority ?: return normalized
+        if (uri.host == null) return normalized
+        return buildString {
+            append(scheme.lowercase(java.util.Locale.ROOT))
+            append("://")
+            uri.rawUserInfo?.let { append(it); append('@') }
+            append(authority.substringAfterLast('@').lowercase(java.util.Locale.ROOT))
+            append(uri.rawPath.orEmpty())
+            uri.rawQuery?.let { append('?'); append(it) }
+            uri.rawFragment?.let { append('#'); append(it) }
+        }
     }
 
     /**

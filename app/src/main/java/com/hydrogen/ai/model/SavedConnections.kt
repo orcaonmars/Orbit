@@ -28,7 +28,7 @@ data class SavedConnection(
     fun sameTarget(other: SavedConnection): Boolean = key == other.key
 
     val key: String
-        get() = "${route.name}|${ProviderPresets.normalizeBaseUrl(baseUrl).lowercase()}|${modelId.trim()}"
+        get() = "${route.name}|${ProviderPresets.endpointIdentity(baseUrl)}|${modelId.trim()}"
 }
 
 object SavedConnections {
@@ -86,11 +86,11 @@ object SavedConnections {
     fun remove(list: List<SavedConnection>, connection: SavedConnection): List<SavedConnection> =
         list.filterNot { it.sameTarget(connection) }
 
-    /** Same service and endpoint, whatever the model. This is also the scope a saved key is bound to. */
+    /** Same service and endpoint, whatever the model. Credential storage separately uses server origin. */
     fun sameServer(a: SavedConnection, b: SavedConnection): Boolean =
         a.route == b.route && (a.route == ProviderRoute.GOOGLE_AI_STUDIO_DIRECT ||
-            ProviderPresets.normalizeBaseUrl(a.baseUrl).lowercase() ==
-            ProviderPresets.normalizeBaseUrl(b.baseUrl).lowercase())
+            ProviderPresets.endpointIdentity(a.baseUrl) ==
+            ProviderPresets.endpointIdentity(b.baseUrl))
 
     /** Every saved model on [server]'s service and endpoint is dropped. */
     fun removeServer(list: List<SavedConnection>, server: SavedConnection): List<SavedConnection> =
@@ -127,7 +127,7 @@ object SavedConnections {
         }
         val url = ProviderPresets.normalizeBaseUrl(connection.baseUrl)
         val uri = runCatching { java.net.URI(url) }.getOrNull()
-        val host = uri?.host ?: return url.ifEmpty { "Server" }
+        val host = uri?.host?.lowercase(java.util.Locale.ROOT) ?: return "Server"
         val config = RelayConfig(route = connection.route, baseUrl = url, modelId = connection.modelId)
         return when (ProviderPresets.detect(config)) {
             ProviderPreset.LM_STUDIO -> "LM Studio, $host"
