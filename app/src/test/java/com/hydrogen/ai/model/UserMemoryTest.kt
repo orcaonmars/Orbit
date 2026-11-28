@@ -173,4 +173,20 @@ class UserMemoryTest {
         assertEquals(decoded, UserMemory.decode(UserMemory.encode(decoded)))
         assertTrue(decoded.first().pinned)
     }
+
+    @Test
+    fun systemBlockSkipsBlankItemsAndCleansWhitespace() {
+        val blankOnly = listOf(item("b1", "   \n\t  ", at = 10))
+        assertNull(UserMemory.systemBlock(blankOnly))
+        assertEquals(
+            "Answer in Spanish.",
+            UserMemory.combineWithInstructions("Answer in Spanish.", blankOnly, enabled = true)
+        )
+
+        val mixed = listOf(
+            item("b1", "   \n\t  ", at = 20),
+            item("n1", "  Prefers\n  metric units  ", at = 10)
+        )
+        assertEquals("${UserMemory.HEADER}\n- Prefers metric units", UserMemory.systemBlock(mixed))
+    }
 }

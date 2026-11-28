@@ -338,7 +338,11 @@ object CodeHighlighter {
             if (allowEscape && c == '\\') {
                 j = minOf(j + 2, limit)
             } else if (c == quote && j + 2 < limit && code[j + 1] == quote && code[j + 2] == quote) {
-                return j + 3
+                var runEnd = j + 3
+                while (runEnd < limit && code[runEnd] == quote && runEnd - j < 6) {
+                    runEnd++
+                }
+                return if (runEnd - j <= 5) runEnd else j + 3
             } else {
                 j++
             }

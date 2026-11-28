@@ -17,10 +17,10 @@ data class MessageBranch(val messages: List<ChatMessage> = emptyList())
 object MessageVersions {
 
     /** How many versions the turn starting with [message] has; 1 when it was never edited or regenerated. */
-    fun count(message: ChatMessage): Int = message.otherVersions.size + 1
+    fun count(message: ChatMessage): Int = validOtherVersions(message).size + 1
 
     /** Which version [message] is, from 0, clamped so a damaged index can never point outside the list. */
-    fun position(message: ChatMessage): Int = message.versionIndex.coerceIn(0, message.otherVersions.size)
+    fun position(message: ChatMessage): Int = shownSlot(message)
 
     /**
      * [messages] up to [index], then [newFirst] as the newest version of that turn. What was shown from [index] on is
@@ -36,7 +36,8 @@ object MessageVersions {
     fun switchTo(messages: List<ChatMessage>, index: Int, target: Int): List<ChatMessage> {
         if (index !in messages.indices) return messages
         val first = messages[index]
-        if (first.otherVersions.isEmpty() || target !in 0..first.otherVersions.size || target == position(first)) {
+        val valid = validOtherVersions(first)
+        if (valid.isEmpty() || target !in 0..valid.size || target == shownSlot(first)) {
             return messages
         }
         val all = allVersions(messages, index)
@@ -74,8 +75,22 @@ object MessageVersions {
     /** All versions of the turn starting at [index], in order, with the shown one in its place. */
     private fun allVersions(messages: List<ChatMessage>, index: Int): List<MessageBranch> {
         val first = messages[index]
+        val valid = validOtherVersions(first)
         val shown = MessageBranch(listOf(first.withoutVersions()) + messages.drop(index + 1))
-        return first.otherVersions.toMutableList().apply { add(position(first), shown) }
+        return valid.toMutableList().apply { add(shownSlot(first), shown) }
+    }
+
+    /** Hidden versions that still hold a message; an empty one (damaged storage) can't be shown, so it is skipped. */
+    private fun validOtherVersions(message: ChatMessage): List<MessageBranch> =
+        message.otherVersions.filter { it.messages.isNotEmpty() }
+
+    /**
+     * Where the shown version sits among [validOtherVersions]. [ChatMessage.versionIndex] counts every stored branch,
+     * so empty ones before it are subtracted; otherwise skipping them would reorder the versions around the shown one.
+     */
+    private fun shownSlot(message: ChatMessage): Int {
+        val stored = message.versionIndex.coerceIn(0, message.otherVersions.size)
+        return stored - message.otherVersions.take(stored).count { it.messages.isEmpty() }
     }
 
     private fun ChatMessage.withoutVersions(): ChatMessage =

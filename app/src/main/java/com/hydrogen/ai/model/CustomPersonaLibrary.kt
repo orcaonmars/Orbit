@@ -37,6 +37,7 @@ object CustomPersonaLibrary {
      */
     fun add(list: List<Persona>, shared: SharedPersona, id: String): List<Persona> {
         require(isCustom(id)) { "Custom persona ids start with $ID_PREFIX" }
+        require(list.none { it.id == id }) { "Custom persona id already exists: $id" }
         val clean = PersonaShareCodec.validate(shared).getOrElse { throw IllegalArgumentException(it.message, it) }
         if (list.any { it.name.equals(clean.name, ignoreCase = true) && it.instructions == clean.instructions }) {
             return list
@@ -67,6 +68,9 @@ object CustomPersonaLibrary {
     /** Adds a persona made in the editor first; unlike [add], a name already in use is refused, not renamed. */
     fun create(list: List<Persona>, shared: SharedPersona, id: String): Result<List<Persona>> {
         require(isCustom(id)) { "Custom persona ids start with $ID_PREFIX" }
+        if (list.any { it.id == id }) {
+            return Result.failure(IllegalArgumentException("Custom persona id already exists: $id"))
+        }
         val clean = PersonaShareCodec.validate(shared).getOrElse { return Result.failure(it) }
         if ((Personas.all + list).any { it.name.equals(clean.name, ignoreCase = true) }) {
             return Result.failure(IllegalArgumentException("You already have an assistant called ${clean.name}."))

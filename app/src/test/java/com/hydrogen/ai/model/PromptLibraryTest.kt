@@ -102,4 +102,17 @@ class PromptLibraryTest {
             dir.deleteRecursively()
         }
     }
+
+    @Test
+    fun decodeDropsPromptsBlankAfterLengthClipping() {
+        val blankAfterClip = " ".repeat(PromptLibrary.MAX_TEXT_LENGTH) + "trailing"
+        val encoded = PromptLibrary.encode(
+            listOf(
+                SavedPrompt("blank", "", blankAfterClip),
+                SavedPrompt("valid", "", "Keep this prompt")
+            )
+        )
+        val decoded = PromptLibrary.decode(encoded)
+        assertEquals(listOf(SavedPrompt("valid", "Keep this prompt", "Keep this prompt")), decoded)
+    }
 }

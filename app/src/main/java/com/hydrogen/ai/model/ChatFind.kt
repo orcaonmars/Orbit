@@ -41,5 +41,5 @@ object ChatFind {
     }
 
     fun step(index: Int, delta: Int, count: Int): Int =
-        if (count <= 0) 0 else Math.floorMod(index.toLong() + delta, count.toLong()).toInt()
+        if (count <= 0) 0 else Math.floorMod(index.coerceIn(0, count - 1).toLong() + delta, count.toLong()).toInt()
 }

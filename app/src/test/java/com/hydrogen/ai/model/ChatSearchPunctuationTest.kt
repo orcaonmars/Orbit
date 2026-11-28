@@ -24,6 +24,15 @@ class ChatSearchPunctuationTest {
     }
 
     @Test
+    fun matchesBacktickApostropheWithStraightQuote() {
+        val text = "Don`t stop believing"
+        val ranges = ChatSearch.matchRanges(text, "don't")
+        assertEquals(listOf(0..4), ranges)
+        assertTrue(ChatSearch.hasMatch(text, "don't"))
+        assertTrue(ChatSearch.hasMatch("Don't stop", "don`t"))
+    }
+
+    @Test
     fun matchesDashesAndNonBreakingSpaces() {
         val text = "state–of—the‑art\u00A0design"
         val ranges = ChatSearch.matchRanges(text, "state-of-the-art design")

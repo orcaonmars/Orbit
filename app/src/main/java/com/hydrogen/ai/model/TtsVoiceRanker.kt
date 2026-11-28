@@ -11,6 +11,7 @@ package com.hydrogen.ai.model
  * 4. Stable by name so the choice does not flicker between launches.
  *
  * Kept free of android.speech types so it can be unit tested; the speaker maps Voice to [Candidate].
+ * Kotlin's lowercase() is locale-invariant, so a Turkish default locale cannot change these comparisons.
  */
 object TtsVoiceRanker {
     data class Candidate(
@@ -29,7 +30,8 @@ object TtsVoiceRanker {
         return candidates
             .filter { !it.notInstalled && !it.needsNetwork && it.language.lowercase() == lang }
             .sortedWith(
-                compareByDescending<Candidate> { it.country.lowercase() == ctry }
+                // A phone locale with no country must not favour country-less voices over better ones.
+                compareByDescending<Candidate> { ctry.isNotEmpty() && it.country.lowercase() == ctry }
                     .thenByDescending { it.quality }
                     .thenBy { it.latency }
                     .thenBy { it.name }

@@ -79,6 +79,33 @@ class CodeHighlighterTest {
     }
 
     @Test
+    fun tripleQuotedStringsHandleTrailingLiteralQuotesAndEmptyLiterals() {
+        val ktOneTrailing = "val s = \"\"\"hello\"\"\"\"\nreturn s"
+        val ktOneTokens = CodeHighlighter.tokenize(ktOneTrailing, "kotlin")
+        assertTokenInvariants(ktOneTrailing, ktOneTokens)
+        assertEquals(listOf("\"\"\"hello\"\"\"\""), texts(ktOneTrailing, ktOneTokens, CodeTokenKind.STRING))
+        assertEquals(listOf("val", "return"), texts(ktOneTrailing, ktOneTokens, CodeTokenKind.KEYWORD))
+
+        val ktTwoTrailing = "val s = \"\"\"hello\"\"\"\"\" + \"\"\nval y = 1"
+        val ktTwoTokens = CodeHighlighter.tokenize(ktTwoTrailing, "kotlin")
+        assertTokenInvariants(ktTwoTrailing, ktTwoTokens)
+        assertEquals(listOf("\"\"\"hello\"\"\"\"\"", "\"\""), texts(ktTwoTrailing, ktTwoTokens, CodeTokenKind.STRING))
+        assertEquals(listOf("val", "val"), texts(ktTwoTrailing, ktTwoTokens, CodeTokenKind.KEYWORD))
+
+        val pyTrailing = "x = '''hi''''\nreturn x"
+        val pyTrailingTokens = CodeHighlighter.tokenize(pyTrailing, "python")
+        assertTokenInvariants(pyTrailing, pyTrailingTokens)
+        assertEquals(listOf("'''hi''''"), texts(pyTrailing, pyTrailingTokens, CodeTokenKind.STRING))
+        assertEquals(listOf("return"), texts(pyTrailing, pyTrailingTokens, CodeTokenKind.KEYWORD))
+
+        val pyEmpty = "x = \"\"\"\"\"\"\nreturn x"
+        val pyEmptyTokens = CodeHighlighter.tokenize(pyEmpty, "python")
+        assertTokenInvariants(pyEmpty, pyEmptyTokens)
+        assertEquals(listOf("\"\"\"\"\"\""), texts(pyEmpty, pyEmptyTokens, CodeTokenKind.STRING))
+        assertEquals(listOf("return"), texts(pyEmpty, pyEmptyTokens, CodeTokenKind.KEYWORD))
+    }
+
+    @Test
     fun commentsRespectLanguageSyntaxAndNesting() {
         val kt = "/* outer /* inner */ still comment */\nval x = 1 // trailing\n"
         val ktTokens = CodeHighlighter.tokenize(kt, "kt")

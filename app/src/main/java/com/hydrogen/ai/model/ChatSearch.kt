@@ -169,8 +169,12 @@ object ChatSearch {
             val width = Character.charCount(codePoint)
             if (codePoint < 0x80) {
                 // Keep mixed ASCII/non-ASCII text cheap: lower-case ASCII without Normalizer or extra pieces.
-                val lower = if (codePoint >= 'A'.code && codePoint <= 'Z'.code) codePoint + 0x20 else codePoint
-                text.append(lower.toChar())
+                val ch = when {
+                    codePoint >= 'A'.code && codePoint <= 'Z'.code -> (codePoint + 0x20).toChar()
+                    codePoint == '`'.code -> '\''
+                    else -> codePoint.toChar()
+                }
+                text.append(ch)
                 starts += i
                 ends += i + width
             } else if (!isNonSpacingMark(codePoint)) {

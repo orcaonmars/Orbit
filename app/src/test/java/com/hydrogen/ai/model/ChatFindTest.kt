@@ -17,6 +17,11 @@ class ChatFindTest {
         assertEquals(0, ChatFind.step(2, 1, 3))
         assertEquals(0, ChatFind.step(1, 1, 0))
     }
+    @Test fun navigationClampsStalePositionWhenMatchCountShrinks() {
+        assertEquals(0, ChatFind.step(4, -1, 2))
+        assertEquals(0, ChatFind.step(4, 1, 2))
+        assertEquals(1, ChatFind.step(-2, 1, 3))
+    }
 
     @Test fun previewsLocateMatchesDeepInLongReplies() {
         val content = "Intro ".repeat(100) + "Section 15 has a unique answer. " + "Outro ".repeat(100)

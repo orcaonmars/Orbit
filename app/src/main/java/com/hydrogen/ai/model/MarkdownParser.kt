@@ -302,7 +302,7 @@ object MarkdownParser {
     }
 
     private fun parseLink(text: String, start: Int): Triple<String, String, Int>? {
-        val labelEnd = text.indexOf(']', start + 1)
+        val labelEnd = closingBracket(text, start + 1) ?: return null
         if (labelEnd <= start + 1 || labelEnd + 1 >= text.length || text[labelEnd + 1] != '(') return null
         // Wikipedia-style URLs contain balanced parentheses: https://en.wikipedia.org/wiki/Foo_(bar).
         // Stop only at the ')' that closes the destination, so the link is not cut short mid-URL.
@@ -310,7 +310,37 @@ object MarkdownParser {
         if (urlEnd <= labelEnd + 2) return null
         val url = unescapeParens(text.substring(labelEnd + 2, urlEnd).trim())
         if (url.any { it.isWhitespace() }) return null
-        return Triple(text.substring(start + 1, labelEnd), url, urlEnd + 1)
+        return Triple(unescapeLabel(text.substring(start + 1, labelEnd)), url, urlEnd + 1)
+    }
+
+    /** Index of the unescaped `]` that closes a link label starting at [from]. */
+    private fun closingBracket(text: String, from: Int): Int? {
+        var i = from
+        while (i < text.length) {
+            when (text[i]) {
+                '\\' -> i += 2
+                ']' -> return i
+                else -> i++
+            }
+        }
+        return null
+    }
+
+    private fun unescapeLabel(label: String): String {
+        if ('\\' !in label) return label
+        val out = StringBuilder(label.length)
+        var i = 0
+        while (i < label.length) {
+            val c = label[i]
+            if (c == '\\' && i + 1 < label.length && label[i + 1] in ESCAPABLE) {
+                out.append(label[i + 1])
+                i += 2
+            } else {
+                out.append(c)
+                i++
+            }
+        }
+        return out.toString()
     }
 
     /** `\(` / `\)` in a destination are Markdown escapes for the literal characters. */

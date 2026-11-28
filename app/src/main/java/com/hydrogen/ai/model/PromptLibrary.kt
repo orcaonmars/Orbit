@@ -69,12 +69,15 @@ object PromptLibrary {
     /** Returns null for malformed input so callers can fall back without crashing. */
     fun decode(text: String): List<SavedPrompt>? = runCatching {
         json.decodeFromString<List<SavedPrompt>>(text)
-            .filter { it.id.isNotBlank() && it.text.isNotBlank() }
-            .distinctBy { it.id }
-            .map { prompt ->
+            .mapNotNull { prompt ->
                 val clipped = prompt.text.take(MAX_TEXT_LENGTH)
-                prompt.copy(text = clipped, title = titleFor(prompt.title) ?: titleFor(clipped) ?: "Prompt")
+                if (prompt.id.isBlank() || clipped.isBlank()) {
+                    null
+                } else {
+                    prompt.copy(text = clipped, title = titleFor(prompt.title) ?: titleFor(clipped) ?: "Prompt")
+                }
             }
+            .distinctBy { it.id }
             .take(MAX_PROMPTS)
     }.getOrNull()
 }

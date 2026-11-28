@@ -30,4 +30,15 @@ class AdaptiveLayoutTest {
         assertFalse(AdaptiveLayout.isTwoPane(AdaptiveLayout.TWO_PANE_MIN_WIDTH_DP - 1, 900))
         assertFalse(AdaptiveLayout.isTwoPane(1200, AdaptiveLayout.TWO_PANE_MIN_HEIGHT_DP - 1))
     }
+
+    @Test
+    fun highFontScaleRequiresWiderScreenForTwoPane() {
+        assertFalse(AdaptiveLayout.isTwoPane(841, 701, fontScale = 1.5f))
+        assertFalse(AdaptiveLayout.isTwoPane(1259, 800, fontScale = 1.5f))
+        assertTrue(AdaptiveLayout.isTwoPane(1260, 800, fontScale = 1.5f))
+        assertFalse(AdaptiveLayout.isTwoPane(1280, 800, fontScale = 2.0f))
+        assertTrue(AdaptiveLayout.isTwoPane(1680, 800, fontScale = 2.0f))
+        assertFalse(AdaptiveLayout.isTwoPane(839, 800, fontScale = 0.85f))
+        assertTrue(AdaptiveLayout.isTwoPane(840, 480, fontScale = Float.NaN))
+    }
 }

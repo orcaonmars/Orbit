@@ -106,7 +106,9 @@ object UserMemory {
         val builder = StringBuilder(HEADER)
         var added = 0
         for (item in promptOrder(items)) {
-            val line = "\n- " + item.text
+            val text = clean(item.text)
+            if (text.isEmpty()) continue
+            val line = "\n- " + text
             if (builder.length + line.length > MAX_BLOCK_CHARS) break
             builder.append(line)
             added++

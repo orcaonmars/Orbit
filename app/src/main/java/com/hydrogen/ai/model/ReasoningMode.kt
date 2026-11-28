@@ -28,9 +28,7 @@ object ReasoningPolicy {
     }
 
     fun openAiEffort(baseUrl: String, model: String, mode: ReasoningMode): String? {
-        val endpoint = runCatching { java.net.URI(baseUrl) }.getOrNull() ?: return null
-        if (endpoint.scheme != "https" || !endpoint.host.equals("api.openai.com", ignoreCase = true) ||
-            endpoint.userInfo != null || endpoint.port !in listOf(-1, 443)) return null
+        if (!officialHost(baseUrl, "api.openai.com")) return null
         val id = model.trim().lowercase()
         if (!Regex("^(gpt-5(?:[.-][a-z0-9.-]+)?|gpt-6(?:[.-][a-z0-9.-]+)?|o[134](?:-[a-z0-9.-]+)?)$").matches(id)) return null
         if (id.contains("chat") || id.contains("pro") || id.contains("codex") || id.contains("nano")) return null
@@ -67,7 +65,7 @@ object ReasoningPolicy {
         if (id == "openrouter/free" || id == "openrouter/auto") return null
         if (mode == ReasoningMode.ULTRA) return null
         if (id in routerKnownExtra) return mode.effort
-        if (id !in catalogReasoningModels || mode == ReasoningMode.EXTRA_HIGH) return null
+        if (catalogReasoningModels.none { it.trim().lowercase() == id } || mode == ReasoningMode.EXTRA_HIGH) return null
         return mode.effort
     }
 
@@ -85,9 +83,10 @@ object ReasoningPolicy {
     }
 
     fun anthropicEffort(baseUrl: String, model: String, mode: ReasoningMode): String? {
-        if (!mode.isExtended) return mode.effort
         if (!officialHost(baseUrl, "api.anthropic.com")) return null
         val id = model.trim().lowercase().replace('.', '-')
+        if (id.isBlank()) return null
+        if (!mode.isExtended) return mode.effort
         val both = setOf("claude-sonnet-5-5", "claude-opus-5-5", "claude-haiku-5-5",
             "claude-sonnet-5", "claude-opus-5", "claude-opus-4-8", "claude-opus-4-7",
             "claude-fable-5", "claude-fable-5-1", "claude-fable-5-2")
@@ -97,7 +96,7 @@ object ReasoningPolicy {
 
     private fun officialHost(baseUrl: String, host: String): Boolean {
         val endpoint = runCatching { java.net.URI(baseUrl) }.getOrNull() ?: return false
-        return endpoint.scheme == "https" && endpoint.host.equals(host, ignoreCase = true) &&
+        return endpoint.scheme.equals("https", ignoreCase = true) && endpoint.host.equals(host, ignoreCase = true) &&
             endpoint.userInfo == null && endpoint.port in listOf(-1, 443)
     }
 }

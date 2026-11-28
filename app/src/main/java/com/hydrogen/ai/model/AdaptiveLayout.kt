@@ -14,6 +14,17 @@ object AdaptiveLayout {
     /** Width of the chat list when it stays open beside the chat. */
     const val CHAT_LIST_PANE_WIDTH_DP = 320
 
-    fun isTwoPane(screenWidthDp: Int, screenHeightDp: Int): Boolean =
-        screenWidthDp >= TWO_PANE_MIN_WIDTH_DP && screenHeightDp >= TWO_PANE_MIN_HEIGHT_DP
+    /**
+     * Larger text needs proportionally more width before the fixed list fits beside a readable chat, so the width
+     * rule grows with [fontScale] (never shrinks below 840dp). Height is unaffected: it guards the keyboard, not text.
+     */
+    fun isTwoPane(
+        screenWidthDp: Int,
+        screenHeightDp: Int,
+        fontScale: Float = 1f
+    ): Boolean {
+        val safeFontScale = if (fontScale.isFinite() && fontScale > 1f) fontScale else 1f
+        return screenWidthDp.toDouble() >= TWO_PANE_MIN_WIDTH_DP * safeFontScale.toDouble() &&
+            screenHeightDp >= TWO_PANE_MIN_HEIGHT_DP
+    }
 }

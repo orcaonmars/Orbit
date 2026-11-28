@@ -839,7 +839,7 @@ fun ChatScreen(
 
     // Tablets and open foldables: the chat list stays open beside the chat. Phones keep the slide-in drawer.
     val configuration = LocalConfiguration.current
-    val twoPane = AdaptiveLayout.isTwoPane(configuration.screenWidthDp, configuration.screenHeightDp)
+    val twoPane = AdaptiveLayout.isTwoPane(configuration.screenWidthDp, configuration.screenHeightDp, configuration.fontScale)
     // A drawer left open before the screen grew would stay open (and catch Back) behind the fixed list.
     LaunchedEffect(twoPane) {
         if (twoPane && drawerState.isOpen) drawerState.snapTo(DrawerValue.Closed)

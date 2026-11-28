@@ -117,4 +117,64 @@ class MessageVersionsTest {
         assertEquals(listOf("u1", "a1", "new question", "new answer"), branched.messages.map { it.content })
         assertTrue(branched.messages.all { it.otherVersions.isEmpty() && it.versionIndex == 0 })
     }
+
+    @Test
+    fun emptyStoredBranchesAreIgnoredInCountPositionSwitchAndRegeneration() {
+        val malformedReply = msg("a2b", MessageRole.ASSISTANT, content = "second answer").copy(
+            otherVersions = listOf(MessageBranch(emptyList()), MessageBranch(listOf(msg("a2", MessageRole.ASSISTANT, content = "first answer")))),
+            versionIndex = 2
+        )
+        val stored = listOf(msg("u1"), msg("a1", MessageRole.ASSISTANT), msg("u2"), malformedReply)
+
+        assertEquals(2, MessageVersions.count(stored[3]))
+        assertEquals(1, MessageVersions.position(stored[3]))
+
+        val switched = MessageVersions.switchTo(stored, 3, 0)
+        assertEquals("a2", switched[3].id)
+        assertEquals(0, MessageVersions.position(switched[3]))
+        assertEquals(2, MessageVersions.count(switched[3]))
+        assertEquals(listOf("a2b"), switched[3].otherVersions.map { it.messages.single().id })
+
+        val regenerated = MessageVersions.addVersion(stored, 3, msg("a2c", MessageRole.ASSISTANT, content = "third answer"))
+        assertEquals("a2c", regenerated[3].id)
+        assertEquals(3, MessageVersions.count(regenerated[3]))
+        assertEquals(2, MessageVersions.position(regenerated[3]))
+        assertEquals(listOf("a2", "a2b"), regenerated[3].otherVersions.map { it.messages.single().id })
+        assertEquals("third answer", MessageVersions.shownOnly(regenerated).last().content)
+    }
+
+    @Test
+    fun emptyBranchBeforeTheShownVersionKeepsTheRemainingOrder() {
+        // Stored order is: empty, shown (a2b), a2. Skipping the empty one must leave a2b first and a2 second.
+        val malformedReply = msg("a2b", MessageRole.ASSISTANT).copy(
+            otherVersions = listOf(MessageBranch(emptyList()), MessageBranch(listOf(msg("a2", MessageRole.ASSISTANT)))),
+            versionIndex = 1
+        )
+        val stored = listOf(msg("u1"), malformedReply)
+
+        assertEquals(2, MessageVersions.count(stored[1]))
+        assertEquals(0, MessageVersions.position(stored[1]))
+        assertSame(stored, MessageVersions.switchTo(stored, 1, 0))
+
+        val switched = MessageVersions.switchTo(stored, 1, 1)
+        assertEquals("a2", switched[1].id)
+        assertEquals(1, MessageVersions.position(switched[1]))
+        assertEquals(listOf("a2b"), switched[1].otherVersions.map { it.messages.single().id })
+
+        val back = MessageVersions.switchTo(switched, 1, 0)
+        assertEquals("a2b", back[1].id)
+        assertEquals(0, MessageVersions.position(back[1]))
+    }
+
+    @Test
+    fun onlyEmptyStoredBranchesDegradeToSingleVersionWithoutChangingSelection() {
+        val malformed = msg("a2", MessageRole.ASSISTANT).copy(
+            otherVersions = listOf(MessageBranch(emptyList())),
+            versionIndex = 1
+        )
+        val stored = listOf(msg("u1"), malformed)
+        assertEquals(1, MessageVersions.count(stored[1]))
+        assertEquals(0, MessageVersions.position(stored[1]))
+        assertSame(stored, MessageVersions.switchTo(stored, 1, 0))
+    }
 }
