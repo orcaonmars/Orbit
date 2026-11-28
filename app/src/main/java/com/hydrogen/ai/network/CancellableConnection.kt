@@ -7,6 +7,7 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.DisposableHandle
 import kotlinx.coroutines.InternalCoroutinesApi
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.ensureActive
 
 /**
  * Runs a blocking request on [conn] so that cancelling the coroutine (the Stop button) closes the socket right away,
@@ -19,7 +20,10 @@ suspend inline fun <T> withCancellableConnection(conn: HttpURLConnection, block:
     val job = coroutineContext[Job]
     val handle = armConnectionDisconnect(job, conn)
     try {
-        return block()
+        job?.ensureActive()
+        val result = block()
+        job?.ensureActive()
+        return result
     } catch (e: IOException) {
         if (job != null && !job.isActive) {
             throw CancellationException("Stopped by the user").also { it.initCause(e) }

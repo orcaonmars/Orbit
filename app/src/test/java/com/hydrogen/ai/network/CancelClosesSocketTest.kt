@@ -71,6 +71,51 @@ class CancelClosesSocketTest {
     }
 
     @Test
+    fun alreadyCancelledConnectionNeverRunsRequest() = runBlocking {
+        var requestRan = false
+        var outcome: Throwable? = null
+        val disconnected = AtomicBoolean(false)
+        val conn = object : HttpURLConnection(URL("http://127.0.0.1/")) {
+            override fun connect() {}
+            override fun disconnect() { disconnected.set(true) }
+            override fun usingProxy() = false
+        }
+        val job = launch(start = CoroutineStart.UNDISPATCHED) {
+            coroutineContext[Job]!!.cancel()
+            try {
+                withCancellableConnection(conn) { requestRan = true }
+            } catch (t: Throwable) {
+                outcome = t
+            }
+        }
+        job.join()
+        assertFalse("request started after Stop", requestRan)
+        assertTrue("disconnect callback did not run", disconnected.get())
+        assertTrue("expected CancellationException, got $outcome", outcome is CancellationException)
+    }
+
+    @Test
+    fun cancelledConnectionDoesNotReturnSuccessfulResult() = runBlocking {
+        var outcome: Throwable? = null
+        var returned = false
+        val job = launch(start = CoroutineStart.UNDISPATCHED) {
+            val requestJob = coroutineContext[Job]!!
+            try {
+                withCancellableConnection(fakeConnection()) {
+                    requestJob.cancel()
+                    "late result"
+                }
+                returned = true
+            } catch (t: Throwable) {
+                outcome = t
+            }
+        }
+        job.join()
+        assertFalse("cancelled request returned a late result", returned)
+        assertTrue("expected CancellationException, got $outcome", outcome is CancellationException)
+    }
+
+    @Test
     fun activeConnectionPreservesIOExceptionIdentity() = runBlocking {
         val original = IOException("network failure")
         var outcome: Throwable? = null
