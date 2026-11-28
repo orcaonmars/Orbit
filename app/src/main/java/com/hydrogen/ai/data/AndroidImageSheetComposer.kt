@@ -54,26 +54,25 @@ class AndroidImageSheetComposer(
                     val photo = (AndroidImageCodec.read(context, item.localUri, item.mimeType, maxBytes)
                         as? AndroidImageCodec.Read.Bytes)?.let { AndroidImageCodec.decodeUpright(it.data, cell.width) }
                     if (photo != null) {
-                        val fit = ImageSheetPlanner.fitInside(photo.width, photo.height, cell)
-                        canvas.drawBitmap(photo, null, Rect(fit.x, fit.y, fit.x + fit.width, fit.y + fit.height), imagePaint)
-                        photo.recycle()
-                        anyDrawn = true
+                        try {
+                            val fit = ImageSheetPlanner.fitInside(photo.width, photo.height, cell)
+                            canvas.drawBitmap(photo, null, Rect(fit.x, fit.y, fit.x + fit.width, fit.y + fit.height), imagePaint)
+                            anyDrawn = true
+                        } finally {
+                            photo.recycle()
+                        }
                     } else {
                         drawCentred(canvas, "Photo ${firstNumber + i} could not be read", cell, cell.width / 16f)
                     }
                     drawNumber(canvas, (firstNumber + i).toString(), cell)
                 }
                 if (!anyDrawn) return@withContext null
-                outDir.mkdirs()
-                val file = File(outDir, "$PREFIX${UUID.randomUUID()}.jpg")
-                file.writeBytes(AndroidImageCodec.encodeJpeg(sheet))
-                val last = firstNumber + items.size - 1
-                AttachmentManifestItem(
-                    id = "sheet-" + file.nameWithoutExtension.removePrefix(PREFIX),
-                    displayName = if (items.size == 1) "Photo $firstNumber" else "Photos $firstNumber to $last",
-                    mimeType = "image/jpeg",
-                    sizeBytes = file.length(),
-                    localUri = file.toURI().toString()
+                writeSheetAttachment(
+                    outDir = outDir,
+                    prefix = PREFIX,
+                    firstNumber = firstNumber,
+                    itemCount = items.size,
+                    encode = { AndroidImageCodec.encodeJpeg(sheet) }
                 )
             } catch (e: CancellationException) {
                 throw e
@@ -122,5 +121,38 @@ class AndroidImageSheetComposer(
         val BACKGROUND = Color.rgb(32, 33, 36)
         val TILE = Color.rgb(48, 49, 52)
         val BADGE = Color.argb(215, 0, 0, 0)
+    }
+}
+
+internal fun writeSheetAttachment(
+    outDir: File,
+    prefix: String,
+    firstNumber: Int,
+    itemCount: Int,
+    encode: () -> ByteArray?,
+    writeFile: (File, ByteArray) -> Unit = { file, bytes -> file.writeBytes(bytes) }
+): AttachmentManifestItem? {
+    val encoded = encode()
+    if (encoded == null || encoded.isEmpty()) return null
+    outDir.mkdirs()
+    val file = File(outDir, "$prefix${UUID.randomUUID()}.jpg")
+    return try {
+        writeFile(file, encoded)
+        val size = file.length()
+        if (size <= 0L) {
+            file.delete()
+            return null
+        }
+        val last = firstNumber + itemCount - 1
+        AttachmentManifestItem(
+            id = "sheet-" + file.nameWithoutExtension.removePrefix(prefix),
+            displayName = if (itemCount == 1) "Photo $firstNumber" else "Photos $firstNumber to $last",
+            mimeType = "image/jpeg",
+            sizeBytes = size,
+            localUri = file.toURI().toString()
+        )
+    } catch (t: Throwable) {
+        file.delete()
+        throw t
     }
 }

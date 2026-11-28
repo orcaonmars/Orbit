@@ -108,21 +108,29 @@ internal object AndroidImageCodec {
         }
     }
 
-    /** JPEG bytes, with any transparent areas drawn on white (JPEG has no transparency). */
-    fun encodeJpeg(bitmap: Bitmap, quality: Int = ImageSendSizing.JPEG_QUALITY): ByteArray {
+    internal fun compressToJpegBytes(compress: (ByteArrayOutputStream) -> Boolean): ByteArray? {
+        val out = ByteArrayOutputStream()
+        if (!compress(out)) return null
+        return out.toByteArray().takeIf { it.isNotEmpty() }
+    }
+
+    /** JPEG bytes, with any transparent areas drawn on white (JPEG has no transparency); null if encoding fails. */
+    fun encodeJpeg(bitmap: Bitmap, quality: Int = ImageSendSizing.JPEG_QUALITY): ByteArray? {
         val opaque = if (bitmap.hasAlpha()) {
-            Bitmap.createBitmap(bitmap.width, bitmap.height, Bitmap.Config.ARGB_8888).also { flat ->
-                Canvas(flat).apply {
+            Bitmap.createBitmap(bitmap.width, bitmap.height, Bitmap.Config.ARGB_8888)
+        } else {
+            bitmap
+        }
+        return try {
+            if (opaque !== bitmap) {
+                Canvas(opaque).apply {
                     drawColor(Color.WHITE)
                     drawBitmap(bitmap, 0f, 0f, Paint(Paint.FILTER_BITMAP_FLAG))
                 }
             }
-        } else {
-            bitmap
+            compressToJpegBytes { out -> opaque.compress(Bitmap.CompressFormat.JPEG, quality, out) }
+        } finally {
+            if (opaque !== bitmap) opaque.recycle()
         }
-        val out = ByteArrayOutputStream()
-        opaque.compress(Bitmap.CompressFormat.JPEG, quality, out)
-        if (opaque !== bitmap) opaque.recycle()
-        return out.toByteArray()
     }
 }
