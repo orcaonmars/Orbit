@@ -173,11 +173,67 @@ class ChatViewModelSaveFailureTest {
 
     @Test
     fun archiveAndMoveKeepSaveNoticeWhenSaveFails() = runTest(testDispatcher) {
-        val model = vm(FailingStore(initial = listOf(chatWithPhoto("one"), chatWithPhoto("two"))))
+        val model = vm(FailingStore(initial = listOf(chatWithPhoto("one").copy(pinned = true), chatWithPhoto("two"))))
+        advanceUntilIdle()
+        model.updateDraft("keep this draft")
+        model.setArchived("one", true)
+        advanceUntilIdle()
+        val state = model.uiState.value
+        val one = state.conversations.first { it.id == "one" }
+        assertEquals(SAVE_NOTICE, state.notice)
+        assertEquals("one", state.activeConversationId)
+        assertEquals("keep this draft", state.draftText)
+        assertEquals(2, state.conversations.size)
+        assertFalse(one.archived)
+        assertTrue(one.pinned)
+        assertEquals(listOf("look"), one.messages.map { it.content })
+    }
+
+    @Test
+    fun archiveUpdatesStateAndOpensNewChatWhenSaveWorks() = runTest(testDispatcher) {
+        val model = vm(FailingStore(failSaves = false, initial = listOf(chatWithPhoto("one").copy(pinned = true), chatWithPhoto("two"))))
         advanceUntilIdle()
         model.setArchived("one", true)
         advanceUntilIdle()
-        assertEquals(SAVE_NOTICE, model.uiState.value.notice)
+        val state = model.uiState.value
+        val one = state.conversations.first { it.id == "one" }
+        assertTrue(one.archived)
+        assertFalse(one.pinned)
+        assertTrue(state.activeConversationId != "one")
+        assertEquals("Chat archived. Find it under Archived chats.", state.notice)
+    }
+
+    @Test
+    fun moveToProjectKeepsStateWhenSaveFails() = runTest(testDispatcher) {
+        val model = vm(FailingStore(initial = listOf(chatWithPhoto("one"), chatWithPhoto("two"))))
+        advanceUntilIdle()
+        val projectId = model.createProject("Work")!!
+        advanceUntilIdle()
+        model.clearNotice()
+        model.updateDraft("keep this draft")
+        model.moveToProject("one", projectId)
+        advanceUntilIdle()
+        val state = model.uiState.value
+        val one = state.conversations.first { it.id == "one" }
+        assertEquals(SAVE_NOTICE, state.notice)
+        assertEquals("one", state.activeConversationId)
+        assertEquals("keep this draft", state.draftText)
+        assertEquals(null, one.projectId)
+        assertEquals(listOf("look"), one.messages.map { it.content })
+    }
+
+    @Test
+    fun moveToProjectUpdatesStateWhenSaveWorks() = runTest(testDispatcher) {
+        val model = vm(FailingStore(failSaves = false, initial = listOf(chatWithPhoto("one"), chatWithPhoto("two"))))
+        advanceUntilIdle()
+        val projectId = model.createProject("Work")!!
+        advanceUntilIdle()
+        model.moveToProject("one", projectId)
+        advanceUntilIdle()
+        val state = model.uiState.value
+        val one = state.conversations.first { it.id == "one" }
+        assertEquals(projectId, one.projectId)
+        assertEquals("Moved to Work.", state.notice)
     }
 
     private companion object {

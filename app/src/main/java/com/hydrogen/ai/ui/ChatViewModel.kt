@@ -918,13 +918,13 @@ class ChatViewModel(
             if (it.id == conversationId) it.copy(archived = archived, pinned = if (archived) false else it.pinned) else it
         }
         val leavingActive = archived && _uiState.value.activeConversationId == conversationId
-        if (leavingActive) cancelEditing()
         viewModelScope.launch {
-            val saved = persistConversations(_uiState.value.conversations.map(change))
+            if (!persistConversations(_uiState.value.conversations.map(change))) return@launch
+            if (leavingActive && _uiState.value.activeConversationId == conversationId) cancelEditing()
             _uiState.update { state ->
                 state.copy(
                     conversations = state.conversations.map(change),
-                    notice = if (!saved) state.notice else if (archived) "Chat archived. Find it under Archived chats." else "Chat moved back to your list."
+                    notice = if (archived) "Chat archived. Find it under Archived chats." else "Chat moved back to your list."
                 )
             }
             if (leavingActive && _uiState.value.activeConversationId == conversationId) {
@@ -1015,12 +1015,12 @@ class ChatViewModel(
         if (projectId != null && state.projects.none { it.id == projectId }) return
         val move: (Conversation) -> Conversation = { if (it.id == conversationId) it.copy(projectId = projectId) else it }
         viewModelScope.launch {
-            val saved = persistConversations(_uiState.value.conversations.map(move))
+            if (!persistConversations(_uiState.value.conversations.map(move))) return@launch
             val name = projectId?.let { id -> _uiState.value.projects.firstOrNull { it.id == id }?.name }
             _uiState.update { s ->
                 s.copy(
                     conversations = s.conversations.map(move),
-                    notice = if (!saved) s.notice else if (name != null) "Moved to $name." else "Removed from the project."
+                    notice = if (name != null) "Moved to $name." else "Removed from the project."
                 )
             }
         }
