@@ -125,4 +125,12 @@ class SavedConnectionsTest {
         assertFalse(old.pinned)
         assertEquals(ReasoningMode.AUTO, old.reasoningMode)
     }
+    @Test fun protocolSurvivesSavedConnectionRoundTripAndSwitching() {
+        val config = relay("https://responses.example", "model").copy(openAiProtocol = OpenAiProtocol.RESPONSES)
+        val saved = SavedConnections.from(config, true, 1L)!!
+        assertEquals(OpenAiProtocol.RESPONSES, SavedConnections.decode(SavedConnections.encode(listOf(saved))).single().openAiProtocol)
+        val legacy = """[{"route":"GEMINI_HYDROGEN_RELAY","baseUrl":"https://legacy.example","modelId":"m"}]"""
+        assertEquals(OpenAiProtocol.CHAT_COMPLETIONS, SavedConnections.decode(legacy).single().openAiProtocol)
+    }
+
 }

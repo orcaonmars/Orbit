@@ -70,4 +70,12 @@ class ConnectionGroupingTest {
         assertEquals("Ollama, 192.168.1.10", providerName("Ollama, 192.168.1.10", local = true, multipleLocal = true))
         assertEquals("Google AI Studio", providerName("Google AI Studio", local = false, multipleLocal = true))
     }
+    @Test fun savedProviderCatalogLabelsDistinguishPathsAndRedactUrlCredentials() {
+        val a = relay("https://example.com/first/v1", "m")
+        val b = relay("https://example.com/second/v1", "m")
+        assertEquals("example.com/first/v1", savedProviderEndpoint(a))
+        assertEquals("example.com/second/v1", savedProviderEndpoint(b))
+        assertEquals("example.com/private", savedProviderEndpoint(a.copy(baseUrl = "https://user:pass@example.com/private?key=secret#token")))
+    }
+
 }

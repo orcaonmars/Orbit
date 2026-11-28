@@ -10,12 +10,15 @@ data class ChatConnectionPreference(
     val baseUrl: String,
     val modelId: String,
     val reasoningMode: ReasoningMode = ReasoningMode.AUTO,
-    val webSearchEnabled: Boolean = false
+    val webSearchEnabled: Boolean = false,
+    val openAiProtocol: OpenAiProtocol = OpenAiProtocol.CHAT_COMPLETIONS
 ) {
     fun applyTo(global: RelayConfig): RelayConfig? {
         val candidate = global.copy(
             route = route, baseUrl = baseUrl, modelId = modelId,
             reasoningMode = reasoningMode,
+            openAiProtocol = if (route == ProviderRoute.GEMINI_HYDROGEN_RELAY)
+                openAiProtocol else OpenAiProtocol.CHAT_COMPLETIONS,
             webSearchEnabled = route == ProviderRoute.GOOGLE_AI_STUDIO_DIRECT && webSearchEnabled,
             openRouterReasoningModels = if (route == global.route && baseUrl == global.effectiveBaseUrl)
                 global.openRouterReasoningModels else emptySet()
@@ -36,7 +39,9 @@ data class ChatConnectionPreference(
             val local = config.route == ProviderRoute.GEMINI_HYDROGEN_RELAY && LocalServerPresets.isPrivateServer(url)
             if (!secure && !local) return null
             return ChatConnectionPreference(config.route, url, model, config.reasoningMode,
-                config.route == ProviderRoute.GOOGLE_AI_STUDIO_DIRECT && config.webSearchEnabled)
+                config.route == ProviderRoute.GOOGLE_AI_STUDIO_DIRECT && config.webSearchEnabled,
+                if (config.route == ProviderRoute.GEMINI_HYDROGEN_RELAY) config.openAiProtocol
+                else OpenAiProtocol.CHAT_COMPLETIONS)
         }
     }
 }

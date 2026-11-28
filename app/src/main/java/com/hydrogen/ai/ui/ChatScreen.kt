@@ -1163,7 +1163,8 @@ fun ChatScreen(
             cfg.streamingEnabled,
             cfg.rememberTokenInKeystore,
             if (target.route == ProviderRoute.GOOGLE_AI_STUDIO_DIRECT) target.webSearchEnabled else cfg.webSearchEnabled,
-            reasoningMode = target.reasoningMode
+            reasoningMode = target.reasoningMode,
+            openAiProtocol = target.openAiProtocol
         )
         if (target.needsKey && !viewModel.uiState.value.hasToken) {
             settingsPreset = null
@@ -1281,7 +1282,14 @@ fun ChatScreen(
                 .let { com.hydrogen.ai.companion.CompanionUrlSafety.lanIpv4Host(it) },
             backupKeyLabels = state.backupKeyLabels,
             onAddBackupKey = viewModel::addBackupKey,
-            onRemoveBackupKey = viewModel::removeBackupKey
+            onRemoveBackupKey = viewModel::removeBackupKey,
+            savedConnections = savedConnections,
+            onSwitchSaved = { target ->
+                showSettings = false
+                browseProvidersOnOpen = false
+                settingsPreset = null
+                switchToSaved(target)
+            }
         )
     }
 

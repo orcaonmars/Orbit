@@ -74,10 +74,21 @@ import com.hydrogen.ai.model.ProviderPresets
 import com.hydrogen.ai.model.ProviderReadiness
 import com.hydrogen.ai.model.ProviderRoute
 import com.hydrogen.ai.model.RelayConfig
+import com.hydrogen.ai.model.SavedConnection
+import com.hydrogen.ai.model.SavedConnections
 import com.hydrogen.ai.model.ReasoningMode
 import com.hydrogen.ai.model.VerificationState
 
 private const val GOOGLE_KEY_PAGE = "https://aistudio.google.com/apikey"
+
+/** Display endpoint identity without exposing URL credentials, query parameters, or fragments. */
+internal fun savedProviderEndpoint(target: SavedConnection): String {
+    if (target.route == ProviderRoute.GOOGLE_AI_STUDIO_DIRECT) return SavedConnections.serverLabel(target)
+    val uri = runCatching { java.net.URI(target.baseUrl) }.getOrNull() ?: return "Saved server"
+    val host = uri.host ?: return "Saved server"
+    return host + (if (uri.port >= 0) ":" + uri.port else "") +
+        uri.rawPath.orEmpty().trimEnd('/')
+}
 
 /** Where each service hands out keys, so "Get a key" opens the right page. Services not listed show no link. */
 internal fun keyPageFor(preset: ProviderPreset): String? = when (preset) {
@@ -137,7 +148,9 @@ fun RelaySettingsSheet(
     /** Masked backup keys for the saved service, in the order they are tried. */
     backupKeyLabels: List<String> = emptyList(),
     onAddBackupKey: (String) -> Unit = {},
-    onRemoveBackupKey: (Int) -> Unit = {}
+    onRemoveBackupKey: (Int) -> Unit = {},
+    savedConnections: List<SavedConnection> = emptyList(),
+    onSwitchSaved: (SavedConnection) -> Unit = {}
 ) {
     // "Find models" saves the draft first, which changes relayConfig. A blank model is stored as the relay
     // placeholder, so detect() alone would flip the sheet from Custom/LM Studio to "Self-hosted relay" and put
@@ -175,6 +188,7 @@ fun RelaySettingsSheet(
     var providerSearch by rememberSaveable { mutableStateOf("") }
     var modelSearch by rememberSaveable(preset) { mutableStateOf("") }
     var showAllHosted by rememberSaveable { mutableStateOf(false) }
+    var showAllSaved by rememberSaveable { mutableStateOf(false) }
     var showCatalog by rememberSaveable { mutableStateOf(startWithCatalog || !relayConfig.isConfigured) }
     var confirmDeleteCredential by remember { mutableStateOf(false) }
     var showBackups by remember { mutableStateOf(false) }
@@ -319,6 +333,42 @@ fun RelaySettingsSheet(
                 shape = shapes.m,
                 modifier = Modifier.fillMaxWidth()
             )
+            val savedMatches = searchConnections(SavedConnections.favoritesFirst(savedConnections), providerSearch)
+            if (savedMatches.isNotEmpty()) {
+                SectionLabel("Saved connections")
+                val visibleSaved = if (showAllSaved || providerSearch.isNotBlank()) savedMatches else savedMatches.take(6)
+                visibleSaved.forEach { target ->
+                    OutlinedButton(
+                        shape = com.hydrogen.ai.ui.OrbitButtonShape,
+                        onClick = { focusManager.clearFocus(); onSwitchSaved(target) },
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Column(modifier = Modifier.fillMaxWidth()) {
+                            Text(target.label.ifBlank { target.modelId }, style = MaterialTheme.typography.bodyMedium)
+                            Text(
+                                if (target.label.isBlank()) savedProviderEndpoint(target)
+                                else "${target.modelId}, ${savedProviderEndpoint(target)}",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                    }
+                }
+                if (providerSearch.isBlank() && savedMatches.size > 6) {
+                    TextButton(onClick = { showAllSaved = !showAllSaved }) {
+                        Text(if (showAllSaved) "Show fewer saved connections" else "Show all saved connections")
+                    }
+                }
+            }
+            TextButton(onClick = {
+                choose(ProviderPreset.CUSTOM)
+                baseUrl = ""
+                modelId = ""
+                tokenInput = ""
+                openAiProtocol = com.hydrogen.ai.model.OpenAiProtocol.CHAT_COMPLETIONS
+                reasoningMode = ReasoningMode.AUTO
+                validationError = null
+            }) { Text("Add another custom provider") }
             val groups = ProviderCatalog.grouped(providerSearch)
             if (groups.isEmpty()) {
                 Text(

@@ -21,7 +21,8 @@ data class SavedConnection(
     /** A user's optional nickname for this connection. Never used for credential identity. */
     val label: String = "",
     val reasoningMode: ReasoningMode = ReasoningMode.AUTO,
-    val pinned: Boolean = false
+    val pinned: Boolean = false,
+    val openAiProtocol: OpenAiProtocol = OpenAiProtocol.CHAT_COMPLETIONS
 ) {
     /** Same server and model, whatever the other settings. */
     fun sameTarget(other: SavedConnection): Boolean = key == other.key
@@ -54,7 +55,9 @@ object SavedConnections {
             webSearchEnabled = config.route == ProviderRoute.GOOGLE_AI_STUDIO_DIRECT && config.webSearchEnabled,
             needsKey = hasKey,
             lastUsedAtEpochMs = nowEpochMs,
-            reasoningMode = config.reasoningMode
+            reasoningMode = config.reasoningMode,
+            openAiProtocol = if (config.route == ProviderRoute.GEMINI_HYDROGEN_RELAY)
+                config.openAiProtocol else OpenAiProtocol.CHAT_COMPLETIONS
         )
     }
 

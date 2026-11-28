@@ -34,4 +34,15 @@ class ChatConnectionPreferenceTest {
         val local = Json.decodeFromString<Conversation>(Json.encodeToString(chat))
         assertEquals(preference, local.preferredConnection)
     }
+    @Test fun restoresProtocolAfterSwitchingToAnotherProviderAndLegacyDefaults() {
+        val responses = RelayConfig(baseUrl = "https://responses.example", modelId = "m", openAiProtocol = OpenAiProtocol.RESPONSES)
+        val completions = RelayConfig(baseUrl = "https://completions.example", modelId = "m", openAiProtocol = OpenAiProtocol.CHAT_COMPLETIONS)
+        val saved = ChatConnectionPreference.capture(responses)!!
+        val persisted = Json.decodeFromString<ChatConnectionPreference>(Json.encodeToString(saved))
+        assertEquals(OpenAiProtocol.RESPONSES, persisted.applyTo(completions)!!.openAiProtocol)
+        assertEquals(OpenAiProtocol.CHAT_COMPLETIONS, ChatConnectionPreference.capture(completions)!!.applyTo(responses)!!.openAiProtocol)
+        val legacy = Json.decodeFromString<ChatConnectionPreference>("""{"route":"GEMINI_HYDROGEN_RELAY","baseUrl":"https://old.example","modelId":"m"}""")
+        assertEquals(OpenAiProtocol.CHAT_COMPLETIONS, legacy.applyTo(responses)!!.openAiProtocol)
+    }
+
 }
