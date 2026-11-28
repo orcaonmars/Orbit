@@ -79,4 +79,23 @@ class RelayResponseParserTest {
         )
         assertEquals("Cannot comply", parsed?.text)
     }
+
+    @Test fun errorEnvelopeWithChoicesOrCandidatesIsRejectedInCompleteResponse() {
+        assertNull(
+            RelayResponseParser.parseCompleteResponse(
+                """{"error":{"message":"Upstream failure"},"choices":[{"message":{"content":"Partial"}}]}"""
+            )
+        )
+        assertNull(
+            RelayResponseParser.parseCompleteResponse(
+                """{"error":{"message":"Upstream failure"},"candidates":[]}"""
+            )
+        )
+        assertEquals(
+            "Hello",
+            RelayResponseParser.extractAssistantText(
+                """{"error":null,"choices":[{"message":{"content":"Hello"}}]}"""
+            )
+        )
+    }
 }

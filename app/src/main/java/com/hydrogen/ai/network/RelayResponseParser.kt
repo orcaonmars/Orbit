@@ -41,7 +41,8 @@ object RelayResponseParser {
 
     fun parseCompleteResponse(rawJson: String): ParsedAssistantChunk? = try {
         val root = json.parseToJsonElement(rawJson).jsonObject
-        parseOpenAiObject(root, isStreamDelta = false) ?: parseGeminiObject(root)
+        if (root["error"] != null && root["error"] != JsonNull) null
+        else parseOpenAiObject(root, isStreamDelta = false) ?: parseGeminiObject(root)
     } catch (_: Exception) {
         null
     }
