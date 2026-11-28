@@ -2324,7 +2324,7 @@ class ChatViewModel(
         } else {
             active.messages + userMessage
         }
-        val preflight = PreflightValidator.assess(historyWithUser, state.relayConfig)
+        val preflight = PreflightValidator.assess(withInstructions(historyWithUser, active), state.relayConfig)
         val markedHistoryWithUser = applyOmittedAttachmentMarks(historyWithUser, preflight)
 
         if (preflight.blockingError != null) {
@@ -2400,20 +2400,7 @@ class ChatViewModel(
         activeSendJob = viewModelScope.launch {
             try {
                 persistConversations(stagedList)
-                val dispatchMessages = withInstructions(
-                    fitToContextWindow(
-                        com.hydrogen.ai.model.CompareModelsPolicy.context(markedHistoryWithUser).filter {
-                            it.role == MessageRole.SYSTEM || it.role == MessageRole.USER ||
-                                (it.role == MessageRole.ASSISTANT &&
-                                    it.status == MessageStatus.COMPLETED &&
-                                    (it.content.isNotBlank() || it.turnMetadata?.toolCalls?.isNotEmpty() == true))
-                        },
-                        stagedConversation,
-                        preflight.omittedAttachmentIds,
-                        state.relayConfig
-                    ),
-                    stagedConversation
-                )
+                val dispatchMessages = preflight.dispatchMessages
                 val result = sendWithKeyRelay(
                     request = ChatDispatchRequest(
                         correlationId = correlationId,
@@ -2565,19 +2552,6 @@ class ChatViewModel(
     }
 
     /** Drops the oldest turns when a long chat would overflow the model's context window. */
-    private fun fitToContextWindow(
-        history: List<ChatMessage>,
-        conversation: Conversation,
-        omittedAttachmentIds: Collection<String>,
-        config: RelayConfig
-    ): List<ChatMessage> = com.hydrogen.ai.model.ContextWindowTrimmer.trim(
-        messages = history,
-        // Budget for the whole system message, PC hint included, since withInstructions() sends all of it.
-        systemPrompt = AskPcProposals.withSystemHint(instructionsFor(conversation), askPcHintEnabled(_uiState.value)),
-        omittedAttachmentIds = omittedAttachmentIds,
-        budgetChars = com.hydrogen.ai.model.ContextWindowTrimmer.budgetFor(config)
-    )
-
     fun retryMessage(messageId: String) {
         val state = _uiState.value
         if (state.isSending) return
@@ -2616,7 +2590,7 @@ class ChatViewModel(
             thinkingMs = null
         )
         val historyBeforeFailed = active.messages.take(targetIndex)
-        val preflight = PreflightValidator.assess(historyBeforeFailed, state.relayConfig)
+        val preflight = PreflightValidator.assess(withInstructions(historyBeforeFailed, active), state.relayConfig)
         val markedHistoryBeforeFailed = applyOmittedAttachmentMarks(historyBeforeFailed, preflight)
         if (preflight.blockingError != null) {
             val blocked = failedMessage.copy(error = preflight.blockingError)
@@ -2650,20 +2624,7 @@ class ChatViewModel(
         activeSendJob = viewModelScope.launch {
             try {
                 persistConversations(stagedList)
-                val dispatchMessages = withInstructions(
-                    fitToContextWindow(
-                        com.hydrogen.ai.model.CompareModelsPolicy.context(markedHistoryBeforeFailed).filter {
-                            it.role == MessageRole.SYSTEM || it.role == MessageRole.USER ||
-                                (it.role == MessageRole.ASSISTANT &&
-                                    it.status == MessageStatus.COMPLETED &&
-                                    (it.content.isNotBlank() || it.turnMetadata?.toolCalls?.isNotEmpty() == true))
-                        },
-                        stagedConversation,
-                        preflight.omittedAttachmentIds,
-                        state.relayConfig
-                    ),
-                    stagedConversation
-                )
+                val dispatchMessages = preflight.dispatchMessages
                 val result = sendWithKeyRelay(
                     request = ChatDispatchRequest(
                         correlationId = retryingAssistant.correlationId,
@@ -2732,7 +2693,7 @@ class ChatViewModel(
         val question = com.hydrogen.ai.model.CompareModelsPolicy.promptHistory(active.messages)
         val config = normalizeReasoning(state.relayConfig.copy(modelId = model))
         val now = clock()
-        val preflight = PreflightValidator.assess(question, config)
+        val preflight = PreflightValidator.assess(withInstructions(question, active), config)
         val answer = ChatMessage(
             id = UUID.randomUUID().toString(),
             correlationId = UUID.randomUUID().toString(),
@@ -2753,27 +2714,13 @@ class ChatViewModel(
             return
         }
         _uiState.update { it.copy(isSending = true, conversations = stagedList, preflightWarnings = preflight.warnings) }
-        val markedQuestion = applyOmittedAttachmentMarks(question, preflight)
         val hadAttachments = question.lastOrNull()?.attachments?.isNotEmpty() == true
 
         activeSendTarget = stagedConversation.id to answer.id
         activeSendJob = viewModelScope.launch {
             try {
                 persistConversations(stagedList)
-                val dispatchMessages = withInstructions(
-                    fitToContextWindow(
-                        markedQuestion.filter {
-                            it.role == MessageRole.SYSTEM || it.role == MessageRole.USER ||
-                                (it.role == MessageRole.ASSISTANT &&
-                                    it.status == MessageStatus.COMPLETED &&
-                                    (it.content.isNotBlank() || it.turnMetadata?.toolCalls?.isNotEmpty() == true))
-                        },
-                        stagedConversation,
-                        preflight.omittedAttachmentIds,
-                        config
-                    ),
-                    stagedConversation
-                )
+                val dispatchMessages = preflight.dispatchMessages
                 val result = sendWithKeyRelay(
                     request = ChatDispatchRequest(
                         correlationId = answer.correlationId,

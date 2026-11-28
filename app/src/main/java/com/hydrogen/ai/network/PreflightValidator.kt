@@ -2,6 +2,9 @@ package com.hydrogen.ai.network
 
 import com.hydrogen.ai.model.AttachmentManifestItem
 import com.hydrogen.ai.model.ChatMessage
+import com.hydrogen.ai.model.CompareModelsPolicy
+import com.hydrogen.ai.model.ContextMeter
+import com.hydrogen.ai.model.ContextWindowTrimmer
 import com.hydrogen.ai.model.ImageLimits
 import com.hydrogen.ai.model.ImageSheetPlanner
 import com.hydrogen.ai.model.MessageRole
@@ -19,7 +22,9 @@ data class PreflightAssessment(
     val warnings: List<String>,
     val blockingError: ProviderError?,
     /** The line in [warnings] about the current message's own photos going into grids, if any. */
-    val currentPhotosNote: String? = null
+    val currentPhotosNote: String? = null,
+    /** Exact history selected for dispatch, including system instructions already supplied by the caller. */
+    val dispatchMessages: List<ChatMessage> = emptyList()
 ) {
     /** [warnings] without [currentPhotosNote], for while photos are staged: the tray already explains them. */
     val warningsWhileStaging: List<String> get() = warnings.filter { it != currentPhotosNote }
@@ -45,7 +50,8 @@ object PreflightValidator {
         messages: List<ChatMessage>,
         config: RelayConfig
     ): PreflightAssessment {
-        val allImages = messages.flatMap { it.attachments }
+        val sendable = CompareModelsPolicy.context(messages).filter(ContextMeter::isSent)
+        val allImages = sendable.flatMap { it.attachments }
         val maxImages = ImageLimits.effectiveCap(config).coerceAtLeast(1)
         val warnings = mutableListOf<String>()
 
@@ -68,8 +74,8 @@ object PreflightValidator {
         // The newest message with photos is the one being sent: all of its photos always go, and any beyond the
         // limit are combined into numbered grids at send time. Earlier photos fill what is left, newest first; the
         // rest are not sent again but stay saved on this phone.
-        val currentIndex = messages.indexOfLast { it.role == MessageRole.USER && it.attachments.isNotEmpty() }
-        val currentIds = if (currentIndex >= 0) messages[currentIndex].attachments.map { it.id }.toSet() else emptySet()
+        val currentIndex = sendable.indexOfLast { it.role == MessageRole.USER && it.attachments.isNotEmpty() }
+        val currentIds = if (currentIndex >= 0) sendable[currentIndex].attachments.map { it.id }.toSet() else emptySet()
         val current = allImages.filter { it.id in currentIds }
         val earlier = allImages.filter { it.id !in currentIds }
         val earlierRoom = (maxImages - current.size).coerceAtLeast(0)
@@ -80,7 +86,6 @@ object PreflightValidator {
             )
         }
         val omittedIds = omittedImages.map { it.id }.toSet()
-        val includedImages: List<AttachmentManifestItem> = allImages.filter { it.id !in omittedIds }
 
         if (omittedImages.isNotEmpty()) {
             val toolCount = omittedImages.count { it.isFromToolResult }
@@ -90,7 +95,7 @@ object PreflightValidator {
         }
         var currentPhotosNote: String? = null
         // Only about the message being sent: on a text-only follow-up those photos were explained when they went.
-        val sendingThoseNow = currentIndex >= 0 && currentIndex == messages.indexOfLast { it.role == MessageRole.USER }
+        val sendingThoseNow = currentIndex >= 0 && currentIndex == sendable.indexOfLast { it.role == MessageRole.USER }
         if (sendingThoseNow && current.size > maxImages) {
             val plan = ImageSheetPlanner.plan(current, maxImages)
             currentPhotosNote = if (plan.dropped.isEmpty()) {
@@ -103,18 +108,49 @@ object PreflightValidator {
             warnings += currentPhotosNote
         }
 
-        val includedTokensEstimate = estimateMessageTokens(
-            messages.map { msg ->
-                val kept = msg.attachments.filter { att -> att.id !in omittedIds }
-                msg.copy(attachments = kept)
-            }
-        )
+        // Use the same history for the token check and the actual network request. The route's
+        // conservative character heuristic is a soft history limit, not a reason to reject the latest turn.
+        val routeTrimmed = ContextWindowTrimmer.trim(sendable, "", omittedIds, ContextWindowTrimmer.budgetFor(config))
+        fun estimate(message: ChatMessage): Int = estimateMessageTokens(listOf(
+            message.copy(attachments = message.attachments.filter { it.id !in omittedIds })
+        ))
+        val (systems, turns) = routeTrimmed.partition { it.role == MessageRole.SYSTEM }
+        val systemTokens = systems.sumOf { estimate(it).toLong() }
+        var retainedTokens = systemTokens
+        // Keep the newest question (and any following messages); drop oldest whole prefixes.
+        val newestUser = turns.indexOfLast { it.role == MessageRole.USER }
+        var keepFrom = if (newestUser >= 0) newestUser else turns.lastIndex.coerceAtLeast(0)
+        for (index in keepFrom until turns.size) retainedTokens += estimate(turns[index]).toLong()
+        while (keepFrom > 0) {
+            val cost = estimate(turns[keepFrom - 1]).toLong()
+            if (retainedTokens + cost > config.maxContextTokensBudget.toLong()) break
+            keepFrom--
+            retainedTokens += cost
+        }
+        while (keepFrom < newestUser && turns[keepFrom].role == MessageRole.ASSISTANT) {
+            retainedTokens -= estimate(turns[keepFrom]).toLong()
+            keepFrom++
+        }
+        var drop = keepFrom
+        val dispatch = routeTrimmed.filter { message ->
+            if (message.role == MessageRole.SYSTEM || drop == 0) true else { drop--; false }
+        }
+        val droppedCount = sendable.size - dispatch.size
+        if (droppedCount > 0) warnings += "$droppedCount older message(s) will not be sent to fit the model context. They remain in your chat."
+        val retainedAttachments = dispatch.flatMap { it.attachments }.map { it.id }.toSet()
+        val contextOmitted = allImages.filter { it.id !in retainedAttachments && it.id !in omittedIds }.map {
+            it.copy(omittedFromRemote = true, omissionReason = "Older message trimmed to fit the model context. Original retained locally.")
+        }
+        val finalOmitted = omittedImages + contextOmitted
+        val finalOmittedIds = finalOmitted.map { it.id }.toSet()
+        val includedImages = allImages.filter { it.id !in finalOmittedIds }
+        val includedTokensEstimate = retainedTokens.coerceAtMost(Int.MAX_VALUE.toLong()).toInt()
 
-        val blockingError = unsupportedError ?: if (includedTokensEstimate > config.maxContextTokensBudget) {
+        val blockingError = unsupportedError ?: if (retainedTokens > config.maxContextTokensBudget.toLong()) {
             ProviderError(
                 category = ProviderErrorCategory.PREFLIGHT_BLOCKED,
-                userMessage = "This chat is now too long for the model to read at once (about $includedTokensEstimate " +
-                    "tokens; the limit is ${config.maxContextTokensBudget}). Start a new chat to keep going.",
+                userMessage = "This request is too large for the model to read at once (about $includedTokensEstimate " +
+                    "tokens; the limit is ${config.maxContextTokensBudget}). Shorten the latest message or its instructions or remove attachments.",
                 technicalDetail = "estimatedTokens=$includedTokensEstimate, budget=${config.maxContextTokensBudget}",
                 sourceLayer = "preflight"
             )
@@ -126,11 +162,12 @@ object PreflightValidator {
             estimatedInputTokens = includedTokensEstimate,
             totalImageCount = allImages.size,
             includedImages = includedImages,
-            omittedImages = omittedImages,
-            omittedAttachmentIds = omittedIds,
+            omittedImages = finalOmitted,
+            omittedAttachmentIds = finalOmittedIds,
             warnings = warnings,
             blockingError = blockingError,
-            currentPhotosNote = currentPhotosNote
+            currentPhotosNote = currentPhotosNote,
+            dispatchMessages = dispatch
         )
     }
 }

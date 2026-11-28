@@ -56,7 +56,7 @@ class PreflightValidatorTest {
             msg("Reply", emptyList()).copy(id = "message-2", role = MessageRole.ASSISTANT),
             msg("Now these", current).copy(id = "message-3")
         )
-        val result = PreflightValidator.assess(history, RelayConfig(maxImagesPerRequest = 8))
+        val result = PreflightValidator.assess(history, RelayConfig(baseUrl = "https://api.openai.com", maxImagesPerRequest = 8))
         assertEquals(11, result.totalImageCount)
         assertEquals(setOf("image-1", "image-2", "image-3"), result.omittedAttachmentIds)
         assertEquals(listOf("image-4", "image-5") + current.map { it.id }, result.includedImages.map { it.id })
@@ -71,10 +71,34 @@ class PreflightValidatorTest {
             msg("First", (1..3).map(::image)),
             msg("Now these", (4..15).map(::image)).copy(id = "message-3")
         )
-        val result = PreflightValidator.assess(history, RelayConfig(maxImagesPerRequest = 8))
+        val result = PreflightValidator.assess(history, RelayConfig(baseUrl = "https://api.openai.com", maxImagesPerRequest = 8))
         assertEquals(setOf("image-1", "image-2", "image-3"), result.omittedAttachmentIds)
         assertEquals(12, result.includedImages.size)
         assertEquals(2, result.warnings.size)
+    }
+
+    @Test fun trimsHistoryAndUsesExactlyTheSelectedMessagesForTheBudget() {
+        val old = msg("x".repeat(800), listOf(image(1))).copy(id = "old")
+        val answer = msg("y".repeat(800)).copy(id = "answer", role = MessageRole.ASSISTANT,
+            status = com.hydrogen.ai.model.MessageStatus.COMPLETED)
+        val latest = msg("Short question").copy(id = "latest")
+        val system = msg("Be concise.").copy(id = "instructions", role = MessageRole.SYSTEM)
+        val result = PreflightValidator.assess(listOf(system, old, answer, latest), RelayConfig(maxContextTokensBudget = 100))
+        assertEquals(null, result.blockingError)
+        assertEquals(listOf("instructions", "latest"), result.dispatchMessages.map { it.id })
+        assertTrue(result.estimatedInputTokens <= 100)
+        assertTrue(result.includedImages.isEmpty())
+        assertEquals(setOf("image-1"), result.omittedAttachmentIds)
+        assertTrue(result.warnings.any { it.contains("remain in your chat") })
+        assertFalse(old.attachments.single().omittedFromRemote)
+    }
+
+    @Test fun latestQuestionAndInstructionsCannotBeSilentlyTrimmed() {
+        val system = msg("x".repeat(400)).copy(id = "sys", role = MessageRole.SYSTEM)
+        val latest = msg("a".repeat(400)).copy(id = "latest")
+        val result = PreflightValidator.assess(listOf(system, latest), RelayConfig(maxContextTokensBudget = 100))
+        assertNotNull(result.blockingError)
+        assertEquals(listOf("sys", "latest"), result.dispatchMessages.map { it.id })
     }
 
     @Test fun oversizedContextIsBlockedBeforeSending() {

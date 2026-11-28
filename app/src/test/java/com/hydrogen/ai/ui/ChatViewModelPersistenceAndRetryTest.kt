@@ -575,4 +575,44 @@ class ChatViewModelPersistenceAndRetryTest {
             tempDir.deleteRecursively()
         }
     }
+    @Test fun longChatDispatchKeepsLatestQuestionAndSystemWithoutSendingOldHistory() = runTest(testDispatcher) {
+        val root = Files.createTempDirectory("orbit-context-budget").toFile()
+        try {
+            val store = FileConversationStore(root, testDispatcher)
+            val config = testConfig().copy(maxContextTokensBudget = 4000)
+            val old = ChatMessage(id = "old-user", correlationId = "old", role = MessageRole.USER,
+                content = "x".repeat(20000), createdAtEpochMs = 1L)
+            val answer = ChatMessage(id = "old-answer", correlationId = "old", role = MessageRole.ASSISTANT,
+                content = "y".repeat(20000), createdAtEpochMs = 2L, status = MessageStatus.COMPLETED)
+            store.saveConversations(listOf(Conversation(id = "long", title = "Long", createdAtEpochMs = 1L,
+                updatedAtEpochMs = 2L, route = config.route, modelId = config.modelId, messages = listOf(old, answer))))
+            val captured = mutableListOf<ChatDispatchRequest>()
+            val backend = object : ChatBackend {
+                override suspend fun checkHealth(config: RelayConfig, bearerToken: String?) =
+                    RelayHealthResult.Reachable(authenticated = true, detail = "ok")
+                override suspend fun sendChat(request: ChatDispatchRequest, config: RelayConfig, bearerToken: String?,
+                    onStreamDelta: suspend (StreamDelta) -> Unit): ChatDispatchResult {
+                    captured += request
+                    return ChatDispatchResult.Success(assistantText = "Reply", modelId = config.modelId, wasStreamed = false)
+                }
+            }
+            val creds = InMemoryRelayCredentialStore(mapOf(ProviderRoute.GOOGLE_AI_STUDIO_DIRECT to "fixture-key"))
+            val vm = ChatViewModel(store, FakeConfigStore(config), creds, backend) { 1000L }
+            advanceUntilIdle()
+            vm.updateDraft("Latest follow-up")
+            vm.sendMessage()
+            advanceUntilIdle()
+            assertEquals(1, captured.size)
+            assertEquals("Latest follow-up", captured.single().messages.last().content)
+            assertTrue(captured.single().messages.any { it.role == MessageRole.SYSTEM })
+            assertFalse(captured.single().messages.any { it.id == old.id || it.id == answer.id })
+            assertTrue(vm.uiState.value.activeConversation!!.messages.any { it.id == old.id })
+            vm.updateDraft("z".repeat(20000))
+            vm.sendMessage()
+            advanceUntilIdle()
+            assertEquals(1, captured.size)
+            assertEquals(ProviderErrorCategory.PREFLIGHT_BLOCKED, vm.uiState.value.activeConversation!!.messages.last().error?.category)
+        } finally { root.deleteRecursively() }
+    }
+
 }
