@@ -1066,7 +1066,6 @@ class ChatViewModel(
     }
 
     fun deleteConversation(conversationId: String) {
-        if (_uiState.value.activeConversationId == conversationId) cancelEditing()
         val cancellingActiveSend = activeSendTarget?.first == conversationId
         val jobToCancel = if (cancellingActiveSend) activeSendJob else null
         if (cancellingActiveSend) {
@@ -1091,7 +1090,9 @@ class ChatViewModel(
             }
             val deletingActive = current.activeConversationId == conversationId
             val deletedDraftUris = current.parkedDrafts[conversationId]?.attachments.orEmpty().map { it.localUri } +
-                (if (deletingActive) current.stagedAttachments.map { it.localUri } else emptyList())
+                (if (deletingActive) {
+                    (current.stagedAttachments + current.draftBeforeEdit?.attachments.orEmpty()).map { it.localUri }
+                } else emptyList())
             val nextActive = if (deletingActive) {
                 nextList.first { !it.archived }.id
             } else {
@@ -1099,8 +1100,13 @@ class ChatViewModel(
             }
             _uiState.update {
                 val swapped = if (deletingActive && nextActive != null && it.activeConversationId == conversationId) {
-                    it.copy(activeConversationId = null, draftText = "", stagedAttachments = emptyList())
-                        .withDraftSwappedTo(nextActive)
+                    it.copy(
+                        activeConversationId = null,
+                        draftText = "",
+                        stagedAttachments = emptyList(),
+                        editingMessageId = null,
+                        draftBeforeEdit = null
+                    ).withDraftSwappedTo(nextActive)
                 } else it
                 swapped.copy(
                     parkedDrafts = swapped.parkedDrafts - conversationId,

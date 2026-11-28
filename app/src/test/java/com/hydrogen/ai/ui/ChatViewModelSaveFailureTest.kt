@@ -142,6 +142,41 @@ class ChatViewModelSaveFailureTest {
     }
 
     @Test
+    fun deleteOneChatPreservesInProgressEditWhenSaveFails() = runTest(testDispatcher) {
+        val model = vm(FailingStore(initial = listOf(chatWithPhoto("one"))))
+        advanceUntilIdle()
+        model.updateDraft("pre-edit draft")
+        model.startEditingMessage("m-one")
+        model.updateDraft("edited message")
+        model.clearNotice()
+        model.deleteConversation("one")
+        advanceUntilIdle()
+        val state = model.uiState.value
+        assertTrue(deletedFiles.isEmpty())
+        assertTrue(state.conversations.any { it.id == "one" })
+        assertEquals("m-one", state.editingMessageId)
+        assertEquals("edited message", state.draftText)
+        assertEquals("pre-edit draft", state.draftBeforeEdit?.text)
+        assertEquals(SAVE_NOTICE, state.notice)
+    }
+
+    @Test
+    fun deleteOneChatClearsEditAndDeletesFilesWhenSaveWorks() = runTest(testDispatcher) {
+        val model = vm(FailingStore(failSaves = false, initial = listOf(chatWithPhoto("one"))))
+        advanceUntilIdle()
+        model.updateDraft("pre-edit draft")
+        model.startEditingMessage("m-one")
+        model.updateDraft("edited message")
+        model.deleteConversation("one")
+        advanceUntilIdle()
+        val state = model.uiState.value
+        assertEquals(null, state.editingMessageId)
+        assertEquals(null, state.draftBeforeEdit)
+        assertTrue(state.conversations.none { it.id == "one" })
+        assertEquals(listOf("file:/tmp/one.png"), deletedFiles)
+    }
+
+    @Test
     fun deleteAllReportsNotClearedAndKeepsFilesWhenSaveFails() = runTest(testDispatcher) {
         val model = vm(FailingStore(initial = listOf(chatWithPhoto("one"))))
         advanceUntilIdle()
