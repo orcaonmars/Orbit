@@ -56,15 +56,20 @@ class DispatchImagePacker(private val composer: ImageSheetComposer?) {
         val notSent = plan.dropped.map { it.id }.toMutableList()
         val sentSheetSizes = mutableListOf<Int>()
         var next = plan.singles.size + 1
-        for (group in plan.sheets) {
-            val sheet = composer?.compose(group, next)
-            if (sheet != null) {
-                sheets += sheet
-                sentSheetSizes += group.size
-            } else {
-                notSent += group.map { it.id }
+        try {
+            for (group in plan.sheets) {
+                val sheet = composer?.compose(group, next)
+                if (sheet != null) {
+                    sheets += sheet
+                    sentSheetSizes += group.size
+                } else {
+                    notSent += group.map { it.id }
+                }
+                next += group.size
             }
-            next += group.size
+        } catch (t: Throwable) {
+            discardAll(sheets)
+            throw t
         }
         val note = if (sentSheetSizes.size == plan.sheets.size) {
             ImageSheetPlanner.note(images.size, plan.singles.size, sentSheetSizes, plan.dropped.size)
@@ -94,7 +99,11 @@ class DispatchImagePacker(private val composer: ImageSheetComposer?) {
     }
 
     fun discard(packed: Packed) {
+        discardAll(packed.temporary)
+    }
+
+    private fun discardAll(items: List<AttachmentManifestItem>) {
         val c = composer ?: return
-        packed.temporary.forEach { runCatching { c.discard(it) } }
+        items.forEach { runCatching { c.discard(it) } }
     }
 }

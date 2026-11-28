@@ -9,9 +9,11 @@ import com.hydrogen.ai.model.MessageRole
 import com.hydrogen.ai.model.ProviderRoute
 import com.hydrogen.ai.model.RelayConfig
 import com.hydrogen.ai.ui.stagedOverLimitText
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -172,10 +174,13 @@ class ImageOverflowTest {
 
     // The packed request
 
-    private class FakeComposer : ImageSheetComposer {
+    private class FakeComposer(
+        private val onCompose: ((callIndex: Int) -> Unit)? = null
+    ) : ImageSheetComposer {
         val made = mutableListOf<Pair<List<String>, Int>>()
         val discarded = mutableListOf<String>()
         override suspend fun compose(items: List<AttachmentManifestItem>, firstNumber: Int): AttachmentManifestItem {
+            onCompose?.invoke(made.size + 1)
             made += items.map { it.id } to firstNumber
             return AttachmentManifestItem("sheet${made.size}", "grid", "image/jpeg", 1L, "file:/cache/sheet${made.size}.jpg")
         }
@@ -265,5 +270,39 @@ class ImageOverflowTest {
         assertEquals(setOf("p1", "p2", "p3"), packed.request.omittedAttachmentIds)
         assertEquals((4..11).map { "p$it" }, packed.request.attachments.map { it.id })
         assertTrue(packed.request.attachments.size <= 8)
+    }
+
+    @Test fun cancellationDuringSecondGridDiscardsFirstGridAndRethrowsSameCancellation() = runTest {
+        val cancellation = CancellationException("user stopped send")
+        val composer = FakeComposer { call -> if (call == 2) throw cancellation }
+        val photos = (1..12).map(::image)
+        val original = request(listOf(user("u", "Compare these", photos)))
+        val thrown = try {
+            DispatchImagePacker(composer).pack(original, 8)
+            null
+        } catch (e: CancellationException) {
+            e
+        }
+        assertSame(cancellation, thrown)
+        assertEquals(listOf("sheet1"), composer.discarded)
+        assertEquals((1..12).map { "p$it" }, original.messages.single().attachments.map { it.id })
+        assertEquals((1..12).map { "p$it" }, original.attachments.map { it.id })
+    }
+
+    @Test fun unexpectedFailureDuringSecondGridDiscardsFirstGridAndRethrows() = runTest {
+        val failure = IllegalStateException("compose failed")
+        val composer = FakeComposer { call -> if (call == 2) throw failure }
+        val photos = (1..12).map(::image)
+        val original = request(listOf(user("u", "Compare these", photos)))
+        val thrown = try {
+            DispatchImagePacker(composer).pack(original, 8)
+            null
+        } catch (e: IllegalStateException) {
+            e
+        }
+        assertSame(failure, thrown)
+        assertEquals(listOf("sheet1"), composer.discarded)
+        assertEquals((1..12).map { "p$it" }, original.messages.single().attachments.map { it.id })
+        assertEquals((1..12).map { "p$it" }, original.attachments.map { it.id })
     }
 }
