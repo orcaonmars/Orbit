@@ -16,8 +16,10 @@ import androidx.compose.material.icons.outlined.PrivacyTip
 import com.hydrogen.ai.ui.theme.LocalAppearanceController
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.core.content.FileProvider
+import androidx.compose.animation.animateColorAsState
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.isCtrlPressed
@@ -4085,6 +4087,8 @@ private fun ComposerBar(
     val orbit = OrbitTheme.colors
     val space = OrbitTheme.space
     val keyboardController = LocalSoftwareKeyboardController.current
+    val reducedMotion = rememberReducedMotion()
+    var composerFocused by remember { mutableStateOf(false) }
     val promptStore = remember(context) {
         PromptLibraryStore(File(context.filesDir, "hydrogen_prompts.json"))
     }
@@ -4159,7 +4163,9 @@ private fun ComposerBar(
                     TextButton(
                         onClick = onClearAttachments,
                         enabled = !isSending,
-                        contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp)
+                        shape = OrbitButtonShape,
+                        contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp),
+                        modifier = Modifier.minimumInteractiveComponentSize()
                     ) {
                         Text("Clear all", style = MaterialTheme.typography.labelSmall)
                     }
@@ -4229,36 +4235,48 @@ private fun ComposerBar(
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .clip(RoundedCornerShape(12.dp))
-                    .background(MaterialTheme.colorScheme.tertiaryContainer)
-                    .padding(start = 12.dp),
+                    .clip(OrbitTheme.shapes.m)
+                    .background(orbit.surface2)
+                    .border(1.dp, orbit.accent.copy(alpha = 0.4f), OrbitTheme.shapes.m)
+                    .padding(start = space.m),
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Icon(
                     OrbitIcons.Edit,
                     contentDescription = null,
-                    tint = MaterialTheme.colorScheme.onTertiaryContainer,
+                    tint = orbit.accent,
                     modifier = Modifier.size(16.dp)
                 )
-                Spacer(Modifier.width(8.dp))
+                Spacer(Modifier.width(space.s))
                 Text(
                     text = "Editing message. You can switch back to this version later.",
                     style = MaterialTheme.typography.labelMedium,
-                    color = MaterialTheme.colorScheme.onTertiaryContainer,
+                    color = orbit.text,
                     modifier = Modifier.weight(1f)
                 )
-                TextButton(onClick = onCancelEdit) {
-                    Text("Cancel", color = MaterialTheme.colorScheme.onTertiaryContainer)
+                TextButton(
+                    onClick = onCancelEdit,
+                    shape = OrbitButtonShape,
+                    modifier = Modifier.minimumInteractiveComponentSize()
+                ) {
+                    Text("Cancel", color = orbit.accent)
                 }
             }
         }
         val cardShape = OrbitTheme.shapes.xxl
+        val borderColor by animateColorAsState(
+            targetValue = if (dictation != null || composerFocused) orbit.accent.copy(alpha = 0.65f) else orbit.line,
+            animationSpec = tween(if (reducedMotion) 0 else 120),
+            label = "composer-border"
+        )
+        val configuration = LocalConfiguration.current
+        val largeFont = configuration.fontScale > LARGE_FONT_SCALE
         Column(
             modifier = Modifier
                 .fillMaxWidth()
                 .clip(cardShape)
                 .background(orbit.raised)
-                .border(1.dp, orbit.line, cardShape)
+                .border(1.dp, borderColor, cardShape)
                 .padding(top = space.m, bottom = space.s)
         ) {
             val fieldStyle = MaterialTheme.typography.bodyLarge.copy(color = orbit.text)
@@ -4301,8 +4319,10 @@ private fun ComposerBar(
                     onValueChange = onDraftChange,
                     textStyle = fieldStyle,
                     cursorBrush = SolidColor(orbit.accent),
-                    maxLines = 6,
-                    modifier = fieldModifier.focusRequester(composerFocus),
+                    maxLines = if (largeFont) 4 else 6,
+                    modifier = fieldModifier
+                        .focusRequester(composerFocus)
+                        .onFocusChanged { composerFocused = it.isFocused },
                     decorationBox = { inner ->
                         Box {
                             if (draftText.isEmpty()) {
@@ -4313,8 +4333,7 @@ private fun ComposerBar(
                     }
                 )
             }
-            val configuration = LocalConfiguration.current
-            val compactControls = configuration.screenWidthDp >= 360 && configuration.fontScale <= LARGE_FONT_SCALE
+            val compactControls = configuration.screenWidthDp >= 360 && !largeFont
             val modelControls: @Composable RowScope.() -> Unit = {
                     // The model lives in the header pill only; one place to read it, one place to change it.
                     Spacer(Modifier.weight(1f))
@@ -4322,8 +4341,12 @@ private fun ComposerBar(
                     val effectiveMode = reasoningMode.takeIf { it in reasoningChoices } ?: com.hydrogen.ai.model.ReasoningMode.AUTO
                     Box {
                         TextButton(onClick = { showReasoningMenu = true },
+                            shape = OrbitButtonShape,
                             contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp),
-                            modifier = Modifier.semantics { contentDescription = "${if (cleanApisBudget) "Completion token budget" else "Reasoning effort"}: ${effectiveMode.label}" }) {
+                            modifier = Modifier
+                                .minimumInteractiveComponentSize()
+                                .semantics { contentDescription = "${if (cleanApisBudget) "Completion token budget" else "Reasoning effort"}: ${effectiveMode.label}" }
+                        ) {
                             Text(if (cleanApisBudget) "Budget: ${effectiveMode.label}" else "Think: ${effectiveMode.label}", color = orbit.text, style = MaterialTheme.typography.labelMedium)
                             Icon(OrbitIcons.ChevronDown, contentDescription = null, tint = orbit.muted,
                                 modifier = Modifier.size(16.dp))
@@ -4377,9 +4400,10 @@ private fun ComposerBar(
                     Box(
                         modifier = Modifier
                             .minimumInteractiveComponentSize()
-                            .size(32.dp)
+                            .size(36.dp)
                             .clip(CircleShape)
                             .background(orbit.surface2)
+                            .border(1.dp, orbit.line, CircleShape)
                             .clickable(
                                 enabled = !isSending,
                                 role = Role.Button,
@@ -4425,12 +4449,16 @@ private fun ComposerBar(
                 } else {
                     Spacer(Modifier.weight(1f))
                 }
+                val enterMs = if (reducedMotion) 0 else 160
+                val exitMs = if (reducedMotion) 0 else 110
                 androidx.compose.animation.AnimatedVisibility(
                     visible = voiceAvailable && !isSending,
-                    enter = fadeIn(tween(160)) + scaleIn(tween(160), initialScale = 0.8f),
-                    exit = fadeOut(tween(110)) + scaleOut(tween(110), targetScale = 0.8f)
+                    enter = fadeIn(tween(enterMs)) + scaleIn(tween(enterMs), initialScale = 0.8f),
+                    exit = fadeOut(tween(exitMs)) + scaleOut(tween(exitMs), targetScale = 0.8f)
                 ) {
-                    IconButton(onClick = {
+                    IconButton(
+                        modifier = Modifier.minimumInteractiveComponentSize(),
+                        onClick = {
                         keyboardController?.hide()
                         onVoiceInput()
                     }) {
@@ -4448,8 +4476,8 @@ private fun ComposerBar(
                 androidx.compose.animation.AnimatedContent(
                     targetState = actionMode,
                     transitionSpec = {
-                        (fadeIn(tween(160)) + scaleIn(tween(200), initialScale = 0.7f)) togetherWith
-                            (fadeOut(tween(110)) + scaleOut(tween(110), targetScale = 0.7f))
+                        (fadeIn(tween(enterMs)) + scaleIn(tween(if (reducedMotion) 0 else 200), initialScale = 0.7f)) togetherWith
+                            (fadeOut(tween(exitMs)) + scaleOut(tween(exitMs), targetScale = 0.7f))
                     },
                     contentAlignment = Alignment.Center,
                     label = "composer-action"
@@ -4459,11 +4487,13 @@ private fun ComposerBar(
                             icon = OrbitIcons.ArrowUpward,
                             contentDescription = "Stop response",
                             onClick = onCancelSend,
+                            size = 44.dp,
                             stopping = true
                         )
                         1 -> SunButton(
                             icon = OrbitIcons.Waveform,
                             contentDescription = "Start voice chat",
+                            size = 44.dp,
                             onClick = {
                                 keyboardController?.hide()
                                 onStartVoiceChat?.invoke()
@@ -4473,6 +4503,7 @@ private fun ComposerBar(
                             icon = OrbitIcons.ArrowUpward,
                             contentDescription = if (isEditing) "Send edited message" else "Send message",
                             enabled = draftText.isNotBlank() || stagedAttachments.isNotEmpty(),
+                            size = 44.dp,
                             onClick = {
                                 haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                                 onSend()
@@ -4639,6 +4670,7 @@ private fun StagedPhoto(item: AttachmentManifestItem, enabled: Boolean, onRemove
         Box(
             contentAlignment = Alignment.Center,
             modifier = Modifier
+                .minimumInteractiveComponentSize()
                 .align(Alignment.TopEnd)
                 .offset(x = 8.dp, y = (-8).dp)
                 .size(22.dp)

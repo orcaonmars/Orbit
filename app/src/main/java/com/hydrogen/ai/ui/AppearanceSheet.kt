@@ -266,7 +266,11 @@ internal fun themeDescription(mode: ThemeMode): String = when (mode) {
 
 /** A truthful one-line summary of what the preview is showing right now. */
 internal fun previewStateLabel(mode: ThemeMode, systemDark: Boolean, pureBlack: Boolean): String = when (mode) {
-    ThemeMode.SYSTEM -> if (systemDark) "System, dark" else "System, light"
+    ThemeMode.SYSTEM -> when {
+        !systemDark -> "System, light"
+        pureBlack -> "System, dark, pure black"
+        else -> "System, dark"
+    }
     ThemeMode.LIGHT -> "Light"
     ThemeMode.DARK -> if (pureBlack) "Dark, pure black" else "Dark"
 }

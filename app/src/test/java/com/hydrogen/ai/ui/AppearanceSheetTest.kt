@@ -92,6 +92,7 @@ class AppearanceSheetTest {
         ThemeMode.values().forEach { assertFalse(themeDescription(it).contains("!")) }
 
         assertEquals("System, dark", previewStateLabel(ThemeMode.SYSTEM, systemDark = true, pureBlack = false))
+        assertEquals("System, dark, pure black", previewStateLabel(ThemeMode.SYSTEM, systemDark = true, pureBlack = true))
         assertEquals("System, light", previewStateLabel(ThemeMode.SYSTEM, systemDark = false, pureBlack = true))
         assertEquals("Light", previewStateLabel(ThemeMode.LIGHT, systemDark = true, pureBlack = true))
         assertEquals("Dark", previewStateLabel(ThemeMode.DARK, systemDark = false, pureBlack = false))
