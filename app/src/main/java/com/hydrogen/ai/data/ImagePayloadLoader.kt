@@ -58,6 +58,36 @@ internal fun readAndEncodeImageStream(
     )
 }
 
+internal fun prepareImagePayload(
+    rawData: ByteArray,
+    rawMimeType: String,
+    width: Int,
+    height: Int,
+    needsReencode: () -> Boolean,
+    reencodeToJpeg: () -> ByteArray?,
+    encodeBase64: (ByteArray) -> String
+): ImageLoadResult {
+    if (width <= 0 || height <= 0) {
+        return ImageLoadResult.MissingOrUnreadable("Attachment image is corrupt or unreadable.")
+    }
+    val (data, mime) = if (needsReencode()) {
+        val shrunk = reencodeToJpeg()
+        if (shrunk == null || shrunk.isEmpty()) {
+            return ImageLoadResult.MissingOrUnreadable("Failed to re-encode attachment image.")
+        }
+        shrunk to "image/jpeg"
+    } else {
+        rawData to rawMimeType
+    }
+    return ImageLoadResult.Success(
+        EncodedImagePayload(
+            mimeType = mime,
+            base64Data = encodeBase64(data),
+            sizeBytes = data.size.toLong()
+        )
+    )
+}
+
 /**
  * Loads a photo for sending. Large or sideways photos are shrunk to [ImageSendSizing.MAX_EDGE_PX] on their longest
  * side and sent as JPEG; small compatible files go unchanged. The saved original is only read.
@@ -76,27 +106,26 @@ class AndroidContentImagePayloadLoader(
                     is AndroidImageCodec.Read.Bytes -> read
                 }
                 val bounds = AndroidImageCodec.bounds(bytes.data)
-                val shrink = ImageSendSizing.needsReencode(
-                    bytes.data.size.toLong(), bounds.width, bounds.height, bytes.mimeType, bounds.rotatedOrFlipped
-                )
-                val shrunk = if (shrink) {
-                    AndroidImageCodec.decodeUpright(bytes.data, ImageSendSizing.MAX_EDGE_PX)?.let { bitmap ->
-                        try {
-                            AndroidImageCodec.encodeJpeg(bitmap)
-                        } finally {
-                            bitmap.recycle()
+                prepareImagePayload(
+                    rawData = bytes.data,
+                    rawMimeType = bytes.mimeType,
+                    width = bounds.width,
+                    height = bounds.height,
+                    needsReencode = {
+                        ImageSendSizing.needsReencode(
+                            bytes.data.size.toLong(), bounds.width, bounds.height, bytes.mimeType, bounds.rotatedOrFlipped
+                        )
+                    },
+                    reencodeToJpeg = {
+                        AndroidImageCodec.decodeUpright(bytes.data, ImageSendSizing.MAX_EDGE_PX)?.let { bitmap ->
+                            try {
+                                AndroidImageCodec.encodeJpeg(bitmap)
+                            } finally {
+                                bitmap.recycle()
+                            }
                         }
-                    }
-                } else {
-                    null
-                }
-                val (data, mime) = if (shrunk != null && shrunk.isNotEmpty()) shrunk to "image/jpeg" else bytes.data to bytes.mimeType
-                ImageLoadResult.Success(
-                    EncodedImagePayload(
-                        mimeType = mime,
-                        base64Data = Base64.encodeToString(data, Base64.NO_WRAP),
-                        sizeBytes = data.size.toLong()
-                    )
+                    },
+                    encodeBase64 = { Base64.encodeToString(it, Base64.NO_WRAP) }
                 )
             } catch (e: CancellationException) {
                 throw e
