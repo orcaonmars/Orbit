@@ -188,4 +188,27 @@ class ChatViewModelVersionsTest {
         assertTrue(shown(vm) === sending)
         advanceUntilIdle()
     }
+
+    @Test
+    fun systemBackCancelsEditBeforeBackgroundingAndPreservesDrawerPrecedence() = runTest(testDispatcher) {
+        assertEquals(ChatBackAction.CLOSE_DRAWER, resolveChatBackAction(drawerOpen = true, isEditing = true))
+        assertEquals(ChatBackAction.CANCEL_EDIT, resolveChatBackAction(drawerOpen = false, isEditing = true))
+        assertEquals(ChatBackAction.BACKGROUND_APP, resolveChatBackAction(drawerOpen = false, isEditing = false))
+
+        val clock = longArrayOf(1_000)
+        val vm = ChatViewModel(MemoryStore(), FixedConfig(config), creds, CountingBackend()) { clock[0]++ }
+        advanceUntilIdle()
+        vm.updateDraft("Original question")
+        vm.sendMessage()
+        advanceUntilIdle()
+        vm.updateDraft("Unsent draft")
+
+        vm.startEditingMessage(shown(vm)[0].id)
+        assertEquals(ChatBackAction.CANCEL_EDIT, resolveChatBackAction(drawerOpen = false, isEditing = vm.uiState.value.editingMessageId != null))
+        vm.cancelEditing()
+
+        assertEquals(null, vm.uiState.value.editingMessageId)
+        assertEquals("Unsent draft", vm.uiState.value.draftText)
+        assertEquals(ChatBackAction.BACKGROUND_APP, resolveChatBackAction(drawerOpen = false, isEditing = vm.uiState.value.editingMessageId != null))
+    }
 }

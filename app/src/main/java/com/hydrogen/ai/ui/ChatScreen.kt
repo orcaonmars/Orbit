@@ -311,6 +311,18 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
+internal enum class ChatBackAction {
+    CLOSE_DRAWER,
+    CANCEL_EDIT,
+    BACKGROUND_APP
+}
+
+internal fun resolveChatBackAction(drawerOpen: Boolean, isEditing: Boolean): ChatBackAction = when {
+    drawerOpen -> ChatBackAction.CLOSE_DRAWER
+    isEditing -> ChatBackAction.CANCEL_EDIT
+    else -> ChatBackAction.BACKGROUND_APP
+}
+
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun ChatScreen(
@@ -331,9 +343,12 @@ fun ChatScreen(
         generateSequence(backContext) { (it as? android.content.ContextWrapper)?.baseContext }
             .filterIsInstance<Activity>().firstOrNull()
     }
-    BackHandler(enabled = backActivity != null || drawerState.isOpen) {
-        if (drawerState.isOpen) scope.launch { drawerState.close() }
-        else if (backActivity?.moveTaskToBack(true) != true) backActivity?.finish()
+    BackHandler(enabled = backActivity != null || drawerState.isOpen || state.editingMessageId != null) {
+        when (resolveChatBackAction(drawerOpen = drawerState.isOpen, isEditing = state.editingMessageId != null)) {
+            ChatBackAction.CLOSE_DRAWER -> scope.launch { drawerState.close() }
+            ChatBackAction.CANCEL_EDIT -> viewModel.cancelEditing()
+            ChatBackAction.BACKGROUND_APP -> if (backActivity?.moveTaskToBack(true) != true) backActivity?.finish()
+        }
     }
     var showSettings by rememberSaveable { mutableStateOf(false) }
     var showDiagnostics by rememberSaveable { mutableStateOf(false) }
