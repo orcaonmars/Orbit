@@ -24,14 +24,24 @@ class AskWidgetProvider : AppWidgetProvider() {
     }
 
     private fun launch(context: Context, action: QuickAction): PendingIntent {
-        val intent = Intent(context, MainActivity::class.java)
-            .setAction(action.intentAction)
-            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        val intent = buildLaunchIntent(context, action)
         return PendingIntent.getActivity(
             context,
             action.ordinal,
             intent,
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
+    }
+
+    companion object {
+        internal const val LAUNCH_FLAGS =
+            Intent.FLAG_ACTIVITY_NEW_TASK or
+                Intent.FLAG_ACTIVITY_CLEAR_TOP or
+                Intent.FLAG_ACTIVITY_SINGLE_TOP
+
+        internal fun buildLaunchIntent(context: Context, action: QuickAction): Intent =
+            Intent(context, MainActivity::class.java)
+                .setAction(action.intentAction)
+                .addFlags(LAUNCH_FLAGS)
     }
 }
