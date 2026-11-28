@@ -27,4 +27,10 @@ class ChatScrollPolicyTest {
         assertTrue(ChatScrollPolicy.shouldFollow(true, sentNewMessage = false, flippedVersion = false))
         assertFalse(ChatScrollPolicy.shouldFollow(false, sentNewMessage = false, flippedVersion = false))
     }
+
+    @Test fun scrollingTowardHistoryDetachesEvenWhileStillAtEnd() {
+        assertFalse(ChatScrollPolicy.afterUserScroll(true, towardHistory = true, atEnd = true))
+        assertFalse(ChatScrollPolicy.afterUserScroll(false, towardHistory = true, atEnd = true))
+        assertTrue(ChatScrollPolicy.afterUserScroll(false, towardHistory = false, atEnd = true))
+    }
 }
