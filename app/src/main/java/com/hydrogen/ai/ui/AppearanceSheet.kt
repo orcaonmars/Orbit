@@ -123,10 +123,10 @@ internal fun AppearancePanel(controller: AppearanceController, modifier: Modifie
         }
 
         Column(verticalArrangement = Arrangement.spacedBy(space.xs)) {
-            Row(
+            FlowRow(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
+                verticalArrangement = Arrangement.spacedBy(space.xxs)
             ) {
                 Text(
                     "Live preview",
@@ -136,7 +136,7 @@ internal fun AppearancePanel(controller: AppearanceController, modifier: Modifie
                 Text(
                     previewStateLabel(prefs.themeMode, systemDark, prefs.pureBlack),
                     style = MaterialTheme.typography.labelSmall,
-                    color = OrbitTheme.colors.faint
+                    color = OrbitTheme.colors.muted
                 )
             }
             AppearancePreview()

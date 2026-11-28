@@ -97,4 +97,15 @@ class AppearanceSheetTest {
         assertEquals("Dark", previewStateLabel(ThemeMode.DARK, systemDark = false, pureBlack = false))
         assertEquals("Dark, pure black", previewStateLabel(ThemeMode.DARK, systemDark = false, pureBlack = true))
     }
+
+    @Test
+    fun previewHeaderWrapsAtLargeFontScaleAndUsesMutedContrast() {
+        val headerBlock = source.substringAfter("Column(verticalArrangement = Arrangement.spacedBy(space.xs)) {")
+            .substringBefore("AppearancePreview()")
+        assertTrue(headerBlock.contains("FlowRow("))
+        assertTrue(headerBlock.contains("verticalArrangement = Arrangement.spacedBy(space.xxs)"))
+        assertTrue(headerBlock.contains("previewStateLabel("))
+        assertTrue(headerBlock.contains("color = OrbitTheme.colors.muted"))
+        assertFalse(headerBlock.contains("color = OrbitTheme.colors.faint"))
+    }
 }
