@@ -169,4 +169,16 @@ class SseStreamReaderTest {
         assertTrue(result.metadata?.toolCalls.orEmpty().isEmpty())
         assertEquals("tool_call_incomplete", result.metadata?.finishReason)
     }
+
+    @Test fun unexpectedEofOnGoogleAiStudioDirectMarksPartialReplyIncomplete() = runTest {
+        val payload = """data: {"candidates":[{"content":{"parts":[{"text":"Partial answer"}]}}]}"""
+        val result = SseStreamReader.readSseStream(
+            inputStream = ByteArrayInputStream(payload.toByteArray(Charsets.UTF_8)),
+            onDelta = {},
+            route = ProviderRoute.GOOGLE_AI_STUDIO_DIRECT
+        )
+        assertEquals("Partial answer", result.text)
+        assertEquals("stream_interrupted", result.metadata?.finishReason)
+        assertEquals(true, result.metadata?.isTruncated)
+    }
 }

@@ -291,7 +291,7 @@ internal object SseStreamReader {
         }
 
         val interrupted = streamError == null && !receivedDone && finishReason.isNullOrBlank() &&
-            finalText.isNotBlank() && route == ProviderRoute.GEMINI_HYDROGEN_RELAY
+            finalText.isNotBlank()
         return AccumulatedStreamResult(
             text = finalText,
             metadata = RelayResponseParser.toMetadata(
