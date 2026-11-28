@@ -58,10 +58,11 @@ fun OrbitMenuItem(
 ) {
     val colors = OrbitTheme.colors
     val space = OrbitTheme.space
-    CompositionLocalProvider(LocalContentColor provides colors.text) {
+    val textColor = if (enabled) colors.text else colors.faint
+    CompositionLocalProvider(LocalContentColor provides textColor) {
         DropdownMenuItem(
             text = {
-                CompositionLocalProvider(LocalContentColor provides colors.text) {
+                CompositionLocalProvider(LocalContentColor provides textColor) {
                     androidx.compose.material3.ProvideTextStyle(OrbitTheme.type.bodyMedium) { text() }
                 }
             },
@@ -73,7 +74,10 @@ fun OrbitMenuItem(
             colors = MenuDefaults.itemColors(
                 textColor = colors.text,
                 leadingIconColor = colors.muted,
-                trailingIconColor = colors.muted
+                trailingIconColor = colors.muted,
+                disabledTextColor = colors.faint,
+                disabledLeadingIconColor = colors.faint,
+                disabledTrailingIconColor = colors.faint
             ),
             contentPadding = PaddingValues(horizontal = space.l, vertical = space.xs)
         )
