@@ -77,4 +77,20 @@ class ShareIntentParserTest {
         assertEquals(1, shared?.droppedItems)
         assertTrue(shared!!.imageUris.isEmpty())
     }
+
+    @Test
+    fun mimeTypeParametersAndWhitespaceDoNotDiscardSharedImages() {
+        val padded = ShareIntentParser.parse(send, " image/jpeg ", null, null, listOf("content://media/1"))!!
+        assertEquals(listOf("content://media/1"), padded.imageUris)
+        assertEquals(0, padded.droppedItems)
+        assertEquals("image/jpeg", padded.declaredImageType)
+        val parameterized = ShareIntentParser.parse(send, "IMAGE/PNG; charset=utf-8", null, null, listOf("content://media/2"))!!
+        assertEquals(listOf("content://media/2"), parameterized.imageUris)
+        assertEquals(0, parameterized.droppedItems)
+        assertEquals("image/png", parameterized.declaredImageType)
+        val blocked = ShareIntentParser.parse(send, " image/png; charset=utf-8 ", null, null,
+            listOf("content://com.hydrogen.ai.fileprovider/camera/x.png"))!!
+        assertTrue(blocked.imageUris.isEmpty())
+        assertEquals(1, blocked.droppedItems)
+    }
 }

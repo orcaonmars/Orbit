@@ -35,7 +35,7 @@ object ShareIntentParser {
         streams: List<String?>
     ): SharedContent? {
         if (action != ACTION_SEND && action != ACTION_SEND_MULTIPLE) return null
-        val type = mimeType?.lowercase().orEmpty()
+        val type = mimeType?.lowercase()?.substringBefore(';')?.trim().orEmpty()
 
         val body = text?.trim().orEmpty()
         val title = subject?.trim().orEmpty()
