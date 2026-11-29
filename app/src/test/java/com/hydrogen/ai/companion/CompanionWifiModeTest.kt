@@ -238,6 +238,82 @@ class CompanionWifiModeTest {
     }
 
     @Test
+    fun transportRejectsMalformedHeadersControlsAndConflictingFraming() {
+        fun failsBoth(raw: String) {
+            val bytes = raw.toByteArray(Charsets.ISO_8859_1)
+            try {
+                LanHttpTransport.readResponse(ByteArrayInputStream(bytes), 1024)
+                fail("expected readResponse failure for: $raw")
+            } catch (_: IOException) {
+            }
+            try {
+                LanHttpTransport.readStreamingResponse(ByteArrayInputStream(bytes), 1024L)
+                fail("expected readStreamingResponse failure for: $raw")
+            } catch (_: IOException) {
+            }
+        }
+
+        failsBoth("HTTP/1.1 200 OK\r\nContent-Length : 2\r\n\r\n{}")
+        failsBoth("HTTP/1.1 200 OK\r\n Content-Length: 2\r\n\r\n{}")
+        failsBoth("HTTP/1.1 200 OK\r\nX-Test: one\r\n two\r\nContent-Length: 2\r\n\r\n{}")
+        failsBoth("HTTP/1.1 200 OK\r\nX-Test: one\r\n\ttwo\r\nContent-Length: 2\r\n\r\n{}")
+        failsBoth("HTTP/1.1 200 OK\r\nBad Name: 1\r\n\r\n")
+        failsBoth("HTTP/1.1 200 OK\r\nX-Test: a\u0000b\r\n\r\n")
+        failsBoth("HTTP/1.1 200 OK\r\nX-Test: a\nb\r\n\r\n")
+        failsBoth("HTTP/1.1 200 OK\r\nX-Test: a\rb\r\n\r\n")
+        failsBoth("HTTP/1.1 200 OK\r\nX-Test: a\u007fb\r\n\r\n")
+        failsBoth("HTTP/1.1 200 OK\u0000\r\n\r\n")
+        failsBoth("HTTP/1.1 200 OK\r\nContent-Length: +2\r\n\r\n{}")
+        for (encoding in listOf("chunked", "identity")) {
+            val raw = "HTTP/1.1 200 OK\r\nTransfer-Encoding: $encoding\r\nContent-Length: 2\r\n\r\n{}"
+            try { LanHttpTransport.readResponse(ByteArrayInputStream(raw.toByteArray()), 1024); fail("ambiguous companion framing accepted") }
+            catch (_: IOException) { }
+        }
+    }
+
+    @Test
+    fun transportPreservesValidEncryptedCompanionAndChunkedModelResponses() {
+        val key = ByteArray(32) { (it + 7).toByte() }
+        val aad = CompanionCrypto.buildResponseAad("POST", "/approvals/request", "dev_1", "1700000000", "nonce_1")
+        val plain = """{"status":"PENDING","approvalId":"apr_1"}"""
+        val envelopeJson = json.encodeToString(
+            EncryptedEnvelope.serializer(),
+            CompanionCrypto.encryptBytes(key, plain.toByteArray(Charsets.UTF_8), aad)
+        )
+        val envelopeBytes = envelopeJson.toByteArray(Charsets.UTF_8)
+        val companionRaw = (
+            "HTTP/1.0 200 OK\r\n" +
+                "Content-Type: application/json\r\n" +
+                "X-Orbit: first\r\n" +
+                "X-Orbit: second\r\n" +
+                "Content-Length: ${envelopeBytes.size}\r\n\r\n"
+            ).toByteArray(Charsets.ISO_8859_1) + envelopeBytes
+        val reply = LanHttpTransport.readResponse(ByteArrayInputStream(companionRaw), 4096)
+        assertEquals(200, reply.status)
+        val decoded = CompanionCrypto.decryptBytes(
+            key,
+            json.decodeFromString(EncryptedEnvelope.serializer(), reply.body),
+            aad
+        ).toString(Charsets.UTF_8)
+        assertEquals(plain, decoded)
+
+        val chunkedRaw = "HTTP/1.1 200 OK\r\n" +
+            "Content-Type: text/event-stream\r\n" +
+            "X-Model: first\r\n" +
+            "X-Model: second\r\n" +
+            "Transfer-Encoding: chunked\r\n\r\n" +
+            "a\r\ndata: hi\n\n\r\n" +
+            "e\r\ndata: [DONE]\n\n\r\n" +
+            "0\r\n\r\n"
+        LanHttpTransport.readStreamingResponse(ByteArrayInputStream(chunkedRaw.toByteArray(Charsets.UTF_8)), 4096L).use { stream ->
+            assertEquals(200, stream.status)
+            assertEquals("text/event-stream", stream.contentType)
+            assertEquals("second", stream.headers["x-model"])
+            assertEquals("data: hi\n\ndata: [DONE]\n\n", stream.readText())
+        }
+    }
+
+    @Test
     fun wifiPairingSendsAProofNotTheCodeAndTheEncryptedRequestsWorkOverTheSocketTransport() = runTest {
         val serverKp = CompanionCrypto.generateX25519KeyPair()
         var sessionKey: ByteArray? = null
@@ -469,4 +545,14 @@ class CompanionWifiModeTest {
             socket.close()
         }
     }
+    @Test fun legalResponseHeaderTokenPunctuationIsAcceptedOnBothReaders() {
+        val name = "X!#$%&'*+.^_|~" + 96.toChar()
+        val raw = "HTTP/1.1 200 OK\r\n$name: valid\r\nContent-Length: 2\r\n\r\n{}"
+        assertEquals("{}", LanHttpTransport.readResponse(ByteArrayInputStream(raw.toByteArray()), 20).body)
+        LanHttpTransport.readStreamingResponse(ByteArrayInputStream(raw.toByteArray()), 20L).use {
+            assertEquals("valid", it.headers[name.lowercase()])
+            assertEquals("{}", it.readText())
+        }
+    }
+
 }

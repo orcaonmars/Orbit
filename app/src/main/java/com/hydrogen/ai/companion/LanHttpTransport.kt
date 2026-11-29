@@ -54,6 +54,7 @@ internal object LanHttpTransport {
     private const val MAX_CHUNK_LINE_BYTES = 1024
     private val STATUS_LINE = Regex("""^HTTP/1\.[01] (\d{3})(?: .*)?$""")
     private val TOKEN = Regex("""^[A-Za-z0-9-]+$""")
+    private val RESPONSE_TOKEN = Regex("""^[!#$%&'*+.^_\x60|~0-9A-Za-z-]+$""")
     private val CHUNK_SIZE = Regex("""^[0-9A-Fa-f]{1,8}$""")
 
     fun exchange(
@@ -152,6 +153,9 @@ internal object LanHttpTransport {
     internal fun readResponse(input: InputStream, maxBodyBytes: Int): LanHttpResponse {
         val head = parseHead(readHead(input))
         val transferEncoding = head.headers["transfer-encoding"]
+        if (head.contentLength != null && transferEncoding != null) {
+            throw IOException("The PC sent conflicting framing headers.")
+        }
         if (transferEncoding != null && !transferEncoding.equals("identity", ignoreCase = true)) {
             throw IOException("The PC sent a chunked reply, which Orbit doesn't accept.")
         }
@@ -171,7 +175,7 @@ internal object LanHttpTransport {
         val transferEncoding = head.headers["transfer-encoding"]?.trim()
         val contentLength = head.contentLength
         val body: InputStream = when {
-            // RFC 9112 6.3: chunked wins over any Content-Length.
+            // Model-server streaming retains RFC 9112 precedence: chunked framing ignores Content-Length.
             transferEncoding.equals("chunked", ignoreCase = true) -> ChunkedBody(input, maxBodyBytes)
             transferEncoding != null && !transferEncoding.equals("identity", ignoreCase = true) ->
                 throw IOException("The server sent a reply encoding Orbit doesn't support ($transferEncoding).")
@@ -188,18 +192,26 @@ internal object LanHttpTransport {
 
     private fun parseHead(headBytes: ByteArray): Head {
         val headerLines = String(headBytes, Charsets.ISO_8859_1).split("\r\n")
-        val status = STATUS_LINE.matchEntire(headerLines.first())?.groupValues?.get(1)?.toInt()
+        val statusLine = headerLines.first()
+        if (hasDisallowedControl(statusLine)) {
+            throw IOException("The PC sent a reply Orbit doesn't understand.")
+        }
+        val status = STATUS_LINE.matchEntire(statusLine)?.groupValues?.get(1)?.toInt()
             ?: throw IOException("The PC sent a reply Orbit doesn't understand.")
         val headers = LinkedHashMap<String, String>()
         var contentLength: Long? = null
         for (line in headerLines.drop(1)) {
-            if (line.isEmpty()) continue
+            if (line.isEmpty()) throw IOException("The PC sent a malformed header.")
+            if (hasDisallowedControl(line)) throw IOException("The PC sent a malformed header.")
+            if (line[0] == ' ' || line[0] == '\t') throw IOException("The PC sent a malformed header.")
             val colon = line.indexOf(':')
             if (colon <= 0) throw IOException("The PC sent a malformed header.")
-            val name = line.substring(0, colon).trim().lowercase()
-            val value = line.substring(colon + 1).trim()
+            val rawName = line.substring(0, colon)
+            if (!RESPONSE_TOKEN.matches(rawName)) throw IOException("The PC sent a malformed header.")
+            val name = rawName.lowercase()
+            val value = line.substring(colon + 1).trim { it == ' ' || it == '\t' }
             if (name == "content-length") {
-                val parsed = value.toLongOrNull()?.takeIf { it >= 0 }
+                val parsed = value.takeIf { it.isNotEmpty() && it.all { c -> c in '0'..'9' } }?.toLongOrNull()
                     ?: throw IOException("The PC sent an invalid Content-Length.")
                 if (contentLength != null && contentLength != parsed) {
                     throw IOException("The PC sent conflicting Content-Length headers.")
@@ -215,6 +227,9 @@ internal object LanHttpTransport {
         }
         return Head(status, headers, contentLength)
     }
+
+    private fun hasDisallowedControl(text: String): Boolean =
+        text.any { val c = it.code; (c < 0x20 && c != 0x09) || c == 0x7f }
 
     private fun readHead(input: InputStream): ByteArray {
         val out = ByteArrayOutputStream()

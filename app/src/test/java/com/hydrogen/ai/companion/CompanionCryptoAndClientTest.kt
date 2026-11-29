@@ -1,6 +1,7 @@
 package com.hydrogen.ai.companion
 
 import com.sun.net.httpserver.HttpServer
+import java.net.InetAddress
 import java.net.InetSocketAddress
 import java.security.GeneralSecurityException
 import java.util.concurrent.Executors
@@ -77,7 +78,8 @@ class CompanionCryptoAndClientTest {
         var approvalPolls = 0
 
         val server = HttpServer.create(InetSocketAddress("127.0.0.1", 0), 0)
-        server.executor = Executors.newSingleThreadExecutor()
+        val executor = Executors.newSingleThreadExecutor()
+        server.executor = executor
         server.createContext("/pair/complete") { ex ->
             val obj = json.parseToJsonElement(ex.requestBody.bufferedReader(Charsets.UTF_8).readText()).jsonObject
             val clientPub = CompanionCrypto.decodeB64(obj["clientPublicKeyB64"]!!.jsonPrimitive.content)
@@ -153,6 +155,7 @@ class CompanionCryptoAndClientTest {
             assertTrue((client.revokePairing(session) as CompanionResult.Success).value.revoked)
         } finally {
             server.stop(0)
+            executor.shutdownNow()
         }
     }
 
@@ -164,7 +167,8 @@ class CompanionCryptoAndClientTest {
         var capturedOffsetBytes: String? = null
 
         val server = HttpServer.create(InetSocketAddress("127.0.0.1", 0), 0)
-        server.executor = Executors.newSingleThreadExecutor()
+        val executor = Executors.newSingleThreadExecutor()
+        server.executor = executor
         server.createContext("/pair/complete") { ex ->
             val obj = json.parseToJsonElement(ex.requestBody.bufferedReader(Charsets.UTF_8).readText()).jsonObject
             val pairingId = obj["pairingId"]!!.jsonPrimitive.content
@@ -234,6 +238,140 @@ class CompanionCryptoAndClientTest {
             assertEquals("replay_detected", replayErr.code)
         } finally {
             server.stop(0)
+            executor.shutdownNow()
         }
     }
+
+    @Test
+    fun httpClientRejectsDeclaredAndUndeclaredOversizedSuccessAndErrorResponses() = runTest {
+        val server = HttpServer.create(InetSocketAddress(InetAddress.getLoopbackAddress(), 0), 0)
+        val executor = Executors.newSingleThreadExecutor()
+        server.executor = executor
+        var mode = "declared_success"
+
+        server.createContext("/health") { ex ->
+            val oversized = """{"status":"ok","pad":"${"a".repeat(512)}"}""".toByteArray(Charsets.UTF_8)
+            val oversizedError = """{"error":"${"e".repeat(512)}","code":"too_big"}""".toByteArray(Charsets.UTF_8)
+            when (mode) {
+                "declared_success" -> {
+                    ex.sendResponseHeaders(200, oversized.size.toLong())
+                    ex.responseBody.use { it.write(oversized) }
+                }
+                "undeclared_success" -> {
+                    ex.sendResponseHeaders(200, 0)
+                    ex.responseBody.use { it.write(oversized) }
+                }
+                "declared_error" -> {
+                    ex.sendResponseHeaders(500, oversizedError.size.toLong())
+                    ex.responseBody.use { it.write(oversizedError) }
+                }
+                "undeclared_error" -> {
+                    ex.sendResponseHeaders(502, 0)
+                    ex.responseBody.use { it.write(oversizedError) }
+                }
+            }
+        }
+
+        server.start()
+        try {
+            val client = HttpCompanionClient(clockSeconds = { 1700000000L }, maxResponseBytes = 256)
+            val baseUrl = "http://localhost:${server.address.port}"
+
+            mode = "declared_success"
+            val declaredOk = client.checkHealth(baseUrl) as CompanionResult.Failure
+            assertEquals("response_too_large", declaredOk.code)
+            assertEquals(200, declaredOk.httpStatus)
+
+            mode = "undeclared_success"
+            val undeclaredOk = client.checkHealth(baseUrl) as CompanionResult.Failure
+            assertEquals("response_too_large", undeclaredOk.code)
+            assertEquals(200, undeclaredOk.httpStatus)
+
+            mode = "declared_error"
+            val declaredErr = client.checkHealth(baseUrl) as CompanionResult.Failure
+            assertEquals("response_too_large", declaredErr.code)
+            assertEquals(500, declaredErr.httpStatus)
+
+            mode = "undeclared_error"
+            val undeclaredErr = client.checkHealth(baseUrl) as CompanionResult.Failure
+            assertEquals("response_too_large", undeclaredErr.code)
+            assertEquals(502, undeclaredErr.httpStatus)
+        } finally {
+            server.stop(0)
+            executor.shutdownNow()
+        }
+    }
+
+    @Test
+    fun httpClientBoundedReadAllowsValidEncryptedReplyAndRejectsOversizedEncryptedReply() = runTest {
+        val sessionKey = ByteArray(32) { (it + 1).toByte() }
+        var oversizeReply = false
+
+        val server = HttpServer.create(InetSocketAddress(InetAddress.getLoopbackAddress(), 0), 0)
+        val executor = Executors.newSingleThreadExecutor()
+        server.executor = executor
+        server.createContext("/approvals/status") { ex ->
+            val devId = ex.requestHeaders.getFirst("X-Hydrogen-Device-Id") ?: ""
+            val ts = ex.requestHeaders.getFirst("X-Hydrogen-Timestamp") ?: ""
+            val nonce = ex.requestHeaders.getFirst("X-Hydrogen-Nonce") ?: ""
+            val reqEnv = json.decodeFromString(
+                EncryptedEnvelope.serializer(),
+                ex.requestBody.bufferedReader(Charsets.UTF_8).readText()
+            )
+            CompanionCrypto.decryptBytes(
+                sessionKey,
+                reqEnv,
+                CompanionCrypto.buildRequestAad("POST", "/approvals/status", devId, ts, nonce)
+            )
+            val targetName = if (oversizeReply) "x".repeat(600) else "apps"
+            val respJson =
+                """{"approvalId":"apr_1","actionType":"LIST_DIRECTORY","targetName":"$targetName","status":"APPROVED","createdAt":1700000001,"expiresAt":1700000301}"""
+            val encResp = CompanionCrypto.encryptBytes(
+                sessionKey,
+                respJson.toByteArray(Charsets.UTF_8),
+                CompanionCrypto.buildResponseAad("POST", "/approvals/status", devId, ts, nonce)
+            )
+            val outBytes = json.encodeToString(EncryptedEnvelope.serializer(), encResp).toByteArray(Charsets.UTF_8)
+            ex.sendResponseHeaders(200, 0)
+            ex.responseBody.use { it.write(outBytes) }
+        }
+
+        server.start()
+        try {
+            val baseUrl = "http://localhost:${server.address.port}"
+            val session = CompanionSession(
+                baseUrl = baseUrl,
+                deviceId = "and_bounded_test",
+                deviceName = "Pixel Test",
+                keyId = "k_bounded",
+                sessionKeyBytes = sessionKey,
+                encryptedTransport = CompanionDefaults.ENCRYPTED_TRANSPORT_ID,
+                pairedAtEpochSec = 1700000000L
+            )
+            val client = HttpCompanionClient(clockSeconds = { 1700000000L }, maxResponseBytes = 512)
+
+            oversizeReply = false
+            val valid = client.getApprovalStatus(session, "apr_1")
+            assertTrue("expected valid bounded encrypted reply, got $valid", valid is CompanionResult.Success)
+            assertEquals("APPROVED", (valid as CompanionResult.Success).value.status)
+
+            oversizeReply = true
+            val oversized = client.getApprovalStatus(session, "apr_1")
+            assertTrue("expected oversized encrypted reply to fail, got $oversized", oversized is CompanionResult.Failure)
+            val failure = oversized as CompanionResult.Failure
+            assertEquals("response_too_large", failure.code)
+            assertEquals(200, failure.httpStatus)
+        } finally {
+            server.stop(0)
+            executor.shutdownNow()
+        }
+    }
+    @Test fun responseLimitsRejectInvalidConfigurationWithoutOverflow() {
+        assertEquals(LanHttpTransport.MAX_RESPONSE_BYTES, HttpCompanionClient.DEFAULT_MAX_RESPONSE_BYTES)
+        for (limit in listOf(0, -1, Int.MAX_VALUE)) {
+            try { HttpCompanionClient(maxResponseBytes = limit); fail("invalid limit accepted") }
+            catch (_: IllegalArgumentException) { }
+        }
+    }
+
 }

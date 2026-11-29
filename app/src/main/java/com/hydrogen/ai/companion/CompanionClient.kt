@@ -1,6 +1,9 @@
 package com.hydrogen.ai.companion
 
 import com.hydrogen.ai.model.LocalServerPresets
+import java.io.ByteArrayOutputStream
+import java.io.IOException
+import java.io.InputStream
 import java.net.HttpURLConnection
 import java.net.URI
 import java.net.URL
@@ -152,9 +155,18 @@ class HttpCompanionClient(
     private val clockSeconds: () -> Long = { System.currentTimeMillis() / 1000L },
     private val connectTimeoutMs: Int = 6_000,
     private val readTimeoutMs: Int = 10_000,
+    private val maxResponseBytes: Int = DEFAULT_MAX_RESPONSE_BYTES,
     /** Tests only: where a Wi-Fi address is actually dialed (lets JVM tests use 127.0.0.1). Identity in the app. */
     private val lanDialAddress: (ByteArray) -> ByteArray = { it }
 ) : CompanionClient {
+
+    companion object {
+        const val DEFAULT_MAX_RESPONSE_BYTES: Int = LanHttpTransport.MAX_RESPONSE_BYTES
+    }
+
+    init {
+        require(maxResponseBytes in 1..DEFAULT_MAX_RESPONSE_BYTES) { "Invalid companion response limit." }
+    }
 
     private val json = Json {
         ignoreUnknownKeys = true
@@ -496,6 +508,12 @@ class HttpCompanionClient(
             } else {
                 exchangePlatform(method, urlString, body, headers)
             }
+        } catch (e: ResponseTooLargeException) {
+            return CompanionResult.Failure(
+                code = "response_too_large",
+                userMessage = "Companion response exceeded the ${e.maxBytes}-byte safety limit.",
+                httpStatus = e.httpStatus
+            )
         } catch (e: LanConnectException) {
             return CompanionResult.Failure(
                 code = "network_error",
@@ -588,16 +606,41 @@ class HttpCompanionClient(
             }
 
             val statusCode = connection.responseCode
+            if (connection.contentLengthLong > maxResponseBytes) {
+                throw ResponseTooLargeException(statusCode, maxResponseBytes)
+            }
             val stream = if (statusCode in 200..299) {
                 connection.inputStream
             } else {
                 connection.errorStream
             }
-            val responseText = stream?.bufferedReader(Charsets.UTF_8)?.use { it.readText() }.orEmpty()
+            val responseText = readBoundedBody(stream, maxResponseBytes, statusCode)
             return statusCode to responseText
         } finally {
             connection?.disconnect()
         }
     }
+    private fun readBoundedBody(stream: InputStream?, maxBytes: Int, statusCode: Int): String {
+        if (stream == null) return ""
+        val out = ByteArrayOutputStream()
+        val buffer = ByteArray(8192)
+        var total = 0
+        stream.use { input ->
+            while (true) {
+                // Probe one byte past the limit without overflowing when configured bounds change.
+                val toRead = minOf(buffer.size.toLong(), maxBytes.toLong() - total + 1L).toInt()
+                val read = input.read(buffer, 0, toRead)
+                if (read == -1) break
+                if (read > maxBytes - total) throw ResponseTooLargeException(statusCode, maxBytes)
+                out.write(buffer, 0, read)
+                total += read
+            }
+        }
+        return out.toByteArray().toString(Charsets.UTF_8)
+    }
+
 }
 
+
+private class ResponseTooLargeException(val httpStatus: Int, val maxBytes: Int) :
+    IOException("Companion response exceeded $maxBytes bytes (HTTP $httpStatus).")
