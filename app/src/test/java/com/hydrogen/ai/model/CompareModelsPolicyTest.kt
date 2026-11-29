@@ -88,4 +88,48 @@ class CompareModelsPolicyTest {
         assertEquals("mistral", CompareModelsPolicy.resolvePick("llama", " mistral ", reloaded, answered))
         assertNull(CompareModelsPolicy.resolvePick("llama", " gemma ", before, answered))
     }
+
+    @Test
+    fun caseAndLatestTagNameTheSameModel() {
+        assertTrue(CompareModelsPolicy.sameModel("llama3", "llama3:latest"))
+        assertTrue(CompareModelsPolicy.sameModel(" Qwen2.5-7B ", "qwen2.5-7b:LATEST"))
+        assertFalse(CompareModelsPolicy.sameModel("llama3:8b", "llama3:70b"))
+        assertFalse(CompareModelsPolicy.sameModel("llama3", "llama3.1"))
+
+        val answered = setOf("llama3", "Qwen2.5-7B")
+        assertEquals(
+            listOf("mistral:7b"),
+            CompareModelsPolicy.choices(
+                listOf("llama3:latest", "LLAMA3", "qwen2.5-7b", "qwen2.5-7b:latest", "mistral:7b"),
+                answered
+            )
+        )
+    }
+
+    @Test
+    fun listedDuplicatesKeepServerOrderAndFirstSpelling() {
+        assertEquals(
+            listOf("Qwen2.5-7B", "llama3:latest", "gemma2"),
+            CompareModelsPolicy.choices(
+                listOf("Qwen2.5-7B", "qwen2.5-7b:latest", "llama3:latest", "llama3", "gemma2", " GEMMA2 "),
+                emptySet()
+            )
+        )
+    }
+
+    @Test
+    fun onlyEmbeddingTokensHideAModel() {
+        val listed = listOf(
+            "nomic-embed-text", "text-embedding-3-small", "openai/embeddings:latest",
+            "mxbai_embed.v1", "embed", "embedded-coder", "myembed-7b", "llama3"
+        )
+        assertEquals(listOf("embedded-coder", "myembed-7b", "llama3"), CompareModelsPolicy.choices(listed, emptySet()))
+    }
+
+    @Test
+    fun typedNameThatAlreadyAnsweredUnderAnotherSpellingIsNotAsked() {
+        val answered = setOf("llama3")
+        assertNull(CompareModelsPolicy.resolvePick("", "LLAMA3:latest", emptyList(), answered))
+        assertEquals("llama3:8b", CompareModelsPolicy.resolvePick("", "llama3:8b", emptyList(), answered))
+    }
 }

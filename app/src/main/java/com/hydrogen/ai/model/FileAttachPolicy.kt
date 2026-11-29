@@ -1,5 +1,8 @@
 package com.hydrogen.ai.model
 
+import java.io.ByteArrayOutputStream
+import java.io.InputStream
+
 /**
  * Pure rules for attaching a picked file to a chat. Text-like files are placed in the composer as a
  * labelled code block (so the user sees exactly what is sent); a PDF with extractable text goes to
@@ -108,6 +111,26 @@ object FileAttachPolicy {
             else -> "'$name' is not a readable Word file."
         }
     }
+
+    /**
+     * Reads at most [limit] + 1 bytes from [input], so callers can tell the source was longer than [limit]
+     * with [isTruncatedBySize]. Does not close [input].
+     */
+    internal fun readUpTo(input: InputStream, limit: Int, bufferSize: Int = 64 * 1024): ByteArray {
+        val cap = limit.toLong() + 1
+        val out = ByteArrayOutputStream()
+        val buffer = ByteArray(bufferSize.coerceAtLeast(1))
+        while (out.size() < cap) {
+            val want = minOf(buffer.size.toLong(), cap - out.size()).toInt()
+            val read = input.read(buffer, 0, want)
+            if (read <= 0) break
+            out.write(buffer, 0, read)
+        }
+        return out.toByteArray()
+    }
+
+    /** The one truncation rule for a [readUpTo] result: the source had more than [limit] bytes. */
+    internal fun isTruncatedBySize(bytesRead: Int, limit: Int): Boolean = bytesRead > limit
 
     fun pagesToRender(pageCount: Int): Int = pageCount.coerceIn(0, MAX_PDF_PAGES)
 

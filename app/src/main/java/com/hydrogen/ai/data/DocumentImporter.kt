@@ -12,6 +12,7 @@ import com.hydrogen.ai.model.FileAttachPolicy
 import com.hydrogen.ai.model.PdfTextExtractor
 import java.io.ByteArrayInputStream
 import java.io.ByteArrayOutputStream
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
@@ -47,7 +48,7 @@ class DocumentImporter(private val attachmentStorage: LocalAttachmentStorage) {
                 FileAttachPolicy.Kind.TEXT -> {
                     val limit = FileAttachPolicy.MAX_TEXT_BYTES
                     val bytes = readUpTo(context, uri, limit) ?: return@withContext TextReadResult.Failure("Cannot open '$name'.")
-                    val truncated = bytes.size > limit
+                    val truncated = FileAttachPolicy.isTruncatedBySize(bytes.size, limit)
                     val text = FileAttachPolicy.decodeText(if (truncated) bytes.copyOf(limit) else bytes)
                         ?: return@withContext TextReadResult.Failure("'$name' looks like a binary file, not text.")
                     if (text.isBlank()) TextReadResult.Failure("'$name' is empty.")
@@ -60,13 +61,13 @@ class DocumentImporter(private val attachmentStorage: LocalAttachmentStorage) {
                     if (result.reason != null || result.text.isBlank()) {
                         TextReadResult.Failure("'$name' has no text Orbit can read, so it can't go in a project. A scanned PDF can still be attached to a message.")
                     } else {
-                        TextReadResult.Ok(displayName, result.text, result.truncated || bytes.size > limit)
+                        TextReadResult.Ok(displayName, result.text, result.truncated || FileAttachPolicy.isTruncatedBySize(bytes.size, limit))
                     }
                 }
                 FileAttachPolicy.Kind.WORD -> {
                     val limit = FileAttachPolicy.MAX_WORD_BYTES
                     val bytes = readUpTo(context, uri, limit) ?: return@withContext TextReadResult.Failure("Cannot open '$name'.")
-                    if (bytes.size > limit) return@withContext TextReadResult.Failure("'$name' is too big. Add a Word file under 24 MB.")
+                    if (FileAttachPolicy.isTruncatedBySize(bytes.size, limit)) return@withContext TextReadResult.Failure("'$name' is too big. Add a Word file under 24 MB.")
                     val result = DocxTextExtractor.extract(bytes, FileAttachPolicy.MAX_TEXT_CHARS)
                     if (result.reason != null) TextReadResult.Failure(FileAttachPolicy.wordFailureMessage(displayName, result.reason))
                     else TextReadResult.Ok(displayName, result.text, result.truncated)
@@ -75,6 +76,8 @@ class DocumentImporter(private val attachmentStorage: LocalAttachmentStorage) {
                     "Projects keep text, code, PDF and Word files. '$name' is not one of those."
                 )
             }
+        } catch (e: CancellationException) {
+            throw e
         } catch (e: SecurityException) {
             TextReadResult.Failure("Orbit was not given access to that file.")
         } catch (e: Exception) {
@@ -84,16 +87,7 @@ class DocumentImporter(private val attachmentStorage: LocalAttachmentStorage) {
 
     /** Up to [limit] + 1 bytes, so the caller can tell the file was longer; null when it can't be opened. */
     private fun readUpTo(context: Context, uri: Uri, limit: Int): ByteArray? =
-        context.contentResolver.openInputStream(uri)?.use { input ->
-            val out = ByteArrayOutputStream()
-            val buffer = ByteArray(64 * 1024)
-            while (out.size() <= limit) {
-                val read = input.read(buffer)
-                if (read <= 0) break
-                out.write(buffer, 0, read)
-            }
-            out.toByteArray()
-        }
+        context.contentResolver.openInputStream(uri)?.use { input -> FileAttachPolicy.readUpTo(input, limit) }
 
     suspend fun import(context: Context, uri: Uri, maxPdfPages: Int): DocumentImportResult =
         withContext(Dispatchers.IO) {
@@ -115,6 +109,8 @@ class DocumentImporter(private val attachmentStorage: LocalAttachmentStorage) {
                         FileAttachPolicy.unsupportedMessage(displayName)
                     )
                 }
+            } catch (e: CancellationException) {
+                throw e
             } catch (e: SecurityException) {
                 DocumentImportResult.Failure("Orbit was not given access to that file.")
             } catch (e: Exception) {
@@ -124,17 +120,8 @@ class DocumentImporter(private val attachmentStorage: LocalAttachmentStorage) {
 
     private fun importText(context: Context, uri: Uri, displayName: String): DocumentImportResult {
         val limit = FileAttachPolicy.MAX_TEXT_BYTES
-        val bytes = context.contentResolver.openInputStream(uri)?.use { input ->
-            val out = ByteArrayOutputStream()
-            val buffer = ByteArray(8192)
-            while (out.size() <= limit) {
-                val read = input.read(buffer)
-                if (read <= 0) break
-                out.write(buffer, 0, read)
-            }
-            out.toByteArray()
-        } ?: return DocumentImportResult.Failure("Cannot open '$displayName'.")
-        val truncated = bytes.size > limit
+        val bytes = readUpTo(context, uri, limit) ?: return DocumentImportResult.Failure("Cannot open '$displayName'.")
+        val truncated = FileAttachPolicy.isTruncatedBySize(bytes.size, limit)
         val text = FileAttachPolicy.decodeText(if (truncated) bytes.copyOf(limit) else bytes)
             ?: return DocumentImportResult.Failure("'$displayName' looks like a binary file, not text.")
         if (text.isBlank()) return DocumentImportResult.Failure("'$displayName' is empty.")
@@ -144,17 +131,8 @@ class DocumentImporter(private val attachmentStorage: LocalAttachmentStorage) {
     /** A Word file's words go into the message box as text, like a PDF with text. Nothing is sent yet. */
     private fun importWord(context: Context, uri: Uri, displayName: String): DocumentImportResult {
         val limit = FileAttachPolicy.MAX_WORD_BYTES
-        val bytes = context.contentResolver.openInputStream(uri)?.use { input ->
-            val out = ByteArrayOutputStream()
-            val buffer = ByteArray(64 * 1024)
-            while (out.size() <= limit) {
-                val read = input.read(buffer)
-                if (read <= 0) break
-                out.write(buffer, 0, read)
-            }
-            out.toByteArray()
-        } ?: return DocumentImportResult.Failure("Cannot open '$displayName'.")
-        if (bytes.size > limit) {
+        val bytes = readUpTo(context, uri, limit) ?: return DocumentImportResult.Failure("Cannot open '$displayName'.")
+        if (FileAttachPolicy.isTruncatedBySize(bytes.size, limit)) {
             return DocumentImportResult.Failure("'$displayName' is too big. Attach a Word file under 24 MB.")
         }
         val result = DocxTextExtractor.extract(bytes, FileAttachPolicy.MAX_TEXT_CHARS)
@@ -175,19 +153,10 @@ class DocumentImporter(private val attachmentStorage: LocalAttachmentStorage) {
 
     private fun extractPdfText(context: Context, uri: Uri, displayName: String): DocumentImportResult.Text? {
         val limit = FileAttachPolicy.MAX_PDF_BYTES_FOR_TEXT
-        val bytes = context.contentResolver.openInputStream(uri)?.use { input ->
-            val out = ByteArrayOutputStream()
-            val buffer = ByteArray(64 * 1024)
-            while (out.size() < limit) {
-                val read = input.read(buffer)
-                if (read <= 0) break
-                out.write(buffer, 0, read)
-            }
-            out.toByteArray()
-        } ?: return null
+        val bytes = readUpTo(context, uri, limit) ?: return null
         val result = PdfTextExtractor.extract(bytes, FileAttachPolicy.MAX_TEXT_CHARS)
         if (result.reason != null || result.text.isBlank()) return null
-        val truncated = result.truncated || bytes.size >= limit
+        val truncated = result.truncated || FileAttachPolicy.isTruncatedBySize(bytes.size, limit)
         return DocumentImportResult.Text(
             FileAttachPolicy.formatForDraft(displayName, result.text, truncated), displayName, truncated
         )
@@ -199,6 +168,9 @@ class DocumentImporter(private val attachmentStorage: LocalAttachmentStorage) {
         val baseName = displayName.substringBeforeLast('.').ifBlank { "document" }
         val staged = mutableListOf<AttachmentManifestItem>()
         var totalPages = 0
+        // Staged pages are kept only when Images is returned; any other exit (failure result, renderer error,
+        // OutOfMemoryError, cancellation) deletes them in finally so no orphan JPEGs remain.
+        var keepStaged = false
         try {
             PdfRenderer(pfd).use { renderer ->
                 totalPages = renderer.pageCount
@@ -222,23 +194,22 @@ class DocumentImporter(private val attachmentStorage: LocalAttachmentStorage) {
                         openInput = { ByteArrayInputStream(jpeg) }
                     )) {
                         is AttachmentImportResult.Success -> staged += r.item
-                        is AttachmentImportResult.Failure -> {
-                            staged.forEach { attachmentStorage.deleteIfOwned(it.localUri) }
-                            return DocumentImportResult.Failure(r.reason)
-                        }
+                        is AttachmentImportResult.Failure -> return DocumentImportResult.Failure(r.reason)
                     }
                 }
             }
+            if (staged.isEmpty()) return DocumentImportResult.Failure("'$displayName' has no pages.")
+            keepStaged = true
+            return DocumentImportResult.Images(staged, totalPages)
         } catch (e: SecurityException) {
-            staged.forEach { attachmentStorage.deleteIfOwned(it.localUri) }
             return DocumentImportResult.Failure("'$displayName' is password-protected and cannot be opened.")
         } catch (e: java.io.IOException) {
-            staged.forEach { attachmentStorage.deleteIfOwned(it.localUri) }
             return DocumentImportResult.Failure("'$displayName' is not a readable PDF.")
         } finally {
+            // Other throwables (IllegalStateException, OutOfMemoryError, CancellationException) propagate unchanged
+            // after cleanup: import() reports ordinary exceptions and rethrows cancellation.
+            if (!keepStaged) staged.forEach { runCatching { attachmentStorage.deleteIfOwned(it.localUri) } }
             runCatching { pfd.close() }
         }
-        if (staged.isEmpty()) return DocumentImportResult.Failure("'$displayName' has no pages.")
-        return DocumentImportResult.Images(staged, totalPages)
     }
 }

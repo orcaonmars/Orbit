@@ -12,7 +12,8 @@ import java.util.TreeMap
 /**
  * Pure Kotlin helper that groups conversations into date-based drawer sections
  * (Today, Yesterday, Previous 7 days, Previous 30 days, month buckets for the
- * current local year, then year buckets for everything older).
+ * current local year, then year buckets for everything older, then "Older" for
+ * missing or pre-2000 timestamps in input order).
  * Self-contained with zero Android dependencies; never throws.
  *
  * "Current year" is derived from the injected [nowEpochMs] in [zone], so the
@@ -25,6 +26,13 @@ object ChatListGrouping {
     private const val TITLE_YESTERDAY = "Yesterday"
     private const val TITLE_PREVIOUS_7_DAYS = "Previous 7 days"
     private const val TITLE_PREVIOUS_30_DAYS = "Previous 30 days"
+    private const val TITLE_OLDER = "Older"
+
+    /**
+     * 2000-01-01T00:00Z. Anything earlier is a missing or broken timestamp (0 from an old backup, a negative
+     * value), not a real chat date, so it goes to a final "Older" group instead of a "1970" or "-999999999" year.
+     */
+    private const val MIN_VALID_EPOCH_MS = 946_684_800_000L
 
     data class Group(
         val title: String,
@@ -41,7 +49,10 @@ object ChatListGrouping {
         val todayDate = toLocalDateSafe(nowEpochMs, zone)
         val currentYear = todayDate.year
 
-        val sorted = items.withIndex().sortedWith(
+        val (dated, undated) = items.withIndex().partition { it.value.second >= MIN_VALID_EPOCH_MS }
+        val olderIds = undated.map { it.value.first } // input order
+
+        val sorted = dated.sortedWith(
             compareByDescending<IndexedValue<Pair<String, Long>>> { it.value.second }
                 .thenBy { it.index }
         )
@@ -74,7 +85,7 @@ object ChatListGrouping {
             }
         }
 
-        val groups = ArrayList<Group>(4 + monthBuckets.size + yearBuckets.size)
+        val groups = ArrayList<Group>(5 + monthBuckets.size + yearBuckets.size)
         if (todayIds.isNotEmpty()) groups.add(Group(TITLE_TODAY, todayIds))
         if (yesterdayIds.isNotEmpty()) groups.add(Group(TITLE_YESTERDAY, yesterdayIds))
         if (previous7Ids.isNotEmpty()) groups.add(Group(TITLE_PREVIOUS_7_DAYS, previous7Ids))
@@ -86,6 +97,7 @@ object ChatListGrouping {
         for ((year, ids) in yearBuckets) {
             groups.add(Group(formatYearTitle(year), ids))
         }
+        if (olderIds.isNotEmpty()) groups.add(Group(TITLE_OLDER, olderIds))
 
         return groups
     }

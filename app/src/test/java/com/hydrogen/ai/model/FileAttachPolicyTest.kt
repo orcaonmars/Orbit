@@ -1,6 +1,8 @@
 package com.hydrogen.ai.model
 
+import java.io.ByteArrayInputStream
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -56,5 +58,26 @@ class FileAttachPolicyTest {
         val (w, h) = FileAttachPolicy.renderSize(612, 792) // US Letter in points
         assertEquals(1600, h)
         assertEquals(1236, w)
+    }
+
+    @Test
+    fun readUpToUsesOneTruncationRuleAtEveryBoundary() {
+        val limit = 100
+        for (size in listOf(0, 1, limit - 1, limit, limit + 1, limit + 500)) {
+            for (buffer in listOf(1, 7, limit, limit + 1, 64 * 1024)) {
+                val source = ByteArray(size) { (it % 251).toByte() }
+                val read = FileAttachPolicy.readUpTo(ByteArrayInputStream(source), limit, buffer)
+                assertEquals("size=$size buffer=$buffer", minOf(size, limit + 1), read.size)
+                assertTrue(source.copyOf(read.size).contentEquals(read))
+                assertEquals("size=$size buffer=$buffer", size > limit, FileAttachPolicy.isTruncatedBySize(read.size, limit))
+            }
+        }
+    }
+
+    @Test
+    fun fileOfExactlyThePdfLimitIsNotTruncated() {
+        val limit = FileAttachPolicy.MAX_PDF_BYTES_FOR_TEXT
+        assertFalse(FileAttachPolicy.isTruncatedBySize(limit, limit))
+        assertTrue(FileAttachPolicy.isTruncatedBySize(limit + 1, limit))
     }
 }

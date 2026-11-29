@@ -63,4 +63,65 @@ class ChatListGroupingBoundaryTest {
         assertEquals("Previous 30 days", groups[3].title)
         assertEquals(listOf("prev-30d"), groups[3].conversationIds)
     }
+
+    @Test
+    fun missingAndPre2000TimestampsGoToFinalOlderGroupInInputOrder() {
+        val zone = ZoneId.of("UTC")
+        val now = epochMs(2026, 11, 23, 12, 0, zone = zone)
+        val floor2000 = epochMs(2000, 1, 1, 0, 0, zone = zone)
+
+        val items = listOf(
+            "min-long" to Long.MIN_VALUE,
+            "current-year" to epochMs(2026, 5, 10, 9, 0, zone = zone),
+            "zero" to 0L,
+            "prev-year" to epochMs(2025, 8, 15, 10, 0, zone = zone),
+            "negative" to -1L,
+            "before-floor" to floor2000 - 1L,
+            "at-floor" to floor2000
+        )
+
+        assertEquals(
+            listOf(
+                Group("May", listOf("current-year")),
+                Group("2025", listOf("prev-year")),
+                Group("2000", listOf("at-floor")),
+                Group("Older", listOf("min-long", "zero", "negative", "before-floor"))
+            ),
+            ChatListGrouping.group(items, now, zone)
+        )
+    }
+
+    @Test
+    fun noYearTitleFor1970OrNegativeYearsInNewYork() {
+        val zone = ZoneId.of("America/New_York")
+        // 2026-03-08 is the US spring-forward day.
+        val now = epochMs(2026, 3, 8, 12, 0, zone = zone)
+        val items = listOf(
+            "missing" to 0L,
+            "today-pre-dst" to epochMs(2026, 3, 8, 0, 30, zone = zone),
+            "yesterday-late" to epochMs(2026, 3, 7, 23, 30, zone = zone),
+            "very-negative" to -62_000_000_000_000L
+        )
+
+        val groups = ChatListGrouping.group(items, now, zone)
+
+        assertEquals(
+            listOf(
+                Group("Today", listOf("today-pre-dst")),
+                Group("Yesterday", listOf("yesterday-late")),
+                Group("Older", listOf("missing", "very-negative"))
+            ),
+            groups
+        )
+    }
+
+    @Test
+    fun onlyInvalidTimestampsYieldASingleOlderGroup() {
+        val zone = ZoneId.of("UTC")
+        val now = epochMs(2026, 11, 23, 12, 0, zone = zone)
+        assertEquals(
+            listOf(Group("Older", listOf("a", "b"))),
+            ChatListGrouping.group(listOf("a" to 0L, "b" to Long.MIN_VALUE), now, zone)
+        )
+    }
 }

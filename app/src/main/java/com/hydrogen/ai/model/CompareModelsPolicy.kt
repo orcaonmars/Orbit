@@ -1,5 +1,7 @@
 package com.hydrogen.ai.model
 
+import java.util.Locale
+
 /**
  * "Ask another model": the latest question can be answered again by a different model, and the answers are
  * shown one after another. The first answer stays the conversation's answer; compared answers
@@ -49,10 +51,29 @@ object CompareModelsPolicy {
      * Models worth offering: listed by the server, not answered yet, in the server's order, without blanks,
      * repeats or embedding models (servers such as LM Studio list those too, but they cannot chat).
      */
-    fun choices(listed: List<String>, answered: Set<String>): List<String> =
-        listed.map { it.trim() }
-            .filter { it.isNotEmpty() && it !in answered && !it.contains("embed", ignoreCase = true) }
-            .distinct()
+    fun choices(listed: List<String>, answered: Set<String>): List<String> {
+        val answeredKeys = answered.mapTo(HashSet()) { modelKey(it) }
+        val seen = HashSet<String>()
+        return listed.map { it.trim() }.filter { id ->
+            val key = modelKey(id)
+            key.isNotEmpty() && key !in answeredKeys && !isEmbeddingModel(id) && seen.add(key)
+        }
+    }
+
+    /**
+     * One identity for a model however a server spells it: trimmed, case-insensitive, and with a trailing
+     * ":latest" equal to no tag (Ollama lists "llama3:latest" for "llama3"; LM Studio ids vary in case).
+     */
+    internal fun modelKey(modelId: String): String =
+        modelId.trim().lowercase(Locale.ROOT).removeSuffix(":latest")
+
+    internal fun sameModel(a: String, b: String): Boolean = modelKey(a) == modelKey(b)
+
+    /** "nomic-embed-text", "text-embedding-3-small": an embed token, not just the letters ("embedded-coder"). */
+    private fun isEmbeddingModel(modelId: String): Boolean =
+        modelId.lowercase(Locale.ROOT).split('-', '_', ':', '/', '.').any { it in EMBEDDING_TOKENS }
+
+    private val EMBEDDING_TOKENS = setOf("embed", "embedding", "embeddings")
 
     /**
      * The model "Ask" would send to: a typed name wins (when it has not answered yet); otherwise the radio
@@ -62,7 +83,7 @@ object CompareModelsPolicy {
      */
     fun resolvePick(selected: String, typed: String, choices: List<String>, answered: Set<String>): String? {
         val typedClean = typed.trim()
-        if (typedClean.isNotEmpty()) return typedClean.takeIf { it !in answered }
+        if (typedClean.isNotEmpty()) return typedClean.takeIf { typedName -> answered.none { sameModel(it, typedName) } }
         val selectedClean = selected.trim()
         return selectedClean.takeIf { it.isNotEmpty() && it in choices && it !in answered }
     }
