@@ -34,6 +34,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.resetMain
+import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
 import org.junit.After
@@ -106,7 +107,7 @@ class ChatViewModelCompanionTest {
 
     private fun createViewModel(
         client: CompanionClient,
-        sessionStore: InMemoryCompanionSessionStore = InMemoryCompanionSessionStore(),
+        sessionStore: com.hydrogen.ai.companion.CompanionSessionStore = InMemoryCompanionSessionStore(),
         pollConfig: CompanionPollConfig = CompanionPollConfig(
             approvalPollIntervalMs = 20L,
             maxApprovalPollAttempts = 5,
@@ -1279,4 +1280,130 @@ class ChatViewModelCompanionTest {
         assertEquals("Companion pairing revoked.", companion.statusMessage)
         assertEquals(2, statusCalls.size)
     }
+    @Test fun latePairReplyCannotRestoreSessionAfterPrivacyDeletion() = runTest(testDispatcher) {
+        lateinit var complete: (CompanionResult<CompanionSession>) -> Unit
+        val returned = testSession()
+        val store = InMemoryCompanionSessionStore()
+        val client = object : StubCompanionClient() {
+            override suspend fun pairDevice(baseUrl: String, deviceName: String, pairingId: String, pairingCode: String): CompanionResult<CompanionSession> =
+                kotlin.coroutines.suspendCoroutine { c -> complete = { c.resumeWith(Result.success(it)) } }
+            override suspend fun checkHealth(baseUrl: String) = CompanionResult.Success(CompanionHealthSnapshot(status = "paired"))
+        }
+        val vm = createViewModel(client, store)
+        advanceUntilIdle()
+        vm.pairWithCompanion(CompanionDefaults.DEFAULT_COMPANION_URL, "Pixel", "pair_1", "123456-abcd")
+        runCurrent()
+        vm.deleteAllLocalData()
+        advanceUntilIdle()
+        complete(CompanionResult.Success(returned))
+        advanceUntilIdle()
+        assertNull(store.loadSession())
+        assertNull(vm.uiState.value.companion.session)
+        assertFalse(vm.uiState.value.companion.isPairing)
+        assertTrue(returned.sessionKeyBytes.all { it == 0.toByte() })
+    }
+
+    @Test fun latePairHealthCannotRepublishSessionAfterLocalRemoval() = runTest(testDispatcher) {
+        lateinit var complete: (CompanionResult<CompanionHealthSnapshot>) -> Unit
+        val store = InMemoryCompanionSessionStore()
+        val client = object : StubCompanionClient() {
+            override suspend fun pairDevice(baseUrl: String, deviceName: String, pairingId: String, pairingCode: String) = CompanionResult.Success(testSession())
+            override suspend fun checkHealth(baseUrl: String): CompanionResult<CompanionHealthSnapshot> =
+                kotlin.coroutines.suspendCoroutine { c -> complete = { c.resumeWith(Result.success(it)) } }
+        }
+        val vm = createViewModel(client, store)
+        advanceUntilIdle()
+        vm.pairWithCompanion(CompanionDefaults.DEFAULT_COMPANION_URL, "Pixel", "pair_1", "123456-abcd")
+        runCurrent()
+        assertNotNull(store.loadSession())
+        vm.clearLocalCompanionSession()
+        complete(CompanionResult.Success(CompanionHealthSnapshot(status = "paired", workEnabled = true)))
+        advanceUntilIdle()
+        assertNull(store.loadSession())
+        assertNull(vm.uiState.value.companion.session)
+        assertNull(vm.uiState.value.companion.health)
+        assertFalse(vm.uiState.value.companion.isPairing)
+    }
+
+    @Test fun lateStandaloneHealthDoesNotRestoreClearedStatus() = runTest(testDispatcher) {
+        lateinit var complete: (CompanionResult<CompanionHealthSnapshot>) -> Unit
+        val client = object : StubCompanionClient() {
+            override suspend fun checkHealth(baseUrl: String): CompanionResult<CompanionHealthSnapshot> =
+                kotlin.coroutines.suspendCoroutine { c -> complete = { c.resumeWith(Result.success(it)) } }
+        }
+        val vm = createViewModel(client)
+        advanceUntilIdle()
+        vm.checkCompanionHealth(CompanionDefaults.DEFAULT_COMPANION_URL, "Pixel")
+        runCurrent()
+        vm.clearLocalCompanionSession()
+        complete(CompanionResult.Success(CompanionHealthSnapshot(status = "paired", workEnabled = true)))
+        advanceUntilIdle()
+        assertNull(vm.uiState.value.companion.health)
+        assertFalse(vm.uiState.value.companion.isCheckingHealth)
+    }
+
+    @Test fun lateOldRevokeCannotClearANewPairing() = runTest(testDispatcher) {
+        lateinit var complete: (CompanionResult<RevokeResponse>) -> Unit
+        val store = InMemoryCompanionSessionStore().apply { saveSession(testSession()) }
+        val next = testSession().copy(deviceId = "new_device", keyId = "new_key")
+        val client = object : StubCompanionClient() {
+            override suspend fun revokePairing(session: CompanionSession): CompanionResult<RevokeResponse> =
+                kotlin.coroutines.suspendCoroutine { c -> complete = { c.resumeWith(Result.success(it)) } }
+            override suspend fun pairDevice(baseUrl: String, deviceName: String, pairingId: String, pairingCode: String) = CompanionResult.Success(next)
+            override suspend fun checkHealth(baseUrl: String) = CompanionResult.Success(CompanionHealthSnapshot(status = "paired"))
+        }
+        val vm = createViewModel(client, store)
+        advanceUntilIdle()
+        vm.revokeCompanionPairing()
+        runCurrent()
+        vm.clearLocalCompanionSession()
+        vm.pairWithCompanion(CompanionDefaults.DEFAULT_COMPANION_URL, "Pixel", "pair_2", "654321-dcba")
+        advanceUntilIdle()
+        assertEquals("new_device", store.loadSession()?.deviceId)
+        complete(CompanionResult.Success(RevokeResponse(revoked = true)))
+        advanceUntilIdle()
+        assertEquals("new_device", store.loadSession()?.deviceId)
+        assertEquals("new_device", vm.uiState.value.companion.session?.deviceId)
+    }
+
+    @Test fun failingSessionSaveReportsUnpairedWithoutCrashing() = runTest(testDispatcher) {
+        val backing = InMemoryCompanionSessionStore()
+        val store = object : com.hydrogen.ai.companion.CompanionSessionStore by backing {
+            override fun saveSession(session: CompanionSession) { throw java.io.IOException("keystore unavailable") }
+        }
+        val returned = testSession()
+        val client = object : StubCompanionClient() {
+            override suspend fun pairDevice(baseUrl: String, deviceName: String, pairingId: String, pairingCode: String) = CompanionResult.Success(returned)
+            override suspend fun checkHealth(baseUrl: String) = CompanionResult.Success(CompanionHealthSnapshot(status = "paired"))
+        }
+        val vm = createViewModel(client, store)
+        advanceUntilIdle()
+        vm.pairWithCompanion(CompanionDefaults.DEFAULT_COMPANION_URL, "Pixel", "pair_1", "123456-abcd")
+        advanceUntilIdle()
+        assertNull(vm.uiState.value.companion.session)
+        assertFalse(vm.uiState.value.companion.isPairing)
+        assertTrue(vm.uiState.value.companion.errorMessage.orEmpty().contains("save", ignoreCase = true))
+        assertTrue(returned.sessionKeyBytes.all { it == 0.toByte() })
+    }
+
+    @Test fun privacyDeletionBlocksNewPairingAndHealthUntilComplete() = runTest(testDispatcher) {
+        val hold = kotlinx.coroutines.CompletableDeferred<Unit>()
+        var calls = 0
+        val client = object : StubCompanionClient() {
+            override suspend fun pairDevice(baseUrl: String, deviceName: String, pairingId: String, pairingCode: String): CompanionResult<CompanionSession> { calls++; return CompanionResult.Success(testSession()) }
+            override suspend fun checkHealth(baseUrl: String): CompanionResult<CompanionHealthSnapshot> { calls++; return CompanionResult.Success(CompanionHealthSnapshot()) }
+        }
+        val vm = createViewModel(client)
+        advanceUntilIdle()
+        vm.deleteAllLocalData(onDeleteScreenData = { hold.await() })
+        runCurrent()
+        assertTrue(vm.uiState.value.isDeletingLocalData)
+        vm.pairWithCompanion(CompanionDefaults.DEFAULT_COMPANION_URL, "Pixel", "pair_1", "123456-abcd")
+        vm.checkCompanionHealth(CompanionDefaults.DEFAULT_COMPANION_URL, "Pixel")
+        runCurrent()
+        assertEquals(0, calls)
+        hold.complete(Unit)
+        advanceUntilIdle()
+    }
+
 }

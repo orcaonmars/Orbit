@@ -156,6 +156,10 @@ class ChatViewModel(
     private val streamCheckpoints = java.util.concurrent.ConcurrentHashMap<String, StreamCheckpoint>()
     private var approvalPollJob: Job? = null
     private var workTaskPollJob: Job? = null
+    // Ignore replies from pairing operations invalidated by privacy or local removal.
+    private var companionSessionEpoch = 0L
+    private fun companionOperationCurrent(epoch: Long): Boolean =
+        epoch == companionSessionEpoch && !_uiState.value.isDeletingLocalData
 
     private data class StreamCheckpoint(
         val atEpochMs: Long,
@@ -342,6 +346,7 @@ class ChatViewModel(
         }
         cancelEditing()
         _uiState.update { it.copy(isDeletingLocalData = true) }
+        companionSessionEpoch++
         val job = activeSendJob
         activeSendJob = null
         activeSendTarget = null
@@ -1386,7 +1391,8 @@ class ChatViewModel(
 
     fun checkCompanionHealth(baseUrl: String, deviceName: String) {
         val current = _uiState.value.companion
-        if (current.isCheckingHealth || current.isPairing || current.isRevoking) return
+        if (_uiState.value.isDeletingLocalData || current.isCheckingHealth || current.isPairing || current.isRevoking) return
+        val epoch = ++companionSessionEpoch
         val normalizedConfig = normalizeCompanionConfig(baseUrl, deviceName)
         companionSessionStore.saveConfig(normalizedConfig)
         _uiState.update {
@@ -1400,7 +1406,9 @@ class ChatViewModel(
             )
         }
         viewModelScope.launch {
-            when (val result = companionClient.checkHealth(normalizedConfig.baseUrl)) {
+            val result = companionClient.checkHealth(normalizedConfig.baseUrl)
+            if (!companionOperationCurrent(epoch)) return@launch
+            when (result) {
                 is CompanionResult.Success -> {
                     val h = result.value
                     _uiState.update {
@@ -1450,7 +1458,8 @@ class ChatViewModel(
         pairingCode: String
     ) {
         val current = _uiState.value.companion
-        if (current.isCheckingHealth || current.isPairing || current.isRevoking) return
+        if (_uiState.value.isDeletingLocalData || current.isCheckingHealth || current.isPairing || current.isRevoking) return
+        val epoch = ++companionSessionEpoch
         val parsedChallenge = CompanionPairingInputParser.normalize(pairingId, pairingCode)
         val normalizedConfig = normalizeCompanionConfig(baseUrl, deviceName)
         companionSessionStore.saveConfig(normalizedConfig)
@@ -1465,18 +1474,37 @@ class ChatViewModel(
             )
         }
         viewModelScope.launch {
-            when (
-                val result = companionClient.pairDevice(
-                    baseUrl = normalizedConfig.baseUrl,
-                    deviceName = normalizedConfig.deviceName,
-                    pairingId = parsedChallenge.pairingId,
-                    pairingCode = parsedChallenge.pairingCode
-                )
-            ) {
+            val result = companionClient.pairDevice(
+                baseUrl = normalizedConfig.baseUrl,
+                deviceName = normalizedConfig.deviceName,
+                pairingId = parsedChallenge.pairingId,
+                pairingCode = parsedChallenge.pairingCode
+            )
+            if (!companionOperationCurrent(epoch)) {
+                (result as? CompanionResult.Success)?.value?.sessionKeyBytes?.fill(0)
+                return@launch
+            }
+            when (result) {
                 is CompanionResult.Success -> {
                     val session = result.value
-                    companionSessionStore.saveSession(session)
+                    try {
+                        companionSessionStore.saveSession(session)
+                    } catch (cancelled: CancellationException) {
+                        session.sessionKeyBytes.fill(0)
+                        throw cancelled
+                    } catch (_: Exception) {
+                        session.sessionKeyBytes.fill(0)
+                        _uiState.update { it.copy(companion = it.companion.copy(
+                            isPairing = false,
+                            errorMessage = "Could not save the PC pairing. Try pairing again."
+                        )) }
+                        return@launch
+                    }
                     val refreshedHealth = (companionClient.checkHealth(normalizedConfig.baseUrl) as? CompanionResult.Success)?.value
+                    if (!companionOperationCurrent(epoch)) {
+                        session.sessionKeyBytes.fill(0)
+                        return@launch
+                    }
                     _uiState.update {
                         val updatedCompanion = it.companion.copy(
                             isPairing = false,
@@ -1508,7 +1536,8 @@ class ChatViewModel(
     fun revokeCompanionPairing() {
         val current = _uiState.value.companion
         val session = current.session ?: return
-        if (current.isCheckingHealth || current.isPairing || current.isRevoking) return
+        if (_uiState.value.isDeletingLocalData || current.isCheckingHealth || current.isPairing || current.isRevoking) return
+        val epoch = ++companionSessionEpoch
         cancelCompanionPollingJobs()
         _uiState.update {
             it.copy(
@@ -1522,10 +1551,13 @@ class ChatViewModel(
             )
         }
         viewModelScope.launch {
-            when (val result = companionClient.revokePairing(session)) {
+            val result = companionClient.revokePairing(session)
+            if (!companionOperationCurrent(epoch)) return@launch
+            when (result) {
                 is CompanionResult.Success -> {
                     companionSessionStore.clearSession()
                     val refreshedHealth = (companionClient.checkHealth(session.baseUrl) as? CompanionResult.Success)?.value
+                    if (!companionOperationCurrent(epoch)) return@launch
                     _uiState.update {
                         val updatedCompanion = it.companion.copy(
                             isRevoking = false,
@@ -1579,6 +1611,7 @@ class ChatViewModel(
     }
 
     fun clearLocalCompanionSession() {
+        companionSessionEpoch++
         cancelCompanionPollingJobs()
         companionSessionStore.clearSession()
         clearLocalCompanionState()
@@ -1588,6 +1621,10 @@ class ChatViewModel(
         _uiState.update {
             val updatedCompanion = it.companion.copy(
                 session = null,
+                health = null,
+                isCheckingHealth = false,
+                isPairing = false,
+                isRevoking = false,
                 isPollingApproval = false,
                 isRunningWorkTask = false,
                 isCancellingWorkTask = false,
