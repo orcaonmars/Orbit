@@ -9,7 +9,9 @@ data class SharedContent(
     val imageUris: List<String>,
     val droppedItems: Int = 0,
     /** Concrete image type the sender declared (never a wildcard), used if the resolver reports none. */
-    val declaredImageType: String? = null
+    val declaredImageType: String? = null,
+    /** True when the shared text was longer than [ShareIntentParser.MAX_SHARED_TEXT_CHARS] and was cut. */
+    val textTruncated: Boolean = false
 ) {
     val isEmpty: Boolean get() = text.isNullOrBlank() && imageUris.isEmpty()
 }
@@ -42,10 +44,15 @@ object ShareIntentParser {
         val combined = when {
             title.isEmpty() -> body
             body.isEmpty() -> title
-            body.contains(title) -> body
+            // Only a subject the body already opens with (or a shared link the body repeats) is redundant;
+            // a short subject such as "Re" that merely occurs somewhere in the body is kept.
+            body.startsWith(title, ignoreCase = true) -> body
+            isLink(title) && body.contains(title) -> body
             else -> "$title\n\n$body"
         }
-        val sharedText = combined.take(MAX_SHARED_TEXT_CHARS).ifBlank { null }
+        val textTruncated = combined.length > MAX_SHARED_TEXT_CHARS
+        val sharedText = (if (textTruncated) surrogateSafePrefix(combined, MAX_SHARED_TEXT_CHARS) else combined)
+            .ifBlank { null }
 
         val offered = streams.filterNotNull().filter { it.isNotBlank() }
         val images = if (type.startsWith("image/")) {
@@ -61,7 +68,8 @@ object ShareIntentParser {
             text = sharedText,
             imageUris = images,
             droppedItems = dropped,
-            declaredImageType = declaredImageType
+            declaredImageType = declaredImageType,
+            textTruncated = textTruncated
         )
         return result.takeUnless { it.isEmpty && dropped == 0 }
     }
@@ -69,14 +77,64 @@ object ShareIntentParser {
     fun isAcceptableStream(uri: String): Boolean {
         val trimmed = uri.trim()
         if (!trimmed.regionMatches(0, "content://", 0, 10, ignoreCase = true)) return false
-        val authority = trimmed.substring(10).substringBefore('/').substringAfterLast('@').lowercase()
-        if (authority.isEmpty()) return false
+        val afterScheme = trimmed.substring(10)
+        // Same boundaries Android's Uri uses, plus '\' which some parsers treat as a path separator.
+        val end = afterScheme.indexOfFirst { it == '/' || it == '?' || it == '#' || it == '\\' }
+        val rawAuthority = if (end < 0) afterScheme else afterScheme.substring(0, end)
+        val decoded = percentDecodeUtf8(hostOf(rawAuthority)) ?: return false
+        // Strip again after decoding so an escaped '@' or ':' cannot hide the host (fails closed).
+        val authority = hostOf(decoded).trimEnd('.').lowercase()
+        if (authority.isEmpty() || authority.any { it.isWhitespace() || it.isISOControl() }) return false
         // Orbit's own FileProvider: another app must not be able to make Orbit read its private cache.
         if (authority == OWN_PACKAGE || authority.startsWith("$OWN_PACKAGE.")) return false
         return true
     }
 
     private const val OWN_PACKAGE = "com.hydrogen.ai"
+
+    /** Drops userinfo ("user@") and a ":port" from an authority. */
+    private fun hostOf(authority: String): String = authority.substringAfterLast('@').substringBefore(':')
+
+    /** Percent-decodes [text] as UTF-8; null for a malformed escape or invalid UTF-8. */
+    private fun percentDecodeUtf8(text: String): String? {
+        if ('%' !in text) return text
+        val bytes = java.io.ByteArrayOutputStream(text.length)
+        var i = 0
+        while (i < text.length) {
+            val c = text[i]
+            if (c == '%') {
+                if (i + 2 >= text.length) return null
+                val hi = Character.digit(text[i + 1], 16)
+                val lo = Character.digit(text[i + 2], 16)
+                if (hi < 0 || lo < 0) return null
+                bytes.write((hi shl 4) or lo)
+                i += 3
+            } else {
+                // Unescaped non-ASCII is never part of a valid authority.
+                if (c.code >= 0x80) return null
+                bytes.write(c.code)
+                i++
+            }
+        }
+        return try {
+            Charsets.UTF_8.newDecoder()
+                .onMalformedInput(java.nio.charset.CodingErrorAction.REPORT)
+                .onUnmappableCharacter(java.nio.charset.CodingErrorAction.REPORT)
+                .decode(java.nio.ByteBuffer.wrap(bytes.toByteArray()))
+                .toString()
+        } catch (e: java.nio.charset.CharacterCodingException) {
+            null
+        }
+    }
+
+    private fun isLink(text: String): Boolean =
+        (text.startsWith("http://", ignoreCase = true) || text.startsWith("https://", ignoreCase = true)) &&
+            text.none { it.isWhitespace() }
+
+    private fun surrogateSafePrefix(text: String, limit: Int): String {
+        val end = if (limit in 1 until text.length && text[limit - 1].isHighSurrogate()) limit - 1 else limit
+        return text.take(end)
+    }
 
     /** Adds shared text to whatever the user had already typed, without losing it. */
     fun mergeIntoDraft(existingDraft: String, sharedText: String?): String {

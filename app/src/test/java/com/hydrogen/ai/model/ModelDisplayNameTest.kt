@@ -107,4 +107,87 @@ class ModelDisplayNameTest {
             ModelDisplayName.short(List(20) { "word" }.joinToString("-")).length
         )
     }
+
+    @Test
+    fun chatgpt_ids_keep_the_openai_hyphen() {
+        assertEquals("chatgpt-4o-latest", ModelDisplayName.of("chatgpt-4o-latest"))
+        assertEquals("ChatGPT-4o", ModelDisplayName.friendly("chatgpt-4o-latest"))
+        assertEquals("ChatGPT-4o", ModelDisplayName.short("chatgpt-4o-latest"))
+    }
+
+    @Test
+    fun mixture_of_experts_sizes_read_as_sizes() {
+        assertEquals("mixtral-8x7b-instruct", ModelDisplayName.of("mixtral-8x7b-instruct"))
+        assertEquals("Mixtral 8x7B", ModelDisplayName.friendly("mixtral-8x7b-instruct"))
+        assertEquals("Mixtral 8x7B", ModelDisplayName.short("mixtral-8x7b-instruct"))
+        assertEquals("Mixtral 8x22B", ModelDisplayName.friendly("mixtral-8x22b-instruct"))
+        assertEquals("Mixtral 8x22B", ModelDisplayName.short("mixtral-8x22b-instruct"))
+    }
+
+    @Test
+    fun trailing_google_revision_is_noise_only_as_the_last_token() {
+        assertEquals("gemini-1.5-pro-002", ModelDisplayName.of("gemini-1.5-pro-002"))
+        assertEquals("Gemini 1.5 Pro", ModelDisplayName.friendly("gemini-1.5-pro-002"))
+        assertEquals("1.5 Pro", ModelDisplayName.short("gemini-1.5-pro-002"))
+        assertEquals("gemini-2.0-flash-001", ModelDisplayName.of("models/gemini-2.0-flash-001"))
+        assertEquals("Gemini 2.0 Flash", ModelDisplayName.friendly("models/gemini-2.0-flash-001"))
+        assertEquals("2.0 Flash", ModelDisplayName.short("models/gemini-2.0-flash-001"))
+        // A revision-looking token that is not last, and a size, both stay.
+        assertEquals("Llama 3.1 405B", ModelDisplayName.friendly("llama-3.1-405b"))
+        assertEquals("Model 001 Pro", ModelDisplayName.friendly("model-001-pro"))
+    }
+
+    @Test
+    fun long_ids_are_cleaned_before_capping() {
+        val longSegment = "gemini-2.5-pro-instruct-gguf-q4_k_m-2025-01-01-preview"
+        assertTrue(longSegment.length > ModelDisplayName.MAX_CHARS)
+        assertTrue(ModelDisplayName.of("hf.co/org/$longSegment").endsWith("…"))
+        assertEquals("Gemini 2.5 Pro", ModelDisplayName.friendly("hf.co/org/$longSegment"))
+        assertEquals("2.5 Pro", ModelDisplayName.short("hf.co/org/$longSegment"))
+        val fineTune = "ft-gpt-4o-mini-2024-07-18-personal-org-custom-suffix-abc"
+        assertTrue(fineTune.length > ModelDisplayName.MAX_CHARS)
+        assertEquals("Ft GPT 4o Mini Personal Org Custom Suffix Abc", ModelDisplayName.friendly(fineTune))
+        assertTrue(ModelDisplayName.friendly(fineTune).length <= ModelDisplayName.MAX_CHARS)
+    }
+
+    @Test
+    fun latest_tag_is_dropped_in_any_case() {
+        assertEquals("llama3.2", ModelDisplayName.of("llama3.2:LATEST"))
+        assertEquals("llama3.2", ModelDisplayName.of("llama3.2:Latest"))
+        assertEquals("Llama3.2", ModelDisplayName.friendly("llama3.2:LATEST"))
+        assertEquals("Llama3.2", ModelDisplayName.short("llama3.2:LATEST"))
+        assertEquals(":LATEST", ModelDisplayName.of(":LATEST"))
+    }
+
+    @Test
+    fun cap_never_ends_on_a_lone_high_surrogate() {
+        val id = "a".repeat(ModelDisplayName.MAX_CHARS - 2) + "🚀" + "z"
+        val shown = ModelDisplayName.of(id)
+        assertTrue(shown.endsWith("a…"))
+        assertTrue(shown.none { Character.isSurrogate(it) })
+        assertTrue(ModelDisplayName.friendly(id).none { Character.isSurrogate(it) })
+        assertTrue(ModelDisplayName.short(id).none { Character.isSurrogate(it) })
+    }
+
+    @Test
+    fun known_ids_are_unchanged() {
+        assertEquals("claude-3-5-sonnet-20241022", ModelDisplayName.of("claude-3-5-sonnet-20241022"))
+        assertEquals("Claude 3.5 Sonnet", ModelDisplayName.friendly("claude-3-5-sonnet-20241022"))
+        assertEquals("3.5 Sonnet", ModelDisplayName.short("claude-3-5-sonnet-20241022"))
+        assertEquals("gpt-4o-mini", ModelDisplayName.of("gpt-4o-mini"))
+        assertEquals("GPT-4o Mini", ModelDisplayName.friendly("gpt-4o-mini"))
+        assertEquals("GPT-4o Mini", ModelDisplayName.short("gpt-4o-mini"))
+        assertEquals("qwen2.5:7b-instruct-q4_K_M", ModelDisplayName.of("qwen2.5:7b-instruct-q4_K_M"))
+        assertEquals("Qwen2.5 7B", ModelDisplayName.friendly("qwen2.5:7b-instruct-q4_K_M"))
+        assertEquals("Qwen2.5 7B", ModelDisplayName.short("qwen2.5:7b-instruct-q4_K_M"))
+        assertEquals("llama-3.1-405b", ModelDisplayName.of("llama-3.1-405b"))
+        assertEquals("Llama 3.1 405B", ModelDisplayName.friendly("llama-3.1-405b"))
+        assertEquals("Llama 3.1 405B", ModelDisplayName.short("llama-3.1-405b"))
+        assertEquals("gemma-4-26b-a4b-it", ModelDisplayName.of("gemma-4-26b-a4b-it"))
+        assertEquals("Gemma 4 26B A4B", ModelDisplayName.friendly("gemma-4-26b-a4b-it"))
+        assertEquals("Gemma 4 26B A4B", ModelDisplayName.short("gemma-4-26b-a4b-it"))
+        assertEquals("o3-mini", ModelDisplayName.of("o3-mini"))
+        assertEquals("o3 Mini", ModelDisplayName.friendly("o3-mini"))
+        assertEquals("o3 Mini", ModelDisplayName.short("o3-mini"))
+    }
 }

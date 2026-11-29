@@ -4,7 +4,11 @@ import kotlinx.serialization.Serializable
 import kotlinx.serialization.decodeFromString
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
+import java.nio.ByteBuffer
+import java.nio.charset.CharacterCodingException
+import java.nio.charset.CodingErrorAction
 import java.util.Base64
+import java.util.Locale
 
 /** A persona as it travels in a share code: no id, so an imported copy can never replace a built-in one. */
 @Serializable
@@ -37,7 +41,17 @@ object PersonaShareCodec {
     const val MAX_STARTER_TITLE = 16
     const val MAX_STARTER_HINT = 40
     const val MAX_STARTER_PROMPT = 300
-    const val MAX_TOKEN = 16_000
+
+    /**
+     * Longest token [decode] reads, sized so that every persona [validate] accepts can be imported again.
+     * Field limits allow 40 + 60 + 200 + 4000 + 4 * (16 + 40 + 300) = 5,724 UTF-16 chars. After [clean] no char
+     * becomes more than 3 UTF-8 bytes in the JSON (BMP chars such as CJK are 3 bytes; a surrogate pair is 4 bytes
+     * for 2 chars; '"', '\\', newline and tab escape to 2 bytes), so text is at most 17,172 bytes. Keys, quotes,
+     * brackets and the longest icon key add under 400 bytes, so the JSON is below 17,572 bytes, and unpadded
+     * Base64 (4 chars per 3 bytes) is at most 23,430 chars. 24,000 keeps that with headroom; [encode] still
+     * refuses to produce anything longer.
+     */
+    const val MAX_TOKEN = 24_000
     const val DEFAULT_ICON = "idea"
 
     private val json = Json {
@@ -67,14 +81,22 @@ object PersonaShareCodec {
     fun encode(persona: SharedPersona): String {
         val clean = validate(persona).getOrElse { throw IllegalArgumentException(it.message, it) }
         val bytes = json.encodeToString(clean).toByteArray(Charsets.UTF_8)
-        return PREFIX + Base64.getUrlEncoder().withoutPadding().encodeToString(bytes)
+        val token = Base64.getUrlEncoder().withoutPadding().encodeToString(bytes)
+        // Never hand out a code that decode would refuse.
+        require(token.length <= MAX_TOKEN) { "The persona code is too long." }
+        return PREFIX + token
     }
 
-    /** Finds a share code anywhere in [text] (for example a whole pasted message) and reads it. */
+    /**
+     * Finds a share code anywhere in [text] (for example a whole pasted message) and reads it. Every occurrence of
+     * either prefix is tried in order of position; the first that decodes wins. Otherwise the error of the first
+     * occurrence that had a token is returned.
+     */
     fun decode(text: String): Result<SharedPersona> {
-        val prefix = if (text.contains(PREFIX)) PREFIX else LEGACY_PREFIX
-        val start = text.indexOf(prefix)
-        if (start < 0) {
+        val starts = listOf(PREFIX, LEGACY_PREFIX)
+            .flatMap { prefix -> occurrences(text, prefix).map { it + prefix.length } }
+            .sorted()
+        if (starts.isEmpty()) {
             return failure(
                 if (text.contains("orbit-persona:") || text.contains("hydrogen-persona:")) {
                     "This persona code is from a newer Orbit version."
@@ -83,12 +105,53 @@ object PersonaShareCodec {
                 }
             )
         }
-        val token = text.substring(start + prefix.length).takeWhile { !it.isWhitespace() }
-        if (token.isEmpty()) return failure("The persona code is empty.")
+        var firstError: Result<SharedPersona>? = null
+        for (start in starts) {
+            val token = tokenAt(text, start)
+            if (token.isEmpty()) continue
+            val result = decodeToken(token)
+            if (result.isSuccess) return result
+            if (firstError == null) firstError = result
+        }
+        return firstError ?: failure("The persona code is empty.")
+    }
+
+    private fun occurrences(text: String, prefix: String): List<Int> {
+        val found = mutableListOf<Int>()
+        var index = text.indexOf(prefix)
+        while (index >= 0) {
+            found += index
+            index = text.indexOf(prefix, index + prefix.length)
+        }
+        return found
+    }
+
+    /**
+     * The Base64 token starting at [start]: URL-safe alphabet (standard '+' and '/' too) then optional '=' padding.
+     * Reading stops at the first other char, so wrappers and trailing punctuation ("`", ")", ".", ...) are ignored.
+     */
+    private fun tokenAt(text: String, start: Int): String {
+        var end = start
+        while (end < text.length && isBase64Char(text[end])) end++
+        while (end < text.length && text[end] == '=') end++
+        return text.substring(start, end)
+    }
+
+    private fun isBase64Char(c: Char): Boolean =
+        c in 'A'..'Z' || c in 'a'..'z' || c in '0'..'9' || c == '-' || c == '_' || c == '+' || c == '/'
+
+    private fun decodeToken(token: String): Result<SharedPersona> {
         if (token.length > MAX_TOKEN) return failure("The persona code is too long.")
         val decoded = try {
-            String(Base64.getUrlDecoder().decode(token.trimEnd('=')), Charsets.UTF_8)
+            val bytes = Base64.getUrlDecoder().decode(token.trimEnd('=').replace('+', '-').replace('/', '_'))
+            Charsets.UTF_8.newDecoder()
+                .onMalformedInput(CodingErrorAction.REPORT)
+                .onUnmappableCharacter(CodingErrorAction.REPORT)
+                .decode(ByteBuffer.wrap(bytes))
+                .toString()
         } catch (e: IllegalArgumentException) {
+            return failure("The persona code is damaged.")
+        } catch (e: CharacterCodingException) {
             return failure("The persona code is damaged.")
         }
         val shared = try {
@@ -130,7 +193,7 @@ object PersonaShareCodec {
             val icon = starter.icon.trim().takeIf { it in Personas.STARTER_ICONS } ?: DEFAULT_ICON
             SharedStarter(title, hint, prompt, icon)
         }
-        if (starters.map { it.title.lowercase() }.toSet().size != starters.size) {
+        if (starters.map { it.title.lowercase(Locale.ROOT) }.toSet().size != starters.size) {
             return failure("Two starters have the same title.")
         }
         return Result.success(SharedPersona(name, tagline, greeting, instructions, starters))

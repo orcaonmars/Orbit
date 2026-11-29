@@ -25,4 +25,49 @@ class ReplyRequestProfileTest {
         assertFalse(original.sameRequestTarget(ReplyRequestProfile.from(config.copy(modelId = "another"))))
         assertFalse(original.sameRequestTarget(ReplyRequestProfile.from(config.copy(baseUrl = "https://example.com"))))
     }
+
+    private fun sha256(text: String): String = java.security.MessageDigest.getInstance("SHA-256")
+        .digest(text.toByteArray(Charsets.UTF_8)).joinToString("") { "%02x".format(it) }
+
+    private fun fingerprint(url: String) = ReplyRequestProfile.from(config.copy(baseUrl = url)).endpointFingerprint
+
+    @Test fun spellingsOfTheSameEndpointShareAFingerprint() {
+        val canonical = fingerprint("https://api.example.com/v1")
+        listOf(
+            "HTTPS://API.EXAMPLE.COM/v1",
+            "https://API.example.com/v1/",
+            "https://api.example.com:443/v1",
+            "Https://Api.Example.Com:443/v1/"
+        ).forEach { assertEquals(it, canonical, fingerprint(it)) }
+        assertEquals(fingerprint("http://local.test:8080/v1"), fingerprint("HTTP://Local.Test:8080/v1/"))
+        assertEquals(fingerprint("http://local.test/v1"), fingerprint("http://local.test:80/v1"))
+        val same = ReplyRequestProfile.from(config.copy(baseUrl = "https://api.example.com/v1"))
+        assertTrue(same.sameRequestTarget(ReplyRequestProfile.from(config.copy(baseUrl = "https://API.example.com:443/v1/"))))
+    }
+
+    @Test fun pathCasePortAndQueryStillDistinguishEndpoints() {
+        assertNotEquals(fingerprint("https://api.example.com/v1/Chat"), fingerprint("https://api.example.com/v1/chat"))
+        assertNotEquals(fingerprint("https://api.example.com/v1"), fingerprint("https://api.example.com:8443/v1"))
+        assertNotEquals(fingerprint("http://api.example.com/v1"), fingerprint("https://api.example.com/v1"))
+        assertNotEquals(fingerprint("http://api.example.com:443/v1"), fingerprint("http://api.example.com/v1"))
+        assertNotEquals(fingerprint("https://api.example.com/v1?team=A"), fingerprint("https://api.example.com/v1?team=a"))
+    }
+
+    @Test fun alreadyCanonicalOrUnparseableEndpointsKeepTheirStoredDigest() {
+        // Records saved before canonicalization hashed the raw string; canonical URLs must still match them.
+        listOf("https://cleanapis.com", "https://api.example.com/v1", "http://10.0.2.2:1234/v1", "https://h.test/Path?q=X")
+            .forEach { assertEquals(it, sha256(it), fingerprint(it)) }
+        assertEquals(sha256("not a url"), fingerprint("not a url"))
+        val offline = ReplyRequestProfile.from(RelayConfig(route = ProviderRoute.LOCAL_OFFLINE, modelId = "m"))
+        assertEquals(sha256(""), offline.endpointFingerprint)
+    }
+
+    @Test fun requestNoteIsUnchanged() {
+        val profile = ReplyRequestProfile.from(config)
+        assertEquals("Asked for a 64000 token budget", profile.requestNote())
+        assertEquals("Asked for high effort", profile.copy(reasoningMode = ReasoningMode.HIGH, completionBudget = null).requestNote())
+        assertEquals("Asked for extra high effort",
+            profile.copy(reasoningMode = ReasoningMode.EXTRA_HIGH, completionBudget = null).requestNote())
+        assertNull(profile.copy(reasoningMode = ReasoningMode.AUTO, completionBudget = null).requestNote())
+    }
 }

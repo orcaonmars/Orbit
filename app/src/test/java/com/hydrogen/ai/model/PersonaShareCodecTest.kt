@@ -114,4 +114,87 @@ class PersonaShareCodecTest {
         assertEquals("Pirate", shared.name)
         assertEquals("local-1", PersonaShareCodec.toPersona(shared, "local-1").id)
     }
+
+    private fun maxed(fill: String, unit: Int): SharedPersona = SharedPersona(
+        name = fill.repeat(PersonaShareCodec.MAX_NAME / unit),
+        tagline = fill.repeat(PersonaShareCodec.MAX_TAGLINE / unit),
+        greeting = fill.repeat(PersonaShareCodec.MAX_GREETING / unit),
+        instructions = fill.repeat(PersonaShareCodec.MAX_INSTRUCTIONS / unit),
+        starters = (1..PersonaShareCodec.MAX_STARTERS).map { i ->
+            SharedStarter(
+                title = fill.repeat((PersonaShareCodec.MAX_STARTER_TITLE - 1) / unit) + i,
+                hint = fill.repeat(PersonaShareCodec.MAX_STARTER_HINT / unit),
+                prompt = fill.repeat(PersonaShareCodec.MAX_STARTER_PROMPT / unit),
+                icon = "translate"
+            )
+        }
+    )
+
+    @Test
+    fun maxLengthCjkAndEmojiPersonasRoundTrip() {
+        val cjk = maxed("漢", 1)
+        val cjkCode = PersonaShareCodec.encode(cjk)
+        // Larger than the old 16,000 limit that made such a code impossible to import.
+        assertTrue(cjkCode.length - PersonaShareCodec.PREFIX.length > 16_000)
+        assertTrue(cjkCode.length - PersonaShareCodec.PREFIX.length <= PersonaShareCodec.MAX_TOKEN)
+        assertEquals(cjk, PersonaShareCodec.decode(cjkCode).getOrThrow())
+
+        val emoji = maxed("🚀", 2)
+        assertEquals(emoji, PersonaShareCodec.decode(PersonaShareCodec.encode(emoji)).getOrThrow())
+
+        val quotes = maxed("\"", 1)
+        assertEquals(quotes, PersonaShareCodec.decode(PersonaShareCodec.encode(quotes)).getOrThrow())
+    }
+
+    @Test
+    fun wrappedAndPunctuatedCodesDecode() {
+        val code = PersonaShareCodec.encode(chef)
+        listOf("`$code`", "```\n$code\n```", "\"$code\"", "($code)", "$code.", "$code,", "<$code>", "*$code*", "'$code'")
+            .forEach { wrapped -> assertEquals(wrapped, chef, PersonaShareCodec.decode(wrapped).getOrThrow()) }
+    }
+
+    @Test
+    fun paddedAndStandardBase64CodesDecode() {
+        val persona = chef.copy(name = "???>>>~~~")
+        val json = """{"name":"???>>>~~~","instructions":"x"}"""
+        val standard = PersonaShareCodec.PREFIX + Base64.getEncoder().encodeToString(json.toByteArray())
+        assertTrue(standard.contains('+') || standard.contains('/'))
+        assertEquals("???>>>~~~", PersonaShareCodec.decode("$standard.").getOrThrow().name)
+        val padded = PersonaShareCodec.PREFIX +
+            Base64.getUrlEncoder().encodeToString("""{"name":"P","instructions":"xy"}""".toByteArray())
+        assertTrue(padded.endsWith("="))
+        assertEquals("xy", PersonaShareCodec.decode("($padded)").getOrThrow().instructions)
+        assertEquals(persona, PersonaShareCodec.decode(PersonaShareCodec.encode(persona)).getOrThrow())
+    }
+
+    @Test
+    fun laterOccurrencesAreTriedInOrder() {
+        val code = PersonaShareCodec.encode(chef)
+        val explained = "${PersonaShareCodec.PREFIX} <- paste below\n$code"
+        assertEquals(chef, PersonaShareCodec.decode(explained).getOrThrow())
+
+        val legacy = code.replaceFirst(PersonaShareCodec.PREFIX, PersonaShareCodec.LEGACY_PREFIX)
+        val damagedThenLegacy = "${PersonaShareCodec.PREFIX}bm90IGpzb24 then $legacy"
+        assertEquals(chef, PersonaShareCodec.decode(damagedThenLegacy).getOrThrow())
+
+        val legacyFirst = "$legacy or ${rawCode("""{"name":"Other","instructions":"x"}""")}"
+        assertEquals(chef, PersonaShareCodec.decode(legacyFirst).getOrThrow())
+    }
+
+    @Test
+    fun firstNonEmptyErrorIsReportedWhenNothingDecodes() {
+        val damaged = "${PersonaShareCodec.PREFIX} and ${PersonaShareCodec.PREFIX}bm90IGpzb24 and ${rawCode("""{"name":"","instructions":"x"}""")}"
+        assertEquals("The persona code is damaged.", message(PersonaShareCodec.decode(damaged)))
+        val onlyEmpty = "${PersonaShareCodec.PREFIX} and ${PersonaShareCodec.LEGACY_PREFIX}."
+        assertEquals("The persona code is empty.", message(PersonaShareCodec.decode(onlyEmpty)))
+    }
+
+    @Test
+    fun invalidUtf8IsReportedAsDamaged() {
+        val badUtf8 = PersonaShareCodec.PREFIX +
+            Base64.getUrlEncoder().withoutPadding().encodeToString(
+                "{\"name\":\"a".toByteArray() + byteArrayOf(0xC3.toByte(), 0x28) + "\",\"instructions\":\"x\"}".toByteArray()
+            )
+        assertEquals("The persona code is damaged.", message(PersonaShareCodec.decode(badUtf8)))
+    }
 }

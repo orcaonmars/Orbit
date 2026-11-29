@@ -1,6 +1,7 @@
 package com.hydrogen.ai.model
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -92,5 +93,77 @@ class ShareIntentParserTest {
             listOf("content://com.hydrogen.ai.fileprovider/camera/x.png"))!!
         assertTrue(blocked.imageUris.isEmpty())
         assertEquals(1, blocked.droppedItems)
+    }
+
+    @Test
+    fun disguisedOwnAuthoritiesAreRejected() {
+        val disguised = listOf(
+            "content://com%2Ehydrogen%2Eai.fileprovider/camera/a.jpg",
+            "content://com%2ehydrogen%2eai/x",
+            "content://com.hydrogen.ai#x/camera/a.jpg",
+            "content://com.hydrogen.ai?x=1/camera/a.jpg",
+            "content://com.hydrogen.ai\\x/camera/a.jpg",
+            "content://com.hydrogen.ai:8080/camera/a.jpg",
+            "content://com.hydrogen.ai.fileprovider:443/camera/a.jpg",
+            "content://user:pw@com.hydrogen.ai.fileprovider/camera/a.jpg",
+            "content://x%40com.hydrogen.ai.fileprovider/camera/a.jpg",
+            "content://com.hydrogen.ai./camera/a.jpg",
+            "content://COM.HYDROGEN.AI.FILEPROVIDER/camera/a.jpg"
+        )
+        disguised.forEach { assertFalse(it, ShareIntentParser.isAcceptableStream(it)) }
+        val shared = ShareIntentParser.parse(send, "image/jpeg", null, null, disguised)!!
+        assertTrue(shared.imageUris.isEmpty())
+        assertEquals(disguised.size, shared.droppedItems)
+    }
+
+    @Test
+    fun malformedOrUnsafeAuthoritiesAreRejected() {
+        assertFalse(ShareIntentParser.isAcceptableStream("content://com.example%zz/a"))
+        assertFalse(ShareIntentParser.isAcceptableStream("content://com.example%2/a"))
+        assertFalse(ShareIntentParser.isAcceptableStream("content://com.example%FF/a"))
+        assertFalse(ShareIntentParser.isAcceptableStream("content://com.ex%20ample/a"))
+        assertFalse(ShareIntentParser.isAcceptableStream("content://com.ex%0Aample/a"))
+        assertFalse(ShareIntentParser.isAcceptableStream("content://#frag"))
+        assertFalse(ShareIntentParser.isAcceptableStream("content://user@/a"))
+    }
+
+    @Test
+    fun legitimateThirdPartyAuthoritiesStillWork() {
+        assertTrue(ShareIntentParser.isAcceptableStream("content://com.android.providers.media.documents/document/image%3A1"))
+        assertTrue(ShareIntentParser.isAcceptableStream("content://com.android.providers.media.documents/document/image:1"))
+        assertTrue(ShareIntentParser.isAcceptableStream("content://media/external/images/media/12?x=1"))
+        assertTrue(ShareIntentParser.isAcceptableStream("content://com.hydrogen.aimore.provider/x"))
+    }
+
+    @Test
+    fun subjectIsDroppedOnlyWhenTheBodyOpensWithItOrRepeatsTheLink() {
+        assertEquals("a\n\nCheck out a great article",
+            ShareIntentParser.parse(send, "text/plain", "Check out a great article", "a", emptyList())!!.text)
+        assertEquals("Re\n\nPlease reply: Re the meeting",
+            ShareIntentParser.parse(send, "text/plain", "Please reply: Re the meeting", "Re", emptyList())!!.text)
+        assertEquals("great article: details",
+            ShareIntentParser.parse(send, "text/plain", "great article: details", " Great Article ", emptyList())!!.text)
+        assertEquals("HELLO", ShareIntentParser.parse(send, "text/plain", "HELLO", "hello", emptyList())!!.text)
+        assertEquals("Read https://example.com/a now",
+            ShareIntentParser.parse(send, "text/plain", "Read https://example.com/a now", "https://example.com/a", emptyList())!!.text)
+    }
+
+    @Test
+    fun truncationKeepsSurrogatePairsWholeAndIsReported() {
+        val short = ShareIntentParser.parse(send, "text/plain", "short text", null, emptyList())!!
+        assertFalse(short.textTruncated)
+        val exact = ShareIntentParser.parse(send, "text/plain", "a".repeat(ShareIntentParser.MAX_SHARED_TEXT_CHARS), null, emptyList())!!
+        assertFalse(exact.textTruncated)
+        assertEquals(ShareIntentParser.MAX_SHARED_TEXT_CHARS, exact.text!!.length)
+
+        val atBoundary = "a".repeat(ShareIntentParser.MAX_SHARED_TEXT_CHARS - 1) + "😀" + "tail"
+        val cut = ShareIntentParser.parse(send, "text/plain", atBoundary, null, emptyList())!!
+        assertTrue(cut.textTruncated)
+        assertEquals(ShareIntentParser.MAX_SHARED_TEXT_CHARS - 1, cut.text!!.length)
+        assertTrue(cut.text!!.none { Character.isSurrogate(it) })
+
+        val long = ShareIntentParser.parse(send, "text/plain", "a".repeat(30_000), null, emptyList())!!
+        assertTrue(long.textTruncated)
+        assertFalse(ShareIntentParser.parse(send, "image/png", null, null, listOf("content://media/1"))!!.textTruncated)
     }
 }
