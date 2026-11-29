@@ -27,7 +27,7 @@ object ConversationMarkdownExporter {
             if (names.isNotEmpty()) {
                 append("Attachments: ").append(names.joinToString(", ")).append("\n\n")
             }
-            if (body.isNotEmpty()) append(closeOpenCodeFence(body)).append('\n')
+            if (body.isNotEmpty()) append(closeOpenCodeFence(normalizeLineEndings(body))).append('\n')
             when (message.status) {
                 MessageStatus.FAILED -> append("\n_(request failed)_\n")
                 MessageStatus.CANCELLED -> append("\n_(cancelled; partial output)_\n")
@@ -45,7 +45,7 @@ object ConversationMarkdownExporter {
         val parts = conversations
             .filter { conversation ->
                 !conversation.temporary && conversation.messages.any {
-                    isVisible(it) && (messageText(it).isNotBlank() || it.attachments.isNotEmpty())
+                    isVisible(it) && (messageText(it).isNotBlank() || it.attachments.orEmpty().isNotEmpty())
                 }
             }
             .sortedByDescending { it.updatedAtEpochMs }
@@ -75,10 +75,13 @@ object ConversationMarkdownExporter {
 
     /** Backslash-escapes Markdown inline punctuation that could break emphasis or link syntax. */
     private fun escapeInline(value: String): String =
-        value.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;").replace(Regex("[\\\\`*_\\[\\]{}()#+!|]")) { "\\${it.value}" }
+        value.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;").replace(Regex("[\\\\`*_\\[\\]{}()#+!|~]")) { "\\${it.value}" }
 
     private fun singleLine(value: String): String =
-        value.replace(Regex("[\\r\\n]+"), " ").trim()
+        value.replace(Regex("[\\r\\n\\u0085\\u2028\\u2029]+"), " ").trim()
+
+    private fun normalizeLineEndings(value: String): String =
+        value.replace("\r\n", "\n").replace('\r', '\n')
 
     /** Closes any unclosed fenced code block in [body] so it cannot swallow following Markdown structure. */
     private fun closeOpenCodeFence(body: String): String {

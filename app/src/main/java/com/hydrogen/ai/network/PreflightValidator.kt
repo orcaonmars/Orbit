@@ -55,22 +55,6 @@ object PreflightValidator {
         val maxImages = ImageLimits.effectiveCap(config).coerceAtLeast(1)
         val warnings = mutableListOf<String>()
 
-        val nonImageOrOversized = allImages.filter {
-            !it.mimeType.startsWith("image/") || it.sizeBytes > config.maxImageBytes
-        }
-        val unsupportedError = if (nonImageOrOversized.isNotEmpty()) {
-            val first = nonImageOrOversized.first()
-            ProviderError(
-                category = ProviderErrorCategory.PREFLIGHT_BLOCKED,
-                userMessage = "\"${first.displayName}\" can't be sent: it isn't a supported image, or it's bigger than " +
-                    "${config.maxImageBytes / (1024 * 1024)} MB. The file is still saved on this phone.",
-                technicalDetail = "mime=${first.mimeType}, sizeBytes=${first.sizeBytes}, max=${config.maxImageBytes}",
-                sourceLayer = "preflight"
-            )
-        } else {
-            null
-        }
-
         // The newest message with photos is the one being sent: all of its photos always go, and any beyond the
         // limit are combined into numbered grids at send time. Earlier photos fill what is left, newest first; the
         // rest are not sent again but stay saved on this phone.
@@ -145,6 +129,22 @@ object PreflightValidator {
         val finalOmittedIds = finalOmitted.map { it.id }.toSet()
         val includedImages = allImages.filter { it.id !in finalOmittedIds }
         val includedTokensEstimate = retainedTokens.coerceAtMost(Int.MAX_VALUE.toLong()).toInt()
+
+        val nonImageOrOversized = includedImages.filter {
+            !it.mimeType.startsWith("image/") || it.sizeBytes > config.maxImageBytes
+        }
+        val unsupportedError = if (nonImageOrOversized.isNotEmpty()) {
+            val first = nonImageOrOversized.first()
+            ProviderError(
+                category = ProviderErrorCategory.PREFLIGHT_BLOCKED,
+                userMessage = "\"${first.displayName}\" can't be sent: it isn't a supported image, or it's bigger than " +
+                    "${config.maxImageBytes / (1024 * 1024)} MB. The file is still saved on this phone.",
+                technicalDetail = "mime=${first.mimeType}, sizeBytes=${first.sizeBytes}, max=${config.maxImageBytes}",
+                sourceLayer = "preflight"
+            )
+        } else {
+            null
+        }
 
         val blockingError = unsupportedError ?: if (retainedTokens > config.maxContextTokensBudget.toLong()) {
             ProviderError(

@@ -68,7 +68,10 @@ class LocalAttachmentStorage(
         if (!attachmentsDir.isDirectory && !attachmentsDir.mkdirs() && !attachmentsDir.isDirectory) {
             return@withContext AttachmentImportResult.Failure("Could not create attachment storage.")
         }
+        cleanupAbandonedTempFiles()
+        val tempFile = File(attachmentsDir, "${TEMP_PREFIX}${attachmentId}_${safeName}${TEMP_SUFFIX}")
         val destFile = File(attachmentsDir, "${attachmentId}_$safeName")
+        var committed = false
 
         try {
             val stream = openInput()
@@ -77,7 +80,7 @@ class LocalAttachmentStorage(
                 )
             var totalBytes = 0L
             stream.use { input ->
-                destFile.outputStream().use { output ->
+                tempFile.outputStream().use { output ->
                     val buffer = ByteArray(8192)
                     while (true) {
                         coroutineContext.ensureActive()
@@ -96,9 +99,14 @@ class LocalAttachmentStorage(
             }
             coroutineContext.ensureActive()
             if (totalBytes <= 0L) {
-                destFile.delete()
                 return@withContext AttachmentImportResult.Failure("Attachment '$displayName' is empty.")
             }
+            if (!tempFile.renameTo(destFile)) {
+                return@withContext AttachmentImportResult.Failure(
+                    "Could not import '$displayName'. Check file access and available storage."
+                )
+            }
+            committed = true
             AttachmentImportResult.Success(
                 AttachmentManifestItem(
                     id = attachmentId,
@@ -109,15 +117,34 @@ class LocalAttachmentStorage(
                 )
             )
         } catch (e: CancellationException) {
-            destFile.delete()
             throw e
-        } catch (e: IllegalArgumentException) {
-            destFile.delete()
+        } catch (_: IllegalArgumentException) {
             AttachmentImportResult.Failure("Attachment exceeds the local storage limit or is invalid.")
         } catch (_: Exception) {
-            destFile.delete()
             AttachmentImportResult.Failure("Could not import '$displayName'. Check file access and available storage.")
+        } finally {
+            if (!committed) {
+                tempFile.delete()
+            }
         }
+    }
+
+    fun cleanupAbandonedTempFiles(
+        olderThanMs: Long = DEFAULT_TEMP_TTL_MS,
+        nowMs: Long = System.currentTimeMillis()
+    ): Int {
+        if (!attachmentsDir.isDirectory) return 0
+        val files = attachmentsDir.listFiles() ?: return 0
+        var deletedCount = 0
+        for (file in files) {
+            if (!file.isFile) continue
+            if (!file.name.startsWith(TEMP_PREFIX) || !file.name.endsWith(TEMP_SUFFIX)) continue
+            val ageMs = nowMs - file.lastModified()
+            if (olderThanMs <= 0L || ageMs >= olderThanMs) {
+                if (file.delete()) deletedCount++
+            }
+        }
+        return deletedCount
     }
 
     fun deleteIfOwned(localUri: String): Boolean {
@@ -127,7 +154,7 @@ class LocalAttachmentStorage(
             val target = File(parsed).canonicalFile
             val ownedRoot = attachmentsDir.canonicalFile
             if (target.parentFile != ownedRoot) return false
-            if (target.exists()) target.delete() else false
+            if (target.isFile) target.delete() else false
         } catch (_: Exception) {
             false
         }
@@ -140,6 +167,9 @@ class LocalAttachmentStorage(
 
     companion object {
         const val DEFAULT_MAX_PERSIST_BYTES = 20L * 1024L * 1024L
+        const val DEFAULT_TEMP_TTL_MS = 60L * 60L * 1000L
+        internal const val TEMP_PREFIX = ".orbit_import_"
+        internal const val TEMP_SUFFIX = ".tmp"
     }
 }
 

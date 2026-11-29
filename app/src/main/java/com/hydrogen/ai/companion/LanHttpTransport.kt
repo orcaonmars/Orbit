@@ -206,6 +206,11 @@ internal object LanHttpTransport {
                 }
                 contentLength = parsed
             }
+            if (name == "transfer-encoding") {
+                val existing = headers[name]
+                headers[name] = if (existing == null) value else "$existing, $value"
+                continue
+            }
             headers[name] = value
         }
         return Head(status, headers, contentLength)

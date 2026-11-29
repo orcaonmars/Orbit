@@ -110,4 +110,71 @@ class ChatBackupCodecTest {
         assertEquals(listOf("b", "a"), result.conversations.map { it.id })
         assertEquals("1", result.conversations.first { it.id == "a" }.messages.single().id)
     }
+
+    @Test
+    fun encodeSanitizesAttachmentMetadataWithoutRestoringOnImport() {
+        val leaky = message("1").copy(
+            attachments = listOf(
+                AttachmentManifestItem(
+                    id = "a-1",
+                    displayName = "C:\\Users\\alice\\Documents/secret.pdf",
+                    mimeType = "application/pdf",
+                    sizeBytes = -12L,
+                    localUri = "content://com.hydrogen.ai/files/secret.pdf"
+                )
+            )
+        )
+
+        val encoded = ChatBackupCodec.encode(listOf(conversation("a", 5L, leaky)), nowEpochMs = 42L)
+        assertFalse(encoded.contains("content://"))
+        assertFalse(encoded.contains("Users"))
+        assertTrue(encoded.contains("\"displayName\":\"secret.pdf\""))
+        assertTrue(encoded.contains("\"sizeBytes\":0"))
+
+        val decoded = ChatBackupCodec.decode(encoded) as ChatBackupCodec.DecodeResult.Success
+        assertTrue(decoded.conversations.single().messages.single().attachments.isEmpty())
+    }
+
+    @Test
+    fun decodeSkipsEmptyOrStagedOnlyConversationsAndClampsNegativeTimestamps() {
+        val raw = """
+            {
+              "format": "hydrogen-chat-backup",
+              "version": 1,
+              "conversations": [
+                {"id":"empty","title":"Empty","createdAtEpochMs":1,"updatedAtEpochMs":1,"messages":[]},
+                {"id":"staged","title":"Staged","createdAtEpochMs":1,"updatedAtEpochMs":1,"messages":[{"id":"m1","correlationId":"c1","role":"USER","content":"hi","createdAtEpochMs":1,"status":"STAGED"}]},
+                {"id":"valid","title":"  ","createdAtEpochMs":-5,"updatedAtEpochMs":-9,"messages":[{"id":"m2","correlationId":"c2","role":"USER","content":"ok","createdAtEpochMs":-3,"status":"COMPLETED"}]}
+              ]
+            }
+        """.trimIndent()
+
+        val decoded = ChatBackupCodec.decode(raw) as ChatBackupCodec.DecodeResult.Success
+        val chat = decoded.conversations.single()
+        assertEquals("valid", chat.id)
+        assertEquals("Imported chat", chat.title)
+        assertEquals(0L, chat.createdAtEpochMs)
+        assertEquals(0L, chat.updatedAtEpochMs)
+        assertEquals(0L, chat.messages.single().createdAtEpochMs)
+    }
+
+    @Test
+    fun largeBackupExportedByThisAppStillImports() {
+        // Data preservation: a backup within MAX_IMPORT_CHARS must not be refused for its conversation/message count.
+        // 5,001 chats x 10 messages exceeds the caps a reviewed candidate proposed (5,000 chats / 50,000 messages).
+        val chats = (0 until 5_001).map { i ->
+            conversation("c$i", i.toLong(), *(0 until 10).map { j -> message("${i}_$j") }.toTypedArray())
+        }
+        val encoded = ChatBackupCodec.encode(chats, nowEpochMs = 1L)
+        assertTrue(encoded.length <= ChatBackupCodec.MAX_IMPORT_CHARS)
+        val decoded = ChatBackupCodec.decode(encoded) as ChatBackupCodec.DecodeResult.Success
+        assertEquals(5_001, decoded.conversations.size)
+        assertEquals(50_010, decoded.conversations.sumOf { it.messages.size })
+    }
+
+    @Test
+    fun oversizedFileIsStillRejectedBeforeParsing() {
+        val raw = " ".repeat(ChatBackupCodec.MAX_IMPORT_CHARS) + "x"
+        assertTrue(ChatBackupCodec.decode(raw) is ChatBackupCodec.DecodeResult.Failure)
+    }
 }

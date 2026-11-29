@@ -56,6 +56,7 @@ class FileConversationStore(
 
     @Volatile private var loadProblem: ChatsLoadProblem? = null
     private var unpreservedDamagedPrimary = false
+    private var checkedExistingPrimary = false
 
     private val storeFile: File
         get() = File(storageDir, "conversations.json")
@@ -69,22 +70,27 @@ class FileConversationStore(
         withContext(ioDispatcher) {
             loadProblem = null
             unpreservedDamagedPrimary = false
+            checkedExistingPrimary = true
             if (!storeFile.exists()) return@withContext emptyList()
-            val raw = try {
-                storeFile.readText(Charsets.UTF_8)
-            } catch (_: Exception) {
-                null
-            }
-            val decoded = if (raw == null) {
-                ConversationFileCodec.Decoded(emptyList(), ChatsLoadProblem(unreadable = true))
-            } else {
-                ConversationFileCodec.decode(raw, json)
-            }
+            val decoded = decodeExistingPrimary()
             if (decoded.problem != null) {
                 unpreservedDamagedPrimary = !preserveDamagedPrimary()
                 loadProblem = decoded.problem.copy(preservationFailed = unpreservedDamagedPrimary)
             }
             decoded.conversations.sortedByDescending { it.updatedAtEpochMs }
+        }
+    }
+
+    private fun decodeExistingPrimary(): ConversationFileCodec.Decoded {
+        val raw = try {
+            storeFile.readText(Charsets.UTF_8)
+        } catch (_: Exception) {
+            null
+        }
+        return if (raw == null) {
+            ConversationFileCodec.Decoded(emptyList(), ChatsLoadProblem(unreadable = true))
+        } else {
+            ConversationFileCodec.decode(raw, json)
         }
     }
 
@@ -119,6 +125,16 @@ class FileConversationStore(
     override suspend fun saveConversations(conversations: List<Conversation>) {
         mutex.withLock {
             withContext(ioDispatcher) {
+                if (!checkedExistingPrimary) {
+                    if (storeFile.exists()) {
+                        val decoded = decodeExistingPrimary()
+                        if (decoded.problem != null) {
+                            unpreservedDamagedPrimary = true
+                            loadProblem = decoded.problem.copy(preservationFailed = true)
+                        }
+                    }
+                    checkedExistingPrimary = true
+                }
                 if (unpreservedDamagedPrimary) {
                     // Retry when the device can write again, without losing the original bytes.
                     if (!preserveDamagedPrimary()) {

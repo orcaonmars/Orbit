@@ -142,4 +142,57 @@ class CompanionStatusTextTest {
         }
         org.junit.Assert.assertTrue(usb.contains("Wi-Fi mode"))
     }
+
+    @Test
+    fun approvalLinesForDisconnectedExpiredPendingAndDeniedAreTruthfulAndActionable() {
+        val pendingWaiting = CompanionStatusText.approvalLine("PENDING", waiting = true)
+        assertTrue(pendingWaiting.startsWith("Waiting for explicit"))
+        assertTrue(pendingWaiting.contains("nothing runs yet"))
+        assertTrue(pendingWaiting.contains("Orbit PC Companion"))
+
+        val disconnected = CompanionStatusText.approvalLine("DISCONNECTED", waiting = false)
+        assertTrue(disconnected.contains("Disconnected from your PC."))
+        assertTrue(disconnected.contains("Nothing ran."))
+        assertTrue(disconnected.contains("Check connection"))
+
+        val expired = CompanionStatusText.approvalLine("EXPIRED", waiting = false)
+        assertTrue(expired.contains("expired", ignoreCase = true))
+        assertTrue(expired.contains("Nothing ran."))
+        assertTrue(expired.contains("request it again"))
+
+        val denied = CompanionStatusText.approvalLine("DENIED", waiting = false)
+        assertTrue(denied.contains("Denied on your PC."))
+        assertTrue(denied.contains("Nothing ran."))
+        assertTrue(denied.contains("request it again"))
+
+        listOf(pendingWaiting, disconnected, expired, denied).forEach { msg ->
+            assertFalse(msg, msg.contains("Done", ignoreCase = true))
+            assertFalse(msg, msg.contains("Completed", ignoreCase = true))
+        }
+    }
+
+    @Test
+    fun approvalAndTaskLinesNormalizeCaseAndWhitespace() {
+        assertEquals(
+            CompanionStatusText.approvalLine("DISCONNECTED", waiting = false),
+            CompanionStatusText.approvalLine(" disconnected ", waiting = false)
+        )
+        assertEquals(
+            CompanionStatusText.approvalLine("EXPIRED", waiting = false),
+            CompanionStatusText.approvalLine("expired", waiting = false)
+        )
+        assertEquals(
+            "Status on your PC is unavailable. Tap Check connection.",
+            CompanionStatusText.approvalLine("   ", waiting = false)
+        )
+        assertEquals("Denied on your PC. Nothing ran.", CompanionStatusText.taskLine(" denied ", 0))
+    }
+
+    @Test
+    fun taskLinesForDisconnectedExpiredPendingAndDeniedAvoidFalseSuccess() {
+        assertEquals("Pending on your PC", CompanionStatusText.taskLine("PENDING", 0))
+        assertEquals("Denied on your PC. Nothing ran.", CompanionStatusText.taskLine("DENIED", 0))
+        assertEquals("Expired before finishing", CompanionStatusText.taskLine("EXPIRED", 0))
+        assertEquals("Disconnected from your PC. Tap Check connection.", CompanionStatusText.taskLine("DISCONNECTED", 50))
+    }
 }

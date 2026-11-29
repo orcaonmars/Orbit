@@ -106,4 +106,32 @@ class ContextWindowTrimmerTest {
         assertEquals(listOf("next"), ContextWindowTrimmer.trim(history, "", emptyList(), 1000).map { it.id })
         assertSame(history, ContextWindowTrimmer.trim(history, "", listOf("old-img0"), 1000))
     }
+
+    @Test
+    fun longCjkChatTrimsOldestTurnsWhilePreservingLatestRequest() {
+        fun cjk(id: String, role: MessageRole, chars: Int) = ChatMessage(
+            id = id,
+            correlationId = id,
+            role = role,
+            content = "中".repeat(chars),
+            createdAtEpochMs = 1L
+        )
+        val history = listOf(
+            cjk("u1", MessageRole.USER, 50),
+            cjk("a1", MessageRole.ASSISTANT, 50),
+            cjk("u2", MessageRole.USER, 40),
+            cjk("a2", MessageRole.ASSISTANT, 40),
+            cjk("u3", MessageRole.USER, 20)
+        )
+        // Raw length is 200, but weighted CJK cost is 800; budget 400 keeps u2 (160) + a2 (160) + u3 (80).
+        val trimmed = ContextWindowTrimmer.trim(history, "", emptySet(), budgetChars = 400)
+        assertEquals(listOf("u2", "a2", "u3"), trimmed.map { it.id })
+    }
+
+    @Test
+    fun oversizedCjkLatestRequestStillPreserved() {
+        val u1 = msg("u1", MessageRole.USER, 20).copy(content = "中".repeat(20))
+        val u2 = msg("u2", MessageRole.USER, 60).copy(content = "中".repeat(60))
+        assertEquals(listOf("u2"), ContextWindowTrimmer.trim(listOf(u1, u2), "", emptySet(), budgetChars = 200).map { it.id })
+    }
 }

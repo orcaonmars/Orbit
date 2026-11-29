@@ -61,28 +61,41 @@ object CompanionStatusText {
      * One plain sentence for a Work request's approval state. Every state that did not run says so, and none
      * suggests the phone can approve: approval only ever happens in Orbit PC Companion on the PC.
      */
-    fun approvalLine(status: String, waiting: Boolean): String = when (status) {
-        "PENDING" -> if (waiting) {
-            "Waiting for explicit approval on your PC…"
-        } else {
-            "Waiting for explicit approval on your PC. Nothing runs until you approve it in Orbit PC Companion."
+    fun approvalLine(status: String, waiting: Boolean): String {
+        val normalized = status.trim().uppercase()
+        return when (normalized) {
+            "PENDING" -> if (waiting) {
+                "Waiting for explicit approval on your PC… Open Orbit PC Companion to approve or deny; nothing runs yet."
+            } else {
+                "Waiting for explicit approval on your PC. Nothing runs until you approve it in Orbit PC Companion."
+            }
+            "APPROVED" -> "Approved on your PC. Run it when you're ready."
+            "CONSUMED" -> "Approved and used. The task below has the result."
+            "DENIED" -> "Denied on your PC. Nothing ran. You can request it again above."
+            "EXPIRED" -> "Request expired before it was approved on your PC. Nothing ran. You can request it again above."
+            "DISCONNECTED" -> "Disconnected from your PC. Nothing ran. Reconnect in Orbit PC Companion and tap Check connection."
+            "REVOKED" -> "Withdrawn on your PC. Nothing ran. You can request it again above."
+            "" -> "Status on your PC is unavailable. Tap Check connection."
+            else -> "Status on your PC: ${normalized.lowercase()}."
         }
-        "APPROVED" -> "Approved on your PC. Run it when you're ready."
-        "CONSUMED" -> "Approved and used. The task below has the result."
-        "DENIED" -> "Denied on your PC. Nothing ran. You can request it again above."
-        "EXPIRED" -> "Not approved in time. Nothing ran. You can request it again above."
-        "REVOKED" -> "Withdrawn on your PC. Nothing ran. You can request it again above."
-        else -> "Status on your PC: ${status.lowercase()}."
     }
 
     /** Short plain status for a Work task, e.g. "Running on your PC (40%)". */
-    fun taskLine(status: String, progressPercent: Int): String = when (status) {
-        "QUEUED" -> "Queued on your PC"
-        "RUNNING" -> "Running on your PC (${progressPercent.coerceIn(0, 100)}%)"
-        "COMPLETED" -> "Done"
-        "FAILED" -> "Didn't finish"
-        "CANCELLED" -> "Cancelled"
-        else -> status.lowercase().replaceFirstChar { it.uppercase() }
+    fun taskLine(status: String, progressPercent: Int): String {
+        val normalized = status.trim().uppercase()
+        return when (normalized) {
+            "PENDING" -> "Pending on your PC"
+            "QUEUED" -> "Queued on your PC"
+            "RUNNING" -> "Running on your PC (${progressPercent.coerceIn(0, 100)}%)"
+            "COMPLETED" -> "Done"
+            "DENIED" -> "Denied on your PC. Nothing ran."
+            "EXPIRED" -> "Expired before finishing"
+            "DISCONNECTED" -> "Disconnected from your PC. Tap Check connection."
+            "FAILED" -> "Didn't finish"
+            "CANCELLED" -> "Cancelled"
+            "" -> "Status unavailable"
+            else -> normalized.lowercase().replaceFirstChar { it.uppercase() }
+        }
     }
 
     /** Raw fields for "Technical details". */

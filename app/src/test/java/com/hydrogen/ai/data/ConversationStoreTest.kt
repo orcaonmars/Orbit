@@ -110,6 +110,45 @@ class ConversationStoreTest {
         assertEquals(listOf("new"), FileConversationStore(root).loadConversations().map { it.id })
     }
 
+    @Test fun saveBeforeLoadPreservesDamagedPrimaryBeforeOverwriting() = runTest {
+        val root = temporaryFolder.newFolder()
+        val damaged = "{\"schemaVersion\":1,\"conversations\":[{\"id\":\"broken\"".toByteArray()
+        java.io.File(root, "conversations.json").writeBytes(damaged)
+
+        val store = FileConversationStore(root, clock = { 2000L })
+        store.saveConversations(listOf(conversation("fresh", 5L)))
+
+        val kept = keptCopies(root).single()
+        assertEquals("conversations.unreadable-2000.json", kept.name)
+        assertTrue(damaged.contentEquals(kept.readBytes()))
+        assertEquals(listOf("fresh"), FileConversationStore(root).loadConversations().map { it.id })
+    }
+
+    @Test fun saveBeforeLoadRefusesOverwriteWhenPreservationFails() = runTest {
+        val root = temporaryFolder.newFolder()
+        val damaged = "not readable json".toByteArray()
+        val existing = "another backup".toByteArray()
+        val primary = java.io.File(root, "conversations.json").apply { writeBytes(damaged) }
+        val backup = java.io.File(root, "conversations.unreadable-2000.json").apply { writeBytes(existing) }
+        var now = 2000L
+        val store = FileConversationStore(root, clock = { now })
+
+        var blocked = false
+        try {
+            store.saveConversations(listOf(conversation("new", 5L)))
+        } catch (_: java.io.IOException) {
+            blocked = true
+        }
+        assertTrue(blocked)
+        assertTrue(damaged.contentEquals(primary.readBytes()))
+        assertTrue(existing.contentEquals(backup.readBytes()))
+
+        now = 2001L
+        store.saveConversations(listOf(conversation("new", 5L)))
+        assertTrue(damaged.contentEquals(java.io.File(root, "conversations.unreadable-2001.json").readBytes()))
+        assertEquals(listOf("new"), FileConversationStore(root).loadConversations().map { it.id })
+    }
+
     @Test fun deleteKeptCopiesRemovesOnlyTheCopies() = runTest {
         val root = temporaryFolder.newFolder()
         java.io.File(root, "conversations.json").writeText("not json")

@@ -49,13 +49,14 @@ object ContextWindowTrimmer {
     ): List<ChatMessage> {
         val (systemMessages, turns) = messages.partition { it.role == MessageRole.SYSTEM }
         if (turns.isEmpty()) return messages
-        val reserved = systemPrompt.length.toLong() + systemMessages.sumOf { it.content.length.toLong() }
+        val reserved = ContextWindowPolicy.estimatedCharsLong(systemPrompt) +
+            systemMessages.sumOf { ContextWindowPolicy.estimatedCharsLong(it.content) }
         val omitted = omittedAttachmentIds.toHashSet()
         val plan = ContextWindowPolicy.plan(
             items = turns.map { msg ->
                 ContextWindowPolicy.Item(
                     role = msg.role.name.lowercase(),
-                    chars = msg.content.length,
+                    chars = ContextWindowPolicy.estimatedChars(msg.content),
                     imageCount = msg.attachments.count { it.id !in omitted }
                 )
             },

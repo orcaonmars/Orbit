@@ -53,7 +53,18 @@ object ChatBackupCodec {
                     preferredConnection = null,
                     // Hidden versions too: no device path leaves the phone from any message.
                     messages = MessageVersions.mapEvery(conversation.messages) { message ->
-                        message.copy(attachments = message.attachments.map { it.copy(localUri = "") })
+                        message.copy(
+                            attachments = message.attachments.map { attachment ->
+                                attachment.copy(
+                                    displayName = attachment.displayName
+                                        .substringAfterLast('/')
+                                        .substringAfterLast('\\')
+                                        .trim(),
+                                    sizeBytes = attachment.sizeBytes.coerceAtLeast(0L),
+                                    localUri = ""
+                                )
+                            }
+                        )
                     }
                 )
             }
@@ -76,11 +87,14 @@ object ChatBackupCodec {
             return DecodeResult.Failure("This backup was made by a newer Orbit version.")
         }
         if (backup.version != VERSION) return DecodeResult.Failure("Unsupported backup version.")
+        // No count caps here: the file is already fully decoded (bounded by MAX_IMPORT_CHARS), so a count cap
+        // would add no parsing safety and could refuse a large backup that this same app exported.
         return try {
             val sanitized = backup.conversations
                 .filter { it.id.isNotBlank() }
                 .distinctBy { it.id }
                 .map(::sanitize)
+                .filter { it.messages.isNotEmpty() }
             DecodeResult.Success(sanitized)
         } catch (_: IllegalArgumentException) {
             DecodeResult.Failure("The backup contains invalid or excessively nested message versions.")
@@ -102,6 +116,8 @@ object ChatBackupCodec {
     private fun sanitize(conversation: Conversation): Conversation = conversation.copy(
         preferredConnection = null,
         title = ConversationListTools.normalizeTitle(conversation.title) ?: "Imported chat",
+        createdAtEpochMs = conversation.createdAtEpochMs.coerceAtLeast(0L),
+        updatedAtEpochMs = conversation.updatedAtEpochMs.coerceAtLeast(0L),
         messages = sanitizePath(conversation.messages, mutableSetOf(), 0, topLevel = true)
     )
 
@@ -130,6 +146,7 @@ object ChatBackupCodec {
                 prefix.add(message.id)
                 inserted.add(message.id)
                 message.copy(
+                    createdAtEpochMs = message.createdAtEpochMs.coerceAtLeast(0L),
                     attachments = emptyList(),
                     hasSideEffectsInProgress = false,
                     status = when (message.status) {

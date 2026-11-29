@@ -115,4 +115,32 @@ class ConversationMarkdownExporterHardeningTest {
         assertTrue("Expected 4-backtick fence to be closed:\n$md", md.contains("inner\n````\n"))
         assertTrue("Expected tilde fence to be closed:\n$md", md.contains("unclosed\n~~~\n"))
     }
+
+    @Test
+    fun preservesUnicodeAndNormalizesUnicodeLineSeparatorsAndTildesInLabels() {
+        val unicodeBody = "日本語テスト 👨‍👩‍👧‍👦 مرحبا\r\nCafé\u0301 line 2"
+        val md = ConversationMarkdownExporter.export(
+            conv(
+                title = "Orbit\u2028日本語\u2029Chat",
+                messages = listOf(msg(unicodeBody, listOf(att("~~draft~~_report.txt"))))
+            )
+        )
+        assertTrue(md.startsWith("# Orbit 日本語 Chat\n"))
+        assertFalse(md.contains('\u2028'))
+        assertFalse(md.contains('\u2029'))
+        assertTrue(md.contains("\\~\\~draft\\~\\~\\_report.txt"))
+        assertTrue(md.contains("日本語テスト 👨‍👩‍👧‍👦 مرحبا\nCafé\u0301 line 2\n"))
+        assertFalse(md.contains("\r"))
+    }
+
+    @Test
+    fun exportsLongContentWithoutSilentTruncation() {
+        val longBody = "START-" + "x".repeat(120_000) + "-END"
+        val md = ConversationMarkdownExporter.export(
+            conv("Long chat", messages = listOf(msg(longBody)))
+        )
+        assertTrue(md.contains("START-"))
+        assertTrue(md.contains("-END"))
+        assertTrue(md.contains(longBody))
+    }
 }

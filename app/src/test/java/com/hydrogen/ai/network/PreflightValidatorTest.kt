@@ -138,4 +138,35 @@ class PreflightValidatorTest {
         assertEquals(1, result.totalImageCount)
         assertEquals(ProviderErrorCategory.PREFLIGHT_BLOCKED, result.blockingError?.category)
     }
+
+    @Test fun trimmedOlderOversizedAttachmentDoesNotBlockLaterMessages() {
+        val oldOversized = image(1).copy(sizeBytes = 2048L)
+        val old = msg("x".repeat(800), listOf(oldOversized)).copy(id = "old")
+        val answer = msg("y".repeat(800)).copy(
+            id = "answer",
+            role = MessageRole.ASSISTANT,
+            status = com.hydrogen.ai.model.MessageStatus.COMPLETED
+        )
+        val latest = msg("Short follow-up").copy(id = "latest")
+        val result = PreflightValidator.assess(
+            listOf(old, answer, latest),
+            RelayConfig(maxContextTokensBudget = 100, maxImageBytes = 1024L)
+        )
+        assertEquals(null, result.blockingError)
+        assertEquals(setOf("image-1"), result.omittedAttachmentIds)
+        assertTrue(result.includedImages.isEmpty())
+    }
+
+    @Test fun omittedEarlierUnsupportedAttachmentDoesNotBlockCurrentImages() {
+        val oldUnsupported = image(1).copy(displayName = "archive.zip", mimeType = "application/zip")
+        val current = (2..5).map(::image)
+        val history = listOf(
+            msg("Old turn", listOf(oldUnsupported)).copy(id = "old"),
+            msg("New photos", current).copy(id = "latest")
+        )
+        val result = PreflightValidator.assess(history, RelayConfig(maxImagesPerRequest = 4))
+        assertEquals(null, result.blockingError)
+        assertEquals(setOf("image-1"), result.omittedAttachmentIds)
+        assertEquals(current.map { it.id }, result.includedImages.map { it.id })
+    }
 }

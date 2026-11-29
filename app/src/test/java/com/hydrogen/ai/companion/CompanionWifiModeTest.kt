@@ -206,6 +206,38 @@ class CompanionWifiModeTest {
     }
 
     @Test
+    fun transportRejectsRepeatedTransferEncodingHeaders() {
+        fun stream(raw: String) = ByteArrayInputStream(raw.toByteArray(Charsets.UTF_8))
+
+        try {
+            LanHttpTransport.readResponse(
+                stream("HTTP/1.1 200 OK\r\nTransfer-Encoding: chunked\r\nTransfer-Encoding: identity\r\n\r\n2\r\n{}\r\n0\r\n\r\n"),
+                1024
+            )
+            fail("expected repeated Transfer-Encoding to fail in readResponse")
+        } catch (_: IOException) {
+        }
+
+        try {
+            LanHttpTransport.readStreamingResponse(
+                stream("HTTP/1.1 200 OK\r\nTransfer-Encoding: gzip\r\nTransfer-Encoding: chunked\r\n\r\n2\r\n{}\r\n0\r\n\r\n"),
+                1024L
+            )
+            fail("expected repeated Transfer-Encoding to fail in readStreamingResponse")
+        } catch (_: IOException) {
+        }
+
+        try {
+            LanHttpTransport.readStreamingResponse(
+                stream("HTTP/1.1 200 OK\r\nTransfer-Encoding: chunked\r\nTransfer-Encoding: identity\r\n\r\n2\r\n{}\r\n0\r\n\r\n"),
+                1024L
+            )
+            fail("expected chunked then identity to fail in readStreamingResponse")
+        } catch (_: IOException) {
+        }
+    }
+
+    @Test
     fun wifiPairingSendsAProofNotTheCodeAndTheEncryptedRequestsWorkOverTheSocketTransport() = runTest {
         val serverKp = CompanionCrypto.generateX25519KeyPair()
         var sessionKey: ByteArray? = null

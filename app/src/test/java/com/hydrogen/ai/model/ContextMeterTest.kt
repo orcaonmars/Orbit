@@ -121,4 +121,29 @@ class ContextMeterTest {
         assertEquals("OVER_LIMIT", usage.level.name)
         assertTrue(usage.label.contains("too large", ignoreCase = true))
     }
+
+    @Test
+    fun cjkMeterMatchesTrimmerAndEstimatesTokens() {
+        fun cjk(role: MessageRole, chars: Int) = msg(role, chars).copy(content = "中".repeat(chars))
+        val messages = listOf(
+            cjk(MessageRole.USER, 50),
+            cjk(MessageRole.ASSISTANT, 50),
+            cjk(MessageRole.USER, 40),
+            cjk(MessageRole.ASSISTANT, 40),
+            cjk(MessageRole.USER, 20)
+        )
+        val usage = ContextMeter.measure(messages, "", local, budgetChars = 400)
+        val trimmed = ContextWindowTrimmer.trim(messages, "", emptySet(), budgetChars = 400)
+        assertEquals(800L, usage.usedChars)
+        assertEquals(200L, usage.approxTokens)
+        assertEquals(messages.size - trimmed.size, usage.droppedMessages)
+        assertEquals(ContextUsage.Level.TRIMMED, usage.level)
+    }
+
+    @Test
+    fun cjkSystemPromptReservesWeightedBudget() {
+        val usage = ContextMeter.measure(emptyList(), "中".repeat(60), local, budgetChars = 200)
+        assertEquals(240L, usage.usedChars)
+        assertEquals(ContextUsage.Level.OVER_LIMIT, usage.level)
+    }
 }

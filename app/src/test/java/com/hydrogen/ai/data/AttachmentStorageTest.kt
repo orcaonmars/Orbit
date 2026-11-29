@@ -111,4 +111,77 @@ class AttachmentStorageTest {
             tempRoot.deleteRecursively()
         }
     }
+
+    @Test
+    fun cleanupAbandonedTempFilesDeletesOnlyStaleOwnedTempFiles() {
+        val tempRoot = Files.createTempDirectory("hydrogen-att-cleanup").toFile()
+        try {
+            val attachmentsDir = File(tempRoot, "attachments").apply { mkdirs() }
+            val storage = LocalAttachmentStorage(attachmentsDir)
+            val now = 1_700_000_000_000L
+            val twoHoursAgo = now - 2L * 60L * 60L * 1000L
+            val oneMinuteAgo = now - 60L * 1000L
+
+            val staleTemp = File(attachmentsDir, "${LocalAttachmentStorage.TEMP_PREFIX}old_photo.png${LocalAttachmentStorage.TEMP_SUFFIX}").apply {
+                writeBytes(byteArrayOf(1, 2))
+                setLastModified(twoHoursAgo)
+            }
+            val freshTemp = File(attachmentsDir, "${LocalAttachmentStorage.TEMP_PREFIX}active_photo.png${LocalAttachmentStorage.TEMP_SUFFIX}").apply {
+                writeBytes(byteArrayOf(3, 4))
+                setLastModified(oneMinuteAgo)
+            }
+            val completed = File(attachmentsDir, "1234_photo.png").apply {
+                writeBytes(byteArrayOf(5, 6))
+                setLastModified(twoHoursAgo)
+            }
+            val unrelatedTemp = File(attachmentsDir, "other.tmp").apply {
+                writeBytes(byteArrayOf(7, 8))
+                setLastModified(twoHoursAgo)
+            }
+            val tempNamedDir = File(attachmentsDir, "${LocalAttachmentStorage.TEMP_PREFIX}dir${LocalAttachmentStorage.TEMP_SUFFIX}").apply {
+                mkdir()
+                setLastModified(twoHoursAgo)
+            }
+
+            val deleted = storage.cleanupAbandonedTempFiles(
+                olderThanMs = LocalAttachmentStorage.DEFAULT_TEMP_TTL_MS,
+                nowMs = now
+            )
+
+            assertEquals(1, deleted)
+            assertFalse(staleTemp.exists())
+            assertTrue(freshTemp.exists())
+            assertTrue(completed.exists())
+            assertTrue(unrelatedTemp.exists())
+            assertTrue(tempNamedDir.isDirectory)
+        } finally {
+            tempRoot.deleteRecursively()
+        }
+    }
+
+    @Test
+    fun importCleansUpStaleTempFilesAndDeleteIfOwnedSkipsDirectories() = runTest {
+        val tempRoot = Files.createTempDirectory("hydrogen-att-lifecycle").toFile()
+        try {
+            val attachmentsDir = File(tempRoot, "attachments").apply { mkdirs() }
+            val storage = LocalAttachmentStorage(attachmentsDir)
+            val staleTemp = File(attachmentsDir, "${LocalAttachmentStorage.TEMP_PREFIX}stale${LocalAttachmentStorage.TEMP_SUFFIX}").apply {
+                writeBytes(byteArrayOf(1))
+                setLastModified(System.currentTimeMillis() - 2L * LocalAttachmentStorage.DEFAULT_TEMP_TTL_MS)
+            }
+            val subDir = File(attachmentsDir, "nested").apply { mkdir() }
+
+            val result = storage.importFromStream(
+                displayName = "fresh.png",
+                mimeType = "image/png",
+                openInput = { ByteArrayInputStream(byteArrayOf(9, 8, 7)) }
+            )
+            assertTrue(result is AttachmentImportResult.Success)
+            assertFalse(staleTemp.exists())
+            assertFalse(storage.deleteIfOwned(subDir.toURI().toString()))
+            assertTrue(subDir.isDirectory)
+        } finally {
+            tempRoot.deleteRecursively()
+        }
+    }
 }

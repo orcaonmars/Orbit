@@ -8,6 +8,7 @@ object ContextWindowPolicy {
 
     const val DEFAULT_BUDGET_CHARS = 24_000
     const val IMAGE_COST_CHARS = 3_000
+    const val CJK_CHAR_WEIGHT = 4
 
     data class Item(
         val role: String,
@@ -86,5 +87,33 @@ object ContextWindowPolicy {
         return normalized.equals("assistant", ignoreCase = true) ||
             normalized.equals("tool", ignoreCase = true) ||
             normalized.equals("function", ignoreCase = true)
+    }
+
+    /**
+     * Estimates budget-equivalent character cost for [text].
+     * ASCII/Latin text averages ~4 chars per token (weight 1), whereas CJK characters
+     * typically tokenize to ~1 token per character (weight [CJK_CHAR_WEIGHT]).
+     */
+    fun estimatedCharsLong(text: String): Long {
+        var total = 0L
+        for (i in 0 until text.length) {
+            total += if (isCjk(text[i])) CJK_CHAR_WEIGHT.toLong() else 1L
+        }
+        return total
+    }
+
+    fun estimatedChars(text: String): Int =
+        estimatedCharsLong(text).coerceAtMost(Int.MAX_VALUE.toLong()).toInt()
+
+    private fun isCjk(ch: Char): Boolean {
+        val code = ch.code
+        return code in 0x3000..0x303F || // CJK Symbols and Punctuation
+            code in 0x3040..0x309F ||    // Hiragana
+            code in 0x30A0..0x30FF ||    // Katakana
+            code in 0x3400..0x4DBF ||    // CJK Unified Ideographs Extension A
+            code in 0x4E00..0x9FFF ||    // CJK Unified Ideographs
+            code in 0xAC00..0xD7AF ||    // Hangul Syllables
+            code in 0xF900..0xFAFF ||    // CJK Compatibility Ideographs
+            code in 0xFF00..0xFFEF       // Halfwidth and Fullwidth Forms
     }
 }

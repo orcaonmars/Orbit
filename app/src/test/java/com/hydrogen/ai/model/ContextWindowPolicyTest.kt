@@ -322,4 +322,14 @@ class ContextWindowPolicyTest {
             plan
         )
     }
+
+    @Test
+    fun cjkTextIsWeightedHeavierThanAscii() {
+        assertEquals(0, ContextWindowPolicy.estimatedChars(""))
+        assertEquals(11, ContextWindowPolicy.estimatedChars("hello world"))
+        assertEquals(4 * ContextWindowPolicy.CJK_CHAR_WEIGHT, ContextWindowPolicy.estimatedChars("你好世界"))
+        assertEquals(9 * ContextWindowPolicy.CJK_CHAR_WEIGHT, ContextWindowPolicy.estimatedChars("こんにちはカタカナ"))
+        assertEquals(5 * ContextWindowPolicy.CJK_CHAR_WEIGHT, ContextWindowPolicy.estimatedChars("안녕하세요"))
+        assertEquals(2 + 2 * ContextWindowPolicy.CJK_CHAR_WEIGHT, ContextWindowPolicy.estimatedChars("hi你好"))
+    }
 }

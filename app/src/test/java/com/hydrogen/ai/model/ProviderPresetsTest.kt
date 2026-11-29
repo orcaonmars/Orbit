@@ -106,6 +106,25 @@ class ProviderPresetsTest {
     }
 
     @Test
+    fun validate_rejects_malformed_server_urls() {
+        assertNotNull(ProviderPresets.validate(ProviderPreset.CUSTOM, "https://", "m"))
+        assertNotNull(ProviderPresets.validate(ProviderPreset.CUSTOM, "https:///v1", "m"))
+        assertNotNull(ProviderPresets.validate(ProviderPreset.CUSTOM, "https://api.example.com /v1", "m"))
+        assertNotNull(ProviderPresets.validate(ProviderPreset.CUSTOM, "https://:443", "m"))
+        assertNotNull(ProviderPresets.validate(ProviderPreset.CUSTOM, "https://api.example.com:99999", "m"))
+        assertNull(ProviderPresets.validate(ProviderPreset.CUSTOM, "https://[2001:db8::1]:8443/v1", "m"))
+    }
+
+    @Test
+    fun validate_keeps_accepting_underscore_host_names() {
+        // java.net.URI reports host=null for these; previously saved servers must stay valid.
+        assertNull(ProviderPresets.validate(ProviderPreset.CUSTOM, "https://my_server.example.com/v1", "m"))
+        assertNull(ProviderPresets.validate(ProviderPreset.CUSTOM, "https://llm_box:8443/v1", "m"))
+        assertNotNull(ProviderPresets.validate(ProviderPreset.CUSTOM, "https://llm_box:99999/v1", "m"))
+        assertNotNull(ProviderPresets.validate(ProviderPreset.CUSTOM, "https://llm_box:abc/v1", "m"))
+    }
+
+    @Test
     fun validate_model_rules() {
         assertNotNull(ProviderPresets.validate(ProviderPreset.GOOGLE_GEMINI, "", ""))
         assertNull(ProviderPresets.validate(ProviderPreset.GOOGLE_GEMINI, "", "gemini-2.5-flash"))

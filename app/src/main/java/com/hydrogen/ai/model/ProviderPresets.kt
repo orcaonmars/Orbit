@@ -521,6 +521,22 @@ object ProviderPresets {
         return "This looks like a key for ${owner.title}. Check that you picked the right service."
     }
 
+    /**
+     * True when [uri] names a host and, if present, a port in 1..65535. java.net.URI reports a null host for
+     * names it treats as registry-based (for example LAN or Docker names with '_'), which HTTP clients accept,
+     * so those are checked by hand instead of being rejected.
+     */
+    private fun hasValidServerAuthority(uri: java.net.URI): Boolean {
+        if (!uri.host.isNullOrBlank()) return uri.port == -1 || uri.port in 1..65535
+        val authority = uri.rawAuthority?.substringAfterLast('@') ?: return false
+        if (authority.startsWith("[")) return false
+        val host = authority.substringBefore(':')
+        if (host.isBlank() || !host.all { it.isLetterOrDigit() || it == '-' || it == '.' || it == '_' }) return false
+        if (!authority.contains(':')) return true
+        val port = authority.substringAfter(':').toIntOrNull() ?: return false
+        return port in 1..65535
+    }
+
     /** Null when the draft can be saved, otherwise a short reason shown under the form. */
     fun validate(preset: ProviderPreset, baseUrl: String, modelId: String, requireModel: Boolean = true): String? {
         if (preset.showsBaseUrl) {
@@ -532,6 +548,10 @@ object ProviderPresets {
             }
             if (lower.startsWith("http://") && !LocalServerPresets.isPrivateServer(url)) {
                 return "Use https:// for servers that are not on this PC or your home Wi-Fi."
+            }
+            val parsed = runCatching { java.net.URI(url) }.getOrNull()
+            if (parsed == null || !hasValidServerAuthority(parsed)) {
+                return "Enter a valid server URL."
             }
         }
         if (requireModel && modelId.isBlank()) {

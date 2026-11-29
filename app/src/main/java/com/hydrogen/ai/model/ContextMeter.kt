@@ -79,10 +79,13 @@ object ContextMeter {
     ): ContextUsage {
         val budget = budgetChars
         val (system, turns) = messages.filter(::isSent).partition { it.role == MessageRole.SYSTEM }
-        val reserved = systemPrompt.length.toLong() + system.sumOf { it.content.length.toLong() }
+        val reserved = ContextWindowPolicy.estimatedCharsLong(systemPrompt) +
+            system.sumOf { ContextWindowPolicy.estimatedCharsLong(it.content) }
         val items = turns.map {
             ContextWindowPolicy.Item(
-                it.role.name.lowercase(), it.content.length, it.attachments.count { a -> !a.omittedFromRemote }
+                it.role.name.lowercase(),
+                ContextWindowPolicy.estimatedChars(it.content),
+                it.attachments.count { a -> !a.omittedFromRemote }
             )
         } + if (draftChars > 0 || draftImages > 0) {
             listOf(ContextWindowPolicy.Item("user", draftChars.coerceAtLeast(0), draftImages.coerceAtLeast(0)))
