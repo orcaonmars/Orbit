@@ -1,6 +1,5 @@
 package com.hydrogen.ai.ui
 
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -9,6 +8,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
@@ -30,6 +30,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.hydrogen.ai.model.CompareModelsPolicy
@@ -53,7 +54,8 @@ fun CompareModelsDialog(
     val choices = CompareModelsPolicy.choices(modelList.modelIds, answered)
     var selected by remember { mutableStateOf("") }
     var typed by remember { mutableStateOf("") }
-    val pick = typed.trim().ifEmpty { selected }
+    // Only a selection that is still visible as a row counts; a stale one leaves "Ask" disabled.
+    val pick = CompareModelsPolicy.resolvePick(selected, typed, choices, answered)
 
     AlertDialog(
         onDismissRequest = onDismiss,
@@ -88,15 +90,21 @@ fun CompareModelsDialog(
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                     else -> choices.forEach { id ->
+                        val isSelected = typed.isBlank() && selected == id
+                        // One radio-button node per row (the row handles the tap), not a row plus a nested button.
                         Row(
                             verticalAlignment = Alignment.CenterVertically,
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .clip(RoundedCornerShape(12.dp))
-                                .clickable { selected = id; typed = "" }
+                                .selectable(
+                                    selected = isSelected,
+                                    onClick = { selected = id; typed = "" },
+                                    role = Role.RadioButton
+                                )
                                 .padding(end = 8.dp)
                         ) {
-                            RadioButton(selected = typed.isBlank() && selected == id, onClick = { selected = id; typed = "" })
+                            RadioButton(selected = isSelected, onClick = null)
                             Column {
                                 Text(ModelDisplayName.of(id), style = MaterialTheme.typography.bodyLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
                                 if (ModelDisplayName.of(id) != id) {
@@ -117,8 +125,8 @@ fun CompareModelsDialog(
         },
         confirmButton = {
             TextButton(
-                enabled = pick.isNotEmpty() && pick !in answered,
-                onClick = { onAsk(pick) }
+                enabled = pick != null,
+                onClick = { pick?.let(onAsk) }
             ) { Text("Ask") }
         },
         dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } }

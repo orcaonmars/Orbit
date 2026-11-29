@@ -46,4 +46,18 @@ class GroundingCollectTest {
         assertTrue(footer.contains("(https://ok.example/)"))
         assertTrue(!footer.contains("javascript"))
     }
+
+    @Test
+    fun mergesStreamEventsWithoutEquivalentUrlRepeats() {
+        var sources = GroundingSources.collect(event("https://Example.COM/guide", "http://root.example"))
+        sources = GroundingSources.collect(
+            event("HTTPS://example.com:443/guide", "http://root.example:80/", "https://other.example/next"),
+            sources
+        )
+        // First-received URLs are kept as-is and in order; equivalent later variants are not listed again.
+        assertEquals(
+            listOf("https://Example.COM/guide", "http://root.example", "https://other.example/next"),
+            sources.map { it.url }
+        )
+    }
 }

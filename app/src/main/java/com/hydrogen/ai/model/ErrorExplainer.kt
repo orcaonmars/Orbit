@@ -141,6 +141,30 @@ object ErrorExplainer {
         }
     }
 
+    /**
+     * Steps for a saved diagnostics entry, matching what the chat card showed for the same failure: "own server"
+     * means no named service and a private (loopback or home Wi-Fi) address, as in the chat screen. A saved entry
+     * keeps only host:port, and Orbit reaches private servers over plain http, so that is how it is checked.
+     */
+    fun steps(entry: ErrorLogEntry, keyPage: String? = null): List<String> {
+        val host = entry.serverHost.trim()
+        val ownServer = entry.service == null && host.isNotEmpty() &&
+            LocalServerPresets.isPrivateServer("http://$host")
+        return steps(
+            error = ProviderError(
+                category = entry.category,
+                httpStatus = entry.httpStatus,
+                userMessage = entry.message,
+                technicalDetail = entry.detail,
+                retryAfterSeconds = entry.retryAfterSeconds,
+                sourceLayer = entry.sourceLayer
+            ),
+            serviceName = entry.service,
+            keyPage = keyPage,
+            ownServer = ownServer
+        )
+    }
+
     private fun networkSteps(layer: String, ownServer: Boolean): List<String> = when (layer) {
         NetworkErrorClassifier.DNS -> listOf(
             "Check that Wi-Fi or mobile data is on.",

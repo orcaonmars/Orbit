@@ -54,6 +54,19 @@ object CompareModelsPolicy {
             .filter { it.isNotEmpty() && it !in answered && !it.contains("embed", ignoreCase = true) }
             .distinct()
 
+    /**
+     * The model "Ask" would send to: a typed name wins (when it has not answered yet); otherwise the radio
+     * selection only while it is still one of the [choices] on screen. A selection whose row disappeared
+     * (the list reloaded, was swapped for another server's or is loading) gives null, so a hidden, stale
+     * pick is never sent.
+     */
+    fun resolvePick(selected: String, typed: String, choices: List<String>, answered: Set<String>): String? {
+        val typedClean = typed.trim()
+        if (typedClean.isNotEmpty()) return typedClean.takeIf { it !in answered }
+        val selectedClean = selected.trim()
+        return selectedClean.takeIf { it.isNotEmpty() && it in choices && it !in answered }
+    }
+
     /** Whether the label with the model's name is shown above [index]: on every answer of a compared question. */
     fun showsModelLabel(messages: List<ChatMessage>, index: Int): Boolean {
         val message = messages.getOrNull(index) ?: return false

@@ -42,7 +42,7 @@ object GroundingSources {
                 ?: continue
 
             val domain = extractValidDomain(rawUri) ?: continue
-            if (!seenUrls.add(rawUri)) continue
+            if (!seenUrls.add(urlKey(rawUri))) continue
 
             val rawTitle = (web["title"] as? JsonPrimitive)
                 ?.takeIf { it.isString }
@@ -79,7 +79,7 @@ object GroundingSources {
             if (first == null) emptyList() else parse(first)
         }
         if (found.isEmpty()) return previous
-        return (previous + found).distinctBy { it.url }.take(MAX_SOURCES)
+        return (previous + found).distinctBy { urlKey(it.url) }.take(MAX_SOURCES)
     }
 
     fun searchQueries(candidate: JsonObject): List<String> {
@@ -132,6 +132,27 @@ object GroundingSources {
 
         val host = uri.host?.trim()?.lowercase()?.takeIf { it.isNotEmpty() } ?: return null
         return host.removePrefix("www.").ifBlank { host }
+    }
+
+    /**
+     * Duplicate-detection key only (the shown/linked URL stays the first one received): scheme and host are
+     * case-insensitive, a default port and an empty path equal their omitted / "/" forms. Path, query and
+     * fragment stay case-sensitive. Unparseable input falls back to the trimmed text.
+     */
+    private fun urlKey(rawUri: String): String {
+        val uri = runCatching { URI(rawUri.trim()) }.getOrNull() ?: return rawUri.trim()
+        val scheme = uri.scheme?.lowercase() ?: return rawUri.trim()
+        val host = uri.host?.lowercase() ?: return rawUri.trim()
+        val port = when {
+            uri.port == -1 -> ""
+            scheme == "http" && uri.port == 80 -> ""
+            scheme == "https" && uri.port == 443 -> ""
+            else -> ":${uri.port}"
+        }
+        val path = uri.rawPath.orEmpty().ifEmpty { "/" }
+        val query = uri.rawQuery?.let { "?$it" }.orEmpty()
+        val fragment = uri.rawFragment?.let { "#$it" }.orEmpty()
+        return "$scheme://$host$port$path$query$fragment"
     }
 
     private fun cleanAndTruncateTitle(rawTitle: String, fallbackDomain: String): String {

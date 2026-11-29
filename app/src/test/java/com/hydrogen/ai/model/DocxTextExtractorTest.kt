@@ -175,4 +175,27 @@ class DocxTextExtractorTest {
         assertTrue(draft.startsWith("File: Report.docx\n````\n"))
         assertTrue(draft.endsWith("\n````"))
     }
+
+    @Test
+    fun cutOffDocumentXmlIsReportedInsteadOfSilentlyLosingTheEnd() {
+        val start = """<?xml version="1.0" encoding="UTF-8"?><w:document $ns><w:body>${p("First paragraph")}"""
+        // Previously each of these returned just "First paragraph" with truncated = false.
+        val cutOff = listOf(
+            start + "<w:p><w:r><w:t>Second paragraph cut off",
+            start + "<w:p><w:r><w:t>Second</w:t></w:r>",
+            start + "<w:tbl><w:tr><w:tc>${p("Cell")}",
+            start + "<w:p",
+            start + "<!-- unterminated",
+            start + "<w:p><w:r><w:t><![CDATA[half"
+        )
+        for (xml in cutOff) {
+            val result = DocxTextExtractor.extract(docx(xml))
+            assertEquals(xml, DocxTextExtractor.REASON_ERROR, result.reason)
+            assertEquals("", result.text)
+        }
+        // A complete document, even without the closing body/document tags, still imports in order.
+        val unclosedRoot = DocxTextExtractor.extract(docx(start + p("Second")))
+        assertNull(unclosedRoot.reason)
+        assertEquals("First paragraph\n\nSecond", unclosedRoot.text)
+    }
 }

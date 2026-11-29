@@ -240,4 +240,28 @@ class GroundingSourcesTest {
             GroundingSources.searchQueries(candidate)
         )
     }
+
+    @Test
+    fun dedupesCaseDefaultPortAndRootSlashVariantsKeepingFirstOrder() {
+        val candidate = obj(
+            """
+            {
+              "groundingMetadata": {
+                "groundingChunks": [
+                  {"web": {"uri": "https://Example.COM/docs", "title": "First Docs"}},
+                  {"web": {"uri": "HTTPS://example.com:443/docs", "title": "Dup Docs"}},
+                  {"web": {"uri": "https://example.com", "title": "Root"}},
+                  {"web": {"uri": "https://example.com/", "title": "Dup Root"}},
+                  {"web": {"uri": "https://example.com/Docs", "title": "Case Path"}},
+                  {"web": {"uri": "https://example.com:8443/docs", "title": "Other Port"}}
+                ]
+              }
+            }
+            """.trimIndent()
+        )
+
+        val sources = GroundingSources.parse(candidate)
+        assertEquals(listOf("First Docs", "Root", "Case Path", "Other Port"), sources.map { it.title })
+        assertEquals("https://Example.COM/docs", sources.first().url)
+    }
 }

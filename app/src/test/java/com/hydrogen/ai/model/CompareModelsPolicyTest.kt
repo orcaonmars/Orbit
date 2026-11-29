@@ -2,6 +2,7 @@ package com.hydrogen.ai.model
 
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -68,5 +69,23 @@ class CompareModelsPolicyTest {
         assertTrue(CompareModelsPolicy.showsModelLabel(chat, 2))
         assertFalse(CompareModelsPolicy.showsModelLabel(chat, 0))
         assertFalse(CompareModelsPolicy.showsModelLabel(chat, 4))
+    }
+
+    @Test
+    fun staleSelectionIsNeverAskedAfterTheListChanges() {
+        val answered = setOf("gemma")
+        val before = CompareModelsPolicy.choices(listOf("gemma", "llama", "qwen"), answered)
+        assertEquals("llama", CompareModelsPolicy.resolvePick("llama", "", before, answered))
+
+        // The list reloads (or is swapped for another server's / empty while loading): the "llama" row is gone,
+        // so the hidden selection must not stay askable.
+        val reloaded = CompareModelsPolicy.choices(listOf("gemma", "qwen"), answered)
+        assertNull(CompareModelsPolicy.resolvePick("llama", "", reloaded, answered))
+        assertNull(CompareModelsPolicy.resolvePick("llama", "", emptyList(), answered))
+        assertNull(CompareModelsPolicy.resolvePick("", "", before, answered))
+
+        // Typing a name still works (explicitly chosen by the user) unless that model already answered.
+        assertEquals("mistral", CompareModelsPolicy.resolvePick("llama", " mistral ", reloaded, answered))
+        assertNull(CompareModelsPolicy.resolvePick("llama", " gemma ", before, answered))
     }
 }

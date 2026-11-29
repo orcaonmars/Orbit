@@ -26,7 +26,7 @@ import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -61,9 +61,12 @@ fun PersonalSheet(
     onSave: (PersonalProfile) -> Unit,
     onDismiss: () -> Unit
 ) {
-    var name by remember { mutableStateOf(profile.name) }
-    var about by remember { mutableStateOf(profile.about) }
-    var style by remember { mutableStateOf(profile.replyStyle) }
+    // The sheet's open flag survives rotation and process restore (rememberSaveable in ChatScreen), so the
+    // unsaved draft must too; with plain remember the reopened sheet silently reset to the saved profile.
+    // Still nothing is saved to the profile until Save.
+    var name by rememberSaveable { mutableStateOf(profile.name) }
+    var about by rememberSaveable { mutableStateOf(profile.about) }
+    var style by rememberSaveable { mutableStateOf(profile.replyStyle) }
 
     val draft = PersonalProfile(name = name, about = about, replyStyle = style)
     val changed = Personal.clean(draft) != Personal.clean(profile)

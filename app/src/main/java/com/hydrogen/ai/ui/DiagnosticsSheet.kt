@@ -33,7 +33,6 @@ import androidx.compose.ui.unit.dp
 import com.hydrogen.ai.BuildConfig
 import com.hydrogen.ai.model.ErrorExplainer
 import com.hydrogen.ai.model.ErrorLogEntry
-import com.hydrogen.ai.model.ProviderError
 
 /** Local-only diagnostics. The data store redacts secrets before these entries reach UI. */
 @OptIn(ExperimentalMaterial3Api::class)
@@ -97,13 +96,7 @@ fun DiagnosticsSheet(
                                 Text(if (expanded) "Hide details" else "What to do and technical details")
                             }
                             if (expanded) {
-                                val error = ProviderError(
-                                    category = entry.category, httpStatus = entry.httpStatus,
-                                    userMessage = entry.message, technicalDetail = entry.detail,
-                                    retryAfterSeconds = entry.retryAfterSeconds,
-                                    sourceLayer = entry.sourceLayer
-                                )
-                                ErrorExplainer.steps(error, entry.service).forEachIndexed { index, step ->
+                                ErrorExplainer.steps(entry).forEachIndexed { index, step ->
                                     Text("${index + 1}. $step", style = MaterialTheme.typography.bodySmall)
                                 }
                                 if (entry.detail.isNotBlank()) {

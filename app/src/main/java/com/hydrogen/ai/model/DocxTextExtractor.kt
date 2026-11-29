@@ -85,7 +85,8 @@ object DocxTextExtractor {
     /**
      * Walks the tags of word/document.xml. Only text inside w:t counts; w:tab and w:br add a tab or a line
      * break. Text in mc:Fallback (a second copy of a text box for old Word versions) is skipped so it isn't
-     * read twice. Internal for tests.
+     * read twice. Throws IllegalArgumentException (reported by [extract] as [REASON_ERROR]) when the XML ends
+     * inside a tag, comment, CDATA section or an open paragraph/table. Internal for tests.
      */
     internal fun documentXmlToText(xml: String): String {
         val blocks = mutableListOf<String>()
@@ -131,17 +132,19 @@ object DocxTextExtractor {
             if (inText && lt > i) appendText(decodeEntities(xml.substring(i, lt)))
             if (xml.startsWith("<!--", lt)) {
                 val end = xml.indexOf("-->", lt + 4)
-                i = if (end < 0) n else end + 3
+                if (end < 0) throw IllegalArgumentException("document.xml ends inside a comment")
+                i = end + 3
                 continue
             }
             if (xml.startsWith("<![CDATA[", lt)) {
                 val end = xml.indexOf("]]>", lt + 9)
-                if (inText) appendText(xml.substring(lt + 9, if (end < 0) n else end))
-                i = if (end < 0) n else end + 3
+                if (end < 0) throw IllegalArgumentException("document.xml ends inside CDATA")
+                if (inText) appendText(xml.substring(lt + 9, end))
+                i = end + 3
                 continue
             }
             val gt = xml.indexOf('>', lt + 1)
-            if (gt < 0) break
+            if (gt < 0) throw IllegalArgumentException("document.xml ends inside a tag")
             val tag = xml.substring(lt + 1, gt)
             i = gt + 1
             if (tag.startsWith("?") || tag.startsWith("!")) continue
@@ -195,6 +198,12 @@ object DocxTextExtractor {
                     else if (!selfClosing) t.cell = StringBuilder()
                 }
             }
+        }
+        // A cut-off document.xml leaves its last paragraph, run text, table or fallback open. Its words would be
+        // dropped without any sign of it, so the file is reported as unreadable (REASON_ERROR) instead of being
+        // imported as if it were complete. Stray closing tags lose nothing and stay tolerated.
+        if (inText || fallbackDepth > 0 || paragraphs.isNotEmpty() || tables.isNotEmpty()) {
+            throw IllegalArgumentException("document.xml ends before its open elements are closed")
         }
         return blocks.joinToString("\n\n").trim()
     }

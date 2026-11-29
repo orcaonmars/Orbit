@@ -1,6 +1,8 @@
 package com.hydrogen.ai.model
 
+import com.hydrogen.ai.network.NetworkErrorClassifier
 import com.hydrogen.ai.network.RelayErrorClassifier
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -77,5 +79,36 @@ class ErrorExplainerConsistencyTest {
         for (category in ProviderErrorCategory.entries) {
             assertTrue("$category has no steps", ErrorExplainer.steps(errorFor(category)).isNotEmpty())
         }
+    }
+
+    @Test
+    fun diagnosticsEntryStepsMatchTheChatCardForOwnAndHostedServers() {
+        // Diagnostics used to call steps(error, service) with ownServer always false, so an LM Studio failure
+        // told the user to check "what your key can use" while the chat card said to load the model on the PC.
+        val ownModelNotFound = ErrorLogEntry(
+            id = "e1", atEpochMs = 1L, category = ProviderErrorCategory.MODEL_NOT_FOUND,
+            service = null, serverHost = "192.168.1.5:1234", message = "Model not found."
+        )
+        val ownSteps = ErrorExplainer.steps(ownModelNotFound)
+        assertEquals(
+            ErrorExplainer.steps(errorFor(ProviderErrorCategory.MODEL_NOT_FOUND), null, null, ownServer = true),
+            ownSteps
+        )
+        assertTrue(ownSteps.any { it.contains("LM Studio or Ollama") })
+        assertTrue(ownSteps.none { it.contains("your key can use") })
+
+        val ownRefused = ErrorLogEntry(
+            id = "e2", atEpochMs = 2L, category = ProviderErrorCategory.NETWORK_TIMEOUT,
+            service = null, serverHost = "127.0.0.1:11434", message = "Connection refused.",
+            sourceLayer = NetworkErrorClassifier.REFUSED
+        )
+        assertTrue(ErrorExplainer.steps(ownRefused).any { it.contains("running on your PC") })
+
+        // A custom public server (no named service, not private) keeps the hosted-service advice, as on the card.
+        val customPublic = ownModelNotFound.copy(id = "e3", serverHost = "api.example.com")
+        assertTrue(ErrorExplainer.steps(customPublic).any { it.contains("your key can use") })
+
+        val hosted = ownModelNotFound.copy(id = "e4", service = "OpenAI", serverHost = "")
+        assertTrue(ErrorExplainer.steps(hosted).any { it.contains("your key can use") })
     }
 }
