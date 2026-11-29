@@ -11,7 +11,9 @@ data class PrivacyFacts(
     val chatCount: Int,
     val memoryCount: Int,
     val memoryEnabled: Boolean,
-    val savedPromptCount: Int
+    val savedPromptCount: Int,
+    /** A personal profile (name, about, reply style) is saved; it rides in every chat's system message. */
+    val hasPersonalProfile: Boolean = false
 )
 
 data class PrivacySection(val title: String, val lines: List<String>)
@@ -109,17 +111,25 @@ object PrivacySummary {
             facts.memoryCount == 1 -> "Your memory note is added to each chat, so it goes to the same place."
             else -> "Your ${facts.memoryCount} memory notes are added to each chat, so they go to the same place."
         }
+        val profile = if (facts.hasPersonalProfile) {
+            "Your personal profile is added to each chat, temporary chats included, so it goes to the same place."
+        } else {
+            null
+        }
         return listOfNotNull(
             first,
             "Only the conversation you're in is sent, never your other chats.",
-            memory
+            memory,
+            profile
         )
     }
 
-    private fun storedLines(facts: PrivacyFacts): List<String> = listOf(
+    // Without a profile no line is added: callers that don't pass the fact must not be told "no profile saved".
+    private fun storedLines(facts: PrivacyFacts): List<String> = listOfNotNull(
         if (facts.chatCount == 0) "No chats yet." else "${plural(facts.chatCount, "chat")}, including attached photos and files.",
         "${plural(facts.memoryCount, "memory note")}" + if (facts.memoryEnabled) "." else " (memory is off).",
         "${plural(facts.savedPromptCount, "saved prompt")}, plus your personas, appearance and connection settings.",
+        if (facts.hasPersonalProfile) "Your personal profile, saved only on this phone." else null,
         "API keys are encrypted with the Android Keystore and are never shown again after you save them."
     )
 

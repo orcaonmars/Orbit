@@ -67,6 +67,23 @@ class UserMemoryTest {
     }
 
     @Test
+    fun addKeepsNewNoteWhenEverySavedNoteAtTheCapIsPinned() {
+        var list = emptyList<MemoryItem>()
+        for (i in 0 until UserMemory.MAX_ITEMS) list = UserMemory.add(list, "note $i", "id$i", i.toLong())
+        val allPinned = list.map { it.copy(pinned = true) }
+
+        val after = UserMemory.add(allPinned, "fresh note", "fresh", 1_000)
+
+        // Previously the brand-new note was the one trimmed, so the add looked like "Already in memory".
+        assertTrue(after != allPinned)
+        assertEquals(UserMemory.MAX_ITEMS, after.size)
+        assertEquals("fresh", after.first().id)
+        assertEquals("fresh note", after.first().text)
+        assertTrue(after.none { it.id == "id0" }) // oldest pinned note makes room
+        assertTrue(after.any { it.id == "id1" })
+    }
+
+    @Test
     fun removeAndUpdate() {
         val start = listOf(item("a", "one"), item("b", "two"))
         assertEquals(listOf("b"), UserMemory.remove(start, "a").map { it.id })

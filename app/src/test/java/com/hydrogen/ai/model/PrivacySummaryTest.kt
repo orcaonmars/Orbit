@@ -15,8 +15,9 @@ class PrivacySummaryTest {
         chats: Int = 3,
         memory: Int = 2,
         memoryOn: Boolean = true,
-        prompts: Int = 1
-    ) = PrivacyFacts(route, url, paired, chats, memory, memoryOn, prompts)
+        prompts: Int = 1,
+        profile: Boolean = false
+    ) = PrivacyFacts(route, url, paired, chats, memory, memoryOn, prompts, profile)
 
     private fun lines(f: PrivacyFacts, title: String): List<String> =
         PrivacySummary.sections(f).first { it.title == title }.lines
@@ -132,5 +133,29 @@ class PrivacySummaryTest {
         val mic = lines(facts(), "Microphone")
         assertTrue(mic.any { it.contains("only while the recording bar or voice chat is on screen") })
         assertTrue(mic.any { it.contains("never saves the audio") })
+    }
+
+    @Test
+    fun personalProfileIsDisclosedOnlyWhereItIsActuallySent() {
+        val where = "Where your messages go"
+        val stored = "What stays on this phone"
+
+        val sent = lines(facts(profile = true), where)
+        assertTrue(sent.any { it.contains("personal profile") && it.contains("temporary chats") && it.contains("same place") })
+        val internet = lines(facts(url = "https://openrouter.ai/api/v1", profile = true), where)
+        assertTrue(internet.any { it.contains("personal profile") })
+        assertTrue(lines(facts(profile = true), stored).any { it.contains("personal profile") && it.contains("only on this phone") })
+
+        // Nothing is sent: no profile line may contradict "no messages are sent anywhere".
+        assertEquals(listOf(lines(facts(url = ""), where).single()), lines(facts(url = "", profile = true), where))
+        assertEquals(1, lines(facts(route = ProviderRoute.LOCAL_OFFLINE, url = "", profile = true), where).size)
+        // The profile itself is still saved on the phone even when nothing is sent.
+        assertTrue(lines(facts(url = "", profile = true), stored).any { it.contains("personal profile") })
+
+        // Callers that don't report a profile get exactly the previous page, with no profile claim either way.
+        assertFalse(PrivacySummary.asText(facts()).contains("personal profile", ignoreCase = true))
+        assertEquals(PrivacySummary.sections(facts()), PrivacySummary.sections(PrivacyFacts(
+            ProviderRoute.GEMINI_HYDROGEN_RELAY, "http://127.0.0.1:11434/v1", false, 3, 2, true, 1
+        )))
     }
 }

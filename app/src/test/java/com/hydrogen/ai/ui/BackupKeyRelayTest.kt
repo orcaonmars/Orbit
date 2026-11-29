@@ -133,6 +133,36 @@ class BackupKeyRelayTest {
     }
 
     @Test
+    fun perMinuteLimitOnMainKeyUsesBackupWithoutRotatingSavedOrder() = runTest(testDispatcher) {
+        val creds = storeWith("key-a", "key-b", "key-c")
+        val backend = ScriptedBackend(
+            mapOf("key-a" to ProviderErrorCategory.QUOTA_RATE_TPM_RPM_429, "key-b" to null, "key-c" to null)
+        )
+        val vm = ChatViewModel(FakeConversationStore(), FakeConfigStore(google), creds, backend) { 5_000L }
+        advanceUntilIdle()
+        vm.updateDraft("Quick question")
+        vm.sendMessage()
+        advanceUntilIdle()
+
+        assertEquals(listOf("key-a", "key-b"), backend.attempts.map { it.key })
+        val reply = vm.uiState.value.activeConversation?.messages?.lastOrNull()
+        assertEquals(MessageStatus.COMPLETED, reply?.status)
+        assertEquals("Answer from key-b", reply?.content)
+        // A short-lived limit keeps the user's chosen order; the next send starts on the main key again.
+        assertEquals("key-a", creds.getToken(google))
+        assertEquals(listOf("key-b", "key-c"), creds.getBackupTokens(google))
+        val notice = vm.uiState.value.notice.orEmpty()
+        assertTrue(notice.contains("backup key 1"))
+        assertTrue(notice.contains("main key was kept"))
+        assertTrue(!notice.contains("now your main key"))
+
+        vm.updateDraft("Follow-up")
+        vm.sendMessage()
+        advanceUntilIdle()
+        assertEquals(listOf("key-a", "key-b", "key-a", "key-b"), backend.attempts.map { it.key })
+    }
+
+    @Test
     fun fiveGeminiKeysWalkPastEveryUsedUpKeyToTheOneThatWorks() = runTest(testDispatcher) {
         val creds = storeWith("key-1", "key-2", "key-3", "key-4", "key-5")
         val backend = ScriptedBackend(

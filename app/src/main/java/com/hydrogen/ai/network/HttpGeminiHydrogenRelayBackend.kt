@@ -67,16 +67,20 @@ class HttpGeminiHydrogenRelayBackend(
             }
             var conn: HttpURLConnection? = null
             try {
-                conn = (URL("$baseUrl/v1/gemini/status").openConnection() as HttpURLConnection).apply {
-                instanceFollowRedirects = false
+                val connection = (URL("$baseUrl/v1/gemini/status").openConnection() as HttpURLConnection).apply {
+                    instanceFollowRedirects = false
                     requestMethod = "GET"
                     connectTimeout = connectTimeoutMs
                     readTimeout = readTimeoutMs
                     setRequestProperty("Accept", "application/json")
                     if (token.isNotEmpty()) setRequestProperty("Authorization", "Bearer $token")
                 }
-                val code = conn.responseCode
-                val body = readStream(conn, code >= 400)
+                conn = connection
+                // Leaving the setup screen cancels the check: close the socket instead of waiting for the read timeout.
+                val (code, body) = withCancellableConnection(connection) {
+                    val status = connection.responseCode
+                    status to readStream(connection, status >= 400)
+                }
                 val unsupported = statusEndpointUnsupported(code, body)
                 if (unsupported && isLoopbackOrEmulatorHost(baseUrl)) {
                     // Guarded local-model fallback (e.g. LM Studio): the relay status route does not exist there, so
@@ -457,10 +461,10 @@ class HttpGeminiHydrogenRelayBackend(
     }
 
     /** Health only: proves an OpenAI-compatible model list is served. Never claims the bearer token was verified. */
-    private fun probeLocalOpenAiModels(baseUrl: String, modelId: String, token: String, statusCode: Int): RelayHealthResult {
+    private suspend fun probeLocalOpenAiModels(baseUrl: String, modelId: String, token: String, statusCode: Int): RelayHealthResult {
         var conn: HttpURLConnection? = null
         try {
-            conn = (URL(ProviderPresets.openAiEndpoint(baseUrl, "models")).openConnection() as HttpURLConnection).apply {
+            val connection = (URL(ProviderPresets.openAiEndpoint(baseUrl, "models")).openConnection() as HttpURLConnection).apply {
                 instanceFollowRedirects = false
                 requestMethod = "GET"
                 connectTimeout = connectTimeoutMs
@@ -468,8 +472,11 @@ class HttpGeminiHydrogenRelayBackend(
                 setRequestProperty("Accept", "application/json")
                 if (token.isNotEmpty()) setRequestProperty("Authorization", "Bearer $token")
             }
-            val code = conn.responseCode
-            val body = readStream(conn, code >= 400)
+            conn = connection
+            val (code, body) = withCancellableConnection(connection) {
+                val status = connection.responseCode
+                status to readStream(connection, status >= 400)
+            }
             if (code !in 200..299) {
                 return RelayHealthResult.Failure(
                     RelayErrorClassifier.classifyHttpError(
@@ -520,7 +527,7 @@ class HttpGeminiHydrogenRelayBackend(
     }
 
     /** OpenRouter's public model catalog cannot verify credentials. Use its documented current-key endpoint. */
-    private fun probeOpenRouterKey(token: String): RelayHealthResult {
+    private suspend fun probeOpenRouterKey(token: String): RelayHealthResult {
         if (token.isBlank()) return RelayHealthResult.Failure(ProviderError(
             category = ProviderErrorCategory.UNCONFIGURED,
             userMessage = "Add an OpenRouter API key to test authentication. Browsing models does not require a key.",
@@ -528,7 +535,7 @@ class HttpGeminiHydrogenRelayBackend(
         ))
         var conn: HttpURLConnection? = null
         try {
-            conn = (URL("https://openrouter.ai/api/v1/key").openConnection() as HttpURLConnection).apply {
+            val connection = (URL("https://openrouter.ai/api/v1/key").openConnection() as HttpURLConnection).apply {
                 instanceFollowRedirects = false
                 requestMethod = "GET"
                 connectTimeout = connectTimeoutMs
@@ -536,8 +543,11 @@ class HttpGeminiHydrogenRelayBackend(
                 setRequestProperty("Accept", "application/json")
                 setRequestProperty("Authorization", "Bearer "+token)
             }
-            val code = conn.responseCode
-            val body = readStream(conn, code >= 400)
+            conn = connection
+            val (code, body) = withCancellableConnection(connection) {
+                val status = connection.responseCode
+                status to readStream(connection, status >= 400)
+            }
             if (code !in 200..299) return RelayHealthResult.Failure(
                 RelayErrorClassifier.classifyHttpError(code, body, conn.getHeaderField("Retry-After"),
                     ProviderRoute.GEMINI_HYDROGEN_RELAY, "OpenRouter")
@@ -561,10 +571,10 @@ class HttpGeminiHydrogenRelayBackend(
      * Health for an https OpenAI-compatible provider. A 2xx model list proves the host speaks the API; a 401/403
      * proves the key was rejected. Still never claims the key is verified: some providers list models without auth.
      */
-    private fun probeRemoteOpenAiModels(baseUrl: String, modelId: String, token: String): RelayHealthResult {
+    private suspend fun probeRemoteOpenAiModels(baseUrl: String, modelId: String, token: String): RelayHealthResult {
         var conn: HttpURLConnection? = null
         try {
-            conn = (URL(ProviderPresets.openAiEndpoint(baseUrl, "models")).openConnection() as HttpURLConnection).apply {
+            val connection = (URL(ProviderPresets.openAiEndpoint(baseUrl, "models")).openConnection() as HttpURLConnection).apply {
                 instanceFollowRedirects = false
                 requestMethod = "GET"
                 connectTimeout = connectTimeoutMs
@@ -572,8 +582,11 @@ class HttpGeminiHydrogenRelayBackend(
                 setRequestProperty("Accept", "application/json")
                 setRequestProperty("Authorization", "Bearer $token")
             }
-            val code = conn.responseCode
-            val body = readStream(conn, code >= 400)
+            conn = connection
+            val (code, body) = withCancellableConnection(connection) {
+                val status = connection.responseCode
+                status to readStream(connection, status >= 400)
+            }
             if (code !in 200..299) {
                 return RelayHealthResult.Failure(
                     RelayErrorClassifier.classifyHttpError(
@@ -632,16 +645,19 @@ class HttpGeminiHydrogenRelayBackend(
             }
             var conn: HttpURLConnection? = null
             try {
-                conn = (URL(ProviderPresets.openAiEndpoint(baseUrl, "models")).openConnection() as HttpURLConnection).apply {
-                instanceFollowRedirects = false
+                val connection = (URL(ProviderPresets.openAiEndpoint(baseUrl, "models")).openConnection() as HttpURLConnection).apply {
+                    instanceFollowRedirects = false
                     requestMethod = "GET"
                     connectTimeout = connectTimeoutMs
                     readTimeout = readTimeoutMs
                     setRequestProperty("Accept", "application/json")
                     if (token.isNotEmpty() && !publicCatalog) setRequestProperty("Authorization", "Bearer $token")
                 }
-                val code = conn.responseCode
-                val body = readStream(conn, code >= 400)
+                conn = connection
+                val (code, body) = withCancellableConnection(connection) {
+                    val status = connection.responseCode
+                    status to readStream(connection, status >= 400)
+                }
                 if (code !in 200..299) {
                     return@withContext ModelListResult.Failure(
                         RelayErrorClassifier.classifyHttpError(

@@ -33,6 +33,15 @@ class ReplyKeepAliveService : Service() {
         return START_NOT_STICKY
     }
 
+    /**
+     * Android 15+ (API 35) calls this when the dataSync foreground-service time budget runs out; a service that is
+     * still running a few seconds later crashes the whole app. Never called on older versions. Stops the service
+     * outright rather than stopSelf(startId): a newer start would keep it alive past the deadline and still crash.
+     */
+    override fun onTimeout(startId: Int, fgsType: Int) {
+        stopSelf()
+    }
+
     private fun buildNotification(): Notification {
         val manager = getSystemService(NotificationManager::class.java)
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {

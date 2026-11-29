@@ -72,7 +72,11 @@ object UserMemory {
         val cleaned = clean(text)
         if (cleaned.isEmpty()) return items
         if (items.any { isDuplicate(it.text, cleaned) }) return items
-        return trimToCap(listOf(MemoryItem(id = id, text = cleaned, createdAt = now)) + items)
+        // Make room among the existing notes so the note the user just added is never the one dropped
+        // (with every saved note pinned, trimming after prepending used to discard the new note silently).
+        val added = MemoryItem(id = id, text = cleaned, createdAt = now)
+        val kept = if (items.size >= MAX_ITEMS) trimToCap(items, MAX_ITEMS - 1) else items
+        return listOf(added) + kept
     }
 
     /** Local, accent-insensitive note search. Never changes the saved list or prompt order. */
@@ -193,9 +197,9 @@ object UserMemory {
     }.getOrDefault(emptyList())
 
     /** Keeps [MAX_ITEMS]; drops the oldest unpinned notes first so pinned notes survive the cap. */
-    private fun trimToCap(items: List<MemoryItem>): List<MemoryItem> {
-        if (items.size <= MAX_ITEMS) return items
-        var toDrop = items.size - MAX_ITEMS
+    private fun trimToCap(items: List<MemoryItem>, cap: Int = MAX_ITEMS): List<MemoryItem> {
+        if (items.size <= cap) return items
+        var toDrop = items.size - cap
         val dropped = BooleanArray(items.size)
         for (index in items.indices.reversed()) {
             if (toDrop == 0) break

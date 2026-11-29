@@ -2597,6 +2597,8 @@ class ChatViewModel(
         val backups = if (main.isNullOrBlank()) emptyList() else credentialStore.getBackupTokens(config)
         val keys: List<String?> = listOf(main) + backups
         var index = 0
+        // A per-minute limit on the main key clears by itself, so it must not permanently reorder the saved keys.
+        var mainFailureTransient = false
         while (true) {
             var streamed = false
             val result = backend.sendChat(request, config, keys[index]) { delta ->
@@ -2606,11 +2608,23 @@ class ChatViewModel(
             val tryNext = result is ChatDispatchResult.Failure && !streamed &&
                 index < keys.lastIndex && result.error.category in KEY_RELAY_CATEGORIES
             if (tryNext) {
+                if (index == 0) {
+                    mainFailureTransient = result.error.category == ProviderErrorCategory.QUOTA_RATE_TPM_RPM_429
+                }
                 index++
                 continue
             }
             if (index == 0) return result
             if (result is ChatDispatchResult.Success) {
+                if (mainFailureTransient) {
+                    _uiState.update {
+                        if (it.relayConfig != config) it else it.copy(
+                            notice = "Your main key for ${currentServiceName(config) ?: "this service"} was briefly " +
+                                "rate-limited, so Orbit used backup key $index for this message. Your main key was kept."
+                        )
+                    }
+                    return result
+                }
                 val order = keys.drop(index) + keys.take(index)
                 credentialStore.setToken(config, order.first())
                 credentialStore.setBackupTokens(config, order.drop(1).filterNotNull())
