@@ -5,6 +5,9 @@ import com.hydrogen.ai.model.MdAlign
 import com.hydrogen.ai.model.MdBlock
 import com.hydrogen.ai.model.MdSpan
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotEquals
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /** Block spacing in replies follows docs/ORBIT_DESIGN.md ("Markdown"). */
@@ -81,5 +84,39 @@ class MarkdownSpacingTest {
         assertEquals(60f, tableColumnWidthDp(10f, 1.5f), 0.01f)
         assertEquals(354f, tableColumnWidthDp(400f, 1.5f), 0.01f)
         assertEquals(354f, tableColumnWidthDp(400f, 2.0f), 0.01f)
+    }
+
+    @Test
+    fun markdownBlockKeyIsStableAcrossStreamingUpdatesAndDistinctAcrossTypes() {
+        val growing = MdBlock.CodeBlock("kotlin", "val x = 1\nval y = 2", closed = false)
+        assertEquals(markdownBlockKey(2, code), markdownBlockKey(2, growing))
+        assertNotEquals(markdownBlockKey(2, paragraph), markdownBlockKey(2, code))
+        assertNotEquals(markdownBlockKey(1, code), markdownBlockKey(2, code))
+    }
+
+    @Test
+    fun codeHighlightingDefersStreamingAndCapsOversizedBlocks() {
+        assertFalse(shouldHighlightCode("val x = 1", closed = false))
+        assertFalse(shouldHighlightCode("", closed = true))
+        assertTrue(shouldHighlightCode("val x = 1", closed = true))
+        assertTrue(shouldHighlightCode("a".repeat(MAX_HIGHLIGHT_CHARS), closed = true))
+        assertFalse(shouldHighlightCode("a".repeat(MAX_HIGHLIGHT_CHARS + 1), closed = true))
+    }
+
+    @Test
+    fun linkSafetyAllowsOnlyWebAndMailtoUrls() {
+        assertTrue(isSafeLinkUrl("https://example.com/docs"))
+        assertTrue(isSafeLinkUrl("  HTTP://example.com  "))
+        assertTrue(isSafeLinkUrl("mailto:support@example.com"))
+
+        assertFalse(isSafeLinkUrl(null))
+        assertFalse(isSafeLinkUrl(""))
+        assertFalse(isSafeLinkUrl("   "))
+        assertFalse(isSafeLinkUrl("https://"))
+        assertFalse(isSafeLinkUrl("javascript:alert(1)"))
+        assertFalse(isSafeLinkUrl("file:///etc/passwd"))
+        assertFalse(isSafeLinkUrl("intent://scan/#Intent;end"))
+        assertFalse(isSafeLinkUrl("https://example.com/a b"))
+        assertFalse(isSafeLinkUrl("https://example.com/\nfoo"))
     }
 }

@@ -30,6 +30,15 @@ class ProjectsMemorySheetContractTest {
         assertTrue(projectSource.contains("stay on this phone"))
     }
 
+    @Test fun projectSheetHandlesFilePickerErrorsLoadingAndClearedNameValidation() {
+        assertTrue(projectSource.contains("ActivityNotFoundException"))
+        assertTrue(projectSource.contains("No file picker is available on this device."))
+        assertTrue(projectSource.contains("Reading selected files…"))
+        assertTrue(projectSource.contains("importError"))
+        assertTrue(projectSource.contains("Dismiss import error"))
+        assertTrue(projectSource.contains("val showNameError = !nameOk && (name.isNotEmpty() || project != null)"))
+    }
+
     @Test fun memorySheetUsesOrbitSectionHeaderEmptyAndFullStates() {
         assertTrue(memorySource.contains("OrbitSectionHeader("))
         assertTrue(memorySource.contains("Add a note above to keep it on this phone."))

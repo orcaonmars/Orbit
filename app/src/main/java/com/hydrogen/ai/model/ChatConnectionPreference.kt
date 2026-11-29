@@ -20,8 +20,9 @@ data class ChatConnectionPreference(
             openAiProtocol = if (route == ProviderRoute.GEMINI_HYDROGEN_RELAY)
                 openAiProtocol else OpenAiProtocol.CHAT_COMPLETIONS,
             webSearchEnabled = route == ProviderRoute.GOOGLE_AI_STUDIO_DIRECT && webSearchEnabled,
-            openRouterReasoningModels = if (route == global.route && baseUrl == global.effectiveBaseUrl)
-                global.openRouterReasoningModels else emptySet()
+            openRouterReasoningModels = if (route == global.route &&
+                ProviderPresets.endpointIdentity(baseUrl) == ProviderPresets.endpointIdentity(global.effectiveBaseUrl)
+            ) global.openRouterReasoningModels else emptySet()
         )
         return candidate.takeIf { capture(it) != null && capture(it) == this }
     }

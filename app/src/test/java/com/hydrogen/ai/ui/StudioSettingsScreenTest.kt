@@ -1,5 +1,6 @@
 package com.hydrogen.ai.ui
 
+import com.hydrogen.ai.model.SettingsSearch
 import java.nio.file.Files
 import java.nio.file.Paths
 import org.junit.Assert.assertFalse
@@ -41,5 +42,25 @@ class StudioSettingsScreenTest {
         assertTrue(source.contains("onExportMarkdown"))
         assertTrue(source.contains("onAbout"))
         assertTrue(source.contains("onDismiss"))
+    }
+
+    @Test fun searchKeywordsEnableProviderAndCompanionDiscovery() {
+        assertTrue(source.contains("*it.searchKeywords.toTypedArray()"))
+        val modelKeywords = StudioSettingsSearchKeywords.MODELS.toTypedArray()
+        assertTrue(SettingsSearch.matches("openai", "Connections", "Models", *modelKeywords))
+        assertTrue(SettingsSearch.matches("anthropic", "Connections", "Models", *modelKeywords))
+        assertTrue(SettingsSearch.matches("claude", "Connections", "Models", *modelKeywords))
+        assertTrue(SettingsSearch.matches("gemini", "Connections", "Models", *modelKeywords))
+        assertTrue(SettingsSearch.matches("ollama", "Connections", "Models", *modelKeywords))
+        assertTrue(SettingsSearch.matches("api key", "Connections", "Models", *modelKeywords))
+        assertFalse(SettingsSearch.matches("privacy", "Connections", "Models", *modelKeywords))
+
+        val companionKeywords = StudioSettingsSearchKeywords.COMPANION.toTypedArray()
+        assertTrue(SettingsSearch.matches("pc", "Connections", "Companion", *companionKeywords))
+        assertTrue(SettingsSearch.matches("desktop", "Connections", "Companion", *companionKeywords))
+        assertTrue(SettingsSearch.matches("pair", "Connections", "Companion", *companionKeywords))
+
+        val exportKeywords = StudioSettingsSearchKeywords.EXPORT.toTypedArray()
+        assertTrue(SettingsSearch.matches("markdown", "Data", "Export", *exportKeywords))
     }
 }

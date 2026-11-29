@@ -50,6 +50,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -105,11 +106,15 @@ fun MarkdownMessage(content: String, modifier: Modifier = Modifier) {
         Column {
             blocks.forEachIndexed { i, block ->
                 if (i > 0) Spacer(Modifier.height(markdownBlockGap(blocks[i - 1], block).dp))
-                MarkdownBlock(block)
+                key(markdownBlockKey(i, block)) {
+                    MarkdownBlock(block)
+                }
             }
         }
     }
 }
+
+internal fun markdownBlockKey(index: Int, block: MdBlock): String = "$index:${block::class.simpleName}"
 
 /**
  * Space in dp above [next] when it follows [previous]. Items of one list sit 6 apart, a heading gets 16 so it groups
@@ -301,6 +306,11 @@ internal val NightCodePalette = CodePalette(
 
 internal fun codePaletteFor(dark: Boolean): CodePalette = if (dark) NightCodePalette else PaperCodePalette
 
+internal const val MAX_HIGHLIGHT_CHARS = 20_000
+
+internal fun shouldHighlightCode(code: String, closed: Boolean): Boolean =
+    closed && code.isNotEmpty() && code.length <= MAX_HIGHLIGHT_CHARS
+
 private fun highlight(code: String, language: String, palette: CodePalette): AnnotatedString {
     val tokens = runCatching { CodeHighlighter.tokenize(code, language) }.getOrDefault(emptyList())
     if (tokens.isEmpty()) return AnnotatedString(code)
@@ -329,8 +339,12 @@ private fun CodeBlockView(block: MdBlock.CodeBlock) {
     val orbit = OrbitTheme.colors
     val background = orbit.code
     val palette = codePaletteFor(orbit.dark)
-    val highlighted = remember(block.code, block.language, palette) {
-        highlight(block.code, block.language, palette)
+    val highlighted = remember(block.code, block.language, block.closed, palette) {
+        if (shouldHighlightCode(block.code, block.closed)) {
+            highlight(block.code, block.language, palette)
+        } else {
+            AnnotatedString(block.code)
+        }
     }
     val scope = rememberCoroutineScope()
     var pendingExport by remember { mutableStateOf<CodeExportSnapshot?>(null) }
@@ -491,6 +505,15 @@ internal fun copyOrbitText(context: Context, label: String, text: String): Boole
     }.isSuccess
 private const val COPIED_LABEL_MS = 1_500L
 
+internal fun isSafeLinkUrl(url: String?): Boolean {
+    val trimmed = url?.trim() ?: return false
+    if (trimmed.isEmpty() || trimmed.any { it.isISOControl() || it.isWhitespace() }) return false
+    val lower = trimmed.lowercase()
+    return (lower.startsWith("https://") && trimmed.length > "https://".length) ||
+        (lower.startsWith("http://") && trimmed.length > "http://".length) ||
+        (lower.startsWith("mailto:") && trimmed.length > "mailto:".length)
+}
+
 private fun spansToAnnotated(spans: List<MdSpan>, codeBackground: Color, linkColor: Color): AnnotatedString =
     buildAnnotatedString {
         for (span in spans) {
@@ -502,13 +525,13 @@ private fun spansToAnnotated(spans: List<MdSpan>, codeBackground: Color, linkCol
                 fontSize = if (span.code) 0.92.em else TextUnit.Unspecified,
                 background = if (span.code) codeBackground else Color.Unspecified
             )
-            val url = span.url
-            if (url != null) {
+            val url = span.url?.trim()
+            if (isSafeLinkUrl(url)) {
                 // The spec underlines links on hover only. A phone has no hover, so links keep the underline: color
                 // alone would be the only cue that the text is a link.
                 withLink(
                     LinkAnnotation.Url(
-                        url,
+                        url!!,
                         TextLinkStyles(SpanStyle(color = linkColor, textDecoration = TextDecoration.Underline))
                     )
                 ) {

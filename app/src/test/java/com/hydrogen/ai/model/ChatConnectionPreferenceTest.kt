@@ -45,4 +45,20 @@ class ChatConnectionPreferenceTest {
         assertEquals(OpenAiProtocol.CHAT_COMPLETIONS, legacy.applyTo(responses)!!.openAiProtocol)
     }
 
+    @Test fun preservesReasoningCatalogForSameEndpointAndDropsForDifferentPathCase() {
+        val global = RelayConfig(
+            baseUrl = "https://openrouter.ai/api",
+            modelId = "m",
+            openRouterReasoningModels = setOf("m")
+        )
+        val sameHostDifferentCase = ChatConnectionPreference.capture(
+            RelayConfig(baseUrl = "HTTPS://OPENROUTER.AI/api", modelId = "m")
+        )!!
+        assertEquals(setOf("m"), sameHostDifferentCase.applyTo(global)!!.openRouterReasoningModels)
+        val differentPathCase = ChatConnectionPreference.capture(
+            RelayConfig(baseUrl = "https://openrouter.ai/Api", modelId = "m")
+        )!!
+        assertTrue(differentPathCase.applyTo(global)!!.openRouterReasoningModels.isEmpty())
+    }
+
 }

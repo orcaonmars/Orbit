@@ -148,4 +148,33 @@ class SavedConnectionsTest {
         assertEquals(OpenAiProtocol.CHAT_COMPLETIONS, SavedConnections.decode(legacy).single().openAiProtocol)
     }
 
+    @Test fun rejectsUnsafeUrlsAndSanitizesDecodedConnections() {
+        assertNull(SavedConnections.from(relay("http://public.example", "m"), false, 1L))
+        assertNull(SavedConnections.from(relay("https://user:pass@api.example.com", "m"), false, 1L))
+        assertNull(SavedConnections.from(relay("https://api.example.com?key=secret", "m"), false, 1L))
+        assertNull(SavedConnections.from(relay("https://api.example.com#frag", "m"), false, 1L))
+        assertNull(SavedConnections.from(relay("https://api.example.com", "bad\nmodel"), false, 1L))
+
+        val raw = """[
+            {"route":"GEMINI_HYDROGEN_RELAY","baseUrl":"http://public.example","modelId":"m"},
+            {"route":"GEMINI_HYDROGEN_RELAY","baseUrl":"https://api.example.com?key=1","modelId":"m"},
+            {"route":"GEMINI_HYDROGEN_RELAY","baseUrl":"https://api.example.com","modelId":"bad\nmodel"},
+            {"route":"GOOGLE_AI_STUDIO_DIRECT","baseUrl":"https://evil.example.com","modelId":" gemini-2.5-flash ","openAiProtocol":"RESPONSES"}
+        ]"""
+        val decoded = SavedConnections.decode(raw)
+        assertEquals(1, decoded.size)
+        val g = decoded.single()
+        assertEquals(HydrogenDefaults.GOOGLE_AI_STUDIO_BASE_URL, g.baseUrl)
+        assertEquals("gemini-2.5-flash", g.modelId)
+        assertEquals(OpenAiProtocol.CHAT_COMPLETIONS, g.openAiProtocol)
+    }
+
+    @Test fun keepsAnthropicWithBlankAddressMeaningAnthropicItself() {
+        val anthropic = RelayConfig(route = ProviderRoute.ANTHROPIC_MESSAGES, baseUrl = "", modelId = "claude-opus-5-5")
+        val saved = SavedConnections.from(anthropic, hasKey = true, nowEpochMs = 1L)
+        assertEquals("", saved!!.baseUrl)
+        val raw = """[{"route":"ANTHROPIC_MESSAGES","baseUrl":"","modelId":"claude-opus-5-5"}]"""
+        assertEquals(1, SavedConnections.decode(raw).size)
+    }
+
 }

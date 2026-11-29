@@ -1,5 +1,6 @@
 package com.hydrogen.ai.ui
 
+import android.content.ActivityNotFoundException
 import android.net.Uri
 import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -84,6 +85,9 @@ internal object ProjectCopy {
     const val FILES = "Files"
     const val ADD_FILES = "Add files"
     const val FILES_EMPTY = "Add notes, specs or reference files. Orbit reads their text: text and code files, PDFs and Word files."
+    const val READING_FILES = "Reading selected files…"
+    const val PICKER_UNAVAILABLE = "No file picker is available on this device."
+    const val NAME_ERROR = "Enter a project name."
     const val CREATE = "Create project"
     const val DONE = "Done"
     const val DELETE = "Delete project"
@@ -167,6 +171,7 @@ fun ProjectSheet(
     var name by rememberSaveable(project?.id) { mutableStateOf(project?.name.orEmpty()) }
     var instructions by rememberSaveable(project?.id) { mutableStateOf(project?.instructions.orEmpty()) }
     var reading by remember(project?.id) { mutableStateOf(false) }
+    var importError by remember(project?.id) { mutableStateOf<String?>(null) }
     var pickerTargetId by rememberSaveable { mutableStateOf<String?>(null) }
     var confirmDiscard by remember(project?.id) { mutableStateOf(false) }
     var confirmDelete by remember(project?.id) { mutableStateOf(false) }
@@ -192,6 +197,7 @@ fun ProjectSheet(
         val target = project ?: return@rememberLauncherForActivityResult
         if (targetId != target.id || uris.isEmpty()) return@rememberLauncherForActivityResult
         reading = true
+        importError = null
         scope.launch {
             val problems = mutableListOf<String>()
             val budget = ProjectImportBudget(target.files.size, Projects.MAX_FILES)
@@ -230,6 +236,7 @@ fun ProjectSheet(
                     ))
                 }
             }.joinToString("\n")
+            importError = if (problems.isNotEmpty() || unprocessed > 0) summary else null
             Toast.makeText(context, summary, Toast.LENGTH_LONG).show()
         }
     }
@@ -310,14 +317,15 @@ fun ProjectSheet(
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
+            val showNameError = !nameOk && (name.isNotEmpty() || project != null)
             OutlinedTextField(
                 value = name,
                 onValueChange = { name = it.replace('\n', ' ').take(Projects.MAX_NAME) },
                 label = { Text(ProjectCopy.NAME) },
                 singleLine = true,
-                isError = name.isNotEmpty() && !nameOk,
-                supportingText = if (name.isNotEmpty() && !nameOk) {
-                    { Text("Enter a project name.") }
+                isError = showNameError,
+                supportingText = if (showNameError) {
+                    { Text(ProjectCopy.NAME_ERROR) }
                 } else {
                     null
                 },
@@ -346,9 +354,19 @@ fun ProjectSheet(
                 ProjectFilesSection(
                     project = project,
                     reading = reading,
+                    importError = importError,
+                    onDismissError = { importError = null },
                     onAdd = {
-                        pickerTargetId = project.id
-                        picker.launch(arrayOf("*/*"))
+                        if (!reading && project.files.size < Projects.MAX_FILES) {
+                            importError = null
+                            pickerTargetId = project.id
+                            try {
+                                picker.launch(arrayOf("*/*"))
+                            } catch (_: ActivityNotFoundException) {
+                                pickerTargetId = null
+                                importError = ProjectCopy.PICKER_UNAVAILABLE
+                            }
+                        }
                     },
                     onRemove = { fileId -> onRemoveFile(project.id, fileId) }
                 )
@@ -380,6 +398,8 @@ fun ProjectSheet(
 private fun ProjectFilesSection(
     project: Project,
     reading: Boolean,
+    importError: String?,
+    onDismissError: () -> Unit,
     onAdd: () -> Unit,
     onRemove: (String) -> Unit
 ) {
@@ -407,6 +427,54 @@ private fun ProjectFilesSection(
                 Icon(OrbitIcons.Add, contentDescription = null, modifier = Modifier.size(18.dp))
                 Spacer(Modifier.size(6.dp))
                 Text(ProjectCopy.ADD_FILES)
+            }
+        }
+    }
+    if (reading) {
+        Surface(
+            shape = RoundedCornerShape(12.dp),
+            color = MaterialTheme.colorScheme.surface,
+            border = BorderStroke(1.dp, orbit.line),
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp)
+            ) {
+                CircularProgressIndicator(strokeWidth = 2.dp, modifier = Modifier.size(16.dp))
+                Spacer(Modifier.width(10.dp))
+                Text(
+                    ProjectCopy.READING_FILES,
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+        }
+    }
+    if (importError != null) {
+        Surface(
+            shape = RoundedCornerShape(12.dp),
+            color = MaterialTheme.colorScheme.errorContainer,
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                modifier = Modifier.padding(start = 14.dp, top = 8.dp, bottom = 8.dp, end = 4.dp)
+            ) {
+                Text(
+                    importError,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onErrorContainer,
+                    modifier = Modifier.weight(1f)
+                )
+                IconButton(onClick = onDismissError) {
+                    Icon(
+                        OrbitIcons.Close,
+                        contentDescription = "Dismiss import error",
+                        tint = MaterialTheme.colorScheme.onErrorContainer,
+                        modifier = Modifier.size(18.dp)
+                    )
+                }
             }
         }
     }

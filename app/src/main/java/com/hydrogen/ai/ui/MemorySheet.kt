@@ -75,7 +75,9 @@ fun MemorySheet(
     var editText by remember { mutableStateOf("") }
     var editError by remember { mutableStateOf<String?>(null) }
     var confirmClear by remember { mutableStateOf(false) }
-    val visible = remember(items, query, editingId) { UserMemory.search(items, query).let { matches -> items.filter { it in matches || it.id == editingId } } }
+    var pendingDelete by remember { mutableStateOf<MemoryItem?>(null) }
+    val pinnedCount = remember(items) { items.count { it.pinned } }
+    val visible = remember(items, query, editingId) { visibleMemoryItems(items, query, editingId) }
     val space = OrbitTheme.space
     val orbit = OrbitTheme.colors
 
@@ -118,7 +120,7 @@ fun MemorySheet(
                     Column(modifier = Modifier.weight(1f)) {
                         Text("Use memory in chats", style = MaterialTheme.typography.bodyLarge)
                         Text(
-                            if (enabled) "On: notes are added to every chat." else "Off: notes are kept but not sent.",
+                            memoryStatusSummary(items.size, pinnedCount, enabled),
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
@@ -167,7 +169,7 @@ fun MemorySheet(
             )
 
             OrbitSectionHeader(
-                label = "Saved notes (${items.size} of ${UserMemory.MAX_ITEMS})"
+                label = memorySectionLabel(items.size, visible.size, query)
             )
             if (items.isEmpty()) {
                 Surface(
@@ -192,7 +194,7 @@ fun MemorySheet(
                     }
                 }
             }
-            if (items.size >= 4 || query.isNotEmpty()) {
+            if (items.size >= 2 || query.isNotEmpty()) {
                 OrbitSearchField(
                     value = query,
                     onValueChange = { query = it },
@@ -215,7 +217,7 @@ fun MemorySheet(
                     )
                 }
             }
-            visible.sortedByDescending { it.pinned }.forEach { item ->
+            visible.forEach { item ->
                 Surface(
                     shape = RoundedCornerShape(14.dp),
                     color = MaterialTheme.colorScheme.surfaceContainerHigh,
@@ -272,8 +274,7 @@ fun MemorySheet(
                                 Icon(OrbitIcons.Edit, contentDescription = "Edit note: ${item.text.take(40)}")
                             }
                             IconButton(onClick = {
-                                if (editingId == item.id) editingId = null
-                                onRemove(item.id)
+                                pendingDelete = item
                             }) {
                                 Icon(OrbitIcons.Delete, contentDescription = "Delete note: ${item.text.take(40)}")
                             }
@@ -307,10 +308,59 @@ fun MemorySheet(
                 TextButton(onClick = {
                     confirmClear = false
                     editingId = null
+                    pendingDelete = null
                     onClearAll()
                 }) { Text("Forget everything", color = MaterialTheme.colorScheme.error) }
             },
             dismissButton = { TextButton(onClick = { confirmClear = false }) { Text("Cancel") } }
         )
     }
+
+    pendingDelete?.let { item ->
+        AlertDialog(
+            onDismissRequest = { pendingDelete = null },
+            title = { Text("Delete this note?") },
+            text = { Text("Remove \"${item.text}\" from saved memory on this phone?") },
+            confirmButton = {
+                TextButton(onClick = {
+                    if (editingId == item.id) editingId = null
+                    pendingDelete = null
+                    onRemove(item.id)
+                }) { Text("Delete", color = MaterialTheme.colorScheme.error) }
+            },
+            dismissButton = { TextButton(onClick = { pendingDelete = null }) { Text("Cancel") } }
+        )
+    }
 }
+
+internal fun visibleMemoryItems(
+    items: List<MemoryItem>,
+    query: String,
+    editingId: String?
+): List<MemoryItem> {
+    val matches = UserMemory.search(items, query)
+    return items
+        .filter { it in matches || it.id == editingId }
+        .sortedByDescending { it.pinned }
+}
+
+internal fun memoryStatusSummary(itemCount: Int, pinnedCount: Int, enabled: Boolean): String {
+    val state = if (enabled) "On" else "Off"
+    if (itemCount == 0) {
+        return if (enabled) "$state: no notes saved yet." else "$state: paused and no notes saved."
+    }
+    val noteLabel = if (itemCount == 1) "1 note" else "$itemCount notes"
+    val pinnedPart = if (pinnedCount > 0) " ($pinnedCount pinned)" else ""
+    return if (enabled) {
+        "$state: $noteLabel$pinnedPart added to every chat."
+    } else {
+        "$state: $noteLabel$pinnedPart kept on device, not sent."
+    }
+}
+
+internal fun memorySectionLabel(totalCount: Int, visibleCount: Int, query: String): String =
+    if (query.isNotBlank()) {
+        "Matching notes ($visibleCount of $totalCount)"
+    } else {
+        "Saved notes ($totalCount of ${UserMemory.MAX_ITEMS})"
+    }

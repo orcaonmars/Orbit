@@ -322,6 +322,7 @@ fun RelaySettingsSheet(
                 ProviderPresets.originOf(relayConfig.effectiveBaseUrl)
             val sameModel = modelId.trim() == relayConfig.modelId.trim()
             val currentConnection = sameEndpoint && sameModel && tokenInput.isBlank()
+            val fieldStates = connectionFieldStates(validationError)
             if (showCatalog) {
             SectionLabel("Find your service")
             OutlinedTextField(
@@ -425,6 +426,7 @@ fun RelaySettingsSheet(
                         Text(if (preset == ProviderPreset.CUSTOM) "https://api.provider.com/v1" else preset.defaultBaseUrl)
                     },
                     supportingText = { Text(urlHint(preset, baseUrl)) },
+                    isError = fieldStates.urlHasError,
                     singleLine = true,
                     shape = RoundedCornerShape(12.dp),
                     modifier = Modifier.fillMaxWidth()
@@ -465,6 +467,7 @@ fun RelaySettingsSheet(
                         else keyStatus
                     )
                 },
+                isError = fieldStates.keyHasError,
                 visualTransformation = PasswordVisualTransformation(),
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password, imeAction = ImeAction.Done),
                 singleLine = false,
@@ -596,6 +599,7 @@ fun RelaySettingsSheet(
                 onValueChange = { modelId = it; validationError = null },
                 label = { Text("Model ID") },
                 supportingText = { Text("Select a model below, or paste its exact API ID.") },
+                isError = fieldStates.modelHasError,
                 singleLine = true,
                 shape = RoundedCornerShape(12.dp),
                 modifier = Modifier.fillMaxWidth()
@@ -638,6 +642,21 @@ fun RelaySettingsSheet(
                             isGoogle -> "Find models for this key"
                             else -> "Find models"
                         }
+                    )
+                }
+                modelDiscoveryGuidance(
+                    preset = preset,
+                    effectiveUrl = effectiveUrl,
+                    hasKeyAvailable = storedKeyLabel != null || ProviderPresets.splitPastedKeys(tokenInput).isNotEmpty(),
+                    isLoading = modelList.isLoading,
+                    listedForThisUrl = listedForThisUrl,
+                    discoveredCount = modelList.modelIds.size,
+                    selectedModelId = modelId.trim()
+                )?.let { guidance ->
+                    Text(
+                        text = guidance,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }
                 if (listedForThisUrl) {
@@ -688,6 +707,11 @@ fun RelaySettingsSheet(
                 Text(text = it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
             }
             SectionLabel("3. Connect")
+            Text(
+                text = testVsActivateGuidance(currentConnection, isCheckingHealth),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
             Button(
                 shape = com.hydrogen.ai.ui.OrbitButtonShape,
                 onClick = { if (persistDraftIfValid()) { awaitingTestResult = true; onCheckHealth() } },
@@ -710,6 +734,8 @@ fun RelaySettingsSheet(
                             color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                 }
+            } else if (!currentConnection && sameEndpoint) {
+                ConnectionStatusRow(readiness = readiness, isCurrent = false)
             }
             TextButton(onClick = { showAdvanced = !showAdvanced }) {
                 Text(if (showAdvanced) "Hide advanced settings" else "Advanced settings")
@@ -815,6 +841,60 @@ fun RelaySettingsSheet(
             Spacer(modifier = Modifier.height(8.dp))
         }
     }
+}
+
+internal data class ConnectionFieldStates(
+    val urlHasError: Boolean = false,
+    val keyHasError: Boolean = false,
+    val modelHasError: Boolean = false
+)
+
+internal fun connectionFieldStates(validationError: String?): ConnectionFieldStates {
+    val msg = validationError?.lowercase(java.util.Locale.ROOT) ?: return ConnectionFieldStates()
+    val keyError = "api key" in msg || "key" in msg
+    val modelError = "model" in msg
+    val urlError = "url" in msg || "address" in msg || "http" in msg || "server" in msg
+    return ConnectionFieldStates(
+        urlHasError = urlError && !keyError,
+        keyHasError = keyError,
+        modelHasError = modelError && !keyError
+    )
+}
+
+internal fun modelDiscoveryGuidance(
+    preset: ProviderPreset,
+    effectiveUrl: String,
+    hasKeyAvailable: Boolean,
+    isLoading: Boolean,
+    listedForThisUrl: Boolean,
+    discoveredCount: Int,
+    selectedModelId: String
+): String? {
+    if (isLoading) return "Checking available models from this server…"
+    if (effectiveUrl.isBlank()) return "Enter a server URL above to discover available models."
+    val needsKey = preset.keyRequired &&
+        !LocalServerPresets.isLocalServer(effectiveUrl) &&
+        !LocalServerPresets.isWifiServer(effectiveUrl) &&
+        preset != ProviderPreset.OPENROUTER
+    if (needsKey && !hasKeyAvailable) {
+        return "Add your API key above to discover models for ${preset.title}."
+    }
+    if (listedForThisUrl && discoveredCount > 0 && selectedModelId.isBlank()) {
+        return "Tap a model below to select it, or type an exact model ID."
+    }
+    if (listedForThisUrl && discoveredCount == 0) {
+        return "No models were returned. You can still enter a model ID manually."
+    }
+    return null
+}
+
+internal fun testVsActivateGuidance(
+    isCurrentConnection: Boolean,
+    isCheckingHealth: Boolean
+): String = when {
+    isCheckingHealth -> "Testing this connection now. Wait for the result before closing."
+    isCurrentConnection -> "This provider is already active. Test checks it again without changing your setup, or close to return to chat."
+    else -> "Save and test activates this provider and verifies it now. Save and close activates it right away without testing."
 }
 
 /**

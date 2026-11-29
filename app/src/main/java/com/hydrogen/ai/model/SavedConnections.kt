@@ -42,22 +42,48 @@ object SavedConnections {
     /** The connection [config] describes, or null when it is not usable yet (nothing to switch back to). */
     fun from(config: RelayConfig, hasKey: Boolean, nowEpochMs: Long): SavedConnection? {
         if (config.route == ProviderRoute.LOCAL_OFFLINE || !config.isConfigured) return null
-        val baseUrl = when (config.route) {
+        return sanitize(
+            SavedConnection(
+                route = config.route,
+                baseUrl = config.baseUrl,
+                modelId = config.modelId,
+                webSearchEnabled = config.webSearchEnabled,
+                needsKey = hasKey,
+                lastUsedAtEpochMs = nowEpochMs,
+                reasoningMode = config.reasoningMode,
+                openAiProtocol = config.openAiProtocol
+            )
+        )
+    }
+
+    private fun isSafeBaseUrl(route: ProviderRoute, url: String): Boolean {
+        if (url.isEmpty() || url.length > MAX_FIELD) return false
+        val uri = runCatching { java.net.URI(url) }.getOrNull() ?: return false
+        if (uri.host.isNullOrBlank() || uri.rawUserInfo != null || uri.rawQuery != null || uri.rawFragment != null) return false
+        val secure = uri.scheme.equals("https", ignoreCase = true)
+        val local = route == ProviderRoute.GEMINI_HYDROGEN_RELAY && LocalServerPresets.isPrivateServer(url)
+        return secure || local
+    }
+
+    private fun sanitize(connection: SavedConnection): SavedConnection? {
+        if (connection.route == ProviderRoute.LOCAL_OFFLINE) return null
+        val baseUrl = when (connection.route) {
             ProviderRoute.GOOGLE_AI_STUDIO_DIRECT -> HydrogenDefaults.GOOGLE_AI_STUDIO_BASE_URL
-            else -> ProviderPresets.normalizeBaseUrl(config.baseUrl)
+            else -> ProviderPresets.normalizeBaseUrl(connection.baseUrl)
         }
-        val model = config.modelId.trim()
-        if (model.isEmpty() || model.length > MAX_FIELD || baseUrl.length > MAX_FIELD) return null
-        return SavedConnection(
-            route = config.route,
+        val model = connection.modelId.trim()
+        if (model.isEmpty() || model.length > MAX_FIELD || model.any { it.isISOControl() }) return null
+        // A blank Anthropic address means Anthropic itself (see RelayConfig.effectiveBaseUrl); validate what is dialled.
+        val dialled = if (connection.route == ProviderRoute.ANTHROPIC_MESSAGES)
+            baseUrl.ifEmpty { HydrogenDefaults.ANTHROPIC_BASE_URL } else baseUrl
+        if (!isSafeBaseUrl(connection.route, dialled)) return null
+        return connection.copy(
             baseUrl = baseUrl,
             modelId = model,
-            webSearchEnabled = config.route == ProviderRoute.GOOGLE_AI_STUDIO_DIRECT && config.webSearchEnabled,
-            needsKey = hasKey,
-            lastUsedAtEpochMs = nowEpochMs,
-            reasoningMode = config.reasoningMode,
-            openAiProtocol = if (config.route == ProviderRoute.GEMINI_HYDROGEN_RELAY)
-                config.openAiProtocol else OpenAiProtocol.CHAT_COMPLETIONS
+            webSearchEnabled = connection.route == ProviderRoute.GOOGLE_AI_STUDIO_DIRECT && connection.webSearchEnabled,
+            label = connection.label.trim().take(MAX_LABEL),
+            openAiProtocol = if (connection.route == ProviderRoute.GEMINI_HYDROGEN_RELAY)
+                connection.openAiProtocol else OpenAiProtocol.CHAT_COMPLETIONS
         )
     }
 
@@ -143,9 +169,7 @@ object SavedConnections {
     /** Tolerant read: a damaged or foreign file gives an empty list instead of a crash. */
     fun decode(text: String): List<SavedConnection> =
         runCatching { json.decodeFromString(serializer, text) }.getOrDefault(emptyList())
-            .filter { it.route != ProviderRoute.LOCAL_OFFLINE && it.modelId.isNotBlank() }
-            .filter { it.modelId.length <= MAX_FIELD && it.baseUrl.length <= MAX_FIELD }
-            .map { it.copy(label = it.label.trim().take(MAX_LABEL)) }
+            .mapNotNull(::sanitize)
             .distinctBy { it.key }
             .take(MAX)
 }

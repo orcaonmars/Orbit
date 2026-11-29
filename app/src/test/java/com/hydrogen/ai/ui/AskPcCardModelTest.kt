@@ -1,6 +1,7 @@
 package com.hydrogen.ai.ui
 
 import com.hydrogen.ai.companion.CompanionApproval
+import com.hydrogen.ai.companion.CompanionDefaults
 import com.hydrogen.ai.companion.CompanionHealthSnapshot
 import com.hydrogen.ai.companion.CompanionSession
 import com.hydrogen.ai.companion.WorkTask
@@ -128,5 +129,88 @@ class AskPcCardModelTest {
         val m = AskPcCard.model(sent("PENDING").copy(session = null), msg)
         assertEquals("This phone is no longer paired with your PC.", m.status)
         assertEquals(AskPcCardAction.OPEN_COMPANION, m.action)
+    }
+
+    @Test
+    fun `base url validation rejects malformed endpoints and accepts valid ones`() {
+        assertNull(CompanionPairingSheetHelper.validateBaseUrl("http://127.0.0.1:18812"))
+        assertNull(CompanionPairingSheetHelper.validateBaseUrl("  https://pc.local:18812/  "))
+        assertNull(CompanionPairingSheetHelper.validateBaseUrl("http://[::1]:18812"))
+
+        assertEquals("Enter a PC Companion address.", CompanionPairingSheetHelper.validateBaseUrl("   "))
+        assertEquals("Address cannot contain spaces.", CompanionPairingSheetHelper.validateBaseUrl("http://192.168.1.5 :18812"))
+        assertEquals("Address must start with http:// or https://.", CompanionPairingSheetHelper.validateBaseUrl("192.168.1.5:18812"))
+        assertEquals("Address must start with http:// or https://.", CompanionPairingSheetHelper.validateBaseUrl("ftp://192.168.1.5:18812"))
+        assertEquals("Address must include a host or IP address.", CompanionPairingSheetHelper.validateBaseUrl("http://"))
+        assertEquals("Port must be a number between 1 and 65535.", CompanionPairingSheetHelper.validateBaseUrl("http://127.0.0.1:99999"))
+        assertEquals("Port must be a number between 1 and 65535.", CompanionPairingSheetHelper.validateBaseUrl("http://127.0.0.1:abc"))
+    }
+
+    @Test
+    fun `device name and base url normalization trims and falls back safely`() {
+        assertEquals("http://127.0.0.1:18812", CompanionPairingSheetHelper.normalizeBaseUrl("  http://127.0.0.1:18812  "))
+        assertEquals("Pixel 9", CompanionPairingSheetHelper.normalizeDeviceName("  Pixel 9  "))
+        assertEquals(CompanionDefaults.DEFAULT_DEVICE_NAME, CompanionPairingSheetHelper.normalizeDeviceName("   "))
+    }
+
+    @Test
+    fun `connection status hint reflects busy and reconnect states`() {
+        assertEquals(
+            "Checking connection to your PC…",
+            CompanionPairingSheetHelper.connectionStatusHint(CompanionUiState(isCheckingHealth = true))
+        )
+        assertEquals(
+            "Completing encrypted pairing with your PC…",
+            CompanionPairingSheetHelper.connectionStatusHint(CompanionUiState(isPairing = true))
+        )
+        assertEquals(
+            "Unpairing from your PC…",
+            CompanionPairingSheetHelper.connectionStatusHint(paired.copy(isRevoking = true))
+        )
+        assertEquals(
+            "Connection issue detected. Tap Check connection or Change address to reconnect.",
+            CompanionPairingSheetHelper.connectionStatusHint(paired.copy(errorMessage = "Timed out"))
+        )
+        assertEquals(
+            "Could not reach your PC. Confirm Orbit PC Companion is running and check the address.",
+            CompanionPairingSheetHelper.connectionStatusHint(CompanionUiState(errorMessage = "Connection refused"))
+        )
+        assertNull(CompanionPairingSheetHelper.connectionStatusHint(paired))
+    }
+
+    @Test
+    fun `canSubmitPairing requires valid address, non-busy state, and pairing credentials`() {
+        assertTrue(
+            CompanionPairingSheetHelper.canSubmitPairing(
+                pairingBusy = false,
+                baseUrl = "http://127.0.0.1:18812",
+                pairingId = "pair_123",
+                pairingCode = "987654"
+            )
+        )
+        assertFalse(
+            CompanionPairingSheetHelper.canSubmitPairing(
+                pairingBusy = true,
+                baseUrl = "http://127.0.0.1:18812",
+                pairingId = "pair_123",
+                pairingCode = "987654"
+            )
+        )
+        assertFalse(
+            CompanionPairingSheetHelper.canSubmitPairing(
+                pairingBusy = false,
+                baseUrl = "not-a-url",
+                pairingId = "pair_123",
+                pairingCode = "987654"
+            )
+        )
+        assertFalse(
+            CompanionPairingSheetHelper.canSubmitPairing(
+                pairingBusy = false,
+                baseUrl = "http://127.0.0.1:18812",
+                pairingId = "pair_123",
+                pairingCode = "   "
+            )
+        )
     }
 }

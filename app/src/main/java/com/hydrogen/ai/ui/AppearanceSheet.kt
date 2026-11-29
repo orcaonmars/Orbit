@@ -20,6 +20,7 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -50,6 +51,8 @@ import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.SpanStyle
@@ -209,6 +212,7 @@ internal fun AppearancePanel(controller: AppearanceController, modifier: Modifie
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
+                        .heightIn(min = space.huge)
                         .toggleable(
                             value = prefs.pureBlack,
                             role = Role.Switch,
@@ -496,25 +500,29 @@ private fun SwatchPane(palette: OrbitPalette, modifier: Modifier = Modifier) {
 @Composable
 private fun AppearancePreview() {
     val orbit = OrbitTheme.colors
+    val space = OrbitTheme.space
+    val shapes = OrbitTheme.shapes
     Surface(
-        shape = RoundedCornerShape(14.dp),
+        shape = shapes.l,
         color = orbit.bg,
         border = BorderStroke(1.dp, orbit.line),
-        modifier = Modifier.fillMaxWidth()
+        modifier = Modifier
+            .fillMaxWidth()
+            .clearAndSetSemantics { contentDescription = "Live chat preview" }
     ) {
-        Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Column(modifier = Modifier.padding(space.l), verticalArrangement = Arrangement.spacedBy(space.m)) {
             Box(
                 modifier = Modifier
                     .align(Alignment.End)
                     .clip(RoundedCornerShape(topStart = 18.dp, topEnd = 6.dp, bottomStart = 18.dp, bottomEnd = 18.dp))
                     .background(orbit.bubble)
-                    .padding(horizontal = 14.dp, vertical = 9.dp)
+                    .padding(horizontal = space.m, vertical = space.s)
             ) {
                 Text("Explain black holes simply", color = orbit.text, style = MaterialTheme.typography.bodyMedium)
             }
             Row(verticalAlignment = Alignment.Top) {
-                HydrogenMark(size = 18.dp, modifier = Modifier.padding(top = 2.dp))
-                Spacer(Modifier.width(10.dp))
+                HydrogenMark(size = 18.dp, modifier = Modifier.padding(top = space.xxs))
+                Spacer(Modifier.width(space.s))
                 Text(
                     buildAnnotatedString {
                         append("A place where gravity is so strong that not even light gets out. ")
@@ -530,10 +538,10 @@ private fun AppearancePreview() {
                 verticalAlignment = Alignment.CenterVertically,
                 modifier = Modifier
                     .fillMaxWidth()
-                    .clip(RoundedCornerShape(28.dp))
+                    .clip(shapes.xxl)
                     .background(orbit.raised)
-                    .border(1.dp, orbit.line, RoundedCornerShape(28.dp))
-                    .padding(start = 16.dp, end = 4.dp, top = 4.dp, bottom = 4.dp)
+                    .border(1.dp, orbit.line, shapes.xxl)
+                    .padding(start = space.l, end = space.xs, top = space.xs, bottom = space.xs)
             ) {
                 Text(
                     "Message Orbit",
@@ -545,11 +553,11 @@ private fun AppearancePreview() {
                 Box(
                     contentAlignment = Alignment.Center,
                     modifier = Modifier
-                        .size(32.dp)
+                        .size(space.xxxl)
                         .clip(CircleShape)
                         .background(orbit.accentFill)
                 ) {
-                    Icon(OrbitIcons.ArrowUpward, contentDescription = null, tint = orbit.onAccent, modifier = Modifier.size(16.dp))
+                    Icon(OrbitIcons.ArrowUpward, contentDescription = null, tint = orbit.onAccent, modifier = Modifier.size(space.l))
                 }
             }
         }
@@ -558,8 +566,9 @@ private fun AppearancePreview() {
 
 @Composable
 private fun AccentSwatch(label: String, fill: Color, onFill: Color, selected: Boolean, onClick: () -> Unit) {
+    val orbit = OrbitTheme.colors
     val ring by animateColorAsState(
-        if (selected) MaterialTheme.colorScheme.onSurface else Color.Transparent,
+        if (selected) orbit.text else Color.Transparent,
         label = "accent-ring"
     )
     val check by animateFloatAsState(
@@ -572,6 +581,7 @@ private fun AccentSwatch(label: String, fill: Color, onFill: Color, selected: Bo
         // Grows with its label (never below 52dp) so large font sizes wrap whole swatches, not words mid-letter.
         modifier = Modifier
             .widthIn(min = 52.dp)
+            .heightIn(min = OrbitTheme.space.huge)
             .clip(OrbitTheme.shapes.m)
             .selectable(selected = selected, role = Role.RadioButton, onClick = onClick)
             .semantics(mergeDescendants = true) { }
@@ -601,7 +611,7 @@ private fun AccentSwatch(label: String, fill: Color, onFill: Color, selected: Bo
             style = MaterialTheme.typography.labelMedium,
             maxLines = 1,
             softWrap = false,
-            color = if (selected) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant
+            color = if (selected) orbit.text else orbit.muted
         )
     }
 }

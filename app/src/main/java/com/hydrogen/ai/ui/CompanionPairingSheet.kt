@@ -76,10 +76,14 @@ fun CompanionPairingSheet(
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     val pairingBusy = companionState.isCheckingHealth || companionState.isPairing || companionState.isRevoking
     val busy = pairingBusy || companionState.isWorkBusy
+    val baseUrlError = CompanionPairingSheetHelper.validateBaseUrl(baseUrl)
 
     LaunchedEffect(Unit) {
-        if (!busy) {
-            onCheckHealth(baseUrl, deviceName)
+        if (!busy && baseUrlError == null) {
+            onCheckHealth(
+                CompanionPairingSheetHelper.normalizeBaseUrl(baseUrl),
+                CompanionPairingSheetHelper.normalizeDeviceName(deviceName)
+            )
         }
     }
 
@@ -110,8 +114,13 @@ fun CompanionPairingSheet(
             ) {
                 OutlinedButton(
                     shape = com.hydrogen.ai.ui.OrbitButtonShape,
-                    onClick = { onCheckHealth(baseUrl, deviceName) },
-                    enabled = !busy
+                    onClick = {
+                        onCheckHealth(
+                            CompanionPairingSheetHelper.normalizeBaseUrl(baseUrl),
+                            CompanionPairingSheetHelper.normalizeDeviceName(deviceName)
+                        )
+                    },
+                    enabled = !busy && baseUrlError == null
                 ) {
                     Text(if (companionState.isCheckingHealth) "Checking…" else "Check connection")
                 }
@@ -121,6 +130,13 @@ fun CompanionPairingSheet(
                 ) {
                     Text(if (showEndpointSettings) "Hide address" else "Change address")
                 }
+            }
+            if (!showEndpointSettings && baseUrlError != null) {
+                Text(
+                    text = baseUrlError,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.error
+                )
             }
             if (showEndpointSettings) {
                 Text(
@@ -135,6 +151,8 @@ fun CompanionPairingSheet(
                     onValueChange = { baseUrl = it },
                     label = { Text("PC Companion address") },
                     placeholder = { Text(CompanionDefaults.defaultUrl()) },
+                    isError = baseUrlError != null,
+                    supportingText = baseUrlError?.let { err -> { Text(err) } },
                     singleLine = true,
                     enabled = !busy,
                     modifier = Modifier.fillMaxWidth()
@@ -153,6 +171,7 @@ fun CompanionPairingSheet(
             CompanionPairingActions(
                 companionState = companionState,
                 pairingBusy = pairingBusy,
+                baseUrl = baseUrl,
                 pairingId = pairingId,
                 pairingCode = pairingCode,
                 onPairingIdChange = { raw ->
@@ -166,6 +185,9 @@ fun CompanionPairingSheet(
                 },
                 onPairingCodeChange = { raw ->
                     val parsed = CompanionPairingInputParser.normalize(pairingId, raw)
+                    if (parsed.pairingId != pairingId && pairingId.isBlank() && parsed.pairingId.isNotBlank()) {
+                        pairingId = parsed.pairingId
+                    }
                     if (parsed.pairingCode != raw && parsed.pairingCode.isNotBlank()) {
                         pairingCode = parsed.pairingCode
                     } else {
@@ -173,7 +195,13 @@ fun CompanionPairingSheet(
                     }
                 },
                 onPair = {
-                    onPair(baseUrl, deviceName, pairingId, pairingCode)
+                    val normalized = CompanionPairingInputParser.normalize(pairingId, pairingCode)
+                    onPair(
+                        CompanionPairingSheetHelper.normalizeBaseUrl(baseUrl),
+                        CompanionPairingSheetHelper.normalizeDeviceName(deviceName),
+                        normalized.pairingId,
+                        normalized.pairingCode
+                    )
                 },
                 onRevoke = onRevoke,
                 onClearLocalSession = onClearLocalSession
@@ -239,6 +267,13 @@ private fun CompanionStatusCard(companionState: CompanionUiState) {
             companionState.errorMessage?.let { err ->
                 Text(err, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
             }
+            CompanionPairingSheetHelper.connectionStatusHint(companionState)?.let { hint ->
+                Text(
+                    text = hint,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
             val details = CompanionStatusText.technicalLines(session, health)
             if (details.isNotEmpty()) {
                 var showDetails by rememberSaveable { mutableStateOf(false) }
@@ -268,6 +303,7 @@ private fun CompanionStatusCard(companionState: CompanionUiState) {
 private fun CompanionPairingActions(
     companionState: CompanionUiState,
     pairingBusy: Boolean,
+    baseUrl: String,
     pairingId: String,
     pairingCode: String,
     onPairingIdChange: (String) -> Unit,
@@ -278,7 +314,6 @@ private fun CompanionPairingActions(
 ) {
     if (companionState.session == null) {
         var revealCode by remember { mutableStateOf(false) }
-        val normalized = CompanionPairingInputParser.normalize(pairingId, pairingCode)
         Text(
             text = "Pair with your PC",
             style = MaterialTheme.typography.titleSmall,
@@ -316,7 +351,12 @@ private fun CompanionPairingActions(
         Button(
             shape = com.hydrogen.ai.ui.OrbitButtonShape,
             onClick = onPair,
-            enabled = !pairingBusy && normalized.pairingId.isNotBlank() && normalized.pairingCode.isNotBlank(),
+            enabled = CompanionPairingSheetHelper.canSubmitPairing(
+                pairingBusy = pairingBusy,
+                baseUrl = baseUrl,
+                pairingId = pairingId,
+                pairingCode = pairingCode
+            ),
             modifier = Modifier.fillMaxWidth()
         ) {
             // "Pair PC Companion" is matched by the Hydrogen-QA pairing scripts; keep it in step with them.
@@ -883,5 +923,93 @@ private fun WorkTaskResultPreview(
                 }
             }
         }
+    }
+}
+
+internal object CompanionPairingSheetHelper {
+
+    fun validateBaseUrl(rawUrl: String): String? {
+        val trimmed = rawUrl.trim()
+        if (trimmed.isEmpty()) {
+            return "Enter a PC Companion address."
+        }
+        if (trimmed.any { it.isWhitespace() }) {
+            return "Address cannot contain spaces."
+        }
+        val schemeEnd = trimmed.indexOf("://")
+        if (schemeEnd <= 0) {
+            return "Address must start with http:// or https://."
+        }
+        val scheme = trimmed.substring(0, schemeEnd).lowercase()
+        if (scheme != "http" && scheme != "https") {
+            return "Address must start with http:// or https://."
+        }
+        val rest = trimmed.substring(schemeEnd + 3)
+        val authority = rest.substringBefore('/').substringBefore('?').substringBefore('#')
+        if (authority.isEmpty()) {
+            return "Address must include a host or IP address."
+        }
+        val hostPart: String
+        val portPart: String?
+        if (authority.startsWith("[")) {
+            val closeBracket = authority.indexOf(']')
+            if (closeBracket <= 1) {
+                return "Invalid IPv6 host in address."
+            }
+            hostPart = authority.substring(1, closeBracket)
+            val afterBracket = authority.substring(closeBracket + 1)
+            portPart = when {
+                afterBracket.isEmpty() -> null
+                afterBracket.startsWith(":") -> afterBracket.substring(1)
+                else -> return "Invalid port in address."
+            }
+        } else {
+            val colonIndex = authority.indexOf(':')
+            if (colonIndex >= 0) {
+                hostPart = authority.substring(0, colonIndex)
+                portPart = authority.substring(colonIndex + 1)
+            } else {
+                hostPart = authority
+                portPart = null
+            }
+        }
+        if (hostPart.isBlank()) {
+            return "Address must include a host or IP address."
+        }
+        if (portPart != null) {
+            val port = portPart.toIntOrNull()
+            if (port == null || port !in 1..65535) {
+                return "Port must be a number between 1 and 65535."
+            }
+        }
+        return null
+    }
+
+    fun normalizeBaseUrl(rawUrl: String): String = rawUrl.trim()
+
+    fun normalizeDeviceName(rawName: String): String =
+        rawName.trim().ifBlank { CompanionDefaults.DEFAULT_DEVICE_NAME }
+
+    fun connectionStatusHint(state: CompanionUiState): String? = when {
+        state.isCheckingHealth -> "Checking connection to your PC…"
+        state.isPairing -> "Completing encrypted pairing with your PC…"
+        state.isRevoking -> "Unpairing from your PC…"
+        state.session != null && state.errorMessage != null ->
+            "Connection issue detected. Tap Check connection or Change address to reconnect."
+        state.session == null && state.health == null && state.errorMessage != null ->
+            "Could not reach your PC. Confirm Orbit PC Companion is running and check the address."
+        else -> null
+    }
+
+    fun canSubmitPairing(
+        pairingBusy: Boolean,
+        baseUrl: String,
+        pairingId: String,
+        pairingCode: String
+    ): Boolean {
+        if (pairingBusy) return false
+        if (validateBaseUrl(baseUrl) != null) return false
+        val normalized = CompanionPairingInputParser.normalize(pairingId, pairingCode)
+        return normalized.pairingId.isNotBlank() && normalized.pairingCode.isNotBlank()
     }
 }

@@ -1,7 +1,9 @@
 package com.hydrogen.ai.ui
 
+import com.hydrogen.ai.model.ProviderPreset
 import java.nio.file.Files
 import java.nio.file.Paths
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -112,5 +114,71 @@ class OrbitConnectionIconsTest {
         assertTrue(sheet.contains("contentDescription = if (local) \"On your network\" else \"Remote server\""))
         assertTrue(sheet.contains("role = Role.RadioButton"))
         assertTrue(sheet.contains("role = Role.Button"))
+    }
+
+    @Test
+    fun connectionFieldStatesHighlightMatchingField() {
+        assertEquals(ConnectionFieldStates(), connectionFieldStates(null))
+        assertEquals(
+            ConnectionFieldStates(keyHasError = true),
+            connectionFieldStates("Paste an API key for OpenAI first.")
+        )
+        assertEquals(
+            ConnectionFieldStates(urlHasError = true),
+            connectionFieldStates("Enter a valid https:// server URL.")
+        )
+        assertEquals(
+            ConnectionFieldStates(modelHasError = true),
+            connectionFieldStates("Choose openrouter/free or a model ending in :free, or turn off Free models only.")
+        )
+    }
+
+    @Test
+    fun modelDiscoveryGuidanceCoversPrerequisitesAndResults() {
+        assertEquals(
+            "Checking available models from this server…",
+            modelDiscoveryGuidance(ProviderPreset.OPENAI, "https://api.openai.com/v1", true, true, false, 0, "")
+        )
+        assertEquals(
+            "Enter a server URL above to discover available models.",
+            modelDiscoveryGuidance(ProviderPreset.CUSTOM, "", false, false, false, 0, "")
+        )
+        assertEquals(
+            "Add your API key above to discover models for OpenAI.",
+            modelDiscoveryGuidance(ProviderPreset.OPENAI, "https://api.openai.com/v1", false, false, false, 0, "")
+        )
+        assertEquals(
+            null,
+            modelDiscoveryGuidance(ProviderPreset.OPENROUTER, "https://openrouter.ai/api/v1", false, false, false, 0, "openrouter/free")
+        )
+        assertEquals(
+            "Tap a model below to select it, or type an exact model ID.",
+            modelDiscoveryGuidance(ProviderPreset.OPENAI, "https://api.openai.com/v1", true, false, true, 5, "")
+        )
+        assertEquals(
+            "No models were returned. You can still enter a model ID manually.",
+            modelDiscoveryGuidance(ProviderPreset.CUSTOM, "https://api.example.com/v1", true, false, true, 0, "")
+        )
+    }
+
+    @Test
+    fun testVsActivateGuidanceDistinguishesActions() {
+        assertTrue(testVsActivateGuidance(isCurrentConnection = false, isCheckingHealth = true).contains("Testing"))
+        assertTrue(testVsActivateGuidance(isCurrentConnection = true, isCheckingHealth = false).contains("already active"))
+        val unsaved = testVsActivateGuidance(isCurrentConnection = false, isCheckingHealth = false)
+        assertTrue(unsaved.contains("Save and test"))
+        assertTrue(unsaved.contains("Save and close"))
+    }
+
+    @Test
+    fun relaySettingsSheetWiresFieldStatesDiscoveryAndConnectGuidance() {
+        val sheet = source("RelaySettingsSheet.kt")
+        assertTrue(sheet.contains("connectionFieldStates(validationError)"))
+        assertTrue(sheet.contains("isError = fieldStates.urlHasError"))
+        assertTrue(sheet.contains("isError = fieldStates.keyHasError"))
+        assertTrue(sheet.contains("isError = fieldStates.modelHasError"))
+        assertTrue(sheet.contains("modelDiscoveryGuidance("))
+        assertTrue(sheet.contains("testVsActivateGuidance(currentConnection, isCheckingHealth)"))
+        assertTrue(sheet.contains("ConnectionStatusRow(readiness = readiness, isCurrent = false)"))
     }
 }

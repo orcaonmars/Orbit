@@ -109,4 +109,27 @@ class AppearanceSheetTest {
         assertTrue(headerBlock.contains("color = OrbitTheme.colors.muted"))
         assertFalse(headerBlock.contains("color = OrbitTheme.colors.faint"))
     }
+
+    @Test
+    fun previewUsesOrbitTokensAndAccessibleSummary() {
+        val previewBlock = source.substringAfter("private fun AppearancePreview()")
+            .substringBefore("private fun AccentSwatch(")
+        assertTrue(previewBlock.contains("OrbitTheme.space"))
+        assertTrue(previewBlock.contains("OrbitTheme.shapes"))
+        assertTrue(previewBlock.contains("clearAndSetSemantics"))
+        assertTrue(previewBlock.contains("contentDescription = \"Live chat preview\""))
+        assertFalse(previewBlock.contains("RoundedCornerShape(14.dp)"))
+        assertFalse(previewBlock.contains("RoundedCornerShape(28.dp)"))
+    }
+
+    @Test
+    fun controlsEnforceMinimumTouchTargetsAndCoherentOrbitColors() {
+        assertTrue(source.contains(".heightIn(min = space.huge)"))
+        assertTrue(source.contains(".heightIn(min = OrbitTheme.space.huge)"))
+        val swatchBlock = source.substringAfter("private fun AccentSwatch(")
+            .substringBefore("@Preview(")
+        assertTrue(swatchBlock.contains("OrbitTheme.colors"))
+        assertTrue(swatchBlock.contains("orbit.text"))
+        assertTrue(swatchBlock.contains("orbit.muted"))
+    }
 }

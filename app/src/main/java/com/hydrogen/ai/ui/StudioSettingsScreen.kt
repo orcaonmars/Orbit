@@ -33,12 +33,26 @@ import com.hydrogen.ai.ui.components.OrbitSearchField
 import com.hydrogen.ai.ui.components.OrbitSectionHeader
 import com.hydrogen.ai.ui.theme.OrbitTheme
 
+internal object StudioSettingsSearchKeywords {
+    val PERSONAL = listOf("profile", "instructions", "prompt", "name")
+    val MEMORY = listOf("remember", "facts", "context")
+    val APPEARANCE = listOf("theme", "dark", "light", "font", "text")
+    val MODELS = listOf("provider", "providers", "api", "key", "openai", "anthropic", "claude", "gemini", "ollama", "local")
+    val COMPANION = listOf("pc", "desktop", "computer", "pair", "lan", "local")
+    val PRIVACY = listOf("data", "delete", "clear", "security")
+    val BACKUP = listOf("save", "archive", "zip")
+    val RESTORE = listOf("import", "recover", "unarchive")
+    val EXPORT = listOf("markdown", "md", "share", "chats")
+    val ABOUT = listOf("version", "license", "orbit")
+}
+
 private data class SettingsDestination(
     val title: String,
     val subtitle: String? = null,
     val icon: ImageVector? = null,
     val open: () -> Unit,
-    val launchesPicker: Boolean = false
+    val launchesPicker: Boolean = false,
+    val searchKeywords: List<String> = emptyList()
 )
 
 /** Searchable settings hub. All entries invoke existing pages, not placeholder actions. */
@@ -62,34 +76,46 @@ fun StudioSettingsScreen(
     val colors = OrbitTheme.colors
     val preferences = listOfNotNull(
         SettingsDestination(stringResource(R.string.studio_settings_personal),
-            stringResource(R.string.studio_settings_personal_hint), OrbitIcons.Edit, onPersonal),
+            stringResource(R.string.studio_settings_personal_hint), OrbitIcons.Edit, onPersonal,
+            searchKeywords = StudioSettingsSearchKeywords.PERSONAL),
         SettingsDestination(stringResource(R.string.studio_settings_memory),
-            stringResource(R.string.studio_settings_memory_hint), OrbitIcons.StarOutline, onMemory),
+            stringResource(R.string.studio_settings_memory_hint), OrbitIcons.StarOutline, onMemory,
+            searchKeywords = StudioSettingsSearchKeywords.MEMORY),
         if (onAppearance != null) SettingsDestination(stringResource(R.string.studio_settings_appearance),
-            stringResource(R.string.studio_settings_appearance_hint), OrbitIcons.Contrast, onAppearance) else null
+            stringResource(R.string.studio_settings_appearance_hint), OrbitIcons.Contrast, onAppearance,
+            searchKeywords = StudioSettingsSearchKeywords.APPEARANCE) else null
     )
     val sections = listOf(
         stringResource(R.string.studio_settings_preferences) to preferences,
         stringResource(R.string.studio_settings_connections) to listOf(
             SettingsDestination(stringResource(R.string.studio_settings_models),
-                stringResource(R.string.studio_settings_models_hint), OrbitIcons.Key, onModels),
-            SettingsDestination(stringResource(R.string.studio_settings_companion), icon = OrbitIcons.Computer, open = onCompanion)
+                stringResource(R.string.studio_settings_models_hint), OrbitIcons.Key, onModels,
+                searchKeywords = StudioSettingsSearchKeywords.MODELS),
+            SettingsDestination(stringResource(R.string.studio_settings_companion), icon = OrbitIcons.Computer, open = onCompanion,
+                searchKeywords = StudioSettingsSearchKeywords.COMPANION)
         ),
         stringResource(R.string.studio_settings_data) to listOf(
             SettingsDestination(stringResource(R.string.studio_settings_privacy),
-                stringResource(R.string.studio_settings_privacy_hint), OrbitIcons.Shield, onPrivacy),
+                stringResource(R.string.studio_settings_privacy_hint), OrbitIcons.Shield, onPrivacy,
+                searchKeywords = StudioSettingsSearchKeywords.PRIVACY),
             SettingsDestination(stringResource(R.string.studio_settings_backup),
-                stringResource(R.string.studio_settings_backup_hint), OrbitIcons.Archive, onBackup, launchesPicker = true),
+                stringResource(R.string.studio_settings_backup_hint), OrbitIcons.Archive, onBackup, launchesPicker = true,
+                searchKeywords = StudioSettingsSearchKeywords.BACKUP),
             SettingsDestination(stringResource(R.string.studio_settings_restore),
-                stringResource(R.string.studio_settings_restore_hint), OrbitIcons.Unarchive, onRestore, launchesPicker = true),
+                stringResource(R.string.studio_settings_restore_hint), OrbitIcons.Unarchive, onRestore, launchesPicker = true,
+                searchKeywords = StudioSettingsSearchKeywords.RESTORE),
             SettingsDestination(stringResource(R.string.studio_settings_export),
-                stringResource(R.string.studio_settings_export_hint), OrbitIcons.File, onExportMarkdown, launchesPicker = true)
+                stringResource(R.string.studio_settings_export_hint), OrbitIcons.File, onExportMarkdown, launchesPicker = true,
+                searchKeywords = StudioSettingsSearchKeywords.EXPORT)
         ),
         stringResource(R.string.studio_settings_information) to listOf(
-            SettingsDestination(stringResource(R.string.studio_settings_about), icon = OrbitIcons.Info, open = onAbout)
+            SettingsDestination(stringResource(R.string.studio_settings_about), icon = OrbitIcons.Info, open = onAbout,
+                searchKeywords = StudioSettingsSearchKeywords.ABOUT)
         )
     ).map { (section, rows) ->
-        section to rows.filter { SettingsSearch.matches(query, section, it.title, it.subtitle.orEmpty()) }
+        section to rows.filter {
+            SettingsSearch.matches(query, section, it.title, it.subtitle.orEmpty(), *it.searchKeywords.toTypedArray())
+        }
     }.filter { it.second.isNotEmpty() }
 
     // Drawn in the activity window rather than a Dialog: a full-screen Dialog window on Android 15 (enforced
