@@ -13,6 +13,7 @@ import java.net.URL
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicBoolean
+import java.util.concurrent.atomic.AtomicInteger
 import java.util.concurrent.atomic.AtomicReference
 import kotlin.concurrent.thread
 import kotlinx.coroutines.CancellationException
@@ -24,6 +25,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
 import org.junit.After
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertSame
@@ -128,6 +130,66 @@ class CancelClosesSocketTest {
         }
         assertTrue(coroutineContext[Job]!!.isActive)
         assertSame(original, outcome)
+    }
+
+    @Test
+    fun activeConnectionDisconnectsOnIOException() = runBlocking {
+        val original = IOException("network failure")
+        val disconnectCount = AtomicInteger(0)
+        val conn = object : HttpURLConnection(URL("http://127.0.0.1/")) {
+            override fun connect() {}
+            override fun disconnect() { disconnectCount.incrementAndGet() }
+            override fun usingProxy() = false
+        }
+        var outcome: Throwable? = null
+        try {
+            withCancellableConnection(conn) {
+                throw original
+            }
+        } catch (t: Throwable) {
+            outcome = t
+        }
+        assertTrue(coroutineContext[Job]!!.isActive)
+        assertSame(original, outcome)
+        assertEquals(1, disconnectCount.get())
+    }
+
+    @Test
+    fun activeConnectionDisconnectsOnNonIOException() = runBlocking {
+        val original = IllegalStateException("parse failure")
+        val disconnectCount = AtomicInteger(0)
+        val conn = object : HttpURLConnection(URL("http://127.0.0.1/")) {
+            override fun connect() {}
+            override fun disconnect() { disconnectCount.incrementAndGet() }
+            override fun usingProxy() = false
+        }
+        var outcome: Throwable? = null
+        try {
+            withCancellableConnection(conn) {
+                throw original
+            }
+        } catch (t: Throwable) {
+            outcome = t
+        }
+        assertTrue(coroutineContext[Job]!!.isActive)
+        assertSame(original, outcome)
+        assertEquals(1, disconnectCount.get())
+    }
+
+    @Test
+    fun alreadyCancelledConnectionDisconnectsOnce() = runBlocking {
+        val disconnectCount = AtomicInteger(0)
+        val conn = object : HttpURLConnection(URL("http://127.0.0.1/")) {
+            override fun connect() {}
+            override fun disconnect() { disconnectCount.incrementAndGet() }
+            override fun usingProxy() = false
+        }
+        val job = launch(start = CoroutineStart.UNDISPATCHED) {
+            coroutineContext[Job]!!.cancel()
+            runCatching { withCancellableConnection(conn) { } }
+        }
+        job.join()
+        assertEquals(1, disconnectCount.get())
     }
 
     @Before

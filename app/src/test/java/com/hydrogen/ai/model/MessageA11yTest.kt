@@ -109,4 +109,34 @@ class MessageA11yTest {
         val whole = MessageA11y.label(MessageRole.USER, long, ago(1), now, maxBodyChars = Int.MAX_VALUE)
         assertTrue(whole.endsWith("word200"))
     }
+
+    @Test
+    fun longCjkBodyCutsOnCjkPunctuation() {
+        val sentence = "这是一个很长的中文回复，用来测试无障碍朗读截断。"
+        val longCjk = sentence.repeat(25)
+        val cut = MessageA11y.label(MessageRole.ASSISTANT, longCjk, ago(1), now)
+        val body = cut.substringAfter(": ")
+        assertTrue(body.endsWith("…"))
+        assertTrue(body.length <= MessageA11y.MAX_BODY_CHARS + 1)
+        val beforeEllipsis = body.removeSuffix("…")
+        assertTrue("expected CJK punctuation boundary: $beforeEllipsis", beforeEllipsis.endsWith("。") || beforeEllipsis.endsWith("，"))
+    }
+
+    @Test
+    fun hardCutDoesNotSplitSurrogatePairs() {
+        val emojis = "😀".repeat(250) // 500 UTF-16 code units, each emoji is 2 chars
+        val body = MessageA11y.truncateBody(emojis, maxBodyChars = 11)
+        assertTrue(body.endsWith("…"))
+        val prefix = body.removeSuffix("…")
+        assertEquals(10, prefix.length)
+        assertFalse(prefix.last().isHighSurrogate())
+    }
+
+    @Test
+    fun multilineBodyWithoutSpacesCutsOnNewline() {
+        val text = (1..20).joinToString("\n") { "item$it" }
+        val body = MessageA11y.truncateBody(text, maxBodyChars = 25)
+        assertTrue(body.endsWith("…"))
+        assertFalse("cut mid-line: $body", body.removeSuffix("…").endsWith("ite"))
+    }
 }

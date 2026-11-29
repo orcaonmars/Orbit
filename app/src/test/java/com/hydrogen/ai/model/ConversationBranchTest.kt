@@ -47,6 +47,12 @@ class ConversationBranchTest {
     }
 
     @Test
+    fun branchAtReturnsNullWhenOnlyInFlightMessagesExist() {
+        val onlyBusy = source.copy(messages = listOf(msg("q1", MessageRole.USER, MessageStatus.STAGED)))
+        assertNull(ConversationBranch.branchAt(onlyBusy, "q1", "b1", 99, ids()))
+    }
+
+    @Test
     fun idsAreAllNewAndTheSourceIsUnchanged() {
         val before = source.copy()
         val branch = ConversationBranch.branchAt(source, "a2", "b1", 99, ids())!!

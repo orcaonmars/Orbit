@@ -26,6 +26,7 @@ object ConversationBranch {
         val messages = MessageVersions.shownOnly(source.messages.take(index + 1))
             .filterNot { it.status in IN_FLIGHT }
             .map { it.copy(id = newId(), correlationId = newId(), hasSideEffectsInProgress = false) }
+        if (messages.isEmpty()) return null
         return Conversation(
             id = newConversationId,
             title = branchTitle(source.title),

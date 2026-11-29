@@ -39,4 +39,12 @@ class ChatSearchPunctuationTest {
         assertEquals(listOf(0..22), ranges)
         assertTrue(ChatSearch.hasMatch(text, "state-of-the-art design"))
     }
+
+    @Test
+    fun matchesAsciiPunctuationAgainstUnicodeQuery() {
+        assertTrue(ChatSearch.hasMatch("He said \"hello world\" loudly", "“hello world”"))
+        val text = "state-of-the-art design"
+        assertEquals(listOf(0..22), ChatSearch.matchRanges(text, "state–of—the‑art\u00A0design"))
+        assertTrue(ChatSearch.hasMatch(text, "state–of—the‑art\u00A0design"))
+    }
 }

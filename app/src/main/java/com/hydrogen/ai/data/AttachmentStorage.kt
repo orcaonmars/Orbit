@@ -52,9 +52,15 @@ class LocalAttachmentStorage(
         reportedSizeBytes: Long = 0L,
         openInput: () -> InputStream?
     ): AttachmentImportResult = withContext(Dispatchers.IO) {
-        if (!mimeType.startsWith("image/")) {
+        val normalizedMimeType = mimeType.lowercase().substringBefore(';').trim()
+        if (!normalizedMimeType.startsWith("image/") || normalizedMimeType.length <= "image/".length) {
             return@withContext AttachmentImportResult.Failure(
                 "Unsupported attachment '$displayName' ($mimeType). Only image attachments are supported."
+            )
+        }
+        if (maxPersistBytes <= 0L) {
+            return@withContext AttachmentImportResult.Failure(
+                "Attachment storage limit is invalid."
             )
         }
         if (reportedSizeBytes > maxPersistBytes) {
@@ -111,7 +117,7 @@ class LocalAttachmentStorage(
                 AttachmentManifestItem(
                     id = attachmentId,
                     displayName = displayName,
-                    mimeType = mimeType,
+                    mimeType = normalizedMimeType,
                     sizeBytes = totalBytes,
                     localUri = destFile.toURI().toString()
                 )

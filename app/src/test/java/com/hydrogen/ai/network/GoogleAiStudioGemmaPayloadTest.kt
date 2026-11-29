@@ -3,6 +3,7 @@ package com.hydrogen.ai.network
 import com.hydrogen.ai.model.ChatMessage
 import com.hydrogen.ai.model.MessageRole
 import com.hydrogen.ai.model.SystemPromptPolicy
+import java.io.ByteArrayInputStream
 import kotlinx.coroutines.test.runTest
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.jsonArray
@@ -65,5 +66,30 @@ class GoogleAiStudioGemmaPayloadTest {
         assertTrue(HttpGoogleAiStudioBackend.isGemmaModel("  Gemma-3-12b-it "))
         assertFalse(HttpGoogleAiStudioBackend.isGemmaModel("gemini-2.5-flash"))
         assertFalse(HttpGoogleAiStudioBackend.isGemmaModel("models/gemini-2.5-pro"))
+    }
+
+    @Test
+    fun normalizesModelIdByStrippingModelsPrefix() {
+        assertEquals("gemini-2.5-pro", HttpGoogleAiStudioBackend.normalizeModelId("models/gemini-2.5-pro"))
+        assertEquals("gemma-3-27b-it", HttpGoogleAiStudioBackend.normalizeModelId("  models/gemma-3-27b-it  "))
+        assertEquals("gemini-2.5-flash", HttpGoogleAiStudioBackend.normalizeModelId("gemini-2.5-flash"))
+    }
+
+    @Test
+    fun readBoundedUtf8CapsLargeResponses() {
+        val stream = ByteArrayInputStream("abcdefghij".toByteArray(Charsets.UTF_8))
+        assertEquals("abcd", HttpGoogleAiStudioBackend.readBoundedUtf8(stream, maxBytes = 4))
+        assertEquals("", HttpGoogleAiStudioBackend.readBoundedUtf8(null, maxBytes = 16))
+        assertEquals("", HttpGoogleAiStudioBackend.readBoundedUtf8(ByteArrayInputStream("abc".toByteArray()), maxBytes = 0))
+    }
+
+    @Test
+    fun blankThinkingLevelIsOmittedFromPayload() = runTest {
+        val omitted = HttpGoogleAiStudioBackend().buildPayload(request, thinkingLevel = "   ").body!!
+        assertFalse(omitted.containsKey("generationConfig"))
+
+        val included = HttpGoogleAiStudioBackend().buildPayload(request, thinkingLevel = "low").body!!
+        val thinkingConfig = included["generationConfig"]!!.jsonObject["thinkingConfig"]!!.jsonObject
+        assertEquals("low", thinkingConfig["thinkingLevel"]!!.jsonPrimitive.content)
     }
 }

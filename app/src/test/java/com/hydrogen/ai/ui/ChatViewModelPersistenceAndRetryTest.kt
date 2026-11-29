@@ -615,4 +615,179 @@ class ChatViewModelPersistenceAndRetryTest {
         } finally { root.deleteRecursively() }
     }
 
+    @Test
+    fun streamingCheckpointsPersistBoundedPartialOutputForRestartRecovery() = runTest(testDispatcher) {
+        val tempDir = Files.createTempDirectory("hydrogen-vm-stream-checkpoint").toFile()
+        try {
+            val backingStore = FileConversationStore(tempDir, testDispatcher)
+            var saveCount = 0
+            val countingStore = object : ConversationStore by backingStore {
+                override suspend fun saveConversations(conversations: List<Conversation>) {
+                    saveCount += 1
+                    backingStore.saveConversations(conversations)
+                }
+            }
+            var now = 1_000L
+            val checkpointed = CompletableDeferred<Unit>()
+            val holdForever = CompletableDeferred<Unit>()
+            val backend = object : ChatBackend {
+                override suspend fun checkHealth(config: RelayConfig, bearerToken: String?) =
+                    RelayHealthResult.Reachable(authenticated = true, detail = "ok")
+
+                override suspend fun sendChat(
+                    request: ChatDispatchRequest,
+                    config: RelayConfig,
+                    bearerToken: String?,
+                    onStreamDelta: suspend (StreamDelta) -> Unit
+                ): ChatDispatchResult {
+                    repeat(10) { onStreamDelta(StreamDelta(textDelta = "a".repeat(10))) }
+                    onStreamDelta(StreamDelta(textDelta = "b".repeat(200)))
+                    now = 1_500L
+                    repeat(5) { onStreamDelta(StreamDelta(textDelta = "c".repeat(10))) }
+                    now = 3_500L
+                    onStreamDelta(StreamDelta(textDelta = "d".repeat(10)))
+                    checkpointed.complete(Unit)
+                    holdForever.await()
+                    return ChatDispatchResult.Success(
+                        assistantText = "Never reached",
+                        modelId = config.modelId,
+                        wasStreamed = true
+                    )
+                }
+            }
+
+            val creds = InMemoryRelayCredentialStore(mapOf(ProviderRoute.GOOGLE_AI_STUDIO_DIRECT to "test-key"))
+            val vm = ChatViewModel(countingStore, FakeConfigStore(testConfig()), creds, backend) { now }
+            advanceUntilIdle()
+            val savesBeforeSend = saveCount
+
+            vm.updateDraft("Stream long answer")
+            vm.sendMessage()
+            runCurrent()
+            checkpointed.await()
+
+            // One staged save and one timed checkpoint; fast deltas do not trigger per-chunk writes.
+            assertEquals(2, saveCount - savesBeforeSend)
+
+            val restartedVm = ChatViewModel(backingStore, FakeConfigStore(testConfig()), creds, backend) { 5_000L }
+            advanceUntilIdle()
+
+            val recovered = restartedVm.uiState.value.activeConversation!!.messages.last()
+            assertEquals(MessageStatus.FAILED, recovered.status)
+            assertEquals("a".repeat(100) + "b".repeat(200) + "c".repeat(50) + "d".repeat(10), recovered.content)
+        } finally {
+            tempDir.deleteRecursively()
+        }
+    }
+
+    @Test
+    fun temporaryChatStreamingNeverCheckpointsToStorage() = runTest(testDispatcher) {
+        val tempDir = Files.createTempDirectory("hydrogen-vm-temp-checkpoint").toFile()
+        try {
+            val backingStore = FileConversationStore(tempDir, testDispatcher)
+            var saveCount = 0
+            val countingStore = object : ConversationStore by backingStore {
+                override suspend fun saveConversations(conversations: List<Conversation>) {
+                    saveCount += 1
+                    backingStore.saveConversations(conversations)
+                }
+            }
+            var now = 1_000L
+            val streamed = CompletableDeferred<Unit>()
+            val holdForever = CompletableDeferred<Unit>()
+            val backend = object : ChatBackend {
+                override suspend fun checkHealth(config: RelayConfig, bearerToken: String?) =
+                    RelayHealthResult.Reachable(authenticated = true, detail = "ok")
+
+                override suspend fun sendChat(
+                    request: ChatDispatchRequest,
+                    config: RelayConfig,
+                    bearerToken: String?,
+                    onStreamDelta: suspend (StreamDelta) -> Unit
+                ): ChatDispatchResult {
+                    onStreamDelta(StreamDelta(textDelta = "x".repeat(300)))
+                    now = 5_000L
+                    onStreamDelta(StreamDelta(textDelta = "y".repeat(300)))
+                    streamed.complete(Unit)
+                    holdForever.await()
+                    return ChatDispatchResult.Success(
+                        assistantText = "Never reached",
+                        modelId = config.modelId,
+                        wasStreamed = true
+                    )
+                }
+            }
+
+            val creds = InMemoryRelayCredentialStore(mapOf(ProviderRoute.GOOGLE_AI_STUDIO_DIRECT to "test-key"))
+            val vm = ChatViewModel(countingStore, FakeConfigStore(testConfig()), creds, backend) { now }
+            advanceUntilIdle()
+            vm.startTemporaryChat()
+            val savesBeforeSend = saveCount
+
+            vm.updateDraft("Private prompt")
+            vm.sendMessage()
+            runCurrent()
+            streamed.await()
+
+            // Only the initial staged save call runs (and SavedChatsOnly strips temporary chats); streaming never checkpoints.
+            assertEquals(1, saveCount - savesBeforeSend)
+            assertTrue(backingStore.loadConversations().none { it.temporary })
+        } finally {
+            tempDir.deleteRecursively()
+        }
+    }
+    @Test
+    fun failingStreamCheckpointsThrottleAttemptsAndRecoverOnNextInterval() = runTest(testDispatcher) {
+        val tempDir = Files.createTempDirectory("hydrogen-vm-stream-full-disk").toFile()
+        try {
+            val backingStore = FileConversationStore(tempDir, testDispatcher)
+            var saveCount = 0
+            var failWrites = false
+            val store = object : ConversationStore by backingStore {
+                override suspend fun saveConversations(conversations: List<Conversation>) {
+                    saveCount++
+                    if (failWrites) throw java.io.IOException("disk full")
+                    backingStore.saveConversations(conversations)
+                }
+            }
+            var now = 1_000L
+            val checkpointed = CompletableDeferred<Unit>()
+            val hold = CompletableDeferred<Unit>()
+            val backend = object : ChatBackend {
+                override suspend fun checkHealth(config: RelayConfig, bearerToken: String?) =
+                    RelayHealthResult.Reachable(authenticated = true, detail = "ok")
+                override suspend fun sendChat(
+                    request: ChatDispatchRequest, config: RelayConfig, bearerToken: String?,
+                    onStreamDelta: suspend (StreamDelta) -> Unit
+                ): ChatDispatchResult {
+                    onStreamDelta(StreamDelta(textDelta = "start"))
+                    failWrites = true
+                    now = 3_500L
+                    repeat(100) { onStreamDelta(StreamDelta(textDelta = "x")) }
+                    // Only the first attempt in this time window may hit the failed store.
+                    val attemptedBeforeRecovery = saveCount
+                    failWrites = false
+                    now = 6_000L
+                    onStreamDelta(StreamDelta(textDelta = " recovered"))
+                    assertEquals(attemptedBeforeRecovery + 1, saveCount)
+                    checkpointed.complete(Unit)
+                    hold.await()
+                    return ChatDispatchResult.Success("unreachable", config.modelId, wasStreamed = true)
+                }
+            }
+            val creds = InMemoryRelayCredentialStore(mapOf(ProviderRoute.GOOGLE_AI_STUDIO_DIRECT to "test-key"))
+            val vm = ChatViewModel(store, FakeConfigStore(testConfig()), creds, backend) { now }
+            advanceUntilIdle()
+            val before = saveCount
+            vm.updateDraft("Checkpoint safely")
+            vm.sendMessage()
+            runCurrent()
+            checkpointed.await()
+            assertEquals(3, saveCount - before) // staging, one failed attempt, one recovered checkpoint
+            assertEquals("start" + "x".repeat(100) + " recovered", backingStore.loadConversations().single().messages.last().content)
+        } finally {
+            tempDir.deleteRecursively()
+        }
+    }
+
 }

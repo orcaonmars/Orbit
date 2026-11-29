@@ -7,6 +7,20 @@ object ModelCatalogSearch {
     fun shouldShowSearch(modelCount: Int, visibleLimit: Int, query: String): Boolean =
         modelCount > visibleLimit || query.isNotBlank()
 
+    fun matches(fields: List<String>, query: String): Boolean {
+        val terms = tokenize(query)
+        if (terms.isEmpty()) return true
+        val indexed = fields.mapNotNull { field ->
+            val tokens = tokenize(field)
+            if (tokens.isEmpty()) null else tokens.joinToString(" ") to tokens.joinToString("")
+        }
+        return terms.all { term ->
+            indexed.any { (normalized, compact) ->
+                normalized.contains(term) || compact.contains(term)
+            }
+        }
+    }
+
     fun filter(ids: List<String>, query: String): List<String> {
         val terms = tokenize(query)
         if (terms.isEmpty()) return ids

@@ -57,11 +57,16 @@ class HttpAnthropicMessagesBackend(
                 if (code !in 200..299) {
                     return@withContext RelayHealthResult.Failure(
                         RelayErrorClassifier.classifyHttpError(
-                            code, body, conn.getHeaderField("Retry-After"), ProviderRoute.ANTHROPIC_MESSAGES, service
+                            code, body.text, conn.getHeaderField("Retry-After"), ProviderRoute.ANTHROPIC_MESSAGES, service
                         )
                     )
                 }
-                val ids = HttpGeminiHydrogenRelayBackend.parseModelIds(body).orEmpty()
+                if (body.truncated) {
+                    return@withContext RelayHealthResult.Failure(
+                        oversizedResponseError(service, "models response exceeded $MAX_RESPONSE_BODY_CHARS characters")
+                    )
+                }
+                val ids = HttpGeminiHydrogenRelayBackend.parseModelIds(body.text).orEmpty()
                 val who = service ?: "The service"
                 val detail = when {
                     model.isEmpty() -> "$who accepted the key. Pick a model to finish setting up."
@@ -99,16 +104,21 @@ class HttpAnthropicMessagesBackend(
                         if (code !in 200..299) {
                             return@withContext ModelListResult.Failure(
                                 RelayErrorClassifier.classifyHttpError(
-                                    code, body, conn.getHeaderField("Retry-After"), ProviderRoute.ANTHROPIC_MESSAGES, service
+                                    code, body.text, conn.getHeaderField("Retry-After"), ProviderRoute.ANTHROPIC_MESSAGES, service
                                 ).userMessage
                             )
                         }
-                        val ids = HttpGeminiHydrogenRelayBackend.parseModelIds(body)
+                        if (body.truncated) {
+                            return@withContext ModelListResult.Failure(
+                                oversizedResponseError(service, "models response exceeded $MAX_RESPONSE_BODY_CHARS characters").userMessage
+                            )
+                        }
+                        val ids = HttpGeminiHydrogenRelayBackend.parseModelIds(body.text)
                             ?: return@withContext ModelListResult.Failure(
                                 "$who answered, but not with a model list Orbit can read. Type the model name instead."
                             )
                         collected += ids
-                        val root = runCatching { Json.parseToJsonElement(body) as? JsonObject }.getOrNull()
+                        val root = runCatching { Json.parseToJsonElement(body.text) as? JsonObject }.getOrNull()
                         val hasMore = (root?.get("has_more") as? JsonPrimitive)?.booleanOrNull == true
                         val lastId = (root?.get("last_id") as? JsonPrimitive)?.contentOrNull
                         if (!hasMore || lastId.isNullOrBlank() || lastId == afterId) break
@@ -202,7 +212,7 @@ class HttpAnthropicMessagesBackend(
                 live.outputStream.use { it.write(bodyJson.toString().toByteArray(Charsets.UTF_8)) }
                 val code = live.responseCode
                 if (code !in 200..299) {
-                    val errorBody = readBody(live, true)
+                    val errorBody = readBody(live, true).text
                     val error = RelayErrorClassifier.classifyHttpError(
                         code, errorBody, live.getHeaderField("Retry-After"), ProviderRoute.ANTHROPIC_MESSAGES, service
                     )
@@ -213,7 +223,17 @@ class HttpAnthropicMessagesBackend(
                 val outcome = if (stream && type.contains("text/event-stream")) {
                     readEventStream(live.inputStream, service, onStreamDelta)
                 } else {
-                    parseCompleteReply(readBody(live, false), service)
+                    val body = readBody(live, false)
+                    if (body.truncated) {
+                        ReplyOutcome(
+                            text = "",
+                            thinking = "",
+                            stopReason = null,
+                            error = oversizedResponseError(service, "response exceeded $MAX_RESPONSE_BODY_CHARS characters")
+                        )
+                    } else {
+                        parseCompleteReply(body.text, service)
+                    }
                 }
                 Attempt.Done(outcome.toResult(code, model, built.usedVision, wasStreamed = stream && type.contains("text/event-stream"), service))
             }
@@ -379,15 +399,20 @@ class HttpAnthropicMessagesBackend(
     ) {
         fun toResult(code: Int, model: String, usedVision: Boolean, wasStreamed: Boolean, service: String?): ChatDispatchResult {
             if (error != null) return ChatDispatchResult.Failure(error)
-            if (interrupted && text.isNotBlank()) {
-                // Never pass a cut-off reply off as complete. The chat keeps the text that arrived.
+            if (interrupted && (text.isNotBlank() || thinking.isNotBlank())) {
+                // Never pass a cut-off reply off as complete. The chat keeps what arrived.
+                val detail = if (text.isNotBlank()) {
+                    "stream ended without message_stop or stop_reason after ${text.length} characters"
+                } else {
+                    "stream ended without message_stop or stop_reason during reasoning after ${thinking.length} characters"
+                }
                 return ChatDispatchResult.Failure(
                     ProviderError(
                         category = ProviderErrorCategory.INTERRUPTED,
                         httpStatus = code,
                         userMessage = "The reply from ${service ?: "the service"} was cut off before it finished. " +
                             "What arrived is kept above. Tap Retry for a full answer.",
-                        technicalDetail = "stream ended without message_stop or stop_reason after ${text.length} characters",
+                        technicalDetail = detail,
                         sourceLayer = "provider"
                     )
                 )
@@ -442,15 +467,19 @@ class HttpAnthropicMessagesBackend(
             }
         }
 
-    private fun readBody(conn: HttpURLConnection, isError: Boolean): String {
+    private suspend fun readBody(conn: HttpURLConnection, isError: Boolean): BoundedRead {
         val stream = if (isError) conn.errorStream else conn.inputStream
-        return stream?.bufferedReader(Charsets.UTF_8)?.use { it.readText() }.orEmpty()
+        val limit = if (isError) MAX_ERROR_BODY_CHARS else MAX_RESPONSE_BODY_CHARS
+        return readBounded(stream, limit)
     }
 
     internal companion object {
         const val API_VERSION = "2023-06-01"
         const val DEFAULT_MAX_TOKENS = 16_000
         const val SAFE_MAX_TOKENS = 4_096
+        internal const val MAX_ERROR_BODY_CHARS = 65_536
+        internal const val MAX_SSE_EVENT_CHARS = 1_048_576
+        internal const val MAX_RESPONSE_BODY_CHARS = 4_194_304
         private const val MAX_LISTED_MODELS = 2_000
         private val json = Json { ignoreUnknownKeys = true }
         private val CLAUDE_VERSION = Regex("""^claude-(opus|sonnet|haiku)-(\d+)(?:-(\d{1,2}))?(?:-|$)""")
@@ -529,14 +558,49 @@ class HttpAnthropicMessagesBackend(
             return null
         }
 
+        internal data class BoundedRead(val text: String, val truncated: Boolean)
+
+        internal suspend fun readBounded(input: InputStream?, maxChars: Int): BoundedRead {
+            if (input == null) return BoundedRead("", truncated = false)
+            val limit = maxChars.coerceAtLeast(0)
+            val sb = StringBuilder()
+            val buf = CharArray(8_192)
+            input.bufferedReader(Charsets.UTF_8).use { reader ->
+                while (true) {
+                    currentCoroutineContext().ensureActive()
+                    val n = reader.read(buf)
+                    if (n < 0) break
+                    val remaining = limit - sb.length
+                    if (n > remaining) {
+                        if (remaining > 0) sb.append(buf, 0, remaining)
+                        return BoundedRead(sb.toString(), truncated = true)
+                    }
+                    sb.append(buf, 0, n)
+                }
+            }
+            return BoundedRead(sb.toString(), truncated = false)
+        }
+
+        internal fun oversizedResponseError(service: String?, detail: String) = ProviderError(
+            category = ProviderErrorCategory.UNKNOWN_PROTOCOL,
+            userMessage = "${service ?: "The service"} sent a response that was too large for Orbit to read. Tap Retry, or ask for something shorter.",
+            technicalDetail = detail,
+            sourceLayer = "provider"
+        )
+
         /** A whole (not streamed) reply: {"content":[{"type":"text","text":...}], "stop_reason":...}. */
         fun parseCompleteReply(body: String, service: String?): ReplyOutcome {
             val root = runCatching { json.parseToJsonElement(body) as? JsonObject }.getOrNull()
                 ?: return ReplyOutcome("", "", null, unreadable = SecretRedactor.redact(body.take(400)).ifBlank { "(empty reply)" })
             if (root["type"].str() == "error" || root["error"] is JsonObject) {
-                RelayErrorClassifier.classifySseErrorPayload(body, ProviderRoute.ANTHROPIC_MESSAGES, service)?.let {
-                    return ReplyOutcome("", "", null, error = it)
-                }
+                val classified = RelayErrorClassifier.classifySseErrorPayload(body, ProviderRoute.ANTHROPIC_MESSAGES, service)
+                    ?: ProviderError(
+                        category = ProviderErrorCategory.UNKNOWN_PROTOCOL,
+                        userMessage = "${service ?: "The service"} returned an unreadable error. Tap Retry.",
+                        technicalDetail = SecretRedactor.redact(body.take(400)),
+                        sourceLayer = "provider"
+                    )
+                return ReplyOutcome("", "", null, error = classified)
             }
             val text = StringBuilder()
             val thinking = StringBuilder()
@@ -560,15 +624,30 @@ class HttpAnthropicMessagesBackend(
             input: InputStream,
             service: String?,
             onDelta: suspend (StreamDelta) -> Unit
+        ): ReplyOutcome = readEventStream(input, service, MAX_SSE_EVENT_CHARS, MAX_RESPONSE_BODY_CHARS, onDelta)
+
+        internal suspend fun readEventStream(
+            input: InputStream,
+            service: String?,
+            maxEventChars: Int,
+            maxTotalChars: Int,
+            onDelta: suspend (StreamDelta) -> Unit
         ): ReplyOutcome {
             val text = StringBuilder()
             val thinking = StringBuilder()
             var stopReason: String? = null
             var error: ProviderError? = null
             var sawStop = false
+            var firstMalformed: String? = null
+            val totalLimit = maxTotalChars.coerceAtLeast(0)
+            val eventLimit = maxEventChars.coerceAtLeast(0)
 
             suspend fun handle(payload: String): Boolean {
-                val event = runCatching { json.parseToJsonElement(payload) as? JsonObject }.getOrNull() ?: return true
+                val event = runCatching { json.parseToJsonElement(payload) as? JsonObject }.getOrNull()
+                if (event == null) {
+                    if (firstMalformed == null) firstMalformed = SecretRedactor.redact(payload.take(400))
+                    return true
+                }
                 when (event["type"].str()) {
                     "content_block_start" -> {
                         val block = event["content_block"] as? JsonObject ?: return true
@@ -578,6 +657,10 @@ class HttpAnthropicMessagesBackend(
                         }
                         val thought = if (block["type"].str() == "thinking") block["thinking"].str().orEmpty() else ""
                         if (piece.isNotEmpty() || thought.isNotEmpty()) {
+                            if (text.length + thinking.length + piece.length + thought.length > totalLimit) {
+                                error = oversizedResponseError(service, "stream exceeded $totalLimit characters")
+                                return false
+                            }
                             text.append(piece)
                             thinking.append(thought)
                             onDelta(StreamDelta(textDelta = piece, thinkingDelta = thought))
@@ -587,10 +670,18 @@ class HttpAnthropicMessagesBackend(
                         val delta = event["delta"] as? JsonObject ?: return true
                         when (delta["type"].str()) {
                             "text_delta" -> delta["text"].str()?.takeIf { it.isNotEmpty() }?.let {
+                                if (text.length + thinking.length + it.length > totalLimit) {
+                                    error = oversizedResponseError(service, "stream exceeded $totalLimit characters")
+                                    return false
+                                }
                                 text.append(it)
                                 onDelta(StreamDelta(textDelta = it))
                             }
                             "thinking_delta" -> delta["thinking"].str()?.takeIf { it.isNotEmpty() }?.let {
+                                if (text.length + thinking.length + it.length > totalLimit) {
+                                    error = oversizedResponseError(service, "stream exceeded $totalLimit characters")
+                                    return false
+                                }
                                 thinking.append(it)
                                 onDelta(StreamDelta(thinkingDelta = it))
                             }
@@ -605,6 +696,12 @@ class HttpAnthropicMessagesBackend(
                     }
                     "error" -> {
                         error = RelayErrorClassifier.classifySseErrorPayload(payload, ProviderRoute.ANTHROPIC_MESSAGES, service)
+                            ?: ProviderError(
+                                category = ProviderErrorCategory.UNKNOWN_PROTOCOL,
+                                userMessage = "${service ?: "The service"} returned an unreadable error while streaming. Tap Retry.",
+                                technicalDetail = SecretRedactor.redact(payload.take(400)),
+                                sourceLayer = "provider"
+                            )
                         return false
                     }
                     "message_stop" -> {
@@ -617,18 +714,31 @@ class HttpAnthropicMessagesBackend(
 
             input.bufferedReader(Charsets.UTF_8).use { reader ->
                 val dataLines = mutableListOf<String>()
+                var eventChars = 0
                 while (true) {
                     currentCoroutineContext().ensureActive()
-                    val line = reader.readLine()
+                    val boundedLine = readEventLine(reader, eventLimit)
+                    if (boundedLine?.truncated == true) {
+                        error = oversizedResponseError(service, "stream line exceeded $eventLimit characters")
+                        break
+                    }
+                    val line = boundedLine?.text
                     if (line == null || line.isBlank()) {
                         if (dataLines.isNotEmpty()) {
                             val payload = dataLines.joinToString("\n")
                             dataLines.clear()
+                            eventChars = 0
                             if (!handle(payload)) break
                         }
                         if (line == null) break
                     } else if (line.startsWith("data:")) {
-                        dataLines += line.removePrefix("data:").trimStart()
+                        val data = line.removePrefix("data:").trimStart()
+                        eventChars += data.length + if (dataLines.isEmpty()) 0 else 1
+                        if (eventChars > eventLimit) {
+                            error = oversizedResponseError(service, "stream event exceeded $eventLimit characters")
+                            break
+                        }
+                        dataLines += data
                     }
                 }
             }
@@ -637,8 +747,28 @@ class HttpAnthropicMessagesBackend(
                 thinking.toString(),
                 stopReason,
                 error,
+                unreadable = if (text.isEmpty() && thinking.isEmpty() && error == null) firstMalformed else null,
                 interrupted = error == null && !sawStop && stopReason == null
             )
+        }
+
+        /** Bound allocation before a provider-controlled line is materialized. */
+        private suspend fun readEventLine(reader: java.io.BufferedReader, eventLimit: Int): BoundedRead? {
+            val limit = minOf(Int.MAX_VALUE.toLong(), eventLimit.toLong() + 6L).toInt()
+            val line = StringBuilder()
+            while (true) {
+                if (line.length % 4096 == 0) currentCoroutineContext().ensureActive()
+                val ch = reader.read()
+                if (ch == -1) return if (line.isEmpty()) null else BoundedRead(line.toString(), false)
+                if (ch == '\n'.code) return BoundedRead(line.toString(), false)
+                if (ch == '\r'.code) {
+                    reader.mark(1)
+                    if (reader.read() != '\n'.code) reader.reset()
+                    return BoundedRead(line.toString(), false)
+                }
+                if (line.length >= limit) return BoundedRead(line.toString(), true)
+                line.append(ch.toChar())
+            }
         }
 
         private fun JsonElement?.str(): String? = (this as? JsonPrimitive)?.contentOrNull

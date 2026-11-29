@@ -2,6 +2,7 @@ package com.hydrogen.ai.model
 
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class ConversationListToolsTest {
@@ -115,5 +116,18 @@ class ConversationListToolsTest {
         assertNull(ConversationListTools.normalizeTitle(" \n\t "))
         val long = ConversationListTools.normalizeTitle("x".repeat(200))
         assertEquals(ConversationListTools.MAX_TITLE_LENGTH, long?.length)
+    }
+
+    @Test
+    fun normalizeTitleDoesNotSplitEmojiAtLengthCap() {
+        val emoji = "\uD83D\uDE80"
+        val title = ConversationListTools.normalizeTitle("x".repeat(ConversationListTools.MAX_TITLE_LENGTH - 1) + emoji)!!
+        assertTrue(title.length <= ConversationListTools.MAX_TITLE_LENGTH)
+        assertEquals(ConversationListTools.MAX_TITLE_LENGTH - 1, title.length)
+        for (index in title.indices) {
+            if (Character.isHighSurrogate(title[index])) {
+                assertTrue(index + 1 < title.length && Character.isLowSurrogate(title[index + 1]))
+            }
+        }
     }
 }

@@ -9,7 +9,10 @@ import com.sun.net.httpserver.HttpServer
 import java.io.ByteArrayInputStream
 import java.net.InetSocketAddress
 import java.util.Collections
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
@@ -210,4 +213,87 @@ class AnthropicBackendBehaviorTest {
             server.stop(0)
         }
     }
+
+    @Test fun streamCutOffDuringReasoningIsInterruptedAndPreservesThinking() = runBlocking {
+        val seenThinking = StringBuilder()
+        val cut = HttpAnthropicMessagesBackend.readEventStream(
+            ByteArrayInputStream(
+                ("data: {\"type\":\"message_start\",\"message\":{}}\n\n" +
+                    "data: {\"type\":\"content_block_delta\",\"delta\":{\"type\":\"thinking_delta\",\"thinking\":\"Step 1\"}}\n\n")
+                    .toByteArray()
+            ),
+            "Anthropic"
+        ) { seenThinking.append(it.thinkingDelta) }
+        assertEquals("Step 1", cut.thinking)
+        assertEquals("Step 1", seenThinking.toString())
+        assertTrue(cut.interrupted)
+        val failure = cut.toResult(200, "m", false, true, "Anthropic") as ChatDispatchResult.Failure
+        assertEquals(ProviderErrorCategory.INTERRUPTED, failure.error.category)
+        assertPlain(failure.error.userMessage)
+    }
+
+    @Test fun malformedStreamErrorEventBecomesPlainFailure() = runBlocking {
+        val outcome = HttpAnthropicMessagesBackend.readEventStream(
+            ByteArrayInputStream("data: {\"type\":\"error\"}\n\n".toByteArray()),
+            "Anthropic"
+        ) {}
+        val failure = outcome.toResult(200, "m", false, true, "Anthropic") as ChatDispatchResult.Failure
+        assertEquals(ProviderErrorCategory.UNKNOWN_PROTOCOL, failure.error.category)
+        assertPlain(failure.error.userMessage)
+    }
+
+    @Test fun oversizedStreamEventAndTotalStreamFailCleanly() = runBlocking {
+        val bigEvent = "data: {\"type\":\"content_block_delta\",\"delta\":{\"type\":\"text_delta\",\"text\":\"${"a".repeat(80)}\"}}\n\n"
+        val eventFail = HttpAnthropicMessagesBackend.readEventStream(
+            ByteArrayInputStream(bigEvent.toByteArray()),
+            "Anthropic",
+            maxEventChars = 40,
+            maxTotalChars = 200
+        ) {}.toResult(200, "m", false, true, "Anthropic") as ChatDispatchResult.Failure
+        assertEquals(ProviderErrorCategory.UNKNOWN_PROTOCOL, eventFail.error.category)
+        assertPlain(eventFail.error.userMessage)
+
+        val totalFail = HttpAnthropicMessagesBackend.readEventStream(
+            ByteArrayInputStream(
+                ("data: {\"type\":\"content_block_delta\",\"delta\":{\"type\":\"thinking_delta\",\"thinking\":\"123456\"}}\n\n" +
+                    "data: {\"type\":\"content_block_delta\",\"delta\":{\"type\":\"text_delta\",\"text\":\"7890\"}}\n\n")
+                    .toByteArray()
+            ),
+            "Anthropic",
+            maxEventChars = 200,
+            maxTotalChars = 8
+        ) {}.toResult(200, "m", false, true, "Anthropic") as ChatDispatchResult.Failure
+        assertEquals(ProviderErrorCategory.UNKNOWN_PROTOCOL, totalFail.error.category)
+        assertPlain(totalFail.error.userMessage)
+    }
+
+    @Test fun readBoundedCapsOversizedBodyAndStreamRespectsCancellation() = runBlocking {
+        val bounded = HttpAnthropicMessagesBackend.readBounded(
+            ByteArrayInputStream("abcdefghij".toByteArray()),
+            maxChars = 4
+        )
+        assertEquals("abcd", bounded.text)
+        assertTrue(bounded.truncated)
+
+        val cancelled = Job().apply { cancel() }
+        var threw = false
+        try {
+            withContext(cancelled) {
+                HttpAnthropicMessagesBackend.readEventStream(
+                    ByteArrayInputStream("data: {\"type\":\"message_stop\"}\n\n".toByteArray()),
+                    "Anthropic"
+                ) {}
+            }
+        } catch (_: CancellationException) {
+            threw = true
+        }
+        assertTrue(threw)
+    }
+    @Test fun oversizedSingleLineStopsBeforeReadingEntireBody() = runBlocking {
+        val input = ByteArrayInputStream(("data: " + "x".repeat(100_000)).toByteArray())
+        val outcome = HttpAnthropicMessagesBackend.readEventStream(input, "Anthropic", 40, 200) {}
+        assertEquals(ProviderErrorCategory.UNKNOWN_PROTOCOL, outcome.error!!.category)
+        assertTrue("Oversized line must not be read in full", input.available() > 0)
+    }
+
 }

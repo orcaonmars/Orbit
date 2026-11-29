@@ -1,6 +1,8 @@
 package com.hydrogen.ai.model
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -81,5 +83,43 @@ class ErrorLogTest {
         assertTrue(ErrorLog.decode("").isEmpty())
         assertTrue(ErrorLog.decode("{not-an-array}").isEmpty())
         assertTrue(ErrorLog.decode("[{\"id\":\"truncated\"").isEmpty())
+    }
+
+    @Test
+    fun sanitizeEncodeAndDecodeRedactSecretsFromDirectEntries() {
+        val secretBearer = "sk-test-1234567890abcdef123456"
+        val direct = ErrorLogEntry(
+            id = "secret-entry",
+            atEpochMs = 99L,
+            category = ProviderErrorCategory.UNKNOWN_PROTOCOL,
+            service = "   ",
+            message = "Authorization: Bearer $secretBearer",
+            detail = "Failed with key $secretBearer"
+        )
+
+        val sanitized = ErrorLog.sanitize(listOf(direct)).single()
+        assertNull(sanitized.service)
+        assertFalse(sanitized.message.contains(secretBearer))
+        assertFalse(sanitized.detail.contains(secretBearer))
+
+        val encoded = ErrorLog.encode(listOf(direct))
+        assertFalse(encoded.contains(secretBearer))
+        val decoded = ErrorLog.decode(encoded).single()
+        assertFalse(decoded.message.contains(secretBearer))
+        assertFalse(decoded.detail.contains(secretBearer))
+    }
+
+    @Test
+    fun entryForBlankServiceUsesSanitizedServerHost() {
+        val entry = ErrorLog.entryFor(
+            id = "host-1",
+            error = ProviderError(ProviderErrorCategory.UNKNOWN_PROTOCOL, userMessage = "Failed"),
+            atEpochMs = 100L,
+            service = "   ",
+            baseUrl = "https://user:pass@example.com:8443/v1/chat?api_key=secret",
+            modelId = "gpt-test"
+        )
+        assertNull(entry.service)
+        assertEquals("example.com:8443", entry.serverHost)
     }
 }

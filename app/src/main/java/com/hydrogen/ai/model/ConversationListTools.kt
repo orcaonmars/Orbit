@@ -5,9 +5,18 @@ object ConversationListTools {
 
     const val MAX_TITLE_LENGTH = 80
 
+    private val NEWEST_FIRST = compareByDescending<Conversation> { it.updatedAtEpochMs }
+        .thenByDescending { it.createdAtEpochMs }
+        .thenBy { it.id }
+
     /** Returns a single-line, trimmed, length-capped title, or null when the input is blank. */
-    fun normalizeTitle(raw: String): String? =
-        raw.replace(Regex("\\s+"), " ").trim().take(MAX_TITLE_LENGTH).trim().ifBlank { null }
+    fun normalizeTitle(raw: String): String? {
+        val collapsed = raw.replace(Regex("\\s+"), " ").trim()
+        if (collapsed.isEmpty()) return null
+        var cut = MAX_TITLE_LENGTH.coerceAtMost(collapsed.length)
+        if (cut > 0 && cut < collapsed.length && Character.isHighSurrogate(collapsed[cut - 1])) cut--
+        return collapsed.take(cut).trim().ifBlank { null }
+    }
 
     /**
      * Chats the drawer lists. A temporary chat is never saved, so there is nothing to come back to; an untouched
@@ -22,12 +31,12 @@ object ConversationListTools {
 
     /** Archived chats, newest first. */
     fun archived(conversations: List<Conversation>): List<Conversation> =
-        searchable(conversations).filter { it.archived }.sortedByDescending { it.updatedAtEpochMs }
+        searchable(conversations).filter { it.archived }.sortedWith(NEWEST_FIRST)
 
     /** A project's chats (not archived ones), newest first. */
     fun inProject(conversations: List<Conversation>, projectId: String): List<Conversation> =
         searchable(conversations).filter { !it.archived && it.projectId == projectId }
-            .sortedByDescending { it.updatedAtEpochMs }
+            .sortedWith(NEWEST_FIRST)
 
     /**
      * Case-insensitive match on title or any message text, either as written or with Markdown symbols removed

@@ -184,4 +184,49 @@ class AttachmentStorageTest {
             tempRoot.deleteRecursively()
         }
     }
+
+    @Test
+    fun normalizesImageMimeTypeAndEnforcesExactSizeBoundary() = runTest {
+        val tempRoot = Files.createTempDirectory("hydrogen-att-boundary").toFile()
+        try {
+            val attachmentsDir = File(tempRoot, "attachments")
+            val storage = LocalAttachmentStorage(attachmentsDir, maxPersistBytes = 8L)
+
+            val exact = storage.importFromStream(
+                displayName = "exact.PNG",
+                mimeType = "IMAGE/PNG; charset=binary",
+                reportedSizeBytes = 8L,
+                openInput = { ByteArrayInputStream(ByteArray(8) { 1 }) }
+            )
+            assertTrue(exact is AttachmentImportResult.Success)
+            assertEquals("image/png", (exact as AttachmentImportResult.Success).item.mimeType)
+            assertEquals(8L, exact.item.sizeBytes)
+
+            val overByOne = storage.importFromStream(
+                displayName = "over.png",
+                mimeType = "image/png",
+                reportedSizeBytes = 0L,
+                openInput = { ByteArrayInputStream(ByteArray(9) { 2 }) }
+            )
+            assertTrue(overByOne is AttachmentImportResult.Failure)
+            assertEquals(1, attachmentsDir.listFiles()?.size ?: 0)
+
+            val bareImageMime = storage.importFromStream(
+                displayName = "bare.png",
+                mimeType = "image/",
+                openInput = { ByteArrayInputStream(byteArrayOf(1, 2)) }
+            )
+            assertTrue(bareImageMime is AttachmentImportResult.Failure)
+
+            val invalidLimit = LocalAttachmentStorage(File(tempRoot, "zero-limit"), maxPersistBytes = 0L)
+                .importFromStream(
+                    displayName = "tiny.png",
+                    mimeType = "image/png",
+                    openInput = { ByteArrayInputStream(byteArrayOf(1)) }
+                )
+            assertTrue(invalidLimit is AttachmentImportResult.Failure)
+        } finally {
+            tempRoot.deleteRecursively()
+        }
+    }
 }

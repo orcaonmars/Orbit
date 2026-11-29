@@ -11,7 +11,9 @@ import com.hydrogen.ai.model.ProviderError
 import com.hydrogen.ai.model.ProviderErrorCategory
 import com.hydrogen.ai.model.ProviderRoute
 import com.hydrogen.ai.model.RelayConfig
+import java.io.ByteArrayOutputStream
 import java.io.IOException
+import java.io.InputStream
 import java.net.HttpURLConnection
 import java.net.URL
 import kotlinx.coroutines.CancellationException
@@ -34,9 +36,31 @@ class HttpGoogleAiStudioBackend(
 
     internal companion object {
         const val SERVICE_NAME = "Google"
+        internal const val MAX_ERROR_BODY_BYTES = 64 * 1024
+        internal const val MAX_METADATA_BODY_BYTES = 2 * 1024 * 1024
 
         /** "gemma-3-27b-it" and "models/gemma-3-27b-it" are Gemma; Gemini models are not. */
         fun isGemmaModel(model: String): Boolean = model.trim().lowercase().substringAfterLast('/').startsWith("gemma")
+
+        /** Strips any leading "models/" resource prefix so URL construction never duplicates it. */
+        fun normalizeModelId(model: String): String =
+            model.trim().removePrefix("models/").trim()
+
+        fun readBoundedUtf8(stream: InputStream?, maxBytes: Int): String {
+            if (stream == null || maxBytes <= 0) return ""
+            stream.use { input ->
+                val out = ByteArrayOutputStream()
+                val buf = ByteArray(minOf(8192, maxBytes))
+                var remaining = maxBytes
+                while (remaining > 0) {
+                    val read = input.read(buf, 0, minOf(buf.size, remaining))
+                    if (read <= 0) break
+                    out.write(buf, 0, read)
+                    remaining -= read
+                }
+                return String(out.toByteArray(), Charsets.UTF_8)
+            }
+        }
     }
 
     override suspend fun checkHealth(config: RelayConfig, bearerToken: String?): RelayHealthResult =
@@ -52,31 +76,36 @@ class HttpGoogleAiStudioBackend(
                 )
             }
             val baseUrl = config.effectiveBaseUrl
-            val model = config.modelId.trim()
+            val model = normalizeModelId(config.modelId)
             var conn: HttpURLConnection? = null
             try {
                 conn = (URL("$baseUrl/models/$model").openConnection() as HttpURLConnection).apply {
-                instanceFollowRedirects = false
+                    instanceFollowRedirects = false
                     requestMethod = "GET"
-                    connectTimeout = connectTimeoutMs
-                    readTimeout = readTimeoutMs
+                    connectTimeout = connectTimeoutMs.coerceAtLeast(1)
+                    readTimeout = readTimeoutMs.coerceAtLeast(1)
                     setRequestProperty("Accept", "application/json")
                     setRequestProperty("x-goog-api-key", apiKey)
                 }
-                val code = conn.responseCode
-                val body = readStream(conn, code >= 400)
-                if (code in 200..299) {
-                    RelayHealthResult.Reachable(
-                        authenticated = true,
-                        detail = "Google AI Studio model '$model' metadata returned HTTP $code (auth verified; inference untested)."
-                    )
-                } else {
-                    RelayHealthResult.Failure(
-                        RelayErrorClassifier.classifyHttpError(
-                            code, body, conn.getHeaderField("Retry-After"), ProviderRoute.GOOGLE_AI_STUDIO_DIRECT
+                val live: HttpURLConnection = conn
+                withCancellableConnection(live) {
+                    val code = live.responseCode
+                    val body = readStream(live, code >= 400)
+                    if (code in 200..299) {
+                        RelayHealthResult.Reachable(
+                            authenticated = true,
+                            detail = "Google AI Studio model '$model' metadata returned HTTP $code (auth verified; inference untested)."
                         )
-                    )
+                    } else {
+                        RelayHealthResult.Failure(
+                            RelayErrorClassifier.classifyHttpError(
+                                code, body, live.getHeaderField("Retry-After"), ProviderRoute.GOOGLE_AI_STUDIO_DIRECT
+                            )
+                        )
+                    }
                 }
+            } catch (ce: CancellationException) {
+                throw ce
             } catch (e: IOException) {
                 RelayHealthResult.Failure(NetworkErrorClassifier.classify(e, baseUrl, SERVICE_NAME))
             } finally {
@@ -95,28 +124,34 @@ class HttpGoogleAiStudioBackend(
             var conn: HttpURLConnection? = null
             try {
                 conn = (URL("$baseUrl/models?pageSize=1000").openConnection() as HttpURLConnection).apply {
-                instanceFollowRedirects = false
+                    instanceFollowRedirects = false
                     requestMethod = "GET"
-                    connectTimeout = connectTimeoutMs
-                    readTimeout = readTimeoutMs
+                    connectTimeout = connectTimeoutMs.coerceAtLeast(1)
+                    readTimeout = readTimeoutMs.coerceAtLeast(1)
                     setRequestProperty("Accept", "application/json")
                     setRequestProperty("x-goog-api-key", apiKey)
                 }
-                val code = conn.responseCode
-                val body = readStream(conn, code >= 400)
-                if (code !in 200..299) {
-                    return@withContext ModelListResult.Failure(
-                        RelayErrorClassifier.classifyHttpError(
-                            code, body, conn.getHeaderField("Retry-After"), ProviderRoute.GOOGLE_AI_STUDIO_DIRECT
-                        ).userMessage
-                    )
+                val live: HttpURLConnection = conn
+                withCancellableConnection(live) {
+                    val code = live.responseCode
+                    val body = readStream(live, code >= 400)
+                    if (code !in 200..299) {
+                        ModelListResult.Failure(
+                            RelayErrorClassifier.classifyHttpError(
+                                code, body, live.getHeaderField("Retry-After"), ProviderRoute.GOOGLE_AI_STUDIO_DIRECT
+                            ).userMessage
+                        )
+                    } else {
+                        val ids = GoogleModelCatalog.parse(body)
+                        if (ids.isEmpty()) {
+                            ModelListResult.Failure("Google returned no chat models for this key. Type the model name instead.")
+                        } else {
+                            ModelListResult.Success(ids)
+                        }
+                    }
                 }
-                val ids = GoogleModelCatalog.parse(body)
-                if (ids.isEmpty()) {
-                    ModelListResult.Failure("Google returned no chat models for this key. Type the model name instead.")
-                } else {
-                    ModelListResult.Success(ids)
-                }
+            } catch (ce: CancellationException) {
+                throw ce
             } catch (e: IOException) {
                 ModelListResult.Failure(NetworkErrorClassifier.classify(e, baseUrl, SERVICE_NAME).userMessage)
             } finally {
@@ -140,7 +175,7 @@ class HttpGoogleAiStudioBackend(
                 )
             )
         }
-        val model = request.modelId.ifBlank { config.modelId }.trim()
+        val model = normalizeModelId(request.modelId.ifBlank { config.modelId })
         val isGemma = isGemmaModel(model)
         // Gemma models on AI Studio reject the Google Search tool; only ask Gemini models to search.
         val webSearch = config.webSearchEnabled && !isGemma
@@ -162,8 +197,8 @@ class HttpGoogleAiStudioBackend(
                 instanceFollowRedirects = false
                 requestMethod = "POST"
                 doOutput = true
-                connectTimeout = connectTimeoutMs
-                readTimeout = readTimeoutMs
+                connectTimeout = connectTimeoutMs.coerceAtLeast(1)
+                readTimeout = readTimeoutMs.coerceAtLeast(1)
                 setRequestProperty("Content-Type", "application/json; charset=utf-8")
                 setRequestProperty("Accept", if (useStream) "text/event-stream, application/json" else "application/json")
                 setRequestProperty("x-goog-api-key", apiKey)
@@ -336,7 +371,7 @@ class HttpGoogleAiStudioBackend(
                 )
             }
             put("contents", JsonArray(contents))
-            if (thinkingLevel != null) {
+            if (!thinkingLevel.isNullOrBlank()) {
                 put("generationConfig", buildJsonObject {
                     put("thinkingConfig", buildJsonObject { put("thinkingLevel", thinkingLevel) })
                 })
@@ -350,6 +385,6 @@ class HttpGoogleAiStudioBackend(
 
     private fun readStream(conn: HttpURLConnection, isError: Boolean): String {
         val stream = if (isError) conn.errorStream else conn.inputStream
-        return stream?.bufferedReader(Charsets.UTF_8)?.use { it.readText() }.orEmpty()
+        return readBoundedUtf8(stream, if (isError) MAX_ERROR_BODY_BYTES else MAX_METADATA_BODY_BYTES)
     }
 }

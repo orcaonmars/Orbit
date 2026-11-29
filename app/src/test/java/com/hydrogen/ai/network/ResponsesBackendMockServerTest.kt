@@ -429,6 +429,28 @@ class ResponsesBackendMockServerTest {
         assertEquals(null, result)
     }
 
+    @Test
+    fun oversizedMalformedErrorBodyIsBoundedOnBothRoutes() = runBlocking {
+        val oversizedMalformed = "x".repeat(512 * 1024)
+        route("/v1/responses") { ex -> reply(ex, 502, oversizedMalformed, "text/plain") }
+        route("/v1/chat/completions") { ex -> reply(ex, 502, oversizedMalformed, "text/plain") }
+
+        val responsesFailure = failureOf(
+            backend.sendChat(request(stream = false), config(protocol = OpenAiProtocol.RESPONSES, streaming = false), "test-token")
+        )
+        val chatFailure = failureOf(
+            backend.sendChat(request(stream = false), config(protocol = OpenAiProtocol.CHAT_COMPLETIONS, streaming = false), "test-token")
+        )
+
+        assertEquals(502, responsesFailure.httpStatus)
+        assertEquals(ProviderErrorCategory.SERVER_5XX, responsesFailure.category)
+        assertTrue(responsesFailure.technicalDetail.orEmpty().length <= 4096)
+
+        assertEquals(502, chatFailure.httpStatus)
+        assertEquals(ProviderErrorCategory.SERVER_5XX, chatFailure.category)
+        assertTrue(chatFailure.technicalDetail.orEmpty().length <= 4096)
+    }
+
     private fun failureOf(result: ChatDispatchResult): ProviderError {
         assertTrue("expected failure, got $result", result is ChatDispatchResult.Failure)
         return (result as ChatDispatchResult.Failure).error

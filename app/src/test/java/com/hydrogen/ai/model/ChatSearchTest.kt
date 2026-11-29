@@ -251,4 +251,20 @@ class ChatSearchTest {
         assertTrue(snippet.contains("TARGET"))
         assertTrue(snippet.startsWith(e) && snippet.endsWith(e))
     }
+
+    @Test
+    fun largeConversationSearchWithSpacesAndUnicodeStaysAccurateAndFast() {
+        val filler = "Ordinary multi-word conversation message with 'quotes', \"doubles\", and hyphens-here. ".repeat(20)
+        val messages = (0 until 500).map { i ->
+            when (i) {
+                123 -> "$filler Don’t forget the résumé review."
+                456 -> "$filler state–of—the‑art\u00A0design notes."
+                else -> "$filler Message $i."
+            }
+        }
+        assertEquals(1, messages.count { ChatSearch.hasMatch(it, "don't forget the resume") })
+        assertEquals(1, messages.count { ChatSearch.hasMatch(it, "state-of-the-art design") })
+        assertEquals(0, messages.count { ChatSearch.hasMatch(it, "nonexistent-needle") })
+        assertEquals(listOf(0..22), ChatSearch.matchRanges("state-of-the-art design", "state–of—the‑art\u00A0design"))
+    }
 }

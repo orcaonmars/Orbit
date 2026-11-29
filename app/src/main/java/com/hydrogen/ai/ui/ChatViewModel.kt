@@ -114,6 +114,7 @@ internal val KEY_RELAY_CATEGORIES = setOf(
 private const val DELETE_ALL_NOT_SAVED_NOTICE =
     "Couldn't delete your chats because they couldn't be saved. Saved keys and connection settings were cleared."
 private const val SAVE_FAILED_NOTICE = "Couldn't save your chats. Free up storage and try again."
+private const val STREAM_CHECKPOINT_INTERVAL_MS = 2_000L
 
 class ChatViewModel(
     conversationStore: ConversationStore,
@@ -151,8 +152,15 @@ class ChatViewModel(
     private var activeSendTarget: Pair<String, String>? = null
     /** When each streaming reply's first thinking text arrived, for "Thought for N seconds". */
     private val thinkingStartedAt = java.util.concurrent.ConcurrentHashMap<String, Long>()
+    /** Last persisted stream checkpoint per in-flight assistant message, bounding disk writes during streaming. */
+    private val streamCheckpoints = java.util.concurrent.ConcurrentHashMap<String, StreamCheckpoint>()
     private var approvalPollJob: Job? = null
     private var workTaskPollJob: Job? = null
+
+    private data class StreamCheckpoint(
+        val atEpochMs: Long,
+        val contentLength: Int
+    )
 
     init {
         loadInitialState()
@@ -2812,7 +2820,7 @@ class ChatViewModel(
         }
     }
 
-    private fun applyStreamDelta(
+    private suspend fun applyStreamDelta(
         conversationId: String,
         assistantMessageId: String,
         delta: StreamDelta
@@ -2828,9 +2836,12 @@ class ChatViewModel(
         val now = clock()
         if (delta.thinkingDelta.isNotBlank()) thinkingStartedAt.putIfAbsent(assistantMessageId, now)
         val thoughtSince = thinkingStartedAt[assistantMessageId]
+        var checkpointCandidate: Pair<Boolean, Int>? = null
         _uiState.update { state ->
+            checkpointCandidate = null
             val conversation = state.conversations.firstOrNull { it.id == conversationId } ?: return@update state
             var modified = false
+            var updatedContentLength = 0
             val updatedMessages = conversation.messages.map { msg ->
                 if (msg.id != assistantMessageId) {
                     msg
@@ -2838,9 +2849,11 @@ class ChatViewModel(
                     msg
                 } else {
                     modified = true
+                    val updatedContent = msg.content + delta.textDelta
+                    updatedContentLength = updatedContent.length
                     msg.copy(
                         status = MessageStatus.STREAMING,
-                        content = msg.content + delta.textDelta,
+                        content = updatedContent,
                         turnMetadata = mergeTurnMetadata(msg.turnMetadata, delta),
                         // The thinking ends with the answer's first word.
                         thinkingMs = msg.thinkingMs ?: if (thoughtSince != null && delta.textDelta.isNotBlank()) {
@@ -2852,11 +2865,25 @@ class ChatViewModel(
                 }
             }
             if (!modified) return@update state
+            checkpointCandidate = conversation.temporary to updatedContentLength
             val updatedConversation = conversation.copy(
                 updatedAtEpochMs = now,
                 messages = updatedMessages
             )
             state.copy(conversations = upsertConversation(state.conversations, updatedConversation))
+        }
+        val (isTemporary, contentLength) = checkpointCandidate ?: return
+        if (isTemporary || contentLength == 0) return
+        val previous = streamCheckpoints.putIfAbsent(assistantMessageId, StreamCheckpoint(now, 0))
+            ?: StreamCheckpoint(now, 0)
+        val charsSinceCheckpoint = contentLength - previous.contentLength
+        val elapsedSinceCheckpoint = now - previous.atEpochMs
+        if (charsSinceCheckpoint > 0 && elapsedSinceCheckpoint >= STREAM_CHECKPOINT_INTERVAL_MS) {
+            // Bound attempts too: a full disk must not trigger another write for every incoming token.
+            streamCheckpoints[assistantMessageId] = StreamCheckpoint(now, previous.contentLength)
+            if (persistConversations(_uiState.value.conversations)) {
+                streamCheckpoints[assistantMessageId] = StreamCheckpoint(now, contentLength)
+            }
         }
     }
 
@@ -2866,6 +2893,7 @@ class ChatViewModel(
     ) {
         val now = clock()
         thinkingStartedAt.remove(assistantMessageId)
+        streamCheckpoints.remove(assistantMessageId)
         var changed = false
         _uiState.update { state ->
             changed = false
@@ -2897,6 +2925,7 @@ class ChatViewModel(
     ) {
         val now = clock()
         val thoughtSince = thinkingStartedAt.remove(assistantMessageId)
+        streamCheckpoints.remove(assistantMessageId)
         var completedConversation: Conversation? = null
         var completedModelId: String? = null
         _uiState.update { currentState ->

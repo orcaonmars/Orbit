@@ -15,7 +15,7 @@ interface ErrorLogStore {
 class InMemoryErrorLogStore(private var entries: List<ErrorLogEntry> = emptyList()) : ErrorLogStore {
     override suspend fun load(): List<ErrorLogEntry> = entries
     override suspend fun save(entries: List<ErrorLogEntry>) {
-        this.entries = entries.take(ErrorLog.MAX_ENTRIES)
+        this.entries = ErrorLog.sanitize(entries)
     }
 }
 
@@ -28,11 +28,12 @@ class FileErrorLogStore(private val dir: File) : ErrorLogStore {
     }
 
     override suspend fun save(entries: List<ErrorLogEntry>) = withContext(Dispatchers.IO) {
-        if (entries.isEmpty()) {
+        val sanitized = ErrorLog.sanitize(entries)
+        if (sanitized.isEmpty()) {
             SafeFileReplace.deleteSnapshot(file)
             return@withContext
         }
-        SafeFileReplace.writeText(file, ErrorLog.encode(entries))
+        SafeFileReplace.writeText(file, ErrorLog.encode(sanitized))
         Unit
     }
 }

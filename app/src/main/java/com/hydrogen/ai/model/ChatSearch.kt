@@ -32,6 +32,7 @@ object ChatSearch {
         val needle = query.trim()
         if (needle.isEmpty() || text.isEmpty()) return false
         if (text.contains(needle, ignoreCase = true)) return true
+        if (isAscii(text) && isAscii(needle)) return false
         return matchRanges(text, needle, 1).isNotEmpty()
     }
 
@@ -80,7 +81,7 @@ object ChatSearch {
         return ranges
     }
 
-    private fun isAscii(value: String): Boolean = value.all { it.code < 0x80 && it != '\'' && it != '"' && it != '`' && it != '-' && it != ' ' && it != '\n' && it != '\r' }
+    private fun isAscii(value: String): Boolean = value.all { it.code < 0x80 && it != '`' }
 
     /**
      * Text prepared for searching and previews: drop lines whose trimmed start is ``` (fence markers only; the

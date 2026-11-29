@@ -43,8 +43,9 @@ object ConversationFileCodec {
     data class Decoded(val conversations: List<Conversation>, val problem: ChatsLoadProblem?)
 
     fun decode(raw: String, json: Json): Decoded {
-        if (raw.isBlank()) return Decoded(emptyList(), null)
-        val root = guard { json.parseToJsonElement(raw) } as? JsonObject
+        val normalized = raw.removePrefix("\uFEFF")
+        if (normalized.isBlank()) return Decoded(emptyList(), null)
+        val root = guard { json.parseToJsonElement(normalized) } as? JsonObject
         val items = root?.get("conversations") as? JsonArray
             ?: return Decoded(emptyList(), ChatsLoadProblem(unreadable = true))
 

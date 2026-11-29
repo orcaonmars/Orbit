@@ -60,27 +60,34 @@ object MarkdownParser {
 
         // Raw text of the last list item, so the lines under it ("   **Answer:** 3/4") stay part of that item
         // instead of starting a paragraph at the left edge. Null once anything else comes between.
-        var itemText: String? = null
+        var itemMarker: String? = null
+        var itemIndent = 0
+        val itemText = StringBuilder()
         var blankSinceItem = false
+        fun flushItem() {
+            val marker = itemMarker ?: return
+            blocks += MdBlock.ListItem(marker, itemIndent, parseInline(itemText.toString()))
+            itemMarker = null
+            itemText.clear()
+        }
 
         var i = 0
         while (i < lines.size) {
             val line = lines[i]
             val trimmed = line.trim()
-            if (itemText != null && trimmed.isNotEmpty()) {
+            if (itemMarker != null && trimmed.isNotEmpty()) {
                 val indented = line.takeWhile { it == ' ' || it == '\t' }.replace("\t", "    ").length >= 2
                 val plainLine = LIST_ITEM.matchEntire(line) == null && HEADING.matchEntire(trimmed) == null &&
                     !RULE.matches(trimmed) && !trimmed.startsWith(">") && !trimmed.startsWith("|") &&
                     FENCE.matchEntire(trimmed) == null &&
                     !('|' in trimmed && i + 1 < lines.size && startTable(trimmed, lines[i + 1].trim()) != null)
                 if (plainLine && (indented || !blankSinceItem)) {
-                    itemText += (if (blankSinceItem) "\n\n" else "\n") + trimmed
-                    blocks[blocks.lastIndex] = (blocks.last() as MdBlock.ListItem).copy(spans = parseInline(itemText))
+                    itemText.append(if (blankSinceItem) "\n\n" else "\n").append(trimmed)
                     blankSinceItem = false
                     i++
                     continue
                 }
-                itemText = null
+                flushItem()
             }
             val fence = FENCE.matchEntire(trimmed)?.takeUnless {
                 // "```inline```" on one line is not an opening fence.
@@ -140,11 +147,12 @@ object MarkdownParser {
                 }
                 listItem != null -> {
                     flushParagraph()
+                    flushItem()
                     val rawMarker = listItem.groupValues[2]
-                    val marker = if (rawMarker[0].isDigit()) rawMarker.dropLast(1) + "." else "•"
-                    val indent = (listItem.groupValues[1].replace("\t", "    ").length / 2).coerceAtMost(4)
-                    blocks += MdBlock.ListItem(marker, indent, parseInline(listItem.groupValues[3]))
-                    itemText = listItem.groupValues[3]
+                    itemMarker = if (rawMarker[0].isDigit()) rawMarker.dropLast(1) + "." else "•"
+                    itemIndent = (listItem.groupValues[1].replace("\t", "    ").length / 2).coerceAtMost(4)
+                    itemText.clear()
+                    itemText.append(listItem.groupValues[3])
                     blankSinceItem = false
                 }
                 trimmed.startsWith(">") -> {
@@ -155,6 +163,7 @@ object MarkdownParser {
             }
             i++
         }
+        flushItem()
         flushParagraph()
         return blocks
     }

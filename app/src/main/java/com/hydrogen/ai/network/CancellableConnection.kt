@@ -2,6 +2,7 @@ package com.hydrogen.ai.network
 
 import java.io.IOException
 import java.net.HttpURLConnection
+import java.util.concurrent.atomic.AtomicBoolean
 import kotlin.coroutines.coroutineContext
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.DisposableHandle
@@ -18,17 +19,26 @@ import kotlinx.coroutines.ensureActive
  */
 suspend inline fun <T> withCancellableConnection(conn: HttpURLConnection, block: () -> T): T {
     val job = coroutineContext[Job]
-    val handle = armConnectionDisconnect(job, conn)
+    val disconnected = AtomicBoolean(false)
+    val handle = armConnectionDisconnect(job, conn, disconnected)
     try {
         job?.ensureActive()
         val result = block()
         job?.ensureActive()
         return result
     } catch (e: IOException) {
+        if (disconnected.compareAndSet(false, true)) {
+            runCatching { conn.disconnect() }
+        }
         if (job != null && !job.isActive) {
             throw CancellationException("Stopped by the user").also { it.initCause(e) }
         }
         throw e
+    } catch (t: Throwable) {
+        if (disconnected.compareAndSet(false, true)) {
+            runCatching { conn.disconnect() }
+        }
+        throw t
     } finally {
         handle?.dispose()
     }
@@ -36,7 +46,13 @@ suspend inline fun <T> withCancellableConnection(conn: HttpURLConnection, block:
 
 @PublishedApi
 @OptIn(InternalCoroutinesApi::class)
-internal fun armConnectionDisconnect(job: Job?, conn: HttpURLConnection): DisposableHandle? =
+internal fun armConnectionDisconnect(
+    job: Job?,
+    conn: HttpURLConnection,
+    disconnected: AtomicBoolean = AtomicBoolean(false)
+): DisposableHandle? =
     job?.invokeOnCompletion(onCancelling = true, invokeImmediately = true) { cause ->
-        if (cause != null) runCatching { conn.disconnect() }
+        if (cause != null && disconnected.compareAndSet(false, true)) {
+            runCatching { conn.disconnect() }
+        }
     }

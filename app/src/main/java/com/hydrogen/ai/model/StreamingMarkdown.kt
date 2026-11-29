@@ -6,11 +6,18 @@ package com.hydrogen.ai.model
  * [settled] hides such a trailing line until the words after it arrive. Finished replies are shown untouched.
  */
 object StreamingMarkdown {
-    private val DANGLING = Regex("""^[ \t]*(#{1,6}|[-*+]|\d{1,3}[.)]|>|\*{1,2}|_{1,2}|`{1,3}\w*)[ \t]*$""")
+    private const val MAX_DANGLING_TAIL = 64
+    private val DANGLING = Regex("""^(#{1,6}|[-*+]|\d{1,3}[.)]|>|\*{1,2}|_{1,2}|(`{1,3}|~{3,})[^\s`~]*)$""")
 
     fun settled(content: String): String {
         val cut = content.lastIndexOf('\n') + 1
-        val tail = content.substring(cut)
+        var start = cut
+        var end = content.length
+        while (start < end && (content[start] == ' ' || content[start] == '\t')) start++
+        while (end > start && (content[end - 1] == ' ' || content[end - 1] == '\t')) end--
+        val trimmedLen = end - start
+        if (trimmedLen == 0 || trimmedLen > MAX_DANGLING_TAIL) return content
+        val tail = content.substring(start, end)
         return if (DANGLING.matches(tail)) content.substring(0, cut).trimEnd('\n') else content
     }
 }

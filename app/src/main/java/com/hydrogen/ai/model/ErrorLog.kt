@@ -55,23 +55,28 @@ object ErrorLog {
         baseUrl: String,
         modelId: String,
         knownSecrets: Collection<String?> = emptyList()
-    ): ErrorLogEntry = ErrorLogEntry(
-        id = id.trim().take(MAX_ID_LENGTH),
-        atEpochMs = atEpochMs,
-        category = error.category,
-        httpStatus = error.httpStatus,
-        service = service?.trim()?.take(MAX_SERVICE_LENGTH),
-        serverHost = if (service == null) hostOf(baseUrl).take(MAX_SERVER_HOST_LENGTH) else "",
-        modelId = modelId.trim().take(MAX_MODEL_ID_LENGTH),
-        message = SecretRedactor.redact(error.userMessage, knownSecrets).take(MAX_MESSAGE_LENGTH),
-        detail = SecretRedactor.redact(error.technicalDetail, knownSecrets).take(MAX_DETAIL_LENGTH),
-        sourceLayer = error.sourceLayer.trim().take(MAX_SOURCE_LAYER_LENGTH),
-        retryAfterSeconds = error.retryAfterSeconds
-    )
+    ): ErrorLogEntry {
+        val cleanService = service?.trim()?.takeIf { it.isNotEmpty() }?.take(MAX_SERVICE_LENGTH)
+        return ErrorLogEntry(
+            id = id.trim().take(MAX_ID_LENGTH),
+            atEpochMs = atEpochMs,
+            category = error.category,
+            httpStatus = error.httpStatus,
+            service = cleanService,
+            serverHost = if (cleanService == null) hostOf(baseUrl).take(MAX_SERVER_HOST_LENGTH) else "",
+            modelId = modelId.trim().take(MAX_MODEL_ID_LENGTH),
+            message = SecretRedactor.redact(error.userMessage, knownSecrets).take(MAX_MESSAGE_LENGTH),
+            detail = SecretRedactor.redact(error.technicalDetail, knownSecrets).take(MAX_DETAIL_LENGTH),
+            sourceLayer = error.sourceLayer.trim().take(MAX_SOURCE_LAYER_LENGTH),
+            retryAfterSeconds = error.retryAfterSeconds
+        )
+    }
 
     /** Newest first, at most [MAX_ENTRIES]. */
     fun add(entries: List<ErrorLogEntry>, entry: ErrorLogEntry): List<ErrorLogEntry> =
         canonicalize(listOf(entry) + entries.filterNot { it.id == entry.id })
+
+    fun sanitize(entries: List<ErrorLogEntry>): List<ErrorLogEntry> = canonicalize(entries)
 
     fun encode(entries: List<ErrorLogEntry>): String =
         json.encodeToString(serializer, canonicalize(entries))
@@ -95,11 +100,11 @@ object ErrorLog {
 
     private fun normalize(entry: ErrorLogEntry): ErrorLogEntry = entry.copy(
         id = entry.id.trim().take(MAX_ID_LENGTH),
-        service = entry.service?.trim()?.take(MAX_SERVICE_LENGTH),
+        service = entry.service?.trim()?.takeIf { it.isNotEmpty() }?.take(MAX_SERVICE_LENGTH),
         serverHost = entry.serverHost.trim().take(MAX_SERVER_HOST_LENGTH),
         modelId = entry.modelId.trim().take(MAX_MODEL_ID_LENGTH),
-        message = entry.message.take(MAX_MESSAGE_LENGTH),
-        detail = entry.detail.take(MAX_DETAIL_LENGTH),
+        message = SecretRedactor.redact(entry.message, emptyList()).take(MAX_MESSAGE_LENGTH),
+        detail = SecretRedactor.redact(entry.detail, emptyList()).take(MAX_DETAIL_LENGTH),
         sourceLayer = entry.sourceLayer.trim().take(MAX_SOURCE_LAYER_LENGTH)
     )
 

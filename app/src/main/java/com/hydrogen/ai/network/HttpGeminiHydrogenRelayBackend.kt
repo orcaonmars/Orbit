@@ -865,12 +865,14 @@ class HttpGeminiHydrogenRelayBackend(
 
     private fun readStream(conn: HttpURLConnection, isError: Boolean): String {
         val stream = if (isError) conn.errorStream else conn.inputStream
-        return stream?.bufferedReader(Charsets.UTF_8)?.use { it.readText() }.orEmpty()
+        return stream?.use { readCapped(it, if (isError) MAX_ERROR_BODY_BYTES else MAX_RESPONSE_BODY_BYTES) }.orEmpty()
     }
 
     companion object {
         private val LOCAL_MODEL_HOSTS = setOf("127.0.0.1", "localhost", "10.0.2.2", "::1")
         const val MAX_LISTED_MODELS = 2_000
+        private const val MAX_ERROR_BODY_BYTES = 256 * 1024
+        private const val MAX_RESPONSE_BODY_BYTES = 2 * 1024 * 1024
 
         /**
          * True for the error a chat template gives when it has no system role, for example LM Studio's

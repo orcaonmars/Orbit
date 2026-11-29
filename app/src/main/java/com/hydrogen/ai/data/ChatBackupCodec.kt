@@ -72,10 +72,11 @@ object ChatBackupCodec {
     }
 
     fun decode(text: String): DecodeResult {
-        if (text.isBlank()) return DecodeResult.Failure("The file is empty.")
         if (text.length > MAX_IMPORT_CHARS) return DecodeResult.Failure("The file is too large to import.")
+        val normalized = text.removePrefix("\uFEFF")
+        if (normalized.isBlank()) return DecodeResult.Failure("The file is empty.")
         val backup = try {
-            json.decodeFromString<ChatBackup>(text)
+            json.decodeFromString<ChatBackup>(normalized)
         } catch (_: Exception) {
             return DecodeResult.Failure("This is not a valid Orbit chat backup.")
         } catch (_: StackOverflowError) {

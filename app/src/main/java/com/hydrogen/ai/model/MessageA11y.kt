@@ -15,6 +15,8 @@ object MessageA11y {
      */
     const val CODE_MARK = "(code)"
 
+    private val CJK_BREAK_PUNCTUATION = charArrayOf('。', '！', '？', '，', '、', '；', '：')
+
     fun speaker(role: MessageRole): String = when (role) {
         MessageRole.USER -> "You"
         MessageRole.ASSISTANT -> "Orbit"
@@ -95,13 +97,31 @@ object MessageA11y {
         val spoken = SpeakableText.fromMarkdown(content).replace(SpeakableText.CODE_BLOCK_NOTE, CODE_MARK)
         val body = when {
             spoken.isBlank() -> EMPTY_BODY
-            spoken.length <= maxBodyChars -> spoken
-            else -> {
-                val cut = spoken.lastIndexOf(' ', maxBodyChars).takeIf { it > maxBodyChars / 2 } ?: maxBodyChars
-                spoken.substring(0, cut).trimEnd() + "…"
-            }
+            else -> truncateBody(spoken, maxBodyChars)
         }
         return header(role, content, createdAtMs, nowMs, attachmentCount, isError) + ": " + body
+    }
+
+    internal fun truncateBody(spoken: String, maxBodyChars: Int): String {
+        if (spoken.length <= maxBodyChars) return spoken
+        if (maxBodyChars <= 0) return "…"
+        val minCut = maxBodyChars / 2
+        var cut = -1
+        for (i in maxBodyChars downTo minCut + 1) {
+            if (spoken[i].isWhitespace() || spoken[i - 1] in CJK_BREAK_PUNCTUATION) {
+                cut = i
+                break
+            }
+        }
+        if (cut == -1) {
+            cut = maxBodyChars
+            if (cut > 0 && cut < spoken.length &&
+                spoken[cut - 1].isHighSurrogate() && spoken[cut].isLowSurrogate()
+            ) {
+                cut--
+            }
+        }
+        return spoken.substring(0, cut).trimEnd() + "…"
     }
 
     private fun plural(n: Int, noun: String) = if (n == 1) "1 $noun" else "$n ${noun}s"

@@ -56,6 +56,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.hydrogen.ai.R
 import com.hydrogen.ai.model.LocalServerPresets
+import com.hydrogen.ai.model.ModelCatalogSearch
 import com.hydrogen.ai.model.ModelDisplayName
 import com.hydrogen.ai.model.ProviderPresets
 import com.hydrogen.ai.model.ProviderRoute
@@ -216,7 +217,8 @@ fun ConnectionSwitcherSheet(
                         groups.forEach { (name, models) ->
                             val found = models.filter { it in matches }
                             if (found.isNotEmpty()) {
-                                ServerLabel(name, isLocalConnection(found.first()))
+                                val local = isLocalConnection(found.first())
+                                ServerLabel(providerName(name, local, multipleLocalServers), local)
                                 showModels(found, false)
                             }
                         }
@@ -404,18 +406,18 @@ internal fun providerName(server: String, local: Boolean, multipleLocal: Boolean
  * models keep their order inside a server, so the list still reads most recent first.
  */
 internal fun searchConnections(connections: List<SavedConnection>, query: String): List<SavedConnection> {
-    fun fold(value: String): String = value.lowercase().replace(Regex("[\\s_-]+"), " ").trim()
-    val terms = fold(query).split(' ').filter { it.isNotEmpty() }
-    if (terms.isEmpty()) return connections
     return connections.filter { connection ->
-        val haystack = fold(listOf(
-            connection.label,
-            connection.modelId,
-            ModelDisplayName.friendly(connection.modelId),
-            SavedConnections.serverLabel(connection),
-            savedProviderEndpoint(connection)
-        ).joinToString(" "))
-        terms.all { it in haystack }
+        ModelCatalogSearch.matches(
+            listOfNotNull(
+                connection.label,
+                connection.modelId,
+                ModelDisplayName.friendly(connection.modelId),
+                SavedConnections.serverLabel(connection),
+                savedProviderEndpoint(connection),
+                "Local server".takeIf { isLocalConnection(connection) }
+            ),
+            query
+        )
     }
 }
 
@@ -558,6 +560,7 @@ private fun ModelRow(
 ) {
     val orbit = OrbitTheme.colors
     val name = ModelDisplayName.friendly(connection.modelId)
+    val title = displayName(connection)
     var menuOpen by remember { mutableStateOf(false) }
     // The sheet sits on the sidebar color. In Paper, surface-2 is within a shade of it, so the selected row uses the
     // lighter surface there; in Night and Midnight surface-2 is the step up.
@@ -575,7 +578,7 @@ private fun ModelRow(
         Column(modifier = Modifier.weight(1f).padding(vertical = 8.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(
-                    connection.label.ifBlank { name },
+                    title,
                     style = MaterialTheme.typography.bodyLarge,
                     fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
                     color = orbit.text,
@@ -610,7 +613,7 @@ private fun ModelRow(
         }
         Box {
             IconButton(onClick = { menuOpen = true }) {
-                Icon(OrbitIcons.MoreHorizontal, contentDescription = "Options for $name", tint = orbit.muted,
+                Icon(OrbitIcons.MoreHorizontal, contentDescription = "Options for $title", tint = orbit.muted,
                     modifier = Modifier.size(20.dp))
             }
             OrbitMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
@@ -628,11 +631,11 @@ private fun ModelRow(
                 OrbitMenuItem(
                     text = { Text("Rename") },
                     leadingIcon = {
-                        Icon(OrbitIcons.Edit, contentDescription = "Rename $name", modifier = Modifier.size(18.dp))
+                        Icon(OrbitIcons.Edit, contentDescription = "Rename $title", modifier = Modifier.size(18.dp))
                     },
                     onClick = { menuOpen = false; onRename() }
                 )
-                DeleteMenuItem("Delete", "Delete $name") { menuOpen = false; onRemove() }
+                DeleteMenuItem("Delete", "Delete $title") { menuOpen = false; onRemove() }
             }
         }
     }

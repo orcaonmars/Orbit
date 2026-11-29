@@ -63,4 +63,26 @@ class ConversationListToolsArchiveTest {
             ConversationListTools.searchable(list).map { it.id }
         )
     }
+
+    @Test
+    fun archivedAndProjectListsSortDeterministicallyOnTimestampTies() {
+        val a = conv("b-id", updated = 5L).copy(createdAtEpochMs = 2L, archived = true)
+        val b = conv("a-id", updated = 5L).copy(createdAtEpochMs = 2L, archived = true)
+        val c = conv("c-id", updated = 5L).copy(createdAtEpochMs = 4L, archived = true)
+        assertEquals(
+            listOf("c-id", "a-id", "b-id"),
+            ConversationListTools.archived(listOf(a, b, c)).map { it.id }
+        )
+        assertEquals(
+            listOf("c-id", "a-id", "b-id"),
+            ConversationListTools.archived(listOf(c, b, a)).map { it.id }
+        )
+
+        val p1 = a.copy(archived = false, projectId = "p1")
+        val p2 = b.copy(archived = false, projectId = "p1")
+        assertEquals(
+            listOf("a-id", "b-id"),
+            ConversationListTools.inProject(listOf(p1, p2), "p1").map { it.id }
+        )
+    }
 }

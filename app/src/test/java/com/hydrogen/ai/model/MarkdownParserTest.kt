@@ -127,4 +127,21 @@ class MarkdownParserTest {
         assertEquals("Hello there.\nHow can I help?", plain((blocks.single() as MdBlock.Paragraph).spans))
         assertTrue(MarkdownParser.parse("").isEmpty())
     }
+
+    @Test
+    fun longMultiLineListItemPreservesFormatting() {
+        val md = "- start\n" + (1..1000).joinToString("\n") { "  line $it **bold**" }
+        val blocks = MarkdownParser.parse(md)
+        val item = blocks.single() as MdBlock.ListItem
+        val text = plain(item.spans)
+        assertTrue(text.startsWith("start\nline 1 bold"))
+        assertTrue(text.endsWith("line 1000 bold"))
+        assertEquals(1000, item.spans.count { it.bold && it.text == "bold" })
+    }
+    @Test fun listContinuationsFlushBeforeFollowingBlocks() {
+        val blocks = MarkdownParser.parse("- first\n  continued\n\n# Heading\n- second\n> quote\n- third\n```kt\ncode\n```\n- fourth\n\nparagraph")
+        assertEquals(listOf("ListItem", "Heading", "ListItem", "Quote", "ListItem", "CodeBlock", "ListItem", "Paragraph"), blocks.map { it.javaClass.simpleName })
+        assertEquals("first\ncontinued", plain((blocks.first() as MdBlock.ListItem).spans))
+    }
+
 }

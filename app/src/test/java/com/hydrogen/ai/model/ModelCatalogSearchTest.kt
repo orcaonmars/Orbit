@@ -1,6 +1,8 @@
 package com.hydrogen.ai.model
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class ModelCatalogSearchTest {
@@ -69,5 +71,26 @@ class ModelCatalogSearchTest {
             ),
             ModelCatalogSearch.filter(ids, "llama 3.1 instruct"),
         )
+    }
+
+    @Test fun multiFieldMatchesSupportsCompactFormsSeparatorsAndLocalLabel() {
+        val fields = listOf(
+            "Work",
+            "meta-llama/llama-3.1-8b-instruct",
+            "Llama 3.1 8B Instruct",
+            "192.168.1.20:1234",
+            "Local server",
+        )
+        assertTrue(ModelCatalogSearch.matches(fields, "work llama3"))
+        assertTrue(ModelCatalogSearch.matches(fields, "llama 3 1 local"))
+        assertTrue(ModelCatalogSearch.matches(fields, "local server"))
+        assertTrue(ModelCatalogSearch.matches(fields, " -_./: "))
+        assertFalse(ModelCatalogSearch.matches(fields, "work gpt4o"))
+    }
+
+    @Test fun multiFieldMatchesDoesNotJoinAdjacentFieldsForCompactMatching() {
+        val fields = listOf("foo", "bar")
+        assertTrue(ModelCatalogSearch.matches(fields, "foo bar"))
+        assertFalse(ModelCatalogSearch.matches(fields, "foobar"))
     }
 }

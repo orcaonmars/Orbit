@@ -5,8 +5,10 @@ import com.hydrogen.ai.model.ChatMessage
 import com.hydrogen.ai.model.Conversation
 import com.hydrogen.ai.model.MessageRole
 import com.hydrogen.ai.model.MessageStatus
+import kotlinx.serialization.json.Json
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -176,5 +178,26 @@ class ChatBackupCodecTest {
     fun oversizedFileIsStillRejectedBeforeParsing() {
         val raw = " ".repeat(ChatBackupCodec.MAX_IMPORT_CHARS) + "x"
         assertTrue(ChatBackupCodec.decode(raw) is ChatBackupCodec.DecodeResult.Failure)
+    }
+
+    @Test
+    fun decodeAcceptsUtf8BomPrefixedBackupAndRejectsBomOnly() {
+        val encoded = ChatBackupCodec.encode(listOf(conversation("a", 5L, message("1"))), nowEpochMs = 42L)
+        val decoded = ChatBackupCodec.decode("\uFEFF$encoded") as ChatBackupCodec.DecodeResult.Success
+        assertEquals(listOf("a"), decoded.conversations.map { it.id })
+        assertTrue(ChatBackupCodec.decode("\uFEFF") is ChatBackupCodec.DecodeResult.Failure)
+    }
+
+    @Test
+    fun conversationFileCodecAcceptsUtf8BomPrefixedFile() {
+        val json = Json { ignoreUnknownKeys = true }
+        val raw = """{"conversations":[{"id":"a","title":"Chat a","createdAtEpochMs":1,"updatedAtEpochMs":5,"messages":[{"id":"1","correlationId":"c-1","role":"USER","content":"hi","createdAtEpochMs":1,"status":"COMPLETED"}]}]}"""
+        val decoded = ConversationFileCodec.decode("\uFEFF$raw", json)
+        assertNull(decoded.problem)
+        assertEquals(listOf("a"), decoded.conversations.map { it.id })
+
+        val empty = ConversationFileCodec.decode("\uFEFF   ", json)
+        assertNull(empty.problem)
+        assertTrue(empty.conversations.isEmpty())
     }
 }

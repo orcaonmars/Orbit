@@ -10,6 +10,16 @@ class StreamingMarkdownTest {
         assertEquals("A", StreamingMarkdown.settled("A\n2."))
         assertEquals("A", StreamingMarkdown.settled("A\n```kotlin"))
     }
+    @Test fun hidesTildeFenceAndPunctuatedLanguage() {
+        assertEquals("A", StreamingMarkdown.settled("A\n~~~python"))
+        assertEquals("A", StreamingMarkdown.settled("A\n```c++"))
+        assertEquals("A", StreamingMarkdown.settled("A\n```objective-c"))
+    }
+    @Test fun keepsCompleteInlineCodeAndLongTrailingLine() {
+        assertEquals("A\n`code`", StreamingMarkdown.settled("A\n`code`"))
+        val longLine = "A\n" + "word ".repeat(2_000)
+        assertEquals(longLine, StreamingMarkdown.settled(longLine))
+    }
     @Test fun keepsLinesWithWords() = assertEquals("A\n## Day 2", StreamingMarkdown.settled("A\n## Day 2"))
     @Test fun keepsPlainText() = assertEquals("Hello", StreamingMarkdown.settled("Hello"))
     @Test fun singleLineMarkerBecomesEmpty() = assertEquals("", StreamingMarkdown.settled("#"))
