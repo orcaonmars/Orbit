@@ -66,6 +66,26 @@ object ContextMeter {
     }
 
     /**
+     * Usage if the user sent now: the chat's sendable history plus the current draft ([draftText] weighted
+     * with [ContextWindowPolicy.estimatedChars] and [draftImages] attached images).
+     */
+    fun measure(
+        messages: List<ChatMessage>,
+        systemPrompt: String,
+        route: ProviderRoute,
+        draftText: String,
+        draftImages: Int = 0,
+        budgetChars: Int = ContextWindowTrimmer.budgetFor(route)
+    ): ContextUsage = measure(
+        messages = messages,
+        systemPrompt = systemPrompt,
+        route = route,
+        draftChars = ContextWindowPolicy.estimatedChars(draftText),
+        draftImages = draftImages,
+        budgetChars = budgetChars
+    )
+
+    /**
      * Usage if the user sent now: the chat's sendable history plus the current draft ([draftChars] text and
      * [draftImages] attached images).
      */

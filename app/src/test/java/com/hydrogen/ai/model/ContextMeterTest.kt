@@ -1,6 +1,9 @@
 package com.hydrogen.ai.model
 
+import java.nio.file.Files
+import java.nio.file.Paths
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -146,4 +149,62 @@ class ContextMeterTest {
         assertEquals(240L, usage.usedChars)
         assertEquals(ContextUsage.Level.OVER_LIMIT, usage.level)
     }
+
+    @Test
+    fun draftEstimateMatchesSentMessageForCjkEmojiAndMixedText() {
+        val history = listOf(
+            msg(MessageRole.USER, 40),
+            msg(MessageRole.ASSISTANT, 40)
+        )
+        val drafts = listOf(
+            "中".repeat(60),
+            "🚀🎉".repeat(30),
+            "Hello 世界 🚀 test 日本語 👍"
+        )
+        for (draft in drafts) {
+            val beforeSend = ContextMeter.measure(
+                messages = history,
+                systemPrompt = "Be brief.",
+                route = local,
+                draftText = draft,
+                budgetChars = 300
+            )
+            val sent = msg(MessageRole.USER, 0).copy(content = draft)
+            val afterSend = ContextMeter.measure(
+                messages = history + sent,
+                systemPrompt = "Be brief.",
+                route = local,
+                budgetChars = 300
+            )
+            assertEquals(afterSend, beforeSend)
+        }
+    }
+
+    @Test
+    fun sameLengthLatinToCjkDraftReplacementRecomputesWeightedUsage() {
+        val latin = "a".repeat(60)
+        val cjk = "中".repeat(60)
+        assertEquals(latin.length, cjk.length)
+
+        val latinUsage = ContextMeter.measure(emptyList(), "", local, draftText = latin, budgetChars = 200)
+        val cjkUsage = ContextMeter.measure(emptyList(), "", local, draftText = cjk, budgetChars = 200)
+
+        assertEquals(60L, latinUsage.usedChars)
+        assertEquals(ContextUsage.Level.HIDDEN, latinUsage.level)
+        assertFalse(latinUsage.overLimit)
+
+        assertEquals(240L, cjkUsage.usedChars)
+        assertEquals(ContextUsage.Level.OVER_LIMIT, cjkUsage.level)
+        assertTrue(cjkUsage.overLimit)
+    }
+    @Test fun chatComposerBindsFullDraftTextToMeterAndRememberKey() {
+        val source = String(Files.readAllBytes(Paths.get("src/main/java/com/hydrogen/ai/ui/ChatScreen.kt")), Charsets.UTF_8)
+        val binding = source.substringAfter("val contextUsage = remember(", missingDelimiterValue = "")
+            .substringBefore("// Voice chat")
+        assertTrue("composer context binding missing", binding.isNotEmpty())
+        assertFalse("same-length edits must invalidate cached usage", binding.contains("state.draftText.length"))
+        assertTrue(binding.substringBefore(") {").contains("state.draftText,"))
+        assertTrue("composer must use weighted text overload", binding.contains("draftText = state.draftText"))
+    }
+
 }

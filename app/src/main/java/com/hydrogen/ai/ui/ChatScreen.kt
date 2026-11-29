@@ -2470,13 +2470,13 @@ private fun ChatScaffold(
             val activeSystemPrompt = state.activeConversation?.systemPrompt.orEmpty()
             val contextUsage = remember(
                 activeMessages, activeSystemPrompt, state.relayConfig,
-                state.draftText.length, state.stagedAttachments.size
+                state.draftText, state.stagedAttachments.size
             ) {
                 ContextMeter.measure(
                     messages = activeMessages,
                     systemPrompt = activeSystemPrompt,
                     route = state.relayConfig.route,
-                    draftChars = state.draftText.length,
+                    draftText = state.draftText,
                     draftImages = state.stagedAttachments.size,
                     budgetChars = com.hydrogen.ai.model.ContextWindowTrimmer.budgetFor(state.relayConfig)
                 )
