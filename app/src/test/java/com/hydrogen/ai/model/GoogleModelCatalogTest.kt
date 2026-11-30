@@ -5,6 +5,28 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class GoogleModelCatalogTest {
+    @Test
+    fun isolatesMalformedEntriesAndPreservesUnicodeIdentity() {
+        val body = """
+            {"models": [
+              null,
+              {"name": "models/bad-methods", "supportedGenerationMethods": {}},
+              {"name": "models/wrong-case", "supportedGenerationMethods": ["GenerateContent"]},
+              {"name": "models/gemini-2.5-flash", "supportedGenerationMethods":
+                [null, {}, [], 1, true, "generateContent"]},
+              {"name": "models/\u0067emini-2.5-flash", "supportedGenerationMethods":
+                ["generateContent"]},
+              {"name": "models/gemma-\u200Bchat", "supportedGenerationMethods":
+                ["generateContent"]}
+            ]}
+        """.trimIndent()
+
+        assertEquals(
+            listOf("gemini-2.5-flash", "gemma-\u200Bchat"),
+            GoogleModelCatalog.parse(body)
+        )
+    }
+
 
     @Test
     fun defaultGoogleModelIsGeminiHydrogen() {
