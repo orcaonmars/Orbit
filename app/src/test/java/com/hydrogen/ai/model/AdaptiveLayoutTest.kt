@@ -13,6 +13,27 @@ class AdaptiveLayoutTest {
     }
 
     @Test
+    fun numericExtremesPreserveLayoutRules() {
+        val justAboveOne = Float.fromBits(0x3f800001)
+        assertFalse(AdaptiveLayout.isTwoPane(840, 480, justAboveOne))
+        assertTrue(AdaptiveLayout.isTwoPane(841, 480, justAboveOne))
+        assertFalse(
+            AdaptiveLayout.isTwoPane(
+                Int.MAX_VALUE, Int.MAX_VALUE, Float.MAX_VALUE
+            )
+        )
+
+        for (scale in floatArrayOf(
+            Float.NaN, Float.POSITIVE_INFINITY, Float.NEGATIVE_INFINITY,
+            0f, -0f, -1f
+        )) {
+            assertTrue(AdaptiveLayout.isTwoPane(840, 480, scale))
+            assertFalse(AdaptiveLayout.isTwoPane(839, 480, scale))
+            assertFalse(AdaptiveLayout.isTwoPane(840, 479, scale))
+        }
+    }
+
+    @Test
     fun phonesKeepTheSlideInDrawerInBothOrientations() {
         assertFalse(AdaptiveLayout.isTwoPane(412, 915)) // portrait
         assertFalse(AdaptiveLayout.isTwoPane(915, 412)) // landscape: wide but short
