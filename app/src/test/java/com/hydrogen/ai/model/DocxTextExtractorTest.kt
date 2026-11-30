@@ -146,6 +146,20 @@ class DocxTextExtractorTest {
     }
 
     @Test
+    fun entityDecoderHandlesLongAmpersandRunsWithoutChangingOutput() {
+        val input = "&".repeat(100_000)
+        assertEquals(input, DocxTextExtractor.decodeEntities(input))
+    }
+
+    @Test
+    fun entityDecoderRespectsTheTenCharacterReferenceBoundary() {
+        assertEquals("A", DocxTextExtractor.decodeEntities("&#00000065;"))
+        assertEquals("&#000000065;", DocxTextExtractor.decodeEntities("&#000000065;"))
+        assertEquals("&x & A &unfinished",
+            DocxTextExtractor.decodeEntities("&x &amp; &#x41; &unfinished"))
+    }
+
+    @Test
     fun headingStylesMap() {
         assertEquals(1, DocxTextExtractor.headingLevel("Heading1"))
         assertEquals(6, DocxTextExtractor.headingLevel("heading6"))

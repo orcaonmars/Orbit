@@ -243,8 +243,9 @@ object DocxTextExtractor {
         while (i < s.length) {
             val c = s[i]
             if (c != '&') { out.append(c); i++; continue }
-            val semi = s.indexOf(';', i + 1)
-            if (semi < 0 || semi - i > 10) { out.append(c); i++; continue }
+            var semi = i + 1
+            while (semi < s.length && semi - i <= 10 && s[semi] != ';') semi++
+            if (semi >= s.length || semi - i > 10) { out.append(c); i++; continue }
             val entity = s.substring(i + 1, semi)
             val decoded: String? = when {
                 entity == "lt" -> "<"

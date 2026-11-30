@@ -20,7 +20,6 @@ object ImageLimits {
         if (config.route == ProviderRoute.LOCAL_OFFLINE) return 0
         if (config.route == ProviderRoute.GOOGLE_AI_STUDIO_DIRECT) return LARGE
         val host = hostOf(config.effectiveBaseUrl)
-        val model = config.modelId.trim().lowercase()
         if (config.route == ProviderRoute.ANTHROPIC_MESSAGES) {
             return if (host.isEmpty() || host == "anthropic.com" || host.endsWith(".anthropic.com")) LARGE
             else HydrogenDefaults.DEFAULT_MAX_IMAGES_PER_REQUEST
@@ -33,7 +32,7 @@ object ImageLimits {
             host.isOn("mistral.ai") -> 8
             // Groq documents 5 images per request for its vision models.
             host.isOn("groq.com") -> 5
-            host.isOn("openrouter.ai") -> openRouterCap(model)
+            host.isOn("openrouter.ai") -> openRouterCap(config.modelId.trim().lowercase())
             else -> HydrogenDefaults.DEFAULT_MAX_IMAGES_PER_REQUEST
         }
     }
