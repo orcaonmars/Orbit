@@ -129,6 +129,15 @@ class AndroidKeystoreCredentialStore(context: Context) : RelayCredentialStore {
 
     override suspend fun clearAllTokensForPrivacy() = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
         if (!prefs.edit().clear().commit()) throw java.io.IOException("Could not clear saved credentials")
+        // "Delete all local data" must also revoke the persistent AES encryption key.
+        // Deleting the alias destroys key material even if an old ciphertext backup survives.
+        val keyStore = KeyStore.getInstance(ANDROID_KEYSTORE).apply { load(null) }
+        if (keyStore.containsAlias(KEY_ALIAS)) {
+            keyStore.deleteEntry(KEY_ALIAS)
+            if (keyStore.containsAlias(KEY_ALIAS)) {
+                throw java.io.IOException("Could not delete the credential encryption key")
+            }
+        }
     }
 
     private fun keyFor(route: ProviderRoute): String = "enc_token_${route.name}"

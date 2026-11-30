@@ -80,6 +80,25 @@ class CredentialStoreInstrumentation : Instrumentation() {
             store.setToken(router, null)
             check(fresh.getToken(router) == null); checks++
             check(fresh.getToken(local) == null); checks++
+            // Privacy deletion must wipe both encrypted preferences and the Android Keystore alias.
+            store.setToken(openai, tokenA)
+            val credentialAlias = "hydrogen_credential_aes_key"
+            val beforePrivacyWipe = java.security.KeyStore.getInstance("AndroidKeyStore").apply { load(null) }
+            check(beforePrivacyWipe.containsAlias(credentialAlias)); checks++
+            kotlinx.coroutines.runBlocking { store.clearAllTokensForPrivacy() }
+            check(prefs.all.isEmpty()); checks++
+            val afterPrivacyWipe = java.security.KeyStore.getInstance("AndroidKeyStore").apply { load(null) }
+            check(!afterPrivacyWipe.containsAlias(credentialAlias)); checks++
+            check(AndroidKeystoreCredentialStore(context).getToken(openai) == null); checks++
+            // After a privacy wipe a newly saved synthetic key must get a new alias.
+            store.setToken(openai, tokenB)
+            check(AndroidKeystoreCredentialStore(context).getToken(openai) == tokenB); checks++
+            check(java.security.KeyStore.getInstance("AndroidKeyStore").apply { load(null) }.containsAlias(credentialAlias)); checks++
+            kotlinx.coroutines.runBlocking { store.clearAllTokensForPrivacy() }
+            check(prefs.all.isEmpty() && !java.security.KeyStore.getInstance("AndroidKeyStore").apply {
+                load(null)
+            }.containsAlias(credentialAlias)); checks++
+
             report.putString("stream", "ORBIT_CREDENTIAL_INSTRUMENTATION_PASS: $checks checks; no real keys.")
             finish(Activity.RESULT_OK, report)
         } catch (t: Throwable) {
