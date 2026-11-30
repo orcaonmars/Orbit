@@ -7,7 +7,7 @@ package com.hydrogen.ai.model
  */
 object StreamingMarkdown {
     private const val MAX_DANGLING_TAIL = 64
-    private val DANGLING = Regex("""^(#{1,6}|[-*+]|\d{1,3}[.)]|>|\*{1,2}|_{1,2}|(`{1,3}|~{3,})[^\s`~]*)$""")
+    private val DANGLING = Regex("""^(#{1,6}|[-*+]|\d{1,3}[.)]|>|\*{1,2}|_{1,2}|(`{1,3}|~{3,})[^\s`~]*)$""").toPattern()
 
     fun settled(content: String): String {
         val cut = content.lastIndexOf('\n') + 1
@@ -17,7 +17,6 @@ object StreamingMarkdown {
         while (end > start && (content[end - 1] == ' ' || content[end - 1] == '\t')) end--
         val trimmedLen = end - start
         if (trimmedLen == 0 || trimmedLen > MAX_DANGLING_TAIL) return content
-        val tail = content.substring(start, end)
-        return if (DANGLING.matches(tail)) content.substring(0, cut).trimEnd('\n') else content
+        return if (DANGLING.matcher(content).region(start, end).matches()) content.substring(0, cut).trimEnd('\n') else content
     }
 }

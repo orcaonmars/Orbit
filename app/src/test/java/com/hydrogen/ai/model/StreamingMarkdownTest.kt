@@ -15,6 +15,13 @@ class StreamingMarkdownTest {
         assertEquals("A", StreamingMarkdown.settled("A\n```c++"))
         assertEquals("A", StreamingMarkdown.settled("A\n```objective-c"))
     }
+    @Test fun regionMatcherKeepsTrailingContentEquivalent() {
+        assertEquals("prefix", StreamingMarkdown.settled("prefix\n  ##  "))
+        assertEquals("prefix\n  ## text  ", StreamingMarkdown.settled("prefix\n  ## text  "))
+        assertEquals("prefix\n##\n", StreamingMarkdown.settled("prefix\n##\n"))
+        assertEquals("prefix", StreamingMarkdown.settled("prefix\n\t~~~python\t"))
+    }
+
     @Test fun keepsCompleteInlineCodeAndLongTrailingLine() {
         assertEquals("A\n`code`", StreamingMarkdown.settled("A\n`code`"))
         val longLine = "A\n" + "word ".repeat(2_000)
