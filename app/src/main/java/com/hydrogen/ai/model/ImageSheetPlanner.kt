@@ -71,7 +71,10 @@ object ImageSheetPlanner {
         val columns = ceil(sqrt(n.toDouble())).toInt().coerceAtLeast(1)
         val rows = ceilDiv(n, columns)
         val longest = maxOf(columns, rows)
-        val tile = ((maxEdge - gap * (longest + 1)) / longest).coerceAtLeast(16)
+        require(gap >= 0) { "gap must be nonnegative" }
+        val available = maxEdge.toLong() - gap.toLong() * (longest + 1)
+        require(available >= longest.toLong()) { "maxEdge is too small for the grid and gap" }
+        val tile = (available / longest).toInt()
         val width = columns * tile + gap * (columns + 1)
         val height = rows * tile + gap * (rows + 1)
         val cells = (0 until n).map { i ->

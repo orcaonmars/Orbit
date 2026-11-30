@@ -123,6 +123,27 @@ class ImageOverflowTest {
         assertEquals(2, ImageSheetPlanner.layout(6).rows)
     }
 
+    @Test fun gridLayoutNeverExceedsARequestedSmallEdge() {
+        val grid = ImageSheetPlanner.layout(count = 4, maxEdge = 32, gap = 8)
+        assertEquals(32, grid.width)
+        assertEquals(32, grid.height)
+        assertEquals(4, grid.cells.size)
+        assertTrue(grid.cells.all { it.width == 4 && it.height == 4 })
+        val tight = ImageSheetPlanner.layout(count = 4, maxEdge = 26, gap = 8)
+        assertEquals(26, tight.width)
+        assertTrue(tight.cells.all { it.width == 1 && it.height == 1 })
+    }
+
+    @Test fun gridRejectsImpossibleSizesAndOverflowingGaps() {
+        for ((edge, gap) in listOf(25 to 8, 32 to -1, Int.MAX_VALUE to Int.MAX_VALUE)) {
+            assertTrue(
+                "edge=$edge gap=$gap",
+                runCatching { ImageSheetPlanner.layout(count = 4, maxEdge = edge, gap = gap) }
+                    .exceptionOrNull() is IllegalArgumentException
+            )
+        }
+    }
+
     @Test fun fitInsideCentresWithoutStretching() {
         val cell = ImageSheetPlanner.Cell(10, 10, 100, 100)
         val wide = ImageSheetPlanner.fitInside(400, 200, cell)
