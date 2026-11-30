@@ -23,6 +23,7 @@ object SettingsSearch {
         Normalizer.normalize(text, Normalizer.Form.NFKD)
             .replace(COMBINING_MARKS, "")
             .lowercase(Locale.ROOT)
+            .replace('\u03C2', '\u03C3')
             .replace(NON_ALNUM, " ")
             .trim()
 }

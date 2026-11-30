@@ -22,6 +22,13 @@ class SettingsSearchTest {
         assertTrue(SettingsSearch.matches("api", "ＡＰＩ"))
     }
 
+    @Test fun matchesGreekSigmaSubstrings() {
+        assertTrue(SettingsSearch.matches("\u039F\u03A3", "\u039F\u03A3\u0391"))
+        assertTrue(SettingsSearch.matches("\u03BF\u03C2", "\u03BF\u03C3\u03B1"))
+        assertTrue(SettingsSearch.matches("\u03BF\u03C3", "\u03BF\u03C2"))
+        assertFalse(SettingsSearch.matches("\u039F\u03A3", "\u039F\u03A4\u0391"))
+    }
+
     @Test fun matchesWifiIgnoringHyphenAndSpaces() {
         assertTrue(SettingsSearch.matches("wifi", "Network", "Wi-Fi"))
         assertTrue(SettingsSearch.matches("wi-fi", "Network", "Wi-Fi"))
