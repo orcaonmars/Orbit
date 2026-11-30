@@ -101,6 +101,21 @@ class ContextMeterTest {
     }
 
     @Test
+    fun estimatedTokensSaturateSafelyForExtremeCharacterCounts() {
+        assertEquals(Long.MAX_VALUE / 4L + 1L, ContextUsage(Long.MAX_VALUE, 1, 0).approxTokens)
+        assertEquals(0L, ContextUsage(-1L, 1, 0).approxTokens)
+        assertEquals(0L, ContextUsage(0L, 1, 0).approxTokens)
+        assertEquals(1L, ContextUsage(1L, 1, 0).approxTokens)
+        assertEquals(2L, ContextUsage(8L, 1, 0).approxTokens)
+    }
+
+    @Test
+    fun compactFormattingAvoidsLongOverflow() {
+        assertEquals("9223372036854776k", ContextMeter.compact(Long.MAX_VALUE))
+        assertEquals("9223372036854776k", ContextMeter.compact(Long.MAX_VALUE - 1L))
+    }
+
+    @Test
     fun compactFormatting() {
         assertEquals("950", ContextMeter.compact(950))
         assertEquals("6k", ContextMeter.compact(6_000))

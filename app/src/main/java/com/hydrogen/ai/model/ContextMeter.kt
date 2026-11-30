@@ -18,7 +18,12 @@ data class ContextUsage(
     val fraction: Float
         get() = if (budgetChars <= 0) 0f else (usedChars.toDouble() / budgetChars).toFloat().coerceAtLeast(0f)
 
-    val approxTokens: Long get() = (usedChars + ContextMeter.CHARS_PER_TOKEN - 1) / ContextMeter.CHARS_PER_TOKEN
+    val approxTokens: Long
+        get() {
+            val chars = usedChars.coerceAtLeast(0L)
+            val charsPerToken = ContextMeter.CHARS_PER_TOKEN.toLong()
+            return chars / charsPerToken + if (chars % charsPerToken == 0L) 0L else 1L
+        }
     val budgetTokens: Long get() = budgetChars.toLong() / ContextMeter.CHARS_PER_TOKEN
 
     val level: Level
@@ -128,6 +133,6 @@ object ContextMeter {
     fun compact(value: Long): String = when {
         value < 1_000 -> value.coerceAtLeast(0).toString()
         value < 9_950 -> String.format(Locale.US, "%.1f", value / 1_000.0).removeSuffix(".0") + "k"
-        else -> "${(value + 500) / 1_000}k"
+        else -> "${value / 1_000 + if (value % 1_000 >= 500) 1 else 0}k"
     }
 }
