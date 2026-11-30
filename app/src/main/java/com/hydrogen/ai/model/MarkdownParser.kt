@@ -197,6 +197,13 @@ object MarkdownParser {
         while (i < body.length) {
             val c = body[i]
             when {
+                c == '\\' && !inCode && i + 1 < body.length &&
+                    (body[i + 1] == '\\' || body[i + 1] == '`') -> {
+                    // Preserve escape pairs for parseInline without toggling code state.
+                    cell.append(c).append(body[i + 1])
+                    i += 2
+                    continue
+                }
                 c == '\\' && i + 1 < body.length && body[i + 1] == '|' -> {
                     // parseInline unescapes \| outside code; inside a code span keep a bare pipe.
                     cell.append(if (inCode) "|" else "\\|")

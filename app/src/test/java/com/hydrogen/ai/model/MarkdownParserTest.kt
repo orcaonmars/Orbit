@@ -7,6 +7,36 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class MarkdownParserTest {
+    @Test
+    fun tableEscapePairsRespectBackslashParity() {
+        for (n in 0..5) {
+            val slashes = "\\".repeat(n)
+            if (n % 2 == 1) {
+                assertEquals(listOf("${slashes}`", "kept"),
+                    MarkdownParser.splitRow("| ${slashes}` | kept |"))
+            } else {
+                assertEquals(listOf("${slashes}`a|b`", "kept"),
+                    MarkdownParser.splitRow("| ${slashes}`a|b` | kept |"))
+            }
+            val expected = if (n % 2 == 1) listOf("a${slashes}|b", "kept")
+                else listOf("a$slashes", "b", "kept")
+            assertEquals(expected, MarkdownParser.splitRow("| a${slashes}|b | kept |"))
+        }
+    }
+
+
+
+    @Test
+    fun escapedBacktickInTableCellDoesNotConsumeFollowingColumn() {
+        val md = "| left | right |\n| --- | --- |\n| \\` | kept |"
+        val table = MarkdownParser.parse(md).single() as MdBlock.Table
+        assertEquals(listOf(MdAlign.START, MdAlign.START), table.align)
+        assertEquals(
+            listOf(listOf(MdSpan("`")), listOf(MdSpan("kept"))),
+            table.rows.single()
+        )
+    }
+
 
     private fun plain(spans: List<MdSpan>) = spans.joinToString("") { it.text }
 

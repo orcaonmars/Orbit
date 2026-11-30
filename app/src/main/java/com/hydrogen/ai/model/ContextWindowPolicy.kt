@@ -79,7 +79,7 @@ object ContextWindowPolicy {
         val safeChars = item.chars.coerceAtLeast(0).toLong()
         val safeImages = item.imageCount.coerceAtLeast(0).toLong()
         val rawCost = safeChars + safeImages * IMAGE_COST_CHARS.toLong()
-        return rawCost.coerceAtMost(Int.MAX_VALUE.toLong())
+        return rawCost
     }
 
     private fun shouldSkipLeadingRole(role: String): Boolean {

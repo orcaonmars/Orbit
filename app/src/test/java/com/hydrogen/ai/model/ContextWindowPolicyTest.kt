@@ -12,6 +12,26 @@ import org.junit.Test
 class ContextWindowPolicyTest {
 
     @Test
+    fun syntheticImageCostBeyondIntMaxRemainsOverBudgetAcrossBudgetBoundaries() {
+        val items = listOf(
+            Item(role = "user", chars = Int.MAX_VALUE, imageCount = 1)
+        )
+        for (budget in intArrayOf(0, 1, Int.MAX_VALUE - 1, Int.MAX_VALUE)) {
+            assertEquals(
+                "budgetChars=$budget",
+                Plan(keepFromIndex = 0, droppedCount = 0,
+                    usedChars = Int.MAX_VALUE, overBudget = true),
+                ContextWindowPolicy.plan(
+                    items = items,
+                    budgetChars = budget,
+                    systemPromptChars = 0
+                )
+            )
+        }
+    }
+
+
+    @Test
     fun allFitKeepsEverythingWithExactUsedChars() {
         val items = listOf(
             Item(role = "user", chars = 400),
