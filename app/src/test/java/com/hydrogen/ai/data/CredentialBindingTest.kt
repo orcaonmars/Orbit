@@ -8,6 +8,7 @@ import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import kotlinx.coroutines.launch
 
 class CredentialBindingTest {
     private fun config(url: String, route: ProviderRoute = ProviderRoute.GEMINI_HYDROGEN_RELAY) =
@@ -88,4 +89,141 @@ class CredentialBindingTest {
         composite.clearAllTokens()
         assertNull(composite.getToken(tokenConfig))
     }
+
+    @Test fun privacy_wipe_fences_all_credential_operations_until_disk_clear_finishes() =
+        kotlinx.coroutines.test.runTest {
+            val a = config("https://api.openai.com")
+            val route = ProviderRoute.GEMINI_HYDROGEN_RELAY
+            val memory = InMemoryRelayCredentialStore()
+            val backing = InMemoryRelayCredentialStore()
+            val entered = kotlinx.coroutines.CompletableDeferred<Unit>()
+            val release = kotlinx.coroutines.CompletableDeferred<Unit>()
+            val disk = object : RelayCredentialStore by backing {
+                override suspend fun clearAllTokensForPrivacy() {
+                    entered.complete(Unit)
+                    release.await()
+                    backing.clearAllTokens()
+                }
+            }
+            val composite = CompositeRelayCredentialStore(memory, disk, persistEnabled = true)
+            composite.setToken(a, "synthetic-main")
+            composite.setBackupTokens(a, listOf("synthetic-backup"))
+            composite.setToken(route, "synthetic-legacy")
+            val job = launch { composite.clearAllTokensForPrivacy() }
+            entered.await()
+            assertFalse(composite.persistEnabled)
+            composite.persistEnabled = true
+            assertFalse(composite.persistEnabled)
+            assertNull(composite.getToken(a))
+            assertNull(composite.getToken(route))
+            assertTrue(composite.getBackupTokens(a).isEmpty())
+            composite.setToken(a, "stale-main")
+            composite.setToken(route, "stale-legacy")
+            composite.setBackupTokens(a, listOf("stale-backup"))
+            assertNull(memory.getToken(a))
+            assertNull(memory.getToken(route))
+            assertTrue(memory.getBackupTokens(a).isEmpty())
+            release.complete(Unit)
+            job.join()
+            assertNull(backing.getToken(a))
+            assertNull(backing.getToken(route))
+            assertTrue(backing.getBackupTokens(a).isEmpty())
+            assertNull(composite.getToken(a))
+            composite.persistEnabled = true
+            composite.setToken(a, "new-synthetic")
+            assertEquals("new-synthetic", backing.getToken(a))
+        }
+
+    @Test fun failed_privacy_wipe_propagates_failure_and_leaves_cache_empty() =
+        kotlinx.coroutines.test.runTest {
+            val a = config("https://api.openai.com")
+            val memory = InMemoryRelayCredentialStore()
+            val backing = InMemoryRelayCredentialStore()
+            val expected = java.io.IOException("synthetic deletion failure")
+            val disk = object : RelayCredentialStore by backing {
+                override suspend fun clearAllTokensForPrivacy() { throw expected }
+            }
+            val composite = CompositeRelayCredentialStore(memory, disk, persistEnabled = true)
+            composite.setToken(a, "synthetic")
+            val actual = try {
+                composite.clearAllTokensForPrivacy()
+                null
+            } catch (e: java.io.IOException) { e }
+            assertEquals(expected, actual)
+            assertFalse(composite.persistEnabled)
+            assertNull(memory.getToken(a))
+            assertNull(composite.getToken(a))
+        }
+
+    @Test fun memory_clear_failure_still_revokes_disk_and_requires_successful_retry() =
+        kotlinx.coroutines.test.runTest {
+            val a = config("https://api.openai.com")
+            val backing = InMemoryRelayCredentialStore()
+            val mem = InMemoryRelayCredentialStore()
+            val expected = java.io.IOException("synthetic memory failure")
+            var shouldFail = true
+            var diskAttempted = false
+            val memory = object : RelayCredentialStore by mem {
+                override fun clearAllTokens() {
+                    if (shouldFail) throw expected
+                    mem.clearAllTokens()
+                }
+            }
+            val disk = object : RelayCredentialStore by backing {
+                override suspend fun clearAllTokensForPrivacy() {
+                    diskAttempted = true
+                    backing.clearAllTokens()
+                }
+            }
+            val composite = CompositeRelayCredentialStore(memory, disk, persistEnabled = true)
+            composite.setToken(a, "synthetic")
+            val actual = try { composite.clearAllTokensForPrivacy(); null }
+                catch (e: java.io.IOException) { e }
+            assertEquals(expected, actual)
+            assertTrue(diskAttempted)
+            assertNull(backing.getToken(a))
+            composite.persistEnabled = true
+            assertFalse(composite.persistEnabled)
+            assertNull(composite.getToken(a))
+            shouldFail = false
+            composite.clearAllTokensForPrivacy()
+            composite.persistEnabled = true
+            assertTrue(composite.persistEnabled)
+            assertNull(mem.getToken(a))
+            composite.setToken(a, "fresh")
+            assertEquals("fresh", backing.getToken(a))
+        }
+
+    @Test fun cancellation_does_not_interrupt_started_privacy_cleanup() =
+        kotlinx.coroutines.test.runTest {
+            val a = config("https://api.openai.com")
+            val memory = InMemoryRelayCredentialStore()
+            val backing = InMemoryRelayCredentialStore()
+            val entered = kotlinx.coroutines.CompletableDeferred<Unit>()
+            val release = kotlinx.coroutines.CompletableDeferred<Unit>()
+            val disk = object : RelayCredentialStore by backing {
+                override suspend fun clearAllTokensForPrivacy() {
+                    entered.complete(Unit)
+                    release.await()
+                    backing.clearAllTokens()
+                }
+            }
+            val composite = CompositeRelayCredentialStore(memory, disk, persistEnabled = true)
+            composite.setToken(a, "synthetic")
+            val job = launch { composite.clearAllTokensForPrivacy() }
+            entered.await()
+            job.cancel()
+            assertNull(composite.getToken(a))
+            composite.persistEnabled = true
+            assertFalse(composite.persistEnabled)
+            release.complete(Unit)
+            job.join()
+            assertTrue(job.isCancelled)
+            assertNull(memory.getToken(a))
+            assertNull(backing.getToken(a))
+            assertFalse(composite.persistEnabled)
+            composite.persistEnabled = true
+            assertTrue(composite.persistEnabled)
+        }
+
 }

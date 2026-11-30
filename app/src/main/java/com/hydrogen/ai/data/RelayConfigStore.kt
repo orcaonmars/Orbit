@@ -6,6 +6,10 @@ import com.hydrogen.ai.model.ImageLimits
 import com.hydrogen.ai.model.ProviderRoute
 import com.hydrogen.ai.model.RelayConfig
 import java.util.concurrent.ConcurrentHashMap
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.withContext
 
 interface RelayConfigStore {
     fun loadConfig(): RelayConfig
@@ -100,64 +104,111 @@ class InMemoryRelayCredentialStore(
 class CompositeRelayCredentialStore(
     private val memoryStore: RelayCredentialStore,
     private val persistentStore: RelayCredentialStore,
-    @Volatile var persistEnabled: Boolean = false
+    persistEnabled: Boolean = false
 ) : RelayCredentialStore {
+    private val credentialLock = Any()
+    private var privacyWipeInProgress = false
+    private var privacyWipeFailed = false
+    private val credentialAccessBlocked: Boolean
+        get() = privacyWipeInProgress || privacyWipeFailed
+    private var persistenceRequested = persistEnabled
 
-    override fun getToken(config: RelayConfig): String? {
-        return memoryStore.getToken(config) ?: if (persistEnabled) {
+    var persistEnabled: Boolean
+        get() = synchronized(credentialLock) { persistenceRequested }
+        set(value) = synchronized(credentialLock) {
+            persistenceRequested = value && !credentialAccessBlocked
+        }
+
+    override fun getToken(config: RelayConfig): String? = synchronized(credentialLock) {
+        if (credentialAccessBlocked) return@synchronized null
+        memoryStore.getToken(config) ?: if (persistenceRequested) {
             persistentStore.getToken(config)?.also { memoryStore.setToken(config, it) }
         } else null
     }
 
-    override fun setToken(config: RelayConfig, token: String?) {
+    override fun setToken(config: RelayConfig, token: String?) = synchronized(credentialLock) {
+        if (credentialAccessBlocked) return@synchronized
         memoryStore.setToken(config, token)
-        persistentStore.setToken(config, if (persistEnabled) token else null)
+        persistentStore.setToken(config, if (persistenceRequested) token else null)
     }
 
-    override fun getBackupTokens(config: RelayConfig): List<String> {
+    override fun getBackupTokens(config: RelayConfig): List<String> = synchronized(credentialLock) {
+        if (credentialAccessBlocked) return@synchronized emptyList()
         val inMemory = memoryStore.getBackupTokens(config)
-        if (inMemory.isNotEmpty() || !persistEnabled) return inMemory
-        return persistentStore.getBackupTokens(config).also {
+        if (inMemory.isNotEmpty() || !persistenceRequested) return@synchronized inMemory
+        persistentStore.getBackupTokens(config).also {
             if (it.isNotEmpty()) memoryStore.setBackupTokens(config, it)
         }
     }
 
-    override fun setBackupTokens(config: RelayConfig, tokens: List<String>) {
+    override fun setBackupTokens(config: RelayConfig, tokens: List<String>) = synchronized(credentialLock) {
+        if (credentialAccessBlocked) return@synchronized
         memoryStore.setBackupTokens(config, tokens)
-        persistentStore.setBackupTokens(config, if (persistEnabled) tokens else emptyList())
+        persistentStore.setBackupTokens(config, if (persistenceRequested) tokens else emptyList())
     }
 
-    override fun clearAllTokens() {
+    override fun clearAllTokens() = synchronized(credentialLock) {
+        if (credentialAccessBlocked) return@synchronized
         memoryStore.clearAllTokens()
         persistentStore.clearPersistedTokens()
     }
 
     override suspend fun clearAllTokensForPrivacy() {
-        memoryStore.clearAllTokens()
-        persistentStore.clearAllTokensForPrivacy()
+        // Fence all synchronous read/cache/write operations before releasing the lock.
+        // Do not hold the JVM monitor across a potentially suspending disk operation.
+        synchronized(credentialLock) {
+            check(!privacyWipeInProgress) { "Credential privacy deletion already in progress" }
+            privacyWipeInProgress = true
+            persistenceRequested = false
+        }
+        var failure: Exception? = null
+        var completed = false
+        fun recordFailure(error: Exception) {
+            val prior = failure
+            if (prior == null) failure = error
+            else if (prior !== error) prior.addSuppressed(error)
+        }
+        try {
+            // Finish the requested destructive cleanup even if the screen coroutine is cancelled.
+            withContext(NonCancellable) {
+                try { memoryStore.clearAllTokens() }
+                catch (error: Exception) { recordFailure(error) }
+                try { persistentStore.clearAllTokensForPrivacy() }
+                catch (error: Exception) { recordFailure(error) }
+                try { memoryStore.clearAllTokens() }
+                catch (error: Exception) { recordFailure(error) }
+            }
+            failure?.let { throw it }
+            completed = true
+            currentCoroutineContext().ensureActive()
+        } finally {
+            synchronized(credentialLock) {
+                // Failed deletion cannot reload or repersist old credentials until a successful retry.
+                privacyWipeFailed = !completed
+                privacyWipeInProgress = false
+            }
+        }
     }
 
-    override fun getToken(route: ProviderRoute): String? {
-        return memoryStore.getToken(route) ?: if (persistEnabled) {
+    override fun getToken(route: ProviderRoute): String? = synchronized(credentialLock) {
+        if (credentialAccessBlocked) return@synchronized null
+        memoryStore.getToken(route) ?: if (persistenceRequested) {
             persistentStore.getToken(route)?.also { memoryStore.setToken(route, it) }
-        } else {
-            null
-        }
+        } else null
     }
 
-    override fun setToken(route: ProviderRoute, token: String?) {
+    override fun setToken(route: ProviderRoute, token: String?) = synchronized(credentialLock) {
+        if (credentialAccessBlocked) return@synchronized
         memoryStore.setToken(route, token)
-        if (persistEnabled) {
-            persistentStore.setToken(route, token)
-        } else {
-            persistentStore.setToken(route, null)
-        }
+        persistentStore.setToken(route, if (persistenceRequested) token else null)
     }
 
-    override fun clearPersistedTokens() {
+    override fun clearPersistedTokens() = synchronized(credentialLock) {
+        if (credentialAccessBlocked) return@synchronized
         persistentStore.clearPersistedTokens()
     }
 }
+
 
 class SharedPrefsRelayConfigStore(context: Context) : RelayConfigStore {
     private val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)

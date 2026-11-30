@@ -80,24 +80,43 @@ class CredentialStoreInstrumentation : Instrumentation() {
             store.setToken(router, null)
             check(fresh.getToken(router) == null); checks++
             check(fresh.getToken(local) == null); checks++
-            // Privacy deletion must wipe both encrypted preferences and the Android Keystore alias.
+            // Delete All must erase the shared key, not just the stored ciphertext.
             store.setToken(openai, tokenA)
-            val credentialAlias = "hydrogen_credential_aes_key"
-            val beforePrivacyWipe = java.security.KeyStore.getInstance("AndroidKeyStore").apply { load(null) }
-            check(beforePrivacyWipe.containsAlias(credentialAlias)); checks++
+            store.setToken(router, tokenB)
+            store.setBackupTokens(openai, listOf("synthetic-backup"))
+            store.setToken(ProviderRoute.GEMINI_HYDROGEN_RELAY, "synthetic-legacy")
+            val alias = "hydrogen_credential_aes_key"
+            fun hasAlias(): Boolean = java.security.KeyStore.getInstance("AndroidKeyStore").run {
+                load(null)
+                containsAlias(alias)
+            }
+            check(hasAlias()); checks++
+            val oldCiphertext = prefs.getString(aKey, null) ?: error("missing synthetic record")
+            val oldCiphertexts = prefs.all.toMap()
+            store.setToken(router, null)
+            check(hasAlias() && fresh.getToken(openai) == tokenA); checks++
             kotlinx.coroutines.runBlocking { store.clearAllTokensForPrivacy() }
             check(prefs.all.isEmpty()); checks++
-            val afterPrivacyWipe = java.security.KeyStore.getInstance("AndroidKeyStore").apply { load(null) }
-            check(!afterPrivacyWipe.containsAlias(credentialAlias)); checks++
-            check(AndroidKeystoreCredentialStore(context).getToken(openai) == null); checks++
-            // After a privacy wipe a newly saved synthetic key must get a new alias.
-            store.setToken(openai, tokenB)
-            check(AndroidKeystoreCredentialStore(context).getToken(openai) == tokenB); checks++
-            check(java.security.KeyStore.getInstance("AndroidKeyStore").apply { load(null) }.containsAlias(credentialAlias)); checks++
-            kotlinx.coroutines.runBlocking { store.clearAllTokensForPrivacy() }
-            check(prefs.all.isEmpty() && !java.security.KeyStore.getInstance("AndroidKeyStore").apply {
-                load(null)
-            }.containsAlias(credentialAlias)); checks++
+            check(!hasAlias()); checks++
+            val afterWipe = AndroidKeystoreCredentialStore(context)
+            check(afterWipe.getToken(openai) == null && afterWipe.getBackupTokens(openai).isEmpty()); checks++
+            // Simulate stale encrypted storage. A read must not create a replacement key.
+            check(prefs.edit().apply {
+                oldCiphertexts.forEach { (key, value) -> if (value is String) putString(key, value) }
+            }.commit()); checks++
+            check(afterWipe.getToken(openai) == null && !hasAlias()); checks++
+            check(afterWipe.getBackupTokens(openai).isEmpty() && !hasAlias()); checks++
+            check(afterWipe.getToken(ProviderRoute.GEMINI_HYDROGEN_RELAY) == null && !hasAlias()); checks++
+            afterWipe.setToken(openai, tokenB)
+            check(hasAlias() && afterWipe.getToken(openai) == tokenB); checks++
+            // The replacement key cannot decrypt data under the erased key.
+            val newCiphertext = prefs.getString(aKey, null) ?: error("missing new synthetic record")
+            check(prefs.edit().putString(aKey, oldCiphertext).commit()); checks++
+            check(afterWipe.getToken(openai) == null); checks++
+            check(prefs.edit().putString(aKey, newCiphertext).commit()); checks++
+            check(afterWipe.getToken(openai) == tokenB); checks++
+            kotlinx.coroutines.runBlocking { afterWipe.clearAllTokensForPrivacy() }
+            check(prefs.all.isEmpty() && !hasAlias()); checks++
 
             report.putString("stream", "ORBIT_CREDENTIAL_INSTRUMENTATION_PASS: $checks checks; no real keys.")
             finish(Activity.RESULT_OK, report)

@@ -18,66 +18,74 @@ class AndroidKeystoreCredentialStore(context: Context) : RelayCredentialStore {
 
 
     override fun getToken(config: RelayConfig): String? {
-        val binding = CredentialBinding.forConfig(config) ?: return null
-        val packed = prefs.getString(CredentialBinding.preferenceKey(binding), null)
-        if (packed != null) return decryptScoped(packed, binding)
+        return synchronized(CREDENTIAL_LOCK) {
+            val binding = CredentialBinding.forConfig(config) ?: return@synchronized null
+            val packed = prefs.getString(CredentialBinding.preferenceKey(binding), null)
+            if (packed != null) return@synchronized decryptScoped(packed, binding)
 
-        // Only Google had a unique, immutable origin in the previous route-only storage.
-        // OpenAI-compatible and Anthropic route keys may have belonged to *any* host.
-        if (config.route == ProviderRoute.GOOGLE_AI_STUDIO_DIRECT) {
-            val legacy = getToken(config.route) ?: return null
-            setToken(config, legacy)
-            setToken(config.route, null)
-            return legacy
+            // Only Google had a unique, immutable origin in the previous route-only storage.
+            // OpenAI-compatible and Anthropic route keys may have belonged to *any* host.
+            if (config.route == ProviderRoute.GOOGLE_AI_STUDIO_DIRECT) {
+                val legacy = getToken(config.route) ?: return@synchronized null
+                setToken(config, legacy)
+                setToken(config.route, null)
+                return@synchronized legacy
+            }
+            return@synchronized null
         }
-        return null
     }
 
     override fun setToken(config: RelayConfig, token: String?) {
-        val binding = CredentialBinding.forConfig(config) ?: return
-        val key = CredentialBinding.preferenceKey(binding)
-        val clean = token?.trim().orEmpty()
-        if (clean.isEmpty()) {
-            prefs.edit().remove(key).apply()
-            return
+        synchronized(CREDENTIAL_LOCK) {
+            val binding = CredentialBinding.forConfig(config) ?: return
+            val key = CredentialBinding.preferenceKey(binding)
+            val clean = token?.trim().orEmpty()
+            if (clean.isEmpty()) {
+                prefs.edit().remove(key).apply()
+                return
+            }
+            val cipher = Cipher.getInstance(TRANSFORMATION)
+            cipher.init(Cipher.ENCRYPT_MODE, getOrCreateSecretKey())
+            cipher.updateAAD(binding.toByteArray(Charsets.UTF_8))
+            val encrypted = cipher.doFinal(clean.toByteArray(Charsets.UTF_8))
+            prefs.edit().putString(
+                key,
+                Base64.encodeToString(cipher.iv, Base64.NO_WRAP) + ":" +
+                    Base64.encodeToString(encrypted, Base64.NO_WRAP)
+            ).apply()
         }
-        val cipher = Cipher.getInstance(TRANSFORMATION)
-        cipher.init(Cipher.ENCRYPT_MODE, getOrCreateSecretKey())
-        cipher.updateAAD(binding.toByteArray(Charsets.UTF_8))
-        val encrypted = cipher.doFinal(clean.toByteArray(Charsets.UTF_8))
-        prefs.edit().putString(
-            key,
-            Base64.encodeToString(cipher.iv, Base64.NO_WRAP) + ":" +
-                Base64.encodeToString(encrypted, Base64.NO_WRAP)
-        ).apply()
     }
 
     override fun getBackupTokens(config: RelayConfig): List<String> {
-        val binding = CredentialBinding.forConfig(config) ?: return emptyList()
-        val scope = binding + BACKUP_SUFFIX
-        val packed = prefs.getString(CredentialBinding.preferenceKey(scope), null) ?: return emptyList()
-        return decryptScoped(packed, scope)?.split('\n')?.map { it.trim() }?.filter { it.isNotEmpty() }.orEmpty()
+        return synchronized(CREDENTIAL_LOCK) {
+            val binding = CredentialBinding.forConfig(config) ?: return@synchronized emptyList()
+            val scope = binding + BACKUP_SUFFIX
+            val packed = prefs.getString(CredentialBinding.preferenceKey(scope), null) ?: return@synchronized emptyList()
+            return@synchronized decryptScoped(packed, scope)?.split('\n')?.map { it.trim() }?.filter { it.isNotEmpty() }.orEmpty()
+        }
     }
 
     override fun setBackupTokens(config: RelayConfig, tokens: List<String>) {
-        val binding = CredentialBinding.forConfig(config) ?: return
-        val scope = binding + BACKUP_SUFFIX
-        val key = CredentialBinding.preferenceKey(scope)
-        val clean = cleanBackupTokens(tokens)
-        if (clean.isEmpty()) {
-            prefs.edit().remove(key).apply()
-            return
+        synchronized(CREDENTIAL_LOCK) {
+            val binding = CredentialBinding.forConfig(config) ?: return
+            val scope = binding + BACKUP_SUFFIX
+            val key = CredentialBinding.preferenceKey(scope)
+            val clean = cleanBackupTokens(tokens)
+            if (clean.isEmpty()) {
+                prefs.edit().remove(key).apply()
+                return
+            }
+            val cipher = Cipher.getInstance(TRANSFORMATION)
+            cipher.init(Cipher.ENCRYPT_MODE, getOrCreateSecretKey())
+            // Bound to this one service, like the main key, and kept apart from it.
+            cipher.updateAAD(scope.toByteArray(Charsets.UTF_8))
+            val encrypted = cipher.doFinal(clean.joinToString("\n").toByteArray(Charsets.UTF_8))
+            prefs.edit().putString(
+                key,
+                Base64.encodeToString(cipher.iv, Base64.NO_WRAP) + ":" +
+                    Base64.encodeToString(encrypted, Base64.NO_WRAP)
+            ).apply()
         }
-        val cipher = Cipher.getInstance(TRANSFORMATION)
-        cipher.init(Cipher.ENCRYPT_MODE, getOrCreateSecretKey())
-        // Bound to this one service, like the main key, and kept apart from it.
-        cipher.updateAAD(scope.toByteArray(Charsets.UTF_8))
-        val encrypted = cipher.doFinal(clean.joinToString("\n").toByteArray(Charsets.UTF_8))
-        prefs.edit().putString(
-            key,
-            Base64.encodeToString(cipher.iv, Base64.NO_WRAP) + ":" +
-                Base64.encodeToString(encrypted, Base64.NO_WRAP)
-        ).apply()
     }
 
     private fun decryptScoped(packed: String, binding: String): String? = try {
@@ -86,7 +94,7 @@ class AndroidKeystoreCredentialStore(context: Context) : RelayCredentialStore {
             val iv = Base64.decode(parts[0], Base64.NO_WRAP)
             val data = Base64.decode(parts[1], Base64.NO_WRAP)
             val cipher = Cipher.getInstance(TRANSFORMATION)
-            cipher.init(Cipher.DECRYPT_MODE, getOrCreateSecretKey(), GCMParameterSpec(GCM_TAG_BITS, iv))
+            cipher.init(Cipher.DECRYPT_MODE, getExistingSecretKey(), GCMParameterSpec(GCM_TAG_BITS, iv))
             cipher.updateAAD(binding.toByteArray(Charsets.UTF_8))
             String(cipher.doFinal(data), Charsets.UTF_8).trim().ifBlank { null }
         }
@@ -95,52 +103,76 @@ class AndroidKeystoreCredentialStore(context: Context) : RelayCredentialStore {
     }
 
     override fun getToken(route: ProviderRoute): String? {
-        val packed = prefs.getString(keyFor(route), null) ?: return null
-        return try {
-            val parts = packed.split(':', limit = 2)
-            if (parts.size != 2) return null
-            val iv = Base64.decode(parts[0], Base64.NO_WRAP)
-            val cipherText = Base64.decode(parts[1], Base64.NO_WRAP)
-            val cipher = Cipher.getInstance(TRANSFORMATION)
-            cipher.init(Cipher.DECRYPT_MODE, getOrCreateSecretKey(), GCMParameterSpec(GCM_TAG_BITS, iv))
-            String(cipher.doFinal(cipherText), Charsets.UTF_8).trim().ifBlank { null }
-        } catch (_: Exception) {
-            null
-        }
-    }
-
-    override fun setToken(route: ProviderRoute, token: String?) {
-        val clean = token?.trim().orEmpty()
-        if (clean.isEmpty()) {
-            prefs.edit().remove(keyFor(route)).apply()
-            return
-        }
-        val cipher = Cipher.getInstance(TRANSFORMATION)
-        cipher.init(Cipher.ENCRYPT_MODE, getOrCreateSecretKey())
-        val encrypted = cipher.doFinal(clean.toByteArray(Charsets.UTF_8))
-        val ivB64 = Base64.encodeToString(cipher.iv, Base64.NO_WRAP)
-        val dataB64 = Base64.encodeToString(encrypted, Base64.NO_WRAP)
-        prefs.edit().putString(keyFor(route), "$ivB64:$dataB64").apply()
-    }
-
-    override fun clearPersistedTokens() {
-        prefs.edit().clear().apply()
-    }
-
-    override suspend fun clearAllTokensForPrivacy() = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
-        if (!prefs.edit().clear().commit()) throw java.io.IOException("Could not clear saved credentials")
-        // "Delete all local data" must also revoke the persistent AES encryption key.
-        // Deleting the alias destroys key material even if an old ciphertext backup survives.
-        val keyStore = KeyStore.getInstance(ANDROID_KEYSTORE).apply { load(null) }
-        if (keyStore.containsAlias(KEY_ALIAS)) {
-            keyStore.deleteEntry(KEY_ALIAS)
-            if (keyStore.containsAlias(KEY_ALIAS)) {
-                throw java.io.IOException("Could not delete the credential encryption key")
+        return synchronized(CREDENTIAL_LOCK) {
+            val packed = prefs.getString(keyFor(route), null) ?: return@synchronized null
+            return@synchronized try {
+                val parts = packed.split(':', limit = 2)
+                if (parts.size != 2) return@synchronized null
+                val iv = Base64.decode(parts[0], Base64.NO_WRAP)
+                val cipherText = Base64.decode(parts[1], Base64.NO_WRAP)
+                val cipher = Cipher.getInstance(TRANSFORMATION)
+                cipher.init(Cipher.DECRYPT_MODE, getExistingSecretKey(), GCMParameterSpec(GCM_TAG_BITS, iv))
+                String(cipher.doFinal(cipherText), Charsets.UTF_8).trim().ifBlank { null }
+            } catch (_: Exception) {
+                null
             }
         }
     }
 
+    override fun setToken(route: ProviderRoute, token: String?) {
+        synchronized(CREDENTIAL_LOCK) {
+            val clean = token?.trim().orEmpty()
+            if (clean.isEmpty()) {
+                prefs.edit().remove(keyFor(route)).apply()
+                return
+            }
+            val cipher = Cipher.getInstance(TRANSFORMATION)
+            cipher.init(Cipher.ENCRYPT_MODE, getOrCreateSecretKey())
+            val encrypted = cipher.doFinal(clean.toByteArray(Charsets.UTF_8))
+            val ivB64 = Base64.encodeToString(cipher.iv, Base64.NO_WRAP)
+            val dataB64 = Base64.encodeToString(encrypted, Base64.NO_WRAP)
+            prefs.edit().putString(keyFor(route), "$ivB64:$dataB64").apply()
+        }
+    }
+
+    override fun clearPersistedTokens() {
+        synchronized(CREDENTIAL_LOCK) {
+            prefs.edit().clear().apply()
+        }
+    }
+
+    override suspend fun clearAllTokensForPrivacy(): Unit =
+        kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+            synchronized(CREDENTIAL_LOCK) {
+                var failure: Exception? = null
+                try {
+                    val keyStore = KeyStore.getInstance(ANDROID_KEYSTORE).apply { load(null) }
+                    if (keyStore.containsAlias(KEY_ALIAS)) keyStore.deleteEntry(KEY_ALIAS)
+                    check(!keyStore.containsAlias(KEY_ALIAS)) { "Credential encryption key still exists" }
+                } catch (e: Exception) {
+                    failure = e
+                }
+                try {
+                    if (!prefs.edit().clear().commit()) {
+                        throw java.io.IOException("Could not clear saved credentials")
+                    }
+                } catch (e: Exception) {
+                    val prior = failure
+                    if (prior == null) failure = e else prior.addSuppressed(e)
+                }
+                failure?.let { throw it }
+                Unit
+            }
+        }
+
     private fun keyFor(route: ProviderRoute): String = "enc_token_${route.name}"
+
+    private fun getExistingSecretKey(): SecretKey {
+        val keyStore = KeyStore.getInstance(ANDROID_KEYSTORE).apply { load(null) }
+        return keyStore.getKey(KEY_ALIAS, null) as? SecretKey
+            ?: throw java.security.KeyStoreException("Credential encryption key is missing")
+    }
+
 
     private fun getOrCreateSecretKey(): SecretKey {
         val keyStore = KeyStore.getInstance(ANDROID_KEYSTORE).apply { load(null) }
@@ -161,6 +193,7 @@ class AndroidKeystoreCredentialStore(context: Context) : RelayCredentialStore {
     }
 
     companion object {
+        private val CREDENTIAL_LOCK = Any()
         private const val ANDROID_KEYSTORE = "AndroidKeyStore"
         private const val KEY_ALIAS = "hydrogen_credential_aes_key"
         private const val PREFS_NAME = "hydrogen_encrypted_credentials"
