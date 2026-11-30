@@ -114,6 +114,18 @@ class ConversationFileCodecTest {
         assertTrue(decoded.conversations.isEmpty())
     }
 
+    @Test fun aLeadingBomIsAcceptedForEmptySavedChats() {
+        listOf(
+            "\uFEFF",
+            "\uFEFF  \n",
+            "\uFEFF{\"conversations\":[]}"
+        ).forEach { raw ->
+            val decoded = ConversationFileCodec.decode(raw, json)
+            assertNull(decoded.problem)
+            assertTrue(decoded.conversations.isEmpty())
+        }
+    }
+
     @Test fun noticesUsePlainWordsAndTheRightNumber() {
         val notices = listOf(
             ChatsLoadProblem(unreadable = true),
