@@ -47,4 +47,11 @@ class ChatKeyboardShortcutsTest {
         assertNull(command('k'))
         assertNull(command('n', ctrl = true))
     }
+
+    @Test fun metaKOpensAnAvailableSidebar() {
+        assertEquals(
+            ChatKeyboardAction.OPEN_CONVERSATIONS,
+            command('k', meta = true)
+        )
+    }
 }
