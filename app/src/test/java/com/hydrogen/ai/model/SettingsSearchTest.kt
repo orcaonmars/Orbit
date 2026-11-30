@@ -78,4 +78,22 @@ class SettingsSearchTest {
             Locale.setDefault(previous)
         }
     }
+
+    @Test fun matchesMixedLanguageWhitespaceAndCompactLabel() {
+        assertTrue(
+            SettingsSearch.matches(
+                "  ＡＰＩ\u3000設定  ",
+                "Connections",
+                "ＡＰＩ keys",
+                "General  設定"
+            )
+        )
+        assertTrue(
+            SettingsSearch.matches(
+                "api設定",
+                "Connections",
+                "ＡＰＩ 設定"
+            )
+        )
+    }
 }
