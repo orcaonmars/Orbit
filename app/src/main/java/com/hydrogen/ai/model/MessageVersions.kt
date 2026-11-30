@@ -65,7 +65,10 @@ object MessageVersions {
             if (message.otherVersions.isEmpty()) {
                 mapped
             } else {
-                mapped.copy(otherVersions = message.otherVersions.map { MessageBranch(mapEvery(it.messages, transform)) })
+                mapped.copy(
+                    otherVersions = message.otherVersions.map { MessageBranch(mapEvery(it.messages, transform)) },
+                    versionIndex = message.versionIndex
+                )
             }
         }
 

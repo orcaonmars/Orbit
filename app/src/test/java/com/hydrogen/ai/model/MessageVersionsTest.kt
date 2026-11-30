@@ -1,5 +1,8 @@
 package com.hydrogen.ai.model
 
+import kotlinx.serialization.decodeFromString
+import kotlinx.serialization.encodeToString
+import kotlinx.serialization.json.Json
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
@@ -16,6 +19,30 @@ class MessageVersionsTest {
         msg("u2"),
         msg("a2", MessageRole.ASSISTANT)
     )
+
+    @Test
+    fun rebuildingMessageFieldsPreservesVersionOrderThroughReloadAndFurtherEdits() {
+        val edited = MessageVersions.addVersion(chat, 2, msg("u2b"))
+        val mapped = MessageVersions.mapEvery(edited) {
+            msg(it.id, it.role, it.content.uppercase())
+        }
+
+        assertEquals(2, MessageVersions.count(mapped[2]))
+        assertEquals(1, MessageVersions.position(mapped[2]))
+        val reloaded = Json.decodeFromString<List<ChatMessage>>(Json.encodeToString(mapped))
+        assertEquals(mapped, reloaded)
+
+        val original = MessageVersions.switchTo(reloaded, 2, 0)
+        assertEquals(listOf("u1", "a1", "u2", "a2"), original.map { it.id })
+        assertEquals(0, MessageVersions.position(original[2]))
+        assertEquals("U2", original[2].content)
+        val restored = MessageVersions.switchTo(original, 2, 1)
+        assertEquals(mapped, restored)
+
+        val next = MessageVersions.addVersion(original, 2, msg("u2c"))
+        assertEquals(2, MessageVersions.position(next[2]))
+        assertEquals(listOf("u2", "u2b"), next[2].otherVersions.map { it.messages.first().id })
+    }
 
     @Test
     fun aPlainMessageHasOneVersion() {
