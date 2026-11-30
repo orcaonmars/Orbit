@@ -7,6 +7,12 @@ import org.junit.Test
 class AdaptiveLayoutTest {
 
     @Test
+    fun fractionalFontScalePreservesWidenBeforeMultiplyBoundary() {
+        assertFalse(AdaptiveLayout.isTwoPane(924, 480, 1.1f))
+        assertTrue(AdaptiveLayout.isTwoPane(925, 480, 1.1f))
+    }
+
+    @Test
     fun phonesKeepTheSlideInDrawerInBothOrientations() {
         assertFalse(AdaptiveLayout.isTwoPane(412, 915)) // portrait
         assertFalse(AdaptiveLayout.isTwoPane(915, 412)) // landscape: wide but short
