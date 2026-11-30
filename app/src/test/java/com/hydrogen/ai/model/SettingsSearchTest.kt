@@ -49,6 +49,24 @@ class SettingsSearchTest {
         assertTrue(SettingsSearch.matches("...\"-", "Appearance", "Theme and text size"))
     }
 
+    @Test fun matchesFullwidthApiAndCjkSettingsWithMixedWhitespace() {
+        assertTrue(
+            SettingsSearch.matches(
+                "  \uFF21\uFF30\uFF29\u3000\u8BBE\u7F6E  ",
+                "Connections",
+                "\uFF21\uFF30\uFF29 keys",
+                "General \u8BBE\u7F6E"
+            )
+        )
+        assertTrue(
+            SettingsSearch.matches(
+                "api\u8BBE\u7F6E",
+                "Connections",
+                "API \u8BBE\u7F6E"
+            )
+        )
+    }
+
     @Test fun handlesTurkishDefaultLocale() {
         val previous = Locale.getDefault()
         try {
