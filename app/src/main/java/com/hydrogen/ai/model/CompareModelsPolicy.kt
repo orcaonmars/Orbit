@@ -85,7 +85,9 @@ object CompareModelsPolicy {
         val typedClean = typed.trim()
         if (typedClean.isNotEmpty()) return typedClean.takeIf { typedName -> answered.none { sameModel(it, typedName) } }
         val selectedClean = selected.trim()
-        return selectedClean.takeIf { it.isNotEmpty() && it in choices && it !in answered }
+        return selectedClean.takeIf {
+            it.isNotEmpty() && it in choices && answered.none { answeredId -> sameModel(answeredId, it) }
+        }
     }
 
     /** Whether the label with the model's name is shown above [index]: on every answer of a compared question. */

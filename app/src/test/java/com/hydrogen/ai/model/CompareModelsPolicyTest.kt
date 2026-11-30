@@ -90,6 +90,17 @@ class CompareModelsPolicyTest {
     }
 
     @Test
+    fun selectedModelAlreadyAnsweredUnderAnotherSpellingIsRejected() {
+        val oldChoices = CompareModelsPolicy.choices(listOf("llama3", "mistral"), emptySet())
+        assertNull(
+            CompareModelsPolicy.resolvePick("llama3", "", oldChoices, setOf("LLAMA3:latest"))
+        )
+        assertEquals("mistral", CompareModelsPolicy.resolvePick("mistral", "", oldChoices, setOf("LLAMA3:latest")))
+        assertNull(CompareModelsPolicy.resolvePick("removed", "", listOf("llama3"), emptySet()))
+        assertEquals("mistral", CompareModelsPolicy.resolvePick("llama3", " mistral ", oldChoices, setOf("LLAMA3:latest")))
+    }
+
+    @Test
     fun caseAndLatestTagNameTheSameModel() {
         assertTrue(CompareModelsPolicy.sameModel("llama3", "llama3:latest"))
         assertTrue(CompareModelsPolicy.sameModel(" Qwen2.5-7B ", "qwen2.5-7b:LATEST"))
