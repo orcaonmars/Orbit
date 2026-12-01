@@ -6,6 +6,15 @@ import org.junit.Test
 
 class ModelDisplayNameTest {
     @Test
+    fun dates_after_colon_or_space_are_dropped_from_labels() {
+        for (separator in listOf(":", " ")) {
+            val id = "gpt-4o-mini${separator}2024-07-18"
+            assertEquals("GPT-4o Mini", ModelDisplayName.friendly(id))
+            assertEquals("GPT-4o Mini", ModelDisplayName.short(id))
+        }
+    }
+
+    @Test
     fun plain_acronyms_keep_their_capitals() {
         assertEquals("Orbit QA Model", ModelDisplayName.friendly("orbit-qa-model"))
         assertEquals("My AI LLM", ModelDisplayName.friendly("my-ai-llm"))

@@ -111,7 +111,7 @@ object ModelDisplayName {
     private val FILE_EXTENSION = Regex("""\.(gguf|ggml)$""", RegexOption.IGNORE_CASE)
     private val REVISION_END = Regex("""-00\d$""")
     private val MOE_SIZE = Regex("""\d+x\d+(\.\d+)?b""")
-    private val DATE_SUFFIX = Regex("""[-_](20\d\d-?\d\d-?\d\d)(?=$|[-_:])""")
+    private val DATE_SUFFIX = Regex("""[-_: ](20\d\d-?\d\d-?\d\d)(?=$|[-_:])""")
     private val NOISE = Regex(
         """it|instruct|chat|hf|gguf|ggml|mlx|awq|gptq|exl2|latest|preview|(i?q\d(_[a-z0-9]+)*)|((fp|bf)16)|fp8|\d+bit"""
     )
