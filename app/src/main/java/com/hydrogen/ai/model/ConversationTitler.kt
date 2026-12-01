@@ -356,7 +356,8 @@ object ConversationTitler {
     }
 
     private fun takeFirstSentence(line: String): String {
-        var i = 0
+        var i = firstMeaningfulIndex(line)
+        if (i < 0) return line
         while (i < line.length) {
             val ch = line[i]
             if (ch == '。' || ch == '！' || ch == '？') {
@@ -412,6 +413,16 @@ object ConversationTitler {
             i += Character.charCount(cp)
         }
         return false
+    }
+
+    private fun firstMeaningfulIndex(text: String): Int {
+        var i = 0
+        while (i < text.length) {
+            val cp = Character.codePointAt(text, i)
+            if (Character.isLetterOrDigit(cp) || isEmojiCodePoint(cp)) return i
+            i += Character.charCount(cp)
+        }
+        return -1
     }
 
     private fun isEmojiCodePoint(cp: Int): Boolean =

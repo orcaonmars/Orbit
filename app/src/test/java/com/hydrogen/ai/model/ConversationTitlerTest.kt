@@ -137,6 +137,14 @@ class ConversationTitlerTest {
     }
 
     @Test
+    fun leadingPunctuationDoesNotEndTheTitleSentence() {
+        assertEquals("... why is my build slow?", ConversationTitler.titleFor("... why is my build slow?"))
+        assertEquals("!! Prod is down.", ConversationTitler.titleFor("!! Prod is down. Help me"))
+        assertEquals("？为什么构建很慢", ConversationTitler.titleFor("？为什么构建很慢"))
+        assertEquals("... 🚀 launch?", ConversationTitler.titleFor("... 🚀 launch?"))
+    }
+
+    @Test
     fun fencedCodeClosesOnlyOnMatchingCharAndSufficientLength() {
         val tildeFenceWithBacktickLine = "~~~\nval a = 1\n```\nval b = 2\n~~~\nwhy is b unused?"
         assertEquals("Why is b unused?", ConversationTitler.titleFor(tildeFenceWithBacktickLine))
