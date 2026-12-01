@@ -111,6 +111,18 @@ class DocxTextExtractorTest {
     }
 
     @Test
+    fun cutNeverSplitsASurrogatePair() {
+        val xml = doc(p("a\uD83D\uDE00b"))
+        val cut = DocxTextExtractor.extract(docx(xml), maxChars = 2)
+        assertNull(cut.reason)
+        assertTrue(cut.truncated)
+        assertEquals("a", cut.text)
+        val fits = DocxTextExtractor.extract(docx(xml), maxChars = 3)
+        assertTrue(fits.truncated)
+        assertEquals("a\uD83D\uDE00", fits.text)
+    }
+
+    @Test
     fun notAWordFileGivesAReasonAndNeverThrows() {
         assertEquals(DocxTextExtractor.REASON_NOT_DOCX, DocxTextExtractor.extract("hello".toByteArray()).reason)
         assertEquals(DocxTextExtractor.REASON_NOT_DOCX, DocxTextExtractor.extract(ByteArray(0)).reason)

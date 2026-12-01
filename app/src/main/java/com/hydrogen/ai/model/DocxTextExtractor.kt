@@ -42,8 +42,10 @@ object DocxTextExtractor {
         if (xml.size > MAX_XML_BYTES) return Result("", false, REASON_TOO_BIG)
         val text = documentXmlToText(String(xml, Charsets.UTF_8))
         if (text.isBlank()) return Result("", false, REASON_NO_TEXT)
-        return if (text.length > maxChars) Result(text.take(maxChars).trimEnd(), true, null)
-        else Result(text, false, null)
+        if (text.length <= maxChars) return Result(text, false, null)
+        // Don't end on the first half of a surrogate pair (an emoji, say); a lone surrogate is invalid text.
+        val end = if (Character.isHighSurrogate(text[maxChars - 1])) maxChars - 1 else maxChars
+        return Result(text.substring(0, end).trimEnd(), true, null)
     }
 
     /** Password-protected Word files are an OLE compound file (D0 CF 11 E0), not a ZIP. So are old .doc files. */
