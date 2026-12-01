@@ -129,4 +129,15 @@ class SystemPromptPolicyTest {
         assertEquals("updated", result[1].content)
         assertEquals(MessageRole.ASSISTANT, result[2].role)
     }
+
+    @Test
+    fun `normalize keeps exact MAX_LENGTH input and trims whitespace exposed by the cap`() {
+        val exact = "z".repeat(SystemPromptPolicy.MAX_LENGTH)
+        assertEquals(exact, SystemPromptPolicy.normalize(exact))
+        val body = "a".repeat(SystemPromptPolicy.MAX_LENGTH - 1)
+        val cutAtSpace = body + " b"
+        assertEquals(body, SystemPromptPolicy.normalize(cutAtSpace))
+        val result = SystemPromptPolicy.applyTo(listOf(userMessage()), cutAtSpace, 3_000L)
+        assertEquals(body, result[0].content)
+    }
 }
