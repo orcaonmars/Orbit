@@ -24,6 +24,18 @@ class ConversationListToolsTest {
     )
 
     @Test
+    fun acuteAccentApostropheMatchesInFilterAndPreview() {
+        val text = "l\u00B4été"
+        val conversation = conv("acute", "Chat", text)
+        val query = "l'ete"
+        assertEquals(listOf(conversation), ConversationListTools.filter(listOf(conversation), query))
+        val preview = ConversationListTools.preview(conversation, query)!!
+        assertEquals(text, preview.snippet)
+        assertEquals(listOf(0..4), preview.snippetHighlights)
+        assertEquals(1, preview.matchingMessages)
+    }
+
+    @Test
     fun filterUsesTheSameAccentInsensitiveMatchesAsPreview() {
         val titleOnly = conv("title", "Résumé", "ordinary message")
         val messageOnly = conv("message", "Chat", "Use **résumé** tips")

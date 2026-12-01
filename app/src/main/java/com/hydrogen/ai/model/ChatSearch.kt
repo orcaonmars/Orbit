@@ -181,6 +181,9 @@ object ChatSearch {
             } else if (!isNonSpacingMark(codePoint)) {
                 val piece = if (width == 1 && Character.isSurrogate(value[i])) {
                     value[i].toString()
+                } else if (codePoint == 0x00B4) {
+                    // Preserve this apostrophe variant before NFKD turns it into a space and accent.
+                    "'"
                 } else {
                     Normalizer.normalize(String(Character.toChars(codePoint)), Normalizer.Form.NFKD)
                         .lowercase(Locale.ROOT)
