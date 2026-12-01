@@ -97,6 +97,14 @@ class ThinkingSplitterTest {
     }
 
     @Test
+    fun aClosingTagInTheAnswerAfterARealBlockStaysInTheAnswer() {
+        val expected = ThinkingSplitter.Part("Close it with </think> like this.", "plan")
+        // split() must not apply the orphan-close fallback once a real block was seen.
+        assertEquals(expected, ThinkingSplitter.split("<think>plan</think>Close it with </think> like this."))
+        assertEquals(expected, stream("<think>plan</th", "ink>Close it with </th", "ink> like this."))
+    }
+
+    @Test
     fun orphanClosingTagIsIgnoredInsideCodeOrAtTheStart() {
         assertNull(ThinkingSplitter.splitOrphanClose("```xml\n</think>\n```"))
         assertNull(ThinkingSplitter.splitOrphanClose("</think> is a closing tag"))
