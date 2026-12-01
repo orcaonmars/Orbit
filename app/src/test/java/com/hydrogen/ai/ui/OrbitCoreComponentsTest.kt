@@ -35,6 +35,13 @@ class OrbitCoreComponentsTest {
         assertEquals(negative, paint(OrbitButtonStyle.Danger).foreground)
     }
 
+    @Test fun translucentStylesKeepTheirTintSourceAndForegroundRole() {
+        assertEquals(negative.copy(alpha = 0.14f), paint(OrbitButtonStyle.Danger).background)
+        assertEquals(text, paint(OrbitButtonStyle.Tonal).foreground)
+        assertEquals(paint(OrbitButtonStyle.Tonal).background.alpha,
+            paint(OrbitButtonStyle.Danger).background.alpha, 0.0001f)
+    }
+
     @Test fun buttonSizesMatchDesignContract() {
         assertEquals(40.dp, OrbitButtonSize.M.height)
         assertEquals(48.dp, OrbitButtonSize.L.height)
