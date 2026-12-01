@@ -28,4 +28,14 @@ class StartIdeasTest {
             assertTrue(idea.draft, idea.draft.isNotBlank() && idea.draft.length < 140)
         }
     }
+
+    @Test fun draftsLeaveTheCursorReadyToContinue() {
+        for (idea in StartIdeas.ALL) {
+            val draft = idea.draft
+            assertFalse(draft, draft.first().isWhitespace())
+            val inline = draft.endsWith(" ") && !draft.endsWith("  ")
+            val pasted = draft.endsWith(":\n\n") && !draft.endsWith("\n\n\n")
+            assertTrue(draft, inline || pasted)
+        }
+    }
 }
