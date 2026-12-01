@@ -260,6 +260,17 @@ class ChatSearchTest {
     }
 
     @Test
+    fun snippetCutsAndHighlightsNeverSplitSurrogatePairs() {
+        // No spaces, and both widening limits (indices 37 and 171) land on low surrogates, so both guards must fire.
+        val rocket = "\uD83D\uDE80"
+        val md = rocket.repeat(50) + "aTARGETb" + rocket.repeat(50)
+        val s = ChatSearch.snippet(md, "target")!!
+        assertEquals(e + rocket.repeat(32) + "aTARGETb" + rocket.repeat(32) + e, s)
+        assertEquals("TARGET", s.substring(ChatSearch.snippetRanges(s, "target").single()))
+        assertEquals(listOf(3..4), ChatSearch.matchRanges("go $rocket now", rocket))
+    }
+
+    @Test
     fun largeConversationSearchWithSpacesAndUnicodeStaysAccurateAndFast() {
         val filler = "Ordinary multi-word conversation message with 'quotes', \"doubles\", and hyphens-here. ".repeat(20)
         val messages = (0 until 500).map { i ->
