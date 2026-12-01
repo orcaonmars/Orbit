@@ -31,6 +31,20 @@ class QuickActionTest {
     }
 
     @Test
+    fun matchesOnlyTheExactActionStringNotEnumNamesOrNearMisses() {
+        // Bare enum names must not work: matching is on the full intent action, not QuickAction.name.
+        assertNull(QuickAction.fromIntentAction("NEW_CHAT"))
+        assertNull(QuickAction.fromIntentAction("ASK_PHOTO"))
+        assertNull(QuickAction.fromIntentAction("VOICE"))
+        // Prefixes, suffixes and inner whitespace are different actions; trim() only strips the ends.
+        assertNull(QuickAction.fromIntentAction("com.hydrogen.ai.action."))
+        assertNull(QuickAction.fromIntentAction("com.hydrogen.ai.action.VOICE_COMMAND"))
+        assertNull(QuickAction.fromIntentAction("com.hydrogen.ai.action.NEW_CHAT.extra"))
+        assertNull(QuickAction.fromIntentAction("com.hydrogen.ai.action. VOICE"))
+        assertNull(QuickAction.fromIntentAction("android.intent.action.ASSIST.extra"))
+    }
+
+    @Test
     fun actionsMatchTheShortcutsXml() {
         // res/xml/shortcuts.xml hard-codes these strings; renaming one silently breaks a shortcut.
         assertEquals("com.hydrogen.ai.action.NEW_CHAT", QuickAction.NEW_CHAT.intentAction)
