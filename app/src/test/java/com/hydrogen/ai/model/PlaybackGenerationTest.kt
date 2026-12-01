@@ -19,4 +19,11 @@ class PlaybackGenerationTest {
         assertNull(generation.indexOf(null))
         assertNull(generation.indexOf(generation.utteranceId(-1)))
     }
+
+    @Test fun idWithoutSeparatorIsRejectedEvenWhenItMatchesCurrentGeneration() {
+        val generation = PlaybackGeneration()
+        generation.advance()
+        assertNull(generation.indexOf("1"))
+        assertEquals(1, generation.indexOf(generation.utteranceId(1)))
+    }
 }
