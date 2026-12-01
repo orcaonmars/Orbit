@@ -8,6 +8,24 @@ import org.junit.Test
 
 class MarkdownParserTest {
     @Test
+    fun rendererInputCapDoesNotSplitAnEmojiInALongReply() {
+        val cap = MarkdownParser.MAX_INPUT_CHARS
+        val emoji = "\uD83D\uDE00"
+        val crossingPrefix = "a".repeat(cap - 1)
+        assertEquals(
+            listOf(MdBlock.Paragraph(listOf(MdSpan(crossingPrefix)))),
+            MarkdownParser.parse(crossingPrefix + emoji)
+        )
+        val exactFit = "a".repeat(cap - 2) + emoji
+        for (input in listOf(exactFit, exactFit + "z")) {
+            assertEquals(
+                listOf(MdBlock.Paragraph(listOf(MdSpan(exactFit)))),
+                MarkdownParser.parse(input)
+            )
+        }
+    }
+
+    @Test
     fun escapedItalicClosersStayLiteralInGrowingReplies() {
         for (delimiter in listOf("*", "_")) {
             for (size in listOf(16 * 1024, 64 * 1024)) {

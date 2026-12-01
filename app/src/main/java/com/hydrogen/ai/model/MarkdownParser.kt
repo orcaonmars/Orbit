@@ -48,7 +48,12 @@ object MarkdownParser {
     const val MAX_TABLE_ROWS = 500
 
     fun parse(markdown: String): List<MdBlock> {
-        val lines = markdown.take(MAX_INPUT_CHARS).replace("\r\n", "\n").split('\n')
+        var limit = minOf(markdown.length, MAX_INPUT_CHARS)
+        if (
+            limit > 0 && limit < markdown.length &&
+            markdown[limit - 1] in '\uD800'..'\uDBFF' && markdown[limit] in '\uDC00'..'\uDFFF'
+        ) limit--
+        val lines = markdown.take(limit).replace("\r\n", "\n").split('\n')
         val blocks = mutableListOf<MdBlock>()
         val paragraph = mutableListOf<String>()
         fun flushParagraph() {
