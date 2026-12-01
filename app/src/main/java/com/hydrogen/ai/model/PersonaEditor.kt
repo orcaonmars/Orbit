@@ -75,8 +75,9 @@ object PersonaEditor {
             used++
         }
         if (title.isEmpty()) {
-            // One very long first word: cut it.
-            return line.take(maxTitle - 1) + ELLIPSIS to ""
+            // One very long first word: cut it and keep the following words as the hint.
+            return line.take(maxTitle - 1) + ELLIPSIS to
+                shorten(words.drop(1).joinToString(" "), PersonaShareCodec.MAX_STARTER_HINT)
         }
         val rest = words.drop(used).joinToString(" ")
         return title.toString() to shorten(rest, PersonaShareCodec.MAX_STARTER_HINT)

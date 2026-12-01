@@ -34,6 +34,15 @@ class PersonaEditorTest {
     }
 
     @Test
+    fun longFirstWordKeepsRemainingWordsAsHint() {
+        val firstWord = "x".repeat(PersonaShareCodec.MAX_STARTER_TITLE + 1)
+        val (title, hint) = PersonaEditor.splitStarter("$firstWord about the sea")
+
+        assertEquals(firstWord.take(PersonaShareCodec.MAX_STARTER_TITLE - 1) + "…", title)
+        assertEquals("about the sea", hint)
+    }
+
+    @Test
     fun blankStartersAreSkippedAndDuplicateTitlesRenamed() {
         val built = PersonaEditor.build(
             chef.copy(starterPrompts = listOf("", "Make a meal plan for the week", "  ", "Make a meal plan for a party"))
