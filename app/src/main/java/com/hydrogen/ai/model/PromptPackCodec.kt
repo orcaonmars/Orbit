@@ -36,9 +36,9 @@ object PromptPackCodec {
      */
     fun encode(prompts: List<SharedPrompt>): String {
         val clean = prompts.mapNotNull { prompt ->
-            val text = clean(prompt.text).trim().take(MAX_TEXT).trim()
+            val text = clip(clean(prompt.text).trim(), MAX_TEXT).trim()
             if (text.isEmpty()) return@mapNotNull null
-            val title = clean(prompt.title).trim().ifEmpty { autoTitle(text) }.take(MAX_TITLE).trim()
+            val title = clip(clean(prompt.title).trim().ifEmpty { autoTitle(text) }, MAX_TITLE).trim()
             SharedPrompt(title, text)
         }.distinct().take(MAX_PROMPTS)
         val bytes = json.encodeToString(Pack(clean)).toByteArray(Charsets.UTF_8)
@@ -110,7 +110,11 @@ object PromptPackCodec {
     }
 
     private fun autoTitle(text: String): String =
-        text.lineSequence().map { it.trim() }.firstOrNull { it.isNotEmpty() }.orEmpty().take(AUTO_TITLE).trim()
+        clip(text.lineSequence().map { it.trim() }.firstOrNull { it.isNotEmpty() }.orEmpty(), AUTO_TITLE).trim()
+
+    /** Takes at most [max] chars without leaving half of a surrogate pair (e.g. an emoji) at the end. */
+    private fun clip(text: String, max: Int): String =
+        text.take(max).let { if (it.isNotEmpty() && it.last().isHighSurrogate()) it.dropLast(1) else it }
 
     /** Drops ASCII control characters except newline and tab (also removes stray carriage returns). */
     private fun clean(text: String): String =

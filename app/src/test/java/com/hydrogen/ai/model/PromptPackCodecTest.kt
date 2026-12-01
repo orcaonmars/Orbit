@@ -105,6 +105,20 @@ class PromptPackCodecTest {
     }
 
     @Test
+    fun encodeClipsWithoutSplittingAnEmoji() {
+        val emoji = "\uD83D\uDE00"
+        val code = PromptPackCodec.encode(
+            listOf(
+                SharedPrompt("t".repeat(PromptPackCodec.MAX_TITLE - 1) + emoji, "x".repeat(PromptPackCodec.MAX_TEXT - 1) + emoji),
+                SharedPrompt("", "a".repeat(39) + emoji + " more")
+            )
+        )
+        val decoded = PromptPackCodec.decode(code).getOrThrow()
+        assertEquals(SharedPrompt("t".repeat(59), "x".repeat(3999)), decoded[0])
+        assertEquals("a".repeat(39), decoded[1].title)
+    }
+
+    @Test
     fun controlCharactersAreStripped() {
         val decoded = PromptPackCodec.decode(rawCode("{\"prompts\":[{\"title\":\"A\\u0007B\",\"text\":\"x\\r\\ny\"}]}"))
             .getOrThrow()
