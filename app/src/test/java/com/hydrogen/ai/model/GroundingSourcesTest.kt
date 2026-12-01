@@ -224,6 +224,21 @@ class GroundingSourcesTest {
     }
 
     @Test
+    fun footerEscapesBackslashesSoTrailingBackslashCannotBreakLink() {
+        val sources = listOf(
+            WebSource(
+                title = "Dir C:\\Temp\\",
+                url = "https://example.com/dir",
+                domain = "example.com"
+            )
+        )
+
+        val expected = "\n\n**Sources**\n" +
+            "1. [Dir C:\\\\Temp\\\\](https://example.com/dir)"
+        assertEquals(expected, GroundingSources.toMarkdownFooter(sources))
+    }
+
+    @Test
     fun searchQueriesDropsBlanksAndCapsAtFive() {
         val candidate = obj(
             """

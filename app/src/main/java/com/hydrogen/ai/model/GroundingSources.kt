@@ -183,7 +183,7 @@ object GroundingSources {
         val sb = StringBuilder(title.length)
         for (ch in title) {
             when (ch) {
-                '[', ']', '(', ')' -> {
+                '\\', '[', ']', '(', ')' -> {
                     sb.append('\\')
                     sb.append(ch)
                 }
