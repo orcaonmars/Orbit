@@ -117,6 +117,18 @@ class MarkdownParserTest {
     }
 
     @Test
+    fun escapedDelimitersAndUnicodeTextRenderStably() {
+        val escaped = MarkdownParser.parseInline("\\*\\*not bold\\*\\* and \\`not code\\` and \\_x\\_")
+        assertEquals(listOf(MdSpan("**not bold** and `not code` and _x_")), escaped)
+        val unicode = MarkdownParser.parseInline("**日本語** \uD83D\uDE00 *ok*")
+        assertEquals(
+            listOf(MdSpan("日本語", bold = true), MdSpan(" \uD83D\uDE00 "), MdSpan("ok", italic = true)),
+            unicode
+        )
+        assertEquals(listOf(MdSpan("变量_名_称")), MarkdownParser.parseInline("变量_名_称"))
+    }
+
+    @Test
     fun onlyWebLinksAreClickable() {
         val ok = MarkdownParser.parseInline("see [docs](https://example.com/a) now")
         assertEquals("see docs now", plain(ok))
