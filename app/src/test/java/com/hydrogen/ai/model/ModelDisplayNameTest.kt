@@ -179,6 +179,15 @@ class ModelDisplayNameTest {
     }
 
     @Test
+    fun model_file_extension_is_dropped_from_friendly_names() {
+        assertEquals("Llama 3.1 8B", ModelDisplayName.friendly("Llama-3.1-8B-Instruct-Q8_0.gguf"))
+        assertEquals("Llama 3.1 8B", ModelDisplayName.short("Llama-3.1-8B-Instruct-Q8_0.gguf"))
+        assertEquals("Gemma 3 4B", ModelDisplayName.friendly("local-private/gemma-3-4b-it-Q4_K_M.GGUF"))
+        // The untruncated label still shows the file name as-is.
+        assertEquals("Llama-3.1-8B-Instruct-Q8_0.gguf", ModelDisplayName.of("Llama-3.1-8B-Instruct-Q8_0.gguf"))
+    }
+
+    @Test
     fun known_ids_are_unchanged() {
         assertEquals("claude-3-5-sonnet-20241022", ModelDisplayName.of("claude-3-5-sonnet-20241022"))
         assertEquals("Claude 3.5 Sonnet", ModelDisplayName.friendly("claude-3-5-sonnet-20241022"))

@@ -38,7 +38,8 @@ object ModelDisplayName {
         val base = lastName(modelId) ?: return null
         // Quantization tags contain underscores ("q4_K_M"), so drop noise before splitting on "_".
         // A trailing Google revision ("-001", "-002") is noise too, but only as the very last token.
-        val tokens = base.replace(DATE_SUFFIX, "").replace(MONTH_DAY_END, "").replace(REVISION_END, "")
+        // A model file extension (".gguf") goes first so the end-anchored patterns can still match.
+        val tokens = base.replace(FILE_EXTENSION, "").replace(DATE_SUFFIX, "").replace(MONTH_DAY_END, "").replace(REVISION_END, "")
             .split('-', ':', ' ')
             .filter { !NOISE.matches(it.lowercase()) }
             .flatMap { it.split('_') }
@@ -107,6 +108,7 @@ object ModelDisplayName {
     }
 
     private val LATEST_TAG = Regex(""":latest$""", RegexOption.IGNORE_CASE)
+    private val FILE_EXTENSION = Regex("""\.(gguf|ggml)$""", RegexOption.IGNORE_CASE)
     private val REVISION_END = Regex("""-00\d$""")
     private val MOE_SIZE = Regex("""\d+x\d+(\.\d+)?b""")
     private val DATE_SUFFIX = Regex("""[-_](20\d\d-?\d\d-?\d\d)(?=$|[-_:])""")
