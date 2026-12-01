@@ -67,7 +67,7 @@ object PdfTextExtractor {
         if (printable < raw.length * 0.6) return Result("", pages, false, REASON_UNREADABLE)
         val text = raw.filter { isPrintable(it) }.replace(Regex("[ \\t]+\n"), "\n").trim()
         if (text.isBlank()) return Result("", 0, false, REASON_NO_TEXT)
-        return Result(text, pages, out.full, null)
+        return Result(text, pages, out.full || doc.incomplete, null)
     }
 
     private fun isPrintable(c: Char): Boolean = when {
@@ -102,7 +102,7 @@ object PdfTextExtractor {
         return ByteArray(clean.length / 2) { clean.substring(it * 2, it * 2 + 2).toInt(16).toByte() }
     }
 
-    private class Stream(val dict: String, val start: Int, val end: Int)
+    private class Stream(val dict: String, val start: Int, val end: Int, val terminated: Boolean)
 
     /** One font's code -> Unicode mapping; [cmap] is null when the font has no ToUnicode. */
     private class FontInfo(val cmap: Map<Int, String>?, val codeBytes: Int, val composite: Boolean)
@@ -111,6 +111,14 @@ object PdfTextExtractor {
         // ISO-8859-1 maps each byte to one char, so string indices are byte offsets.
         val s = String(bytes, Charsets.ISO_8859_1)
         val streams: List<Stream> = findStreams()
+
+        // Best-effort extraction may still yield useful earlier pages from a partial download.
+        // An EOF marker inside stream data or before a later incremental update is not a trailer.
+        val incomplete: Boolean
+            get() {
+                val last = streams.lastOrNull() ?: return false
+                return !last.terminated || s.lastIndexOf("%%EOF") < last.end
+            }
         private val objectStarts = HashMap<Int, Int>()
         private val packedObjects = HashMap<Int, String>()
         private val fontRefs = HashMap<String, Int>()
@@ -140,7 +148,7 @@ object PdfTextExtractor {
                 val end = if (endIndex < 0) s.length else endIndex
                 // The stream's own dictionary: from its "N 0 obj" header, never past the previous stream.
                 val dict = s.substring(maxOf(previousEnd, k - 4096, s.lastIndexOf("obj", k), 0), k)
-                list += Stream(dict, start, end)
+                list += Stream(dict, start, end, terminated = endIndex >= 0)
                 previousEnd = end
                 from = end
             }

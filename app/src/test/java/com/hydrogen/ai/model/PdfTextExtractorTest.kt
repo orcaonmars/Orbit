@@ -154,6 +154,56 @@ class PdfTextExtractorTest {
     }
 
     @Test
+    fun cutInsideLaterStreamPreservesEarlierTextAndMarksTruncated() {
+        val full = pdf(content("BT (Hello) Tj ET"), content("BT (" + "x".repeat(200) + ") Tj ET"))
+        val raw = String(full, Charsets.ISO_8859_1)
+        val cutAt = raw.indexOf("BT (" + "x".repeat(20)) + 50
+        assertTrue(cutAt > 50 && cutAt < full.size)
+        val result = PdfTextExtractor.extract(full.copyOf(cutAt))
+        assertNull(result.reason)
+        assertTrue(result.text.startsWith("Hello"))
+        assertTrue(result.truncated)
+    }
+
+    @Test
+    fun missingTrailerAfterCompleteStreamsMarksTruncated() {
+        val full = pdf(content("BT (Readable) Tj ET"))
+        val raw = String(full, Charsets.ISO_8859_1)
+        val cut = full.copyOf(raw.lastIndexOf("trailer"))
+        val incomplete = PdfTextExtractor.extract(cut)
+        assertNull(incomplete.reason)
+        assertEquals("Readable", incomplete.text)
+        assertTrue(incomplete.truncated)
+        assertFalse(PdfTextExtractor.extract(full).truncated)
+    }
+
+    @Test
+    fun earlierEofDoesNotHideTruncatedIncrementalUpdate() {
+        val first = pdf(content("BT (Earlier) Tj ET"))
+        val update = "\n9 0 obj\n<< /Length 20 >>\nstream\nBT (Later) Tj ET\nendstream\nendobj\n"
+            .toByteArray(Charsets.ISO_8859_1)
+        val incomplete = PdfTextExtractor.extract(first + update)
+        assertNull(incomplete.reason)
+        assertEquals("Earlier\n\nLater", incomplete.text)
+        assertTrue(incomplete.truncated)
+        val completed = PdfTextExtractor.extract(first + update + "trailer\n<< >>\n%%EOF\n".toByteArray())
+        assertNull(completed.reason)
+        assertEquals(incomplete.text, completed.text)
+        assertFalse(completed.truncated)
+    }
+
+    @Test
+    fun eofTextInsideContentIsNotACompleteFileTrailer() {
+        val full = pdf(content("BT (Literal %%EOF text) Tj ET"))
+        val raw = String(full, Charsets.ISO_8859_1)
+        val cut = full.copyOf(raw.lastIndexOf("trailer"))
+        val result = PdfTextExtractor.extract(cut)
+        assertNull(result.reason)
+        assertEquals("Literal %%EOF text", result.text)
+        assertTrue(result.truncated)
+    }
+
+    @Test
     fun truncatesAtMaxChars() {
         val r = PdfTextExtractor.extract(pdf(content("BT (" + "x".repeat(500) + ") Tj ET")), maxChars = 100)
         assertTrue(r.truncated)
