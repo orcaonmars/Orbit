@@ -97,5 +97,6 @@ object ModelCatalogSearch {
     }
 
     private fun isSeparator(c: Char): Boolean =
-        c == '-' || c == '_' || c == '.' || c == '/' || c == ':' || c.isWhitespace()
+        c == '-' || c == '_' || c == '.' || c == '/' || c == ':' || c.isWhitespace() ||
+            c == '\u2013' || c == '\u2014'
 }

@@ -6,6 +6,23 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class ModelCatalogSearchTest {
+    @Test fun searchFoldsEnAndEmDashesOnBothSides() {
+        for (separator in listOf('\u2013', '\u2014')) {
+            val query = "claude${separator}3${separator}5"
+            assertTrue(ModelCatalogSearch.matches(listOf("Claude 3.5 Sonnet"), query))
+            assertTrue(ModelCatalogSearch.matches(listOf("Claude${separator}3${separator}5"), "claude 3.5"))
+
+            val ids = listOf("anthropic/claude-3-5-sonnet", "anthropic/claude-3-5")
+            assertEquals(listOf(ids[1], ids[0]), ModelCatalogSearch.filter(ids, query))
+
+            val unicodeIds = listOf(ids[0], "anthropic/claude${separator}3${separator}5")
+            assertEquals(
+                listOf(unicodeIds[1], unicodeIds[0]),
+                ModelCatalogSearch.filter(unicodeIds, "claude 3.5"),
+            )
+        }
+    }
+
     @Test fun activeQueryRemainsClearableAfterCatalogShrinks() {
         assertEquals(true, ModelCatalogSearch.shouldShowSearch(100, 40, ""))
         assertEquals(true, ModelCatalogSearch.shouldShowSearch(3, 40, "nemotron"))
