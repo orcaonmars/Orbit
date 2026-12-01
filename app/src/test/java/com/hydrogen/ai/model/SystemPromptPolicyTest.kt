@@ -7,6 +7,19 @@ import org.junit.Test
 
 class SystemPromptPolicyTest {
 
+    @Test
+    fun `cap preserves complete surrogate pairs in normalization and dispatch`() {
+        val prefix = "a".repeat(SystemPromptPolicy.MAX_LENGTH - 1)
+        val input = prefix + "\uD83D\uDE00"
+
+        assertEquals(prefix, SystemPromptPolicy.normalize(input))
+        val result = SystemPromptPolicy.applyTo(listOf(userMessage()), input, 3_000L)
+        assertEquals(prefix, result[0].content)
+
+        val exact = "a".repeat(SystemPromptPolicy.MAX_LENGTH - 2) + "\uD83D\uDE00"
+        assertEquals(exact, SystemPromptPolicy.normalize(exact))
+    }
+
     private fun userMessage(id: String = "user-1", content: String = "hello") = ChatMessage(
         id = id,
         correlationId = id,

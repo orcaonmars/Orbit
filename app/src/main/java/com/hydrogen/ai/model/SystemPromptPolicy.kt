@@ -6,7 +6,15 @@ object SystemPromptPolicy {
     const val MESSAGE_ID = "chat-system-prompt"
 
     /** Trimmed and capped; blank input clears the prompt. */
-    fun normalize(text: String): String = text.trim().take(MAX_LENGTH).trim()
+    fun normalize(text: String): String {
+        val trimmed = text.trim()
+        val limit = if (
+            trimmed.length > MAX_LENGTH &&
+            trimmed[MAX_LENGTH - 1].isHighSurrogate() &&
+            trimmed[MAX_LENGTH].isLowSurrogate()
+        ) MAX_LENGTH - 1 else MAX_LENGTH
+        return trimmed.take(limit).trim()
+    }
 
     /**
      * Places the chat's system prompt as one SYSTEM message at the front of the dispatch list.
