@@ -20,4 +20,10 @@ class OrbitMenuTest {
         assertTrue(source.contains("disabledTrailingIconColor = colors.faint"))
         assertFalse(source.contains("LocalContentColor provides colors.text"))
     }
+
+    @Test fun menuModifierOnlyConstrainsWidthAndAddsNoSecondScroller() {
+        val menuCall = source.substringAfter("DropdownMenu(").substringBefore("content = content")
+        assertTrue(menuCall.contains("modifier = modifier.widthIn(min = 220.dp).padding(horizontal = space.s),"))
+        assertFalse(menuCall.contains("verticalScroll"))
+    }
 }
