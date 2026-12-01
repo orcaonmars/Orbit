@@ -126,4 +126,14 @@ class PdfMarkdownTest {
         assertEquals("Real document", (parts.last() as ReplyPart.Document).markdown)
         assertEquals("Example `<pdf>`.\n\nReal document", PdfMarkdown.plainText(content))
     }
+
+    @Test fun anEscapedBackslashDoesNotEscapeTheTag() {
+        val oddEscape = "\\\\\\<pdf>example</pdf>"
+        assertFalse(PdfMarkdown.hasDocument(oddEscape))
+        assertEquals(oddEscape, PdfMarkdown.plainText(oddEscape))
+        val evenEscape = "\\\\<pdf>Real</pdf>"
+        val parts = PdfMarkdown.splitReply(evenEscape)
+        assertEquals(listOf(ReplyPart.Text("\\\\"), ReplyPart.Document("Real", "Real", complete = true)), parts)
+        assertEquals("\\\\Real", PdfMarkdown.plainText(evenEscape))
+    }
 }
