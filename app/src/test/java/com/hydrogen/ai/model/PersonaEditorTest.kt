@@ -8,6 +8,26 @@ class PersonaEditorTest {
     private val chef = PersonaDraft(name = "  Chef ", instructions = "You are a friendly chef.")
 
     @Test
+    fun truncationKeepsSurrogatePairsWhole() {
+        val titleMax = PersonaShareCodec.MAX_STARTER_TITLE
+        val hintMax = PersonaShareCodec.MAX_STARTER_HINT
+        for (offset in 2..3) {
+            val titlePrefix = "a".repeat(titleMax - offset)
+            val hintPrefix = "a".repeat(hintMax - offset)
+            val keptEmoji = if (offset == 3) "\uD83D\uDE00" else ""
+            assertEquals(
+                (titlePrefix + keptEmoji + "…") to "",
+                PersonaEditor.splitStarter(titlePrefix + "\uD83D\uDE00xx")
+            )
+            val longWord = hintPrefix + "\uD83D\uDE00" + "x".repeat(titleMax + hintMax)
+            assertEquals(
+                "Go" to (hintPrefix + keptEmoji + "…"),
+                PersonaEditor.splitStarter("Go $longWord")
+            )
+        }
+    }
+
+    @Test
     fun nameAndInstructionsAreEnoughAndGetFriendlyDefaults() {
         val built = PersonaEditor.build(chef).getOrThrow()
         assertEquals("Chef", built.name)

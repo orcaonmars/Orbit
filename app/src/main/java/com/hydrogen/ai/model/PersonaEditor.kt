@@ -76,7 +76,7 @@ object PersonaEditor {
         }
         if (title.isEmpty()) {
             // One very long first word: cut it and keep the following words as the hint.
-            return line.take(maxTitle - 1) + ELLIPSIS to
+            return line.takeWhole(maxTitle - 1) + ELLIPSIS to
                 shorten(words.drop(1).joinToString(" "), PersonaShareCodec.MAX_STARTER_HINT)
         }
         val rest = words.drop(used).joinToString(" ")
@@ -85,9 +85,15 @@ object PersonaEditor {
 
     private fun shorten(text: String, max: Int): String {
         if (text.length <= max) return text
-        val cut = text.take(max - 1)
+        val cut = text.takeWhole(max - 1)
         val space = cut.lastIndexOf(' ')
         return (if (space >= max / 2) cut.substring(0, space) else cut).trimEnd() + ELLIPSIS
+    }
+
+    private fun String.takeWhole(n: Int): String {
+        if (n <= 0 || n >= length) return take(n)
+        val end = if (this[n - 1].isHighSurrogate() && this[n].isLowSurrogate()) n - 1 else n
+        return take(end)
     }
 
     private const val ELLIPSIS = "…"
