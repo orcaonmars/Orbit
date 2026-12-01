@@ -140,6 +140,59 @@ class DocxTextExtractorTest {
     }
 
     @Test
+    fun oversizedIgnoredEntryBeforeDocumentIsRejected() {
+        val archive = zip(
+            "word/media/ignored.bin" to ByteArray(FileAttachPolicy.MAX_WORD_BYTES + 1),
+            "word/document.xml" to doc(p("Readable document")).toByteArray()
+        )
+        assertTrue("Fixture is small on disk", archive.size < 100_000)
+        assertEquals(DocxTextExtractor.REASON_TOO_BIG, DocxTextExtractor.extract(archive).reason)
+    }
+
+    @Test
+    fun ignoredEntriesShareOneExpansionBudget() {
+        val half = FileAttachPolicy.MAX_WORD_BYTES / 2
+        val archive = zip(
+            "word/media/first.bin" to ByteArray(half),
+            "word/media/second.bin" to ByteArray(half + 1),
+            "word/document.xml" to doc(p("Readable document")).toByteArray()
+        )
+        assertEquals(DocxTextExtractor.REASON_TOO_BIG, DocxTextExtractor.extract(archive).reason)
+    }
+
+    @Test
+    fun directoryPayloadCannotBypassExpansionBudget() {
+        val archive = zip(
+            "ignored/" to ByteArray(FileAttachPolicy.MAX_WORD_BYTES + 1),
+            "word/document.xml" to doc(p("Readable document")).toByteArray()
+        )
+        assertEquals(DocxTextExtractor.REASON_TOO_BIG, DocxTextExtractor.extract(archive).reason)
+    }
+
+    @Test
+    fun exactlyTheExpansionBudgetStillImports() {
+        val xml = doc(p("Readable document")).toByteArray()
+        val archive = zip(
+            "ignored.bin" to ByteArray(FileAttachPolicy.MAX_WORD_BYTES - xml.size),
+            "word/document.xml" to xml
+        )
+        val result = DocxTextExtractor.extract(archive)
+        assertNull(result.reason)
+        assertEquals("Readable document", result.text)
+    }
+
+    @Test
+    fun entriesAfterDocumentAreNotNeedlesslyExpanded() {
+        val archive = zip(
+            "word/document.xml" to doc(p("Readable document")).toByteArray(),
+            "word/media/ignored.bin" to ByteArray(FileAttachPolicy.MAX_WORD_BYTES + 1)
+        )
+        val result = DocxTextExtractor.extract(archive)
+        assertNull(result.reason)
+        assertEquals("Readable document", result.text)
+    }
+
+    @Test
     fun entitiesDecodeAndBadOnesStayAsTyped() {
         assertEquals("<a> & \"b\" 'c' é", DocxTextExtractor.decodeEntities("&lt;a&gt; &amp; &quot;b&quot; &apos;c&apos; &#233;"))
         assertEquals("&nope; &#xD800; & x", DocxTextExtractor.decodeEntities("&nope; &#xD800; & x"))

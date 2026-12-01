@@ -23,9 +23,12 @@ object DocxTextExtractor {
     const val MAX_XML_BYTES = 12 * 1024 * 1024
     private const val MAX_ENTRIES = 5_000
     private const val BODY = "word/document.xml"
+    private class ExpansionLimitExceeded : RuntimeException()
 
     fun extract(bytes: ByteArray, maxChars: Int = FileAttachPolicy.MAX_TEXT_CHARS): Result = try {
         extractUnsafe(bytes, maxChars.coerceAtLeast(1))
+    } catch (_: ExpansionLimitExceeded) {
+        Result("", false, REASON_TOO_BIG)
     } catch (t: Throwable) {
         Result("", false, REASON_ERROR)
     }
@@ -52,18 +55,28 @@ object DocxTextExtractor {
     private fun readEntry(zip: ByteArray, name: String): ByteArray? {
         ZipInputStream(ByteArrayInputStream(zip)).use { input ->
             var seen = 0
+            var expanded = 0
+            val buffer = ByteArray(64 * 1024)
             while (true) {
                 val entry = input.nextEntry ?: return null
                 if (++seen > MAX_ENTRIES) return null
-                if (entry.isDirectory || entry.name != name) continue
-                val out = ByteArrayOutputStream()
-                val buffer = ByteArray(64 * 1024)
-                while (out.size() <= MAX_XML_BYTES) {
-                    val read = input.read(buffer)
-                    if (read <= 0) break
-                    out.write(buffer, 0, read)
+                val out = if (!entry.isDirectory && entry.name == name) ByteArrayOutputStream() else null
+                // nextEntry() otherwise drains ignored entries without any expansion bound. Count all
+                // bytes scanned before the body against the existing Word-file size allowance.
+                while (true) {
+                    val want = minOf(buffer.size, FileAttachPolicy.MAX_WORD_BYTES - expanded + 1,
+                        out?.let { MAX_XML_BYTES - it.size() + 1 } ?: buffer.size)
+                    val read = input.read(buffer, 0, want)
+                    if (read < 0) break
+                    if (read == 0) throw java.io.IOException("Word stream returned no data.")
+                    expanded += read
+                    if (expanded > FileAttachPolicy.MAX_WORD_BYTES) throw ExpansionLimitExceeded()
+                    if (out != null) {
+                        out.write(buffer, 0, read)
+                        if (out.size() > MAX_XML_BYTES) return out.toByteArray()
+                    }
                 }
-                return out.toByteArray()
+                if (out != null) return out.toByteArray()
             }
         }
     }
