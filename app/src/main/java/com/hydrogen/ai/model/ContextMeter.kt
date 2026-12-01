@@ -108,7 +108,7 @@ object ContextMeter {
         draftImages: Int = 0,
         budgetChars: Int = ContextWindowTrimmer.budgetFor(route)
     ): ContextUsage {
-        val budget = budgetChars
+        val budget = if (budgetChars <= 0) ContextWindowPolicy.DEFAULT_BUDGET_CHARS else budgetChars
         val (system, turns) = messages.filter(::isSent).partition { it.role == MessageRole.SYSTEM }
         val reserved = ContextWindowPolicy.estimatedCharsLong(systemPrompt) +
             system.sumOf { ContextWindowPolicy.estimatedCharsLong(it.content) }

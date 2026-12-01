@@ -11,6 +11,27 @@ class ContextMeterTest {
     private val local = ProviderRoute.values().first { it != ProviderRoute.GOOGLE_AI_STUDIO_DIRECT }
 
     @Test
+    fun nonPositiveMeterBudgetFallsBackToDefault() {
+        val history = listOf(msg(MessageRole.USER, 21_000))
+        for (budget in intArrayOf(0, -1)) {
+            val empty = ContextMeter.measure(emptyList(), "x", local, budgetChars = budget)
+            assertEquals(ContextUsage(1L, 24_000, 0), empty)
+            val draft = ContextMeter.measure(
+                emptyList(), "x", local, draftChars = 1, budgetChars = budget
+            )
+            assertEquals(ContextUsage(2L, 24_000, 0), draft)
+            assertEquals(
+                draft,
+                ContextMeter.measure(emptyList(), "x", local, draftText = "x", budgetChars = budget)
+            )
+            val usage = ContextMeter.measure(history, "", local, budgetChars = budget)
+            assertEquals(ContextUsage(21_000L, 24_000, 0), usage)
+            assertEquals(87, usage.percent)
+            assertEquals(ContextUsage.Level.NEAR, usage.level)
+        }
+    }
+
+    @Test
     fun exactWholePercentAndLevelsAtLargeBudgetBoundaries() {
         val budget = Int.MAX_VALUE
         val justBelowHalf = budget.toLong() / 2L
