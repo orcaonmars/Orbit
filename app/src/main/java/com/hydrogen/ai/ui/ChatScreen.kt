@@ -818,18 +818,16 @@ fun ChatScreen(
     ) { uri ->
         if (uri != null) {
             scope.launch {
-                val text = withContext(Dispatchers.IO) {
+                val result = withContext(Dispatchers.IO) {
                     runCatching {
-                        context.contentResolver.openInputStream(uri)?.use { stream ->
-                            val bytes = stream.readNBytesCompat(ChatBackupCodec.MAX_IMPORT_CHARS + 1)
-                            String(bytes, Charsets.UTF_8)
-                        }
+                        context.contentResolver.openInputStream(uri)?.use(ChatBackupCodec::readText)
                     }.getOrNull()
                 }
-                if (text == null) {
-                    Toast.makeText(context, "Import failed: could not read the file.", Toast.LENGTH_LONG).show()
-                } else {
-                    viewModel.importBackup(text) { message ->
+                when (result) {
+                    null -> Toast.makeText(context, "Import failed: could not read the file.", Toast.LENGTH_LONG).show()
+                    is ChatBackupCodec.ReadResult.Failure ->
+                        Toast.makeText(context, result.reason, Toast.LENGTH_LONG).show()
+                    is ChatBackupCodec.ReadResult.Success -> viewModel.importBackup(result.text) { message ->
                         Toast.makeText(context, message, Toast.LENGTH_LONG).show()
                     }
                 }
@@ -4865,18 +4863,6 @@ private fun formatBytes(bytes: Long): String = when {
 }
 
 
-
-/** Reads at most [limit] bytes (API-level independent replacement for InputStream.readNBytes). */
-private fun java.io.InputStream.readNBytesCompat(limit: Int): ByteArray {
-    val out = java.io.ByteArrayOutputStream()
-    val buffer = ByteArray(64 * 1024)
-    while (out.size() < limit) {
-        val read = read(buffer, 0, minOf(buffer.size, limit - out.size()))
-        if (read < 0) break
-        out.write(buffer, 0, read)
-    }
-    return out.toByteArray()
-}
 
 /** What happens to staged photos beyond the service's per-message limit. */
 internal fun stagedOverLimitText(total: Int, cap: Int, singles: Int, sheets: Int, dropped: Int): String {

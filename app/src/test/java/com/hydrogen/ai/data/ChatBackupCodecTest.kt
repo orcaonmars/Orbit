@@ -5,6 +5,8 @@ import com.hydrogen.ai.model.ChatMessage
 import com.hydrogen.ai.model.Conversation
 import com.hydrogen.ai.model.MessageRole
 import com.hydrogen.ai.model.MessageStatus
+import java.io.ByteArrayInputStream
+import java.io.IOException
 import kotlinx.serialization.json.Json
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -178,6 +180,98 @@ class ChatBackupCodecTest {
     fun oversizedFileIsStillRejectedBeforeParsing() {
         val raw = " ".repeat(ChatBackupCodec.MAX_IMPORT_CHARS) + "x"
         assertTrue(ChatBackupCodec.decode(raw) is ChatBackupCodec.DecodeResult.Failure)
+    }
+
+    @Test
+    fun oversizedMultibyteExportReportsTooLargeInsteadOfInvalidJson() {
+        val content = "\u4E2D".repeat(ChatBackupCodec.MAX_IMPORT_BYTES / 3 + 10)
+        val encoded = ChatBackupCodec.encode(
+            listOf(conversation("a", 5L, message("1").copy(content = content))), nowEpochMs = 42L
+        )
+        val bytes = encoded.toByteArray(Charsets.UTF_8)
+        assertTrue(encoded.length < ChatBackupCodec.MAX_IMPORT_CHARS)
+        assertTrue(bytes.size > ChatBackupCodec.MAX_IMPORT_BYTES)
+        assertEquals(
+            ChatBackupCodec.ReadResult.Failure("The file is too large to import."),
+            ChatBackupCodec.readText(ByteArrayInputStream(bytes))
+        )
+    }
+
+    @Test
+    fun byteLimitPlusOneIsRejectedBeforeDecoding() {
+        val limit = ChatBackupCodec.MAX_IMPORT_BYTES
+        val bytes = ByteArray(limit + 1) { ' '.code.toByte() }
+        assertEquals(
+            ChatBackupCodec.ReadResult.Failure("The file is too large to import."),
+            ChatBackupCodec.readText(ByteArrayInputStream(bytes))
+        )
+    }
+
+    @Test
+    fun exactByteLimitStillReadsAndDecodesCompleteBackup() {
+        val content = "\u4E2D\uD83D\uDE80"
+        val encoded = ChatBackupCodec.encode(
+            listOf(conversation("a", 5L, message("1").copy(content = content))), nowEpochMs = 42L
+        ).toByteArray(Charsets.UTF_8)
+        val bytes = ByteArray(ChatBackupCodec.MAX_IMPORT_BYTES) { ' '.code.toByte() }
+        encoded.copyInto(bytes)
+        val read = ChatBackupCodec.readText(ByteArrayInputStream(bytes)) as ChatBackupCodec.ReadResult.Success
+        val decoded = ChatBackupCodec.decode(read.text) as ChatBackupCodec.DecodeResult.Success
+        assertEquals(content, decoded.conversations.single().messages.single().content)
+    }
+
+    @Test
+    fun zeroProgressStreamFailsWithoutDecodingOrRetrying() {
+        val encoded = ChatBackupCodec.encode(listOf(conversation("a", 5L, message("1"))), nowEpochMs = 42L)
+        var calls = 0
+        val input = object : ByteArrayInputStream(encoded.toByteArray(Charsets.UTF_8)) {
+            override fun read(b: ByteArray, off: Int, len: Int): Int {
+                calls++
+                return if (calls == 1) 0 else super.read(b, off, len)
+            }
+        }
+        assertEquals(
+            ChatBackupCodec.ReadResult.Failure("Import failed: could not read the file."),
+            ChatBackupCodec.readText(input)
+        )
+        assertEquals(1, calls)
+    }
+
+    @Test
+    fun shortPositiveReadsPreserveBomAndUnicodeWithoutClosingStream() {
+        val content = "\u4E2D\uD83D\uDE80"
+        val encoded = "\uFEFF" + ChatBackupCodec.encode(
+            listOf(conversation("a", 5L, message("1").copy(content = content))), nowEpochMs = 42L
+        )
+        var closed = false
+        val input = object : ByteArrayInputStream(encoded.toByteArray(Charsets.UTF_8)) {
+            override fun read(b: ByteArray, off: Int, len: Int): Int =
+                super.read(b, off, minOf(7, len))
+
+            override fun close() { closed = true }
+        }
+        val read = ChatBackupCodec.readText(input) as ChatBackupCodec.ReadResult.Success
+        assertEquals(encoded, read.text)
+        assertFalse(closed)
+        val decoded = ChatBackupCodec.decode(read.text) as ChatBackupCodec.DecodeResult.Success
+        assertEquals(content, decoded.conversations.single().messages.single().content)
+    }
+
+    @Test
+    fun readFailureAfterPartialTextNeverExposesAnIncompleteBackup() {
+        val input = object : java.io.InputStream() {
+            var calls = 0
+            override fun read(): Int = error("Bulk read expected")
+            override fun read(b: ByteArray, off: Int, len: Int): Int {
+                if (++calls > 1) throw IOException("synthetic failure")
+                b[off] = '{'.code.toByte()
+                return 1
+            }
+        }
+        assertEquals(
+            ChatBackupCodec.ReadResult.Failure("Import failed: could not read the file."),
+            ChatBackupCodec.readText(input)
+        )
     }
 
     @Test

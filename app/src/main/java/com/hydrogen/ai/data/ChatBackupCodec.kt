@@ -6,6 +6,9 @@ import com.hydrogen.ai.model.Conversation
 import com.hydrogen.ai.model.ConversationListTools
 import com.hydrogen.ai.model.MessageStatus
 import com.hydrogen.ai.model.MessageVersions
+import com.hydrogen.ai.model.FileAttachPolicy
+import java.io.InputStream
+import java.io.IOException
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.Required
 import kotlinx.serialization.encodeToString
@@ -30,12 +33,33 @@ object ChatBackupCodec {
     const val FORMAT = "hydrogen-chat-backup"
     const val VERSION = 1
     const val MAX_IMPORT_CHARS = 20_000_000
+    /** The existing picker byte cap; separate from the String decoder's character cap. */
+    const val MAX_IMPORT_BYTES = MAX_IMPORT_CHARS
     private const val MAX_VERSION_DEPTH = 64
 
     private val json = Json {
         ignoreUnknownKeys = true
         encodeDefaults = true
         prettyPrint = false
+    }
+
+    sealed interface ReadResult {
+        data class Success(val text: String) : ReadResult
+        data class Failure(val reason: String) : ReadResult
+    }
+
+    /** Reads the picked backup without closing the caller's stream. JSON decoding stays separate. */
+    fun readText(input: InputStream): ReadResult {
+        return try {
+            val bytes = FileAttachPolicy.readUpTo(input, MAX_IMPORT_BYTES)
+            if (FileAttachPolicy.isTruncatedBySize(bytes.size, MAX_IMPORT_BYTES)) {
+                ReadResult.Failure("The file is too large to import.")
+            } else {
+                ReadResult.Success(String(bytes, Charsets.UTF_8))
+            }
+        } catch (_: IOException) {
+            ReadResult.Failure("Import failed: could not read the file.")
+        }
     }
 
     sealed interface DecodeResult {
