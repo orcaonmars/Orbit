@@ -352,4 +352,32 @@ class ContextWindowPolicyTest {
         assertEquals(5 * ContextWindowPolicy.CJK_CHAR_WEIGHT, ContextWindowPolicy.estimatedChars("안녕하세요"))
         assertEquals(2 + 2 * ContextWindowPolicy.CJK_CHAR_WEIGHT, ContextWindowPolicy.estimatedChars("hi你好"))
     }
+
+    @Test
+    fun cjkBlockInclusiveEndpointsAreWeightedAndAdjacentNonCjkAreNot() {
+        // Inclusive first and last code unit of every range listed in isCjk.
+        val cjkEndpoints = listOf(
+            '\u3000', '\u303F', // CJK Symbols and Punctuation
+            '\u3040', '\u309F', // Hiragana
+            '\u30A0', '\u30FF', // Katakana
+            '\u3400', '\u4DBF', // CJK Unified Ideographs Extension A
+            '\u4E00', '\u9FFF', // CJK Unified Ideographs
+            '\uAC00', '\uD7AF', // Hangul Syllables
+            '\uF900', '\uFAFF', // CJK Compatibility Ideographs
+            '\uFF00', '\uFFEF'  // Halfwidth and Fullwidth Forms
+        )
+        for (ch in cjkEndpoints) {
+            assertEquals(
+                "U+%04X".format(ch.code),
+                ContextWindowPolicy.CJK_CHAR_WEIGHT,
+                ContextWindowPolicy.estimatedChars(ch.toString())
+            )
+        }
+
+        // Neighbors just outside a listed range that belong to non-CJK blocks:
+        // U+4DC0 Yijing Hexagram Symbols, U+F8FF Private Use Area, U+FFF0 Specials.
+        for (ch in listOf('\u4DC0', '\uF8FF', '\uFFF0')) {
+            assertEquals("U+%04X".format(ch.code), 1, ContextWindowPolicy.estimatedChars(ch.toString()))
+        }
+    }
 }
