@@ -22,6 +22,18 @@ class OrbitInputComponentsTest {
         assertTrue(source.contains("enabled = enabled"))
     }
 
+    @Test fun clearButtonInheritsDisabledStateOfSearchField() {
+        val source = source(component)
+        val start = source.indexOf("trailingIcon = {")
+        val end = source.indexOf("colors = OutlinedTextFieldDefaults.colors(")
+        assertTrue("trailingIcon block must exist", start >= 0)
+        assertTrue("trailingIcon must precede the field colors", end > start)
+        val trailing = source.substring(start, end)
+        assertTrue(trailing.contains("OrbitIconButton("))
+        assertTrue(trailing.contains("onClick = { onValueChange(\"\") }"))
+        assertTrue(trailing.contains("enabled = enabled"))
+    }
+
     @Test fun iconButtonsHaveFortyEightDpTargetAndSemanticDescription() {
         val source = source(component)
         assertTrue(source.contains("modifier = modifier.size(48.dp)"))
