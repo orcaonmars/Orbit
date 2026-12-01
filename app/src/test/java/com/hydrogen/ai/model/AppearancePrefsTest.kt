@@ -62,4 +62,24 @@ class AppearancePrefsTest {
         assertEquals(null, AccentId.fromStored("hydrogen"))
         assertEquals(null, AccentId.fromStored(null))
     }
+
+    @Test
+    fun rawStoredValuesOfTheWrongTypeRecoverIndependently() {
+        // Well-typed raw values, including a legacy accent, pass straight through parse.
+        assertEquals(
+            AppearancePrefs(ThemeMode.LIGHT, AccentId.TIDE, true),
+            AppearancePrefs.parseStoredValues("LIGHT", "OCEAN", true)
+        )
+        // Nothing stored at all gives the defaults.
+        assertEquals(AppearancePrefs(), AppearancePrefs.parseStoredValues(null, null, null))
+        // A wrongly typed value is dropped on its own; the other saved choices survive.
+        assertEquals(
+            AppearancePrefs(themeMode = ThemeMode.DARK),
+            AppearancePrefs.parseStoredValues("DARK", 3, "true")
+        )
+        assertEquals(
+            AppearancePrefs(accent = AccentId.EMBER, pureBlack = true),
+            AppearancePrefs.parseStoredValues(1, "EMBER", true)
+        )
+    }
 }
