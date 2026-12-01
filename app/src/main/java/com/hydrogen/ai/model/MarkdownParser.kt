@@ -237,6 +237,19 @@ object MarkdownParser {
             }
         }
 
+        var lastStarCloser = -2
+        var lastUnderscoreCloser = -2
+        fun hasCloser(from: Int, delimiter: Char): Boolean {
+            val last = if (delimiter == '*') {
+                if (lastStarCloser == -2) lastStarCloser = findLastCloser(text, delimiter)
+                lastStarCloser
+            } else {
+                if (lastUnderscoreCloser == -2) lastUnderscoreCloser = findLastCloser(text, delimiter)
+                lastUnderscoreCloser
+            }
+            return last > from
+        }
+
         var nextLabelEnd = -1
         var i = 0
         while (i < text.length) {
@@ -287,7 +300,7 @@ object MarkdownParser {
                 c == '*' || c == '_' -> {
                     val closes = italic && prev != ' ' &&
                         (c == '*' || i + 1 >= text.length || !text[i + 1].isLetterOrDigit())
-                    val opens = !italic && canOpen(text, i + 1, prev, c) && hasCloser(text, i + 1, c)
+                    val opens = !italic && canOpen(text, i + 1, prev, c) && hasCloser(i + 1, c)
                     if (closes || opens) {
                         emit()
                         italic = !italic
@@ -310,15 +323,19 @@ object MarkdownParser {
     private fun canOpen(text: String, after: Int, prev: Char, c: Char): Boolean =
         after < text.length && !text[after].isWhitespace() && !(c == '_' && prev.isLetterOrDigit())
 
-    private fun hasCloser(text: String, from: Int, c: Char): Boolean {
-        var j = text.indexOf(c, from)
-        while (j > from) {
+    private fun findLastCloser(text: String, c: Char): Int {
+        var j = text.lastIndexOf(c)
+        while (j > 0) {
             val before = text[j - 1]
             val after = if (j + 1 < text.length) text[j + 1] else ' '
-            if (!before.isWhitespace() && after != c && (c == '*' || !after.isLetterOrDigit())) return true
-            j = text.indexOf(c, j + 1)
+            if (!before.isWhitespace() && after != c && (c == '*' || !after.isLetterOrDigit())) {
+                var start = j
+                while (start > 0 && text[start - 1] == '\\') start--
+                if ((j - start) % 2 == 0) return j
+            }
+            j = text.lastIndexOf(c, j - 1)
         }
-        return false
+        return -1
     }
 
     private fun parseLink(text: String, start: Int, labelEnd: Int): Triple<String, String, Int>? {

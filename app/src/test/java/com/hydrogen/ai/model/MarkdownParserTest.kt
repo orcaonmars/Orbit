@@ -7,6 +7,32 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class MarkdownParserTest {
+    @Test
+    fun escapedItalicClosersStayLiteralInGrowingReplies() {
+        for (delimiter in listOf("*", "_")) {
+            for (size in listOf(16 * 1024, 64 * 1024)) {
+                val intro = "Use ${delimiter}literal\\$delimiter markers. "
+                val text = intro + "Ordinary prose. ".repeat(size / 16 + 1).take(size - intro.length)
+                for (end in 4096..text.length step 4096) {
+                    val prefix = text.substring(0, end)
+                    assertEquals(
+                        listOf(MdSpan(prefix.replace("\\$delimiter", delimiter))),
+                        MarkdownParser.parseInline(prefix)
+                    )
+                }
+            }
+        }
+    }
+
+    @Test
+    fun repeatedUnmatchedItalicOpenersStayLiteral() {
+        val text = "*word ".repeat(10_923).take(64 * 1024)
+        for (end in 4096..text.length step 4096) {
+            val prefix = text.substring(0, end)
+            assertEquals(listOf(MdSpan(prefix)), MarkdownParser.parseInline(prefix))
+        }
+    }
+
     @Test(timeout = 10_000)
     fun growingUnmatchedLabelsStayWithinParsingBudget() {
         val markdown = "[".repeat(MarkdownParser.MAX_INPUT_CHARS)
