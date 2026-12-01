@@ -55,6 +55,14 @@ class PersonaEditorTest {
     }
 
     @Test
+    fun blankFieldsDoNotCountTowardTheStarterLimit() {
+        val prompts = (1..PersonaShareCodec.MAX_STARTERS).map { "Idea number $it please" }
+        val draft = chef.copy(starterPrompts = listOf("") + prompts.flatMap { listOf(it, "   ") })
+        val built = PersonaEditor.build(draft).getOrThrow()
+        assertEquals(prompts, built.starters.map { it.prompt })
+    }
+
+    @Test
     fun editingRoundTripsThroughTheDraft() {
         val built = PersonaEditor.build(chef.copy(starterPrompts = listOf("Suggest a recipe with "))).getOrThrow()
         val persona = PersonaShareCodec.toPersona(built, "custom-1")
