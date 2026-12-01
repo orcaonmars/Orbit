@@ -13,6 +13,14 @@ object VoiceInputPolicy {
         '，'.code, '。'.code, '、'.code, '．'.code, '？'.code, '！'.code, '：'.code, '；'.code
     )
 
+    /** Blocks whose Common-script punctuation and marks (e.g. 。、「」ー！) belong to CJK text. */
+    private val CJK_CONTEXT_BLOCKS = setOf(
+        Character.UnicodeBlock.CJK_SYMBOLS_AND_PUNCTUATION,
+        Character.UnicodeBlock.HIRAGANA,
+        Character.UnicodeBlock.KATAKANA,
+        Character.UnicodeBlock.HALFWIDTH_AND_FULLWIDTH_FORMS
+    )
+
     /** The recognizer's best (first non-blank) result, trimmed and capped; null if nothing usable. */
     fun bestTranscript(results: List<String?>?): String? =
         results.orEmpty()
@@ -29,7 +37,7 @@ object VoiceInputPolicy {
         val needsSpace = !Character.isWhitespace(lastDraftCp) &&
             !isClosingPunctuation(firstSpokenCp) &&
             !isOpeningPunctuation(lastDraftCp) &&
-            !(isCjkNoSpaceScript(lastDraftCp) && isCjkNoSpaceScript(firstSpokenCp))
+            !(isCjkNoSpaceContext(lastDraftCp) && isCjkNoSpaceContext(firstSpokenCp))
         val separator = if (needsSpace) " " else ""
         return draft + separator + spoken
     }
@@ -59,6 +67,9 @@ object VoiceInputPolicy {
         Character.UnicodeScript.KATAKANA -> true
         else -> false
     }
+
+    private fun isCjkNoSpaceContext(codePoint: Int): Boolean =
+        isCjkNoSpaceScript(codePoint) || Character.UnicodeBlock.of(codePoint) in CJK_CONTEXT_BLOCKS
 
     /** The mic takes the Send button's place while there is nothing to send. */
     fun showMicInsteadOfSend(

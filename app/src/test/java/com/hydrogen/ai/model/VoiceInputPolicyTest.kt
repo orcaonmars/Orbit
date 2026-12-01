@@ -60,6 +60,16 @@ class VoiceInputPolicyTest {
     }
 
     @Test
+    fun mergeIntoDraftOmitsSpaceAcrossCjkPunctuationAndMarks() {
+        assertEquals("你好。世界", VoiceInputPolicy.mergeIntoDraft("你好。", "世界"))
+        assertEquals("はい、そうです", VoiceInputPolicy.mergeIntoDraft("はい、", "そうです"))
+        assertEquals("真的！好", VoiceInputPolicy.mergeIntoDraft("真的！", "好"))
+        assertEquals("コーヒーください", VoiceInputPolicy.mergeIntoDraft("コーヒー", "ください"))
+        assertEquals("他说「好」", VoiceInputPolicy.mergeIntoDraft("他说", "「好」"))
+        assertEquals("Hello 世界", VoiceInputPolicy.mergeIntoDraft("Hello", "世界"))
+    }
+
+    @Test
     fun mergeIntoDraftKeepsSpaceForKoreanHangul() {
         assertEquals("안녕 하세요", VoiceInputPolicy.mergeIntoDraft("안녕", "하세요"))
     }
