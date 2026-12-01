@@ -111,6 +111,28 @@ class ConversationListToolsTest {
     }
 
     @Test
+    fun archivedAndProjectListsSortNewestFirstWithDeterministicTieBreaks() {
+        fun at(c: Conversation, updated: Long, created: Long) = c.copy(updatedAtEpochMs = updated, createdAtEpochMs = created)
+        val list = listOf(
+            at(conv("p-b", "B", "x").copy(projectId = "p1"), updated = 5, created = 1),
+            at(conv("other", "O", "x").copy(projectId = "p2"), updated = 99, created = 99),
+            at(conv("p-a", "A", "x").copy(projectId = "p1"), updated = 5, created = 1),
+            at(conv("p-archived", "Z", "x").copy(projectId = "p1", archived = true), updated = 50, created = 1),
+            at(conv("p-c", "C", "x").copy(projectId = "p1"), updated = 5, created = 3),
+            at(conv("p-empty", "E").copy(projectId = "p1"), updated = 100, created = 100),
+            at(conv("p-d", "D", "x").copy(projectId = "p1"), updated = 9, created = 1),
+            at(conv("arch-z", "Z", "x").copy(archived = true), updated = 7, created = 2),
+            at(conv("arch-y", "Y", "x").copy(archived = true), updated = 7, created = 2)
+        )
+        val expectedProject = listOf("p-d", "p-c", "p-a", "p-b")
+        assertEquals(expectedProject, ConversationListTools.inProject(list, "p1").map { it.id })
+        assertEquals(expectedProject, ConversationListTools.inProject(list.asReversed(), "p1").map { it.id })
+        val expectedArchived = listOf("p-archived", "arch-y", "arch-z")
+        assertEquals(expectedArchived, ConversationListTools.archived(list).map { it.id })
+        assertEquals(expectedArchived, ConversationListTools.archived(list.asReversed()).map { it.id })
+    }
+
+    @Test
     fun normalizeTitleCollapsesWhitespaceCapsLengthAndRejectsBlank() {
         assertEquals("Weekly plan", ConversationListTools.normalizeTitle("  Weekly\n  plan \t"))
         assertNull(ConversationListTools.normalizeTitle(" \n\t "))
