@@ -48,6 +48,18 @@ class CustomPersonaLibraryTest {
     }
 
     @Test
+    fun updateKeepsIdAndPositionAndAllowsItsOwnName() {
+        var list = CustomPersonaLibrary.add(emptyList(), shared("Chef"), "custom-1")
+        list = CustomPersonaLibrary.add(list, shared("Pirate"), "custom-2")
+        val edited = CustomPersonaLibrary.update(list, "custom-1", shared("chef", "New rules.")).getOrThrow()
+        assertEquals(listOf("custom-2", "custom-1"), edited.map { it.id })
+        assertEquals(listOf("Pirate", "chef"), edited.map { it.name })
+        assertEquals("New rules.", edited[1].instructions)
+        val clash = CustomPersonaLibrary.update(list, "custom-1", shared("pirate"))
+        assertTrue(clash.isFailure)
+    }
+
+    @Test
     fun capDropsTheOldest() {
         var list = emptyList<Persona>()
         (1..CustomPersonaLibrary.MAX_PERSONAS + 1).forEach { list = CustomPersonaLibrary.add(list, shared("P$it"), "custom-$it") }
