@@ -33,16 +33,21 @@ object PromptPackCodec {
     /**
      * Encodes up to [MAX_PROMPTS] prompts (extra ones dropped; titles and texts trimmed and clipped to the limits;
      * entries with a blank text dropped; a blank title becomes the first 40 characters of the text's first line).
+     * Trailing prompts are also dropped until the encoded token fits [MAX_TOKEN].
      */
     fun encode(prompts: List<SharedPrompt>): String {
-        val clean = prompts.mapNotNull { prompt ->
+        var clean = prompts.mapNotNull { prompt ->
             val text = clip(clean(prompt.text).trim(), MAX_TEXT).trim()
             if (text.isEmpty()) return@mapNotNull null
             val title = clip(clean(prompt.title).trim().ifEmpty { autoTitle(text) }, MAX_TITLE).trim()
             SharedPrompt(title, text)
         }.distinct().take(MAX_PROMPTS)
-        val bytes = json.encodeToString(Pack(clean)).toByteArray(Charsets.UTF_8)
-        return PREFIX + Base64.getUrlEncoder().withoutPadding().encodeToString(bytes)
+        while (true) {
+            val bytes = json.encodeToString(Pack(clean)).toByteArray(Charsets.UTF_8)
+            val token = Base64.getUrlEncoder().withoutPadding().encodeToString(bytes)
+            if (token.length <= MAX_TOKEN) return PREFIX + token
+            clean = clean.dropLast(1)
+        }
     }
 
     /** Convenience for the Saved prompts dialog. */

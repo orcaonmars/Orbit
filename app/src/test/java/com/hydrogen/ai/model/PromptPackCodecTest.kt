@@ -14,6 +14,30 @@ class PromptPackCodecTest {
         PromptPackCodec.decode(text).exceptionOrNull()?.message ?: "no error"
 
     @Test
+    fun encodeDropsTrailingPromptsToFitUtf8TokenLimit() {
+        val prompts = (1..8).map {
+            SharedPrompt("P$it", "$it " + "日".repeat(3990))
+        }
+        val code = PromptPackCodec.encode(prompts)
+        assertTrue(code.length - PromptPackCodec.PREFIX.length <= PromptPackCodec.MAX_TOKEN)
+        assertEquals(prompts.take(7), PromptPackCodec.decode(code).getOrThrow())
+    }
+
+    @Test
+    fun importedTitleDoesNotSplitEmojiWhenShortenedAndReshared() {
+        val prompt = SharedPrompt("a".repeat(38) + "\uD83D\uDE00 tail", "Body")
+        val imported = PromptPackCodec.decode(PromptPackCodec.encode(listOf(prompt))).getOrThrow()
+        val (merged, added) = PromptPackCodec.mergeInto(emptyList(), imported, "imp")
+        val expectedTitle = "a".repeat(38) + "…"
+        assertEquals(1, added)
+        assertEquals(expectedTitle, merged.single().title)
+        val reshared = PromptPackCodec.decode(
+            PromptPackCodec.encode(PromptPackCodec.fromSaved(merged))
+        ).getOrThrow()
+        assertEquals(listOf(SharedPrompt(expectedTitle, "Body")), reshared)
+    }
+
+    @Test
     fun roundTripsThreePrompts() {
         val prompts = listOf(
             SharedPrompt("Summarize", "Summarize in 5 bullets:"),

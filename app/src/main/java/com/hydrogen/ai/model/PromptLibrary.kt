@@ -40,7 +40,9 @@ object PromptLibrary {
         return if (collapsed.length <= MAX_TITLE_LENGTH) {
             collapsed
         } else {
-            collapsed.take(MAX_TITLE_LENGTH - 1).trimEnd() + "…"
+            val prefix = collapsed.take(MAX_TITLE_LENGTH - 1)
+            val intact = if (prefix.last().isHighSurrogate()) prefix.dropLast(1) else prefix
+            intact.trimEnd() + "…"
         }
     }
 
