@@ -174,6 +174,19 @@ class ConversationStoreTest {
         assertEquals(listOf("replacement"), store.loadConversations().map { it.id })
         assertTrue(!java.io.File(root, "conversations.json.tmp").exists())
     }
+
+    @Test fun firstSaveCreatesMissingStorageDirectory() = runTest {
+        val root = java.io.File(temporaryFolder.newFolder(), "files/chats")
+        val store = FileConversationStore(root)
+        assertTrue(store.loadConversations().isEmpty())
+        assertNull(store.lastLoadProblem())
+        assertTrue(!root.exists())
+
+        FileConversationStore(root).saveConversations(listOf(conversation("first", 7L)))
+
+        assertEquals(listOf("conversations.json"), root.list().orEmpty().toList())
+        assertEquals(listOf("first"), FileConversationStore(root).loadConversations().map { it.id })
+    }
 }
 
 class ConversationStoreSaveFailureTest {
