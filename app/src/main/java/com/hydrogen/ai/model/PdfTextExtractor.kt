@@ -77,7 +77,9 @@ object PdfTextExtractor {
         else -> true
     }
 
-    private fun inflate(data: ByteArray): ByteArray? {
+    private class Inflated(val bytes: ByteArray, val incomplete: Boolean)
+
+    private fun inflate(data: ByteArray): Inflated? {
         val inflater = Inflater()
         return try {
             inflater.setInput(data)
@@ -88,7 +90,7 @@ object PdfTextExtractor {
                 if (n == 0) break
                 out.write(buffer, 0, n)
             }
-            out.toByteArray()
+            Inflated(out.toByteArray(), incomplete = !inflater.finished())
         } catch (e: Exception) {
             null
         } finally {
@@ -111,13 +113,14 @@ object PdfTextExtractor {
         // ISO-8859-1 maps each byte to one char, so string indices are byte offsets.
         val s = String(bytes, Charsets.ISO_8859_1)
         val streams: List<Stream> = findStreams()
+        private var incompleteInflation = false
 
         // Best-effort extraction may still yield useful earlier pages from a partial download.
         // An EOF marker inside stream data or before a later incremental update is not a trailer.
         val incomplete: Boolean
             get() {
                 val last = streams.lastOrNull() ?: return false
-                return !last.terminated || s.lastIndexOf("%%EOF") < last.end
+                return incompleteInflation || !last.terminated || s.lastIndexOf("%%EOF") < last.end
             }
         private val objectStarts = HashMap<Int, Int>()
         private val packedObjects = HashMap<Int, String>()
@@ -162,7 +165,11 @@ object PdfTextExtractor {
             val raw = bytes.copyOfRange(stream.start, stream.end)
             return when {
                 filters.isEmpty() -> raw
-                filters == listOf("FlateDecode") || filters == listOf("Fl") -> inflate(raw)
+                filters == listOf("FlateDecode") || filters == listOf("Fl") -> inflate(raw)?.let {
+                    // Keep useful prefix text at the existing cap, but never present it as a complete read.
+                    if (it.incomplete) incompleteInflation = true
+                    it.bytes
+                }
                 else -> null // images (DCT/JPX/CCITT) and filters we do not decode
             }
         }

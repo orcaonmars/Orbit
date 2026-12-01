@@ -59,6 +59,26 @@ class PdfTextExtractorTest {
     }
 
     @Test
+    fun cappedFlateStreamKeepsReadablePrefixAndReportsOmittedContent() {
+        val stream = "BT (Readable prefix) Tj ET\n" +
+            " ".repeat(8 * 1024 * 1024) + "\nBT (Omitted ending) Tj ET"
+        val result = PdfTextExtractor.extract(pdf(flate(stream)))
+        assertNull(result.reason)
+        assertEquals("Readable prefix", result.text)
+        assertTrue("Inflation stopped before the complete content stream was read", result.truncated)
+    }
+
+    @Test
+    fun completeFlateStreamAtInflationLimitIsNotReportedPartial() {
+        val passage = "BT (Complete at cap) Tj ET\n"
+        val stream = passage + " ".repeat(8 * 1024 * 1024 - passage.length)
+        val result = PdfTextExtractor.extract(pdf(flate(stream)))
+        assertNull(result.reason)
+        assertEquals("Complete at cap", result.text)
+        assertFalse(result.truncated)
+    }
+
+    @Test
     fun tjArrayKerningAddsSpaceOnlyForLargeGaps() {
         val r = PdfTextExtractor.extract(pdf(content("BT [(Hel) -20 (lo) -350 (there)] TJ ET")))
         assertEquals("Hello there", r.text)
