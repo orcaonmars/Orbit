@@ -44,6 +44,18 @@ class EditResendPolicyTest {
     }
 
     @Test
+    fun earlierPcWorkDoesNotBlockEditingLaterMessages() {
+        val busyEarlier = listOf(
+            msg("u1", MessageRole.USER),
+            msg("a1", MessageRole.ASSISTANT, sideEffects = true),
+            msg("u2", MessageRole.USER),
+            msg("a2", MessageRole.ASSISTANT)
+        )
+        assertTrue(EditResendPolicy.canEdit(busyEarlier, "u2", isSending = false))
+        assertFalse(EditResendPolicy.canEdit(busyEarlier, "u1", isSending = false))
+    }
+
+    @Test
     fun historyKeepsOnlyEarlierMessages() {
         assertEquals(listOf("u1", "a1"), EditResendPolicy.historyBefore(chat, "u2")!!.map { it.id })
         assertEquals(emptyList<String>(), EditResendPolicy.historyBefore(chat, "u1")!!.map { it.id })
