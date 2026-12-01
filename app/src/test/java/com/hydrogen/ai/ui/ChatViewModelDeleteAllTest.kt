@@ -135,6 +135,31 @@ class ChatViewModelDeleteAllTest {
     }
 
     @Test
+    fun pairingKeyDeletionFailureIsReportedWithoutSkippingOtherCleanup() = runTest(testDispatcher) {
+        val pairing = object : com.hydrogen.ai.companion.CompanionSessionStore by
+            com.hydrogen.ai.companion.InMemoryCompanionSessionStore() {
+            override suspend fun clearSessionForPrivacy() {
+                throw java.security.KeyStoreException("Synthetic key revocation failure")
+            }
+        }
+        val creds = InMemoryRelayCredentialStore("synthetic-key")
+        val vm = ChatViewModel(FakeConversationStore(), FakeConfigStore(RelayConfig()),
+            creds, OkBackend(), companionSessionStore = pairing) { 1_000L }
+        advanceUntilIdle()
+        var screenCleanup = false
+        var completed: Boolean? = null
+        vm.deleteAllLocalData(onDeleteScreenData = { screenCleanup = true }) { completed = it }
+        advanceUntilIdle()
+        assertTrue(screenCleanup)
+        assertEquals(false, completed)
+        assertTrue(vm.uiState.value.notice.orEmpty().contains("PC pairing"))
+        assertFalse(vm.uiState.value.notice.orEmpty().contains("All local data deleted"))
+        assertNull(creds.getToken())
+        assertFalse(vm.uiState.value.hasToken)
+        assertFalse(vm.uiState.value.isDeletingLocalData)
+    }
+
+    @Test
     fun deleteAllWipesChatsMemoryKeysAndSettings() = runTest(testDispatcher) {
         val conversations = FakeConversationStore()
         val configStore = FakeConfigStore(

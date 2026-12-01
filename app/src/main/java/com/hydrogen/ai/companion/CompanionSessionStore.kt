@@ -71,6 +71,20 @@ class InMemoryCompanionSessionStore(
     )
 }
 
+/** Keeps the two independent privacy removals observable and testable without a device keystore. */
+internal fun clearCompanionSessionForPrivacy(revokeKey: () -> Unit, clearPreferences: () -> Boolean) {
+    var failure: Exception? = null
+    // Revoke first so a leftover encrypted session is unusable even if preference cleanup fails.
+    try { revokeKey() } catch (error: Exception) { failure = error }
+    try {
+        if (!clearPreferences()) throw java.io.IOException("Could not clear saved PC pairing")
+    } catch (error: Exception) {
+        val prior = failure
+        if (prior == null) failure = error else if (prior !== error) prior.addSuppressed(error)
+    }
+    failure?.let { throw it }
+}
+
 class AndroidKeystoreCompanionSessionStore(context: Context) : CompanionSessionStore {
 
     private val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
@@ -166,9 +180,16 @@ class AndroidKeystoreCompanionSessionStore(context: Context) : CompanionSessionS
     }
 
     override suspend fun clearSessionForPrivacy() = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
-        val committed = prefs.edit().clear().commit()
-        if (!committed) throw java.io.IOException("Could not clear saved PC pairing")
-        deleteSecretKey()
+        clearCompanionSessionForPrivacy(
+            revokeKey = {
+                val keyStore = KeyStore.getInstance(ANDROID_KEYSTORE).apply { load(null) }
+                if (keyStore.containsAlias(KEY_ALIAS)) keyStore.deleteEntry(KEY_ALIAS)
+                check(!keyStore.containsAlias(KEY_ALIAS)) { "PC pairing encryption key still exists" }
+            },
+            clearPreferences = {
+                prefs.edit().clear().commit()
+            }
+        )
     }
 
     private fun hasAnySessionData(): Boolean {

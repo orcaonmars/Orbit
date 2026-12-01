@@ -140,6 +140,53 @@ class CredentialStoreInstrumentation : Instrumentation() {
                 load(null)
                 !containsAlias("hydrogen_companion_session_aes_key")
             }); checks++
+            // Pairing privacy deletion is independent of the API-key store and must revoke its own key.
+            // This synthetic session is never paired with or sent to any server.
+            val pairing = com.hydrogen.ai.companion.AndroidKeystoreCompanionSessionStore(context)
+            val pairingPrefs = context.getSharedPreferences("hydrogen_companion_session", Context.MODE_PRIVATE)
+            fun hasPairingAlias(): Boolean = java.security.KeyStore.getInstance("AndroidKeyStore").run {
+                load(null)
+                containsAlias("hydrogen_companion_session_aes_key")
+            }
+            val syntheticSession = com.hydrogen.ai.companion.CompanionSession(
+                baseUrl = "http://127.0.0.1:18989",
+                deviceId = "synthetic-privacy-device",
+                deviceName = "Synthetic privacy test",
+                keyId = "synthetic-privacy-key",
+                sessionKeyBytes = ByteArray(32) { 7 },
+                encryptedTransport = com.hydrogen.ai.companion.CompanionDefaults.ENCRYPTED_TRANSPORT_ID,
+                pairedAtEpochSec = 1L
+            )
+            pairing.saveSession(syntheticSession)
+            check(hasPairingAlias()); checks++
+            check(pairing.loadSession() == syntheticSession); checks++
+            val oldPairingData = pairingPrefs.all.toMap()
+            kotlinx.coroutines.runBlocking { pairing.clearSessionForPrivacy() }
+            check(!hasPairingAlias()); checks++
+            check(!pairingPrefs.contains("enc_session_key")); checks++
+            val freshPairing = com.hydrogen.ai.companion.AndroidKeystoreCompanionSessionStore(context)
+            check(freshPairing.loadSession() == null && !hasPairingAlias()); checks++
+            check(pairingPrefs.edit().apply {
+                oldPairingData.forEach { (key, value) -> when (value) {
+                    is String -> putString(key, value)
+                    is Long -> putLong(key, value)
+                } }
+            }.commit()); checks++
+            check(freshPairing.loadSession() == null && !hasPairingAlias()); checks++
+            freshPairing.saveSession(syntheticSession.copy(sessionKeyBytes = ByteArray(32) { 9 }))
+            check(hasPairingAlias()); checks++
+            check(freshPairing.loadSession()?.sessionKeyBytes?.contentEquals(ByteArray(32) { 9 }) == true); checks++
+            check(pairingPrefs.edit().apply {
+                oldPairingData.forEach { (key, value) -> when (value) {
+                    is String -> putString(key, value)
+                    is Long -> putLong(key, value)
+                } }
+            }.commit()); checks++
+            check(freshPairing.loadSession() == null); checks++
+            freshPairing.saveSession(syntheticSession.copy(sessionKeyBytes = ByteArray(32) { 11 }))
+            check(hasPairingAlias()); checks++
+            kotlinx.coroutines.runBlocking { freshPairing.clearSessionForPrivacy() }
+            check(!hasPairingAlias() && freshPairing.loadSession() == null); checks++
 
             report.putString("stream", "ORBIT_CREDENTIAL_INSTRUMENTATION_PASS: $checks checks; no real keys.")
             finish(Activity.RESULT_OK, report)
