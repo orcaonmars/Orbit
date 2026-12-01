@@ -37,6 +37,16 @@ class OrbitTokensTest {
         assertTrue(tokens.dragSpringStiffness in 380f..500f)
     }
 
+    @Test fun easingCurvesKeepDirectionalShape() {
+        val tokens = OrbitMotionTokens()
+        val standardMid = tokens.standardEasing.transform(0.5f)
+        val decelerateMid = tokens.emphasizedDecelerate.transform(0.5f)
+        val accelerateMid = tokens.emphasizedAccelerate.transform(0.5f)
+        assertTrue(standardMid > 0.5f && standardMid < 1f)
+        assertTrue(decelerateMid > 0.5f && decelerateMid < 1f)
+        assertTrue(accelerateMid > 0f && accelerateMid < 0.5f)
+    }
+
     @Test fun typographyReusesExistingAccessibleScale() {
         assertEquals(16.sp, OrbitTypography.bodyLarge.fontSize)
         assertEquals(26.sp, OrbitTypography.bodyLarge.lineHeight)
