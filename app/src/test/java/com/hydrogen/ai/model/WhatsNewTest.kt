@@ -21,6 +21,10 @@ class WhatsNewTest {
         assertTrue(WhatsNew.shouldShow(lastSeenVersion = 1, currentVersion = 2, hadSavedData = false))
     }
 
+    @Test fun updatingFromARecordedOlderVersionWithSavedDataShowsIt() {
+        assertTrue(WhatsNew.shouldShow(lastSeenVersion = 1, currentVersion = 2, hadSavedData = true))
+    }
+
     @Test fun theSameVersionOrAnOlderBuildNeverShowsItAgain() {
         assertFalse(WhatsNew.shouldShow(lastSeenVersion = 2, currentVersion = 2, hadSavedData = true))
         assertFalse(WhatsNew.shouldShow(lastSeenVersion = 3, currentVersion = 2, hadSavedData = true))
