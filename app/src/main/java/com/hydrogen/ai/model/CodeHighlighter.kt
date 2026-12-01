@@ -438,7 +438,7 @@ object CodeHighlighter {
         c in '0'..'9' || c in 'a'..'f' || c in 'A'..'F'
 
     private fun isIdentStart(c: Char): Boolean =
-        c in 'a'..'z' || c in 'A'..'Z' || c == '_' || c == '$'
+        c in 'a'..'z' || c in 'A'..'Z' || c == '_' || c == '$' || (c >= '\u0080' && c.isLetter())
 
     private fun isIdentPart(c: Char): Boolean =
         isIdentStart(c) || c in '0'..'9'

@@ -183,4 +183,13 @@ class CodeHighlighterTest {
         assertTokenInvariants(bigCode, tokens, expectedEnd = CodeHighlighter.MAX_INPUT_CHARS)
         assertEquals(CodeHighlighter.MAX_INPUT_CHARS, tokens.last().end)
     }
+
+    @Test
+    fun nonAsciiIdentifiersAreNotSplitIntoKeywordsOrNumbers() {
+        val code = "val for\u00EAt = 1\nval \u6570\u91CF2 = for\u00EAt + 3"
+        val tokens = CodeHighlighter.tokenize(code, "kotlin")
+        assertTokenInvariants(code, tokens)
+        assertEquals(listOf("val", "val"), texts(code, tokens, CodeTokenKind.KEYWORD))
+        assertEquals(listOf("1", "3"), texts(code, tokens, CodeTokenKind.NUMBER))
+    }
 }
