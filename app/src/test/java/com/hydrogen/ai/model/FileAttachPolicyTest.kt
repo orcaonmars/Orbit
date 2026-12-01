@@ -74,6 +74,30 @@ class FileAttachPolicyTest {
         }
     }
 
+    @Test(expected = java.io.IOException::class)
+    fun zeroReadBeforeDataIsNotEndOfStream() {
+        val stream = object : java.io.InputStream() {
+            override fun read(): Int = -1
+            override fun read(b: ByteArray, off: Int, len: Int): Int = 0
+        }
+        FileAttachPolicy.readUpTo(stream, 100, 7)
+    }
+
+    @Test(expected = java.io.IOException::class)
+    fun zeroReadAfterPartialDataDoesNotReturnAnIncompleteDocument() {
+        val stream = object : java.io.InputStream() {
+            private var first = true
+            override fun read(): Int = -1
+            override fun read(b: ByteArray, off: Int, len: Int): Int {
+                if (!first) return 0
+                first = false
+                b[off] = 65
+                return 1
+            }
+        }
+        FileAttachPolicy.readUpTo(stream, 100, 7)
+    }
+
     @Test
     fun fileOfExactlyThePdfLimitIsNotTruncated() {
         val limit = FileAttachPolicy.MAX_PDF_BYTES_FOR_TEXT

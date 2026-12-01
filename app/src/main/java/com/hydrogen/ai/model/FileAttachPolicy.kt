@@ -123,7 +123,8 @@ object FileAttachPolicy {
         while (out.size() < cap) {
             val want = minOf(buffer.size.toLong(), cap - out.size()).toInt()
             val read = input.read(buffer, 0, want)
-            if (read <= 0) break
+            if (read < 0) break
+            if (read == 0) throw java.io.IOException("Document stream returned no data.")
             out.write(buffer, 0, read)
         }
         return out.toByteArray()
