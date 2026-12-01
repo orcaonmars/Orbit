@@ -181,4 +181,23 @@ class SseStreamReaderTest {
         assertEquals("stream_interrupted", result.metadata?.finishReason)
         assertEquals(true, result.metadata?.isTruncated)
     }
+
+    @Test fun crlfFramedEventsWithHeartbeatCommentDispatchSeparatelyAndComplete() = runTest {
+        val payload = listOf(
+            """data: {"choices":[{"delta":{"content":"Hello "}}]}""",
+            "",
+            ": keep-alive",
+            """data: {"choices":[{"delta":{"content":"world"},"finish_reason":"stop"}]}""",
+            "",
+            "data: [DONE]",
+            "",
+            ""
+        ).joinToString("\r\n")
+        val deltas = mutableListOf<StreamDelta>()
+        val result = SseStreamReader.readSseStream(ByteArrayInputStream(payload.toByteArray(Charsets.UTF_8)), { deltas += it })
+        assertNull(result.streamError)
+        assertEquals("Hello world", result.text)
+        assertEquals(listOf("Hello ", "world"), deltas.map { it.textDelta })
+        assertEquals(false, result.metadata?.isTruncated ?: false)
+    }
 }
