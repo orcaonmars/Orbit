@@ -61,4 +61,17 @@ class ChatConnectionPreferenceTest {
         assertTrue(differentPathCase.applyTo(global)!!.openRouterReasoningModels.isEmpty())
     }
 
+    @Test fun rejectsNonNormalizedPersistedPreferenceInsteadOfApplyingIt() {
+        val global = RelayConfig(baseUrl = "https://global.example", modelId = "g")
+        fun decode(json: String) = Json.decodeFromString<ChatConnectionPreference>(json)
+        val normalized = decode("""{"route":"GEMINI_HYDROGEN_RELAY","baseUrl":"https://a.example","modelId":"m"}""")
+        val applied = normalized.applyTo(global)!!
+        assertEquals("https://a.example", applied.effectiveBaseUrl)
+        assertEquals("m", applied.modelId)
+        assertNull(decode("""{"route":"GEMINI_HYDROGEN_RELAY","baseUrl":"https://a.example","modelId":" m "}""").applyTo(global))
+        assertNull(decode("""{"route":"GEMINI_HYDROGEN_RELAY","baseUrl":"https://a.example/","modelId":"m"}""").applyTo(global))
+        assertNull(decode("""{"route":"GEMINI_HYDROGEN_RELAY","baseUrl":"https://a.example","modelId":"m","webSearchEnabled":true}""").applyTo(global))
+        assertNull(decode("""{"route":"GEMINI_HYDROGEN_RELAY","baseUrl":"https://a.example#frag","modelId":"m"}""").applyTo(global))
+    }
+
 }
