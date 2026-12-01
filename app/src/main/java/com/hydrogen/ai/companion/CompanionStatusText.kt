@@ -106,6 +106,7 @@ object CompanionStatusText {
                 "Shared folders: ${health.allowlistRootCount}, PC work: ${if (health.workEnabled) "on" else "off"}" +
                     ", Paired phones: ${health.pairedDeviceCount}"
             )
+            add("Approval required: ${health.approvalRequired}")
             val caps = health.capabilities
             val features = listOf(
                 "pairing" to caps.devicePairing,

@@ -9,6 +9,15 @@ import org.junit.Test
 
 class CompanionStatusTextTest {
 
+    @Test
+    fun technicalLinesReportWhetherApprovalIsRequired() {
+        val required = health("paired").copy(approvalRequired = true)
+        val notRequired = required.copy(approvalRequired = false)
+
+        assertTrue(CompanionStatusText.technicalLines(null, required).contains("Approval required: true"))
+        assertTrue(CompanionStatusText.technicalLines(null, notRequired).contains("Approval required: false"))
+    }
+
     private val safeCaps = CompanionCapabilities(
         health = true,
         devicePairing = true,
