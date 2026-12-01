@@ -99,6 +99,16 @@ class PromptPackCodecTest {
     }
 
     @Test
+    fun encodeDedupesAfterCleaningBeforeCappingAtMaxPrompts() {
+        val unique = (1..PromptPackCodec.MAX_PROMPTS).map { SharedPrompt("P$it", "Prompt number $it") }
+        val sameAsFirstAfterCleaning = SharedPrompt("  P1\u0007 ", "\r\n Prompt number 1 \t")
+        val decoded = PromptPackCodec.decode(
+            PromptPackCodec.encode(listOf(unique[0], sameAsFirstAfterCleaning) + unique.drop(1))
+        ).getOrThrow()
+        assertEquals(unique, decoded)
+    }
+
+    @Test
     fun templateBlanksAndUnicodeSurvive() {
         val prompt = SharedPrompt("Explain ✨", "Explain {{topic}} to a {{audience}} in 日本語")
         assertEquals(listOf(prompt), PromptPackCodec.decode(PromptPackCodec.encode(listOf(prompt))).getOrThrow())
