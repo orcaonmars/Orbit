@@ -133,6 +133,13 @@ class CompanionStatusTextTest {
     }
 
     @Test
+    fun runningProgressIsClampedAtTheLowerBoundAndKeepsExactBounds() {
+        assertEquals("Running on your PC (0%)", CompanionStatusText.taskLine("RUNNING", -1))
+        assertEquals("Running on your PC (0%)", CompanionStatusText.taskLine("RUNNING", 0))
+        assertEquals("Running on your PC (100%)", CompanionStatusText.taskLine("RUNNING", 100))
+    }
+
+    @Test
     fun unreachableExplainsWhatToDoWithoutRawErrors() {
         val usb = CompanionStatusText.unreachable(loopback = true)
         val lan = CompanionStatusText.unreachable(loopback = false)
