@@ -59,4 +59,17 @@ class VoiceConversationTest {
         }
         assertTrue(VoiceConversation.afterSend(base, false, 2) is VoiceConversation.Next.End)
     }
+
+    @Test
+    fun caption_follows_the_spoken_sentence_and_clamps_out_of_range_offsets() {
+        val text = "First one. Second one!\nThird"
+        assertEquals("First one.", VoiceConversation.captionAt(text, 0))
+        assertEquals("First one.", VoiceConversation.captionAt(text, 9))
+        assertEquals("Second one!", VoiceConversation.captionAt(text, 12))
+        assertEquals("Third", VoiceConversation.captionAt(text, 25))
+        assertEquals("First one.", VoiceConversation.captionAt(text, -5))
+        assertEquals("Third", VoiceConversation.captionAt(text, text.length))
+        assertEquals("Third", VoiceConversation.captionAt(text, 999))
+        assertEquals("", VoiceConversation.captionAt("", 3))
+    }
 }
