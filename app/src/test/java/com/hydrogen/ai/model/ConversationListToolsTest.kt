@@ -24,6 +24,22 @@ class ConversationListToolsTest {
     )
 
     @Test
+    fun filterUsesTheSameAccentInsensitiveMatchesAsPreview() {
+        val titleOnly = conv("title", "Résumé", "ordinary message")
+        val messageOnly = conv("message", "Chat", "Use **résumé** tips")
+        val list = listOf(titleOnly, messageOnly)
+
+        assertEquals(list, ConversationListTools.filter(list, "resume"))
+        val titlePreview = ConversationListTools.preview(titleOnly, "resume")!!
+        assertEquals(listOf(0..5), titlePreview.titleHighlights)
+        assertNull(titlePreview.snippet)
+        val messagePreview = ConversationListTools.preview(messageOnly, "resume")!!
+        assertEquals("Use résumé tips", messagePreview.snippet)
+        assertEquals(listOf(4..9), messagePreview.snippetHighlights)
+        assertEquals(1, messagePreview.matchingMessages)
+    }
+
+    @Test
     fun drawerLeavesOutEmptyNewChatsAndTemporaryChats() {
         val list = listOf(
             conv("saved", "Trip to Kyoto", "where to eat"),

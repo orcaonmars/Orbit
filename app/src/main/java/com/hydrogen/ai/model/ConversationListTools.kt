@@ -46,7 +46,7 @@ object ConversationListTools {
         val needle = query.trim()
         if (needle.isEmpty()) return conversations
         return conversations.filter { conversation ->
-            conversation.title.contains(needle, ignoreCase = true) ||
+            ChatSearch.hasMatch(conversation.title, needle) ||
                 conversation.messages.any { it.role != MessageRole.SYSTEM && messageMatches(it, needle) }
         }
     }
@@ -89,6 +89,6 @@ object ConversationListTools {
         title.contains(snippet.removePrefix(ChatSearch.ELLIPSIS).removeSuffix(ChatSearch.ELLIPSIS).trim(), ignoreCase = true)
 
     private fun messageMatches(message: ChatMessage, needle: String): Boolean =
-        message.content.contains(needle, ignoreCase = true) ||
-            ChatSearch.plain(message.content).contains(needle, ignoreCase = true)
+        ChatSearch.hasMatch(message.content, needle) ||
+            ChatSearch.hasMatch(ChatSearch.plain(message.content), needle)
 }
