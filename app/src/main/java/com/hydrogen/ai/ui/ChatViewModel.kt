@@ -2926,13 +2926,14 @@ class ChatViewModel(
         }
         val (isTemporary, contentLength) = checkpointCandidate ?: return
         if (isTemporary || contentLength == 0) return
+        // Checkpoint the first visible chunk immediately: a stream may pause without another delta.
         val previous = streamCheckpoints.putIfAbsent(assistantMessageId, StreamCheckpoint(now, 0))
-            ?: StreamCheckpoint(now, 0)
-        val charsSinceCheckpoint = contentLength - previous.contentLength
-        val elapsedSinceCheckpoint = now - previous.atEpochMs
-        if (charsSinceCheckpoint > 0 && elapsedSinceCheckpoint >= STREAM_CHECKPOINT_INTERVAL_MS) {
+        val previousContentLength = previous?.contentLength ?: 0
+        val charsSinceCheckpoint = contentLength - previousContentLength
+        val checkpointDue = previous == null || now - previous.atEpochMs >= STREAM_CHECKPOINT_INTERVAL_MS
+        if (charsSinceCheckpoint > 0 && checkpointDue) {
             // Bound attempts too: a full disk must not trigger another write for every incoming token.
-            streamCheckpoints[assistantMessageId] = StreamCheckpoint(now, previous.contentLength)
+            streamCheckpoints[assistantMessageId] = StreamCheckpoint(now, previousContentLength)
             if (persistConversations(_uiState.value.conversations)) {
                 streamCheckpoints[assistantMessageId] = StreamCheckpoint(now, contentLength)
             }

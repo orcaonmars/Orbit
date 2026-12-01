@@ -616,6 +616,56 @@ class ChatViewModelPersistenceAndRetryTest {
     }
 
     @Test
+    fun firstAndOnlyVisibleStreamChunkSurvivesRestartWhileProviderPauses() = runTest(testDispatcher) {
+        val tempDir = Files.createTempDirectory("hydrogen-vm-first-stream-checkpoint").toFile()
+        val hold = CompletableDeferred<Unit>()
+        try {
+            val store = FileConversationStore(tempDir, testDispatcher)
+            val firstChunk = CompletableDeferred<Unit>()
+            val backend = object : ChatBackend {
+                override suspend fun checkHealth(config: RelayConfig, bearerToken: String?) =
+                    RelayHealthResult.Reachable(authenticated = true, detail = "ok")
+
+                override suspend fun sendChat(
+                    request: ChatDispatchRequest,
+                    config: RelayConfig,
+                    bearerToken: String?,
+                    onStreamDelta: suspend (StreamDelta) -> Unit
+                ): ChatDispatchResult {
+                    onStreamDelta(StreamDelta(textDelta = "Visible partial reply"))
+                    firstChunk.complete(Unit)
+                    hold.await()
+                    return ChatDispatchResult.Success("Never reached", config.modelId, wasStreamed = true)
+                }
+            }
+            val creds = InMemoryRelayCredentialStore(mapOf(ProviderRoute.GOOGLE_AI_STUDIO_DIRECT to "test-key"))
+            val vm = ChatViewModel(store, FakeConfigStore(testConfig()), creds, backend) { 1_000L }
+            advanceUntilIdle()
+            vm.updateDraft("Wait for the first chunk")
+            vm.sendMessage()
+            runCurrent()
+            firstChunk.await()
+
+            val visible = vm.uiState.value.activeConversation!!.messages.last()
+            assertEquals(MessageStatus.STREAMING, visible.status)
+            assertEquals("Visible partial reply", visible.content)
+            val persisted = store.loadConversations().single().messages.last()
+            assertEquals("Visible partial reply", persisted.content)
+
+            val restartedVm = ChatViewModel(store, FakeConfigStore(testConfig()), creds, backend) { 5_000L }
+            advanceUntilIdle()
+            val recovered = restartedVm.uiState.value.activeConversation!!.messages.last()
+            assertEquals(MessageStatus.FAILED, recovered.status)
+            assertEquals("Visible partial reply", recovered.content)
+            assertEquals("local_lifecycle", recovered.error?.sourceLayer)
+        } finally {
+            hold.cancel()
+            runCurrent()
+            tempDir.deleteRecursively()
+        }
+    }
+
+    @Test
     fun streamingCheckpointsPersistBoundedPartialOutputForRestartRecovery() = runTest(testDispatcher) {
         val tempDir = Files.createTempDirectory("hydrogen-vm-stream-checkpoint").toFile()
         try {
@@ -666,8 +716,8 @@ class ChatViewModelPersistenceAndRetryTest {
             runCurrent()
             checkpointed.await()
 
-            // One staged save and one timed checkpoint; fast deltas do not trigger per-chunk writes.
-            assertEquals(2, saveCount - savesBeforeSend)
+            // One staged save, one first-chunk save and one timed checkpoint; fast deltas do not trigger per-chunk writes.
+            assertEquals(3, saveCount - savesBeforeSend)
 
             val restartedVm = ChatViewModel(backingStore, FakeConfigStore(testConfig()), creds, backend) { 5_000L }
             advanceUntilIdle()
@@ -783,7 +833,7 @@ class ChatViewModelPersistenceAndRetryTest {
             vm.sendMessage()
             runCurrent()
             checkpointed.await()
-            assertEquals(3, saveCount - before) // staging, one failed attempt, one recovered checkpoint
+            assertEquals(4, saveCount - before) // staging, first chunk, one failed attempt, one recovered checkpoint
             assertEquals("start" + "x".repeat(100) + " recovered", backingStore.loadConversations().single().messages.last().content)
         } finally {
             tempDir.deleteRecursively()
