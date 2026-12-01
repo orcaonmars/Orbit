@@ -43,6 +43,12 @@ class PersonaEditorTest {
     }
 
     @Test
+    fun renamedDuplicateTitleDoesNotCollideWithATypedTitle() {
+        val built = PersonaEditor.build(chef.copy(starterPrompts = listOf("Idea 2", "Idea 2"))).getOrThrow()
+        assertEquals(listOf("Idea 2", "Idea 3"), built.starters.map { it.title })
+    }
+
+    @Test
     fun tooManyStartersIsRefused() {
         val result = PersonaEditor.build(chef.copy(starterPrompts = (1..5).map { "Idea number $it" }))
         assertTrue(result.isFailure)

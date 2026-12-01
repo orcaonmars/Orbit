@@ -38,8 +38,9 @@ object PersonaEditor {
         val starters = prompts.mapIndexed { index, prompt ->
             var (title, hint) = splitStarter(prompt)
             if (!usedTitles.add(title.lowercase())) {
-                title = "Idea ${index + 1}"
-                usedTitles.add(title.lowercase())
+                var n = index + 1
+                while (!usedTitles.add("idea $n")) n++
+                title = "Idea $n"
             }
             SharedStarter(title = title, hint = hint, prompt = prompt, icon = PersonaShareCodec.DEFAULT_ICON)
         }
