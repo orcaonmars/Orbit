@@ -30,6 +30,11 @@ class OrbitListRowTest {
         assertFalse(source.contains("Icons.Default"))
     }
 
+    @Test fun selectedStateIsExposedToAccessibilityServices() {
+        assertTrue(source.contains("import androidx.compose.ui.semantics.selected"))
+        assertTrue(source.contains(".semantics { if (selected) this.selected = true }"))
+    }
+
     @Test fun listRowPreviewsIncludeLightNightAndLargeText() {
         assertTrue(source.contains("OrbitPalettes.Paper"))
         assertTrue(source.contains("OrbitPalettes.Night"))

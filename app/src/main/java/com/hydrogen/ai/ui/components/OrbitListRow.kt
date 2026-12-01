@@ -17,6 +17,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import com.hydrogen.ai.ui.OrbitIcons
@@ -46,7 +48,8 @@ fun OrbitListRow(
     Surface(
         onClick = onClick,
         enabled = enabled,
-        modifier = modifier.fillMaxWidth().defaultMinSize(minHeight = 56.dp),
+        modifier = modifier.fillMaxWidth().defaultMinSize(minHeight = 56.dp)
+            .semantics { if (selected) this.selected = true },
         shape = OrbitTheme.shapes.m,
         color = if (selected) palette.surface2 else palette.surface,
         contentColor = if (enabled) palette.text else palette.muted
