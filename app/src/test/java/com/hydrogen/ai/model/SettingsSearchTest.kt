@@ -103,4 +103,11 @@ class SettingsSearchTest {
             )
         )
     }
+
+    @Test fun matchesHangulAfterSyllableDecomposition() {
+        assertTrue(SettingsSearch.matches("설정", "일반", "앱 설정"))
+        assertTrue(SettingsSearch.matches("앱 설정", "일반", "앱 설정"))
+        assertTrue(SettingsSearch.matches("앱설정", "일반", "앱 설정"))
+        assertFalse(SettingsSearch.matches("설정", "일반", "설명"))
+    }
 }
