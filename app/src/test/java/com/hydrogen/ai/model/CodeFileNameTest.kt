@@ -46,6 +46,14 @@ class CodeFileNameTest {
     }
 
     @Test
+    fun type_name_ends_at_constructor_generic_and_supertype_delimiters() {
+        assertEquals("User.kt", CodeFileName.suggest("kotlin", "data class User(val id: Int)"))
+        assertEquals("Box.kt", CodeFileName.suggest("kotlin", "class Box<T>(val value: T)"))
+        assertEquals("Impl.kt", CodeFileName.suggest("kotlin", "class Impl: Repo"))
+        assertEquals("Pair.java", CodeFileName.suggest("java", "public class Pair<A, B> {}"))
+    }
+
+    @Test
     fun dockerfile_returns_exact_dockerfile_without_extension() {
         assertEquals("", CodeFileName.extensionFor("dockerfile"))
         assertEquals("Dockerfile", CodeFileName.suggest("dockerfile", "FROM alpine:3.20"))
