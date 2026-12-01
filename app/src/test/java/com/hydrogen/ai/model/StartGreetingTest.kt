@@ -38,6 +38,14 @@ class StartGreetingTest {
     }
 
     @Test
+    fun theNameCapIsTwentyFourCharactersAppliedAfterTrimming() {
+        val exact = "B".repeat(24)
+        assertEquals("Good morning, $exact", StartGreeting.greeting(9, exact))
+        assertEquals("Good morning, $exact", StartGreeting.greeting(9, "   $exact   "))
+        assertEquals("Good morning, $exact", StartGreeting.greeting(9, exact + "C"))
+    }
+
+    @Test
     fun sublinesAreShortPlainAndNotShouty() {
         assertTrue(StartGreeting.SUBLINES.isNotEmpty())
         StartGreeting.SUBLINES.forEach { line ->
