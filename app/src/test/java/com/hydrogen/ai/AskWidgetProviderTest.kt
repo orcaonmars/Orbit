@@ -18,6 +18,14 @@ class AskWidgetProviderTest {
     }
 
     @Test
+    fun launchFlagsAddNothingBeyondNewTaskClearTopAndSingleTop() {
+        val expected = Intent.FLAG_ACTIVITY_NEW_TASK or
+            Intent.FLAG_ACTIVITY_CLEAR_TOP or
+            Intent.FLAG_ACTIVITY_SINGLE_TOP
+        assertEquals(expected, AskWidgetProvider.LAUNCH_FLAGS)
+    }
+
+    @Test
     fun widgetQuickActionsHaveDistinctOrdinalsAndIntentActions() {
         val actions = listOf(QuickAction.NEW_CHAT, QuickAction.ASK_PHOTO, QuickAction.VOICE)
         assertEquals(actions.size, actions.map { it.ordinal }.toSet().size)
