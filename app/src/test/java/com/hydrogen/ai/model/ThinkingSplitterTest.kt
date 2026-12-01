@@ -121,6 +121,8 @@ class ThinkingSplitterTest {
         assertEquals("Thought for 2 seconds", ThoughtLineText.label(live = false, thinkingMs = 2_000))
         assertEquals("Thought for 12 seconds", ThoughtLineText.label(live = false, thinkingMs = 12_400))
         assertEquals("Thought for 99 seconds", ThoughtLineText.label(live = false, thinkingMs = 99_000))
+        assertEquals("Thought for 99 seconds", ThoughtLineText.label(live = false, thinkingMs = 99_499))
+        assertEquals("Thought for 2 minutes", ThoughtLineText.label(live = false, thinkingMs = 99_500))
         assertEquals("Thought for 2 minutes", ThoughtLineText.label(live = false, thinkingMs = 100_000))
         assertEquals("Thought for 4 minutes", ThoughtLineText.label(live = false, thinkingMs = 250_000))
     }
