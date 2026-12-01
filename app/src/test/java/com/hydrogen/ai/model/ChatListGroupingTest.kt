@@ -250,5 +250,34 @@ class ChatListGroupingTest {
         )
         assertEquals("min-long", groups.last().conversationIds.single())
     }
+
+    @Test
+    fun cutoffBoundaryIsInclusiveAndOlderKeepsInputOrder() {
+        val zone = ZoneId.of("UTC")
+        val now = epochMs(2026, 11, 20, 12, 0, zone = zone)
+
+        // 2000-01-01T00:00Z is exactly MIN_VALID_EPOCH_MS; one millisecond earlier is invalid.
+        val atCutoff = epochMs(2000, 1, 1, 0, 0, zone = zone)
+        val justBeforeCutoff = epochMs(1999, 12, 31, 23, 59, 59, 999_000_000, zone)
+        assertEquals(946_684_800_000L, atCutoff)
+
+        val items = listOf(
+            "zero" to 0L,
+            "at-cutoff" to atCutoff,
+            "just-before-cutoff" to justBeforeCutoff,
+            "negative-one" to -1L
+        )
+
+        val groups = ChatListGrouping.group(items, now, zone)
+
+        // Older must keep input order; sorting by timestamp would put just-before-cutoff first.
+        assertEquals(
+            listOf(
+                Group("2000", listOf("at-cutoff")),
+                Group("Older", listOf("zero", "just-before-cutoff", "negative-one"))
+            ),
+            groups
+        )
+    }
 }
 
