@@ -15,6 +15,14 @@ class StreamingMarkdownTest {
         assertEquals("A", StreamingMarkdown.settled("A\n```c++"))
         assertEquals("A", StreamingMarkdown.settled("A\n```objective-c"))
     }
+    @Test fun keepsThematicBreaksButHidesEmphasisOpeners() {
+        assertEquals("A", StreamingMarkdown.settled("A\n**"))
+        assertEquals("A", StreamingMarkdown.settled("A\n__"))
+        for (rule in listOf("***", "___", "---", "* * *")) {
+            val content = "A\n$rule"
+            assertEquals(content, StreamingMarkdown.settled(content))
+        }
+    }
     @Test fun regionMatcherKeepsTrailingContentEquivalent() {
         assertEquals("prefix", StreamingMarkdown.settled("prefix\n  ##  "))
         assertEquals("prefix\n  ## text  ", StreamingMarkdown.settled("prefix\n  ## text  "))
