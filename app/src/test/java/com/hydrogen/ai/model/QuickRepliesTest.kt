@@ -42,6 +42,13 @@ class QuickRepliesTest {
     }
 
     @Test
+    fun question_inside_trailing_code_block_is_not_an_offer() {
+        val answer = "Here is the script:\n```python\n# Should I retry here?\n```"
+        assertFalse(QuickReplies.endsWithOffer(answer))
+        assertEquals(listOf(QuickReplies.EXPLAIN_CODE, QuickReplies.MORE), QuickReplies.suggest(answer))
+    }
+
+    @Test
     fun code_answers_offer_an_explanation() {
         assertTrue(QuickReplies.suggest("Use this:\n```\nls -la\n```\nIt lists files.").contains("Explain this code"))
     }
