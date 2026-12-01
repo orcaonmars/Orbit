@@ -239,8 +239,10 @@ class Orbit01ContextBudgetContractAcceptanceTest {
 
         val usage = ContextMeter.measure(overByOne, "", route, budgetChars = 0)
         assertEquals(2, usage.droppedMessages)
-        assertEquals(0, usage.budgetChars)
-        assertEquals(0, usage.percent)
+        assertEquals(default, usage.budgetChars)
+        assertEquals(100, usage.percent)
+        assertEquals(ContextMeter.measure(overByOne, "", route, budgetChars = default), usage)
+        assertEquals(ContextMeter.measure(overByOne, "", route, budgetChars = -5), usage)
         assertEquals(ContextUsage.Level.TRIMMED, usage.level)
     }
 

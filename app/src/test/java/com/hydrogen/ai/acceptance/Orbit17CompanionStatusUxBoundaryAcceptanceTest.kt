@@ -149,13 +149,14 @@ class Orbit17CompanionStatusUxBoundaryAcceptanceTest {
     fun technicalLinesShowEmptyHealthFieldsAsIsAndPutHealthBeforeSession() {
         val empty = snapshot(service = "", version = "", status = "", workEnabled = false, pairedDevices = 0, roots = 0)
         val lines = CompanionStatusText.technicalLines(unicodeSession, empty)
-        assertEquals(7, lines.size)
+        assertEquals(8, lines.size)
         assertEquals("Service:  v ()", lines[0])
         assertEquals("Shared folders: 0, PC work: off, Paired phones: 0", lines[1])
-        assertEquals("Offers: pairing, encryption, approvals, folder allowlist", lines[2])
-        assertTrue(lines[3].startsWith("Turned off: "))
-        assertEquals("This phone: Test 的 Pixel 🚀 (dév-ñ-1)", lines[4])
-        assertEquals("Address: http://192.168.1.20:18812", lines[6])
+        assertEquals("Approval required: true", lines[2])
+        assertEquals("Offers: pairing, encryption, approvals, folder allowlist", lines[3])
+        assertTrue(lines[4].startsWith("Turned off: "))
+        assertEquals("This phone: Test 的 Pixel 🚀 (dév-ñ-1)", lines[5])
+        assertEquals("Address: http://192.168.1.20:18812", lines[7])
     }
 
     @Test

@@ -125,12 +125,14 @@ class Orbit17CompanionStatusUxContractAcceptanceTest {
             listOf(
                 "Service: synthetic-companion v9.9.9 (unpaired)",
                 "Shared folders: 0, PC work: off, Paired phones: 0",
+                "Approval required: true",
                 "Offers: none",
                 "Turned off: pairing, encryption, approvals, folder allowlist, remote file read, " +
                     "remote commands, task management"
             ),
             CompanionStatusText.technicalLines(null, health)
         )
+        assertEquals("Approval required: false", CompanionStatusText.technicalLines(null, health.copy(approvalRequired = false))[2])
     }
 
     @Test

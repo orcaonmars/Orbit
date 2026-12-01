@@ -64,6 +64,7 @@ class Orbit17CompanionStatusUxRegressionAcceptanceTest {
             listOf(
                 "Service: synthetic-companion v1.0.0 (paired)",
                 "Shared folders: 2, PC work: on, Paired phones: 1",
+                "Approval required: true",
                 "Offers: encryption, approvals",
                 "Turned off: pairing, folder allowlist, remote file read, remote commands, task management"
             ),

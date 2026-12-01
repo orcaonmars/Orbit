@@ -123,8 +123,9 @@ class Orbit17CompanionStatusUxWorkflowAcceptanceTest {
             CompanionStatusText.safetyWarning(unsafe)
         )
         val lines = CompanionStatusText.technicalLines(session = null, health = unsafe)
-        assertEquals("Offers: pairing, approvals, folder allowlist", lines[2])
-        assertEquals("Turned off: encryption, remote file read, remote commands, task management", lines[3])
+        assertEquals("Approval required: true", lines[2])
+        assertEquals("Offers: pairing, approvals, folder allowlist", lines[3])
+        assertEquals("Turned off: encryption, remote file read, remote commands, task management", lines[4])
     }
 
     @Test
@@ -137,7 +138,8 @@ class Orbit17CompanionStatusUxWorkflowAcceptanceTest {
         val lines = CompanionStatusText.technicalLines(session, forgotten)
         assertEquals("Service: hydrogen-windows-work-companion v1.0.0 (unpaired)", lines[0])
         assertEquals("Shared folders: 1, PC work: off, Paired phones: 0", lines[1])
-        assertEquals("This phone: Synthetic Phone (dev-accept-17)", lines[4])
+        assertEquals("Approval required: true", lines[2])
+        assertEquals("This phone: Synthetic Phone (dev-accept-17)", lines[5])
     }
 
     @Test
@@ -150,6 +152,7 @@ class Orbit17CompanionStatusUxWorkflowAcceptanceTest {
             listOf(
                 "Service: hydrogen-windows-work-companion v1.0.0 (paired)",
                 "Shared folders: 2, PC work: on, Paired phones: 1",
+                "Approval required: true",
                 "Offers: pairing, encryption, approvals, folder allowlist",
                 "Turned off: remote file read, remote commands, task management",
                 "This phone: Synthetic Phone (dev-accept-17)",
