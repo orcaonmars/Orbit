@@ -135,4 +135,16 @@ class ConversationTitlerTest {
         assertEquals("New chat", ConversationTitler.titleFor("??? !!! ... !@#$%^&*()"))
         assertEquals("New chat", ConversationTitler.titleFor("> > >"))
     }
+
+    @Test
+    fun fencedCodeClosesOnlyOnMatchingCharAndSufficientLength() {
+        val tildeFenceWithBacktickLine = "~~~\nval a = 1\n```\nval b = 2\n~~~\nwhy is b unused?"
+        assertEquals("Why is b unused?", ConversationTitler.titleFor(tildeFenceWithBacktickLine))
+
+        val fourBacktickFenceWithShorterInnerFence = "````\n```\nfun x() {}\n````\nexplain x"
+        assertEquals("Explain x", ConversationTitler.titleFor(fourBacktickFenceWithShorterInnerFence))
+
+        val longerClosingFence = "```\nval c = 3\n`````\nask about c"
+        assertEquals("Ask about c", ConversationTitler.titleFor(longerClosingFence))
+    }
 }
