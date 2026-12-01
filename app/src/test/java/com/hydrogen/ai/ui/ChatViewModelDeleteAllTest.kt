@@ -77,6 +77,21 @@ class ChatViewModelDeleteAllTest {
     }
 
     @Test
+    fun deleteAllForgetsCompanionAddressAndPhoneNameInUiAndStore() = runTest(testDispatcher) {
+        val companionStore = com.hydrogen.ai.companion.InMemoryCompanionSessionStore(
+            initialConfig = com.hydrogen.ai.companion.CompanionConfig("http://127.0.0.1:18997", "Synthetic phone")
+        )
+        val vm = ChatViewModel(FakeConversationStore(), FakeConfigStore(RelayConfig()),
+            InMemoryRelayCredentialStore("test"), OkBackend(), companionSessionStore = companionStore) { 1_000L }
+        advanceUntilIdle()
+        vm.deleteAllLocalData()
+        advanceUntilIdle()
+        assertEquals(com.hydrogen.ai.companion.CompanionConfig(), companionStore.loadConfig())
+        assertEquals(com.hydrogen.ai.companion.CompanionConfig(), vm.uiState.value.companion.config)
+        assertEquals("All local data deleted.", vm.uiState.value.notice)
+    }
+
+    @Test
     fun memoryWriteFailureDoesNotPreventScreenCleanupOrClaimSuccess() = runTest(testDispatcher) {
         val conversations = FakeConversationStore()
         val config = FakeConfigStore(RelayConfig())

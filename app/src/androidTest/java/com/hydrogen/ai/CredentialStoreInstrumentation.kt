@@ -118,6 +118,29 @@ class CredentialStoreInstrumentation : Instrumentation() {
             kotlinx.coroutines.runBlocking { afterWipe.clearAllTokensForPrivacy() }
             check(prefs.all.isEmpty() && !hasAlias()); checks++
 
+            // Privacy deletion forgets PC settings; ordinary unpair intentionally keeps them.
+            val pcStore = com.hydrogen.ai.companion.AndroidKeystoreCompanionSessionStore(context)
+            val pcConfig = com.hydrogen.ai.companion.CompanionConfig("http://127.0.0.1:18997", "Synthetic phone")
+            val pcSession = com.hydrogen.ai.companion.CompanionSession(
+                baseUrl = pcConfig.baseUrl, deviceId = "synthetic-device", deviceName = pcConfig.deviceName,
+                keyId = "synthetic-key-id", sessionKeyBytes = ByteArray(32) { 7 },
+                encryptedTransport = "x25519-hkdf-aes256gcm", pairedAtEpochSec = 1L
+            )
+            pcStore.saveConfig(pcConfig)
+            pcStore.saveSession(pcSession)
+            pcStore.clearSession()
+            check(pcStore.loadConfig() == pcConfig && pcStore.loadSession() == null); checks++
+            pcStore.saveSession(pcSession)
+            kotlinx.coroutines.runBlocking { pcStore.clearSessionForPrivacy() }
+            val pcPrefs = context.getSharedPreferences("hydrogen_companion_session", Context.MODE_PRIVATE)
+            check(pcPrefs.all.isEmpty()); checks++
+            check(pcStore.loadConfig() == com.hydrogen.ai.companion.CompanionConfig()); checks++
+            check(pcStore.loadSession() == null); checks++
+            check(java.security.KeyStore.getInstance("AndroidKeyStore").run {
+                load(null)
+                !containsAlias("hydrogen_companion_session_aes_key")
+            }); checks++
+
             report.putString("stream", "ORBIT_CREDENTIAL_INSTRUMENTATION_PASS: $checks checks; no real keys.")
             finish(Activity.RESULT_OK, report)
         } catch (t: Throwable) {

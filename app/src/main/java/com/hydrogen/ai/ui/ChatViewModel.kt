@@ -369,7 +369,7 @@ class ChatViewModel(
                     }
                 }
                 attempt("PC pairing") { companionSessionStore.clearSessionForPrivacy() }
-                clearLocalCompanionState()
+                clearLocalCompanionState(resetConfig = true)
                 attempt("API keys") { credentialStore.clearAllTokensForPrivacy() }
                 attempt("connection settings") { configStore.resetForPrivacy() }
                 val current = _uiState.value
@@ -1617,9 +1617,10 @@ class ChatViewModel(
         clearLocalCompanionState()
     }
 
-    private fun clearLocalCompanionState() {
+    private fun clearLocalCompanionState(resetConfig: Boolean = false) {
         _uiState.update {
             val updatedCompanion = it.companion.copy(
+                config = if (resetConfig) CompanionConfig() else it.companion.config,
                 session = null,
                 health = null,
                 isCheckingHealth = false,
