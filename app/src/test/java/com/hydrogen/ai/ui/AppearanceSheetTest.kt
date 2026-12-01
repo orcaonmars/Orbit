@@ -87,6 +87,16 @@ class AppearanceSheetTest {
     }
 
     @Test
+    fun systemPureBlackFollowsThePhoneSoTheSystemCardShowsPaperAndMidnight() {
+        val phoneDark = themePaletteFor(ThemeMode.SYSTEM, systemDark = true, pureBlack = true, accent = AccentId.SUN)
+        val phoneLight = themePaletteFor(ThemeMode.SYSTEM, systemDark = false, pureBlack = true, accent = AccentId.SUN)
+
+        assertEquals(OrbitPalettes.Midnight, phoneDark)
+        assertEquals(OrbitPalettes.Paper, phoneLight)
+        assertFalse(phoneDark == phoneLight)
+    }
+
+    @Test
     fun chooserCopyIsPresentAndPreviewStateIsTruthful() {
         ThemeMode.values().forEach { assertTrue(themeDescription(it).isNotBlank()) }
         ThemeMode.values().forEach { assertFalse(themeDescription(it).contains("!")) }
