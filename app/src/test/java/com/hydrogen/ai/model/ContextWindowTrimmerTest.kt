@@ -134,4 +134,13 @@ class ContextWindowTrimmerTest {
         val u2 = msg("u2", MessageRole.USER, 60).copy(content = "中".repeat(60))
         assertEquals(listOf("u2"), ContextWindowTrimmer.trim(listOf(u1, u2), "", emptySet(), budgetChars = 200).map { it.id })
     }
+
+    @Test
+    fun historyWithOnlySystemMessagesIsNeverTrimmed() {
+        val empty = emptyList<ChatMessage>()
+        assertSame(empty, ContextWindowTrimmer.trim(empty, "x".repeat(10_000), emptySet(), budgetChars = 0))
+        val systemOnly = listOf(msg("s1", MessageRole.SYSTEM, 5_000), msg("s2", MessageRole.SYSTEM, 5_000))
+        // No user/assistant turns exist to drop, so oversized system text is returned as-is even with a zero budget.
+        assertSame(systemOnly, ContextWindowTrimmer.trim(systemOnly, "x".repeat(10_000), emptySet(), budgetChars = 0))
+    }
 }
