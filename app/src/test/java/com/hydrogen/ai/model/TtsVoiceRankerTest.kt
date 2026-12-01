@@ -51,6 +51,15 @@ class TtsVoiceRankerTest {
     }
 
     @Test
+    fun qualityOutranksLowerLatency() {
+        val picked = TtsVoiceRanker.pick(
+            listOf(voice("fast-flat", quality = 300, latency = 100), voice("slow-rich", quality = 400, latency = 500)),
+            "en", "US"
+        )
+        assertEquals("slow-rich", picked?.name)
+    }
+
+    @Test
     fun emptyCountryDoesNotPreferLowerQualityGenericVoice() {
         val picked = TtsVoiceRanker.pick(
             listOf(voice("generic", country = "", quality = 200), voice("us", country = "US", quality = 500)),
