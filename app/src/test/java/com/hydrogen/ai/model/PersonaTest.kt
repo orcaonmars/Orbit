@@ -58,4 +58,24 @@ class PersonaTest {
         assertTrue(Personas.hasCustomInstructions("Answer like a pirate."))
         assertTrue(Personas.hasCustomInstructions(Personas.all.first().instructions + " Also be brief."))
     }
+
+    @Test
+    fun importedPersonasAreRecognizedButNeverShadowABuiltIn() {
+        val imported = Persona(
+            id = "release-notes",
+            name = "Releases",
+            tagline = "Changelogs, fast",
+            greeting = "What shipped?",
+            instructions = "You are a concise release-notes writer. Summarize changes as short bullet points."
+        )
+        // Without the imported list the text is the user's own; with it, the chat is using that persona.
+        assertNull(Personas.matching(imported.instructions))
+        assertTrue(Personas.hasCustomInstructions(imported.instructions))
+        assertEquals(imported, Personas.matching("  ${imported.instructions}\n", listOf(imported)))
+        assertFalse(Personas.hasCustomInstructions(imported.instructions, listOf(imported)))
+        // An import that copies a built-in's instructions must not take over that built-in.
+        val tutor = Personas.byId("tutor")!!
+        val copy = imported.copy(id = "fake-tutor", instructions = tutor.instructions)
+        assertEquals(tutor, Personas.matching(tutor.instructions, listOf(copy)))
+    }
 }
