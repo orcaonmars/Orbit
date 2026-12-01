@@ -56,4 +56,21 @@ class LocalServerPresetsTest {
         assertTrue(LocalServerPresets.isLocalServer("https://127.0.0.1:1234"))
         assertTrue(LocalServerPresets.isWifiServer("http://192.168.1.20:1234"))
     }
+
+    @Test
+    fun wifiPresetsRoundTripThroughMatchingWifiPresetAndStayAsTyped() {
+        val presets = LocalServerPresets.wifiPresets(" 192.168.1.20 ")
+        assertEquals(listOf("LM Studio (Wi-Fi)", "Ollama (Wi-Fi)"), presets.map { it.label })
+        assertEquals(listOf("http://192.168.1.20:1234", "http://192.168.1.20:11434"), presets.map { it.baseUrl })
+        presets.forEach {
+            assertTrue(it.label, LocalServerPresets.isWifiServer(it.baseUrl))
+            assertFalse(it.label, LocalServerPresets.isLocalServer(it.baseUrl))
+            assertEquals(it, LocalServerPresets.matchingWifiPreset(it.baseUrl + "/"))
+            assertNull(it.label, LocalServerPresets.matchingPreset(it.baseUrl))
+        }
+        assertNull(LocalServerPresets.matchingWifiPreset("http://192.168.1.20:8080"))
+        assertNull(LocalServerPresets.matchingWifiPreset("http://192.168.1.20"))
+        assertTrue(LocalServerPresets.wifiPresets(null).isEmpty())
+        assertTrue(LocalServerPresets.wifiPresets("   ").isEmpty())
+    }
 }
