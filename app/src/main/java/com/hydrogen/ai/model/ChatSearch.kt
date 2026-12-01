@@ -223,6 +223,7 @@ object ChatSearch {
         'þ' -> "th"
         'ı' -> "i"
         'ſ' -> "s"
+        'ς' -> "σ" // Greek final sigma: per-character lower-casing turns "Σ" into "σ", never "ς".
         '‘', '’', '‚', '‛', '`', '´' -> "'"
         '“', '”', '„', '‟', '«', '»' -> "\""
         '–', '—', '−', '‐', '‑', '⁃' -> "-"

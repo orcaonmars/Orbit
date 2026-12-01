@@ -184,6 +184,13 @@ class ChatSearchTest {
     }
 
     @Test
+    fun greekFinalSigmaMatchesSigmaInEitherCase() {
+        assertEquals(listOf(0..3), ChatSearch.matchRanges("ΟΔΟΣ", "οδος"))
+        assertEquals(listOf(0..4), ChatSearch.matchRanges("λ\u03CCγος", "ΛΟΓΟΣ"))
+        assertEquals("ΟΔΟΣ", ChatSearch.snippet("ΟΔΟΣ", "οδος"))
+    }
+
+    @Test
     fun snippetFindsAccentedTextAndHighlightsIt() {
         val md = "Le café est bon"
         val s = ChatSearch.snippet(md, "cafe")!!
