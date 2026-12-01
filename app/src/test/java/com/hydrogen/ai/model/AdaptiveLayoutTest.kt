@@ -68,4 +68,10 @@ class AdaptiveLayoutTest {
         assertFalse(AdaptiveLayout.isTwoPane(839, 800, fontScale = 0.85f))
         assertTrue(AdaptiveLayout.isTwoPane(840, 480, fontScale = Float.NaN))
     }
+
+    @Test
+    fun heightRuleStillAppliesWhenWidthRuleScales() {
+        assertFalse(AdaptiveLayout.isTwoPane(1260, 479, fontScale = 1.5f)) // scaled width passes, height one short
+        assertFalse(AdaptiveLayout.isTwoPane(1680, 412, fontScale = 2.0f)) // wide landscape with large text, too short
+    }
 }
