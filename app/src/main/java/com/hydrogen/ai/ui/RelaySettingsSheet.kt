@@ -62,6 +62,7 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.hydrogen.ai.data.MAX_BACKUP_KEYS
+import com.hydrogen.ai.data.CredentialBinding
 import com.hydrogen.ai.ui.theme.OrbitTheme
 import com.hydrogen.ai.model.GoogleModelCatalog
 import com.hydrogen.ai.model.HydrogenDefaults
@@ -182,19 +183,23 @@ fun RelaySettingsSheet(
     var reasoningMode by remember(relayConfig) { mutableStateOf(relayConfig.reasoningMode) }
     var openAiProtocol by remember(relayConfig) { mutableStateOf(relayConfig.openAiProtocol) }
     var openRouterFreeOnly by rememberSaveable { mutableStateOf(savedPreset != ProviderPreset.OPENROUTER || ProviderPresets.isOpenRouterFreeModel(relayConfig.modelId)) }
-    var tokenInput by remember { mutableStateOf("") }
-    var validationError by remember { mutableStateOf<String?>(null) }
+    val effectiveUrl = if (preset.showsBaseUrl) ProviderPresets.normalizeBaseUrl(baseUrl) else preset.defaultBaseUrl
+    val credentialDraftKey = CredentialBinding.forConfig(relayConfig.copy(route = preset.route, baseUrl = effectiveUrl))
+        ?: "${preset.route.name}|$effectiveUrl"
+    // A sheet can stay composed while a saved connection replaces relayConfig. Keep unsaved keys
+    // in memory only, and discard them whenever their destination changes, including URL edits.
+    var tokenInput by remember(credentialDraftKey) { mutableStateOf("") }
+    var validationError by remember(credentialDraftKey) { mutableStateOf<String?>(null) }
     var showAdvanced by remember { mutableStateOf(false) }
     var providerSearch by rememberSaveable { mutableStateOf("") }
     var modelSearch by rememberSaveable(preset) { mutableStateOf("") }
     var showAllHosted by rememberSaveable { mutableStateOf(false) }
     var showAllSaved by rememberSaveable { mutableStateOf(false) }
     var showCatalog by rememberSaveable { mutableStateOf(startWithCatalog || !relayConfig.isConfigured) }
-    var confirmDeleteCredential by remember { mutableStateOf(false) }
-    var showBackups by remember { mutableStateOf(false) }
-    var backupInput by remember { mutableStateOf("") }
+    var confirmDeleteCredential by remember(credentialDraftKey) { mutableStateOf(false) }
+    var showBackups by remember(credentialDraftKey) { mutableStateOf(false) }
+    var backupInput by remember(credentialDraftKey) { mutableStateOf("") }
     var browseRequest by remember { mutableStateOf(0) }
-    val effectiveUrl = if (preset.showsBaseUrl) ProviderPresets.normalizeBaseUrl(baseUrl) else preset.defaultBaseUrl
     val storedKeyLabel = savedKeyFor(preset.route, effectiveUrl)
     var modelList by remember(preset, effectiveUrl, tokenInput) { mutableStateOf(ModelListUiState()) }
     LaunchedEffect(preset, effectiveUrl, tokenInput, browseRequest) {
@@ -341,7 +346,16 @@ fun RelaySettingsSheet(
                 visibleSaved.forEach { target ->
                     OutlinedButton(
                         shape = com.hydrogen.ai.ui.OrbitButtonShape,
-                        onClick = { focusManager.clearFocus(); onSwitchSaved(target) },
+                        onClick = {
+                            focusManager.clearFocus()
+                            tokenInput = ""
+                            backupInput = ""
+                            validationError = null
+                            confirmDeleteCredential = false
+                            showBackups = false
+                            showCatalog = false
+                            onSwitchSaved(target)
+                        },
                         modifier = Modifier.fillMaxWidth()
                     ) {
                         Column(modifier = Modifier.fillMaxWidth()) {
