@@ -37,6 +37,7 @@ class OrbitFormComponentsTest {
         assertTrue(source.contains("supportingText = if (supportingText != null)"))
         assertTrue(source.contains("val errorColor = MaterialTheme.colorScheme.error"))
         assertTrue(source.contains("errorBorderColor = errorColor"))
+        assertTrue(source.contains("errorTextColor = colors.text"))
         assertFalse(source.contains("errorBorderColor = Color.Transparent"))
     }
 

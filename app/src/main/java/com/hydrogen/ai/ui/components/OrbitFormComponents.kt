@@ -61,6 +61,7 @@ fun OrbitTextField(
             errorBorderColor = errorColor,
             focusedTextColor = colors.text,
             unfocusedTextColor = colors.text,
+            errorTextColor = colors.text,
             disabledTextColor = colors.muted,
             focusedLabelColor = colors.accent,
             unfocusedLabelColor = colors.muted,
