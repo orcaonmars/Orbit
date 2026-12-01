@@ -43,10 +43,15 @@ object PdfTextExtractor {
 
         val out = TextOut(maxChars)
         var pages = 0
+        var skippedStream = false
         for (stream in doc.streams) {
             if (out.full) break
             if (NON_CONTENT.containsMatchIn(stream.dict)) continue
-            val decoded = doc.decode(stream) ?: continue
+            val decoded = doc.decode(stream)
+            if (decoded == null) {
+                skippedStream = true
+                continue
+            }
             val content = String(decoded, Charsets.ISO_8859_1)
             if (!content.contains("BT")) continue
             out.pageBreak()
@@ -67,7 +72,7 @@ object PdfTextExtractor {
         if (printable < raw.length * 0.6) return Result("", pages, false, REASON_UNREADABLE)
         val text = raw.filter { isPrintable(it) }.replace(Regex("[ \\t]+\n"), "\n").trim()
         if (text.isBlank()) return Result("", 0, false, REASON_NO_TEXT)
-        return Result(text, pages, out.full || doc.incomplete, null)
+        return Result(text, pages, out.full || doc.incomplete || skippedStream, null)
     }
 
     private fun isPrintable(c: Char): Boolean = when {

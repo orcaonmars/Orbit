@@ -92,6 +92,19 @@ class PdfTextExtractorTest {
     }
 
     @Test
+    fun unsupportedContentFilterKeepsPrefixAndMarksPartial() {
+        val result = PdfTextExtractor.extract(
+            pdf(
+                content("BT (Readable prefix) Tj ET"),
+                content("425420284C617465722920546A204554>", dict = "/Filter /ASCIIHexDecode")
+            )
+        )
+        assertNull(result.reason)
+        assertEquals("Readable prefix", result.text)
+        assertTrue(result.truncated)
+    }
+
+    @Test
     fun cappedFlateStreamKeepsReadablePrefixAndReportsOmittedContent() {
         val stream = "BT (Readable prefix) Tj ET\n" +
             " ".repeat(8 * 1024 * 1024) + "\nBT (Omitted ending) Tj ET"
