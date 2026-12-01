@@ -10,6 +10,39 @@ import org.junit.Test
 
 class PdfTextExtractorTest {
 
+    @Test
+    fun characterLimitDoesNotSplitASurrogatePair() {
+        val result = PdfTextExtractor.extract(
+            type0Pdf("BT /F4 12 Tf <00010011> Tj ET", withToUnicode = true),
+            maxChars = 2
+        )
+        assertNull(result.reason)
+        assertEquals("H", result.text)
+        assertTrue(result.truncated)
+    }
+
+    @Test
+    fun tjArrayCannotResumeAfterSurrogateBoundaryTruncation() {
+        val result = PdfTextExtractor.extract(
+            type0Pdf("BT /F4 12 Tf [<00010011> <0002>] TJ ET", withToUnicode = true),
+            maxChars = 2
+        )
+        assertNull(result.reason)
+        assertEquals("H", result.text)
+        assertTrue(result.truncated)
+    }
+
+    @Test
+    fun surrogatePairFitsExactlyWithoutTruncation() {
+        val result = PdfTextExtractor.extract(
+            type0Pdf("BT /F4 12 Tf <00010011> Tj ET", withToUnicode = true),
+            maxChars = 3
+        )
+        assertNull(result.reason)
+        assertEquals("H\uD83D\uDE00", result.text)
+        assertFalse(result.truncated)
+    }
+
     private class S(val dict: String, val data: ByteArray)
 
     private fun content(text: String, dict: String = "") = S(dict, text.toByteArray(Charsets.ISO_8859_1))

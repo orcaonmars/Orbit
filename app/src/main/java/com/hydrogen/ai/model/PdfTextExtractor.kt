@@ -287,8 +287,13 @@ object PdfTextExtractor {
         }
 
         fun text(t: String) {
+            if (full) return
             for (c in t) {
-                if (sb.length >= maxChars) { full = true; return }
+                if (sb.length >= maxChars ||
+                    (sb.length == maxChars - 1 && Character.isHighSurrogate(c))) {
+                    full = true
+                    return
+                }
                 sb.append(if (c == '\r') '\n' else c)
             }
         }
