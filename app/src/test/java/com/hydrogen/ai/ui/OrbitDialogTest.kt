@@ -72,4 +72,18 @@ class OrbitDialogTest {
         assertTrue(src.contains("import androidx.compose.foundation.verticalScroll"))
         assertTrue(src.contains("Modifier.verticalScroll(rememberScrollState())"))
     }
+
+    @Test fun dismissRequestRunsOptionalHookThenDismissExactlyOnce() {
+        val src = source(component)
+        val start = src.indexOf("onDismissRequest = {")
+        assertTrue("AlertDialog onDismissRequest lambda not found", start >= 0)
+        val end = src.indexOf("confirmButton =", start)
+        assertTrue("confirmButton slot should follow onDismissRequest", end > start)
+        val block = src.substring(start, end)
+        val hook = block.indexOf("onDismissRequest?.invoke()")
+        val dismiss = block.indexOf("onDismiss()")
+        assertTrue("scrim/back must run the optional hook", hook >= 0)
+        assertTrue("scrim/back must call onDismiss after the hook", dismiss > hook)
+        assertEquals(1, block.split("onDismiss()").size - 1)
+    }
 }
