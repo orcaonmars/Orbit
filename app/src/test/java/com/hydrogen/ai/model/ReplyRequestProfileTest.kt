@@ -1,6 +1,8 @@
 package com.hydrogen.ai.model
 
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.jsonObject
 import org.junit.Assert.*
 import org.junit.Test
 
@@ -69,5 +71,17 @@ class ReplyRequestProfileTest {
         assertEquals("Asked for extra high effort",
             profile.copy(reasoningMode = ReasoningMode.EXTRA_HIGH, completionBudget = null).requestNote())
         assertNull(profile.copy(reasoningMode = ReasoningMode.AUTO, completionBudget = null).requestNote())
+    }
+
+    @Test fun recordsSavedBeforeProtocolFieldDecodeAsChatCompletions() {
+        // Pre-0.3.5 history has no openAiProtocol key; it must still load and match a Chat Completions retry.
+        val current = ReplyRequestProfile.from(config).copy(openAiProtocol = OpenAiProtocol.CHAT_COMPLETIONS)
+        val full = Json { encodeDefaults = true }.encodeToJsonElement(ReplyRequestProfile.serializer(), current).jsonObject
+        assertTrue(full.containsKey("openAiProtocol"))
+        val legacy = JsonObject(full - "openAiProtocol")
+        val decoded = Json.decodeFromJsonElement(ReplyRequestProfile.serializer(), legacy)
+        assertEquals(OpenAiProtocol.CHAT_COMPLETIONS, decoded.openAiProtocol)
+        assertEquals(current, decoded)
+        assertTrue(decoded.sameRequestTarget(current))
     }
 }
