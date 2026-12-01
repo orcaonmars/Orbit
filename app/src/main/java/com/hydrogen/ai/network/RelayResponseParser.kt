@@ -109,12 +109,12 @@ object RelayResponseParser {
             ToolCallFragment(index, obj["id"].stringValue(), fn?.get("name").stringValue(),
                 fn?.get("arguments").stringValue() ?: (fn?.get("arguments") as? JsonObject)?.toString())
         }.orEmpty() else emptyList()
-        val toolCalls = if (fragmented) emptyList() else rawCalls?.mapNotNull { el ->
-            val obj = el as? JsonObject ?: return@mapNotNull null
-            val fn = obj["function"] as? JsonObject ?: return@mapNotNull null
-            val name = fn["name"].stringValue() ?: return@mapNotNull null
+        val toolCalls = if (fragmented) emptyList() else rawCalls?.mapIndexedNotNull { position, el ->
+            val obj = el as? JsonObject ?: return@mapIndexedNotNull null
+            val fn = obj["function"] as? JsonObject ?: return@mapIndexedNotNull null
+            val name = fn["name"].stringValue() ?: return@mapIndexedNotNull null
             ToolCallRecord(
-                id = obj["id"].stringValue() ?: "call_$name",
+                id = obj["id"].stringValue() ?: "call_${name}_$position",
                 name = name,
                 argumentsJson = (fn["arguments"].stringValue() ?: (fn["arguments"] as? JsonObject)?.toString() ?: "{}")
             )

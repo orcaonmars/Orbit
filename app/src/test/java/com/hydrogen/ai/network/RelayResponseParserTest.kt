@@ -98,4 +98,12 @@ class RelayResponseParserTest {
             )
         )
     }
+
+    @Test fun toolCallsWithoutIdsReceiveDistinctFallbackIds() {
+        val parsed = RelayResponseParser.parseCompleteResponse(
+            """{"choices":[{"message":{"content":"","tool_calls":[{"function":{"name":"lookup","arguments":{"q":"a"}}},{"function":{"name":"lookup","arguments":{"q":"b"}}}]}}]}"""
+        )
+        val ids = parsed?.toolCalls?.map { it.id }
+        assertEquals(listOf("call_lookup_0", "call_lookup_1"), ids)
+    }
 }
