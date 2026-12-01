@@ -47,6 +47,12 @@ internal fun buttonPaint(style: OrbitButtonStyle, primary: Color, onPrimary: Col
         OrbitButtonStyle.Danger -> OrbitButtonPaint(negative.copy(alpha = 0.14f), negative)
     }
 
+/** Disabled state scales each color's own alpha so translucent styles never get more opaque. */
+internal fun disabledPaint(paint: OrbitButtonPaint): OrbitButtonPaint = OrbitButtonPaint(
+    background = paint.background.copy(alpha = paint.background.alpha * 0.5f),
+    foreground = paint.foreground.copy(alpha = paint.foreground.alpha * 0.6f)
+)
+
 /** Loading disables clicks and replaces the leading icon with a progress indicator. */
 @Composable
 fun OrbitButton(
@@ -58,6 +64,7 @@ fun OrbitButton(
     val colors = OrbitTheme.colors
     val paint = buttonPaint(style, colors.accentFill, colors.onAccent, colors.surface2,
         colors.text, colors.muted, colors.negative)
+    val disabled = disabledPaint(paint)
     Button(
         onClick = onClick,
         enabled = enabled && !loading,
@@ -66,8 +73,8 @@ fun OrbitButton(
         colors = ButtonDefaults.buttonColors(
             containerColor = paint.background,
             contentColor = paint.foreground,
-            disabledContainerColor = paint.background.copy(alpha = 0.5f),
-            disabledContentColor = paint.foreground.copy(alpha = 0.6f)
+            disabledContainerColor = disabled.background,
+            disabledContentColor = disabled.foreground
         )
     ) {
         Row(verticalAlignment = Alignment.CenterVertically,

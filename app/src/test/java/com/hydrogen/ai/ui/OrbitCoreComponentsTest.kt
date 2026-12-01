@@ -5,6 +5,7 @@ import androidx.compose.ui.unit.dp
 import com.hydrogen.ai.ui.components.OrbitButtonSize
 import com.hydrogen.ai.ui.components.OrbitButtonStyle
 import com.hydrogen.ai.ui.components.buttonPaint
+import com.hydrogen.ai.ui.components.disabledPaint
 import java.nio.file.Files
 import java.nio.file.Paths
 import org.junit.Assert.assertEquals
@@ -45,6 +46,18 @@ class OrbitCoreComponentsTest {
     @Test fun buttonSizesMatchDesignContract() {
         assertEquals(40.dp, OrbitButtonSize.M.height)
         assertEquals(48.dp, OrbitButtonSize.L.height)
+    }
+
+    @Test fun disabledPaintScalesExistingAlphaInsteadOfOverwritingIt() {
+        val ghost = disabledPaint(paint(OrbitButtonStyle.Ghost))
+        assertEquals(Color.Transparent, ghost.background)
+        val tonal = paint(OrbitButtonStyle.Tonal)
+        assertEquals(tonal.background.alpha * 0.5f, disabledPaint(tonal).background.alpha, 0.01f)
+        val danger = paint(OrbitButtonStyle.Danger)
+        assertEquals(danger.background.alpha * 0.5f, disabledPaint(danger).background.alpha, 0.01f)
+        val primaryDisabled = disabledPaint(paint(OrbitButtonStyle.Primary))
+        assertEquals(0.5f, primaryDisabled.background.alpha, 0.01f)
+        assertEquals(0.6f, primaryDisabled.foreground.alpha, 0.01f)
     }
 
     @Test fun sourceIncludesLoadingGuardAndThreePreviewModes() {
