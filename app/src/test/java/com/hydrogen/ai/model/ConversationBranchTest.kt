@@ -112,4 +112,18 @@ class ConversationBranchTest {
             }
         }
     }
+
+    @Test
+    fun repeatedBranchingOfLongTitleKeepsCountingWithOneEllipsis() {
+        val titles = generateSequence(ConversationBranch.branchTitle("x".repeat(80))) { ConversationBranch.branchTitle(it) }
+            .take(10).toList()
+        assertEquals("x".repeat(50) + "… (branch)", titles[0])
+        assertEquals("x".repeat(48) + "… (branch 2)", titles[1])
+        assertEquals("x".repeat(48) + "… (branch 9)", titles[8])
+        assertEquals("x".repeat(47) + "… (branch 10)", titles[9])
+        for (title in titles) {
+            assertTrue(title.length <= ConversationBranch.MAX_TITLE)
+            assertEquals(1, title.count { it == '…' })
+        }
+    }
 }
