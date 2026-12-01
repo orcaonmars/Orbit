@@ -123,4 +123,17 @@ class ProviderCatalogTest {
         val accented = target.title.replaceFirst('a', 'á', ignoreCase = true)
         assertTrue(target in ProviderCatalog.search(accented))
     }
+
+    @Test fun lookalike_host_without_label_boundary_does_not_match_preset() {
+        // "zqxapi.anthropic.com" ends with "api.anthropic.com" but is not a subdomain of it.
+        val dotted = hostPresets().filter { preset ->
+            val host = preset.hostLabel.trim().substringBefore(':')
+            '.' in host && !host.split('.').all { it.all(Char::isDigit) }
+        }
+        assertTrue(dotted.isNotEmpty())
+        for (preset in dotted) {
+            val lookalike = "https://zqx${preset.hostLabel.trim()}/v1"
+            assertFalse(preset in ProviderCatalog.search(lookalike))
+        }
+    }
 }
