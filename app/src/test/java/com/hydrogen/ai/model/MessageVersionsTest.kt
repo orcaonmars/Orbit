@@ -204,4 +204,25 @@ class MessageVersionsTest {
         assertEquals(0, MessageVersions.position(stored[1]))
         assertSame(stored, MessageVersions.switchTo(stored, 1, 0))
     }
+
+    @Test
+    fun switchingIntoAnOlderVersionKeepsTheRegeneratedRepliesInsideIt() {
+        // a2 was regenerated as a2b, then u2 was edited. The old u2 path still holds both replies.
+        var list = MessageVersions.addVersion(chat, 3, msg("a2b", MessageRole.ASSISTANT))
+        list = MessageVersions.addVersion(list, 2, msg("u2b"))
+
+        val back = MessageVersions.switchTo(list, 2, 0)
+        assertEquals(listOf("u1", "a1", "u2", "a2b"), back.map { it.id })
+        assertEquals(2, MessageVersions.count(back[3]))
+        assertEquals(1, MessageVersions.position(back[3]))
+        assertEquals(listOf("a2"), back[3].otherVersions.single().messages.map { it.id })
+
+        val firstReply = MessageVersions.switchTo(back, 3, 0)
+        assertEquals(listOf("u1", "a1", "u2", "a2"), firstReply.map { it.id })
+        assertEquals(0, MessageVersions.position(firstReply[3]))
+        assertEquals(listOf("a2b"), firstReply[3].otherVersions.single().messages.map { it.id })
+        assertEquals(back[2], firstReply[2])
+
+        assertEquals(list, MessageVersions.switchTo(back, 2, 1))
+    }
 }
