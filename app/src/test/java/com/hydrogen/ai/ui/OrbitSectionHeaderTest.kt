@@ -27,4 +27,10 @@ class OrbitSectionHeaderTest {
         assertFalse(source.contains("OrbitPalette.light()"))
         assertFalse(source.contains("OrbitPalette.dark()"))
     }
+
+    @Test fun keepsCallerModifierOutermostAndDocumentedRhythm() {
+        val compact = source.replace(Regex("\\s+"), "")
+        assertTrue(compact.contains("modifier:Modifier=Modifier,"))
+        assertTrue(compact.contains("modifier=modifier.semantics{heading()}.padding(top=24.dp,bottom=8.dp)"))
+    }
 }
