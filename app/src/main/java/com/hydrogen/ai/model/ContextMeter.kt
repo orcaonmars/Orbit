@@ -30,13 +30,17 @@ data class ContextUsage(
         get() = when {
             overLimit -> Level.OVER_LIMIT
             droppedMessages > 0 -> Level.TRIMMED
-            fraction >= NEAR_FRACTION -> Level.NEAR
-            fraction >= SHOW_FRACTION -> Level.NOTICE
+            percent >= NEAR_PERCENT -> Level.NEAR
+            percent >= SHOW_PERCENT -> Level.NOTICE
             else -> Level.HIDDEN
         }
 
     /** Whole percent for the label, never above 100. */
-    val percent: Int get() = (fraction * 100).toInt().coerceIn(0, 100)
+    val percent: Int
+        get() = if (budgetChars <= 0) 0 else {
+            val bounded = usedChars.coerceIn(0L, budgetChars.toLong())
+            (bounded * 100L / budgetChars).toInt()
+        }
 
     /**
      * One short line next to the context ring, in plain words (docs/ORBIT_DESIGN.md, "Context ring tooltip");
@@ -54,8 +58,10 @@ data class ContextUsage(
         }
 
     companion object {
-        const val SHOW_FRACTION = 0.5f
-        const val NEAR_FRACTION = 0.85f
+        private const val SHOW_PERCENT = 50
+        private const val NEAR_PERCENT = 85
+        const val SHOW_FRACTION = SHOW_PERCENT / 100f
+        const val NEAR_FRACTION = NEAR_PERCENT / 100f
     }
 }
 

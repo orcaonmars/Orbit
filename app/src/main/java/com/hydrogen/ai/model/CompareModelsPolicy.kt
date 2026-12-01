@@ -95,6 +95,8 @@ object CompareModelsPolicy {
         val message = messages.getOrNull(index) ?: return false
         if (message.role != MessageRole.ASSISTANT) return false
         if (message.comparison) return true
-        return messages.getOrNull(index + 1)?.comparison == true
+        return messages.getOrNull(index + 1)?.let {
+            it.role == MessageRole.ASSISTANT && it.comparison
+        } == true
     }
 }

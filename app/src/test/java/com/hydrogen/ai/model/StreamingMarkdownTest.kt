@@ -22,6 +22,40 @@ class StreamingMarkdownTest {
         assertEquals("prefix", StreamingMarkdown.settled("prefix\n\t~~~python\t"))
     }
 
+    @Test fun keepsLiteralMarkersInsideUnfinishedFencesAcrossChunks() {
+        for (fence in listOf("```kotlin", "~~~python", "    ```kotlin")) {
+            var content = "A\n$fence\n"
+            for (chunk in listOf("#", "#", "\n", "-", " ", "\n", "`", "`", "\n", ">")) {
+                content += chunk
+                assertEquals(content, StreamingMarkdown.settled(content))
+            }
+        }
+    }
+
+    @Test fun keepsClosingFenceAndResumesHidingMarkersAfterIt() {
+        for (fence in listOf("```", "~~~")) {
+            val content = "A\n$fence\n##\n$fence"
+            assertEquals(content, StreamingMarkdown.settled(content))
+            assertEquals(content, StreamingMarkdown.settled("$content\n##"))
+        }
+    }
+
+    @Test fun respectsFenceLengthTypeAndInlineFenceSyntax() {
+        val longFence = "A\n````kt\n```\n~~~\n##"
+        assertEquals(longFence, StreamingMarkdown.settled(longFence))
+        val closed = "A\n````kt\n`````"
+        assertEquals(closed, StreamingMarkdown.settled("$closed\n##"))
+        val inline = "A\n```inline```"
+        assertEquals(inline, StreamingMarkdown.settled("$inline\n##"))
+        val tildeInline = "A\n~~~inline~~~"
+        assertEquals(tildeInline, StreamingMarkdown.settled("$tildeInline\n##"))
+    }
+
+    @Test fun handlesCrLfAndLongPrefixWithoutDroppingCode() {
+        val content = ("line of prose\n".repeat(10_000)) + "~~~python\r\n#"
+        assertEquals(content, StreamingMarkdown.settled(content))
+    }
+
     @Test fun keepsCompleteInlineCodeAndLongTrailingLine() {
         assertEquals("A\n`code`", StreamingMarkdown.settled("A\n`code`"))
         val longLine = "A\n" + "word ".repeat(2_000)

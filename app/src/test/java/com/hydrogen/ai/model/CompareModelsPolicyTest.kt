@@ -72,6 +72,19 @@ class CompareModelsPolicyTest {
     }
 
     @Test
+    fun nonAssistantComparisonDoesNotLabelThePreviousAnswer() {
+        for (role in listOf(MessageRole.USER, MessageRole.SYSTEM)) {
+            val messages = listOf(
+                msg("q", MessageRole.USER),
+                msg("a", MessageRole.ASSISTANT),
+                msg("next", role, comparison = true)
+            )
+            assertFalse(CompareModelsPolicy.showsModelLabel(messages, 1))
+            assertFalse(CompareModelsPolicy.showsModelLabel(messages, 2))
+        }
+    }
+
+    @Test
     fun staleSelectionIsNeverAskedAfterTheListChanges() {
         val answered = setOf("gemma")
         val before = CompareModelsPolicy.choices(listOf("gemma", "llama", "qwen"), answered)

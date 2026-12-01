@@ -10,6 +10,26 @@ import org.junit.Test
 class ContextMeterTest {
     private val local = ProviderRoute.values().first { it != ProviderRoute.GOOGLE_AI_STUDIO_DIRECT }
 
+    @Test
+    fun exactWholePercentAndLevelsAtLargeBudgetBoundaries() {
+        val budget = Int.MAX_VALUE
+        val justBelowHalf = budget.toLong() / 2L
+        val justBelowNear = budget.toLong() * 85L / 100L
+        val belowHalf = ContextUsage(justBelowHalf, budget, 0)
+        val belowNear = ContextUsage(justBelowNear, budget, 0)
+        assertEquals(99, ContextUsage(budget.toLong() - 1L, budget, 0).percent)
+        assertEquals(49, belowHalf.percent)
+        assertEquals(ContextUsage.Level.HIDDEN, belowHalf.level)
+        assertEquals(ContextUsage.Level.NOTICE, ContextUsage(justBelowHalf + 1L, budget, 0).level)
+        assertEquals(84, belowNear.percent)
+        assertEquals(ContextUsage.Level.NOTICE, belowNear.level)
+        assertEquals(ContextUsage.Level.NEAR, ContextUsage(justBelowNear + 1L, budget, 0).level)
+        assertEquals(0, ContextUsage(Long.MIN_VALUE, budget, 0).percent)
+        assertEquals(100, ContextUsage(Long.MAX_VALUE, budget, 0).percent)
+        assertEquals(0, ContextUsage(Long.MAX_VALUE, 0, 0).percent)
+        assertEquals(0, ContextUsage(Long.MAX_VALUE, -1, 0).percent)
+    }
+
     private fun msg(
         role: MessageRole,
         chars: Int,
