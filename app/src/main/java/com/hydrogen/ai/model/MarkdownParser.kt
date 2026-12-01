@@ -237,6 +237,7 @@ object MarkdownParser {
             }
         }
 
+        var nextLabelEnd = -1
         var i = 0
         while (i < text.length) {
             val c = text[i]
@@ -258,7 +259,10 @@ object MarkdownParser {
                     }
                 }
                 c == '[' -> {
-                    val link = parseLink(text, i)
+                    if (nextLabelEnd <= i) {
+                        nextLabelEnd = closingBracket(text, i + 1) ?: text.length
+                    }
+                    val link = parseLink(text, i, nextLabelEnd)
                     if (link != null) {
                         emit()
                         val (label, url, next) = link
@@ -317,8 +321,7 @@ object MarkdownParser {
         return false
     }
 
-    private fun parseLink(text: String, start: Int): Triple<String, String, Int>? {
-        val labelEnd = closingBracket(text, start + 1) ?: return null
+    private fun parseLink(text: String, start: Int, labelEnd: Int): Triple<String, String, Int>? {
         if (labelEnd <= start + 1 || labelEnd + 1 >= text.length || text[labelEnd + 1] != '(') return null
         // Wikipedia-style URLs contain balanced parentheses: https://en.wikipedia.org/wiki/Foo_(bar).
         // Stop only at the ')' that closes the destination, so the link is not cut short mid-URL.

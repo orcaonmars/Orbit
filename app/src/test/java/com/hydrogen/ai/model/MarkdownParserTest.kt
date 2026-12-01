@@ -7,6 +7,16 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class MarkdownParserTest {
+    @Test(timeout = 10_000)
+    fun growingUnmatchedLabelsStayWithinParsingBudget() {
+        val markdown = "[".repeat(MarkdownParser.MAX_INPUT_CHARS)
+        for (end in 4096..markdown.length step 4096) {
+            val prefix = markdown.substring(0, end)
+            assertEquals(listOf(MdSpan(prefix)), MarkdownParser.parseInline(prefix))
+        }
+        assertEquals(listOf(MdSpan(markdown)), MarkdownParser.parseInline(markdown))
+    }
+
     @Test
     fun tableEscapePairsRespectBackslashParity() {
         for (n in 0..5) {
