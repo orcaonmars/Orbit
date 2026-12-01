@@ -29,6 +29,12 @@ class OrbitFormComponentsTest {
         assertTrue(source.contains("unfocusedBorderColor = colors.line"))
     }
 
+    @Test fun disabledTextFieldStaysVisibleWithOrbitMutedColors() {
+        val source = source(component)
+        assertTrue(Regex("""disabledTextColor = colors\.muted\s*[,)]""").containsMatchIn(source))
+        assertTrue(Regex("""disabledBorderColor = colors\.line\.copy\(alpha = 0\.5f\)\s*[,)]""").containsMatchIn(source))
+    }
+
     @Test fun textFieldSupportsVisibleErrorStateAndSupportingText() {
         val source = source(component)
         assertTrue(source.contains("isError: Boolean = false"))
