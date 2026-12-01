@@ -34,6 +34,12 @@ class AboutOrbitTest {
         assertEquals("Version ${BuildConfig.VERSION_NAME}", AboutOrbit.versionLine(BuildConfig.VERSION_NAME))
     }
 
+    @Test fun aMissingVersionFallsBackToUnknown() {
+        assertEquals("Version unknown", AboutOrbit.versionLine(""))
+        assertEquals("Version unknown", AboutOrbit.versionLine("   "))
+        assertEquals("Version unknown", AboutOrbit.versionLine("\t\n"))
+    }
+
     @Test fun everyLibraryShippedInTheAppIsCredited() {
         // Release dependencies only: debugImplementation (layout preview tools) and test libraries never ship.
         val gradle = File("build.gradle.kts").readText()
