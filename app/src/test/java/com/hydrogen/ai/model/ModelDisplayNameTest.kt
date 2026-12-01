@@ -19,6 +19,15 @@ class ModelDisplayNameTest {
     }
 
     @Test
+    fun windows_backslash_paths_drop_the_folder_like_slashes() {
+        assertEquals("gemma-3-4b-it", ModelDisplayName.of("C:\\models\\gemma-3-4b-it"))
+        assertEquals("gemma-3-4b-it", ModelDisplayName.of("C:\\models\\gemma-3-4b-it\\"))
+        assertEquals("Gemma 3 4B", ModelDisplayName.friendly("C:\\models\\gemma-3-4b-it"))
+        assertEquals(ModelDisplayName.short("gemma-3-4b-it"), ModelDisplayName.short("C:\\models\\gemma-3-4b-it"))
+        assertEquals("Qwen2.5 7B", ModelDisplayName.friendly("D:/llm\\qwen2.5:7b-instruct-q4_K_M"))
+    }
+
+    @Test
     fun drops_ollama_latest_tag_but_keeps_other_tags() {
         assertEquals("llama3.2", ModelDisplayName.of("llama3.2:latest"))
         assertEquals("qwen2.5:7b", ModelDisplayName.of("qwen2.5:7b"))
