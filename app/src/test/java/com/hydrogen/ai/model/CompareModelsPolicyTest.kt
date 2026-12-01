@@ -156,4 +156,16 @@ class CompareModelsPolicyTest {
         assertNull(CompareModelsPolicy.resolvePick("", "LLAMA3:latest", emptyList(), answered))
         assertEquals("llama3:8b", CompareModelsPolicy.resolvePick("", "llama3:8b", emptyList(), answered))
     }
+
+    @Test
+    fun whitespaceOnlyTypedNameFallsBackToTheSelection() {
+        val answered = setOf("gemma")
+        val listed = CompareModelsPolicy.choices(listOf("gemma", "llama", "qwen"), answered)
+        // A typed field holding only spaces is no name: the radio selection is asked, never a blank model.
+        assertEquals("llama", CompareModelsPolicy.resolvePick("llama", "   ", listed, answered))
+        assertEquals("llama", CompareModelsPolicy.resolvePick(" llama ", "\t", listed, answered))
+        // With no usable selection either, nothing is asked.
+        assertNull(CompareModelsPolicy.resolvePick("", "  ", listed, answered))
+        assertNull(CompareModelsPolicy.resolvePick("removed", "  ", listed, answered))
+    }
 }
