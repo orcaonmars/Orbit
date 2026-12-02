@@ -13,6 +13,34 @@ import org.junit.Test
 class SseStreamReaderTest {
 
     @Test
+    fun whitespaceOnlyLineDoesNotSplitMultilineDataEvent() = runTest {
+        val firstData = """{"choices":["""
+        val lastData = """{"delta":{"content":"Answer"},"finish_reason":"stop"}]}"""
+        val payload = listOf(
+            "data: $firstData",
+            " ",
+            "data: $lastData",
+            "",
+            "data: [DONE]",
+            "",
+            ""
+        ).joinToString("\n")
+        val rawEvents = mutableListOf<String>()
+        val deltas = mutableListOf<StreamDelta>()
+        val result = SseStreamReader.readSseStream(
+            inputStream = ByteArrayInputStream(payload.toByteArray(Charsets.UTF_8)),
+            onDelta = { deltas += it },
+            onRawEvent = { rawEvents += it }
+        )
+        assertEquals(listOf("$firstData\n$lastData", "[DONE]"), rawEvents)
+        assertEquals("Answer", result.text)
+        assertEquals(listOf("Answer"), deltas.map { it.textDelta })
+        assertEquals("stop", result.metadata?.finishReason)
+        assertEquals(false, result.metadata?.isTruncated)
+        assertNull(result.streamError)
+    }
+
+    @Test
     fun accumulatesMultiChunkGeminiSseStreamWithMetadataAndDeltas() = runTest {
         val ssePayload = """
             data: {"candidates":[{"content":{"parts":[{"text":"Thinking...","thought":true},{"thoughtSignature":"sig-1","text":"Hello "}]}}]}

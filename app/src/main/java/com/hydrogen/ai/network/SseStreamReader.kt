@@ -218,7 +218,7 @@ internal object SseStreamReader {
             while (true) {
                 currentCoroutineContext().ensureActive()
                 val line = reader.readLine() ?: break
-                if (line.isBlank()) {
+                if (line.isEmpty()) {
                     if (dataLines.isNotEmpty()) {
                         val payload = dataLines.joinToString("\n")
                         dataLines.clear()
