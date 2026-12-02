@@ -10,6 +10,14 @@ class SettingsSearchTest {
         assertTrue(SettingsSearch.matches("  ", "Appearance", "Theme and text size"))
     }
 
+    @Test fun preservesHangulSyllableBoundaries() {
+        assertFalse(SettingsSearch.matches("\uAC00", "\uAC01"))
+        assertFalse(SettingsSearch.matches("\u1100\u1161", "\uAC01"))
+        assertTrue(SettingsSearch.matches("\uAC00", "\uAC00"))
+        assertTrue(SettingsSearch.matches("\u1100\u1161", "\uAC00"))
+        assertTrue(SettingsSearch.matches("\uAC00", "\u1100\u1161"))
+    }
+
     @Test fun matchesAcrossSectionTitleAndDescription() {
         assertTrue(SettingsSearch.matches(" PREFERENCES  text ", "Preferences", "Appearance", "Theme and text size"))
         assertTrue(SettingsSearch.matches("api model", "Connections", "Models and API keys"))

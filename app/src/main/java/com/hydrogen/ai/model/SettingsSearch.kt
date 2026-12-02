@@ -20,8 +20,11 @@ object SettingsSearch {
     }
 
     private fun normalize(text: String): String =
-        Normalizer.normalize(text, Normalizer.Form.NFKD)
-            .replace(COMBINING_MARKS, "")
+        Normalizer.normalize(
+            Normalizer.normalize(text, Normalizer.Form.NFKD)
+                .replace(COMBINING_MARKS, ""),
+            Normalizer.Form.NFC
+        )
             .lowercase(Locale.ROOT)
             .replace('\u03C2', '\u03C3')
             .replace(NON_ALNUM, " ")
