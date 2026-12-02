@@ -2,6 +2,8 @@ package com.hydrogen.ai.model
 
 import java.io.ByteArrayOutputStream
 import java.util.zip.Deflater
+import java.util.zip.ZipEntry
+import java.util.zip.ZipOutputStream
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -9,6 +11,47 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class PdfTextExtractorTest {
+
+    @Test
+    fun mixedDocumentAttemptsKeepOmittedGlyphsMarkedPartial() {
+        fun wordArchive(xml: String): ByteArray {
+            val out = ByteArrayOutputStream()
+            ZipOutputStream(out).use { zip ->
+                zip.putNextEntry(ZipEntry("word/document.xml"))
+                zip.write(xml.toByteArray(Charsets.UTF_8))
+                zip.closeEntry()
+            }
+            return out.toByteArray()
+        }
+        val xml = "<w:document xmlns:w=\"http://schemas.openxmlformats.org/wordprocessingml/2006/main\">" +
+            "<w:body><w:p><w:r><w:t>Agenda &amp; notes</w:t></w:r></w:p></w:body></w:document>"
+        val wordBytes = wordArchive(xml)
+        val pdfBytes = pdf(flate("BT (Agenda notes) Tj ET"))
+        val partialBytes = type0Pdf("BT /F4 12 Tf <000100020003000400FF> Tj ET", withToUnicode = true)
+        val cutPdf = pdfBytes.copyOf(String(pdfBytes, Charsets.ISO_8859_1).lastIndexOf("trailer"))
+
+        assertEquals(DocxTextExtractor.REASON_NOT_DOCX, DocxTextExtractor.extract(ByteArray(0)).reason)
+        assertEquals(PdfTextExtractor.REASON_NOT_PDF, PdfTextExtractor.extract(ByteArray(0)).reason)
+        val word = DocxTextExtractor.extract(wordBytes)
+        val complete = PdfTextExtractor.extract(pdfBytes)
+        assertEquals(DocxTextExtractor.Result("Agenda & notes", false, null), word)
+        assertEquals(PdfTextExtractor.Result("Agenda notes", 1, false, null), complete)
+
+        assertEquals(
+            DocxTextExtractor.Result("", false, DocxTextExtractor.REASON_ERROR),
+            DocxTextExtractor.extract(wordArchive(xml.substringBefore("Agenda")))
+        )
+        assertEquals(PdfTextExtractor.Result("Agenda notes", 1, true, null), PdfTextExtractor.extract(cutPdf))
+        val partial = PdfTextExtractor.extract(partialBytes)
+        assertEquals(PdfTextExtractor.Result("Hijk", 1, true, null), partial)
+
+        assertEquals(DocxTextExtractor.REASON_NO_TEXT, DocxTextExtractor.extract(wordArchive(xml.replace("Agenda &amp; notes", ""))).reason)
+        assertEquals(PdfTextExtractor.REASON_NO_TEXT, PdfTextExtractor.extract(pdf(content("BT () Tj ET"))).reason)
+        assertEquals(partial, PdfTextExtractor.extract(partialBytes))
+        assertEquals(word, DocxTextExtractor.extract(wordBytes))
+        assertEquals(complete, PdfTextExtractor.extract(pdfBytes))
+        assertEquals(PdfTextExtractor.Result("Hijk", 1, true, null), partial)
+    }
 
     @Test
     fun characterLimitDoesNotSplitASurrogatePair() {

@@ -72,7 +72,7 @@ object PdfTextExtractor {
         if (printable < raw.length * 0.6) return Result("", pages, false, REASON_UNREADABLE)
         val text = raw.filter { isPrintable(it) }.replace(Regex("[ \\t]+\n"), "\n").trim()
         if (text.isBlank()) return Result("", 0, false, REASON_NO_TEXT)
-        return Result(text, pages, out.full || doc.incomplete || skippedStream, null)
+        return Result(text, pages, out.full || doc.incomplete || skippedStream || printable < raw.length, null)
     }
 
     private fun isPrintable(c: Char): Boolean = when {
