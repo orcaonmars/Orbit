@@ -7,6 +7,60 @@ import org.junit.Test
 import java.util.Base64
 
 class PromptPackCodecTest {
+
+    @Test
+    fun templateEditsSurviveExamplesAndRepeatedPackImportsWithCollidingIds() {
+        val original = "Use {{Topic}} / {{ topic }}\n{{empty}}|{{body}}|{{a.b}}"
+        val edited = original + "\n末尾 😀"
+        val other = "Other {{recipient}}\n{{_}}"
+        val saved = PromptLibrary.add(PromptLibrary.add(emptyList(), original, "draft"), other, "other")
+        val updated = PromptLibrary.add(PromptLibrary.remove(saved, "draft"), edited, "draft")
+        assertEquals(listOf(edited, other), updated.map { it.text })
+
+        val exported = PromptPackCodec.encode(PromptPackCodec.fromSaved(updated))
+        val shared = PromptPackCodec.decode(exported).getOrThrow()
+        val (imported, importedCount) = PromptPackCodec.mergeInto(emptyList(), shared, "ex")
+        assertEquals(2, importedCount)
+        assertEquals(listOf("ex-0", "ex-1"), imported.map { it.id })
+        val expanded = PromptTemplate.withExamples(imported, "ex")
+        val expectedTexts = PromptTemplate.EXAMPLES.reversed() + listOf(edited, other)
+        assertEquals(expectedTexts, expanded.map { it.text })
+        val reloaded = PromptLibrary.decode(PromptLibrary.encode(expanded))!!
+        assertEquals(expectedTexts, reloaded.map { it.text })
+        assertEquals(expanded, reloaded)
+        assertEquals(expanded.size, expanded.map { it.id }.distinct().size)
+
+        val reshared = PromptPackCodec.decode(
+            PromptPackCodec.encode(PromptPackCodec.fromSaved(reloaded))
+        ).getOrThrow()
+        val existing = listOf(SavedPrompt("base", "Existing", "Keep existing"))
+        val (merged, added) = PromptPackCodec.mergeInto(existing, reshared, "roundtrip")
+        assertEquals(expanded.size, added)
+        assertEquals(expectedTexts + "Keep existing", merged.map { it.text })
+        val (again, addedAgain) = PromptPackCodec.mergeInto(merged, reshared, "roundtrip")
+        assertEquals(0, addedAgain)
+        assertEquals(merged, again)
+        assertEquals(merged, PromptLibrary.decode(PromptLibrary.encode(merged)))
+
+        val template = merged.first { it.text == edited }.text
+        assertEquals(listOf("Topic", "empty", "body"), PromptTemplate.variables(template))
+        assertEquals(
+            "Use ___ / ___ ___|___|{{a.b}} 末尾 😀",
+            PromptTemplate.blanked(template)
+        )
+        val filled = PromptTemplate.fill(
+            template,
+            linkedMapOf("topic" to "{{body}}", "empty" to "", "body" to "一行目 😀\n二行目 \$5 \\ end")
+        )
+        assertEquals(
+            "Use {{body}} / {{body}}\n|一行目 😀\n二行目 \$5 \\ end|{{a.b}}\n末尾 😀",
+            filled
+        )
+        assertEquals(template, PromptTemplate.fill(template, emptyMap()))
+        assertEquals("notes\n\n$filled", PromptLibrary.insertIntoDraft("notes  \n", filled))
+        assertEquals(listOf("recipient"), PromptTemplate.variables(merged.first { it.text == other }.text))
+    }
+
     private fun rawCode(json: String): String =
         PromptPackCodec.PREFIX + Base64.getUrlEncoder().withoutPadding().encodeToString(json.toByteArray())
 

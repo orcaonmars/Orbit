@@ -51,7 +51,12 @@ object PromptLibrary {
         val clipped = text.take(MAX_TEXT_LENGTH)
         val title = titleFor(clipped) ?: return prompts
         if (prompts.any { it.text.trim() == clipped.trim() }) return prompts
-        return (listOf(SavedPrompt(id = id, title = title, text = clipped)) + prompts).take(MAX_PROMPTS)
+        var uniqueId = id
+        var suffix = 1
+        while (prompts.any { it.id == uniqueId }) {
+            uniqueId = "$id-${suffix++}"
+        }
+        return (listOf(SavedPrompt(id = uniqueId, title = title, text = clipped)) + prompts).take(MAX_PROMPTS)
     }
 
     fun remove(prompts: List<SavedPrompt>, id: String): List<SavedPrompt> = prompts.filterNot { it.id == id }
