@@ -28,6 +28,25 @@ class ReplyRequestProfileTest {
         assertFalse(original.sameRequestTarget(ReplyRequestProfile.from(config.copy(baseUrl = "https://example.com"))))
     }
 
+    @Test fun webSearchChangesRequestIdentityOnlyForGoogleDirect() {
+        val direct = config.copy(route = ProviderRoute.GOOGLE_AI_STUDIO_DIRECT, webSearchEnabled = false)
+        val original = ReplyRequestProfile.from(direct)
+        val searched = ReplyRequestProfile.from(direct.copy(webSearchEnabled = true))
+        assertFalse(original.sameRequestTarget(searched))
+        assertFalse(searched.sameRequestTarget(original))
+        assertTrue(searched.sameRequestTarget(ReplyRequestProfile.from(direct.copy(webSearchEnabled = true))))
+        val encoded = Json.encodeToString(ReplyRequestProfile.serializer(), searched)
+        assertEquals(searched, Json.decodeFromString(ReplyRequestProfile.serializer(), encoded))
+
+        val relay = ReplyRequestProfile.from(config.copy(webSearchEnabled = false))
+        assertTrue(relay.sameRequestTarget(ReplyRequestProfile.from(config.copy(webSearchEnabled = true))))
+
+        val full = Json { encodeDefaults = true }
+            .encodeToJsonElement(ReplyRequestProfile.serializer(), original).jsonObject
+        val legacy = JsonObject(full - "webSearchEnabled")
+        assertEquals(original, Json.decodeFromJsonElement(ReplyRequestProfile.serializer(), legacy))
+    }
+
     private fun sha256(text: String): String = java.security.MessageDigest.getInstance("SHA-256")
         .digest(text.toByteArray(Charsets.UTF_8)).joinToString("") { "%02x".format(it) }
 

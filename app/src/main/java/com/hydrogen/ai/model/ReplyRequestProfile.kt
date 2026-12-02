@@ -16,12 +16,14 @@ data class ReplyRequestProfile(
     val reasoningMode: ReasoningMode,
     val completionBudget: Int? = null,
     /** Which endpoint the reply came from. Defaults to Chat Completions for records saved before 0.3.5. */
-    val openAiProtocol: OpenAiProtocol = OpenAiProtocol.CHAT_COMPLETIONS
+    val openAiProtocol: OpenAiProtocol = OpenAiProtocol.CHAT_COMPLETIONS,
+    val webSearchEnabled: Boolean = false
 ) {
     fun sameRequestTarget(other: ReplyRequestProfile): Boolean =
         route == other.route && endpointFingerprint == other.endpointFingerprint &&
             requestedModel == other.requestedModel && reasoningMode == other.reasoningMode &&
-            completionBudget == other.completionBudget && openAiProtocol == other.openAiProtocol
+            completionBudget == other.completionBudget && openAiProtocol == other.openAiProtocol &&
+            webSearchEnabled == other.webSearchEnabled
 
     /**
      * What was asked of the model beyond the defaults, as its own short line under the reply header; null when
@@ -42,7 +44,8 @@ data class ReplyRequestProfile(
                 ?: if (config.route == ProviderRoute.LOCAL_OFFLINE) "Offline" else "Custom provider"
             return ReplyRequestProfile(config.route, fingerprint, config.modelId, provider,
                 config.reasoningMode, ReasoningPolicy.cleanApisBudget(endpoint, config.reasoningMode),
-                openAiProtocol = config.openAiProtocol)
+                openAiProtocol = config.openAiProtocol,
+                webSearchEnabled = config.route == ProviderRoute.GOOGLE_AI_STUDIO_DIRECT && config.webSearchEnabled)
         }
 
         /**
