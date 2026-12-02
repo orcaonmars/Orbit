@@ -35,6 +35,8 @@ object CompanionStatusText {
             "Connected to your PC.",
             if (health.workEnabled) {
                 "Orbit can ask to look inside ${count(health.allowlistRootCount, "shared folder")}, read-only."
+            } else if (health.allowlistRootCount > 0) {
+                "PC work is off. Check Orbit PC Companion on your PC."
             } else {
                 "No folders are shared yet. Share one in Orbit PC Companion on your PC."
             }

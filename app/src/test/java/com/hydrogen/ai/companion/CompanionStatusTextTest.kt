@@ -84,6 +84,15 @@ class CompanionStatusTextTest {
     }
 
     @Test
+    fun sharedFoldersAreNotReportedMissingWhenPcWorkIsOff() {
+        val snapshot = health("paired", roots = 3).copy(workEnabled = false)
+        assertEquals(
+            listOf("Connected to your PC.", "PC work is off. Check Orbit PC Companion on your PC."),
+            CompanionStatusText.summary(paired = true, health = snapshot)
+        )
+    }
+
+    @Test
     fun pairedPhoneThatThePcForgotGetsNoSummary() {
         assertEquals(emptyList<String>(), CompanionStatusText.summary(paired = true, health = health("unpaired")))
     }
