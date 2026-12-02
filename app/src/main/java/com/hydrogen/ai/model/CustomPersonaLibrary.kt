@@ -26,8 +26,10 @@ object CustomPersonaLibrary {
         val stored = runCatching { json.decodeFromString<List<StoredPersona>>(text) }.getOrNull() ?: return null
         val seen = HashSet<String>()
         return stored.mapNotNull { entry ->
-            if (!isCustom(entry.id) || !seen.add(entry.id)) return@mapNotNull null
-            PersonaShareCodec.validate(entry.persona).getOrNull()?.let { PersonaShareCodec.toPersona(it, entry.id) }
+            if (!isCustom(entry.id)) return@mapNotNull null
+            val clean = PersonaShareCodec.validate(entry.persona).getOrNull() ?: return@mapNotNull null
+            if (!seen.add(entry.id)) return@mapNotNull null
+            PersonaShareCodec.toPersona(clean, entry.id)
         }.take(MAX_PERSONAS)
     }
 

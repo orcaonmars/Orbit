@@ -67,6 +67,17 @@ class CustomPersonaLibraryTest {
     }
 
     @Test
+    fun invalidEntryDoesNotHideALaterValidEntryWithTheSameId() {
+        val text = """[
+            {"id":"custom-a","persona":{"name":"","instructions":"no name"}},
+            {"id":"custom-a","persona":{"name":"Good","instructions":"ok"}}
+        ]"""
+        val decoded = CustomPersonaLibrary.decode(text)!!
+        assertEquals(listOf("custom-a"), decoded.map { it.id })
+        assertEquals(listOf("Good"), decoded.map { it.name })
+    }
+
+    @Test
     fun addPutsNewestFirstAndIgnoresExactDuplicates() {
         var list = CustomPersonaLibrary.add(emptyList(), shared("Chef"), "custom-1")
         list = CustomPersonaLibrary.add(list, shared("Pirate"), "custom-2")
