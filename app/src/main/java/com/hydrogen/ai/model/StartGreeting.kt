@@ -23,7 +23,11 @@ object StartGreeting {
             in 18..22 -> "Good evening"
             else -> return "Still up?"
         }
-        val name = firstName?.trim()?.takeIf { it.isNotEmpty() }?.take(MAX_NAME_LENGTH)
+        val name = firstName?.trim()?.takeIf { it.isNotEmpty() }?.let { trimmed ->
+            val count = minOf(MAX_NAME_LENGTH, Character.codePointCount(trimmed, 0, trimmed.length))
+            val end = Character.offsetByCodePoints(trimmed, 0, count)
+            trimmed.substring(0, end)
+        }
         return if (name == null) base else "$base, $name"
     }
 

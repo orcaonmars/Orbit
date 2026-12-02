@@ -46,6 +46,13 @@ class StartGreetingTest {
     }
 
     @Test
+    fun theNameCapPreservesSupplementaryCharacters() {
+        val capped = "A".repeat(23) + "\uD842\uDFB7"
+        assertEquals("Good morning, $capped", StartGreeting.greeting(9, capped))
+        assertEquals("Good morning, $capped", StartGreeting.greeting(9, "  ${capped}B  "))
+    }
+
+    @Test
     fun sublinesAreShortPlainAndNotShouty() {
         assertTrue(StartGreeting.SUBLINES.isNotEmpty())
         StartGreeting.SUBLINES.forEach { line ->
