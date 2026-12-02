@@ -15,6 +15,16 @@ class ChatSearchTest {
     private fun words(from: Int, until: Int) = (from until until).joinToString(" ") { "word$it" }
 
     @Test
+    fun overlappingFoldExpansionDoesNotHideLaterNonOverlappingMatches() {
+        val text = "sßss"
+        val expected = listOf(0..1, 2..3)
+        assertEquals(expected, ChatSearch.matchRanges(text, "ss"))
+        val snippet = ChatSearch.snippet(text, "ss")!!
+        assertEquals(text, snippet)
+        assertEquals(expected, ChatSearch.snippetRanges(snippet, "ss"))
+    }
+
+    @Test
     fun noMatchGivesNoRanges() {
         assertEquals(emptyList<IntRange>(), ChatSearch.matchRanges("hello there", "orbit"))
     }

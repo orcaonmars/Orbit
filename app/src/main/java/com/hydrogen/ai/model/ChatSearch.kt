@@ -62,8 +62,10 @@ object ChatSearch {
             if (start > lastEnd) {
                 ranges += start..end
                 lastEnd = end
+                from = at + span
+            } else {
+                from = at + 1
             }
-            from = at + span
         }
         return ranges
     }
