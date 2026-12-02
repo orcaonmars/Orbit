@@ -41,6 +41,32 @@ class CodeFileNameTest {
     }
 
     @Test
+    fun unicode_type_names_are_preserved_for_java_and_kotlin_aliases() {
+        val names = listOf("Éclair", "用户", "Cafe\u0301", "Type\u0661", "\uD801\uDC00Name")
+        val languages = mapOf("java" to "java", "kotlin" to "kt", "kt" to "kt", "kts" to "kts")
+        for ((language, extension) in languages) {
+            for (name in names) {
+                assertEquals("$name.$extension", CodeFileName.suggest(language, "public class $name {}"))
+            }
+        }
+    }
+
+    @Test
+    fun truncation_preserves_complete_unicode_characters() {
+        val letter = "\uD801\uDC00"
+        val fits = "A".repeat(CodeFileName.MAX_BASE_LENGTH - 2) + letter
+        assertEquals(
+            "$fits.java",
+            CodeFileName.suggest("java", "class ${fits}Tail {}")
+        )
+        val prefix = "A".repeat(CodeFileName.MAX_BASE_LENGTH - 1)
+        assertEquals(
+            "$prefix.java",
+            CodeFileName.suggest("java", "class $prefix${letter}Tail {}")
+        )
+    }
+
+    @Test
     fun java_extracts_top_level_class_with_modifiers() {
         assertEquals("Main.java", CodeFileName.suggest("java", "public final class Main"))
     }

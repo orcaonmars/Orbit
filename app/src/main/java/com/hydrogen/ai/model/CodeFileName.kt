@@ -7,9 +7,10 @@ object CodeFileName {
     const val MAX_BASE_LENGTH = 60
 
     private val FORBIDDEN_CHARS = setOf('/', '\\', ':', '*', '?', '"', '<', '>', '|')
+    private val UNSAFE_BASE_CHAR_REGEX = Regex("""[^\p{L}\p{Nd}\p{M}_.-]""")
     private val MULTI_DASH_REGEX = Regex("-{2,}")
     private val TOP_LEVEL_TYPE_REGEX = Regex(
-        """^[ \t]*(?:(?:public|private|protected|internal|abstract|final|open|sealed|data|value|inline|enum|annotation|static|strictfp|expect|actual)\s+)*(?:class|object|interface)\s+([A-Za-z][A-Za-z0-9_]*)(?=$|[\s:{(<,;])""",
+        """^[ \t]*(?:(?:public|private|protected|internal|abstract|final|open|sealed|data|value|inline|enum|annotation|static|strictfp|expect|actual)\s+)*(?:class|object|interface)\s+(\p{L}[\p{L}\p{Nd}\p{M}_]*)(?=$|[\s:{(<,;])""",
         RegexOption.MULTILINE
     )
 
@@ -88,19 +89,17 @@ object CodeFileName {
         if (index > 1) "$FALLBACK_BASE-$index" else FALLBACK_BASE
 
     private fun sanitizeBase(raw: String): String {
-        val replaced = buildString(raw.length) {
-            for (ch in raw) {
-                if (ch.isLetterOrDigit() || ch == '-' || ch == '_' || ch == '.') {
-                    append(ch)
-                } else {
-                    append('-')
-                }
-            }
-        }
+        val replaced = raw.replace(UNSAFE_BASE_CHAR_REGEX, "-")
         val collapsed = replaced.replace(MULTI_DASH_REGEX, "-")
         val trimmed = collapsed.trim('-', '.')
         val capped = if (trimmed.length > MAX_BASE_LENGTH) {
-            trimmed.substring(0, MAX_BASE_LENGTH).trimEnd('-', '.')
+            val end = if (Character.isHighSurrogate(trimmed[MAX_BASE_LENGTH - 1]) &&
+                Character.isLowSurrogate(trimmed[MAX_BASE_LENGTH])) {
+                MAX_BASE_LENGTH - 1
+            } else {
+                MAX_BASE_LENGTH
+            }
+            trimmed.substring(0, end).trimEnd('-', '.')
         } else {
             trimmed
         }
