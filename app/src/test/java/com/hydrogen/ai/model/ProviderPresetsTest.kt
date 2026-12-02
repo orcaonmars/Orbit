@@ -10,6 +10,21 @@ class ProviderPresetsTest {
         RelayConfig(route = ProviderRoute.GEMINI_HYDROGEN_RELAY, baseUrl = url, modelId = model)
 
     @Test
+    fun openrouter_free_catalog_trims_ids_before_deduplicating() {
+        val modelIds = listOf(
+            " openrouter/free ",
+            " vendor/model:free ",
+            "vendor/model:free",
+            "vendor/paid"
+        )
+        assertEquals(
+            listOf("openrouter/free", "vendor/model:free"),
+            ProviderPresets.openRouterModels(modelIds, freeOnly = true)
+        )
+        assertEquals(modelIds, ProviderPresets.openRouterModels(modelIds, freeOnly = false))
+    }
+
+    @Test
     fun detect_maps_saved_configs_back_to_presets() {
         assertEquals(
             ProviderPreset.GOOGLE_GEMINI,

@@ -317,7 +317,7 @@ object ProviderPresets {
     /** Make a safe zero-credit choice visible even when model listing includes paid models. */
     fun openRouterModels(modelIds: List<String>, freeOnly: Boolean): List<String> =
         if (freeOnly) {
-            (ProviderPreset.OPENROUTER.suggestedModels + modelIds.filter { isOpenRouterFreeModel(it) })
+            (ProviderPreset.OPENROUTER.suggestedModels + modelIds.map { it.trim() }.filter { isOpenRouterFreeModel(it) })
                 .distinct()
         } else {
             modelIds
