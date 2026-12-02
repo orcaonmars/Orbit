@@ -92,6 +92,14 @@ class DictationTest {
     }
 
     @Test
+    fun transcriptUsesDraftSpacingWhenKeepingCommittedAndPartialWords() {
+        assertEquals("Hello, world", Dictation.transcript(" Hello ", ", world "))
+        assertEquals("你好世界", Dictation.transcript("你好", "世界"))
+        assertEquals("「你好」", Dictation.transcript("「", "你好」"))
+        assertEquals("hello world", Dictation.transcript("hello", "world"))
+    }
+
+    @Test
     fun errorCodesMatchAndroid() {
         // Same numbers as android.speech.SpeechRecognizer.ERROR_*.
         assertEquals(1, Dictation.Error.NETWORK_TIMEOUT)

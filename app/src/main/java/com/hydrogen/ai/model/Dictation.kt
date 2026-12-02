@@ -103,7 +103,7 @@ object Dictation {
 
     /** The text to keep when listening ends: what was heard so far, capped, or null if nothing. */
     fun transcript(committed: String, partial: String): String? {
-        val text = join(committed, partial)
+        val text = VoiceInputPolicy.mergeIntoDraft(committed.trim(), partial)
         if (text.isEmpty()) return null
         val max = VoiceInputPolicy.MAX_TRANSCRIPT_CHARS
         if (text.length <= max) return text
