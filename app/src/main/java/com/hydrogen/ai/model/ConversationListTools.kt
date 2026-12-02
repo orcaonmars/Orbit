@@ -11,7 +11,7 @@ object ConversationListTools {
 
     /** Returns a single-line, trimmed, length-capped title, or null when the input is blank. */
     fun normalizeTitle(raw: String): String? {
-        val collapsed = raw.replace(Regex("\\s+"), " ").trim()
+        val collapsed = raw.replace(Regex("[\\s\\p{Z}]+"), " ").trim()
         if (collapsed.isEmpty()) return null
         var cut = MAX_TITLE_LENGTH.coerceAtMost(collapsed.length)
         if (cut > 0 && cut < collapsed.length && Character.isHighSurrogate(collapsed[cut - 1])) cut--

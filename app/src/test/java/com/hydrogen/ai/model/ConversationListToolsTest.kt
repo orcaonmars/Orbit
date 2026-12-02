@@ -8,6 +8,81 @@ import org.junit.Test
 class ConversationListToolsTest {
 
     @Test
+    fun unicodeSeparatedRenamePreservesSearchAndWorkflowState() {
+        val timestamp = 1_800_000_000_000L
+        val zone = java.time.ZoneId.of("UTC")
+        val first = conv("a", "Résumé plan", "ordinary message")
+            .copy(createdAtEpochMs = timestamp, updatedAtEpochMs = timestamp, projectId = "p")
+        val draft = conv("b", "Before", "Use **cafe\u0301** notes")
+        val second = draft.copy(
+            createdAtEpochMs = timestamp,
+            updatedAtEpochMs = timestamp,
+            projectId = "p",
+            messages = (0 until 500).map { i ->
+                draft.messages.single().copy(
+                    id = "b-$i",
+                    content = if (i == 499) draft.messages.single().content else "ordinary message $i"
+                )
+            }
+        )
+        val untouched = conv("empty", "New chat").copy(projectId = "p")
+        val temporary = conv("temp", "Résumé plan", "resume plan").copy(projectId = "p", temporary = true)
+        val initial = listOf(second, untouched, temporary, first)
+        assertEquals(emptyList<Conversation>(), ConversationListTools.searchable(emptyList()))
+        assertEquals(emptyList<ChatListGrouping.Group>(), ChatListGrouping.group(emptyList(), timestamp, zone))
+        assertEquals(listOf("a", "b"), ConversationListTools.inProject(initial, "p").map { it.id })
+        assertEquals(emptyList<Conversation>(), ConversationListTools.forDrawer(initial, setOf("p")))
+
+        val cancelledTitle = ConversationListTools.normalizeTitle(" \n\t ")
+        assertNull(cancelledTitle)
+        val interrupted = initial.map {
+            if (it.id == "b" && cancelledTitle != null) it.copy(title = cancelledTitle) else it
+        }
+        assertEquals(initial, interrupted)
+        val title = ConversationListTools.normalizeTitle("  Résumé\u2028\u2029\u00A0plan  ")!!
+        assertEquals("Résumé plan", title)
+        assertEquals(title, ConversationListTools.normalizeTitle(title))
+        val renamed = interrupted.map { if (it.id == "b") it.copy(title = title) else it }
+        val ordered = ConversationListTools.inProject(renamed, "p")
+        assertEquals(listOf("a", "b"), ordered.map { it.id })
+        assertEquals(ordered, ConversationListTools.inProject(renamed.asReversed(), "p"))
+        for (query in listOf("resume", "  RESUME PLAN  ", "", "resume plan", "resume plan")) {
+            assertEquals(ordered, ConversationListTools.filter(ordered, query))
+        }
+        assertNull(ConversationListTools.preview(ordered.last(), ""))
+        ordered.forEach {
+            val preview = ConversationListTools.preview(it, "resume plan")!!
+            assertNull(preview.snippet)
+            assertEquals(listOf(0..10), preview.titleHighlights)
+            assertEquals(0, preview.matchingMessages)
+        }
+
+        val matches = ConversationListTools.filter(ordered, "CAFÉ")
+        assertEquals(listOf("b"), matches.map { it.id })
+        val preview = ConversationListTools.preview(matches.single(), "CAFÉ")!!
+        assertEquals("Use cafe\u0301 notes", preview.snippet)
+        assertEquals(listOf(4..8), preview.snippetHighlights)
+        assertEquals(1, preview.matchingMessages)
+        val archived = renamed.map { if (it.id == "b") it.copy(archived = true) else it }
+        assertEquals(listOf("a"), ConversationListTools.inProject(archived, "p").map { it.id })
+        assertEquals(listOf("b"), ConversationListTools.archived(archived).map { it.id })
+        val restored = archived.map { if (it.id == "b") it.copy(archived = false) else it }
+        assertEquals(renamed, restored)
+        val finalResults = ConversationListTools.filter(ConversationListTools.inProject(restored, "p"), "resume plan")
+        val items = finalResults.map { it.id to it.updatedAtEpochMs }
+        assertEquals(
+            listOf(ChatListGrouping.Group("Today", listOf("a", "b"))),
+            ChatListGrouping.group(items, timestamp, zone)
+        )
+        assertEquals(
+            listOf(ChatListGrouping.Group("Yesterday", listOf("a", "b"))),
+            ChatListGrouping.group(items, timestamp + 86_400_000L, zone)
+        )
+        assertEquals(second.copy(title = "Résumé plan"), finalResults.single { it.id == "b" })
+        assertEquals(second, initial.single { it.id == "b" })
+    }
+
+    @Test
     fun renamedDuplicateTitlesKeepIdentityAndRejectQueriesThatFoldToEmpty() {
         val timestamp = 1_800_000_000_000L
         val first = conv("a", "Résumé", "cafe\u0301")
