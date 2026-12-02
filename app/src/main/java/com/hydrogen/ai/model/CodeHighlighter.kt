@@ -14,6 +14,12 @@ data class CodeToken(
     val kind: CodeTokenKind
 )
 
+private class MutableCodeToken(
+    val start: Int,
+    var end: Int,
+    val kind: CodeTokenKind
+)
+
 /**
  * Pure Kotlin, linear-time syntax highlighter for Markdown fenced code blocks.
  * Never throws; caps tokenization at [MAX_INPUT_CHARS] characters.
@@ -184,7 +190,7 @@ object CodeHighlighter {
         val limit = minOf(code.length, MAX_INPUT_CHARS)
         if (limit == 0) return emptyList()
 
-        val out = ArrayList<CodeToken>(64)
+        val out = ArrayList<MutableCodeToken>(64)
         var i = 0
         while (i < limit) {
             val c = code[i]
@@ -283,19 +289,19 @@ object CodeHighlighter {
                 }
             }
         }
-        return out
+        return out.map { CodeToken(it.start, it.end, it.kind) }
     }
 
-    private fun emit(out: ArrayList<CodeToken>, start: Int, end: Int, kind: CodeTokenKind) {
+    private fun emit(out: ArrayList<MutableCodeToken>, start: Int, end: Int, kind: CodeTokenKind) {
         if (start >= end) return
         if (kind == CodeTokenKind.PLAIN && out.isNotEmpty()) {
             val last = out[out.lastIndex]
             if (last.kind == CodeTokenKind.PLAIN && last.end == start) {
-                out[out.lastIndex] = CodeToken(last.start, end, CodeTokenKind.PLAIN)
+                last.end = end
                 return
             }
         }
-        out.add(CodeToken(start, end, kind))
+        out.add(MutableCodeToken(start, end, kind))
     }
 
     private fun isHashCommentStart(code: String, index: Int, bashBoundary: Boolean): Boolean {

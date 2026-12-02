@@ -6,6 +6,25 @@ import org.junit.Test
 
 class CodeHighlighterTest {
 
+    @Test
+    fun adjacentPlainEmissionsReuseTheirAccumulator() {
+        val emit = CodeHighlighter::class.java.getDeclaredMethod(
+            "emit", ArrayList::class.java, Int::class.javaPrimitiveType,
+            Int::class.javaPrimitiveType, CodeTokenKind::class.java
+        ).apply { isAccessible = true }
+        val out = ArrayList<Any>()
+        emit.invoke(CodeHighlighter, out, 0, 1, CodeTokenKind.PLAIN)
+        val first = out.single()
+        emit.invoke(CodeHighlighter, out, 1, 2, CodeTokenKind.PLAIN)
+        assertTrue("Adjacent plain emissions must reuse the accumulator", first === out.single())
+
+        val code = " ".repeat(65_536)
+        assertEquals(
+            listOf(CodeToken(0, code.length, CodeTokenKind.PLAIN)),
+            CodeHighlighter.tokenize(code, "kotlin")
+        )
+    }
+
     private fun assertTokenInvariants(code: String, tokens: List<CodeToken>, expectedEnd: Int = code.length) {
         var cursor = 0
         for (token in tokens) {
