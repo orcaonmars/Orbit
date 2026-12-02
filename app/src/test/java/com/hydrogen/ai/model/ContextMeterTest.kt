@@ -11,6 +11,68 @@ class ContextMeterTest {
     private val local = ProviderRoute.values().first { it != ProviderRoute.GOOGLE_AI_STUDIO_DIRECT }
 
     @Test
+    fun aggregateSystemOverflowRemainsFlaggedAfterInterruptedDraftWorkflow() {
+        val budget = Int.MAX_VALUE
+        fun usage(messages: List<ChatMessage>, draft: String = "") =
+            ContextMeter.measure(
+                messages, "", local, draftText = draft, budgetChars = budget
+            )
+
+        assertEquals(ContextUsage(0L, budget, 0), usage(emptyList()))
+        val request = msg(MessageRole.USER, 10)
+        val partial = msg(MessageRole.ASSISTANT, 8, MessageStatus.STREAMING)
+        val blank = msg(MessageRole.ASSISTANT, 0)
+        val history = listOf(request, partial, blank)
+        val original = history.toList()
+        val baseline = ContextUsage(10L, budget, 0)
+        assertEquals(baseline, usage(history))
+        assertEquals(baseline, usage(history, ""))
+        assertEquals(ContextUsage(14L, budget, 0), usage(history, "中"))
+        assertEquals(baseline, usage(history, ""))
+
+        val completed = history.map {
+            if (it.id == partial.id) it.copy(status = MessageStatus.COMPLETED) else it
+        }
+        assertEquals(ContextUsage(18L, budget, 0), usage(completed))
+        val failed = history.map {
+            if (it.id == partial.id) it.copy(status = MessageStatus.FAILED) else it
+        }
+        assertEquals(baseline, usage(failed))
+
+        val latest = msg(MessageRole.USER, 0)
+        val interrupted = failed + latest
+        val sendable = interrupted.filter(ContextMeter::isSent)
+        assertEquals(listOf(request, latest), sendable)
+        val retained = ContextWindowTrimmer.trim(sendable, "", emptySet(), budget)
+        assertEquals(sendable, retained)
+        assertEquals(retained, ContextWindowTrimmer.trim(retained, "", emptySet(), budget))
+        assertEquals(
+            ContextWindowPolicy.Plan(0, 0, 10, false),
+            ContextWindowPolicy.plan(
+                listOf(ContextWindowPolicy.Item("user", 10), ContextWindowPolicy.Item("user", 0)),
+                budgetChars = budget
+            )
+        )
+
+        // Shared bounded text: 2048 * 262144 * 4 = 2147483648 reserved characters.
+        val instruction = msg(MessageRole.SYSTEM, 0).copy(content = "中".repeat(262_144))
+        val systems = List(2_048) {
+            instruction.copy(id = "s$it", correlationId = "s$it")
+        }
+        val finalHistory = systems + interrupted
+        val finalUsage = usage(finalHistory)
+        assertEquals(ContextUsage(2_147_483_658L, budget, 1, overLimit = true), finalUsage)
+        assertEquals(ContextUsage.Level.OVER_LIMIT, finalUsage.level)
+        assertEquals(536_870_915L, finalUsage.approxTokens)
+        assertEquals(100, finalUsage.percent)
+        assertEquals(
+            systems + latest,
+            ContextWindowTrimmer.trim(finalHistory.filter(ContextMeter::isSent), "", emptySet(), budget)
+        )
+        assertEquals(original, history)
+    }
+
+    @Test
     fun nonPositiveMeterBudgetFallsBackToDefault() {
         val history = listOf(msg(MessageRole.USER, 21_000))
         for (budget in intArrayOf(0, -1)) {

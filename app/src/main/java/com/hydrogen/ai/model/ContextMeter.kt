@@ -132,7 +132,7 @@ object ContextMeter {
             budgetChars = budget,
             systemPromptChars = reserved.coerceAtMost(Int.MAX_VALUE.toLong()).toInt()
         )
-        return ContextUsage(total, budget, plan.droppedCount, overLimit = plan.overBudget)
+        return ContextUsage(total, budget, plan.droppedCount, overLimit = reserved > budget || plan.overBudget)
     }
 
     /** 950 -> "950", 6000 -> "6k", 4200 -> "4.2k", 100000 -> "100k". */
