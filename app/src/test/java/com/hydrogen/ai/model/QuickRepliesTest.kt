@@ -123,4 +123,56 @@ class QuickRepliesTest {
         assertFalse(QuickReplies.endsWithOffer("Isn't that interesting?"))
         assertFalse(QuickReplies.suggest("Who wouldn't want that?").contains(QuickReplies.YES))
     }
+
+    @Test
+    fun decorated_code_questions_stay_out_of_replies_across_chat_operations() {
+        fun message(id: String, role: MessageRole, content: String) =
+            ChatMessage(
+                id = id,
+                correlationId = id,
+                role = role,
+                content = content,
+                createdAtEpochMs = 1L
+            )
+
+        val script = "Here is the script:\n```python\n# Should I retry here?\n```"
+        for (decoration in listOf(" 😊", "\n😊  ", "**", "\"")) {
+            val answer = script + decoration
+            val chat = listOf(
+                message("u1", MessageRole.USER, "Show a script"),
+                message("a1", MessageRole.ASSISTANT, script),
+                message("u2", MessageRole.USER, "Show it again"),
+                message("a2", MessageRole.ASSISTANT, answer)
+            )
+            repeat(2) {
+                assertEquals(
+                    QuickAction.NEW_CHAT,
+                    QuickAction.fromIntentAction(" ${QuickAction.SYSTEM_ASSIST} ")
+                )
+                assertEquals(null, QuickAction.fromIntentAction("NEW_CHAT"))
+                assertEquals(null, RegeneratePolicy.modeFor(emptyList(), "a2"))
+                assertEquals(null, RegeneratePolicy.modeFor(chat, "missing"))
+                assertEquals(null, RegeneratePolicy.modeFor(chat, "a1"))
+                assertEquals(
+                    RegeneratePolicy.Mode.REGENERATE,
+                    RegeneratePolicy.modeFor(chat, "a2")
+                )
+                assertFalse(EditResendPolicy.canEdit(chat, "missing", isSending = false))
+                assertTrue(EditResendPolicy.canEdit(chat, "u2", isSending = false))
+                val history = EditResendPolicy.historyBefore(chat, "u2")!!
+                assertEquals(listOf("u1", "a1"), history.map { it.id })
+                assertEquals(
+                    RegeneratePolicy.Mode.REGENERATE,
+                    RegeneratePolicy.modeFor(history, "a1")
+                )
+                for (reply in listOf(history.last(), chat.last())) {
+                    assertFalse(QuickReplies.endsWithOffer(reply.content))
+                    assertEquals(
+                        listOf(QuickReplies.EXPLAIN_CODE, QuickReplies.MORE),
+                        QuickReplies.suggest(reply.content)
+                    )
+                }
+            }
+        }
+    }
 }
