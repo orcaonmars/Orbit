@@ -81,7 +81,7 @@ fun OrbitButton(
             horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             if (loading) {
                 CircularProgressIndicator(Modifier.size(16.dp), strokeWidth = 2.dp,
-                    color = paint.foreground)
+                    color = disabled.foreground)
             } else if (leadingIcon != null) {
                 Icon(leadingIcon, contentDescription = null, modifier = Modifier.size(18.dp))
             }

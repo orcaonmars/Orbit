@@ -65,6 +65,7 @@ class OrbitCoreComponentsTest {
             "src/main/java/com/hydrogen/ai/ui/components/OrbitCoreComponents.kt"
         )), Charsets.UTF_8)
         assertTrue(source.contains("enabled = enabled && !loading"))
+        assertTrue(source.contains("color = disabled.foreground"))
         assertTrue(source.contains("leadingIcon: ImageVector? = null"))
         assertTrue(source.contains("fun OrbitDivider("))
         assertTrue(source.contains("fun OrbitEmptyState("))
