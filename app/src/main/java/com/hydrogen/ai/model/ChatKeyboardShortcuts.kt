@@ -23,7 +23,7 @@ internal object ChatKeyboardShortcuts {
         findOpen: Boolean,
         canOpenDrawer: Boolean
     ): ChatKeyboardAction? {
-        if (escape && findOpen && !ctrl && !meta) return ChatKeyboardAction.CLOSE_FIND
+        if (escape && findOpen && !ctrl && !meta && !shift) return ChatKeyboardAction.CLOSE_FIND
         if (!ctrl && !meta) return null
         return when (key?.lowercaseChar()) {
             'f' -> if (hasMessages && !shift) ChatKeyboardAction.FIND_IN_CHAT else null

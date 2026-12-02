@@ -40,6 +40,7 @@ class ChatKeyboardShortcutsTest {
         assertEquals(ChatKeyboardAction.CLOSE_FIND, command(escape = true, findOpen = true))
         assertNull(command(escape = true))
         assertNull(command(escape = true, ctrl = true, findOpen = true))
+        assertNull(command(escape = true, shift = true, findOpen = true))
     }
 
     @Test fun ordinaryKeyPressesAndOtherShortcutsAreLeftAlone() {
