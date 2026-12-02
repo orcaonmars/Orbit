@@ -254,6 +254,18 @@ object MarkdownParser {
             }
             return last > from
         }
+        var lastBoldStarCloser = -2
+        var lastBoldUnderscoreCloser = -2
+        fun hasBoldCloser(from: Int, delimiter: Char): Boolean {
+            val last = if (delimiter == '*') {
+                if (lastBoldStarCloser == -2) lastBoldStarCloser = findLastBoldCloser(text, delimiter)
+                lastBoldStarCloser
+            } else {
+                if (lastBoldUnderscoreCloser == -2) lastBoldUnderscoreCloser = findLastBoldCloser(text, delimiter)
+                lastBoldUnderscoreCloser
+            }
+            return last > from
+        }
 
         var nextLabelEnd = -1
         var i = 0
@@ -293,7 +305,7 @@ object MarkdownParser {
                 }
                 (c == '*' || c == '_') && i + 1 < text.length && text[i + 1] == c -> {
                     val delimiter = "$c$c"
-                    val opens = !bold && canOpen(text, i + 2, prev, c) && text.indexOf(delimiter, i + 2) > i + 2
+                    val opens = !bold && canOpen(text, i + 2, prev, c) && text.indexOf(delimiter, i + 2) > i + 2 && hasBoldCloser(i + 2, c)
                     if (bold || opens) {
                         emit()
                         bold = !bold
@@ -327,6 +339,19 @@ object MarkdownParser {
     /** Opening delimiter must be followed by non-space; `_` must not sit inside a word (snake_case). */
     private fun canOpen(text: String, after: Int, prev: Char, c: Char): Boolean =
         after < text.length && !text[after].isWhitespace() && !(c == '_' && prev.isLetterOrDigit())
+
+    private fun findLastBoldCloser(text: String, c: Char): Int {
+        var j = text.length - 2
+        while (j >= 0) {
+            if (text[j] == c && text[j + 1] == c) {
+                var start = j
+                while (start > 0 && text[start - 1] == '\\') start--
+                if ((j - start) % 2 == 0) return j
+            }
+            j--
+        }
+        return -1
+    }
 
     private fun findLastCloser(text: String, c: Char): Int {
         var j = text.lastIndexOf(c)

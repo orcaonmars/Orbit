@@ -8,6 +8,33 @@ import org.junit.Test
 
 class MarkdownParserTest {
     @Test
+    fun boldClosersRespectBackslashParity() {
+        for (delimiter in listOf("**", "__")) {
+            for (count in 0..5) {
+                val slashes = "\\".repeat(count)
+                val literalSlashes = "\\".repeat(count / 2)
+                val input = "Use ${delimiter}literal$slashes$delimiter markers."
+                val expected = if (count % 2 == 1) {
+                    listOf(MdSpan("Use ${delimiter}literal$literalSlashes$delimiter markers."))
+                } else {
+                    listOf(MdSpan("Use "), MdSpan("literal$literalSlashes", bold = true), MdSpan(" markers."))
+                }
+                assertEquals(expected, MarkdownParser.parseInline(input))
+                if (count % 2 == 1) {
+                    assertEquals(
+                        listOf(
+                            MdSpan("Use "),
+                            MdSpan("literal$literalSlashes$delimiter inside", bold = true),
+                            MdSpan(" after.")
+                        ),
+                        MarkdownParser.parseInline("Use ${delimiter}literal$slashes$delimiter inside$delimiter after.")
+                    )
+                }
+            }
+        }
+    }
+
+    @Test
     fun rendererInputCapDoesNotSplitAnEmojiInALongReply() {
         val cap = MarkdownParser.MAX_INPUT_CHARS
         val emoji = "\uD83D\uDE00"
