@@ -8,6 +8,72 @@ import org.junit.Test
 class PdfMarkdownTest {
 
     @Test
+    fun trailingTableBorderParitySurvivesDocumentStreamingAndReplay() {
+        for (count in 0..5) {
+            val slashes = "\\".repeat(count)
+            val lastCell = "C:$slashes" + if (count % 2 == 0) "" else "|"
+            assertEquals(
+                listOf("路径", lastCell),
+                MarkdownParser.splitRow("| 路径 | C:$slashes|")
+            )
+        }
+
+        val header = "| 路径 | C:\\\\|"
+        val tableBody = "$header\n| --- | --- |\n| 日本語 \uD83D\uDE00 | kept |"
+        val table = MdBlock.Table(
+            header = listOf(listOf(MdSpan("路径")), listOf(MdSpan("C:\\"))),
+            align = listOf(MdAlign.START, MdAlign.START),
+            rows = listOf(listOf(listOf(MdSpan("日本語 \uD83D\uDE00")), listOf(MdSpan("kept"))))
+        )
+        val code = "val 数量2 = 1 // \uD83D\uDE00"
+        val states: List<Pair<String, List<MdBlock>>> = listOf(
+            "" to emptyList(),
+            header to listOf(MdBlock.Paragraph(listOf(MdSpan("| 路径 | C:\\|")))),
+            tableBody to listOf(table)
+        ) + (0..3).map { count ->
+            val suffix = if (count == 0) "" else "\n" + "`".repeat(count)
+            val body = "$tableBody\n\n```kotlin\n$code$suffix"
+            val displayedCode = code + if (count in 1..2) suffix else ""
+            body to listOf(table, MdBlock.CodeBlock("kotlin", displayedCode, closed = count == 3))
+        }
+        for ((body, expected) in states + states.reversed() + states.takeLast(1)) {
+            val content = "<pdf title='路径'>\n$body"
+            assertTrue(PdfMarkdown.hasDocument(content))
+            val document = PdfMarkdown.splitReply(content).single() as ReplyPart.Document
+            assertEquals(ReplyPart.Document("路径", body, complete = false), document)
+            assertEquals(body, PdfMarkdown.plainText(content))
+            val blocks = MarkdownParser.parse(document.markdown)
+            assertEquals(expected, blocks)
+            for (block in blocks.filterIsInstance<MdBlock.CodeBlock>()) {
+                val tokens = CodeHighlighter.tokenize(block.code, block.language)
+                assertEquals(block.code, tokens.joinToString("") { block.code.substring(it.start, it.end) })
+                assertEquals(
+                    listOf("val"),
+                    tokens.filter { it.kind == CodeTokenKind.KEYWORD }.map { block.code.substring(it.start, it.end) }
+                )
+                assertEquals(
+                    listOf("// \uD83D\uDE00"),
+                    tokens.filter { it.kind == CodeTokenKind.COMMENT }.map { block.code.substring(it.start, it.end) }
+                )
+            }
+        }
+        val finishedBody = states.last().first
+        val finished = "<pdf title='路径'>\n$finishedBody\n</pdf>"
+        val expectedDocument = ReplyPart.Document("路径", finishedBody, complete = true)
+        repeat(2) {
+            assertFalse(PdfMarkdown.hasDocument(""))
+            assertEquals(listOf(ReplyPart.Text("")), PdfMarkdown.splitReply(""))
+            assertEquals("", PdfMarkdown.plainText(""))
+            assertTrue(MarkdownParser.parse("").isEmpty())
+            assertTrue(CodeHighlighter.tokenize("", "kotlin").isEmpty())
+            assertTrue(PdfMarkdown.hasDocument(finished))
+            assertEquals(listOf(expectedDocument), PdfMarkdown.splitReply(finished))
+            assertEquals(finishedBody, PdfMarkdown.plainText(finished))
+            assertEquals(states.last().second, MarkdownParser.parse(expectedDocument.markdown))
+        }
+    }
+
+    @Test
     fun multipleFencesKeepStreamingDocumentParsingAndHighlightingInParity() {
         val prefix = "```kotlin\nval x = 1\n```\n\n" +
             "- parent\n  - child [docs](https://example.com/a_(b))\n\n" +

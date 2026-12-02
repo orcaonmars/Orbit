@@ -194,7 +194,10 @@ object MarkdownParser {
     internal fun splitRow(row: String): List<String> {
         var body = row.trim()
         if (body.startsWith('|')) body = body.substring(1)
-        if (body.endsWith('|') && !body.endsWith("\\|")) body = body.dropLast(1)
+        if (body.endsWith('|')) {
+            val backslashes = body.dropLast(1).takeLastWhile { it == '\\' }.length
+            if (backslashes % 2 == 0) body = body.dropLast(1)
+        }
         val cells = mutableListOf<String>()
         val cell = StringBuilder()
         var inCode = false
