@@ -43,7 +43,13 @@ object PdfMarkdown {
             while (i < tags.size && tags[i].open) i++
             val close = tags.getOrNull(i)?.match
             val rawBody = content.substring(open.range.last + 1, close?.range?.first ?: content.length)
-            val body = OUTER_FENCE.find(rawBody)?.groupValues?.get(1) ?: rawBody
+            val body = OUTER_FENCE.find(rawBody)?.groupValues?.get(1)?.takeUnless { inner ->
+                // An earlier closing fence means this is not a lone outer wrapper.
+                inner.lines().any { line ->
+                    val candidate = line.trim()
+                    candidate.length >= 3 && candidate.all { it == '`' }
+                }
+            } ?: rawBody
             val title = open.groupValues[1].trim().ifEmpty { titleOf(body) }
             parts += ReplyPart.Document(title, body.trim('\n', '\r', ' '), complete = close != null)
             if (close == null) return parts

@@ -8,6 +8,54 @@ import org.junit.Test
 class PdfMarkdownTest {
 
     @Test
+    fun multipleFencesKeepStreamingDocumentParsingAndHighlightingInParity() {
+        val prefix = "```kotlin\nval x = 1\n```\n\n" +
+            "- parent\n  - child [docs](https://example.com/a_(b))\n\n" +
+            "~~~text\nliteral [x](https://example.com)\n~~~\n\n" +
+            "```python\nreturn 2"
+        val finishedBody = prefix + "\n```"
+        val snapshots = (0..3).map { count ->
+            val body = if (count == 0) prefix else prefix + "\n" + "`".repeat(count)
+            body to false
+        } + (finishedBody to true)
+        for ((body, complete) in snapshots) {
+            val content = "<pdf title='Mixed'>\n$body" + if (complete) "\n</pdf>" else ""
+            assertTrue(PdfMarkdown.hasDocument(content))
+            val document = PdfMarkdown.splitReply(content).single() as ReplyPart.Document
+            assertEquals("Mixed", document.title)
+            assertEquals(complete, document.complete)
+            assertEquals(body, document.markdown)
+            assertEquals(body, PdfMarkdown.plainText(content))
+            assertEquals(MarkdownParser.parse(body), MarkdownParser.parse(document.markdown))
+        }
+        val document = PdfMarkdown.splitReply(
+            "<pdf title='Mixed'>\n$finishedBody\n</pdf>"
+        ).single() as ReplyPart.Document
+        val blocks = MarkdownParser.parse(document.markdown)
+        assertEquals(
+            listOf(
+                MdBlock.CodeBlock("kotlin", "val x = 1", closed = true),
+                MdBlock.ListItem("•", 0, listOf(MdSpan("parent"))),
+                MdBlock.ListItem(
+                    "•", 1, listOf(
+                        MdSpan("child "),
+                        MdSpan("docs", url = "https://example.com/a_(b)")
+                    )
+                ),
+                MdBlock.CodeBlock("text", "literal [x](https://example.com)", closed = true),
+                MdBlock.CodeBlock("python", "return 2", closed = true)
+            ),
+            blocks
+        )
+        val keywords = blocks.filterIsInstance<MdBlock.CodeBlock>().flatMap { block ->
+            CodeHighlighter.tokenize(block.code, block.language)
+                .filter { it.kind == CodeTokenKind.KEYWORD }
+                .map { block.code.substring(it.start, it.end) }
+        }
+        assertEquals(listOf("val", "return"), keywords)
+    }
+
+    @Test
     fun a_reply_without_tags_is_one_text_part() {
         assertEquals(listOf(ReplyPart.Text("Just text.")), PdfMarkdown.splitReply("Just text."))
         assertFalse(PdfMarkdown.hasDocument("A <b>tag</b> and the word pdf."))
