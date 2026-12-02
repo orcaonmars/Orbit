@@ -21,6 +21,8 @@ object DocxTextExtractor {
 
     /** word/document.xml is read up to this many uncompressed bytes. */
     const val MAX_XML_BYTES = 12 * 1024 * 1024
+    /** Separate character allowance for each rendered multi-column table. */
+    private const val MAX_TABLE_CHARS = 12 * 1024 * 1024
     private const val MAX_ENTRIES = 5_000
     private const val BODY = "word/document.xml"
     private class ExpansionLimitExceeded : RuntimeException()
@@ -240,6 +242,15 @@ object DocxTextExtractor {
         val width = clean.maxOf { it.size }
         if (width == 1) return clean.joinToString("\n") { it.first() }
         fun cell(s: String) = s.replace("\\", "\\\\").replace("|", "\\|").replace('\n', ' ').replace('\t', ' ').trim()
+        // Bound each multi-column table before constructing any padded rows.
+        var renderedChars = clean.size.toLong() * (3L * width + 2L) + 6L * width + 1L
+        if (renderedChars > MAX_TABLE_CHARS) throw ExpansionLimitExceeded()
+        for (row in clean) {
+            for (value in row) {
+                renderedChars += cell(value).length.toLong()
+                if (renderedChars > MAX_TABLE_CHARS) throw ExpansionLimitExceeded()
+            }
+        }
         fun line(r: List<String>) = "| " + (0 until width).joinToString(" | ") { cell(r.getOrElse(it) { "" }) } + " |"
         val header = line(clean.first())
         val rule = "|" + (0 until width).joinToString("|") { " --- " } + "|"

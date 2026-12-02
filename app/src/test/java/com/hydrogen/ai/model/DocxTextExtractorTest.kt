@@ -38,6 +38,68 @@ class DocxTextExtractorTest {
     )
 
     @Test
+    fun amplifiedRaggedTableIsRejectedBeforeTextTruncation() {
+        val cell = "<w:tc>${p("x")}</w:tc>"
+        val xml = doc(
+            "<w:tbl><w:tr>" + cell.repeat(2200) + "</w:tr>" +
+                ("<w:tr>$cell</w:tr>").repeat(2199) + "</w:tbl>"
+        )
+        val data = xml.toByteArray(Charsets.UTF_8)
+        assertTrue(data.size < DocxTextExtractor.MAX_XML_BYTES)
+        assertTrue(data.size < FileAttachPolicy.MAX_WORD_BYTES)
+        val archive = zip("word/document.xml" to data)
+        assertTrue("Fixture is small on disk", archive.size < 100_000)
+        for (limit in listOf(1, Int.MAX_VALUE)) {
+            val result = DocxTextExtractor.extract(archive, maxChars = limit)
+            assertEquals(DocxTextExtractor.REASON_TOO_BIG, result.reason)
+            assertEquals("", result.text)
+            assertFalse(result.truncated)
+        }
+    }
+
+    @Test
+    fun tablePreflightPreservesNormalizationPaddingAndSingleColumnText() {
+        assertEquals(
+            "| A\\\\B\\|C | C D |\n| --- | --- |\n| tail |  |",
+            DocxTextExtractor.tableToMarkdown(
+                listOf(
+                    listOf(" \tA\\B|C\n ", " C\tD "),
+                    listOf("  tail  "),
+                    listOf(" ", "\t")
+                )
+            )
+        )
+        assertEquals(
+            " \tA\\|B\n \nC\tD",
+            DocxTextExtractor.tableToMarkdown(listOf(listOf(" \tA\\|B\n "), listOf(" "), listOf("C\tD")))
+        )
+    }
+
+    @Test
+    fun renderedTableAllowanceAcceptsExactBoundaryAndRejectsOneMoreCharacter() {
+        val width = 2048
+        val rows = mutableListOf<List<String>>(List(width) { "x" })
+        repeat(2043) { rows += listOf("x") }
+        val baseline = rows.size.toLong() * (3L * width + 2L) +
+            6L * width + 1L + width + rows.size - 1L
+        val extra = (DocxTextExtractor.MAX_XML_BYTES - baseline).toInt()
+        assertTrue(extra >= 0)
+        rows[1] = listOf("x".repeat(extra + 1))
+        fun archive() = docx(doc("<w:tbl>" + rows.joinToString("") { row ->
+            "<w:tr>" + row.joinToString("") { "<w:tc>${p(it)}</w:tc>" } + "</w:tr>"
+        } + "</w:tbl>"))
+        val fits = DocxTextExtractor.extract(archive(), maxChars = Int.MAX_VALUE)
+        assertNull(fits.reason)
+        assertFalse(fits.truncated)
+        assertEquals(DocxTextExtractor.MAX_XML_BYTES, fits.text.length)
+        rows[1] = listOf("x".repeat(extra + 2))
+        val rejected = DocxTextExtractor.extract(archive(), maxChars = Int.MAX_VALUE)
+        assertEquals(DocxTextExtractor.REASON_TOO_BIG, rejected.reason)
+        assertEquals("", rejected.text)
+        assertFalse(rejected.truncated)
+    }
+
+    @Test
     fun paragraphsHeadingsAndListsBecomeMarkdownLines() {
         val xml = doc(
             p("Trip plan", "<w:pStyle w:val=\"Title\"/>") +
