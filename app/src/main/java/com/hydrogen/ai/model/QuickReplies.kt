@@ -33,9 +33,10 @@ object QuickReplies {
     /** True when the last sentence (ignoring a trailing code block) is an offer such as "Shall I continue?". */
     fun endsWithOffer(answer: String): Boolean {
         var text = trimTrailingDecorations(answer, preserveBackticks = true)
-        if (text.endsWith("```")) {
+        while (text.endsWith("```")) {
             val open = text.lastIndexOf("```", text.length - 4)
-            if (open >= 0) text = text.substring(0, open).trimEnd()
+            if (open < 0) break
+            text = text.substring(0, open).trimEnd()
         }
         text = trimTrailingDecorations(text)
         val last = text.split(sentenceBreak).lastOrNull { it.isNotBlank() } ?: return false

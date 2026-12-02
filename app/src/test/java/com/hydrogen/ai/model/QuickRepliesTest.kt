@@ -8,6 +8,18 @@ import org.junit.Test
 class QuickRepliesTest {
 
     @Test
+    fun consecutive_trailing_code_blocks_do_not_turn_code_questions_into_offers() {
+        val blocks = "```python\n# Should I retry here?\n```\n\n```text\noutput\n```"
+        val answer = "Here are the script and its output:\n$blocks"
+        assertFalse(QuickReplies.endsWithOffer(answer))
+        assertEquals(listOf(QuickReplies.EXPLAIN_CODE, QuickReplies.MORE), QuickReplies.suggest(answer))
+        assertEquals(
+            listOf(QuickReplies.YES, QuickReplies.NO, QuickReplies.EXPLAIN_CODE),
+            QuickReplies.suggest("Can I show an example?\n$blocks")
+        )
+    }
+
+    @Test
     fun blank_answer_has_no_replies() {
         assertTrue(QuickReplies.suggest("  \n").isEmpty())
     }
