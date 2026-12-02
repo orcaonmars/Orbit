@@ -46,9 +46,13 @@ object PromptLibrary {
         }
     }
 
+    /** Clips text without leaving a high surrogate at the end. */
+    internal fun clip(text: String, max: Int): String =
+        text.take(max).let { if (it.isNotEmpty() && it.last().isHighSurrogate()) it.dropLast(1) else it }
+
     /** Adds [text] as a new prompt at the top. Blank or duplicate text leaves the list unchanged. */
     fun add(prompts: List<SavedPrompt>, text: String, id: String): List<SavedPrompt> {
-        val clipped = text.take(MAX_TEXT_LENGTH)
+        val clipped = clip(text, MAX_TEXT_LENGTH)
         val title = titleFor(clipped) ?: return prompts
         if (prompts.any { it.text.trim() == clipped.trim() }) return prompts
         var uniqueId = id
@@ -65,7 +69,7 @@ object PromptLibrary {
         if (query.isBlank()) prompts else prompts.filter { SettingsSearch.matches(query, it.title, it.text) }
 
     /** A compact body preview; the original prompt is never modified. */
-    fun preview(prompt: SavedPrompt): String = prompt.text.replace(Regex("\\s+"), " ").trim().take(180)
+    fun preview(prompt: SavedPrompt): String = clip(prompt.text.replace(Regex("\\s+"), " ").trim(), 180)
 
     /** Inserts a prompt into the composer draft without discarding what the user already typed. */
     fun insertIntoDraft(draft: String, promptText: String): String =
@@ -77,7 +81,7 @@ object PromptLibrary {
     fun decode(text: String): List<SavedPrompt>? = runCatching {
         json.decodeFromString<List<SavedPrompt>>(text)
             .mapNotNull { prompt ->
-                val clipped = prompt.text.take(MAX_TEXT_LENGTH)
+                val clipped = clip(prompt.text, MAX_TEXT_LENGTH)
                 if (prompt.id.isBlank() || clipped.isBlank()) {
                     null
                 } else {

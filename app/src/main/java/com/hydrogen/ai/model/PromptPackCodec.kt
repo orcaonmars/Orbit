@@ -64,7 +64,7 @@ object PromptPackCodec {
         val known = existing.map { it.text.trim() }.toMutableSet()
         val usedIds = existing.map { it.id }.toMutableSet()
         val added = imported.mapIndexedNotNull { index, prompt ->
-            val text = prompt.text.take(PromptLibrary.MAX_TEXT_LENGTH)
+            val text = PromptLibrary.clip(prompt.text, PromptLibrary.MAX_TEXT_LENGTH)
             if (text.isBlank() || !known.add(text.trim())) return@mapIndexedNotNull null
             var id = "$idPrefix-$index"
             var suffix = 1

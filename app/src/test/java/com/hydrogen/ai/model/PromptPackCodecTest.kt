@@ -9,6 +9,33 @@ import java.util.Base64
 class PromptPackCodecTest {
 
     @Test
+    fun libraryTextClippingPreservesEmojiBoundaries() {
+        val emoji = "\uD83D\uDE00"
+        val prefix = "x".repeat(PromptLibrary.MAX_TEXT_LENGTH - 1)
+        val text = prefix + emoji
+        val added = PromptLibrary.add(emptyList(), text, "emoji")
+        assertEquals(prefix, added.single().text)
+        assertEquals(added, PromptLibrary.decode(PromptLibrary.encode(added)))
+
+        val stored = SavedPrompt("stored", "Body", text)
+        assertEquals(
+            listOf(stored.copy(text = prefix)),
+            PromptLibrary.decode(PromptLibrary.encode(listOf(stored)))
+        )
+
+        val (merged, count) = PromptPackCodec.mergeInto(emptyList(), listOf(SharedPrompt("Body", text)), "imp")
+        assertEquals(1, count)
+        assertEquals(prefix, merged.single().text)
+
+        val previewPrefix = "x".repeat(179)
+        assertEquals(previewPrefix, PromptLibrary.preview(SavedPrompt("preview", "Body", previewPrefix + emoji)))
+        val fitting = "x".repeat(PromptLibrary.MAX_TEXT_LENGTH - 2) + emoji
+        assertEquals(fitting, PromptLibrary.add(emptyList(), fitting, "fits").single().text)
+        val fittingPreview = "x".repeat(178) + emoji
+        assertEquals(fittingPreview, PromptLibrary.preview(SavedPrompt("fits", "Body", fittingPreview)))
+    }
+
+    @Test
     fun templateEditsSurviveExamplesAndRepeatedPackImportsWithCollidingIds() {
         val original = "Use {{Topic}} / {{ topic }}\n{{empty}}|{{body}}|{{a.b}}"
         val edited = original + "\n末尾 😀"
