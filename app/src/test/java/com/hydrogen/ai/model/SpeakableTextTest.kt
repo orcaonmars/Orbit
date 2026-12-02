@@ -2,10 +2,54 @@ package com.hydrogen.ai.model
 
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class SpeakableTextTest {
+
+    @Test
+    fun mixedReplyKeepsCjkAfterUrlsAcrossStopAndRestart() {
+        val markdown = "你好\uD83D\uDE00！看[指南](https://docs.example)。\n" +
+            "访问 https://example.com。继续！！\n" +
+            "再看 www.example.com！完成？？\n" +
+            "```kotlin\nsecret()\n```\n结束 `ok`。"
+        val spoken = SpeakableText.fromMarkdown(markdown)
+        assertEquals(
+            "你好！看指南。\n访问 link。继续！！\n再看 link！完成？？\n" +
+                "${SpeakableText.CODE_BLOCK_NOTE}\n结束 ok。",
+            spoken
+        )
+        val chunks = SpeakableText.chunk(spoken, max = 28)
+        val expected = listOf(
+            "你好！看指南。 访问 link。继续！！",
+            "再看 link！完成？？",
+            SpeakableText.CODE_BLOCK_NOTE,
+            "结束 ok。"
+        )
+        assertEquals(expected, chunks)
+
+        val generation = PlaybackGeneration()
+        generation.advance()
+        val firstIds = chunks.indices.map { generation.utteranceId(it) }
+        firstIds.forEachIndexed { index, id -> assertEquals(index, generation.indexOf(id)) }
+        val resumeIndex = generation.indexOf(firstIds[1]) ?: error("Missing current utterance")
+        assertEquals(expected.drop(1), ReplyPlaybackPolicy.remaining(chunks, resumeIndex))
+
+        generation.advance() // Stop flushes the current queue.
+        firstIds.forEach { assertNull(generation.indexOf(it)) }
+        generation.advance() // Restart owns a new queue.
+        val resumed = ReplyPlaybackPolicy.remaining(chunks, resumeIndex)
+        assertEquals(expected.drop(1), resumed)
+        resumed.forEachIndexed { offset, text ->
+            val index = resumeIndex + offset
+            val id = generation.utteranceId(index)
+            assertEquals(index, generation.indexOf(id))
+            assertEquals(expected[index], text)
+            assertEquals(expected.drop(index), ReplyPlaybackPolicy.remaining(chunks, index))
+        }
+        firstIds.forEach { assertNull(generation.indexOf(it)) }
+    }
 
     @Test
     fun stripsMarkdownSymbols() {
