@@ -32,7 +32,7 @@ object SystemPromptPolicy {
         if (prompt.isEmpty()) return messages
         // A stale SYSTEM message from an earlier dispatch is replaced in place so the chat's own
         // ordering stays stable; any other SYSTEM messages are left untouched.
-        val existingIndex = messages.indexOfFirst { it.id == MESSAGE_ID }
+        val existingIndex = messages.indexOfFirst { it.id == MESSAGE_ID && it.role == MessageRole.SYSTEM }
         val systemMessage = ChatMessage(
             id = MESSAGE_ID,
             correlationId = MESSAGE_ID,

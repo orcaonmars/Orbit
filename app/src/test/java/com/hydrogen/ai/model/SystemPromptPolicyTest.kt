@@ -8,6 +8,24 @@ import org.junit.Test
 class SystemPromptPolicyTest {
 
     @Test
+    fun `reserved id on a non-SYSTEM message preserves that message`() {
+        val originals = listOf(
+            userMessage(id = SystemPromptPolicy.MESSAGE_ID),
+            assistantMessage(id = SystemPromptPolicy.MESSAGE_ID)
+        )
+        for (original in originals) {
+            val messages = listOf(original)
+            val result = SystemPromptPolicy.applyTo(messages, "chat prompt", 3_000L)
+
+            assertEquals(2, result.size)
+            assertEquals(MessageRole.SYSTEM, result[0].role)
+            assertEquals(SystemPromptPolicy.MESSAGE_ID, result[0].id)
+            assertEquals("chat prompt", result[0].content)
+            assertSame(original, result[1])
+        }
+    }
+
+    @Test
     fun `cap preserves complete surrogate pairs in normalization and dispatch`() {
         val prefix = "a".repeat(SystemPromptPolicy.MAX_LENGTH - 1)
         val input = prefix + "\uD83D\uDE00"
