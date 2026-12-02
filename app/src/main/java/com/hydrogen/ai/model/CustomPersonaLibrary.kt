@@ -47,7 +47,8 @@ object CustomPersonaLibrary {
         var n = 2
         while (name.lowercase() in taken) {
             val suffix = " ($n)"
-            name = clean.name.take(PersonaShareCodec.MAX_NAME - suffix.length) + suffix
+            val prefix = clean.name.take(PersonaShareCodec.MAX_NAME - suffix.length)
+            name = (if (prefix.lastOrNull()?.isHighSurrogate() == true) prefix.dropLast(1) else prefix) + suffix
             n++
         }
         return (listOf(PersonaShareCodec.toPersona(clean.copy(name = name), id)) + list).take(MAX_PERSONAS)

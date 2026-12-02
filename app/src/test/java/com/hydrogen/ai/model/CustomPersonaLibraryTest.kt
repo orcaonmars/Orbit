@@ -10,6 +10,41 @@ class CustomPersonaLibraryTest {
     private fun shared(name: String, instructions: String = "Be $name.") = SharedPersona(name = name, instructions = instructions)
 
     @Test
+    fun editorCopyRenameAndDeleteKeepUnicodeNamesAndInstructionMatching() {
+        val limit = PersonaShareCodec.MAX_NAME
+        val prefix = "a".repeat(limit - 5)
+        val name = prefix + "\uD83D\uDE00xyz"
+        val draft = PersonaDraft(
+            name = name, instructions = "Original rules.",
+            starterPrompts = listOf("", "Go \uD83D\uDE00", "   ")
+        )
+        val built = PersonaEditor.build(draft).getOrThrow()
+        val original = CustomPersonaLibrary.create(emptyList(), built, "custom-original").getOrThrow()
+        assertTrue(PersonaEditor.build(draft.copy(name = " ")).isFailure)
+        assertTrue(CustomPersonaLibrary.create(original, built, "custom-duplicate").isFailure)
+        val copy = PersonaEditor.fromPersona(original.single()).copy(instructions = "Copy rules.")
+        val copied = CustomPersonaLibrary.add(original, PersonaEditor.build(copy).getOrThrow(), "custom-copy")
+        assertEquals(prefix + " (2)", copied.first().name)
+        assertEquals(listOf("custom-copy", "custom-original"), copied.map { it.id })
+        assertEquals(listOf("Go \uD83D\uDE00"), copied.first().starters.map { it.prompt })
+        assertEquals(copied.first(), Personas.matching("Copy rules.", copied))
+        assertTrue(!Personas.hasCustomInstructions("Copy rules.", copied))
+        val renamed = CustomPersonaLibrary.update(
+            copied, "custom-copy",
+            PersonaEditor.build(PersonaEditor.fromPersona(copied.first()).copy(name = "Copy \uD83D\uDE00")).getOrThrow()
+        ).getOrThrow()
+        assertEquals(copied.map { it.id }, renamed.map { it.id })
+        assertEquals(original.single(), renamed[1])
+        assertEquals(renamed.first(), Personas.matching("Copy rules.", renamed))
+        assertTrue(CustomPersonaLibrary.update(renamed, "custom-copy", built).isFailure)
+        val remaining = CustomPersonaLibrary.remove(renamed, "custom-copy")
+        assertEquals(original, remaining)
+        assertNull(Personas.matching("Copy rules.", remaining))
+        assertTrue(Personas.hasCustomInstructions("Copy rules.", remaining))
+        assertEquals(original.single(), Personas.matching("Original rules.", remaining))
+    }
+
+    @Test
     fun encodeDecodeRoundTrip() {
         val list = CustomPersonaLibrary.add(emptyList(), shared("Chef").copy(greeting = "Hungry?"), "custom-1")
         assertEquals(list, CustomPersonaLibrary.decode(CustomPersonaLibrary.encode(list)))
