@@ -42,12 +42,28 @@ object GoogleModelCatalog {
             compareBy<String> { if (it == HydrogenDefaults.PRIMARY_MODEL_ID) 0 else if (it.startsWith("gemini")) 1 else 2 }
                 // A stable alias is the one to pick by default; named previews and dated builds follow it.
                 .thenBy { if (isPreviewBuild(it)) 1 else 0 }
+                .thenComparator { left, right -> compareGeminiVersions(right, left) }
                 .thenByDescending { it }
         )
+    }
+
+    /** Compare dotted versions numerically; model-name suffixes remain the final tie-breaker. */
+    private fun compareGeminiVersions(left: String, right: String): Int {
+        val leftVersion = GEMINI_VERSION.find(left)?.groupValues?.get(1)?.split('.').orEmpty()
+        val rightVersion = GEMINI_VERSION.find(right)?.groupValues?.get(1)?.split('.').orEmpty()
+        for (index in 0 until maxOf(leftVersion.size, rightVersion.size)) {
+            val leftPart = leftVersion.getOrNull(index).orEmpty().trimStart('0')
+            val rightPart = rightVersion.getOrNull(index).orEmpty().trimStart('0')
+            val comparison = leftPart.length.compareTo(rightPart.length)
+                .takeIf { it != 0 } ?: leftPart.compareTo(rightPart)
+            if (comparison != 0) return comparison
+        }
+        return 0
     }
 
     /** Preview aliases ("-preview-05-06", "-exp") and dated builds ("-001", "-20241022") are not the stable one. */
     private fun isPreviewBuild(id: String): Boolean = PREVIEW_BUILD.containsMatchIn(id)
 
+    private val GEMINI_VERSION = Regex("""^gemini-(\d+(?:\.\d+)*)""")
     private val PREVIEW_BUILD = Regex("""-preview(?:-|$)|-exp(?:-|$)|-(?:\d{3,4}|\d{8})$""")
 }

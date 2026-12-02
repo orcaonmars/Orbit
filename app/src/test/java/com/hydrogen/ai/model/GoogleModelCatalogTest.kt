@@ -6,6 +6,28 @@ import org.junit.Test
 
 class GoogleModelCatalogTest {
     @Test
+    fun ordersGeminiVersionComponentsNumerically() {
+        val body = """
+            {"models": [
+              {"name": "models/gemini-9-pro", "supportedGenerationMethods": ["generateContent"]},
+              {"name": "models/gemini-10-pro", "supportedGenerationMethods": ["generateContent"]},
+              {"name": "models/gemini-2.9-pro", "supportedGenerationMethods": ["generateContent"]},
+              {"name": "models/gemini-2.10-pro", "supportedGenerationMethods": ["generateContent"]}
+            ]}
+        """.trimIndent()
+
+        assertEquals(
+            listOf(
+                "gemini-10-pro",
+                "gemini-9-pro",
+                "gemini-2.10-pro",
+                "gemini-2.9-pro"
+            ),
+            GoogleModelCatalog.parse(body)
+        )
+    }
+
+    @Test
     fun isolatesMalformedEntriesAndPreservesUnicodeIdentity() {
         val body = """
             {"models": [
