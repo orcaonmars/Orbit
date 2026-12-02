@@ -101,7 +101,10 @@ object SpeakableText {
         return text.trim()
     }
 
-    /** Splits [text] into pieces of at most [max] characters, preferring sentence and paragraph ends. */
+    /**
+     * Splits [text] into pieces of at most [max] characters, preferring sentence and paragraph ends.
+     * A supplementary code point requires [max] to be at least 2.
+     */
     fun chunk(text: String, max: Int = MAX_SENTENCE_CHUNK): List<String> {
         require(max > 0)
         val trimmed = text.trim()
@@ -339,7 +342,13 @@ object SpeakableText {
             val head = remaining.substring(0, max)
             val punctuation = head.indexOfLast { it == ',' || it == ';' || it == ':' || it == '\u2014' }
             val punctuationCut = if (punctuation >= max / 3) punctuation + 1 else -1
-            val cut = maxOf(spaceCut, punctuationCut).takeIf { it > 0 } ?: max
+            var cut = maxOf(spaceCut, punctuationCut).takeIf { it > 0 } ?: max
+            if (remaining[cut - 1] in '\uD800'..'\uDBFF' &&
+                remaining[cut] in '\uDC00'..'\uDFFF'
+            ) {
+                cut--
+            }
+            require(cut > 0) { "max must be at least 2 to keep a surrogate pair intact" }
             val part = remaining.substring(0, cut).trim()
             if (part.isNotEmpty()) parts += part
             remaining = remaining.substring(cut).trim()

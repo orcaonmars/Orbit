@@ -9,6 +9,30 @@ import org.junit.Test
 class SpeakableTextTest {
 
     @Test
+    fun hardSplitKeepsSupplementaryCjkIntact() {
+        val han = "\uD840\uDC00"
+        val text = "a${han}b"
+        assertEquals(text, SpeakableText.fromMarkdown(text))
+        assertEquals(listOf("a", han, "b"), SpeakableText.chunk(text, max = 2))
+
+        val prefix = "a".repeat(SpeakableText.MAX_SENTENCE_CHUNK - 1)
+        assertEquals(
+            listOf(prefix, "${han}b"),
+            SpeakableText.chunk(SpeakableText.fromMarkdown("${prefix}${han}b"))
+        )
+    }
+
+    @Test
+    fun oneCharacterChunksStillAcceptBmpText() {
+        assertEquals(listOf("a", "你", "b"), SpeakableText.chunk("a你b", max = 1))
+    }
+
+    @Test(expected = IllegalArgumentException::class)
+    fun oneCharacterLimitRejectsSupplementaryCodePoint() {
+        SpeakableText.chunk("\uD840\uDC00", max = 1)
+    }
+
+    @Test
     fun mixedReplyKeepsCjkAfterUrlsAcrossStopAndRestart() {
         val markdown = "你好\uD83D\uDE00！看[指南](https://docs.example)。\n" +
             "访问 https://example.com。继续！！\n" +
