@@ -12,7 +12,7 @@ object ThoughtLineText {
         thinkingMs < 2_000 -> "Thought for a moment"
         thinkingMs < 99_500 -> "Thought for ${(thinkingMs + 500) / 1_000} seconds"
         else -> {
-            val minutes = (thinkingMs + 30_000) / 60_000
+            val minutes = thinkingMs / 60_000 + (thinkingMs % 60_000 + 30_000) / 60_000
             if (minutes == 1L) "Thought for 1 minute" else "Thought for $minutes minutes"
         }
     }

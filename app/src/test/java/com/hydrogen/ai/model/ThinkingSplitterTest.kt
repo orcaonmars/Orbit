@@ -134,4 +134,12 @@ class ThinkingSplitterTest {
         assertEquals("Thought for 2 minutes", ThoughtLineText.label(live = false, thinkingMs = 100_000))
         assertEquals("Thought for 4 minutes", ThoughtLineText.label(live = false, thinkingMs = 250_000))
     }
+
+    @Test
+    fun thoughtLineDurationRoundingDoesNotOverflow() {
+        assertEquals(
+            "Thought for 153722867280913 minutes",
+            ThoughtLineText.label(live = false, thinkingMs = Long.MAX_VALUE)
+        )
+    }
 }
