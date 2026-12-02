@@ -31,8 +31,7 @@ object ChatSearch {
     fun hasMatch(text: String, query: String): Boolean {
         val needle = query.trim()
         if (needle.isEmpty() || text.isEmpty()) return false
-        if (text.contains(needle, ignoreCase = true)) return true
-        if (isAscii(text) && isAscii(needle)) return false
+        if (isAscii(text) && isAscii(needle)) return text.contains(needle, ignoreCase = true)
         return matchRanges(text, needle, 1).isNotEmpty()
     }
 

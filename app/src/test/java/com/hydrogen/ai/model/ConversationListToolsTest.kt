@@ -7,6 +7,45 @@ import org.junit.Test
 
 class ConversationListToolsTest {
 
+    @Test
+    fun renamedDuplicateTitlesKeepIdentityAndRejectQueriesThatFoldToEmpty() {
+        val timestamp = 1_800_000_000_000L
+        val first = conv("a", "Résumé", "cafe\u0301")
+            .copy(createdAtEpochMs = timestamp, updatedAtEpochMs = timestamp, projectId = "p")
+        val second = conv("b", "Other", "cafe\u0301")
+            .copy(createdAtEpochMs = timestamp, updatedAtEpochMs = timestamp, projectId = "p")
+        val input = listOf(second, first)
+        val query = " RÉSUMÉ "
+        assertEquals(listOf("a"), ConversationListTools.filter(input, query).map { it.id })
+
+        val title = ConversationListTools.normalizeTitle("  Résumé\n ")!!
+        val renamed = input.map { if (it.id == "b") it.copy(title = title) else it }
+        val ordered = ConversationListTools.inProject(renamed, "p")
+        assertEquals(listOf("a", "b"), ordered.map { it.id })
+        assertEquals(ordered, ConversationListTools.inProject(renamed.asReversed(), "p"))
+        val results = ConversationListTools.filter(ordered, query)
+        assertEquals(listOf("a", "b"), results.map { it.id })
+        assertEquals(listOf("Résumé", "Résumé"), results.map { it.title })
+        results.forEach {
+            assertEquals(listOf(0..5), ConversationListTools.preview(it, query)!!.titleHighlights)
+        }
+        val grouped = ChatListGrouping.group(
+            results.map { it.id to it.updatedAtEpochMs },
+            timestamp,
+            java.time.ZoneId.of("UTC")
+        )
+        assertEquals(listOf("a", "b"), grouped.single().conversationIds)
+        val selectedId = grouped.single().conversationIds[1]
+        assertEquals(second.copy(title = title), results.single { it.id == selectedId })
+
+        val accentOnly = "\u0301"
+        results.forEach {
+            assertNull(ConversationListTools.preview(it, accentOnly))
+        }
+        assertEquals(emptyList<Conversation>(), ConversationListTools.filter(results, accentOnly))
+        assertEquals(listOf("a", "b"), ConversationListTools.filter(results, "CAFÉ").map { it.id })
+    }
+
     private fun conv(id: String, title: String, vararg texts: String) = Conversation(
         id = id,
         title = title,
