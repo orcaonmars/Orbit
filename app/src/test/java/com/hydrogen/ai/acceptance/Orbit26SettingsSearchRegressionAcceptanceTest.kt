@@ -25,8 +25,11 @@ class Orbit26SettingsSearchRegressionAcceptanceTest {
     @Test
     fun hangulImeCompositionStagesNarrowCatalogInOrder() {
         val labels = listOf("화면", "설정", "설명", "선택")
-        fun shown(query: String) = labels.filter { SettingsSearch.matches(query, it) }
+        fun shown(query: String) = labels.filter {
+            SettingsSearch.matchesComposing(query, 0, query.length, it)
+        }
 
+        // Active composition is explicit; plain String queries represent committed text.
         // Stages a Korean IME displays while typing 설정: ㅅ, 서, 설, 설ㅈ, 설저, 설정.
         assertEquals(listOf("설정", "설명", "선택"), shown("\u3145"))
         assertEquals(listOf("설정", "설명", "선택"), shown("서"))

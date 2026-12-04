@@ -77,6 +77,7 @@ import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.withStyle
+import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.unit.sp
 import com.hydrogen.ai.model.Dictation
 import com.hydrogen.ai.model.StartGreeting
@@ -369,7 +370,7 @@ fun ChatScreen(
     var showPersonal by rememberSaveable { mutableStateOf(false) }
     var showPrivacy by rememberSaveable { mutableStateOf(false) }
     var settingsSession by rememberSaveable { mutableStateOf(false) }
-    var settingsQuery by rememberSaveable { mutableStateOf("") }
+    var settingsQuery by rememberSaveable(stateSaver = TextFieldValue.Saver) { mutableStateOf(TextFieldValue()) }
     var showAppearance by rememberSaveable { mutableStateOf(false) }
     var showAbout by rememberSaveable { mutableStateOf(false) }
     var showLicenses by rememberSaveable { mutableStateOf(false) }
@@ -377,7 +378,7 @@ fun ChatScreen(
     var privacyFromAbout by rememberSaveable { mutableStateOf(false) }
     val appearanceController = LocalAppearanceController.current
     val openSettingsHome: () -> Unit = {
-        settingsQuery = ""
+        settingsQuery = TextFieldValue()
         settingsSession = true
     }
     val closePrivacy: () -> Unit = {
@@ -1030,7 +1031,7 @@ fun ChatScreen(
                     Toast.makeText(context, "No chats to export yet.", Toast.LENGTH_SHORT).show()
                 }
             },
-            onDismiss = { settingsSession = false; settingsQuery = "" }
+            onDismiss = { settingsSession = false; settingsQuery = TextFieldValue() }
         )
     }
     if (showAppearance && appearanceController != null) {
@@ -1074,7 +1075,7 @@ fun ChatScreen(
             onDeleteAll = {
                 showPrivacy = false
                 settingsSession = false
-                settingsQuery = ""
+                settingsQuery = TextFieldValue()
                 privacyFromAbout = false
                 // Files go only after the chats were really cleared; a failed save keeps them with the chats.
                 viewModel.deleteAllLocalData(onDeleteScreenData = {

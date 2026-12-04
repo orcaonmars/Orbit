@@ -23,6 +23,7 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.unit.dp
 import com.hydrogen.ai.R
 import com.hydrogen.ai.model.SettingsSearch
@@ -55,11 +56,17 @@ private data class SettingsDestination(
     val searchKeywords: List<String> = emptyList()
 )
 
+internal fun settingsQueryMatches(query: TextFieldValue, vararg labels: String): Boolean {
+    val composition = query.composition
+    return if (composition == null) SettingsSearch.matches(query.text, *labels)
+    else SettingsSearch.matchesComposing(query.text, composition.min, composition.max, *labels)
+}
+
 /** Searchable settings hub. All entries invoke existing pages, not placeholder actions. */
 @Composable
 fun StudioSettingsScreen(
-    query: String,
-    onQueryChange: (String) -> Unit,
+    query: TextFieldValue,
+    onQueryChange: (TextFieldValue) -> Unit,
     onPersonal: () -> Unit,
     onMemory: () -> Unit,
     onModels: () -> Unit,
@@ -114,7 +121,7 @@ fun StudioSettingsScreen(
         )
     ).map { (section, rows) ->
         section to rows.filter {
-            SettingsSearch.matches(query, section, it.title, it.subtitle.orEmpty(), *it.searchKeywords.toTypedArray())
+            settingsQueryMatches(query, section, it.title, it.subtitle.orEmpty(), *it.searchKeywords.toTypedArray())
         }
     }.filter { it.second.isNotEmpty() }
 

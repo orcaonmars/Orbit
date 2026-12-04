@@ -18,6 +18,7 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import com.hydrogen.ai.ui.OrbitIcons
@@ -92,6 +93,57 @@ fun OrbitSearchField(
                     icon = OrbitIcons.Close,
                     contentDescription = clearDescription,
                     onClick = { onValueChange("") },
+                    enabled = enabled
+                )
+            }
+        },
+        colors = OutlinedTextFieldDefaults.colors(
+            focusedBorderColor = colors.accent,
+            unfocusedBorderColor = colors.line,
+            disabledBorderColor = colors.line.copy(alpha = 0.5f),
+            focusedTextColor = colors.text,
+            unfocusedTextColor = colors.text,
+            disabledTextColor = colors.muted,
+            focusedLabelColor = colors.accent,
+            unfocusedLabelColor = colors.muted,
+            disabledLabelColor = colors.muted.copy(alpha = 0.5f),
+            cursorColor = colors.accent
+        )
+    )
+}
+
+/** Preserves IME composition and selection for callers that filter in-progress text. */
+@Composable
+fun OrbitSearchField(
+    value: TextFieldValue,
+    onValueChange: (TextFieldValue) -> Unit,
+    label: String,
+    clearDescription: String,
+    modifier: Modifier = Modifier,
+    enabled: Boolean = true
+) {
+    val colors = OrbitTheme.colors
+    OutlinedTextField(
+        value = value,
+        onValueChange = onValueChange,
+        modifier = modifier.fillMaxWidth(),
+        enabled = enabled,
+        singleLine = true,
+        label = { Text(label) },
+        shape = RoundedCornerShape(18.dp),
+        leadingIcon = {
+            Icon(
+                imageVector = OrbitIcons.Search,
+                contentDescription = null,
+                tint = if (enabled) colors.muted else colors.muted.copy(alpha = 0.5f)
+            )
+        },
+        trailingIcon = {
+            if (value.text.isNotEmpty()) {
+                OrbitIconButton(
+                    icon = OrbitIcons.Close,
+                    contentDescription = clearDescription,
+                    onClick = { onValueChange(TextFieldValue()) },
                     enabled = enabled
                 )
             }
