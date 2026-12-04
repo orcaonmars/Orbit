@@ -5,6 +5,46 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class GoogleModelCatalogTest {
+    private fun chatModelsBody(ids: List<String>): String =
+        ids.joinToString(prefix = """{"models": [""", postfix = "]}") { id ->
+            """{"name": "models/$id", "supportedGenerationMethods": ["generateContent"]}"""
+        }
+
+    @Test
+    fun unversionedAliasesReceiveNoPriorityAndExpMarkerRespectsWordBoundary() {
+        val ids = listOf("gemini-exp-1206", "gemini-expert-chat", "gemini-2.5-flash")
+        val expected = listOf("gemini-2.5-flash", "gemini-expert-chat", "gemini-exp-1206")
+
+        assertEquals(expected, GoogleModelCatalog.parse(chatModelsBody(ids)))
+        assertEquals(expected, GoogleModelCatalog.parse(chatModelsBody(ids.reversed())))
+        // An unmarked alias stays above experimental names without becoming a preferred model.
+        assertEquals(
+            listOf("gemini-expert-chat", "gemini-3-pro-exp"),
+            GoogleModelCatalog.parse(chatModelsBody(listOf("gemini-3-pro-exp", "gemini-expert-chat")))
+        )
+    }
+
+    @Test
+    fun aliasTierPrecedesVersionAndVersionedBuildsPrecedeUnversionedExperiments() {
+        val expected = listOf(
+            "gemini-2.0-flash",
+            "gemini-3-pro-preview",
+            "gemini-2.5-flash-001",
+            "gemini-exp-1206"
+        )
+
+        assertEquals(expected, GoogleModelCatalog.parse(chatModelsBody(expected.reversed())))
+        assertEquals(expected, GoogleModelCatalog.parse(chatModelsBody(expected + expected)))
+    }
+
+    @Test
+    fun numericVersionTiesUseIdOrderIndependentOfResponseOrder() {
+        val expected = listOf("gemini-2.5-pro", "gemini-2.5-flash", "gemini-02.005-pro")
+
+        assertEquals(expected, GoogleModelCatalog.parse(chatModelsBody(expected.reversed())))
+        assertEquals(expected, GoogleModelCatalog.parse(chatModelsBody(expected)))
+    }
+
     @Test
     fun ordersGeminiVersionComponentsNumerically() {
         val body = """

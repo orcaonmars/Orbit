@@ -19,8 +19,11 @@ object GoogleModelCatalog {
 
     /**
      * Parses a `GET /v1beta/models` body into chat-capable ids ("models/x" -> "x"): Gemini 4 Hydrogen first,
-     * then other Gemini models newest first with a stable alias ahead of its previews and dated builds, then
-     * everything else. Malformed input yields an empty list.
+     * then other Gemini models, then everything else. Within each family, unmarked aliases precede
+     * preview/experimental aliases and dated builds. Numeric Gemini versions descend before the final
+     * descending id tie-breaker; an unversioned alias receives no special priority. These name-based tiers
+     * are a display policy, not verification of a provider's model or release status. Malformed input
+     * yields an empty list.
      */
     fun parse(body: String): List<String> {
         val models = runCatching { json.parseToJsonElement(body).jsonObject["models"]?.jsonArray }.getOrNull()

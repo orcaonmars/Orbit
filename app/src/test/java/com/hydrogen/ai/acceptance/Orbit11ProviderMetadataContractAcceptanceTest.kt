@@ -110,7 +110,7 @@ class Orbit11ProviderMetadataContractAcceptanceTest {
     }
 
     @Test
-    fun familyRankOutranksPreviewFlagAndExpertIsNotAnExperiment() {
+    fun familyRankOutranksPreviewFlagAndUnversionedAliasesGetNoPriority() {
         val body = chatModelsBody(
             "models/gemma-3-27b-it-001",
             "models/gemini-3-pro-preview",
@@ -123,18 +123,20 @@ class Orbit11ProviderMetadataContractAcceptanceTest {
         val ids = GoogleModelCatalog.parse(body)
         assertEquals(
             listOf(
-                "gemini-expert-chat",
                 "gemini-2.5-flash",
-                "gemini-exp-1206",
+                "gemini-expert-chat",
                 "gemini-3-pro-preview",
+                "gemini-exp-1206",
                 "learnlm-2.0-flash",
                 "gemma-3-27b-it",
                 "gemma-3-27b-it-001"
             ),
             ids
         )
-        // Without the Hydrogen model, the one-tap default is still a stable Gemini alias.
-        assertTrue(ids.first().startsWith("gemini"))
+        // Numeric ordering follows the alias tier: "expert" is not "exp", but has no priority.
+        assertEquals("gemini-2.5-flash", ids.first())
+        assertEquals(7, ids.size)
+        assertEquals(ids.size, ids.distinct().size)
     }
 
     @Test
