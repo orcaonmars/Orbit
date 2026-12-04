@@ -1,0 +1,138 @@
+# Building and verifying Orbit
+
+These commands build the checked-out source. They do not download a published APK or approve it for release.
+Run commands from the repository root; record `git rev-parse HEAD` and `git status --porcelain` with results.
+
+## Toolchain
+
+| Input | Repository setting |
+| --- | --- |
+| JDK used for development/CI | 21 (record the exact vendor and patch with `java -version`) |
+| Gradle runtime | 9.1.0, selected by the checked-in Wrapper |
+| Android Gradle plugin | 9.0.1 |
+| Kotlin plugins | 2.3.20 |
+| Android platform | `platforms;android-35` (compile and target SDK 35) |
+| Android Build Tools | `build-tools;36.0.0`, the AGP 9.0 default |
+| Minimum Android device | API 26 / Android 8.0 |
+| Report accounting | Python 3, standard library only |
+
+JVM bytecode targets Java 17. JDK 21 runs the build. AGP's [compatibility table](https://developer.android.com/build/releases/agp-9-0-0-release-notes#compatibility)
+defines the Gradle and Build Tools requirements.
+
+Install Android Studio or Android SDK Command-Line Tools from [Android Developers](https://developer.android.com/studio).
+Set `JAVA_HOME` to JDK 21 and `ANDROID_HOME` to your SDK directory. Add the SDK command-line tools and
+`platform-tools` directories to your path. Alternatively, put `sdk.dir=/absolute/path/to/sdk` in the ignored
+`local.properties` file. Do not commit machine-specific paths.
+
+The command-line tools distributed with this build environment support:
+
+```sh
+sdkmanager "platform-tools" "platforms;android-35" "build-tools;36.0.0"
+sdkmanager --licenses
+```
+
+Review the licenses when prompted. Android Studio's SDK Manager can install the same packages. The current
+[sdkmanager reference](https://developer.android.com/tools/sdkmanager) also documents its replacement Android CLI.
+
+## Clean checkout
+
+Clone the repository and check out the intended commit. Use the checked-in Wrapper, including its JAR. On
+Linux/macOS, set `chmod +x gradlew` if your checkout did not preserve the executable bit. On Windows, substitute
+`gradlew.bat` for `./gradlew` in the commands below.
+
+```sh
+./gradlew --version
+./gradlew --no-build-cache --max-workers=2 --continue --console=plain \
+  :app:testDebugUnitTest :app:lintDebug :app:assembleDebug :app:assembleRelease
+python3 .github/scripts/check_test_results.py app/build/test-results/testDebugUnitTest
+```
+
+The initial build needs network access for the Gradle distribution and Maven dependencies. After provisioning
+the full toolchain and required caches, `--offline` can be added for local verification. It cannot populate an empty
+cache. JVM tests use synthetic fixtures; they do not require provider keys. No provider credentials belong in CI.
+
+Outputs include:
+
+- `app/build/outputs/apk/debug/app-debug.apk`: development certificate, app ID `com.hydrogen.ai`.
+- `app/build/outputs/apk/release/app-release-unsigned.apk`: optimized, unsigned, app ID `io.github.orcaonmars.orbit`.
+- `app/build/test-results/testDebugUnitTest/TEST-*.xml`: authoritative JVM case results, including skips.
+- `app/build/reports/lint-results-debug.html`: Android lint report.
+
+The debug ID installs beside the public app. It does not exercise a public-app upgrade. This configuration does
+not production-sign release output. Signing and publishing require separate maintainer approval.
+
+## Companion tests
+
+Two JVM tests use the real PC Companion in a throwaway loopback process:
+
+- `com.hydrogen.ai.companion.CompanionInteropTest.overUsbThePhonePairsAndTalksToTheRealCompanion`
+- `com.hydrogen.ai.companion.CompanionInteropTest.overWifiThePhonePairsWithAProofOnlyAndTalksToTheRealCompanion`
+
+They use JUnit assumptions to skip unless `ORBIT_INTEROP_PYTHON`, `ORBIT_INTEROP_HARNESS` and
+`ORBIT_INTEROP_AGENT_DIR` are configured. The companion source and `orbit_interop_companion.py` harness are
+external to this repository. Use reviewed, compatible copies and a disposable state directory. Do not substitute
+a mock and describe that as companion interoperability. The harness stops at a pending approval request and must
+not connect to an existing personal Companion.
+
+Once the three variables identify the interpreter, harness file and companion source directory, run:
+
+```sh
+./gradlew :app:testDebugUnitTest --rerun-tasks \
+  --tests 'com.hydrogen.ai.companion.CompanionInteropTest'
+```
+
+Default CI explicitly allows only these two skipped IDs and reports them as unverified. Its result checker fails
+on missing reports, failures, errors or other skips. A green CI run with these two skips is not a complete
+companion regression run.
+
+## Android instrumentation
+
+Use an isolated emulator with no real keys, conversations or pairing state. The credential instrumentation
+modifies and clears credential/pairing fixtures; do not run it on your everyday phone or profile.
+
+```sh
+./gradlew :app:assembleDebug :app:assembleDebugAndroidTest
+adb -s <disposable-emulator> install -r app/build/outputs/apk/debug/app-debug.apk
+adb -s <disposable-emulator> install -r app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk
+adb -s <disposable-emulator> shell am instrument -w \
+  com.hydrogen.ai.test/com.hydrogen.ai.CredentialStoreInstrumentation
+```
+
+Check the instrumentation result and explicit `ORBIT_CREDENTIAL_INSTRUMENTATION_PASS` marker; installing the
+APK or a zero shell exit alone does not establish success. Record the check count, emulator/API, source commit,
+APK SHA-256 and raw result. This runner checks credential/pairing storage. Keyboard, accessibility, UI and
+lifecycle behavior need separate device evidence. This CI workflow does not run device tests.
+
+## Reproducibility and CI
+
+The Wrapper pins the Gradle distribution SHA-256 to
+`a17ddd85a26b6a7f5ddb71ff8b05fc5104c0202c6e64782429790c933686c806`.
+The checked-in bootstrap JAR SHA-256 is
+`381dff8aa434499aa93bc25572b049c8c586a67faff2c02f375e4f23e17e49de`, listed for Gradle 4.6 in the official
+[checksum reference](https://gradle.org/release-checksums/#4.6); the selected runtime is still Gradle 9.1.0.
+CI verifies that bootstrap hash before executing it. Review and update this check when intentionally replacing
+the Wrapper JAR. [Distribution verification](https://docs.gradle.org/9.1.0/userguide/gradle_wrapper.html#sec:verification)
+checks a new distribution download; it does not revalidate an already populated local cache.
+
+[Android CI](../.github/workflows/android.yml) uses read-only repository permission, full action commit SHAs,
+no persisted checkout credentials and no provider or signing secrets. It runs JVM tests, lint, debug assembly and
+optimized unsigned release assembly on push, pull request and manual dispatch. Reports record the tested commit,
+tool versions, APK hashes and skipped cases. Actions upload build reports, not a production release.
+
+Versioned build inputs make a build repeatable; byte-identical APKs have not been established. JDK patch versions,
+the hosted runner image, platform-tools revisions, dependency caches, timestamps and development certificates can
+vary. Compare clean builds on recorded environments before making a reproducible-binary claim. There is no
+dependency lockfile or complete dependency checksum inventory in this candidate.
+
+## Release evidence checklist
+
+Before calling a candidate ready, obtain independent review of its exact commits and retain:
+
+- Clean-tree proof, complete build commands, test XML totals and every skipped test ID/reason.
+- Lint/debug/optimized unsigned release results on that commit and SHA-256 for each APK.
+- Device instrumentation, interruption/cancel/recovery, keyboard/IME and accessibility evidence on the same build.
+- Real-provider coverage, physical-device and upgrade results, with incomplete routes clearly documented.
+- Reviewed screenshots, changelog, dependency/license checks and resolution of outstanding release holds.
+- Maintainer approval for production signing, final certificate/hash checks, beta feedback and publication.
+
+This checklist records required evidence. It does not assert that those checks have been completed.

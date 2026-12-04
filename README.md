@@ -1,13 +1,22 @@
 # Orbit
 
-An Android chat app for AI models where you bring your own key, and nothing goes anywhere you didn't send it.
+An Android chat app for AI models, with your own keys and your choice of provider.
 
 I built this because I wanted one app on my phone that could talk to whatever model I felt like using that day,
 without signing up for yet another subscription or handing my chats to some middleman server. You paste a key,
 pick a model, and talk. That's most of it.
 
-It's an alpha. The core stuff is solid and well tested, but it hasn't been on many phones yet, so expect a few rough
-edges.
+The current source is **0.3.5-alpha**, a candidate on the road to Orbit Android 1.0. Device, provider and release
+acceptance work is still in progress. This source version does not mean a 1.0 release has been approved.
+
+## What is new in the 0.3.5-alpha candidate
+
+- Choose Responses API or Chat Completions in a compatible provider's advanced settings.
+- Model discovery handles pasted response endpoints.
+- Responses API streaming supports live text, available reasoning summaries and token usage.
+
+Availability depends on the selected service and model. See [build and verification instructions](docs/BUILDING.md)
+and [contribution guidance](CONTRIBUTING.md) for the checks behind a candidate.
 
 ## What is new in 0.3.4-alpha
 
@@ -44,16 +53,17 @@ edges.
 - Safer local storage, backups, attachments and project imports.
 - Improved context accounting and code export snapshots.
 
-The release candidate passed 1,020 unit tests (two skipped), the optimized Android build and an emulator launch smoke test. It is still an alpha; not all devices or provider services have been tested.
+Test results belong to an exact source commit and build. CI reports and release notes should identify both;
+historical test counts are not evidence that the current candidate passed.
 
 ## What it does
 
 - **Lots of providers.** Anthropic, OpenAI, Google Gemini, OpenRouter, Groq, Mistral, DeepSeek, xAI, Together,
   Fireworks, Cerebras, Hugging Face, NVIDIA, Moonshot, Qwen, SambaNova and Cohere each get their own setup card.
-  Anything else that speaks the OpenAI or Anthropic format works through "Another service". Point it at
-  LM Studio or Ollama on your own computer and it works fully offline.
-- **Backup keys.** Add a few extra keys for the same service. If one hits a rate limit or runs out of credit, the
-  message gets resent with the next one and you don't have to do anything.
+  Other compatible services can use "Another service". Local servers such as LM Studio or Ollama can provide
+  chat over your own network. Local use needs a reachable server and model; voice services may still use a network.
+- **Backup keys.** Save extra authorized keys for the same service. Eligible failures can retry with another
+  saved key; the service's limits and terms still apply.
 - **Photos and files.** Send pictures, PDFs, Word files and plain text along with your message.
 - **It can make PDFs.** Take a photo of a worksheet, ask for it filled in as a PDF, and you get a real document back
   that you can open, share or save. Do check the answers though. The model is guessing like everyone else.
@@ -62,41 +72,54 @@ The release candidate passed 1,020 unit tests (two skipped), the optimized Andro
 - **Thinking, folded away.** For models that reason before answering, you can see how long it thought and open it up
   if you're curious.
 - **Voice.** Talk instead of typing, plus a separate calm screen for back-and-forth voice chat.
-- **Temporary chats** that never get saved, an archive for stuff you want out of the way, and proper rendering for
+- **Temporary chats**, an archive for stuff you want out of the way, and rendering for
   tables, code blocks and quotes.
 
 ## Privacy
 
-There's no account, no ads, no analytics and no tracking. Chats live on your phone. Messages go to the model you
-picked and nowhere else. Keys are encrypted with the Android Keystore and each one is only ever sent to its own
-service, so switching providers never leaks a key to the wrong place.
+Orbit does not require an Orbit account or a central chat service. Saved chats and settings are stored on your
+device. Sending a message sends the conversation context and selected attachments to the configured provider
+endpoint. That provider's retention and privacy terms apply. Optional PC connections, sharing and exported files
+have their own destinations.
+
+Saved API keys use encryption backed by Android Keystore and destination-scoped storage. This is a design
+boundary, not a guarantee against every device or service compromise. Backups and exports may contain sensitive
+conversation content; keep them somewhere you trust.
+
+Voice input prefers on-device recognition when available, and can fall back to Android's configured recognition
+service. That service may process audio online. Read aloud uses the device's text-to-speech engine. Check your
+engine and language settings when offline processing matters.
 
 ## Install
 
-Grab the APK from [Releases](../../releases), open it on your phone, and allow installing from that source when
-Android asks. Play Protect might warn you because it's not from the Play Store. Tap "More details" and "Install
-anyway" if you're fine with that.
+Use an APK from a release you trust in [Releases](../../releases), read its known limitations and compare its
+SHA-256 with the published checksum before installing. Android may require permission to install from that
+source. Investigate system security warnings before proceeding. CI debug builds are development artifacts.
 
 Needs Android 8.0 or newer.
 
 ## Building it yourself
 
-You'll want JDK 21 and the Android SDK.
+Use JDK 21, Android SDK platform 35 and Build Tools 36.0.0. The checked-in Gradle Wrapper selects Gradle 9.1.0.
 
 ```
 ./gradlew :app:assembleDebug
-./gradlew :app:testDebugUnitTest
+./gradlew :app:testDebugUnitTest :app:lintDebug
 ```
 
-On Windows there's also `Build-Android.ps1`, which runs the tests, builds a release and can sign it with your own
-key. If your Windows username has a space in it, point `TEMP` at a folder without one first, or Gradle gets confused.
+On Windows, use `gradlew.bat` for the same tasks. See [BUILDING.md](docs/BUILDING.md) for SDK setup, conditional
+companion tests, device instrumentation, unsigned release output and reproducibility limits.
 
 ## Known gaps
 
 - So far it's been tested mostly on the Android emulator, plus a pile of unit tests. Real-phone bug reports are
   very welcome.
 - Hosted providers change their APIs now and then. If one breaks, open an issue with the error text from
-  Settings > Error log (it never includes your chats or keys).
+  Settings > Error log. Review and redact logs before sharing them; include the app version and steps to reproduce.
+- Provider cards describe supported formats and setup routes. Their presence is not proof that every service,
+  model, account tier or regional endpoint has passed end-to-end testing.
+- PC companion interoperation needs separate companion source and a test harness. Physical phone-to-PC and
+  production upgrade checks remain separate release gates.
 
 ## License
 
