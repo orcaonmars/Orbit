@@ -173,4 +173,18 @@ class CodeFileNameTest {
         }
         assertEquals("COM10.kt", CodeFileName.suggest("kotlin", "class COM10"))
     }
+
+    @Test
+    fun unsafe_or_invisible_type_name_characters_use_safe_fallback() {
+        for (name in listOf("Evil\u202Etxt", "Ab\u200Dc", "a\uFF0Fb", "a\u2215b", "\u0301Name", "COM\u00B9")) {
+            assertEquals("orbit-snippet.kt", CodeFileName.suggest("kotlin", "class $name"))
+        }
+    }
+
+    @Test
+    fun filename_preserves_distinct_unicode_normalizations() {
+        assertFalse(CodeFileName.suggest("java", "class Caf\u00E9") ==
+            CodeFileName.suggest("java", "class Cafe\u0301"))
+    }
+
 }

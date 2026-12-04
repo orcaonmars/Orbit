@@ -36,11 +36,11 @@ class ChatKeyboardShortcutsTest {
         assertNull(command('k', ctrl = true, shift = true))
     }
 
-    @Test fun escapeClosesOnlyWhenFindIsOpenWithoutModifiers() {
+    @Test fun escapeClosesFindWithShiftButNotCommandModifiers() {
         assertEquals(ChatKeyboardAction.CLOSE_FIND, command(escape = true, findOpen = true))
         assertNull(command(escape = true))
         assertNull(command(escape = true, ctrl = true, findOpen = true))
-        assertNull(command(escape = true, shift = true, findOpen = true))
+        assertEquals(ChatKeyboardAction.CLOSE_FIND, command(escape = true, shift = true, findOpen = true))
     }
 
     @Test fun ordinaryKeyPressesAndOtherShortcutsAreLeftAlone() {
@@ -54,5 +54,12 @@ class ChatKeyboardShortcutsTest {
             ChatKeyboardAction.OPEN_CONVERSATIONS,
             command('k', meta = true)
         )
+    }
+
+    @Test fun shiftEscapeClosesOnlyAnOpenFindAndNeverWithCommandModifiers() {
+        assertNull(command(escape = true, shift = true))
+        assertNull(command(escape = true, ctrl = true, shift = true, findOpen = true))
+        assertNull(command(escape = true, meta = true, shift = true, findOpen = true))
+        assertNull(command(escape = true, meta = true, findOpen = true))
     }
 }

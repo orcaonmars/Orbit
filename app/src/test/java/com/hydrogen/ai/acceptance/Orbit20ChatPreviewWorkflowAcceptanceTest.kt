@@ -139,12 +139,12 @@ class Orbit20ChatPreviewWorkflowAcceptanceTest {
     }
 
     @Test
-    fun accentedClassNameIsFoundByFoldedQueryButFileNameFallsBackSafely() {
+    fun accentedClassNameIsFoundByFoldedQueryAndUnicodeFileNameIsPreserved() {
         val code = "class Résumé {\n}"
         val reply = message("s", MessageRole.ASSISTANT, code)
         assertEquals(listOf(0), ChatFind.matches(listOf(reply), "resume"))
         assertTrue(ChatFind.preview(reply, "resume").contains("Résumé"))
-        assertEquals("orbit-snippet-2.kt", CodeFileName.suggest("kotlin", code, index = 2))
+        assertEquals("Résumé.kt", CodeFileName.suggest("kotlin", code, index = 2))
     }
 
     @Test

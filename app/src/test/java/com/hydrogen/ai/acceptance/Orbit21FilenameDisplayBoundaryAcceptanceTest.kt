@@ -95,10 +95,10 @@ class Orbit21FilenameDisplayBoundaryAcceptanceTest {
     }
 
     @Test
-    fun symbolsEmojiAndCombiningMarksGluedToNameNeverReachFilename() {
+    fun unsafeSymbolsAndEmojiFallbackButCombiningMarksArePreserved() {
         assertEquals("orbit-snippet.kt", CodeFileName.suggest("kotlin", "class Price\u20ac"))
         assertEquals("orbit-snippet.kt", CodeFileName.suggest("kotlin", "class Rocket\uD83D\uDE80"))
-        assertEquals("orbit-snippet.kt", CodeFileName.suggest("kotlin", "class Cafe\u0301"))
+        assertEquals("Cafe\u0301.kt", CodeFileName.suggest("kotlin", "class Cafe\u0301"))
         assertEquals("Ledger.kt", CodeFileName.suggest("kotlin", "class Price\u20ac\nclass Ledger"))
     }
 }
