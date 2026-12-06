@@ -55,6 +55,13 @@ class AboutOrbitTest {
         assertEquals("Remove credits for libraries Orbit no longer ships", emptySet<String>(), credited - shipped)
     }
 
+    @Test fun theAppLicenseMatchesTheRepositoryLicense() {
+        val repositoryLicense = File("../LICENSE").readLines().first().trim()
+        assertEquals(repositoryLicense, AboutOrbit.MIT)
+        assertEquals("Orbit itself is free software under the $repositoryLicense.", AboutOrbit.ORBIT_LICENSE_LINE)
+        assertTrue(AboutOrbit.LIBRARIES.all { it.license == AboutOrbit.APACHE_2 })
+    }
+
     @Test fun theBundledLicenseIsTheFullApacheText() {
         val text = licenseFile.readText()
         assertTrue(text.contains("Apache License"))

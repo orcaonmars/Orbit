@@ -26,7 +26,8 @@ object AboutOrbit {
     const val LICENSES = "Open source licenses"
 
     const val APACHE_2 = "Apache License 2.0"
-    const val ORBIT_LICENSE_LINE = "Orbit itself is free software under the $APACHE_2."
+    const val MIT = "MIT License"
+    const val ORBIT_LICENSE_LINE = "Orbit itself is free software under the $MIT."
 
     const val LICENSES_INTRO =
         "Orbit is built on these open source libraries. Thank you to the people who make them."
