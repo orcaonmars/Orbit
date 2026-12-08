@@ -127,6 +127,7 @@ class ChatViewModelPersistenceAndRetryTest {
             assertEquals(MessageStatus.FAILED, loadedMsg.status)
             assertEquals("Partial answer", loadedMsg.content)
             assertNotNull(loadedMsg.error)
+            assertEquals("local_lifecycle", loadedMsg.error?.sourceLayer)
             assertEquals(MessageStatus.FAILED, store.loadConversations().first().messages[1].status)
 
             vm.retryMessage("a1")
@@ -150,10 +151,10 @@ class ChatViewModelPersistenceAndRetryTest {
     @Test
     fun cancelAcrossConversationSwitchPreservesPartialOutputAndPersistsAcrossRestart() = runTest(testDispatcher) {
         val tempDir = Files.createTempDirectory("hydrogen-vm-cancel").toFile()
+        val holdForever = CompletableDeferred<Unit>()
         try {
             val store: ConversationStore = FileConversationStore(tempDir, testDispatcher)
             val streamStarted = CompletableDeferred<Unit>()
-            val holdForever = CompletableDeferred<Unit>()
 
             val backend = object : ChatBackend {
                 override suspend fun checkHealth(config: RelayConfig, bearerToken: String?) =
@@ -201,6 +202,8 @@ class ChatViewModelPersistenceAndRetryTest {
             assertEquals(MessageStatus.CANCELLED, assistantMsg.status)
             assertEquals("Hello partial", assistantMsg.content)
         } finally {
+            holdForever.cancel()
+            runCurrent()
             tempDir.deleteRecursively()
         }
     }
@@ -313,10 +316,10 @@ class ChatViewModelPersistenceAndRetryTest {
     @Test
     fun deletingStreamingConversationCancelsSendAndAllowsSubsequentChat() = runTest(testDispatcher) {
         val tempDir = Files.createTempDirectory("hydrogen-vm-del-stream").toFile()
+        val holdForever = CompletableDeferred<Unit>()
         try {
             val store: ConversationStore = FileConversationStore(tempDir, testDispatcher)
             val streamStarted = CompletableDeferred<Unit>()
-            val holdForever = CompletableDeferred<Unit>()
             var callCount = 0
 
             val backend = object : ChatBackend {
@@ -369,6 +372,8 @@ class ChatViewModelPersistenceAndRetryTest {
             assertEquals(MessageStatus.COMPLETED, reply.status)
             assertEquals("Follow-up reply", reply.content)
         } finally {
+            holdForever.cancel()
+            runCurrent()
             tempDir.deleteRecursively()
         }
     }
@@ -668,6 +673,7 @@ class ChatViewModelPersistenceAndRetryTest {
     @Test
     fun streamingCheckpointsPersistBoundedPartialOutputForRestartRecovery() = runTest(testDispatcher) {
         val tempDir = Files.createTempDirectory("hydrogen-vm-stream-checkpoint").toFile()
+        val holdForever = CompletableDeferred<Unit>()
         try {
             val backingStore = FileConversationStore(tempDir, testDispatcher)
             var saveCount = 0
@@ -679,7 +685,6 @@ class ChatViewModelPersistenceAndRetryTest {
             }
             var now = 1_000L
             val checkpointed = CompletableDeferred<Unit>()
-            val holdForever = CompletableDeferred<Unit>()
             val backend = object : ChatBackend {
                 override suspend fun checkHealth(config: RelayConfig, bearerToken: String?) =
                     RelayHealthResult.Reachable(authenticated = true, detail = "ok")
@@ -726,6 +731,8 @@ class ChatViewModelPersistenceAndRetryTest {
             assertEquals(MessageStatus.FAILED, recovered.status)
             assertEquals("a".repeat(100) + "b".repeat(200) + "c".repeat(50) + "d".repeat(10), recovered.content)
         } finally {
+            holdForever.cancel()
+            runCurrent()
             tempDir.deleteRecursively()
         }
     }
@@ -733,6 +740,7 @@ class ChatViewModelPersistenceAndRetryTest {
     @Test
     fun temporaryChatStreamingNeverCheckpointsToStorage() = runTest(testDispatcher) {
         val tempDir = Files.createTempDirectory("hydrogen-vm-temp-checkpoint").toFile()
+        val holdForever = CompletableDeferred<Unit>()
         try {
             val backingStore = FileConversationStore(tempDir, testDispatcher)
             var saveCount = 0
@@ -744,7 +752,6 @@ class ChatViewModelPersistenceAndRetryTest {
             }
             var now = 1_000L
             val streamed = CompletableDeferred<Unit>()
-            val holdForever = CompletableDeferred<Unit>()
             val backend = object : ChatBackend {
                 override suspend fun checkHealth(config: RelayConfig, bearerToken: String?) =
                     RelayHealthResult.Reachable(authenticated = true, detail = "ok")
@@ -783,12 +790,15 @@ class ChatViewModelPersistenceAndRetryTest {
             assertEquals(1, saveCount - savesBeforeSend)
             assertTrue(backingStore.loadConversations().none { it.temporary })
         } finally {
+            holdForever.cancel()
+            runCurrent()
             tempDir.deleteRecursively()
         }
     }
     @Test
     fun failingStreamCheckpointsThrottleAttemptsAndRecoverOnNextInterval() = runTest(testDispatcher) {
         val tempDir = Files.createTempDirectory("hydrogen-vm-stream-full-disk").toFile()
+        val hold = CompletableDeferred<Unit>()
         try {
             val backingStore = FileConversationStore(tempDir, testDispatcher)
             var saveCount = 0
@@ -800,9 +810,9 @@ class ChatViewModelPersistenceAndRetryTest {
                     backingStore.saveConversations(conversations)
                 }
             }
+            var recoverySaveIncrement = 0
             var now = 1_000L
             val checkpointed = CompletableDeferred<Unit>()
-            val hold = CompletableDeferred<Unit>()
             val backend = object : ChatBackend {
                 override suspend fun checkHealth(config: RelayConfig, bearerToken: String?) =
                     RelayHealthResult.Reachable(authenticated = true, detail = "ok")
@@ -819,7 +829,7 @@ class ChatViewModelPersistenceAndRetryTest {
                     failWrites = false
                     now = 6_000L
                     onStreamDelta(StreamDelta(textDelta = " recovered"))
-                    assertEquals(attemptedBeforeRecovery + 1, saveCount)
+                    recoverySaveIncrement = saveCount - attemptedBeforeRecovery
                     checkpointed.complete(Unit)
                     hold.await()
                     return ChatDispatchResult.Success("unreachable", config.modelId, wasStreamed = true)
@@ -833,11 +843,53 @@ class ChatViewModelPersistenceAndRetryTest {
             vm.sendMessage()
             runCurrent()
             checkpointed.await()
+            assertEquals(1, recoverySaveIncrement)
             assertEquals(4, saveCount - before) // staging, first chunk, one failed attempt, one recovered checkpoint
             assertEquals("start" + "x".repeat(100) + " recovered", backingStore.loadConversations().single().messages.last().content)
         } finally {
+            hold.cancel()
+            runCurrent()
             tempDir.deleteRecursively()
         }
+    }
+
+    @Test
+    fun cancellationRejectsNonCancellableBackendLateDeltaAndPersistsStop() = runTest(testDispatcher) {
+        val root = Files.createTempDirectory("orbit-vm-stale-finally").toFile()
+        try {
+            val store = FileConversationStore(root, testDispatcher)
+            var emittedLate = false
+            val backend = object : ChatBackend {
+                override suspend fun checkHealth(config: RelayConfig, bearerToken: String?) =
+                    RelayHealthResult.Reachable(true, "synthetic")
+                override suspend fun sendChat(request: ChatDispatchRequest, config: RelayConfig,
+                    bearerToken: String?, onStreamDelta: suspend (StreamDelta) -> Unit): ChatDispatchResult {
+                    onStreamDelta(StreamDelta(textDelta = "Hello partial"))
+                    try { kotlinx.coroutines.awaitCancellation() }
+                    finally {
+                        kotlinx.coroutines.withContext(kotlinx.coroutines.NonCancellable) {
+                            onStreamDelta(StreamDelta(textDelta = " STALE"))
+                            emittedLate = true
+                        }
+                    }
+                }
+            }
+            val creds = InMemoryRelayCredentialStore(mapOf(testConfig().route to "synthetic-key"))
+            val vm = ChatViewModel(store, FakeConfigStore(testConfig()), creds, backend) { 1000L }
+            advanceUntilIdle()
+            vm.updateDraft("Stop after partial")
+            vm.sendMessage()
+            runCurrent()
+            assertEquals("Hello partial", vm.uiState.value.activeConversation!!.messages.last().content)
+            vm.cancelActiveSend()
+            advanceUntilIdle()
+            assertTrue(emittedLate)
+            val terminal = vm.uiState.value.activeConversation!!.messages.last()
+            assertEquals(MessageStatus.CANCELLED, terminal.status)
+            assertEquals("Hello partial", terminal.content)
+            assertFalse(vm.uiState.value.isSending)
+            assertEquals(terminal, FileConversationStore(root, testDispatcher).loadConversations().single().messages.last())
+        } finally { root.deleteRecursively() }
     }
 
 }
