@@ -7,7 +7,7 @@ package com.hydrogen.ai.model
  */
 object ContextWindowTrimmer {
 
-    /** Hosted Gemini models accept far more context than a typical local model. */
+    /** Direct Gemini and Anthropic models accept far more context than a typical local model. */
     const val LARGE_CONTEXT_BUDGET_CHARS = 400_000
 
     /**
@@ -28,7 +28,7 @@ object ContextWindowTrimmer {
         if (config.route == ProviderRoute.GOOGLE_AI_STUDIO_DIRECT) return LARGE_CONTEXT_BUDGET_CHARS
         if (config.route == ProviderRoute.LOCAL_OFFLINE) return ContextWindowPolicy.DEFAULT_BUDGET_CHARS
         val host = runCatching { java.net.URI(config.effectiveBaseUrl.trim()).host }.getOrNull().orEmpty().lowercase()
-        if (config.route == ProviderRoute.ANTHROPIC_MESSAGES && (host.isEmpty() || host.isOn("anthropic.com"))) {
+        if (config.route == ProviderRoute.ANTHROPIC_MESSAGES && host.isOn("anthropic.com")) {
             return LARGE_CONTEXT_BUDGET_CHARS
         }
         return if (HOSTED_DOMAINS.any { host.isOn(it) }) HOSTED_CONTEXT_BUDGET_CHARS

@@ -143,4 +143,20 @@ class ContextWindowTrimmerTest {
         // No user/assistant turns exist to drop, so oversized system text is returned as-is even with a zero budget.
         assertSame(systemOnly, ContextWindowTrimmer.trim(systemOnly, "x".repeat(10_000), emptySet(), budgetChars = 0))
     }
+
+    @Test
+    fun malformedAnthropicCompatibleEndpointsUseConservativeBudget() {
+        for (url in listOf("localhost:8080/v1", "192.168.1.20:8080/v1", "https://", "https://api.anthropic.com.invalid/v1", "http://localhost:8080/v1", "http://[::1]:8080/v1")) {
+            assertEquals(url, ContextWindowPolicy.DEFAULT_BUDGET_CHARS,
+                ContextWindowTrimmer.budgetFor(RelayConfig(route = ProviderRoute.ANTHROPIC_MESSAGES, baseUrl = url)))
+        }
+    }
+
+    @Test
+    fun defaultAndOfficialAnthropicEndpointsRetainLargeBudget() {
+        for (url in listOf("", "   ", "https://api.anthropic.com/v1")) {
+            assertEquals(url, ContextWindowTrimmer.LARGE_CONTEXT_BUDGET_CHARS,
+                ContextWindowTrimmer.budgetFor(RelayConfig(route = ProviderRoute.ANTHROPIC_MESSAGES, baseUrl = url)))
+        }
+    }
 }
