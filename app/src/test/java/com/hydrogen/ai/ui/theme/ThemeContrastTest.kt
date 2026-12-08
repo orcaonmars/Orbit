@@ -104,6 +104,39 @@ class ThemeContrastTest {
             if (ratio >= ContrastPolicy.AA_NORMAL) null else "$theme $name = ${"%.2f".format(ratio)}:1"
         }
 
+    @Test fun faintTextMeetsAaOnSelectedRowsAndBubbles() {
+        val bad = everyPalette.flatMap { (name, p) -> failures(name, listOf(
+            Triple("faint/surface2", p.faint, p.surface2), Triple("faint/bubble", p.faint, p.bubble))) }
+        assertTrue("Below 4.5:1 -> $bad", bad.isEmpty())
+    }
+
+    @Test fun accentReadsOnSelectedChipOverEveryContainer() {
+        val bad = everyPalette.flatMap { (label, p) -> failures(label,
+            listOf("sidebar" to p.sidebar, "surface" to p.surface, "surface2" to p.surface2, "raised" to p.raised)
+                .map { (name, background) -> Triple("accent/accentSoft@$name", p.accent, p.accentSoft.compositeOver(background)) }) }
+        assertTrue("Below 4.5:1 -> $bad", bad.isEmpty())
+    }
+
+    @Test fun errorTextReadsOnErrorContainer() {
+        val bad = everyPalette.flatMap { (label, p) ->
+            val s = orbitColorScheme(p)
+            failures(label, listOf(Triple("error/errorContainer", s.error, s.errorContainer)))
+        }
+        assertTrue("Below 4.5:1 -> $bad", bad.isEmpty())
+    }
+
+    @Test fun outlineBoundariesMeetNonTextThreeToOne() {
+        val bad = everyPalette.flatMap { (label, p) ->
+            val s = orbitColorScheme(p)
+            listOf("background" to s.background, "sheet" to s.surfaceContainerLow, "raised" to s.surfaceContainerHigh,
+                "selected" to s.surfaceContainerHighest).mapNotNull { (name, surface) ->
+                val ratio = ContrastPolicy.contrastRatio(s.outline.toArgb(), surface.toArgb())
+                if (ratio >= 3.0) null else "$label outline/$name=$ratio"
+            }
+        }
+        assertTrue("Below 3:1 -> $bad", bad.isEmpty())
+    }
+
     @Test
     fun materialRolesMeetWcagAaForEveryThemeAndAccent() {
         val bad = everyPalette.flatMap { (label, palette) -> failures(label, materialPairs(orbitColorScheme(palette))) }

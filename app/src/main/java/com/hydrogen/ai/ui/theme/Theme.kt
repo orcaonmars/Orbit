@@ -60,7 +60,7 @@ internal fun orbitColorScheme(p: OrbitPalette): ColorScheme {
         onError = p.bg,
         errorContainer = lerp(p.bg, p.negative, 0.18f),
         onErrorContainer = p.text,
-        outline = lerp(p.line, p.muted, 0.35f),
+        outline = lerp(p.line, p.muted, 0.63f),
         outlineVariant = p.line,
         // Material applies its own alpha to the scrim.
         scrim = p.scrim.copy(alpha = 1f),
