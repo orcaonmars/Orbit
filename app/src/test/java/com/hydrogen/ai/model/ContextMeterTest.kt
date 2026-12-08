@@ -1,7 +1,5 @@
 package com.hydrogen.ai.model
 
-import java.nio.file.Files
-import java.nio.file.Paths
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -315,14 +313,6 @@ class ContextMeterTest {
         assertEquals(ContextUsage.Level.OVER_LIMIT, cjkUsage.level)
         assertTrue(cjkUsage.overLimit)
     }
-    @Test fun chatComposerBindsFullDraftTextToMeterAndRememberKey() {
-        val source = String(Files.readAllBytes(Paths.get("src/main/java/com/hydrogen/ai/ui/ChatScreen.kt")), Charsets.UTF_8)
-        val binding = source.substringAfter("val contextUsage = remember(", missingDelimiterValue = "")
-            .substringBefore("// Voice chat")
-        assertTrue("composer context binding missing", binding.isNotEmpty())
-        assertFalse("same-length edits must invalidate cached usage", binding.contains("state.draftText.length"))
-        assertTrue(binding.substringBefore(") {").contains("state.draftText,"))
-        assertTrue("composer must use weighted text overload", binding.contains("draftText = state.draftText"))
-    }
+
 
 }

@@ -507,6 +507,41 @@ class ChatViewModel(
         return AskPcProposals.applySystemHint(withSystem, askPcHintEnabled(state), createdAt)
     }
 
+    /** The composer's context preview, exposed for behavioral verification against dispatch. */
+    fun contextUsage(): com.hydrogen.ai.model.ContextUsage {
+        val state = _uiState.value
+        val active = state.activeConversation
+        val editIndex = state.editingMessageId?.let { id -> active?.messages?.indexOfFirst { it.id == id } }
+            ?.takeIf { it >= 0 }
+        val history = if (editIndex != null) active!!.messages.take(editIndex) else active?.messages.orEmpty()
+        val draft = state.draftText.trim()
+        val preview = if (draft.isNotEmpty() || state.stagedAttachments.isNotEmpty()) history + ChatMessage(
+            id = "context-preview", correlationId = "context-preview", role = MessageRole.USER,
+            content = draft, createdAtEpochMs = 0L, status = MessageStatus.COMPLETED,
+            attachments = state.stagedAttachments
+        ) else history
+        val messages = if (active == null) preview else withInstructions(preview, active)
+        val assessment = PreflightValidator.assess(messages, state.relayConfig)
+        val sendable = com.hydrogen.ai.model.CompareModelsPolicy.context(messages).filter(com.hydrogen.ai.model.ContextMeter::isSent)
+        // Omission marks describe the previous send. Recompute them exactly as the next dispatch will.
+        val measured = sendable.map { message -> message.copy(attachments = message.attachments.map { attachment ->
+            attachment.copy(omittedFromRemote = attachment.id in assessment.omittedAttachmentIds)
+        }) }
+        val usage = com.hydrogen.ai.model.ContextMeter.measure(
+            messages = measured,
+            systemPrompt = "",
+            route = state.relayConfig.route,
+            budgetChars = minOf(
+                com.hydrogen.ai.model.ContextWindowTrimmer.budgetFor(state.relayConfig).toLong(),
+                state.relayConfig.maxContextTokensBudget.toLong() * com.hydrogen.ai.model.ContextMeter.CHARS_PER_TOKEN
+            ).coerceIn(1L, Int.MAX_VALUE.toLong()).toInt()
+        )
+        return usage.copy(
+            droppedMessages = sendable.size - assessment.dispatchMessages.size,
+            overLimit = usage.overLimit || assessment.estimatedInputTokens > state.relayConfig.maxContextTokensBudget
+        )
+    }
+
     private fun askPcHintEnabled(state: ChatUiState): Boolean =
         AskPcProposals.hintEnabled(state.companion.isPaired, state.companion.health?.workEnabled)
 

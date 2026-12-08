@@ -898,6 +898,7 @@ fun ChatScreen(
     val chatPane: @Composable () -> Unit = {
         ChatScaffold(
             state = state,
+            contextUsage = remember(state) { viewModel.contextUsage() },
             onOpenDrawer = if (twoPane) null else openDrawer,
             // Inside a project, a new chat stays in that project.
             onNewChat = {
@@ -2247,6 +2248,7 @@ private fun ChatInstructionsDialog(
 @Composable
 private fun ChatScaffold(
     state: ChatUiState,
+    contextUsage: com.hydrogen.ai.model.ContextUsage,
     /** Null when the chat list is already on screen beside the chat (two-pane), so there is no menu button. */
     onOpenDrawer: (() -> Unit)?,
     onNewChat: () -> Unit,
@@ -2465,21 +2467,6 @@ private fun ChatScaffold(
             )
         },
         bottomBar = {
-            val activeMessages = state.activeConversation?.messages.orEmpty()
-            val activeSystemPrompt = state.activeConversation?.systemPrompt.orEmpty()
-            val contextUsage = remember(
-                activeMessages, activeSystemPrompt, state.relayConfig,
-                state.draftText, state.stagedAttachments.size
-            ) {
-                ContextMeter.measure(
-                    messages = activeMessages,
-                    systemPrompt = activeSystemPrompt,
-                    route = state.relayConfig.route,
-                    draftText = state.draftText,
-                    draftImages = state.stagedAttachments.size,
-                    budgetChars = com.hydrogen.ai.model.ContextWindowTrimmer.budgetFor(state.relayConfig)
-                )
-            }
             // Voice chat draws its own full-screen view on top, so the composer stays put underneath.
             Column {
             if (voiceChatPhase == null) ReplyPlaybackBar(speaker)
