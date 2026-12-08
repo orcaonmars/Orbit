@@ -7,6 +7,7 @@ import com.hydrogen.ai.model.ProviderRoute
 import com.hydrogen.ai.model.ThinkingSplitter
 import com.hydrogen.ai.model.ToolCallRecord
 import java.io.ByteArrayInputStream
+import java.io.FilterInputStream
 import java.io.IOException
 import java.io.InputStream
 import java.net.HttpURLConnection
@@ -180,6 +181,8 @@ internal object SseStreamReader {
         var isFiltered = false
         var streamError: ProviderError? = null
         var transportInterrupted = false
+        var transportError: IOException? = null
+        var closeError: IOException? = null
         var receivedOutput = false
         val toolCalls = mutableListOf<ToolCallRecord>()
         // Index is stable across OpenAI delta events even when subsequent events omit the id and name.
@@ -188,6 +191,11 @@ internal object SseStreamReader {
         val pendingTools = sortedMapOf<Int, PendingTool>()
         // Inline <think> blocks from local reasoning models stream to the thought line, not the answer.
         val splitter = ThinkingSplitter()
+
+        suspend fun emit(delta: StreamDelta) {
+            currentCoroutineContext().ensureActive()
+            onDelta(delta)
+        }
 
         suspend fun accept(chunk: ParsedAssistantChunk) {
             currentCoroutineContext().ensureActive()
@@ -208,7 +216,7 @@ internal object SseStreamReader {
             if (!chunk.finishReason.isNullOrBlank()) finishReason = chunk.finishReason
             if (chunk.isTruncated) isTruncated = true
             if (chunk.isContentFiltered) isFiltered = true
-            onDelta(
+            emit(
                 StreamDelta(
                     textDelta = part.answer,
                     thinkingDelta = thinkingDelta,
@@ -219,7 +227,13 @@ internal object SseStreamReader {
             )
         }
 
-        inputStream.bufferedReader(Charsets.UTF_8).use { reader ->
+        // A close failure must not erase an already completed answer, or replace a primary provider error.
+        val closingTracked = object : FilterInputStream(inputStream) {
+            override fun close() {
+                try { super.close() } catch (error: IOException) { closeError = error }
+            }
+        }
+        closingTracked.bufferedReader(Charsets.UTF_8).use { reader ->
             val dataLines = mutableListOf<String>()
             var firstLine = true
             while (true) {
@@ -231,6 +245,7 @@ internal object SseStreamReader {
                     currentCoroutineContext().ensureActive()
                     if (!receivedOutput) throw error
                     transportInterrupted = true
+                    transportError = error
                     break
                 }
                 currentCoroutineContext().ensureActive()
@@ -293,15 +308,15 @@ internal object SseStreamReader {
             }
             if (assembled.isNotEmpty()) {
                 toolCalls += assembled
-                onDelta(StreamDelta(toolCalls = assembled))
+                emit(StreamDelta(toolCalls = assembled))
             }
-            // Release anything the splitter held back (a reply that is only "<", or an unclosed block).
-            val tail = splitter.finish()
-            if (!tail.isEmpty()) {
-                textBuilder.append(tail.answer)
-                thinkingBuilder.append(tail.thinking)
-                onDelta(StreamDelta(textDelta = tail.answer, thinkingDelta = tail.thinking))
-            }
+        }
+        // Accepted answer text is kept even when the next event is a provider error.
+        val tail = splitter.finish()
+        if (!tail.isEmpty()) {
+            textBuilder.append(tail.answer)
+            thinkingBuilder.append(tail.thinking)
+            emit(StreamDelta(textDelta = tail.answer, thinkingDelta = tail.thinking))
         }
         var finalText = textBuilder.toString()
         var finalThinking = thinkingBuilder.toString()
@@ -311,6 +326,13 @@ internal object SseStreamReader {
                 finalText = orphan.answer
                 finalThinking = listOf(finalThinking, orphan.thinking).filter { it.isNotBlank() }.joinToString("\n")
             }
+        }
+
+        currentCoroutineContext().ensureActive()
+        val failedTransport = transportError ?: closeError
+        if (streamError == null && failedTransport != null && finalText.isBlank() && toolCalls.isEmpty()) {
+            // Thinking and incomplete tool fragments are not an answer; retain the real network error.
+            throw failedTransport
         }
 
         val interrupted = streamError == null && !receivedDone && finishReason.isNullOrBlank() &&

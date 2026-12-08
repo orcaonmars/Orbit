@@ -74,7 +74,7 @@ class OrbitStreamWireRecoveryTest {
                         event("data: {\"choices\":[{\"delta\":{\"content\":\"Partial reply\"}}]}\n\n")
                         when (ending) {
                             Ending.TIMEOUT, Ending.CANCEL -> {
-                                release.await(3, TimeUnit.SECONDS)
+                                release.await(10, TimeUnit.SECONDS)
                                 if (ending == Ending.CANCEL) event("data: {\"choices\":[{\"delta\":{\"content\":\" STALE\"},\"finish_reason\":\"stop\"}]}\n\ndata: [DONE]\n\n")
                             }
                             Ending.ERROR_401 -> event("data: {\"error\":{\"code\":401,\"message\":\"Invalid API key\"}}\n\n")
@@ -93,15 +93,17 @@ class OrbitStreamWireRecoveryTest {
                 "http://127.0.0.1:${server.address.port}", "orbit-stream-fixture", streamingEnabled = true)
             val store = FileConversationStore(root, dispatcher)
             val creds = InMemoryRelayCredentialStore(mapOf(config.route to "synthetic-wire-key"))
-            val backend = HttpGeminiHydrogenRelayBackend(connectTimeoutMs = 1000, readTimeoutMs = 450)
+            val backend = HttpGeminiHydrogenRelayBackend(connectTimeoutMs = 1000, readTimeoutMs = if (ending == Ending.CANCEL) 5000 else 450)
             val vm = ChatViewModel(store, ConfigStore(config), creds, backend) { 1000L }
             advanceUntilIdle()
             vm.updateDraft("Synthetic stream question")
             vm.sendMessage()
             if (ending == Ending.CANCEL) {
                 until("No first chunk") { vm.uiState.value.activeConversation!!.messages.last().content == "Partial reply" }
+                val stoppingAt = System.nanoTime()
                 vm.cancelActiveSend()
-                release.countDown()
+                until("Stop did not settle while server remains blocked") { !vm.uiState.value.isSending }
+                assertTrue("Stop waited for the server or the 5-second read timeout", System.nanoTime() - stoppingAt < TimeUnit.SECONDS.toNanos(1))
             }
             until("Send did not settle") { !vm.uiState.value.isSending }
             val terminal = vm.uiState.value.activeConversation!!.messages.last()
@@ -135,6 +137,8 @@ class OrbitStreamWireRecoveryTest {
             assertEquals(MessageStatus.COMPLETED, recovered.status)
             assertEquals("Full reply", recovered.content)
             assertEquals(2, records.size)
+            assertEquals(terminal.correlationId, records.first().key)
+            assertEquals(recovered.correlationId, records.last().key)
             assertEquals(records.first().body, records.last().body)
             if (ending == Ending.TIMEOUT || ending == Ending.EOF) assertNotEquals(terminal.correlationId, recovered.correlationId)
             else assertEquals(terminal.correlationId, recovered.correlationId)

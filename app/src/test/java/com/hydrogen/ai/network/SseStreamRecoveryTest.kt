@@ -69,6 +69,52 @@ class SseStreamRecoveryTest {
     @Test fun cancellationDuringReadDoesNotFlushHeldTextOnEof() = cancelDuringRead(false, event("<"))
 
     @Test fun cancellationDuringReadWinsOverIOException() = cancelDuringRead(true, event("Partial"))
+    @Test fun cancellationBeforeFirstOutputWinsOverIOException() = cancelDuringRead(true, "")
+
+    @Test fun thinkingOnlyResetRemainsATransportError() = runTest {
+        val bytes = "data: {\"choices\":[{\"delta\":{\"reasoning_content\":\"Thinking\"}}]}\n\n".toByteArray()
+        try {
+            SseStreamReader.readSseStream(ThenRead(bytes) { throw IOException("thinking reset") }, {})
+            fail("Thinking alone must not turn a reset into an empty reply")
+        } catch (error: IOException) { assertEquals("thinking reset", error.message) }
+    }
+
+    private val toolEvent = "data: {\"choices\":[{\"delta\":{\"tool_calls\":[{\"index\":0,\"id\":\"a\",\"function\":{\"name\":\"lookup\",\"arguments\":\"{}\"}}]}}]}\n\n"
+    @Test fun unfinishedToolResetRemainsATransportError() = runTest {
+        val emitted = mutableListOf<StreamDelta>()
+        try {
+            SseStreamReader.readSseStream(ThenRead(toolEvent.toByteArray()) { throw IOException("tool reset") }, { emitted += it })
+            fail("Incomplete tool alone must not turn a reset into an empty reply")
+        } catch (error: IOException) { assertEquals("tool reset", error.message) }
+        assertTrue(emitted.flatMap { it.toolCalls }.isEmpty())
+    }
+
+    @Test fun completedToolBeforeResetIsAssembledExactlyOnce() = runTest {
+        val emitted = mutableListOf<StreamDelta>()
+        val bytes = (toolEvent + "data: {\"choices\":[{\"delta\":{},\"finish_reason\":\"tool_calls\"}]}\n\n").toByteArray()
+        val result = SseStreamReader.readSseStream(ThenRead(bytes) { throw IOException("after terminal reason") }, { emitted += it })
+        assertEquals(1, result.metadata!!.toolCalls.size)
+        assertEquals(result.metadata.toolCalls, emitted.flatMap { it.toolCalls })
+        assertFalse(result.metadata.isTruncated)
+    }
+
+    @Test fun midStreamErrorReleasesAcceptedSplitterTail() = runTest {
+        val emitted = mutableListOf<StreamDelta>()
+        val bytes = (event("<") + "data: {\"error\":{\"code\":429,\"message\":\"rate limit exceeded\"}}\n\n").toByteArray()
+        val result = SseStreamReader.readSseStream(ByteArrayInputStream(bytes), { emitted += it })
+        assertEquals("<", result.text)
+        assertEquals("<", emitted.joinToString("") { it.textDelta })
+        assertEquals(ProviderErrorCategory.QUOTA_RATE_TPM_RPM_429, result.streamError?.category)
+    }
+
+    @Test fun closeFailureDoesNotDiscardACompletedReply() = runTest {
+        val input = object : ByteArrayInputStream((event("Complete") + "data: [DONE]\n\n").toByteArray()) {
+            override fun close() { throw IOException("close failed after completion") }
+        }
+        val result = SseStreamReader.readSseStream(input, {})
+        assertEquals("Complete", result.text)
+        assertFalse(result.metadata?.isTruncated ?: false)
+    }
 
     @Test fun timeoutAfterAcceptedTextPreservesPartialAndMarksInterruption() = runTest {
         val input = ThenRead(event("Partial").toByteArray()) { throw SocketTimeoutException("Synthetic read timeout") }

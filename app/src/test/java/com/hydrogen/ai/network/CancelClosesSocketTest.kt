@@ -76,10 +76,10 @@ class CancelClosesSocketTest {
     fun alreadyCancelledConnectionNeverRunsRequest() = runBlocking {
         var requestRan = false
         var outcome: Throwable? = null
-        val disconnected = AtomicBoolean(false)
+        val disconnected = CountDownLatch(1)
         val conn = object : HttpURLConnection(URL("http://127.0.0.1/")) {
             override fun connect() {}
-            override fun disconnect() { disconnected.set(true) }
+            override fun disconnect() { disconnected.countDown() }
             override fun usingProxy() = false
         }
         val job = launch(start = CoroutineStart.UNDISPATCHED) {
@@ -92,7 +92,7 @@ class CancelClosesSocketTest {
         }
         job.join()
         assertFalse("request started after Stop", requestRan)
-        assertTrue("disconnect callback did not run", disconnected.get())
+        assertTrue("disconnect callback did not run", disconnected.await(1, TimeUnit.SECONDS))
         assertTrue("expected CancellationException, got $outcome", outcome is CancellationException)
     }
 
@@ -179,9 +179,10 @@ class CancelClosesSocketTest {
     @Test
     fun alreadyCancelledConnectionDisconnectsOnce() = runBlocking {
         val disconnectCount = AtomicInteger(0)
+        val disconnected = CountDownLatch(1)
         val conn = object : HttpURLConnection(URL("http://127.0.0.1/")) {
             override fun connect() {}
-            override fun disconnect() { disconnectCount.incrementAndGet() }
+            override fun disconnect() { disconnectCount.incrementAndGet(); disconnected.countDown() }
             override fun usingProxy() = false
         }
         val job = launch(start = CoroutineStart.UNDISPATCHED) {
@@ -189,6 +190,7 @@ class CancelClosesSocketTest {
             runCatching { withCancellableConnection(conn) { } }
         }
         job.join()
+        assertTrue(disconnected.await(1, TimeUnit.SECONDS))
         assertEquals(1, disconnectCount.get())
     }
 

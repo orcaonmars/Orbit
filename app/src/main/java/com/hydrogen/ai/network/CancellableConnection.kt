@@ -4,15 +4,17 @@ import java.io.IOException
 import java.net.HttpURLConnection
 import java.util.concurrent.atomic.AtomicBoolean
 import kotlin.coroutines.coroutineContext
+import kotlin.coroutines.EmptyCoroutineContext
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.DisposableHandle
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.InternalCoroutinesApi
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.ensureActive
 
 /**
- * Runs a blocking request on [conn] so that cancelling the coroutine (the Stop button) closes the socket right away,
- * instead of leaving the request running, and billing, until the read timeout.
+ * Runs a blocking request on [conn] and schedules socket disconnection on Stop. Some HTTP implementations block
+ * inside disconnect while a read holds their lock, so cleanup must not run on the thread pressing Stop.
  *
  * If the job is cancelled, the IOException that closing the socket causes is rethrown as a [CancellationException], so
  * callers' IOException handlers never turn a user Stop into a network or provider error.
@@ -53,6 +55,6 @@ internal fun armConnectionDisconnect(
 ): DisposableHandle? =
     job?.invokeOnCompletion(onCancelling = true, invokeImmediately = true) { cause ->
         if (cause != null && disconnected.compareAndSet(false, true)) {
-            runCatching { conn.disconnect() }
+            Dispatchers.IO.dispatch(EmptyCoroutineContext, Runnable { runCatching { conn.disconnect() } })
         }
     }
