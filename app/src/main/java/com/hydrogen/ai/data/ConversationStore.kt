@@ -59,6 +59,7 @@ class FileConversationStore(
     @Volatile private var loadProblem: ChatsLoadProblem? = null
     private var unpreservedDamagedPrimary = false
     private var checkedExistingPrimary = false
+    private var newerSchemaVersion: Int? = null
 
     private val storeFile: File
         get() = File(storageDir, "conversations.json")
@@ -72,9 +73,11 @@ class FileConversationStore(
         withContext(ioDispatcher) {
             loadProblem = null
             unpreservedDamagedPrimary = false
+            newerSchemaVersion = null
             checkedExistingPrimary = true
             if (!storeFile.exists()) return@withContext emptyList()
             val decoded = decodeExistingPrimary()
+            newerSchemaVersion = decoded.problem?.newerSchemaVersion
             if (decoded.problem != null) {
                 unpreservedDamagedPrimary = !preserveDamagedPrimary()
                 loadProblem = decoded.problem.copy(preservationFailed = unpreservedDamagedPrimary)
@@ -156,12 +159,16 @@ class FileConversationStore(
                 if (!checkedExistingPrimary) {
                     if (storeFile.exists()) {
                         val decoded = decodeExistingPrimary()
+                        newerSchemaVersion = decoded.problem?.newerSchemaVersion
                         if (decoded.problem != null) {
                             unpreservedDamagedPrimary = true
                             loadProblem = decoded.problem.copy(preservationFailed = true)
                         }
                     }
                     checkedExistingPrimary = true
+                }
+                if (newerSchemaVersion != null) {
+                    throw IOException("Cannot replace chats from newer schema $newerSchemaVersion")
                 }
                 if (unpreservedDamagedPrimary) {
                     // Retry when the device can write again, without losing the original bytes.
@@ -176,7 +183,7 @@ class FileConversationStore(
                 }
                 val payload = json.encodeToString(
                     ConversationEnvelope(
-                        schemaVersion = 1,
+                        schemaVersion = ConversationFileCodec.SCHEMA_VERSION,
                         conversations = conversations.sortedByDescending { it.updatedAtEpochMs }
                     )
                 )

@@ -6,6 +6,8 @@ import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.intOrNull
 
 /**
  * What a load of the saved chats file could not read. [unreadable] means the file as a whole was not a chats file
@@ -16,11 +18,13 @@ data class ChatsLoadProblem(
     val unreadable: Boolean = false,
     val skippedChats: Int = 0,
     val skippedMessages: Int = 0,
-    val preservationFailed: Boolean = false
+    val preservationFailed: Boolean = false,
+    val newerSchemaVersion: Int? = null
 ) {
     /** The one-off notice shown after starting. Plain words; the kept copy is why nothing is lost. */
     val notice: String
         get() = when {
+            newerSchemaVersion != null -> "Your saved chats came from a newer version of Orbit. Update Orbit before saving changes. The original file is unchanged."
             preservationFailed -> "Orbit could not make a backup of the damaged chats file. The original is still on this device. New changes cannot be saved until the file is preserved. Free up storage and try again."
             unreadable -> "Orbit couldn't read your saved chats, so it started fresh. A copy of the old file is kept on this phone."
             skippedChats > 0 && skippedMessages > 0 ->
@@ -40,6 +44,8 @@ data class ChatsLoadProblem(
  */
 object ConversationFileCodec {
 
+    const val SCHEMA_VERSION = 1
+
     data class Decoded(val conversations: List<Conversation>, val problem: ChatsLoadProblem?)
 
     fun decode(raw: String, json: Json): Decoded {
@@ -48,6 +54,7 @@ object ConversationFileCodec {
         val root = guard { json.parseToJsonElement(normalized) } as? JsonObject
         val items = root?.get("conversations") as? JsonArray
             ?: return Decoded(emptyList(), ChatsLoadProblem(unreadable = true))
+        val newerSchema = (root["schemaVersion"] as? JsonPrimitive)?.intOrNull?.takeIf { it > SCHEMA_VERSION }
 
         val kept = mutableListOf<Conversation>()
         var skippedChats = 0
@@ -66,8 +73,8 @@ object ConversationFileCodec {
                 skippedMessages += repaired.second
             }
         }
-        val problem = if (skippedChats > 0 || skippedMessages > 0) {
-            ChatsLoadProblem(skippedChats = skippedChats, skippedMessages = skippedMessages)
+        val problem = if (skippedChats > 0 || skippedMessages > 0 || newerSchema != null) {
+            ChatsLoadProblem(skippedChats = skippedChats, skippedMessages = skippedMessages, newerSchemaVersion = newerSchema)
         } else {
             null
         }
