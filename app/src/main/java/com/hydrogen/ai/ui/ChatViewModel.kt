@@ -85,6 +85,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
@@ -201,7 +202,7 @@ class ChatViewModel(
                 reconciled
             }
             if (loaded.isEmpty() || didReconcile || loadProblem != null) {
-                persistConversations(initialList)
+                persistConversations(initialList, fromInitialLoad = true)
             }
             val initialConfig = initialList.first { !it.archived }.preferredConnection?.applyTo(savedConfig) ?: savedConfig
             val token = credentialStore.getToken(initialConfig)
@@ -291,7 +292,9 @@ class ChatViewModel(
      * Every chat save goes through here. A failed write (full disk, locked file) must neither crash the app
      * nor go unnoticed: the chats stay in memory and the person is told once.
      */
-    private suspend fun persistConversations(conversations: List<Conversation>): Boolean {
+    private suspend fun persistConversations(conversations: List<Conversation>, fromInitialLoad: Boolean = false): Boolean {
+        // A pre-load UI snapshot does not contain the existing history and must never replace it.
+        if (_uiState.value.isLoading && !fromInitialLoad) return false
         return try {
             conversationStore.saveConversations(conversations)
             true
@@ -864,6 +867,7 @@ class ChatViewModel(
         cancelEditing()
         discardTemporaryChat()
         return viewModelScope.launch {
+            _uiState.first { !it.isLoading }
             val current = _uiState.value
             val fresh = newBlankConversation(clock(), current.relayConfig).copy(projectId = projectId)
             val updated = listOf(fresh) + current.conversations
@@ -2392,7 +2396,7 @@ class ChatViewModel(
 
     fun sendMessage() {
         val state = _uiState.value
-        if (state.isSending || state.isDeletingLocalData) return
+        if (state.isLoading || state.isSending || state.isDeletingLocalData) return
         val trimmedDraft = state.draftText.trim()
         val attachments = state.stagedAttachments
         if (trimmedDraft.isEmpty() && attachments.isEmpty()) return

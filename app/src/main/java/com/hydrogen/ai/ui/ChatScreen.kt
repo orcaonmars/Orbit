@@ -340,6 +340,15 @@ fun ChatScreen(
     onQuickActionConsumed: () -> Unit = {}
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
+    if (state.isLoading) {
+        Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background), contentAlignment = Alignment.Center) {
+            androidx.compose.material3.CircularProgressIndicator(
+                modifier = Modifier.semantics { contentDescription = "Loading your chats" }
+            )
+        }
+        // Pending shares and quick actions stay unconsumed until the saved history is available.
+        return
+    }
     val drawerState = rememberDrawerState(initialValue = DrawerValue.Closed)
     val scope = rememberCoroutineScope()
     // System Back closes the open chat list instead of leaving the app. With the list
