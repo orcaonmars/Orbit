@@ -292,11 +292,13 @@ class ChatViewModel(
      * Every chat save goes through here. A failed write (full disk, locked file) must neither crash the app
      * nor go unnoticed: the chats stay in memory and the person is told once.
      */
-    private suspend fun persistConversations(conversations: List<Conversation>, fromInitialLoad: Boolean = false): Boolean {
+    private suspend fun persistConversations(conversations: List<Conversation>, fromInitialLoad: Boolean = false,
+        forPrivacyReset: Boolean = false): Boolean {
         // A pre-load UI snapshot does not contain the existing history and must never replace it.
         if (_uiState.value.isLoading && !fromInitialLoad) return false
         return try {
-            conversationStore.saveConversations(conversations)
+            if (forPrivacyReset) conversationStore.resetForPrivacy(conversations)
+            else conversationStore.saveConversations(conversations)
             true
         } catch (cancelled: kotlinx.coroutines.CancellationException) {
             throw cancelled
@@ -343,7 +345,7 @@ class ChatViewModel(
         onDeleteScreenData: suspend () -> Unit = {},
         onFinished: (Boolean) -> Unit = {}
     ) {
-        if (_uiState.value.isDeletingLocalData) {
+        if (_uiState.value.isDeletingLocalData || _uiState.value.isLoading) {
             onFinished(false)
             return
         }
@@ -385,7 +387,7 @@ class ChatViewModel(
                         current.draftBeforeEdit?.attachments.orEmpty().map { it.localUri }
                     ).distinct()
                 val fresh = listOf(newBlankConversation(clock(), freshConfig))
-                if (!persistConversations(fresh)) {
+                if (!persistConversations(fresh, forPrivacyReset = true)) {
                     // The old chats are still on disk, so do not wipe the rest or claim they are gone.
                     // Keys and connection settings were already cleared above; show that in the screen.
                     _uiState.update {

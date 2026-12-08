@@ -33,4 +33,16 @@ class ConversationForwardSchemaTest {
         try { store.saveConversations(listOf(Conversation("new", "New", 1L, 2L))); fail("Must refuse newer schema") } catch (_: IOException) { }
         assertArrayEquals(bytes, primary.readBytes())
     }
+    @Test fun failedExplicitResetKeepsOriginalAndOrdinaryWriteProtection() = runTest {
+        val root = temporaryFolder.newFolder()
+        val bytes = futureFixture().toByteArray()
+        val primary = File(root, "conversations.json").apply { writeBytes(bytes) }
+        val store = FileConversationStore(root, replaceFile = { _, _ -> throw IOException("synthetic replace failure") })
+        store.loadConversations()
+        try { store.resetForPrivacy(emptyList()); fail("Expected reset failure") } catch (_: IOException) { }
+        assertArrayEquals(bytes, primary.readBytes())
+        assertEquals(2, store.lastLoadProblem()?.newerSchemaVersion)
+        try { store.saveConversations(emptyList()); fail("Protection must survive a failed reset") } catch (_: IOException) { }
+        assertArrayEquals(bytes, primary.readBytes())
+    }
 }

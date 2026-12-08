@@ -20,6 +20,9 @@ interface ConversationStore {
     suspend fun loadConversations(): List<Conversation>
     suspend fun saveConversations(conversations: List<Conversation>)
 
+    /** Explicit Delete all data operation; ordinary saves must retain forward-schema/recovery protection. */
+    suspend fun resetForPrivacy(conversations: List<Conversation>) = saveConversations(conversations)
+
     /** What the last [loadConversations] could not read; null when everything was read. */
     fun lastLoadProblem(): ChatsLoadProblem? = null
 
@@ -32,6 +35,8 @@ class SavedChatsOnly(private val inner: ConversationStore) : ConversationStore {
     override suspend fun loadConversations(): List<Conversation> = inner.loadConversations().filterNot { it.temporary }
     override suspend fun saveConversations(conversations: List<Conversation>) =
         inner.saveConversations(conversations.filterNot { it.temporary })
+    override suspend fun resetForPrivacy(conversations: List<Conversation>) =
+        inner.resetForPrivacy(conversations.filterNot { it.temporary })
     override fun lastLoadProblem(): ChatsLoadProblem? = inner.lastLoadProblem()
     override suspend fun deleteKeptCopies() = inner.deleteKeptCopies()
 }
@@ -184,7 +189,6 @@ class FileConversationStore(
         const val MAX_RECOVERY_TREE_BYTES = 2L * 1024 * 1024
     }
 
-    @OptIn(ExperimentalSerializationApi::class)
     override suspend fun saveConversations(conversations: List<Conversation>) {
         mutex.withLock {
             withContext(ioDispatcher) {
@@ -214,17 +218,28 @@ class FileConversationStore(
                 if (!storageDir.exists()) {
                     storageDir.mkdirs()
                 }
-                val snapshot = ConversationEnvelope(
-                    schemaVersion = ConversationFileCodec.SCHEMA_VERSION,
-                    conversations = conversations.sortedByDescending { it.updatedAtEpochMs }
-                )
-                // Replaces atomically without deleting the previous file first, and removes its own temp file on failure.
-                if (replaceFile != null) {
-                    SafeFileReplace.writeStream(storeFile, replaceFile) { json.encodeToStream(snapshot, it) }
-                } else {
-                    SafeFileReplace.writeStream(storeFile) { json.encodeToStream(snapshot, it) }
-                }
+                writeSnapshot(conversations)
             }
         }
+    }
+
+    override suspend fun resetForPrivacy(conversations: List<Conversation>) = mutex.withLock {
+        withContext(ioDispatcher) {
+            // Only this explicit destructive operation may replace a protected history.
+            // Keep every guard intact if the atomic replacement fails.
+            writeSnapshot(conversations)
+            newerSchemaVersion = null
+            loadProblem = null
+            unpreservedDamagedPrimary = false
+            checkedExistingPrimary = true
+        }
+    }
+
+    @OptIn(ExperimentalSerializationApi::class)
+    private fun writeSnapshot(conversations: List<Conversation>) {
+        val snapshot = ConversationEnvelope(ConversationFileCodec.SCHEMA_VERSION,
+            conversations.sortedByDescending { it.updatedAtEpochMs })
+        if (replaceFile != null) SafeFileReplace.writeStream(storeFile, replaceFile) { json.encodeToStream(snapshot, it) }
+        else SafeFileReplace.writeStream(storeFile) { json.encodeToStream(snapshot, it) }
     }
 }
