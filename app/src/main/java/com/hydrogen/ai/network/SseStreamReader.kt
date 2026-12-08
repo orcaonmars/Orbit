@@ -94,12 +94,14 @@ internal object SseStreamReader {
                 )
             }
             if (streamed.text.isBlank() && streamed.metadata?.toolCalls.isNullOrEmpty()) {
+                val interrupted = streamed.metadata?.isTruncated == true
                 return ChatDispatchResult.Failure(
                     ProviderError(
                         category = ProviderErrorCategory.UNKNOWN_PROTOCOL,
                         httpStatus = code,
-                        userMessage = emptyReplyMessage(serviceName),
-                        technicalDetail = "stream ended without assistant text",
+                        userMessage = if (interrupted) "The reply ended before an answer was ready. Tap Retry, or try another model."
+                            else emptyReplyMessage(serviceName),
+                        technicalDetail = "stream ended without assistant text; finishReason=${streamed.metadata?.finishReason}",
                         sourceLayer = sourceLayer
                     )
                 )
@@ -335,8 +337,7 @@ internal object SseStreamReader {
             throw failedTransport
         }
 
-        val interrupted = streamError == null && !receivedDone && finishReason.isNullOrBlank() &&
-            finalText.isNotBlank()
+        val interrupted = streamError == null && !receivedDone && finishReason.isNullOrBlank() && receivedOutput
         return AccumulatedStreamResult(
             text = finalText,
             metadata = RelayResponseParser.toMetadata(

@@ -116,6 +116,18 @@ class SseStreamRecoveryTest {
         assertFalse(result.metadata?.isTruncated ?: false)
     }
 
+    @Test fun thinkingOnlyEofExplainsInterruptionInsteadOfEmptyReply() = runTest {
+        val result = body("data: {\"choices\":[{\"delta\":{\"reasoning_content\":\"Thinking\"}}]}\n\n") as ChatDispatchResult.Failure
+        assertTrue(result.error.userMessage, result.error.userMessage.contains("ended"))
+        assertTrue(result.error.technicalDetail.orEmpty(), result.error.technicalDetail.orEmpty().contains("stream_interrupted"))
+    }
+
+    @Test fun unfinishedToolEofExplainsInterruptionInsteadOfEmptyReply() = runTest {
+        val result = body(toolEvent) as ChatDispatchResult.Failure
+        assertTrue(result.error.userMessage, result.error.userMessage.contains("ended"))
+        assertTrue(result.error.technicalDetail.orEmpty(), result.error.technicalDetail.orEmpty().contains("tool_call_incomplete"))
+    }
+
     @Test fun timeoutAfterAcceptedTextPreservesPartialAndMarksInterruption() = runTest {
         val input = ThenRead(event("Partial").toByteArray()) { throw SocketTimeoutException("Synthetic read timeout") }
         val result = SseStreamReader.readSseStream(input, {})
