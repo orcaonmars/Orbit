@@ -7,6 +7,7 @@ import com.hydrogen.ai.model.ProviderRoute
 import com.hydrogen.ai.model.ThinkingSplitter
 import com.hydrogen.ai.model.ToolCallRecord
 import java.io.ByteArrayInputStream
+import java.io.IOException
 import java.io.InputStream
 import java.net.HttpURLConnection
 import kotlinx.coroutines.currentCoroutineContext
@@ -178,6 +179,8 @@ internal object SseStreamReader {
         var receivedDone = false
         var isFiltered = false
         var streamError: ProviderError? = null
+        var transportInterrupted = false
+        var receivedOutput = false
         val toolCalls = mutableListOf<ToolCallRecord>()
         // Index is stable across OpenAI delta events even when subsequent events omit the id and name.
         data class PendingTool(var id: String? = null, val name: StringBuilder = StringBuilder(),
@@ -187,6 +190,9 @@ internal object SseStreamReader {
         val splitter = ThinkingSplitter()
 
         suspend fun accept(chunk: ParsedAssistantChunk) {
+            currentCoroutineContext().ensureActive()
+            receivedOutput = receivedOutput || chunk.text.isNotEmpty() || chunk.thinkingText.isNotEmpty() ||
+                chunk.toolCalls.isNotEmpty() || chunk.toolCallFragments.isNotEmpty()
             val part = splitter.feed(chunk.text)
             val thinkingDelta = chunk.thinkingText + part.thinking
             if (part.answer.isNotEmpty()) textBuilder.append(part.answer)
@@ -215,9 +221,22 @@ internal object SseStreamReader {
 
         inputStream.bufferedReader(Charsets.UTF_8).use { reader ->
             val dataLines = mutableListOf<String>()
+            var firstLine = true
             while (true) {
                 currentCoroutineContext().ensureActive()
-                val line = reader.readLine() ?: break
+                val nextLine = try {
+                    reader.readLine()
+                } catch (error: IOException) {
+                    // Closing a blocked socket is how Stop works: cancellation must win over a transport error.
+                    currentCoroutineContext().ensureActive()
+                    if (!receivedOutput) throw error
+                    transportInterrupted = true
+                    break
+                }
+                currentCoroutineContext().ensureActive()
+                if (nextLine == null) break
+                val line = if (firstLine) nextLine.removePrefix("\uFEFF") else nextLine
+                firstLine = false
                 if (line.isEmpty()) {
                     if (dataLines.isNotEmpty()) {
                         val payload = dataLines.joinToString("\n")
@@ -239,18 +258,22 @@ internal object SseStreamReader {
                     dataLines += line.removePrefix("data:").trimStart()
                 }
             }
-            if (streamError == null && dataLines.isNotEmpty()) {
+            if (!transportInterrupted && streamError == null && dataLines.isNotEmpty()) {
                 val payload = dataLines.joinToString("\n")
                 onRawEvent?.invoke(payload)
-                if (payload.trim() == "[DONE]") receivedDone = true
-                val chunk = RelayResponseParser.parseSseEventData(payload)
-                if (chunk != null) {
-                    accept(chunk)
+                if (payload.trim() == "[DONE]") {
+                    receivedDone = true
                 } else {
-                    streamError = RelayErrorClassifier.classifySseErrorPayload(payload, route, serviceName)
+                    val chunk = RelayResponseParser.parseSseEventData(payload)
+                    if (chunk != null) {
+                        accept(chunk)
+                    } else {
+                        streamError = RelayErrorClassifier.classifySseErrorPayload(payload, route, serviceName)
+                    }
                 }
             }
         }
+        currentCoroutineContext().ensureActive()
         if (streamError == null) {
             // Emit assembled records once, not misleading half-JSON tool arguments during streaming.
             val terminal = receivedDone || finishReason.equals("tool_calls", ignoreCase = true) ||
