@@ -42,7 +42,7 @@ object AboutOrbit {
 
     val LIBRARIES: List<Library> = listOf(
         Library(
-            name = "AndroidX Core, Activity and Lifecycle",
+            name = "AndroidX libraries",
             by = "The Android Open Source Project",
             modules = listOf(
                 "androidx.core.ktx",
@@ -67,6 +67,8 @@ object AboutOrbit {
             by = "The Android Open Source Project and Google",
             modules = listOf("androidx.compose.material.icons.extended")
         ),
+        Library(name = "Guava ListenableFuture", by = "Google and Guava contributors", modules = emptyList()),
+        Library(name = "JetBrains annotations", by = "JetBrains", modules = emptyList()),
         Library(name = "Kotlin standard library", by = "JetBrains and Kotlin contributors", modules = emptyList()),
         Library(name = "kotlinx.coroutines", by = "JetBrains and Kotlin contributors", modules = emptyList()),
         Library(
