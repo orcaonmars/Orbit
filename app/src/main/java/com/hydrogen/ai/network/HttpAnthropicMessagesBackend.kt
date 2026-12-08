@@ -642,7 +642,13 @@ class HttpAnthropicMessagesBackend(
             val totalLimit = maxTotalChars.coerceAtLeast(0)
             val eventLimit = maxEventChars.coerceAtLeast(0)
 
+            suspend fun emit(delta: StreamDelta) {
+                currentCoroutineContext().ensureActive()
+                onDelta(delta)
+            }
+
             suspend fun handle(payload: String): Boolean {
+                currentCoroutineContext().ensureActive()
                 val event = runCatching { json.parseToJsonElement(payload) as? JsonObject }.getOrNull()
                 if (event == null) {
                     if (firstMalformed == null) firstMalformed = SecretRedactor.redact(payload.take(400))
@@ -663,7 +669,7 @@ class HttpAnthropicMessagesBackend(
                             }
                             text.append(piece)
                             thinking.append(thought)
-                            onDelta(StreamDelta(textDelta = piece, thinkingDelta = thought))
+                            emit(StreamDelta(textDelta = piece, thinkingDelta = thought))
                         }
                     }
                     "content_block_delta" -> {
@@ -675,7 +681,7 @@ class HttpAnthropicMessagesBackend(
                                     return false
                                 }
                                 text.append(it)
-                                onDelta(StreamDelta(textDelta = it))
+                                emit(StreamDelta(textDelta = it))
                             }
                             "thinking_delta" -> delta["thinking"].str()?.takeIf { it.isNotEmpty() }?.let {
                                 if (text.length + thinking.length + it.length > totalLimit) {
@@ -683,7 +689,7 @@ class HttpAnthropicMessagesBackend(
                                     return false
                                 }
                                 thinking.append(it)
-                                onDelta(StreamDelta(thinkingDelta = it))
+                                emit(StreamDelta(thinkingDelta = it))
                             }
                         }
                     }
@@ -691,7 +697,7 @@ class HttpAnthropicMessagesBackend(
                         val reason = (event["delta"] as? JsonObject)?.get("stop_reason").str()
                         if (!reason.isNullOrBlank()) {
                             stopReason = reason
-                            onDelta(StreamDelta(finishReason = reason))
+                            emit(StreamDelta(finishReason = reason))
                         }
                     }
                     "error" -> {
@@ -718,6 +724,7 @@ class HttpAnthropicMessagesBackend(
                 while (true) {
                     currentCoroutineContext().ensureActive()
                     val boundedLine = readEventLine(reader, eventLimit)
+                    currentCoroutineContext().ensureActive()
                     if (boundedLine?.truncated == true) {
                         error = oversizedResponseError(service, "stream line exceeded $eventLimit characters")
                         break
@@ -742,6 +749,7 @@ class HttpAnthropicMessagesBackend(
                     }
                 }
             }
+            currentCoroutineContext().ensureActive()
             return ReplyOutcome(
                 text.toString(),
                 thinking.toString(),
