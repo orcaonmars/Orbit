@@ -10,8 +10,11 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.Serializable
-import kotlinx.serialization.encodeToString
+import kotlinx.serialization.ExperimentalSerializationApi
+import kotlinx.serialization.SerializationException
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.decodeFromStream
+import kotlinx.serialization.json.encodeToStream
 
 interface ConversationStore {
     suspend fun loadConversations(): List<Conversation>
@@ -36,7 +39,7 @@ class SavedChatsOnly(private val inner: ConversationStore) : ConversationStore {
 @Serializable
 private data class ConversationEnvelope(
     val schemaVersion: Int = 1,
-    val conversations: List<Conversation> = emptyList()
+    val conversations: List<Conversation>
 )
 
 class FileConversationStore(
@@ -86,7 +89,31 @@ class FileConversationStore(
         }
     }
 
+    @OptIn(ExperimentalSerializationApi::class)
     private fun decodeExistingPrimary(): ConversationFileCodec.Decoded {
+        try {
+            val envelope = storeFile.inputStream().buffered().use { input ->
+                input.mark(3)
+                val prefix = ByteArray(3)
+                val count = input.read(prefix)
+                if (count != 3 || prefix[0] != 0xEF.toByte() || prefix[1] != 0xBB.toByte() || prefix[2] != 0xBF.toByte()) input.reset()
+                json.decodeFromStream<ConversationEnvelope>(input)
+            }
+            val problem = envelope.schemaVersion.takeIf { it > ConversationFileCodec.SCHEMA_VERSION }
+                ?.let { ChatsLoadProblem(newerSchemaVersion = it) }
+            return ConversationFileCodec.Decoded(envelope.conversations, problem)
+        } catch (_: SerializationException) {
+            // Damaged files still get the established per-chat/per-message salvage path below.
+        } catch (_: IOException) {
+            return ConversationFileCodec.Decoded(emptyList(), ChatsLoadProblem(unreadable = true))
+        } catch (_: StackOverflowError) {
+            return limitedRecovery()
+        } catch (_: OutOfMemoryError) {
+            // Do not try another allocation-heavy decoder or permit a blank snapshot to erase the original.
+            return limitedRecovery()
+        }
+        // Recovery builds a JSON tree; unlike normal typed streaming, bound its extra allocations explicitly.
+        if (storeFile.length() > MAX_RECOVERY_TREE_BYTES) return limitedRecovery()
         val raw = try {
             storeFile.readText(Charsets.UTF_8)
         } catch (_: Exception) {
@@ -98,6 +125,9 @@ class FileConversationStore(
             ConversationFileCodec.decode(raw, json)
         }
     }
+
+    private fun limitedRecovery() = ConversationFileCodec.Decoded(emptyList(),
+        ChatsLoadProblem(unreadable = true, recoveryLimited = true))
 
     /** Keep the primary in place if copying fails; a rename can strand salvaged chats across a restart. */
     private fun preserveDamagedPrimary(): Boolean {
@@ -151,8 +181,10 @@ class FileConversationStore(
 
     private companion object {
         const val KEPT_PREFIX = "conversations.unreadable-"
+        const val MAX_RECOVERY_TREE_BYTES = 2L * 1024 * 1024
     }
 
+    @OptIn(ExperimentalSerializationApi::class)
     override suspend fun saveConversations(conversations: List<Conversation>) {
         mutex.withLock {
             withContext(ioDispatcher) {
@@ -170,6 +202,7 @@ class FileConversationStore(
                 if (newerSchemaVersion != null) {
                     throw IOException("Cannot replace chats from newer schema $newerSchemaVersion")
                 }
+                if (loadProblem?.recoveryLimited == true) throw IOException("Cannot replace chats requiring bounded recovery")
                 if (unpreservedDamagedPrimary) {
                     // Retry when the device can write again, without losing the original bytes.
                     if (!preserveDamagedPrimary()) {
@@ -181,17 +214,15 @@ class FileConversationStore(
                 if (!storageDir.exists()) {
                     storageDir.mkdirs()
                 }
-                val payload = json.encodeToString(
-                    ConversationEnvelope(
-                        schemaVersion = ConversationFileCodec.SCHEMA_VERSION,
-                        conversations = conversations.sortedByDescending { it.updatedAtEpochMs }
-                    )
+                val snapshot = ConversationEnvelope(
+                    schemaVersion = ConversationFileCodec.SCHEMA_VERSION,
+                    conversations = conversations.sortedByDescending { it.updatedAtEpochMs }
                 )
                 // Replaces atomically without deleting the previous file first, and removes its own temp file on failure.
                 if (replaceFile != null) {
-                    SafeFileReplace.writeText(storeFile, payload, replaceFile)
+                    SafeFileReplace.writeStream(storeFile, replaceFile) { json.encodeToStream(snapshot, it) }
                 } else {
-                    SafeFileReplace.writeText(storeFile, payload)
+                    SafeFileReplace.writeStream(storeFile) { json.encodeToStream(snapshot, it) }
                 }
             }
         }

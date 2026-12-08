@@ -116,6 +116,11 @@ ContentResolver/FileProvider, image decoder, EXIF rotation and PDF renderer. A c
 original bytes but must be rejected by payload decoding before a request. PDF/DOCX malformed/oversize errors
 are checked at import. The JSON receipt is `files/release-attachments.json` in the disposable target app.
 
+`ReleasePersistenceInstrumentation` is another optional runner. It measures a 2,000-chat/102,000-message
+synthetic file on Android's actual heap, then verifies a byte-identical save/load/resave. Its native result is
+`files/release-persistence.json`; do not substitute a host-JVM run for this measurement or raise the heap to
+obtain a pass. The fixture is removed afterwards and requires the same disposable-debug-emulator flag.
+
 ## Reproducibility and CI
 
 The Wrapper pins the Gradle distribution SHA-256 to

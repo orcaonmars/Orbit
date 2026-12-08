@@ -2,6 +2,7 @@ package com.hydrogen.ai.data
 
 import java.io.File
 import java.io.IOException
+import java.io.OutputStream
 import java.nio.file.AtomicMoveNotSupportedException
 import java.nio.file.FileAlreadyExistsException
 import java.nio.file.Files
@@ -21,6 +22,13 @@ internal object SafeFileReplace {
         target: File,
         text: String,
         replace: (Path, Path) -> Unit = ::replaceFile
+    ) = writeStream(target, replace) { output -> output.writer(Charsets.UTF_8).use { it.write(text) } }
+
+    /** Streams into the same atomic-replacement path without building a whole snapshot string in memory. */
+    fun writeStream(
+        target: File,
+        replace: (Path, Path) -> Unit = ::replaceFile,
+        write: (OutputStream) -> Unit
     ) {
         val destination = target.absoluteFile
         val parent = destination.parentFile
@@ -31,7 +39,7 @@ internal object SafeFileReplace {
 
         val temporary = Files.createTempFile(parent.toPath(), destination.name + ".", ".tmp").toFile()
         try {
-            temporary.writeText(text, Charsets.UTF_8)
+            temporary.outputStream().buffered().use(write)
             replace(temporary.toPath(), destination.toPath())
         } finally {
             // Never remove the previously saved destination on a failed replacement.
