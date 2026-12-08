@@ -119,7 +119,7 @@ object OrbitPalettes {
         accent = Color(0xFF9A520A),
         accentFill = Color(0xFFC46F12),
         onAccent = Color(0xFF1D1405),
-        accentSoft = Color(0xFFC46F12).copy(alpha = 0.08f),
+        accentSoft = Color(0xFFC46F12).copy(alpha = 0.07f),
         positive = Color(0xFF2F6B3A),
         negative = Color(0xFFB3261E),
         scrim = Color(0xFF1E1B16).copy(alpha = 0.38f)
@@ -155,7 +155,7 @@ object OrbitPalettes {
                 accent = accent.paperAccent,
                 accentFill = accent.paperFill,
                 onAccent = accent.paperOn,
-                accentSoft = accent.paperFill.copy(alpha = 0.08f)
+                accentSoft = accent.paperFill.copy(alpha = 0.07f)
             )
         }
     }

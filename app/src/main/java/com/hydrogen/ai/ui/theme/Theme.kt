@@ -27,7 +27,7 @@ import com.hydrogen.ai.model.AppearancePrefs
  *   links), and contrast is symmetric, so `bg` reads on every accent too.
  * - Containers are `bg` with a little of the fill (14%) or the error color (18%), with `text` on top.
  *
- * ThemeContrastTest checks every pair in Night, Paper and Midnight with every accent.
+ * ThemeContrastTest checks the mapped text and control pairs in Night, Paper and Midnight with every accent.
  */
 internal fun orbitColorScheme(p: OrbitPalette): ColorScheme {
     val accentContainer = lerp(p.bg, p.accentFill, 0.14f)

@@ -76,7 +76,7 @@ class ThemeContrastTest {
         }
         listOf("bg" to p.bg, "sidebar" to p.sidebar, "surface" to p.surface, "raised" to p.raised, "code" to p.code)
             .forEach { (name, bg) -> pairs += Triple("faint/$name", p.faint, bg) }
-        // accentSoft is translucent; it is always drawn on the page background.
+        // accentSoft is translucent; the expanded cases below also cover sheets and selected containers.
         val soft = p.accentSoft.compositeOver(p.bg)
         listOf("bg" to p.bg, "sidebar" to p.sidebar, "surface" to p.surface, "surface2" to p.surface2,
             "raised" to p.raised, "code" to p.code, "accentSoft" to soft)
@@ -133,6 +133,26 @@ class ThemeContrastTest {
                 val ratio = ContrastPolicy.contrastRatio(s.outline.toArgb(), surface.toArgb())
                 if (ratio >= 3.0) null else "$label outline/$name=$ratio"
             }
+        }
+        assertTrue("Below 3:1 -> $bad", bad.isEmpty())
+    }
+
+    @Test fun exactPaperRatiosRetainARoundingMargin() {
+        val p = OrbitPalettes.of(false, false, OrbitAccents.of(AccentId.SUN))
+        val s = orbitColorScheme(p)
+        val accent = ContrastPolicy.contrastRatio(p.accent.toArgb(), p.accentSoft.compositeOver(p.surface2).toArgb())
+        val outline = ContrastPolicy.contrastRatio(s.outline.toArgb(), s.surfaceContainerHighest.toArgb())
+        val error = ContrastPolicy.contrastRatio(s.error.toArgb(), s.errorContainer.toArgb())
+        println("SYNTHETIC_COMPOSE_RATIOS PaperSun accent/softSelected=$accent outline/selected=$outline error/container=$error")
+        assertTrue("accent/softSelected=$accent", accent >= 4.52)
+        assertTrue("outline/selected=$outline", outline >= 3.02)
+        assertTrue("error/container=$error", error >= 4.52)
+    }
+
+    @Test fun filledAccentControlsMeetNonTextContrastOnPage() {
+        val bad = everyPalette.mapNotNull { (label, p) ->
+            val ratio = ContrastPolicy.contrastRatio(p.accentFill.toArgb(), p.bg.toArgb())
+            if (ratio >= 3.0) null else "$label accentFill/bg=$ratio"
         }
         assertTrue("Below 3:1 -> $bad", bad.isEmpty())
     }
