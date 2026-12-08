@@ -110,6 +110,12 @@ It requires a debug emulator, overwrites synthetic chat/config fixtures, dismiss
 and asserts that a completed long reply exposes its final text in the accessibility tree. Never use a personal
 profile. The default build still selects the credential runner. Record the selected runner and both APK hashes.
 
+For synthetic attachment imports, select `-Porbit.testRunner=com.hydrogen.ai.ReleaseAttachmentInstrumentation`
+and run that component with the same `disposableSynthetic=true` flag. Its nine cases use the real Android
+ContentResolver/FileProvider, image decoder, EXIF rotation and PDF renderer. A corrupt image may be retained as
+original bytes but must be rejected by payload decoding before a request. PDF/DOCX malformed/oversize errors
+are checked at import. The JSON receipt is `files/release-attachments.json` in the disposable target app.
+
 ## Reproducibility and CI
 
 The Wrapper pins the Gradle distribution SHA-256 to
