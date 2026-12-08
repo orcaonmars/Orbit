@@ -9,14 +9,15 @@ package com.hydrogen.ai.model
 object WhatsNew {
     data class Item(val title: String, val body: String)
 
-    const val TITLE = "What's new in Orbit 0.3.5"
+    const val TITLE = "What's new in Orbit 1.0"
     const val SUBTITLE = "Your chats, notes and settings came with you."
     const val DONE = "Start chatting"
 
     val ITEMS: List<Item> = listOf(
-        Item("Responses API", "Choose Responses API or Chat Completions in a compatible provider's advanced settings."),
-        Item("Model discovery", "Pasting a response endpoint no longer breaks model discovery."),
-        Item("Streaming replies", "Responses API supports live text, available reasoning summaries and token usage.")
+        Item("Reply recovery", "Keep partial replies after a connection failure, stop promptly and retry the same turn."),
+        Item("Chat history", "Large histories use less memory. Damaged or newer files stay protected from ordinary saves."),
+        Item("Context and providers", "The context meter follows the send budget, and Google model discovery follows additional pages."),
+        Item("Clearer reading", "More readable theme colors and full completed replies in accessibility labels.")
     )
 
     /**

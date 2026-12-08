@@ -6,17 +6,25 @@ I built this because I wanted one app on my phone that could talk to whatever mo
 without signing up for yet another subscription or handing my chats to some middleman server. You paste a key,
 pick a model, and talk. That's most of it.
 
-The current source is **0.3.5-alpha**, a candidate on the road to Orbit Android 1.0. Device, provider and release
-acceptance work is still in progress. This source version does not mean a 1.0 release has been approved.
+The current source is **1.0.0-rc.1**, a private release candidate. Device, provider and release acceptance
+work is still in progress. This version does not mean a production release has been approved.
 
-## What is new in the 0.3.5-alpha candidate
+## What is new in the private 1.0 candidate
+
+- Partial-response recovery, prompt Stop handling and retry isolation for interrupted streams.
+- Protected history recovery and streamed storage for large conversations.
+- Context preview aligned with the actual send budget and bounded Google model-list pagination.
+- Improved theme contrast and full completed reply accessibility labels.
+
+Availability depends on the selected service and model. See [build and verification instructions](docs/BUILDING.md)
+and [candidate installation and rollback](docs/PRIVATE-RC.md). Real-provider, physical-device, independent review,
+security and beta acceptance remain separate gates.
+
+## What is new in 0.3.5-alpha
 
 - Choose Responses API or Chat Completions in a compatible provider's advanced settings.
 - Model discovery handles pasted response endpoints.
 - Responses API streaming supports live text, available reasoning summaries and token usage.
-
-Availability depends on the selected service and model. See [build and verification instructions](docs/BUILDING.md)
-and [contribution guidance](CONTRIBUTING.md) for the checks behind a candidate.
 
 ## What is new in 0.3.4-alpha
 
