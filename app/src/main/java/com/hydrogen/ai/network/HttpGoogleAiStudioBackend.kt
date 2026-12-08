@@ -16,12 +16,16 @@ import java.io.IOException
 import java.io.InputStream
 import java.net.HttpURLConnection
 import java.net.URL
+import java.net.URLEncoder
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonArray
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
@@ -29,7 +33,9 @@ import kotlinx.serialization.json.put
 class HttpGoogleAiStudioBackend(
     private val imageLoader: ImagePayloadLoader? = null,
     private val connectTimeoutMs: Int = 8_000,
-    private val readTimeoutMs: Int = 60_000
+    private val readTimeoutMs: Int = 60_000,
+    /** Metadata transport seam for synthetic model-list tests; generation keeps its fixed official endpoint. */
+    private val openModelConnection: (URL) -> HttpURLConnection = { it.openConnection() as HttpURLConnection }
 ) : ChatBackend {
 
     private val json = Json { ignoreUnknownKeys = true }
@@ -38,6 +44,9 @@ class HttpGoogleAiStudioBackend(
         const val SERVICE_NAME = "Google"
         internal const val MAX_ERROR_BODY_BYTES = 64 * 1024
         internal const val MAX_METADATA_BODY_BYTES = 2 * 1024 * 1024
+        private const val MAX_MODEL_LIST_PAGES = 10
+        private const val MAX_MODEL_LIST_ITEMS = 10_000
+        private const val MAX_MODEL_PAGE_TOKEN_CHARS = 4_096
 
         /** "gemma-3-27b-it" and "models/gemma-3-27b-it" are Gemma; Gemini models are not. */
         fun isGemmaModel(model: String): Boolean = model.trim().lowercase().substringAfterLast('/').startsWith("gemma")
@@ -121,41 +130,63 @@ class HttpGoogleAiStudioBackend(
                 return@withContext ModelListResult.Failure("Enter your Gemini API key and tap Save first.")
             }
             val baseUrl = config.effectiveBaseUrl
-            var conn: HttpURLConnection? = null
+            val models = mutableListOf<JsonElement>()
+            val seenTokens = mutableSetOf<String>()
+            var pageToken: String? = null
             try {
-                conn = (URL("$baseUrl/models?pageSize=1000").openConnection() as HttpURLConnection).apply {
-                    instanceFollowRedirects = false
-                    requestMethod = "GET"
-                    connectTimeout = connectTimeoutMs.coerceAtLeast(1)
-                    readTimeout = readTimeoutMs.coerceAtLeast(1)
-                    setRequestProperty("Accept", "application/json")
-                    setRequestProperty("x-goog-api-key", apiKey)
-                }
-                val live: HttpURLConnection = conn
-                withCancellableConnection(live) {
-                    val code = live.responseCode
-                    val body = readStream(live, code >= 400)
-                    if (code !in 200..299) {
-                        ModelListResult.Failure(
-                            RelayErrorClassifier.classifyHttpError(
-                                code, body, live.getHeaderField("Retry-After"), ProviderRoute.GOOGLE_AI_STUDIO_DIRECT
-                            ).userMessage
-                        )
-                    } else {
-                        val ids = GoogleModelCatalog.parse(body)
-                        if (ids.isEmpty()) {
-                            ModelListResult.Failure("Google returned no chat models for this key. Type the model name instead.")
-                        } else {
-                            ModelListResult.Success(ids)
+                // The server may return fewer than pageSize entries. Never silently present page one as complete.
+                repeat(MAX_MODEL_LIST_PAGES) {
+                    var conn: HttpURLConnection? = null
+                    try {
+                        val suffix = pageToken?.let { "&pageToken=" + URLEncoder.encode(it, "UTF-8") }.orEmpty()
+                        conn = openModelConnection(URL("$baseUrl/models?pageSize=1000$suffix")).apply {
+                            instanceFollowRedirects = false
+                            requestMethod = "GET"
+                            connectTimeout = connectTimeoutMs.coerceAtLeast(1)
+                            readTimeout = readTimeoutMs.coerceAtLeast(1)
+                            setRequestProperty("Accept", "application/json")
+                            setRequestProperty("x-goog-api-key", apiKey)
                         }
+                        val live: HttpURLConnection = conn
+                        val body = withCancellableConnection(live) {
+                            val code = live.responseCode
+                            val response = readStream(live, code >= 400)
+                            if (code !in 200..299) return@withContext ModelListResult.Failure(
+                                RelayErrorClassifier.classifyHttpError(code, response, live.getHeaderField("Retry-After"),
+                                    ProviderRoute.GOOGLE_AI_STUDIO_DIRECT).userMessage)
+                            response
+                        }
+                        RelayErrorClassifier.classifySseErrorPayload(body, ProviderRoute.GOOGLE_AI_STUDIO_DIRECT, SERVICE_NAME)?.let {
+                            return@withContext ModelListResult.Failure(it.userMessage)
+                        }
+                        val root = runCatching { json.parseToJsonElement(body) as? JsonObject }.getOrNull()
+                        val page = root?.get("models") as? JsonArray
+                            ?: return@withContext ModelListResult.Failure("Google returned an unreadable model list. Try again, or type the model name.")
+                        models.addAll(page)
+                        if (models.size > MAX_MODEL_LIST_ITEMS) return@withContext ModelListResult.Failure("Google's model list is too large. Type the model name instead.")
+                        val next = root["nextPageToken"]
+                        if (next != null && next != JsonNull && (next !is JsonPrimitive || !next.isString)) {
+                            return@withContext ModelListResult.Failure("Google returned an unreadable model page token. Try again, or type the model name.")
+                        }
+                        val nextToken = if (next == JsonNull) null else (next as? JsonPrimitive)?.content?.takeIf { it.isNotEmpty() }
+                        if (nextToken == null) {
+                            val ids = GoogleModelCatalog.parse(buildJsonObject { put("models", JsonArray(models)) }.toString())
+                            return@withContext if (ids.isEmpty()) ModelListResult.Failure("Google returned no chat models for this key. Type the model name instead.")
+                                else ModelListResult.Success(ids)
+                        }
+                        if (nextToken.length > MAX_MODEL_PAGE_TOKEN_CHARS || !seenTokens.add(nextToken)) {
+                            return@withContext ModelListResult.Failure("Google returned a repeated or invalid model page token. Try again, or type the model name.")
+                        }
+                        pageToken = nextToken
+                    } finally {
+                        conn?.disconnect()
                     }
                 }
+                ModelListResult.Failure("Google's model list has too many pages. Type the model name instead.")
             } catch (ce: CancellationException) {
                 throw ce
             } catch (e: IOException) {
                 ModelListResult.Failure(NetworkErrorClassifier.classify(e, baseUrl, SERVICE_NAME).userMessage)
-            } finally {
-                conn?.disconnect()
             }
         }
 

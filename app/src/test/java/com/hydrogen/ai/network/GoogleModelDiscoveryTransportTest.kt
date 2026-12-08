@@ -1,0 +1,94 @@
+package com.hydrogen.ai.network
+
+import com.hydrogen.ai.model.ProviderRoute
+import com.hydrogen.ai.model.RelayConfig
+import java.io.ByteArrayInputStream
+import java.net.HttpURLConnection
+import java.net.URL
+import java.net.URLDecoder
+import kotlinx.coroutines.test.runTest
+import org.junit.Assert.*
+import org.junit.Test
+
+/** Executes the production discovery method against synthetic connections, never the Google service. */
+class GoogleModelDiscoveryTransportTest {
+    private data class Reply(val status: Int = 200, val body: String)
+    private val config = RelayConfig(route = ProviderRoute.GOOGLE_AI_STUDIO_DIRECT)
+    private fun page(id: String, next: String? = null) = "{\"models\":[{\"name\":\"models/$id\",\"supportedGenerationMethods\":[\"generateContent\"]}]" +
+        (next?.let { ",\"nextPageToken\":\"$it\"" } ?: "") + "}"
+    private class Connection(url: URL, private val reply: Reply) : HttpURLConnection(url) {
+        var disconnects = 0
+        override fun connect() { }
+        override fun disconnect() { disconnects++ }
+        override fun usingProxy() = false
+        override fun getResponseCode() = reply.status
+        override fun getInputStream() = ByteArrayInputStream(reply.body.toByteArray())
+        override fun getErrorStream() = ByteArrayInputStream(reply.body.toByteArray())
+    }
+    private fun backend(seen: MutableList<Connection>, response: (Int) -> Reply) = HttpGoogleAiStudioBackend(openModelConnection = { url ->
+        assertEquals("generativelanguage.googleapis.com", url.host)
+        Connection(url, response(seen.size)).also { seen += it }
+    })
+
+    @Test fun followsEncodedPageTokenAndSortsTheCombinedCatalog() = runTest {
+        val seen = mutableListOf<Connection>()
+        val token = "next +/&?"
+        val backend = backend(seen) { index -> Reply(body = if (index == 0) page("gemini-2.0-flash", token) else page("gemini-2.5-pro")) }
+        val result = backend.listModels(config, "synthetic-key") as ModelListResult.Success
+        assertEquals(listOf("gemini-2.5-pro", "gemini-2.0-flash"), result.modelIds)
+        assertEquals(2, seen.size)
+        assertEquals(token, URLDecoder.decode(seen[1].url.query.substringAfter("pageToken="), "UTF-8"))
+        assertTrue(seen.all { it.disconnects == 1 && it.getRequestProperty("x-goog-api-key") == "synthetic-key" })
+        assertTrue(seen.all { it.url.query.startsWith("pageSize=1000") })
+    }
+
+    @Test fun repeatedPageTokenFailsWithoutLoopingOrClaimingACompleteCatalog() = runTest {
+        val seen = mutableListOf<Connection>()
+        val result = backend(seen) { Reply(body = page("gemini-2.5-flash", "same-token")) }.listModels(config, "synthetic-key")
+        assertTrue(result is ModelListResult.Failure)
+        assertEquals(2, seen.size)
+    }
+
+    @Test fun secondPage429DoesNotBecomeSuccessWithASilentPartialCatalog() = runTest {
+        val seen = mutableListOf<Connection>()
+        val result = backend(seen) { index -> if (index == 0) Reply(body = page("gemini-2.5-flash", "second"))
+            else Reply(429, "{\"error\":{\"code\":429,\"status\":\"RESOURCE_EXHAUSTED\",\"message\":\"Rate limit exceeded\"}}")
+        }.listModels(config, "synthetic-key")
+        assertTrue(result is ModelListResult.Failure)
+        assertEquals(2, seen.size)
+        val message = (result as ModelListResult.Failure).message
+        assertTrue(message, Regex("limit|quota|requests|wait", RegexOption.IGNORE_CASE).containsMatchIn(message))
+    }
+
+    @Test fun catalogRequestCountIsBoundedEvenWhenEveryPageHasANewToken() = runTest {
+        val seen = mutableListOf<Connection>()
+        val result = backend(seen) { index -> Reply(body = page("gemini-2.5-flash", "page-${index + 1}")) }.listModels(config, "synthetic-key")
+        assertTrue(result is ModelListResult.Failure)
+        assertEquals(10, seen.size)
+    }
+
+    @Test fun http200ErrorEnvelopeKeepsKeyFailureInsteadOfClaimingNoModels() = runTest {
+        val seen = mutableListOf<Connection>()
+        val result = backend(seen) { Reply(body = "{\"error\":{\"code\":401,\"message\":\"Invalid API key\"}}") }.listModels(config, "synthetic-key")
+        val message = (result as ModelListResult.Failure).message
+        assertTrue(message, message.contains("key", ignoreCase = true))
+        assertFalse(message, message.contains("no chat models", ignoreCase = true))
+    }
+
+    @Test fun malformedAndEmptyCatalogsAreFailuresWithoutAdditionalRequests() = runTest {
+        for (body in listOf("not json", "{\"models\":null}", "{\"models\":[]}")) {
+            val seen = mutableListOf<Connection>()
+            assertTrue(backend(seen) { Reply(body = body) }.listModels(config, "synthetic-key") is ModelListResult.Failure)
+            assertEquals(1, seen.size)
+        }
+    }
+
+    @Test fun malformedOrOversizedTokensStopBeforeAnotherRequest() = runTest {
+        for (token in listOf("17", "{}", "[]", "\"${"x".repeat(4097)}\"")) {
+            val seen = mutableListOf<Connection>()
+            val body = page("gemini-2.5-flash").dropLast(1) + ",\"nextPageToken\":$token}"
+            assertTrue(backend(seen) { Reply(body = body) }.listModels(config, "synthetic-key") is ModelListResult.Failure)
+            assertEquals(1, seen.size)
+        }
+    }
+}
