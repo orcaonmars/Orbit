@@ -44,7 +44,9 @@ class FileConversationStore(
     private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO,
     private val clock: () -> Long = System::currentTimeMillis,
     /** Test seam for the final move; null uses the normal atomic replace. */
-    private val replaceFile: ((java.nio.file.Path, java.nio.file.Path) -> Unit)? = null
+    private val replaceFile: ((java.nio.file.Path, java.nio.file.Path) -> Unit)? = null,
+    /** Test seam for low-storage copy failures; null uses the normal non-replacing copy. */
+    private val copyFile: ((java.nio.file.Path, java.nio.file.Path) -> Unit)? = null
 ) : ConversationStore {
 
     private val mutex = Mutex()
@@ -94,11 +96,37 @@ class FileConversationStore(
         }
     }
 
-    /** Never replace an existing backup. A failed copy or move must not permit a subsequent overwrite. */
+    /** Keep the primary in place if copying fails; a rename can strand salvaged chats across a restart. */
     private fun preserveDamagedPrimary(): Boolean {
+        // Reading without making changes must not add a full history-sized backup on every launch.
+        val existing = storageDir.listFiles { file -> file.name.startsWith(KEPT_PREFIX) && file.isFile }.orEmpty()
+        if (existing.any { kept -> runCatching { sameContents(storeFile, kept) }.getOrDefault(false) }) return true
         val kept = File(storageDir, "$KEPT_PREFIX${clock()}.json").toPath()
-        return runCatching { Files.copy(storeFile.toPath(), kept) }.isSuccess ||
-            runCatching { Files.move(storeFile.toPath(), kept) }.isSuccess
+        return runCatching {
+            if (copyFile != null) copyFile.invoke(storeFile.toPath(), kept) else Files.copy(storeFile.toPath(), kept)
+        }.isSuccess
+    }
+
+    /** Bounded-memory byte comparison: a recovery copy only counts if it holds the exact original. */
+    private fun sameContents(primary: File, kept: File): Boolean {
+        if (primary.length() != kept.length()) return false
+        primary.inputStream().buffered().use { left ->
+            kept.inputStream().buffered().use { right ->
+                val a = ByteArray(8192)
+                val b = ByteArray(8192)
+                while (true) {
+                    val size = left.read(a)
+                    if (size < 0) return right.read() < 0
+                    var offset = 0
+                    while (offset < size) {
+                        val count = right.read(b, offset, size - offset)
+                        if (count < 0) return false
+                        offset += count
+                    }
+                    for (i in 0 until size) if (a[i] != b[i]) return false
+                }
+            }
+        }
     }
 
     override fun lastLoadProblem(): ChatsLoadProblem? = loadProblem

@@ -155,6 +155,7 @@ class ConversationStoreTest {
         var now = 1L
         val store = FileConversationStore(root, clock = { now++ })
         store.loadConversations()
+        java.io.File(root, "conversations.json").writeText("different damaged bytes")
         store.loadConversations()
         assertEquals(2, keptCopies(root).size)
 
