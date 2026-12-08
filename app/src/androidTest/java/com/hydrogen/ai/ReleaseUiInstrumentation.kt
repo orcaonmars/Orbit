@@ -1,0 +1,89 @@
+package com.hydrogen.ai
+
+import android.app.Activity
+import android.app.Instrumentation
+import android.content.Intent
+import android.content.pm.ApplicationInfo
+import android.graphics.Bitmap
+import android.os.Build
+import android.os.Bundle
+import android.view.accessibility.AccessibilityNodeInfo
+import com.hydrogen.ai.data.FileConversationStore
+import com.hydrogen.ai.data.SharedPrefsRelayConfigStore
+import com.hydrogen.ai.model.*
+import java.io.File
+import kotlinx.coroutines.runBlocking
+
+/** Rendered accessibility regression, only for an explicitly designated disposable debug emulator. */
+class ReleaseUiInstrumentation : Instrumentation() {
+    private var disposable = false
+    override fun onCreate(arguments: Bundle?) {
+        super.onCreate(arguments)
+        disposable = arguments?.getString("disposableSynthetic") == "true"
+        start()
+    }
+    private fun nodes(root: AccessibilityNodeInfo?): List<AccessibilityNodeInfo> {
+        if (root == null) return emptyList()
+        val list = mutableListOf(root)
+        for (index in 0 until root.childCount) list += nodes(root.getChild(index))
+        return list
+    }
+    override fun onStart() {
+        super.onStart()
+        val report = Bundle()
+        var activity: Activity? = null
+        try {
+            check(disposable && Build.HARDWARE in listOf("ranchu", "goldfish") &&
+                targetContext.applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE != 0) {
+                "This test requires disposableSynthetic=true on a disposable debug emulator"
+            }
+            val config = RelayConfig(baseUrl = "http://127.0.0.1:1", modelId = "synthetic-ui-only")
+            SharedPrefsRelayConfigStore(targetContext).saveConfig(config)
+            val body = "SYNTHETIC_LONG_START " + "The entire reply must remain accessible. ".repeat(60) + " SYNTHETIC_LONG_END"
+            val chat = Conversation("release-ui", "Synthetic accessibility", 1L, 2L, modelId = config.modelId,
+                messages = listOf(ChatMessage("q", "q", MessageRole.USER, "Synthetic accessibility question", 1L),
+                    ChatMessage("a", "a", MessageRole.ASSISTANT, body, 2L)))
+            runBlocking { FileConversationStore(File(targetContext.filesDir, "hydrogen_chats")).saveConversations(listOf(chat)) }
+            activity = startActivitySync(Intent(targetContext, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+            waitForIdleSync()
+            // Fresh seeded history triggers the real upgrade sheet. Dismiss it through its accessible button.
+            for (attempt in 0 until 40) {
+                val startChatting = nodes(uiAutomation.rootInActiveWindow).firstOrNull { it.text?.toString() == "Start chatting" }
+                if (startChatting != null) {
+                    var button = startChatting
+                    while (button != null && !button.isClickable) button = button.parent
+                    check(button?.performAction(AccessibilityNodeInfo.ACTION_CLICK) == true) { "Could not dismiss update sheet" }
+                    waitForIdleSync()
+                    Thread.sleep(300)
+                    break
+                }
+                Thread.sleep(100)
+            }
+            var label: String? = null
+            for (attempt in 0 until 40) {
+                val found = nodes(uiAutomation.rootInActiveWindow).firstOrNull { node ->
+                    node.contentDescription?.toString()?.contains("SYNTHETIC_LONG_START") == true
+                }
+                if (found != null) { label = found.contentDescription.toString(); break }
+                if (label == null) Thread.sleep(100)
+            }
+            val root = uiAutomation.rootInActiveWindow
+            File(targetContext.filesDir, "release-ui-nodes.txt").writeText(nodes(root).joinToString("\n") {
+                "${it.className}\t${it.text}\t${it.contentDescription}"
+            })
+            uiAutomation.takeScreenshot()?.let { screenshot ->
+                File(targetContext.filesDir, "release-ui.png").outputStream().use { screenshot.compress(Bitmap.CompressFormat.PNG, 100, it) }
+                screenshot.recycle()
+            }
+            check(label != null) { "Completed assistant accessibility node was not exposed" }
+            check(label.contains("SYNTHETIC_LONG_END")) {
+                "Completed assistant accessibility label truncates the reply: labelChars=${label.length}, bodyChars=${body.length}"
+            }
+            report.putString("stream", "ORBIT_RELEASE_UI_PASS: full long reply accessible; bodyChars=${body.length}")
+            finish(Activity.RESULT_OK, report)
+        } catch (failure: Throwable) {
+            report.putString("stream", "ORBIT_RELEASE_UI_FAIL: ${failure.message}\n${failure.stackTraceToString()}")
+            finish(Activity.RESULT_CANCELED, report)
+        } finally { activity?.let { runOnMainSync { it.finish() } } }
+    }
+}

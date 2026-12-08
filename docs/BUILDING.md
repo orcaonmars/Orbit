@@ -103,6 +103,13 @@ APK or a zero shell exit alone does not establish success. Record the check coun
 APK SHA-256 and raw result. This runner checks credential/pairing storage. Keyboard, accessibility, UI and
 lifecycle behavior need separate device evidence. This CI workflow does not run device tests.
 
+The separate native accessibility regression uses no additional test libraries. Build its test APK with
+`-Porbit.testRunner=com.hydrogen.ai.ReleaseUiInstrumentation`, then run
+`adb -s <disposable-emulator> shell am instrument -w -r -e disposableSynthetic true com.hydrogen.ai.test/com.hydrogen.ai.ReleaseUiInstrumentation`.
+It requires a debug emulator, overwrites synthetic chat/config fixtures, dismisses the real update sheet,
+and asserts that a completed long reply exposes its final text in the accessibility tree. Never use a personal
+profile. The default build still selects the credential runner. Record the selected runner and both APK hashes.
+
 ## Reproducibility and CI
 
 The Wrapper pins the Gradle distribution SHA-256 to

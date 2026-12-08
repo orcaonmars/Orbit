@@ -3571,7 +3571,8 @@ private fun MessageItem(
                                 content = message.content,
                                 createdAtMs = message.createdAtEpochMs,
                                 nowMs = System.currentTimeMillis(),
-                                attachmentCount = message.attachments.size
+                                attachmentCount = message.attachments.size,
+                                maxBodyChars = Int.MAX_VALUE
                             ) + if (message.status == MessageStatus.CANCELLED) ". Stopped before it finished." else ""
                         }
                     } else {

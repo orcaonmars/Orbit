@@ -17,7 +17,8 @@ android {
         minSdk = 26
         targetSdk = 35
         // Framework-only instrumentation avoids downloading test dependencies for offline QA.
-        testInstrumentationRunner = "com.hydrogen.ai.CredentialStoreInstrumentation"
+        testInstrumentationRunner = providers.gradleProperty("orbit.testRunner")
+            .getOrElse("com.hydrogen.ai.CredentialStoreInstrumentation")
         // Bump both together, then rewrite model/WhatsNew.kt so the next update shows its own notes.
         versionCode = 9
         versionName = "0.3.5-alpha"
