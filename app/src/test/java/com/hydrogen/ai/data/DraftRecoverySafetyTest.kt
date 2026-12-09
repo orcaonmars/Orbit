@@ -108,6 +108,8 @@ class DraftRecoverySafetyTest {
         val stale = File(root, "orbit_drafts.unreadable-${hash(bytes)}.json.crashed.tmp").apply { writeBytes(bytes.copyOf(4)) }
         val store = FileChatDraftStore(root, dispatcher); store.load()
         assertFalse(stale.exists()); assertEquals(2, root.listFiles().orEmpty().size)
+        val kept = root.listFiles().orEmpty().single { it.name.startsWith("orbit_drafts.unreadable-") }
+        assertArrayEquals(bytes, kept.readBytes())
         store.clearForPrivacy(); assertTrue(root.listFiles().orEmpty().isEmpty())
     }
 
@@ -148,5 +150,56 @@ class DraftRecoverySafetyTest {
         val result = runCatching { SafeFileReplace.writeStream(file, durable = true) { it.write(1); throw IOException("synthetic failed copy") } }
         assertTrue(result.exceptionOrNull() is IOException); assertEquals("verified durable copy", file.readText())
         assertFalse(file.parentFile!!.listFiles().orEmpty().any { it.name.endsWith(".tmp") })
+    }
+
+    @Test fun indeterminateExistenceCannotAuthorizeAnUnclassifiedReplacement() = runTest(dispatcher) {
+        val root = folder.newFolder(); FileChatDraftStore(root, dispatcher).save(original)
+        val primary = File(root, "orbit_drafts.json"); val bytes = primary.readBytes()
+        var uncertain = true
+        val store = FileChatDraftStore(root, dispatcher, probePresence = { if (uncertain) null else true })
+        assertTrue(store.load().isEmpty())
+        assertTrue("Unknown existence must block saving", runCatching { store.save(replacement) }.exceptionOrNull() is IOException)
+        assertProtected(store, primary, bytes)
+        assertTrue(store.lastLoadNotice().orEmpty().contains("couldn't check"))
+        uncertain = false; assertEquals(original, store.load()); store.save(replacement)
+        assertEquals(replacement, store.load())
+    }
+    @Test fun changedFutureSchemaShapesStayReadOnlyWithoutQuarantiningOrDeletingOriginal() = runTest(dispatcher) {
+        for (body in listOf(
+            """{"schemaVersion":2,"renamedDrafts":[{"chat":"a","body":"FUTURE_TEXT"}]}""",
+            """{"drafts":["FUTURE_TEXT"],"schemaVersion":2}""",
+            """{"schemaVersion":3,"drafts":{"a":{"text":{"future":"FUTURE_TEXT"}}}}"""
+        )) {
+            val root = folder.newFolder(); val primary = File(root, "orbit_drafts.json").apply { writeText(body) }
+            val bytes = primary.readBytes(); val store = FileChatDraftStore(root, dispatcher)
+            assertTrue(store.load().isEmpty())
+            assertTrue("Changed newer schema must stay read-only", runCatching { store.save(replacement) }.exceptionOrNull() is IOException)
+            assertProtected(store, primary, bytes)
+            assertTrue(store.lastLoadNotice().orEmpty().contains("newer Orbit"))
+            assertEquals(1, root.listFiles().orEmpty().size)
+        }
+    }
+
+    @Test fun ioFailureInsideTheDecodeStreamProtectsReadableOriginalWithoutQuarantine() = runTest(dispatcher) {
+        val root = folder.newFolder(); FileChatDraftStore(root, dispatcher).save(original)
+        val primary = File(root, "orbit_drafts.json"); val bytes = primary.readBytes()
+        val store = FileChatDraftStore(root, dispatcher, openDraftInput = { source ->
+            object : java.io.FilterInputStream(source.inputStream()) {
+                private var delivered = 0
+                override fun read(buffer: ByteArray, offset: Int, length: Int): Int {
+                    if (delivered >= 24) throw IOException("synthetic mid-decode IO failure")
+                    val count = super.read(buffer, offset, minOf(length, 24 - delivered))
+                    if (count > 0) delivered += count
+                    return count
+                }
+                override fun read(): Int {
+                    if (delivered >= 24) throw IOException("synthetic mid-decode IO failure")
+                    val value = super.read(); if (value >= 0) delivered++; return value
+                }
+            }
+        })
+        assertTrue(store.load().isEmpty()); assertTrue(store.lastLoadNotice().orEmpty().contains("couldn't read"))
+        assertProtected(store, primary, bytes); assertEquals(1, root.listFiles().orEmpty().size)
+        assertEquals(original, FileChatDraftStore(root, dispatcher).load())
     }
 }

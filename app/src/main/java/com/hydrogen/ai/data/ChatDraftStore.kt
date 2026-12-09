@@ -4,6 +4,7 @@ import com.hydrogen.ai.model.AttachmentManifestItem
 import java.io.File
 import java.io.IOException
 import java.io.OutputStream
+import java.io.InputStream
 import java.security.DigestOutputStream
 import java.io.FileOutputStream
 import java.nio.file.Files
@@ -46,6 +47,10 @@ class InMemoryChatDraftStore(private var drafts: Map<String, StoredChatDraft> = 
     override suspend fun clearForPrivacy() { drafts = emptyMap() }
 }
 
+/** Decodes only the version, skipping unknown fields without assuming the v1 draft shape. */
+@Serializable
+private data class ChatDraftSchema(val schemaVersion: Int = 1)
+
 @Serializable
 private data class ChatDraftEnvelope(val schemaVersion: Int = 1, val drafts: Map<String, StoredChatDraft>)
 
@@ -53,11 +58,16 @@ private data class ChatDraftEnvelope(val schemaVersion: Int = 1, val drafts: Map
 class FileChatDraftStore(
     private val dir: File,
     private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO,
+    /** Null means the filesystem cannot determine existence; injectable without changing permissions. */
+    private val probePresence: (Path) -> Boolean? = { path ->
+        when { Files.exists(path) -> true; Files.notExists(path) -> false; else -> null }
+    },
     /** Failure injection before classifying an existing file; production leaves this unset. */
     private val beforeRead: (() -> Unit)? = null,
     /** Failure injection for preserving damaged bytes; neither hook is used by production. */
     private val recoveryWrite: ((File, OutputStream) -> Unit)? = null,
     private val recoveryReplace: ((Path, Path) -> Unit)? = null,
+    private val openDraftInput: (File) -> InputStream = { it.inputStream() },
     private val replaceFile: ((Path, Path) -> Unit)? = null
 ) : ChatDraftStore {
     private val file get() = File(dir, "orbit_drafts.json")
@@ -78,10 +88,17 @@ class FileChatDraftStore(
         protected = true
         notice = "Orbit couldn't safely read your unsent drafts. The original is unchanged."
         try {
-            if (!file.exists()) { protected = false; notice = null; return emptyMap() }
-            if (file.length() > MAX_FILE_BYTES) return protect("The unsent draft file is too large to read safely. The original is unchanged and new drafts cannot be saved until it is recovered.")
+            when (probePresence(file.toPath())) {
+                false -> { protected = false; notice = null; return emptyMap() }
+                null -> return protect("Orbit couldn't check your unsent draft file. The original is unchanged and new drafts can't be saved.")
+                true -> Unit
+            }
+            if (Files.size(file.toPath()) > MAX_FILE_BYTES) return protect("The unsent draft file is too large to read safely. The original is unchanged and new drafts cannot be saved until it is recovered.")
             beforeRead?.invoke()
-            val envelope = file.inputStream().buffered().use { json.decodeFromStream<ChatDraftEnvelope>(it) }
+            val schema = openDraftInput(file).buffered().use { json.decodeFromStream<ChatDraftSchema>(it) }
+            if (schema.schemaVersion > 1) return protect("Your unsent drafts came from a newer Orbit. Update Orbit before saving them. The original is unchanged.")
+            val envelope = openDraftInput(file).buffered().use { json.decodeFromStream<ChatDraftEnvelope>(it) }
+            // Protect a newer file even if another writer changed it between the two bounded reads.
             if (envelope.schemaVersion > 1) return protect("Your unsent drafts came from a newer Orbit. Update Orbit before saving them. The original is unchanged.")
             protected = false
             notice = null
