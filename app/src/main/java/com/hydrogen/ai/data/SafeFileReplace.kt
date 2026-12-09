@@ -1,6 +1,8 @@
 package com.hydrogen.ai.data
 
 import java.io.File
+import java.io.FileOutputStream
+import java.io.FilterOutputStream
 import java.io.IOException
 import java.io.OutputStream
 import java.nio.file.AtomicMoveNotSupportedException
@@ -24,10 +26,13 @@ internal object SafeFileReplace {
         replace: (Path, Path) -> Unit = ::replaceFile
     ) = writeStream(target, replace) { output -> output.writer(Charsets.UTF_8).use { it.write(text) } }
 
-    /** Streams into the same atomic-replacement path without building a whole snapshot string in memory. */
+    /** Streams without building a snapshot string. With [durable], flushes and fsyncs data before replacement.
+     * Directory metadata and physical power-loss recovery still depend on the filesystem/platform.
+     */
     fun writeStream(
         target: File,
         replace: (Path, Path) -> Unit = ::replaceFile,
+        durable: Boolean = false,
         write: (OutputStream) -> Unit
     ) {
         val destination = target.absoluteFile
@@ -39,7 +44,22 @@ internal object SafeFileReplace {
 
         val temporary = Files.createTempFile(parent.toPath(), destination.name + ".", ".tmp").toFile()
         try {
-            temporary.outputStream().buffered().use(write)
+            if (durable) {
+                FileOutputStream(temporary).use { fileOutput ->
+                    fileOutput.buffered().use { buffered ->
+                        // A writer may close its view of the stream; sync must still run before replacement.
+                        val closeSafe = object : FilterOutputStream(buffered) {
+                            override fun write(bytes: ByteArray, offset: Int, length: Int) = buffered.write(bytes, offset, length)
+                            override fun close() = flush()
+                        }
+                        write(closeSafe)
+                        buffered.flush()
+                        fileOutput.fd.sync()
+                    }
+                }
+            } else {
+                temporary.outputStream().buffered().use(write)
+            }
             replace(temporary.toPath(), destination.toPath())
         } finally {
             // Never remove the previously saved destination on a failed replacement.

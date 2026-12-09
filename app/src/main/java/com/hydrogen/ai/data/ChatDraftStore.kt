@@ -4,9 +4,12 @@ import com.hydrogen.ai.model.AttachmentManifestItem
 import java.io.File
 import java.io.IOException
 import java.io.OutputStream
+import java.security.DigestOutputStream
+import java.io.FileOutputStream
 import java.nio.file.Files
 import java.nio.file.Path
 import java.security.MessageDigest
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.sync.Mutex
@@ -50,6 +53,11 @@ private data class ChatDraftEnvelope(val schemaVersion: Int = 1, val drafts: Map
 class FileChatDraftStore(
     private val dir: File,
     private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO,
+    /** Failure injection before classifying an existing file; production leaves this unset. */
+    private val beforeRead: (() -> Unit)? = null,
+    /** Failure injection for preserving damaged bytes; neither hook is used by production. */
+    private val recoveryWrite: ((File, OutputStream) -> Unit)? = null,
+    private val recoveryReplace: ((Path, Path) -> Unit)? = null,
     private val replaceFile: ((Path, Path) -> Unit)? = null
 ) : ChatDraftStore {
     private val file get() = File(dir, "orbit_drafts.json")
@@ -65,32 +73,72 @@ class FileChatDraftStore(
     @OptIn(ExperimentalSerializationApi::class)
     private fun readExisting(): Map<String, StoredChatDraft> {
         checked = true
-        protected = false
-        notice = null
-        if (!file.exists()) return emptyMap()
-        if (file.length() > MAX_FILE_BYTES) return protect("The unsent draft file is too large to read safely. The original is unchanged and new drafts cannot be saved until it is recovered.")
+        // Only a positively classified file, or a verified durable recovery copy, permits a save.
+        // Even an Error that escapes below must leave subsequent replacements/deletions protected.
+        protected = true
+        notice = "Orbit couldn't safely read your unsent drafts. The original is unchanged."
         try {
+            if (!file.exists()) { protected = false; notice = null; return emptyMap() }
+            if (file.length() > MAX_FILE_BYTES) return protect("The unsent draft file is too large to read safely. The original is unchanged and new drafts cannot be saved until it is recovered.")
+            beforeRead?.invoke()
             val envelope = file.inputStream().buffered().use { json.decodeFromStream<ChatDraftEnvelope>(it) }
             if (envelope.schemaVersion > 1) return protect("Your unsent drafts came from a newer Orbit. Update Orbit before saving them. The original is unchanged.")
+            protected = false
+            notice = null
             return envelope.drafts
+        } catch (cancelled: CancellationException) {
+            throw cancelled
         } catch (_: SerializationException) {
-            // Keep the exact original before allowing a replacement; never silently overwrite damaged input.
-            try {
-                val kept = File(dir, "orbit_drafts.unreadable-${digest(file)}.json")
-                if (!kept.exists()) Files.copy(file.toPath(), kept.toPath())
-                check(digest(file) == digest(kept)) { "Draft recovery copy differs" }
-                notice = "Your unsent drafts couldn't be restored. A copy is kept on this phone."
-            } catch (_: Exception) {
-                return protect("Orbit couldn't preserve the damaged unsent draft file. New drafts can't be saved. Free up storage and restart Orbit.")
-            }
+            return preserveDamagedDrafts()
         } catch (_: IOException) {
             return protect("Orbit couldn't read your unsent drafts. The original is unchanged and new drafts can't be saved.")
         } catch (_: StackOverflowError) {
             return protect("Orbit couldn't safely read your unsent drafts. The original is unchanged.")
         } catch (_: OutOfMemoryError) {
             return protect("Orbit couldn't safely read your unsent drafts. The original is unchanged.")
+        } catch (_: Exception) {
+            // An unexpected reader failure is not proof of damage. Do not quarantine and overwrite valid data.
+            return protect("Orbit couldn't safely read your unsent drafts. The original is unchanged.")
         }
-        return emptyMap()
+    }
+
+    private fun preserveDamagedDrafts(): Map<String, StoredChatDraft> {
+        try {
+            val expected = digest(file)
+            val kept = File(dir, "orbit_drafts.unreadable-$expected.json")
+            val stale = dir.listFiles { entry -> entry.isFile && entry.name.startsWith("orbit_drafts.unreadable-") && entry.name.endsWith(".tmp") }
+                ?: throw IOException("Cannot list draft recovery temporaries")
+            stale.forEach { Files.deleteIfExists(it.toPath()) }
+            if (!kept.isFile || digest(kept) != expected) {
+                val copy: (OutputStream) -> Unit = { output ->
+                    val copied = MessageDigest.getInstance("SHA-256")
+                    val verified = DigestOutputStream(output, copied)
+                    if (recoveryWrite != null) recoveryWrite.invoke(file, verified)
+                    else file.inputStream().buffered().use { it.copyTo(verified) }
+                    verified.flush()
+                    if (copied.digest().joinToString("") { "%02x".format(it) } != expected)
+                        throw IOException("Draft recovery copy differs from the original")
+                }
+                // Repair legacy partial copies as well as creating new ones. The original is never moved/deleted.
+                if (recoveryReplace == null) SafeFileReplace.writeStream(kept, durable = true, write = copy)
+                else SafeFileReplace.writeStream(kept, recoveryReplace, durable = true, write = copy)
+            } else {
+                // Matching copies can predate durable writes; flush their existing data before authorizing replacement.
+                FileOutputStream(kept, true).use { it.fd.sync() }
+            }
+            if (digest(kept) != expected || digest(file) != expected) throw IOException("Draft recovery verification failed")
+            protected = false
+            notice = "Your unsent drafts couldn't be restored. A copy is kept on this phone."
+            return emptyMap()
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (_: Exception) {
+            return protect("Orbit couldn't preserve the damaged unsent draft file. New drafts can't be saved. Free up storage and restart Orbit.")
+        } catch (_: OutOfMemoryError) {
+            return protect("Orbit couldn't safely preserve your unsent drafts. The original is unchanged.")
+        } catch (_: StackOverflowError) {
+            return protect("Orbit couldn't safely preserve your unsent drafts. The original is unchanged.")
+        }
     }
 
     private fun protect(message: String): Map<String, StoredChatDraft> {
@@ -124,7 +172,7 @@ class FileChatDraftStore(
                     json.encodeToStream(snapshot, limited)
                 }
                 if (replaceFile == null) SafeFileReplace.writeStream(file, write = write)
-                else SafeFileReplace.writeStream(file, replaceFile, write)
+                else SafeFileReplace.writeStream(file, replaceFile, write = write)
             }
             Unit
         }
