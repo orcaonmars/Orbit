@@ -69,7 +69,12 @@ class ChatDraftPersistenceTest {
         val root = folder.newFolder(); seed(root); val vm = model(root); advanceUntilIdle()
         vm.updateDraft("NORMAL_DRAFT"); advanceUntilIdle(); vm.startTemporaryChat(); advanceUntilIdle()
         vm.updateDraft("TEMPORARY_SECRET_DRAFT")
-        vm.addStagedAttachment(AttachmentManifestItem("temp", "temp.png", "image/png", 1L, "file:///TEMPORARY_SECRET_FILE")); advanceUntilIdle()
+        assertTrue(vm.addStagedAttachment(AttachmentManifestItem("temp", "temp.png", "image/png", 1L, "file:///TEMPORARY_SECRET_FILE"))); advanceUntilIdle()
+        assertEquals("TEMPORARY_SECRET_DRAFT", vm.uiState.value.draftText)
+        assertEquals("temp", vm.uiState.value.stagedAttachments.single().id)
+        assertTrue(root.walkTopDown().filter { it.isFile }.none { it.readText().contains("TEMPORARY_SECRET") })
+        assertEquals("NORMAL_DRAFT", FileChatDraftStore(root, dispatcher).load()["a"]?.text)
+        vm.viewModelScope.cancel(); advanceUntilIdle()
         assertTrue(root.walkTopDown().filter { it.isFile }.none { it.readText().contains("TEMPORARY_SECRET") })
         assertEquals("NORMAL_DRAFT", FileChatDraftStore(root, dispatcher).load()["a"]?.text)
     }
@@ -92,13 +97,16 @@ class ChatDraftPersistenceTest {
         }
         val vm = model(root, failed); advanceUntilIdle(); vm.updateDraft("new unsent text"); advanceUntilIdle()
         assertEquals("A failed load must not erase an unknown original", 0, writes)
-        assertNotNull(vm.uiState.value.notice)
+        assertEquals("Couldn't restore unsent drafts. Restart Orbit before saving new drafts.", vm.uiState.value.notice)
+        assertEquals("new unsent text", vm.uiState.value.draftText)
     }
     @Test fun unmatchedDraftSurvivesWhenItsHistoryIsTemporarilyUnavailable() = runTest(dispatcher) {
         val root = folder.newFolder(); seed(root)
         FileChatDraftStore(root, dispatcher).save(mapOf("missing-history" to StoredChatDraft("RECOVERABLE_UNSENT_TEXT")))
-        model(root); advanceUntilIdle()
-        assertEquals("RECOVERABLE_UNSENT_TEXT", FileChatDraftStore(root, dispatcher).load()["missing-history"]?.text)
+        val vm = model(root); advanceUntilIdle(); vm.updateDraft("FORCE_WRITE"); advanceUntilIdle()
+        val saved = FileChatDraftStore(root, dispatcher).load()
+        assertEquals("FORCE_WRITE", saved["a"]?.text)
+        assertEquals("RECOVERABLE_UNSENT_TEXT", saved["missing-history"]?.text)
     }
     @Test fun privacyClearWaitsForAnInflightDraftWriteAndDoesNotResurrectIt() = runTest(dispatcher) {
         val root = folder.newFolder(); seed(root); val backing = FileChatDraftStore(root, dispatcher)
@@ -187,8 +195,16 @@ class ChatDraftPersistenceTest {
         val image = AttachmentManifestItem("image", "owned.png", "image/png", 1L, "file:///synthetic/shared-owned.png")
         FileChatDraftStore(root, dispatcher).save(mapOf("temporarily-missing" to StoredChatDraft("RECOVER_ME", listOf(image))))
         val deleted = mutableListOf<String>(); val vm = model(root, onDelete = { deleted += it }); advanceUntilIdle()
-        vm.addStagedAttachment(image); advanceUntilIdle(); vm.removeStagedAttachment(image.id); advanceUntilIdle()
+        assertTrue(vm.addStagedAttachment(image)); advanceUntilIdle()
+        assertEquals(listOf(image), vm.uiState.value.stagedAttachments)
+        vm.removeStagedAttachment(image.id); advanceUntilIdle()
         assertFalse("A recoverable unmatched draft still owns this file", image.localUri in deleted)
+        val solo = image.copy(id = "solo", localUri = "file:///synthetic/solo-owned.png")
+        assertTrue(vm.addStagedAttachment(solo)); advanceUntilIdle()
+        assertEquals(listOf(solo), vm.uiState.value.stagedAttachments)
+        vm.removeStagedAttachment(solo.id); advanceUntilIdle()
+        assertTrue("An unreferenced staged file must actually be deleted", solo.localUri in deleted)
+        assertTrue(vm.uiState.value.stagedAttachments.isEmpty())
     }
     @Test fun lateInputAndImportCallbacksCannotReviveDataDuringPrivacyDeletion() = runTest(dispatcher) {
         val root = folder.newFolder(); seed(root); val vm = model(root); advanceUntilIdle()
@@ -202,5 +218,39 @@ class ChatDraftPersistenceTest {
         assertFalse(vm.addStagedAttachment(AttachmentManifestItem("late", "late.png", "image/png", 1L, "file:///LATE_PRIVATE_FILE"), freshId))
         release.complete(Unit); advanceUntilIdle()
         assertEquals("", vm.uiState.value.draftText); assertTrue(FileChatDraftStore(root, dispatcher).load().isEmpty())
+    }
+
+    @Test fun realForwardSchemaDraftStoreKeepsOriginalAndTypedInputWithSpecificNotice() = runTest(dispatcher) {
+        val root = folder.newFolder(); seed(root)
+        val bytes = """{"schemaVersion":2,"drafts":{"a":{"text":"FUTURE_RECOVERABLE_TEXT"}}}""".toByteArray()
+        val file = File(root, "orbit_drafts.json").apply { writeBytes(bytes) }
+        val vm = model(root); advanceUntilIdle(); vm.updateDraft("NEW_IN_MEMORY_INPUT"); advanceUntilIdle()
+        assertArrayEquals(bytes, file.readBytes())
+        assertTrue(vm.uiState.value.notice.orEmpty().contains("newer Orbit"))
+        assertEquals("NEW_IN_MEMORY_INPUT", vm.uiState.value.draftText)
+        vm.viewModelScope.cancel(); advanceUntilIdle(); assertArrayEquals(bytes, file.readBytes())
+        assertFalse(root.listFiles().orEmpty().any { it.name.startsWith("orbit_drafts.unreadable-") })
+    }
+
+    @Test fun twoPendingSendsRecoverInOrderAndRestageAnOwnedImageExactlyOnce() = runTest(dispatcher) {
+        val root = folder.newFolder(); seed(root); val backing = FileConversationStore(root, dispatcher)
+        val failing = object : ConversationStore by backing {
+            override suspend fun saveConversations(conversations: List<Conversation>) { throw IOException("synthetic unavailable history") }
+        }
+        val owned = File(root, "owned.png").apply { writeText("SYNTHETIC_OWNED_IMAGE_BYTES") }
+        val image = AttachmentManifestItem("pending-image", "owned.png", "image/png", owned.length(), owned.toURI().toString())
+        val deleted = mutableListOf<String>(); val vm = model(root, conversations = failing, onDelete = { deleted += it })
+        advanceUntilIdle(); vm.updateDraft("PENDING_A"); assertTrue(vm.addStagedAttachment(image)); advanceUntilIdle()
+        vm.sendMessage(); advanceUntilIdle(); assertFalse(vm.uiState.value.isSending)
+        vm.updateDraft("PENDING_B"); advanceUntilIdle(); vm.sendMessage(); advanceUntilIdle()
+        val saved = FileChatDraftStore(root, dispatcher).load()["a"]!!
+        assertEquals(listOf("PENDING_A", "PENDING_B"), saved.pendingMessages.map { it.text })
+        assertEquals(listOf(image), saved.pendingMessages.flatMap { it.attachments })
+        vm.viewModelScope.cancel(); advanceUntilIdle()
+        val restarted = model(root, onDelete = { deleted += it }); advanceUntilIdle()
+        assertEquals("PENDING_A\n\nPENDING_B", restarted.uiState.value.draftText)
+        assertEquals(listOf(image), restarted.uiState.value.stagedAttachments)
+        assertTrue(owned.exists()); assertFalse(image.localUri in deleted)
+        assertTrue(backing.loadConversations().all { it.messages.isEmpty() })
     }
 }
