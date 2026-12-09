@@ -89,7 +89,7 @@ fun PrivacySheet(
                 modifier = Modifier.padding(top = 8.dp).semantics { heading() }
             )
             Text(
-                "Removes every chat, attachment, memory note, saved prompt, persona and saved connection from this " +
+                "Removes every chat, unsent draft, attachment, memory note, saved prompt, persona and saved connection from this " +
                     "phone, and forgets your server settings, saved API keys and any PC pairing. Your appearance " +
                     "settings stay.",
                 style = MaterialTheme.typography.bodyMedium,

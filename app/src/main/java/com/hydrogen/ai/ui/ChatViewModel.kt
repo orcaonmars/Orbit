@@ -19,6 +19,10 @@ import com.hydrogen.ai.BuildConfig
 import com.hydrogen.ai.data.AppVersionStore
 import com.hydrogen.ai.data.CompositeRelayCredentialStore
 import com.hydrogen.ai.data.CredentialBinding
+import com.hydrogen.ai.data.ChatDraftStore
+import com.hydrogen.ai.data.InMemoryChatDraftStore
+import com.hydrogen.ai.data.PendingDraftMessage
+import com.hydrogen.ai.data.StoredChatDraft
 import com.hydrogen.ai.data.ConversationStore
 import com.hydrogen.ai.data.ErrorLogStore
 import com.hydrogen.ai.data.InMemoryAppVersionStore
@@ -86,6 +90,9 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.filter
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
@@ -115,6 +122,8 @@ internal val KEY_RELAY_CATEGORIES = setOf(
 private const val DELETE_ALL_NOT_SAVED_NOTICE =
     "Couldn't delete your chats because they couldn't be saved. Saved keys and connection settings were cleared."
 private const val SAVE_FAILED_NOTICE = "Couldn't save your chats. Free up storage and try again."
+private const val DRAFT_LOAD_FAILED_NOTICE = "Couldn't restore unsent drafts. Restart Orbit before saving new drafts."
+private const val DRAFT_SAVE_FAILED_NOTICE = "Couldn't save unsent drafts. Free up storage or shorten very large drafts and try again."
 private const val STREAM_CHECKPOINT_INTERVAL_MS = 2_000L
 
 class ChatViewModel(
@@ -134,6 +143,7 @@ class ChatViewModel(
     private val errorLogStore: ErrorLogStore = InMemoryErrorLogStore(),
     /** Draws photos beyond the service's image limit into numbered grids; null sends only what fits. */
     imageSheetComposer: com.hydrogen.ai.network.ImageSheetComposer? = null,
+    private val draftStore: ChatDraftStore = InMemoryChatDraftStore(),
     // Keep the clock last: tests pass it as a trailing lambda.
     private val clock: () -> Long = { System.currentTimeMillis() }
 ) : ViewModel() {
@@ -145,6 +155,12 @@ class ChatViewModel(
 
     private val _uiState = MutableStateFlow(ChatUiState())
     val uiState: StateFlow<ChatUiState> = _uiState.asStateFlow()
+    private val draftSaveLock = Mutex()
+    private var lastSavedDrafts: Map<String, StoredChatDraft>? = null
+    private var draftsLoaded = false
+    private var durableConversations: Map<String, Conversation> = emptyMap()
+    private val durableUserCache = mutableMapOf<String, Pair<List<ChatMessage>, Map<String, List<ChatMessage>>>>()
+    private val discardedDraftIds = mutableSetOf<String>()
     private val memorySaveLock = Mutex()
     private val personalSaveLock = Mutex()
     private val projectSaveLock = Mutex()
@@ -169,6 +185,93 @@ class ChatViewModel(
 
     init {
         loadInitialState()
+        observeDrafts()
+    }
+
+    private data class DraftInput(val activeId: String?, val current: ParkedChatDraft,
+        val parked: Map<String, ParkedChatDraft>, val sending: Boolean)
+
+    private fun observeDrafts() {
+        viewModelScope.launch {
+            _uiState.filter { !it.isLoading && !it.isDeletingLocalData }
+                .map { DraftInput(it.activeConversationId,
+                    it.draftBeforeEdit ?: ParkedChatDraft(it.draftText, it.stagedAttachments), it.parkedDrafts, it.isSending) }
+                .distinctUntilChanged()
+                .collect { persistDrafts() }
+        }
+    }
+
+    private fun rememberDurableConversations(conversations: List<Conversation>) {
+        durableConversations = conversations.associateBy { it.id }
+        durableUserCache.entries.removeAll { (id, value) -> value.first !== durableConversations[id]?.messages }
+    }
+
+    private fun userMessageIsDurable(conversationId: String, id: String, text: String,
+        attachments: List<AttachmentManifestItem>): Boolean {
+        val source = durableConversations[conversationId]?.messages ?: return false
+        val cached = durableUserCache[conversationId]
+        val users = if (cached?.first === source) cached.second else {
+            MessageVersions.everyMessage(source).filter { it.role == MessageRole.USER }.groupBy { it.id }
+                .also { durableUserCache[conversationId] = source to it }
+        }
+        return users[id].orEmpty().any { it.content == text && it.attachments == attachments }
+    }
+
+    private fun restoreDraft(conversationId: String, stored: StoredChatDraft): ParkedChatDraft {
+        val pending = stored.pendingMessages.filterNot { userMessageIsDurable(conversationId, it.id, it.text, it.attachments) }
+        val text = if (pending.isEmpty()) stored.text else
+            (pending.map { it.text } + stored.text).filter { it.isNotEmpty() }.joinToString("\n\n")
+        return ParkedChatDraft(text, (pending.flatMap { it.attachments } + stored.attachments).distinctBy { it.id })
+    }
+
+    private fun draftSnapshot(state: ChatUiState): Map<String, StoredChatDraft> {
+        val conversations = state.conversations.associateBy { it.id }
+        val candidates = state.parkedDrafts.toMutableMap()
+        state.activeConversationId?.let { id ->
+            candidates[id] = state.draftBeforeEdit ?: ParkedChatDraft(state.draftText, state.stagedAttachments)
+        }
+        val changed = state.conversations.filter { it.messages !== durableConversations[it.id]?.messages }.map { it.id }
+        val ids = candidates.keys + lastSavedDrafts.orEmpty().keys + changed
+        return buildMap {
+            for (id in ids) {
+                if (id in discardedDraftIds) continue
+                val conversation = conversations[id]
+                if (conversation == null) {
+                    // A damaged/missing history must not erase a recoverable draft belonging to it.
+                    lastSavedDrafts?.get(id)?.let { put(id, it) }
+                    continue
+                }
+                if (conversation.temporary) continue
+                val current = candidates[id] ?: ParkedChatDraft("", emptyList())
+                val pending = conversation.messages.filter { it.role == MessageRole.USER &&
+                    !userMessageIsDurable(id, it.id, it.content, it.attachments) }
+                    .map { PendingDraftMessage(it.id, it.content, it.attachments.toList()) }
+                if (current.text.isNotEmpty() || current.attachments.isNotEmpty() || pending.isNotEmpty()) {
+                    put(id, StoredChatDraft(current.text, current.attachments.toList(), pending))
+                }
+            }
+        }
+    }
+
+    private suspend fun persistDrafts() = draftSaveLock.withLock {
+        val state = _uiState.value
+        if (state.isLoading || state.isDeletingLocalData) return@withLock
+        if (!draftsLoaded) {
+            _uiState.update { if (it.notice == null) it.copy(notice = DRAFT_LOAD_FAILED_NOTICE) else it }
+            return@withLock
+        }
+        val snapshot = draftSnapshot(state)
+        if (snapshot == lastSavedDrafts) return@withLock
+        try {
+            draftStore.save(snapshot)
+            lastSavedDrafts = snapshot
+            _uiState.update { if (it.notice == DRAFT_SAVE_FAILED_NOTICE) it.copy(notice = null) else it }
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (_: Exception) {
+            _uiState.update { if (it.notice == null || it.notice == DRAFT_SAVE_FAILED_NOTICE || it.notice == DRAFT_LOAD_FAILED_NOTICE)
+                it.copy(notice = draftStore.lastLoadNotice() ?: DRAFT_SAVE_FAILED_NOTICE) else it }
+        }
     }
 
     override fun onCleared() {
@@ -190,6 +293,7 @@ class ChatViewModel(
             val companionConfig = companionSessionStore.loadConfig()
             val companionSession = companionSessionStore.loadSession()
             val loaded = conversationStore.loadConversations()
+            rememberDurableConversations(loaded)
             // The store preserves damaged bytes before any write; a failed preservation blocks saving until a retry.
             // A successful recovery writes a clean file so the next start doesn't keep another copy.
             val loadProblem = conversationStore.lastLoadProblem()
@@ -204,6 +308,17 @@ class ChatViewModel(
             if (loaded.isEmpty() || didReconcile || loadProblem != null) {
                 persistConversations(initialList, fromInitialLoad = true)
             }
+            val loadedDrafts = try { draftStore.load().also { draftsLoaded = true } } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (_: Exception) { draftsLoaded = false; emptyMap() }
+            lastSavedDrafts = loadedDrafts
+            val restoredDrafts = loadedDrafts.filterKeys { id -> initialList.any { it.id == id && !it.temporary } }
+                .mapValues { (id, draft) -> restoreDraft(id, draft) }
+            val initialActive = initialList.first { !it.archived }.id
+            val initialDraft = restoredDrafts[initialActive]
+            val recoveredSend = loadedDrafts.any { (id, draft) -> draft.pendingMessages.any {
+                !userMessageIsDurable(id, it.id, it.text, it.attachments)
+            } }
             val initialConfig = initialList.first { !it.archived }.preferredConnection?.applyTo(savedConfig) ?: savedConfig
             val token = credentialStore.getToken(initialConfig)
             val hasToken = !token.isNullOrBlank()
@@ -223,13 +338,17 @@ class ChatViewModel(
             _uiState.update {
                 it.copy(
                     whatsNew = showWhatsNew,
-                    notice = conversationStore.lastLoadProblem()?.notice ?: loadProblem?.notice ?: it.notice,
+                    notice = conversationStore.lastLoadProblem()?.notice ?: loadProblem?.notice ?: draftStore.lastLoadNotice() ?: (if (!draftsLoaded) DRAFT_LOAD_FAILED_NOTICE else null) ?:
+                        (if (recoveredSend) "An unsaved message was recovered in its chat's draft. Review it before sending." else null) ?: it.notice,
                     personal = personal,
                     projects = projects,
                     errorLog = errorLog,
                     isLoading = false,
                     conversations = initialList,
-                    activeConversationId = initialList.first { c -> !c.archived }.id,
+                    activeConversationId = initialActive,
+                    draftText = if (it.draftText.isNotEmpty()) it.draftText else initialDraft?.text.orEmpty(),
+                    stagedAttachments = it.stagedAttachments.ifEmpty { initialDraft?.attachments.orEmpty() },
+                    parkedDrafts = restoredDrafts - initialActive,
                     relayConfig = initialConfig,
                     hasToken = hasToken,
                     maskedTokenLabel = maskSecretToken(token),
@@ -299,6 +418,9 @@ class ChatViewModel(
         return try {
             if (forPrivacyReset) conversationStore.resetForPrivacy(conversations)
             else conversationStore.saveConversations(conversations)
+            rememberDurableConversations(conversations)
+            // Clear a pending send only after the history file contains it. This also completes crash recovery.
+            if (_uiState.value.conversations === conversations) persistDrafts()
             true
         } catch (cancelled: kotlinx.coroutines.CancellationException) {
             throw cancelled
@@ -384,7 +506,10 @@ class ChatViewModel(
                     } +
                         current.stagedAttachments.map { it.localUri } +
                         current.parkedDrafts.values.flatMap { it.attachments }.map { it.localUri } +
-                        current.draftBeforeEdit?.attachments.orEmpty().map { it.localUri }
+                        current.draftBeforeEdit?.attachments.orEmpty().map { it.localUri } +
+                        lastSavedDrafts.orEmpty().values.flatMap { draft ->
+                            draft.attachments + draft.pendingMessages.flatMap { it.attachments }
+                        }.map { it.localUri }
                     ).distinct()
                 val fresh = listOf(newBlankConversation(clock(), freshConfig))
                 if (!persistConversations(fresh, forPrivacyReset = true)) {
@@ -430,6 +555,9 @@ class ChatViewModel(
                         readiness = buildBaselineReadiness(freshConfig, false, computeWorkMode(it.companion)),
                         notice = null
                     )
+                }
+                attempt("unsent drafts") {
+                    draftSaveLock.withLock { draftStore.clearForPrivacy(); lastSavedDrafts = emptyMap(); draftsLoaded = true; discardedDraftIds.clear() }
                 }
                 attempt("recovery copies") { conversationStore.deleteKeptCopies() }
                 attempt("memory") { memorySaveLock.withLock { memoryStore.save(UserMemoryState()) } }
@@ -551,6 +679,7 @@ class ChatViewModel(
         AskPcProposals.hintEnabled(state.companion.isPaired, state.companion.health?.workEnabled)
 
     fun updateDraft(text: String) {
+        if (_uiState.value.isDeletingLocalData) return
         _uiState.update { it.copy(draftText = text) }
     }
 
@@ -558,7 +687,7 @@ class ChatViewModel(
     fun addStagedAttachment(item: AttachmentManifestItem, targetId: String? = _uiState.value.activeConversationId): Boolean {
         var accepted = false
         _uiState.update { state ->
-            accepted = targetId != null && state.conversations.any { it.id == targetId }
+            accepted = !state.isDeletingLocalData && targetId != null && state.conversations.any { it.id == targetId }
             if (!accepted || targetId == null) return@update state
             if (targetId != state.activeConversationId) {
                 val before = state.parkedDrafts[targetId] ?: ParkedChatDraft("", emptyList())
@@ -590,7 +719,7 @@ class ChatViewModel(
     fun appendImportedText(targetId: String?, text: String): Boolean {
         var accepted = false
         _uiState.update { state ->
-            accepted = targetId != null && state.conversations.any { it.id == targetId }
+            accepted = !state.isDeletingLocalData && targetId != null && state.conversations.any { it.id == targetId }
             if (!accepted || targetId == null) return@update state
             if (targetId == state.activeConversationId) {
                 state.copy(draftText = ShareIntentParser.mergeIntoDraft(state.draftText, text))
@@ -1142,6 +1271,7 @@ class ChatViewModel(
                 if (cancellingActiveSend) _uiState.update { it.copy(isSending = false) }
                 return@launch
             }
+            discardedDraftIds += conversationId
             val deletingActive = current.activeConversationId == conversationId
             val deletedDraftUris = current.parkedDrafts[conversationId]?.attachments.orEmpty().map { it.localUri } +
                 (if (deletingActive) {
@@ -1170,6 +1300,7 @@ class ChatViewModel(
                     preflightWarnings = if (deletingActive) emptyList() else it.preflightWarnings
                 )
             }
+            persistDrafts()
             // Files from hidden versions go too; nothing else can show them once the chat is gone.
             (deleted?.messages.orEmpty().let { MessageVersions.everyMessage(it).flatMap { m -> m.attachments }.toList() }
                 .map { it.localUri } + deletedDraftUris)
@@ -3368,6 +3499,10 @@ class ChatViewModel(
         staged: List<AttachmentManifestItem>
     ): Boolean {
         if (uri.isNullOrBlank()) return false
+        if (lastSavedDrafts.orEmpty().any { (id, draft) ->
+                id !in discardedDraftIds && conversations.none { it.id == id } &&
+                    (draft.attachments + draft.pendingMessages.flatMap { it.attachments }).any { it.localUri == uri }
+            }) return true
         if (staged.any { it.localUri == uri }) return true
         if (_uiState.value.draftBeforeEdit?.attachments.orEmpty().any { it.localUri == uri }) return true
         if (_uiState.value.parkedDrafts.values.any { draft -> draft.attachments.any { it.localUri == uri } }) return true
@@ -3394,6 +3529,7 @@ class ChatViewModel(
         private val appVersionStore: AppVersionStore = InMemoryAppVersionStore(),
         private val errorLogStore: ErrorLogStore = InMemoryErrorLogStore(),
         private val imageSheetComposer: com.hydrogen.ai.network.ImageSheetComposer? = null,
+        private val draftStore: ChatDraftStore = InMemoryChatDraftStore(),
         private val clock: () -> Long = { System.currentTimeMillis() }
     ) : ViewModelProvider.Factory {
         @Suppress("UNCHECKED_CAST")
@@ -3414,7 +3550,8 @@ class ChatViewModel(
                     projectStore = projectStore,
                     appVersionStore = appVersionStore,
                     errorLogStore = errorLogStore,
-                    imageSheetComposer = imageSheetComposer
+                    imageSheetComposer = imageSheetComposer,
+                    draftStore = draftStore
                 ) as T
             }
             throw IllegalArgumentException("Unknown ViewModel class: ${modelClass.name}")

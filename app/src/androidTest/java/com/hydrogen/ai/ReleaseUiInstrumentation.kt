@@ -8,6 +8,8 @@ import android.graphics.Bitmap
 import android.os.Build
 import android.os.Bundle
 import android.view.accessibility.AccessibilityNodeInfo
+import com.hydrogen.ai.data.FileChatDraftStore
+import com.hydrogen.ai.data.StoredChatDraft
 import com.hydrogen.ai.data.FileConversationStore
 import com.hydrogen.ai.data.SharedPrefsRelayConfigStore
 import com.hydrogen.ai.model.*
@@ -44,6 +46,19 @@ class ReleaseUiInstrumentation : Instrumentation() {
                 messages = listOf(ChatMessage("q", "q", MessageRole.USER, "Synthetic accessibility question", 1L),
                     ChatMessage("a", "a", MessageRole.ASSISTANT, body, 2L)))
             runBlocking { FileConversationStore(File(targetContext.filesDir, "hydrogen_chats")).saveConversations(listOf(chat)) }
+            val draftImage = File(targetContext.filesDir, "hydrogen_attachments/release-draft.png").apply {
+                check(parentFile!!.isDirectory || parentFile!!.mkdirs())
+                val bitmap = Bitmap.createBitmap(96, 64, Bitmap.Config.ARGB_8888)
+                try {
+                    bitmap.eraseColor(android.graphics.Color.rgb(20, 100, 180))
+                    outputStream().use { check(bitmap.compress(Bitmap.CompressFormat.PNG, 100, it)) }
+                } finally { bitmap.recycle() }
+            }
+            runBlocking {
+                FileChatDraftStore(targetContext.filesDir).save(mapOf(chat.id to StoredChatDraft("", listOf(
+                    AttachmentManifestItem("release-draft-image", draftImage.name, "image/png", draftImage.length(), draftImage.toURI().toString())
+                ))))
+            }
             activity = startActivitySync(Intent(targetContext, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
             waitForIdleSync()
             // Fresh seeded history triggers the real upgrade sheet. Dismiss it through its accessible button.
@@ -74,6 +89,9 @@ class ReleaseUiInstrumentation : Instrumentation() {
             uiAutomation.takeScreenshot()?.let { screenshot ->
                 File(targetContext.filesDir, "release-ui.png").outputStream().use { screenshot.compress(Bitmap.CompressFormat.PNG, 100, it) }
                 screenshot.recycle()
+            }
+            check(nodes(root).any { it.contentDescription?.toString() == "Remove release-draft.png" }) {
+                "A saved staged image was not restored to the real composer"
             }
             check(label != null) { "Completed assistant accessibility node was not exposed" }
             check(label.contains("SYNTHETIC_LONG_END")) {

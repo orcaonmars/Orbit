@@ -17,6 +17,7 @@ object WhatsNew {
         Item("Reply recovery", "Keep partial replies after a connection failure, stop promptly and retry the same turn."),
         Item("Chat history", "Large histories use less memory. Damaged or newer files stay protected from ordinary saves."),
         Item("Context and providers", "The context meter follows the send budget, and Google model discovery follows additional pages."),
+        Item("Unsent drafts", "Normal chat drafts and staged files return after a restart. Temporary drafts stay off disk."),
         Item("Clearer reading", "More readable theme colors and full completed replies in accessibility labels.")
     )
 

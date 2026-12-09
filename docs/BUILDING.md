@@ -108,7 +108,11 @@ The separate native accessibility regression uses no additional test libraries. 
 `adb -s <disposable-emulator> shell am instrument -w -r -e disposableSynthetic true com.hydrogen.ai.test/com.hydrogen.ai.ReleaseUiInstrumentation`.
 It requires a debug emulator, overwrites synthetic chat/config fixtures, dismisses the real update sheet,
 and asserts that a completed long reply exposes its final text in the accessibility tree. Never use a personal
-profile. The default build still selects the credential runner. Record the selected runner and both APK hashes.
+profile. It also seeds a real owned PNG in a normal draft. The release-lead external device harness then
+enters two chat-specific drafts, force-stops/relaunches with PID proof, verifies both texts and the unchanged
+staged image, and removes the image through the real UI. Instrumentation PASS alone covers the label/seeded
+preview, not those external process-kill steps. The default build still selects the credential runner.
+Record the selected runner, both APK hashes and external draft-restart receipt.
 
 For synthetic attachment imports, select `-Porbit.testRunner=com.hydrogen.ai.ReleaseAttachmentInstrumentation`
 and run that component with the same `disposableSynthetic=true` flag. Its nine cases use the real Android
@@ -159,3 +163,15 @@ Before calling a candidate ready, obtain independent review of its exact commits
 - Maintainer approval for production signing, final certificate/hash checks, beta feedback and publication.
 
 This checklist records required evidence. It does not assert that those checks have been completed.
+
+## Normal draft persistence
+
+Normal unsent text and staged-file references use a separate, streamed atomic snapshot, `orbit_drafts.json`,
+so typing does not rewrite a large chat history. Its total encoded size is bounded at4MiB; failed or oversized
+writes preserve the previous snapshot and show a save notice. Damaged originals are copied once by content
+hash. Newer-schema or oversized originals remain read-only until recovery or confirmed privacy deletion.
+Temporary drafts and active unsubmitted edits are excluded; the unrelated draft parked before editing is kept.
+Chat exports do not include unsent drafts. Pending user-message IDs bridge a send into durable history, so
+restart can recover input after a failed history save without duplicating a send already written to history.
+No recovered input is sent automatically. Delete all local data clears draft primary/recovery/temp files under
+the same draft-write lock; late input/import callbacks are ignored during deletion.

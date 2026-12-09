@@ -130,6 +130,7 @@ object PrivacySummary {
         "${plural(facts.memoryCount, "memory note")}" + if (facts.memoryEnabled) "." else " (memory is off).",
         "${plural(facts.savedPromptCount, "saved prompt")}, plus your personas, appearance and connection settings.",
         if (facts.hasPersonalProfile) "Your personal profile, saved only on this phone." else null,
+        "Unsent drafts in normal chats are saved on this phone. Temporary drafts are not saved, and drafts are not included in exports.",
         "API keys are encrypted with the Android Keystore and are never shown again after you save them."
     )
 

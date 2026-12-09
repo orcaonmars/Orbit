@@ -13,6 +13,7 @@ work is still in progress. This version does not mean a production release has b
 
 - Partial-response recovery, prompt Stop handling and retry isolation for interrupted streams.
 - Protected history recovery and streamed storage for large conversations.
+- Unsent text and staged files restored for normal chats after restart; temporary drafts stay in memory.
 - Context preview aligned with the actual send budget and bounded Google model-list pagination.
 - Improved theme contrast and full completed reply accessibility labels.
 
@@ -86,7 +87,7 @@ historical test counts are not evidence that the current candidate passed.
 ## Privacy
 
 Orbit does not require an Orbit account or a central chat service. Saved chats and settings are stored on your
-device. Sending a message sends the conversation context and selected attachments to the configured provider
+device. Normal unsent drafts are saved locally too; chat exports do not include those drafts. Sending a message sends the conversation context and selected attachments to the configured provider
 endpoint. That provider's retention and privacy terms apply. Optional PC connections, sharing and exported files
 have their own destinations.
 
