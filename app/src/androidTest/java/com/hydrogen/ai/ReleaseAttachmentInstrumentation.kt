@@ -60,6 +60,37 @@ class ReleaseAttachmentInstrumentation : Instrumentation() {
         }
         return output.toByteArray()
     }
+    /** A valid ZIP/DOCX at an exact byte boundary; padding is stored, not compressed zeros. */
+    private fun paddedWord(file: File, targetBytes: Int): File {
+        fun write(padding: Int) {
+            ZipOutputStream(file.outputStream().buffered()).use { zip ->
+                java.util.zip.ZipInputStream(word().inputStream()).use { original ->
+                    while (true) {
+                        val entry = original.nextEntry ?: break
+                        zip.putNextEntry(ZipEntry(entry.name).apply { time = 0L })
+                        original.copyTo(zip); zip.closeEntry()
+                    }
+                }
+                val zeros = ByteArray(64 * 1024)
+                val crc = java.util.zip.CRC32()
+                var remaining = padding
+                while (remaining > 0) { val count = minOf(remaining, zeros.size); crc.update(zeros, 0, count); remaining -= count }
+                zip.putNextEntry(ZipEntry("word/media/synthetic-padding.bin").apply {
+                    time = 0L; method = ZipEntry.STORED; size = padding.toLong(); compressedSize = size; this.crc = crc.value
+                })
+                remaining = padding
+                while (remaining > 0) { val count = minOf(remaining, zeros.size); zip.write(zeros, 0, count); remaining -= count }
+                zip.closeEntry()
+            }
+        }
+        write(0); val overhead = file.length().toInt(); check(targetBytes >= overhead)
+        write(targetBytes - overhead); check(file.length() == targetBytes.toLong())
+        java.util.zip.ZipFile(file).use { zip ->
+            check(zip.getInputStream(zip.getEntry("word/document.xml")).bufferedReader().use { it.readText() }.contains("SYNTHETIC_WORD_TEXT"))
+            check(zip.getEntry("word/media/synthetic-padding.bin").method == ZipEntry.STORED)
+        }
+        return file
+    }
     private fun image(jpeg: Boolean): ByteArray {
         val bitmap = Bitmap.createBitmap(96, 64, Bitmap.Config.ARGB_8888)
         return try {
@@ -129,6 +160,7 @@ class ReleaseAttachmentInstrumentation : Instrumentation() {
                 if (expectRequest) failure.set(timeout)
             } catch (error: Throwable) { failure.set(error) }
         }
+        var primaryFailure: Throwable? = null
         try {
             val request = com.hydrogen.ai.network.ChatDispatchRequest(
                 correlationId = correlation, modelId = "native-attachment-fixture",
@@ -142,13 +174,18 @@ class ReleaseAttachmentInstrumentation : Instrumentation() {
                 com.hydrogen.ai.network.HttpGeminiHydrogenRelayBackend(AndroidContentImagePayloadLoader(targetContext),
                     connectTimeoutMs = 1500, readTimeoutMs = 3000).sendChat(request, config, null)
             }
+            if (expectRequest) check(answer is com.hydrogen.ai.network.ChatDispatchResult.Success) {
+                "Valid native import failed before the expected HTTP response: $answer"
+            }
             worker.join(6000)
             check(!worker.isAlive) { "Native fixture receiver did not finish" }
             failure.get()?.let { throw it }
             if (!expectRequest) {
                 check(answer is com.hydrogen.ai.network.ChatDispatchResult.Failure && answer.error.sourceLayer == "client")
+                check(answer.error.category == com.hydrogen.ai.model.ProviderErrorCategory.BAD_REQUEST_400)
+                check(answer.error.userMessage == "\"broken.png\" couldn't be read, so nothing was sent. Remove it or attach it again.")
                 check(!accepted.get() && received.get() == null) { "Unreadable current image reached HTTP" }
-                return buildJsonObject { put("requestPrevented", true); put("sourceLayer", "client") }
+                return buildJsonObject { put("requestPrevented", true); put("sourceLayer", "client"); put("errorCategory", answer.error.category.name); put("errorMessage", answer.error.userMessage) }
             }
             check(answer is com.hydrogen.ai.network.ChatDispatchResult.Success && answer.assistantText == "NATIVE_ATTACHMENT_WIRE_OK")
             val body = checkNotNull(received.get()) { "No native HTTP body observed" }
@@ -171,6 +208,9 @@ class ReleaseAttachmentInstrumentation : Instrumentation() {
                         when (images[index].displayName) {
                             "synthetic.png" -> check(bitmap.width == 96 && bitmap.height == 64)
                             "rotated.jpg" -> check(bitmap.width == 64 && bitmap.height == 96)
+                            "scan-three-pages-p1.jpg", "scan-three-pages-p2.jpg", "scan-three-pages-p3.jpg" ->
+                                check(bitmap.width * 4 == bitmap.height * 3 && bitmap.height <= 1600)
+                            else -> error("Unexpected image fixture ${images[index].displayName}")
                         }
                     } finally { bitmap.recycle() }
                 }
@@ -181,9 +221,14 @@ class ReleaseAttachmentInstrumentation : Instrumentation() {
                 put("imageParts", images.size); put("exactImportedText", true); put("keylessLoopback", true)
                 put("correlationHeadersVerified", true); put("responseVerified", true)
             }
+        } catch (error: Throwable) {
+            primaryFailure = error; throw error
         } finally {
             socket.close(); worker.join(1500)
-            check(!worker.isAlive) { "Native fixture thread leaked" }
+            if (worker.isAlive) {
+                val cleanup = IllegalStateException("Native fixture thread leaked")
+                if (primaryFailure != null) primaryFailure.addSuppressed(cleanup) else throw cleanup
+            }
         }
     }
 
@@ -249,15 +294,21 @@ class ReleaseAttachmentInstrumentation : Instrumentation() {
             execute(fixture("synthetic.docx", word())) { result -> check((result as DocumentImportResult.Text).draftText.contains("SYNTHETIC_WORD_TEXT")) }
             execute(fixture("broken.png", "SYNTHETIC_INVALID_FILE".toByteArray())) { result ->
                 // Storage preserves original bytes. Actual decoding is deliberately deferred to payload preparation.
-                if (result is DocumentImportResult.Images) {
-                    val item = result.items.single()
-                    check(runBlocking { AndroidContentImagePayloadLoader(targetContext).loadImage(item.localUri, item.mimeType) } is ImageLoadResult.MissingOrUnreadable)
-                } else check(result is DocumentImportResult.Failure)
+                val item = (result as DocumentImportResult.Images).items.single()
+                check(runBlocking { AndroidContentImagePayloadLoader(targetContext).loadImage(item.localUri, item.mimeType) } is ImageLoadResult.MissingOrUnreadable)
             }
-            listOf("broken.pdf", "broken.docx").forEach { name ->
-                execute(fixture(name, "SYNTHETIC_INVALID_FILE".toByteArray())) { check(it is DocumentImportResult.Failure) }
+            execute(fixture("broken.pdf", "SYNTHETIC_INVALID_FILE".toByteArray())) {
+                check(it is DocumentImportResult.Failure && it.reason == "'broken.pdf' is not a readable PDF.")
             }
-            execute(fixture("oversized.docx", ByteArray(FileAttachPolicy.MAX_WORD_BYTES + 1))) { check(it is DocumentImportResult.Failure) }
+            execute(fixture("broken.docx", "SYNTHETIC_INVALID_FILE".toByteArray())) {
+                check(it is DocumentImportResult.Failure && it.reason == "'broken.docx' is not a readable Word file.")
+            }
+            execute(paddedWord(File(fixtureDir, "at-limit.docx"), FileAttachPolicy.MAX_WORD_BYTES)) {
+                check(it is DocumentImportResult.Text && it.draftText.contains("SYNTHETIC_WORD_TEXT") && !it.truncated)
+            }
+            execute(paddedWord(File(fixtureDir, "oversized.docx"), FileAttachPolicy.MAX_WORD_BYTES + 1)) {
+                check(it is DocumentImportResult.Failure && it.reason == "'oversized.docx' is too big. Attach a Word file under 24 MB.")
+            }
             report.putString("stream", "ORBIT_RELEASE_ATTACHMENTS_PASS: ${results.size} native import cases")
             finish(Activity.RESULT_OK, report)
         } catch (failure: Throwable) {
