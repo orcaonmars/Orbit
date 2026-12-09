@@ -114,7 +114,12 @@ For synthetic attachment imports, select `-Porbit.testRunner=com.hydrogen.ai.Rel
 and run that component with the same `disposableSynthetic=true` flag. Its nine cases use the real Android
 ContentResolver/FileProvider, image decoder, EXIF rotation and PDF renderer. A corrupt image may be retained as
 original bytes but must be rejected by payload decoding before a request. PDF/DOCX malformed/oversize errors
-are checked at import. The JSON receipt is `files/release-attachments.json` in the disposable target app.
+are checked at import. The JSON receipt is `files/release-attachments.json` in the disposable target app. Five valid fixtures also
+pass through the actual Android image payload loader/backend to a keyless loopback HTTP receiver. It checks
+exact imported text, image counts/decodability, EXIF dimensions, correlation headers and response handling.
+The malformed current PNG must fail in the client without an accepted HTTP connection. This verifies the
+native import-to-request path, not a real provider or the file-picker UI. Receiver bodies/headers, sockets and
+thread lifetimes are bounded; no new dependencies or permissions are required.
 
 `ReleasePersistenceInstrumentation` is another optional runner. It measures a 2,000-chat/102,000-message
 synthetic file on Android's actual heap, then verifies a byte-identical save/load/resave. Its native result is

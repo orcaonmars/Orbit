@@ -67,6 +67,126 @@ class ReleaseAttachmentInstrumentation : Instrumentation() {
             ByteArrayOutputStream().also { bitmap.compress(if (jpeg) Bitmap.CompressFormat.JPEG else Bitmap.CompressFormat.PNG, 95, it) }.toByteArray()
         } finally { bitmap.recycle() }
     }
+    /** Real Android import -> payload decoder -> HTTP request, with a loopback-only receiver. */
+    private fun verifyWire(result: DocumentImportResult, expectRequest: Boolean = true): JsonObject {
+        val images = (result as? DocumentImportResult.Images)?.items.orEmpty()
+        val text = (result as? DocumentImportResult.Text)?.draftText ?: "SYNTHETIC_IMAGE_PROMPT"
+        val received = java.util.concurrent.atomic.AtomicReference<JsonObject?>()
+        val failure = java.util.concurrent.atomic.AtomicReference<Throwable?>()
+        val accepted = java.util.concurrent.atomic.AtomicBoolean(false)
+        val socket = java.net.ServerSocket(0, 1, java.net.InetAddress.getByName("127.0.0.1")).apply {
+            soTimeout = if (expectRequest) 5000 else 1000
+        }
+        val correlation = "native-attachment-wire"
+        val worker = kotlin.concurrent.thread(isDaemon = true, name = "orbit-native-attachment-fixture") {
+            try {
+                socket.accept().use { peer ->
+                    accepted.set(true)
+                    peer.soTimeout = 5000
+                    val input = peer.getInputStream().buffered()
+                    fun line(): String {
+                        val bytes = ByteArrayOutputStream()
+                        while (true) {
+                            val next = input.read()
+                            check(next >= 0) { "Fixture HTTP header ended early" }
+                            if (next == 10) break
+                            check(bytes.size() < 8192) { "Fixture HTTP header too long" }
+                            if (next != 13) bytes.write(next)
+                        }
+                        return bytes.toString("US-ASCII")
+                    }
+                    check(line() == "POST /v1/chat/completions HTTP/1.1")
+                    val headers = mutableMapOf<String, String>()
+                    var headerCount = 0
+                    while (true) {
+                        val header = line()
+                        if (header.isEmpty()) break
+                        check(++headerCount <= 64) { "Too many fixture headers" }
+                        val split = header.indexOf(':')
+                        check(split > 0)
+                        headers[header.substring(0, split).lowercase()] = header.substring(split + 1).trim()
+                    }
+                    val length = headers["content-length"]?.toIntOrNull() ?: error("Missing fixture content length")
+                    check(length in 1..2_097_152)
+                    check(headers["idempotency-key"] == correlation && headers["x-correlation-id"] == correlation)
+                    check(headers["authorization"] == null) { "Keyless native fixture unexpectedly used a credential" }
+                    val body = ByteArray(length)
+                    var offset = 0
+                    while (offset < body.size) {
+                        val count = input.read(body, offset, body.size - offset)
+                        check(count > 0)
+                        offset += count
+                    }
+                    val parsed = Json.parseToJsonElement(body.toString(Charsets.UTF_8)).jsonObject
+                    received.set(parsed)
+                    val response = """{"model":"native-attachment-fixture","choices":[{"message":{"role":"assistant","content":"NATIVE_ATTACHMENT_WIRE_OK"},"finish_reason":"stop"}]}""".toByteArray()
+                    peer.getOutputStream().use { output ->
+                        output.write(("HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: ${response.size}\r\nConnection: close\r\n\r\n").toByteArray())
+                        output.write(response); output.flush()
+                    }
+                }
+            } catch (timeout: java.net.SocketTimeoutException) {
+                if (expectRequest) failure.set(timeout)
+            } catch (error: Throwable) { failure.set(error) }
+        }
+        try {
+            val request = com.hydrogen.ai.network.ChatDispatchRequest(
+                correlationId = correlation, modelId = "native-attachment-fixture",
+                messages = listOf(com.hydrogen.ai.model.ChatMessage("native-user", correlation,
+                    com.hydrogen.ai.model.MessageRole.USER, text, 1L, attachments = images)),
+                attachments = images, stream = false
+            )
+            val config = com.hydrogen.ai.model.RelayConfig(com.hydrogen.ai.model.ProviderRoute.GEMINI_HYDROGEN_RELAY,
+                "http://127.0.0.1:${socket.localPort}/v1", "native-attachment-fixture", streamingEnabled = false)
+            val answer = runBlocking {
+                com.hydrogen.ai.network.HttpGeminiHydrogenRelayBackend(AndroidContentImagePayloadLoader(targetContext),
+                    connectTimeoutMs = 1500, readTimeoutMs = 3000).sendChat(request, config, null)
+            }
+            worker.join(6000)
+            check(!worker.isAlive) { "Native fixture receiver did not finish" }
+            failure.get()?.let { throw it }
+            if (!expectRequest) {
+                check(answer is com.hydrogen.ai.network.ChatDispatchResult.Failure && answer.error.sourceLayer == "client")
+                check(!accepted.get() && received.get() == null) { "Unreadable current image reached HTTP" }
+                return buildJsonObject { put("requestPrevented", true); put("sourceLayer", "client") }
+            }
+            check(answer is com.hydrogen.ai.network.ChatDispatchResult.Success && answer.assistantText == "NATIVE_ATTACHMENT_WIRE_OK")
+            val body = checkNotNull(received.get()) { "No native HTTP body observed" }
+            check(body.getValue("model").jsonPrimitive.content == "native-attachment-fixture")
+            val user = body.getValue("messages").jsonArray.single().jsonObject
+            val content = user.getValue("content")
+            if (images.isEmpty()) check(content.jsonPrimitive.content == text)
+            else {
+                val parts = content.jsonArray.map { it.jsonObject }
+                check(parts.first().getValue("text").jsonPrimitive.content == text)
+                val encoded = parts.filter { it["type"]?.jsonPrimitive?.content == "image_url" }
+                check(encoded.size == images.size)
+                encoded.forEachIndexed { index, part ->
+                    val url = part.getValue("image_url").jsonObject.getValue("url").jsonPrimitive.content
+                    check(url.startsWith("data:image/"))
+                    val bytes = Base64.decode(url.substringAfter(";base64,"), Base64.DEFAULT)
+                    val bitmap = checkNotNull(BitmapFactory.decodeByteArray(bytes, 0, bytes.size))
+                    try {
+                        check(bitmap.width > 0 && bitmap.height > 0)
+                        when (images[index].displayName) {
+                            "synthetic.png" -> check(bitmap.width == 96 && bitmap.height == 64)
+                            "rotated.jpg" -> check(bitmap.width == 64 && bitmap.height == 96)
+                        }
+                    } finally { bitmap.recycle() }
+                }
+                check(images.none { body.toString().contains(it.localUri) })
+            }
+            return buildJsonObject {
+                put("httpBodySha256", MessageDigest.getInstance("SHA-256").digest(body.toString().toByteArray()).joinToString("") { "%02x".format(it) })
+                put("imageParts", images.size); put("exactImportedText", true); put("keylessLoopback", true)
+                put("correlationHeadersVerified", true); put("responseVerified", true)
+            }
+        } finally {
+            socket.close(); worker.join(1500)
+            check(!worker.isAlive) { "Native fixture thread leaked" }
+        }
+    }
+
     override fun onStart() {
         super.onStart()
         val report = Bundle()
@@ -86,12 +206,18 @@ class ReleaseAttachmentInstrumentation : Instrumentation() {
                 val uri = FileProvider.getUriForFile(targetContext, targetContext.packageName + ".fileprovider", file)
                 val result = runBlocking { importer.import(targetContext, uri, 8) }
                 verify(result)
+                val wire = when (result) {
+                    is DocumentImportResult.Text -> verifyWire(result)
+                    is DocumentImportResult.Images -> verifyWire(result, expectRequest = file.name != "broken.png")
+                    is DocumentImportResult.Failure -> null
+                }
                 val elapsed = SystemClock.elapsedRealtime() - start
                 check(elapsed < 10000) { "Import exceeded 10 seconds: ${file.name}" }
                 results += buildJsonObject {
                     put("fixture", file.name); put("bytes", file.length()); put("elapsedMs", elapsed)
                     put("sha256", MessageDigest.getInstance("SHA-256").digest(file.readBytes()).joinToString("") { "%02x".format(it) })
                     put("outcome", result.javaClass.simpleName); put("passed", true)
+                    wire?.let { put("wire", it) }
                 }
                 File(targetContext.filesDir, "release-attachments.json").writeText(JsonArray(results).toString())
             }
