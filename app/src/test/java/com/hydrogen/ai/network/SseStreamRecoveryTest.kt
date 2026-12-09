@@ -203,4 +203,21 @@ class SseStreamRecoveryTest {
         }, true, "synthetic", false, "test", {}, route = com.hydrogen.ai.model.ProviderRoute.GOOGLE_AI_STUDIO_DIRECT)
         assertEquals(ProviderErrorCategory.UNAUTHORIZED_UPSTREAM_401, (result as ChatDispatchResult.Failure).error.category)
     }
+
+    @Test fun contentFilterBeforeBlankResetKeepsTheProviderPolicyOutcome() = runTest {
+        val bytes = "data: {\"choices\":[{\"delta\":{},\"finish_reason\":\"content_filter\"}]}\n\n".toByteArray()
+        val result = SseStreamReader.handleSuccessBody(200, "text/event-stream", {
+            ThenRead(bytes) { throw IOException("synthetic reset after filter") }
+        }, true, "synthetic", false, "test", {}) as ChatDispatchResult.Failure
+        assertEquals(ProviderErrorCategory.CONTENT_FILTERED, result.error.category)
+    }
+    @Test fun reasoningOnlyLengthLimitExplainsThatNoAnswerWasReady() = runTest {
+        for (reason in listOf("length", "MAX_TOKENS")) {
+            val bytes = "data: {\"choices\":[{\"delta\":{\"reasoning_content\":\"Thinking\"},\"finish_reason\":\"$reason\"}]}\n\n"
+            val actualProtocol = if (reason == "MAX_TOKENS") "data: {\"candidates\":[{\"content\":{\"parts\":[{\"text\":\"Thinking\",\"thought\":true}]},\"finishReason\":\"MAX_TOKENS\"}]}\n\n" else bytes
+            val result = body(actualProtocol) as ChatDispatchResult.Failure
+            assertFalse(result.error.userMessage, result.error.userMessage.contains("empty reply"))
+            assertTrue(result.error.technicalDetail.orEmpty().contains(reason))
+        }
+    }
 }

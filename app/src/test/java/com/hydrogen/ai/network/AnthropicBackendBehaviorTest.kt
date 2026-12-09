@@ -296,4 +296,28 @@ class AnthropicBackendBehaviorTest {
         assertTrue("Oversized line must not be read in full", input.available() > 0)
     }
 
+
+    @Test fun eofBeforeAnyAnswerIsInterruptedAndDoesNotSuggestAnEmptyModelReply() = runBlocking {
+        val outcome = HttpAnthropicMessagesBackend.readEventStream(ByteArrayInputStream(
+            "data: {\"type\":\"message_start\",\"message\":{}}\n\n".toByteArray()), "Anthropic") {}
+        val failure = outcome.toResult(200, "synthetic", false, true, "Anthropic") as ChatDispatchResult.Failure
+        assertEquals(ProviderErrorCategory.INTERRUPTED, failure.error.category)
+        assertTrue(failure.error.userMessage, failure.error.userMessage.contains("ended before an answer"))
+        assertFalse(failure.error.userMessage.contains("empty reply"))
+    }
+    @Test fun thinkingOnlyEofRetainsReasoningAndPreciseInterruptionDetail() = runBlocking {
+        val outcome = HttpAnthropicMessagesBackend.readEventStream(ByteArrayInputStream(
+            "data: {\"type\":\"content_block_delta\",\"delta\":{\"type\":\"thinking_delta\",\"thinking\":\"SYNTHETIC_REASONING\"}}\n\n".toByteArray()), "Anthropic") {}
+        assertEquals("SYNTHETIC_REASONING", outcome.thinking)
+        val failure = outcome.toResult(200, "synthetic", false, true, "Anthropic") as ChatDispatchResult.Failure
+        assertEquals(ProviderErrorCategory.INTERRUPTED, failure.error.category)
+        assertTrue(failure.error.technicalDetail.orEmpty().contains("during reasoning"))
+    }
+    @Test fun terminalReasonWithoutMessageStopKeepsCompletedAnswerSuccessful() = runBlocking {
+        val body = "data: {\"type\":\"content_block_delta\",\"delta\":{\"type\":\"text_delta\",\"text\":\"COMPLETE\"}}\n\n" +
+            "data: {\"type\":\"message_delta\",\"delta\":{\"stop_reason\":\"end_turn\"}}\n\n"
+        val outcome = HttpAnthropicMessagesBackend.readEventStream(ByteArrayInputStream(body.toByteArray()), "Anthropic") {}
+        assertFalse(outcome.interrupted)
+        assertEquals("COMPLETE", (outcome.toResult(200, "synthetic", false, true, "Anthropic") as ChatDispatchResult.Success).assistantText)
+    }
 }

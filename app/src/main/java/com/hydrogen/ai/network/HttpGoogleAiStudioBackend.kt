@@ -160,7 +160,9 @@ class HttpGoogleAiStudioBackend(
                             return@withContext ModelListResult.Failure(it.userMessage)
                         }
                         val root = runCatching { json.parseToJsonElement(body) as? JsonObject }.getOrNull()
-                        val page = root?.get("models") as? JsonArray
+                            ?: return@withContext ModelListResult.Failure("Google returned an unreadable model list. Try again, or type the model name.")
+                        // An omitted repeated field can represent an empty page; explicit invalid values cannot.
+                        val page = if (!root.containsKey("models")) JsonArray(emptyList()) else root["models"] as? JsonArray
                             ?: return@withContext ModelListResult.Failure("Google returned an unreadable model list. Try again, or type the model name.")
                         models.addAll(page)
                         if (models.size > MAX_MODEL_LIST_ITEMS) return@withContext ModelListResult.Failure("Google's model list is too large. Type the model name instead.")

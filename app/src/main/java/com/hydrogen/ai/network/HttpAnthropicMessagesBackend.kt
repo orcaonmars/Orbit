@@ -399,18 +399,22 @@ class HttpAnthropicMessagesBackend(
     ) {
         fun toResult(code: Int, model: String, usedVision: Boolean, wasStreamed: Boolean, service: String?): ChatDispatchResult {
             if (error != null) return ChatDispatchResult.Failure(error)
-            if (interrupted && (text.isNotBlank() || thinking.isNotBlank())) {
+            if (interrupted && unreadable == null) {
                 // Never pass a cut-off reply off as complete. The chat keeps what arrived.
                 val detail = if (text.isNotBlank()) {
                     "stream ended without message_stop or stop_reason after ${text.length} characters"
-                } else {
+                } else if (thinking.isNotBlank()) {
                     "stream ended without message_stop or stop_reason during reasoning after ${thinking.length} characters"
+                } else {
+                    "stream ended without message_stop or stop_reason before any answer"
                 }
                 return ChatDispatchResult.Failure(
                     ProviderError(
                         category = ProviderErrorCategory.INTERRUPTED,
                         httpStatus = code,
-                        userMessage = "The reply from ${service ?: "the service"} was cut off before it finished. " +
+                        userMessage = if (text.isBlank() && thinking.isBlank())
+                            "The reply from ${service ?: "the service"} ended before an answer was ready. Tap Retry."
+                        else "The reply from ${service ?: "the service"} was cut off before it finished. " +
                             "What arrived is kept above. Tap Retry for a full answer.",
                         technicalDetail = detail,
                         sourceLayer = "provider"

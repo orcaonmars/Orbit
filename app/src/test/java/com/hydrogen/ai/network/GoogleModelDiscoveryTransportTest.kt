@@ -3,6 +3,12 @@ package com.hydrogen.ai.network
 import com.hydrogen.ai.model.ProviderRoute
 import com.hydrogen.ai.model.RelayConfig
 import java.io.ByteArrayInputStream
+import java.io.InputStream
+import java.io.IOException
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicReference
+import kotlinx.coroutines.*
 import java.net.HttpURLConnection
 import java.net.URL
 import java.net.URLDecoder
@@ -12,7 +18,7 @@ import org.junit.Test
 
 /** Executes the production discovery method against synthetic connections, never the Google service. */
 class GoogleModelDiscoveryTransportTest {
-    private data class Reply(val status: Int = 200, val body: String)
+    private data class Reply(val status: Int = 200, val body: String, val readFailure: String? = null)
     private val config = RelayConfig(route = ProviderRoute.GOOGLE_AI_STUDIO_DIRECT)
     private fun page(id: String, next: String? = null) = "{\"models\":[{\"name\":\"models/$id\",\"supportedGenerationMethods\":[\"generateContent\"]}]" +
         (next?.let { ",\"nextPageToken\":\"$it\"" } ?: "") + "}"
@@ -22,7 +28,7 @@ class GoogleModelDiscoveryTransportTest {
         override fun disconnect() { disconnects++ }
         override fun usingProxy() = false
         override fun getResponseCode() = reply.status
-        override fun getInputStream() = ByteArrayInputStream(reply.body.toByteArray())
+        override fun getInputStream(): InputStream { reply.readFailure?.let { throw IOException(it) }; return ByteArrayInputStream(reply.body.toByteArray()) }
         override fun getErrorStream() = ByteArrayInputStream(reply.body.toByteArray())
     }
     private fun backend(seen: MutableList<Connection>, response: (Int) -> Reply) = HttpGoogleAiStudioBackend(openModelConnection = { url ->
@@ -47,6 +53,7 @@ class GoogleModelDiscoveryTransportTest {
         val result = backend(seen) { Reply(body = page("gemini-2.5-flash", "same-token")) }.listModels(config, "synthetic-key")
         assertTrue(result is ModelListResult.Failure)
         assertEquals(2, seen.size)
+        assertEquals("Google returned a repeated or invalid model page token. Try again, or type the model name.", (result as ModelListResult.Failure).message)
     }
 
     @Test fun secondPage429DoesNotBecomeSuccessWithASilentPartialCatalog() = runTest {
@@ -65,6 +72,7 @@ class GoogleModelDiscoveryTransportTest {
         val result = backend(seen) { index -> Reply(body = page("gemini-2.5-flash", "page-${index + 1}")) }.listModels(config, "synthetic-key")
         assertTrue(result is ModelListResult.Failure)
         assertEquals(10, seen.size)
+        assertEquals("Google's model list has too many pages. Type the model name instead.", (result as ModelListResult.Failure).message)
     }
 
     @Test fun http200ErrorEnvelopeKeepsKeyFailureInsteadOfClaimingNoModels() = runTest {
@@ -78,7 +86,10 @@ class GoogleModelDiscoveryTransportTest {
     @Test fun malformedAndEmptyCatalogsAreFailuresWithoutAdditionalRequests() = runTest {
         for (body in listOf("not json", "{\"models\":null}", "{\"models\":[]}")) {
             val seen = mutableListOf<Connection>()
-            assertTrue(backend(seen) { Reply(body = body) }.listModels(config, "synthetic-key") is ModelListResult.Failure)
+            val failure = backend(seen) { Reply(body = body) }.listModels(config, "synthetic-key") as ModelListResult.Failure
+            val expected = if (body == "{\"models\":[]}") "Google returned no chat models for this key. Type the model name instead."
+                else "Google returned an unreadable model list. Try again, or type the model name."
+            assertEquals(expected, failure.message)
             assertEquals(1, seen.size)
         }
     }
@@ -87,8 +98,54 @@ class GoogleModelDiscoveryTransportTest {
         for (token in listOf("17", "{}", "[]", "\"${"x".repeat(4097)}\"")) {
             val seen = mutableListOf<Connection>()
             val body = page("gemini-2.5-flash").dropLast(1) + ",\"nextPageToken\":$token}"
-            assertTrue(backend(seen) { Reply(body = body) }.listModels(config, "synthetic-key") is ModelListResult.Failure)
+            val failure = backend(seen) { Reply(body = body) }.listModels(config, "synthetic-key") as ModelListResult.Failure
+            assertEquals(if (token.startsWith("\"")) "Google returned a repeated or invalid model page token. Try again, or type the model name."
+                else "Google returned an unreadable model page token. Try again, or type the model name.", failure.message)
             assertEquals(1, seen.size)
         }
+    }
+
+    @Test fun emptyTrailingObjectCompletesTheAlreadyCollectedCatalog() = runTest {
+        val seen = mutableListOf<Connection>()
+        val result = backend(seen) { index -> Reply(body = if (index == 0) page("gemini-2.5-flash", "last") else "{}") }.listModels(config, "synthetic-key")
+        assertEquals(listOf("gemini-2.5-flash"), (result as ModelListResult.Success).modelIds)
+        assertEquals(2, seen.size); assertTrue(seen.all { it.disconnects == 1 })
+    }
+    @Test fun firstPage400And403KeyErrorsKeepTheSpecificKeyRecoveryMessage() = runTest {
+        for (code in listOf(400, 403)) {
+            val seen = mutableListOf<Connection>()
+            val body = """{"error":{"code":$code,"status":"INVALID_ARGUMENT","message":"API key not valid","details":[{"reason":"API_KEY_INVALID"}]}}"""
+            val result = backend(seen) { Reply(code, body) }.listModels(config, "synthetic-key") as ModelListResult.Failure
+            assertEquals("Google didn't accept your API key. Check or replace it in Models and providers.", result.message)
+            assertEquals(1, seen.size); assertEquals(1, seen.single().disconnects)
+        }
+    }
+
+    @Test fun secondPageReadFailureNeverReturnsThePartialCatalog() = runTest {
+        val seen = mutableListOf<Connection>()
+        val result = backend(seen) { index -> if (index == 0) Reply(body = page("gemini-2.5-flash", "last"))
+            else Reply(body = "", readFailure = "synthetic model page reset") }.listModels(config, "synthetic-key")
+        assertTrue(result is ModelListResult.Failure)
+        val message = (result as ModelListResult.Failure).message
+        assertTrue(message, message.contains("Google")); assertFalse(message, message.contains("no chat models"))
+        assertEquals(2, seen.size); assertTrue(seen.all { it.disconnects >= 1 })
+    }
+    @Test fun cancellingGoogleDiscoveryDisconnectsTheBlockedMetadataRequest() = runBlocking {
+        val entered = CountDownLatch(1); val disconnected = CountDownLatch(1); val release = CountDownLatch(1)
+        val caught = AtomicReference<Throwable?>()
+        val connection = object : HttpURLConnection(URL("https://generativelanguage.googleapis.com/v1beta/models")) {
+            override fun connect() {}
+            override fun usingProxy() = false
+            override fun disconnect() { disconnected.countDown(); release.countDown() }
+            override fun getResponseCode(): Int { entered.countDown(); check(release.await(4, TimeUnit.SECONDS)); return 200 }
+            override fun getInputStream() = ByteArrayInputStream(page("gemini-2.5-flash").toByteArray())
+        }
+        val backend = HttpGoogleAiStudioBackend(openModelConnection = { connection })
+        val job = launch(Dispatchers.IO) { try { backend.listModels(config, "synthetic-key"); fail("Cancelled discovery returned") } catch (error: Throwable) { caught.set(error) } }
+        try {
+            assertTrue(entered.await(3, TimeUnit.SECONDS)); job.cancel()
+            assertTrue("Cancel did not disconnect metadata request", disconnected.await(1, TimeUnit.SECONDS))
+            withTimeout(2000) { job.join() }; assertTrue(caught.get() is CancellationException)
+        } finally { release.countDown(); job.cancelAndJoin() }
     }
 }

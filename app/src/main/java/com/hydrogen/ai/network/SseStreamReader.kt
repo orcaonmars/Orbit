@@ -245,7 +245,7 @@ internal object SseStreamReader {
                 } catch (error: IOException) {
                     // Closing a blocked socket is how Stop works: cancellation must win over a transport error.
                     currentCoroutineContext().ensureActive()
-                    if (!receivedOutput) throw error
+                    if (!receivedOutput && !isFiltered) throw error
                     transportInterrupted = true
                     transportError = error
                     break
@@ -332,7 +332,7 @@ internal object SseStreamReader {
 
         currentCoroutineContext().ensureActive()
         val failedTransport = transportError ?: closeError
-        if (streamError == null && failedTransport != null && finalText.isBlank() && toolCalls.isEmpty()) {
+        if (streamError == null && failedTransport != null && finalText.isBlank() && toolCalls.isEmpty() && !isFiltered) {
             // Thinking and incomplete tool fragments are not an answer; retain the real network error.
             throw failedTransport
         }
