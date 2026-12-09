@@ -52,19 +52,23 @@ class HttpAnthropicMessagesBackend(
             var conn: HttpURLConnection? = null
             try {
                 conn = open("$baseUrl/v1/models?limit=1000", "GET", key, baseUrl)
-                val code = conn.responseCode
-                val body = readBody(conn, code >= 400)
-                if (code !in 200..299) {
-                    return@withContext RelayHealthResult.Failure(
-                        RelayErrorClassifier.classifyHttpError(
-                            code, body.text, conn.getHeaderField("Retry-After"), ProviderRoute.ANTHROPIC_MESSAGES, service
+                val live: HttpURLConnection = conn
+                val body = withCancellableConnection(live) {
+                    val code = live.responseCode
+                    val response = readBody(live, code >= 400)
+                    if (code !in 200..299) {
+                        return@withContext RelayHealthResult.Failure(
+                            RelayErrorClassifier.classifyHttpError(
+                                code, response.text, live.getHeaderField("Retry-After"), ProviderRoute.ANTHROPIC_MESSAGES, service
+                            )
                         )
-                    )
-                }
-                if (body.truncated) {
-                    return@withContext RelayHealthResult.Failure(
-                        oversizedResponseError(service, "models response exceeded $MAX_RESPONSE_BODY_CHARS characters")
-                    )
+                    }
+                    if (response.truncated) {
+                        return@withContext RelayHealthResult.Failure(
+                            oversizedResponseError(service, "models response exceeded $MAX_RESPONSE_BODY_CHARS characters")
+                        )
+                    }
+                    response
                 }
                 val ids = HttpGeminiHydrogenRelayBackend.parseModelIds(body.text).orEmpty()
                 val who = service ?: "The service"
@@ -99,19 +103,22 @@ class HttpAnthropicMessagesBackend(
                     val query = "limit=1000" + (afterId?.let { "&after_id=" + URLEncoder.encode(it, "UTF-8") } ?: "")
                     val conn = open("$baseUrl/v1/models?$query", "GET", key, baseUrl)
                     try {
-                        val code = conn.responseCode
-                        val body = readBody(conn, code >= 400)
-                        if (code !in 200..299) {
-                            return@withContext ModelListResult.Failure(
-                                RelayErrorClassifier.classifyHttpError(
-                                    code, body.text, conn.getHeaderField("Retry-After"), ProviderRoute.ANTHROPIC_MESSAGES, service
-                                ).userMessage
-                            )
-                        }
-                        if (body.truncated) {
-                            return@withContext ModelListResult.Failure(
-                                oversizedResponseError(service, "models response exceeded $MAX_RESPONSE_BODY_CHARS characters").userMessage
-                            )
+                        val body = withCancellableConnection(conn) {
+                            val code = conn.responseCode
+                            val response = readBody(conn, code >= 400)
+                            if (code !in 200..299) {
+                                return@withContext ModelListResult.Failure(
+                                    RelayErrorClassifier.classifyHttpError(
+                                        code, response.text, conn.getHeaderField("Retry-After"), ProviderRoute.ANTHROPIC_MESSAGES, service
+                                    ).userMessage
+                                )
+                            }
+                            if (response.truncated) {
+                                return@withContext ModelListResult.Failure(
+                                    oversizedResponseError(service, "models response exceeded $MAX_RESPONSE_BODY_CHARS characters").userMessage
+                                )
+                            }
+                            response
                         }
                         val ids = HttpGeminiHydrogenRelayBackend.parseModelIds(body.text)
                             ?: return@withContext ModelListResult.Failure(
