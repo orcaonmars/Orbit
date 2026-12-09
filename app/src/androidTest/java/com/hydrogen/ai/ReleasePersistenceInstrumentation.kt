@@ -11,6 +11,8 @@ import com.hydrogen.ai.data.FileConversationStore
 import com.hydrogen.ai.model.*
 import java.io.File
 import java.security.MessageDigest
+import java.nio.file.Files
+import java.nio.file.StandardCopyOption
 import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.json.*
 
@@ -52,6 +54,23 @@ class ReleasePersistenceInstrumentation : Instrumentation() {
             check(disposable && Build.HARDWARE in listOf("ranchu", "goldfish") &&
                 targetContext.applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE != 0) { "Disposable debug emulator required" }
             root = File(targetContext.filesDir, "release-history-${System.nanoTime()}")
+            // Native D1 positive control: repair a legacy partial kept file through the real atomic/fsync path.
+            val draftRoot = File(root, "draft-recovery").apply { check(mkdirs()) }
+            val damaged = File(draftRoot, "orbit_drafts.json").apply { writeText("SYNTHETIC_DAMAGED_DRAFT_NATIVE") }
+            val original = damaged.readBytes()
+            val kept = File(draftRoot, "orbit_drafts.unreadable-${digest(damaged)}.json").apply { writeBytes(original.copyOf(8)) }
+            val draftStore = com.hydrogen.ai.data.FileChatDraftStore(draftRoot)
+            runBlocking {
+                check(draftStore.load().isEmpty())
+                check(draftStore.lastLoadNotice().orEmpty().contains("A copy is kept"))
+                check(damaged.readBytes().contentEquals(original) && kept.readBytes().contentEquals(original))
+                val fresh = mapOf("synthetic" to com.hydrogen.ai.data.StoredChatDraft("NATIVE_DRAFT_AFTER_RECOVERY"))
+                draftStore.save(fresh)
+                check(com.hydrogen.ai.data.FileChatDraftStore(draftRoot).load() == fresh)
+                check(kept.readBytes().contentEquals(original))
+                draftStore.clearForPrivacy(); check(draftRoot.listFiles().orEmpty().isEmpty())
+            }
+            metrics["nativeDraftLegacyCopyRepair"] = JsonPrimitive(true)
             record("beforeFixture")
             val start = SystemClock.elapsedRealtime()
             writeFixture(root)
@@ -71,6 +90,20 @@ class ReleasePersistenceInstrumentation : Instrumentation() {
             runBlocking { FileConversationStore(root).saveConversations(chats) }
             metrics["resaveMs"] = JsonPrimitive(SystemClock.elapsedRealtime() - saveAt)
             check(digest(file) == expected) { "Large history changed after roundtrip" }
+            // The external harness force-stops this fixture process before loading the exact bytes in the real UI.
+            val uiDir = File(targetContext.filesDir, "hydrogen_chats").apply { check(isDirectory || mkdirs()) }
+            val uiFile = File(uiDir, "conversations.json")
+            Files.copy(file.toPath(), uiFile.toPath(), StandardCopyOption.REPLACE_EXISTING)
+            check(digest(uiFile) == expected)
+            com.hydrogen.ai.data.SharedPrefsRelayConfigStore(targetContext).saveConfig(
+                RelayConfig(baseUrl = "http://127.0.0.1:1", modelId = "synthetic-large-history"))
+            com.hydrogen.ai.data.SharedPrefsAppVersionStore(targetContext).recordSeen(BuildConfig.VERSION_CODE)
+            metrics["uiFixtureSha256"] = JsonPrimitive(expected)
+            metrics["uiFixtureBytes"] = JsonPrimitive(uiFile.length())
+            // Fixture setup must finish persisting its marker before instrumentation terminates the process.
+            check(targetContext.getSharedPreferences("orbit_app", android.content.Context.MODE_PRIVATE).edit()
+                .putInt("last_seen_version_code", BuildConfig.VERSION_CODE).commit())
+            metrics["uiFixtureVersionSeen"] = JsonPrimitive(BuildConfig.VERSION_CODE)
             metrics["passed"] = JsonPrimitive(true)
             record("complete")
             result.putString("stream", "ORBIT_RELEASE_PERSISTENCE_PASS: 2000 chats, 102000 messages, byte-identical roundtrip")
