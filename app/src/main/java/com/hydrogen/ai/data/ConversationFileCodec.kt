@@ -87,13 +87,30 @@ object ConversationFileCodec {
     private fun repair(item: JsonElement, json: Json): Pair<Conversation, Int>? {
         val chat = item as? JsonObject ?: return null
         val messages = chat["messages"] as? JsonArray ?: return null
-        val readable = messages.filter { m -> guard { json.decodeFromJsonElement(ChatMessage.serializer(), m) } != null }
-        val dropped = messages.size - readable.size
+        val (readable, rejected) = messages.partition { m -> guard { json.decodeFromJsonElement(ChatMessage.serializer(), m) } != null }
+        val dropped = rejected.sumOf(::countDiscardedMessageRecords)
         if (dropped == 0) return null
         val fixed = guard {
             json.decodeFromJsonElement(Conversation.serializer(), JsonObject(chat + ("messages" to JsonArray(readable))))
         } ?: return null
         return fixed to dropped
+    }
+
+    /** Hidden versions are stored messages too. Count known records without recursing on damaged input. */
+    private fun countDiscardedMessageRecords(root: JsonElement): Int {
+        val pending = java.util.ArrayDeque<JsonElement>()
+        pending.add(root)
+        var count = 0
+        while (pending.isNotEmpty()) {
+            val message = pending.removeLast()
+            count++
+            val versions = (message as? JsonObject)?.get("otherVersions") as? JsonArray ?: continue
+            for (version in versions) {
+                val nested = (version as? JsonObject)?.get("messages") as? JsonArray ?: continue
+                pending.addAll(nested)
+            }
+        }
+        return count
     }
 
     /** Null for anything the decoder rejects; versions nest, so a crafted file could also overflow the stack. */
