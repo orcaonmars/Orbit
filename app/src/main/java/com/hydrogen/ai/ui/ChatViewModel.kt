@@ -3427,44 +3427,6 @@ class ChatViewModel(
         )
     }
 
-    private fun reconcileInterruptedConversations(
-        conversations: List<Conversation>,
-        now: Long
-    ): Pair<List<Conversation>, Boolean> {
-        var anyChanged = false
-        val reconciled = conversations.map { conv ->
-            var convChanged = false
-            val updatedMessages = conv.messages.map { msg ->
-                if (msg.role == MessageRole.ASSISTANT &&
-                    (msg.status == MessageStatus.DISPATCHED || msg.status == MessageStatus.STREAMING)
-                ) {
-                    convChanged = true
-                    anyChanged = true
-                    msg.copy(
-                        status = MessageStatus.FAILED,
-                        error = ProviderError(
-                            category = ProviderErrorCategory.NETWORK_TIMEOUT,
-                            userMessage = "Orbit closed before this reply finished. Tap Retry to ask again.",
-                            technicalDetail = "Previous status was ${msg.status.name}; partial response preserved without fabrication.",
-                            sourceLayer = "local_lifecycle"
-                        )
-                    )
-                } else {
-                    msg
-                }
-            }
-            if (convChanged) {
-                conv.copy(
-                    updatedAtEpochMs = maxOf(conv.updatedAtEpochMs, now),
-                    messages = updatedMessages
-                )
-            } else {
-                conv
-            }
-        }
-        return reconciled to anyChanged
-    }
-
     private fun applyOmittedAttachmentMarks(
         messages: List<ChatMessage>,
         preflight: PreflightAssessment
