@@ -48,6 +48,14 @@ class ReleasePersistenceInstrumentation : Instrumentation() {
             metrics["heapMaxBytes"] = JsonPrimitive(runtime.maxMemory())
             metrics["heapUsedBytes"] = JsonPrimitive(runtime.totalMemory() - runtime.freeMemory())
             metrics["pssKiB"] = JsonPrimitive(Debug.getPss())
+            // Keep every phase; the top-level fields remain the last observation for older readers.
+            val samples = (metrics["memoryByPhase"] as? JsonObject)?.toMutableMap() ?: linkedMapOf()
+            samples[phase] = buildJsonObject {
+                put("heapMaxBytes", metrics.getValue("heapMaxBytes"))
+                put("heapUsedBytes", metrics.getValue("heapUsedBytes"))
+                put("pssKiB", metrics.getValue("pssKiB"))
+            }
+            metrics["memoryByPhase"] = JsonObject(samples)
             reportFile.writeText(JsonObject(metrics).toString())
         }
         try {
@@ -106,6 +114,10 @@ class ReleasePersistenceInstrumentation : Instrumentation() {
             metrics["uiFixtureVersionSeen"] = JsonPrimitive(BuildConfig.VERSION_CODE)
             metrics["passed"] = JsonPrimitive(true)
             record("complete")
+            check((metrics["memoryByPhase"] as? JsonObject)?.keys ==
+                setOf("beforeFixture", "beforeLoad", "loaded", "complete")) {
+                "Persistence measurements lost one or more phases"
+            }
             result.putString("stream", "ORBIT_RELEASE_PERSISTENCE_PASS: 2000 chats, 102000 messages, byte-identical roundtrip")
             finish(Activity.RESULT_OK, result)
         } catch (failure: Throwable) {
