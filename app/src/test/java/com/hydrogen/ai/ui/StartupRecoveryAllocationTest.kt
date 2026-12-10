@@ -10,13 +10,37 @@ class StartupRecoveryAllocationTest {
     private fun chat(id: String, messages: List<ChatMessage>) =
         Conversation(id, id, 1L, 2L, messages = messages)
 
-    @Test fun unchangedLargeHistoryReusesOriginalList() {
+    @Test fun unchangedLargeHistoryPreservesChatAndMessageIdentity() {
         val original = (0 until 2000).map { i ->
             chat("chat-$i", (0 until 50).map { j -> message("$i-$j") })
         }
         val (result, changed) = reconcileInterruptedConversations(original, 100L)
         assertFalse(changed)
-        assertSame(original, result)
+        assertNotSame(original, result)
+        assertEquals(original, result)
+        original.indices.forEach { i ->
+            assertSame(original[i], result[i])
+            assertSame(original[i].messages, result[i].messages)
+        }
+    }
+
+    @Test fun mutableCompletedHistoryCannotEraseRecoveredSnapshot() {
+        val original = mutableListOf(chat("first", listOf(message("a"))),
+            chat("second", emptyList()))
+        val expected = original.toList()
+        val (result, changed) = reconcileInterruptedConversations(original, 100L)
+        assertFalse(changed)
+        original.clear()
+        assertEquals(expected, result)
+        assertSame(expected[0].messages, result[0].messages)
+    }
+
+    @Test fun initiallyEmptyMutableHistoryCannotMutateRecoveredSnapshot() {
+        val original = mutableListOf<Conversation>()
+        val (result, changed) = reconcileInterruptedConversations(original, 100L)
+        assertFalse(changed)
+        original.add(chat("later", emptyList()))
+        assertTrue(result.isEmpty())
     }
 
     @Test fun mixedHistoryRepairsOnlyInterruptedAssistantReplies() {

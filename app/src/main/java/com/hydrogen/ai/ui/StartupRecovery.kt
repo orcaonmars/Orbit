@@ -7,7 +7,7 @@ import com.hydrogen.ai.model.MessageStatus
 import com.hydrogen.ai.model.ProviderError
 import com.hydrogen.ai.model.ProviderErrorCategory
 
-/** Completed histories are the common path: reuse existing lists instead of copying every message. */
+/** Keep an outer history snapshot; only copy message lists that need interrupted-reply recovery. */
 internal fun reconcileInterruptedConversations(
     conversations: List<Conversation>,
     now: Long
@@ -36,5 +36,5 @@ internal fun reconcileInterruptedConversations(
             result[index] = conv.copy(updatedAtEpochMs = maxOf(conv.updatedAtEpochMs, now), messages = messages)
         }
     }
-    return (updatedConversations ?: conversations) to (updatedConversations != null)
+    return (updatedConversations ?: conversations.toList()) to (updatedConversations != null)
 }
