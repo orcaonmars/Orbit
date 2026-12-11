@@ -84,13 +84,13 @@ The design system already exists: `OrbitSpacing`, `OrbitShapeTokens`, `OrbitMoti
 
 ## Step 4 status (features already in the app)
 
-Existing, not yet reviewed for tests in this round:
+Existing. Unit tests found for conversation search (`ChatSearchTest`, `ChatFindTest`), share intents (`ShareIntentParserTest`), prompt templates (`PromptTemplateTest`), dictation (`DictationTest`), pinned and grouped chat lists, and Markdown export (`ConversationMarkdownExporterTest`). Gap: `PdfExport` has no unit test. It depends on Android's PDF API, so it needs a device test, not a JVM one. The features:
 - Conversation search: `model/ChatSearch.kt`, `model/ChatFind.kt`.
 - Pinned chats: `pinned` on `Conversation` and `SavedConnection`.
 - Share into Orbit: `MainActivity` with `ACTION_SEND` and `ACTION_SEND_MULTIPLE` filters; `model/ShareIntentParser.kt`.
 - Prompt templates: `model/PromptTemplate.kt`, `ui/PromptTemplateDialog.kt`.
 - Voice input: `model/Dictation.kt`, `ui/voice/InAppSpeech.kt`.
-- Export: `ui/PdfExport.kt`. Export as Markdown or text not checked.
+- Export: `ui/PdfExport.kt` (PDF) and the Markdown exporter in `model/`.
 
 ## Verification this round
 
