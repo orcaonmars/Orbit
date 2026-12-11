@@ -37,7 +37,7 @@ jobs:
         shell: bash
         run: |
           # The runner image ships sdkmanager in the SDK but not on PATH.
-          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" 'platform-tools' 'platforms;android-36' 'build-tools;36.0.0' < /dev/null
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" 'platform-tools' 'platforms;android-35' 'build-tools;36.0.0' < /dev/null
 
       - name: Record build inputs
         shell: bash
