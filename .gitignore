@@ -13,3 +13,10 @@
 .externalNativeBuild
 .cxx
 local.properties
+
+# Signing keys and their settings never belong in the repository.
+*.jks
+*.keystore
+*.p12
+*.pfx
+keystore.properties
