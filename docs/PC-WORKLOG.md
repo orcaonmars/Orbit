@@ -51,8 +51,57 @@ Open for step 2: suppress the over-limit warning while the reading plan covers t
 - Full JVM: 2,743 tests, 0 failures, 2 skipped. `lintDebug` passes.
 - Not done: the 40+ photo cancel path on the emulator. The existing `photoFlowDeviceTest` covers the retry path only.
 
+## Step 5 — open items (done)
+
+- **40+ photo cancel, on emulator** (`emulator-5554`, API 35, `OrbitFunctionalBundle_API35`). New task `:app:photoCancelDeviceTest` (scenario `cancel`); `photoFlowDeviceTest` now shares its body and passes scenario `retry`.
+  - Sent 40 photos (8 per message, 2 parts). Stopped while part 1 was out. Waited 4 s after releasing the held request.
+  - Result `ORBIT_PHOTO_CANCEL_PASS`. The fake server saw only `PART_1` with 8 images. No part 2, no answer. Retry still offered. The reading label and progress bar are gone after Stop.
+  - Receipt: `outputs/pc-continuous-20261211/cancel-receipt.json`. Screens: `cancel-photo-flow-tray.png`, `cancel-photo-flow-part-1.png`, `cancel-photo-flow-cancelled.png`, `cancel-photo-flow-cancelled-later.png`.
+  - Regression: `:app:photoFlowDeviceTest` still passes (`PART_1:8, PART_2:8, PART_2:8, ANSWER:8`).
+- **Progress track contrast, measured** (`ThemeContrastTest.photoReadingProgressTrackAndFillMeetNonTextThreeToOne`, values from the test output):
+
+  | Theme | Track (`outline` on background) | Fill (`primary` on background) |
+  | --- | --- | --- |
+  | Night | 4.38:1 | 8.32 to 9.95:1 |
+  | Paper | 3.36:1 | 5.38 to 6.29:1 |
+  | Midnight | 4.60:1 | 9.41 to 11.26:1 |
+
+  The track is the same in every accent. Paper's track is the lowest and it meets WCAG 1.4.11 (3:1). It is faint on the screenshot but passes, so the colour is unchanged.
+
+## Found during step 5 — What's new sheet hid its primary button
+
+- Found while running the cancel test on the 320×640 dp emulator. The "Start chatting" button sat at the end of the scrolling column, so it was off screen until the user scrolled. The test could not find it and timed out.
+- Fix: the title and list scroll; the button is pinned under them. `WhatsNewSheet.kt`.
+- Evidence: `outputs/pc-continuous-20261211/whats-new-before-fix.png` (button missing) and `whats-new-after-fix.png` (button visible).
+
+## Step 1 audit (not applied yet)
+
+The design system already exists: `OrbitSpacing`, `OrbitShapeTokens`, `OrbitMotionTokens`, `OrbitTypography`, Night, Paper and Midnight palettes with five accents, and `ThemeContrastTest` covers text and non-text pairs. What is missing is use, not the tokens:
+
+- `ui/`: 712 raw `.dp` literals, 46 raw `.sp` literals, 79 raw `Color(0x…)` literals. Token use is 31 spacing, 32 shape and 8 motion.
+- Font sizes are set inline in about 20 places instead of through the type scale.
+- Next pass: move the `ChatScreen.kt` (4,929 lines) literals onto tokens first, then the sheets.
+
+## Step 4 status (features already in the app)
+
+Existing, not yet reviewed for tests in this round:
+- Conversation search: `model/ChatSearch.kt`, `model/ChatFind.kt`.
+- Pinned chats: `pinned` on `Conversation` and `SavedConnection`.
+- Share into Orbit: `MainActivity` with `ACTION_SEND` and `ACTION_SEND_MULTIPLE` filters; `model/ShareIntentParser.kt`.
+- Prompt templates: `model/PromptTemplate.kt`, `ui/PromptTemplateDialog.kt`.
+- Voice input: `model/Dictation.kt`, `ui/voice/InAppSpeech.kt`.
+- Export: `ui/PdfExport.kt`. Export as Markdown or text not checked.
+
+## Verification this round
+
+- JVM: `:app:testDebugUnitTest`, 2,744 tests, 0 failures, 2 skipped (the companion USB and Wi-Fi tests). Baseline before this round was 2,743.
+- `:app:lintDebug`: 0 errors, 34 warnings. The earlier note said 23; I did not reproduce 23. None of the 34 are in files changed here. The `build.gradle.kts` warnings point at `compileSdk`/`targetSdk` lines I did not change.
+- Build note: the PyCharm JBR at `C:\Program Files\JetBrains\PyCharm 2025.3.1\jbr` has no `jlink`, and the Android build needs it. Use JDK 21 at `C:\Users\Hao Ran\.jdks\jdk-21.0.13+9` as `JAVA_HOME`, and `ANDROID_HOME` at `%LOCALAPPDATA%\Android\Sdk`.
+
 ## Not started
 
-- Design pass (type scale, spacing, dark and light themes, markdown, code blocks, onboarding, settings, empty and error states, before and after screenshots).
-- Feature work (conversation search, pinned chats, export, share-to-Orbit, and similar).
-- Steps 3 to 5 from the plan above.
+- Step 1 apply: move `ChatScreen.kt` and the sheets onto the tokens; before and after screenshots per screen.
+- Step 2 screens: chat, composer, markdown and code blocks, onboarding, provider setup, settings, empty, loading and error states.
+- Step 3 copy cleanup across UI strings, docs and comments.
+- Step 4 tests for the existing features listed above, and export as Markdown or text.
+- Step 6: performance, TalkBack and font scaling.

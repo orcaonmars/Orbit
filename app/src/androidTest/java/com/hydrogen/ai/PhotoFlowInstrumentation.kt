@@ -59,10 +59,12 @@ import kotlinx.serialization.json.put
  */
 class PhotoFlowInstrumentation : Instrumentation() {
     private var disposable = false
+    private var scenario = SCENARIO_RETRY
 
     override fun onCreate(arguments: Bundle?) {
         super.onCreate(arguments)
         disposable = arguments?.getString("disposableSynthetic") == "true"
+        scenario = arguments?.getString("scenario") ?: SCENARIO_RETRY
         start()
     }
 
@@ -147,6 +149,7 @@ class PhotoFlowInstrumentation : Instrumentation() {
                 targetContext.applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE != 0) {
                 "This test requires disposableSynthetic=true on a disposable debug emulator"
             }
+            check(scenario == SCENARIO_RETRY || scenario == SCENARIO_CANCEL) { "Unknown scenario: $scenario" }
             val total = 40
             val cap = 8
             val rounds = PhotoReadingPlan.rounds(total, cap)
@@ -192,6 +195,7 @@ class PhotoFlowInstrumentation : Instrumentation() {
             while (SystemClock.uptimeMillis() < sheetEnd) {
                 val startChatting = screen().firstOrNull { it.text?.toString() == "Start chatting" }
                 if (startChatting != null) {
+                    capture("whats-new")
                     click(startChatting, "Start chatting")
                     break
                 }
@@ -216,6 +220,25 @@ class PhotoFlowInstrumentation : Instrumentation() {
             check(firstProgress < 0.25f) { "The bar should start near empty, was $firstProgress" }
             waitUntil("the first part's request") { fake.count(Kind.PART_1) == 1 }
             capture("part-1")
+
+            if (scenario == SCENARIO_CANCEL) {
+                stopDuringFirstPartAndLeave(fake, firstPart)
+                fake.failure.get()?.let { throw IllegalStateException("Fake server failed", it) }
+                val receipt = buildJsonObject {
+                    put("photos", total)
+                    put("perRequest", cap)
+                    put("stoppedIn", "part 1 of ${rounds.size}")
+                    put("requests", JsonArray(fake.seen.filter { it.kind != Kind.MODELS }.map { seen ->
+                        buildJsonObject { put("kind", seen.kind.name); put("images", seen.images) }
+                    }))
+                    put("passed", true)
+                }
+                File(targetContext.filesDir, "photo-cancel.json").writeText(receipt.toString())
+                report.putString("stream", "ORBIT_PHOTO_CANCEL_PASS: stopped during part 1 of ${rounds.size} with " +
+                    "$total photos; no later part or answer was requested, and Retry stayed available\n")
+                finish(Activity.RESULT_OK, report)
+                return
+            }
 
             firstPart.countDown()
             waitFor("the second part's label") { all ->
@@ -279,13 +302,40 @@ class PhotoFlowInstrumentation : Instrumentation() {
             finish(Activity.RESULT_OK, report)
         } catch (failure: Throwable) {
             capture("failure")
-            report.putString("stream", "ORBIT_PHOTO_FLOW_FAIL: ${failure.message}\n${failure.stackTraceToString()}\n" +
+            val marker = if (scenario == SCENARIO_CANCEL) "ORBIT_PHOTO_CANCEL_FAIL" else "ORBIT_PHOTO_FLOW_FAIL"
+            report.putString("stream", "$marker: ${failure.message}\n${failure.stackTraceToString()}\n" +
                 "Seen by the fake server: ${fake.seen.map { "${it.kind}:${it.images}" }}\n")
             finish(Activity.RESULT_CANCELED, report)
         } finally {
             fake.close()
             activity?.let { runOnMainSync { it.finish() } }
         }
+    }
+
+    /**
+     * Stop while the first part is out, then leave it. Nothing may read the second part or ask for the answer after
+     * Stop, and Retry must still be offered. The held first try is released only after Stop, so its reply has no
+     * connection to land on.
+     */
+    private fun stopDuringFirstPartAndLeave(fake: FakeProvider, firstPart: CountDownLatch) {
+        click(waitFor("Stop") { all -> all.firstOrNull { it.contentDescription?.toString() == "Stop response" } }, "Stop")
+        waitFor("Retry after stopping") { all -> all.firstOrNull { it.text?.toString() == "Retry" } }
+        check(screen().none { it.contentDescription?.toString()?.startsWith("Orbit is reading photos") == true }) {
+            "The reading label stayed after Stop"
+        }
+        check(screen().none { it.contentDescription?.toString() == PROGRESS_LABEL }) {
+            "The progress bar stayed after Stop"
+        }
+        capture("cancelled")
+        firstPart.countDown()
+        // A background reader would show up within a few seconds; give it that long.
+        Thread.sleep(4_000)
+        check(fake.count(Kind.PART_1) == 1) { "The first part was read ${fake.count(Kind.PART_1)} times" }
+        check(fake.count(Kind.PART_2) == 0) { "The second part was read after Stop" }
+        check(fake.count(Kind.ANSWER) == 0) { "The answer was asked for after Stop" }
+        check(screen().none { it.said().contains(ANSWER_TEXT) }) { "An answer appeared after Stop" }
+        check(screen().any { it.text?.toString() == "Retry" }) { "Retry went away without a retry" }
+        capture("cancelled-later")
     }
 
     enum class Kind { MODELS, PART_1, PART_2, ANSWER, OTHER }
@@ -467,5 +517,9 @@ class PhotoFlowInstrumentation : Instrumentation() {
         /** Matches PHOTO_READING_PROGRESS_LABEL in ChatScreen.kt. */
         const val PROGRESS_LABEL = "Photo reading progress"
         const val ANSWER_TEXT = "SYNTHETIC_PHOTO_ANSWER"
+        /** The default: read all 40 photos, stop once, retry, and get the answer. */
+        const val SCENARIO_RETRY = "retry"
+        /** Stop during part 1 and leave it: nothing else is read and no answer is asked for. */
+        const val SCENARIO_CANCEL = "cancel"
     }
 }

@@ -8,7 +8,9 @@ plugins {
 
 /** The device test for reading many photos in parts (androidTest/PhotoFlowInstrumentation.kt). */
 val PHOTO_FLOW_RUNNER = "com.hydrogen.ai.PhotoFlowInstrumentation"
-val photoFlowRequested = gradle.startParameter.taskNames.any { it.substringAfterLast(':') == "photoFlowDeviceTest" }
+val photoFlowRequested = gradle.startParameter.taskNames.any {
+    it.substringAfterLast(':') in setOf("photoFlowDeviceTest", "photoCancelDeviceTest")
+}
 /** The device test for the FileProvider, key-hiding and PDF import fixes (androidTest/SecurityDeviceInstrumentation.kt). */
 val SECURITY_RUNNER = "com.hydrogen.ai.SecurityDeviceInstrumentation"
 val securityRequested = gradle.startParameter.taskNames.any { it.substringAfterLast(':') == "securityDeviceTest" }
@@ -148,41 +150,60 @@ dependencies {
 }
 
 /**
- * One command for the photo flow device test: `gradlew :app:photoFlowDeviceTest`. It installs the debug app and its
- * test APK, then runs the test against a keyless fake server on the device's loopback. It clears the debug app's data
- * first, so it refuses anything but an emulator. With more than one device connected, set ANDROID_SERIAL first.
+ * The many-photos device tests share one body and differ by scenario (androidTest/PhotoFlowInstrumentation.kt):
+ * - `photoFlowDeviceTest`: read all 40 photos, stop once, retry, get the answer (ORBIT_PHOTO_FLOW_PASS).
+ * - `photoCancelDeviceTest`: stop during part 1 and leave it; nothing else is read or answered (ORBIT_PHOTO_CANCEL_PASS).
+ * Each installs the debug app and its test APK, then runs against a keyless fake server on the device's loopback. Both
+ * clear the debug app's data first, so they refuse anything but an emulator. With more than one device connected, set
+ * ANDROID_SERIAL first.
  */
-tasks.register("photoFlowDeviceTest") {
-    group = "verification"
-    description = "Runs the many-photos flow on a disposable emulator against a fake loopback server."
-    dependsOn("installDebug", "installDebugAndroidTest")
-    val adbFile = androidComponents.sdkComponents.adb
-    doLast {
-        val adb = adbFile.get().asFile.absolutePath
-        fun run(vararg args: String): String {
-            val process = ProcessBuilder(listOf(adb) + args).redirectErrorStream(true).start()
-            val output = process.inputStream.bufferedReader().readText()
-            process.waitFor()
-            return output
-        }
-        val emulator = run("shell", "getprop", "ro.kernel.qemu").trim() == "1" ||
-            run("shell", "getprop", "ro.hardware").trim() in setOf("ranchu", "goldfish")
-        check(emulator) {
-            "photoFlowDeviceTest clears the debug app's data, so it only runs on an emulator. " +
-                "Start one, or set ANDROID_SERIAL to an emulator's serial."
-        }
-        val runner = run("shell", "pm", "list", "instrumentation").lineSequence()
-            .map { it.removePrefix("instrumentation:").substringBefore(" (").trim() }
-            .firstOrNull { it.endsWith("/$PHOTO_FLOW_RUNNER") }
-            ?: error("The photo flow runner isn't installed. Run the task again without -Porbit.testRunner.")
-        run("shell", "pm", "clear", "com.hydrogen.ai")
-        val output = run("shell", "am", "instrument", "-w", "-e", "disposableSynthetic", "true", runner)
-        println(output)
-        check("ORBIT_PHOTO_FLOW_PASS" in output) {
-            "The photo flow test failed; see the output above. Screens and node dumps are in the debug app's files folder."
+fun registerPhotoDeviceTask(name: String, scenario: String, passMarker: String, what: String) {
+    tasks.register(name) {
+        group = "verification"
+        description = what
+        dependsOn("installDebug", "installDebugAndroidTest")
+        val adbFile = androidComponents.sdkComponents.adb
+        doLast {
+            val adb = adbFile.get().asFile.absolutePath
+            fun run(vararg args: String): String {
+                val process = ProcessBuilder(listOf(adb) + args).redirectErrorStream(true).start()
+                val output = process.inputStream.bufferedReader().readText()
+                process.waitFor()
+                return output
+            }
+            val emulator = run("shell", "getprop", "ro.kernel.qemu").trim() == "1" ||
+                run("shell", "getprop", "ro.hardware").trim() in setOf("ranchu", "goldfish")
+            check(emulator) {
+                "$name clears the debug app's data, so it only runs on an emulator. " +
+                    "Start one, or set ANDROID_SERIAL to an emulator's serial."
+            }
+            val runner = run("shell", "pm", "list", "instrumentation").lineSequence()
+                .map { it.removePrefix("instrumentation:").substringBefore(" (").trim() }
+                .firstOrNull { it.endsWith("/$PHOTO_FLOW_RUNNER") }
+                ?: error("The photo flow runner isn't installed. Run the task again without -Porbit.testRunner.")
+            run("shell", "pm", "clear", "com.hydrogen.ai")
+            val output = run("shell", "am", "instrument", "-w",
+                "-e", "disposableSynthetic", "true", "-e", "scenario", scenario, runner)
+            println(output)
+            check(passMarker in output) {
+                "$name failed; see the output above. Screens and node dumps are in the debug app's files folder."
+            }
         }
     }
 }
+
+registerPhotoDeviceTask(
+    name = "photoFlowDeviceTest",
+    scenario = "retry",
+    passMarker = "ORBIT_PHOTO_FLOW_PASS",
+    what = "Runs the many-photos flow on a disposable emulator against a fake loopback server."
+)
+registerPhotoDeviceTask(
+    name = "photoCancelDeviceTest",
+    scenario = "cancel",
+    passMarker = "ORBIT_PHOTO_CANCEL_PASS",
+    what = "Stops the 40-photo read during part 1 and checks nothing else is read or answered."
+)
 
 /**
  * One command for the security device test: `gradlew :app:securityDeviceTest`. It installs the debug app and its test

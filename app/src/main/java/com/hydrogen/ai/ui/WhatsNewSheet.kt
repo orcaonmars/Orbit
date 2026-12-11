@@ -41,26 +41,27 @@ fun WhatsNewSheet(onDismiss: () -> Unit) {
         sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
         containerColor = MaterialTheme.colorScheme.surfaceContainerLow
     ) {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .verticalScroll(rememberScrollState())
-                .padding(horizontal = 20.dp)
-                .padding(bottom = 28.dp)
-        ) {
-            Text(
-                WhatsNew.TITLE,
-                style = MaterialTheme.typography.titleLarge,
-                color = OrbitTheme.colors.text,
-                modifier = Modifier.semantics { heading() }
-            )
-            Spacer(Modifier.height(4.dp))
-            Text(WhatsNew.SUBTITLE, style = MaterialTheme.typography.bodyMedium, color = OrbitTheme.colors.muted)
-            Spacer(Modifier.height(20.dp))
-            Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
-                WhatsNew.ITEMS.forEach { item -> WhatsNewRow(item) }
+        // The list scrolls; the button stays pinned under it, so it is in reach on short screens too.
+        Column(modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp).padding(bottom = 28.dp)) {
+            Column(
+                modifier = Modifier
+                    .weight(1f, fill = false)
+                    .verticalScroll(rememberScrollState())
+            ) {
+                Text(
+                    WhatsNew.TITLE,
+                    style = MaterialTheme.typography.titleLarge,
+                    color = OrbitTheme.colors.text,
+                    modifier = Modifier.semantics { heading() }
+                )
+                Spacer(Modifier.height(4.dp))
+                Text(WhatsNew.SUBTITLE, style = MaterialTheme.typography.bodyMedium, color = OrbitTheme.colors.muted)
+                Spacer(Modifier.height(20.dp))
+                Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
+                    WhatsNew.ITEMS.forEach { item -> WhatsNewRow(item) }
+                }
+                Spacer(Modifier.height(16.dp))
             }
-            Spacer(Modifier.height(24.dp))
             Button(shape = com.hydrogen.ai.ui.OrbitButtonShape, onClick = onDismiss, modifier = Modifier.fillMaxWidth()) {
                 Text(WhatsNew.DONE)
             }
