@@ -19,7 +19,7 @@ data class AskPcProposal(
     val targetName: String
         get() = targetPath.trimEnd('\\').substringAfterLast('\\').let { if (it.endsWith(":")) "$it\\" else it }
 
-    /** Built from a fixed template, never from model text (see docs/CLAUDE_REVIEW_C7.md). */
+    /** Built from a fixed template, never from model text. */
     val summary: String
         get() = when (actionType) {
             WorkActionType.READ_FILE_PREVIEW -> "Preview $targetName"

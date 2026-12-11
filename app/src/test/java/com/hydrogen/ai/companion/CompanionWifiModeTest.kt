@@ -28,7 +28,7 @@ class CompanionWifiModeTest {
 
     private val json = Json { ignoreUnknownKeys = true }
 
-    // The spec's test vector; the PC suite (Codex C17) asserts the same values.
+    // The spec's test vector; the PC companion's own tests assert the same values.
     private val vId = "0123456789abcdef01234567"
     private val vCode = "123456-89abcdef"
     private val vDevice = "and_00112233445566aa"
