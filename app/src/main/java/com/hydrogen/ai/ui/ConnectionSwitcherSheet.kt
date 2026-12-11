@@ -144,7 +144,7 @@ fun ConnectionSwitcherSheet(
                     overflow = TextOverflow.Ellipsis,
                     modifier = Modifier
                         .weight(1f)
-                        .padding(horizontal = 4.dp)
+                        .padding(horizontal = OrbitTheme.space.xs)
                         .semantics { heading() }
                 )
                 if (chosen != null) {
@@ -159,7 +159,7 @@ fun ConnectionSwitcherSheet(
                     "Models you chat with show up here, so you can go back to any of them in one tap.",
                     style = MaterialTheme.typography.bodyMedium,
                     color = orbit.muted,
-                    modifier = Modifier.padding(horizontal = 4.dp, vertical = space.m)
+                    modifier = Modifier.padding(horizontal = OrbitTheme.space.xs, vertical = space.m)
                 )
             }
             if (searchable.size > 5 || query.isNotEmpty()) {
@@ -256,13 +256,13 @@ fun ConnectionSwitcherSheet(
                 verticalAlignment = Alignment.CenterVertically,
                 modifier = Modifier
                     .fillMaxWidth()
-                    .clip(RoundedCornerShape(12.dp))
+                    .clip(OrbitTheme.shapes.m)
                     .clickable(role = Role.Button, onClick = onOpenSettings)
                     .heightIn(min = 52.dp)
-                    .padding(horizontal = 12.dp)
+                    .padding(horizontal = OrbitTheme.space.m)
             ) {
                 Icon(OrbitIcons.Tune, contentDescription = null, tint = orbit.muted, modifier = Modifier.size(20.dp))
-                Spacer(Modifier.width(14.dp))
+                Spacer(Modifier.width(OrbitTheme.space.m))
                 Text(
                     stringResource(R.string.switcher_manage),
                     style = MaterialTheme.typography.bodyLarge,
@@ -458,7 +458,7 @@ private fun SectionLabel(text: String) {
         style = MaterialTheme.typography.labelMedium,
         color = OrbitTheme.colors.muted,
         modifier = Modifier
-            .padding(start = 12.dp, top = OrbitTheme.space.l, bottom = OrbitTheme.space.xs)
+            .padding(start = OrbitTheme.space.m, top = OrbitTheme.space.l, bottom = OrbitTheme.space.xs)
             .semantics { heading() }
     )
 }
@@ -470,7 +470,7 @@ private fun ServerLabel(server: String, local: Boolean) {
         verticalAlignment = Alignment.CenterVertically,
         modifier = Modifier
             .fillMaxWidth()
-            .padding(start = 12.dp, end = 12.dp, top = 16.dp, bottom = 4.dp)
+            .padding(start = OrbitTheme.space.m, end = OrbitTheme.space.m, top = OrbitTheme.space.l, bottom = OrbitTheme.space.xs)
             .semantics(mergeDescendants = true) { heading() }
     ) {
         Icon(
@@ -479,7 +479,7 @@ private fun ServerLabel(server: String, local: Boolean) {
             tint = orbit.faint,
             modifier = Modifier.size(14.dp)
         )
-        Spacer(Modifier.width(8.dp))
+        Spacer(Modifier.width(OrbitTheme.space.s))
         Text(
             server,
             style = MaterialTheme.typography.labelMedium,
@@ -507,16 +507,16 @@ private fun ProviderRow(
         verticalAlignment = Alignment.CenterVertically,
         modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(12.dp))
+            .clip(OrbitTheme.shapes.m)
             .clickable(role = Role.Button, onClick = onClick)
             .heightIn(min = 60.dp)
-            .padding(start = 12.dp, top = 8.dp, bottom = 8.dp)
+            .padding(start = OrbitTheme.space.m, top = OrbitTheme.space.s, bottom = OrbitTheme.space.s)
     ) {
         Box(
             contentAlignment = Alignment.Center,
             modifier = Modifier
                 .size(36.dp)
-                .clip(RoundedCornerShape(10.dp))
+                .clip(OrbitTheme.shapes.s)
                 .background(orbit.surface2)
         ) {
             Icon(
@@ -526,7 +526,7 @@ private fun ProviderRow(
                 modifier = Modifier.size(18.dp)
             )
         }
-        Spacer(Modifier.width(14.dp))
+        Spacer(Modifier.width(OrbitTheme.space.m))
         Column(Modifier.weight(1f)) {
             Text(
                 title,
@@ -569,13 +569,13 @@ private fun ModelRow(
         verticalAlignment = Alignment.CenterVertically,
         modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(12.dp))
+            .clip(OrbitTheme.shapes.m)
             .background(if (selected) selectedBand else Color.Transparent)
             .selectable(selected = selected, role = Role.RadioButton, onClick = onClick)
             .heightIn(min = 52.dp)
-            .padding(start = 12.dp)
+            .padding(start = OrbitTheme.space.m)
     ) {
-        Column(modifier = Modifier.weight(1f).padding(vertical = 8.dp)) {
+        Column(modifier = Modifier.weight(1f).padding(vertical = OrbitTheme.space.s)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(
                     title,
@@ -587,12 +587,12 @@ private fun ModelRow(
                     modifier = Modifier.weight(1f, fill = false)
                 )
                 if (connection.pinned) {
-                    Spacer(Modifier.width(6.dp))
+                    Spacer(Modifier.width(OrbitTheme.space.xs))
                     Icon(OrbitIcons.StarFilled, contentDescription = "Favorite", tint = orbit.faint,
                         modifier = Modifier.size(12.dp))
                 }
                 if (connection.needsKey) {
-                    Spacer(Modifier.width(6.dp))
+                    Spacer(Modifier.width(OrbitTheme.space.xs))
                     Icon(OrbitIcons.Key, contentDescription = "Uses a key", tint = orbit.faint,
                         modifier = Modifier.size(12.dp))
                 }

@@ -53,7 +53,7 @@ fun OrbitTextField(
         label = { Text(label) },
         placeholder = if (placeholder != null) ({ Text(placeholder) }) else null,
         supportingText = if (supportingText != null) ({ Text(supportingText) }) else null,
-        shape = RoundedCornerShape(18.dp),
+        shape = OrbitTheme.shapes.l,
         colors = OutlinedTextFieldDefaults.colors(
             focusedBorderColor = colors.accent,
             unfocusedBorderColor = colors.line,
@@ -101,8 +101,8 @@ private fun LargeTextFormFieldPreview() {
 private fun FormFieldPreview() {
     val colors = OrbitTheme.colors
     Column(
-        modifier = Modifier.background(colors.bg).padding(16.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp)
+        modifier = Modifier.background(colors.bg).padding(OrbitTheme.space.l),
+        verticalArrangement = Arrangement.spacedBy(OrbitTheme.space.m)
     ) {
         OrbitTextField(
             value = "Example",

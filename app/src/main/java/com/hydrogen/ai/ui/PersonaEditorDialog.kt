@@ -28,6 +28,7 @@ import com.hydrogen.ai.model.PersonaDraft
 import com.hydrogen.ai.model.PersonaEditor
 import com.hydrogen.ai.model.PersonaShareCodec
 import com.hydrogen.ai.model.SharedPersona
+import com.hydrogen.ai.ui.theme.OrbitTheme
 
 /**
  * Create or edit your own assistant: a name and instructions are required; description, greeting and up
@@ -61,7 +62,7 @@ fun PersonaEditorDialog(
         title = { Text(if (editing == null) "Create an assistant" else "Edit ${editing.name}") },
         text = {
             Column(
-                verticalArrangement = Arrangement.spacedBy(10.dp),
+                verticalArrangement = Arrangement.spacedBy(OrbitTheme.space.s),
                 modifier = Modifier.heightIn(max = 460.dp).verticalScroll(rememberScrollState())
             ) {
                 Text(

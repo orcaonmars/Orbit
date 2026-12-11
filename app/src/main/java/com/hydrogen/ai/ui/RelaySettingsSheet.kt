@@ -404,7 +404,7 @@ fun RelaySettingsSheet(
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     style = MaterialTheme.typography.labelMedium
                 )
-                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Column(verticalArrangement = Arrangement.spacedBy(OrbitTheme.space.xs)) {
                     shown.forEach { option ->
                         ProviderOptionRow(
                             preset = option,
@@ -442,12 +442,12 @@ fun RelaySettingsSheet(
                     supportingText = { Text(urlHint(preset, baseUrl)) },
                     isError = fieldStates.urlHasError,
                     singleLine = true,
-                    shape = RoundedCornerShape(12.dp),
+                    shape = OrbitTheme.shapes.m,
                     modifier = Modifier.fillMaxWidth()
                 )
                 val pcServers = pcServerChoices(preset, pcWifiHost)
                 if (pcServers.isNotEmpty()) {
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(OrbitTheme.space.s)) {
                         pcServers.forEach { (label, url) ->
                             val chosen = ProviderPresets.normalizeBaseUrl(baseUrl).equals(url, ignoreCase = true)
                             FilterChip(
@@ -486,7 +486,7 @@ fun RelaySettingsSheet(
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password, imeAction = ImeAction.Done),
                 singleLine = false,
                 maxLines = 3,
-                shape = RoundedCornerShape(16.dp),
+                shape = OrbitTheme.shapes.l,
                 trailingIcon = {
                     TextButton(onClick = {
                         clipboard.getText()?.text?.trim()?.takeIf { it.isNotEmpty() }?.let { tokenInput = it; validationError = null }
@@ -568,10 +568,10 @@ fun RelaySettingsSheet(
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password, imeAction = ImeAction.Done),
                                 singleLine = false,
                                 maxLines = 3,
-                                shape = RoundedCornerShape(12.dp),
+                                shape = OrbitTheme.shapes.m,
                                 modifier = Modifier.weight(1f)
                             )
-                            Spacer(Modifier.width(8.dp))
+                            Spacer(Modifier.width(OrbitTheme.space.s))
                             OutlinedButton(
                                 shape = com.hydrogen.ai.ui.OrbitButtonShape,
                                 onClick = {
@@ -615,7 +615,7 @@ fun RelaySettingsSheet(
                 supportingText = { Text("Select a model below, or paste its exact API ID.") },
                 isError = fieldStates.modelHasError,
                 singleLine = true,
-                shape = RoundedCornerShape(12.dp),
+                shape = OrbitTheme.shapes.m,
                 modifier = Modifier.fillMaxWidth()
             )
             if (preset == ProviderPreset.OPENROUTER && modelList.modelIds.isEmpty()) {
@@ -740,7 +740,7 @@ fun RelaySettingsSheet(
             if (currentConnection && readiness.lastVerifiedAtEpochMs != null) {
                 Column(
                     modifier = Modifier.bringIntoViewRequester(resultRequester),
-                    verticalArrangement = Arrangement.spacedBy(4.dp)
+                    verticalArrangement = Arrangement.spacedBy(OrbitTheme.space.xs)
                 ) {
                     ConnectionStatusRow(readiness = readiness, isCurrent = true)
                     com.hydrogen.ai.model.ConnectionResultNotes.of(readiness).forEach { note ->
@@ -768,7 +768,7 @@ fun RelaySettingsSheet(
             }
             if (preset.route == ProviderRoute.GEMINI_HYDROGEN_RELAY) {
                 Text("API format", style = MaterialTheme.typography.titleSmall)
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Row(horizontalArrangement = Arrangement.spacedBy(OrbitTheme.space.s)) {
                     com.hydrogen.ai.model.OpenAiProtocol.entries.forEach { protocol ->
                         FilterChip(
                             selected = openAiProtocol == protocol,
@@ -797,9 +797,9 @@ fun RelaySettingsSheet(
             if (!supportsEffort) {
                 Text("This model does not have a known effort control. It uses its own reasoning defaults.",
                     style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            } else Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            } else Column(verticalArrangement = Arrangement.spacedBy(OrbitTheme.space.xxs)) {
                 ReasoningMode.entries.chunked(2).forEach { modes ->
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(OrbitTheme.space.s)) {
                         modes.forEach { mode ->
                             FilterChip(selected = effectiveMode == mode, enabled = mode in availableModes, onClick = { reasoningMode = mode },
                                 label = { Text(if (cleanApisBudget && mode != ReasoningMode.AUTO) "${mode.label}: ${com.hydrogen.ai.model.ReasoningPolicy.cleanApisBudget(if (preset.showsBaseUrl) baseUrl else preset.defaultBaseUrl, mode)}" else mode.label) }, modifier = Modifier.weight(1f))
@@ -818,7 +818,7 @@ fun RelaySettingsSheet(
                     onValueChange = { maxContextText = it.filter(Char::isDigit) },
                     label = { Text("Maximum context tokens") },
                     singleLine = true,
-                    shape = RoundedCornerShape(12.dp),
+                    shape = OrbitTheme.shapes.m,
                     modifier = Modifier.fillMaxWidth()
                 )
                 OutlinedTextField(
@@ -830,7 +830,7 @@ fun RelaySettingsSheet(
                         Text("Leave empty to use the provider's own limit. Extra photos are combined into numbered grids.")
                     },
                     singleLine = true,
-                    shape = RoundedCornerShape(12.dp),
+                    shape = OrbitTheme.shapes.m,
                     modifier = Modifier.fillMaxWidth()
                 )
                 SwitchRow("Stream responses", streamingEnabled) { streamingEnabled = it }
@@ -852,7 +852,7 @@ fun RelaySettingsSheet(
                 )
             }
             }
-            Spacer(modifier = Modifier.height(8.dp))
+            Spacer(modifier = Modifier.height(OrbitTheme.space.s))
         }
     }
 }
@@ -954,7 +954,7 @@ private fun SectionLabel(text: String) {
         text = text,
         style = MaterialTheme.typography.labelLarge,
         color = MaterialTheme.colorScheme.onSurfaceVariant,
-        modifier = Modifier.padding(top = 8.dp)
+        modifier = Modifier.padding(top = OrbitTheme.space.s)
     )
 }
 
@@ -962,7 +962,7 @@ private fun SectionLabel(text: String) {
 private fun ProviderOptionRow(preset: ProviderPreset, selected: Boolean, onClick: () -> Unit) {
     Surface(
         onClick = onClick,
-        shape = RoundedCornerShape(14.dp),
+        shape = OrbitTheme.shapes.m,
         color = if (selected) MaterialTheme.colorScheme.surfaceVariant else MaterialTheme.colorScheme.surface,
         border = BorderStroke(
             width = if (selected) 1.5.dp else 1.dp,
@@ -971,7 +971,7 @@ private fun ProviderOptionRow(preset: ProviderPreset, selected: Boolean, onClick
         modifier = Modifier.fillMaxWidth()
     ) {
         Row(
-            modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp),
+            modifier = Modifier.padding(horizontal = OrbitTheme.space.m, vertical = OrbitTheme.space.m),
             verticalAlignment = Alignment.CenterVertically
         ) {
             Column(modifier = Modifier.weight(1f)) {
@@ -997,7 +997,7 @@ private fun ProviderOptionRow(preset: ProviderPreset, selected: Boolean, onClick
 private fun ModelChoiceList(ids: List<String>, selectedId: String, onPick: (String) -> Unit) {
     if (ids.isEmpty()) return
     Surface(
-        shape = RoundedCornerShape(12.dp),
+        shape = OrbitTheme.shapes.m,
         border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
         color = MaterialTheme.colorScheme.surface,
         modifier = Modifier.fillMaxWidth()
@@ -1009,7 +1009,7 @@ private fun ModelChoiceList(ids: List<String>, selectedId: String, onPick: (Stri
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(horizontal = 14.dp, vertical = 12.dp),
+                            .padding(horizontal = OrbitTheme.space.m, vertical = OrbitTheme.space.m),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Text(
@@ -1043,25 +1043,25 @@ private fun ConnectionStatusRow(readiness: ProviderReadiness, isCurrent: Boolean
     val verified = readiness.relayReachable == VerificationState.PASS && !failed
     val (color, label) = when {
         !isCurrent -> MaterialTheme.colorScheme.onSurfaceVariant to "Connection changed. Save or test to apply."
-        !readiness.configured -> Color(0xFFE8A317) to "Not set up yet"
+        !readiness.configured -> OrbitTheme.colors.warning to "Not set up yet"
         failed -> MaterialTheme.colorScheme.error to "Connection problem"
         verified && readiness.authenticated == VerificationState.PASS -> MaterialTheme.colorScheme.tertiary to "Key accepted"
         verified -> MaterialTheme.colorScheme.tertiary to "Server reachable"
         else -> MaterialTheme.colorScheme.onSurfaceVariant to "Saved, not tested yet"
     }
     Surface(
-        shape = RoundedCornerShape(12.dp),
+        shape = OrbitTheme.shapes.m,
         color = MaterialTheme.colorScheme.surfaceVariant,
         modifier = Modifier.fillMaxWidth()
     ) {
-        Column(modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp)) {
+        Column(modifier = Modifier.padding(horizontal = OrbitTheme.space.m, vertical = OrbitTheme.space.s)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Box(
                     modifier = Modifier
                         .size(8.dp)
                         .background(color, CircleShape)
                 )
-                Spacer(Modifier.width(8.dp))
+                Spacer(Modifier.width(OrbitTheme.space.s))
                 Text(label, style = MaterialTheme.typography.labelLarge)
             }
             if (isCurrent && (failed || !readiness.configured) && readiness.statusDetail.isNotBlank()) {
@@ -1069,7 +1069,7 @@ private fun ConnectionStatusRow(readiness: ProviderReadiness, isCurrent: Boolean
                     text = readiness.statusDetail,
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(top = 4.dp)
+                    modifier = Modifier.padding(top = OrbitTheme.space.xs)
                 )
             }
         }

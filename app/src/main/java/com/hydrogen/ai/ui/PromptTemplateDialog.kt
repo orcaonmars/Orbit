@@ -19,6 +19,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.hydrogen.ai.model.PromptTemplate
 import com.hydrogen.ai.model.SavedPrompt
+import com.hydrogen.ai.ui.theme.OrbitTheme
 
 /** Asks for each {{blank}} in a saved prompt, then hands back the filled-in text. */
 @Composable
@@ -42,7 +43,7 @@ fun PromptTemplateDialog(
         },
         text = {
             Column(
-                verticalArrangement = Arrangement.spacedBy(8.dp),
+                verticalArrangement = Arrangement.spacedBy(OrbitTheme.space.s),
                 modifier = Modifier
                     .heightIn(max = 420.dp)
                     .verticalScroll(rememberScrollState())

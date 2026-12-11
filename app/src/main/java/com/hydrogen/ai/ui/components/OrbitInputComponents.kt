@@ -42,7 +42,7 @@ fun OrbitIconButton(
         enabled = enabled,
         modifier = modifier.size(48.dp).background(
             if (enabled && selected) colors.surface2 else Color.Transparent,
-            RoundedCornerShape(12.dp)
+            OrbitTheme.shapes.m
         )
     ) {
         Icon(
@@ -79,7 +79,7 @@ fun OrbitSearchField(
         enabled = enabled,
         singleLine = true,
         label = { Text(label) },
-        shape = RoundedCornerShape(18.dp),
+        shape = OrbitTheme.shapes.l,
         leadingIcon = {
             Icon(
                 imageVector = OrbitIcons.Search,
@@ -130,7 +130,7 @@ fun OrbitSearchField(
         enabled = enabled,
         singleLine = true,
         label = { Text(label) },
-        shape = RoundedCornerShape(18.dp),
+        shape = OrbitTheme.shapes.l,
         leadingIcon = {
             Icon(
                 imageVector = OrbitIcons.Search,
@@ -191,8 +191,8 @@ private fun LargeTextSearchPreview() {
 private fun SearchControlsPreview() {
     val colors = OrbitTheme.colors
     Column(
-        modifier = Modifier.background(colors.bg).padding(16.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp)
+        modifier = Modifier.background(colors.bg).padding(OrbitTheme.space.l),
+        verticalArrangement = Arrangement.spacedBy(OrbitTheme.space.m)
     ) {
         OrbitSearchField(
             value = "Example",

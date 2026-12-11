@@ -121,7 +121,7 @@ fun DictationToolbar(speech: InAppSpeech, onCancel: () -> Unit, onDone: () -> Un
             color = colors.faint,
             fontSize = 13.sp,
             style = TextStyle(fontFeatureSettings = "tnum"),
-            modifier = Modifier.padding(horizontal = 10.dp)
+            modifier = Modifier.padding(horizontal = OrbitTheme.space.s)
         )
         SunButton(
             icon = com.hydrogen.ai.ui.OrbitIcons.Check,
@@ -230,7 +230,7 @@ fun VoiceChatScreen(
             // Swallow taps so nothing underneath reacts.
             .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, onClick = {})
             .systemBarsPadding()
-            .padding(horizontal = 24.dp),
+            .padding(horizontal = OrbitTheme.space.xxl),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
         Text(
@@ -238,7 +238,7 @@ fun VoiceChatScreen(
             color = colors.faint,
             fontSize = 12.sp,
             textAlign = TextAlign.Center,
-            modifier = Modifier.padding(top = 16.dp)
+            modifier = Modifier.padding(top = OrbitTheme.space.l)
         )
         Spacer(Modifier.weight(1f))
         Box(
@@ -280,11 +280,11 @@ fun VoiceChatScreen(
                 textAlign = TextAlign.Center
             )
         }
-        Spacer(Modifier.height(32.dp))
+        Spacer(Modifier.height(OrbitTheme.space.xxxl))
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 24.dp, vertical = 24.dp),
+                .padding(horizontal = OrbitTheme.space.xxl, vertical = OrbitTheme.space.xxl),
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically
         ) {

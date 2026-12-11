@@ -45,6 +45,8 @@ data class OrbitPalette(
     val accentSoft: Color,
     val positive: Color,
     val negative: Color,
+    /** Setup-needed status text. Amber on Paper is too faint for text, so Paper uses a darker amber. */
+    val warning: Color,
     val scrim: Color
 )
 
@@ -100,6 +102,7 @@ object OrbitPalettes {
         accentSoft = Color(0xFFF2B14C).copy(alpha = 0.14f),
         positive = Color(0xFF8FD19E),
         negative = Color(0xFFFF9F8F),
+        warning = Color(0xFFE8A317),
         scrim = Color(0xFF080706).copy(alpha = 0.62f)
     )
 
@@ -122,6 +125,7 @@ object OrbitPalettes {
         accentSoft = Color(0xFFC46F12).copy(alpha = 0.07f),
         positive = Color(0xFF2F6B3A),
         negative = Color(0xFFB3261E),
+        warning = Color(0xFF8A5A00),
         scrim = Color(0xFF1E1B16).copy(alpha = 0.38f)
     )
 

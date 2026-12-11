@@ -32,9 +32,7 @@ class ThemeTokenTest {
         assertEquals(
             "No additional inline UI colors; use OrbitTheme colors instead",
             sortedMapOf(
-                "ChatScreen.kt" to 1,
-                "MarkdownMessage.kt" to 8,
-                "RelaySettingsSheet.kt" to 1
+                "MarkdownMessage.kt" to 8
             ),
             counts
         )

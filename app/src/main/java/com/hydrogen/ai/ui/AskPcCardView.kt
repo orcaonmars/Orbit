@@ -30,6 +30,7 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.unit.dp
 import com.hydrogen.ai.companion.AskPcProposal
+import com.hydrogen.ai.ui.theme.OrbitTheme
 
 /**
  * "Orbit suggests asking your PC" under an assistant reply. Shows exactly what would be sent (action and full
@@ -45,7 +46,7 @@ internal fun AskPcSuggestionCard(
 ) {
     val muted = MaterialTheme.colorScheme.onSurfaceVariant
     Surface(
-        shape = RoundedCornerShape(16.dp),
+        shape = OrbitTheme.shapes.l,
         color = MaterialTheme.colorScheme.surfaceVariant,
         border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
         modifier = modifier
@@ -53,12 +54,12 @@ internal fun AskPcSuggestionCard(
             .fillMaxWidth()
     ) {
         Column(
-            modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp),
-            verticalArrangement = Arrangement.spacedBy(6.dp)
+            modifier = Modifier.padding(horizontal = OrbitTheme.space.m, vertical = OrbitTheme.space.m),
+            verticalArrangement = Arrangement.spacedBy(OrbitTheme.space.xs)
         ) {
             Row(
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                horizontalArrangement = Arrangement.spacedBy(OrbitTheme.space.s)
             ) {
                 Icon(
                     imageVector = com.hydrogen.ai.ui.OrbitIcons.Computer,
@@ -90,7 +91,7 @@ internal fun AskPcSuggestionCard(
             }
             Row(
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                horizontalArrangement = Arrangement.spacedBy(OrbitTheme.space.s),
                 modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite }
             ) {
                 if (model.showProgress) {

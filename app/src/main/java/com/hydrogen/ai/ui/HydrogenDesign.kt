@@ -43,7 +43,7 @@ fun TypingIndicator(modifier: Modifier = Modifier, label: String = "Thinking") {
         verticalAlignment = Alignment.CenterVertically
     ) {
         OrbitIndicator(spinning = true, size = 16.dp)
-        Spacer(Modifier.width(8.dp))
+        Spacer(Modifier.width(OrbitTheme.space.s))
         Text(label, style = MaterialTheme.typography.bodyMedium, color = OrbitTheme.colors.muted)
     }
 }
@@ -54,7 +54,7 @@ fun BrandIconTile(icon: ImageVector, modifier: Modifier = Modifier, tint: Color 
     Box(
         modifier = modifier
             .size(32.dp)
-            .clip(RoundedCornerShape(10.dp))
+            .clip(OrbitTheme.shapes.s)
             .background(OrbitTheme.colors.accentSoft),
         contentAlignment = Alignment.Center
     ) {

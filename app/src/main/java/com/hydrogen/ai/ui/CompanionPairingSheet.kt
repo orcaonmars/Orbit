@@ -47,6 +47,7 @@ import com.hydrogen.ai.companion.CompanionStatusText
 import com.hydrogen.ai.companion.WorkActionType
 import com.hydrogen.ai.companion.WorkTask
 import com.hydrogen.ai.companion.WorkTaskResult
+import com.hydrogen.ai.ui.theme.OrbitTheme
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
@@ -100,8 +101,8 @@ fun CompanionPairingSheet(
             modifier = Modifier
                 .fillMaxWidth()
                 .verticalScroll(rememberScrollState())
-                .padding(horizontal = 20.dp, vertical = 12.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp)
+                .padding(horizontal = OrbitTheme.space.xl, vertical = OrbitTheme.space.m),
+            verticalArrangement = Arrangement.spacedBy(OrbitTheme.space.s)
         ) {
             Text("Windows PC Companion", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold)
             CompanionStatusCard(companionState)
@@ -109,8 +110,8 @@ fun CompanionPairingSheet(
             // instead of squeezing "Check connection" until it breaks mid-word.
             FlowRow(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                verticalArrangement = Arrangement.spacedBy(4.dp)
+                horizontalArrangement = Arrangement.spacedBy(OrbitTheme.space.s),
+                verticalArrangement = Arrangement.spacedBy(OrbitTheme.space.xs)
             ) {
                 OutlinedButton(
                     shape = com.hydrogen.ai.ui.OrbitButtonShape,
@@ -227,7 +228,7 @@ fun CompanionPairingSheet(
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
                 TextButton(onClick = onDismiss) { Text("Close") }
             }
-            Spacer(Modifier.height(12.dp))
+            Spacer(Modifier.height(OrbitTheme.space.m))
         }
     }
 }
@@ -240,8 +241,8 @@ private fun CompanionStatusCard(companionState: CompanionUiState) {
         modifier = Modifier.fillMaxWidth()
     ) {
         Column(
-            modifier = Modifier.padding(12.dp),
-            verticalArrangement = Arrangement.spacedBy(4.dp)
+            modifier = Modifier.padding(OrbitTheme.space.m),
+            verticalArrangement = Arrangement.spacedBy(OrbitTheme.space.xs)
         ) {
             val session = companionState.session
             val health = companionState.health
@@ -279,7 +280,7 @@ private fun CompanionStatusCard(companionState: CompanionUiState) {
                 var showDetails by rememberSaveable { mutableStateOf(false) }
                 TextButton(
                     onClick = { showDetails = !showDetails },
-                    contentPadding = PaddingValues(horizontal = 0.dp, vertical = 4.dp)
+                    contentPadding = PaddingValues(horizontal = 0.dp, vertical = OrbitTheme.space.xs)
                 ) {
                     Text(if (showDetails) "Hide technical details" else "Technical details")
                 }
@@ -370,8 +371,8 @@ private fun CompanionPairingActions(
         )
         FlowRow(
             modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-            verticalArrangement = Arrangement.spacedBy(4.dp)
+            horizontalArrangement = Arrangement.spacedBy(OrbitTheme.space.s),
+            verticalArrangement = Arrangement.spacedBy(OrbitTheme.space.xs)
         ) {
             Button(
                 shape = com.hydrogen.ai.ui.OrbitButtonShape,
@@ -492,7 +493,7 @@ private fun CompanionWorkSection(
         modifier = Modifier
             .fillMaxWidth()
             .horizontalScroll(rememberScrollState()),
-        horizontalArrangement = Arrangement.spacedBy(8.dp)
+        horizontalArrangement = Arrangement.spacedBy(OrbitTheme.space.s)
     ) {
         WorkActionType.entries.forEach { action ->
             FilterChip(
@@ -602,8 +603,8 @@ private fun CompanionApprovalCard(
         modifier = Modifier.fillMaxWidth()
     ) {
         Column(
-            modifier = Modifier.padding(12.dp),
-            verticalArrangement = Arrangement.spacedBy(6.dp)
+            modifier = Modifier.padding(OrbitTheme.space.m),
+            verticalArrangement = Arrangement.spacedBy(OrbitTheme.space.xs)
         ) {
             // "Approval " stays at the start: QA scripts match it on screen.
             Text(
@@ -649,8 +650,8 @@ private fun CompanionApprovalCard(
             // FlowRow, not a weighted Row: at large font sizes a button moves to its own line instead of squeezing.
             FlowRow(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                verticalArrangement = Arrangement.spacedBy(4.dp)
+                horizontalArrangement = Arrangement.spacedBy(OrbitTheme.space.s),
+                verticalArrangement = Arrangement.spacedBy(OrbitTheme.space.xs)
             ) {
                 if (approval.status == "PENDING" && isPollingApproval) {
                     OutlinedButton(
@@ -711,8 +712,8 @@ private fun CompanionWorkTaskCard(
         modifier = Modifier.fillMaxWidth()
     ) {
         Column(
-            modifier = Modifier.padding(12.dp),
-            verticalArrangement = Arrangement.spacedBy(6.dp)
+            modifier = Modifier.padding(OrbitTheme.space.m),
+            verticalArrangement = Arrangement.spacedBy(OrbitTheme.space.xs)
         ) {
             Text(
                 text = CompanionStatusText.taskLine(task.status, task.progressPercent),
@@ -744,8 +745,8 @@ private fun CompanionWorkTaskCard(
             if (active) {
                 FlowRow(
                     modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    verticalArrangement = Arrangement.spacedBy(4.dp)
+                    horizontalArrangement = Arrangement.spacedBy(OrbitTheme.space.s),
+                    verticalArrangement = Arrangement.spacedBy(OrbitTheme.space.xs)
                 ) {
                     OutlinedButton(
                         shape = com.hydrogen.ai.ui.OrbitButtonShape,
@@ -793,8 +794,8 @@ private fun WorkTaskResultPreview(
         modifier = Modifier.fillMaxWidth()
     ) {
         Column(
-            modifier = Modifier.padding(10.dp),
-            verticalArrangement = Arrangement.spacedBy(4.dp)
+            modifier = Modifier.padding(OrbitTheme.space.s),
+            verticalArrangement = Arrangement.spacedBy(OrbitTheme.space.xs)
         ) {
             if (result.actionType == WorkActionType.LIST_DIRECTORY.wireName || result.entries.isNotEmpty()) {
                 val parent = CompanionPathHelper.parentPath(currentTargetPath)

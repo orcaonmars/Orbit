@@ -128,7 +128,7 @@ fun PersonaPicker(
 ) {
     val haptics = LocalHapticFeedback.current
     Row(
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        horizontalArrangement = Arrangement.spacedBy(OrbitTheme.space.s),
         modifier = modifier
             .horizontalScroll(rememberScrollState())
             .padding(contentPadding)
@@ -188,7 +188,7 @@ private fun PersonaChip(
             base
                 .background(orbit.surface)
                 .border(BorderStroke(1.dp, orbit.line), shape)
-        }.padding(start = 12.dp, end = 14.dp)
+        }.padding(start = OrbitTheme.space.m, end = OrbitTheme.space.m)
     ) {
         Icon(
             icon,
@@ -196,7 +196,7 @@ private fun PersonaChip(
             tint = if (selected) orbit.accent else orbit.muted,
             modifier = Modifier.size(18.dp)
         )
-        Spacer(Modifier.width(6.dp))
+        Spacer(Modifier.width(OrbitTheme.space.xs))
         Text(
             label,
             color = content,

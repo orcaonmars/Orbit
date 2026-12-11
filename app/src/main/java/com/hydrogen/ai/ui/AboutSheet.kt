@@ -84,12 +84,12 @@ fun AboutSheet(
             modifier = Modifier
                 .fillMaxWidth()
                 .verticalScroll(rememberScrollState())
-                .padding(horizontal = 20.dp)
-                .padding(bottom = 28.dp),
+                .padding(horizontal = OrbitTheme.space.xl)
+                .padding(bottom = OrbitTheme.space.xxl),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
             AppMarkTile()
-            Spacer(Modifier.height(14.dp))
+            Spacer(Modifier.height(OrbitTheme.space.m))
             Text(
                 AboutOrbit.NAME,
                 style = MaterialTheme.typography.headlineSmall,
@@ -101,7 +101,7 @@ fun AboutSheet(
                 style = MaterialTheme.typography.bodyMedium,
                 color = orbit.muted
             )
-            Spacer(Modifier.height(10.dp))
+            Spacer(Modifier.height(OrbitTheme.space.s))
             Text(
                 AboutOrbit.TAGLINE,
                 style = MaterialTheme.typography.bodyLarge,
@@ -116,7 +116,7 @@ fun AboutSheet(
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(horizontal = 16.dp, vertical = 10.dp),
+                            .padding(horizontal = OrbitTheme.space.l, vertical = OrbitTheme.space.s),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Icon(
@@ -125,12 +125,12 @@ fun AboutSheet(
                             tint = orbit.accent,
                             modifier = Modifier.size(20.dp)
                         )
-                        Spacer(Modifier.width(14.dp))
+                        Spacer(Modifier.width(OrbitTheme.space.m))
                         Text(line, style = MaterialTheme.typography.bodyMedium, color = orbit.text)
                     }
                 }
             }
-            Spacer(Modifier.height(12.dp))
+            Spacer(Modifier.height(OrbitTheme.space.m))
 
             AboutCard {
                 AboutLinkRow(com.hydrogen.ai.ui.OrbitIcons.Sparkle, AboutOrbit.WHATS_NEW, onWhatsNew)
@@ -139,7 +139,7 @@ fun AboutSheet(
                 HorizontalDivider(color = orbit.line, modifier = Modifier.padding(start = 50.dp))
                 AboutLinkRow(com.hydrogen.ai.ui.OrbitIcons.File, AboutOrbit.LICENSES, onLicenses)
             }
-            Spacer(Modifier.height(20.dp))
+            Spacer(Modifier.height(OrbitTheme.space.xl))
 
             Text(
                 AboutOrbit.EARLY_NOTE,
@@ -147,7 +147,7 @@ fun AboutSheet(
                 color = orbit.muted,
                 textAlign = TextAlign.Center
             )
-            Spacer(Modifier.height(6.dp))
+            Spacer(Modifier.height(OrbitTheme.space.xs))
             Text(
                 AboutOrbit.ORBIT_LICENSE_LINE,
                 style = MaterialTheme.typography.bodySmall,
@@ -186,11 +186,11 @@ fun LicensesSheet(onDismiss: () -> Unit, onBack: () -> Unit) {
             modifier = Modifier
                 .fillMaxWidth()
                 .verticalScroll(rememberScrollState())
-                .padding(horizontal = 20.dp)
-                .padding(bottom = 28.dp)
+                .padding(horizontal = OrbitTheme.space.xl)
+                .padding(bottom = OrbitTheme.space.xxl)
         ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                IconButton(onClick = onBack, modifier = Modifier.padding(end = 4.dp)) {
+                IconButton(onClick = onBack, modifier = Modifier.padding(end = OrbitTheme.space.xs)) {
                     Icon(com.hydrogen.ai.ui.OrbitIcons.ArrowBack, contentDescription = "${AboutOrbit.BACK} to About Orbit")
                 }
                 Text(
@@ -200,21 +200,21 @@ fun LicensesSheet(onDismiss: () -> Unit, onBack: () -> Unit) {
                     modifier = Modifier.semantics { heading() }
                 )
             }
-            Spacer(Modifier.height(4.dp))
+            Spacer(Modifier.height(OrbitTheme.space.xs))
             Text(AboutOrbit.LICENSES_INTRO, style = MaterialTheme.typography.bodyMedium, color = orbit.muted)
-            Spacer(Modifier.height(16.dp))
+            Spacer(Modifier.height(OrbitTheme.space.l))
 
             AboutCard {
                 AboutOrbit.LIBRARIES.forEachIndexed { index, library ->
-                    if (index > 0) HorizontalDivider(color = orbit.line, modifier = Modifier.padding(start = 16.dp))
+                    if (index > 0) HorizontalDivider(color = orbit.line, modifier = Modifier.padding(start = OrbitTheme.space.l))
                     Column(
                         modifier = Modifier
                             .fillMaxWidth()
                             .clearAndSetSemantics {
                                 contentDescription = "${library.name}. ${library.by}. ${library.license}."
                             }
-                            .padding(horizontal = 16.dp, vertical = 12.dp),
-                        verticalArrangement = Arrangement.spacedBy(2.dp)
+                            .padding(horizontal = OrbitTheme.space.l, vertical = OrbitTheme.space.m),
+                        verticalArrangement = Arrangement.spacedBy(OrbitTheme.space.xxs)
                     ) {
                         Text(library.name, style = MaterialTheme.typography.titleSmall, color = orbit.text)
                         Text(
@@ -225,7 +225,7 @@ fun LicensesSheet(onDismiss: () -> Unit, onBack: () -> Unit) {
                     }
                 }
             }
-            Spacer(Modifier.height(12.dp))
+            Spacer(Modifier.height(OrbitTheme.space.m))
 
             if (licenseText.isNotEmpty()) {
                 AboutCard {
@@ -235,7 +235,7 @@ fun LicensesSheet(onDismiss: () -> Unit, onBack: () -> Unit) {
                             .heightIn(min = 52.dp)
                             .clickable(role = Role.Button) { showLicense = !showLicense }
                             .semantics { stateDescription = if (showLicense) "Shown" else "Hidden" }
-                            .padding(horizontal = 16.dp),
+                            .padding(horizontal = OrbitTheme.space.l),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Text(
@@ -253,8 +253,8 @@ fun LicensesSheet(onDismiss: () -> Unit, onBack: () -> Unit) {
                     if (showLicense) {
                         HorizontalDivider(color = orbit.line)
                         Column(
-                            modifier = Modifier.padding(16.dp),
-                            verticalArrangement = Arrangement.spacedBy(10.dp)
+                            modifier = Modifier.padding(OrbitTheme.space.l),
+                            verticalArrangement = Arrangement.spacedBy(OrbitTheme.space.s)
                         ) {
                             licenseText.forEach { paragraph ->
                                 Text(paragraph, style = MaterialTheme.typography.bodySmall, color = orbit.muted)
@@ -262,7 +262,7 @@ fun LicensesSheet(onDismiss: () -> Unit, onBack: () -> Unit) {
                         }
                     }
                 }
-                Spacer(Modifier.height(16.dp))
+                Spacer(Modifier.height(OrbitTheme.space.l))
             }
             Text(AboutOrbit.ORBIT_LICENSE_LINE, style = MaterialTheme.typography.bodySmall, color = orbit.muted)
         }
@@ -274,7 +274,7 @@ fun LicensesSheet(onDismiss: () -> Unit, onBack: () -> Unit) {
 private fun AppMarkTile() {
     // Always the dark launcher tile. The hairline keeps its edge visible on the Night sheet, which is nearly the
     // same colour.
-    val shape = RoundedCornerShape(22.dp)
+    val shape = OrbitTheme.shapes.xl
     Box(
         modifier = Modifier
             .size(76.dp)
@@ -297,7 +297,7 @@ private fun AboutCard(content: @Composable () -> Unit) {
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(16.dp))
+            .clip(OrbitTheme.shapes.l)
             .background(OrbitTheme.colors.surface)
     ) {
         content()
@@ -312,11 +312,11 @@ private fun AboutLinkRow(icon: ImageVector, label: String, onClick: () -> Unit) 
             .fillMaxWidth()
             .heightIn(min = 52.dp)
             .clickable(role = Role.Button, onClick = onClick)
-            .padding(horizontal = 16.dp),
+            .padding(horizontal = OrbitTheme.space.l),
         verticalAlignment = Alignment.CenterVertically
     ) {
         Icon(icon, contentDescription = null, tint = orbit.muted, modifier = Modifier.size(20.dp))
-        Spacer(Modifier.width(14.dp))
+        Spacer(Modifier.width(OrbitTheme.space.m))
         Text(label, style = MaterialTheme.typography.bodyLarge, color = orbit.text, modifier = Modifier.weight(1f))
         Icon(com.hydrogen.ai.ui.OrbitIcons.ChevronRight, contentDescription = null, tint = orbit.faint)
     }

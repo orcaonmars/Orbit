@@ -43,7 +43,7 @@ class ProjectsMemorySheetContractTest {
         assertTrue(memorySource.contains("OrbitSectionHeader("))
         assertTrue(memorySource.contains("Add a note above to keep it on this phone."))
         assertTrue(memorySource.contains("Check for duplicates."))
-        assertTrue(memorySource.contains("heightIn(min = 48.dp)"))
+        assertTrue(memorySource.contains("heightIn(min = OrbitTheme.space.touch)"))
     }
 
     @Test fun memorySheetPreservesPrivacyToggleAndClearConfirmation() {

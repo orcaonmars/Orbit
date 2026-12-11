@@ -37,6 +37,7 @@ import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.unit.dp
 import com.hydrogen.ai.model.Personal
 import com.hydrogen.ai.model.PersonalProfile
+import com.hydrogen.ai.ui.theme.OrbitTheme
 
 /** Copy for the Personal sheet, kept together so it reads as one voice. */
 internal object PersonalCopy {
@@ -81,9 +82,9 @@ fun PersonalSheet(
             modifier = Modifier
                 .fillMaxWidth()
                 .verticalScroll(rememberScrollState())
-                .padding(horizontal = 20.dp)
-                .padding(bottom = 28.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp)
+                .padding(horizontal = OrbitTheme.space.xl)
+                .padding(bottom = OrbitTheme.space.xxl),
+            verticalArrangement = Arrangement.spacedBy(OrbitTheme.space.m)
         ) {
             Text(
                 PersonalCopy.TITLE,
@@ -124,7 +125,7 @@ fun PersonalSheet(
             Text(
                 Personal.STYLE_LABEL,
                 style = MaterialTheme.typography.titleSmall,
-                modifier = Modifier.padding(top = 4.dp)
+                modifier = Modifier.padding(top = OrbitTheme.space.xs)
             )
             Text(
                 PersonalCopy.QUICK_PICKS,
@@ -132,7 +133,7 @@ fun PersonalSheet(
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
             FlowRow(
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                horizontalArrangement = Arrangement.spacedBy(OrbitTheme.space.s),
                 verticalArrangement = Arrangement.spacedBy(0.dp)
             ) {
                 val colors = MaterialTheme.colorScheme

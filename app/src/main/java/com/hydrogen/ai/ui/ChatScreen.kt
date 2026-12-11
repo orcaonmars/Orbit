@@ -1111,7 +1111,7 @@ fun ChatScreen(
             text = {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     CircularProgressIndicator(modifier = Modifier.size(24.dp), strokeWidth = 2.dp)
-                    Spacer(Modifier.width(16.dp))
+                    Spacer(Modifier.width(OrbitTheme.space.l))
                     Text("Please wait while Orbit clears its private storage.")
                 }
             },
@@ -1600,18 +1600,18 @@ private fun ConversationDrawerContent(
                     text = "Archived chats stay on this phone. Sending a message moves a chat back to your list.",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(horizontal = 24.dp, vertical = 4.dp)
+                    modifier = Modifier.padding(horizontal = OrbitTheme.space.xxl, vertical = OrbitTheme.space.xs)
                 )
             }
             else -> {
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(start = 20.dp, end = 8.dp, top = 12.dp, bottom = 4.dp),
+                        .padding(start = OrbitTheme.space.xl, end = OrbitTheme.space.s, top = OrbitTheme.space.m, bottom = OrbitTheme.space.xs),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     HydrogenMark(size = 22.dp)
-                    Spacer(Modifier.width(10.dp))
+                    Spacer(Modifier.width(OrbitTheme.space.s))
                     Text(
                         text = "Orbit",
                         style = MaterialTheme.typography.titleSmall,
@@ -1624,15 +1624,15 @@ private fun ConversationDrawerContent(
                 // The pencil in the header is the one New chat control here, as in other chat apps; a second
                 // full-width "New chat" button under it only pushed the chat list down.
                 Surface(
-                    shape = RoundedCornerShape(12.dp),
+                    shape = OrbitTheme.shapes.m,
                     color = MaterialTheme.colorScheme.surfaceVariant,
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(horizontal = 12.dp, vertical = 6.dp)
+                        .padding(horizontal = OrbitTheme.space.m, vertical = OrbitTheme.space.xs)
                 ) {
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
-                        modifier = Modifier.padding(start = 12.dp, end = 4.dp)
+                        modifier = Modifier.padding(start = OrbitTheme.space.m, end = OrbitTheme.space.xs)
                     ) {
                         Icon(
                             OrbitIcons.Search,
@@ -1644,7 +1644,7 @@ private fun ConversationDrawerContent(
                             contentAlignment = Alignment.CenterStart,
                             modifier = Modifier
                                 .weight(1f)
-                                .padding(horizontal = 10.dp, vertical = 12.dp)
+                                .padding(horizontal = OrbitTheme.space.s, vertical = OrbitTheme.space.m)
                         ) {
                             if (query.isEmpty()) {
                                 Text(
@@ -1676,8 +1676,8 @@ private fun ConversationDrawerContent(
             modifier = Modifier
                 .fillMaxWidth()
                 .weight(1f),
-            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 4.dp),
-            verticalArrangement = Arrangement.spacedBy(2.dp)
+            contentPadding = PaddingValues(horizontal = OrbitTheme.space.m, vertical = OrbitTheme.space.xs),
+            verticalArrangement = Arrangement.spacedBy(OrbitTheme.space.xxs)
         ) {
             if (showProjects) {
                 item(key = "section-projects", contentType = "header") {
@@ -1723,7 +1723,7 @@ private fun ConversationDrawerContent(
                         },
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 14.dp)
+                        modifier = Modifier.padding(horizontal = OrbitTheme.space.m, vertical = OrbitTheme.space.m)
                     )
                 }
             }
@@ -1766,7 +1766,7 @@ private fun ConversationDrawerContent(
                         onClick = { onViewChange(DrawerView.ARCHIVED) },
                         modifier = Modifier
                             .animateItem()
-                            .padding(top = 10.dp)
+                            .padding(top = OrbitTheme.space.s)
                     )
                 }
             }
@@ -1856,7 +1856,7 @@ private fun DrawerSubHeader(title: String, onBack: () -> Unit, actions: @Composa
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(start = 4.dp, end = 4.dp, top = 8.dp, bottom = 4.dp),
+            .padding(start = OrbitTheme.space.xs, end = OrbitTheme.space.xs, top = OrbitTheme.space.s, bottom = OrbitTheme.space.xs),
         verticalAlignment = Alignment.CenterVertically
     ) {
         IconButton(onClick = onBack) {
@@ -1880,19 +1880,19 @@ private fun DrawerSubHeader(title: String, onBack: () -> Unit, actions: @Composa
 private fun DrawerActionButton(icon: ImageVector, label: String, onClick: () -> Unit) {
     Surface(
         onClick = onClick,
-        shape = RoundedCornerShape(12.dp),
+        shape = OrbitTheme.shapes.m,
         color = MaterialTheme.colorScheme.surface,
         border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
         modifier = Modifier
             .fillMaxWidth()
-            .padding(horizontal = 12.dp, vertical = 6.dp)
+            .padding(horizontal = OrbitTheme.space.m, vertical = OrbitTheme.space.xs)
     ) {
         Row(
             verticalAlignment = Alignment.CenterVertically,
-            modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp)
+            modifier = Modifier.padding(horizontal = OrbitTheme.space.m, vertical = OrbitTheme.space.m)
         ) {
             Icon(icon, contentDescription = null, modifier = Modifier.size(20.dp))
-            Spacer(Modifier.width(10.dp))
+            Spacer(Modifier.width(OrbitTheme.space.s))
             Text(
                 text = label,
                 style = MaterialTheme.typography.bodyLarge,
@@ -1909,13 +1909,13 @@ private fun DrawerActionButton(icon: ImageVector, label: String, onClick: () -> 
 private fun ProjectSummaryCard(project: Project, onClick: () -> Unit) {
     Surface(
         onClick = onClick,
-        shape = RoundedCornerShape(12.dp),
+        shape = OrbitTheme.shapes.m,
         color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.6f),
         modifier = Modifier
             .fillMaxWidth()
-            .padding(horizontal = 12.dp, vertical = 6.dp)
+            .padding(horizontal = OrbitTheme.space.m, vertical = OrbitTheme.space.xs)
     ) {
-        Column(modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp)) {
+        Column(modifier = Modifier.padding(horizontal = OrbitTheme.space.m, vertical = OrbitTheme.space.m)) {
             Text(
                 text = "Instructions",
                 style = MaterialTheme.typography.labelMedium,
@@ -1931,16 +1931,16 @@ private fun ProjectSummaryCard(project: Project, onClick: () -> Unit) {
                 },
                 maxLines = 3,
                 overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.padding(top = 2.dp)
+                modifier = Modifier.padding(top = OrbitTheme.space.xxs)
             )
-            Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 8.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = OrbitTheme.space.s)) {
                 Icon(
                     OrbitIcons.File,
                     contentDescription = null,
                     tint = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.size(16.dp)
                 )
-                Spacer(Modifier.width(6.dp))
+                Spacer(Modifier.width(OrbitTheme.space.xs))
                 Text(
                     text = fileCountLabel(project.files.size),
                     style = MaterialTheme.typography.labelMedium,
@@ -1959,7 +1959,7 @@ private fun DrawerSectionTitle(title: String, modifier: Modifier = Modifier) {
         fontWeight = FontWeight.SemiBold,
         color = MaterialTheme.colorScheme.onSurfaceVariant,
         modifier = modifier
-            .padding(start = 12.dp, top = 14.dp, bottom = 4.dp)
+            .padding(start = OrbitTheme.space.m, top = OrbitTheme.space.m, bottom = OrbitTheme.space.xs)
             .semantics { heading() }
     )
 }
@@ -1976,13 +1976,13 @@ private fun DrawerNavRow(
 ) {
     Surface(
         onClick = onClick,
-        shape = RoundedCornerShape(10.dp),
+        shape = OrbitTheme.shapes.s,
         color = Color.Transparent,
         modifier = modifier.fillMaxWidth()
     ) {
         Row(
             verticalAlignment = Alignment.CenterVertically,
-            modifier = Modifier.padding(horizontal = 12.dp, vertical = 11.dp)
+            modifier = Modifier.padding(horizontal = OrbitTheme.space.m, vertical = 11.dp)
         ) {
             Icon(
                 icon,
@@ -1990,7 +1990,7 @@ private fun DrawerNavRow(
                 tint = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.size(20.dp)
             )
-            Spacer(Modifier.width(12.dp))
+            Spacer(Modifier.width(OrbitTheme.space.m))
             Text(
                 text = label,
                 style = MaterialTheme.typography.bodyLarge,
@@ -2003,7 +2003,7 @@ private fun DrawerNavRow(
                     text = trailing,
                     style = MaterialTheme.typography.labelMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(start = 8.dp)
+                    modifier = Modifier.padding(start = OrbitTheme.space.s)
                 )
             }
             if (selected) {
@@ -2012,7 +2012,7 @@ private fun DrawerNavRow(
                     contentDescription = "Current project",
                     tint = MaterialTheme.colorScheme.primary,
                     modifier = Modifier
-                        .padding(start = 8.dp)
+                        .padding(start = OrbitTheme.space.s)
                         .size(18.dp)
                 )
             }
@@ -2075,13 +2075,13 @@ private fun DrawerConversationRow(
     var menuOpen by remember { mutableStateOf(false) }
     Surface(
         onClick = onSelect,
-        shape = RoundedCornerShape(10.dp),
+        shape = OrbitTheme.shapes.s,
         color = if (selected) MaterialTheme.colorScheme.surfaceVariant else Color.Transparent,
         modifier = modifier.fillMaxWidth()
     ) {
         Row(
             verticalAlignment = Alignment.CenterVertically,
-            modifier = Modifier.padding(start = 12.dp)
+            modifier = Modifier.padding(start = OrbitTheme.space.m)
         ) {
             // The quiet fill alone marks the open chat, so its title lines up with every other row.
             val highlight = SpanStyle(
@@ -2092,7 +2092,7 @@ private fun DrawerConversationRow(
             Column(
                 modifier = Modifier
                     .weight(1f)
-                    .padding(vertical = 10.dp)
+                    .padding(vertical = OrbitTheme.space.s)
             ) {
                 Text(
                     text = highlightRanges(conversation.title, preview?.titleHighlights.orEmpty(), highlight),
@@ -2108,7 +2108,7 @@ private fun DrawerConversationRow(
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.padding(top = 2.dp)
+                        modifier = Modifier.padding(top = OrbitTheme.space.xxs)
                     )
                 }
                 preview?.snippet?.let { snippet ->
@@ -2118,7 +2118,7 @@ private fun DrawerConversationRow(
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         maxLines = 2,
                         overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.padding(top = 2.dp)
+                        modifier = Modifier.padding(top = OrbitTheme.space.xxs)
                     )
                 }
                 if (preview != null && preview.matchingMessages > 1) {
@@ -2126,7 +2126,7 @@ private fun DrawerConversationRow(
                         text = "${preview.matchingMessages} matching messages",
                         style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.padding(top = 2.dp)
+                        modifier = Modifier.padding(top = OrbitTheme.space.xxs)
                     )
                 }
             }
@@ -2136,7 +2136,7 @@ private fun DrawerConversationRow(
                     contentDescription = "Pinned",
                     tint = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier
-                        .padding(start = 6.dp)
+                        .padding(start = OrbitTheme.space.xs)
                         .size(14.dp)
                 )
             }
@@ -2223,7 +2223,7 @@ private fun ChatInstructionsDialog(
         onDismissRequest = onDismiss,
         title = { Text("Chat instructions") },
         text = {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Column(verticalArrangement = Arrangement.spacedBy(OrbitTheme.space.s)) {
                 Text(
                     text = "Sent as a system prompt with every message in this chat only. Leave blank for none.",
                     style = MaterialTheme.typography.bodySmall,
@@ -2354,9 +2354,9 @@ private fun ChatScaffold(
                     if (!state.isLoading) Row(
                         verticalAlignment = Alignment.CenterVertically,
                         modifier = Modifier
-                            .clip(RoundedCornerShape(10.dp))
+                            .clip(OrbitTheme.shapes.s)
                             .clickable(onClickLabel = "Switch model", onClick = onSwitchModel)
-                            .padding(horizontal = 10.dp, vertical = 6.dp)
+                            .padding(horizontal = OrbitTheme.space.s, vertical = OrbitTheme.space.xs)
                     ) {
                         if (!state.readiness.configured ||
                             state.readiness.relayReachable == VerificationState.FAIL ||
@@ -2368,7 +2368,7 @@ private fun ChatScaffold(
                                     .clip(CircleShape)
                                     .background(readinessColor(state.readiness))
                             )
-                            Spacer(Modifier.width(6.dp))
+                            Spacer(Modifier.width(OrbitTheme.space.xs))
                         }
                         Text(
                             // ORBIT_DESIGN "Header": the model name in 15 at weight 600, then a muted chevron.
@@ -2379,7 +2379,7 @@ private fun ChatScaffold(
                             overflow = TextOverflow.Ellipsis,
                             modifier = Modifier.widthIn(max = 180.dp)
                         )
-                        Spacer(Modifier.width(2.dp))
+                        Spacer(Modifier.width(OrbitTheme.space.xxs))
                         Icon(
                             OrbitIcons.ChevronDown,
                             contentDescription = null,
@@ -2603,7 +2603,7 @@ private fun ChatBodyContent(
             val focus = remember { FocusRequester() }
             LaunchedEffect(Unit) { focus.requestFocus() }
             Surface(color = MaterialTheme.colorScheme.surface, modifier = Modifier.fillMaxWidth()) {
-                Column(Modifier.padding(horizontal = 12.dp, vertical = 4.dp)) {
+                Column(Modifier.padding(horizontal = OrbitTheme.space.m, vertical = OrbitTheme.space.xs)) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         OutlinedTextField(
                             value = findQuery,
@@ -2613,7 +2613,7 @@ private fun ChatBodyContent(
                             },
                             singleLine = true, label = { Text("Find in chat") },
                             leadingIcon = { Icon(OrbitIcons.Search, contentDescription = null) },
-                            shape = RoundedCornerShape(16.dp), modifier = Modifier.weight(1f).focusRequester(focus)
+                            shape = OrbitTheme.shapes.l, modifier = Modifier.weight(1f).focusRequester(focus)
                         )
                         IconButton(onClick = onCloseFind) { Icon(OrbitIcons.Close, contentDescription = "Close search") }
                     }
@@ -2634,7 +2634,7 @@ private fun ChatBodyContent(
                             Text(preview, style = MaterialTheme.typography.bodySmall,
                                 maxLines = 3, overflow = TextOverflow.Ellipsis,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                modifier = Modifier.padding(bottom = 6.dp))
+                                modifier = Modifier.padding(bottom = OrbitTheme.space.xs))
                         }
                     }
                 }
@@ -2737,8 +2737,8 @@ private fun ChatBodyContent(
             LazyColumn(
                 state = listState,
                 modifier = Modifier.fillMaxSize().nestedScroll(userScroll),
-                contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
-                verticalArrangement = Arrangement.spacedBy(18.dp)
+                contentPadding = PaddingValues(horizontal = OrbitTheme.space.l, vertical = OrbitTheme.space.m),
+                verticalArrangement = Arrangement.spacedBy(OrbitTheme.space.l)
             ) {
                 itemsIndexed(shownMessages, key = { _, it -> it.id }, contentType = { _, it -> it.role }) { index, message ->
                     val isLast = index == messages.lastIndex
@@ -2813,7 +2813,7 @@ private fun ChatBodyContent(
                         },
                         modifier = Modifier.widthIn(max = MESSAGE_COLUMN_MAX_WIDTH).then(
                             if (findOpen && index == selectedMatch)
-                                Modifier.border(1.dp, OrbitTheme.colors.accent, RoundedCornerShape(12.dp)).padding(6.dp)
+                                Modifier.border(1.dp, OrbitTheme.colors.accent, RoundedCornerShape(OrbitTheme.space.m)).padding(OrbitTheme.space.xs)
                             else Modifier
                         )
                     )
@@ -2829,7 +2829,7 @@ private fun ChatBodyContent(
                 exit = fadeOut() + scaleOut(),
                 modifier = Modifier
                     .align(Alignment.BottomCenter)
-                    .padding(bottom = 12.dp)
+                    .padding(bottom = OrbitTheme.space.m)
             ) {
                 SmallFloatingActionButton(
                     onClick = {
@@ -2864,14 +2864,14 @@ private fun withoutAskPcBlock(message: ChatMessage): ChatMessage {
 @Composable
 private fun NoticeCard(text: String, actionLabel: String? = null, onAction: () -> Unit = {}) {
     Surface(
-        shape = RoundedCornerShape(14.dp),
+        shape = OrbitTheme.shapes.m,
         color = MaterialTheme.colorScheme.surfaceVariant,
         modifier = Modifier
             .fillMaxWidth()
-            .padding(horizontal = 12.dp, vertical = 4.dp)
+            .padding(horizontal = OrbitTheme.space.m, vertical = OrbitTheme.space.xs)
     ) {
         Row(
-            modifier = Modifier.padding(start = 14.dp, end = 4.dp, top = 8.dp, bottom = 8.dp),
+            modifier = Modifier.padding(start = OrbitTheme.space.m, end = OrbitTheme.space.xs, top = OrbitTheme.space.s, bottom = OrbitTheme.space.s),
             verticalAlignment = Alignment.CenterVertically
         ) {
             Text(
@@ -2983,7 +2983,7 @@ private fun StartCard(
         color = orbit.surface,
         contentColor = orbit.text,
         border = BorderStroke(1.dp, orbit.line),
-        modifier = modifier.heightIn(min = spacing.huge)
+        modifier = modifier.heightIn(min = spacing.touch)
     ) {
         val iconBadge: @Composable () -> Unit = {
             Box(
@@ -3259,7 +3259,7 @@ private fun EmptyChatPlaceholder(
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             TextButton(onClick = { sharePersona(context, persona) }) {
                                 Icon(OrbitIcons.Share, contentDescription = null, modifier = Modifier.size(16.dp))
-                                Spacer(Modifier.width(6.dp))
+                                Spacer(Modifier.width(OrbitTheme.space.xs))
                                 Text("Share ${persona.name}", style = MaterialTheme.typography.labelMedium)
                             }
                             if (CustomPersonaLibrary.isCustom(persona.id)) {
@@ -3307,7 +3307,7 @@ private fun EmptyChatPlaceholder(
                 Spacer(Modifier.height(spacing.m))
                 TextButton(onClick = onOpenCompanion) {
                     Icon(OrbitIcons.Computer, contentDescription = null, tint = orbit.muted, modifier = Modifier.size(16.dp))
-                    Spacer(Modifier.width(6.dp))
+                    Spacer(Modifier.width(OrbitTheme.space.xs))
                     Text(
                         text = "Pair your Windows PC",
                         style = MaterialTheme.typography.labelMedium,
@@ -3375,7 +3375,7 @@ private fun ImportPromptPackDialog(onDismiss: () -> Unit, onImport: (List<Prompt
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
-                Spacer(Modifier.height(12.dp))
+                Spacer(Modifier.height(OrbitTheme.space.m))
                 OutlinedTextField(
                     value = text,
                     onValueChange = { text = it; error = null },
@@ -3419,7 +3419,7 @@ private fun ImportPersonaDialog(onDismiss: () -> Unit, onImport: (SharedPersona)
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
-                Spacer(Modifier.height(12.dp))
+                Spacer(Modifier.height(OrbitTheme.space.m))
                 OutlinedTextField(
                     value = text,
                     onValueChange = { text = it; error = null },
@@ -3490,7 +3490,7 @@ private fun MessageItem(
                 .fillMaxWidth()
                 .padding(start = 64.dp),
             horizontalAlignment = Alignment.End,
-            verticalArrangement = Arrangement.spacedBy(6.dp)
+            verticalArrangement = Arrangement.spacedBy(OrbitTheme.space.xs)
         ) {
             MessageAttachments(message)
             if (message.content.isNotBlank()) {
@@ -3528,7 +3528,7 @@ private fun MessageItem(
                             text = message.content,
                             style = MaterialTheme.typography.bodyLarge,
                             color = orbit.text,
-                            modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp)
+                            modifier = Modifier.padding(horizontal = OrbitTheme.space.m, vertical = OrbitTheme.space.s)
                         )
                     }
                     OrbitMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
@@ -3577,7 +3577,7 @@ private fun MessageItem(
         Column(
             modifier = modifier
                 .fillMaxWidth()
-                .padding(horizontal = 4.dp)
+                .padding(horizontal = OrbitTheme.space.xs)
                 .then(
                     if (announceAsOne) {
                         Modifier.semantics(mergeDescendants = true) {
@@ -3594,7 +3594,7 @@ private fun MessageItem(
                         Modifier
                     }
                 ),
-            verticalArrangement = Arrangement.spacedBy(6.dp)
+            verticalArrangement = Arrangement.spacedBy(OrbitTheme.space.xs)
         ) {
             val working = message.status == MessageStatus.DISPATCHED || message.status == MessageStatus.STREAMING
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -3645,7 +3645,7 @@ private fun ReplyHeader(name: String, working: Boolean, spokenState: String? = n
     ) {
         OrbitIndicator(spinning = working, size = 22.dp, ringColor = orbit.muted, dotColor = orbit.accent)
         if (name.isNotBlank()) {
-            Spacer(Modifier.width(8.dp))
+            Spacer(Modifier.width(OrbitTheme.space.s))
             Text(
                 text = name,
                 style = MaterialTheme.typography.labelSmall,
@@ -3705,39 +3705,39 @@ private fun ThoughtLine(messageId: String, thinking: String, live: Boolean, thin
     val orbit = OrbitTheme.colors
     var open by rememberSaveable(messageId) { mutableStateOf(false) }
     val label = com.hydrogen.ai.model.ThoughtLineText.label(live = live, thinkingMs = thinkingMs)
-    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+    Column(verticalArrangement = Arrangement.spacedBy(OrbitTheme.space.xs)) {
         Row(
             verticalAlignment = Alignment.CenterVertically,
             modifier = Modifier
-                .clip(RoundedCornerShape(8.dp))
+                .clip(OrbitTheme.shapes.s)
                 .clickable(role = Role.Button, onClickLabel = if (open) "Hide thinking" else "Show thinking") {
                     open = !open
                 }
                 .heightIn(min = 36.dp)
-                .padding(end = 6.dp)
+                .padding(end = OrbitTheme.space.xs)
                 .semantics { stateDescription = if (open) "Shown" else "Hidden" }
         ) {
             OrbitIndicator(spinning = live, size = 14.dp, ringColor = orbit.muted, dotColor = orbit.accent)
-            Spacer(Modifier.width(8.dp))
+            Spacer(Modifier.width(OrbitTheme.space.s))
             Text(text = label, style = MaterialTheme.typography.bodyMedium.copy(fontSize = 14.sp), color = orbit.muted)
             Icon(
                 if (open) OrbitIcons.ChevronUp else OrbitIcons.ChevronDown,
                 contentDescription = null,
                 tint = orbit.muted,
-                modifier = Modifier.padding(start = 2.dp).size(18.dp)
+                modifier = Modifier.padding(start = OrbitTheme.space.xxs).size(OrbitTheme.space.l)
             )
         }
         if (open) {
             val rule = orbit.line
             Box(
                 modifier = Modifier
-                    .padding(bottom = 6.dp)
+                    .padding(bottom = OrbitTheme.space.xs)
                     .heightIn(max = 320.dp)
                     // The 2 dp rule is drawn, not laid out, so the scrolling text needs no intrinsic measuring.
                     .drawBehind {
                         drawRect(color = rule, size = androidx.compose.ui.geometry.Size(2.dp.toPx(), size.height))
                     }
-                    .padding(start = 14.dp)
+                    .padding(start = OrbitTheme.space.m)
                     .verticalScroll(rememberScrollState())
             ) {
                 SelectionContainer {
@@ -3755,17 +3755,17 @@ private fun ThoughtLine(messageId: String, thinking: String, live: Boolean, thin
 @Composable
 private fun MessageAttachments(message: ChatMessage) {
     if (message.attachments.isEmpty()) return
-    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+    Column(verticalArrangement = Arrangement.spacedBy(OrbitTheme.space.xs)) {
         message.attachments.forEach { attachment ->
             Surface(
-                shape = RoundedCornerShape(14.dp),
+                shape = OrbitTheme.shapes.m,
                 color = MaterialTheme.colorScheme.surface,
                 border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
             ) {
                 Row(
-                    modifier = Modifier.padding(6.dp),
+                    modifier = Modifier.padding(OrbitTheme.space.xs),
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                    horizontalArrangement = Arrangement.spacedBy(OrbitTheme.space.s)
                 ) {
                     AttachmentThumbnail(
                         localUri = attachment.localUri,
@@ -3774,8 +3774,8 @@ private fun MessageAttachments(message: ChatMessage) {
                         modifier = Modifier.size(48.dp)
                     )
                     Column(
-                        verticalArrangement = Arrangement.spacedBy(2.dp),
-                        modifier = Modifier.padding(end = 8.dp)
+                        verticalArrangement = Arrangement.spacedBy(OrbitTheme.space.xxs),
+                        modifier = Modifier.padding(end = OrbitTheme.space.s)
                     ) {
                         Text(
                             text = attachment.displayName,
@@ -3831,9 +3831,9 @@ private fun MessageStatusContent(
             // header keeps turning instead, so the text isn't followed by a second spinner.
             if (message.content.isBlank() && (thinking == null || !showBody)) {
                 if (photoReading != null) {
-                    PhotoReadingIndicator(photoReading, modifier = Modifier.padding(vertical = 4.dp))
+                    PhotoReadingIndicator(photoReading, modifier = Modifier.padding(vertical = OrbitTheme.space.xs))
                 } else {
-                    TypingIndicator(modifier = Modifier.padding(vertical = 4.dp))
+                    TypingIndicator(modifier = Modifier.padding(vertical = OrbitTheme.space.xs))
                 }
             }
         }
@@ -3862,13 +3862,13 @@ private fun MessageStatusContent(
             }
             val err = message.error
             Surface(
-                shape = RoundedCornerShape(14.dp),
+                shape = OrbitTheme.shapes.m,
                 color = MaterialTheme.colorScheme.errorContainer,
                 modifier = Modifier.widthIn(max = 420.dp)
             ) {
                 Column(
-                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
-                    verticalArrangement = Arrangement.spacedBy(4.dp)
+                    modifier = Modifier.padding(horizontal = OrbitTheme.space.m, vertical = OrbitTheme.space.s),
+                    verticalArrangement = Arrangement.spacedBy(OrbitTheme.space.xs)
                 ) {
                     val onError = MaterialTheme.colorScheme.onErrorContainer
                     Text(
@@ -3928,20 +3928,20 @@ private fun MessageStatusContent(
                     // Icon and label share one colour so each action reads as a single control.
                     val errorActionColors = androidx.compose.material3.ButtonDefaults.textButtonColors(contentColor = onError)
                     FlowRow(
-                        horizontalArrangement = Arrangement.spacedBy(4.dp),
+                        horizontalArrangement = Arrangement.spacedBy(OrbitTheme.space.xs),
                         verticalArrangement = Arrangement.spacedBy(0.dp)
                     ) {
                         if (needsSetup) {
                             TextButton(onClick = onOpenSettings, colors = errorActionColors) {
                                 Icon(OrbitIcons.Settings, contentDescription = null, modifier = Modifier.size(16.dp))
-                                Spacer(Modifier.width(4.dp))
+                                Spacer(Modifier.width(OrbitTheme.space.xs))
                                 Text("Set up", color = onError)
                             }
                         }
                         if (!message.hasSideEffectsInProgress) {
                             TextButton(onClick = onRetry, enabled = !isSending, colors = errorActionColors) {
                                 Icon(OrbitIcons.Refresh, contentDescription = null, modifier = Modifier.size(16.dp))
-                                Spacer(Modifier.width(4.dp))
+                                Spacer(Modifier.width(OrbitTheme.space.xs))
                                 Text("Retry", color = onError)
                             }
                         }
@@ -3954,7 +3954,7 @@ private fun MessageStatusContent(
                                 }
                             ) {
                                 Icon(if (showDetail) OrbitIcons.ChevronUp else OrbitIcons.ChevronDown, contentDescription = null, modifier = Modifier.size(16.dp))
-                                Spacer(Modifier.width(4.dp))
+                                Spacer(Modifier.width(OrbitTheme.space.xs))
                                 Text(if (showDetail) "Hide help" else "How to fix", color = onError)
                             }
                         }
@@ -4022,7 +4022,7 @@ private fun MessageActions(
     val finishedHere = remember(message.id) { booleanArrayOf(false) }
     if (message.status == MessageStatus.DISPATCHED || message.status == MessageStatus.STREAMING) {
         // Hold the row's height while the reply streams, so the list does not jump up when it finishes.
-        if (message.role == MessageRole.ASSISTANT) Spacer(Modifier.height(48.dp))
+        if (message.role == MessageRole.ASSISTANT) Spacer(Modifier.height(OrbitTheme.space.huge))
         finishedHere[0] = true
         return
     }
@@ -4155,7 +4155,7 @@ private fun MessageBody(message: ChatMessage) {
     } else {
         val streaming = message.status == MessageStatus.DISPATCHED || message.status == MessageStatus.STREAMING
         val parts = remember(message.content) { PdfMarkdown.splitReply(message.content) }
-        Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Column(verticalArrangement = Arrangement.spacedBy(OrbitTheme.space.m)) {
             parts.forEach { part ->
                 when (part) {
                     is ReplyPart.Text -> MarkdownMessage(content = part.markdown)
@@ -4259,7 +4259,7 @@ private fun ComposerBar(
             .wrapContentWidth(Alignment.CenterHorizontally)
             .widthIn(max = MESSAGE_COLUMN_MAX_WIDTH + 24.dp)
             .padding(start = space.m, end = space.m, top = space.xs, bottom = space.s),
-        verticalArrangement = Arrangement.spacedBy(8.dp)
+        verticalArrangement = Arrangement.spacedBy(OrbitTheme.space.s)
     ) {
         ContextMeterRow(usage = contextUsage)
         if (stagedAttachments.isNotEmpty()) {
@@ -4269,8 +4269,8 @@ private fun ComposerBar(
             Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 LazyRow(
                     modifier = Modifier.weight(1f),
-                    horizontalArrangement = Arrangement.spacedBy(4.dp),
-                    contentPadding = PaddingValues(horizontal = 2.dp)
+                    horizontalArrangement = Arrangement.spacedBy(OrbitTheme.space.xs),
+                    contentPadding = PaddingValues(horizontal = OrbitTheme.space.xxs)
                 ) {
                     items(stagedAttachments, key = { it.id }, contentType = { "attachment" }) { item ->
                         StagedPhoto(
@@ -4285,7 +4285,7 @@ private fun ComposerBar(
                         onClick = onClearAttachments,
                         enabled = !isSending,
                         shape = OrbitButtonShape,
-                        contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp),
+                        contentPadding = PaddingValues(horizontal = OrbitTheme.space.s, vertical = 0.dp),
                         modifier = Modifier.minimumInteractiveComponentSize()
                     ) {
                         Text("Clear all", style = MaterialTheme.typography.labelSmall)
@@ -4310,7 +4310,7 @@ private fun ComposerBar(
                     style = MaterialTheme.typography.labelSmall,
                     color = if (plan.dropped.isNotEmpty() && !readsInParts) MaterialTheme.colorScheme.error
                         else MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(horizontal = 6.dp)
+                    modifier = Modifier.padding(horizontal = OrbitTheme.space.xs)
                 )
             }
         }
@@ -4413,7 +4413,7 @@ private fun ComposerBar(
             val fieldStyle = MaterialTheme.typography.bodyLarge.copy(color = orbit.text)
             val fieldModifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 18.dp, vertical = 4.dp)
+                .padding(horizontal = OrbitTheme.space.l, vertical = OrbitTheme.space.xs)
             if (dictation != null) {
                 // Read-only while listening: what you already typed, the words heard so far, and the guess for the
                 // word being said now in a softer color. Done keeps it all; X throws the new words away.
@@ -4473,7 +4473,7 @@ private fun ComposerBar(
                     Box {
                         TextButton(onClick = { showReasoningMenu = true },
                             shape = OrbitButtonShape,
-                            contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp),
+                            contentPadding = PaddingValues(horizontal = OrbitTheme.space.s, vertical = 0.dp),
                             modifier = Modifier
                                 .minimumInteractiveComponentSize()
                                 .semantics { contentDescription = "${if (cleanApisBudget) "Completion token budget" else "Reasoning effort"}: ${effectiveMode.label}" }
@@ -4485,17 +4485,17 @@ private fun ComposerBar(
                         OrbitMenu(expanded = showReasoningMenu, onDismissRequest = { showReasoningMenu = false }) {
                             Text(if (cleanApisBudget) "Completion budget" else "Reasoning effort",
                                 style = MaterialTheme.typography.titleSmall, color = orbit.text,
-                                modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp))
+                                modifier = Modifier.padding(horizontal = OrbitTheme.space.l, vertical = OrbitTheme.space.s))
                             if (cleanApisBudget) Text("Budget is not a native thinking level.",
                                 style = MaterialTheme.typography.labelSmall, color = orbit.muted,
-                                modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp))
+                                modifier = Modifier.padding(horizontal = OrbitTheme.space.l, vertical = OrbitTheme.space.xs))
                             com.hydrogen.ai.model.ReasoningMode.entries.forEach { mode ->
                                 val supported = mode in reasoningChoices
                                 OrbitMenuItem(
                                     enabled = supported,
                                     trailingIcon = if (mode == effectiveMode) { { Icon(OrbitIcons.Check, contentDescription = "Selected") } } else null,
                                     text = {
-                                        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                        Column(verticalArrangement = Arrangement.spacedBy(OrbitTheme.space.xxs)) {
                                             Text(mode.label)
                                             Text(if (supported) reasoningDetail(mode, cleanApisBudget) else "Not supported by this model",
                                                 style = MaterialTheme.typography.labelSmall, color = orbit.muted)
@@ -4513,18 +4513,18 @@ private fun ComposerBar(
                     modelControls()
                 }
             }
-            Spacer(Modifier.height(4.dp))
+            Spacer(Modifier.height(OrbitTheme.space.xs))
             if (dictation != null) {
                 DictationToolbar(
                     speech = dictation,
                     onCancel = dictation::cancel,
                     onDone = dictation::finish,
-                    modifier = Modifier.padding(horizontal = 4.dp)
+                    modifier = Modifier.padding(horizontal = OrbitTheme.space.xs)
                 )
             } else Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 4.dp),
+                    .padding(horizontal = OrbitTheme.space.xs),
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Box {
@@ -4682,7 +4682,7 @@ private fun PromptLibraryDialog(
         onDismissRequest = onDismiss,
         title = { Text("Saved prompts") },
         text = {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Column(verticalArrangement = Arrangement.spacedBy(OrbitTheme.space.s)) {
                 Text(
                     text = "Tap a prompt to add it to your message. Write {{topic}} in a saved prompt to " +
                         "fill in that blank each time. Stored only on this device.",
@@ -4705,7 +4705,7 @@ private fun PromptLibraryDialog(
                 if (ready && missingExamples) {
                     TextButton(onClick = onAddExamples, enabled = editable) { Text("Add fill-in-the-blank templates") }
                 }
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(OrbitTheme.space.xs)) {
                     TextButton(onClick = onShare, enabled = ready && prompts.isNotEmpty()) {
                         Text(if (prompts.size > PromptPackCodec.MAX_PROMPTS) "Share first ${PromptPackCodec.MAX_PROMPTS}" else "Share all")
                     }
@@ -4727,7 +4727,7 @@ private fun PromptLibraryDialog(
                                 enabled = ready,
                                 modifier = Modifier.weight(1f)
                             ) {
-                                Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(OrbitTheme.space.xxs)) {
                                     Text(prompt.title, maxLines = 1, overflow = TextOverflow.Ellipsis)
                                     Text(PromptLibrary.preview(prompt), maxLines = 2, overflow = TextOverflow.Ellipsis,
                                         style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -4778,7 +4778,7 @@ private fun readinessColor(readiness: ProviderReadiness) = when {
     readiness.textGeneration == VerificationState.PASS -> MaterialTheme.colorScheme.tertiary
     readiness.authenticated == VerificationState.FAIL || readiness.relayReachable == VerificationState.FAIL ->
         MaterialTheme.colorScheme.error
-    !readiness.configured -> Color(0xFFE8A317)
+    !readiness.configured -> OrbitTheme.colors.warning
     else -> MaterialTheme.colorScheme.onSurfaceVariant
 }
 
@@ -4789,14 +4789,14 @@ private fun readinessColor(readiness: ProviderReadiness) = when {
 @Composable
 private fun StagedPhoto(item: AttachmentManifestItem, enabled: Boolean, onRemove: () -> Unit) {
     val orbit = OrbitTheme.colors
-    Box(Modifier.padding(top = 8.dp, end = 8.dp)) {
+    Box(Modifier.padding(top = OrbitTheme.space.s, end = OrbitTheme.space.s)) {
         AttachmentThumbnail(
             localUri = item.localUri,
             contentDescription = item.displayName,
             maxDimensionPx = 192,
             modifier = Modifier
                 .size(56.dp)
-                .border(1.dp, orbit.line, RoundedCornerShape(12.dp))
+                .border(1.dp, orbit.line, OrbitTheme.shapes.m)
         )
         Box(
             contentAlignment = Alignment.Center,
@@ -4831,7 +4831,7 @@ private fun AttachmentThumbnail(
     val bitmap by produceState<ImageBitmap?>(initialValue = null, localUri, maxDimensionPx) {
         value = decodeSampledAttachmentBitmap(localUri, maxDimensionPx)
     }
-    val shape = RoundedCornerShape(12.dp)
+    val shape = OrbitTheme.shapes.m
     if (bitmap != null) {
         Image(
             bitmap = bitmap!!,
@@ -4894,7 +4894,7 @@ private fun PhotoReadingIndicator(status: PhotoReadingStatus, modifier: Modifier
         animationSpec = tween(if (rememberReducedMotion()) 0 else 400),
         label = "photoReading"
     )
-    Column(modifier = modifier, verticalArrangement = Arrangement.spacedBy(6.dp)) {
+    Column(modifier = modifier, verticalArrangement = Arrangement.spacedBy(OrbitTheme.space.xs)) {
         TypingIndicator(label = status.label)
         LinearProgressIndicator(
             progress = { fraction },
@@ -4905,7 +4905,7 @@ private fun PhotoReadingIndicator(status: PhotoReadingStatus, modifier: Modifier
             gapSize = 0.dp,
             drawStopIndicator = {},
             modifier = Modifier
-                .padding(start = 24.dp)
+                .padding(start = OrbitTheme.space.xxl)
                 .widthIn(max = 220.dp)
                 .fillMaxWidth()
                 .height(3.dp)

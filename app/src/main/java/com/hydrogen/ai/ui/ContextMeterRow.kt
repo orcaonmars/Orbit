@@ -59,10 +59,10 @@ fun ContextMeterRow(usage: ContextUsage?, modifier: Modifier = Modifier) {
             verticalAlignment = Alignment.CenterVertically,
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 6.dp)
+                .padding(horizontal = OrbitTheme.space.xs)
         ) {
             ContextRing(progress = progress, track = orbit.line, fill = tint)
-            Spacer(Modifier.width(8.dp))
+            Spacer(Modifier.width(OrbitTheme.space.s))
             Text(
                 text = usage?.label.orEmpty(),
                 style = MaterialTheme.typography.labelSmall,

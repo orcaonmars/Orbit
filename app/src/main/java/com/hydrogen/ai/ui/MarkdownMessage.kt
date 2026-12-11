@@ -233,7 +233,7 @@ private fun TableView(table: MdBlock.Table) {
                 contentPadding = PaddingValues(horizontal = space.s)
             ) {
                 Icon(OrbitIcons.Copy, contentDescription = null, modifier = Modifier.size(14.dp))
-                Spacer(Modifier.width(4.dp))
+                Spacer(Modifier.width(OrbitTheme.space.xs))
                 Text(stringResource(R.string.reply_table_copy), style = MaterialTheme.typography.labelMedium)
             }
             TextButton(
