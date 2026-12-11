@@ -21,6 +21,12 @@ object PdfTextExtractor {
     const val REASON_ERROR = "error"
 
     private const val MAX_INFLATED_BYTES = 8 * 1024 * 1024
+
+    /**
+     * All compressed streams of one file together, object streams included. The per-stream cap alone let a small
+     * file of many tiny compressed streams expand to gigabytes, held in memory as unpacked objects.
+     */
+    internal const val MAX_DOCUMENT_INFLATED_BYTES = 48 * 1024 * 1024
     private val FILTER = Regex("/Filter\\s*(\\[[^\\]]*\\]|/[A-Za-z0-9]+)")
     private val NON_CONTENT = Regex(
         "/Subtype\\s*/(Image|Type1C|CIDFontType0C|OpenType|XML)|/Length[123]\\b|/Type\\s*/(XRef|ObjStm|EmbeddedFile|Metadata)"
@@ -84,14 +90,14 @@ object PdfTextExtractor {
 
     private class Inflated(val bytes: ByteArray, val incomplete: Boolean)
 
-    private fun inflate(data: ByteArray): Inflated? {
+    private fun inflate(data: ByteArray, limit: Int = MAX_INFLATED_BYTES): Inflated? {
         val inflater = Inflater()
         return try {
             inflater.setInput(data)
             val out = ByteArrayOutputStream()
             val buffer = ByteArray(16 * 1024)
-            while (!inflater.finished() && out.size() < MAX_INFLATED_BYTES) {
-                val n = inflater.inflate(buffer)
+            while (!inflater.finished() && out.size() < limit) {
+                val n = inflater.inflate(buffer, 0, minOf(buffer.size, limit - out.size()))
                 if (n == 0) break
                 out.write(buffer, 0, n)
             }
@@ -119,6 +125,7 @@ object PdfTextExtractor {
         val s = String(bytes, Charsets.ISO_8859_1)
         val streams: List<Stream> = findStreams()
         private var incompleteInflation = false
+        private var inflateBudget = MAX_DOCUMENT_INFLATED_BYTES
 
         // Best-effort extraction may still yield useful earlier pages from a partial download.
         // An EOF marker inside stream data or before a later incremental update is not a trailer.
@@ -170,10 +177,17 @@ object PdfTextExtractor {
             val raw = bytes.copyOfRange(stream.start, stream.end)
             return when {
                 filters.isEmpty() -> raw
-                filters == listOf("FlateDecode") || filters == listOf("Fl") -> inflate(raw)?.let {
-                    // Keep useful prefix text at the existing cap, but never present it as a complete read.
-                    if (it.incomplete) incompleteInflation = true
-                    it.bytes
+                filters == listOf("FlateDecode") || filters == listOf("Fl") -> {
+                    if (inflateBudget <= 0) {
+                        incompleteInflation = true
+                        return null
+                    }
+                    inflate(raw, minOf(MAX_INFLATED_BYTES, inflateBudget))?.let {
+                        inflateBudget -= it.bytes.size
+                        // Keep useful prefix text at the existing cap, but never present it as a complete read.
+                        if (it.incomplete) incompleteInflation = true
+                        it.bytes
+                    }
                 }
                 else -> null // images (DCT/JPX/CCITT) and filters we do not decode
             }

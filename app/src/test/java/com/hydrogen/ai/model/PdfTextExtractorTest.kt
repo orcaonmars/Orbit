@@ -158,6 +158,29 @@ class PdfTextExtractorTest {
     }
 
     @Test
+    fun manySmallCompressedStreamsStopAtTheDocumentBudget() {
+        // Each stream is a few KB on disk and 8 MB inflated; together they pass the whole-file budget.
+        val filler = flate(" ".repeat(8 * 1024 * 1024))
+        val bombs = Array(PdfTextExtractor.MAX_DOCUMENT_INFLATED_BYTES / (8 * 1024 * 1024) + 2) { filler }
+        val file = pdf(flate("BT (First page) Tj ET"), *bombs, flate("BT (Past the budget) Tj ET"))
+        assertTrue("fixture stays small on disk", file.size < 1024 * 1024)
+        val result = PdfTextExtractor.extract(file)
+        assertNull(result.reason)
+        assertEquals("First page", result.text)
+        assertTrue("streams past the budget are reported as not read", result.truncated)
+    }
+
+    @Test
+    fun objectStreamsCountAgainstTheDocumentBudget() {
+        val body = "1 0 " + " ".repeat(8 * 1024 * 1024)
+        val objectStream = flate(body).let { S("/Type /ObjStm /N 1 /First 4 /Filter /FlateDecode", it.data) }
+        val streams = Array(PdfTextExtractor.MAX_DOCUMENT_INFLATED_BYTES / (8 * 1024 * 1024) + 2) { objectStream }
+        val result = PdfTextExtractor.extract(pdf(*streams, flate("BT (Page text) Tj ET")))
+        assertEquals("", result.text)
+        assertTrue(result.reason != null || result.truncated)
+    }
+
+    @Test
     fun completeFlateStreamAtInflationLimitIsNotReportedPartial() {
         val passage = "BT (Complete at cap) Tj ET\n"
         val stream = passage + " ".repeat(8 * 1024 * 1024 - passage.length)
