@@ -63,17 +63,18 @@ not production-sign release output by default. Signing and publishing require se
 
 ## Signing a release
 
-Only the maintainer signs, on their own machine. The key is made once with `New-OrbitSigningKey.ps1`, which saves
-it outside the source tree. Never commit a key file, its password or a `keystore.properties` file, and never put
-the password in a `gradle.properties` file.
+Orbit is published as a signed APK on GitHub Releases. Only the maintainer signs, on their own machine. The key is
+made once with `New-OrbitSigningKey.ps1`, which saves it outside the source tree. Never commit a key file, its
+password or a `keystore.properties` file, and never put the password in a `gradle.properties` file. Every release
+must be signed with the same key, or phones refuse it as an update.
 
 There are two ways to sign:
 
-- **APK for direct installs:** `Build-Android.ps1 -ReleaseCandidate` with its signing parameters. It builds the
-  unsigned APK, signs it with `apksigner` and checks the certificate against the fingerprint you pass. Leave the
-  variables below unset for this route, because the script expects the unsigned APK.
-- **App bundle for Google Play:** Gradle signs the release build when all three variables below are set. Google
-  Play needs an `.aab` file, which `apksigner` cannot sign.
+- **Build-Android.ps1 (recommended):** `-ReleaseCandidate` with its signing parameters builds the unsigned APK,
+  signs it with `apksigner` and stops unless the certificate matches the fingerprint you pass. Leave the variables
+  below unset for this route, because the script expects the unsigned APK.
+- **Gradle:** when all three variables below are set, `:app:assembleRelease` signs the APK itself and writes
+  `app/build/outputs/apk/release/app-release.apk`.
 
 | Variable | Value |
 | --- | --- |
@@ -93,17 +94,18 @@ $env:ORBIT_SIGNING_ALIAS = 'orbit'
 $secure = Read-Host 'Signing key password' -AsSecureString
 $env:ORBIT_SIGNING_PASS = [Runtime.InteropServices.Marshal]::PtrToStringBSTR(
     [Runtime.InteropServices.Marshal]::SecureStringToBSTR($secure))
-.\gradlew.bat --console=plain :app:bundleRelease
+.\gradlew.bat --console=plain :app:assembleRelease
 Remove-Item Env:ORBIT_SIGNING_PASS
 ```
 
-The signed bundle is `app/build/outputs/bundle/release/app-release.aab`. With Play App Signing, Google signs the
-copies that phones install and this key becomes the upload key. Record its SHA-256 fingerprint
-(`orbit-release-fingerprint.txt`) before the first upload. Release builds keep class names
-(`-dontobfuscate`), so there is no deobfuscation mapping file to upload with the bundle.
+The Gradle route does not compare the certificate for you. Before publishing, run
+`apksigner verify --print-certs app/build/outputs/apk/release/app-release.apk` from the SDK build tools and check
+that its SHA-256 digest matches `orbit-release-fingerprint.txt`.
 
-Before each Play upload, raise `versionCode` (Play refuses a number it has already seen) and set `versionName`, then
-rewrite `model/WhatsNew.kt` as the comment in `app/build.gradle.kts` says.
+For each GitHub release, attach the signed APK and list its SHA-256 and the signing certificate's SHA-256 in the
+release notes, so people can check what they install. Raise `versionCode` for every release, because Android will
+not install a lower version over a higher one, then rewrite `model/WhatsNew.kt` as the comment in
+`app/build.gradle.kts` says.
 
 ## Companion tests
 
