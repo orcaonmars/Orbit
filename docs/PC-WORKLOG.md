@@ -114,3 +114,44 @@ Existing. Unit tests found for conversation search (`ChatSearchTest`, `ChatFindT
 - Warning colour: new `OrbitPalette.warning`. The "Not set up yet" status used `#E8A317` for text. On Paper that is 1.99:1, which is illegible. Paper now uses `#8A5A00` (at least 4.95:1 on every Paper surface), and Night keeps `#E8A317` (8.56:1). Both pairs are in `ThemeContrastTest`.
 - The remaining colour literals are the palette sources (`OrbitPalette`, `OrbitAccents`) and the code-syntax palette in `MarkdownMessage.kt`. `ThemeTokenTest` now expects only that file.
 - Verified: `:app:testDebugUnitTest` 2,744 tests, 0 failures, 2 skipped. `:app:lintDebug` passes. `photoCancelDeviceTest` and `photoFlowDeviceTest` both pass on `emulator-5554`.
+
+## Step 2 — before captures and what changed (this round)
+
+Captures are in `outputs/pc-continuous-20261211/round2-*` on the step 1 build, `emulator-5554`, 320×640 dp:
+
+- `round2-before-first-run.png`: empty chat with the onboarding choices. Works; the layout holds.
+- `round2-before-provider-setup.png`: LM Studio setup. The "1. Connect your account" heading was wrong for a local server (changed, see step 3).
+- `round2-before-drawer.png`: empty drawer. Clear; no change.
+- `round2-before-more-menu.png`: More menu. Clear; no change.
+- `round2-before-error-state.png`: send with no provider. The error card says what happened and offers Set up, Retry and How to fix. Reads well; no change.
+- Font scale 1.5× and 2.0× (`round2-font150-*`, `round2-font200-first-run.png`): nothing clipped. The top-bar model name truncates with an ellipsis at 2.0×, which is acceptable.
+
+Changes: the onboarding `StartCard` now merges its title and detail into one node with the button role. On this emulator, uiautomator still shows the card with no label, so I could not confirm the spoken result. TalkBack is not available here.
+
+Not done in step 2: a visual redesign of these screens. The current screens are already close to their target, so I have not made speculative changes. Redesign work would need a specific complaint or a reference to match.
+
+## Step 3 — copy cleanup (this round)
+
+- "1. Connect your account" → "1. Connect" (a local server has no account).
+- "Please wait while Orbit clears its private storage." → "Clearing Orbit's private storage. Keep the app open until it finishes."
+- "Please check the fields." → "Check the fields and try again."
+- Checked: no user-visible exclamation marks; no emoji headings in `docs/`. Remaining filler is in code comments and documentation, not in the UI.
+
+## PdfExport device test
+
+- `:app:pdfExportDeviceTest` (`PdfExportInstrumentation`) on `emulator-5554`: `ORBIT_PDF_EXPORT_PASS: 4 pages, 49136 bytes, cached once, preview 300 px wide`.
+- Checks: `%PDF-` header; more than one page for a long document; `writeToCache` lands in the documents cache and a second call returns the same file; `preview` is 300 px wide and reports the same page count as `render`.
+- Not checked: the table and code text in the PDF. PDF text is not read back.
+
+## Step 6 — font scaling and TalkBack (partial)
+
+- Font scale checked at 1.5× and 2.0×: see step 2.
+- Clickable audit with `uiautomator dump` on the first-run screen. Icon buttons, the model pill and the composer buttons all have labels. The composer field has no `text` in the dump, so its placeholder "Ask anything" is the only name; it is not verified with TalkBack.
+- Not done: a TalkBack pass on a device, performance profiling, and the remaining step 6 items.
+
+## Verification (this round)
+
+- `:app:testDebugUnitTest`: 2,744 tests, 0 failures, 2 skipped.
+- `:app:lintDebug`: passes.
+- `photoCancelDeviceTest` and `photoFlowDeviceTest`: both pass after the token migration.
+- `pdfExportDeviceTest`: passes.

@@ -14,8 +14,11 @@ val photoFlowRequested = gradle.startParameter.taskNames.any {
 /** The device test for the FileProvider, key-hiding and PDF import fixes (androidTest/SecurityDeviceInstrumentation.kt). */
 val SECURITY_RUNNER = "com.hydrogen.ai.SecurityDeviceInstrumentation"
 val securityRequested = gradle.startParameter.taskNames.any { it.substringAfterLast(':') == "securityDeviceTest" }
-if (photoFlowRequested && securityRequested) {
-    throw GradleException("Run photoFlowDeviceTest and securityDeviceTest one at a time: each installs its own test runner.")
+/** The device test for PDF export (androidTest/PdfExportInstrumentation.kt). */
+val PDF_EXPORT_RUNNER = "com.hydrogen.ai.PdfExportInstrumentation"
+val pdfExportRequested = gradle.startParameter.taskNames.any { it.substringAfterLast(':') == "pdfExportDeviceTest" }
+if (listOf(photoFlowRequested, securityRequested, pdfExportRequested).count { it } > 1) {
+    throw GradleException("Run the device tests one at a time: each installs its own test runner.")
 }
 
 // Optional release signing, used only when the maintainer asks for it on their own machine. The key file, alias and
@@ -51,6 +54,7 @@ android {
             when {
                 photoFlowRequested -> PHOTO_FLOW_RUNNER
                 securityRequested -> SECURITY_RUNNER
+                pdfExportRequested -> PDF_EXPORT_RUNNER
                 else -> "com.hydrogen.ai.CredentialStoreInstrumentation"
             }
         )
@@ -150,14 +154,14 @@ dependencies {
 }
 
 /**
- * The many-photos device tests share one body and differ by scenario (androidTest/PhotoFlowInstrumentation.kt):
+ * The device tests share one body. The many-photos tests differ by scenario (androidTest/PhotoFlowInstrumentation.kt):
  * - `photoFlowDeviceTest`: read all 40 photos, stop once, retry, get the answer (ORBIT_PHOTO_FLOW_PASS).
  * - `photoCancelDeviceTest`: stop during part 1 and leave it; nothing else is read or answered (ORBIT_PHOTO_CANCEL_PASS).
  * Each installs the debug app and its test APK, then runs against a keyless fake server on the device's loopback. Both
  * clear the debug app's data first, so they refuse anything but an emulator. With more than one device connected, set
  * ANDROID_SERIAL first.
  */
-fun registerPhotoDeviceTask(name: String, scenario: String, passMarker: String, what: String) {
+fun registerDeviceTask(name: String, runnerClass: String, passMarker: String, what: String, scenario: String? = null) {
     tasks.register(name) {
         group = "verification"
         description = what
@@ -179,11 +183,14 @@ fun registerPhotoDeviceTask(name: String, scenario: String, passMarker: String, 
             }
             val runner = run("shell", "pm", "list", "instrumentation").lineSequence()
                 .map { it.removePrefix("instrumentation:").substringBefore(" (").trim() }
-                .firstOrNull { it.endsWith("/$PHOTO_FLOW_RUNNER") }
-                ?: error("The photo flow runner isn't installed. Run the task again without -Porbit.testRunner.")
+                .firstOrNull { it.endsWith("/$runnerClass") }
+                ?: error("The runner $runnerClass isn't installed. Run the task again without -Porbit.testRunner.")
             run("shell", "pm", "clear", "com.hydrogen.ai")
-            val output = run("shell", "am", "instrument", "-w",
-                "-e", "disposableSynthetic", "true", "-e", "scenario", scenario, runner)
+            val args = buildList {
+                addAll(listOf("-e", "disposableSynthetic", "true"))
+                if (scenario != null) addAll(listOf("-e", "scenario", scenario))
+            }
+            val output = run("shell", "am", "instrument", "-w", *args.toTypedArray(), runner)
             println(output)
             check(passMarker in output) {
                 "$name failed; see the output above. Screens and node dumps are in the debug app's files folder."
@@ -192,17 +199,25 @@ fun registerPhotoDeviceTask(name: String, scenario: String, passMarker: String, 
     }
 }
 
-registerPhotoDeviceTask(
+registerDeviceTask(
     name = "photoFlowDeviceTest",
+    runnerClass = PHOTO_FLOW_RUNNER,
     scenario = "retry",
     passMarker = "ORBIT_PHOTO_FLOW_PASS",
     what = "Runs the many-photos flow on a disposable emulator against a fake loopback server."
 )
-registerPhotoDeviceTask(
+registerDeviceTask(
     name = "photoCancelDeviceTest",
+    runnerClass = PHOTO_FLOW_RUNNER,
     scenario = "cancel",
     passMarker = "ORBIT_PHOTO_CANCEL_PASS",
     what = "Stops the 40-photo read during part 1 and checks nothing else is read or answered."
+)
+registerDeviceTask(
+    name = "pdfExportDeviceTest",
+    runnerClass = PDF_EXPORT_RUNNER,
+    passMarker = "ORBIT_PDF_EXPORT_PASS",
+    what = "Renders a multi-page PDF with a table and code, caches it and previews the first page, on a disposable emulator."
 )
 
 /**

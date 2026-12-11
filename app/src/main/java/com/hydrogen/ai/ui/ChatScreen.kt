@@ -259,6 +259,7 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
@@ -1112,7 +1113,7 @@ fun ChatScreen(
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     CircularProgressIndicator(modifier = Modifier.size(24.dp), strokeWidth = 2.dp)
                     Spacer(Modifier.width(OrbitTheme.space.l))
-                    Text("Please wait while Orbit clears its private storage.")
+                    Text("Clearing Orbit's private storage. Keep the app open until it finishes.")
                 }
             },
             confirmButton = {},
@@ -2983,7 +2984,8 @@ private fun StartCard(
         color = orbit.surface,
         contentColor = orbit.text,
         border = BorderStroke(1.dp, orbit.line),
-        modifier = modifier.heightIn(min = spacing.touch)
+        // One node for TalkBack: the title and detail read as a single button label.
+        modifier = modifier.heightIn(min = spacing.touch).semantics(mergeDescendants = true) { role = Role.Button }
     ) {
         val iconBadge: @Composable () -> Unit = {
             Box(
