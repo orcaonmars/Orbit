@@ -4908,10 +4908,14 @@ private fun PhotoReadingIndicator(status: PhotoReadingStatus, modifier: Modifier
                 .fillMaxWidth()
                 .height(3.dp)
                 .clip(RoundedCornerShape(2.dp))
-                .clearAndSetSemantics {}
+                // TalkBack reads the bar's percentage under this name.
+                .semantics { contentDescription = PHOTO_READING_PROGRESS_LABEL }
         )
     }
 }
+
+/** The spoken name of the photo-reading bar; the device test finds the bar by it too. */
+internal const val PHOTO_READING_PROGRESS_LABEL = "Photo reading progress"
 
 /** What happens to staged photos beyond the service's per-message limit. */
 internal fun stagedOverLimitText(total: Int, cap: Int, singles: Int, sheets: Int, dropped: Int): String {

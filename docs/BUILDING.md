@@ -130,6 +130,21 @@ synthetic file on Android's actual heap, then verifies a byte-identical save/loa
 `files/release-persistence.json`; do not substitute a host-JVM run for this measurement or raise the heap to
 obtain a pass. The fixture is removed afterwards and requires the same disposable-debug-emulator flag.
 
+`PhotoFlowInstrumentation` checks reading a large photo set in parts through the real UI, against a keyless fake
+OpenAI-compatible server on the emulator's loopback. Run it with one command, on an emulator only:
+
+```
+.\gradlew.bat :app:photoFlowDeviceTest
+```
+
+The task installs the debug app and test APK, refuses any device that isn't an emulator, clears the debug app's
+data, and runs the test. With more than one device connected, set `ANDROID_SERIAL` to the emulator's serial first.
+It stages 40 photos on an 8-per-message connection and checks the tray text, the "Reading photos 1 to 20 of 40"
+and "21 to 40" labels with a moving progress bar, that Stop then Retry reads only the second part again, that no
+request carries more than 8 images, and that the answer arrives with notes from both parts. The receipt is
+`files/photo-flow.json`; on failure, screenshots and node dumps (`photo-flow-*.png`, `photo-flow-*-nodes.txt`) are
+in the same folder.
+
 ## Reproducibility and CI
 
 The Wrapper pins the Gradle distribution SHA-256 to
