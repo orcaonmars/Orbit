@@ -4899,7 +4899,8 @@ private fun PhotoReadingIndicator(status: PhotoReadingStatus, modifier: Modifier
         LinearProgressIndicator(
             progress = { fraction },
             color = MaterialTheme.colorScheme.primary,
-            trackColor = MaterialTheme.colorScheme.outlineVariant,
+            // `outline`, not the fainter `outlineVariant`, so the empty part of the bar is visible on the chat background.
+            trackColor = MaterialTheme.colorScheme.outline,
             strokeCap = StrokeCap.Round,
             gapSize = 0.dp,
             drawStopIndicator = {},

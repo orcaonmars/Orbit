@@ -43,3 +43,16 @@ Open for step 2: suppress the over-limit warning while the reading plan covers t
 
 - Done: the preflight banner now uses the same wording as the context meter ("Long chat: the oldest N messages are not sent..."). Targeted JVM tests pass (PreflightValidatorTest, ContextMeterTest, Orbit01ContextBudget*). The meter's own wording is unchanged because seven tests pin it.
 - Owner asked (via a relayed session, 15:59 UTC) for a full design pass after step 2: design system, chat/composer/markdown polish, onboarding, settings, empty and error states, before/after screenshots, then daily-use features. Queued as the next work; not started.
+
+## Step 2 closeout
+
+- Too-large warning: hidden only while the photo reading plan covers the send (every reading part fits the budget, and the send is not blocked). Otherwise it stays. Tests cover both cases (`PreflightValidatorTest`).
+- Reading progress track now uses `outline`, not `outlineVariant`. Visual check on the emulator not repeated after this change.
+- Full JVM: 2,743 tests, 0 failures, 2 skipped. `lintDebug` passes.
+- Not done: the 40+ photo cancel path on the emulator. The existing `photoFlowDeviceTest` covers the retry path only.
+
+## Not started
+
+- Design pass (type scale, spacing, dark and light themes, markdown, code blocks, onboarding, settings, empty and error states, before and after screenshots).
+- Feature work (conversation search, pinned chats, export, share-to-Orbit, and similar).
+- Steps 3 to 5 from the plan above.
