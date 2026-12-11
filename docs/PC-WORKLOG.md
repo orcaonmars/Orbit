@@ -40,3 +40,6 @@ Checked on emulator-5554 (40 photos, one message, service takes 8 per message):
 - Reading progress bar is thin (3 dp) and the track colour is low-contrast in the screenshot. Accessibility pass still to do.
 
 Open for step 2: suppress the over-limit warning while the reading plan covers the send (with a test); align the dropped-message wording; check the progress track contrast; run the 40+ photo cancel and retry path on emulator.
+
+- Done: the preflight banner now uses the same wording as the context meter ("Long chat: the oldest N messages are not sent..."). Targeted JVM tests pass (PreflightValidatorTest, ContextMeterTest, Orbit01ContextBudget*). The meter's own wording is unchanged because seven tests pin it.
+- Owner asked (via a relayed session, 15:59 UTC) for a full design pass after step 2: design system, chat/composer/markdown polish, onboarding, settings, empty and error states, before/after screenshots, then daily-use features. Queued as the next work; not started.

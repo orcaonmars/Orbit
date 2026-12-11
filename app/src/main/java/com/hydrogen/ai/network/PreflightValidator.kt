@@ -149,7 +149,14 @@ object PreflightValidator {
             if (message.role == MessageRole.SYSTEM || drop == 0) true else { drop--; false }
         }
         val droppedCount = sendable.size - dispatch.size
-        if (droppedCount > 0) warnings += "$droppedCount older message(s) will not be sent to fit the model context. They remain in your chat."
+        if (droppedCount > 0) {
+            // Same plain wording as the context meter label, so the banner and the footer never disagree in words.
+            warnings += if (droppedCount == 1) {
+                "Long chat: the oldest message is not sent to fit the model context. It remains in your chat."
+            } else {
+                "Long chat: the oldest $droppedCount messages are not sent to fit the model context. They remain in your chat."
+            }
+        }
         val retainedAttachments = dispatch.flatMap { it.attachments }.map { it.id }.toSet()
         val contextOmitted = allImages.filter { it.id !in retainedAttachments && it.id !in omittedIds }.map {
             it.copy(omittedFromRemote = true, omissionReason = "Older message trimmed to fit the model context. Original retained locally.")
