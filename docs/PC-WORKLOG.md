@@ -11,9 +11,12 @@ Branch `orbit/pc-continuous-1.0`, from `orbit/release-lead-20261207` at `e4b3ae6
   - `:app:photoFlowDeviceTest` on `emulator-5554`: `ORBIT_PHOTO_FLOW_PASS`. Requests: part 1 (8), part 2 (8), part 2 again after the stop and retry, then the answer (8).
   - `:app:securityDeviceTest` on `emulator-5554`: `ORBIT_SECURITY_DEVICE_PASS`. FileProvider share, key hiding in failure details, and many-part PDF import all passed.
 
+- Native emulator gates on `ebeb4db` (harness copy at `outputs/pc-continuous-20261211`), all PASS:
+  - Persistence and large-history UI (2,000 chats, byte-identical roundtrip; cold launch, drawer and chat scroll, crash scan clean).
+  - ReleaseUi, ReleaseAttachment, ReleaseStream, CredentialStore.
+
 ## Next
 
-1. Native emulator gates on this branch: persistence and large-history, UI, attachments, streams, and credential store. Run one at a time, with each runner's APK built from this branch.
 2. Many-photo uploads: polish progress and retry UI, check per-provider caps, and capture screenshots on the emulator.
 3. Review the app against the product spec on `orbit/cloud-product-spec` (`27a8a00`). Log bugs here and fix each with a test.
 4. PC companion (1.1, behind an off flag): work on `orbit-desktop` branch `feat/phone-pairing`, and the Android client on its own branch.
