@@ -1,4 +1,4 @@
-<resources>
+<resources xmlns:tools="http://schemas.android.com/tools">
     <string name="app_name">Orbit</string>
     <!-- Launcher long-press shortcuts (short labels fit about 10 characters). -->
     <string name="shortcut_new_chat_short">New chat</string>
@@ -89,9 +89,10 @@
         <item quantity="one">Added %1$d file.</item>
         <item quantity="other">Added %1$d files.</item>
     </plurals>
-    <string name="project_import_failed_count">%1$d could not be added. %2$s</string>
-    <string name="project_import_full_count">%1$d not imported because the project is full.</string>
-    <string name="project_import_unprocessed_count">%1$d not processed. Select them again in a smaller batch.</string>
+    <!-- These read correctly for one file and for many, so they stay plain strings. -->
+    <string name="project_import_failed_count" tools:ignore="PluralsCandidate">%1$d could not be added. %2$s</string>
+    <string name="project_import_full_count" tools:ignore="PluralsCandidate">%1$d not imported because the project is full.</string>
+    <string name="project_import_unprocessed_count" tools:ignore="PluralsCandidate">%1$d not processed. Select them again in a smaller batch.</string>
     <string name="reply_play_resume">Resume reading</string>
     <string name="reply_play_pause">Pause reading</string>
     <string name="reply_play_paused">Reading paused</string>
