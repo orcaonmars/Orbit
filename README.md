@@ -6,8 +6,9 @@ I built this because I wanted one app on my phone that could talk to whatever mo
 without signing up for yet another subscription or handing my chats to some middleman server. You paste a key,
 pick a model, and talk. That's most of it.
 
-The current source is **1.0.0-rc.1**, a private release candidate. Device, provider and release acceptance
-work is still in progress. This version does not mean a production release has been approved.
+The current source is numbered **1.0.0**. Device, provider and release acceptance work is still in progress, and
+the signed APK will be published on GitHub Releases once it passes. The version number alone does not mean a
+release has been approved.
 
 ## What is new in the private 1.0 candidate
 
