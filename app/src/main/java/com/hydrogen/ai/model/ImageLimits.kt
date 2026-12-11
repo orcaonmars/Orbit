@@ -13,29 +13,51 @@ object ImageLimits {
     const val MAX_SETTING = 100
 
     /**
-     * The documented (or a safe) image count for the current service and model. Large providers get 20, which also
-     * keeps every request well under their request-size limits once photos are shrunk for sending.
+     * The documented (or a safe) image count for the current service and model.
+     *
+     * Large providers document far more than 20 (Anthropic 100 or 600, OpenAI 1,500, Gemini 3,600), but every photo
+     * also costs about 1,500 to 2,500 tokens and up to 2 MB of request once encoded, so the count that is actually
+     * safe follows the chat's context budget: 20 at the default 120,000 tokens, more for long-context models, and
+     * never more than the request-size limit allows. Gemini stays at 20 because inline images share one 20 MB
+     * request. Sources, checked December 2026: platform.claude.com/docs/en/build-with-claude/vision,
+     * developers.openai.com/api/docs/guides/images-vision, ai.google.dev/gemini-api/docs/image-understanding,
+     * docs.mistral.ai/inference/conversations/vision, console.groq.com/docs/vision.
      */
     fun providerCap(config: RelayConfig): Int {
         if (config.route == ProviderRoute.LOCAL_OFFLINE) return 0
         if (config.route == ProviderRoute.GOOGLE_AI_STUDIO_DIRECT) return LARGE
         val host = hostOf(config.effectiveBaseUrl)
         if (config.route == ProviderRoute.ANTHROPIC_MESSAGES) {
-            return if (host.isEmpty() || host == "anthropic.com" || host.endsWith(".anthropic.com")) LARGE
-            else HydrogenDefaults.DEFAULT_MAX_IMAGES_PER_REQUEST
+            return if (host.isEmpty() || host == "anthropic.com" || host.endsWith(".anthropic.com")) {
+                scaled(config, ANTHROPIC_SAFE_MAX)
+            } else {
+                HydrogenDefaults.DEFAULT_MAX_IMAGES_PER_REQUEST
+            }
         }
         return when {
-            host.isOn("openai.com") -> LARGE
-            host.isOn("anthropic.com") -> LARGE
+            host.isOn("openai.com") -> scaled(config, OPENAI_SAFE_MAX)
+            host.isOn("anthropic.com") -> scaled(config, ANTHROPIC_SAFE_MAX)
             host.isOn("googleapis.com") -> LARGE
             // Mistral documents 8 images per request for its vision models.
             host.isOn("mistral.ai") -> 8
-            // Groq documents 5 images per request for its vision models.
-            host.isOn("groq.com") -> 5
+            host.isOn("groq.com") -> groqCap(config.modelId.trim().lowercase())
             host.isOn("openrouter.ai") -> openRouterCap(config.modelId.trim().lowercase())
             else -> HydrogenDefaults.DEFAULT_MAX_IMAGES_PER_REQUEST
         }
     }
+
+    /**
+     * Groq documents a cap per vision model: 5 for its Llama 4 and Muse Spark models, 3 for Qwen. An unknown model
+     * gets the smaller number, because going over fails the whole request.
+     */
+    private fun groqCap(model: String): Int = when {
+        model.contains("llama-4") || model.contains("muse-spark") -> 5
+        else -> 3
+    }
+
+    /** About half the context budget for photos, at roughly 3,000 tokens each, between 20 and [ceiling]. */
+    private fun scaled(config: RelayConfig, ceiling: Int): Int =
+        (config.maxContextTokensBudget / TOKENS_BUDGET_PER_IMAGE).coerceIn(LARGE, ceiling)
 
     /** The count Orbit actually uses: the owner's own number when they set one, otherwise the provider's. */
     fun effectiveCap(config: RelayConfig): Int =
@@ -50,6 +72,18 @@ object ImageLimits {
     }
 
     private const val LARGE = 20
+
+    /** Context budget set aside per photo when scaling the count: half the budget at about 3,000 tokens a photo. */
+    private const val TOKENS_BUDGET_PER_IMAGE = 6_000
+
+    /**
+     * Anthropic: 100 per request for 200k-context models (600 for others), 10 MB per image and 128 MB per request.
+     * Photos go at up to 2 MB once encoded, so 60 keeps a full request under the size limit.
+     */
+    private const val ANTHROPIC_SAFE_MAX = 60
+
+    /** OpenAI: 1,500 images and 512 MB per request; the setting's own maximum is the practical ceiling. */
+    private const val OPENAI_SAFE_MAX = MAX_SETTING
 
     /** The domain itself or a subdomain of it, so "notopenai.com" doesn't count as OpenAI. */
     private fun String.isOn(domain: String): Boolean = this == domain || endsWith(".$domain")

@@ -33,11 +33,38 @@ class ImageOverflowTest {
 
     @Test fun automaticUsesEachProvidersDocumentedLimit() {
         assertEquals(8, ImageLimits.effectiveCap(relay("https://api.mistral.ai/v1")))
-        assertEquals(5, ImageLimits.effectiveCap(relay("https://api.groq.com/openai/v1")))
+        assertEquals(3, ImageLimits.effectiveCap(relay("https://api.groq.com/openai/v1", "qwen/qwen3.8-27b")))
         assertEquals(20, ImageLimits.effectiveCap(relay("https://api.openai.com/v1")))
         assertEquals(20, ImageLimits.effectiveCap(RelayConfig(route = ProviderRoute.ANTHROPIC_MESSAGES, modelId = "claude")))
         assertEquals(20, ImageLimits.effectiveCap(RelayConfig(route = ProviderRoute.GOOGLE_AI_STUDIO_DIRECT)))
         assertEquals(8, ImageLimits.effectiveCap(relay("http://10.0.2.2:1234/v1")))
+    }
+
+    @Test fun groqFollowsEachVisionModelsDocumentedLimit() {
+        assertEquals(5, ImageLimits.effectiveCap(relay("https://api.groq.com/openai/v1", "meta-models/muse-spark-open")))
+        assertEquals(5, ImageLimits.effectiveCap(relay("https://api.groq.com/openai/v1", "meta-llama/llama-4-scout-17b")))
+        // An unknown model gets the smaller documented number, since going over fails the whole request.
+        assertEquals(3, ImageLimits.effectiveCap(relay("https://api.groq.com/openai/v1", "some-new-model")))
+    }
+
+    @Test fun largeProvidersTakeMorePhotosWhenTheContextBudgetAllows() {
+        fun anthropic(budget: Int) = RelayConfig(route = ProviderRoute.ANTHROPIC_MESSAGES, modelId = "claude",
+            maxContextTokensBudget = budget)
+        fun openAi(budget: Int) = relay("https://api.openai.com/v1").copy(maxContextTokensBudget = budget)
+        // The default budget keeps the long-standing 20.
+        assertEquals(20, ImageLimits.effectiveCap(anthropic(120_000)))
+        assertEquals(20, ImageLimits.effectiveCap(openAi(120_000)))
+        assertEquals(20, ImageLimits.effectiveCap(anthropic(4_000)))
+        assertEquals(33, ImageLimits.effectiveCap(anthropic(200_000)))
+        // Long-context models: bounded by request size, not the documented 100 or 1,500.
+        assertEquals(60, ImageLimits.effectiveCap(anthropic(1_000_000)))
+        assertEquals(ImageLimits.MAX_SETTING, ImageLimits.effectiveCap(openAi(1_000_000)))
+        // Gemini's inline images share one 20 MB request, whatever the budget.
+        assertEquals(20, ImageLimits.effectiveCap(RelayConfig(route = ProviderRoute.GOOGLE_AI_STUDIO_DIRECT,
+            maxContextTokensBudget = 1_000_000)))
+        // Another service speaking Anthropic's format keeps the cautious default.
+        assertEquals(8, ImageLimits.effectiveCap(RelayConfig(route = ProviderRoute.ANTHROPIC_MESSAGES,
+            baseUrl = "https://api.example.com", modelId = "x", maxContextTokensBudget = 1_000_000)))
     }
 
     @Test fun openRouterFollowsTheModelFamily() {
@@ -161,6 +188,21 @@ class ImageOverflowTest {
         assertTrue(note.contains("photos 8 to 9"))
         assertEquals("", ImageSheetPlanner.note(3, 3, emptyList(), 0))
         assertTrue(ImageSheetPlanner.note(4, 1, listOf(3), 0).startsWith("[Orbit note: Photo 1 is attached as it is."))
+    }
+
+    @Test fun aPartOfALargerSetIsNumberedFromWhereItStarts() {
+        val note = ImageSheetPlanner.note(totalPhotos = 20, singles = 4, sheetSizes = listOf(4, 4), droppedCount = 0,
+            firstNumber = 21)
+        assertTrue(note.contains("Photos 21 to 24 are attached as they are"))
+        assertTrue(note.contains("photos 25 to 28; photos 29 to 32"))
+        assertTrue(ImageSheetPlanner.note(5, 1, listOf(4), 0, firstNumber = 41).contains("Photo 41 is attached as it is."))
+    }
+
+    @Test fun leftOutPhotosAreCoveredWhenNotesCameFirst() {
+        val covered = ImageSheetPlanner.note(100, 0, List(8) { 9 }, 28, notesCoverAll = true)
+        assertTrue(covered.contains("The last 28 of the 100 photos aren't attached again; the notes above cover them."))
+        assertFalse(covered.contains("could not be included"))
+        assertTrue(ImageSheetPlanner.note(100, 0, List(8) { 9 }, 28).contains("28 more of the 100 photos could not be included."))
     }
 
     @Test fun trayTextExplainsTheGridsInPlainWords() {
