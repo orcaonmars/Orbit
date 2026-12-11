@@ -678,7 +678,9 @@ class ChatViewModel(
         )
         return usage.copy(
             droppedMessages = sendable.size - assessment.dispatchMessages.size,
-            overLimit = usage.overLimit || assessment.estimatedInputTokens > state.relayConfig.maxContextTokensBudget
+            overLimit = PreflightValidator.overLimitShown(
+                assessment, usage.overLimit, state.relayConfig.maxContextTokensBudget
+            )
         )
     }
 

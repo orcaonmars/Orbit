@@ -46,6 +46,15 @@ object PhotoReadingPlan {
     }
 
     /**
+     * True when every reading request fits [budgetTokens]. A request carries at most [cap] images, because a round's
+     * photos are combined into grids; the notes are short and not counted here.
+     */
+    fun everyRoundFits(photoCount: Int, cap: Int, tokensPerImage: Int, budgetTokens: Int, canCombine: Boolean = true): Boolean {
+        val sizes = rounds(photoCount, cap, canCombine).map { it.count() }
+        return sizes.isNotEmpty() && sizes.all { minOf(it, cap).toLong() * tokensPerImage <= budgetTokens }
+    }
+
+    /**
      * The rounds, as 0-based index ranges in the original order, each at most [perRequest] photos and as even as
      * possible, so 40 photos at 32 a round read as 20 and 20 rather than 32 and 8.
      */
