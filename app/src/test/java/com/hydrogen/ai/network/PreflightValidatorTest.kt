@@ -48,6 +48,19 @@ class PreflightValidatorTest {
         assertFalse(originals.any { it.omittedFromRemote })
     }
 
+    @Test fun tooManyPhotosForReadableGridsAreReadInPartsAndNoneIsLeftOut() {
+        val originals = (1..40).map(::image)
+        val result = PreflightValidator.assess(listOf(msg("Sort these", originals)), RelayConfig(maxImagesPerRequest = 8))
+        assertEquals(40, result.includedImages.size)
+        assertTrue(result.omittedImages.isEmpty())
+        assertEquals(
+            "This message has 40 photos, more than the service can look at closely at once, so Orbit will read " +
+                "them in 2 parts before answering.",
+            result.currentPhotosNote
+        )
+        assertFalse(result.warnings.single().contains("will not be sent"))
+    }
+
     @Test fun earlierPhotosAreOmittedOldestFirstButLocalOriginalsAreUnchanged() {
         val earlier = (1..5).map(::image)
         val current = (6..11).map(::image)

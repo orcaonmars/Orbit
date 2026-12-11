@@ -152,6 +152,7 @@ import androidx.compose.material3.FilledIconButton
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.StrokeCap
 import com.hydrogen.ai.model.ModelDisplayName
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -211,6 +212,7 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalDrawerSheet
 import androidx.compose.material3.ModalNavigationDrawer
@@ -708,9 +710,9 @@ fun ChatScreen(
                 }
                 var importedCount = 0
                 for (uri in chosen) {
-                    val config = viewModel.uiState.value.relayConfig
-                    val remainingImages = com.hydrogen.ai.model.ImageLimits.effectiveCap(config) -
-                        viewModel.stagedAttachmentCount(targetId)
+                    // Page images no longer have to fit the service's per-message limit: past it, Orbit reads a
+                    // message's pictures in parts before answering. Each PDF still renders at most its page limit.
+                    val remainingImages = com.hydrogen.ai.model.FileAttachPolicy.MAX_PDF_PAGES
                     when (val result = documentImporter.import(context, uri, remainingImages.coerceAtLeast(1))) {
                         is DocumentImportResult.Text -> {
                             if (viewModel.appendImportedText(targetId, result.draftText)) importedCount++
@@ -2798,6 +2800,7 @@ private fun ChatBodyContent(
                         serviceName = errorService,
                         keyPage = errorKeyPage,
                         ownServer = errorOwnServer,
+                        photoReading = state.photoReading?.takeIf { it.replyId == message.id },
                         extra = askPc?.let { proposal ->
                             {
                                 AskPcSuggestionCard(
@@ -3472,6 +3475,8 @@ private fun MessageItem(
     ownServer: Boolean = false,
     /** Shown between an assistant reply and its action row (the "Ask your PC" card). */
     extra: (@Composable () -> Unit)? = null,
+    /** While this reply's photos are read in parts before the answer: which part, and how far along. */
+    photoReading: PhotoReadingStatus? = null,
     modifier: Modifier = Modifier
 ) {
     if (message.role == MessageRole.USER) {
@@ -3615,7 +3620,7 @@ private fun MessageItem(
                     color = OrbitTheme.colors.faint, modifier = Modifier.padding(start = 30.dp))
             }
             MessageAttachments(message)
-            MessageStatusContent(message, isSending, onRetry, showBody = true, onOpenSettings = onOpenSettings, serviceName = serviceName, keyPage = keyPage, ownServer = ownServer)
+            MessageStatusContent(message, isSending, onRetry, showBody = true, onOpenSettings = onOpenSettings, serviceName = serviceName, keyPage = keyPage, ownServer = ownServer, photoReading = photoReading)
             extra?.invoke()
             if (offerPdf) MakePdfOffer(PdfMarkdown.plainText(message.content))
             MessageActions(message, isSending, onRetry, canRegenerate, isSpeaking, onToggleSpeak, onCompare, onBranch, shareText)
@@ -3801,7 +3806,8 @@ private fun MessageStatusContent(
     onOpenSettings: () -> Unit = {},
     serviceName: String? = null,
     keyPage: String? = null,
-    ownServer: Boolean = false
+    ownServer: Boolean = false,
+    photoReading: PhotoReadingStatus? = null
 ) {
     val muted = MaterialTheme.colorScheme.onSurfaceVariant
     when (message.status) {
@@ -3823,7 +3829,11 @@ private fun MessageStatusContent(
             // Before the first word: the orbit turning plus "Thinking". Once words arrive, the mark in the reply
             // header keeps turning instead, so the text isn't followed by a second spinner.
             if (message.content.isBlank() && (thinking == null || !showBody)) {
-                TypingIndicator(modifier = Modifier.padding(vertical = 4.dp))
+                if (photoReading != null) {
+                    PhotoReadingIndicator(photoReading, modifier = Modifier.padding(vertical = 4.dp))
+                } else {
+                    TypingIndicator(modifier = Modifier.padding(vertical = 4.dp))
+                }
             }
         }
         MessageStatus.CANCELLED -> {
@@ -4283,11 +4293,21 @@ private fun ComposerBar(
             }
             if (overLimit) {
                 val plan = com.hydrogen.ai.model.ImageSheetPlanner.plan(stagedAttachments, maxImagesPerRequest)
+                val readsInParts = com.hydrogen.ai.model.PhotoReadingPlan.needsReading(
+                    stagedAttachments.size, maxImagesPerRequest
+                )
                 Text(
-                    text = stagedOverLimitText(stagedAttachments.size, maxImagesPerRequest, plan.singles.size,
-                        plan.sheets.size, plan.dropped.size),
+                    text = if (readsInParts) {
+                        com.hydrogen.ai.model.PhotoReadingPlan.trayText(
+                            stagedAttachments.size, maxImagesPerRequest,
+                            com.hydrogen.ai.model.PhotoReadingPlan.rounds(stagedAttachments.size, maxImagesPerRequest).size
+                        )
+                    } else {
+                        stagedOverLimitText(stagedAttachments.size, maxImagesPerRequest, plan.singles.size,
+                            plan.sheets.size, plan.dropped.size)
+                    },
                     style = MaterialTheme.typography.labelSmall,
-                    color = if (plan.dropped.isNotEmpty()) MaterialTheme.colorScheme.error
+                    color = if (plan.dropped.isNotEmpty() && !readsInParts) MaterialTheme.colorScheme.error
                         else MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.padding(horizontal = 6.dp)
                 )
@@ -4861,6 +4881,37 @@ private fun formatBytes(bytes: Long): String = when {
 }
 
 
+
+/**
+ * Before the answer to a message with many photos: the turning orbit with "Reading photos 21 to 40 of 60", and a
+ * thin bar under it that fills as each part is read.
+ */
+@Composable
+private fun PhotoReadingIndicator(status: PhotoReadingStatus, modifier: Modifier = Modifier) {
+    val fraction by androidx.compose.animation.core.animateFloatAsState(
+        targetValue = status.fraction.coerceIn(0f, 1f),
+        animationSpec = tween(if (rememberReducedMotion()) 0 else 400),
+        label = "photoReading"
+    )
+    Column(modifier = modifier, verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        TypingIndicator(label = status.label)
+        LinearProgressIndicator(
+            progress = { fraction },
+            color = MaterialTheme.colorScheme.primary,
+            trackColor = MaterialTheme.colorScheme.outlineVariant,
+            strokeCap = StrokeCap.Round,
+            gapSize = 0.dp,
+            drawStopIndicator = {},
+            modifier = Modifier
+                .padding(start = 24.dp)
+                .widthIn(max = 220.dp)
+                .fillMaxWidth()
+                .height(3.dp)
+                .clip(RoundedCornerShape(2.dp))
+                .clearAndSetSemantics {}
+        )
+    }
+}
 
 /** What happens to staged photos beyond the service's per-message limit. */
 internal fun stagedOverLimitText(total: Int, cap: Int, singles: Int, sheets: Int, dropped: Int): String {

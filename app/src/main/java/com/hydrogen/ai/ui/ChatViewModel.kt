@@ -150,6 +150,9 @@ class ChatViewModel(
 
     private val imagePacker = com.hydrogen.ai.network.DispatchImagePacker(imageSheetComposer)
 
+    /** Reads a message's photos in parts first when there are too many to send readably in one request. */
+    private val photoReader = com.hydrogen.ai.network.PhotoBatchReader(imagePacker)
+
     /** Every save goes through this wrapper, so a temporary chat never reaches storage. */
     private val conversationStore: ConversationStore = SavedChatsOnly(conversationStore)
 
@@ -2752,8 +2755,37 @@ class ChatViewModel(
         config: RelayConfig,
         onStreamDelta: suspend (StreamDelta) -> Unit
     ): ChatDispatchResult {
+        val cap = com.hydrogen.ai.model.ImageLimits.effectiveCap(config)
+        // Too many photos to send readably in one request: read them in parts first, each part its own request,
+        // and send the answer request with every part's notes. The reply shows which part is being read.
+        val replyId = activeSendTarget?.second
+        val reading = try {
+            photoReader.prepare(
+                request = request,
+                cap = cap,
+                cacheScope = "${config.route}|${config.effectiveBaseUrl}|${config.modelId}",
+                send = { part -> sendWithKeyRotation(part, config) {} },
+                onProgress = { progress ->
+                    if (replyId != null) {
+                        _uiState.update {
+                            it.copy(photoReading = PhotoReadingStatus(replyId, progress.label, progress.fraction))
+                        }
+                    }
+                }
+            )
+        } finally {
+            if (replyId != null) {
+                _uiState.update { if (it.photoReading?.replyId == replyId) it.copy(photoReading = null) else it }
+            }
+        }
+        val toSend = when (reading) {
+            is com.hydrogen.ai.network.PhotoBatchReader.Outcome.NotNeeded -> request
+            is com.hydrogen.ai.network.PhotoBatchReader.Outcome.Failed -> return reading.failure
+            is com.hydrogen.ai.network.PhotoBatchReader.Outcome.Ready -> reading.request
+        }
+        val notesCoverAll = reading is com.hydrogen.ai.network.PhotoBatchReader.Outcome.Ready && reading.roundsMissed == 0
         // Photos beyond the service's limit go into numbered grids for this request only.
-        val packed = imagePacker.pack(request, com.hydrogen.ai.model.ImageLimits.effectiveCap(config))
+        val packed = imagePacker.pack(toSend, cap, notesCoverAll = notesCoverAll)
         try {
             return sendWithKeyRotation(packed.request, config, onStreamDelta)
         } finally {

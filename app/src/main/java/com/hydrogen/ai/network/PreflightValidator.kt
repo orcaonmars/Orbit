@@ -8,6 +8,7 @@ import com.hydrogen.ai.model.ContextWindowTrimmer
 import com.hydrogen.ai.model.ImageLimits
 import com.hydrogen.ai.model.ImageSheetPlanner
 import com.hydrogen.ai.model.MessageRole
+import com.hydrogen.ai.model.PhotoReadingPlan
 import com.hydrogen.ai.model.ProviderError
 import com.hydrogen.ai.model.ProviderErrorCategory
 import com.hydrogen.ai.model.RelayConfig
@@ -82,7 +83,10 @@ object PreflightValidator {
         val sendingThoseNow = currentIndex >= 0 && currentIndex == sendable.indexOfLast { it.role == MessageRole.USER }
         if (sendingThoseNow && current.size > maxImages) {
             val plan = ImageSheetPlanner.plan(current, maxImages)
-            currentPhotosNote = if (plan.dropped.isEmpty()) {
+            currentPhotosNote = if (PhotoReadingPlan.needsReading(current.size, maxImages)) {
+                // Too many for readable grids: Orbit reads them in parts first, so none are left out.
+                PhotoReadingPlan.sendNote(current.size, PhotoReadingPlan.rounds(current.size, maxImages).size)
+            } else if (plan.dropped.isEmpty()) {
                 "This message has ${current.size} photos and the service takes $maxImages per message, so " +
                     "${current.size - plan.singles.size} of them will be combined into numbered grid images."
             } else {

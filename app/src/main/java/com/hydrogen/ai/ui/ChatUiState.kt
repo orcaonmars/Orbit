@@ -60,6 +60,12 @@ data class ModelListUiState(
 
 data class ParkedChatDraft(val text: String, val attachments: List<AttachmentManifestItem>)
 
+/**
+ * A message with more photos than one request can carry readably is read in parts before the answer. While that
+ * happens, the reply [replyId] shows [label] ("Reading photos 21 to 40 of 60") and how far along it is, 0 to 1.
+ */
+data class PhotoReadingStatus(val replyId: String, val label: String, val fraction: Float)
+
 data class ChatUiState(
     val isLoading: Boolean = true,
     val isSending: Boolean = false,
@@ -95,7 +101,9 @@ data class ChatUiState(
     val projects: List<com.hydrogen.ai.model.Project> = emptyList(),
     /** Settings → Error log: recent failures, newest first. Device-local, with no chat text or keys. */
     val errorLog: List<com.hydrogen.ai.model.ErrorLogEntry> = emptyList(),
-    val isDeletingLocalData: Boolean = false
+    val isDeletingLocalData: Boolean = false,
+    /** Set while a reply's photos are being read in parts; null otherwise. Never saved. */
+    val photoReading: PhotoReadingStatus? = null
 ) {
     /** The open chat's project, if it has one that still exists. */
     val activeProject: com.hydrogen.ai.model.Project?
