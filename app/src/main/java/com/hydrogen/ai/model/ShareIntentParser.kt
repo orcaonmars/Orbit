@@ -34,7 +34,8 @@ object ShareIntentParser {
         mimeType: String?,
         text: String?,
         subject: String?,
-        streams: List<String?>
+        streams: List<String?>,
+        ownPackage: String? = null
     ): SharedContent? {
         if (action != ACTION_SEND && action != ACTION_SEND_MULTIPLE) return null
         val type = mimeType?.lowercase()?.substringBefore(';')?.trim().orEmpty()
@@ -56,7 +57,7 @@ object ShareIntentParser {
 
         val offered = streams.filterNotNull().filter { it.isNotBlank() }
         val images = if (type.startsWith("image/")) {
-            offered.filter { isAcceptableStream(it) }.distinct().take(MAX_SHARED_IMAGES)
+            offered.filter { isAcceptableStream(it, ownPackage) }.distinct().take(MAX_SHARED_IMAGES)
         } else {
             emptyList()
         }
@@ -74,7 +75,8 @@ object ShareIntentParser {
         return result.takeUnless { it.isEmpty && dropped == 0 }
     }
 
-    fun isAcceptableStream(uri: String): Boolean {
+    /** [ownPackage] is the package this build runs as; both shipped app IDs are refused whatever it is. */
+    fun isAcceptableStream(uri: String, ownPackage: String? = null): Boolean {
         val trimmed = uri.trim()
         if (!trimmed.regionMatches(0, "content://", 0, 10, ignoreCase = true)) return false
         val afterScheme = trimmed.substring(10)
@@ -86,11 +88,16 @@ object ShareIntentParser {
         val authority = hostOf(decoded).trimEnd('.').lowercase()
         if (authority.isEmpty() || authority.any { it.isWhitespace() || it.isISOControl() }) return false
         // Orbit's own FileProvider: another app must not be able to make Orbit read its private cache.
-        if (authority == OWN_PACKAGE || authority.startsWith("$OWN_PACKAGE.")) return false
+        val own = OWN_PACKAGES + listOfNotNull(ownPackage?.trim()?.lowercase()?.takeIf { it.isNotEmpty() })
+        if (own.any { authority == it || authority.startsWith("$it.") }) return false
         return true
     }
 
-    private const val OWN_PACKAGE = "com.hydrogen.ai"
+    /**
+     * The development ID and the released app's ID (app/build.gradle.kts). The FileProvider authority is
+     * "<applicationId>.fileprovider", so the released app must be refused here too, not only the debug build.
+     */
+    private val OWN_PACKAGES = listOf("com.hydrogen.ai", "io.github.orcaonmars.orbit")
 
     /** Drops userinfo ("user@") and a ":port" from an authority. */
     private fun hostOf(authority: String): String = authority.substringAfterLast('@').substringBefore(':')

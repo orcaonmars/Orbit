@@ -80,6 +80,36 @@ class ShareIntentParserTest {
     }
 
     @Test
+    fun releasedAppFileProviderStreamsAreNeverRead() {
+        // The released app's FileProvider is "io.github.orcaonmars.orbit.fileprovider" (applicationId + suffix).
+        val release = "content://io.github.orcaonmars.orbit.fileprovider/camera/a.jpg"
+        assertTrue(!ShareIntentParser.isAcceptableStream(release))
+        assertTrue(!ShareIntentParser.isAcceptableStream("CONTENT://IO.GITHUB.ORCAONMARS.ORBIT.FILEPROVIDER/documents/x.pdf"))
+        assertTrue(!ShareIntentParser.isAcceptableStream("content://0@io.github.orcaonmars.orbit.fileprovider/camera/a.jpg"))
+        assertTrue(!ShareIntentParser.isAcceptableStream("content://io%2Egithub%2Eorcaonmars%2Eorbit.fileprovider/camera/a.jpg"))
+        assertTrue(!ShareIntentParser.isAcceptableStream("content://io.github.orcaonmars.orbit/x"))
+        assertTrue(ShareIntentParser.isAcceptableStream("content://io.github.orcaonmars.orbitmore.provider/x"))
+        val shared = ShareIntentParser.parse(ShareIntentParser.ACTION_SEND, "image/jpeg", null, null, listOf(release))!!
+        assertTrue(shared.imageUris.isEmpty())
+        assertEquals(1, shared.droppedItems)
+    }
+
+    @Test
+    fun theRunningPackageIsRefusedWhateverItIsCalled() {
+        val forked = "content://org.example.orbitfork.fileprovider/camera/a.jpg"
+        assertTrue(ShareIntentParser.isAcceptableStream(forked))
+        assertTrue(!ShareIntentParser.isAcceptableStream(forked, ownPackage = "org.example.orbitfork"))
+        assertTrue(ShareIntentParser.isAcceptableStream(forked, ownPackage = " "))
+        val shared = ShareIntentParser.parse(
+            ShareIntentParser.ACTION_SEND_MULTIPLE, "image/*", null, null,
+            listOf(forked, "content://media/external/images/media/3"),
+            ownPackage = "org.example.orbitfork"
+        )!!
+        assertEquals(listOf("content://media/external/images/media/3"), shared.imageUris)
+        assertEquals(1, shared.droppedItems)
+    }
+
+    @Test
     fun mimeTypeParametersAndWhitespaceDoNotDiscardSharedImages() {
         val padded = ShareIntentParser.parse(send, " image/jpeg ", null, null, listOf("content://media/1"))!!
         assertEquals(listOf("content://media/1"), padded.imageUris)

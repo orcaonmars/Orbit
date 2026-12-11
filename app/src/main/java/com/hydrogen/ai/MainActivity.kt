@@ -183,7 +183,8 @@ class MainActivity : ComponentActivity() {
                 mimeType = intent.type,
                 text = intent.getCharSequenceExtra(Intent.EXTRA_TEXT)?.toString(),
                 subject = intent.getStringExtra(Intent.EXTRA_SUBJECT),
-                streams = streams
+                streams = streams,
+                ownPackage = packageName
             )
         }.getOrNull()
     }
