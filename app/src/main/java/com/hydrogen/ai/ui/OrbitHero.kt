@@ -30,6 +30,9 @@ import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.core.graphics.createBitmap
+import androidx.core.graphics.withClip
+import androidx.core.graphics.withRotation
 import com.hydrogen.ai.ui.theme.OrbitPalette
 import com.hydrogen.ai.ui.theme.OrbitTheme
 import kotlin.math.PI
@@ -137,39 +140,38 @@ private class OrbitScene(orbit: OrbitPalette, private val pw: Int, private val p
                 shader = RadialGradient(lx, ly, planetR * 1.95f, intArrayOf(lit.toArgb(), mid.toArgb(), low.toArgb(), edge.toArgb()),
                     floatArrayOf(0f, 0.32f, 0.70f, 1f), Shader.TileMode.CLAMP)
             })
-            c.save()
-            c.clipPath(planetClip)
-            // Soft cloud bands along the ring plane.
-            leaned(c) {
-                val band = fill().apply { maskFilter = BlurMaskFilter(planetR * 0.06f, BlurMaskFilter.Blur.NORMAL) }
-                val rows = floatArrayOf(-0.72f, -0.46f, -0.24f, -0.05f, 0.18f, 0.40f, 0.64f)
-                rows.forEachIndexed { i, y ->
-                    band.color = if (i % 2 == 0) Color.White.copy(alpha = if (dark) 0.035f else 0.10f).toArgb()
-                    else Color.Black.copy(alpha = if (dark) 0.10f else 0.04f).toArgb()
-                    val h = planetR * (0.05f + 0.03f * (i % 3))
-                    c.drawOval(cx - planetR * 1.2f, cy + y * planetR - h, cx + planetR * 1.2f, cy + y * planetR + h, band)
+            c.withClip(planetClip) {
+                // Soft cloud bands along the ring plane.
+                leaned(c) {
+                    val band = fill().apply { maskFilter = BlurMaskFilter(planetR * 0.06f, BlurMaskFilter.Blur.NORMAL) }
+                    val rows = floatArrayOf(-0.72f, -0.46f, -0.24f, -0.05f, 0.18f, 0.40f, 0.64f)
+                    rows.forEachIndexed { i, y ->
+                        band.color = if (i % 2 == 0) Color.White.copy(alpha = if (dark) 0.035f else 0.10f).toArgb()
+                        else Color.Black.copy(alpha = if (dark) 0.10f else 0.04f).toArgb()
+                        val h = planetR * (0.05f + 0.03f * (i % 3))
+                        c.drawOval(cx - planetR * 1.2f, cy + y * planetR - h, cx + planetR * 1.2f, cy + y * planetR + h, band)
+                    }
+                    // The ring's shadow, a little below the ring where the light from above throws it.
+                    val shadow = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                        style = Paint.Style.STROKE; strokeWidth = w * 0.05f
+                        color = Color.Black.copy(alpha = if (dark) 0.42f else 0.16f).toArgb()
+                        maskFilter = BlurMaskFilter(w * 0.008f, BlurMaskFilter.Blur.NORMAL)
+                    }
+                    val o = planetR * 0.16f
+                    c.drawArc(cx - rx * 0.86f, cy - ry * 0.86f + o, cx + rx * 0.86f, cy + ry * 0.86f + o, 0f, 180f, false, shadow)
                 }
-                // The ring's shadow, a little below the ring where the light from above throws it.
-                val shadow = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-                    style = Paint.Style.STROKE; strokeWidth = w * 0.05f
-                    color = Color.Black.copy(alpha = if (dark) 0.42f else 0.16f).toArgb()
-                    maskFilter = BlurMaskFilter(w * 0.008f, BlurMaskFilter.Blur.NORMAL)
-                }
-                val o = planetR * 0.16f
-                c.drawArc(cx - rx * 0.86f, cy - ry * 0.86f + o, cx + rx * 0.86f, cy + ry * 0.86f + o, 0f, 180f, false, shadow)
+                // Night side: the far half falls off into shadow.
+                c.drawCircle(cx, cy, planetR, fill().apply {
+                    shader = RadialGradient(lx, ly, planetR * 2.1f,
+                        intArrayOf(0, 0, Color.Black.copy(alpha = if (dark) 0.55f else 0.18f).toArgb()),
+                        floatArrayOf(0f, 0.55f, 1f), Shader.TileMode.CLAMP)
+                })
+                // A small soft specular on the lit side.
+                c.drawCircle(lx, ly, planetR * 0.42f, fill().apply {
+                    shader = RadialGradient(lx, ly, planetR * 0.42f, intArrayOf(Color.White.copy(alpha = if (dark) 0.10f else 0.35f).toArgb(), 0),
+                        null, Shader.TileMode.CLAMP)
+                })
             }
-            // Night side: the far half falls off into shadow.
-            c.drawCircle(cx, cy, planetR, fill().apply {
-                shader = RadialGradient(lx, ly, planetR * 2.1f,
-                    intArrayOf(0, 0, Color.Black.copy(alpha = if (dark) 0.55f else 0.18f).toArgb()),
-                    floatArrayOf(0f, 0.55f, 1f), Shader.TileMode.CLAMP)
-            })
-            // A small soft specular on the lit side.
-            c.drawCircle(lx, ly, planetR * 0.42f, fill().apply {
-                shader = RadialGradient(lx, ly, planetR * 0.42f, intArrayOf(Color.White.copy(alpha = if (dark) 0.10f else 0.35f).toArgb(), 0),
-                    null, Shader.TileMode.CLAMP)
-            })
-            c.restore()
             // Atmosphere: a thin rim on the lit limb, and a faint one all round.
             c.drawCircle(cx, cy, planetR, Paint(Paint.ANTI_ALIAS_FLAG).apply {
                 style = Paint.Style.STROKE; strokeWidth = planetR * 0.025f
@@ -208,13 +210,13 @@ private class OrbitScene(orbit: OrbitPalette, private val pw: Int, private val p
     private fun fill() = Paint(Paint.ANTI_ALIAS_FLAG or Paint.DITHER_FLAG)
 
     private fun layer(block: (android.graphics.Canvas) -> Unit): Bitmap =
-        Bitmap.createBitmap(pw, ph, Bitmap.Config.ARGB_8888).also { block(android.graphics.Canvas(it)) }
+        createBitmap(pw, ph).also { block(android.graphics.Canvas(it)) }
 
     private fun sprite(px: Int, block: (android.graphics.Canvas, Float) -> Unit): Bitmap =
-        Bitmap.createBitmap(px, px, Bitmap.Config.ARGB_8888).also { block(android.graphics.Canvas(it), px / 2f) }
+        createBitmap(px, px).also { block(android.graphics.Canvas(it), px / 2f) }
 
     private inline fun leaned(c: android.graphics.Canvas, block: () -> Unit) {
-        c.save(); c.rotate(LEAN_DEG, cx, cy); block(); c.restore()
+        c.withRotation(LEAN_DEG, cx, cy) { block() }
     }
 
     /** Half of the ring: [start] 180 is the far half (top), 0 the near half. [peak] brightens the middle of the near half. */
@@ -259,14 +261,13 @@ private class OrbitScene(orbit: OrbitPalette, private val pw: Int, private val p
         val len = kotlin.math.sqrt(dx * dx + dy * dy).coerceAtLeast(1f)
         val bx = cx + dx / len * planetR * 0.92f
         val by = cy + dy / len * planetR * 0.92f
-        c.save()
-        c.clipPath(planetClip)
-        bmp.alpha = (255 * (0.25f + 0.75f * depth)).toInt()
-        val hb = bounce.width / 2f
-        dst.set(bx - hb, by - hb, bx + hb, by + hb)
-        c.drawBitmap(bounce, null, dst, bmp)
-        bmp.alpha = 255
-        c.restore()
+        c.withClip(planetClip) {
+            bmp.alpha = (255 * (0.25f + 0.75f * depth)).toInt()
+            val hb = bounce.width / 2f
+            dst.set(bx - hb, by - hb, bx + hb, by + hb)
+            c.drawBitmap(bounce, null, dst, bmp)
+            bmp.alpha = 255
+        }
         c.drawBitmap(front, 0f, 0f, bmp)
         drawTrail(c, a, depth, front = true)
         if (inFront) drawMoon(c, a, depth)

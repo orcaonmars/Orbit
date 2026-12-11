@@ -16,6 +16,7 @@ import androidx.compose.material.icons.outlined.PrivacyTip
 import com.hydrogen.ai.ui.theme.LocalAppearanceController
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.core.content.FileProvider
+import androidx.core.net.toUri
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
@@ -760,7 +761,7 @@ fun ChatScreen(
         var importedImages = 0
         shared.imageUris.forEach { raw ->
             val imported = runCatching {
-                attachmentStorage.importContentUri(context, Uri.parse(raw), shared.declaredImageType)
+                attachmentStorage.importContentUri(context, raw.toUri(), shared.declaredImageType)
             }
                 .getOrElse { AttachmentImportResult.Failure("Could not read a shared image.") }
             when (imported) {

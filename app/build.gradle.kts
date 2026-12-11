@@ -10,6 +10,23 @@ plugins {
 val PHOTO_FLOW_RUNNER = "com.hydrogen.ai.PhotoFlowInstrumentation"
 val photoFlowRequested = gradle.startParameter.taskNames.any { it.substringAfterLast(':') == "photoFlowDeviceTest" }
 
+// Optional release signing, used only when the maintainer asks for it on their own machine. The key file, alias and
+// password never enter the repository: the path and alias come from environment variables or the user-level
+// ~/.gradle/gradle.properties, and the password only from an environment variable. Without them, release builds stay
+// unsigned, as CI and Build-Android.ps1 expect. See docs/BUILDING.md, "Signing a release".
+val orbitSigningStore = providers.environmentVariable("ORBIT_SIGNING_STORE")
+    .orElse(providers.gradleProperty("orbit.signing.store"))
+val orbitSigningAlias = providers.environmentVariable("ORBIT_SIGNING_ALIAS")
+    .orElse(providers.gradleProperty("orbit.signing.alias"))
+val orbitSigningPassword = providers.environmentVariable("ORBIT_SIGNING_PASS")
+val orbitSigningRequested = orbitSigningStore.isPresent || orbitSigningAlias.isPresent || orbitSigningPassword.isPresent
+if (orbitSigningRequested && !(orbitSigningStore.isPresent && orbitSigningAlias.isPresent && orbitSigningPassword.isPresent)) {
+    throw GradleException(
+        "Release signing needs ORBIT_SIGNING_STORE, ORBIT_SIGNING_ALIAS and ORBIT_SIGNING_PASS together. " +
+            "Set all three, or none for an unsigned release build."
+    )
+}
+
 android {
     namespace = "com.hydrogen.ai"
     compileSdk = 35
@@ -25,12 +42,28 @@ android {
         testInstrumentationRunner = providers.gradleProperty("orbit.testRunner")
             .getOrElse(if (photoFlowRequested) PHOTO_FLOW_RUNNER else "com.hydrogen.ai.CredentialStoreInstrumentation")
         // Bump both together, then rewrite model/WhatsNew.kt so the next update shows its own notes.
-        versionCode = 10
-        versionName = "1.0.0-rc.1"
+        versionCode = 11
+        versionName = "1.0.0"
+    }
+
+    signingConfigs {
+        if (orbitSigningRequested) {
+            create("orbitRelease") {
+                val store = file(orbitSigningStore.get())
+                if (!store.isFile) throw GradleException("ORBIT_SIGNING_STORE does not point to a key file: $store")
+                storeFile = store
+                // New-OrbitSigningKey.ps1 makes a PKCS12 file, where the key and the file share one password.
+                storeType = "pkcs12"
+                storePassword = orbitSigningPassword.get()
+                keyAlias = orbitSigningAlias.get()
+                keyPassword = orbitSigningPassword.get()
+            }
+        }
     }
 
     buildTypes {
         release {
+            signingConfig = signingConfigs.findByName("orbitRelease")
             // R8 removes unused code and resources and optimizes the rest. Names are kept (proguard-rules.pro),
             // so a stack trace from a release build reads the same as the source.
             isMinifyEnabled = true

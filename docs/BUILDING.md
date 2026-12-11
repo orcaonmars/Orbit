@@ -59,7 +59,53 @@ Outputs include:
 - `app/build/reports/lint-results-debug.html`: Android lint report.
 
 The debug ID installs beside the public app. It does not exercise a public-app upgrade. This configuration does
-not production-sign release output. Signing and publishing require separate maintainer approval.
+not production-sign release output by default. Signing and publishing require separate maintainer approval.
+
+## Signing a release
+
+Orbit is published as a signed APK on GitHub Releases. Only the maintainer signs, on their own machine. The key is
+made once with `New-OrbitSigningKey.ps1`, which saves it outside the source tree. Never commit a key file, its
+password or a `keystore.properties` file, and never put the password in a `gradle.properties` file. Every release
+must be signed with the same key, or phones refuse it as an update.
+
+There are two ways to sign:
+
+- **Build-Android.ps1 (recommended):** `-ReleaseCandidate` with its signing parameters builds the unsigned APK,
+  signs it with `apksigner` and stops unless the certificate matches the fingerprint you pass. Leave the variables
+  below unset for this route, because the script expects the unsigned APK.
+- **Gradle:** when all three variables below are set, `:app:assembleRelease` signs the APK itself and writes
+  `app/build/outputs/apk/release/app-release.apk`.
+
+| Variable | Value |
+| --- | --- |
+| `ORBIT_SIGNING_STORE` | Absolute path to the key file, for example `%USERPROFILE%\OrbitSigning\orbit-release.p12` |
+| `ORBIT_SIGNING_ALIAS` | The key alias, `orbit` unless you chose another |
+| `ORBIT_SIGNING_PASS` | The key password. Set it only in the window that runs the build. |
+
+The path and alias can also go in the user-level `~/.gradle/gradle.properties` as `orbit.signing.store` and
+`orbit.signing.alias`. The password is read only from the environment. If only some of the three are set, the
+build stops instead of producing an unsigned file by mistake.
+
+In PowerShell:
+
+```powershell
+$env:ORBIT_SIGNING_STORE = "$env:USERPROFILE\OrbitSigning\orbit-release.p12"
+$env:ORBIT_SIGNING_ALIAS = 'orbit'
+$secure = Read-Host 'Signing key password' -AsSecureString
+$env:ORBIT_SIGNING_PASS = [Runtime.InteropServices.Marshal]::PtrToStringBSTR(
+    [Runtime.InteropServices.Marshal]::SecureStringToBSTR($secure))
+.\gradlew.bat --console=plain :app:assembleRelease
+Remove-Item Env:ORBIT_SIGNING_PASS
+```
+
+The Gradle route does not compare the certificate for you. Before publishing, run
+`apksigner verify --print-certs app/build/outputs/apk/release/app-release.apk` from the SDK build tools and check
+that its SHA-256 digest matches `orbit-release-fingerprint.txt`.
+
+For each GitHub release, attach the signed APK and list its SHA-256 and the signing certificate's SHA-256 in the
+release notes, so people can check what they install. Raise `versionCode` for every release, because Android will
+not install a lower version over a higher one, then rewrite `model/WhatsNew.kt` as the comment in
+`app/build.gradle.kts` says.
 
 ## Companion tests
 

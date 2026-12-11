@@ -22,6 +22,8 @@ import android.text.style.RelativeSizeSpan
 import android.text.style.StyleSpan
 import android.text.style.TypefaceSpan
 import android.text.style.UnderlineSpan
+import androidx.core.graphics.createBitmap
+import androidx.core.graphics.withSave
 import com.hydrogen.ai.model.MarkdownParser
 import com.hydrogen.ai.model.MdAlign
 import com.hydrogen.ai.model.MdBlock
@@ -65,7 +67,7 @@ object PdfExport {
             PdfRenderer(fd).use { renderer ->
                 renderer.openPage(0).use { page ->
                     val height = (widthPx.toFloat() * page.height / page.width).toInt().coerceAtLeast(1)
-                    val bitmap = Bitmap.createBitmap(widthPx, height, Bitmap.Config.ARGB_8888)
+                    val bitmap = createBitmap(widthPx, height)
                     bitmap.eraseColor(Color.WHITE)
                     page.render(bitmap, null, null, PdfRenderer.Page.RENDER_MODE_FOR_DISPLAY)
                     Preview(bitmap, renderer.pageCount)
@@ -327,11 +329,11 @@ object PdfExport {
                 if (firstOnPage) canvas.drawLine(left, y, right, y, grid)
                 var x = left
                 layouts.forEachIndexed { c, cellLayout ->
-                    canvas.save()
-                    canvas.clipRect(x, y, x + widths[c], y + rowHeight)
-                    canvas.translate(x + padX, y + padY)
-                    cellLayout.draw(canvas)
-                    canvas.restore()
+                    canvas.withSave {
+                        canvas.clipRect(x, y, x + widths[c], y + rowHeight)
+                        canvas.translate(x + padX, y + padY)
+                        cellLayout.draw(canvas)
+                    }
                     canvas.drawLine(x, y, x, y + rowHeight, grid)
                     x += widths[c]
                 }
@@ -394,11 +396,11 @@ object PdfExport {
                 val padAfter = if (end == count) padBottom else 0f
                 val textHeight = (layout.getLineBottom(end - 1) - sliceTop).toFloat()
                 decorate?.invoke(canvas, y, y + padBefore + textHeight + padAfter)
-                canvas.save()
-                canvas.clipRect(x - 2f, y + padBefore, x + layout.width + 2f, y + padBefore + textHeight)
-                canvas.translate(x, y + padBefore - sliceTop)
-                layout.draw(canvas)
-                canvas.restore()
+                canvas.withSave {
+                    canvas.clipRect(x - 2f, y + padBefore, x + layout.width + 2f, y + padBefore + textHeight)
+                    canvas.translate(x, y + padBefore - sliceTop)
+                    layout.draw(canvas)
+                }
                 if (line == 0) firstBaseline?.invoke(canvas, y + padBefore + layout.getLineBaseline(0))
                 y += padBefore + textHeight + padAfter
                 line = end

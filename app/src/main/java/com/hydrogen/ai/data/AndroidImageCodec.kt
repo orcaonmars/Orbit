@@ -8,7 +8,8 @@ import android.graphics.Color
 import android.graphics.Matrix
 import android.graphics.Paint
 import android.media.ExifInterface
-import android.net.Uri
+import androidx.core.graphics.createBitmap
+import androidx.core.net.toUri
 import java.io.ByteArrayInputStream
 import java.io.ByteArrayOutputStream
 import java.io.File
@@ -31,7 +32,7 @@ internal object AndroidImageCodec {
             if (!file.exists() || !file.isFile) return Read.Failed("Persisted attachment file missing: ${file.name}")
             file.inputStream() to expectedMimeType.takeIf { it.startsWith("image/") }
         } else {
-            val uri = Uri.parse(localUri)
+            val uri = localUri.toUri()
             val type = context.contentResolver.getType(uri)?.takeIf { it.startsWith("image/") }
                 ?: expectedMimeType.takeIf { it.startsWith("image/") }
             (context.contentResolver.openInputStream(uri) ?: return Read.Failed("Cannot open attachment stream.")) to type
@@ -117,7 +118,7 @@ internal object AndroidImageCodec {
     /** JPEG bytes, with any transparent areas drawn on white (JPEG has no transparency); null if encoding fails. */
     fun encodeJpeg(bitmap: Bitmap, quality: Int = ImageSendSizing.JPEG_QUALITY): ByteArray? {
         val opaque = if (bitmap.hasAlpha()) {
-            Bitmap.createBitmap(bitmap.width, bitmap.height, Bitmap.Config.ARGB_8888)
+            createBitmap(bitmap.width, bitmap.height)
         } else {
             bitmap
         }

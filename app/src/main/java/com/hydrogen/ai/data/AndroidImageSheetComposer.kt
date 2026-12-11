@@ -8,6 +8,7 @@ import android.graphics.Paint
 import android.graphics.Rect
 import android.graphics.RectF
 import android.graphics.Typeface
+import androidx.core.graphics.createBitmap
 import com.hydrogen.ai.model.AttachmentManifestItem
 import com.hydrogen.ai.model.HydrogenDefaults
 import com.hydrogen.ai.model.ImageSheetPlanner
@@ -42,7 +43,7 @@ class AndroidImageSheetComposer(
             var sheet: Bitmap? = null
             try {
                 val layout = ImageSheetPlanner.layout(items.size)
-                sheet = Bitmap.createBitmap(layout.width, layout.height, Bitmap.Config.ARGB_8888)
+                sheet = createBitmap(layout.width, layout.height)
                 val canvas = Canvas(sheet)
                 canvas.drawColor(BACKGROUND)
                 val tilePaint = Paint().apply { color = TILE }

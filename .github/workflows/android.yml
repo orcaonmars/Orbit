@@ -36,7 +36,8 @@ jobs:
       - name: Install Android SDK packages
         shell: bash
         run: |
-          sdkmanager 'platform-tools' 'platforms;android-35' 'build-tools;36.0.0' < /dev/null
+          # The runner image ships sdkmanager in the SDK but not on PATH.
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" 'platform-tools' 'platforms;android-35' 'build-tools;36.0.0' < /dev/null
 
       - name: Record build inputs
         shell: bash
@@ -47,13 +48,18 @@ jobs:
           cp "$RUNNER_TEMP/orbit-worktree.txt" ci-results/worktree.txt
           java -version > ci-results/java.txt 2>&1
           bash gradlew --version > ci-results/gradle.txt
-          sdkmanager --list_installed > ci-results/android-sdk.txt
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --list_installed > ci-results/android-sdk.txt
 
       - name: Run JVM, lint, debug and unsigned release gates
         shell: bash
         run: |
           bash gradlew --no-build-cache --max-workers=2 --continue --console=plain \
             :app:testDebugUnitTest :app:lintDebug :app:assembleDebug :app:assembleRelease
+
+      - name: Print lint issues
+        if: always()
+        shell: bash
+        run: python3 .github/scripts/summarize_lint.py app/build/reports/lint-results-debug.xml
 
       - name: Account for every JVM skip
         if: always()
