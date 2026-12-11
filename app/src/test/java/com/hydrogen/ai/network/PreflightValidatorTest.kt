@@ -61,6 +61,24 @@ class PreflightValidatorTest {
         assertFalse(result.warnings.single().contains("will not be sent"))
     }
 
+    @Test fun tooLargeWarningIsHiddenWhenEveryReadingPartFitsTheBudget() {
+        // 40 photos at 8 per request: each reading part is 8 images (about 19,200 tokens), which fits 40,000.
+        val photos = (1..40).map(::image)
+        val config = RelayConfig(maxImagesPerRequest = 8, maxContextTokensBudget = 40_000)
+        val result = PreflightValidator.assess(listOf(msg("Sort these", photos)), config)
+        assertTrue(result.photoReadingCoversSend)
+        assertFalse(PreflightValidator.overLimitShown(result, meterOverLimit = true, budgetTokens = 40_000))
+    }
+
+    @Test fun tooLargeWarningStaysWhenAReadingPartDoesNotFit() {
+        // Same 40 photos, but a 10,000 token budget: one part of 8 images (about 19,200 tokens) cannot fit.
+        val photos = (1..40).map(::image)
+        val config = RelayConfig(maxImagesPerRequest = 8, maxContextTokensBudget = 10_000)
+        val result = PreflightValidator.assess(listOf(msg("Sort these", photos)), config)
+        assertFalse(result.photoReadingCoversSend)
+        assertTrue(PreflightValidator.overLimitShown(result, meterOverLimit = false, budgetTokens = 10_000))
+    }
+
     @Test fun eachPhotoCostsWhatItsServiceCharges() {
         fun cost(config: RelayConfig): Int {
             val withPhotos = PreflightValidator.assess(listOf(msg("What is this?", (1..10).map(::image))), config)

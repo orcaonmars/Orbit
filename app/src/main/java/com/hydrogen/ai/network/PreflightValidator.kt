@@ -30,7 +30,12 @@ data class PreflightAssessment(
      * The current message's photos beyond the service's limit. They are still sent, inside numbered grids or as notes
      * read in parts first, so they don't each cost a full image in the request.
      */
-    val groupedAttachmentIds: Set<String> = emptySet()
+    val groupedAttachmentIds: Set<String> = emptySet(),
+    /**
+     * True when the current message's photos are read in parts first, every part fits the budget, and the send is not
+     * blocked. Then the "too large" warning would describe a request that Orbit never makes as one piece.
+     */
+    val photoReadingCoversSend: Boolean = false
 ) {
     /** [warnings] without [currentPhotosNote], for while photos are staged: the tray already explains them. */
     val warningsWhileStaging: List<String> get() = warnings.filter { it != currentPhotosNote }
@@ -43,6 +48,14 @@ object PreflightValidator {
      * most vision models read as about 2,400 tokens; [ImageLimits.tokensPerPhoto] gives the figure per service.
      */
     const val DEFAULT_TOKENS_PER_PHOTO = 2_400
+
+    /**
+     * Whether the red "too large" context warning shows. [meterOverLimit] is the context meter's own verdict. The
+     * warning stays on unless the photo reading plan covers the send (see [PreflightAssessment.photoReadingCoversSend]).
+     */
+    fun overLimitShown(assessment: PreflightAssessment, meterOverLimit: Boolean, budgetTokens: Int): Boolean =
+        !assessment.photoReadingCoversSend &&
+            (meterOverLimit || assessment.estimatedInputTokens > budgetTokens)
 
     fun estimateMessageTokens(
         messages: List<ChatMessage>,
@@ -194,7 +207,14 @@ object PreflightValidator {
             null
         }
 
+        val readingCoversSend = sendingThoseNow &&
+            PhotoReadingPlan.needsReading(current.size, maxImages) &&
+            PhotoReadingPlan.everyRoundFits(
+                current.size, maxImages, tokensPerPhoto, config.maxContextTokensBudget
+            ) && blockingError == null
+
         return PreflightAssessment(
+            photoReadingCoversSend = readingCoversSend,
             estimatedInputTokens = includedTokensEstimate,
             totalImageCount = allImages.size,
             includedImages = includedImages,
