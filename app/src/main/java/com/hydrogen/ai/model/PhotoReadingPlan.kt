@@ -1,0 +1,109 @@
+package com.hydrogen.ai.model
+
+/**
+ * Lets one message carry far more photos than a service takes in a request, without squeezing them into tiny grid
+ * tiles or leaving any out. Up to [perRequest] photos go in one request as usual (as they are, then in 2 by 2 grids).
+ * Past that, Orbit first reads the photos in rounds: each round is its own ordinary request with a share of the
+ * photos, and asks the model for short numbered notes on each one. The final request then carries every note, plus
+ * a smaller overview of the photos, and the model answers from both. Each round stays within the service's own
+ * per-request limit; the cost is one extra request per round.
+ */
+object PhotoReadingPlan {
+
+    /** Tiles per grid that still keep each photo readable, a 2 by 2 grid. Denser grids shrink each photo too far. */
+    const val READABLE_TILES = 4
+
+    /** The longest one round's notes may be once they come back; anything past it is cut. */
+    const val MAX_ROUND_NOTES_CHARS = 8_000
+
+    /** The words each photo's note may run to, asked of the model. */
+    const val WORDS_PER_NOTE = 60
+
+    /** The most photos one request can carry with each still readable. */
+    fun perRequest(cap: Int, canCombine: Boolean = true): Int = when {
+        cap <= 0 -> 0
+        canCombine -> cap * READABLE_TILES
+        else -> cap
+    }
+
+    /** True when the photos are more than one request can carry readably, so Orbit reads them in rounds first. */
+    fun needsReading(photoCount: Int, cap: Int, canCombine: Boolean = true): Boolean {
+        val per = perRequest(cap, canCombine)
+        return per > 0 && photoCount > per
+    }
+
+    /**
+     * The rounds, as 0-based index ranges in the original order, each at most [perRequest] photos and as even as
+     * possible, so 40 photos at 32 a round read as 20 and 20 rather than 32 and 8.
+     */
+    fun rounds(photoCount: Int, cap: Int, canCombine: Boolean = true): List<IntRange> {
+        val per = perRequest(cap, canCombine)
+        if (per <= 0 || photoCount <= 0) return emptyList()
+        val count = (photoCount + per - 1) / per
+        val base = photoCount / count
+        val remainder = photoCount % count
+        val ranges = ArrayList<IntRange>(count)
+        var start = 0
+        for (i in 0 until count) {
+            val size = base + if (i < remainder) 1 else 0
+            ranges += start until start + size
+            start += size
+        }
+        return ranges
+    }
+
+    /**
+     * The text of one round's request. [first] and [last] are 1-based photo numbers within the whole set of
+     * [total]; the person's own words go in quoted, so the notes look for what they asked about.
+     */
+    fun readingPrompt(userText: String, first: Int, last: Int, total: Int): String {
+        val asked = userText.trim().ifEmpty { "(No words, just the photos.)" }
+        return "I'm sending $total photos, more than fit in one message, so you're seeing them in parts. " +
+            "This part has photos $first to $last.\n\n" +
+            "My message about all $total photos is:\n\"\"\"\n$asked\n\"\"\"\n\n" +
+            "Don't answer my message yet. Write one short note per photo in this part, starting with its number, " +
+            "like \"Photo $first:\". Say what matters for my message, and copy any text, numbers, names or prices " +
+            "that might be needed exactly as they appear. Keep each note under $WORDS_PER_NOTE words. " +
+            "Write only the notes."
+    }
+
+    /** What one round brought back: the notes, or null when that round couldn't be read. */
+    data class RoundNotes(val first: Int, val last: Int, val notes: String?)
+
+    /** The block added to the final request's copy of the message, with every round's notes in order. */
+    fun notesBlock(total: Int, rounds: List<RoundNotes>): String {
+        val missed = rounds.filter { it.notes == null }
+        val overview = if (missed.isEmpty()) {
+            "The images attached here are a smaller overview of the same photos."
+        } else {
+            "Some photos couldn't be read; for those, rely on the overview images attached here."
+        }
+        val lead = "[Orbit note: this message has $total photos, more than this service can look at closely at " +
+            "once, so Orbit read them in ${rounds.size} parts first. The notes below cover the photos by number, " +
+            "in the order they were attached. $overview]"
+        val sections = rounds.map { round ->
+            val range = if (round.first == round.last) "Photo ${round.first}" else "Photos ${round.first} to ${round.last}"
+            val body = round.notes?.trim()?.let(::clip) ?: "These couldn't be read this time."
+            "$range:\n$body"
+        }
+        return (listOf(lead) + sections + "[End of Orbit's photo notes]").joinToString("\n\n")
+    }
+
+    /** The line under the reply while a round is being read. */
+    fun progressLabel(first: Int, last: Int, total: Int): String =
+        if (first == last) "Reading photo $first of $total" else "Reading photos $first to $last of $total"
+
+    /** The line under the photo tray before sending, when the photos will be read in rounds. */
+    fun trayText(total: Int, cap: Int, rounds: Int): String =
+        "$total photos. This service takes $cap per message, so Orbit will read them in $rounds parts first, " +
+            "then answer. That's $rounds extra requests."
+
+    /** The warning shown with the message once it's sent. */
+    fun sendNote(total: Int, rounds: Int): String =
+        "This message has $total photos, more than the service can look at closely at once, so Orbit will read " +
+            "them in $rounds parts before answering."
+
+    private fun clip(text: String): String =
+        if (text.length <= MAX_ROUND_NOTES_CHARS) text
+        else text.take(MAX_ROUND_NOTES_CHARS).trimEnd() + " [cut for length]"
+}

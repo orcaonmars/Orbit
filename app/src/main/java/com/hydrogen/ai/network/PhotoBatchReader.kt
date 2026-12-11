@@ -1,0 +1,221 @@
+package com.hydrogen.ai.network
+
+import com.hydrogen.ai.model.AttachmentManifestItem
+import com.hydrogen.ai.model.ChatMessage
+import com.hydrogen.ai.model.MessageRole
+import com.hydrogen.ai.model.PhotoReadingPlan
+import com.hydrogen.ai.model.ProviderError
+import com.hydrogen.ai.model.ProviderErrorCategory
+import kotlinx.coroutines.delay
+
+/**
+ * Reads a message's photos in rounds when there are more than one request can carry readably (see
+ * [PhotoReadingPlan]), and returns the request to send next, with every round's notes added to the message.
+ *
+ * Rounds go one after another, never side by side, so a service's per-minute limits are respected. A round that
+ * hits a passing problem (too many requests, a busy or failing server, a dropped connection) is tried once more
+ * after the wait the service asked for, up to 30 seconds; if it still fails, the answer goes ahead without that
+ * round's notes and the message says so. A problem that will not clear by itself (a key, credits, the model)
+ * stops the send with that error. Notes are kept in memory, so retrying or regenerating the same message with the
+ * same model doesn't pay for rounds that were already read.
+ */
+class PhotoBatchReader(
+    private val packer: DispatchImagePacker,
+    private val pause: suspend (Long) -> Unit = { delay(it) }
+) {
+
+    /** Which round is being read, for the line under the reply. */
+    data class Progress(val first: Int, val last: Int, val total: Int, val round: Int, val rounds: Int) {
+        val label: String get() = PhotoReadingPlan.progressLabel(first, last, total)
+
+        /** How far along the reading is, from 0 to 1, counting rounds already done. */
+        val fraction: Float get() = if (rounds <= 0) 0f else (round - 1).toFloat() / rounds
+    }
+
+    sealed interface Outcome {
+        /** The photos fit in one request; send it as it is. */
+        data object NotNeeded : Outcome
+
+        /** Send [request]; it carries the notes. [roundsMissed] rounds couldn't be read. */
+        data class Ready(val request: ChatDispatchRequest, val roundsRead: Int, val roundsMissed: Int) : Outcome
+
+        /** Reading stopped on a problem that sending again wouldn't fix. */
+        data class Failed(val failure: ChatDispatchResult.Failure) : Outcome
+    }
+
+    private val cache = object : LinkedHashMap<String, String>(16, 0.75f, true) {
+        override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, String>?): Boolean =
+            size > CACHED_ROUNDS
+    }
+
+    /**
+     * [cap] is the service's per-request image limit. [cacheScope] names the service and model, so notes from one
+     * model are never reused for another. [send] sends one request exactly as a normal message would be sent
+     * (with the same keys), and [onProgress] hears as each round starts.
+     */
+    suspend fun prepare(
+        request: ChatDispatchRequest,
+        cap: Int,
+        cacheScope: String,
+        send: suspend (ChatDispatchRequest) -> ChatDispatchResult,
+        onProgress: (Progress) -> Unit = {}
+    ): Outcome {
+        val currentIndex = HistoryImages.newestUserIndex(request.messages)
+        if (currentIndex < 0) return Outcome.NotNeeded
+        val current = request.messages[currentIndex]
+        val photos = current.attachments.filter { it.id !in request.omittedAttachmentIds }
+        if (!PhotoReadingPlan.needsReading(photos.size, cap, packer.canCombine)) return Outcome.NotNeeded
+
+        val ranges = PhotoReadingPlan.rounds(photos.size, cap, packer.canCombine)
+        val results = ArrayList<PhotoReadingPlan.RoundNotes>(ranges.size)
+        var lastFailure: ChatDispatchResult.Failure? = null
+        for ((index, range) in ranges.withIndex()) {
+            val first = range.first + 1
+            val last = range.last + 1
+            onProgress(Progress(first, last, photos.size, index + 1, ranges.size))
+            val batch = photos.subList(range.first, range.last + 1)
+            val key = cacheKey(cacheScope, current.content, first, photos.size, batch)
+            val cached = synchronized(cache) { cache[key] }
+            if (cached != null) {
+                results += PhotoReadingPlan.RoundNotes(first, last, cached)
+                continue
+            }
+            when (val result = readRound(request, current, batch, first, last, photos.size, cap, index, send)) {
+                is ChatDispatchResult.Success -> {
+                    val notes = result.assistantText.trim()
+                    synchronized(cache) { cache[key] = notes }
+                    results += PhotoReadingPlan.RoundNotes(first, last, notes)
+                }
+                is ChatDispatchResult.Failure -> {
+                    if (result.error.category in STOPPING) return Outcome.Failed(explain(result, first, last, photos.size))
+                    lastFailure = result
+                    results += PhotoReadingPlan.RoundNotes(first, last, null)
+                }
+            }
+        }
+        val missed = results.count { it.notes == null }
+        if (missed == results.size) {
+            val failure = lastFailure ?: return Outcome.NotNeeded
+            return Outcome.Failed(explain(failure, 1, photos.size, photos.size))
+        }
+        val block = PhotoReadingPlan.notesBlock(photos.size, results)
+        val content = if (current.content.isBlank()) block else current.content + "\n\n" + block
+        val messages = request.messages.toMutableList().also { it[currentIndex] = current.copy(content = content) }
+        return Outcome.Ready(request.copy(messages = messages), results.size - missed, missed)
+    }
+
+    /** One round, tried a second time after a passing problem. An empty reply counts as a passing problem. */
+    private suspend fun readRound(
+        original: ChatDispatchRequest,
+        current: ChatMessage,
+        batch: List<AttachmentManifestItem>,
+        first: Int,
+        last: Int,
+        total: Int,
+        cap: Int,
+        roundIndex: Int,
+        send: suspend (ChatDispatchRequest) -> ChatDispatchResult
+    ): ChatDispatchResult {
+        var attempt = 0
+        while (true) {
+            attempt++
+            val message = ChatMessage(
+                id = "${current.id}-photos-$first",
+                correlationId = current.correlationId,
+                role = MessageRole.USER,
+                content = PhotoReadingPlan.readingPrompt(current.content, first, last, total),
+                createdAtEpochMs = current.createdAtEpochMs,
+                modelId = current.modelId,
+                attachments = batch
+            )
+            val roundRequest = original.copy(
+                // Each round is its own request, so it needs its own id: some servers treat a repeated id as a
+                // repeat of the same request and return the earlier answer.
+                correlationId = "${original.correlationId}-photos-${roundIndex + 1}-try-$attempt",
+                messages = listOf(message),
+                attachments = batch,
+                omittedAttachmentIds = emptySet(),
+                stream = false
+            )
+            val packed = packer.pack(roundRequest, cap, firstPhotoNumber = first)
+            val result = try {
+                send(packed.request)
+            } finally {
+                packer.discard(packed)
+            }
+            val passing = when (result) {
+                is ChatDispatchResult.Success -> result.assistantText.isBlank()
+                is ChatDispatchResult.Failure -> result.error.category in PASSING
+            }
+            if (!passing || attempt >= ATTEMPTS) {
+                return if (result is ChatDispatchResult.Success && result.assistantText.isBlank()) {
+                    ChatDispatchResult.Failure(
+                        ProviderError(
+                            category = ProviderErrorCategory.UNKNOWN_PROTOCOL,
+                            userMessage = "The service sent back no notes for photos $first to $last.",
+                            sourceLayer = "client"
+                        )
+                    )
+                } else {
+                    result
+                }
+            }
+            val waitSeconds = (result as? ChatDispatchResult.Failure)?.error?.retryAfterSeconds
+            pause((waitSeconds ?: DEFAULT_WAIT_SECONDS).coerceIn(DEFAULT_WAIT_SECONDS, MAX_WAIT_SECONDS) * 1_000L)
+        }
+    }
+
+    private fun explain(failure: ChatDispatchResult.Failure, first: Int, last: Int, total: Int): ChatDispatchResult.Failure {
+        val where = if (first == 1 && last == total) "all $total photos" else "photos $first to $last of $total"
+        return failure.copy(
+            error = failure.error.copy(
+                userMessage = failure.error.userMessage.trimEnd() + " This happened while Orbit was reading $where."
+            )
+        )
+    }
+
+    private fun cacheKey(
+        scope: String,
+        text: String,
+        first: Int,
+        total: Int,
+        batch: List<AttachmentManifestItem>
+    ): String = buildString {
+        append(scope).append('|').append(text.length).append(':').append(text.hashCode()).append('|')
+        append(first).append('/').append(total).append('|')
+        batch.joinTo(this, ",") { it.id + "@" + it.localUri.hashCode() }
+    }
+
+    companion object {
+        private const val ATTEMPTS = 2
+        private const val DEFAULT_WAIT_SECONDS = 2
+        private const val MAX_WAIT_SECONDS = 30
+        private const val CACHED_ROUNDS = 64
+
+        /** Problems that clear by themselves: worth one more try, and not a reason to give up on the other rounds. */
+        private val PASSING = setOf(
+            ProviderErrorCategory.QUOTA_RATE_TPM_RPM_429,
+            ProviderErrorCategory.SERVER_5XX,
+            ProviderErrorCategory.OVERLOADED,
+            ProviderErrorCategory.NETWORK_TIMEOUT,
+            ProviderErrorCategory.INTERRUPTED,
+            ProviderErrorCategory.UNKNOWN_PROTOCOL
+        )
+
+        /** Problems every later round would hit too, so reading stops and the person sees the error. */
+        private val STOPPING = setOf(
+            ProviderErrorCategory.UNCONFIGURED,
+            ProviderErrorCategory.UNAUTHORIZED_RELAY_401,
+            ProviderErrorCategory.UNAUTHORIZED_UPSTREAM_401,
+            ProviderErrorCategory.FORBIDDEN_403,
+            ProviderErrorCategory.QUOTA_DAILY_429,
+            ProviderErrorCategory.OUT_OF_CREDITS,
+            ProviderErrorCategory.PAYMENT_REQUIRED_402,
+            ProviderErrorCategory.BILLING_NOT_VERIFIED,
+            ProviderErrorCategory.MODEL_NOT_FOUND,
+            ProviderErrorCategory.REGION_UNAVAILABLE,
+            ProviderErrorCategory.UNSUPPORTED_CAPABILITY,
+            ProviderErrorCategory.CANCELLED
+        )
+    }
+}

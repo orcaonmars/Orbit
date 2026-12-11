@@ -96,13 +96,22 @@ object ImageSheetPlanner {
 
     /**
      * The note added to the copy of the message that is sent, so the model knows which grid holds which photo.
-     * [sheetSizes] is the tile count of each sheet, in order after the [singles].
+     * [sheetSizes] is the tile count of each sheet, in order after the [singles]. [firstNumber] is the number of the
+     * first photo in this request, which is more than 1 when a large set is read in parts. With [notesCoverAll], the
+     * message already carries Orbit's notes on every photo, so photos left out here are not lost.
      */
-    fun note(totalPhotos: Int, singles: Int, sheetSizes: List<Int>, droppedCount: Int): String {
+    fun note(
+        totalPhotos: Int,
+        singles: Int,
+        sheetSizes: List<Int>,
+        droppedCount: Int,
+        firstNumber: Int = 1,
+        notesCoverAll: Boolean = false
+    ): String {
         if (sheetSizes.isEmpty() && droppedCount == 0) return ""
         val parts = mutableListOf<String>()
         if (sheetSizes.isNotEmpty()) {
-            var next = singles + 1
+            var next = firstNumber + singles
             val ranges = sheetSizes.map { size ->
                 val range = if (size == 1) "photo $next" else "photos $next to ${next + size - 1}"
                 next += size
@@ -110,15 +119,19 @@ object ImageSheetPlanner {
             }
             val lead = when (singles) {
                 0 -> ""
-                1 -> "Photo 1 is attached as it is. "
-                else -> "Photos 1 to $singles are attached as they are. "
+                1 -> "Photo $firstNumber is attached as it is. "
+                else -> "Photos $firstNumber to ${firstNumber + singles - 1} are attached as they are. "
             }
             parts += lead + "The other photos are combined into numbered grid images, to stay within this " +
                 "service's image limit: " + ranges.joinToString("; ") + ". Each grid tile shows its photo number " +
                 "in the corner."
         }
         if (droppedCount > 0) {
-            parts += "$droppedCount more of the $totalPhotos photos could not be included."
+            parts += if (notesCoverAll) {
+                "The last $droppedCount of the $totalPhotos photos aren't attached again; the notes above cover them."
+            } else {
+                "$droppedCount more of the $totalPhotos photos could not be included."
+            }
         }
         return "[Orbit note: " + parts.joinToString(" ") + "]"
     }

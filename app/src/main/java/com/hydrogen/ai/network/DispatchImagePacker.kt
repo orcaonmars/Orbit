@@ -24,7 +24,20 @@ class DispatchImagePacker(private val composer: ImageSheetComposer?) {
 
     class Packed(val request: ChatDispatchRequest, val temporary: List<AttachmentManifestItem>)
 
-    suspend fun pack(request: ChatDispatchRequest, cap: Int): Packed {
+    /** True when extra photos can be combined into grids; without that, only [cap] photos fit in a request. */
+    val canCombine: Boolean get() = composer != null
+
+    /**
+     * [firstPhotoNumber] numbers this request's photos from where they sit in a larger set read in parts.
+     * [notesCoverAll] says the message already carries notes on every photo, so the note about left-out photos says
+     * they are covered rather than lost.
+     */
+    suspend fun pack(
+        request: ChatDispatchRequest,
+        cap: Int,
+        firstPhotoNumber: Int = 1,
+        notesCoverAll: Boolean = false
+    ): Packed {
         val omitted = request.omittedAttachmentIds
         val currentIndex = HistoryImages.newestUserIndex(request.messages)
         if (currentIndex < 0) return Packed(request, emptyList())
@@ -55,7 +68,7 @@ class DispatchImagePacker(private val composer: ImageSheetComposer?) {
         val sheets = mutableListOf<AttachmentManifestItem>()
         val notSent = plan.dropped.map { it.id }.toMutableList()
         val sentSheetSizes = mutableListOf<Int>()
-        var next = plan.singles.size + 1
+        var next = firstPhotoNumber + plan.singles.size
         try {
             for (group in plan.sheets) {
                 val sheet = composer?.compose(group, next)
@@ -72,7 +85,8 @@ class DispatchImagePacker(private val composer: ImageSheetComposer?) {
             throw t
         }
         val note = if (sentSheetSizes.size == plan.sheets.size) {
-            ImageSheetPlanner.note(images.size, plan.singles.size, sentSheetSizes, plan.dropped.size)
+            ImageSheetPlanner.note(images.size, plan.singles.size, sentSheetSizes, plan.dropped.size,
+                firstNumber = firstPhotoNumber, notesCoverAll = notesCoverAll)
         } else {
             // A grid failed, so tile numbers no longer line up with the message order; just say what is missing.
             "[Orbit note: ${notSent.size} of the ${images.size} photos could not be included.]"
