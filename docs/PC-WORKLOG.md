@@ -28,3 +28,15 @@ Branch `orbit/pc-continuous-1.0`, from `orbit/release-lead-20261207` at `e4b3ae6
 - Push work branches to origin without force. Never `main`, never tags, no releases, no signing or publishing.
 - No secrets, keystores, or signing keys in commits.
 - Leave the local proxy and the existing ChatGPT/Codex automations alone.
+
+## Step 2 — many-photo flow polish (in progress)
+
+Checked on emulator-5554 (40 photos, one message, service takes 8 per message):
+
+- Screens captured: tray, reading part 1, reading part 2, stopped, answer. Node dumps saved with them.
+- Per-provider caps reviewed in `ImageLimits.kt`. Groq qwen stays at 3 (conservative). Public Groq docs found in search disagree (5 vs 3) and say nothing about qwen, so the value is marked unverified.
+- Dropped-message counts: the banner ("2 older messages") and the footer ("oldest 3 messages") use the same formula (`sendable.size - dispatch.size`). They were captured at different moments, before and after the answer added messages. Not a formula bug. Wording still differs between the two. Left unchanged.
+- Red "Current prompt or instructions may be too large" stays visible during reading. Cause: the preflight assessment measures the full 40-photo send as one request, so `estimatedInputTokens` exceeds the budget even though the reading plan splits it. The warning is stale while the parts are read. Fix needs a decision on when the warning may be hidden, so it is logged, not changed.
+- Reading progress bar is thin (3 dp) and the track colour is low-contrast in the screenshot. Accessibility pass still to do.
+
+Open for step 2: suppress the over-limit warning while the reading plan covers the send (with a test); align the dropped-message wording; check the progress track contrast; run the 40+ photo cancel and retry path on emulator.
