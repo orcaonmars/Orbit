@@ -1,6 +1,7 @@
 package com.hydrogen.ai.data
 
 import android.content.Context
+import androidx.core.content.edit
 import com.hydrogen.ai.model.AppearancePrefs
 
 /** Theme choices live in their own small file, apart from provider settings and secrets. */
@@ -17,11 +18,11 @@ class AppearanceStore(context: Context) {
     }
 
     fun save(value: AppearancePrefs) {
-        prefs.edit()
-            .putString(KEY_MODE, value.themeMode.name)
-            .putString(KEY_ACCENT, value.accent.name)
-            .putBoolean(KEY_PURE_BLACK, value.pureBlack)
-            .apply()
+        prefs.edit {
+            putString(KEY_MODE, value.themeMode.name)
+            putString(KEY_ACCENT, value.accent.name)
+            putBoolean(KEY_PURE_BLACK, value.pureBlack)
+        }
     }
 
     private companion object {

@@ -1,6 +1,7 @@
 package com.hydrogen.ai.data
 
 import android.content.Context
+import androidx.core.content.edit
 
 /** The app version this phone last finished starting with, for the one-time "What's new" sheet. 0 = never recorded. */
 interface AppVersionStore {
@@ -22,7 +23,7 @@ class SharedPrefsAppVersionStore(context: Context) : AppVersionStore {
     override fun lastSeenVersion(): Int = prefs.getInt(KEY, 0)
 
     override fun recordSeen(versionCode: Int) {
-        prefs.edit().putInt(KEY, versionCode).apply()
+        prefs.edit { putInt(KEY, versionCode) }
     }
 
     private companion object {
