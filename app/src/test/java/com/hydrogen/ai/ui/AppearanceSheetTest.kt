@@ -134,8 +134,8 @@ class AppearanceSheetTest {
 
     @Test
     fun controlsEnforceMinimumTouchTargetsAndCoherentOrbitColors() {
-        assertTrue(source.contains(".heightIn(min = space.huge)"))
-        assertTrue(source.contains(".heightIn(min = OrbitTheme.space.huge)"))
+        assertTrue(source.contains(".heightIn(min = space.touch)"))
+        assertTrue(source.contains(".heightIn(min = OrbitTheme.space.touch)"))
         val swatchBlock = source.substringAfter("private fun AccentSwatch(")
             .substringBefore("@Preview(")
         assertTrue(swatchBlock.contains("OrbitTheme.colors"))

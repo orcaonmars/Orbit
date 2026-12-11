@@ -69,7 +69,7 @@ fun OrbitButton(
         onClick = onClick,
         enabled = enabled && !loading,
         modifier = modifier.height(size.height),
-        shape = RoundedCornerShape(12.dp),
+        shape = OrbitTheme.shapes.m,
         colors = ButtonDefaults.buttonColors(
             containerColor = paint.background,
             contentColor = paint.foreground,
@@ -78,7 +78,7 @@ fun OrbitButton(
         )
     ) {
         Row(verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            horizontalArrangement = Arrangement.spacedBy(OrbitTheme.space.s)) {
             if (loading) {
                 CircularProgressIndicator(Modifier.size(16.dp), strokeWidth = 2.dp,
                     color = disabled.foreground)
@@ -99,13 +99,13 @@ fun OrbitDivider(modifier: Modifier = Modifier) {
 fun OrbitEmptyState(title: String, description: String, modifier: Modifier = Modifier,
                     actionLabel: String? = null, onAction: (() -> Unit)? = null) {
     val colors = OrbitTheme.colors
-    Column(modifier.fillMaxWidth().padding(24.dp),
-        verticalArrangement = Arrangement.spacedBy(8.dp),
+    Column(modifier.fillMaxWidth().padding(OrbitTheme.space.xxl),
+        verticalArrangement = Arrangement.spacedBy(OrbitTheme.space.s),
         horizontalAlignment = Alignment.CenterHorizontally) {
         Text(title, style = MaterialTheme.typography.titleMedium, color = colors.text)
         Text(description, style = MaterialTheme.typography.bodyMedium, color = colors.muted)
         if (actionLabel != null && onAction != null) {
-            Spacer(Modifier.height(4.dp))
+            Spacer(Modifier.height(OrbitTheme.space.xs))
             TextButton(onClick = onAction) { Text(actionLabel) }
         }
     }
@@ -127,8 +127,8 @@ fun OrbitEmptyState(title: String, description: String, modifier: Modifier = Mod
 }
 
 @Composable private fun ControlsPreview() {
-    Column(Modifier.background(OrbitTheme.colors.bg).padding(16.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp)) {
+    Column(Modifier.background(OrbitTheme.colors.bg).padding(OrbitTheme.space.l),
+        verticalArrangement = Arrangement.spacedBy(OrbitTheme.space.m)) {
         OrbitButton("Continue", onClick = {})
         OrbitButton("Try again", onClick = {}, style = OrbitButtonStyle.Secondary,
             size = OrbitButtonSize.L)

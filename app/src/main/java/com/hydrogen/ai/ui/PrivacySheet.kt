@@ -31,6 +31,7 @@ import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.unit.dp
 import com.hydrogen.ai.model.PrivacyFacts
 import com.hydrogen.ai.model.PrivacySummary
+import com.hydrogen.ai.ui.theme.OrbitTheme
 
 /** The word the user must type before "Delete all local data" runs. */
 const val DELETE_ALL_CONFIRM_WORD = "DELETE"
@@ -58,19 +59,19 @@ fun PrivacySheet(
             modifier = Modifier
                 .fillMaxWidth()
                 .verticalScroll(rememberScrollState())
-                .padding(horizontal = 20.dp)
-                .padding(bottom = 28.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp)
+                .padding(horizontal = OrbitTheme.space.xl)
+                .padding(bottom = OrbitTheme.space.xxl),
+            verticalArrangement = Arrangement.spacedBy(OrbitTheme.space.m)
         ) {
             Text("Privacy and data", style = MaterialTheme.typography.titleLarge, modifier = Modifier.semantics { heading() })
 
             PrivacySummary.sections(facts).forEach { section ->
                 Surface(
-                    shape = RoundedCornerShape(14.dp),
+                    shape = OrbitTheme.shapes.m,
                     color = MaterialTheme.colorScheme.surfaceContainerHigh,
                     modifier = Modifier.fillMaxWidth()
                 ) {
-                    Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Column(modifier = Modifier.padding(OrbitTheme.space.m), verticalArrangement = Arrangement.spacedBy(OrbitTheme.space.xs)) {
                         Text(
                             section.title,
                             style = MaterialTheme.typography.titleSmall,
@@ -86,7 +87,7 @@ fun PrivacySheet(
             Text(
                 "Delete all local data",
                 style = MaterialTheme.typography.titleSmall,
-                modifier = Modifier.padding(top = 8.dp).semantics { heading() }
+                modifier = Modifier.padding(top = OrbitTheme.space.s).semantics { heading() }
             )
             Text(
                 "Removes every chat, unsent draft, attachment, memory note, saved prompt, persona and saved connection from this " +
@@ -110,7 +111,7 @@ fun PrivacySheet(
             onDismissRequest = { confirming = false },
             title = { Text("Delete everything on this phone?") },
             text = {
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Column(verticalArrangement = Arrangement.spacedBy(OrbitTheme.space.s)) {
                     Text("This can't be undone. Export any chats you want to keep first. Type $DELETE_ALL_CONFIRM_WORD to confirm.")
                     OutlinedTextField(
                         value = typed,

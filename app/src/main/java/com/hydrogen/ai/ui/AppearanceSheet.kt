@@ -212,7 +212,7 @@ internal fun AppearancePanel(controller: AppearanceController, modifier: Modifie
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .heightIn(min = space.huge)
+                        .heightIn(min = space.touch)
                         .toggleable(
                             value = prefs.pureBlack,
                             role = Role.Switch,
@@ -521,7 +521,7 @@ private fun AppearancePreview() {
                 Text("Explain black holes simply", color = orbit.text, style = MaterialTheme.typography.bodyMedium)
             }
             Row(verticalAlignment = Alignment.Top) {
-                HydrogenMark(size = 18.dp, modifier = Modifier.padding(top = space.xxs))
+                HydrogenMark(size = OrbitTheme.space.l, modifier = Modifier.padding(top = space.xxs))
                 Spacer(Modifier.width(space.s))
                 Text(
                     buildAnnotatedString {
@@ -581,7 +581,7 @@ private fun AccentSwatch(label: String, fill: Color, onFill: Color, selected: Bo
         // Grows with its label (never below 52dp) so large font sizes wrap whole swatches, not words mid-letter.
         modifier = Modifier
             .widthIn(min = 52.dp)
-            .heightIn(min = OrbitTheme.space.huge)
+            .heightIn(min = OrbitTheme.space.touch)
             .clip(OrbitTheme.shapes.m)
             .selectable(selected = selected, role = Role.RadioButton, onClick = onClick)
             .semantics(mergeDescendants = true) { }
@@ -640,7 +640,7 @@ private fun AppearancePreviewHost(prefs: AppearancePrefs) {
             controller = controller,
             modifier = Modifier
                 .background(OrbitTheme.colors.bg)
-                .padding(16.dp)
+                .padding(OrbitTheme.space.l)
         )
     }
 }

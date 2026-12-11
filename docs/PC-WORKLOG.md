@@ -105,3 +105,12 @@ Existing. Unit tests found for conversation search (`ChatSearchTest`, `ChatFindT
 - Step 3 copy cleanup across UI strings, docs and comments.
 - Step 4 tests for the existing features listed above, and export as Markdown or text.
 - Step 6: performance, TalkBack and font scaling.
+
+## Step 1 — tokens applied (this round)
+
+- Spacing: `padding`, `spacedBy`, `PaddingValues` and `Spacer` in `ui/` now read `OrbitTheme.space`. 337 literals changed. Off-scale values round down to the nearest step: 6→xs, 10→s, 14→m, 18→l, 28→xxl. Odd sizes (1, 3, 5, 11, 22, 30 and so on) stay literal.
+- Shapes: `RoundedCornerShape(n.dp)` inside composables reads `OrbitTheme.shapes`. 57 changed. The top-level `OrbitButtonShape` stays a literal (12 dp), because a top-level val cannot read a composable token.
+- Touch targets: new `OrbitSpacing.touch` (48 dp) for `heightIn(min = …)`. It is a size, not a gap.
+- Warning colour: new `OrbitPalette.warning`. The "Not set up yet" status used `#E8A317` for text. On Paper that is 1.99:1, which is illegible. Paper now uses `#8A5A00` (at least 4.95:1 on every Paper surface), and Night keeps `#E8A317` (8.56:1). Both pairs are in `ThemeContrastTest`.
+- The remaining colour literals are the palette sources (`OrbitPalette`, `OrbitAccents`) and the code-syntax palette in `MarkdownMessage.kt`. `ThemeTokenTest` now expects only that file.
+- Verified: `:app:testDebugUnitTest` 2,744 tests, 0 failures, 2 skipped. `:app:lintDebug` passes. `photoCancelDeviceTest` and `photoFlowDeviceTest` both pass on `emulator-5554`.

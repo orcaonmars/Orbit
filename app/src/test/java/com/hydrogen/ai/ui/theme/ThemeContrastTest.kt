@@ -88,6 +88,11 @@ class ThemeContrastTest {
         pairs += Triple("negative/bg", p.negative, p.bg)
         pairs += Triple("negative/surface", p.negative, p.surface)
         pairs += Triple("positive/bg", p.positive, p.bg)
+        // "Not set up yet" status text, drawn on the page and on sheets.
+        pairs += Triple("warning/bg", p.warning, p.bg)
+        pairs += Triple("warning/sidebar", p.warning, p.sidebar)
+        pairs += Triple("warning/surface", p.warning, p.surface)
+        pairs += Triple("warning/surface2", p.warning, p.surface2)
         return pairs
     }
 

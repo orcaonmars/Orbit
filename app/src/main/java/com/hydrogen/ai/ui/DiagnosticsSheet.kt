@@ -33,6 +33,7 @@ import androidx.compose.ui.unit.dp
 import com.hydrogen.ai.BuildConfig
 import com.hydrogen.ai.model.ErrorExplainer
 import com.hydrogen.ai.model.ErrorLogEntry
+import com.hydrogen.ai.ui.theme.OrbitTheme
 
 /** Local-only diagnostics. The data store redacts secrets before these entries reach UI. */
 @OptIn(ExperimentalMaterial3Api::class)
@@ -48,8 +49,8 @@ fun DiagnosticsSheet(
     ModalBottomSheet(onDismissRequest = onDismiss, containerColor = MaterialTheme.colorScheme.surface) {
         Column(
             modifier = Modifier.fillMaxWidth().verticalScroll(rememberScrollState())
-                .padding(horizontal = 20.dp).padding(bottom = 28.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp)
+                .padding(horizontal = OrbitTheme.space.xl).padding(bottom = OrbitTheme.space.xxl),
+            verticalArrangement = Arrangement.spacedBy(OrbitTheme.space.m)
         ) {
             Text("Connection diagnostics", style = MaterialTheme.typography.titleLarge)
             Text(
@@ -58,8 +59,8 @@ fun DiagnosticsSheet(
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
             if (entries.isEmpty()) {
-                Surface(shape = RoundedCornerShape(16.dp), color = MaterialTheme.colorScheme.surfaceVariant) {
-                    Column(Modifier.fillMaxWidth().padding(18.dp)) {
+                Surface(shape = OrbitTheme.shapes.l, color = MaterialTheme.colorScheme.surfaceVariant) {
+                    Column(Modifier.fillMaxWidth().padding(OrbitTheme.space.l)) {
                         Text("No recent connection errors", style = MaterialTheme.typography.titleMedium)
                         Text(
                             "When a provider fails, you'll find a reason and suggested fixes here.",
@@ -68,7 +69,7 @@ fun DiagnosticsSheet(
                     }
                 }
             } else {
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Row(horizontalArrangement = Arrangement.spacedBy(OrbitTheme.space.s)) {
                     OutlinedButton(shape = com.hydrogen.ai.ui.OrbitButtonShape, onClick = {
                         clipboard.setText(
                             AnnotatedString(ErrorExplainer.reportAll(entries, BuildConfig.VERSION_NAME))
@@ -79,11 +80,11 @@ fun DiagnosticsSheet(
                 entries.take(50).forEach { entry ->
                     val expanded = expandedId == entry.id
                     Surface(
-                        shape = RoundedCornerShape(14.dp),
+                        shape = OrbitTheme.shapes.m,
                         color = MaterialTheme.colorScheme.surfaceVariant,
                         modifier = Modifier.fillMaxWidth()
                     ) {
-                        Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Column(Modifier.padding(OrbitTheme.space.m), verticalArrangement = Arrangement.spacedBy(OrbitTheme.space.xs)) {
                             Text(entry.title, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
                             Text(
                                 "${entry.service ?: entry.serverHost.ifBlank { "Local service" }}, " +
@@ -119,7 +120,7 @@ fun DiagnosticsSheet(
                     )
                 }
             }
-            Spacer(Modifier.height(8.dp))
+            Spacer(Modifier.height(OrbitTheme.space.s))
             Button(shape = com.hydrogen.ai.ui.OrbitButtonShape, onClick = onDismiss, modifier = Modifier.fillMaxWidth()) { Text("Done") }
         }
     }

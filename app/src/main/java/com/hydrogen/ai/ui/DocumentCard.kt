@@ -116,22 +116,22 @@ fun DocumentCard(document: ReplyPart.Document, streaming: Boolean, showTextToggl
     }
 
     Surface(
-        shape = RoundedCornerShape(16.dp),
+        shape = OrbitTheme.shapes.l,
         color = orbit.surface,
         border = BorderStroke(1.dp, orbit.line),
         modifier = Modifier
             .fillMaxWidth()
             .widthIn(max = 480.dp)
     ) {
-        Column(modifier = Modifier.padding(12.dp)) {
+        Column(modifier = Modifier.padding(OrbitTheme.space.m)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Box(
                     contentAlignment = Alignment.Center,
                     modifier = Modifier
                         .size(width = 56.dp, height = 79.dp)
-                        .clip(RoundedCornerShape(6.dp))
+                        .clip(OrbitTheme.shapes.xs)
                         .background(Color.White)
-                        .border(1.dp, orbit.line, RoundedCornerShape(6.dp))
+                        .border(1.dp, orbit.line, OrbitTheme.shapes.xs)
                 ) {
                     when {
                         ready != null -> Image(
@@ -148,7 +148,7 @@ fun DocumentCard(document: ReplyPart.Document, streaming: Boolean, showTextToggl
                         else -> Icon(com.hydrogen.ai.ui.OrbitIcons.File, contentDescription = null, tint = orbit.muted)
                     }
                 }
-                Spacer(Modifier.width(14.dp))
+                Spacer(Modifier.width(OrbitTheme.space.m))
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
                         text = document.title,
@@ -157,7 +157,7 @@ fun DocumentCard(document: ReplyPart.Document, streaming: Boolean, showTextToggl
                         maxLines = 2,
                         overflow = TextOverflow.Ellipsis
                     )
-                    Spacer(Modifier.height(2.dp))
+                    Spacer(Modifier.height(OrbitTheme.space.xxs))
                     Text(text = subtitle, style = MaterialTheme.typography.bodySmall, color = orbit.muted)
                     if (!document.complete && !streaming) {
                         Text(
@@ -169,9 +169,9 @@ fun DocumentCard(document: ReplyPart.Document, streaming: Boolean, showTextToggl
                 }
             }
             if (ready != null) {
-                Spacer(Modifier.height(10.dp))
-                val compact = PaddingValues(horizontal = 16.dp, vertical = 8.dp)
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Spacer(Modifier.height(OrbitTheme.space.s))
+                val compact = PaddingValues(horizontal = OrbitTheme.space.l, vertical = OrbitTheme.space.s)
+                Row(horizontalArrangement = Arrangement.spacedBy(OrbitTheme.space.s)) {
                     FilledTonalButton(
                         shape = com.hydrogen.ai.ui.OrbitButtonShape,
                         onClick = { openPdf(context, ready.file) },
@@ -183,11 +183,11 @@ fun DocumentCard(document: ReplyPart.Document, streaming: Boolean, showTextToggl
                 }
             }
             if (showTextToggle && !writing) {
-                TextButton(onClick = { showText = !showText }, contentPadding = PaddingValues(horizontal = 4.dp)) {
+                TextButton(onClick = { showText = !showText }, contentPadding = PaddingValues(horizontal = OrbitTheme.space.xs)) {
                     Text(if (showText) "Hide text" else "Show text")
                 }
                 if (showText) {
-                    MarkdownMessage(content = document.markdown, modifier = Modifier.padding(horizontal = 4.dp))
+                    MarkdownMessage(content = document.markdown, modifier = Modifier.padding(horizontal = OrbitTheme.space.xs))
                 }
             }
         }
@@ -202,16 +202,16 @@ fun DocumentCard(document: ReplyPart.Document, streaming: Boolean, showTextToggl
 fun MakePdfOffer(content: String) {
     var made by rememberSaveable { mutableStateOf(false) }
     if (made) {
-        Spacer(Modifier.height(8.dp))
+        Spacer(Modifier.height(OrbitTheme.space.s))
         DocumentCard(
             document = ReplyPart.Document(PdfMarkdown.titleOf(content), content, complete = true),
             streaming = false,
             showTextToggle = false
         )
     } else {
-        TextButton(onClick = { made = true }, contentPadding = PaddingValues(horizontal = 4.dp)) {
+        TextButton(onClick = { made = true }, contentPadding = PaddingValues(horizontal = OrbitTheme.space.xs)) {
             Icon(com.hydrogen.ai.ui.OrbitIcons.File, contentDescription = null, modifier = Modifier.size(18.dp))
-            Spacer(Modifier.width(8.dp))
+            Spacer(Modifier.width(OrbitTheme.space.s))
             Text("Make a PDF")
         }
     }

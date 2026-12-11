@@ -42,7 +42,7 @@ fun WhatsNewSheet(onDismiss: () -> Unit) {
         containerColor = MaterialTheme.colorScheme.surfaceContainerLow
     ) {
         // The list scrolls; the button stays pinned under it, so it is in reach on short screens too.
-        Column(modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp).padding(bottom = 28.dp)) {
+        Column(modifier = Modifier.fillMaxWidth().padding(horizontal = OrbitTheme.space.xl).padding(bottom = OrbitTheme.space.xxl)) {
             Column(
                 modifier = Modifier
                     .weight(1f, fill = false)
@@ -54,13 +54,13 @@ fun WhatsNewSheet(onDismiss: () -> Unit) {
                     color = OrbitTheme.colors.text,
                     modifier = Modifier.semantics { heading() }
                 )
-                Spacer(Modifier.height(4.dp))
+                Spacer(Modifier.height(OrbitTheme.space.xs))
                 Text(WhatsNew.SUBTITLE, style = MaterialTheme.typography.bodyMedium, color = OrbitTheme.colors.muted)
-                Spacer(Modifier.height(20.dp))
-                Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
+                Spacer(Modifier.height(OrbitTheme.space.xl))
+                Column(verticalArrangement = Arrangement.spacedBy(OrbitTheme.space.l)) {
                     WhatsNew.ITEMS.forEach { item -> WhatsNewRow(item) }
                 }
-                Spacer(Modifier.height(16.dp))
+                Spacer(Modifier.height(OrbitTheme.space.l))
             }
             Button(shape = com.hydrogen.ai.ui.OrbitButtonShape, onClick = onDismiss, modifier = Modifier.fillMaxWidth()) {
                 Text(WhatsNew.DONE)
@@ -76,7 +76,7 @@ private fun WhatsNewRow(item: WhatsNew.Item) {
         modifier = Modifier
             .fillMaxWidth()
             .clearAndSetSemantics { contentDescription = "${item.title}. ${item.body}" },
-        horizontalArrangement = Arrangement.spacedBy(14.dp)
+        horizontalArrangement = Arrangement.spacedBy(OrbitTheme.space.m)
     ) {
         Box(
             modifier = Modifier
@@ -84,7 +84,7 @@ private fun WhatsNewRow(item: WhatsNew.Item) {
                 .size(6.dp)
                 .background(OrbitTheme.colors.accent, CircleShape)
         )
-        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+        Column(verticalArrangement = Arrangement.spacedBy(OrbitTheme.space.xxs)) {
             Text(item.title, style = MaterialTheme.typography.titleSmall, color = OrbitTheme.colors.text)
             Text(item.body, style = MaterialTheme.typography.bodyMedium, color = OrbitTheme.colors.muted)
         }

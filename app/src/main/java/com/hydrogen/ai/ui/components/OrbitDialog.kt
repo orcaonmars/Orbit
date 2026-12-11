@@ -127,8 +127,8 @@ private fun DestructiveDialogPreview() {
 private fun DialogPreview(destructive: Boolean) {
     val colors = OrbitTheme.colors
     Column(
-        modifier = Modifier.background(colors.bg).padding(16.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp)
+        modifier = Modifier.background(colors.bg).padding(OrbitTheme.space.l),
+        verticalArrangement = Arrangement.spacedBy(OrbitTheme.space.m)
     ) {
         Text(
             text = "Behind the dialog",

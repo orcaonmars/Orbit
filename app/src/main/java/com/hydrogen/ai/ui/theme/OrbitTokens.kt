@@ -25,7 +25,9 @@ data class OrbitSpacing(
     val xl: Dp = 20.dp,
     val xxl: Dp = 24.dp,
     val xxxl: Dp = 32.dp,
-    val huge: Dp = 48.dp
+    val huge: Dp = 48.dp,
+    /** The smallest tappable height (Material's 48 dp). A size for touch targets, not a gap between things. */
+    val touch: Dp = 48.dp
 )
 
 @Immutable

@@ -92,7 +92,7 @@ fun MemorySheet(
                 .verticalScroll(rememberScrollState())
                 .padding(horizontal = space.xl)
                 .padding(bottom = space.xxxl),
-            verticalArrangement = Arrangement.spacedBy(12.dp)
+            verticalArrangement = Arrangement.spacedBy(OrbitTheme.space.m)
         ) {
             Text("Memory", style = MaterialTheme.typography.titleLarge, modifier = Modifier.semantics { heading() })
             Text(
@@ -104,7 +104,7 @@ fun MemorySheet(
             )
 
             Surface(
-                shape = RoundedCornerShape(12.dp),
+                shape = OrbitTheme.shapes.m,
                 color = MaterialTheme.colorScheme.surface,
                 border = BorderStroke(1.dp, orbit.line),
                 modifier = Modifier.fillMaxWidth()
@@ -114,7 +114,7 @@ fun MemorySheet(
                         .fillMaxWidth()
                         .heightIn(min = 56.dp)
                         .toggleable(value = enabled, role = Role.Switch, onValueChange = onSetEnabled)
-                        .padding(horizontal = 14.dp, vertical = 8.dp),
+                        .padding(horizontal = OrbitTheme.space.m, vertical = OrbitTheme.space.s),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Column(modifier = Modifier.weight(1f)) {
@@ -173,14 +173,14 @@ fun MemorySheet(
             )
             if (items.isEmpty()) {
                 Surface(
-                    shape = RoundedCornerShape(12.dp),
+                    shape = OrbitTheme.shapes.m,
                     color = MaterialTheme.colorScheme.surface,
                     border = BorderStroke(1.dp, orbit.line),
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     Column(
-                        modifier = Modifier.padding(16.dp),
-                        verticalArrangement = Arrangement.spacedBy(4.dp)
+                        modifier = Modifier.padding(OrbitTheme.space.l),
+                        verticalArrangement = Arrangement.spacedBy(OrbitTheme.space.xs)
                     ) {
                         Text(
                             "Nothing saved yet.",
@@ -204,7 +204,7 @@ fun MemorySheet(
             }
             if (items.isNotEmpty() && visible.isEmpty()) {
                 Surface(
-                    shape = RoundedCornerShape(12.dp),
+                    shape = OrbitTheme.shapes.m,
                     color = MaterialTheme.colorScheme.surface,
                     border = BorderStroke(1.dp, orbit.line),
                     modifier = Modifier.fillMaxWidth()
@@ -213,18 +213,18 @@ fun MemorySheet(
                         stringResource(R.string.memory_no_matches),
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.padding(16.dp)
+                        modifier = Modifier.padding(OrbitTheme.space.l)
                     )
                 }
             }
             visible.forEach { item ->
                 Surface(
-                    shape = RoundedCornerShape(14.dp),
+                    shape = OrbitTheme.shapes.m,
                     color = MaterialTheme.colorScheme.surfaceContainerHigh,
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     if (editingId == item.id) {
-                        Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        Column(modifier = Modifier.padding(OrbitTheme.space.m), verticalArrangement = Arrangement.spacedBy(OrbitTheme.space.xs)) {
                             OutlinedTextField(
                                 value = editText,
                                 onValueChange = {
@@ -256,7 +256,7 @@ fun MemorySheet(
                     } else {
                         Column(modifier = Modifier.fillMaxWidth()) {
                         Row(
-                            modifier = Modifier.padding(start = 14.dp, top = 4.dp, bottom = 4.dp, end = 4.dp),
+                            modifier = Modifier.padding(start = OrbitTheme.space.m, top = OrbitTheme.space.xs, bottom = OrbitTheme.space.xs, end = OrbitTheme.space.xs),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             Text(
@@ -281,7 +281,7 @@ fun MemorySheet(
                         }
                         TextButton(
                             onClick = { onSetPinned(item.id, !item.pinned) },
-                            modifier = Modifier.padding(horizontal = space.s).heightIn(min = 48.dp)
+                            modifier = Modifier.padding(horizontal = space.s).heightIn(min = OrbitTheme.space.touch)
                         ) {
                             Text(stringResource(if (item.pinned) R.string.memory_unpin else R.string.memory_pin))
                         }

@@ -29,7 +29,7 @@ fun OrbitSectionHeader(
         style = MaterialTheme.typography.labelMedium,
         modifier = modifier
             .semantics { heading() }
-            .padding(top = 24.dp, bottom = 8.dp),
+            .padding(top = OrbitTheme.space.xxl, bottom = OrbitTheme.space.s),
     )
 }
 

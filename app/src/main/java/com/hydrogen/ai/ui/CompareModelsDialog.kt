@@ -35,6 +35,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.hydrogen.ai.model.CompareModelsPolicy
 import com.hydrogen.ai.model.ModelDisplayName
+import com.hydrogen.ai.ui.theme.OrbitTheme
 
 /**
  * "Ask another model": pick one of the models the server listed (loaded on open when needed) or type a model
@@ -63,7 +64,7 @@ fun CompareModelsDialog(
         title = { Text("Ask another model") },
         text = {
             Column(
-                verticalArrangement = Arrangement.spacedBy(8.dp),
+                verticalArrangement = Arrangement.spacedBy(OrbitTheme.space.s),
                 modifier = Modifier.heightIn(max = 420.dp).verticalScroll(rememberScrollState())
             ) {
                 Text(
@@ -75,7 +76,7 @@ fun CompareModelsDialog(
                 when {
                     modelList.isLoading -> Row(
                         verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                        horizontalArrangement = Arrangement.spacedBy(OrbitTheme.space.s)
                     ) {
                         CircularProgressIndicator(modifier = Modifier.size(18.dp), strokeWidth = 2.dp)
                         Text("Loading models…", style = MaterialTheme.typography.bodyMedium)
@@ -96,13 +97,13 @@ fun CompareModelsDialog(
                             verticalAlignment = Alignment.CenterVertically,
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .clip(RoundedCornerShape(12.dp))
+                                .clip(OrbitTheme.shapes.m)
                                 .selectable(
                                     selected = isSelected,
                                     onClick = { selected = id; typed = "" },
                                     role = Role.RadioButton
                                 )
-                                .padding(end = 8.dp)
+                                .padding(end = OrbitTheme.space.s)
                         ) {
                             RadioButton(selected = isSelected, onClick = null)
                             Column {

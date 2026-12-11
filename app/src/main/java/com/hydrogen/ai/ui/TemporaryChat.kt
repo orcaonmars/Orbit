@@ -109,7 +109,7 @@ fun TemporaryChatToggle(on: Boolean, onChange: (Boolean) -> Unit) {
 fun TemporaryChatBanner(modifier: Modifier = Modifier) {
     val orbit = OrbitTheme.colors
     val shape = RoundedCornerShape(50)
-    Box(modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp), contentAlignment = Alignment.Center) {
+    Box(modifier.fillMaxWidth().padding(horizontal = OrbitTheme.space.l, vertical = OrbitTheme.space.xs), contentAlignment = Alignment.Center) {
         Row(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.Center,
@@ -117,11 +117,11 @@ fun TemporaryChatBanner(modifier: Modifier = Modifier) {
                 .clip(shape)
                 .background(MaterialTheme.colorScheme.surface)
                 .border(1.dp, orbit.line, shape)
-                .padding(start = 10.dp, end = 14.dp, top = 6.dp, bottom = 6.dp)
+                .padding(start = OrbitTheme.space.s, end = OrbitTheme.space.m, top = OrbitTheme.space.xs, bottom = OrbitTheme.space.xs)
                 .semantics(mergeDescendants = true) {}
         ) {
             TemporaryChatGlyph(on = true, size = 14.dp)
-            Spacer(Modifier.width(8.dp))
+            Spacer(Modifier.width(OrbitTheme.space.s))
             Text(
                 TemporaryChatCopy.BANNER,
                 style = MaterialTheme.typography.labelMedium,

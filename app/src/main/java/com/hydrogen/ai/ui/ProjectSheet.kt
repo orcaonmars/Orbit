@@ -114,7 +114,7 @@ internal object ProjectCopy {
 @Composable
 fun ProjectChatBanner(name: String, onClick: () -> Unit, modifier: Modifier = Modifier) {
     val orbit = OrbitTheme.colors
-    Box(modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp), contentAlignment = Alignment.Center) {
+    Box(modifier.fillMaxWidth().padding(horizontal = OrbitTheme.space.l, vertical = OrbitTheme.space.xs), contentAlignment = Alignment.Center) {
         Surface(
             onClick = onClick,
             shape = RoundedCornerShape(50),
@@ -126,7 +126,7 @@ fun ProjectChatBanner(name: String, onClick: () -> Unit, modifier: Modifier = Mo
         ) {
             Row(
                 verticalAlignment = Alignment.CenterVertically,
-                modifier = Modifier.padding(start = 10.dp, end = 14.dp, top = 6.dp, bottom = 6.dp)
+                modifier = Modifier.padding(start = OrbitTheme.space.s, end = OrbitTheme.space.m, top = OrbitTheme.space.xs, bottom = OrbitTheme.space.xs)
             ) {
                 Icon(
                     com.hydrogen.ai.ui.OrbitIcons.Folder,
@@ -134,7 +134,7 @@ fun ProjectChatBanner(name: String, onClick: () -> Unit, modifier: Modifier = Mo
                     tint = orbit.muted,
                     modifier = Modifier.size(14.dp)
                 )
-                Spacer(Modifier.width(8.dp))
+                Spacer(Modifier.width(OrbitTheme.space.s))
                 Text(
                     name,
                     style = MaterialTheme.typography.labelMedium,
@@ -301,9 +301,9 @@ fun ProjectSheet(
             modifier = Modifier
                 .fillMaxWidth()
                 .verticalScroll(rememberScrollState())
-                .padding(horizontal = 20.dp)
-                .padding(bottom = 28.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp)
+                .padding(horizontal = OrbitTheme.space.xl)
+                .padding(bottom = OrbitTheme.space.xxl),
+            verticalArrangement = Arrangement.spacedBy(OrbitTheme.space.m)
         ) {
             Text(
                 project?.name ?: ProjectCopy.NEW_TITLE,
@@ -375,7 +375,7 @@ fun ProjectSheet(
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(top = 4.dp),
+                    .padding(top = OrbitTheme.space.xs),
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 if (project != null) {
@@ -416,7 +416,7 @@ private fun ProjectFilesSection(
         if (reading) {
             CircularProgressIndicator(
                 strokeWidth = 2.dp,
-                modifier = Modifier.padding(bottom = 8.dp).size(20.dp)
+                modifier = Modifier.padding(bottom = OrbitTheme.space.s).size(OrbitTheme.space.xl)
             )
         } else {
             TextButton(
@@ -425,24 +425,24 @@ private fun ProjectFilesSection(
                 modifier = Modifier.heightIn(min = 48.dp)
             ) {
                 Icon(OrbitIcons.Add, contentDescription = null, modifier = Modifier.size(18.dp))
-                Spacer(Modifier.size(6.dp))
+                Spacer(Modifier.size(OrbitTheme.space.xs))
                 Text(ProjectCopy.ADD_FILES)
             }
         }
     }
     if (reading) {
         Surface(
-            shape = RoundedCornerShape(12.dp),
+            shape = OrbitTheme.shapes.m,
             color = MaterialTheme.colorScheme.surface,
             border = BorderStroke(1.dp, orbit.line),
             modifier = Modifier.fillMaxWidth()
         ) {
             Row(
                 verticalAlignment = Alignment.CenterVertically,
-                modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp)
+                modifier = Modifier.padding(horizontal = OrbitTheme.space.m, vertical = OrbitTheme.space.m)
             ) {
                 CircularProgressIndicator(strokeWidth = 2.dp, modifier = Modifier.size(16.dp))
-                Spacer(Modifier.width(10.dp))
+                Spacer(Modifier.width(OrbitTheme.space.s))
                 Text(
                     ProjectCopy.READING_FILES,
                     style = MaterialTheme.typography.bodyMedium,
@@ -453,13 +453,13 @@ private fun ProjectFilesSection(
     }
     if (importError != null) {
         Surface(
-            shape = RoundedCornerShape(12.dp),
+            shape = OrbitTheme.shapes.m,
             color = MaterialTheme.colorScheme.errorContainer,
             modifier = Modifier.fillMaxWidth()
         ) {
             Row(
                 verticalAlignment = Alignment.CenterVertically,
-                modifier = Modifier.padding(start = 14.dp, top = 8.dp, bottom = 8.dp, end = 4.dp)
+                modifier = Modifier.padding(start = OrbitTheme.space.m, top = OrbitTheme.space.s, bottom = OrbitTheme.space.s, end = OrbitTheme.space.xs)
             ) {
                 Text(
                     importError,
@@ -480,7 +480,7 @@ private fun ProjectFilesSection(
     }
     if (project.files.isEmpty()) {
         Surface(
-            shape = RoundedCornerShape(12.dp),
+            shape = OrbitTheme.shapes.m,
             color = MaterialTheme.colorScheme.surface,
             border = BorderStroke(1.dp, orbit.line),
             modifier = Modifier.fillMaxWidth()
@@ -489,7 +489,7 @@ private fun ProjectFilesSection(
                 ProjectCopy.FILES_EMPTY,
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.padding(16.dp)
+                modifier = Modifier.padding(OrbitTheme.space.l)
             )
         }
         return
@@ -505,7 +505,7 @@ private fun ProjectFilesSection(
             onDismissRequest = { previewId = null },
             title = { Text(preview.file.name, maxLines = 2, overflow = TextOverflow.Ellipsis) },
             text = {
-                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                Column(verticalArrangement = Arrangement.spacedBy(OrbitTheme.space.m)) {
                     Text(
                         stringResource(R.string.project_file_context_count, numbers.format(preview.sentChars), numbers.format(preview.storedChars)),
                         style = MaterialTheme.typography.labelMedium,
@@ -551,7 +551,7 @@ private fun ProjectFilesSection(
     entries.forEach { entry ->
         val file = entry.file
         Surface(
-            shape = RoundedCornerShape(12.dp),
+            shape = OrbitTheme.shapes.m,
             color = MaterialTheme.colorScheme.surface,
             border = BorderStroke(1.dp, orbit.line),
             modifier = Modifier.fillMaxWidth()
@@ -560,7 +560,7 @@ private fun ProjectFilesSection(
                 verticalAlignment = Alignment.CenterVertically,
                 modifier = Modifier
                     .heightIn(min = 56.dp)
-                    .padding(start = 14.dp, top = 6.dp, bottom = 6.dp, end = 4.dp)
+                    .padding(start = OrbitTheme.space.m, top = OrbitTheme.space.xs, bottom = OrbitTheme.space.xs, end = OrbitTheme.space.xs)
             ) {
                 Icon(
                     com.hydrogen.ai.ui.OrbitIcons.File,
@@ -573,7 +573,7 @@ private fun ProjectFilesSection(
                         .weight(1f)
                         .heightIn(min = 48.dp)
                         .clickable(role = Role.Button, onClickLabel = stringResource(R.string.project_open_file)) { previewId = file.id }
-                        .padding(horizontal = 12.dp, vertical = 6.dp),
+                        .padding(horizontal = OrbitTheme.space.m, vertical = OrbitTheme.space.xs),
                     verticalArrangement = Arrangement.Center
                 ) {
                     Text(
