@@ -56,6 +56,11 @@ jobs:
           bash gradlew --no-build-cache --max-workers=2 --continue --console=plain \
             :app:testDebugUnitTest :app:lintDebug :app:assembleDebug :app:assembleRelease
 
+      - name: Print lint issues
+        if: always()
+        shell: bash
+        run: python3 .github/scripts/summarize_lint.py app/build/reports/lint-results-debug.xml
+
       - name: Account for every JVM skip
         if: always()
         shell: bash
