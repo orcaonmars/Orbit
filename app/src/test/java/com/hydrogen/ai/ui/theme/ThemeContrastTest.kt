@@ -214,6 +214,25 @@ class ThemeContrastTest {
         assertEquals(paper.text, scheme.onSurface)
     }
 
+    /**
+     * The reading progress bar (ChatScreen.kt, PhotoReadingIndicator) draws its track in `outline` and its fill in
+     * `primary`, both on the chat background. Each must reach 3:1 (WCAG 1.4.11 non-text contrast) in every theme and
+     * accent. The measured ratios are printed as SYNTHETIC_PROGRESS_TRACK so the worklog can quote them.
+     */
+    @Test
+    fun photoReadingProgressTrackAndFillMeetNonTextThreeToOne() {
+        val bad = mutableListOf<String>()
+        for ((label, palette) in everyPalette) {
+            val scheme = orbitColorScheme(palette)
+            val track = ContrastPolicy.contrastRatio(scheme.outline.toArgb(), scheme.background.toArgb())
+            val fill = ContrastPolicy.contrastRatio(scheme.primary.toArgb(), scheme.background.toArgb())
+            println("SYNTHETIC_PROGRESS_TRACK $label track=${"%.2f".format(track)} fill=${"%.2f".format(fill)}")
+            if (track < 3.0) bad += "$label track=$track"
+            if (fill < 3.0) bad += "$label fill=$fill"
+        }
+        assertTrue("Below 3:1 -> $bad", bad.isEmpty())
+    }
+
     @Test
     fun inversePrimaryContrastsOnInverseSurface() {
         for ((label, palette) in everyPalette) {
