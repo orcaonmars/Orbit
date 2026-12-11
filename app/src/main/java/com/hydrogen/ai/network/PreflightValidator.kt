@@ -25,7 +25,12 @@ data class PreflightAssessment(
     /** The line in [warnings] about the current message's own photos going into grids, if any. */
     val currentPhotosNote: String? = null,
     /** Exact history selected for dispatch, including system instructions already supplied by the caller. */
-    val dispatchMessages: List<ChatMessage> = emptyList()
+    val dispatchMessages: List<ChatMessage> = emptyList(),
+    /**
+     * The current message's photos beyond the service's limit. They are still sent, inside numbered grids or as notes
+     * read in parts first, so they don't each cost a full image in the request.
+     */
+    val groupedAttachmentIds: Set<String> = emptySet()
 ) {
     /** [warnings] without [currentPhotosNote], for while photos are staged: the tray already explains them. */
     val warningsWhileStaging: List<String> get() = warnings.filter { it != currentPhotosNote }
@@ -33,15 +38,22 @@ data class PreflightAssessment(
 
 object PreflightValidator {
 
-    private const val TOKENS_PER_IMAGE_ESTIMATE = 512
+    /**
+     * A photo's cost when the service isn't known. Each sent photo is at most 1568 pixels on its longest side, which
+     * most vision models read as about 2,400 tokens; [ImageLimits.tokensPerPhoto] gives the figure per service.
+     */
+    const val DEFAULT_TOKENS_PER_PHOTO = 2_400
 
-    fun estimateMessageTokens(messages: List<ChatMessage>): Int {
+    fun estimateMessageTokens(
+        messages: List<ChatMessage>,
+        tokensPerPhoto: Int = DEFAULT_TOKENS_PER_PHOTO
+    ): Int {
         var total = 0
         for (message in messages) {
             val textTokens = ceil(message.content.length / 3.5).toInt().coerceAtLeast(1)
             val toolArgChars = message.turnMetadata?.toolCalls?.sumOf { it.name.length + it.argumentsJson.length } ?: 0
             val toolTokens = if (toolArgChars > 0) ceil(toolArgChars / 3.5).toInt() else 0
-            val imageTokens = message.attachments.size * TOKENS_PER_IMAGE_ESTIMATE
+            val imageTokens = message.attachments.size * tokensPerPhoto
             total += textTokens + toolTokens + imageTokens + 8
         }
         return total
@@ -98,10 +110,23 @@ object PreflightValidator {
 
         // Use the same history for the token check and the actual network request. The route's
         // conservative character heuristic is a soft history limit, not a reason to reject the latest turn.
-        val routeTrimmed = ContextWindowTrimmer.trim(sendable, "", omittedIds, ContextWindowTrimmer.budgetFor(config))
-        fun estimate(message: ChatMessage): Int = estimateMessageTokens(listOf(
-            message.copy(attachments = message.attachments.filter { it.id !in omittedIds })
-        ))
+        // The current message's photos beyond the limit travel as grids or notes, not one image each, so the history
+        // check counts only as many images as actually go.
+        val groupedIds = current.drop(maxImages).map { it.id }.toSet()
+        val routeTrimmed = ContextWindowTrimmer.trim(
+            sendable, "", omittedIds + groupedIds, ContextWindowTrimmer.budgetFor(config)
+        )
+        val tokensPerPhoto = ImageLimits.tokensPerPhoto(config)
+        fun estimate(message: ChatMessage): Int {
+            val sent = message.attachments.filter { it.id !in omittedIds }
+            val ownPhotos = sent.count { it.id in currentIds }
+            if (ownPhotos <= maxImages) return estimateMessageTokens(listOf(message.copy(attachments = sent)), tokensPerPhoto)
+            // The message being sent goes with at most the service's limit of images: extra photos go into grids,
+            // or are read in parts first and arrive as notes.
+            val withoutPhotos = estimateMessageTokens(listOf(message.copy(attachments = emptyList())), tokensPerPhoto)
+            val notes = if (sendingThoseNow) PhotoReadingPlan.notesTokens(ownPhotos, maxImages) else 0
+            return withoutPhotos + maxImages * tokensPerPhoto + notes
+        }
         val (systems, turns) = routeTrimmed.partition { it.role == MessageRole.SYSTEM }
         val systemTokens = systems.sumOf { estimate(it).toLong() }
         var retainedTokens = systemTokens
@@ -171,7 +196,8 @@ object PreflightValidator {
             warnings = warnings,
             blockingError = blockingError,
             currentPhotosNote = currentPhotosNote,
-            dispatchMessages = dispatch
+            dispatchMessages = dispatch,
+            groupedAttachmentIds = groupedIds
         )
     }
 }

@@ -91,4 +91,14 @@ class PhotoReadingPlanTest {
             assertFalse(text, text.contains("!") || text.contains("—") || text.contains("–") || text.contains("·"))
         }
     }
+
+    @Test fun notesAreCountedOnlyWhenPhotosAreReadInParts() {
+        // 30 photos on 8 fit in grids: no notes.
+        assertEquals(0, PhotoReadingPlan.notesTokens(30, 8))
+        // 40 photos: about 100 tokens a note, plus the heading.
+        assertEquals(40 * 100 + 100, PhotoReadingPlan.notesTokens(40, 8))
+        // 1,000 photos: each part's notes are clipped, so the parts bound the total.
+        val parts = PhotoReadingPlan.rounds(1_000, 8, true).size
+        assertTrue(PhotoReadingPlan.notesTokens(1_000, 8) <= parts * 2_300 + 100)
+    }
 }

@@ -61,6 +61,48 @@ class PreflightValidatorTest {
         assertFalse(result.warnings.single().contains("will not be sent"))
     }
 
+    @Test fun eachPhotoCostsWhatItsServiceCharges() {
+        fun cost(config: RelayConfig): Int {
+            val withPhotos = PreflightValidator.assess(listOf(msg("What is this?", (1..10).map(::image))), config)
+            val without = PreflightValidator.assess(listOf(msg("What is this?")), config)
+            return withPhotos.estimatedInputTokens - without.estimatedInputTokens
+        }
+        assertEquals(22_000, cost(RelayConfig(baseUrl = "https://api.openai.com/v1", modelId = "gpt-5.5")))
+        assertEquals(11_000, cost(RelayConfig(route = com.hydrogen.ai.model.ProviderRoute.GOOGLE_AI_STUDIO_DIRECT)))
+        assertEquals(24_000, cost(RelayConfig(route = com.hydrogen.ai.model.ProviderRoute.ANTHROPIC_MESSAGES)))
+    }
+
+    @Test fun photosThatWontFitASmallContextAreCaughtBeforeSending() {
+        // A local model with an 8,000 token window can't read eight full photos (about 19,000 tokens).
+        val result = PreflightValidator.assess(
+            listOf(msg("Compare these", (1..8).map(::image))),
+            RelayConfig(baseUrl = "http://10.0.2.2:1234/v1", maxImagesPerRequest = 8, maxContextTokensBudget = 8_000)
+        )
+        assertEquals(ProviderErrorCategory.PREFLIGHT_BLOCKED, result.blockingError?.category)
+        assertTrue(result.estimatedInputTokens >= 8 * PreflightValidator.DEFAULT_TOKENS_PER_PHOTO)
+    }
+
+    @Test fun aLargeSetCostsOnlyTheImagesAndNotesThatGoAndKeepsTheChat() {
+        val photos = (1..200).map(::image)
+        val history = listOf(
+            msg("Earlier question").copy(id = "message-0"),
+            msg("Earlier answer").copy(id = "message-2", role = MessageRole.ASSISTANT),
+            msg("Sort these", photos).copy(id = "message-3")
+        )
+        val config = RelayConfig(baseUrl = "https://api.openai.com/v1", modelId = "gpt-5.5", maxImagesPerRequest = 8)
+        val result = PreflightValidator.assess(history, config)
+        // 200 photos would be 440,000 tokens one by one; only 8 images and the notes from 7 parts go.
+        assertEquals(null, result.blockingError)
+        val notes = com.hydrogen.ai.model.PhotoReadingPlan.notesTokens(200, 8)
+        assertTrue(notes in 16_000..16_200)
+        assertTrue(result.estimatedInputTokens > 8 * 2_200 + notes)
+        assertTrue(result.estimatedInputTokens < 8 * 2_200 + notes + 200)
+        assertEquals(192, result.groupedAttachmentIds.size)
+        assertEquals(200, result.includedImages.size)
+        // The chat before the photos still goes with them.
+        assertEquals(listOf("message-0", "message-2", "message-3"), result.dispatchMessages.map { it.id })
+    }
+
     @Test fun earlierPhotosAreOmittedOldestFirstButLocalOriginalsAreUnchanged() {
         val earlier = (1..5).map(::image)
         val current = (6..11).map(::image)

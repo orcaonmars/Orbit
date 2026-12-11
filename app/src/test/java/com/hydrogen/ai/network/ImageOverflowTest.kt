@@ -67,6 +67,19 @@ class ImageOverflowTest {
             baseUrl = "https://api.example.com", modelId = "x", maxContextTokensBudget = 1_000_000)))
     }
 
+    @Test fun eachPhotoIsCountedAtItsProvidersDocumentedCost() {
+        assertEquals(2_400, ImageLimits.tokensPerPhoto(RelayConfig(route = ProviderRoute.ANTHROPIC_MESSAGES, modelId = "claude")))
+        assertEquals(2_200, ImageLimits.tokensPerPhoto(relay("https://api.openai.com/v1")))
+        assertEquals(1_100, ImageLimits.tokensPerPhoto(RelayConfig(route = ProviderRoute.GOOGLE_AI_STUDIO_DIRECT)))
+        assertEquals(1_100, ImageLimits.tokensPerPhoto(relay("https://generativelanguage.googleapis.com/v1beta/openai")))
+        assertEquals(2_300, ImageLimits.tokensPerPhoto(relay("https://api.mistral.ai/v1")))
+        assertEquals(2_200, ImageLimits.tokensPerPhoto(relay("https://openrouter.ai/api/v1", "openai/gpt-5.5")))
+        assertEquals(1_100, ImageLimits.tokensPerPhoto(relay("https://openrouter.ai/api/v1", "google/gemini-3-pro")))
+        // Local and unknown servers: most open vision models use 28 pixel patches, like Anthropic.
+        assertEquals(2_400, ImageLimits.tokensPerPhoto(relay("http://10.0.2.2:1234/v1")))
+        assertEquals(2_400, ImageLimits.tokensPerPhoto(relay("https://api.groq.com/openai/v1", "meta-models/muse-spark-open")))
+    }
+
     @Test fun openRouterFollowsTheModelFamily() {
         assertEquals(20, ImageLimits.effectiveCap(relay("https://openrouter.ai/api/v1", "anthropic/claude-sonnet")))
         assertEquals(20, ImageLimits.effectiveCap(relay("https://openrouter.ai/api/v1", "google/gemini-2.5-flash")))

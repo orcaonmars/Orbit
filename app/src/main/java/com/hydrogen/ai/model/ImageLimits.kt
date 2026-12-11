@@ -59,6 +59,43 @@ object ImageLimits {
     private fun scaled(config: RelayConfig, ceiling: Int): Int =
         (config.maxContextTokensBudget / TOKENS_BUDGET_PER_IMAGE).coerceIn(LARGE, ceiling)
 
+    /**
+     * About how many input tokens one sent photo costs on this service. Orbit sends every photo, and every grid, at
+     * no more than [ImageSheetPlanner.MAX_EDGE_PX] on its longest side, so the figures are for a 4:3 photo of that
+     * size (1568 by 1176), from each provider's documented formula, checked December 2026:
+     * - Anthropic: one token per 28 by 28 pixel patch, 2,352 on Claude 4.7 and later (older models stop at 1,568).
+     * - OpenAI: 32 by 32 pixel patches times the model's multiplier, about 2,200 on current models.
+     * - Gemini: 258 tokens per 768 by 768 tile, 4 tiles, about 1,030.
+     * - Mistral: width times height over 784 after scaling to 1540 pixels, about 2,270.
+     * Anything else is counted like Anthropic, since most open vision models also use 28 pixel patches.
+     */
+    fun tokensPerPhoto(config: RelayConfig): Int {
+        if (config.route == ProviderRoute.GOOGLE_AI_STUDIO_DIRECT) return GEMINI_TOKENS_PER_PHOTO
+        if (config.route == ProviderRoute.ANTHROPIC_MESSAGES) return PATCH_TOKENS_PER_PHOTO
+        val host = hostOf(config.effectiveBaseUrl)
+        val model = config.modelId.trim().lowercase()
+        return when {
+            host.isOn("openai.com") -> OPENAI_TOKENS_PER_PHOTO
+            host.isOn("googleapis.com") -> GEMINI_TOKENS_PER_PHOTO
+            host.isOn("mistral.ai") -> MISTRAL_TOKENS_PER_PHOTO
+            host.isOn("openrouter.ai") && model.startsWith("openai/") -> OPENAI_TOKENS_PER_PHOTO
+            host.isOn("openrouter.ai") && model.startsWith("google/") -> GEMINI_TOKENS_PER_PHOTO
+            host.isOn("openrouter.ai") && model.startsWith("mistralai/") -> MISTRAL_TOKENS_PER_PHOTO
+            else -> PATCH_TOKENS_PER_PHOTO
+        }
+    }
+
+    private const val PATCH_TOKENS_PER_PHOTO = 2_400
+    private const val OPENAI_TOKENS_PER_PHOTO = 2_200
+    private const val GEMINI_TOKENS_PER_PHOTO = 1_100
+    private const val MISTRAL_TOKENS_PER_PHOTO = 2_300
+
+    /**
+     * Anthropic refuses a request with more than 20 images if any image is over 3,000 pixels on either side
+     * (platform.claude.com/docs/en/build-with-claude/vision). Orbit's sending edge must stay at or under this.
+     */
+    const val MANY_IMAGES_MAX_EDGE_PX = 3_000
+
     /** The count Orbit actually uses: the owner's own number when they set one, otherwise the provider's. */
     fun effectiveCap(config: RelayConfig): Int =
         if (config.maxImagesPerRequest > 0) config.maxImagesPerRequest.coerceAtMost(MAX_SETTING)

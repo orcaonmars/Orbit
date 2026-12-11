@@ -19,6 +19,19 @@ object PhotoReadingPlan {
     /** The words each photo's note may run to, asked of the model. */
     const val WORDS_PER_NOTE = 60
 
+    /** About what one photo's note costs in the answer request: up to 60 words plus its "Photo N:" label. */
+    const val NOTE_TOKENS_PER_PHOTO = 100
+
+    /**
+     * About how many tokens the notes for [total] photos add to the answer request when they are read in parts, or 0
+     * when they aren't. Each part's notes are clipped at [MAX_ROUND_NOTES_CHARS], so that bounds the total too.
+     */
+    fun notesTokens(total: Int, cap: Int, canCombine: Boolean = true): Int {
+        if (!needsReading(total, cap, canCombine)) return 0
+        val clipped = rounds(total, cap, canCombine).size * ((MAX_ROUND_NOTES_CHARS + 3) / 3.5).toInt()
+        return minOf(total * NOTE_TOKENS_PER_PHOTO, clipped) + NOTE_TOKENS_PER_PHOTO
+    }
+
     /** The most photos one request can carry with each still readable. */
     fun perRequest(cap: Int, canCombine: Boolean = true): Int = when {
         cap <= 0 -> 0

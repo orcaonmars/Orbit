@@ -659,9 +659,13 @@ class ChatViewModel(
         val messages = if (active == null) preview else withInstructions(preview, active)
         val assessment = PreflightValidator.assess(messages, state.relayConfig)
         val sendable = com.hydrogen.ai.model.CompareModelsPolicy.context(messages).filter(com.hydrogen.ai.model.ContextMeter::isSent)
-        // Omission marks describe the previous send. Recompute them exactly as the next dispatch will.
+        // Omission marks describe the previous send. Recompute them exactly as the next dispatch will. Photos that go
+        // inside grids or as notes don't count as images of their own here either.
         val measured = sendable.map { message -> message.copy(attachments = message.attachments.map { attachment ->
-            attachment.copy(omittedFromRemote = attachment.id in assessment.omittedAttachmentIds)
+            attachment.copy(
+                omittedFromRemote = attachment.id in assessment.omittedAttachmentIds ||
+                    attachment.id in assessment.groupedAttachmentIds
+            )
         }) }
         val usage = com.hydrogen.ai.model.ContextMeter.measure(
             messages = measured,
