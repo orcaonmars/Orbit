@@ -9,6 +9,12 @@ plugins {
 /** The device test for reading many photos in parts (androidTest/PhotoFlowInstrumentation.kt). */
 val PHOTO_FLOW_RUNNER = "com.hydrogen.ai.PhotoFlowInstrumentation"
 val photoFlowRequested = gradle.startParameter.taskNames.any { it.substringAfterLast(':') == "photoFlowDeviceTest" }
+/** The device test for the FileProvider, key-hiding and PDF import fixes (androidTest/SecurityDeviceInstrumentation.kt). */
+val SECURITY_RUNNER = "com.hydrogen.ai.SecurityDeviceInstrumentation"
+val securityRequested = gradle.startParameter.taskNames.any { it.substringAfterLast(':') == "securityDeviceTest" }
+if (photoFlowRequested && securityRequested) {
+    throw GradleException("Run photoFlowDeviceTest and securityDeviceTest one at a time: each installs its own test runner.")
+}
 
 // Optional release signing, used only when the maintainer asks for it on their own machine. The key file, alias and
 // password never enter the repository: the path and alias come from environment variables or the user-level
@@ -37,10 +43,15 @@ android {
         applicationId = "io.github.orcaonmars.orbit"
         minSdk = 26
         targetSdk = 35
-        // Framework-only instrumentation avoids downloading test dependencies for offline QA. The photo flow task
-        // below picks its own runner, so it needs no -P flag.
-        testInstrumentationRunner = providers.gradleProperty("orbit.testRunner")
-            .getOrElse(if (photoFlowRequested) PHOTO_FLOW_RUNNER else "com.hydrogen.ai.CredentialStoreInstrumentation")
+        // Framework-only instrumentation avoids downloading test dependencies for offline QA. The photo flow and
+        // security tasks below pick their own runner, so they need no -P flag.
+        testInstrumentationRunner = providers.gradleProperty("orbit.testRunner").getOrElse(
+            when {
+                photoFlowRequested -> PHOTO_FLOW_RUNNER
+                securityRequested -> SECURITY_RUNNER
+                else -> "com.hydrogen.ai.CredentialStoreInstrumentation"
+            }
+        )
         // Bump both together, then rewrite model/WhatsNew.kt so the next update shows its own notes.
         versionCode = 11
         versionName = "1.0.0"
@@ -169,6 +180,45 @@ tasks.register("photoFlowDeviceTest") {
         println(output)
         check("ORBIT_PHOTO_FLOW_PASS" in output) {
             "The photo flow test failed; see the output above. Screens and node dumps are in the debug app's files folder."
+        }
+    }
+}
+
+/**
+ * One command for the security device test: `gradlew :app:securityDeviceTest`. It installs the debug app and its test
+ * APK, then checks the FileProvider, key-hiding and PDF import fixes with fake keys and a fake server on the device's
+ * loopback. It clears the debug app's data first, so it refuses anything but an emulator. With more than one device
+ * connected, set ANDROID_SERIAL first.
+ */
+tasks.register("securityDeviceTest") {
+    group = "verification"
+    description = "Checks the FileProvider, key-hiding and PDF import fixes on a disposable emulator."
+    dependsOn("installDebug", "installDebugAndroidTest")
+    val adbFile = androidComponents.sdkComponents.adb
+    doLast {
+        val adb = adbFile.get().asFile.absolutePath
+        fun run(vararg args: String): String {
+            val process = ProcessBuilder(listOf(adb) + args).redirectErrorStream(true).start()
+            val output = process.inputStream.bufferedReader().readText()
+            process.waitFor()
+            return output
+        }
+        val emulator = run("shell", "getprop", "ro.kernel.qemu").trim() == "1" ||
+            run("shell", "getprop", "ro.hardware").trim() in setOf("ranchu", "goldfish")
+        check(emulator) {
+            "securityDeviceTest clears the debug app's data, so it only runs on an emulator. " +
+                "Start one, or set ANDROID_SERIAL to an emulator's serial."
+        }
+        val runner = run("shell", "pm", "list", "instrumentation").lineSequence()
+            .map { it.removePrefix("instrumentation:").substringBefore(" (").trim() }
+            .firstOrNull { it.endsWith("/$SECURITY_RUNNER") }
+            ?: error("The security test runner isn't installed. Run the task again without -Porbit.testRunner.")
+        run("shell", "pm", "clear", "com.hydrogen.ai")
+        val output = run("shell", "am", "instrument", "-w", "-e", "disposableSynthetic", "true", runner)
+        println(output)
+        check("ORBIT_SECURITY_DEVICE_PASS" in output) {
+            "The security device test failed; see the output above. The receipt (security-device.json) and, for a " +
+                "failed check, a screenshot and node dump are in the debug app's files folder."
         }
     }
 }

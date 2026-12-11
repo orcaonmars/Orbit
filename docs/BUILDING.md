@@ -191,6 +191,34 @@ request carries more than 8 images, and that the answer arrives with notes from 
 `files/photo-flow.json`; on failure, screenshots and node dumps (`photo-flow-*.png`, `photo-flow-*-nodes.txt`) are
 in the same folder.
 
+`SecurityDeviceInstrumentation` checks three security fixes on the device, with fake keys and a fake server on the
+emulator's loopback only. Run it with one command, on an emulator only:
+
+```
+$env:ANDROID_SERIAL = "emulator-5554"
+.\gradlew.bat :app:securityDeviceTest
+```
+
+Like the photo flow task, it installs the debug app and test APK, refuses any device that isn't an emulator, clears
+the debug app's data, and runs the test. Run it on its own, not in the same Gradle command as `photoFlowDeviceTest`:
+each task installs its own test runner. It checks:
+
+- **FileProvider:** Orbit's provider is not exported and refuses paths outside `cache/camera` and `cache/documents`;
+  the share guard refuses Orbit's own authority in every spelling (case, user name, port, trailing dot, escapes) for
+  both the development and released app IDs, and still accepts other apps' providers; sharing Orbit's own camera and
+  PDF cache files into the running app, together with a photo the test puts in the gallery, attaches only the
+  gallery photo (the gallery control needs Android 10 or later).
+- **Keys:** a fake server refuses every key and repeats it in its error. Four fake keys (one with no known shape and
+  three shaped like real services) go through the real router for the OpenAI-compatible and Anthropic connections
+  (chat with and without streaming, health check, model list) and Google's model list; none of the results holds the
+  key. Google chat and health always go to Google's own address, so they stay covered by the JVM test only.
+- **PDFs:** a file of about 1.5 MB made of many compressed parts, which would expand past a gigabyte without the
+  48 MB budget, imports in under 30 seconds as its first page's text, marked partial, without reading parts past the
+  budget; a file over 16 MB is read up to 16 MB and marked partial; a 20-page scanned PDF stages 8 page images.
+
+The receipt is `files/security-device.json`; for a failed check, a screenshot and node dump
+(`security-device-*.png`, `security-device-*-nodes.txt`) are in the same folder.
+
 ## Reproducibility and CI
 
 The Wrapper pins the Gradle distribution SHA-256 to
