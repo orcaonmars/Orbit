@@ -14,9 +14,15 @@
 .cxx
 local.properties
 
-# Signing keys and their settings never belong in the repository.
+# Release signing material and local secrets never belong in this public repository.
+# The signing key lives outside the checkout (New-OrbitSigningKey.ps1); these catch a copy dropped here by mistake.
 *.jks
 *.keystore
 *.p12
 *.pfx
+*.pem
+*.key
 keystore.properties
+signing.properties
+.env
+.env.*
