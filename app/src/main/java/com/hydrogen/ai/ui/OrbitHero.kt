@@ -30,6 +30,8 @@ import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.core.graphics.createBitmap
+import androidx.core.graphics.withRotation
 import com.hydrogen.ai.ui.theme.OrbitPalette
 import com.hydrogen.ai.ui.theme.OrbitTheme
 import kotlin.math.PI
@@ -208,13 +210,13 @@ private class OrbitScene(orbit: OrbitPalette, private val pw: Int, private val p
     private fun fill() = Paint(Paint.ANTI_ALIAS_FLAG or Paint.DITHER_FLAG)
 
     private fun layer(block: (android.graphics.Canvas) -> Unit): Bitmap =
-        Bitmap.createBitmap(pw, ph, Bitmap.Config.ARGB_8888).also { block(android.graphics.Canvas(it)) }
+        createBitmap(pw, ph).also { block(android.graphics.Canvas(it)) }
 
     private fun sprite(px: Int, block: (android.graphics.Canvas, Float) -> Unit): Bitmap =
-        Bitmap.createBitmap(px, px, Bitmap.Config.ARGB_8888).also { block(android.graphics.Canvas(it), px / 2f) }
+        createBitmap(px, px).also { block(android.graphics.Canvas(it), px / 2f) }
 
     private inline fun leaned(c: android.graphics.Canvas, block: () -> Unit) {
-        c.save(); c.rotate(LEAN_DEG, cx, cy); block(); c.restore()
+        c.withRotation(LEAN_DEG, cx, cy) { block() }
     }
 
     /** Half of the ring: [start] 180 is the far half (top), 0 the near half. [peak] brightens the middle of the near half. */
