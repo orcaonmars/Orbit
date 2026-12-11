@@ -11,7 +11,7 @@ Run commands from the repository root; record `git rev-parse HEAD` and `git stat
 | Gradle runtime | 9.1.0, selected by the checked-in Wrapper |
 | Android Gradle plugin | 9.0.1 |
 | Kotlin plugins | 2.3.20 |
-| Android platform | `platforms;android-35` (compile and target SDK 35) |
+| Android platform | `platforms;android-36` (compile and target SDK 36, required by Google Play since August 31, 2026) |
 | Android Build Tools | `build-tools;36.0.0`, the AGP 9.0 default |
 | Minimum Android device | API 26 / Android 8.0 |
 | Report accounting | Python 3, standard library only |
@@ -27,7 +27,7 @@ Set `JAVA_HOME` to JDK 21 and `ANDROID_HOME` to your SDK directory. Add the SDK 
 The command-line tools distributed with this build environment support:
 
 ```sh
-sdkmanager "platform-tools" "platforms;android-35" "build-tools;36.0.0"
+sdkmanager "platform-tools" "platforms;android-36" "build-tools;36.0.0"
 sdkmanager --licenses
 ```
 

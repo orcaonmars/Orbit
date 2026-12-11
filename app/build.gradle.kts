@@ -8,14 +8,15 @@ plugins {
 
 android {
     namespace = "com.hydrogen.ai"
-    compileSdk = 35
+    compileSdk = 36
 
     defaultConfig {
         // Permanent public ID of the released app. Never change it: phones treat a new ID as a different app,
         // so existing users would stop getting updates. Must match targetPackage in src/main/res/xml/shortcuts.xml.
         applicationId = "io.github.orcaonmars.orbit"
         minSdk = 26
-        targetSdk = 35
+        // Google Play has required target API 36 (Android 16) for new apps and updates since August 31, 2026.
+        targetSdk = 36
         // Framework-only instrumentation avoids downloading test dependencies for offline QA.
         testInstrumentationRunner = providers.gradleProperty("orbit.testRunner")
             .getOrElse("com.hydrogen.ai.CredentialStoreInstrumentation")
