@@ -430,7 +430,7 @@ fun RelaySettingsSheet(
                 }
 
 
-            SectionLabel("1. Connect your account")
+            SectionLabel("1. Connect")
             if (preset.showsBaseUrl) {
                 OutlinedTextField(
                     value = baseUrl,

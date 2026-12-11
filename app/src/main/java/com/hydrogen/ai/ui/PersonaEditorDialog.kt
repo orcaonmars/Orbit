@@ -143,7 +143,7 @@ fun PersonaEditorDialog(
                 onClick = {
                     PersonaEditor.build(PersonaDraft(name, tagline, greeting, instructions, starters))
                         .onSuccess { shared -> error = onSave(shared) }
-                        .onFailure { error = it.message ?: "Please check the fields." }
+                        .onFailure { error = it.message ?: "Check the fields and try again." }
                 }
             ) { Text(if (editing == null) "Create" else "Save") }
         },
