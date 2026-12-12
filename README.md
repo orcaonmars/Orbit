@@ -44,8 +44,7 @@ See the [pairing and task guide](docs/DESKTOP-PREVIEW.md).
 - Improved theme contrast and full completed reply accessibility labels.
 
 Availability depends on the selected service and model. See [build and verification instructions](docs/BUILDING.md)
-and [candidate installation and rollback](docs/PRIVATE-RC.md). Real-provider, physical-device, independent review,
-security and beta acceptance remain separate gates.
+and [candidate installation and rollback](docs/PRIVATE-RC.md). Real-provider and device testing, an independent review, a security review and beta testing are tracked separately.
 
 ## What is new in 0.3.5-alpha
 
@@ -98,14 +97,13 @@ historical test counts are not evidence that the current candidate passed.
   saved key; the service's limits and terms still apply.
 - **Photos and files.** Send pictures, PDFs, Word files and plain text along with your message.
 - **It can make PDFs.** Take a photo of a worksheet, ask for it filled in as a PDF, and you get a real document back
-  that you can open, share or save. Do check the answers though. The model is guessing like everyone else.
+  that you can open, share or save. Check the answers too, because models get things wrong.
 - **Projects.** Group chats with their own instructions and files, for when you're working on one thing for a while.
 - **Edit and retry.** Change a message or ask again, then flip between the versions with the little arrows.
 - **Thinking, folded away.** For models that reason before answering, you can see how long it thought and open it up
   if you're curious.
 - **Voice.** Talk instead of typing, plus a separate calm screen for back-and-forth voice chat.
-- **Temporary chats**, an archive for stuff you want out of the way, and rendering for
-  tables, code blocks and quotes.
+- **Temporary chats** that leave no history, an archive for chats you want out of the way, and proper rendering of tables, code blocks and quotes.
 
 ## Privacy
 

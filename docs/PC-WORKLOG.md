@@ -178,3 +178,9 @@ Not done in step 2: a visual redesign of these screens. The current screens are 
 - At 2.0x the disclaimer went from three lines to two. Screenshot: docs/screenshots/1.1/after-first-run-font-2x-capped.png.
 - Known: at 2.0x the model name still ends in an ellipsis ("Gemini 4 H…") because the centred top bar leaves about 128 dp for the title on a 320 dp screen. Left as is; the full name is in Settings.
 - Verification: testDebugUnitTest 2,782 tests, 0 failures, 2 skipped; lintDebug pass.
+
+## 1.1 polish: copy pass and current screens
+
+- README: tightened three sentences (the closing line on checking answers, temporary chats and rendering, and the release-gates line). No hype words found in app strings (checked for seamless, powerful, effortless, unlock, robust, journey and similar).
+- Screenshots of the current build: docs/screenshots/1.1/current-drawer.png and docs/screenshots/1.1/current-more-menu.png. The drawer and More menu did not change in this round.
+- Not yet covered: a full docs/ copy audit, the Settings and error-state screenshots, and any wider visual redesign.
