@@ -3471,6 +3471,8 @@ private fun EmptyChatPlaceholder(
                 }
             }
             if (!configured) {
+                EclipseSampleButton()
+                Spacer(Modifier.height(spacing.s))
                 OnboardingChoiceRows(
                     choices = ONBOARDING_CHOICES,
                     onPick = onSetupProvider,
@@ -5135,7 +5137,7 @@ private fun formatBytes(bytes: Long): String = when {
  * flat once the last part is done. The tiles are tinted, not real thumbnails: the reader reports progress, not images.
  */
 @Composable
-private fun PhotoReadingIndicator(status: PhotoReadingStatus, modifier: Modifier = Modifier) {
+internal fun PhotoReadingIndicator(status: PhotoReadingStatus, modifier: Modifier = Modifier) {
     val reducedMotion = rememberReducedMotion()
     val fraction by androidx.compose.animation.core.animateFloatAsState(
         targetValue = status.fraction.coerceIn(0f, 1f),
