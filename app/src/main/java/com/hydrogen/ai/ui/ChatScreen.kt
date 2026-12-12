@@ -4004,6 +4004,23 @@ private fun MessageStatusContent(
     photoReading: PhotoReadingStatus? = null
 ) {
     val muted = MaterialTheme.colorScheme.onSurfaceVariant
+    val haptics = LocalHapticFeedback.current
+    // A light tick when the first word lands, and a reject tick when a reply that was still streaming here fails.
+    // Replies loaded already finished (or already failed) stay silent, so scrolling past them never buzzes.
+    val hasWords = message.content.isNotBlank()
+    val wordsAtStart = remember(message.id) { hasWords }
+    val wasLive = remember(message.id) { booleanArrayOf(false) }
+    if (message.status == MessageStatus.DISPATCHED || message.status == MessageStatus.STREAMING) wasLive[0] = true
+    LaunchedEffect(message.id, hasWords) {
+        if (hasWords && !wordsAtStart && message.status == MessageStatus.STREAMING) {
+            haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+        }
+    }
+    LaunchedEffect(message.id, message.status) {
+        if (wasLive[0] && message.status == MessageStatus.FAILED) {
+            haptics.performHapticFeedback(HapticFeedbackType.Reject)
+        }
+    }
     when (message.status) {
         MessageStatus.DISPATCHED, MessageStatus.STREAMING -> {
             val thinking = message.turnMetadata?.thinkingSummary?.takeIf { it.isNotBlank() }
@@ -4871,7 +4888,7 @@ private fun ComposerBar(
                             enabled = draftText.isNotBlank() || stagedAttachments.isNotEmpty(),
                             size = 44.dp,
                             onClick = {
-                                haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                haptics.performHapticFeedback(HapticFeedbackType.Confirm)
                                 onSend()
                             }
                         )

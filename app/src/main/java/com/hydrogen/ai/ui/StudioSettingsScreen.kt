@@ -6,7 +6,15 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.activity.compose.BackHandler
+import androidx.activity.BackEventCompat
+import androidx.activity.compose.PredictiveBackHandler
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import kotlinx.coroutines.flow.Flow
+import kotlin.coroutines.cancellation.CancellationException
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.widthIn
@@ -127,8 +135,27 @@ fun StudioSettingsScreen(
 
     // Drawn in the activity window rather than a Dialog: a full-screen Dialog window on Android 15 (enforced
     // edge-to-edge) was sized to the display while its frame started below the status bar, clipping the last rows.
-    BackHandler(onBack = onDismiss)
-    Surface(modifier = Modifier.fillMaxSize(), color = colors.bg, contentColor = colors.text) {
+    // Predictive back: the page shrinks and fades with the swipe, and a cancelled swipe springs it back.
+    var backProgress by remember { mutableFloatStateOf(0f) }
+    PredictiveBackHandler { progress: Flow<BackEventCompat> ->
+        try {
+            progress.collect { backProgress = it.progress }
+            onDismiss()
+        } catch (cancelled: CancellationException) {
+            backProgress = 0f
+            throw cancelled
+        }
+    }
+    Surface(
+        modifier = Modifier.fillMaxSize().graphicsLayer {
+            val scale = 1f - 0.1f * backProgress
+            scaleX = scale
+            scaleY = scale
+            alpha = 1f - 0.3f * backProgress
+        },
+        color = colors.bg,
+        contentColor = colors.text
+    ) {
         Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding(),
             horizontalAlignment = Alignment.CenterHorizontally) {
             Row(Modifier.widthIn(max = 640.dp).fillMaxWidth().padding(horizontal = space.l, vertical = space.s),

@@ -189,7 +189,7 @@ fun ConnectionSwitcherSheet(
                             serverOf[connection.key]?.let { providerName(it, isLocalConnection(connection), multipleLocalServers) }
                         } else null,
                         onClick = {
-                            haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                            haptics.performHapticFeedback(HapticFeedbackType.SegmentTick)
                             if (!selected) onSwitch(connection)
                             onDismiss()
                         },

@@ -13,7 +13,8 @@ class AppearanceStore(context: Context) {
         return AppearancePrefs.parseStoredValues(
             themeMode = values[KEY_MODE],
             accent = values[KEY_ACCENT],
-            pureBlack = values[KEY_PURE_BLACK]
+            pureBlack = values[KEY_PURE_BLACK],
+            haptics = values[KEY_HAPTICS]
         )
     }
 
@@ -22,6 +23,7 @@ class AppearanceStore(context: Context) {
             putString(KEY_MODE, value.themeMode.name)
             putString(KEY_ACCENT, value.accent.name)
             putBoolean(KEY_PURE_BLACK, value.pureBlack)
+            putBoolean(KEY_HAPTICS, value.haptics)
         }
     }
 
@@ -29,5 +31,6 @@ class AppearanceStore(context: Context) {
         const val KEY_MODE = "theme_mode"
         const val KEY_ACCENT = "accent"
         const val KEY_PURE_BLACK = "pure_black"
+        const val KEY_HAPTICS = "haptics"
     }
 }

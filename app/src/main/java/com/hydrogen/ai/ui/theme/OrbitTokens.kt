@@ -54,6 +54,8 @@ data class OrbitMotionTokens(
     val standardMs: Int = 220,
     val emphasizedMs: Int = 350,
     val longMs: Int = 500,
+    /** One sweep of the "Thinking" shimmer. */
+    val shimmerMs: Int = 1200,
     val standardEasing: Easing = CubicBezierEasing(0.2f, 0f, 0f, 1f),
     val emphasizedDecelerate: Easing = CubicBezierEasing(0.05f, 0.7f, 0.1f, 1f),
     val emphasizedAccelerate: Easing = CubicBezierEasing(0.3f, 0f, 0.8f, 0.15f),

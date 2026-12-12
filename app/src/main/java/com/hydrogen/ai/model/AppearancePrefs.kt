@@ -42,7 +42,9 @@ data class AppearancePrefs(
     val themeMode: ThemeMode = ThemeMode.SYSTEM,
     val accent: AccentId = AccentId.SUN,
     /** Pure black backgrounds for OLED screens; only affects the dark theme. */
-    val pureBlack: Boolean = false
+    val pureBlack: Boolean = false,
+    /** Light taps on send, selection and errors. On by default; the switch turns every tap off. */
+    val haptics: Boolean = true
 ) {
     fun isDark(systemDark: Boolean): Boolean = when (themeMode) {
         ThemeMode.SYSTEM -> systemDark
@@ -52,13 +54,14 @@ data class AppearancePrefs(
 
     companion object {
         /** Recover each malformed preference independently, preserving valid saved choices. */
-        internal fun parseStoredValues(themeMode: Any?, accent: Any?, pureBlack: Any?): AppearancePrefs =
-            parse(themeMode as? String, accent as? String, pureBlack as? Boolean ?: false)
+        internal fun parseStoredValues(themeMode: Any?, accent: Any?, pureBlack: Any?, haptics: Any? = null): AppearancePrefs =
+            parse(themeMode as? String, accent as? String, pureBlack as? Boolean ?: false, haptics as? Boolean ?: true)
 
-        fun parse(themeMode: String?, accent: String?, pureBlack: Boolean): AppearancePrefs = AppearancePrefs(
+        fun parse(themeMode: String?, accent: String?, pureBlack: Boolean, haptics: Boolean = true): AppearancePrefs = AppearancePrefs(
             themeMode = ThemeMode.values().firstOrNull { it.name == themeMode } ?: ThemeMode.SYSTEM,
             accent = AccentId.fromStored(accent) ?: AccentId.SUN,
-            pureBlack = pureBlack
+            pureBlack = pureBlack,
+            haptics = haptics
         )
     }
 }
