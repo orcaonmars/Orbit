@@ -1,7 +1,12 @@
 package com.hydrogen.ai.ui.components
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -60,12 +65,18 @@ fun OrbitListRow(
             horizontalArrangement = Arrangement.spacedBy(space.m)
         ) {
             if (leadingIcon != null) {
-                Icon(
-                    imageVector = leadingIcon,
-                    contentDescription = null,
-                    modifier = Modifier.size(24.dp),
-                    tint = palette.muted
-                )
+                // A 36 dp tinted disc keeps icons on one line and lets rows scan as a list.
+                Box(
+                    contentAlignment = Alignment.Center,
+                    modifier = Modifier.size(36.dp).clip(CircleShape).background(palette.surface2)
+                ) {
+                    Icon(
+                        imageVector = leadingIcon,
+                        contentDescription = null,
+                        modifier = Modifier.size(20.dp),
+                        tint = palette.muted
+                    )
+                }
             }
             Column(
                 modifier = Modifier.weight(1f),
@@ -73,7 +84,13 @@ fun OrbitListRow(
             ) {
                 Text(title, style = MaterialTheme.typography.bodyLarge)
                 if (subtitle != null) {
-                    Text(subtitle, style = MaterialTheme.typography.bodySmall, color = palette.muted)
+                    Text(
+                        subtitle,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = palette.muted,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
                 }
             }
             if (trailingText != null) {

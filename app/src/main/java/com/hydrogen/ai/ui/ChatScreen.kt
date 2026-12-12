@@ -1734,7 +1734,25 @@ private fun ConversationDrawerContent(
                     )
                 }
             }
-            if (chats.isEmpty()) {
+            if (chats.isEmpty() && !searching && !inArchive && openProject == null) {
+                item(key = "empty", contentType = "empty") {
+                    Column(
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        modifier = Modifier.fillMaxWidth().padding(vertical = OrbitTheme.space.xl)
+                    ) {
+                        OrbitIndicator(
+                            spinning = false,
+                            size = 48.dp,
+                            ringColor = OrbitTheme.colors.muted,
+                            dotColor = OrbitTheme.colors.accent
+                        )
+                        Spacer(Modifier.height(OrbitTheme.space.m))
+                        Text("No chats yet", style = MaterialTheme.typography.titleSmall, color = OrbitTheme.colors.text)
+                        Spacer(Modifier.height(OrbitTheme.space.m))
+                        Button(onClick = onNewChat, shape = OrbitTheme.shapes.pill) { Text("New chat") }
+                    }
+                }
+            } else if (chats.isEmpty()) {
                 item(key = "empty", contentType = "empty") {
                     Text(
                         text = when {
@@ -2097,8 +2115,8 @@ private fun DrawerConversationRow(
     var menuOpen by remember { mutableStateOf(false) }
     Surface(
         onClick = onSelect,
-        shape = OrbitTheme.shapes.s,
-        color = if (selected) MaterialTheme.colorScheme.surfaceVariant else Color.Transparent,
+        shape = OrbitTheme.shapes.m,
+        color = if (selected) OrbitTheme.colors.accentSoft else Color.Transparent,
         modifier = modifier.fillMaxWidth()
     ) {
         Row(
@@ -4036,6 +4054,36 @@ private fun MessageStatusContent(
                 MessageBody(message)
             }
             val err = message.error
+            val onError = MaterialTheme.colorScheme.onErrorContainer
+            // One card per failure: an icon, one plain sentence and one filled fix button. HTTP codes, server
+            // bodies and steps sit behind "Details".
+            val sentence = err?.userMessage?.takeIf { it.isNotBlank() }
+                ?: "Something went wrong. Your message is saved."
+            val detail = listOfNotNull(
+                err?.httpStatus?.let { "HTTP $it" },
+                err?.technicalDetail?.takeIf { it.isNotBlank() }
+            ).joinToString(", ")
+            var showDetail by remember(message.id) { mutableStateOf(false) }
+            val steps = remember(err, serviceName, keyPage, ownServer) {
+                err?.let { com.hydrogen.ai.model.ErrorExplainer.steps(it, serviceName, keyPage, ownServer) }.orEmpty()
+            }
+            val needsSetup = err != null && (
+                err.category == ProviderErrorCategory.UNCONFIGURED ||
+                    err.category == ProviderErrorCategory.UNAUTHORIZED_RELAY_401 ||
+                    err.category == ProviderErrorCategory.UNAUTHORIZED_UPSTREAM_401 ||
+                    err.category == ProviderErrorCategory.OUT_OF_CREDITS ||
+                    err.category == ProviderErrorCategory.BILLING_NOT_VERIFIED ||
+                    err.category == ProviderErrorCategory.PAYMENT_REQUIRED_402 ||
+                    err.category == ProviderErrorCategory.MODEL_NOT_FOUND ||
+                    err.category == ProviderErrorCategory.REGION_UNAVAILABLE ||
+                    err.sourceLayer == "local_model"
+                )
+            val keyProblem = err != null && (
+                err.category == ProviderErrorCategory.UNAUTHORIZED_RELAY_401 ||
+                    err.category == ProviderErrorCategory.UNAUTHORIZED_UPSTREAM_401
+                )
+            val cardContext = LocalContext.current
+            val errorActionColors = androidx.compose.material3.ButtonDefaults.textButtonColors(contentColor = onError)
             Surface(
                 shape = OrbitTheme.shapes.m,
                 color = MaterialTheme.colorScheme.errorContainer,
@@ -4045,30 +4093,54 @@ private fun MessageStatusContent(
                     modifier = Modifier.padding(horizontal = OrbitTheme.space.m, vertical = OrbitTheme.space.s),
                     verticalArrangement = Arrangement.spacedBy(OrbitTheme.space.xs)
                 ) {
-                    val onError = MaterialTheme.colorScheme.onErrorContainer
-                    Text(
-                        text = err?.category?.title ?: "Something went wrong",
-                        style = MaterialTheme.typography.labelLarge,
-                        fontWeight = FontWeight.SemiBold,
-                        color = onError,
-                        modifier = Modifier.semantics { heading() }
-                    )
-                    Text(
-                        text = err?.userMessage?.takeIf { it.isNotBlank() }
-                            ?: "Something went wrong. Your message is saved; tap Retry.",
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = onError
-                    )
-                    // Technical detail (HTTP code, server body, exception) stays available for bug
-                    // reports but is folded away so the headline reads in plain language.
-                    val detail = listOfNotNull(
-                        err?.httpStatus?.let { "HTTP $it" },
-                        err?.technicalDetail?.takeIf { it.isNotBlank() }
-                    ).joinToString(", ")
-                    var showDetail by remember(message.id) { mutableStateOf(false) }
-                    // Step-by-step help for this kind of failure, folded away with the raw detail.
-                    val steps = remember(err, serviceName, keyPage, ownServer) {
-                        err?.let { com.hydrogen.ai.model.ErrorExplainer.steps(it, serviceName, keyPage, ownServer) }.orEmpty()
+                    Row(verticalAlignment = Alignment.Top) {
+                        Icon(
+                            OrbitIcons.Info,
+                            contentDescription = null,
+                            tint = onError,
+                            modifier = Modifier.size(20.dp)
+                        )
+                        Spacer(Modifier.width(OrbitTheme.space.s))
+                        Text(
+                            text = sentence,
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = onError,
+                            modifier = Modifier.weight(1f)
+                        )
+                    }
+                    FlowRow(
+                        horizontalArrangement = Arrangement.spacedBy(OrbitTheme.space.xs),
+                        verticalArrangement = Arrangement.spacedBy(0.dp)
+                    ) {
+                        val fixLabel = when {
+                            keyProblem -> "Check your key"
+                            needsSetup -> "Set up"
+                            !message.hasSideEffectsInProgress -> "Try again"
+                            else -> null
+                        }
+                        if (fixLabel != null) {
+                            val fixEnabled = needsSetup || !isSending
+                            Button(
+                                onClick = if (needsSetup) onOpenSettings else onRetry,
+                                enabled = fixEnabled,
+                                colors = androidx.compose.material3.ButtonDefaults.buttonColors(
+                                    containerColor = onError,
+                                    contentColor = MaterialTheme.colorScheme.errorContainer
+                                ),
+                                shape = OrbitTheme.shapes.pill
+                            ) { Text(fixLabel) }
+                        }
+                        if (detail.isNotEmpty() || steps.isNotEmpty()) {
+                            TextButton(
+                                onClick = { showDetail = !showDetail },
+                                colors = errorActionColors,
+                                modifier = Modifier.semantics {
+                                    stateDescription = if (showDetail) "Shown" else "Hidden"
+                                }
+                            ) {
+                                Text(if (showDetail) "Hide details" else "Details", color = onError)
+                            }
+                        }
                     }
                     if (showDetail) {
                         steps.forEachIndexed { index, step ->
@@ -4087,53 +4159,7 @@ private fun MessageStatusContent(
                                 )
                             }
                         }
-                    }
-                    val needsSetup = err != null && (
-                        err.category == ProviderErrorCategory.UNCONFIGURED ||
-                            err.category == ProviderErrorCategory.UNAUTHORIZED_RELAY_401 ||
-                            err.category == ProviderErrorCategory.UNAUTHORIZED_UPSTREAM_401 ||
-                            err.category == ProviderErrorCategory.OUT_OF_CREDITS ||
-                            err.category == ProviderErrorCategory.BILLING_NOT_VERIFIED ||
-                            err.category == ProviderErrorCategory.PAYMENT_REQUIRED_402 ||
-                            err.category == ProviderErrorCategory.MODEL_NOT_FOUND ||
-                            err.category == ProviderErrorCategory.REGION_UNAVAILABLE ||
-                            err.sourceLayer == "local_model"
-                        )
-                    val cardContext = LocalContext.current
-                    // Icon and label share one colour so each action reads as a single control.
-                    val errorActionColors = androidx.compose.material3.ButtonDefaults.textButtonColors(contentColor = onError)
-                    FlowRow(
-                        horizontalArrangement = Arrangement.spacedBy(OrbitTheme.space.xs),
-                        verticalArrangement = Arrangement.spacedBy(0.dp)
-                    ) {
-                        if (needsSetup) {
-                            TextButton(onClick = onOpenSettings, colors = errorActionColors) {
-                                Icon(OrbitIcons.Settings, contentDescription = null, modifier = Modifier.size(16.dp))
-                                Spacer(Modifier.width(OrbitTheme.space.xs))
-                                Text("Set up", color = onError)
-                            }
-                        }
-                        if (!message.hasSideEffectsInProgress) {
-                            TextButton(onClick = onRetry, enabled = !isSending, colors = errorActionColors) {
-                                Icon(OrbitIcons.Refresh, contentDescription = null, modifier = Modifier.size(16.dp))
-                                Spacer(Modifier.width(OrbitTheme.space.xs))
-                                Text("Retry", color = onError)
-                            }
-                        }
-                        if (detail.isNotEmpty() || steps.isNotEmpty()) {
-                            TextButton(
-                                onClick = { showDetail = !showDetail },
-                                colors = errorActionColors,
-                                modifier = Modifier.semantics {
-                                    stateDescription = if (showDetail) "Shown" else "Hidden"
-                                }
-                            ) {
-                                Icon(if (showDetail) OrbitIcons.ChevronUp else OrbitIcons.ChevronDown, contentDescription = null, modifier = Modifier.size(16.dp))
-                                Spacer(Modifier.width(OrbitTheme.space.xs))
-                                Text(if (showDetail) "Hide help" else "How to fix", color = onError)
-                            }
-                        }
-                        if (showDetail && err != null) {
+                        if (err != null) {
                             TextButton(onClick = {
                                 // Keys are already hidden in the detail; the copy holds no chat text.
                                 val report = buildString {
@@ -4144,7 +4170,7 @@ private fun MessageStatusContent(
                                 cardContext.getSystemService(ClipboardManager::class.java)
                                     ?.setPrimaryClip(ClipData.newPlainText("Orbit error", report))
                                 Toast.makeText(cardContext, "Copied", Toast.LENGTH_SHORT).show()
-                            }) {
+                            }, colors = errorActionColors) {
                                 Text("Copy details", color = onError.copy(alpha = 0.85f))
                             }
                         }
