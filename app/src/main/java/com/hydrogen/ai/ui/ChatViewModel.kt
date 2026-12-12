@@ -3476,7 +3476,7 @@ class ChatViewModel(
                 else -> "Set to ${config.modelId} with Google AI Studio. The connection hasn't been tested yet."
             }
             ProviderRoute.GEMINI_HYDROGEN_RELAY -> when {
-                config.baseUrl.isBlank() -> "Orbit isn't connected to an AI yet. Choose a provider to start chatting."
+                config.baseUrl.isBlank() -> "Orbit isn't connected to a model yet. Pick a service to start chatting."
                 !hasToken && isLocalRelay(config) ->
                     "Set to ${config.modelId} on your own computer. The connection hasn't been tested yet."
                 !hasToken -> "Server address saved. Add its access token to start chatting."

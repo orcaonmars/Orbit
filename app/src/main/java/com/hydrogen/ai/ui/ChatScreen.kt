@@ -2971,7 +2971,7 @@ private val ONBOARDING_CHOICES = listOf(
     OnboardingChoice(ProviderPreset.LM_STUDIO, "LM Studio on this PC", "Runs locally, no key needed", OrbitIcons.Computer),
     OnboardingChoice(ProviderPreset.OLLAMA, "Ollama on this PC", "Runs locally, no key needed", OrbitIcons.Terminal),
     OnboardingChoice(ProviderPreset.GOOGLE_GEMINI, "Google Gemini", "Your AI Studio key", OrbitIcons.Sparkle),
-    OnboardingChoice(ProviderPreset.CUSTOM, "Custom (OpenAI)", "Any OpenAI-compatible base URL", OrbitIcons.Cloud)
+    OnboardingChoice(ProviderPreset.CUSTOM, "Custom (OpenAI)", "Any OpenAI-compatible server", OrbitIcons.Cloud)
 )
 
 /**
@@ -3477,7 +3477,7 @@ private fun EmptyChatPlaceholder(
                 )
                 Spacer(Modifier.height(spacing.m))
                 Text(
-                    text = "Choose a provider, enter its key if required, and select a model. Orbit does not require its own account.",
+                    text = "Pick a service, paste its key, and choose a model. No Orbit account needed.",
                     style = MaterialTheme.typography.bodySmall,
                     color = orbit.muted,
                     textAlign = TextAlign.Center
@@ -4704,7 +4704,7 @@ private fun ComposerBar(
                         Box {
                             if (draftText.isEmpty()) {
                                 Text(
-                                    text = if (providerReady) "Ask anything" else "Pick a service above to start",
+                                    text = if (providerReady) "Ask anything" else "Pick a service to start",
                                     style = fieldStyle.copy(color = orbit.faint)
                                 )
                             }

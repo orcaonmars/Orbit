@@ -327,7 +327,7 @@ fun RelaySettingsSheet(
             val currentConnection = sameEndpoint && sameModel && tokenInput.isBlank()
             val fieldStates = connectionFieldStates(validationError)
             if (showCatalog) {
-            SectionLabel("Find your service")
+            SectionLabel("Find a service")
             OutlinedTextField(
                 value = providerSearch,
                 onValueChange = { providerSearch = it },
@@ -381,11 +381,11 @@ fun RelaySettingsSheet(
                 openAiProtocol = com.hydrogen.ai.model.OpenAiProtocol.CHAT_COMPLETIONS
                 reasoningMode = ReasoningMode.AUTO
                 validationError = null
-            }) { Text("Add another custom provider") }
+            }) { Text("Add a custom service") }
             val groups = ProviderCatalog.grouped(providerSearch)
             if (groups.isEmpty()) {
                 Text(
-                    "No services match. Choose Custom to add a different server.",
+                    "No services match. Choose Custom to add your own server.",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
