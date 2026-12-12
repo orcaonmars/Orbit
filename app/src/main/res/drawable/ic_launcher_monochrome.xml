@@ -1,17 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Themed-icon (monochrome) version of the Orbit mark. Same shapes as ic_launcher_foreground.xml. -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
-    android:width="108dp"
-    android:height="108dp"
-    android:viewportWidth="108"
-    android:viewportHeight="108">
-    <path
-        android:fillColor="#00000000"
-        android:pathData="M74.41,45.80A22,22 0,1 1,50.90 31.22"
-        android:strokeWidth="6"
-        android:strokeColor="#FF000000"
-        android:strokeLineCap="round" />
-    <path
-        android:fillColor="#FF000000"
-        android:pathData="M56,43a9,9 0,1 0,18 0a9,9 0,1 0,-18 0z" />
+    xmlns:aapt="http://schemas.android.com/aapt"
+    android:width="108dp" android:height="108dp"
+    android:viewportWidth="108" android:viewportHeight="108">
+    <group android:pivotX="54" android:pivotY="54" android:scaleX="0.82" android:scaleY="0.82">
+        <path android:fillColor="#FFFFFF" android:pathData="M54 25.5 C38.26 25.5 25.5 38.26 25.5 54 C25.5 60.04 27.38 65.62 30.57 70.22 L26.91 81.05 Q26.04 83.85 28.87 82.91 L41.82 79.77 C45.52 81.52 49.65 82.5 54 82.5 C69.74 82.5 82.5 69.74 82.5 54 A5 5 0 1 0 72.5 54 C72.5 64.22 64.22 72.5 54 72.5 C49.84 72.5 46.18 71.14 43.46 69.18 L38.98 70.57 L40.53 65.93 C37.31 62.67 35.5 58.56 35.5 54 C35.5 43.78 43.78 35.5 54 35.5 A5 5 0 1 0 54 25.5 Z M62.1 36.5 A9.4 9.4 0 1 0 80.9 36.5 A9.4 9.4 0 1 0 62.1 36.5 Z" />
+    </group>
 </vector>
