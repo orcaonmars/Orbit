@@ -5,6 +5,12 @@
   <a href="LICENSE"><img alt="License: MIT" src="https://img.shields.io/github/license/orcaonmars/Orbit"></a>
   <a href="https://github.com/orcaonmars/Orbit/actions/workflows/android.yml"><img alt="Build status" src="https://github.com/orcaonmars/Orbit/actions/workflows/android.yml/badge.svg"></a>
 </p>
+<p align="center">
+  <img src="docs/screenshots/1.1-public/firstrun.png" width="150" alt="Welcome screen with the service list">
+  <img src="docs/screenshots/1.1-public/drawer.png" width="150" alt="Chat list with search and projects">
+  <img src="docs/screenshots/1.1-public/chat.png" width="150" alt="A reply with a table and a long-chat notice">
+  <img src="docs/screenshots/1.1-public/settings.png" width="150" alt="Settings">
+</p>
 <p align="center"><b>A chat app for Android that can read hundreds of photos at once.</b><br>Free and open source. No account.</p>
 <p align="center"><a href="https://github.com/orcaonmars/Orbit/releases/latest"><b>Download the APK</b></a> · <a href="obtainium://add/https://github.com/orcaonmars/Orbit">Add to Obtainium</a></p>
 

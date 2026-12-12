@@ -1,13 +1,14 @@
 # Orbit voice
 
-Orbit should sound like a smart friend who knows the tech and doesn't show off. Plain, short, a bit casual, sure of itself. It says what a thing does, in everyday words.
+Orbit sounds clear, calm and professional, like a well-made product. Plain words, short sentences, no hype. It says what a thing does, in everyday terms.
 
 ## Rules
 
 - **Say what it does.** "Orbit sends your photos to the model you picked." Not "Orbit facilitates multimodal ingestion."
 - **Short.** One idea per sentence. Button labels are one or two words. Notices fit in two lines on a 320 dp phone.
 - **Plain words.** "Key" not "credential". "Models" not "inference endpoints". "Reply length" not "completion token budget". If a term is needed, explain it once in the same line.
-- **Sure, not hyped.** Say the fact. Skip "powerful", "seamless", "effortless", "unlock", "empower", "elevate", "delve", "journey".
+- **Calm, not hyped.** State the fact. Skip "powerful", "seamless", "effortless", "unlock", "empower", "elevate", "delve", "journey".
+- **No slang or filler.** No "bro", "shit", "oops" or "hey there". No casual asides in product text.
 - **No exclamation marks.** No "Oops!", no "Uh-oh", no "Great!".
 - **No emoji** in strings, bullets or headings.
 - **Be honest about limits.** "Answers can be wrong" is fine. Don't pad errors with apology.
