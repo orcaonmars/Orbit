@@ -5021,18 +5021,42 @@ private fun formatBytes(bytes: Long): String = when {
 
 
 /**
- * Before the answer to a message with many photos: the turning orbit with "Reading photos 21 to 40 of 60", and a
- * thin bar under it that fills as each part is read.
+ * Before the answer to a message with many photos: the label ("Reading photos 21 to 40 of 60"), a strip of up to
+ * eight small tiles that light up as their part is read, and a 6 dp bar under it. The bar is wavy while reading and
+ * flat once the last part is done. The tiles are tinted, not real thumbnails: the reader reports progress, not images.
  */
 @Composable
 private fun PhotoReadingIndicator(status: PhotoReadingStatus, modifier: Modifier = Modifier) {
+    val reducedMotion = rememberReducedMotion()
     val fraction by androidx.compose.animation.core.animateFloatAsState(
         targetValue = status.fraction.coerceIn(0f, 1f),
-        animationSpec = tween(if (rememberReducedMotion()) 0 else 400),
+        animationSpec = tween(if (reducedMotion) 0 else 400),
         label = "photoReading"
     )
+    val orbit = OrbitTheme.colors
+    val lit = kotlin.math.ceil(fraction * PHOTO_READING_TILES).toInt().coerceIn(0, PHOTO_READING_TILES)
     Column(modifier = modifier, verticalArrangement = Arrangement.spacedBy(OrbitTheme.space.xs)) {
         TypingIndicator(label = status.label)
+        Row(
+            modifier = Modifier.padding(start = OrbitTheme.space.xxl),
+            horizontalArrangement = Arrangement.spacedBy(OrbitTheme.space.xxs)
+        ) {
+            repeat(PHOTO_READING_TILES) { index ->
+                Box(
+                    modifier = Modifier
+                        .size(18.dp)
+                        .clip(OrbitTheme.shapes.s)
+                        .background(if (index < lit) orbit.accent.copy(alpha = 0.85f) else orbit.surface2)
+                )
+            }
+        }
+        val barModifier = Modifier
+            .padding(start = OrbitTheme.space.xxl)
+            .widthIn(max = 220.dp)
+            .fillMaxWidth()
+            .height(6.dp)
+            // TalkBack reads the bar's percentage under this name.
+            .semantics { contentDescription = PHOTO_READING_PROGRESS_LABEL }
         LinearProgressIndicator(
             progress = { fraction },
             color = MaterialTheme.colorScheme.primary,
@@ -5041,17 +5065,13 @@ private fun PhotoReadingIndicator(status: PhotoReadingStatus, modifier: Modifier
             strokeCap = StrokeCap.Round,
             gapSize = 0.dp,
             drawStopIndicator = {},
-            modifier = Modifier
-                .padding(start = OrbitTheme.space.xxl)
-                .widthIn(max = 220.dp)
-                .fillMaxWidth()
-                .height(3.dp)
-                .clip(RoundedCornerShape(2.dp))
-                // TalkBack reads the bar's percentage under this name.
-                .semantics { contentDescription = PHOTO_READING_PROGRESS_LABEL }
+            modifier = barModifier.clip(OrbitTheme.shapes.pill)
         )
     }
 }
+
+/** How many tiles the reading strip shows at most. */
+private const val PHOTO_READING_TILES = 8
 
 /** The spoken name of the photo-reading bar; the device test finds the bar by it too. */
 internal const val PHOTO_READING_PROGRESS_LABEL = "Photo reading progress"
