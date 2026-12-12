@@ -8,6 +8,8 @@ import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Paint
 import com.hydrogen.ai.data.FileConversationStore
+import com.hydrogen.ai.data.SharedPrefsRelayConfigStore
+import com.hydrogen.ai.model.RelayConfig
 import com.hydrogen.ai.model.AttachmentManifestItem
 import com.hydrogen.ai.model.ChatMessage
 import com.hydrogen.ai.model.Conversation
@@ -46,6 +48,15 @@ class DemoSeedReceiver : BroadcastReceiver() {
                 val receipts = (1..RECEIPT_COUNT).map { writeReceipt(dir, it, now) }
                 FileConversationStore(File(app.filesDir, "hydrogen_chats"))
                     .saveConversations(DemoChats.build(now, receipts))
+                // A local relay on the emulator's loopback counts as connected without a key. Nothing is sent
+                // to it unless someone sends a message, and no credential is written.
+                SharedPrefsRelayConfigStore(app).saveConfig(
+                    RelayConfig(
+                        route = ProviderRoute.GEMINI_HYDROGEN_RELAY,
+                        baseUrl = "http://10.0.2.2:1234/v1",
+                        modelId = HydrogenDefaults.PRIMARY_MODEL_ID
+                    )
+                )
             } finally {
                 pending.finish()
             }
