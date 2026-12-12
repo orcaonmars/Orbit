@@ -63,7 +63,9 @@ import android.net.Uri
 import android.provider.OpenableColumns
 import android.widget.Toast
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
+import androidx.compose.ui.zIndex
 import androidx.compose.animation.core.Animatable
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.runtime.mutableIntStateOf
@@ -2761,6 +2763,18 @@ private fun ChatBodyContent(
             }
             val jumpScope = rememberCoroutineScope()
             Box(modifier = Modifier.fillMaxSize()) {
+            // A 1 dp line under the top bar fades in once the conversation scrolls beneath it.
+            val scrolledUnder by remember(listState) { derivedStateOf { listState.canScrollBackward } }
+            val topLineAlpha by animateFloatAsState(
+                targetValue = if (scrolledUnder) 1f else 0f,
+                animationSpec = tween(if (rememberReducedMotion()) 0 else 180),
+                label = "top-line"
+            )
+            HorizontalDivider(
+                modifier = Modifier.align(Alignment.TopCenter).zIndex(1f).graphicsLayer { alpha = topLineAlpha },
+                color = OrbitTheme.colors.line,
+                thickness = 1.dp
+            )
             LazyColumn(
                 state = listState,
                 modifier = Modifier.fillMaxSize().nestedScroll(userScroll),
