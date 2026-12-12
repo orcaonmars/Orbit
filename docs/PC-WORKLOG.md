@@ -261,3 +261,12 @@ Not done in step 2: a visual redesign of these screens. The current screens are 
 - Real phone (serial R3CY10BKWKP): attached but 'unauthorized'. USB debugging must be allowed on the handset before any test or install. Debug builds use applicationId com.hydrogen.ai and release uses io.github.orcaonmars.orbit, so a debug install should sit beside a released Orbit; check for an older com.hydrogen.ai signed with another key before installing. Not yet done: on-device checks, the connected-provider fake for README screenshots (needs credential-store changes, debug-only).
 
 - README screenshots retaken on the emulator with the debug seeder's connected local server (loopback 10.0.2.2, no key, nothing sent): the banner and the 'Choose a model' pill are gone from every shot. 03 is now the Models sheet showing that server. Night for 01 to 05; 06 is Paper with Tide. Device restored afterwards. JVM tests and lint green.
+
+## Overnight run (item 1: release lint)
+
+- Release build without the signing key: :app:assembleRelease succeeds unsigned (signing only applies when ORBIT_SIGNING_* is set). The release-key folder was not opened, and no key or password was read.
+- :app:lintRelease: 0 errors. Fixed ExifInterface (now ndroidx.exifinterface) and an attachment stream that lint flagged as unclosed (39460cd, 493eaae).
+- Left as warnings: UseKtx (15), GradleDependency and NewerVersionAvailable (needs a version bump, not a fix tonight), ModifierParameter, ConfigurationScreenWidthHeight, and one ObsoleteSdkInt. None is a crash or data risk.
+- :app:testDebugUnitTest and :app:lintDebug: 2,783 tests, 0 failures, 2 skipped.
+- Note: the catalog file had a byte-order mark on its first line; Gradle failed to parse it in this checkout. Removed it.
+- Note: the shared test helper runs in the .codex worktree, so it does not test the branch checked out in another worktree. Use a copy with the path changed (scratchpad/run-tests-here.ps1).
