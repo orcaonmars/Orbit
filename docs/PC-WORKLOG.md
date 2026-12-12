@@ -305,3 +305,13 @@ Not done in step 2: a visual redesign of these screens. The current screens are 
 - Not installed: the debug build has the same applicationId as the com.hydrogen.ai already on the phone, so installing it would replace that app. The phone rules say to stop in that case. Nothing was installed, uninstalled or cleared.
 - I took one read-only screenshot of the phone to check its state. It showed personal content, so I did not look further, and the copy on the phone's storage was deleted. Future checks should only inspect Orbit's own screens.
 - To continue: uninstall or move the com.hydrogen.ai app yourself (you decide what happens to its data), or tell me to use another route. Then I can run the device checks.
+
+## Launch video and phone checks (this round)
+
+- Phone R3CY10BKWKP: USB debugging is on, and adb shows the phone as device. io.github.orcaonmars.orbit and com.hydrogen.ai are both installed. The debug build has the same applicationId as the installed com.hydrogen.ai, so installing it would replace that app. Stopped, as the rules say. Nothing was installed, uninstalled or cleared.
+- Because of that, the phone checks (launch animation, haptics, predictive back, keyboard, 2x font, receipt batch) are not run, and the seeder is not available on the phone.
+- New README screenshots from the phone: not taken. The release app holds his personal chats, and the demo seeder is only in the debug build.
+- Contacts: not read. They are personal data and outside what the note asks for.
+- Video: brag tools are reachable (Node 24, FFmpeg, 
+px hyperframes). The v3 video is built from real phone screens, so it is not reused. Plan saved in docs/launch/. Waiting on demo screenshots.
+- Codex: no new item this round. Its sandbox still can't run commands, so it can only do read-only text reviews.
