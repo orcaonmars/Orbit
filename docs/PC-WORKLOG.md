@@ -405,5 +405,5 @@ Not done this round:
 - Not re-checked on screen: the onboarding copy (the emulator has a model connected, so the first-run text is not shown) and the long-chat notice, which is pinned by tests and left as is.
 - README rewritten: demo GIF (`docs/launch/orbit-demo.gif`, from the launch video), three Shields badges, plain pitch, three-step install, detail in BUILDING.md.
 - Contributor files: CONTRIBUTING.md (plain), bug and feature issue templates, `docs/GOOD-FIRST-ISSUES.md` (5 ideas), `docs/REPO-SETTINGS.md` (draft description and 20 topics, not applied).
-- Not done: `docs/social-preview.png` is a draft and not committed. Its drawer capture has an overlay edge and the chat capture shows the old long-chat wording. Retake both on the emulator at 320 dp, then rebuild the banner.
-- Not done: README screenshots still show the old wording in one capture.
+- Done: demo GIF and `docs/social-preview.png` rebuilt from clean emulator captures (first run, drawer, demo chat) at 960x1920, then the emulator size and density were reset. The banner has the emulator's status-bar overlay in the top corners; retake if that matters for the upload.
+- Done: first-run copy checked on screen after clearing the debug app's data on the emulator (not the phone): 'Pick a service to start' and 'Any OpenAI-compatible server'.
