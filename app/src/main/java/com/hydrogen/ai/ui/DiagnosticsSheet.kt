@@ -54,7 +54,7 @@ fun DiagnosticsSheet(
         ) {
             Text("Connection diagnostics", style = MaterialTheme.typography.titleLarge)
             Text(
-                "Problems are stored only on this device. Reports exclude chat text, attachments, and API keys.",
+                "Problems are stored only on this phone. Reports exclude chat text, attachments, and API keys.",
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )

@@ -32,7 +32,7 @@ class ProjectsMemorySheetContractTest {
 
     @Test fun projectSheetHandlesFilePickerErrorsLoadingAndClearedNameValidation() {
         assertTrue(projectSource.contains("ActivityNotFoundException"))
-        assertTrue(projectSource.contains("No file picker is available on this device."))
+        assertTrue(projectSource.contains("No file picker is available on this phone."))
         assertTrue(projectSource.contains("Reading selected files…"))
         assertTrue(projectSource.contains("importError"))
         assertTrue(projectSource.contains("Dismiss import error"))

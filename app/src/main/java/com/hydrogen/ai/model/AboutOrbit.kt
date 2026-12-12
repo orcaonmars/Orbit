@@ -19,7 +19,7 @@ object AboutOrbit {
         "Messages go only to the model you pick, and to your PC once you pair it."
     )
 
-    const val EARLY_NOTE = "This is an early version. Back up your chats now and then."
+    const val EARLY_NOTE = "Back up your chats from time to time."
 
     const val WHATS_NEW = "What's new"
     const val PRIVACY = "Privacy and data"

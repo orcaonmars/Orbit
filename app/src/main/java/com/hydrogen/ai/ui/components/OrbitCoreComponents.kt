@@ -31,7 +31,7 @@ import com.hydrogen.ai.ui.theme.LocalOrbitPalette
 import com.hydrogen.ai.ui.theme.OrbitPalettes
 import com.hydrogen.ai.ui.theme.OrbitTheme
 
-/** M4 pilot components. Existing screens are intentionally unchanged until visual acceptance. */
+/** M4 pilot components. Existing screens are intentionally unchanged until visual review. */
 enum class OrbitButtonStyle { Primary, Secondary, Tonal, Ghost, Danger }
 enum class OrbitButtonSize(val height: Dp) { M(40.dp), L(48.dp) }
 

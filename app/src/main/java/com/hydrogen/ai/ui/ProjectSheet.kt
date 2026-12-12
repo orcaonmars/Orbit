@@ -87,7 +87,7 @@ internal object ProjectCopy {
     const val ADD_FILES = "Add files"
     const val FILES_EMPTY = "Add notes, specs or reference files. Orbit reads their text: text and code files, PDFs and Word files."
     const val READING_FILES = "Reading selected files…"
-    const val PICKER_UNAVAILABLE = "No file picker is available on this device."
+    const val PICKER_UNAVAILABLE = "No file picker is available on this phone."
     const val NAME_ERROR = "Enter a project name."
     const val CREATE = "Create project"
     const val DONE = "Done"

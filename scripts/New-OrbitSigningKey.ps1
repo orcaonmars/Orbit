@@ -1,6 +1,6 @@
-# Creates Orbit's permanent release signing key. Run it yourself: YOU choose and type the password.
+# Creates Orbit's release signing key. Run it yourself and choose the password when asked.
 # The password is never written to disk or shown; it only lives in this window while keytool runs.
-# The key is saved OUTSIDE the source tree, and an existing key is never overwritten.
+# The key is saved outside the source tree, and an existing key is never overwritten.
 param(
     [string]$KeyStore = (Join-Path $env:USERPROFILE 'OrbitSigning\orbit-release.p12'),
     [string]$Alias = 'orbit'

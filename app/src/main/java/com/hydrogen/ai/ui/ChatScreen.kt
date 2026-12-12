@@ -4931,7 +4931,7 @@ private fun PromptLibraryDialog(
             Column(verticalArrangement = Arrangement.spacedBy(OrbitTheme.space.s)) {
                 Text(
                     text = "Tap a prompt to add it to your message. Write {{topic}} in a saved prompt to " +
-                        "fill in that blank each time. Stored only on this device.",
+                        "fill in that blank each time. Stored only on this phone.",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )

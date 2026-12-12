@@ -63,12 +63,12 @@ class PrivacySummaryTest {
         )
         for ((url, local) in urls) {
             val text = PrivacySummary.asText(facts(url = url))
-            assertEquals("for $url", local, text.contains("stays on this device") || text.contains("stay on this device"))
+            assertEquals("for $url", local, text.contains("They stay on this phone."))
         }
         val google = PrivacySummary.asText(
             facts(route = ProviderRoute.GOOGLE_AI_STUDIO_DIRECT, url = HydrogenDefaults.GOOGLE_AI_STUDIO_BASE_URL)
         )
-        assertFalse(google.contains("on this device."))
+        assertFalse(google.contains("They stay on this phone."))
     }
 
     @Test

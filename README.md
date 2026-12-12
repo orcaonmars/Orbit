@@ -47,7 +47,7 @@ You need JDK 21 and Android SDK 35.
 ./gradlew :app:assembleDebug
 ```
 
-The full steps, tests and release notes are in [docs/BUILDING.md](docs/BUILDING.md).
+The full steps and tests are in [docs/BUILDING.md](docs/BUILDING.md). Release notes are in [RELEASE-NOTES.md](RELEASE-NOTES.md).
 
 ## Contributing
 

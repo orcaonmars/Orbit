@@ -66,7 +66,7 @@ fun PersonaEditorDialog(
                 modifier = Modifier.heightIn(max = 460.dp).verticalScroll(rememberScrollState())
             ) {
                 Text(
-                    "Give it a name and tell it how to behave. It works with every model and stays on this device.",
+                    "Give it a name and tell it how to behave. It works with every model and stays on this phone.",
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )

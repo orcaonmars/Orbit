@@ -21,10 +21,9 @@ if (listOf(photoFlowRequested, securityRequested, pdfExportRequested).count { it
     throw GradleException("Run the device tests one at a time: each installs its own test runner.")
 }
 
-// Optional release signing, used only when the maintainer asks for it on their own machine. The key file, alias and
-// password never enter the repository: the path and alias come from environment variables or the user-level
-// ~/.gradle/gradle.properties, and the password only from an environment variable. Without them, release builds stay
-// unsigned, as CI and Build-Android.ps1 expect. See docs/BUILDING.md, "Signing a release".
+// Optional release signing. The key file, alias and password never enter the repository: the path and alias come from
+// environment variables or the user-level ~/.gradle/gradle.properties, and the password only from an environment
+// variable. Without them, release builds stay unsigned, as CI expects. See docs/BUILDING.md, "Signing a release".
 val orbitSigningStore = providers.environmentVariable("ORBIT_SIGNING_STORE")
     .orElse(providers.gradleProperty("orbit.signing.store"))
 val orbitSigningAlias = providers.environmentVariable("ORBIT_SIGNING_ALIAS")
@@ -48,8 +47,8 @@ android {
         applicationId = "io.github.orcaonmars.orbit"
         minSdk = 26
         targetSdk = 35
-        // Framework-only instrumentation avoids downloading test dependencies for offline QA. The photo flow and
-        // security tasks below pick their own runner, so they need no -P flag.
+        // Framework-only instrumentation adds no test dependencies. The photo flow, security and PDF export tasks
+        // below pick their own runner, so they need no -P flag.
         testInstrumentationRunner = providers.gradleProperty("orbit.testRunner").getOrElse(
             when {
                 photoFlowRequested -> PHOTO_FLOW_RUNNER
@@ -153,7 +152,7 @@ dependencies {
     implementation(libs.androidx.compose.material3)
     implementation(libs.androidx.compose.material.icons.extended)
     debugImplementation(libs.androidx.compose.ui.tooling)
-    // Phone link stays in the debug source set pending pairing with the desktop release.
+    // The Orbit Desktop preview (debug builds only) needs these two libraries for pairing and QR codes.
     debugImplementation(libs.noise)
     debugImplementation(libs.zxing)
 
