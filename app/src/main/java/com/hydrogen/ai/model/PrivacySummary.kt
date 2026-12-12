@@ -78,7 +78,7 @@ object PrivacySummary {
                     "No server is set up yet, so no messages are sent anywhere."
                 }
             MessageDestination.THIS_DEVICE ->
-                "Your messages go to a model server running on this phone ($host). They stay on this device."
+                "Your messages go to a model server running on this phone ($host). They stay on this phone."
             MessageDestination.EMULATOR_HOST ->
                 "Your messages go to 10.0.2.2, which in the Android emulator is the computer running it. They " +
                     "don't leave that computer unless the server there forwards them."
@@ -128,7 +128,11 @@ object PrivacySummary {
     private fun storedLines(facts: PrivacyFacts): List<String> = listOfNotNull(
         if (facts.chatCount == 0) "No chats yet." else "${plural(facts.chatCount, "chat")}, including attached photos and files.",
         "${plural(facts.memoryCount, "memory note")}" + if (facts.memoryEnabled) "." else " (memory is off).",
-        "${plural(facts.savedPromptCount, "saved prompt")}, plus your personas, appearance and connection settings.",
+        if (facts.savedPromptCount == 0) {
+            "Personas, appearance and connection settings. No saved prompts."
+        } else {
+            "${plural(facts.savedPromptCount, "saved prompt")}, plus your personas, appearance and connection settings."
+        },
         if (facts.hasPersonalProfile) "Your personal profile, saved only on this phone." else null,
         "Unsent drafts in normal chats are saved on this phone. Temporary drafts are not saved, and drafts are not included in exports.",
         "API keys are encrypted with the Android Keystore and are never shown again after you save them."

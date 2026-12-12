@@ -27,7 +27,7 @@ data class ChatsLoadProblem(
         get() = when {
             newerSchemaVersion != null -> "Your saved chats came from a newer version of Orbit. Update Orbit before saving changes. The original file is unchanged."
             recoveryLimited -> "Orbit couldn't safely read this large chats file. The original is unchanged. New changes cannot be saved until the file is recovered."
-            preservationFailed -> "Orbit could not make a backup of the damaged chats file. The original is still on this device. New changes cannot be saved until the file is preserved. Free up storage and try again."
+            preservationFailed -> "Orbit could not make a backup of the damaged chats file. The original is still on this phone. New changes cannot be saved until the file is preserved. Free up storage and try again."
             unreadable -> "Orbit couldn't read your saved chats, so it started fresh. A copy of the old file is kept on this phone."
             skippedChats > 0 && skippedMessages > 0 ->
                 "${count(skippedChats, "saved chat")} and ${count(skippedMessages, "message")} couldn't be read and were left out. A copy is kept on this phone."

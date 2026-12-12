@@ -141,7 +141,7 @@ fun CompanionPairingSheet(
             }
             if (showEndpointSettings) {
                 Text(
-                    text = "Encrypted end to end (X25519 + HKDF-SHA256 + AES-256-GCM). Default address on this device: " +
+                    text = "Encrypted end to end (X25519 + HKDF-SHA256 + AES-256-GCM). Default address on this phone:" +
                         "${CompanionDefaults.defaultUrl()}. On Wi-Fi, turn on Wi-Fi mode on your PC and type the address " +
                         "it shows, like 192.168.1.20.",
                     style = MaterialTheme.typography.bodySmall,

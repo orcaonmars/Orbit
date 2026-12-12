@@ -1078,7 +1078,7 @@ class ChatViewModel(
                     }
                     onResult(
                         "Imported ${merged.added} conversation(s)" +
-                            if (merged.skipped > 0) "; ${merged.skipped} already on this device." else "."
+                            if (merged.skipped > 0) "; ${merged.skipped} already on this phone." else "."
                     )
                 }
             }

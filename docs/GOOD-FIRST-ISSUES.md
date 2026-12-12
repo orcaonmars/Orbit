@@ -18,13 +18,7 @@ Small, self-contained tasks for a first contribution. Each one has a clear end p
 - **Where:** the Memory sheet and its search (`memory_no_matches` in `strings.xml`).
 - **Done when:** a JVM test shows the "No notes match that." line when the search has no hits, and the list comes back when the search is cleared.
 
-## 4. Fix the Windows build note about `jlink`
-
-- **Where:** [docs/BUILDING.md](BUILDING.md), the toolchain section.
-- **Problem:** a JDK without `jlink` (for example the JetBrains runtime that ships with PyCharm) fails with `jlink executable ... does not exist` during `:app:compileDebugJavaWithJavac`. A full JDK 21 works.
-- **Done when:** the note says which JDK to use on Windows and how to check it has `jlink.exe`.
-
-## 5. Write a short "How replies are sent" page
+## 4. Write a short "How replies are sent" page
 
 - **Where:** a new `docs/HOW-IT-WORKS.md`, linked from the README.
 - **Cover:** what gets sent to the model with each message (your text, the last messages that fit, photos, and memory notes), and what stays on the phone.

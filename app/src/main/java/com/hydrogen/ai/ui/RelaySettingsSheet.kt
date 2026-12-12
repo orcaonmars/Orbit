@@ -316,7 +316,7 @@ fun RelaySettingsSheet(
         ) {
             Text(if (showCatalog) "Choose a provider" else preset.title, style = MaterialTheme.typography.titleLarge)
             Text(
-                text = if (showCatalog) "Choose a service to connect. You can switch between saved providers anytime." else "Add your key, choose a model, then connect. Keys stay on this device.",
+                text = if (showCatalog) "Choose a service to connect. You can switch between saved providers anytime." else "Add your key, choose a model, then connect. Keys stay on this phone.",
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
@@ -439,7 +439,7 @@ fun RelaySettingsSheet(
                 }
 
 
-            SectionLabel("1. Connect")
+            SectionLabel("1. Server")
             if (preset.showsBaseUrl) {
                 OutlinedTextField(
                     value = baseUrl,
@@ -511,7 +511,7 @@ fun RelaySettingsSheet(
                 ) { Text("Get a key from ${preset.title}") }
             }
             if (!onWifi && (preset.keyRequired || storedKeyLabel != null || tokenInput.isNotBlank())) {
-                SwitchRow("Remember API key on this device", rememberKey) { rememberKey = it }
+                SwitchRow("Remember API key on this phone", rememberKey) { rememberKey = it }
             }
             if (sameEndpoint && hasToken) {
                 if (confirmDeleteCredential) {
@@ -729,7 +729,7 @@ fun RelaySettingsSheet(
             validationError?.let {
                 Text(text = it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
             }
-            SectionLabel("3. Connect")
+            SectionLabel("3. Save and test")
             Text(
                 text = testVsActivateGuidance(currentConnection, isCheckingHealth),
                 style = MaterialTheme.typography.bodySmall,
