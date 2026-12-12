@@ -351,3 +351,9 @@ px hyperframes). The v3 video is built from real phone screens, so it is not reu
 - Gap: the sheet has no custom headers at all, so there is nothing to fold.
 - The phone kept switching to other apps while I tried to open the provider screens, including a personal one. I stopped tapping and relaunched Orbit with am start. On-device checks of the key flow are waiting until the phone stays in Orbit. No real key was pasted and no provider call was made.
 - Next: pick the Advanced-fold change and the saved-connections checks once the phone is stable, and keep each change behind a JVM test.
+
+## Launch video and key setup check (latest round)
+- Launch video built with ffmpeg from demo screenshots only: `docs/launch/orbit-launch.mp4` (20 s, 1080x1920). Frames checked; captions fit.
+- Key setup: the editor already follows the requested order (connect, choose a model, save and test). Extras sit behind "Advanced settings". No code change made without a device check.
+- Phone: focus moved to another app again (`com.anthropic.aibo`) before the retest. Phone checks skipped; no taps or captures taken there.
+- Next: phone retest if Orbit is in focus, then the polish pass.
