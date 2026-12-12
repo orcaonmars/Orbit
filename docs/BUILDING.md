@@ -260,11 +260,11 @@ tool versions, APK hashes and skipped cases. Actions upload build reports, not a
 Versioned build inputs make a build repeatable; byte-identical APKs have not been established. JDK patch versions,
 the hosted runner image, platform-tools revisions, dependency caches, timestamps and development certificates can
 vary. Compare clean builds on recorded environments before making a reproducible-binary claim. There is no
-dependency lockfile or complete dependency checksum inventory in this candidate.
+dependency lockfile or complete dependency checksum inventory in this build.
 
 ## Release evidence checklist
 
-Before calling a candidate ready, obtain independent review of its exact commits and retain:
+Before calling a build ready, obtain independent review of its exact commits and retain:
 
 - Clean-tree proof, complete build commands, test XML totals and every skipped test ID/reason.
 - Lint/debug/optimized unsigned release results on that commit and SHA-256 for each APK.
