@@ -9,16 +9,16 @@ package com.hydrogen.ai.model
 object WhatsNew {
     data class Item(val title: String, val body: String)
 
-    const val TITLE = "What's new in Orbit 1.0"
-    const val SUBTITLE = "Your chats, notes and settings came with you."
+    const val TITLE = "What's new in Orbit 1.1"
+    const val SUBTITLE = "Your chats, notes and settings stay as they were."
     const val DONE = "Start chatting"
 
     val ITEMS: List<Item> = listOf(
-        Item("Reply recovery", "Keep partial replies after a connection failure, stop promptly and retry the same turn."),
-        Item("Chat history", "Large histories use less memory. Damaged or newer files stay protected from ordinary saves."),
-        Item("Context and providers", "The context meter follows the send budget, and Google model discovery follows additional pages."),
-        Item("Unsent drafts", "Normal chat drafts and staged files return after a restart. Temporary drafts stay off disk."),
-        Item("Clearer reading", "More readable theme colors and full completed replies in accessibility labels.")
+        Item("Web search", "OpenAI chats can search the web, with sources under each reply."),
+        Item("Many photos", "Send hundreds of photos in one message. Orbit reads them in parts and shows the progress."),
+        Item("Adding a service", "Pick a service, paste its key, then choose a model."),
+        Item("Reply length", "Services that limit reply length show the limit in plain words."),
+        Item("Settings", "Accent color can follow your wallpaper. Haptics can be turned off.")
     )
 
     /**

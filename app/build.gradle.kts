@@ -59,8 +59,8 @@ android {
             }
         )
         // Bump both together, then rewrite model/WhatsNew.kt so the next update shows its own notes.
-        versionCode = 11
-        versionName = "1.0.0"
+        versionCode = 12
+        versionName = "1.1.0"
     }
 
     signingConfigs {
@@ -69,7 +69,7 @@ android {
                 val store = file(orbitSigningStore.get())
                 if (!store.isFile) throw GradleException("ORBIT_SIGNING_STORE does not point to a key file: $store")
                 storeFile = store
-                // New-OrbitSigningKey.ps1 makes a PKCS12 file, where the key and the file share one password.
+                // scripts/New-OrbitSigningKey.ps1 makes a PKCS12 file, where the key and the file share one password.
                 storeType = "pkcs12"
                 storePassword = orbitSigningPassword.get()
                 keyAlias = orbitSigningAlias.get()
