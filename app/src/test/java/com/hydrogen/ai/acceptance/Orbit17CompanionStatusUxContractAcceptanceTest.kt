@@ -12,7 +12,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /**
- * Acceptance contracts for the PC Companion status card wording and the chat scroll-follow policy.
+ * Acceptance contracts for the Orbit PC Companion status card wording and the chat scroll-follow policy.
  * Pure functions only, synthetic data only.
  */
 class Orbit17CompanionStatusUxContractAcceptanceTest {
@@ -198,12 +198,12 @@ class Orbit17CompanionStatusUxContractAcceptanceTest {
     fun unreachableWordingDependsOnWhetherTheAddressIsLoopback() {
         assertEquals(
             "Can't reach your PC. This address only works over USB. To connect over Wi-Fi, turn on Wi-Fi mode in the " +
-                "PC Companion and tap Change address.",
+                "Orbit PC Companion and tap Change address.",
             CompanionStatusText.unreachable(loopback = true)
         )
         val lan = CompanionStatusText.unreachable(loopback = false)
         assertEquals(
-            "Can't reach your PC. Check that the PC Companion is running and the address is right, then tap Check connection.",
+            "Can't reach your PC. Check that the Orbit PC Companion is running and the address is right, then tap Check connection.",
             lan
         )
         assertFalse(lan.contains("Wi-Fi mode"))

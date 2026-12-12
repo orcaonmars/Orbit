@@ -36,7 +36,7 @@ class AskPcCardModelTest {
     fun `unpaired phone is sent to setup, never to Send`() {
         val m = AskPcCard.model(CompanionUiState(), msg)
         assertEquals(AskPcCardAction.OPEN_COMPANION, m.action)
-        assertEquals("Set up PC Companion", m.actionLabel)
+        assertEquals("Set up Orbit PC Companion", m.actionLabel)
     }
 
     @Test
@@ -137,7 +137,7 @@ class AskPcCardModelTest {
         assertNull(CompanionPairingSheetHelper.validateBaseUrl("  https://pc.local:18812/  "))
         assertNull(CompanionPairingSheetHelper.validateBaseUrl("http://[::1]:18812"))
 
-        assertEquals("Enter a PC Companion address.", CompanionPairingSheetHelper.validateBaseUrl("   "))
+        assertEquals("Enter a Orbit PC Companion address.", CompanionPairingSheetHelper.validateBaseUrl("   "))
         assertEquals("Address cannot contain spaces.", CompanionPairingSheetHelper.validateBaseUrl("http://192.168.1.5 :18812"))
         assertEquals("Address must start with http:// or https://.", CompanionPairingSheetHelper.validateBaseUrl("192.168.1.5:18812"))
         assertEquals("Address must start with http:// or https://.", CompanionPairingSheetHelper.validateBaseUrl("ftp://192.168.1.5:18812"))

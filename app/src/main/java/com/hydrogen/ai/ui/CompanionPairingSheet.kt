@@ -104,7 +104,7 @@ fun CompanionPairingSheet(
                 .padding(horizontal = OrbitTheme.space.xl, vertical = OrbitTheme.space.m),
             verticalArrangement = Arrangement.spacedBy(OrbitTheme.space.s)
         ) {
-            Text("Windows PC Companion", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold)
+            Text("Orbit PC Companion for Windows", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold)
             CompanionStatusCard(companionState)
             // FlowRow, not a weighted Row: at large font sizes the second button moves to its own line
             // instead of squeezing "Check connection" until it breaks mid-word.
@@ -150,7 +150,7 @@ fun CompanionPairingSheet(
                 OutlinedTextField(
                     value = baseUrl,
                     onValueChange = { baseUrl = it },
-                    label = { Text("PC Companion address") },
+                    label = { Text("Orbit PC Companion address") },
                     placeholder = { Text(CompanionDefaults.defaultUrl()) },
                     isError = baseUrlError != null,
                     supportingText = baseUrlError?.let { err -> { Text(err) } },
@@ -360,8 +360,8 @@ private fun CompanionPairingActions(
             ),
             modifier = Modifier.fillMaxWidth()
         ) {
-            // "Pair PC Companion" is matched by the Hydrogen-QA pairing scripts; keep it in step with them.
-            Text(if (companionState.isPairing) "Pairing…" else "Pair PC Companion")
+            // "Pair Orbit PC Companion" is matched by the Hydrogen-QA pairing scripts; keep it in step with them.
+            Text(if (companionState.isPairing) "Pairing…" else "Pair Orbit PC Companion")
         }
     } else {
         Text(
@@ -932,7 +932,7 @@ internal object CompanionPairingSheetHelper {
     fun validateBaseUrl(rawUrl: String): String? {
         val trimmed = rawUrl.trim()
         if (trimmed.isEmpty()) {
-            return "Enter a PC Companion address."
+            return "Enter a Orbit PC Companion address."
         }
         if (trimmed.any { it.isWhitespace() }) {
             return "Address cannot contain spaces."

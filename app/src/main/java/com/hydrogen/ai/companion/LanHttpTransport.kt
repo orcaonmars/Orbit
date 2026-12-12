@@ -38,7 +38,7 @@ internal class LanHttpStream internal constructor(
  * Android's network security config keeps plain HTTP blocked for everything except loopback/emulator hosts, and it
  * cannot allow IP ranges, so Wi-Fi requests to a private IPv4 literal come here instead of relaxing it app-wide.
  * Two users:
- * - The PC Companion ([exchange]): every body is AES-GCM encrypted end to end, the secret-free /health check, or the
+ * - The Orbit PC Companion ([exchange]): every body is AES-GCM encrypted end to end, the secret-free /health check, or the
  *   v2 pairing request, which carries a proof and never the pairing code. Chunked replies are refused.
  * - The user's own model server on the PC (LM Studio/Ollama, [open]): plain chat, models and health requests. The
  *   caller never sends an access key here (HttpGeminiHydrogenRelayBackend refuses to); chunked replies are accepted

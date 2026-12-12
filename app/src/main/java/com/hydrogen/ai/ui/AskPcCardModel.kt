@@ -15,7 +15,7 @@ data class AskPcCardModel(
     val actionEnabled: Boolean = true
 )
 
-/** Pure state for the card, derived from the PC Companion state so it can be unit-tested. */
+/** Pure state for the card, derived from the Orbit PC Companion state so it can be unit-tested. */
 object AskPcCard {
 
     const val TITLE = "Orbit suggests asking your PC"
@@ -31,7 +31,7 @@ object AskPcCard {
                     "Pair this phone with your PC to send this."
                 },
                 action = AskPcCardAction.OPEN_COMPANION,
-                actionLabel = "Set up PC Companion"
+                actionLabel = "Set up Orbit PC Companion"
             )
         }
         if (send?.sending == true) return AskPcCardModel("Sending to your PC…", showProgress = true)
@@ -50,7 +50,7 @@ object AskPcCard {
             return AskPcCardModel(
                 status = "No folders are shared yet. Share one in Orbit PC Companion on your PC.",
                 action = AskPcCardAction.OPEN_COMPANION,
-                actionLabel = "Open PC Companion"
+                actionLabel = "Open Orbit PC Companion"
             )
         }
         return AskPcCardModel(
@@ -66,12 +66,12 @@ object AskPcCard {
     }
 
     private fun sentModel(companion: CompanionUiState, approvalId: String, busy: Boolean): AskPcCardModel {
-        // Another request (from the PC Companion sheet or another card) replaced this one as the active request.
+        // Another request (from the Orbit PC Companion sheet or another card) replaced this one as the active request.
         val approval = companion.activeApproval?.takeIf { it.approvalId == approvalId }
             ?: return AskPcCardModel(
-                status = "Sent to your PC. You can see its status in PC Companion.",
+                status = "Sent to your PC. You can see its status in Orbit PC Companion.",
                 action = AskPcCardAction.OPEN_COMPANION,
-                actionLabel = "Open PC Companion"
+                actionLabel = "Open Orbit PC Companion"
             )
         return when (approval.status) {
             "PENDING" -> if (companion.isPollingApproval) {
@@ -114,9 +114,9 @@ object AskPcCard {
                 AskPcCardModel("Starting on your PC…", showProgress = true)
             } else {
                 AskPcCardModel(
-                    status = "Approved and used. You can see the result in PC Companion.",
+                    status = "Approved and used. You can see the result in Orbit PC Companion.",
                     action = AskPcCardAction.OPEN_COMPANION,
-                    actionLabel = "Open PC Companion"
+                    actionLabel = "Open Orbit PC Companion"
                 )
             }
         return when (task.status) {

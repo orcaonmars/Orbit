@@ -40,7 +40,7 @@ Readable text stays between y 250 and 1536.
 | 1 | 0.0-2.5 | The ring draws itself and the accent dot lands. "Orbit" fades up under it. | Orbit / Open-source AI chat for your phone and your PC. |
 | 2 | 2.5-7.5 | The phone screen rises in: the home screen with "Ask anything". It keeps a slow push-in. | Bring your own model. Connect a service, add an API key and pick a model. |
 | 3 | 7.5-12.5 | Cut to the About screen with the three promises. The promise rows are highlighted one by one. | Your chats stay on this phone. No account, no ads and no tracking. |
-| 4 | 12.5-17.5 | Cut to the PC Companion screen. It pushes in on the pairing card. | Pair your Windows PC. Every request needs your approval on the PC. |
+| 4 | 12.5-17.5 | Cut to the Orbit PC Companion screen. It pushes in on the pairing card. | Pair your Windows PC. Every request needs your approval on the PC. |
 | 5 | 17.5-20.0 | Outro: the ring and "Orbit", then "0.3.1 alpha for Android" and "Free software, Apache License 2.0". | (as written) |
 
 Transitions dip through bg (old content out over 0.25 s, new content in over 0.35 s), so there's never a double exposure.
@@ -58,7 +58,7 @@ Everything sits on one beat grid from frame 0. The mix is gentle and peak-limite
 The screenshots come from the owner's phone. The drawer and chat list aren't shown. If any screen shows personal data, a server address or a key, it's cropped or replaced before use. The API key field is empty in every frame.
 
 ## Build notes
-- Screens are cropped to drop the status bar (personal notification icons) and the nav bar. The PC Companion screen is cropped to the pairing card, below a raw connection error; that error is replaced with a plain message in the next build.
+- Screens are cropped to drop the status bar (personal notification icons) and the nav bar. The Orbit PC Companion screen is cropped to the pairing card, below a raw connection error; that error is replaced with a plain message in the next build.
 - Rendered by work/render.py (PIL frames piped to ffmpeg, numpy music). 600 frames, 20.0 s, audio peak -1 dBFS. Poster is the About scene at 11.6 s, baked in as frame 0.
 
 ## Version 2 (re-roll after owner feedback: flat look, weak music)
@@ -67,7 +67,7 @@ The screenshots come from the owner's phone. The drawer and chat list aren't sho
 - Logo: a 14-layer ring that draws itself while the accent dot spirals in on a 3D orbit and lands on a beat.
 - Type: Segoe UI Variable, captions revealed line by line out of masks.
 - Music (work/v2/music.py): 96 BPM A minor. FM electric piano (Am9, Fmaj9, Cmaj7, G6), offbeat sub bass, four-on-the-floor kick with sidechain, offbeat hats, clap on 2 and 4, a sixteenth-note arp with ping-pong delay, stereo reverb, STFT-shaped risers and spin whooshes, bells on the dot landings. Mixed to about -14 LUFS, peaks at -1 dBFS.
-- The PC Companion screenshot has its raw red error line masked with the card colour (the next build replaces that text with a plain message).
+- The Orbit PC Companion screenshot has its raw red error line masked with the card colour (the next build replaces that text with a plain message).
 
 ## Version 3 (re-cut after owner feedback: too slow, repetitive, generic)
 - 24.0 s at 120 BPM, cut on the beat. Rendered in headless Chrome (work/v3/scene.html with a.js, b.js and c.js), four loopback-only DevTools workers (work/v3/cap.mjs), JPEG frames, x264 CRF 17. Poster is t 8.8 (the streamed answer), baked in as frame 0.
@@ -81,7 +81,7 @@ The screenshots come from the owner's phone. The drawer and chat list aren't sho
 - 26.4 s at 100 BPM (one bar is 2.4 s, every cut lands on a downbeat). Rendered at 2x (2160 by 3840) in headless Chrome over a loopback DevTools socket (work/v4/cap.mjs), then downscaled with lanczos to 1080 by 1920 and encoded with x264 CRF 14.
 - Camera: no shake, no roll and no whips. Every move is one continuous glide on a monotone spline through the keys, so it never stops and restarts at a keyframe. Cuts are short dips through black on the beat.
 - The mark is a direct port of the new in-app planet (OrbitHero.kt) drawn on canvas at 2x: lanes sweep in, the light comes up across the body, the moon arrives, and the camera flies through the ring into the statements.
-- Scenes: the mark; "Any model.", "Your keys.", "Your phone." on the beat; the real app recorded on the emulator (typing, thinking, the answer streaming) with the camera holding on the composer and then the reply; three real screens (models, providers, settings) in depth; the About screen; the in-app PC Companion screen; the end card.
+- Scenes: the mark; "Any model.", "Your keys.", "Your phone." on the beat; the real app recorded on the emulator (typing, thinking, the answer streaming) with the camera holding on the composer and then the reply; three real screens (models, providers, settings) in depth; the About screen; the in-app Orbit PC Companion screen; the end card.
 - Phone: one solid device with a titanium edge, inset bezel, punch-hole camera, a glare that follows rotation and a warm pool of light under it.
 - Music (work/v4/music.py): 100 BPM in D major. Felt piano, warm detuned pad, soft kick, finger snap and shaker, sub bass sidechained to the kick, bells on the reveals. A breath with no drums for the privacy scene, then a sus chord that resolves to Dmaj9 on the end card. Peaks at -1.5 dBFS.
 - The chat answer comes from a local demo server on the PC (127.0.0.1), not a hosted model.
