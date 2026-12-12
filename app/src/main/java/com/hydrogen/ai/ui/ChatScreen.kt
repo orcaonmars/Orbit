@@ -301,6 +301,8 @@ import com.hydrogen.ai.model.AttachmentManifestItem
 import com.hydrogen.ai.model.ChatMessage
 import com.hydrogen.ai.model.Conversation
 import com.hydrogen.ai.model.ConversationListTools
+import com.hydrogen.ai.model.WebSearch
+import com.hydrogen.ai.model.allowsPcProposal
 import com.hydrogen.ai.model.ConversationMarkdownExporter
 import com.hydrogen.ai.model.SystemPromptPolicy
 import com.hydrogen.ai.model.HydrogenDefaults
@@ -958,6 +960,7 @@ fun ChatScreen(
             onEditMessage = viewModel::startEditingMessage,
             onCancelEdit = viewModel::cancelEditing,
             onReasoningMode = viewModel::setReasoningMode,
+            onWebSearch = viewModel::setWebSearch,
             onAskPcAction = { messageId, action ->
                 // None of these approves anything: approval only ever happens on the PC.
                 when (action) {
@@ -1196,7 +1199,7 @@ fun ChatScreen(
             cfg.maxImagesPerRequest,
             cfg.streamingEnabled,
             cfg.rememberTokenInKeystore,
-            if (target.route == ProviderRoute.GOOGLE_AI_STUDIO_DIRECT) target.webSearchEnabled else cfg.webSearchEnabled,
+            target.webSearchEnabled,
             reasoningMode = target.reasoningMode,
             openAiProtocol = target.openAiProtocol
         )
@@ -2300,6 +2303,7 @@ private fun ChatScaffold(
     onCancelEdit: () -> Unit = {},
     cleanApisBudget: Boolean = false,
     onReasoningMode: (com.hydrogen.ai.model.ReasoningMode) -> Unit = {},
+    onWebSearch: (Boolean) -> Unit = {},
     onAskPcAction: (messageId: String, action: AskPcCardAction) -> Unit = { _, _ -> }
 ) {
     var findOpen by rememberSaveable(state.activeConversationId) { mutableStateOf(false) }
@@ -2508,6 +2512,9 @@ private fun ChatScaffold(
                 reasoningChoices = reasoningOptions(state.relayConfig.route, state.relayConfig.effectiveBaseUrl, state.relayConfig.modelId, state.relayConfig.openRouterReasoningModels),
                 cleanApisBudget = com.hydrogen.ai.model.ReasoningPolicy.isCleanApis(state.relayConfig.effectiveBaseUrl),
                 onReasoningMode = onReasoningMode,
+                searchProvider = WebSearch.supportedBy(state.relayConfig),
+                webSearch = state.relayConfig.webSearchEnabled,
+                onWebSearch = onWebSearch,
                 modelLabel = ModelDisplayName.short(state.relayConfig.modelId),
                 onSwitchModel = onSwitchModel
             )
@@ -2745,7 +2752,7 @@ private fun ChatBodyContent(
                     val isLast = index == messages.lastIndex
                     // Parsed from the stored reply (the shown copy has the block removed), once it has finished.
                     val stored = messages[index]
-                    val askPc = if (stored.role == MessageRole.ASSISTANT && stored.status == MessageStatus.COMPLETED) {
+                    val askPc = if (stored.allowsPcProposal) {
                         remember(stored.content) { AskPcProposals.parse(stored.content) }
                     } else {
                         null
@@ -3624,6 +3631,9 @@ private fun MessageItem(
             }
             MessageAttachments(message)
             MessageStatusContent(message, isSending, onRetry, showBody = true, onOpenSettings = onOpenSettings, serviceName = serviceName, keyPage = keyPage, ownServer = ownServer, photoReading = photoReading)
+            if (message.status == MessageStatus.COMPLETED && message.requestProfile?.webSearchEnabled == true) {
+                WebSearchSources(message.turnMetadata?.webSearch)
+            }
             extra?.invoke()
             if (offerPdf) MakePdfOffer(PdfMarkdown.plainText(message.content))
             MessageActions(message, isSending, onRetry, canRegenerate, isSpeaking, onToggleSpeak, onCompare, onBranch, shareText)
@@ -4153,7 +4163,12 @@ private fun MessageBody(message: ChatMessage) {
         Text(text = message.content, style = MaterialTheme.typography.bodyLarge)
     } else if (!PdfMarkdown.hasDocument(message.content)) {
         val streaming = message.status == MessageStatus.DISPATCHED || message.status == MessageStatus.STREAMING
-        MarkdownMessage(content = if (streaming) com.hydrogen.ai.model.StreamingMarkdown.settled(message.content) else message.content)
+        val search = message.turnMetadata?.webSearch
+        val body = remember(message.content, streaming, search) {
+            if (streaming) com.hydrogen.ai.model.StreamingMarkdown.settled(message.content)
+            else search?.inlineMarkdown(message.content) ?: message.content
+        }
+        MarkdownMessage(content = body)
     } else {
         val streaming = message.status == MessageStatus.DISPATCHED || message.status == MessageStatus.STREAMING
         val parts = remember(message.content) { PdfMarkdown.splitReply(message.content) }
@@ -4201,6 +4216,9 @@ private fun ComposerBar(
     reasoningChoices: List<com.hydrogen.ai.model.ReasoningMode> = emptyList(),
     cleanApisBudget: Boolean = false,
     onReasoningMode: (com.hydrogen.ai.model.ReasoningMode) -> Unit = {},
+    onWebSearch: (Boolean) -> Unit = {},
+    searchProvider: WebSearch? = null,
+    webSearch: Boolean = false,
     modelLabel: String = "",
     onSwitchModel: () -> Unit = {}
 ) {
@@ -4576,6 +4594,15 @@ private fun ComposerBar(
                             onClick = { showAttachMenu = false; showPrompts = true }
                         )
                     }
+                }
+                if (searchProvider != null && !isSending) {
+                    WebSearchButton(
+                        provider = searchProvider,
+                        enabled = webSearch,
+                        paused = contextUsage?.webSearchPaused == true,
+                        iconOnly = largeFont || (compactControls && reasoningChoices.size > 1),
+                        onChange = onWebSearch
+                    )
                 }
                 if (compactControls && !isSending && (modelLabel.isNotBlank() || reasoningChoices.size > 1)) {
                     modelControls()

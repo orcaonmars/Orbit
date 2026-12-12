@@ -28,8 +28,8 @@ class ReplyRequestProfileTest {
         assertFalse(original.sameRequestTarget(ReplyRequestProfile.from(config.copy(baseUrl = "https://example.com"))))
     }
 
-    @Test fun webSearchChangesRequestIdentityOnlyForGoogleDirect() {
-        val direct = config.copy(route = ProviderRoute.GOOGLE_AI_STUDIO_DIRECT, webSearchEnabled = false)
+    @Test fun webSearchChangesRequestIdentityForGoogleButNotAnUnsupportedRelay() {
+        val direct = config.copy(route = ProviderRoute.GOOGLE_AI_STUDIO_DIRECT, modelId = "gemini-2.5-flash", webSearchEnabled = false)
         val original = ReplyRequestProfile.from(direct)
         val searched = ReplyRequestProfile.from(direct.copy(webSearchEnabled = true))
         assertFalse(original.sameRequestTarget(searched))

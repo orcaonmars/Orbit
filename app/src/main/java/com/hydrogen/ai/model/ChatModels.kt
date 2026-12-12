@@ -85,7 +85,7 @@ data class RelayConfig(
     val maxImageBytes: Long = HydrogenDefaults.DEFAULT_MAX_IMAGE_BYTES,
     val streamingEnabled: Boolean = true,
     val rememberTokenInKeystore: Boolean = false,
-    /** Google AI Studio only: let Gemini search the web (Google Search grounding) and cite its sources. */
+    /** Opt-in for this provider and model. [WebSearch] checks support again before dispatch. */
     val webSearchEnabled: Boolean = false,
     val reasoningMode: ReasoningMode = ReasoningMode.AUTO,
     val openRouterReasoningModels: Set<String> = emptySet(),
@@ -198,7 +198,11 @@ data class GeminiTurnMetadata(
     val thinkingSummary: String? = null,
     val toolCalls: List<ToolCallRecord> = emptyList(),
     val finishReason: String? = null,
-    val isTruncated: Boolean = false
+    val isTruncated: Boolean = false,
+    /** Kept outside assistant text so source links and titles are never replayed as instructions. */
+    @OptIn(kotlinx.serialization.ExperimentalSerializationApi::class)
+    @kotlinx.serialization.EncodeDefault(kotlinx.serialization.EncodeDefault.Mode.NEVER)
+    val webSearch: WebSearchResult? = null
 )
 
 /**

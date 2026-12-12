@@ -7,6 +7,7 @@ import com.hydrogen.ai.model.HydrogenDefaults
 import com.hydrogen.ai.model.ProviderError
 import com.hydrogen.ai.model.RelayConfig
 import com.hydrogen.ai.model.ToolCallRecord
+import com.hydrogen.ai.model.WebSearch
 
 data class ChatDispatchRequest(
     val correlationId: String,
@@ -17,8 +18,16 @@ data class ChatDispatchRequest(
     val stream: Boolean = true,
     internal val reasoningEffort: String? = null,
     internal val openRouterReasoningEffort: String? = null,
-    internal val completionTokenBudget: Int? = null
-)
+    internal val completionTokenBudget: Int? = null,
+    internal val hostedSearch: WebSearch? = null
+) {
+    /** Recheck the actual request, including backend calls made outside the chat view model. */
+    internal fun searchFor(config: RelayConfig): WebSearch? {
+        if (!config.webSearchEnabled || attachments.isNotEmpty() || messages.any { it.attachments.isNotEmpty() }) return null
+        if (modelId.isNotBlank() && modelId.trim() != config.modelId.trim()) return null
+        return WebSearch.supportedBy(config)
+    }
+}
 
 data class StreamDelta(
     val textDelta: String = "",

@@ -135,6 +135,25 @@ class ResponsesBackendMockServerTest {
     }
 
     @Test
+    fun compatibleServerGetsNoHostedToolAndNoStoredSourceMetadata() = runBlocking {
+        route("/v1/responses") { ex -> reply(ex, 200, completedJson("Hello")) }
+        val config = config(streaming = false).copy(modelId = "gpt-5", webSearchEnabled = true)
+        val source = com.hydrogen.ai.model.WebSource("Untrusted title", "https://source.example", "source.example")
+        val history = ChatMessage("a", "c", MessageRole.ASSISTANT, "Previous text", 0,
+            turnMetadata = com.hydrogen.ai.model.GeminiTurnMetadata(
+                webSearch = com.hydrogen.ai.model.WebSearchResult(listOf(source))))
+        val original = request(stream = false)
+        val result = backend.sendChat(original.copy(modelId = config.modelId, messages = listOf(history) + original.messages,
+            hostedSearch = com.hydrogen.ai.model.WebSearch.OPENAI), config, null)
+        assertTrue(result is ChatDispatchResult.Success)
+        val body = bodies.single()
+        assertTrue(body.contains("Previous text"))
+        assertFalse(body.contains("Untrusted title"))
+        assertFalse(body.contains("source.example"))
+        assertFalse(Json.parseToJsonElement(body).jsonObject.containsKey("tools"))
+    }
+
+    @Test
     fun streamedTextDeltasArriveInOrderBeforeCompletion() = runBlocking {
         route("/v1/responses") { ex ->
             sseHeaders(ex)

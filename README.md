@@ -6,11 +6,29 @@ I built this because I wanted one app on my phone that could talk to whatever mo
 without signing up for yet another subscription or handing my chats to some middleman server. You paste a key,
 pick a model, and talk. That's most of it.
 
-The current source is numbered **1.0.0**. Device, provider and release acceptance work is still in progress, and
-the signed APK will be published on GitHub Releases once it passes. The version number alone does not mean a
-release has been approved.
+The latest 1.0 source is [tagged here](../../releases/tag/v1.0.0). This branch contains **1.1 development work**.
+Check the release assets for a signed APK and checksum before installing. Source archives cannot be installed on a phone.
 
-## What is new in the private 1.0 candidate
+## Try web search on the development branch
+
+1. In **Models and providers**, set up a Gemini chat model with Google AI Studio, or choose OpenAI and set
+   **Advanced settings → API format → Responses API**. Use your own provider key.
+2. In a text chat, tap the globe next to the attachment button. Review what the provider can search and choose
+   **Allow search**. Search is off by default. Tap the globe again to turn it off.
+3. Ask a time-sensitive question. The model decides whether to search. Tap a numbered citation or expand
+   **Sources** to check the original sites. A search can cost extra, and a citation can still be wrong.
+
+This uses [OpenAI web search](https://developers.openai.com/api/docs/guides/tools-web-search/) or
+[Gemini grounding](https://ai.google.dev/gemini-api/docs/google-search) through the selected provider.
+Availability varies by model and account. Orbit does not add a search tool to custom endpoints, Chat Completions,
+local servers, Gemma, model comparisons or photo batches. Search pauses when a chat includes images.
+
+The provider can form queries from the chat text, including pasted or imported text. For web-enabled turns,
+Orbit skips saved memory, personalization, custom instructions, project files and PC actions. Earlier messages
+may still contain sensitive information. Start a fresh chat for a private topic. Source links are stored with
+the answer and included in Markdown exports. Orbit does not download cited pages in the background.
+
+## What changed in 1.0
 
 - Partial-response recovery, prompt Stop handling and retry isolation for interrupted streams.
 - Protected history recovery and streamed storage for large conversations.

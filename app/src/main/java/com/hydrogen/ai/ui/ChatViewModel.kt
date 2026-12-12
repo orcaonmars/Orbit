@@ -51,6 +51,8 @@ import com.hydrogen.ai.model.ShareIntentParser
 import com.hydrogen.ai.model.UserMemory
 import com.hydrogen.ai.model.AttachmentManifestItem
 import com.hydrogen.ai.model.ChatConnectionPreference
+import com.hydrogen.ai.model.WebSearch
+import com.hydrogen.ai.model.allowsPcProposal
 import com.hydrogen.ai.model.ChatMessage
 import com.hydrogen.ai.data.ChatBackupCodec
 import com.hydrogen.ai.model.Conversation
@@ -635,10 +637,15 @@ class ChatViewModel(
         return OrbitInstructions.compose(state.personal, memory, conversation.systemPrompt, project)
     }
 
-    /** Puts [instructionsFor] first, then the "Ask your PC" hint while a PC is paired, in one system message. */
-    private fun withInstructions(messages: List<ChatMessage>, conversation: Conversation): List<ChatMessage> {
+    /** Personal details, saved memory, project files and PC capabilities stay out of web-enabled turns. */
+    private fun withInstructions(
+        messages: List<ChatMessage>, conversation: Conversation, turnConfig: RelayConfig
+    ): List<ChatMessage> {
         val state = _uiState.value
         val createdAt = conversation.createdAtEpochMs
+        if (WebSearch.enabled(turnConfig)) {
+            return OrbitInstructions.applyTo(messages, OrbitInstructions.WEB_STYLE, createdAt)
+        }
         val withSystem = OrbitInstructions.applyTo(messages, instructionsFor(conversation), createdAt)
         return AskPcProposals.applySystemHint(withSystem, askPcHintEnabled(state), createdAt)
     }
@@ -656,7 +663,8 @@ class ChatViewModel(
             content = draft, createdAtEpochMs = 0L, status = MessageStatus.COMPLETED,
             attachments = state.stagedAttachments
         ) else history
-        val messages = if (active == null) preview else withInstructions(preview, active)
+        val turnConfig = WebSearch.forTurn(state.relayConfig, preview)
+        val messages = if (active == null) preview else withInstructions(preview, active, turnConfig)
         val assessment = PreflightValidator.assess(messages, state.relayConfig)
         val sendable = com.hydrogen.ai.model.CompareModelsPolicy.context(messages).filter(com.hydrogen.ai.model.ContextMeter::isSent)
         // Omission marks describe the previous send. Recompute them exactly as the next dispatch will. Photos that go
@@ -678,6 +686,7 @@ class ChatViewModel(
         )
         return usage.copy(
             droppedMessages = sendable.size - assessment.dispatchMessages.size,
+            webSearchPaused = WebSearch.enabled(state.relayConfig) && !turnConfig.webSearchEnabled,
             overLimit = PreflightValidator.overLimitShown(
                 assessment, usage.overLimit, state.relayConfig.maxContextTokensBudget
             )
@@ -1322,6 +1331,15 @@ class ChatViewModel(
         }
     }
 
+    fun setWebSearch(enabled: Boolean) {
+        val state = _uiState.value
+        if (state.isSending || state.isDeletingLocalData || (enabled && WebSearch.supportedBy(state.relayConfig) == null)) return
+        val updated = state.relayConfig.copy(webSearchEnabled = enabled)
+        configStore.saveConfig(updated)
+        _uiState.update { it.copy(relayConfig = updated) }
+        rememberChatConnection(updated)
+    }
+
     fun setReasoningMode(mode: com.hydrogen.ai.model.ReasoningMode) {
         if (_uiState.value.isSending) return
         val config = _uiState.value.relayConfig
@@ -1378,8 +1396,11 @@ class ChatViewModel(
                 com.hydrogen.ai.model.OpenAiProtocol.CHAT_COMPLETIONS
             }
         )
-        val scoped =if (draft.route == previous.route && draft.effectiveBaseUrl == previous.effectiveBaseUrl) draft
-            else draft.copy(openRouterReasoningModels = emptySet())
+        val scoped = draft.copy(
+            webSearchEnabled = WebSearch.enabled(draft),
+            openRouterReasoningModels = if (draft.route == previous.route && draft.effectiveBaseUrl == previous.effectiveBaseUrl)
+                draft.openRouterReasoningModels else emptySet()
+        )
         val cleaned = normalizeReasoning(
             if (discoveredReasoningModels != null && com.hydrogen.ai.model.ReasoningPolicy.isOpenRouter(scoped.effectiveBaseUrl))
                 scoped.copy(openRouterReasoningModels = discoveredReasoningModels)
@@ -2022,6 +2043,7 @@ class ChatViewModel(
         }
         val message = state.activeConversation?.messages
             ?.firstOrNull { it.id == messageId && it.role == MessageRole.ASSISTANT } ?: return
+        if (!message.allowsPcProposal) return
         val proposal = AskPcProposals.parse(message.content) ?: return
         cancelCompanionPollingJobs()
         val idempotencyKey = askPcKeys.getOrPut(messageId) {
@@ -2593,7 +2615,8 @@ class ChatViewModel(
         } else {
             active.messages + userMessage
         }
-        val preflight = PreflightValidator.assess(withInstructions(historyWithUser, active), state.relayConfig)
+        val turnConfig = WebSearch.forTurn(state.relayConfig, historyWithUser)
+        val preflight = PreflightValidator.assess(withInstructions(historyWithUser, active, turnConfig), turnConfig)
         val markedHistoryWithUser = applyOmittedAttachmentMarks(historyWithUser, preflight)
 
         if (preflight.blockingError != null) {
@@ -2605,7 +2628,7 @@ class ChatViewModel(
                 createdAtEpochMs = now + 1,
                 modelId = state.relayConfig.modelId,
                 status = MessageStatus.FAILED,
-                requestProfile = com.hydrogen.ai.model.ReplyRequestProfile.from(normalizeReasoning(state.relayConfig)),
+                requestProfile = com.hydrogen.ai.model.ReplyRequestProfile.from(normalizeReasoning(turnConfig)),
                 error = preflight.blockingError
             )
             val updatedConversation = active.copy(
@@ -2640,7 +2663,7 @@ class ChatViewModel(
             createdAtEpochMs = now + 1,
             modelId = state.relayConfig.modelId,
             status = MessageStatus.DISPATCHED,
-            requestProfile = com.hydrogen.ai.model.ReplyRequestProfile.from(normalizeReasoning(state.relayConfig))
+            requestProfile = com.hydrogen.ai.model.ReplyRequestProfile.from(normalizeReasoning(turnConfig))
         )
 
         val stagedConversation = active.copy(
@@ -2679,7 +2702,7 @@ class ChatViewModel(
                         omittedAttachmentIds = preflight.omittedAttachmentIds,
                         stream = state.relayConfig.streamingEnabled
                     ),
-                    config = state.relayConfig,
+                    config = turnConfig,
                     onStreamDelta = { delta ->
                         applyStreamDelta(
                             conversationId = stagedConversation.id,
@@ -2770,7 +2793,7 @@ class ChatViewModel(
                 request = request,
                 cap = cap,
                 cacheScope = "${config.route}|${config.effectiveBaseUrl}|${config.modelId}",
-                send = { part -> sendWithKeyRotation(part, config) {} },
+                send = { part -> sendWithKeyRotation(part, config.copy(webSearchEnabled = false)) {} },
                 onProgress = { progress ->
                     if (replyId != null) {
                         _uiState.update {
@@ -2885,7 +2908,10 @@ class ChatViewModel(
         val regenerating = mode == RegeneratePolicy.Mode.REGENERATE
         val preservePartial = !regenerating && targetIndex == active.messages.lastIndex && failedMessage.role == MessageRole.ASSISTANT &&
             failedMessage.content.isNotBlank() && failedMessage.turnMetadata?.toolCalls.isNullOrEmpty()
-        val profile = com.hydrogen.ai.model.ReplyRequestProfile.from(normalizeReasoning(state.relayConfig))
+        val historyBeforeFailed = active.messages.take(targetIndex)
+        val turnConfig = WebSearch.forTurn(state.relayConfig, historyBeforeFailed)
+        val preflight = PreflightValidator.assess(withInstructions(historyBeforeFailed, active, turnConfig), turnConfig)
+        val profile = com.hydrogen.ai.model.ReplyRequestProfile.from(normalizeReasoning(turnConfig))
         val changedTarget = failedMessage.requestProfile?.let { !it.sameRequestTarget(profile) } ?: false
         val retryingAssistant = failedMessage.copy(
             // A regenerated reply is a new version beside the old one, so it gets its own id and time. It also needs a
@@ -2901,8 +2927,6 @@ class ChatViewModel(
             error = null,
             thinkingMs = null
         )
-        val historyBeforeFailed = active.messages.take(targetIndex)
-        val preflight = PreflightValidator.assess(withInstructions(historyBeforeFailed, active), state.relayConfig)
         val markedHistoryBeforeFailed = applyOmittedAttachmentMarks(historyBeforeFailed, preflight)
         if (preflight.blockingError != null) {
             val blocked = failedMessage.copy(error = preflight.blockingError)
@@ -2946,7 +2970,7 @@ class ChatViewModel(
                         omittedAttachmentIds = preflight.omittedAttachmentIds,
                         stream = state.relayConfig.streamingEnabled
                     ),
-                    config = state.relayConfig,
+                    config = turnConfig,
                     onStreamDelta = { delta ->
                         applyStreamDelta(
                             conversationId = stagedConversation.id,
@@ -3003,9 +3027,10 @@ class ChatViewModel(
         val active = state.activeConversation ?: return
         if (!com.hydrogen.ai.model.CompareModelsPolicy.canCompare(active.messages)) return
         val question = com.hydrogen.ai.model.CompareModelsPolicy.promptHistory(active.messages)
-        val config = normalizeReasoning(state.relayConfig.copy(modelId = model))
+        // The comparison model has no independent search opt-in.
+        val config = normalizeReasoning(state.relayConfig.copy(modelId = model, webSearchEnabled = false))
         val now = clock()
-        val preflight = PreflightValidator.assess(withInstructions(question, active), config)
+        val preflight = PreflightValidator.assess(withInstructions(question, active, config), config)
         val answer = ChatMessage(
             id = UUID.randomUUID().toString(),
             correlationId = UUID.randomUUID().toString(),

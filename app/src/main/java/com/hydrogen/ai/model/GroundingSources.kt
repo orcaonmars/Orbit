@@ -1,15 +1,19 @@
 package com.hydrogen.ai.model
 
 import java.net.URI
+import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 
+@Serializable
 data class WebSource(
     val title: String,
     val url: String,
-    val domain: String
+    val domain: String,
+    /** UTF-16 offsets after the cited phrases in the final answer. */
+    val ends: List<Int> = emptyList()
 )
 
 /**
@@ -20,6 +24,8 @@ object GroundingSources {
 
     const val MAX_SOURCES = 8
     const val MAX_TITLE = 80
+    const val MAX_URL = 2048
+    const val MAX_MENTIONS = 8
     private const val MAX_SEARCH_QUERIES = 5
     private const val ELLIPSIS = "…"
 
@@ -41,22 +47,12 @@ object GroundingSources {
                 ?.takeIf { it.isNotEmpty() }
                 ?: continue
 
-            val domain = extractValidDomain(rawUri) ?: continue
-            if (!seenUrls.add(urlKey(rawUri))) continue
-
             val rawTitle = (web["title"] as? JsonPrimitive)
                 ?.takeIf { it.isString }
                 ?.content
                 .orEmpty()
-            val cleanTitle = cleanAndTruncateTitle(rawTitle, fallbackDomain = domain)
-
-            sources.add(
-                WebSource(
-                    title = cleanTitle,
-                    url = rawUri,
-                    domain = domain
-                )
-            )
+            val source = source(rawUri, rawTitle) ?: continue
+            if (seenUrls.add(urlKey(source.url))) sources.add(source)
         }
 
         return sources
@@ -118,6 +114,15 @@ object GroundingSources {
         }
     }
 
+    /** Same validation at ingestion and after reading untrusted imported history. */
+    internal fun source(url: String, title: String, ends: List<Int> = emptyList()): WebSource? {
+        if (url.length !in 1..MAX_URL || url.any { it.isISOControl() || it.isDirectionalControl() }) return null
+        val domain = extractValidDomain(url) ?: return null
+        return WebSource(cleanAndTruncateTitle(title.take(512), domain), url, domain, ends.take(MAX_MENTIONS))
+    }
+
+    private fun Char.isDirectionalControl() = this in '\u202a'..'\u202e' || this in '\u2066'..'\u2069'
+
     private fun extractValidDomain(rawUri: String): String? {
         val uri = try {
             URI(rawUri)
@@ -139,7 +144,7 @@ object GroundingSources {
      * case-insensitive, a default port and an empty path equal their omitted / "/" forms. Path, query and
      * fragment stay case-sensitive. Unparseable input falls back to the trimmed text.
      */
-    private fun urlKey(rawUri: String): String {
+    internal fun urlKey(rawUri: String): String {
         val uri = runCatching { URI(rawUri.trim()) }.getOrNull() ?: return rawUri.trim()
         val scheme = uri.scheme?.lowercase() ?: return rawUri.trim()
         val host = uri.host?.lowercase() ?: return rawUri.trim()
@@ -172,7 +177,7 @@ object GroundingSources {
         if (input.isEmpty()) return ""
         val sb = StringBuilder(input.length)
         for (ch in input) {
-            if (!ch.isISOControl()) {
+            if (!ch.isISOControl() && !ch.isDirectionalControl() && ch != '\u2028' && ch != '\u2029') {
                 sb.append(ch)
             }
         }
@@ -193,7 +198,7 @@ object GroundingSources {
         return sb.toString()
     }
 
-    private fun encodeMarkdownUrl(url: String): String {
+    internal fun encodeMarkdownUrl(url: String): String {
         val sb = StringBuilder(url.length)
         for (ch in url) {
             when (ch) {

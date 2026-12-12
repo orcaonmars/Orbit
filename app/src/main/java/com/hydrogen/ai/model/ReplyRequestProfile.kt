@@ -45,7 +45,7 @@ data class ReplyRequestProfile(
             return ReplyRequestProfile(config.route, fingerprint, config.modelId, provider,
                 config.reasoningMode, ReasoningPolicy.cleanApisBudget(endpoint, config.reasoningMode),
                 openAiProtocol = config.openAiProtocol,
-                webSearchEnabled = config.route == ProviderRoute.GOOGLE_AI_STUDIO_DIRECT && config.webSearchEnabled)
+                webSearchEnabled = WebSearch.enabled(config))
         }
 
         /**

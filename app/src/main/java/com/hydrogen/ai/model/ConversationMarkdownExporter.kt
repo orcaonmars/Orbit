@@ -5,7 +5,7 @@ import com.hydrogen.ai.companion.AskPcProposals
 /**
  * Pure, Android-free conversion of a conversation into shareable Markdown.
  *
- * Privacy: only titles, message text, model ids and attachment display names are exported.
+ * Privacy: only titles, message text, source links, model ids and attachment display names are exported.
  * Local URIs, technical error details, tool metadata and thought summaries are never included.
  */
 object ConversationMarkdownExporter {
@@ -57,7 +57,12 @@ object ConversationMarkdownExporter {
     fun messageText(message: ChatMessage): String = when (message.role) {
         MessageRole.SYSTEM -> ""
         MessageRole.USER -> message.content.trim()
-        MessageRole.ASSISTANT -> PdfMarkdown.plainText(AskPcProposals.displayText(message.content).trim()).trim()
+        MessageRole.ASSISTANT -> {
+            val text = PdfMarkdown.plainText(AskPcProposals.displayText(message.content).trim()).trim()
+            val sources = message.turnMetadata?.webSearch?.safeSources().orEmpty()
+            // Use the validated host as the Markdown label. Source titles can contain arbitrary markup.
+            text + GroundingSources.toMarkdownFooter(sources.map { it.copy(title = it.domain) })
+        }
     }
 
     private fun isVisible(message: ChatMessage): Boolean =

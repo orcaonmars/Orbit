@@ -19,12 +19,16 @@ data class ChatConnectionPreference(
             reasoningMode = reasoningMode,
             openAiProtocol = if (route == ProviderRoute.GEMINI_HYDROGEN_RELAY)
                 openAiProtocol else OpenAiProtocol.CHAT_COMPLETIONS,
-            webSearchEnabled = route == ProviderRoute.GOOGLE_AI_STUDIO_DIRECT && webSearchEnabled,
+            webSearchEnabled = webSearchEnabled,
             openRouterReasoningModels = if (route == global.route &&
                 ProviderPresets.endpointIdentity(baseUrl) == ProviderPresets.endpointIdentity(global.effectiveBaseUrl)
             ) global.openRouterReasoningModels else emptySet()
         )
-        return candidate.takeIf { capture(it) != null && capture(it) == this }
+        // Older Google chats could store a true flag even for Gemma. Keep the original model and turn
+        // search off there. A stale opt-in must never redirect the chat to a different global provider.
+        val expected = if (route == ProviderRoute.GOOGLE_AI_STUDIO_DIRECT && !WebSearch.enabled(candidate))
+            copy(webSearchEnabled = false) else this
+        return candidate.copy(webSearchEnabled = expected.webSearchEnabled).takeIf { capture(it) == expected }
     }
 
     companion object {
@@ -40,7 +44,7 @@ data class ChatConnectionPreference(
             val local = config.route == ProviderRoute.GEMINI_HYDROGEN_RELAY && LocalServerPresets.isPrivateServer(url)
             if (!secure && !local) return null
             return ChatConnectionPreference(config.route, url, model, config.reasoningMode,
-                config.route == ProviderRoute.GOOGLE_AI_STUDIO_DIRECT && config.webSearchEnabled,
+                WebSearch.enabled(config),
                 if (config.route == ProviderRoute.GEMINI_HYDROGEN_RELAY) config.openAiProtocol
                 else OpenAiProtocol.CHAT_COMPLETIONS)
         }
