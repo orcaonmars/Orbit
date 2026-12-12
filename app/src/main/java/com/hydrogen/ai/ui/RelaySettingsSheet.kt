@@ -75,6 +75,7 @@ import com.hydrogen.ai.model.ProviderPresets
 import com.hydrogen.ai.model.ProviderReadiness
 import com.hydrogen.ai.model.ProviderRoute
 import com.hydrogen.ai.model.RelayConfig
+import com.hydrogen.ai.model.WebSearch
 import com.hydrogen.ai.model.SavedConnection
 import com.hydrogen.ai.model.SavedConnections
 import com.hydrogen.ai.model.ReasoningMode
@@ -97,17 +98,10 @@ internal fun keyPageFor(preset: ProviderPreset): String? = when (preset) {
     ProviderPreset.ANTHROPIC -> "https://console.anthropic.com/settings/keys"
     ProviderPreset.OPENAI -> "https://platform.openai.com/api-keys"
     ProviderPreset.OPENROUTER -> "https://openrouter.ai/keys"
-    ProviderPreset.CLEAN_APIS -> "https://cleanapis.com"
     ProviderPreset.GROQ -> "https://console.groq.com/keys"
     ProviderPreset.MISTRAL -> "https://console.mistral.ai/api-keys"
     ProviderPreset.DEEPSEEK -> "https://platform.deepseek.com/api_keys"
     ProviderPreset.XAI -> "https://console.x.ai"
-    ProviderPreset.TOGETHER -> "https://api.together.ai/settings/api-keys"
-    ProviderPreset.FIREWORKS -> "https://fireworks.ai/account/api-keys"
-    ProviderPreset.CEREBRAS -> "https://cloud.cerebras.ai"
-    ProviderPreset.HUGGING_FACE -> "https://huggingface.co/settings/tokens"
-    ProviderPreset.NVIDIA -> "https://build.nvidia.com"
-    ProviderPreset.COHERE -> "https://dashboard.cohere.com/api-keys"
     else -> null
 }
 private const val MAX_MODEL_CHOICES = 8
@@ -179,11 +173,15 @@ fun RelaySettingsSheet(
     ) }
     var streamingEnabled by remember(relayConfig) { mutableStateOf(relayConfig.streamingEnabled) }
     var rememberKey by remember(relayConfig) { mutableStateOf(relayConfig.rememberTokenInKeystore || !relayConfig.isConfigured) }
-    var webSearch by remember(relayConfig) { mutableStateOf(relayConfig.webSearchEnabled) }
     var reasoningMode by remember(relayConfig) { mutableStateOf(relayConfig.reasoningMode) }
     var openAiProtocol by remember(relayConfig) { mutableStateOf(relayConfig.openAiProtocol) }
     var openRouterFreeOnly by rememberSaveable { mutableStateOf(savedPreset != ProviderPreset.OPENROUTER || ProviderPresets.isOpenRouterFreeModel(relayConfig.modelId)) }
     val effectiveUrl = if (preset.showsBaseUrl) ProviderPresets.normalizeBaseUrl(baseUrl) else preset.defaultBaseUrl
+    val searchProvider = WebSearch.supportedBy(preset.route, effectiveUrl, modelId, openAiProtocol)
+    var webSearch by remember(relayConfig, preset, effectiveUrl, modelId, openAiProtocol) {
+        mutableStateOf(searchProvider != null && searchProvider == WebSearch.supportedBy(relayConfig) &&
+            relayConfig.webSearchEnabled && relayConfig.modelId == modelId.trim())
+    }
     val credentialDraftKey = CredentialBinding.forConfig(relayConfig.copy(route = preset.route, baseUrl = effectiveUrl))
         ?: "${preset.route.name}|$effectiveUrl"
     // A sheet can stay composed while a saved connection replaces relayConfig. Keep unsaved keys
@@ -276,7 +274,7 @@ fun RelaySettingsSheet(
             imageLimit,
             streamingEnabled,
             rememberKey,
-            webSearch,
+            webSearch && searchProvider != null,
             reasoningMode.takeIf { it in reasoningOptions(preset.route, chosenUrl, modelId,
                 modelList.reasoningModelIds ?: relayConfig.openRouterReasoningModels) } ?: ReasoningMode.AUTO,
             modelList.reasoningModelIds,
@@ -756,16 +754,6 @@ fun RelaySettingsSheet(
                 Icon(if (showAdvanced) com.hydrogen.ai.ui.OrbitIcons.ChevronUp else com.hydrogen.ai.ui.OrbitIcons.ChevronDown, null)
             }
             if (showAdvanced) {
-            if (preset.route == ProviderRoute.GOOGLE_AI_STUDIO_DIRECT) {
-                Column {
-                    SwitchRow("Search the web", webSearch) { webSearch = it }
-                    Text(
-                        "Gemini looks things up with Google Search and lists its sources under the answer.",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                }
-            }
             if (preset.route == ProviderRoute.GEMINI_HYDROGEN_RELAY) {
                 Text("API format", style = MaterialTheme.typography.titleSmall)
                 Row(horizontalArrangement = Arrangement.spacedBy(OrbitTheme.space.s)) {
@@ -781,12 +769,26 @@ fun RelaySettingsSheet(
                 Text(
                     if (openAiProtocol == com.hydrogen.ai.model.OpenAiProtocol.RESPONSES) {
                         "Sends chats to /v1/responses. Use this only if the service documents that endpoint. " +
-                            "Model lists still come from /v1/models. Tools and web search are not used."
+                            "Model lists still come from /v1/models."
                     } else {
                         "Sends chats to /v1/chat/completions. This is the default and works with most services."
                     },
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+            if (searchProvider != null) {
+                Column {
+                    SwitchRow("Search the web", webSearch) { webSearch = it }
+                    Text(searchDisclosure(searchProvider), style = MaterialTheme.typography.bodySmall,
+                        color = OrbitTheme.colors.muted)
+                }
+            } else if (preset == ProviderPreset.OPENAI || preset.route == ProviderRoute.GOOGLE_AI_STUDIO_DIRECT) {
+                Text(
+                    if (preset == ProviderPreset.OPENAI && openAiProtocol != com.hydrogen.ai.model.OpenAiProtocol.RESPONSES)
+                        "For web search, select Responses API and a supported model."
+                    else "Web search is unavailable for this model.",
+                    style = MaterialTheme.typography.bodySmall, color = OrbitTheme.colors.muted
                 )
             }
             val availableModes = reasoningOptions(preset.route, effectiveUrl, modelId, modelList.reasoningModelIds ?: relayConfig.openRouterReasoningModels)
@@ -807,7 +809,7 @@ fun RelaySettingsSheet(
                     }
                 }
             }
-            if (supportsEffort && cleanApisBudget) Text("Clean APIs controls total completion tokens, including reasoning and answer. Higher limits do not guarantee deeper thinking and may be rejected by the upstream model.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            if (supportsEffort && cleanApisBudget) Text("This service caps total completion tokens, including reasoning and answer. Higher limits do not guarantee deeper thinking and may be rejected by the upstream model.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             if (supportsEffort && !cleanApisBudget) Text("Automatic uses model defaults. Higher effort can increase latency and token usage. Unsupported levels are disabled. On OpenRouter, the upstream model may map the requested effort to its nearest supported level.",
                 style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             OutlinedButton(shape = com.hydrogen.ai.ui.OrbitButtonShape, onClick = onOpenDiagnostics, modifier = Modifier.fillMaxWidth()) {

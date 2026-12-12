@@ -1,5 +1,8 @@
 package com.hydrogen.ai.ui
 
+import android.os.Build
+import androidx.compose.ui.platform.LocalContext
+import com.hydrogen.ai.ui.theme.resolveAccent
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloatAsState
@@ -151,7 +154,7 @@ internal fun AppearancePanel(controller: AppearanceController, modifier: Modifie
                 prefs = prefs,
                 systemDark = systemDark,
                 onSelect = { mode ->
-                    haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                    haptics.performHapticFeedback(HapticFeedbackType.SegmentTick)
                     controller.onChange(prefs.copy(themeMode = mode))
                 }
             )
@@ -183,15 +186,17 @@ internal fun AppearancePanel(controller: AppearanceController, modifier: Modifie
                         verticalArrangement = Arrangement.spacedBy(space.xs)
                     ) {
                         val themeDark = OrbitTheme.colors.dark
-                        AccentId.values().forEach { id ->
-                            val accent = OrbitAccents.of(id)
+                        val accentContext = LocalContext.current
+                        // Wallpaper is offered only where the system can supply a colour (Android 12+).
+                        AccentId.values().filter { it != AccentId.WALLPAPER || Build.VERSION.SDK_INT >= 31 }.forEach { id ->
+                            val accent = resolveAccent(accentContext, id)
                             AccentSwatch(
                                 label = id.label,
                                 fill = accent.fillFor(themeDark),
                                 onFill = accent.onFillFor(themeDark),
                                 selected = id == prefs.accent,
                                 onClick = {
-                                    haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                    haptics.performHapticFeedback(HapticFeedbackType.SegmentTick)
                                     controller.onChange(prefs.copy(accent = id))
                                 }
                             )
@@ -217,7 +222,7 @@ internal fun AppearancePanel(controller: AppearanceController, modifier: Modifie
                             value = prefs.pureBlack,
                             role = Role.Switch,
                             onValueChange = {
-                                haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                haptics.performHapticFeedback(HapticFeedbackType.SegmentTick)
                                 controller.onChange(prefs.copy(pureBlack = it))
                             }
                         )
@@ -238,6 +243,46 @@ internal fun AppearancePanel(controller: AppearanceController, modifier: Modifie
                     }
                     Spacer(Modifier.width(space.m))
                     Switch(checked = prefs.pureBlack, onCheckedChange = null)
+                }
+            }
+        }
+
+        Column {
+            Surface(
+                shape = shapes.l,
+                color = OrbitTheme.colors.surface,
+                border = BorderStroke(1.dp, OrbitTheme.colors.line),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(min = space.touch)
+                        .toggleable(
+                            value = prefs.haptics,
+                            role = Role.Switch,
+                            onValueChange = { on ->
+                                // Enabling buzzes once so the change can be felt; the gate is still off until it lands.
+                                if (on) haptics.performHapticFeedback(HapticFeedbackType.SegmentTick)
+                                controller.onChange(prefs.copy(haptics = on))
+                            }
+                        )
+                        .padding(horizontal = space.l, vertical = space.m),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Column(
+                        modifier = Modifier.weight(1f),
+                        verticalArrangement = Arrangement.spacedBy(space.xxs)
+                    ) {
+                        Text("Haptics", style = MaterialTheme.typography.titleSmall)
+                        Text(
+                            "Light taps when you send, pick something or a reply fails.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = OrbitTheme.colors.muted
+                        )
+                    }
+                    Spacer(Modifier.width(space.m))
+                    Switch(checked = prefs.haptics, onCheckedChange = null)
                 }
             }
         }

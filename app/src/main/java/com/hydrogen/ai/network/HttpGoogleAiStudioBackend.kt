@@ -6,6 +6,9 @@ import com.hydrogen.ai.model.ChatMessage
 import com.hydrogen.ai.model.GoogleModelCatalog
 import com.hydrogen.ai.model.GroundingSources
 import com.hydrogen.ai.model.WebSource
+import com.hydrogen.ai.model.WebSearch
+import com.hydrogen.ai.model.WebSearchResult
+import com.hydrogen.ai.model.GeminiTurnMetadata
 import com.hydrogen.ai.model.MessageRole
 import com.hydrogen.ai.model.ProviderError
 import com.hydrogen.ai.model.ProviderErrorCategory
@@ -211,7 +214,7 @@ class HttpGoogleAiStudioBackend(
         val model = normalizeModelId(request.modelId.ifBlank { config.modelId })
         val isGemma = isGemmaModel(model)
         // Gemma models on AI Studio reject the Google Search tool; only ask Gemini models to search.
-        val webSearch = config.webSearchEnabled && !isGemma
+        val webSearch = request.searchFor(config) == WebSearch.GOOGLE
         val payloadBuild = buildPayload(request, webSearch, instructionsInFirstUserTurn = isGemma,
             thinkingLevel = com.hydrogen.ai.model.ReasoningPolicy.googleLevel(model, config.reasoningMode))
         if (payloadBuild.error != null) {
@@ -263,9 +266,8 @@ class HttpGoogleAiStudioBackend(
                     serviceName = SERVICE_NAME
                 )
                 if (result is ChatDispatchResult.Success && sources.isNotEmpty()) {
-                    val footer = GroundingSources.toMarkdownFooter(sources)
-                    if (result.wasStreamed) onStreamDelta(StreamDelta(textDelta = footer))
-                    result.copy(assistantText = result.assistantText + footer)
+                    val metadata = result.turnMetadata ?: GeminiTurnMetadata()
+                    result.copy(turnMetadata = metadata.copy(webSearch = WebSearchResult(sources)))
                 } else {
                     result
                 }

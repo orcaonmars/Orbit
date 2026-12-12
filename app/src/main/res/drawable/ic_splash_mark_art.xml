@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Splash mark on the paper background: an ink ring with the Sun dot. The dot is its own group so the splash
+     animation (ic_splash_mark.xml) can turn it a quarter about the centre. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <path
+        android:fillColor="#00000000"
+        android:pathData="M74.41,45.80A22,22 0,1 1,50.90 31.22"
+        android:strokeWidth="6"
+        android:strokeColor="#FF1F1E1B"
+        android:strokeLineCap="round" />
+    <group
+        android:name="dot"
+        android:pivotX="54"
+        android:pivotY="54">
+        <path
+            android:fillColor="#FFF2B14C"
+            android:pathData="M56,43a9,9 0,1 0,18 0a9,9 0,1 0,-18 0z" />
+    </group>
+</vector>

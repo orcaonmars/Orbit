@@ -13,6 +13,7 @@ import com.hydrogen.ai.model.ProviderErrorCategory
 import com.hydrogen.ai.model.ProviderPresets
 import com.hydrogen.ai.model.ProviderRoute
 import com.hydrogen.ai.model.RelayConfig
+import com.hydrogen.ai.model.WebSearch
 import java.io.ByteArrayOutputStream
 import java.io.IOException
 import java.io.InputStream
@@ -150,6 +151,7 @@ class HttpGeminiHydrogenRelayBackend(
         val model = request.modelId.ifBlank { config.modelId }.trim()
         val useStream = request.stream && config.streamingEnabled
         val effectiveRequest = request.copy(
+            hostedSearch = request.searchFor(config),
             reasoningEffort = com.hydrogen.ai.model.ReasoningPolicy.compatibleEffort(baseUrl, model, config.reasoningMode),
             openRouterReasoningEffort = com.hydrogen.ai.model.ReasoningPolicy.openRouterEffort(baseUrl, model, config.reasoningMode, config.openRouterReasoningModels),
             completionTokenBudget = com.hydrogen.ai.model.ReasoningPolicy.cleanApisBudget(baseUrl, config.reasoningMode)
@@ -297,12 +299,14 @@ class HttpGeminiHydrogenRelayBackend(
         onStreamDelta: suspend (StreamDelta) -> Unit
     ): ChatDispatchResult {
         val chatMessages = payloadBuild.body?.get("messages") as? JsonArray ?: JsonArray(emptyList())
+        val webSearch = request.hostedSearch == WebSearch.OPENAI
         val body = OpenAiResponsesProtocol.requestBody(
             model = model,
             stream = useStream,
             input = OpenAiResponsesProtocol.inputItems(chatMessages),
             maxOutputTokens = request.completionTokenBudget,
-            reasoningEffort = request.reasoningEffort
+            reasoningEffort = request.reasoningEffort,
+            webSearch = webSearch
         )
         val service = serviceNameOf(baseUrl)
         var conn: HttpURLConnection? = null
@@ -327,7 +331,7 @@ class HttpGeminiHydrogenRelayBackend(
                 if (code !in 200..299) {
                     val text = readStream(connection, true)
                     ChatDispatchResult.Failure(
-                        OpenAiResponsesProtocol.httpError(code, text, connection.getHeaderField("Retry-After"), service)
+                        OpenAiResponsesProtocol.httpError(code, text, connection.getHeaderField("Retry-After"), service, webSearch)
                     )
                 } else {
                     OpenAiResponsesProtocol.readSuccess(
@@ -337,6 +341,7 @@ class HttpGeminiHydrogenRelayBackend(
                         model = model,
                         usedVision = payloadBuild.usedVision,
                         serviceName = service,
+                        webSearch = webSearch,
                         onStreamDelta = onStreamDelta
                     )
                 }

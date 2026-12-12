@@ -38,7 +38,13 @@ data class OrbitShapeTokens(
     val l: RoundedCornerShape = RoundedCornerShape(16.dp),
     val xl: RoundedCornerShape = RoundedCornerShape(20.dp),
     val xxl: RoundedCornerShape = RoundedCornerShape(28.dp),
-    val pill: RoundedCornerShape = RoundedCornerShape(percent = 50)
+    val pill: RoundedCornerShape = RoundedCornerShape(percent = 50),
+    /** Your own message: 20 dp, with the top-end corner sharp (6 dp) so it reads as yours. */
+    val bubble: RoundedCornerShape = RoundedCornerShape(topStart = 20.dp, topEnd = 6.dp, bottomEnd = 20.dp, bottomStart = 20.dp),
+    /** Photo thumbnails in a grid and the reading strip. */
+    val thumb: RoundedCornerShape = RoundedCornerShape(14.dp),
+    /** Top corners of bottom sheets. */
+    val sheet: RoundedCornerShape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp)
 )
 
 /** Central durations and easing for UI animation. Consumers must respect reduced motion. */
@@ -48,6 +54,8 @@ data class OrbitMotionTokens(
     val standardMs: Int = 220,
     val emphasizedMs: Int = 350,
     val longMs: Int = 500,
+    /** One sweep of the "Thinking" shimmer. */
+    val shimmerMs: Int = 1200,
     val standardEasing: Easing = CubicBezierEasing(0.2f, 0f, 0f, 1f),
     val emphasizedDecelerate: Easing = CubicBezierEasing(0.05f, 0.7f, 0.1f, 1f),
     val emphasizedAccelerate: Easing = CubicBezierEasing(0.3f, 0f, 0.8f, 0.15f),

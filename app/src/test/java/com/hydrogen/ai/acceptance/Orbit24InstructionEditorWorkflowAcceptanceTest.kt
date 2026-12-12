@@ -145,7 +145,7 @@ class Orbit24InstructionEditorWorkflowAcceptanceTest {
     @Test
     fun featuredHostedSummaryInProjectSurvivesApplyVerbatimOverStaleTrailingSystem() {
         val summary = ProviderPresets.FEATURED_HOSTED.joinToString(", ") { it.title }
-        assertEquals("Google Gemini, Anthropic, OpenAI, OpenRouter, Clean APIs, Groq, Mistral", summary)
+        assertEquals("Google Gemini, Anthropic, OpenAI, OpenRouter, Groq, Mistral", summary)
         val project = "Project: compare services\nServices: $summary"
         val text = OrbitInstructions.compose(PersonalProfile(), null, noChat, project)
 

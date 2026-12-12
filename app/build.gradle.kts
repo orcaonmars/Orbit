@@ -1,4 +1,4 @@
-import org.jetbrains.kotlin.gradle.dsl.JvmTarget
+﻿import org.jetbrains.kotlin.gradle.dsl.JvmTarget
 
 plugins {
     alias(libs.plugins.android.application)
@@ -119,6 +119,11 @@ androidComponents {
     }
 }
 
+// Only test artifacts include the synthetic desktop peer.
+android.sourceSets.matching { it.name == "testDebug" || it.name == "androidTest" }.configureEach {
+    kotlin.directories += "src/desktopTest/kotlin"
+}
+
 kotlin {
     compilerOptions {
         jvmTarget.set(JvmTarget.JVM_17)
@@ -136,6 +141,8 @@ dependencies {
     implementation(composeBom)
 
     implementation(libs.androidx.core.ktx)
+    implementation(libs.androidx.core.splashscreen)
+    implementation(libs.androidx.exifinterface)
     implementation(libs.androidx.lifecycle.runtime.ktx)
     implementation(libs.androidx.lifecycle.runtime.compose)
     implementation(libs.androidx.lifecycle.viewmodel.compose)
@@ -146,6 +153,9 @@ dependencies {
     implementation(libs.androidx.compose.material3)
     implementation(libs.androidx.compose.material.icons.extended)
     debugImplementation(libs.androidx.compose.ui.tooling)
+    // Phone link stays in the debug source set pending pairing with the desktop release.
+    debugImplementation(libs.noise)
+    debugImplementation(libs.zxing)
 
     implementation(libs.kotlinx.serialization.json)
 

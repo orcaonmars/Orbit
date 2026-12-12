@@ -133,6 +133,10 @@ companion regression run.
 
 ## Android instrumentation
 
+For the debug-only coding client, see the [Orbit Desktop preview](DESKTOP-PREVIEW.md).
+It adds Noise-Java and ZXing core to debug builds. The test-only loopback peer is shared by
+`testDebug` and `androidTest`. Neither the peer nor those two dependencies ship in release builds.
+
 Use an isolated emulator with no real keys, conversations or pairing state. The credential instrumentation
 modifies and clears credential/pairing fixtures; do not run it on your everyday phone or profile.
 
@@ -219,6 +223,24 @@ each task installs its own test runner. It checks:
 The receipt is `files/security-device.json`; for a failed check, a screenshot and node dump
 (`security-device-*.png`, `security-device-*-nodes.txt`) are in the same folder.
 
+### Search controls and citations
+
+On a fresh disposable API 35 emulator, build both debug APKs with
+`-Porbit.testRunner=com.hydrogen.ai.WebSearchInstrumentation`. Install both on that emulator using the
+commands above, then run the following command.
+
+```sh
+adb -s <disposable-emulator> shell am instrument -w -e disposableSynthetic true \
+  com.hydrogen.ai.test/com.hydrogen.ai.WebSearchInstrumentation
+```
+
+Look for `ORBIT_WEB_SEARCH_PASS`. The runner writes a synthetic chat and provider settings, checks that
+an old Google preference cannot grant OpenAI search permission, exercises Cancel, Allow and opt-out,
+and expands a list of safe citations. It leaves screenshots and accessibility dumps under
+`files/web-search-*`. It never enters a key, sends a prompt or opens a browser. JVM fixtures cover tool
+selection, JSON and streaming responses, failed searches, malformed annotations, cancellation and photo isolation.
+Real provider acceptance is separate.
+
 ## Reproducibility and CI
 
 The Wrapper pins the Gradle distribution SHA-256 to
@@ -238,11 +260,11 @@ tool versions, APK hashes and skipped cases. Actions upload build reports, not a
 Versioned build inputs make a build repeatable; byte-identical APKs have not been established. JDK patch versions,
 the hosted runner image, platform-tools revisions, dependency caches, timestamps and development certificates can
 vary. Compare clean builds on recorded environments before making a reproducible-binary claim. There is no
-dependency lockfile or complete dependency checksum inventory in this candidate.
+dependency lockfile or complete dependency checksum inventory in this build.
 
 ## Release evidence checklist
 
-Before calling a candidate ready, obtain independent review of its exact commits and retain:
+Before calling a build ready, obtain independent review of its exact commits and retain:
 
 - Clean-tree proof, complete build commands, test XML totals and every skipped test ID/reason.
 - Lint/debug/optimized unsigned release results on that commit and SHA-256 for each APK.
@@ -256,7 +278,7 @@ This checklist records required evidence. It does not assert that those checks h
 ## Normal draft persistence
 
 Normal unsent text and staged-file references use a separate, streamed atomic snapshot, `orbit_drafts.json`,
-so typing does not rewrite a large chat history. Its total encoded size is bounded at4MiB; failed or oversized
+so typing does not rewrite a large chat history. Its total encoded size is bounded at 4 MiB. Failed or oversized
 writes preserve the previous snapshot and show a save notice. Damaged originals are copied once by content
 hash. Newer-schema or oversized originals remain read-only until recovery or confirmed privacy deletion.
 Temporary drafts and active unsubmitted edits are excluded; the unrelated draft parked before editing is kept.

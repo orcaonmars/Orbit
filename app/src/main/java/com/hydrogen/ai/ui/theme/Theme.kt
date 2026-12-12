@@ -12,6 +12,9 @@ import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.remember
 import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.sp
 import com.hydrogen.ai.model.AppearancePrefs
@@ -74,35 +77,67 @@ internal fun orbitColorScheme(p: OrbitPalette): ColorScheme {
     )
 }
 
-private val base = Typography()
+/** Every Material text style in [family]; this Material3 version has no single default-family parameter. */
+private fun Typography.withFamily(family: FontFamily): Typography = copy(
+    displayLarge = displayLarge.copy(fontFamily = family),
+    displayMedium = displayMedium.copy(fontFamily = family),
+    displaySmall = displaySmall.copy(fontFamily = family),
+    headlineLarge = headlineLarge.copy(fontFamily = family),
+    headlineMedium = headlineMedium.copy(fontFamily = family),
+    headlineSmall = headlineSmall.copy(fontFamily = family),
+    titleLarge = titleLarge.copy(fontFamily = family),
+    titleMedium = titleMedium.copy(fontFamily = family),
+    titleSmall = titleSmall.copy(fontFamily = family),
+    bodyLarge = bodyLarge.copy(fontFamily = family),
+    bodyMedium = bodyMedium.copy(fontFamily = family),
+    bodySmall = bodySmall.copy(fontFamily = family),
+    labelLarge = labelLarge.copy(fontFamily = family),
+    labelMedium = labelMedium.copy(fontFamily = family),
+    labelSmall = labelSmall.copy(fontFamily = family)
+)
+
+private val base = Typography().withFamily(OrbitFonts.Sans)
 
 /**
- * Orbit type on Android (docs/ORBIT_DESIGN.md, section 4), system fonts only. bodyLarge is the reply style
- * (16 sp at 1.65), bodyMedium the UI style (15 sp at 1.4), bodySmall the meta style (12 sp at 1.4).
+ * Orbit type (docs/ORBIT_DESIGN.md, section 4), bundled Geist for UI and reply text and Instrument Serif for the
+ * empty-chat greeting. Sizes are sp / line height. The reply style is bodyLarge (16/26), the UI style bodyMedium
+ * (15/21), and the meta style labelSmall (12/16). Code uses [OrbitFonts.Mono] at 13.5/20.
  */
 internal val OrbitTypography = base.copy(
-    bodyLarge = base.bodyLarge.copy(fontSize = 16.sp, lineHeight = 26.sp, letterSpacing = 0.sp),
-    bodyMedium = base.bodyMedium.copy(fontSize = 15.sp, lineHeight = 21.sp, letterSpacing = 0.sp),
-    bodySmall = base.bodySmall.copy(fontSize = 12.sp, lineHeight = 17.sp, letterSpacing = 0.sp),
-    labelLarge = base.labelLarge.copy(fontSize = 15.sp, lineHeight = 21.sp, fontWeight = FontWeight.Medium, letterSpacing = 0.sp),
-    labelMedium = base.labelMedium.copy(fontSize = 13.sp, lineHeight = 17.sp, fontWeight = FontWeight.Medium, letterSpacing = 0.sp),
-    labelSmall = base.labelSmall.copy(fontSize = 12.sp, lineHeight = 16.sp, letterSpacing = 0.sp),
-    titleLarge = base.titleLarge.copy(fontSize = 21.sp, lineHeight = 28.sp, fontWeight = FontWeight.SemiBold, letterSpacing = 0.sp),
-    titleMedium = base.titleMedium.copy(fontSize = 18.sp, lineHeight = 24.sp, fontWeight = FontWeight.SemiBold, letterSpacing = 0.sp),
-    titleSmall = base.titleSmall.copy(fontSize = 16.sp, lineHeight = 22.sp, fontWeight = FontWeight.SemiBold, letterSpacing = 0.sp),
+    // The empty-chat greeting: Instrument Serif, the only serif in the app.
+    displaySmall = base.displaySmall.copy(
+        fontFamily = OrbitFonts.Serif,
+        fontWeight = FontWeight.Normal,
+        fontSize = 34.sp,
+        lineHeight = 40.sp,
+        letterSpacing = (-0.5).sp
+    ),
     headlineSmall = base.headlineSmall.copy(
+        fontWeight = FontWeight.SemiBold,
         fontSize = 24.sp,
         lineHeight = 30.sp,
-        fontWeight = FontWeight.SemiBold,
-        letterSpacing = 0.sp
+        letterSpacing = (-0.3).sp
     ),
-    // The empty-chat greeting.
     headlineMedium = base.headlineMedium.copy(
+        fontWeight = FontWeight.SemiBold,
         fontSize = 28.sp,
         lineHeight = 34.sp,
-        fontWeight = FontWeight.SemiBold,
         letterSpacing = (-0.28).sp
-    )
+    ),
+    titleLarge = base.titleLarge.copy(
+        fontWeight = FontWeight.SemiBold,
+        fontSize = 20.sp,
+        lineHeight = 26.sp,
+        letterSpacing = (-0.2).sp
+    ),
+    titleMedium = base.titleMedium.copy(fontWeight = FontWeight.SemiBold, fontSize = 18.sp, lineHeight = 24.sp, letterSpacing = 0.sp),
+    titleSmall = base.titleSmall.copy(fontWeight = FontWeight.Medium, fontSize = 16.sp, lineHeight = 22.sp, letterSpacing = 0.sp),
+    bodyLarge = base.bodyLarge.copy(fontWeight = FontWeight.Normal, fontSize = 16.sp, lineHeight = 26.sp, letterSpacing = 0.sp),
+    bodyMedium = base.bodyMedium.copy(fontWeight = FontWeight.Normal, fontSize = 15.sp, lineHeight = 21.sp, letterSpacing = 0.sp),
+    bodySmall = base.bodySmall.copy(fontWeight = FontWeight.Normal, fontSize = 12.sp, lineHeight = 17.sp, letterSpacing = 0.sp),
+    labelLarge = base.labelLarge.copy(fontWeight = FontWeight.Medium, fontSize = 15.sp, lineHeight = 21.sp, letterSpacing = 0.sp),
+    labelMedium = base.labelMedium.copy(fontWeight = FontWeight.Medium, fontSize = 13.sp, lineHeight = 17.sp, letterSpacing = 0.sp),
+    labelSmall = base.labelSmall.copy(fontWeight = FontWeight.Medium, fontSize = 12.sp, lineHeight = 16.sp, letterSpacing = 0.1.sp)
 )
 
 /** Current appearance plus a way to change it, for the Appearance sheet. Null in previews and tests. */
@@ -121,11 +156,14 @@ fun HydrogenAITheme(
     controller: AppearanceController? = null,
     content: @Composable () -> Unit
 ) {
+    val context = LocalContext.current
     val palette = remember(darkTheme, appearance.pureBlack, appearance.accent) {
-        OrbitPalettes.of(dark = darkTheme, pureBlack = appearance.pureBlack, accent = OrbitAccents.of(appearance.accent))
+        OrbitPalettes.of(dark = darkTheme, pureBlack = appearance.pureBlack, accent = resolveAccent(context, appearance.accent))
     }
     val scheme = remember(palette) { orbitColorScheme(palette) }
+    val haptics = rememberGatedHaptics(appearance.haptics)
     CompositionLocalProvider(
+        LocalHapticFeedback provides haptics,
         LocalOrbitPalette provides palette,
         LocalOrbitSpacing provides OrbitSpacing(),
         LocalOrbitShapeTokens provides OrbitShapeTokens(),

@@ -37,14 +37,14 @@ class ProviderCatalogTest {
         // The custom Anthropic-compatible route also matches both search terms.
         assertEquals(listOf(ProviderPreset.ANTHROPIC, ProviderPreset.CUSTOM_ANTHROPIC), ProviderCatalog.search("api-anthropic"))
         assertEquals(listOf(ProviderPreset.OPENROUTER), ProviderCatalog.search("OPENROUTER"))
-        // "Another service" is matched by its own hyphenated form, in the group it is filed under.
+        // The custom card is matched by its hyphenated title, in the group it is filed under.
         assertEquals(
             listOf(ProviderPreset.CUSTOM, ProviderPreset.CUSTOM_ANTHROPIC),
-            ProviderCatalog.search("another-service")
+            ProviderCatalog.search("custom")
         )
         assertEquals(
             listOf(ProviderPreset.CUSTOM, ProviderPreset.CUSTOM_ANTHROPIC),
-            ProviderCatalog.grouped("another-service")[PresetGroup.OTHER]
+            ProviderCatalog.grouped("custom")[PresetGroup.OTHER]
         )
     }
 
@@ -69,16 +69,11 @@ class ProviderCatalogTest {
         assertEquals(ProviderPresets.inGroup(PresetGroup.HOSTED), ProviderCatalog.grouped("")[PresetGroup.HOSTED])
     }
 
-    @Test fun cleanApisIsSearchableFeaturedAndUsesFixedEndpoint() {
-        val preset = ProviderPreset.CLEAN_APIS
-        assertEquals(listOf(preset), ProviderCatalog.search("cleanapi"))
-        assertTrue(preset in ProviderPresets.FEATURED_HOSTED)
-        assertEquals(preset, ProviderPresets.hostedPresetFor("https://cleanapis.com/v1"))
-        assertEquals("https://cleanapis.com/v1/chat/completions",
-            ProviderPresets.openAiEndpoint(preset.defaultBaseUrl, "chat/completions"))
-        assertFalse(preset.showsBaseUrl)
-        assertEquals(listOf(ProviderPreset.CUSTOM, ProviderPreset.CUSTOM_ANTHROPIC),
-            ProviderCatalog.search("custom providers"))
+    @Test fun removedServicesAreNotListedSoTheCustomCardCoversThem() {
+        assertEquals(emptyList<ProviderPreset>(), ProviderCatalog.search("cleanapi"))
+        assertTrue(ProviderPreset.CUSTOM !in ProviderPresets.FEATURED_HOSTED)
+        assertEquals(null, ProviderPresets.hostedPresetFor("https://cleanapis.com/v1"))
+        assertEquals(null, ProviderPresets.hostedPresetFor("https://api.together.xyz"))
     }
 
     private fun hostPresets(): List<ProviderPreset> =

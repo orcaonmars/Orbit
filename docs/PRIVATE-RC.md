@@ -1,8 +1,8 @@
-# Private Orbit 1.0 candidate
+# Installing and rolling back a build
 
-Version 1.0.0-rc.1, versionCode 10. This is a development candidate, not an approved production release.
-Use the candidate-specific evidence receipt for the exact source revision, artifact hash and outstanding gates.
-The release-lead branch preserves the original provider-independent Android workspace direction.
+This page covers the install and rollback steps for a signed Orbit build. Version 1.0.0 (versionCode 11) is on the
+[Releases](https://github.com/orcaonmars/Orbit/releases) page. For a given build, check its SHA-256 against the
+checksum published with it, and keep the matching release notes.
 
 ## Install and upgrade rehearsal
 
@@ -22,7 +22,7 @@ separate test installation. Exports may contain sensitive conversation content. 
 and its checksum. Do not assume a lower versionCode or different signing certificate can replace an installed
 app. Do not uninstall a personal app to force a downgrade: uninstalling deletes its local data.
 
-If a candidate fails, stop sending new messages, preserve its data and diagnostic evidence, and use an approved
+If a build fails, stop sending new messages, preserve its data and diagnostic evidence, and use an approved
 recovery plan. Orbit protects newer-schema or recovery-limited chat files from ordinary saves; confirmed
 Delete all data deliberately clears that local history and is irreversible. External backups and exports are
 separate copies and must be managed at their destinations.

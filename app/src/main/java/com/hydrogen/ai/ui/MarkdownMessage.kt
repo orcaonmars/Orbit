@@ -64,6 +64,10 @@ import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.delay
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.AnnotatedString
@@ -71,7 +75,6 @@ import androidx.compose.ui.text.LinkAnnotation
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.TextLinkStyles
 import androidx.compose.ui.text.buildAnnotatedString
-import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextDecoration
@@ -90,6 +93,7 @@ import com.hydrogen.ai.model.MdBlock
 import com.hydrogen.ai.model.MdSpan
 import com.hydrogen.ai.model.TableCsv
 
+import com.hydrogen.ai.ui.theme.OrbitFonts
 import com.hydrogen.ai.ui.theme.OrbitTheme
 import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -423,7 +427,7 @@ private fun CodeBlockView(block: MdBlock.CodeBlock) {
                 val stacked = ReplyLayoutPolicy.stackHeader(maxWidth.value, LocalDensity.current.fontScale)
                 val label: @Composable (Modifier) -> Unit = { modifier ->
                     Text(codeLabel, style = MaterialTheme.typography.labelMedium,
-                        fontFamily = FontFamily.Monospace, color = orbit.muted,
+                        fontFamily = OrbitFonts.Mono, color = orbit.muted,
                         maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = modifier)
                 }
                 val actions: @Composable () -> Unit = {
@@ -436,20 +440,33 @@ private fun CodeBlockView(block: MdBlock.CodeBlock) {
                         FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) { actions() }
                     }
                 } else {
-                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                    Row(Modifier.fillMaxWidth().height(36.dp), verticalAlignment = Alignment.CenterVertically) {
                         label(Modifier.weight(1f))
                         actions()
                     }
                 }
             }
             HorizontalDivider(thickness = 1.dp, color = orbit.line)
+            val codeScroll = rememberScrollState()
             Text(
                 text = highlighted,
                 style = CodeTextStyle,
                 color = orbit.text,
                 softWrap = false,
                 modifier = Modifier
-                    .horizontalScroll(rememberScrollState())
+                    .horizontalScroll(codeScroll)
+                    // A soft edge hints that the code runs on past the right side, and only while it can.
+                    .drawWithContent {
+                        drawContent()
+                        if (codeScroll.canScrollForward) {
+                            val fade = 24.dp.toPx()
+                            drawRect(
+                                brush = Brush.horizontalGradient(listOf(Color.Transparent, background)),
+                                topLeft = Offset(size.width - fade, 0f),
+                                size = Size(fade, size.height)
+                            )
+                        }
+                    }
                     .padding(horizontal = OrbitTheme.space.l, vertical = OrbitTheme.space.m)
             )
         }
@@ -496,7 +513,7 @@ private fun rememberAnnotated(spans: List<MdSpan>): AnnotatedString {
 }
 
 /** Code text: 14 sp at 1.55 (docs/ORBIT_DESIGN.md, section 4). */
-private val CodeTextStyle = TextStyle(fontFamily = FontFamily.Monospace, fontSize = 14.sp, lineHeight = 22.sp)
+private val CodeTextStyle = TextStyle(fontFamily = OrbitFonts.Mono, fontSize = 13.5.sp, lineHeight = 20.sp)
 
 internal fun copyOrbitText(context: Context, label: String, text: String): Boolean =
     runCatching {
@@ -520,7 +537,7 @@ private fun spansToAnnotated(spans: List<MdSpan>, codeBackground: Color, linkCol
             val style = SpanStyle(
                 fontWeight = if (span.bold) FontWeight.Bold else null,
                 fontStyle = if (span.italic) FontStyle.Italic else null,
-                fontFamily = if (span.code) FontFamily.Monospace else null,
+                fontFamily = if (span.code) OrbitFonts.Mono else null,
                 // Inline code at 0.92 em on the `code` fill. Spans can't take a radius or padding, so the fill is square.
                 fontSize = if (span.code) 0.92.em else TextUnit.Unspecified,
                 background = if (span.code) codeBackground else Color.Unspecified

@@ -63,7 +63,9 @@ import android.net.Uri
 import android.provider.OpenableColumns
 import android.widget.Toast
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
+import androidx.compose.ui.zIndex
 import androidx.compose.animation.core.Animatable
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.runtime.mutableIntStateOf
@@ -215,6 +217,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.ModalDrawerSheet
 import androidx.compose.material3.ModalNavigationDrawer
 import androidx.compose.material3.PermanentDrawerSheet
@@ -256,6 +259,8 @@ import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
@@ -277,7 +282,9 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.hydrogen.ai.data.AttachmentImportResult
 import com.hydrogen.ai.data.ChatBackupCodec
 import com.hydrogen.ai.data.LocalAttachmentStorage
+import com.hydrogen.ai.data.DeletionAttempts
 import com.hydrogen.ai.data.LocalDataCleanup
+import com.hydrogen.ai.desktop.DesktopEntry
 import com.hydrogen.ai.data.DocumentImporter
 import com.hydrogen.ai.data.DocumentImportResult
 import com.hydrogen.ai.data.PromptLibraryStore
@@ -301,6 +308,8 @@ import com.hydrogen.ai.model.AttachmentManifestItem
 import com.hydrogen.ai.model.ChatMessage
 import com.hydrogen.ai.model.Conversation
 import com.hydrogen.ai.model.ConversationListTools
+import com.hydrogen.ai.model.WebSearch
+import com.hydrogen.ai.model.allowsPcProposal
 import com.hydrogen.ai.model.ConversationMarkdownExporter
 import com.hydrogen.ai.model.SystemPromptPolicy
 import com.hydrogen.ai.model.HydrogenDefaults
@@ -375,6 +384,7 @@ fun ChatScreen(
     var settingsPreset by remember { mutableStateOf<ProviderPreset?>(null) }
     var browseProvidersOnOpen by remember { mutableStateOf(false) }
     var showCompanionSheet by rememberSaveable { mutableStateOf(false) }
+    var showDesktop by rememberSaveable { mutableStateOf(false) }
     val context = LocalContext.current
     var showSwitcher by remember { mutableStateOf(false) }
     var renameConnection by remember { mutableStateOf<SavedConnection?>(null) }
@@ -901,6 +911,8 @@ fun ChatScreen(
                     },
                     DrawerMenuAction("Models and providers", OrbitIcons.Cloud,
                         closeThen { settingsPreset = null; showSettings = true }),
+                    if (DesktopEntry.enabled) DrawerMenuAction("Orbit Desktop", OrbitIcons.Computer,
+                        closeThen { showDesktop = true }) else null,
                     DrawerMenuAction("PC Companion", OrbitIcons.Computer, closeThen { showCompanionSheet = true }),
                     DrawerMenuAction("Settings", OrbitIcons.Settings, closeThen { openSettingsHome() })
                 )
@@ -958,6 +970,7 @@ fun ChatScreen(
             onEditMessage = viewModel::startEditingMessage,
             onCancelEdit = viewModel::cancelEditing,
             onReasoningMode = viewModel::setReasoningMode,
+            onWebSearch = viewModel::setWebSearch,
             onAskPcAction = { messageId, action ->
                 // None of these approves anything: approval only ever happens on the PC.
                 when (action) {
@@ -1095,7 +1108,12 @@ fun ChatScreen(
                 viewModel.deleteAllLocalData(onDeleteScreenData = {
                     try {
                         withContext(Dispatchers.IO) {
-                            LocalDataCleanup.deleteScreenFiles(context.filesDir, context.cacheDir, connectionStore::deleteAll)
+                            val attempts = DeletionAttempts()
+                            attempts.run { DesktopEntry.forget(context) }
+                            attempts.run {
+                                LocalDataCleanup.deleteScreenFiles(context.filesDir, context.cacheDir, connectionStore::deleteAll)
+                            }
+                            attempts.finish()
                         }
                     } finally {
                         savedConnections = emptyList()
@@ -1196,7 +1214,7 @@ fun ChatScreen(
             cfg.maxImagesPerRequest,
             cfg.streamingEnabled,
             cfg.rememberTokenInKeystore,
-            if (target.route == ProviderRoute.GOOGLE_AI_STUDIO_DIRECT) target.webSearchEnabled else cfg.webSearchEnabled,
+            target.webSearchEnabled,
             reasoningMode = target.reasoningMode,
             openAiProtocol = target.openAiProtocol
         )
@@ -1335,6 +1353,9 @@ fun ChatScreen(
         )
     }
 
+    if (DesktopEntry.enabled && showDesktop) {
+        DesktopEntry.Panel(onClose = { showDesktop = false })
+    }
     if (showCompanionSheet) {
         CompanionPairingSheet(
             companionState = state.companion,
@@ -1664,7 +1685,7 @@ private fun ConversationDrawerContent(
                             )
                         }
                         if (query.isNotEmpty()) {
-                            IconButton(onClick = { query = "" }, modifier = Modifier.size(36.dp)) {
+                            IconButton(onClick = { query = "" }, modifier = Modifier.size(48.dp)) {
                                 Icon(OrbitIcons.Close, contentDescription = "Clear search", modifier = Modifier.size(18.dp))
                             }
                         }
@@ -1713,7 +1734,25 @@ private fun ConversationDrawerContent(
                     )
                 }
             }
-            if (chats.isEmpty()) {
+            if (chats.isEmpty() && !searching && !inArchive && openProject == null) {
+                item(key = "empty", contentType = "empty") {
+                    Column(
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        modifier = Modifier.fillMaxWidth().padding(vertical = OrbitTheme.space.xl)
+                    ) {
+                        OrbitIndicator(
+                            spinning = false,
+                            size = 48.dp,
+                            ringColor = OrbitTheme.colors.muted,
+                            dotColor = OrbitTheme.colors.accent
+                        )
+                        Spacer(Modifier.height(OrbitTheme.space.m))
+                        Text("No chats yet", style = MaterialTheme.typography.titleSmall, color = OrbitTheme.colors.text)
+                        Spacer(Modifier.height(OrbitTheme.space.m))
+                        Button(onClick = onNewChat, shape = OrbitTheme.shapes.pill) { Text("New chat") }
+                    }
+                }
+            } else if (chats.isEmpty()) {
                 item(key = "empty", contentType = "empty") {
                     Text(
                         text = when {
@@ -2076,8 +2115,8 @@ private fun DrawerConversationRow(
     var menuOpen by remember { mutableStateOf(false) }
     Surface(
         onClick = onSelect,
-        shape = OrbitTheme.shapes.s,
-        color = if (selected) MaterialTheme.colorScheme.surfaceVariant else Color.Transparent,
+        shape = OrbitTheme.shapes.m,
+        color = if (selected) OrbitTheme.colors.accentSoft else Color.Transparent,
         modifier = modifier.fillMaxWidth()
     ) {
         Row(
@@ -2142,7 +2181,7 @@ private fun DrawerConversationRow(
                 )
             }
             Box {
-                IconButton(onClick = { menuOpen = true }, modifier = Modifier.size(40.dp)) {
+                IconButton(onClick = { menuOpen = true }, modifier = Modifier.size(48.dp)) {
                     Icon(
                         OrbitIcons.MoreHorizontal,
                         contentDescription = "Chat options",
@@ -2300,6 +2339,7 @@ private fun ChatScaffold(
     onCancelEdit: () -> Unit = {},
     cleanApisBudget: Boolean = false,
     onReasoningMode: (com.hydrogen.ai.model.ReasoningMode) -> Unit = {},
+    onWebSearch: (Boolean) -> Unit = {},
     onAskPcAction: (messageId: String, action: AskPcCardAction) -> Unit = { _, _ -> }
 ) {
     var findOpen by rememberSaveable(state.activeConversationId) { mutableStateOf(false) }
@@ -2352,7 +2392,7 @@ private fun ChatScaffold(
                 title = {
                     // Model switcher, like ChatGPT/Claude: tap the model name to change provider or model.
                     // Hidden until the saved settings load, so the built-in default name never flashes on start.
-                    if (!state.isLoading) Row(
+                    if (!state.isLoading) CapFontScale(max = 1.5f) { Row(
                         verticalAlignment = Alignment.CenterVertically,
                         modifier = Modifier
                             .clip(OrbitTheme.shapes.s)
@@ -2373,7 +2413,9 @@ private fun ChatScaffold(
                         }
                         Text(
                             // ORBIT_DESIGN "Header": the model name in 15 at weight 600, then a muted chevron.
-                            text = ModelDisplayName.friendly(state.relayConfig.modelId),
+                            // Before a provider works, the default id is an internal placeholder, so the pill asks instead.
+                            text = if (state.readiness.configured) ModelDisplayName.friendly(state.relayConfig.modelId)
+                            else ModelDisplayName.PLACEHOLDER,
                             style = MaterialTheme.typography.bodyMedium,
                             fontWeight = FontWeight.SemiBold,
                             maxLines = 1,
@@ -2387,7 +2429,7 @@ private fun ChatScaffold(
                             tint = OrbitTheme.colors.muted,
                             modifier = Modifier.size(18.dp)
                         )
-                    }
+                    } }
                 },
                 navigationIcon = {
                     if (onOpenDrawer != null) {
@@ -2484,6 +2526,7 @@ private fun ChatScaffold(
             Column {
             if (voiceChatPhase == null) ReplyPlaybackBar(speaker)
             ComposerBar(
+                providerReady = state.readiness.configured,
                 onStartVoiceChat = onStartVoiceChat,
                 dictation = dictation,
                 contextUsage = contextUsage,
@@ -2508,6 +2551,9 @@ private fun ChatScaffold(
                 reasoningChoices = reasoningOptions(state.relayConfig.route, state.relayConfig.effectiveBaseUrl, state.relayConfig.modelId, state.relayConfig.openRouterReasoningModels),
                 cleanApisBudget = com.hydrogen.ai.model.ReasoningPolicy.isCleanApis(state.relayConfig.effectiveBaseUrl),
                 onReasoningMode = onReasoningMode,
+                searchProvider = WebSearch.supportedBy(state.relayConfig),
+                webSearch = state.relayConfig.webSearchEnabled,
+                onWebSearch = onWebSearch,
                 modelLabel = ModelDisplayName.short(state.relayConfig.modelId),
                 onSwitchModel = onSwitchModel
             )
@@ -2735,6 +2781,18 @@ private fun ChatBodyContent(
             }
             val jumpScope = rememberCoroutineScope()
             Box(modifier = Modifier.fillMaxSize()) {
+            // A 1 dp line under the top bar fades in once the conversation scrolls beneath it.
+            val scrolledUnder by remember(listState) { derivedStateOf { listState.canScrollBackward } }
+            val topLineAlpha by animateFloatAsState(
+                targetValue = if (scrolledUnder) 1f else 0f,
+                animationSpec = tween(if (rememberReducedMotion()) 0 else 180),
+                label = "top-line"
+            )
+            HorizontalDivider(
+                modifier = Modifier.align(Alignment.TopCenter).zIndex(1f).graphicsLayer { alpha = topLineAlpha },
+                color = OrbitTheme.colors.line,
+                thickness = 1.dp
+            )
             LazyColumn(
                 state = listState,
                 modifier = Modifier.fillMaxSize().nestedScroll(userScroll),
@@ -2745,7 +2803,7 @@ private fun ChatBodyContent(
                     val isLast = index == messages.lastIndex
                     // Parsed from the stored reply (the shown copy has the block removed), once it has finished.
                     val stored = messages[index]
-                    val askPc = if (stored.role == MessageRole.ASSISTANT && stored.status == MessageStatus.COMPLETED) {
+                    val askPc = if (stored.allowsPcProposal) {
                         remember(stored.content) { AskPcProposals.parse(stored.content) }
                     } else {
                         null
@@ -2891,6 +2949,20 @@ private fun NoticeCard(text: String, actionLabel: String? = null, onAction: () -
 /** System font scale above which side-by-side layouts switch to stacked ones. */
 private const val LARGE_FONT_SCALE = 1.3f
 
+/**
+ * Lays [content] out with the system font scale capped at [max]. Used for small supporting text and the model name in
+ * the top bar, so a 2x system font enlarges the conversation but doesn't push these into ellipses or three-line footers.
+ */
+@Composable
+private fun CapFontScale(max: Float, content: @Composable () -> Unit) {
+    val density = LocalDensity.current
+    if (density.fontScale <= max) {
+        content()
+    } else {
+        CompositionLocalProvider(LocalDensity provides Density(density.density, max)) { content() }
+    }
+}
+
 /** Messages never stretch wider than this (landscape, tablets, foldables): ~80 characters per line. */
 private val MESSAGE_COLUMN_MAX_WIDTH = 720.dp
 
@@ -2905,14 +2977,139 @@ private data class OnboardingChoice(
 )
 
 private val ONBOARDING_CHOICES = listOf(
-    OnboardingChoice(ProviderPreset.LM_STUDIO, "On my PC with LM Studio", "Free and private. No key needed.", OrbitIcons.Computer),
-    OnboardingChoice(ProviderPreset.OLLAMA, "On my PC with Ollama", "Free and private. No key needed.", OrbitIcons.Terminal),
-    OnboardingChoice(
-        ProviderPreset.GOOGLE_GEMINI, "Google Gemini", "Gemini models with your own AI Studio API key.",
-        OrbitIcons.Sparkle
-    ),
-    OnboardingChoice(ProviderPreset.CUSTOM, "Another service", "Any OpenAI-compatible URL and key.", OrbitIcons.Cloud)
+    OnboardingChoice(ProviderPreset.LM_STUDIO, "LM Studio on this PC", "Runs locally, no key needed", OrbitIcons.Computer),
+    OnboardingChoice(ProviderPreset.OLLAMA, "Ollama on this PC", "Runs locally, no key needed", OrbitIcons.Terminal),
+    OnboardingChoice(ProviderPreset.GOOGLE_GEMINI, "Google Gemini", "Your AI Studio key", OrbitIcons.Sparkle),
+    OnboardingChoice(ProviderPreset.CUSTOM, "Custom (OpenAI)", "Any OpenAI-compatible base URL", OrbitIcons.Cloud)
 )
+
+/**
+ * The + in the composer: three large tiles (Camera, Photos, Files) and a quiet row for saved prompts. Camera is
+ * left out on devices without a camera app to take photos with.
+ */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun AttachSheet(
+    onDismiss: () -> Unit,
+    onCamera: (() -> Unit)?,
+    onPhotos: () -> Unit,
+    onFiles: () -> Unit,
+    onSavedPrompts: () -> Unit
+) {
+    val orbit = OrbitTheme.colors
+    val shapes = LocalOrbitShapeTokens.current
+    ModalBottomSheet(
+        onDismissRequest = onDismiss,
+        shape = shapes.sheet,
+        containerColor = orbit.raised
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = OrbitTheme.space.xl)
+                .padding(bottom = OrbitTheme.space.xxl),
+            verticalArrangement = Arrangement.spacedBy(OrbitTheme.space.m)
+        ) {
+            Text("Add to your message", style = MaterialTheme.typography.titleLarge, color = orbit.text)
+            Row(horizontalArrangement = Arrangement.spacedBy(OrbitTheme.space.m)) {
+                onCamera?.let { AttachTile(OrbitIcons.Camera, "Camera", it, Modifier.weight(1f)) }
+                AttachTile(OrbitIcons.Image, "Photos", onPhotos, Modifier.weight(1f))
+                AttachTile(OrbitIcons.File, "Files", onFiles, Modifier.weight(1f))
+            }
+            TextButton(onClick = onSavedPrompts, modifier = Modifier.fillMaxWidth()) {
+                Icon(OrbitIcons.Bookmark, contentDescription = null, modifier = Modifier.size(18.dp))
+                Spacer(Modifier.width(OrbitTheme.space.xs))
+                Text("Saved prompts", style = MaterialTheme.typography.labelLarge)
+            }
+        }
+    }
+}
+
+@Composable
+private fun AttachTile(icon: ImageVector, label: String, onClick: () -> Unit, modifier: Modifier = Modifier) {
+    val orbit = OrbitTheme.colors
+    val shapes = LocalOrbitShapeTokens.current
+    Column(
+        modifier = modifier
+            .heightIn(min = 96.dp)
+            .clip(shapes.l)
+            .background(orbit.surface2)
+            .border(1.dp, orbit.line, shapes.l)
+            .clickable(role = Role.Button, onClick = onClick)
+            .padding(OrbitTheme.space.m),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.Center
+    ) {
+        Icon(icon, contentDescription = null, tint = orbit.accent, modifier = Modifier.size(28.dp))
+        Spacer(Modifier.height(OrbitTheme.space.s))
+        Text(label, style = MaterialTheme.typography.labelLarge, color = orbit.text)
+    }
+}
+
+/**
+ * The first-run choices as compact rows in one grouped card: a tinted 36 dp icon circle, the title, one line of
+ * hint and a chevron. Four rows fit above the composer on a 640 dp phone.
+ */
+@Composable
+private fun OnboardingChoiceRows(
+    choices: List<OnboardingChoice>,
+    onPick: (ProviderPreset) -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val orbit = OrbitTheme.colors
+    val shapes = LocalOrbitShapeTokens.current
+    Column(
+        modifier = modifier
+            .clip(shapes.l)
+            .background(orbit.surface)
+            .border(BorderStroke(1.dp, orbit.line), shapes.l)
+    ) {
+        choices.forEachIndexed { index, choice ->
+            if (index > 0) HorizontalDivider(color = orbit.line, thickness = 1.dp)
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .heightIn(min = 56.dp)
+                    .clickable(role = Role.Button) { onPick(choice.preset) }
+                    .padding(horizontal = OrbitTheme.space.l, vertical = OrbitTheme.space.s),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Box(
+                    modifier = Modifier
+                        .size(36.dp)
+                        .clip(CircleShape)
+                        .background(orbit.accent.copy(alpha = if (orbit.dark) 0.16f else 0.10f)),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(choice.icon, contentDescription = null, tint = orbit.accent, modifier = Modifier.size(18.dp))
+                }
+                Spacer(Modifier.width(OrbitTheme.space.m))
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = choice.title,
+                        style = MaterialTheme.typography.titleSmall,
+                        color = orbit.text,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                    Text(
+                        text = choice.detail,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = orbit.muted,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+                Icon(
+                    OrbitIcons.ChevronRight,
+                    contentDescription = null,
+                    tint = orbit.faint,
+                    modifier = Modifier.size(16.dp)
+                )
+            }
+        }
+    }
+}
 
 internal data class EmptyChatLayoutSpec(
     val heroSizeDp: Int,
@@ -3129,6 +3326,7 @@ private fun EmptyChatPlaceholder(
             hasProject = project != null,
             showAssistants = showAssistants
         )
+        val shortScreen = maxHeight.value < 520f
         Column(
             modifier = Modifier
                 .fillMaxSize()
@@ -3138,8 +3336,11 @@ private fun EmptyChatPlaceholder(
         ) {
             if (layout.topSpacerDp > 0) Spacer(Modifier.height(layout.topSpacerDp.dp))
             if (!layout.showHero) {
-                HorizonArc(time = now)
-                Spacer(Modifier.height(spacing.l))
+                // On short screens the decorative arc goes, so all four provider choices fit above the composer.
+                if (!shortScreen) {
+                    HorizonArc(time = now)
+                    Spacer(Modifier.height(spacing.l))
+                }
             } else {
                 OrbitHero(size = layout.heroSizeDp.dp)
                 Spacer(Modifier.height(spacing.m))
@@ -3154,9 +3355,7 @@ private fun EmptyChatPlaceholder(
                     project != null -> project.name
                     else -> StartGreeting.greeting(now.hour, firstName)
                 },
-                style = MaterialTheme.typography.headlineMedium.copy(
-                    fontSize = 32.sp, lineHeight = 38.sp, fontWeight = FontWeight.Medium, letterSpacing = (-0.8).sp
-                ),
+                style = MaterialTheme.typography.displaySmall,
                 color = orbit.text,
                 textAlign = TextAlign.Center,
                 modifier = Modifier.semantics { heading() }
@@ -3168,7 +3367,7 @@ private fun EmptyChatPlaceholder(
                 label = "start-subline"
             ) { shown ->
                 val subline = when {
-                    !configured -> "Where should your AI run? Pick one to get started."
+                    !configured -> "Send hundreds of photos in one message."
                     temporary -> TemporaryChatCopy.START_LINE
                     shown != null -> shown.greeting
                     customInstructions -> "Your own chat instructions are on."
@@ -3183,7 +3382,7 @@ private fun EmptyChatPlaceholder(
                     modifier = Modifier.widthIn(max = 380.dp).fillMaxWidth()
                 )
             }
-            Spacer(Modifier.height(spacing.xxl))
+            Spacer(Modifier.height(if (!configured && shortScreen) spacing.l else spacing.xxl))
             if (layout.showPromptCards) {
                 // Three quiet starting points, a fresh set for each new chat. A tap fills the composer; nothing is sent.
                 val ideaSeed = rememberSaveable { kotlin.random.Random.nextLong() }
@@ -3280,22 +3479,11 @@ private fun EmptyChatPlaceholder(
                 }
             }
             if (!configured) {
-                Column(
-                    verticalArrangement = Arrangement.spacedBy(spacing.m),
-                    modifier = Modifier
-                        .widthIn(max = 420.dp)
-                        .fillMaxWidth()
-                ) {
-                    ONBOARDING_CHOICES.forEach { choice ->
-                        StartCard(
-                            icon = choice.icon,
-                            title = choice.title,
-                            detail = choice.detail,
-                            onClick = { onSetupProvider(choice.preset) },
-                            modifier = Modifier.fillMaxWidth()
-                        )
-                    }
-                }
+                OnboardingChoiceRows(
+                    choices = ONBOARDING_CHOICES,
+                    onPick = onSetupProvider,
+                    modifier = Modifier.widthIn(max = 420.dp).fillMaxWidth()
+                )
                 Spacer(Modifier.height(spacing.m))
                 Text(
                     text = "Choose a provider, enter its key if required, and select a model. Orbit does not require its own account.",
@@ -3503,7 +3691,7 @@ private fun MessageItem(
                         modifier = Modifier
                             .widthIn(max = USER_BUBBLE_MAX_WIDTH)
                             .alpha(if (isBeingEdited) 0.45f else 1f)
-                            .clip(RoundedCornerShape(topStart = 18.dp, topEnd = 6.dp, bottomStart = 18.dp, bottomEnd = 18.dp))
+                            .clip(LocalOrbitShapeTokens.current.bubble)
                             .background(orbit.bubble)
                             .combinedClickable(
                                 onClickLabel = "Message options",
@@ -3624,6 +3812,9 @@ private fun MessageItem(
             }
             MessageAttachments(message)
             MessageStatusContent(message, isSending, onRetry, showBody = true, onOpenSettings = onOpenSettings, serviceName = serviceName, keyPage = keyPage, ownServer = ownServer, photoReading = photoReading)
+            if (message.status == MessageStatus.COMPLETED && message.requestProfile?.webSearchEnabled == true) {
+                WebSearchSources(message.turnMetadata?.webSearch)
+            }
             extra?.invoke()
             if (offerPdf) MakePdfOffer(PdfMarkdown.plainText(message.content))
             MessageActions(message, isSending, onRetry, canRegenerate, isSpeaking, onToggleSpeak, onCompare, onBranch, shareText)
@@ -3680,7 +3871,7 @@ private fun VersionSwitcher(message: ChatMessage, enabled: Boolean, onShowVersio
                 onShowVersion(target)
             },
             enabled = active,
-            modifier = Modifier.size(40.dp)
+            modifier = Modifier.size(48.dp)
         ) {
             Icon(icon, contentDescription = label, tint = if (active) orbit.muted else orbit.faint.copy(alpha = 0.5f), modifier = Modifier.size(24.dp))
         }
@@ -3813,6 +4004,23 @@ private fun MessageStatusContent(
     photoReading: PhotoReadingStatus? = null
 ) {
     val muted = MaterialTheme.colorScheme.onSurfaceVariant
+    val haptics = LocalHapticFeedback.current
+    // A light tick when the first word lands, and a reject tick when a reply that was still streaming here fails.
+    // Replies loaded already finished (or already failed) stay silent, so scrolling past them never buzzes.
+    val hasWords = message.content.isNotBlank()
+    val wordsAtStart = remember(message.id) { hasWords }
+    val wasLive = remember(message.id) { booleanArrayOf(false) }
+    if (message.status == MessageStatus.DISPATCHED || message.status == MessageStatus.STREAMING) wasLive[0] = true
+    LaunchedEffect(message.id, hasWords) {
+        if (hasWords && !wordsAtStart && message.status == MessageStatus.STREAMING) {
+            haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+        }
+    }
+    LaunchedEffect(message.id, message.status) {
+        if (wasLive[0] && message.status == MessageStatus.FAILED) {
+            haptics.performHapticFeedback(HapticFeedbackType.Reject)
+        }
+    }
     when (message.status) {
         MessageStatus.DISPATCHED, MessageStatus.STREAMING -> {
             val thinking = message.turnMetadata?.thinkingSummary?.takeIf { it.isNotBlank() }
@@ -3863,6 +4071,36 @@ private fun MessageStatusContent(
                 MessageBody(message)
             }
             val err = message.error
+            val onError = MaterialTheme.colorScheme.onErrorContainer
+            // One card per failure: an icon, one plain sentence and one filled fix button. HTTP codes, server
+            // bodies and steps sit behind "Details".
+            val sentence = err?.userMessage?.takeIf { it.isNotBlank() }
+                ?: "Something went wrong. Your message is saved."
+            val detail = listOfNotNull(
+                err?.httpStatus?.let { "HTTP $it" },
+                err?.technicalDetail?.takeIf { it.isNotBlank() }
+            ).joinToString(", ")
+            var showDetail by remember(message.id) { mutableStateOf(false) }
+            val steps = remember(err, serviceName, keyPage, ownServer) {
+                err?.let { com.hydrogen.ai.model.ErrorExplainer.steps(it, serviceName, keyPage, ownServer) }.orEmpty()
+            }
+            val needsSetup = err != null && (
+                err.category == ProviderErrorCategory.UNCONFIGURED ||
+                    err.category == ProviderErrorCategory.UNAUTHORIZED_RELAY_401 ||
+                    err.category == ProviderErrorCategory.UNAUTHORIZED_UPSTREAM_401 ||
+                    err.category == ProviderErrorCategory.OUT_OF_CREDITS ||
+                    err.category == ProviderErrorCategory.BILLING_NOT_VERIFIED ||
+                    err.category == ProviderErrorCategory.PAYMENT_REQUIRED_402 ||
+                    err.category == ProviderErrorCategory.MODEL_NOT_FOUND ||
+                    err.category == ProviderErrorCategory.REGION_UNAVAILABLE ||
+                    err.sourceLayer == "local_model"
+                )
+            val keyProblem = err != null && (
+                err.category == ProviderErrorCategory.UNAUTHORIZED_RELAY_401 ||
+                    err.category == ProviderErrorCategory.UNAUTHORIZED_UPSTREAM_401
+                )
+            val cardContext = LocalContext.current
+            val errorActionColors = androidx.compose.material3.ButtonDefaults.textButtonColors(contentColor = onError)
             Surface(
                 shape = OrbitTheme.shapes.m,
                 color = MaterialTheme.colorScheme.errorContainer,
@@ -3872,30 +4110,54 @@ private fun MessageStatusContent(
                     modifier = Modifier.padding(horizontal = OrbitTheme.space.m, vertical = OrbitTheme.space.s),
                     verticalArrangement = Arrangement.spacedBy(OrbitTheme.space.xs)
                 ) {
-                    val onError = MaterialTheme.colorScheme.onErrorContainer
-                    Text(
-                        text = err?.category?.title ?: "Something went wrong",
-                        style = MaterialTheme.typography.labelLarge,
-                        fontWeight = FontWeight.SemiBold,
-                        color = onError,
-                        modifier = Modifier.semantics { heading() }
-                    )
-                    Text(
-                        text = err?.userMessage?.takeIf { it.isNotBlank() }
-                            ?: "Something went wrong. Your message is saved; tap Retry.",
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = onError
-                    )
-                    // Technical detail (HTTP code, server body, exception) stays available for bug
-                    // reports but is folded away so the headline reads in plain language.
-                    val detail = listOfNotNull(
-                        err?.httpStatus?.let { "HTTP $it" },
-                        err?.technicalDetail?.takeIf { it.isNotBlank() }
-                    ).joinToString(", ")
-                    var showDetail by remember(message.id) { mutableStateOf(false) }
-                    // Step-by-step help for this kind of failure, folded away with the raw detail.
-                    val steps = remember(err, serviceName, keyPage, ownServer) {
-                        err?.let { com.hydrogen.ai.model.ErrorExplainer.steps(it, serviceName, keyPage, ownServer) }.orEmpty()
+                    Row(verticalAlignment = Alignment.Top) {
+                        Icon(
+                            OrbitIcons.Info,
+                            contentDescription = null,
+                            tint = onError,
+                            modifier = Modifier.size(20.dp)
+                        )
+                        Spacer(Modifier.width(OrbitTheme.space.s))
+                        Text(
+                            text = sentence,
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = onError,
+                            modifier = Modifier.weight(1f)
+                        )
+                    }
+                    FlowRow(
+                        horizontalArrangement = Arrangement.spacedBy(OrbitTheme.space.xs),
+                        verticalArrangement = Arrangement.spacedBy(0.dp)
+                    ) {
+                        val fixLabel = when {
+                            keyProblem -> "Check your key"
+                            needsSetup -> "Set up"
+                            !message.hasSideEffectsInProgress -> "Try again"
+                            else -> null
+                        }
+                        if (fixLabel != null) {
+                            val fixEnabled = needsSetup || !isSending
+                            Button(
+                                onClick = if (needsSetup) onOpenSettings else onRetry,
+                                enabled = fixEnabled,
+                                colors = androidx.compose.material3.ButtonDefaults.buttonColors(
+                                    containerColor = onError,
+                                    contentColor = MaterialTheme.colorScheme.errorContainer
+                                ),
+                                shape = OrbitTheme.shapes.pill
+                            ) { Text(fixLabel) }
+                        }
+                        if (detail.isNotEmpty() || steps.isNotEmpty()) {
+                            TextButton(
+                                onClick = { showDetail = !showDetail },
+                                colors = errorActionColors,
+                                modifier = Modifier.semantics {
+                                    stateDescription = if (showDetail) "Shown" else "Hidden"
+                                }
+                            ) {
+                                Text(if (showDetail) "Hide details" else "Details", color = onError)
+                            }
+                        }
                     }
                     if (showDetail) {
                         steps.forEachIndexed { index, step ->
@@ -3914,53 +4176,7 @@ private fun MessageStatusContent(
                                 )
                             }
                         }
-                    }
-                    val needsSetup = err != null && (
-                        err.category == ProviderErrorCategory.UNCONFIGURED ||
-                            err.category == ProviderErrorCategory.UNAUTHORIZED_RELAY_401 ||
-                            err.category == ProviderErrorCategory.UNAUTHORIZED_UPSTREAM_401 ||
-                            err.category == ProviderErrorCategory.OUT_OF_CREDITS ||
-                            err.category == ProviderErrorCategory.BILLING_NOT_VERIFIED ||
-                            err.category == ProviderErrorCategory.PAYMENT_REQUIRED_402 ||
-                            err.category == ProviderErrorCategory.MODEL_NOT_FOUND ||
-                            err.category == ProviderErrorCategory.REGION_UNAVAILABLE ||
-                            err.sourceLayer == "local_model"
-                        )
-                    val cardContext = LocalContext.current
-                    // Icon and label share one colour so each action reads as a single control.
-                    val errorActionColors = androidx.compose.material3.ButtonDefaults.textButtonColors(contentColor = onError)
-                    FlowRow(
-                        horizontalArrangement = Arrangement.spacedBy(OrbitTheme.space.xs),
-                        verticalArrangement = Arrangement.spacedBy(0.dp)
-                    ) {
-                        if (needsSetup) {
-                            TextButton(onClick = onOpenSettings, colors = errorActionColors) {
-                                Icon(OrbitIcons.Settings, contentDescription = null, modifier = Modifier.size(16.dp))
-                                Spacer(Modifier.width(OrbitTheme.space.xs))
-                                Text("Set up", color = onError)
-                            }
-                        }
-                        if (!message.hasSideEffectsInProgress) {
-                            TextButton(onClick = onRetry, enabled = !isSending, colors = errorActionColors) {
-                                Icon(OrbitIcons.Refresh, contentDescription = null, modifier = Modifier.size(16.dp))
-                                Spacer(Modifier.width(OrbitTheme.space.xs))
-                                Text("Retry", color = onError)
-                            }
-                        }
-                        if (detail.isNotEmpty() || steps.isNotEmpty()) {
-                            TextButton(
-                                onClick = { showDetail = !showDetail },
-                                colors = errorActionColors,
-                                modifier = Modifier.semantics {
-                                    stateDescription = if (showDetail) "Shown" else "Hidden"
-                                }
-                            ) {
-                                Icon(if (showDetail) OrbitIcons.ChevronUp else OrbitIcons.ChevronDown, contentDescription = null, modifier = Modifier.size(16.dp))
-                                Spacer(Modifier.width(OrbitTheme.space.xs))
-                                Text(if (showDetail) "Hide help" else "How to fix", color = onError)
-                            }
-                        }
-                        if (showDetail && err != null) {
+                        if (err != null) {
                             TextButton(onClick = {
                                 // Keys are already hidden in the detail; the copy holds no chat text.
                                 val report = buildString {
@@ -3971,7 +4187,7 @@ private fun MessageStatusContent(
                                 cardContext.getSystemService(ClipboardManager::class.java)
                                     ?.setPrimaryClip(ClipData.newPlainText("Orbit error", report))
                                 Toast.makeText(cardContext, "Copied", Toast.LENGTH_SHORT).show()
-                            }) {
+                            }, colors = errorActionColors) {
                                 Text("Copy details", color = onError.copy(alpha = 0.85f))
                             }
                         }
@@ -4033,8 +4249,19 @@ private fun MessageActions(
     LaunchedEffect(message.id) { reveal.animateTo(1f, tween(240)) }
     val copyText = ConversationMarkdownExporter.messageText(message)
     val context = LocalContext.current
+    // Resolved here, while composing, so the click handler below does not read resources from the context.
+    val shareTitle = stringResource(R.string.reply_share_title)
+    val shareFailed = stringResource(R.string.reply_share_failed)
     val haptics = LocalHapticFeedback.current
-    val tint = OrbitTheme.colors.muted
+    val tint = OrbitTheme.colors.faint
+    // Copy swaps its icon for a check for a moment instead of raising a toast.
+    var justCopied by remember(message.id) { mutableStateOf(false) }
+    LaunchedEffect(justCopied) {
+        if (justCopied) {
+            kotlinx.coroutines.delay(1500)
+            justCopied = false
+        }
+    }
     val available = buildList {
         if (copyText.isNotEmpty()) add(ReplyAction.COPY)
         if (message.role == MessageRole.ASSISTANT && message.content.isNotBlank()) add(ReplyAction.READ)
@@ -4053,8 +4280,10 @@ private fun MessageActions(
             ReplyAction.COPY -> {
                 haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                 val copied = copyOrbitText(context, "Orbit message", copyText)
-                if (!copied || android.os.Build.VERSION.SDK_INT < 33) {
-                    Toast.makeText(context, if (copied) R.string.markdown_copied else R.string.markdown_copy_failed, Toast.LENGTH_SHORT).show()
+                if (copied) {
+                    justCopied = true
+                } else {
+                    Toast.makeText(context, R.string.markdown_copy_failed, Toast.LENGTH_SHORT).show()
                 }
             }
             ReplyAction.READ -> onToggleSpeak()
@@ -4063,8 +4292,8 @@ private fun MessageActions(
                 val send = Intent(Intent.ACTION_SEND)
                     .setType("text/plain")
                     .putExtra(Intent.EXTRA_TEXT, shareText.orEmpty())
-                runCatching { context.startActivity(Intent.createChooser(send, context.getString(R.string.reply_share_title))) }
-                    .onFailure { Toast.makeText(context, R.string.reply_share_failed, Toast.LENGTH_SHORT).show() }
+                runCatching { context.startActivity(Intent.createChooser(send, shareTitle)) }
+                    .onFailure { Toast.makeText(context, shareFailed, Toast.LENGTH_SHORT).show() }
             }
             ReplyAction.COMPARE -> onCompare?.invoke()
             ReplyAction.BRANCH -> {
@@ -4098,6 +4327,7 @@ private fun MessageActions(
         Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.graphicsLayer { alpha = reveal.value }) {
             for (action in plan.inline) {
                 val speaking = action == ReplyAction.READ && isSpeaking
+                val showCheck = action == ReplyAction.COPY && justCopied
                 IconButton(
                     onClick = { perform(action) },
                     enabled = enabled(action),
@@ -4105,14 +4335,14 @@ private fun MessageActions(
                 ) {
                     Box(
                         contentAlignment = Alignment.Center,
-                        modifier = Modifier.size(32.dp).clip(CircleShape)
+                        modifier = Modifier.size(36.dp).clip(CircleShape)
                             .background(if (speaking) OrbitTheme.colors.accentSoft else Color.Transparent)
                     ) {
                         Icon(
-                            icon(action),
+                            if (showCheck) OrbitIcons.Check else icon(action),
                             contentDescription = stringResource(label(action)),
-                            tint = if (speaking) OrbitTheme.colors.accent else tint,
-                            modifier = Modifier.size(18.dp)
+                            tint = if (speaking || showCheck) OrbitTheme.colors.accent else tint,
+                            modifier = Modifier.size(20.dp)
                         )
                     }
                 }
@@ -4153,7 +4383,24 @@ private fun MessageBody(message: ChatMessage) {
         Text(text = message.content, style = MaterialTheme.typography.bodyLarge)
     } else if (!PdfMarkdown.hasDocument(message.content)) {
         val streaming = message.status == MessageStatus.DISPATCHED || message.status == MessageStatus.STREAMING
-        MarkdownMessage(content = if (streaming) com.hydrogen.ai.model.StreamingMarkdown.settled(message.content) else message.content)
+        val search = message.turnMetadata?.webSearch
+        val body = remember(message.content, streaming, search) {
+            if (streaming) com.hydrogen.ai.model.StreamingMarkdown.settled(message.content)
+            else search?.inlineMarkdown(message.content) ?: message.content
+        }
+        // A reply that is still arriving fades in once, over 180 ms, as its first words land. Fading each new chunk
+        // would make the whole reply flicker, so this stays a single soft entrance. Reduced motion skips it.
+        val motion = LocalOrbitMotionTokens.current
+        val reducedMotion = rememberReducedMotion()
+        val entrance = remember(message.id) { Animatable(if (streaming && !reducedMotion) 0f else 1f) }
+        LaunchedEffect(message.id) {
+            if (streaming && !reducedMotion && entrance.value < 1f) {
+                entrance.animateTo(1f, tween(durationMillis = 180, easing = motion.standardEasing))
+            }
+        }
+        Box(modifier = Modifier.graphicsLayer { alpha = entrance.value }) {
+            MarkdownMessage(content = body)
+        }
     } else {
         val streaming = message.status == MessageStatus.DISPATCHED || message.status == MessageStatus.STREAMING
         val parts = remember(message.content) { PdfMarkdown.splitReply(message.content) }
@@ -4201,8 +4448,13 @@ private fun ComposerBar(
     reasoningChoices: List<com.hydrogen.ai.model.ReasoningMode> = emptyList(),
     cleanApisBudget: Boolean = false,
     onReasoningMode: (com.hydrogen.ai.model.ReasoningMode) -> Unit = {},
+    onWebSearch: (Boolean) -> Unit = {},
+    searchProvider: WebSearch? = null,
+    webSearch: Boolean = false,
     modelLabel: String = "",
-    onSwitchModel: () -> Unit = {}
+    onSwitchModel: () -> Unit = {},
+    /** False until a provider works: the field is read-only and says where to start. */
+    providerReady: Boolean = true
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -4410,7 +4662,7 @@ private fun ComposerBar(
                 .clip(cardShape)
                 .background(orbit.raised)
                 .border(1.dp, borderColor, cardShape)
-                .padding(top = space.m, bottom = space.s)
+                .padding(top = space.m, bottom = space.m)
         ) {
             val fieldStyle = MaterialTheme.typography.bodyLarge.copy(color = orbit.text)
             val fieldModifier = Modifier
@@ -4450,6 +4702,7 @@ private fun ComposerBar(
                 BasicTextField(
                     value = draftText,
                     onValueChange = onDraftChange,
+                    enabled = providerReady,
                     textStyle = fieldStyle,
                     cursorBrush = SolidColor(orbit.accent),
                     maxLines = if (largeFont) 4 else 6,
@@ -4459,7 +4712,10 @@ private fun ComposerBar(
                     decorationBox = { inner ->
                         Box {
                             if (draftText.isEmpty()) {
-                                Text(text = "Ask anything", style = fieldStyle.copy(color = orbit.faint))
+                                Text(
+                                    text = if (providerReady) "Ask anything" else "Pick a service above to start",
+                                    style = fieldStyle.copy(color = orbit.faint)
+                                )
                             }
                             inner()
                         }
@@ -4552,30 +4808,24 @@ private fun ComposerBar(
                             modifier = Modifier.size(20.dp)
                         )
                     }
-                    OrbitMenu(expanded = showAttachMenu, onDismissRequest = { showAttachMenu = false }) {
-                        OrbitMenuItem(
-                            text = { Text("Photo") },
-                            leadingIcon = { Icon(OrbitIcons.Image, contentDescription = null) },
-                            onClick = { showAttachMenu = false; onPickImages() }
-                        )
-                        if (onTakePhoto != null) {
-                            OrbitMenuItem(
-                                text = { Text("Camera") },
-                                leadingIcon = { Icon(OrbitIcons.Camera, contentDescription = null) },
-                                onClick = { showAttachMenu = false; onTakePhoto() }
-                            )
-                        }
-                        OrbitMenuItem(
-                            text = { Text("File (text, code, PDF)") },
-                            leadingIcon = { Icon(OrbitIcons.File, contentDescription = null) },
-                            onClick = { showAttachMenu = false; onPickFile() }
-                        )
-                        OrbitMenuItem(
-                            text = { Text("Saved prompts") },
-                            leadingIcon = { Icon(OrbitIcons.Bookmark, contentDescription = null) },
-                            onClick = { showAttachMenu = false; showPrompts = true }
+                    if (showAttachMenu) {
+                        AttachSheet(
+                            onDismiss = { showAttachMenu = false },
+                            onCamera = onTakePhoto?.let { take -> { showAttachMenu = false; take() } },
+                            onPhotos = { showAttachMenu = false; onPickImages() },
+                            onFiles = { showAttachMenu = false; onPickFile() },
+                            onSavedPrompts = { showAttachMenu = false; showPrompts = true }
                         )
                     }
+                }
+                if (searchProvider != null && !isSending) {
+                    WebSearchButton(
+                        provider = searchProvider,
+                        enabled = webSearch,
+                        paused = contextUsage?.webSearchPaused == true,
+                        iconOnly = largeFont || (compactControls && reasoningChoices.size > 1),
+                        onChange = onWebSearch
+                    )
                 }
                 if (compactControls && !isSending && (modelLabel.isNotBlank() || reasoningChoices.size > 1)) {
                     modelControls()
@@ -4617,7 +4867,7 @@ private fun ComposerBar(
                 ) { mode ->
                     when (mode) {
                         0 -> SunButton(
-                            icon = OrbitIcons.ArrowUpward,
+                            icon = OrbitIcons.Stop,
                             contentDescription = "Stop response",
                             onClick = onCancelSend,
                             size = 44.dp,
@@ -4638,7 +4888,7 @@ private fun ComposerBar(
                             enabled = draftText.isNotBlank() || stagedAttachments.isNotEmpty(),
                             size = 44.dp,
                             onClick = {
-                                haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                haptics.performHapticFeedback(HapticFeedbackType.Confirm)
                                 onSend()
                             }
                         )
@@ -4648,13 +4898,15 @@ private fun ComposerBar(
         }
         // The reminder is for a glance at an empty screen; it steps aside while the keyboard is up.
         if (!WindowInsets.isImeVisible) {
-            Text(
-                text = "Answers can be wrong. Double-check anything important.",
-                style = MaterialTheme.typography.bodySmall.copy(fontSize = 12.sp, lineHeight = 16.sp),
-                color = orbit.faint,
-                textAlign = TextAlign.Center,
-                modifier = Modifier.fillMaxWidth()
-            )
+            CapFontScale(max = LARGE_FONT_SCALE) {
+                Text(
+                    text = "Answers can be wrong. Double-check anything important.",
+                    style = MaterialTheme.typography.bodySmall.copy(fontSize = 12.sp, lineHeight = 16.sp),
+                    color = orbit.faint,
+                    textAlign = TextAlign.Center,
+                    modifier = Modifier.fillMaxWidth()
+                )
+            }
         }
     }
 }
@@ -4886,18 +5138,42 @@ private fun formatBytes(bytes: Long): String = when {
 
 
 /**
- * Before the answer to a message with many photos: the turning orbit with "Reading photos 21 to 40 of 60", and a
- * thin bar under it that fills as each part is read.
+ * Before the answer to a message with many photos: the label ("Reading photos 21 to 40 of 60"), a strip of up to
+ * eight small tiles that light up as their part is read, and a 6 dp bar under it. The bar is wavy while reading and
+ * flat once the last part is done. The tiles are tinted, not real thumbnails: the reader reports progress, not images.
  */
 @Composable
 private fun PhotoReadingIndicator(status: PhotoReadingStatus, modifier: Modifier = Modifier) {
+    val reducedMotion = rememberReducedMotion()
     val fraction by androidx.compose.animation.core.animateFloatAsState(
         targetValue = status.fraction.coerceIn(0f, 1f),
-        animationSpec = tween(if (rememberReducedMotion()) 0 else 400),
+        animationSpec = tween(if (reducedMotion) 0 else 400),
         label = "photoReading"
     )
+    val orbit = OrbitTheme.colors
+    val lit = kotlin.math.ceil(fraction * PHOTO_READING_TILES).toInt().coerceIn(0, PHOTO_READING_TILES)
     Column(modifier = modifier, verticalArrangement = Arrangement.spacedBy(OrbitTheme.space.xs)) {
         TypingIndicator(label = status.label)
+        Row(
+            modifier = Modifier.padding(start = OrbitTheme.space.xxl),
+            horizontalArrangement = Arrangement.spacedBy(OrbitTheme.space.xxs)
+        ) {
+            repeat(PHOTO_READING_TILES) { index ->
+                Box(
+                    modifier = Modifier
+                        .size(18.dp)
+                        .clip(OrbitTheme.shapes.s)
+                        .background(if (index < lit) orbit.accent.copy(alpha = 0.85f) else orbit.surface2)
+                )
+            }
+        }
+        val barModifier = Modifier
+            .padding(start = OrbitTheme.space.xxl)
+            .widthIn(max = 220.dp)
+            .fillMaxWidth()
+            .height(6.dp)
+            // TalkBack reads the bar's percentage under this name.
+            .semantics { contentDescription = PHOTO_READING_PROGRESS_LABEL }
         LinearProgressIndicator(
             progress = { fraction },
             color = MaterialTheme.colorScheme.primary,
@@ -4906,17 +5182,13 @@ private fun PhotoReadingIndicator(status: PhotoReadingStatus, modifier: Modifier
             strokeCap = StrokeCap.Round,
             gapSize = 0.dp,
             drawStopIndicator = {},
-            modifier = Modifier
-                .padding(start = OrbitTheme.space.xxl)
-                .widthIn(max = 220.dp)
-                .fillMaxWidth()
-                .height(3.dp)
-                .clip(RoundedCornerShape(2.dp))
-                // TalkBack reads the bar's percentage under this name.
-                .semantics { contentDescription = PHOTO_READING_PROGRESS_LABEL }
+            modifier = barModifier.clip(OrbitTheme.shapes.pill)
         )
     }
 }
+
+/** How many tiles the reading strip shows at most. */
+private const val PHOTO_READING_TILES = 8
 
 /** The spoken name of the photo-reading bar; the device test finds the bar by it too. */
 internal const val PHOTO_READING_PROGRESS_LABEL = "Photo reading progress"

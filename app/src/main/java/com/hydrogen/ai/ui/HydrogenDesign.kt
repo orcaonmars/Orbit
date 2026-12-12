@@ -5,8 +5,21 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.size
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.LinearGradientShader
+import androidx.compose.ui.graphics.Shader
+import androidx.compose.ui.graphics.ShaderBrush
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -44,8 +57,48 @@ fun TypingIndicator(modifier: Modifier = Modifier, label: String = "Thinking") {
     ) {
         OrbitIndicator(spinning = true, size = 16.dp)
         Spacer(Modifier.width(OrbitTheme.space.s))
-        Text(label, style = MaterialTheme.typography.bodyMedium, color = OrbitTheme.colors.muted)
+        ShimmerLabel(label)
     }
+}
+
+/**
+ * The word itself sweeps a soft highlight left to right on a [OrbitMotionTokens.shimmerMs] loop. Reduced motion
+ * keeps it still in the muted colour.
+ */
+@Composable
+private fun ShimmerLabel(label: String) {
+    val colors = OrbitTheme.colors
+    val style = MaterialTheme.typography.bodyMedium
+    if (rememberReducedMotion()) {
+        Text(label, style = style, color = colors.muted)
+        return
+    }
+    val phase by rememberInfiniteTransition(label = "thinking-shimmer").animateFloat(
+        initialValue = 0f,
+        targetValue = 1f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(OrbitTheme.motion.shimmerMs, easing = LinearEasing),
+            repeatMode = RepeatMode.Restart
+        ),
+        label = "thinking-shimmer-phase"
+    )
+    val base = colors.muted
+    val highlight = colors.text
+    // The brush is read at draw time, so the sweep moves without recomposing the row.
+    val sweep = remember(base, highlight) {
+        object : ShaderBrush() {
+            override fun createShader(size: Size): Shader {
+                val centre = size.width * (phase * 1.5f - 0.25f)
+                val half = size.width * 0.35f
+                return LinearGradientShader(
+                    from = Offset(centre - half, 0f),
+                    to = Offset(centre + half, 0f),
+                    colors = listOf(base, highlight, base)
+                )
+            }
+        }
+    }
+    Text(label, style = style.copy(brush = sweep))
 }
 
 /** Small rounded-square icon tile in the accent, used on starter and onboarding cards. */

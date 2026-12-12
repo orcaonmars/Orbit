@@ -10,7 +10,8 @@ data class ContextUsage(
     val usedChars: Long,
     val budgetChars: Int,
     val droppedMessages: Int,
-    val overLimit: Boolean = false
+    val overLimit: Boolean = false,
+    val webSearchPaused: Boolean = false
 ) {
     enum class Level { HIDDEN, NOTICE, NEAR, TRIMMED, OVER_LIMIT }
 

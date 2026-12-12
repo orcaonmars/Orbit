@@ -81,18 +81,6 @@ enum class ProviderPreset(
         keyPrefixes = listOf("sk-or-"),
         suggestedModels = listOf("openrouter/free")
     ),
-    CLEAN_APIS(
-        title = "Clean APIs",
-        subtitle = "CleanAPI: Claude, GPT and more with one key",
-        route = ProviderRoute.GEMINI_HYDROGEN_RELAY,
-        baseUrlProvider = { "https://cleanapis.com" },
-        defaultModelId = "",
-        keyLabel = "Clean APIs API key",
-        keyRequired = true,
-        showsBaseUrl = false,
-        keyPage = "https://cleanapis.com",
-        keyPrefixes = listOf("cc_")
-    ),
     GROQ(
         title = "Groq",
         subtitle = "Very fast open models",
@@ -140,107 +128,6 @@ enum class ProviderPreset(
         keyPage = "https://console.x.ai",
         keyPrefixes = listOf("xai-")
     ),
-    TOGETHER(
-        title = "Together AI",
-        subtitle = "Open models, hosted for you",
-        route = ProviderRoute.GEMINI_HYDROGEN_RELAY,
-        baseUrlProvider = { "https://api.together.xyz" },
-        defaultModelId = "",
-        keyLabel = "Together API key",
-        keyRequired = true,
-        showsBaseUrl = false
-    ),
-    FIREWORKS(
-        title = "Fireworks AI",
-        subtitle = "Open models, hosted for you",
-        route = ProviderRoute.GEMINI_HYDROGEN_RELAY,
-        baseUrlProvider = { "https://api.fireworks.ai/inference" },
-        defaultModelId = "",
-        keyLabel = "Fireworks API key",
-        keyRequired = true,
-        showsBaseUrl = false,
-        keyPage = "https://fireworks.ai/account/api-keys",
-        keyPrefixes = listOf("fw_")
-    ),
-    CEREBRAS(
-        title = "Cerebras",
-        subtitle = "Very fast open models",
-        route = ProviderRoute.GEMINI_HYDROGEN_RELAY,
-        baseUrlProvider = { "https://api.cerebras.ai" },
-        defaultModelId = "",
-        keyLabel = "Cerebras API key",
-        keyRequired = true,
-        showsBaseUrl = false,
-        keyPage = "https://cloud.cerebras.ai",
-        keyPrefixes = listOf("csk-")
-    ),
-    HUGGING_FACE(
-        title = "Hugging Face",
-        subtitle = "Models from many providers with one token",
-        route = ProviderRoute.GEMINI_HYDROGEN_RELAY,
-        baseUrlProvider = { "https://router.huggingface.co" },
-        defaultModelId = "",
-        keyLabel = "Hugging Face token",
-        keyRequired = true,
-        showsBaseUrl = false,
-        keyPage = "https://huggingface.co/settings/tokens",
-        keyPrefixes = listOf("hf_")
-    ),
-    NVIDIA(
-        title = "NVIDIA",
-        subtitle = "Models hosted by NVIDIA",
-        route = ProviderRoute.GEMINI_HYDROGEN_RELAY,
-        baseUrlProvider = { "https://integrate.api.nvidia.com" },
-        defaultModelId = "",
-        keyLabel = "NVIDIA API key",
-        keyRequired = true,
-        showsBaseUrl = false,
-        keyPage = "https://build.nvidia.com",
-        keyPrefixes = listOf("nvapi-")
-    ),
-    MOONSHOT(
-        title = "Moonshot AI",
-        subtitle = "Kimi models with your own API key",
-        route = ProviderRoute.GEMINI_HYDROGEN_RELAY,
-        baseUrlProvider = { "https://api.moonshot.ai" },
-        defaultModelId = "",
-        keyLabel = "Moonshot API key",
-        keyRequired = true,
-        showsBaseUrl = false,
-        keyPage = "https://platform.moonshot.ai"
-    ),
-    QWEN(
-        title = "Qwen",
-        subtitle = "Qwen models on Alibaba Cloud",
-        route = ProviderRoute.GEMINI_HYDROGEN_RELAY,
-        baseUrlProvider = { "https://dashscope-intl.aliyuncs.com/compatible-mode" },
-        defaultModelId = "",
-        keyLabel = "Alibaba Cloud API key",
-        keyRequired = true,
-        showsBaseUrl = false
-    ),
-    SAMBANOVA(
-        title = "SambaNova",
-        subtitle = "Fast open models",
-        route = ProviderRoute.GEMINI_HYDROGEN_RELAY,
-        baseUrlProvider = { "https://api.sambanova.ai" },
-        defaultModelId = "",
-        keyLabel = "SambaNova API key",
-        keyRequired = true,
-        showsBaseUrl = false,
-        keyPage = "https://cloud.sambanova.ai"
-    ),
-    COHERE(
-        title = "Cohere",
-        subtitle = "Command models with your own API key",
-        route = ProviderRoute.GEMINI_HYDROGEN_RELAY,
-        baseUrlProvider = { "https://api.cohere.ai/compatibility" },
-        defaultModelId = "",
-        keyLabel = "Cohere API key",
-        keyRequired = true,
-        showsBaseUrl = false,
-        keyPage = "https://dashboard.cohere.com/api-keys"
-    ),
     LM_STUDIO(
         title = "LM Studio",
         subtitle = "Runs on your PC, no key needed",
@@ -275,8 +162,8 @@ enum class ProviderPreset(
         group = PresetGroup.PC
     ),
     CUSTOM(
-        title = "Another service",
-        subtitle = "Any OpenAI-compatible API, with its address and your key",
+        title = "Custom (OpenAI-compatible)",
+        subtitle = "Any OpenAI-compatible service: its base URL, your key and a model",
         route = ProviderRoute.GEMINI_HYDROGEN_RELAY,
         baseUrlProvider = { "" },
         defaultModelId = "",
@@ -286,7 +173,7 @@ enum class ProviderPreset(
         group = PresetGroup.OTHER
     ),
     CUSTOM_ANTHROPIC(
-        title = "Another service, Anthropic format",
+        title = "Custom (Anthropic-compatible)",
         subtitle = "Any API that speaks the Anthropic Messages format",
         route = ProviderRoute.ANTHROPIC_MESSAGES,
         baseUrlProvider = { "" },
@@ -333,7 +220,6 @@ object ProviderPresets {
         ProviderPreset.ANTHROPIC,
         ProviderPreset.OPENAI,
         ProviderPreset.OPENROUTER,
-        ProviderPreset.CLEAN_APIS,
         ProviderPreset.GROQ,
         ProviderPreset.MISTRAL
     )
@@ -384,7 +270,7 @@ object ProviderPresets {
 
     /**
      * The service's name for messages ("OpenAI didn't accept your API key"), matched on the address's host so a key
-     * error from api.openai.com names OpenAI even when it was typed into "Another service". Null for the user's own
+     * error from api.openai.com names OpenAI even when it was typed into "Custom (OpenAI-compatible)". Null for the user's own
      * servers and unknown hosts.
      */
     fun serviceNameFor(route: ProviderRoute, baseUrl: String): String? {
