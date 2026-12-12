@@ -40,6 +40,23 @@ object OrbitIcons {
         }
     }.build()
 
+    val Web: ImageVector = ImageVector.Builder(
+        name = "OrbitWeb", defaultWidth = 24.dp, defaultHeight = 24.dp,
+        viewportWidth = 24f, viewportHeight = 24f
+    ).apply {
+        path(stroke = SolidColor(Color.Black), strokeLineWidth = 1.75f, strokeLineCap = StrokeCap.Round) {
+            moveTo(12f, 3f)
+            curveTo(17f, 3f, 21f, 7f, 21f, 12f)
+            curveTo(21f, 17f, 17f, 21f, 12f, 21f)
+            curveTo(7f, 21f, 3f, 17f, 3f, 12f)
+            curveTo(3f, 7f, 7f, 3f, 12f, 3f)
+            curveTo(7f, 7f, 7f, 17f, 12f, 21f)
+            curveTo(17f, 17f, 17f, 7f, 12f, 3f)
+            moveTo(3f, 12f)
+            lineTo(21f, 12f)
+        }
+    }.build()
+
     val ArrowUpward: ImageVector = ImageVector.Builder(
         name = "OrbitArrowUpward",
         defaultWidth = 24.dp,

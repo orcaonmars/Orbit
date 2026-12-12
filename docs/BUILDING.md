@@ -219,6 +219,24 @@ each task installs its own test runner. It checks:
 The receipt is `files/security-device.json`; for a failed check, a screenshot and node dump
 (`security-device-*.png`, `security-device-*-nodes.txt`) are in the same folder.
 
+### Search controls and citations
+
+On a fresh disposable API 35 emulator, build both debug APKs with
+`-Porbit.testRunner=com.hydrogen.ai.WebSearchInstrumentation`. Install both on that emulator using the
+commands above, then run the following command.
+
+```sh
+adb -s <disposable-emulator> shell am instrument -w -e disposableSynthetic true \
+  com.hydrogen.ai.test/com.hydrogen.ai.WebSearchInstrumentation
+```
+
+Look for `ORBIT_WEB_SEARCH_PASS`. The runner writes a synthetic chat and provider settings, checks that
+an old Google preference cannot grant OpenAI search permission, exercises Cancel, Allow and opt-out,
+and expands a list of safe citations. It leaves screenshots and accessibility dumps under
+`files/web-search-*`. It never enters a key, sends a prompt or opens a browser. JVM fixtures cover tool
+selection, JSON and streaming responses, failed searches, malformed annotations, cancellation and photo isolation.
+Real provider acceptance is separate.
+
 ## Reproducibility and CI
 
 The Wrapper pins the Gradle distribution SHA-256 to
@@ -256,7 +274,7 @@ This checklist records required evidence. It does not assert that those checks h
 ## Normal draft persistence
 
 Normal unsent text and staged-file references use a separate, streamed atomic snapshot, `orbit_drafts.json`,
-so typing does not rewrite a large chat history. Its total encoded size is bounded at4MiB; failed or oversized
+so typing does not rewrite a large chat history. Its total encoded size is bounded at 4 MiB. Failed or oversized
 writes preserve the previous snapshot and show a save notice. Damaged originals are copied once by content
 hash. Newer-schema or oversized originals remain read-only until recovery or confirmed privacy deletion.
 Temporary drafts and active unsubmitted edits are excluded; the unrelated draft parked before editing is kept.

@@ -23,7 +23,7 @@ import kotlinx.serialization.json.put
 /**
  * OpenAI Responses API (POST {base}/v1/responses) for OpenAI-compatible servers that opt in. Written from OpenAI's
  * public Responses reference: input items, `output_text` deltas in server-sent events, and a terminal
- * `response.completed` / `response.incomplete` / `response.failed` event. No SDK code, no tools, no stored responses.
+ * `response.completed` / `response.incomplete` / `response.failed` event. The optional hosted search tool needs no local tool execution.
  *
  * Chat Completions stays the default; this file is only reached when a server's [com.hydrogen.ai.model.OpenAiProtocol]
  * is RESPONSES. Errors go through [RelayErrorClassifier] so auth, billing, 429 and model errors are the same as chat.
@@ -81,12 +81,17 @@ internal object OpenAiResponsesProtocol {
         stream: Boolean,
         input: JsonArray,
         maxOutputTokens: Int?,
-        reasoningEffort: String?
+        reasoningEffort: String?,
+        webSearch: Boolean = false
     ): JsonObject = buildJsonObject {
         put("model", model)
         put("input", input)
         put("stream", stream)
         put("store", false)
+        if (webSearch) {
+            put("tools", JsonArray(listOf(buildJsonObject { put("type", "web_search") })))
+            put("tool_choice", "auto")
+        }
         maxOutputTokens?.let { put("max_output_tokens", it) }
         reasoningEffort?.let { effort -> put("reasoning", buildJsonObject { put("effort", effort) }) }
     }
@@ -105,12 +110,15 @@ internal object OpenAiResponsesProtocol {
      * Reads one SSE data payload. The event type comes from the JSON "type" field, or from the SSE "event:" line
      * when the JSON has none. Unknown events (created, in_progress, output_item.*, content_part.*) are ignored.
      */
-    internal fun parseEvent(payload: String, eventName: String?, serviceName: String?): ResponsesEvent {
+    internal fun parseEvent(
+        payload: String, eventName: String?, serviceName: String?, citations: ResponseCitations? = null
+    ): ResponsesEvent {
         val trimmed = payload.trim()
         if (trimmed.isEmpty() || trimmed == "[DONE]") return ResponsesEvent.Ignored
         val obj = runCatching { json.parseToJsonElement(trimmed) as? JsonObject }.getOrNull()
             ?: return ResponsesEvent.Ignored
         val type = stringOf(obj["type"]) ?: eventName.orEmpty()
+        citations?.observe(type, obj)
         return when (type) {
             "response.output_text.delta", "response.refusal.delta" ->
                 stringOf(obj["delta"])?.takeIf { it.isNotEmpty() }?.let { ResponsesEvent.Text(it) } ?: ResponsesEvent.Ignored
@@ -142,7 +150,20 @@ internal object OpenAiResponsesProtocol {
     }
 
     /** A non-2xx answer. A 404/405/501 on the Responses path is an older or partial server, named as such. */
-    fun httpError(code: Int, body: String, retryAfter: String?, serviceName: String?): ProviderError {
+    fun httpError(
+        code: Int, body: String, retryAfter: String?, serviceName: String?, webSearch: Boolean = false
+    ): ProviderError {
+        if (webSearch && (code == 400 || code == 422) &&
+            (body.contains("web_search", ignoreCase = true) || body.contains("web search", ignoreCase = true))
+        ) {
+            return ProviderError(
+                category = ProviderErrorCategory.UNSUPPORTED_CAPABILITY,
+                httpStatus = code,
+                userMessage = "This model couldn't use web search. Turn off Web in the composer and retry, or choose another model.",
+                technicalDetail = "POST /v1/responses with web search -> $code",
+                sourceLayer = "relay"
+            )
+        }
         if ((code == 404 || code == 405 || code == 501) && !body.lowercase().contains("model")) {
             return ProviderError(
                 category = ProviderErrorCategory.UNSUPPORTED_CAPABILITY,
@@ -191,7 +212,8 @@ internal object OpenAiResponsesProtocol {
     }
 
     /** What a stream or whole reply has produced so far. Mutated only by [apply]. */
-    internal class Accumulator {
+    internal class Accumulator(webSearch: Boolean = false) {
+        val citations = if (webSearch) ResponseCitations() else null
         val text = StringBuilder()
         val thinking = StringBuilder()
         var finished: ResponsesEvent.Finished? = null
@@ -230,7 +252,7 @@ internal object OpenAiResponsesProtocol {
                 }
                 val payload = data.joinToString("\n")
                 data.clear()
-                val event = parseEvent(payload, eventName, serviceName)
+                val event = parseEvent(payload, eventName, serviceName, acc.citations)
                 eventName = null
                 return when (event) {
                     is ResponsesEvent.Text -> {
@@ -283,7 +305,10 @@ internal object OpenAiResponsesProtocol {
             return ChatDispatchResult.Success(
                 assistantText = text,
                 modelId = model,
-                turnMetadata = GeminiTurnMetadata(thinkingSummary = thinking, finishReason = "stream_interrupted", isTruncated = true),
+                turnMetadata = GeminiTurnMetadata(
+                    thinkingSummary = thinking, finishReason = "stream_interrupted", isTruncated = true,
+                    webSearch = acc.citations?.finish(null, text)
+                ),
                 usedVision = usedVision,
                 wasStreamed = streamed
             )
@@ -312,9 +337,10 @@ internal object OpenAiResponsesProtocol {
                 finishReason = when {
                     !truncated -> "stop"
                     reason == null || reason == "max_output_tokens" -> "length"
-                    else -> reason ?: "incomplete"
+                    else -> reason
                 },
-                isTruncated = truncated
+                isTruncated = truncated,
+                webSearch = acc.citations?.finish(response, text)
             ),
             usedVision = usedVision,
             wasStreamed = streamed,
@@ -323,7 +349,9 @@ internal object OpenAiResponsesProtocol {
     }
 
     /** A whole (non-streamed) reply body. A JSON error envelope or a failed status is an error, never empty text. */
-    fun finishJsonBody(body: String, model: String, usedVision: Boolean, serviceName: String?): ChatDispatchResult {
+    fun finishJsonBody(
+        body: String, model: String, usedVision: Boolean, serviceName: String?, webSearch: Boolean = false
+    ): ChatDispatchResult {
         val root = runCatching { json.parseToJsonElement(body) as? JsonObject }.getOrNull()
             ?: return emptyReply(serviceName, SecretRedactor.redact(body.take(400)).ifBlank { "(empty reply)" })
         val error = root["error"]
@@ -337,7 +365,7 @@ internal object OpenAiResponsesProtocol {
         if (status == "queued" || status == "in_progress" || status == "cancelled") {
             return emptyReply(serviceName, "status=$status; response did not complete")
         }
-        val acc = Accumulator()
+        val acc = Accumulator(webSearch)
         acc.accept(ResponsesEvent.Finished(root, incomplete = status == "incomplete"))
         return finish(acc, model, usedVision, streamed = false, serviceName = serviceName)
     }
@@ -350,15 +378,16 @@ internal object OpenAiResponsesProtocol {
         model: String,
         usedVision: Boolean,
         serviceName: String?,
+        webSearch: Boolean = false,
         onStreamDelta: suspend (StreamDelta) -> Unit
     ): ChatDispatchResult {
         if (useStream && contentType?.lowercase().orEmpty().contains("text/event-stream")) {
-            val acc = Accumulator()
+            val acc = Accumulator(webSearch)
             readEventStream(openBody() ?: ByteArrayInputStream(ByteArray(0)), serviceName, acc, onStreamDelta)
             return finish(acc, model, usedVision, streamed = true, serviceName = serviceName)
         }
         val body = openBody()?.bufferedReader(Charsets.UTF_8)?.use { it.readText() }.orEmpty()
-        return finishJsonBody(body, model, usedVision, serviceName)
+        return finishJsonBody(body, model, usedVision, serviceName, webSearch)
     }
 
     private fun emptyReply(serviceName: String?, technical: String): ChatDispatchResult.Failure =

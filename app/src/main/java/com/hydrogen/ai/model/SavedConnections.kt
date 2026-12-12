@@ -80,7 +80,8 @@ object SavedConnections {
         return connection.copy(
             baseUrl = baseUrl,
             modelId = model,
-            webSearchEnabled = connection.route == ProviderRoute.GOOGLE_AI_STUDIO_DIRECT && connection.webSearchEnabled,
+            webSearchEnabled = connection.webSearchEnabled &&
+                WebSearch.supportedBy(connection.route, baseUrl, model, connection.openAiProtocol) != null,
             label = connection.label.trim().take(MAX_LABEL),
             openAiProtocol = if (connection.route == ProviderRoute.GEMINI_HYDROGEN_RELAY)
                 connection.openAiProtocol else OpenAiProtocol.CHAT_COMPLETIONS
@@ -155,13 +156,14 @@ object SavedConnections {
         val uri = runCatching { java.net.URI(url) }.getOrNull()
         val host = uri?.host?.lowercase(java.util.Locale.ROOT) ?: return "Server"
         val config = RelayConfig(route = connection.route, baseUrl = url, modelId = connection.modelId)
-        return when (ProviderPresets.detect(config)) {
+        val label = when (ProviderPresets.detect(config)) {
             ProviderPreset.LM_STUDIO -> "LM Studio, $host"
             ProviderPreset.OLLAMA -> "Ollama, $host"
             ProviderPreset.CLEAN_APIS -> "Clean APIs"
             ProviderPreset.HYDROGEN_RELAY -> "Relay, $host"
             else -> if (uri.port != -1) "$host:${uri.port}" else host
         }
+        return if (connection.webSearchEnabled) "$label, web search" else label
     }
 
     fun encode(list: List<SavedConnection>): String = json.encodeToString(serializer, list.take(MAX))

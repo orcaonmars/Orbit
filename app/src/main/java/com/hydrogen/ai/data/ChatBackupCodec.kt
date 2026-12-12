@@ -173,6 +173,10 @@ object ChatBackupCodec {
                 message.copy(
                     createdAtEpochMs = message.createdAtEpochMs.coerceAtLeast(0L),
                     attachments = emptyList(),
+                    turnMetadata = message.turnMetadata?.let { metadata ->
+                        val search = metadata.webSearch
+                        if (search == null) metadata else metadata.copy(webSearch = search.copy(sources = search.safeSources()))
+                    },
                     hasSideEffectsInProgress = false,
                     status = when (message.status) {
                         MessageStatus.STAGED, MessageStatus.DISPATCHED, MessageStatus.STREAMING -> MessageStatus.CANCELLED

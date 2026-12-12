@@ -243,7 +243,12 @@ class SharedPrefsRelayConfigStore(context: Context) : RelayConfigStore {
             maxImagesPerRequest = maxImages.coerceIn(0, ImageLimits.MAX_SETTING),
             streamingEnabled = streamingEnabled,
             rememberTokenInKeystore = rememberInKeystore,
-            webSearchEnabled = prefs.getBoolean(KEY_WEB_SEARCH, false),
+            // 1.0 sometimes left Google's flag set on unrelated routes. Never migrate it to OpenAI.
+            webSearchEnabled = when (route) {
+                ProviderRoute.GOOGLE_AI_STUDIO_DIRECT -> prefs.getBoolean(KEY_WEB_SEARCH, false)
+                ProviderRoute.GEMINI_HYDROGEN_RELAY -> prefs.getBoolean(KEY_OPENAI_WEB_SEARCH, false)
+                else -> false
+            },
             reasoningMode = com.hydrogen.ai.model.ReasoningMode.fromStored(runCatching { prefs.getString("reasoning_mode", null) }.getOrNull()),
             openRouterReasoningModels = if (com.hydrogen.ai.model.ReasoningPolicy.isOpenRouter(baseUrl))
                 runCatching { prefs.getStringSet("openrouter_reasoning_models", emptySet())?.toSet().orEmpty() }.getOrDefault(emptySet())
@@ -264,7 +269,9 @@ class SharedPrefsRelayConfigStore(context: Context) : RelayConfigStore {
             .putInt(KEY_MAX_IMAGES_V2, config.maxImagesPerRequest.coerceIn(0, ImageLimits.MAX_SETTING))
             .putBoolean(KEY_STREAMING_ENABLED, config.streamingEnabled)
             .putBoolean(KEY_REMEMBER_TOKEN, config.rememberTokenInKeystore)
-            .putBoolean(KEY_WEB_SEARCH, config.webSearchEnabled)
+            .putBoolean(KEY_WEB_SEARCH, config.route == ProviderRoute.GOOGLE_AI_STUDIO_DIRECT && config.webSearchEnabled)
+            .putBoolean(KEY_OPENAI_WEB_SEARCH, config.route == ProviderRoute.GEMINI_HYDROGEN_RELAY &&
+                com.hydrogen.ai.model.WebSearch.enabled(config))
             .putString("reasoning_mode", config.reasoningMode.name)
             .putStringSet("openrouter_reasoning_models", config.openRouterReasoningModels.take(2000).toSet())
             .putString(KEY_OPENAI_PROTOCOL, config.openAiProtocol.name)
@@ -284,6 +291,7 @@ class SharedPrefsRelayConfigStore(context: Context) : RelayConfigStore {
         private const val KEY_MAX_IMAGES = "max_images_per_request"
         private const val KEY_MAX_IMAGES_V2 = "max_images_per_request_v2"
         private const val KEY_WEB_SEARCH = "web_search_enabled"
+        private const val KEY_OPENAI_WEB_SEARCH = "openai_web_search_enabled"
         private const val KEY_STREAMING_ENABLED ="streaming_enabled"
         private const val KEY_REMEMBER_TOKEN = "remember_token_keystore"
         private const val KEY_OPENAI_PROTOCOL = "openai_protocol"
