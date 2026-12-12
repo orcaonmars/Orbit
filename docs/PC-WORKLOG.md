@@ -279,3 +279,9 @@ Not done in step 2: a visual redesign of these screens. The current screens are 
 - Item 5, copy: no "AI-powered", no exclamation marks in string resources or UI code. No change needed.
 - Codex: codex exec works with model id gpt-6.3-astra. The label "GPT 6.3 Astra" is rejected for ChatGPT accounts ("not supported when using Codex with a ChatGPT account"). Codex is not run on the default login; only -m gpt-6.3-astra was used. Login, config and automations were not touched.
 - Phone R3CY10BKWKP was not listed by adb during this run. Phone checks were skipped, as before.
+
+## Codex accessibility audit (blocked, then covered by hand)
+
+- codex exec -m gpt-6.3-astra -s workspace-write could not run any command on this PC. The Windows sandbox failed to lock C:\Users\Hao Ran\.codex\.sandbox-bin (SetNamedSecurityInfoW ... 5), so the audit made no changes. Did not widen the sandbox or change Codex config. Fix needs the user: check the sandbox folder ACLs, or approve a run with full access.
+- Audit done by hand instead: every IconButton under ui/ either uses the 48 dp default or is 48 dp now, and each icon-only button has a contentDescription or a string resource. No new changes needed.
+- gh is not installed on this PC, so PR and CI status could not be checked from the shell. Install it or check the PR in the browser before the next push.
