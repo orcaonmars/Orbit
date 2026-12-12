@@ -335,3 +335,11 @@ px hyperframes). The v3 video is built from real phone screens, so it is not reu
   - 2x font: the chat reflows without clipping. The model name is ellipsised, as intended.
 - Not done: haptics (cannot be seen in a screenshot), the launch animation capture, a large receipt batch, and predictive back from the edge. Samsung ignores the demo-mode status bar.
 - Not done yet: the simpler API key setup, the new README screenshots, and the launch video from the v3 plan. These are the next items.
+
+## Round summary (autonomous run)
+
+- Screenshots: phone captures of the demo chat and drawer, status bar and navigation bar cropped, in docs/screenshots/1.1-phone/. The README's answer shot now uses the phone capture (e1868df). Demo data only.
+- Phone: I accidentally left the Orbit window and a different app (com.anthropic.aibo) came to the front during an Appearance tap. No capture was kept, and I didn't look past the focus check. Orbit's debug build was brought back to the front with am start.
+- Key setup, not finished: RelaySettingsSheet already has provider cards, a key field, a "find models" browse and an Advanced toggle. What's left is a restructure of that 1,200-line sheet, the saved-connection list (switch, edit, delete) and migration, plus tests. I stopped before changing credential code without device checks.
+- Launch video, not started on the final render: the brag plan is in docs/launch/. Hyperframes runs through npx (0.10.39). A render needs the demo screens only.
+- Phone retest after the key change: not done, because the key change isn't done.
