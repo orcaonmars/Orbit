@@ -7,8 +7,8 @@ import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Matrix
 import android.graphics.Paint
-import android.media.ExifInterface
 import androidx.core.graphics.createBitmap
+import androidx.exifinterface.media.ExifInterface
 import androidx.core.net.toUri
 import java.io.ByteArrayInputStream
 import java.io.ByteArrayOutputStream
@@ -27,23 +27,25 @@ internal object AndroidImageCodec {
     /** The file's bytes, from Orbit's own attachment folder (file:) or a content: address. */
     fun read(context: Context, localUri: String, expectedMimeType: String, maxBytes: Long): Read {
         val parsed = URI.create(localUri)
-        val (stream, mime) = if (parsed.scheme == "file") {
+        if (parsed.scheme == "file") {
             val file = File(parsed)
             if (!file.exists() || !file.isFile) return Read.Failed("Persisted attachment file missing: ${file.name}")
-            file.inputStream() to expectedMimeType.takeIf { it.startsWith("image/") }
-        } else {
-            val uri = localUri.toUri()
-            val type = context.contentResolver.getType(uri)?.takeIf { it.startsWith("image/") }
-                ?: expectedMimeType.takeIf { it.startsWith("image/") }
-            (context.contentResolver.openInputStream(uri) ?: return Read.Failed("Cannot open attachment stream.")) to type
+            return readStream(file.inputStream(), expectedMimeType.takeIf { it.startsWith("image/") }, maxBytes)
         }
-        stream.use { input ->
-            if (mime == null) return Read.Failed("Unsupported or unknown image MIME type.")
-            val bytes = readLimited(input, maxBytes)
-                ?: return Read.Failed("Image exceeds max allowed size (${maxBytes / (1024 * 1024)} MB).")
-            if (bytes.isEmpty()) return Read.Failed("Attachment file is empty.")
-            return Read.Bytes(bytes, mime)
-        }
+        val uri = localUri.toUri()
+        val type = context.contentResolver.getType(uri)?.takeIf { it.startsWith("image/") }
+            ?: expectedMimeType.takeIf { it.startsWith("image/") }
+        val input = context.contentResolver.openInputStream(uri) ?: return Read.Failed("Cannot open attachment stream.")
+        return readStream(input, type, maxBytes)
+    }
+
+    /** Reads [input] to the end within [maxBytes] and always closes it. */
+    private fun readStream(input: InputStream, mime: String?, maxBytes: Long): Read = input.use {
+        if (mime == null) return Read.Failed("Unsupported or unknown image MIME type.")
+        val bytes = readLimited(it, maxBytes)
+            ?: return Read.Failed("Image exceeds max allowed size (${maxBytes / (1024 * 1024)} MB).")
+        if (bytes.isEmpty()) return Read.Failed("Attachment file is empty.")
+        Read.Bytes(bytes, mime)
     }
 
     private fun readLimited(input: InputStream, maxBytes: Long): ByteArray? {
