@@ -1,19 +1,19 @@
 # Orbit work log
 
-## Ship readiness (overnight, to codex/orbit-1.1 at 514f9e1)
+## Ship readiness (to codex/orbit-1.1, latest commit on push)
 
-Short and honest: the build, lint and JVM tests are green. Orbit is close to shippable, but it is not verified on a real phone yet.
+Short and honest: builds, lint and tests are green, and the emulator checks pass. Orbit is close to shippable. It is not yet checked on a real phone.
 
-- Green: 2,783 JVM tests, 0 failures (2 skipped, need real hardware). Debug lint: no errors. Release lint: 0 errors, 33 warnings (style and dependency-version hints). Unsigned release build succeeds.
-- Not done: no signed release was built. The signing key was not used or opened tonight.
-- Not verified: the phone (R3CY10BKWKP) was unauthorised, so airplane mode, rotation, process death and drawer predictive back were not re-checked on a device tonight.
-- Performance: cold start about 2.05 s and 3.95% janky frames on the emulator. No baseline profile yet.
-- Codex: the second worker could not run on this PC (Windows sandbox lock). Model id gpt-6.3-astra works.
+- Tests: 2,788 JVM tests, 0 failures, 2 skipped (need real hardware). Debug lint: no errors. Release lint: 0 errors, 33 warnings (style and dependency-version hints). Unsigned release build succeeds. No signed release was built; the signing key was not used.
+- Emulator robustness (debug build, demo chats, local mock provider on port 1234): airplane mode on and off, rotation through all four orientations, and m kill with relaunch all show no fatal exception or ANR. The chat restores after the kill. A mock 401 shows "Your server didn't accept the key" with Check your key. A mock 429 shows "Too many requests in a short time" with Try again. Nothing was sent to a real provider.
+- Visual review, emulator: drawer, chat, Appearance sheet, Settings and Midnight/Paper/Night chat, at 1x and 2x font. No clipping or overlap found. The emulator's own keyboard toolbar overlaps the left edge in screenshots; it isn't Orbit.
+- Feature list: search across chats, pinned chats, Markdown and PDF export, share-in (text and images) and saved prompt templates all already exist and have tests. Pinned sectioning was the only gap in tests; it is now in ConversationListTools with five tests.
+- Performance: cold start about 2.05 s and 3.95% janky frames on the emulator. No baseline profile: it needs a new benchmark module and a device generation run, which is not simple enough to do safely unattended.
+- Codex (gpt-6.3-astra, read-only): its Windows sandbox can't run commands, so it writes text only. It drafted the release notes (I rewrote them) and reviewed the pinned change ("No issues found").
+- Not done: the phone (R3CY10BKWKP) is still not listed by adb, so the phone checks and drawer predictive back on the device remain open. README screenshots were not retaken: the only changes since the last set are 48 dp touch-target sizes, which look the same.
 - Not checked: PR #1 CI and review state (no gh CLI here). Check it before merging; PR #1 stays unmerged.
 
-Next: unlock the phone and re-run the device checks; fix the Codex sandbox; decide on a baseline profile; then review PR #1.
-
-Branch `orbit/pc-continuous-1.0`, from `orbit/release-lead-20261207` at `e4b3ae6`.
+Next: unlock the phone (allow USB debugging) and re-run the device checks; fix the Codex sandbox (ACL on C:\Users\Hao Ran\.codex\.sandbox-bin) to let it run commands; decide on the baseline profile; review PR #1.
 
 ## Done
 
