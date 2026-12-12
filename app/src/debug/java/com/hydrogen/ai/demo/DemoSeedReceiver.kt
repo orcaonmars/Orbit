@@ -15,6 +15,9 @@ import com.hydrogen.ai.model.GeminiTurnMetadata
 import com.hydrogen.ai.model.HydrogenDefaults
 import com.hydrogen.ai.model.MessageRole
 import com.hydrogen.ai.model.MessageStatus
+import com.hydrogen.ai.model.ProviderRoute
+import com.hydrogen.ai.model.ReasoningMode
+import com.hydrogen.ai.model.ReplyRequestProfile
 import com.hydrogen.ai.model.WebSearchResult
 import com.hydrogen.ai.model.WebSource
 import kotlinx.coroutines.CoroutineScope
@@ -176,6 +179,15 @@ private object DemoChats {
         userAttachments: List<AttachmentManifestItem> = emptyList(),
         webSources: List<WebSource> = emptyList()
     ): Conversation {
+        // The sources list only shows for replies whose request had web search on.
+        val profile = if (webSources.isEmpty()) null else ReplyRequestProfile(
+            route = ProviderRoute.GEMINI_HYDROGEN_RELAY,
+            endpointFingerprint = "demo",
+            requestedModel = HydrogenDefaults.PRIMARY_MODEL_ID,
+            providerLabel = "Demo",
+            reasoningMode = ReasoningMode.AUTO,
+            webSearchEnabled = true
+        )
         val userMessage = ChatMessage(
             id = "$id-user",
             correlationId = "$id-turn",
@@ -194,7 +206,8 @@ private object DemoChats {
             modelId = HydrogenDefaults.PRIMARY_MODEL_ID,
             status = MessageStatus.COMPLETED,
             turnMetadata = if (webSources.isEmpty()) null
-            else GeminiTurnMetadata(webSearch = WebSearchResult(sources = webSources))
+            else GeminiTurnMetadata(webSearch = WebSearchResult(sources = webSources)),
+            requestProfile = profile
         )
         return Conversation(
             id = id,
