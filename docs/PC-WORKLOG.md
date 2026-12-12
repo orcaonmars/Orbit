@@ -369,3 +369,10 @@ px hyperframes). The v3 video is built from real phone screens, so it is not reu
 ## Handoff (top of this file is the summary)
 - Done this round: launch video (`docs/launch/orbit-launch.mp4`), phone retest of the key setup, notes.
 - Not done: polish pass. The weakest item seen on device is the long-chat notice copy above.
+
+## Copy and polish pass (emulator and JVM, not the phone)
+- Long-chat notice reworded in the context meter and preflight banner: "Long chat: the oldest message isn't sent to this model. It stays in the chat." (plural form to match). Tests updated; the preflight test now checks the new wording.
+- Provider picker empty state: "No services match. Choose Custom to add a different server." (was "connect another compatible endpoint").
+- Checked and left as is: the generic error strings are already consistent ("Something went wrong on this phone. Your message is saved; tap Retry."); no exclamation marks in UI strings.
+- Verified by JVM tests (2,788 run, 0 failures, 2 skipped) and debug lint (exit 0). The long-chat notice was not seen on screen in this pass.
+- Not reviewed on screen: the emulator sweep of every screen. Remaining weak spots to look at: "Reasoning / response token budget" label (jargon), and the chat's "Answers can be wrong" footer, which is fine but unchecked on small screens.

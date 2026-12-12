@@ -385,7 +385,7 @@ fun RelaySettingsSheet(
             val groups = ProviderCatalog.grouped(providerSearch)
             if (groups.isEmpty()) {
                 Text(
-                    "No services match. Choose Custom to connect another compatible endpoint.",
+                    "No services match. Choose Custom to add a different server.",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
