@@ -120,10 +120,28 @@ private fun writeReceipt(dir: File, index: Int, now: Long): AttachmentManifestIt
 private object DemoChats {
     fun build(now: Long, receipts: List<AttachmentManifestItem>): List<Conversation> = listOf(
         chat(
-            id = "demo-receipts",
-            title = "Receipts for June",
+            id = "demo-trip",
+            title = "Plan a five-day trip to Lisbon",
             now = now,
-            user = "Sort these receipts by category and total them.",
+            user = "Plan a five-day trip to Lisbon for two in May. We have about 1,200 euros for hotel and food.",
+            reply = """
+                Here is a simple plan that keeps the budget in reach.
+
+                **Day 1: Alfama.** Settle in, then walk the old streets and watch the sunset from a miradouro.
+                **Day 2: Belem.** Tram 15 to the monastery and the riverside, then pastries at a local bakery.
+                **Day 3: Sintra.** Take the train in the morning, then the palace gardens. Back in the evening.
+                **Day 4: Baixa and Chiado.** Shops, a long lunch and the old cafes.
+                **Day 5: Free time.** Pick a viewpoint or a beach day, then fly home.
+
+                For the budget, a guesthouse in Mouraria or Graca keeps the hotel near 600 euros for four nights, and
+                a daily food budget of about 35 euros for two covers most meals.
+            """.trimIndent()
+        ),
+        chat(
+            id = "demo-receipts",
+            title = "Total my receipts",
+            now = now - 60_000,
+            user = "Here are my receipts from June. Total them by category.",
             userAttachments = receipts,
             reply = """
                 Here is a summary of the eight receipts.
@@ -141,43 +159,22 @@ private object DemoChats {
         ),
         chat(
             id = "demo-code",
-            title = "Sort people by age in Kotlin",
-            now = now - 60_000,
-            user = "Show me how to sort a list of people by age, oldest first.",
+            title = "Why does my loop print twice?",
+            now = now - 120_000,
+            user = "My loop prints every name twice. Why?\n\n```kotlin\nval names = listOf(\"Ana\", \"Ben\")\nfor (name in names) {\n    println(name)\n    names.forEach { println(name) }\n}\n```",
             reply = """
-                Use `sortedByDescending` on the list. It returns a new list and leaves the original alone:
+                The inner `forEach` runs once for every name, and it prints the current name again. Remove it and keep
+                one line in the loop:
 
                 ```kotlin
-                data class Person(val name: String, val age: Int)
-
-                fun oldestFirst(people: List<Person>): List<Person> =
-                    people.sortedByDescending { it.age }
-
-                fun main() {
-                    val people = listOf(Person("Ana", 31), Person("Ben", 47), Person("Cy", 22))
-                    println(oldestFirst(people))
+                val names = listOf("Ana", "Ben")
+                for (name in names) {
+                    println(name)
                 }
                 ```
 
-                For a stable order when two people share an age, add a second key: `sortedWith(compareByDescending<Person> { it.age }.thenBy { it.name })`.
+                The output is now `Ana` and `Ben`, one line each.
             """.trimIndent()
-        ),
-        chat(
-            id = "demo-search",
-            title = "Cafés open late near the office",
-            now = now - 120_000,
-            user = "Find cafés open late near the office, with sources.",
-            reply = """
-                Three places stay open past nine on weekdays. Harbor Cafe closes at ten and has seating for groups.
-                Maple Bakery is open until nine and sells hot food. Blue Door Diner serves coffee until eleven.
-
-                Check the opening hours before you go, because they change over holidays.
-            """.trimIndent(),
-            webSources = listOf(
-                WebSource("Harbor Cafe opening hours", "https://example.com/harbor-cafe", "example.com"),
-                WebSource("Maple Bakery menu and hours", "https://example.org/maple-bakery", "example.org"),
-                WebSource("Late-night eating guide", "https://example.net/late-night", "example.net")
-            )
         )
     )
 
