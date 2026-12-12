@@ -184,3 +184,12 @@ Not done in step 2: a visual redesign of these screens. The current screens are 
 - README: tightened three sentences (the closing line on checking answers, temporary chats and rendering, and the release-gates line). No hype words found in app strings (checked for seamless, powerful, effortless, unlock, robust, journey and similar).
 - Screenshots of the current build: docs/screenshots/1.1/current-drawer.png and docs/screenshots/1.1/current-more-menu.png. The drawer and More menu did not change in this round.
 - Not yet covered: a full docs/ copy audit, the Settings and error-state screenshots, and any wider visual redesign.
+
+## 1.1 polish: public README and not-ready wording
+
+- README rewritten to lead with reading hundreds of photos in one message, a Download link to Releases, an Obtainium link and a short Install section, plus four emulator screenshots (docs/screenshots/1.1/after-first-run.png, current-drawer.png, current-more-menu.png, current-settings.png).
+- Old per-version "What is new" changelogs removed from the README; release notes point to the Releases page.
+- Not-ready wording reworded in public docs: PRIVATE-RC.md title and opening now describe installing and rolling back a signed build; "candidate" prose in BUILDING.md and PRIVATE-RC.md reworded to "build". The -ReleaseCandidate script switch is unchanged (code).
+- Open for the owner: docs/PRIVATE-RC.md still has an internal "Release holds" section. Whether it should leave the public repo is a decision for the owner. Not moved here.
+- Obtainium link format (obtainium://add/<repo URL>) is not yet tested on a phone with Obtainium installed.
+- No releases published and no repo settings changed.
