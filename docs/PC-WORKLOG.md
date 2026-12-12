@@ -407,3 +407,9 @@ Not done this round:
 - Contributor files: CONTRIBUTING.md (plain), bug and feature issue templates, `docs/GOOD-FIRST-ISSUES.md` (5 ideas), `docs/REPO-SETTINGS.md` (draft description and 20 topics, not applied).
 - Done: demo GIF and `docs/social-preview.png` rebuilt from clean emulator captures (first run, drawer, demo chat) at 960x1920, then the emulator size and density were reset. The banner has the emulator's status-bar overlay in the top corners; retake if that matters for the upload.
 - Done: first-run copy checked on screen after clearing the debug app's data on the emulator (not the phone): 'Pick a service to start' and 'Any OpenAI-compatible server'.
+
+## Banner and Settings naming (this round)
+
+- Banner rebuilt from the same clean captures with the top 120 px (status bar) cropped off; `docs/social-preview.png` committed.
+- "Orbit Desktop" and "PC Companion" are not the same feature, so they are not merged. "Orbit Desktop" is the debug-only desktop preview (`src/debug/.../desktop`). "PC Companion" is the release pairing for the Python app. The desktop preview's own hint says "Keep using PC Companion for the Python app."
+- Not renamed yet: renaming "PC Companion" to "Orbit Desktop" would give two entries with one name in the debug build. Waiting on the owner's choice of label for the Python app.
