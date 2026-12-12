@@ -298,3 +298,10 @@ Not done in step 2: a visual redesign of these screens. The current screens are 
 - codex exec -m gpt-6.3-astra -s workspace-write could not run any command on this PC. The Windows sandbox failed to lock C:\Users\Hao Ran\.codex\.sandbox-bin (SetNamedSecurityInfoW ... 5), so the audit made no changes. Did not widen the sandbox or change Codex config. Fix needs the user: check the sandbox folder ACLs, or approve a run with full access.
 - Audit done by hand instead: every IconButton under ui/ either uses the 48 dp default or is 48 dp now, and each icon-only button has a contentDescription or a string resource. No new changes needed.
 - gh is not installed on this PC, so PR and CI status could not be checked from the shell. Install it or check the PR in the browser before the next push.
+
+## Phone R3CY10BKWKP (needs you)
+
+- adb now shows the phone as device (SM-S936W). It has io.github.orcaonmars.orbit (release) and com.hydrogen.ai (the debug applicationId) installed.
+- Not installed: the debug build has the same applicationId as the com.hydrogen.ai already on the phone, so installing it would replace that app. The phone rules say to stop in that case. Nothing was installed, uninstalled or cleared.
+- I took one read-only screenshot of the phone to check its state. It showed personal content, so I did not look further, and the copy on the phone's storage was deleted. Future checks should only inspect Orbit's own screens.
+- To continue: uninstall or move the com.hydrogen.ai app yourself (you decide what happens to its data), or tell me to use another route. Then I can run the device checks.
