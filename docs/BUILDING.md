@@ -59,12 +59,17 @@ Outputs include:
 - `app/build/reports/lint-results-debug.html`: Android lint report.
 
 The debug ID installs beside the public app. It does not exercise a public-app upgrade. This configuration does
-not production-sign release output by default. Signing and publishing require separate maintainer approval.
+not sign release output by default.
 
 ## Signing a release
 
-Orbit is published as a signed APK on GitHub Releases. Only the maintainer signs, on their own machine. The key is
-made once with `New-OrbitSigningKey.ps1`, which saves it outside the source tree. Never commit a key file, its
+Orbit is published as a signed APK on GitHub Releases. To sign your own build, first create your own signing key.
+
+### Create your signing key
+
+Run `scripts/New-OrbitSigningKey.ps1` in PowerShell. It creates your own signing key, asks you to choose a password,
+and saves the key outside the source tree. It stores no key or password in the repository. Keep the key file and its
+password somewhere safe: if you lose either, you cannot publish updates that existing installs will accept. Never commit a key file, its
 password or a `keystore.properties` file, and never put the password in a `gradle.properties` file. Every release
 must be signed with the same key, or phones refuse it as an update.
 
@@ -239,7 +244,7 @@ an old Google preference cannot grant OpenAI search permission, exercises Cancel
 and expands a list of safe citations. It leaves screenshots and accessibility dumps under
 `files/web-search-*`. It never enters a key, sends a prompt or opens a browser. JVM fixtures cover tool
 selection, JSON and streaming responses, failed searches, malformed annotations, cancellation and photo isolation.
-Real provider acceptance is separate.
+Testing against real providers is a separate step that needs your own key.
 
 ## Reproducibility and CI
 

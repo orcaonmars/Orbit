@@ -24,7 +24,7 @@ Write-Host ''
 Write-Host 'ORBIT RELEASE SIGNING KEY' -ForegroundColor Cyan
 Write-Host 'This key proves future Orbit updates come from you. Choose a strong password (12+ characters)'
 Write-Host 'and store it in a password manager. If you lose the key or its password, you can never update'
-Write-Host 'the app again under the same identity. Never share either with anyone (including AI assistants).'
+Write-Host 'the app again under the same identity. Never share either with anyone.'
 Write-Host ''
 
 function Read-Plain([string]$prompt) {
