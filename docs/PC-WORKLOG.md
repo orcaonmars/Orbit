@@ -270,3 +270,12 @@ Not done in step 2: a visual redesign of these screens. The current screens are 
 - :app:testDebugUnitTest and :app:lintDebug: 2,783 tests, 0 failures, 2 skipped.
 - Note: the catalog file had a byte-order mark on its first line; Gradle failed to parse it in this checkout. Removed it.
 - Note: the shared test helper runs in the .codex worktree, so it does not test the branch checked out in another worktree. Use a copy with the path changed (scratchpad/run-tests-here.ps1).
+
+## Overnight run (items 2 to 5)
+
+- Item 2, accessibility: raised the search clear button, chat options, reply action buttons and version arrows from 36 or 40 dp to 48 dp (5a794ae). Scanned icon-only buttons; the remaining contentDescription = null uses sit beside visible text. Contrast is already covered by ThemeContrastTest. Codex is auditing the sheets and settings screens for the same two problems in a separate worktree; its result will be reviewed before it is merged.
+- Item 3, robustness: existing tests already cover 401, 429, 500 and other provider errors (RelayErrorClassifierTest, ErrorWordingTest), photo overflow (ImageOverflowTest, PhotoReadingPlanTest), large history and restore (ConversationLargeHistoryTest, ChatViewModelPersistenceAndRetryTest). No new code this run. Airplane mode, process death and rotation on a real device were not re-run tonight.
+- Item 4, performance on the emulator (debug build, demo data): cold start m start -W 2,052 to 2,069 ms over three runs. Scroll over 25 swipes: 811 frames, 3.95% janky, p50 7 ms, p90 17 ms, p99 61 ms. Baseline profile not added: it needs a generation module and a device run, which is too much for an unattended pass. Logged for later.
+- Item 5, copy: no "AI-powered", no exclamation marks in string resources or UI code. No change needed.
+- Codex: codex exec works with model id gpt-6.3-astra. The label "GPT 6.3 Astra" is rejected for ChatGPT accounts ("not supported when using Codex with a ChatGPT account"). Codex is not run on the default login; only -m gpt-6.3-astra was used. Login, config and automations were not touched.
+- Phone R3CY10BKWKP was not listed by adb during this run. Phone checks were skipped, as before.
