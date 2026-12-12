@@ -3149,6 +3149,7 @@ private fun EmptyChatPlaceholder(
             hasProject = project != null,
             showAssistants = showAssistants
         )
+        val shortScreen = maxHeight.value < 520f
         Column(
             modifier = Modifier
                 .fillMaxSize()
@@ -3158,8 +3159,11 @@ private fun EmptyChatPlaceholder(
         ) {
             if (layout.topSpacerDp > 0) Spacer(Modifier.height(layout.topSpacerDp.dp))
             if (!layout.showHero) {
-                HorizonArc(time = now)
-                Spacer(Modifier.height(spacing.l))
+                // On short screens the decorative arc goes, so all four provider choices fit above the composer.
+                if (!shortScreen) {
+                    HorizonArc(time = now)
+                    Spacer(Modifier.height(spacing.l))
+                }
             } else {
                 OrbitHero(size = layout.heroSizeDp.dp)
                 Spacer(Modifier.height(spacing.m))
@@ -3188,7 +3192,7 @@ private fun EmptyChatPlaceholder(
                 label = "start-subline"
             ) { shown ->
                 val subline = when {
-                    !configured -> "Where should your AI run? Pick one to get started."
+                    !configured -> "Choose where your AI runs."
                     temporary -> TemporaryChatCopy.START_LINE
                     shown != null -> shown.greeting
                     customInstructions -> "Your own chat instructions are on."
@@ -3203,7 +3207,7 @@ private fun EmptyChatPlaceholder(
                     modifier = Modifier.widthIn(max = 380.dp).fillMaxWidth()
                 )
             }
-            Spacer(Modifier.height(spacing.xxl))
+            Spacer(Modifier.height(if (!configured && shortScreen) spacing.l else spacing.xxl))
             if (layout.showPromptCards) {
                 // Three quiet starting points, a fresh set for each new chat. A tap fills the composer; nothing is sent.
                 val ideaSeed = rememberSaveable { kotlin.random.Random.nextLong() }
@@ -3301,7 +3305,7 @@ private fun EmptyChatPlaceholder(
             }
             if (!configured) {
                 Column(
-                    verticalArrangement = Arrangement.spacedBy(spacing.m),
+                    verticalArrangement = Arrangement.spacedBy(if (shortScreen) spacing.s else spacing.m),
                     modifier = Modifier
                         .widthIn(max = 420.dp)
                         .fillMaxWidth()

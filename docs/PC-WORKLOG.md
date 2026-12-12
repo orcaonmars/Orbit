@@ -155,3 +155,11 @@ Not done in step 2: a visual redesign of these screens. The current screens are 
 - `:app:lintDebug`: passes.
 - `photoCancelDeviceTest` and `photoFlowDeviceTest`: both pass after the token migration.
 - `pdfExportDeviceTest`: passes.
+
+## 1.1 polish: onboarding on a 320x640 dp screen
+
+- Before: the provider list on the first-run screen ran under the composer; the fourth choice ("Another service") was cut off and only reachable by scrolling.
+- Change (ChatScreen.kt, EmptyChatPlaceholder): on short screens (under 520 dp) the decorative horizon arc is hidden during onboarding, the gap above the choices and between choices is tightened. The subline now reads "Choose where your AI runs."
+- After: all four choices start above the composer; the fourth is partly visible and scrolls. Screenshots: docs/screenshots/1.1/before-first-run.png, docs/screenshots/1.1/after-first-run.png.
+- At 2.0x font scale the list scrolls and the composer disclaimer wraps to three lines. Screenshot: docs/screenshots/1.1/after-first-run-font-2x.png. Not yet fixed.
+- Verification: testDebugUnitTest 2,776 tests, 0 failures, 2 skipped; lintDebug pass.
