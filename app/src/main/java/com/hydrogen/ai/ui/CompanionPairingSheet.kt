@@ -34,7 +34,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
@@ -47,6 +46,7 @@ import com.hydrogen.ai.companion.CompanionStatusText
 import com.hydrogen.ai.companion.WorkActionType
 import com.hydrogen.ai.companion.WorkTask
 import com.hydrogen.ai.companion.WorkTaskResult
+import com.hydrogen.ai.ui.theme.OrbitFonts
 import com.hydrogen.ai.ui.theme.OrbitTheme
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
@@ -289,7 +289,7 @@ private fun CompanionStatusCard(companionState: CompanionUiState) {
                         Text(
                             text = line,
                             style = MaterialTheme.typography.bodySmall,
-                            fontFamily = FontFamily.Monospace,
+                            fontFamily = OrbitFonts.Mono,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                     }
@@ -616,7 +616,7 @@ private fun CompanionApprovalCard(
             Text(
                 text = scopeDisplay,
                 style = MaterialTheme.typography.bodySmall,
-                fontFamily = FontFamily.Monospace
+                fontFamily = OrbitFonts.Mono
             )
             if (approval.isAssistantProposed) {
                 Text(
@@ -853,7 +853,7 @@ private fun WorkTaskResultPreview(
                             text = "[${entry.kind}] ${entry.name}$sizeSuffix" +
                                 if (entry.kind == "symlink") " (blocked)" else "",
                             style = MaterialTheme.typography.bodySmall,
-                            fontFamily = FontFamily.Monospace,
+                            fontFamily = OrbitFonts.Mono,
                             color = if (nextAction != null) {
                                 MaterialTheme.colorScheme.onSurface
                             } else {
@@ -879,7 +879,7 @@ private fun WorkTaskResultPreview(
                     Text(
                         text = "SHA-256: ${digest.take(16)}...",
                         style = MaterialTheme.typography.bodySmall,
-                        fontFamily = FontFamily.Monospace,
+                        fontFamily = OrbitFonts.Mono,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }
@@ -893,7 +893,7 @@ private fun WorkTaskResultPreview(
                     Text(
                         text = result.previewText.orEmpty().ifEmpty { "(empty file)" },
                         style = MaterialTheme.typography.bodySmall,
-                        fontFamily = FontFamily.Monospace,
+                        fontFamily = OrbitFonts.Mono,
                         modifier = Modifier
                             .fillMaxWidth()
                             .horizontalScroll(rememberScrollState())

@@ -71,7 +71,6 @@ import androidx.compose.ui.text.LinkAnnotation
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.TextLinkStyles
 import androidx.compose.ui.text.buildAnnotatedString
-import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextDecoration
@@ -90,6 +89,7 @@ import com.hydrogen.ai.model.MdBlock
 import com.hydrogen.ai.model.MdSpan
 import com.hydrogen.ai.model.TableCsv
 
+import com.hydrogen.ai.ui.theme.OrbitFonts
 import com.hydrogen.ai.ui.theme.OrbitTheme
 import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -423,7 +423,7 @@ private fun CodeBlockView(block: MdBlock.CodeBlock) {
                 val stacked = ReplyLayoutPolicy.stackHeader(maxWidth.value, LocalDensity.current.fontScale)
                 val label: @Composable (Modifier) -> Unit = { modifier ->
                     Text(codeLabel, style = MaterialTheme.typography.labelMedium,
-                        fontFamily = FontFamily.Monospace, color = orbit.muted,
+                        fontFamily = OrbitFonts.Mono, color = orbit.muted,
                         maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = modifier)
                 }
                 val actions: @Composable () -> Unit = {
@@ -496,7 +496,7 @@ private fun rememberAnnotated(spans: List<MdSpan>): AnnotatedString {
 }
 
 /** Code text: 14 sp at 1.55 (docs/ORBIT_DESIGN.md, section 4). */
-private val CodeTextStyle = TextStyle(fontFamily = FontFamily.Monospace, fontSize = 14.sp, lineHeight = 22.sp)
+private val CodeTextStyle = TextStyle(fontFamily = OrbitFonts.Mono, fontSize = 13.5.sp, lineHeight = 20.sp)
 
 internal fun copyOrbitText(context: Context, label: String, text: String): Boolean =
     runCatching {
@@ -520,7 +520,7 @@ private fun spansToAnnotated(spans: List<MdSpan>, codeBackground: Color, linkCol
             val style = SpanStyle(
                 fontWeight = if (span.bold) FontWeight.Bold else null,
                 fontStyle = if (span.italic) FontStyle.Italic else null,
-                fontFamily = if (span.code) FontFamily.Monospace else null,
+                fontFamily = if (span.code) OrbitFonts.Mono else null,
                 // Inline code at 0.92 em on the `code` fill. Spans can't take a radius or padding, so the fill is square.
                 fontSize = if (span.code) 0.92.em else TextUnit.Unspecified,
                 background = if (span.code) codeBackground else Color.Unspecified

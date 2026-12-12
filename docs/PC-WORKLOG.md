@@ -193,3 +193,11 @@ Not done in step 2: a visual redesign of these screens. The current screens are 
 - Open for the owner: docs/PRIVATE-RC.md still has an internal "Release holds" section. Whether it should leave the public repo is a decision for the owner. Not moved here.
 - Obtainium link format (obtainium://add/<repo URL>) is not yet tested on a phone with Obtainium installed.
 - No releases published and no repo settings changed.
+
+## 1.1 polish: typeface (design spec step 1)
+
+- Bundled Geist (variable, UI and reply text), Geist Mono (code) and Instrument Serif (empty-chat greeting only) in app/src/main/res/font/. All three are OFL-1.1; their licences are in app/src/main/assets/licenses/OFL-Geist.txt and OFL-InstrumentSerif.txt. Fonts were taken from the official vercel/geist-font and Instrument/instrument-serif repositories.
+- ui/theme/OrbitFonts.kt holds the families; Theme.kt's OrbitTypography uses the spec's type scale; the greeting uses displaySmall, not a hard-coded 32 sp.
+- Monospace call sites (MarkdownMessage, CompanionPairingSheet, AskPcCardView) use OrbitFonts.Mono.
+- OrbitTokensTest now expects headline letter-spacing -0.3 sp, as the spec sets.
+- Verification: testDebugUnitTest 2,782 tests, 0 failures, 2 skipped; lintDebug pass. Screenshot: docs/screenshots/1.1/type-first-run.png.
