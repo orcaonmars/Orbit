@@ -25,8 +25,8 @@ class CleanApisErrorTest {
     private fun classify(status: Int, body: String, retryAfter: String? = null) =
         RelayErrorClassifier.classifyHttpError(status, body, retryAfter, ProviderRoute.GEMINI_HYDROGEN_RELAY, svc)
 
-    @Test fun cleanApisPresetIsNamedSoMessagesNameTheService() {
-        assertEquals(svc, ProviderPresets.serviceNameFor(ProviderRoute.GEMINI_HYDROGEN_RELAY, "https://cleanapis.com"))
+    @Test fun removedServiceHasNoPresetNameSoMessagesFallBack() {
+        assertEquals(null, ProviderPresets.serviceNameFor(ProviderRoute.GEMINI_HYDROGEN_RELAY, "https://cleanapis.com"))
         assertEquals(
             "https://cleanapis.com/v1/chat/completions",
             ProviderPresets.openAiEndpoint("https://cleanapis.com", "chat/completions")

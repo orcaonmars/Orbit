@@ -163,3 +163,11 @@ Not done in step 2: a visual redesign of these screens. The current screens are 
 - After: all four choices start above the composer; the fourth is partly visible and scrolls. Screenshots: docs/screenshots/1.1/before-first-run.png, docs/screenshots/1.1/after-first-run.png.
 - At 2.0x font scale the list scrolls and the composer disclaimer wraps to three lines. Screenshot: docs/screenshots/1.1/after-first-run-font-2x.png. Not yet fixed.
 - Verification: testDebugUnitTest 2,776 tests, 0 failures, 2 skipped; lintDebug pass.
+
+## 1.1 polish: provider list trimmed to general services
+
+- Built-in hosted presets are now Google Gemini, Anthropic, OpenAI, OpenRouter, Groq, xAI, Mistral and DeepSeek. Local LM Studio and Ollama stay. Removed from the picker, onboarding and README: Clean APIs, Together AI, Fireworks AI, Cerebras, Hugging Face, NVIDIA, Moonshot AI, Qwen, SambaNova and Cohere.
+- "Another service" is now "Custom (OpenAI-compatible)" with its base URL, key and model.
+- Migration: saved connections store the route, base address and model, not the preset name. A saved setup for a removed service keeps its route, address and model. It resolves to the custom card, and its label is the host (for example "cleanapis.com"). Covered by RemovedPresetMigrationTest.
+- Kept on purpose: Anthropic-format custom route ("Custom (Anthropic-compatible)"), because removing it would strand saved Anthropic-format setups. Clean APIs error wording and reasoning-budget rules are still host-based, so a custom address to that host behaves as before.
+- Verification: testDebugUnitTest 2,782 tests, 0 failures, 2 skipped; lintDebug pass.

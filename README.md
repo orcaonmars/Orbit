@@ -93,10 +93,7 @@ historical test counts are not evidence that the current candidate passed.
 
 ## What it does
 
-- **Lots of providers.** Anthropic, OpenAI, Google Gemini, OpenRouter, Groq, Mistral, DeepSeek, xAI, Together,
-  Fireworks, Cerebras, Hugging Face, NVIDIA, Moonshot, Qwen, SambaNova and Cohere each get their own setup card.
-  Other compatible services can use "Another service". Local servers such as LM Studio or Ollama can provide
-  chat over your own network. Local use needs a reachable server and model; voice services may still use a network.
+- **Providers.** Google Gemini, Anthropic, OpenAI, OpenRouter, Groq, xAI, Mistral and DeepSeek have their own setup cards. LM Studio and Ollama run models on your PC or home network with no key. Any other OpenAI-compatible service goes through "Custom (OpenAI-compatible)" with its base URL, your key and a model. Local use needs a reachable server and model; voice services may still use a network.
 - **Backup keys.** Save extra authorized keys for the same service. Eligible failures can retry with another
   saved key; the service's limits and terms still apply.
 - **Photos and files.** Send pictures, PDFs, Word files and plain text along with your message.

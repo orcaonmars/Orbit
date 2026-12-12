@@ -33,7 +33,7 @@ class Orbit25ProviderPresetsWorkflowAcceptanceTest {
     @Test
     fun compactOrFullwidthSpellingOfATitleFindsOnlyThatCard() {
         assertEquals(listOf(ProviderPreset.LM_STUDIO), cardsMatching("lmstudio"))
-        assertEquals(listOf(ProviderPreset.HUGGING_FACE), cardsMatching("huggingface"))
+        assertEquals(listOf(ProviderPreset.DEEPSEEK), cardsMatching("deepseek"))
         assertEquals(listOf(ProviderPreset.GROQ), cardsMatching("\uFF27\uFF32\uFF2F\uFF31"))
     }
 
@@ -43,11 +43,7 @@ class Orbit25ProviderPresetsWorkflowAcceptanceTest {
             listOf(
                 ProviderPreset.OPENAI,
                 ProviderPreset.OPENROUTER,
-                ProviderPreset.GROQ,
-                ProviderPreset.TOGETHER,
-                ProviderPreset.FIREWORKS,
-                ProviderPreset.CEREBRAS,
-                ProviderPreset.SAMBANOVA
+                ProviderPreset.GROQ
             ),
             cardsMatching("open models")
         )
@@ -56,7 +52,7 @@ class Orbit25ProviderPresetsWorkflowAcceptanceTest {
     @Test
     fun claudeQueryFindsHostedClaudeCardsAndFormatQueryFindsOnlyTheCustomAnthropicCard() {
         val claudeCards = cardsMatching("claude")
-        assertEquals(listOf(ProviderPreset.ANTHROPIC, ProviderPreset.CLEAN_APIS), claudeCards)
+        assertEquals(listOf(ProviderPreset.ANTHROPIC), claudeCards)
         assertTrue(claudeCards.all { it.isHosted && it.hostLabel.isNotEmpty() })
 
         val formatCards = cardsMatching("anthropic format")
@@ -137,11 +133,11 @@ class Orbit25ProviderPresetsWorkflowAcceptanceTest {
     }
 
     @Test
-    fun anotherServiceCardNamesTheOfficialServiceForAHostedHost() {
+    fun customCardNamesTheOfficialServiceForAHostedHost() {
         val proxied = "https://api.openai.com/synthetic-proxy"
         val config = RelayConfig(route = ProviderRoute.GEMINI_HYDROGEN_RELAY, baseUrl = proxied, modelId = "synthetic-model")
         assertEquals(ProviderPreset.CUSTOM, ProviderPresets.detect(config))
-        assertEquals("Another service", ProviderPreset.CUSTOM.title)
+        assertEquals("Custom (OpenAI-compatible)", ProviderPreset.CUSTOM.title)
         assertEquals(ProviderPreset.OPENAI.title, ProviderPresets.serviceNameFor(ProviderRoute.GEMINI_HYDROGEN_RELAY, proxied))
         assertNull(ProviderPresets.serviceNameFor(ProviderRoute.GEMINI_HYDROGEN_RELAY, "https://api.example.com/v1"))
     }

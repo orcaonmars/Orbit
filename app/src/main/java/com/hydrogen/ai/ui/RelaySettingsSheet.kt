@@ -98,17 +98,10 @@ internal fun keyPageFor(preset: ProviderPreset): String? = when (preset) {
     ProviderPreset.ANTHROPIC -> "https://console.anthropic.com/settings/keys"
     ProviderPreset.OPENAI -> "https://platform.openai.com/api-keys"
     ProviderPreset.OPENROUTER -> "https://openrouter.ai/keys"
-    ProviderPreset.CLEAN_APIS -> "https://cleanapis.com"
     ProviderPreset.GROQ -> "https://console.groq.com/keys"
     ProviderPreset.MISTRAL -> "https://console.mistral.ai/api-keys"
     ProviderPreset.DEEPSEEK -> "https://platform.deepseek.com/api_keys"
     ProviderPreset.XAI -> "https://console.x.ai"
-    ProviderPreset.TOGETHER -> "https://api.together.ai/settings/api-keys"
-    ProviderPreset.FIREWORKS -> "https://fireworks.ai/account/api-keys"
-    ProviderPreset.CEREBRAS -> "https://cloud.cerebras.ai"
-    ProviderPreset.HUGGING_FACE -> "https://huggingface.co/settings/tokens"
-    ProviderPreset.NVIDIA -> "https://build.nvidia.com"
-    ProviderPreset.COHERE -> "https://dashboard.cohere.com/api-keys"
     else -> null
 }
 private const val MAX_MODEL_CHOICES = 8
@@ -816,7 +809,7 @@ fun RelaySettingsSheet(
                     }
                 }
             }
-            if (supportsEffort && cleanApisBudget) Text("Clean APIs controls total completion tokens, including reasoning and answer. Higher limits do not guarantee deeper thinking and may be rejected by the upstream model.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            if (supportsEffort && cleanApisBudget) Text("This service caps total completion tokens, including reasoning and answer. Higher limits do not guarantee deeper thinking and may be rejected by the upstream model.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             if (supportsEffort && !cleanApisBudget) Text("Automatic uses model defaults. Higher effort can increase latency and token usage. Unsupported levels are disabled. On OpenRouter, the upstream model may map the requested effort to its nearest supported level.",
                 style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             OutlinedButton(shape = com.hydrogen.ai.ui.OrbitButtonShape, onClick = onOpenDiagnostics, modifier = Modifier.fillMaxWidth()) {

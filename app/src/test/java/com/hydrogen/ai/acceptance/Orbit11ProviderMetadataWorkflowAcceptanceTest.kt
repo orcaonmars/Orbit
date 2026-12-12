@@ -154,7 +154,7 @@ class Orbit11ProviderMetadataWorkflowAcceptanceTest {
 
     @Test
     fun groupedSectionsPartitionSearchResultsForTypedQueries() {
-        val queries = listOf("", "groq", "another-service", "lm-studio", "cleanapi", "google gemini", "api-anthropic")
+        val queries = listOf("", "groq", "custom", "lm-studio", "cleanapi", "google gemini", "api-anthropic")
         for (query in queries) {
             val found = ProviderCatalog.search(query)
             val sections = ProviderCatalog.grouped(query)
@@ -167,7 +167,7 @@ class Orbit11ProviderMetadataWorkflowAcceptanceTest {
         }
         assertEquals(
             mapOf(PresetGroup.OTHER to listOf(ProviderPreset.CUSTOM, ProviderPreset.CUSTOM_ANTHROPIC)),
-            ProviderCatalog.grouped("another-service")
+            ProviderCatalog.grouped("custom")
         )
     }
 

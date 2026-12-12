@@ -31,7 +31,7 @@ import kotlinx.serialization.json.put
 
 /**
  * Chat in the Anthropic Messages format: Claude models on api.anthropic.com with the user's own key, and any other
- * service that offers the same format ("Another service", Anthropic format).
+ * service that offers the same format ("Custom (Anthropic-compatible)").
  *
  * Written from Anthropic's public API reference (POST /v1/messages, GET /v1/models, server-sent events). No SDK code.
  * The key only ever goes to the address the user saved, and only over https (plain http is for this device only).

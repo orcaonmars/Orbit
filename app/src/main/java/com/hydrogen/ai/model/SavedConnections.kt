@@ -159,7 +159,6 @@ object SavedConnections {
         val label = when (ProviderPresets.detect(config)) {
             ProviderPreset.LM_STUDIO -> "LM Studio, $host"
             ProviderPreset.OLLAMA -> "Ollama, $host"
-            ProviderPreset.CLEAN_APIS -> "Clean APIs"
             ProviderPreset.HYDROGEN_RELAY -> "Relay, $host"
             else -> if (uri.port != -1) "$host:${uri.port}" else host
         }
