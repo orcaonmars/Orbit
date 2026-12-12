@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Debug builds only. The demo seeder fills saved chats with sample data for screenshots; release builds never merge this file. -->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <application>
+        <receiver
+            android:name=".demo.DemoSeedReceiver"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="com.hydrogen.ai.DEMO_SEED" />
+            </intent-filter>
+        </receiver>
+    </application>
+</manifest>
