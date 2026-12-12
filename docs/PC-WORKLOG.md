@@ -233,3 +233,5 @@ Not done in step 2: a visual redesign of these screens. The current screens are 
 - Verification: testDebugUnitTest 2,782 tests, 0 failures, 2 skipped; lintDebug pass.
 
 - Top bar: a 1 dp bottom line fades in when chat content scrolls under the top bar (180 ms, instant with reduced motion). JVM tests and lint green.
+
+- Reply actions: 36 dp targets with 20 dp icons in a faint tone. Copy swaps to a check for 1.5 s instead of a toast (toast kept only when the copy fails). Reveal fade after streaming unchanged. JVM tests and lint green.
