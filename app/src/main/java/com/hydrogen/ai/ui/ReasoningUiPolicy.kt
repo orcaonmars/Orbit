@@ -21,7 +21,7 @@ internal fun reasoningOptions(route: ProviderRoute, baseUrl: String, model: Stri
 
 internal fun reasoningDetail(mode: ReasoningMode, cleanApisBudget: Boolean): String =
     if (!cleanApisBudget) mode.description else
-        ReasoningPolicy.cleanApisBudget("https://cleanapis.com", mode)?.let { "Up to ${it} completion tokens" }
+        ReasoningPolicy.cleanApisBudget("https://cleanapis.com", mode)?.let { "Up to $it tokens per reply" }
             ?: "Provider default (8,192 tokens)"
 
 internal fun normalizeReasoning(config: com.hydrogen.ai.model.RelayConfig): com.hydrogen.ai.model.RelayConfig =

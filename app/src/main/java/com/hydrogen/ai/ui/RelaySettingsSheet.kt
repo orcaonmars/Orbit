@@ -795,7 +795,7 @@ fun RelaySettingsSheet(
             val supportsEffort = availableModes.size > 1
             val effectiveMode = reasoningMode.takeIf { it in availableModes } ?: ReasoningMode.AUTO
             val cleanApisBudget = com.hydrogen.ai.model.ReasoningPolicy.isCleanApis(if (preset.showsBaseUrl) baseUrl else preset.defaultBaseUrl)
-            Text(if (cleanApisBudget) "Reasoning / response token budget" else "Reasoning effort", style = MaterialTheme.typography.titleSmall)
+            Text(if (cleanApisBudget) "Reply length limit" else "Reasoning effort", style = MaterialTheme.typography.titleSmall)
             if (!supportsEffort) {
                 Text("This model does not have a known effort control. It uses its own reasoning defaults.",
                     style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -809,7 +809,7 @@ fun RelaySettingsSheet(
                     }
                 }
             }
-            if (supportsEffort && cleanApisBudget) Text("This service caps total completion tokens, including reasoning and answer. Higher limits do not guarantee deeper thinking and may be rejected by the upstream model.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            if (supportsEffort && cleanApisBudget) Text("This service limits how long each reply can be, including any hidden thinking. A higher limit does not guarantee deeper thinking, and the model may reject it.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             if (supportsEffort && !cleanApisBudget) Text("Automatic uses model defaults. Higher effort can increase latency and token usage. Unsupported levels are disabled. On OpenRouter, the upstream model may map the requested effort to its nearest supported level.",
                 style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             OutlinedButton(shape = com.hydrogen.ai.ui.OrbitButtonShape, onClick = onOpenDiagnostics, modifier = Modifier.fillMaxWidth()) {

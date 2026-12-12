@@ -13,7 +13,7 @@ class ReplyRequestProfileTest {
     @Test fun recordsRequestedBudgetWithoutRawEndpoint() {
         val profile = ReplyRequestProfile.from(config)
         assertEquals(64000, profile.completionBudget)
-        assertEquals("Asked for a 64000 token budget", profile.requestNote())
+        assertEquals("Asked for a reply limit of 64000 tokens", profile.requestNote())
         assertFalse(profile.providerLabel.contains("cleanapis.com"))
         val encoded = Json.encodeToString(ReplyRequestProfile.serializer(), profile)
         assertFalse(encoded.contains("https://"))
@@ -85,7 +85,7 @@ class ReplyRequestProfileTest {
 
     @Test fun requestNoteIsUnchanged() {
         val profile = ReplyRequestProfile.from(config)
-        assertEquals("Asked for a 64000 token budget", profile.requestNote())
+        assertEquals("Asked for a reply limit of 64000 tokens", profile.requestNote())
         assertEquals("Asked for high effort", profile.copy(reasoningMode = ReasoningMode.HIGH, completionBudget = null).requestNote())
         assertEquals("Asked for extra high effort",
             profile.copy(reasoningMode = ReasoningMode.EXTRA_HIGH, completionBudget = null).requestNote())

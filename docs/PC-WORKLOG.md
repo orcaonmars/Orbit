@@ -376,3 +376,23 @@ px hyperframes). The v3 video is built from real phone screens, so it is not reu
 - Checked and left as is: the generic error strings are already consistent ("Something went wrong on this phone. Your message is saved; tap Retry."); no exclamation marks in UI strings.
 - Verified by JVM tests (2,788 run, 0 failures, 2 skipped) and debug lint (exit 0). The long-chat notice was not seen on screen in this pass.
 - Not reviewed on screen: the emulator sweep of every screen. Remaining weak spots to look at: "Reasoning / response token budget" label (jargon), and the chat's "Answers can be wrong" footer, which is fine but unchecked on small screens.
+
+## Polish sweep (emulator, debug build)
+
+Emulator only (`emulator-5554`, 320x640 dp). The phone was not touched. Each screen was checked by screenshot and UI dump; the helper refuses any foreground app other than the debug build.
+
+Before and after:
+- Settings rows: subtitles cut off with "..." ("Your name and response instr...", "Connect a service, add an API ..."). After: two lines, full text. Onboarding service rows wrap the same way (the "Any OpenAI-compatible base URL" line was cut).
+- Reasoning label for services that cap reply length: "Reasoning / response token budget" and "Budget: X" / "Completion budget" are now "Reply length limit", "Length: X" and "Reply length". The footnote says "limits how long each reply can be, including any hidden thinking". The request note reads "Asked for a reply limit of N tokens" (was "N token budget"). Chip detail: "Up to N tokens per reply".
+- Checked, left as is: empty chat ("Good evening", prompt cards), drawer empty state ("No chats yet", New chat), Models sheet, provider list and its empty search ("No services match. Choose Custom to add a different server."), Memory sheet and its empty state, Appearance sheet with live preview, the "Answers can be wrong" footer (two centred lines at 320 dp, nothing clipped), and the long-chat notice on one line.
+- Left on purpose: wide Markdown tables scroll sideways at 320 dp (by design, `MarkdownMessage.kt`). The clipped right edge is the scroll cue.
+- Not checked on screen: the reply-length menu for a service that caps length (needs a service that uses that route; covered by the copy change and the JVM tests only).
+
+Checks:
+- Full JVM: 2,788 tests, 0 failures, 2 skipped (same hardware-only skips as before). `lintDebug`: BUILD SUCCESSFUL, exit 0.
+- Build uses JDK 21 from `C:\Users\Hao Ran\.jdks\jdk-21.0.13+9`. The PyCharm JBR has no `jlink`, so it cannot build here.
+
+Not done this round:
+- Commits and push: the commit step was refused by the automatic permission check, so the edits are uncommitted in this worktree (`release-lead-20261207`). Nothing was pushed to `codex/orbit-1.1`. Next step for whoever continues: commit the listed files and push fast-forward (`git push origin HEAD:codex/orbit-1.1`, no force).
+- README screenshots: not refreshed. The changed screens (Settings rows and the reply-length label) are not in the README set, and the README's Models sheet shot did not change.
+- Launch video and brag plan: unchanged.
