@@ -10,6 +10,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
 import com.hydrogen.ai.R
 import androidx.compose.ui.semantics.Role
@@ -166,6 +167,8 @@ fun ProjectSheet(
     onDismiss: () -> Unit
 ) {
     val context = LocalContext.current
+    val emptyFileProblem = stringResource(R.string.project_file_empty)
+    val resources = LocalResources.current
     val scope = rememberCoroutineScope()
     // Keyed on the id, so the fields fill in when a just-created project opens here.
     var name by rememberSaveable(project?.id) { mutableStateOf(project?.name.orEmpty()) }
@@ -208,11 +211,11 @@ fun ProjectSheet(
                     when (val r = importer.readText(context, uri)) {
                         is TextReadResult.Ok -> {
                             if (r.text.isBlank()) {
-                                problems += context.getString(R.string.project_file_empty)
+                                problems += emptyFileProblem
                             } else if (onAddFile(target.id, r.displayName, r.text, r.truncated)) {
                                 budget.recordAdded()
                             } else {
-                                problems += context.getString(R.string.project_file_add_failed)
+                                problems += resources.getString(R.string.project_file_add_failed)
                             }
                         }
                         is TextReadResult.Failure -> problems += r.reason
@@ -221,16 +224,16 @@ fun ProjectSheet(
             } catch (cancelled: CancellationException) {
                 throw cancelled
             } catch (_: Exception) {
-                problems += context.getString(R.string.project_file_add_failed)
+                problems += resources.getString(R.string.project_file_add_failed)
             } finally {
                 reading = false
             }
             val unprocessed = uniqueUris.size - budget.attempted
             val summary = buildList {
-                add(context.resources.getQuantityString(R.plurals.project_import_added, budget.added, budget.added))
-                if (problems.isNotEmpty()) add(context.getString(R.string.project_import_failed_count, problems.size, problems.first()))
+                add(resources.getQuantityString(R.plurals.project_import_added, budget.added, budget.added))
+                if (problems.isNotEmpty()) add(resources.getString(R.string.project_import_failed_count, problems.size, problems.first()))
                 if (unprocessed > 0) {
-                    add(context.getString(
+                    add(resources.getString(
                         if (budget.full) R.string.project_import_full_count else R.string.project_import_unprocessed_count,
                         unprocessed
                     ))
