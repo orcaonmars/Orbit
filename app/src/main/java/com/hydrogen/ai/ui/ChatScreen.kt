@@ -128,7 +128,6 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
 import com.hydrogen.ai.model.AdaptiveLayout
-import com.hydrogen.ai.model.ChatListGrouping
 import com.hydrogen.ai.model.ContextMeter
 import com.hydrogen.ai.model.ContextUsage
 import com.hydrogen.ai.model.EditResendPolicy
@@ -1401,16 +1400,8 @@ internal object DrawerView {
 private const val DRAWER_PROJECTS_SHOWN = 5
 
 /** Pinned chats first, then Today / Yesterday / ... sections. */
-private fun groupForDrawer(chats: List<Conversation>): List<Pair<String, List<Conversation>>> {
-    val byId = chats.associateBy { it.id }
-    val pinned = chats.filter { it.pinned }
-    val dated = ChatListGrouping.group(
-        chats.filterNot { it.pinned }.map { it.id to it.updatedAtEpochMs },
-        System.currentTimeMillis(),
-        ZoneId.systemDefault()
-    ).map { group -> group.title to group.conversationIds.mapNotNull { byId[it] } }
-    return (if (pinned.isEmpty()) emptyList() else listOf("Pinned" to pinned)) + dated
-}
+private fun groupForDrawer(chats: List<Conversation>): List<Pair<String, List<Conversation>>> =
+    ConversationListTools.drawerSections(chats, System.currentTimeMillis(), ZoneId.systemDefault())
 
 /** Where a search result lives when that is not the main list: its project, the archive, or both. */
 private fun searchContextLabel(conversation: Conversation, projectNames: Map<String, String>): String? {
