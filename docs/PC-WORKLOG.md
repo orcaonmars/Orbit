@@ -324,3 +324,14 @@ px hyperframes). The v3 video is built from real phone screens, so it is not reu
 - SystemUI demo mode: sysui_demo_allowed is 1, but the Samsung status bar ignores the demo broadcasts, so it shows the live clock and Wi-Fi. For README shots, crop the status bar or find another demo method. Demo mode was enabled on the phone; I did not reset it, because it did nothing visible. Check it with: adb shell settings get global sysui_demo_allowed.
 - Finding: the What's new sheet still shows "What's new in Orbit 1.0", with 1.0 notes. It is keyed to the version, and the version must not change. Update it with the 1.1 version bump.
 - Not yet done on the phone: launch animation, haptics, predictive back, keyboard and composer, 2x font, big receipt batch. The launch video is still waiting on clean screenshots.
+
+## Phone R3CY10BKWKP: uninstall and checks (this round)
+
+- Uninstalled com.hydrogen.ai and io.github.orcaonmars.orbit from the phone, as confirmed. Both returned Success. Only com.hydrogen.ai.debug remains. Nothing else on the phone was touched.
+- Checks on com.hydrogen.ai.debug (demo data):
+  - Cold start: 461 ms (am start -W TotalTime).
+  - Keyboard and composer: the composer rises above the keyboard and typed text shows. The draft was cleared afterwards.
+  - Drawer and Back: Back closes the drawer and the chat stays in focus. The phone uses three-button navigation, so edge-swipe predictive back was not tested.
+  - 2x font: the chat reflows without clipping. The model name is ellipsised, as intended.
+- Not done: haptics (cannot be seen in a screenshot), the launch animation capture, a large receipt batch, and predictive back from the edge. Samsung ignores the demo-mode status bar.
+- Not done yet: the simpler API key setup, the new README screenshots, and the launch video from the v3 plan. These are the next items.
