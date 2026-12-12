@@ -28,6 +28,13 @@ Orbit skips saved memory, personalization, custom instructions, project files an
 may still contain sensitive information. Start a fresh chat for a private topic. Source links are stored with
 the answer and included in Markdown exports. Orbit does not download cited pages in the background.
 
+## Try Orbit Desktop in a debug build
+
+From the sidebar profile menu, choose **Orbit Desktop** to pair with a compatible PC, start a plan in a shared
+folder and review proposed changes. This preview needs the desktop phone-link v1 branch. It is separate from
+the Python PC Companion and stays out of release builds pending physical-device testing.
+See the [pairing and task guide](docs/DESKTOP-PREVIEW.md).
+
 ## What changed in 1.0
 
 - Partial-response recovery, prompt Stop handling and retry isolation for interrupted streams.

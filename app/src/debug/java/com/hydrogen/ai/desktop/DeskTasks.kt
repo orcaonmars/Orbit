@@ -1,0 +1,235 @@
+package com.hydrogen.ai.desktop
+
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.Icon
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.style.TextOverflow
+import com.hydrogen.ai.ui.OrbitButtonShape
+import com.hydrogen.ai.ui.OrbitIcons
+import com.hydrogen.ai.ui.theme.OrbitTheme
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+internal fun DeskTasks(controller: DeskController, info: DeskInfo) {
+    val space = OrbitTheme.space
+    var folder by remember(info.folders) { mutableStateOf(info.folders.singleOrNull()) }
+    LazyColumn(
+        contentPadding = PaddingValues(space.l),
+        verticalArrangement = Arrangement.spacedBy(space.m)
+    ) {
+        item {
+            if (info.folders.isEmpty()) {
+                DeskCard {
+                    DeskHeading("Share a folder first")
+                    DeskHint("Choose a project in Phone on your PC, then refresh this list.")
+                }
+            } else {
+                DeskHeading("Start a plan")
+                DeskHint("Pick a shared folder. Your PC will propose a plan before making changes.")
+                if (info.folders.size <= 8) {
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(space.s)) {
+                        info.folders.forEach { item ->
+                            FilterChip(
+                                selected = item == folder, onClick = { folder = item }, enabled = !controller.busy,
+                                label = { Text(item.name) }
+                            )
+                        }
+                    }
+                } else {
+                    DeskFolderPicker(info.folders, folder, !controller.busy) { folder = it }
+                }
+                DeskPrompt(controller, "What should the PC work on?", "Create plan", folder != null) {
+                    folder?.let { controller.startTask(it.id) }
+                }
+            }
+        }
+        item { DeskHeading("Recent tasks") }
+        if (controller.tasks.isEmpty() && !controller.busy) item { DeskHint("Tasks in your shared folders will appear here.") }
+        items(controller.tasks, key = { it.id }) { item ->
+            Surface(
+                onClick = { controller.open(item.id) }, enabled = !controller.busy,
+                shape = OrbitTheme.shapes.l, color = OrbitTheme.colors.surface
+            ) {
+                Row(
+                    Modifier.fillMaxWidth().padding(space.l), verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(space.s)
+                ) {
+                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(space.xs)) {
+                        Text(item.title.ifBlank { "Untitled task" }, style = OrbitTheme.type.titleMedium,
+                            maxLines = 2, overflow = TextOverflow.Ellipsis)
+                        DeskStatus(item)
+                    }
+                    Icon(OrbitIcons.ChevronRight, "Open task", tint = OrbitTheme.colors.muted)
+                }
+            }
+        }
+        item {
+            DeskHint("Only tasks in shared folders appear here. Leaving this screen disconnects the phone. Tasks keep running on your PC.")
+            TextButton(onClick = controller::disconnect) { Text("Disconnect from PC") }
+        }
+    }
+}
+
+@Composable
+private fun DeskFolderPicker(folders: List<DeskFolder>, selected: DeskFolder?, enabled: Boolean, choose: (DeskFolder) -> Unit) {
+    var picking by remember { mutableStateOf(false) }
+    OutlinedButton(onClick = { picking = true }, enabled = enabled, shape = OrbitButtonShape) {
+        Text(selected?.name ?: "Select a folder")
+    }
+    if (picking) AlertDialog(
+        onDismissRequest = { picking = false }, title = { Text("Select a folder") },
+        text = {
+            LazyColumn {
+                items(folders, key = { it.id }) {
+                    TextButton({ choose(it); picking = false }, Modifier.fillMaxWidth()) { Text(it.name) }
+                }
+            }
+        },
+        confirmButton = { TextButton({ picking = false }) { Text("Cancel") } }
+    )
+}
+
+@Composable
+private fun DeskStatus(summary: DeskSummary) {
+    val status = if (summary.pending > 0) "Needs review (${summary.pending})" else summary.state.replaceFirstChar { it.uppercase() }
+    Text(
+        "${summary.folder}  /  ${summary.mode.replaceFirstChar { it.uppercase() }}  /  $status",
+        style = OrbitTheme.type.bodySmall,
+        color = if (summary.pending > 0) OrbitTheme.colors.warning else OrbitTheme.colors.muted
+    )
+}
+
+@Composable
+private fun DeskPrompt(controller: DeskController, label: String, action: String, enabled: Boolean, send: () -> Unit) {
+    val space = OrbitTheme.space
+    Column(Modifier.padding(top = space.xs), verticalArrangement = Arrangement.spacedBy(space.s)) {
+        OutlinedTextField(
+            controller.draft, controller::changeDraft, label = { Text(label) },
+            modifier = Modifier.fillMaxWidth(), enabled = !controller.busy,
+            shape = OrbitTheme.shapes.l, minLines = 2, maxLines = 6
+        )
+        Button(
+            onClick = send, modifier = Modifier.fillMaxWidth(), shape = OrbitButtonShape,
+            enabled = enabled && !controller.busy && controller.draft.isNotBlank()
+        ) { Text(action) }
+    }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+internal fun DeskTaskPanel(controller: DeskController, task: DeskTask) {
+    val space = OrbitTheme.space
+    var review by remember(task.summary.id) { mutableStateOf<DeskReview?>(null) }
+    var plan by remember(task.summary.id) { mutableStateOf<DeskTask?>(null) }
+    val pending = task.steps.filter { it.pending }
+    val busy = controller.busy
+    LazyColumn(contentPadding = PaddingValues(space.l), verticalArrangement = Arrangement.spacedBy(space.m)) {
+        item {
+            DeskHeading(task.summary.title.ifBlank { "Untitled task" })
+            DeskStatus(task.summary)
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(space.s)) {
+                if (task.canAct) Button({ plan = task }, enabled = !busy, shape = OrbitButtonShape) { Text("Start Act") }
+                if (task.summary.state == "working" || task.summary.state == "waiting" || pending.isNotEmpty()) {
+                    OutlinedButton(controller::stop, enabled = !busy, shape = OrbitButtonShape) {
+                        Icon(OrbitIcons.Stop, null, Modifier.padding(end = space.xs))
+                        Text("Stop task")
+                    }
+                }
+            }
+        }
+        if (task.error != null) item { Text(task.error, color = OrbitTheme.colors.negative) }
+        items(pending, key = { "pending-" + it.id }) { step ->
+            DeskCard {
+                Text(if (step.risks.isNotEmpty()) "Risky step" else "Needs review",
+                    style = OrbitTheme.type.labelLarge, color = OrbitTheme.colors.warning)
+                Text(step.title.ifBlank { step.kind }, style = OrbitTheme.type.titleMedium, maxLines = 3, overflow = TextOverflow.Ellipsis)
+                Button({ review = DeskReview(task.summary.id, step) }, enabled = !busy, shape = OrbitButtonShape) {
+                    Text("Review step")
+                }
+            }
+        }
+        if (task.summary.pending > pending.size) item { DeskHint("Open this task on the PC to review earlier steps.") }
+        if (task.todos.isNotEmpty()) item { DeskHeading("Progress") }
+        items(task.todos) { todo ->
+            Text("${todo.state.replace('_', ' ')}  /  ${todo.text}", style = OrbitTheme.type.bodyMedium)
+        }
+        if (task.output.isNotBlank()) item {
+            DeskHeading("Live output")
+            Text(task.output, style = OrbitTheme.type.bodySmall, fontFamily = FontFamily.Monospace)
+        }
+        items(task.messages, key = { "message-" + it.id }) { item ->
+            Column(verticalArrangement = Arrangement.spacedBy(space.xs)) {
+                Text(when (item.role) {
+                    "user" -> "You"
+                    "assistant" -> "Orbit Desktop"
+                    else -> "Tool result"
+                }, color = OrbitTheme.colors.accent, style = OrbitTheme.type.labelLarge)
+                Text(item.text, style = OrbitTheme.type.bodyLarge)
+            }
+        }
+        if (task.thinking) item { DeskHint("Thinking…") }
+        items(task.steps.filterNot { it.pending }.asReversed(), key = { "step-" + it.id }) { step ->
+            var expanded by remember { mutableStateOf(false) }
+            DeskCard {
+                DeskHint("${step.kind.replace('_', ' ')}  /  ${step.status}")
+                Text(step.title.ifBlank { step.kind }, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                if (step.output != null || step.diff != null) {
+                    TextButton({ expanded = !expanded }) { Text(if (expanded) "Hide details" else "View details") }
+                    if (expanded) {
+                        step.diff?.let { DeskCode(it, diff = true) }
+                        if (step.diffTruncated) DeskHint("The PC shortened this preview.")
+                        step.output?.let { DeskCode(it) }
+                        step.exitCode?.let { DeskHint("Exit code $it") }
+                    }
+                }
+            }
+        }
+        if (pending.isEmpty() && task.summary.state != "working" && task.summary.pending == 0) item {
+            DeskPrompt(controller, "Follow-up message", "Send to PC", true, controller::followUp)
+        }
+    }
+    val selected = review
+    if (selected != null) DeskReviewPanel(
+        review = selected, current = task, busy = busy, dismiss = { review = null },
+        decide = { approve, confirmed, note ->
+            review = null
+            controller.decide(selected, approve, confirmed, note)
+        }
+    )
+    val proposal = plan
+    if (proposal != null) AlertDialog(
+        onDismissRequest = { plan = null },
+        title = { Text("Work on this plan?") },
+        text = { Text("Orbit Desktop will switch to Act in ${task.summary.folder}. Review individual changes and commands before they run.") },
+        confirmButton = {
+            TextButton({ plan = null; controller.actOnPlan(proposal) }, enabled = !busy && proposal == task) {
+                Text("Switch to Act")
+            }
+        },
+        dismissButton = { TextButton({ plan = null }) { Text("Cancel") } }
+    )
+}

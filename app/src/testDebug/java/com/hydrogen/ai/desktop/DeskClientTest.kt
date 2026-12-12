@@ -1,0 +1,233 @@
+package com.hydrogen.ai.desktop
+
+import java.io.IOException
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
+import kotlinx.coroutines.cancelAndJoin
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeout
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.jsonObject
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Assert.assertThrows
+import org.junit.Test
+
+private fun String.obj() = Json.parseToJsonElement(this).jsonObject
+
+class DeskClientTest {
+    private class Done : Exception()
+
+    @Test fun pairsStreamsSplitRepliesSendsTypedRequestsAndReconnectsWithoutProof() = runBlocking {
+        withTimeout(12_000) {
+            val text = "Moon 🌒".repeat(8000)
+            val events = mutableListOf<JsonObject>()
+            DeskTestPeer().use { peer ->
+                val host = async(Dispatchers.IO) {
+                    peer.accept {
+                        read("tasks.list")
+                        reply("[{$TEST_SUMMARY}]")
+                        val start = read("task.start")
+                        check(start.string("folder") == "f1" && start.string("prompt") == text)
+                        send("""{"type":"event","task":"t1","seq":1,"event":"text","message":"m1","delta":"$text"}""")
+                        reply("""{"task":{$TEST_SUMMARY},"seq":0}""")
+                        check(read("task.get").string("task") == "t1")
+                        reply(TEST_TASK)
+                        check(read("task.act").string("task") == "t1")
+                        reply()
+                        check(read("task.send").string("text") == "Continue")
+                        deny()
+                        check(read("task.stop").string("task") == "t1")
+                        reply()
+                        read("task.unsubscribe")
+                        reply()
+                        expectClose()
+                    }
+                    peer.accept(pairing = false) {
+                        read("folders.list")
+                        reply(TEST_FOLDERS)
+                        expectClose()
+                    }
+                }
+                DeskIdentity.create().use { identity ->
+                    for (attempt in 0..1) {
+                        val client = DeskClient()
+                        try {
+                            client.run(peer.target, identity, if (attempt == 0) peer.offer else null, events::add) { info ->
+                                assertEquals("Studio PC", info.name)
+                                assertEquals("f1", info.folders.single().id)
+                                if (attempt == 0) {
+                                    assertEquals("t1", client.tasks().single().id)
+                                    val task = client.start("f1", text)
+                                    assertEquals(text, events.single().string("delta"))
+                                    val snapshot = client.get(task)
+                                    assertTrue(snapshot.canAct)
+                                    client.act(snapshot)
+                                    try {
+                                        client.send(task, "Continue")
+                                        error("Expected refusal")
+                                    } catch (e: DeskRefusal) {
+                                        assertFalse(e.reason.contains("Synthetic untrusted error"))
+                                    }
+                                    client.stop(task)
+                                    client.unsubscribe(task)
+                                } else {
+                                    assertEquals(info.folders, client.folders())
+                                }
+                                throw Done()
+                            }
+                        } catch (_: Done) { }
+                    }
+                }
+                host.await()
+            }
+        }
+    }
+
+    @Test fun unknownPhoneRefusalAndMismatchedIdentitiesNeverReachReady() = runBlocking {
+        withTimeout(10_000) {
+            for (case in 0..2) {
+                DeskTestPeer().use { peer ->
+                    val host = async(Dispatchers.IO) {
+                        peer.accept(
+                            pairing = case != 0, refusal = if (case == 0) "not-paired" else null,
+                            wrongId = case == 1, wrongHelloId = case == 2
+                        )
+                    }
+                    DeskIdentity.create().use { identity ->
+                        val failure = runCatching {
+                            DeskClient().run(peer.target, identity, if (case == 0) null else peer.offer, {}) {
+                                throw AssertionError("Unverified session")
+                            }
+                        }.exceptionOrNull()
+                        assertTrue(if (case == 0) failure is DeskFailure else failure is IllegalArgumentException)
+                    }
+                    host.await()
+                }
+            }
+        }
+    }
+
+    @Test fun cancelledWhileReadingClosesSocketAndNeverResends() = runBlocking {
+        withTimeout(6000) {
+            DeskTestPeer().use { peer ->
+                val requested = kotlinx.coroutines.CompletableDeferred<Unit>()
+                val host = async(Dispatchers.IO) {
+                    peer.accept {
+                        read("task.start")
+                        requested.complete(Unit)
+                        expectClose()
+                    }
+                }
+                DeskIdentity.create().use { identity ->
+                    val client = DeskClient()
+                    val job = launch {
+                        client.run(peer.target, identity, peer.offer, {}) { client.start("f1", "One request") }
+                    }
+                    requested.await()
+                    withTimeout(1000) { job.cancelAndJoin() }
+                }
+                host.await()
+            }
+        }
+    }
+
+    @Test fun missingOrMisdirectedRepliesCloseWithoutRetry() = runBlocking {
+        withTimeout(8000) {
+            for (missing in listOf(true, false)) {
+                DeskTestPeer().use { peer ->
+                    val host = async(Dispatchers.IO) {
+                        peer.accept {
+                            read("task.stop")
+                            if (!missing) reply("{}", 100)
+                            expectClose()
+                        }
+                    }
+                    DeskIdentity.create().use { identity ->
+                        val client = DeskClient(timeoutMs = 1000)
+                        val failure = runCatching {
+                            client.run(peer.target, identity, peer.offer, {}) { client.stop("t1") }
+                        }.exceptionOrNull()
+                        assertTrue(failure is IOException || failure is IllegalArgumentException)
+                    }
+                    host.await()
+                }
+            }
+        }
+    }
+
+    @Test fun pingsQuietDesktopUntilDisconnect() = runBlocking {
+        withTimeout(5000) {
+            DeskTestPeer().use { peer ->
+                val host = async(Dispatchers.IO) {
+                    peer.accept {
+                        read("ping")
+                        reply()
+                        read("ping")
+                    }
+                }
+                DeskIdentity.create().use {
+                    try {
+                        DeskClient(pingMs = 35).run(peer.target, it, peer.offer, {}) {}
+                    } catch (_: IOException) { }
+                }
+                host.await()
+            }
+        }
+    }
+
+    @Test fun eventsSupportBothServerLayoutsIgnoreReplaysAndFlagGaps() {
+        val task = TEST_TASK.obj().snapshot("t1")
+        val first = task.applyEvent("""{"type":"event","seq":6,"task":"t1","event":"text","message":"m2","delta":"The "}""".obj())!!
+        val nested = """{"type":"event","seq":7,"task":"t1","event":{"event":"text","message":"m2","delta":"guide"}}""".obj()
+        val second = first.applyEvent(nested)!!
+        assertEquals("The guide", second.messages.last().text)
+        assertEquals(second, second.applyEvent(nested))
+        assertNull(task.applyEvent(nested))
+        val third = second.applyEvent("""{"type":"event","seq":8,"event":"task","task":{$TEST_SUMMARY},"planReady":false}""".obj())!!
+        assertFalse(third.canAct)
+        val fourth = third.applyEvent("""{"type":"event","seq":9,"task":"t1","event":"step","step":$TEST_STEP}""".obj())!!
+        assertTrue(fourth.steps.single().reviewable)
+        val output = "p".repeat(12_000)
+        val fifth = fourth.applyEvent("""{"type":"event","seq":10,"task":"t1","event":"output","delta":"$output"}""".obj())!!
+        assertEquals(8000, fifth.output.length)
+        assertThrows(IllegalArgumentException::class.java) { TEST_TASK.obj().snapshot("other") }
+    }
+
+    @Test fun previewsMustBeCompleteUnchangedAndExplicitlyConfirmed() {
+        val task = TEST_TASK.obj().snapshot("t1")
+        val pending = task.applyEvent("""{"type":"event","seq":6,"task":"t1","event":"step","step":$TEST_STEP}""".obj())!!
+        assertFalse(pending.canAct)
+        val file = pending.steps.single()
+        val review = DeskReview("t1", file)
+        assertThrows(IllegalArgumentException::class.java) { review.decision(task, true, false, "") }
+        for (changed in listOf(
+            file.copy(diff = "different"), file.copy(diffTruncated = true), file.copy(status = "done"),
+            file.copy(kind = "other"), file.copy(command = "hidden"), file.copy(diff = null),
+            file.copy(diff = file.diff + "\u202e")
+        )) {
+            val current = pending.copy(steps = listOf(changed))
+            assertFalse(changed.reviewable)
+            assertThrows(IllegalArgumentException::class.java) { review.decision(current, true, false, "") }
+            assertThrows(IllegalArgumentException::class.java) { DeskReview("t1", changed).decision(current, true, true, "") }
+        }
+        val changed = file.copy(diff = file.diff + "+Another edit\n")
+        assertThrows(IllegalArgumentException::class.java) {
+            review.decision(pending.copy(steps = listOf(changed)), true, false, "")
+        }
+        val command = file.copy(kind = "run_command", command = "demo", diff = null, risks = listOf("Review first"))
+        val risk = DeskReview("t1", command)
+        val current = pending.copy(steps = listOf(command))
+        assertThrows(IllegalArgumentException::class.java) { risk.decision(current, true, false, "") }
+        assertTrue(risk.decision(current, true, true, "").flag("confirmRisk"))
+        val rejection = risk.decision(current, false, true, "Please explain")
+        assertFalse(rejection.flag("approve"))
+        assertFalse("confirmRisk" in rejection)
+        assertEquals("Please explain", rejection.string("note"))
+        assertFalse("confirmRisk" in review.decision(pending, true, true, ""))
+    }
+}

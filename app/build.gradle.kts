@@ -119,6 +119,11 @@ androidComponents {
     }
 }
 
+// Only test artifacts include the synthetic desktop peer.
+android.sourceSets.matching { it.name == "testDebug" || it.name == "androidTest" }.configureEach {
+    kotlin.directories += "src/desktopTest/kotlin"
+}
+
 kotlin {
     compilerOptions {
         jvmTarget.set(JvmTarget.JVM_17)
@@ -146,6 +151,9 @@ dependencies {
     implementation(libs.androidx.compose.material3)
     implementation(libs.androidx.compose.material.icons.extended)
     debugImplementation(libs.androidx.compose.ui.tooling)
+    // Phone link stays in the debug source set pending pairing with the desktop release.
+    debugImplementation(libs.noise)
+    debugImplementation(libs.zxing)
 
     implementation(libs.kotlinx.serialization.json)
 

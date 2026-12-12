@@ -133,6 +133,10 @@ companion regression run.
 
 ## Android instrumentation
 
+For the debug-only coding client, see the [Orbit Desktop preview](DESKTOP-PREVIEW.md).
+It adds Noise-Java and ZXing core to debug builds. The test-only loopback peer is shared by
+`testDebug` and `androidTest`. Neither the peer nor those two dependencies ship in release builds.
+
 Use an isolated emulator with no real keys, conversations or pairing state. The credential instrumentation
 modifies and clears credential/pairing fixtures; do not run it on your everyday phone or profile.
 
