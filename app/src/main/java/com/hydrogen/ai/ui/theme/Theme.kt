@@ -12,6 +12,7 @@ import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.remember
 import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
@@ -155,8 +156,9 @@ fun HydrogenAITheme(
     controller: AppearanceController? = null,
     content: @Composable () -> Unit
 ) {
+    val context = LocalContext.current
     val palette = remember(darkTheme, appearance.pureBlack, appearance.accent) {
-        OrbitPalettes.of(dark = darkTheme, pureBlack = appearance.pureBlack, accent = OrbitAccents.of(appearance.accent))
+        OrbitPalettes.of(dark = darkTheme, pureBlack = appearance.pureBlack, accent = resolveAccent(context, appearance.accent))
     }
     val scheme = remember(palette) { orbitColorScheme(palette) }
     val haptics = rememberGatedHaptics(appearance.haptics)

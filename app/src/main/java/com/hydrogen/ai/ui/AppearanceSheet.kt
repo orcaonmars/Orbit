@@ -1,5 +1,8 @@
 package com.hydrogen.ai.ui
 
+import android.os.Build
+import androidx.compose.ui.platform.LocalContext
+import com.hydrogen.ai.ui.theme.resolveAccent
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloatAsState
@@ -183,8 +186,10 @@ internal fun AppearancePanel(controller: AppearanceController, modifier: Modifie
                         verticalArrangement = Arrangement.spacedBy(space.xs)
                     ) {
                         val themeDark = OrbitTheme.colors.dark
-                        AccentId.values().forEach { id ->
-                            val accent = OrbitAccents.of(id)
+                        val accentContext = LocalContext.current
+                        // Wallpaper is offered only where the system can supply a colour (Android 12+).
+                        AccentId.values().filter { it != AccentId.WALLPAPER || Build.VERSION.SDK_INT >= 31 }.forEach { id ->
+                            val accent = resolveAccent(accentContext, id)
                             AccentSwatch(
                                 label = id.label,
                                 fill = accent.fillFor(themeDark),

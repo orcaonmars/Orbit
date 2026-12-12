@@ -202,8 +202,21 @@ class ThemeContrastTest {
     }
 
     @Test
+    fun wallpaperAccentKeepsTextSafePrimariesAndFallsBackToSunOtherwise() {
+        // A near-black primary is unreadable on the Night background, so the wallpaper gives way to Sun.
+        assertEquals(OrbitAccents.Sun, wallpaperAccent(Color(0xFF2A2724), Color(0xFF6142C2)))
+        // Lilac on Night and violet on Paper both clear 4.5:1, so the wallpaper colour is used on both.
+        val wallpaper = wallpaperAccent(Color(0xFFB9A2FF), Color(0xFF6142C2))
+        assertEquals("Wallpaper", wallpaper.name)
+        assertEquals(Color(0xFFB9A2FF), wallpaper.nightAccent)
+        assertEquals(Color(0xFF6142C2), wallpaper.paperAccent)
+    }
+
+    @Test
     fun everyAccentIdHasItsOwnAccentAndSunIsTheDefault() {
-        assertEquals(OrbitAccents.all, AccentId.values().map(OrbitAccents::of))
+        // Wallpaper has no fixed colour: it resolves from the system at runtime and is Sun here.
+        assertEquals(OrbitAccents.all, AccentId.values().filter { it != AccentId.WALLPAPER }.map(OrbitAccents::of))
+        assertEquals(OrbitAccents.Sun, OrbitAccents.of(AccentId.WALLPAPER))
         assertEquals(OrbitAccents.all.size, OrbitAccents.all.map { it.nightFill }.toSet().size)
         assertEquals(OrbitAccents.Sun, OrbitAccents.of(com.hydrogen.ai.model.AppearancePrefs().accent))
     }
