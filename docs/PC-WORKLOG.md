@@ -208,3 +208,12 @@ Not done in step 2: a visual redesign of these screens. The current screens are 
 - First run: four provider choices are compact 56 dp rows in one grouped card (36 dp tinted icon circle, title, one line of hint, chevron). Subline "Send hundreds of photos in one message." The composer is read-only until a provider works and says "Pick a service above to start". The fourth choice's title is shortened to "Custom (OpenAI)" for the row; the picker keeps "Custom (OpenAI-compatible)".
 - Screenshot: docs/screenshots/1.1/first-run-rows.png (all four rows above the composer on 320x640 dp).
 - Verification: testDebugUnitTest 2,782 tests, 0 failures, 2 skipped; lintDebug pass.
+
+## 1.1 polish: design spec, motion and BOM
+
+- Compose BOM: the spec asks for the newest stable BOM. Newest stable (2026.12.00) pulls material3 1.5 and Compose UI 1.12, which need compileSdk 37; the project builds against compileSdk 35 and only platform 35 is installed locally. Pinned to 2026.03.01 (Compose UI 1.10.6, Material3 1.4.0), the newest BOM that passes the AAR check at compileSdk 35. Raising compileSdk is a build-level change left for the owner.
+- androidxActivity: newest stable 1.10.x is 1.10.1 (1.13.0 needs compileSdk 36), so it stays at 1.10.1.
+- Streaming: the spec asks for a per-chunk fade. Fading each new chunk would flicker the whole reply, so a reply now fades in once (180 ms, standard easing) as its first words arrive. Reduced motion skips it. Recorded as a deliberate deviation.
+- Model pill: before a provider is set up it shows "Choose a model" instead of the internal default id.
+- Lint: newer Compose lint flags context.getString inside click and coroutine handlers. MessageActions resolves its share strings while composing; ProjectSheet reads strings through LocalResources.
+- Verification: testDebugUnitTest 2,782 tests, 0 failures, 2 skipped; lintDebug pass.

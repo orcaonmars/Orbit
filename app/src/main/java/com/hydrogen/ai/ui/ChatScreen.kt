@@ -2392,7 +2392,9 @@ private fun ChatScaffold(
                         }
                         Text(
                             // ORBIT_DESIGN "Header": the model name in 15 at weight 600, then a muted chevron.
-                            text = ModelDisplayName.friendly(state.relayConfig.modelId),
+                            // Before a provider works, the default id is an internal placeholder, so the pill asks instead.
+                            text = if (state.readiness.configured) ModelDisplayName.friendly(state.relayConfig.modelId)
+                            else ModelDisplayName.PLACEHOLDER,
                             style = MaterialTheme.typography.bodyMedium,
                             fontWeight = FontWeight.SemiBold,
                             maxLines = 1,
@@ -4126,6 +4128,9 @@ private fun MessageActions(
     LaunchedEffect(message.id) { reveal.animateTo(1f, tween(240)) }
     val copyText = ConversationMarkdownExporter.messageText(message)
     val context = LocalContext.current
+    // Resolved here, while composing, so the click handler below does not read resources from the context.
+    val shareTitle = stringResource(R.string.reply_share_title)
+    val shareFailed = stringResource(R.string.reply_share_failed)
     val haptics = LocalHapticFeedback.current
     val tint = OrbitTheme.colors.muted
     val available = buildList {
@@ -4156,8 +4161,8 @@ private fun MessageActions(
                 val send = Intent(Intent.ACTION_SEND)
                     .setType("text/plain")
                     .putExtra(Intent.EXTRA_TEXT, shareText.orEmpty())
-                runCatching { context.startActivity(Intent.createChooser(send, context.getString(R.string.reply_share_title))) }
-                    .onFailure { Toast.makeText(context, R.string.reply_share_failed, Toast.LENGTH_SHORT).show() }
+                runCatching { context.startActivity(Intent.createChooser(send, shareTitle)) }
+                    .onFailure { Toast.makeText(context, shareFailed, Toast.LENGTH_SHORT).show() }
             }
             ReplyAction.COMPARE -> onCompare?.invoke()
             ReplyAction.BRANCH -> {
@@ -4251,7 +4256,19 @@ private fun MessageBody(message: ChatMessage) {
             if (streaming) com.hydrogen.ai.model.StreamingMarkdown.settled(message.content)
             else search?.inlineMarkdown(message.content) ?: message.content
         }
-        MarkdownMessage(content = body)
+        // A reply that is still arriving fades in once, over 180 ms, as its first words land. Fading each new chunk
+        // would make the whole reply flicker, so this stays a single soft entrance. Reduced motion skips it.
+        val motion = LocalOrbitMotionTokens.current
+        val reducedMotion = rememberReducedMotion()
+        val entrance = remember(message.id) { Animatable(if (streaming && !reducedMotion) 0f else 1f) }
+        LaunchedEffect(message.id) {
+            if (streaming && !reducedMotion && entrance.value < 1f) {
+                entrance.animateTo(1f, tween(durationMillis = 180, easing = motion.standardEasing))
+            }
+        }
+        Box(modifier = Modifier.graphicsLayer { alpha = entrance.value }) {
+            MarkdownMessage(content = body)
+        }
     } else {
         val streaming = message.status == MessageStatus.DISPATCHED || message.status == MessageStatus.STREAMING
         val parts = remember(message.content) { PdfMarkdown.splitReply(message.content) }
