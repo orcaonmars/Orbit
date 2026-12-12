@@ -201,3 +201,10 @@ Not done in step 2: a visual redesign of these screens. The current screens are 
 - Monospace call sites (MarkdownMessage, CompanionPairingSheet, AskPcCardView) use OrbitFonts.Mono.
 - OrbitTokensTest now expects headline letter-spacing -0.3 sp, as the spec sets.
 - Verification: testDebugUnitTest 2,782 tests, 0 failures, 2 skipped; lintDebug pass. Screenshot: docs/screenshots/1.1/type-first-run.png.
+
+## 1.1 polish: design spec steps 2 (first run) and shapes
+
+- Shapes: OrbitShapeTokens gains bubble (20 dp, top-end 6 dp), thumb (14 dp) and sheet (28 dp top). The user bubble uses bubble.
+- First run: four provider choices are compact 56 dp rows in one grouped card (36 dp tinted icon circle, title, one line of hint, chevron). Subline "Send hundreds of photos in one message." The composer is read-only until a provider works and says "Pick a service above to start". The fourth choice's title is shortened to "Custom (OpenAI)" for the row; the picker keeps "Custom (OpenAI-compatible)".
+- Screenshot: docs/screenshots/1.1/first-run-rows.png (all four rows above the composer on 320x640 dp).
+- Verification: testDebugUnitTest 2,782 tests, 0 failures, 2 skipped; lintDebug pass.

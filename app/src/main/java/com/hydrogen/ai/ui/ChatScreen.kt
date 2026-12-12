@@ -2503,6 +2503,7 @@ private fun ChatScaffold(
             Column {
             if (voiceChatPhase == null) ReplyPlaybackBar(speaker)
             ComposerBar(
+                providerReady = state.readiness.configured,
                 onStartVoiceChat = onStartVoiceChat,
                 dictation = dictation,
                 contextUsage = contextUsage,
@@ -2941,14 +2942,76 @@ private data class OnboardingChoice(
 )
 
 private val ONBOARDING_CHOICES = listOf(
-    OnboardingChoice(ProviderPreset.LM_STUDIO, "On my PC with LM Studio", "Free and private. No key needed.", OrbitIcons.Computer),
-    OnboardingChoice(ProviderPreset.OLLAMA, "On my PC with Ollama", "Free and private. No key needed.", OrbitIcons.Terminal),
-    OnboardingChoice(
-        ProviderPreset.GOOGLE_GEMINI, "Google Gemini", "Gemini models with your own AI Studio API key.",
-        OrbitIcons.Sparkle
-    ),
-    OnboardingChoice(ProviderPreset.CUSTOM, "Custom (OpenAI-compatible)", "Any OpenAI-compatible URL, your key and a model.", OrbitIcons.Cloud)
+    OnboardingChoice(ProviderPreset.LM_STUDIO, "LM Studio on this PC", "Runs locally, no key needed", OrbitIcons.Computer),
+    OnboardingChoice(ProviderPreset.OLLAMA, "Ollama on this PC", "Runs locally, no key needed", OrbitIcons.Terminal),
+    OnboardingChoice(ProviderPreset.GOOGLE_GEMINI, "Google Gemini", "Your AI Studio key", OrbitIcons.Sparkle),
+    OnboardingChoice(ProviderPreset.CUSTOM, "Custom (OpenAI)", "Any OpenAI-compatible base URL", OrbitIcons.Cloud)
 )
+
+/**
+ * The first-run choices as compact rows in one grouped card: a tinted 36 dp icon circle, the title, one line of
+ * hint and a chevron. Four rows fit above the composer on a 640 dp phone.
+ */
+@Composable
+private fun OnboardingChoiceRows(
+    choices: List<OnboardingChoice>,
+    onPick: (ProviderPreset) -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val orbit = OrbitTheme.colors
+    val shapes = LocalOrbitShapeTokens.current
+    Column(
+        modifier = modifier
+            .clip(shapes.l)
+            .background(orbit.surface)
+            .border(BorderStroke(1.dp, orbit.line), shapes.l)
+    ) {
+        choices.forEachIndexed { index, choice ->
+            if (index > 0) HorizontalDivider(color = orbit.line, thickness = 1.dp)
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .heightIn(min = 56.dp)
+                    .clickable(role = Role.Button) { onPick(choice.preset) }
+                    .padding(horizontal = OrbitTheme.space.l, vertical = OrbitTheme.space.s),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Box(
+                    modifier = Modifier
+                        .size(36.dp)
+                        .clip(CircleShape)
+                        .background(orbit.accent.copy(alpha = if (orbit.dark) 0.16f else 0.10f)),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(choice.icon, contentDescription = null, tint = orbit.accent, modifier = Modifier.size(18.dp))
+                }
+                Spacer(Modifier.width(OrbitTheme.space.m))
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = choice.title,
+                        style = MaterialTheme.typography.titleSmall,
+                        color = orbit.text,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                    Text(
+                        text = choice.detail,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = orbit.muted,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+                Icon(
+                    OrbitIcons.ChevronRight,
+                    contentDescription = null,
+                    tint = orbit.faint,
+                    modifier = Modifier.size(16.dp)
+                )
+            }
+        }
+    }
+}
 
 internal data class EmptyChatLayoutSpec(
     val heroSizeDp: Int,
@@ -3206,7 +3269,7 @@ private fun EmptyChatPlaceholder(
                 label = "start-subline"
             ) { shown ->
                 val subline = when {
-                    !configured -> "Choose where your AI runs."
+                    !configured -> "Send hundreds of photos in one message."
                     temporary -> TemporaryChatCopy.START_LINE
                     shown != null -> shown.greeting
                     customInstructions -> "Your own chat instructions are on."
@@ -3318,22 +3381,11 @@ private fun EmptyChatPlaceholder(
                 }
             }
             if (!configured) {
-                Column(
-                    verticalArrangement = Arrangement.spacedBy(if (shortScreen) spacing.s else spacing.m),
-                    modifier = Modifier
-                        .widthIn(max = 420.dp)
-                        .fillMaxWidth()
-                ) {
-                    ONBOARDING_CHOICES.forEach { choice ->
-                        StartCard(
-                            icon = choice.icon,
-                            title = choice.title,
-                            detail = choice.detail,
-                            onClick = { onSetupProvider(choice.preset) },
-                            modifier = Modifier.fillMaxWidth()
-                        )
-                    }
-                }
+                OnboardingChoiceRows(
+                    choices = ONBOARDING_CHOICES,
+                    onPick = onSetupProvider,
+                    modifier = Modifier.widthIn(max = 420.dp).fillMaxWidth()
+                )
                 Spacer(Modifier.height(spacing.m))
                 Text(
                     text = "Choose a provider, enter its key if required, and select a model. Orbit does not require its own account.",
@@ -3541,7 +3593,7 @@ private fun MessageItem(
                         modifier = Modifier
                             .widthIn(max = USER_BUBBLE_MAX_WIDTH)
                             .alpha(if (isBeingEdited) 0.45f else 1f)
-                            .clip(RoundedCornerShape(topStart = 18.dp, topEnd = 6.dp, bottomStart = 18.dp, bottomEnd = 18.dp))
+                            .clip(LocalOrbitShapeTokens.current.bubble)
                             .background(orbit.bubble)
                             .combinedClickable(
                                 onClickLabel = "Message options",
@@ -4251,7 +4303,9 @@ private fun ComposerBar(
     searchProvider: WebSearch? = null,
     webSearch: Boolean = false,
     modelLabel: String = "",
-    onSwitchModel: () -> Unit = {}
+    onSwitchModel: () -> Unit = {},
+    /** False until a provider works: the field is read-only and says where to start. */
+    providerReady: Boolean = true
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -4499,6 +4553,7 @@ private fun ComposerBar(
                 BasicTextField(
                     value = draftText,
                     onValueChange = onDraftChange,
+                    enabled = providerReady,
                     textStyle = fieldStyle,
                     cursorBrush = SolidColor(orbit.accent),
                     maxLines = if (largeFont) 4 else 6,
@@ -4508,7 +4563,10 @@ private fun ComposerBar(
                     decorationBox = { inner ->
                         Box {
                             if (draftText.isEmpty()) {
-                                Text(text = "Ask anything", style = fieldStyle.copy(color = orbit.faint))
+                                Text(
+                                    text = if (providerReady) "Ask anything" else "Pick a service above to start",
+                                    style = fieldStyle.copy(color = orbit.faint)
+                                )
                             }
                             inner()
                         }
