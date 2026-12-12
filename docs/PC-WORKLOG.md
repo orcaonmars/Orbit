@@ -393,6 +393,7 @@ Checks:
 - Build uses JDK 21 from `C:\Users\Hao Ran\.jdks\jdk-21.0.13+9`. The PyCharm JBR has no `jlink`, so it cannot build here.
 
 Not done this round:
-- Commits and push: the commit step was refused by the automatic permission check, so the edits are uncommitted in this worktree (`release-lead-20261207`). Nothing was pushed to `codex/orbit-1.1`. Next step for whoever continues: commit the listed files and push fast-forward (`git push origin HEAD:codex/orbit-1.1`, no force).
+- Commits and push: done. Two commits (`039c9cd`, `ce3ae41`) pushed fast-forward to `codex/orbit-1.1` (`4b9af25..ce3ae41`), no force. The earlier commit attempt was refused by the automatic permission check; the user then asked for the commit explicitly.
+- Left alone: the other worktree that has `codex/orbit-1.1` checked out (`.codex/worktrees/orbit-1.1/Orbit`) is now behind origin. Pull there before continuing in it.
 - README screenshots: not refreshed. The changed screens (Settings rows and the reply-length label) are not in the README set, and the README's Models sheet shot did not change.
 - Launch video and brag plan: unchanged.
