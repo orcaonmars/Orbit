@@ -4210,7 +4210,15 @@ private fun MessageActions(
     val shareTitle = stringResource(R.string.reply_share_title)
     val shareFailed = stringResource(R.string.reply_share_failed)
     val haptics = LocalHapticFeedback.current
-    val tint = OrbitTheme.colors.muted
+    val tint = OrbitTheme.colors.faint
+    // Copy swaps its icon for a check for a moment instead of raising a toast.
+    var justCopied by remember(message.id) { mutableStateOf(false) }
+    LaunchedEffect(justCopied) {
+        if (justCopied) {
+            kotlinx.coroutines.delay(1500)
+            justCopied = false
+        }
+    }
     val available = buildList {
         if (copyText.isNotEmpty()) add(ReplyAction.COPY)
         if (message.role == MessageRole.ASSISTANT && message.content.isNotBlank()) add(ReplyAction.READ)
@@ -4229,8 +4237,10 @@ private fun MessageActions(
             ReplyAction.COPY -> {
                 haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                 val copied = copyOrbitText(context, "Orbit message", copyText)
-                if (!copied || android.os.Build.VERSION.SDK_INT < 33) {
-                    Toast.makeText(context, if (copied) R.string.markdown_copied else R.string.markdown_copy_failed, Toast.LENGTH_SHORT).show()
+                if (copied) {
+                    justCopied = true
+                } else {
+                    Toast.makeText(context, R.string.markdown_copy_failed, Toast.LENGTH_SHORT).show()
                 }
             }
             ReplyAction.READ -> onToggleSpeak()
@@ -4274,28 +4284,29 @@ private fun MessageActions(
         Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.graphicsLayer { alpha = reveal.value }) {
             for (action in plan.inline) {
                 val speaking = action == ReplyAction.READ && isSpeaking
+                val showCheck = action == ReplyAction.COPY && justCopied
                 IconButton(
                     onClick = { perform(action) },
                     enabled = enabled(action),
-                    modifier = Modifier.size(48.dp)
+                    modifier = Modifier.size(36.dp)
                 ) {
                     Box(
                         contentAlignment = Alignment.Center,
-                        modifier = Modifier.size(32.dp).clip(CircleShape)
+                        modifier = Modifier.size(36.dp).clip(CircleShape)
                             .background(if (speaking) OrbitTheme.colors.accentSoft else Color.Transparent)
                     ) {
                         Icon(
-                            icon(action),
+                            if (showCheck) OrbitIcons.Check else icon(action),
                             contentDescription = stringResource(label(action)),
-                            tint = if (speaking) OrbitTheme.colors.accent else tint,
-                            modifier = Modifier.size(18.dp)
+                            tint = if (speaking || showCheck) OrbitTheme.colors.accent else tint,
+                            modifier = Modifier.size(20.dp)
                         )
                     }
                 }
             }
             if (plan.overflow.isNotEmpty()) {
                 Box {
-                    IconButton(onClick = { menuOpen = true }, modifier = Modifier.size(48.dp)) {
+                    IconButton(onClick = { menuOpen = true }, modifier = Modifier.size(36.dp)) {
                         Icon(
                             OrbitIcons.MoreHorizontal,
                             contentDescription = stringResource(R.string.reply_more_actions),
