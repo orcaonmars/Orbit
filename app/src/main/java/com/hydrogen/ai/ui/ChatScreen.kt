@@ -3087,7 +3087,7 @@ private fun OnboardingChoiceRows(
                         text = choice.detail,
                         style = MaterialTheme.typography.bodySmall,
                         color = orbit.muted,
-                        maxLines = 1,
+                        maxLines = 2,
                         overflow = TextOverflow.Ellipsis
                     )
                 }
@@ -4725,17 +4725,17 @@ private fun ComposerBar(
                             contentPadding = PaddingValues(horizontal = OrbitTheme.space.s, vertical = 0.dp),
                             modifier = Modifier
                                 .minimumInteractiveComponentSize()
-                                .semantics { contentDescription = "${if (cleanApisBudget) "Completion token budget" else "Reasoning effort"}: ${effectiveMode.label}" }
+                                .semantics { contentDescription = "${if (cleanApisBudget) "Reply length limit" else "Reasoning effort"}: ${effectiveMode.label}" }
                         ) {
-                            Text(if (cleanApisBudget) "Budget: ${effectiveMode.label}" else "Think: ${effectiveMode.label}", color = orbit.text, style = MaterialTheme.typography.labelMedium)
+                            Text(if (cleanApisBudget) "Length: ${effectiveMode.label}" else "Think: ${effectiveMode.label}", color = orbit.text, style = MaterialTheme.typography.labelMedium)
                             Icon(OrbitIcons.ChevronDown, contentDescription = null, tint = orbit.muted,
                                 modifier = Modifier.size(16.dp))
                         }
                         OrbitMenu(expanded = showReasoningMenu, onDismissRequest = { showReasoningMenu = false }) {
-                            Text(if (cleanApisBudget) "Completion budget" else "Reasoning effort",
+                            Text(if (cleanApisBudget) "Reply length" else "Reasoning effort",
                                 style = MaterialTheme.typography.titleSmall, color = orbit.text,
                                 modifier = Modifier.padding(horizontal = OrbitTheme.space.l, vertical = OrbitTheme.space.s))
-                            if (cleanApisBudget) Text("Budget is not a native thinking level.",
+                            if (cleanApisBudget) Text("This service sets a length limit, not a thinking level.",
                                 style = MaterialTheme.typography.labelSmall, color = orbit.muted,
                                 modifier = Modifier.padding(horizontal = OrbitTheme.space.l, vertical = OrbitTheme.space.xs))
                             com.hydrogen.ai.model.ReasoningMode.entries.forEach { mode ->

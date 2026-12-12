@@ -30,7 +30,7 @@ data class ReplyRequestProfile(
      * nothing was (the header already names the model and service).
      */
     fun requestNote(): String? = when {
-        completionBudget != null -> "Asked for a $completionBudget token budget"
+        completionBudget != null -> "Asked for a reply limit of $completionBudget tokens"
         reasoningMode != ReasoningMode.AUTO -> "Asked for ${reasoningMode.label.lowercase()} effort"
         else -> null
     }

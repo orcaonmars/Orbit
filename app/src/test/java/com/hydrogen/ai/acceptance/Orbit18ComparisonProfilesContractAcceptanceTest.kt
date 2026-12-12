@@ -215,9 +215,9 @@ class Orbit18ComparisonProfilesContractAcceptanceTest {
         val high = baseProfile.copy(reasoningMode = ReasoningMode.HIGH)
         assertEquals("Asked for high effort", high.requestNote())
         val budgeted = high.copy(completionBudget = 32000)
-        assertEquals("Asked for a 32000 token budget", budgeted.requestNote())
+        assertEquals("Asked for a reply limit of 32000 tokens", budgeted.requestNote())
         val budgetOnly = budgeted.copy(reasoningMode = ReasoningMode.AUTO)
-        assertEquals("Asked for a 32000 token budget", budgetOnly.requestNote())
+        assertEquals("Asked for a reply limit of 32000 tokens", budgetOnly.requestNote())
         assertNull(budgetOnly.copy(completionBudget = null).requestNote())
         assertEquals("Asked for extra high effort",
             baseProfile.copy(reasoningMode = ReasoningMode.EXTRA_HIGH).requestNote())
