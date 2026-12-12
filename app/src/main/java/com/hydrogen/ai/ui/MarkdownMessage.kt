@@ -64,6 +64,10 @@ import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.delay
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.AnnotatedString
@@ -436,20 +440,33 @@ private fun CodeBlockView(block: MdBlock.CodeBlock) {
                         FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) { actions() }
                     }
                 } else {
-                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                    Row(Modifier.fillMaxWidth().height(36.dp), verticalAlignment = Alignment.CenterVertically) {
                         label(Modifier.weight(1f))
                         actions()
                     }
                 }
             }
             HorizontalDivider(thickness = 1.dp, color = orbit.line)
+            val codeScroll = rememberScrollState()
             Text(
                 text = highlighted,
                 style = CodeTextStyle,
                 color = orbit.text,
                 softWrap = false,
                 modifier = Modifier
-                    .horizontalScroll(rememberScrollState())
+                    .horizontalScroll(codeScroll)
+                    // A soft edge hints that the code runs on past the right side, and only while it can.
+                    .drawWithContent {
+                        drawContent()
+                        if (codeScroll.canScrollForward) {
+                            val fade = 24.dp.toPx()
+                            drawRect(
+                                brush = Brush.horizontalGradient(listOf(Color.Transparent, background)),
+                                topLeft = Offset(size.width - fade, 0f),
+                                size = Size(fade, size.height)
+                            )
+                        }
+                    }
                     .padding(horizontal = OrbitTheme.space.l, vertical = OrbitTheme.space.m)
             )
         }

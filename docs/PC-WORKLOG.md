@@ -235,3 +235,5 @@ Not done in step 2: a visual redesign of these screens. The current screens are 
 - Top bar: a 1 dp bottom line fades in when chat content scrolls under the top bar (180 ms, instant with reduced motion). JVM tests and lint green.
 
 - Reply actions: 36 dp targets with 20 dp icons in a faint tone. Copy swaps to a check for 1.5 s instead of a toast (toast kept only when the copy fails). Reveal fade after streaming unchanged. JVM tests and lint green.
+
+- Items 8 to 11 (one push): code blocks get a 36 dp header with Copy on the right, a 16 dp radius and a soft right-edge fade while code runs past the edge. Drawer empty state shows a 48 dp mark, 'No chats yet' and a filled 'New chat' button; the selected chat is an accentSoft pill with 12 dp radius. Failed replies become one card with an icon, one sentence and one filled fix button ('Check your key', 'Set up' or 'Try again'); HTTP codes, steps and copy move behind 'Details'. Settings rows put icons in a 36 dp disc and keep subtitles to one line. JVM tests and lint green.
