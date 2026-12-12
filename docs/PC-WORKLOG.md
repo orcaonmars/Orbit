@@ -397,3 +397,13 @@ Not done this round:
 - Left alone: the other worktree that has `codex/orbit-1.1` checked out (`.codex/worktrees/orbit-1.1/Orbit`) is now behind origin. Pull there before continuing in it.
 - README screenshots: not refreshed. The changed screens (Settings rows and the reply-length label) are not in the README set, and the README's Models sheet shot did not change.
 - Launch video and brag plan: unchanged.
+
+## Voice and repo pass (emulator, debug build)
+
+- Voice: `docs/VOICE.md` defines the rules and a word list. Copy rewritten in `strings.xml` and the first-run, provider and chat-error lines it touches. Apostrophes escaped (the build fails without it).
+- Verified: JVM 2,788 tests, 0 failures, 2 skipped; `lintDebug` and `assembleDebug` pass. Emulator at 320 dp: Settings subtitles and chat screens checked.
+- Not re-checked on screen: the onboarding copy (the emulator has a model connected, so the first-run text is not shown) and the long-chat notice, which is pinned by tests and left as is.
+- README rewritten: demo GIF (`docs/launch/orbit-demo.gif`, from the launch video), three Shields badges, plain pitch, three-step install, detail in BUILDING.md.
+- Contributor files: CONTRIBUTING.md (plain), bug and feature issue templates, `docs/GOOD-FIRST-ISSUES.md` (5 ideas), `docs/REPO-SETTINGS.md` (draft description and 20 topics, not applied).
+- Not done: `docs/social-preview.png` is a draft and not committed. Its drawer capture has an overlay edge and the chat capture shows the old long-chat wording. Retake both on the emulator at 320 dp, then rebuild the banner.
+- Not done: README screenshots still show the old wording in one capture.
