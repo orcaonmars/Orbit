@@ -29,6 +29,27 @@ object ConversationListTools {
     fun searchable(conversations: List<Conversation>): List<Conversation> =
         conversations.filter { !it.temporary && it.messages.any { message -> message.role != MessageRole.SYSTEM } }
 
+    /**
+     * The drawer's sections for the chats it lists: pinned chats first (in the order given), then the date groups
+     * from [ChatListGrouping]. A chat appears in exactly one section.
+     */
+    fun drawerSections(
+        chats: List<Conversation>,
+        nowEpochMs: Long,
+        zone: java.time.ZoneId
+    ): List<Pair<String, List<Conversation>>> {
+        val byId = chats.associateBy { it.id }
+        val pinned = chats.filter { it.pinned }
+        val dated = ChatListGrouping.group(
+            chats.filterNot { it.pinned }.map { it.id to it.updatedAtEpochMs },
+            nowEpochMs,
+            zone
+        ).map { group -> group.title to group.conversationIds.mapNotNull { byId[it] } }
+        return (if (pinned.isEmpty()) emptyList() else listOf(PINNED_TITLE to pinned)) + dated
+    }
+
+    const val PINNED_TITLE = "Pinned"
+
     /** Archived chats, newest first. */
     fun archived(conversations: List<Conversation>): List<Conversation> =
         searchable(conversations).filter { it.archived }.sortedWith(NEWEST_FIRST)
