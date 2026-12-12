@@ -171,3 +171,10 @@ Not done in step 2: a visual redesign of these screens. The current screens are 
 - Migration: saved connections store the route, base address and model, not the preset name. A saved setup for a removed service keeps its route, address and model. It resolves to the custom card, and its label is the host (for example "cleanapis.com"). Covered by RemovedPresetMigrationTest.
 - Kept on purpose: Anthropic-format custom route ("Custom (Anthropic-compatible)"), because removing it would strand saved Anthropic-format setups. Clean APIs error wording and reasoning-budget rules are still host-based, so a custom address to that host behaves as before.
 - Verification: testDebugUnitTest 2,782 tests, 0 failures, 2 skipped; lintDebug pass.
+
+## 1.1 polish: 2x font layout
+
+- The footer disclaimer and the top-bar model name now cap the system font scale (CapFontScale in ChatScreen.kt): the footer at 1.3, the model name at 1.5. The conversation text and inputs still follow the full system size.
+- At 2.0x the disclaimer went from three lines to two. Screenshot: docs/screenshots/1.1/after-first-run-font-2x-capped.png.
+- Known: at 2.0x the model name still ends in an ellipsis ("Gemini 4 H…") because the centred top bar leaves about 128 dp for the title on a 320 dp screen. Left as is; the full name is in Settings.
+- Verification: testDebugUnitTest 2,782 tests, 0 failures, 2 skipped; lintDebug pass.

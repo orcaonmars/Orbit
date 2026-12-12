@@ -256,6 +256,8 @@ import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
@@ -2369,7 +2371,7 @@ private fun ChatScaffold(
                 title = {
                     // Model switcher, like ChatGPT/Claude: tap the model name to change provider or model.
                     // Hidden until the saved settings load, so the built-in default name never flashes on start.
-                    if (!state.isLoading) Row(
+                    if (!state.isLoading) CapFontScale(max = 1.5f) { Row(
                         verticalAlignment = Alignment.CenterVertically,
                         modifier = Modifier
                             .clip(OrbitTheme.shapes.s)
@@ -2404,7 +2406,7 @@ private fun ChatScaffold(
                             tint = OrbitTheme.colors.muted,
                             modifier = Modifier.size(18.dp)
                         )
-                    }
+                    } }
                 },
                 navigationIcon = {
                     if (onOpenDrawer != null) {
@@ -2910,6 +2912,20 @@ private fun NoticeCard(text: String, actionLabel: String? = null, onAction: () -
 
 /** System font scale above which side-by-side layouts switch to stacked ones. */
 private const val LARGE_FONT_SCALE = 1.3f
+
+/**
+ * Lays [content] out with the system font scale capped at [max]. Used for small supporting text and the model name in
+ * the top bar, so a 2x system font enlarges the conversation but doesn't push these into ellipses or three-line footers.
+ */
+@Composable
+private fun CapFontScale(max: Float, content: @Composable () -> Unit) {
+    val density = LocalDensity.current
+    if (density.fontScale <= max) {
+        content()
+    } else {
+        CompositionLocalProvider(LocalDensity provides Density(density.density, max)) { content() }
+    }
+}
 
 /** Messages never stretch wider than this (landscape, tablets, foldables): ~80 characters per line. */
 private val MESSAGE_COLUMN_MAX_WIDTH = 720.dp
@@ -4692,13 +4708,15 @@ private fun ComposerBar(
         }
         // The reminder is for a glance at an empty screen; it steps aside while the keyboard is up.
         if (!WindowInsets.isImeVisible) {
-            Text(
-                text = "Answers can be wrong. Double-check anything important.",
-                style = MaterialTheme.typography.bodySmall.copy(fontSize = 12.sp, lineHeight = 16.sp),
-                color = orbit.faint,
-                textAlign = TextAlign.Center,
-                modifier = Modifier.fillMaxWidth()
-            )
+            CapFontScale(max = LARGE_FONT_SCALE) {
+                Text(
+                    text = "Answers can be wrong. Double-check anything important.",
+                    style = MaterialTheme.typography.bodySmall.copy(fontSize = 12.sp, lineHeight = 16.sp),
+                    color = orbit.faint,
+                    textAlign = TextAlign.Center,
+                    modifier = Modifier.fillMaxWidth()
+                )
+            }
         }
     }
 }
