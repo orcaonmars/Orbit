@@ -64,7 +64,7 @@ class Orbit01ContextBudgetRegressionAcceptanceTest {
         assertEquals(history.size - trimmed.size, usage.droppedMessages)
         assertFalse(usage.overLimit)
         assertEquals(ContextUsage.Level.TRIMMED, usage.level)
-        assertEquals("Long chat: the oldest 7602 messages are no longer sent", usage.label)
+        assertEquals("Long chat: the oldest 7602 messages aren't sent to this model. They stay in the chat", usage.label)
         assertEquals(25_002L, usage.approxTokens)
         assertEquals(100, usage.percent)
         assertEquals(4.166875f, usage.fraction, 1e-6f)
@@ -122,7 +122,7 @@ class Orbit01ContextBudgetRegressionAcceptanceTest {
             assertEquals(over.size - trimmed.size, overUsage.droppedMessages)
             assertFalse(overUsage.overLimit)
             assertEquals(ContextUsage.Level.TRIMMED, overUsage.level)
-            assertEquals("Long chat: the oldest message is no longer sent", overUsage.label)
+            assertEquals("Long chat: the oldest message isn't sent to this model. It stays in the chat", overUsage.label)
         }
     }
 
@@ -152,7 +152,7 @@ class Orbit01ContextBudgetRegressionAcceptanceTest {
         assertEquals(1_001L, over.usedChars)
         assertEquals(2, over.droppedMessages)
         assertFalse(over.overLimit)
-        assertEquals("Long chat: the oldest 2 messages are no longer sent", over.label)
+        assertEquals("Long chat: the oldest 2 messages aren't sent to this model. They stay in the chat", over.label)
     }
 
     @Test
