@@ -343,3 +343,11 @@ px hyperframes). The v3 video is built from real phone screens, so it is not reu
 - Key setup, not finished: RelaySettingsSheet already has provider cards, a key field, a "find models" browse and an Advanced toggle. What's left is a restructure of that 1,200-line sheet, the saved-connection list (switch, edit, delete) and migration, plus tests. I stopped before changing credential code without device checks.
 - Launch video, not started on the final render: the brag plan is in docs/launch/. Hyperframes runs through npx (0.10.39). A render needs the demo screens only.
 - Phone retest after the key change: not done, because the key change isn't done.
+
+## Key setup: state after checking the screens (round 2)
+
+- The editor already has the flow you asked for, in this order: 1. Connect (Server URL for presets that have one, plus the key), 2. Choose a model (Find models, search, pick), 3. Connect (Save and test connection). An Advanced settings fold already exists at the bottom.
+- Gap: the Server URL field is in the main flow for Custom and self-hosted presets (LM Studio, Ollama, relay). It is required there, so I kept it visible. Hosted services already hide it.
+- Gap: the sheet has no custom headers at all, so there is nothing to fold.
+- The phone kept switching to other apps while I tried to open the provider screens, including a personal one. I stopped tapping and relaunched Orbit with am start. On-device checks of the key flow are waiting until the phone stays in Orbit. No real key was pasted and no provider call was made.
+- Next: pick the Advanced-fold change and the saved-connections checks once the phone is stable, and keep each change behind a JVM test.
