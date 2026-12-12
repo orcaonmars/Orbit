@@ -315,3 +315,12 @@ Not done in step 2: a visual redesign of these screens. The current screens are 
 - Video: brag tools are reachable (Node 24, FFmpeg, 
 px hyperframes). The v3 video is built from real phone screens, so it is not reused. Plan saved in docs/launch/. Waiting on demo screenshots.
 - Codex: no new item this round. Its sandbox still can't run commands, so it can only do read-only text reviews.
+
+## Phone R3CY10BKWKP: debug build installed (this round)
+
+- Changed the debug applicationId to com.hydrogen.ai.debug (f5f51e1), so the debug build installs beside the older com.hydrogen.ai on the phone. The phone's com.hydrogen.ai and io.github.orcaonmars.orbit were not touched.
+- Installed com.hydrogen.ai.debug on the phone with ANDROID_SERIAL set, so the emulator was not targeted. Tests: 2,788, 0 failures.
+- Seeded the demo data in the debug app only, with the seeder broadcast. Captured the What's new sheet and the receipts chat, after checking the debug app was in focus each time. Nothing personal shows in the chat.
+- SystemUI demo mode: sysui_demo_allowed is 1, but the Samsung status bar ignores the demo broadcasts, so it shows the live clock and Wi-Fi. For README shots, crop the status bar or find another demo method. Demo mode was enabled on the phone; I did not reset it, because it did nothing visible. Check it with: adb shell settings get global sysui_demo_allowed.
+- Finding: the What's new sheet still shows "What's new in Orbit 1.0", with 1.0 notes. It is keyed to the version, and the version must not change. Update it with the 1.1 version bump.
+- Not yet done on the phone: launch animation, haptics, predictive back, keyboard and composer, 2x font, big receipt batch. The launch video is still waiting on clean screenshots.
