@@ -70,6 +70,6 @@ class QuickActionTest {
 
     private companion object {
         const val RELEASE_ID = "io.github.orcaonmars.orbit"
-        const val DEBUG_ID = "com.hydrogen.ai"
+        const val DEBUG_ID = "com.hydrogen.ai.debug"
     }
 }

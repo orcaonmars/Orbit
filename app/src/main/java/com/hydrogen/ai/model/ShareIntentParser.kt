@@ -97,7 +97,7 @@ object ShareIntentParser {
      * The development ID and the released app's ID (app/build.gradle.kts). The FileProvider authority is
      * "<applicationId>.fileprovider", so the released app must be refused here too, not only the debug build.
      */
-    private val OWN_PACKAGES = listOf("com.hydrogen.ai", "io.github.orcaonmars.orbit")
+    private val OWN_PACKAGES = listOf("com.hydrogen.ai", "com.hydrogen.ai.debug", "io.github.orcaonmars.orbit")
 
     /** Drops userinfo ("user@") and a ":port" from an authority. */
     private fun hostOf(authority: String): String = authority.substringAfterLast('@').substringBefore(':')
