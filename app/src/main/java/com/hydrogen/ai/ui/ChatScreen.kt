@@ -277,7 +277,9 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.hydrogen.ai.data.AttachmentImportResult
 import com.hydrogen.ai.data.ChatBackupCodec
 import com.hydrogen.ai.data.LocalAttachmentStorage
+import com.hydrogen.ai.data.DeletionAttempts
 import com.hydrogen.ai.data.LocalDataCleanup
+import com.hydrogen.ai.desktop.DesktopEntry
 import com.hydrogen.ai.data.DocumentImporter
 import com.hydrogen.ai.data.DocumentImportResult
 import com.hydrogen.ai.data.PromptLibraryStore
@@ -377,6 +379,7 @@ fun ChatScreen(
     var settingsPreset by remember { mutableStateOf<ProviderPreset?>(null) }
     var browseProvidersOnOpen by remember { mutableStateOf(false) }
     var showCompanionSheet by rememberSaveable { mutableStateOf(false) }
+    var showDesktop by rememberSaveable { mutableStateOf(false) }
     val context = LocalContext.current
     var showSwitcher by remember { mutableStateOf(false) }
     var renameConnection by remember { mutableStateOf<SavedConnection?>(null) }
@@ -903,6 +906,8 @@ fun ChatScreen(
                     },
                     DrawerMenuAction("Models and providers", OrbitIcons.Cloud,
                         closeThen { settingsPreset = null; showSettings = true }),
+                    if (DesktopEntry.enabled) DrawerMenuAction("Orbit Desktop", OrbitIcons.Computer,
+                        closeThen { showDesktop = true }) else null,
                     DrawerMenuAction("PC Companion", OrbitIcons.Computer, closeThen { showCompanionSheet = true }),
                     DrawerMenuAction("Settings", OrbitIcons.Settings, closeThen { openSettingsHome() })
                 )
@@ -1098,7 +1103,12 @@ fun ChatScreen(
                 viewModel.deleteAllLocalData(onDeleteScreenData = {
                     try {
                         withContext(Dispatchers.IO) {
-                            LocalDataCleanup.deleteScreenFiles(context.filesDir, context.cacheDir, connectionStore::deleteAll)
+                            val attempts = DeletionAttempts()
+                            attempts.run { DesktopEntry.forget(context) }
+                            attempts.run {
+                                LocalDataCleanup.deleteScreenFiles(context.filesDir, context.cacheDir, connectionStore::deleteAll)
+                            }
+                            attempts.finish()
                         }
                     } finally {
                         savedConnections = emptyList()
@@ -1338,6 +1348,9 @@ fun ChatScreen(
         )
     }
 
+    if (DesktopEntry.enabled && showDesktop) {
+        DesktopEntry.Panel(onClose = { showDesktop = false })
+    }
     if (showCompanionSheet) {
         CompanionPairingSheet(
             companionState = state.companion,

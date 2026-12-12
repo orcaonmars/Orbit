@@ -1,0 +1,201 @@
+package com.hydrogen.ai.desktop
+
+import java.io.IOException
+import java.net.InetSocketAddress
+import java.net.Proxy
+import java.net.Socket
+import java.util.concurrent.atomic.AtomicReference
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.isActive
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.suspendCancellableCoroutine
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
+import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonObjectBuilder
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.put
+
+internal class DeskRefusal(val reason: String) : IOException(reason)
+
+private fun JsonObject.result(expected: Long): JsonElement {
+    require(string("type") == "reply" && number("re") == expected)
+    if (!flag("ok")) {
+        val code = getValue("error").jsonObject.string("code")
+        throw DeskRefusal(when (code) {
+            "not-found" -> "That task is no longer available. Refresh the list."
+            "denied" -> "The PC refused this request. Check the folder or review the latest step."
+            "busy" -> "The desktop is still working. Wait for the current step."
+            "rate-limited" -> "Too many requests. Wait a minute before trying again."
+            "unsupported" -> "Update Orbit on both devices before continuing."
+            else -> "The desktop could not complete this request. Check the task on the PC."
+        })
+    }
+    return getValue("result")
+}
+
+/** A decision is bound to the preview the user actually opened. Never reuse it after a change. */
+internal data class DeskReview(val task: String, val step: DeskStep) {
+    fun decision(current: DeskTask, approve: Boolean, confirmRisk: Boolean, note: String): JsonObject {
+        require(current.summary.id == task && step.pending && current.steps.singleOrNull { it.id == step.id } == step)
+        require(note.length <= 2000 && (!approve || step.reviewable))
+        require(!approve || step.risks.isEmpty() || confirmRisk)
+        return buildJsonObject {
+            put("task", task.checkedId())
+            put("step", step.id.checkedId())
+            put("approve", approve)
+            if (!approve && note.isNotBlank()) put("note", note)
+            if (approve && step.risks.isNotEmpty()) put("confirmRisk", true)
+        }
+    }
+}
+
+/**
+ * Single session, single reader, at most one outstanding request. The socket belongs to run().
+ * Its cancellation handler closes the socket to interrupt a blocked read, connect or write.
+ * A disconnect never replays a request, even if its reply may have been lost.
+ */
+internal class DeskClient(
+    private val timeoutMs: Long = 15_000,
+    private val pingMs: Long = 30_000
+) : AutoCloseable {
+    private val socket = Socket(Proxy.NO_PROXY)
+    private var wire: DeskWire? = null
+    private val gate = Mutex()
+    private val pending = AtomicReference<CompletableDeferred<JsonObject>?>(null)
+    private var nextId = 2L
+
+    override fun close() {
+        try { socket.close() } catch (_: IOException) { }
+    }
+
+    private suspend fun <T> io(work: () -> T): T = withContext(Dispatchers.IO) {
+        suspendCancellableCoroutine { continuation ->
+            continuation.invokeOnCancellation { close() }
+            if (continuation.isActive) continuation.resumeWith(runCatching(work))
+        }
+    }
+
+    suspend fun run(
+        target: DeskTarget,
+        identity: DeskIdentity,
+        offer: DeskOffer?,
+        onEvent: (JsonObject) -> Unit,
+        onReady: suspend (DeskInfo) -> Unit
+    ) {
+        try {
+            val info = withTimeoutOrNull(minOf(timeoutMs, 10_000)) {
+                io {
+                    socket.tcpNoDelay = true
+                    socket.connect(InetSocketAddress(target.address.address(), target.port), 6000)
+                    socket.soTimeout = 10_000
+                    val frames = DeskFrames(socket.getInputStream().buffered(), socket.getOutputStream())
+                    val connected = DeskWire.authenticate(frames, target, identity, offer)
+                    wire = connected
+                    connected.send(buildJsonObject {
+                        put("type", "hello")
+                        put("id", 1)
+                        put("protocol", 1)
+                        put("app", "Orbit Android 1.1")
+                    })
+                    val details = connected.receive().result(1).jsonObject.info(identity.id)
+                    socket.soTimeout = 90_000
+                    details
+                }
+            } ?: throw DeskFailure("The PC did not answer. Check the network and phone access.")
+            val connected = checkNotNull(wire)
+            coroutineScope {
+                launch {
+                    while (isActive) {
+                        val message = io { connected.receive() }
+                        when (message.string("type")) {
+                            "event" -> onEvent(message)
+                            "reply" -> require(pending.get()?.complete(message) == true)
+                            else -> throw DeskFailure("Update both apps to use the same phone link version.")
+                        }
+                    }
+                }
+                launch {
+                    while (isActive) {
+                        delay(pingMs)
+                        request("ping")
+                    }
+                }
+                onReady(info)
+            }
+        } finally {
+            close()
+            wire?.close()
+            wire = null
+        }
+    }
+
+    private suspend fun request(type: String, fields: JsonObjectBuilder.() -> Unit = {}): JsonElement =
+        gate.withLock {
+            val id = nextId++
+            val body = buildJsonObject {
+                put("id", id)
+                put("type", type)
+                fields()
+            }
+            val reply = CompletableDeferred<JsonObject>()
+            check(pending.compareAndSet(null, reply))
+            try {
+                val response = withTimeoutOrNull(timeoutMs) {
+                    io { checkNotNull(wire).send(body) }
+                    reply.await()
+                } ?: throw DeskFailure("The request timed out. Reconnect and check its status on the PC.")
+                response.result(id)
+            } catch (rejected: DeskRefusal) {
+                throw rejected
+            } catch (error: Exception) {
+                close()
+                throw error
+            } finally {
+                pending.compareAndSet(reply, null)
+            }
+        }
+
+    suspend fun folders() = request("folders.list").folders()
+    suspend fun tasks() = request("tasks.list").summaries()
+    suspend fun start(folder: String, prompt: String): String {
+        require(prompt.isNotBlank() && prompt.length <= 64_000)
+        return request("task.start") {
+            put("folder", folder.checkedId())
+            put("prompt", prompt)
+        }.jsonObject.getValue("task").jsonObject.summary().id
+    }
+
+    suspend fun get(task: String) = request("task.get") { put("task", task.checkedId()) }
+        .jsonObject.snapshot(task)
+
+    suspend fun unsubscribe(task: String) {
+        request("task.unsubscribe") { put("task", task.checkedId()) }
+    }
+
+    suspend fun send(task: String, text: String) {
+        require(text.isNotBlank() && text.length <= 64_000)
+        request("task.send") { put("task", task.checkedId()); put("text", text) }
+    }
+
+    suspend fun act(current: DeskTask) {
+        require(current.canAct)
+        request("task.act") { put("task", current.summary.id.checkedId()) }
+    }
+
+    suspend fun decide(review: DeskReview, current: DeskTask, approve: Boolean, confirmRisk: Boolean, note: String) {
+        val decision = review.decision(current, approve, confirmRisk, note)
+        request("step.decide") { decision.forEach { (key, value) -> put(key, value) } }
+    }
+
+    suspend fun stop(task: String) {
+        request("task.stop") { put("task", task.checkedId()) }
+    }
+}

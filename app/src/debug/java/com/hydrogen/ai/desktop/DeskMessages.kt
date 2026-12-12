@@ -1,0 +1,176 @@
+package com.hydrogen.ai.desktop
+
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.jsonArray
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
+
+internal data class DeskFolder(val id: String, val name: String)
+internal data class DeskInfo(val name: String, val version: String, val folders: List<DeskFolder>)
+internal data class DeskSummary(
+    val id: String,
+    val title: String,
+    val folder: String,
+    val mode: String,
+    val state: String,
+    val pending: Int
+)
+internal data class DeskMessage(val id: String, val role: String, val text: String, val status: String)
+internal data class DeskTodo(val text: String, val state: String)
+
+internal data class DeskStep(
+    val id: String,
+    val kind: String,
+    val status: String,
+    val title: String,
+    val command: String?,
+    val diff: String?,
+    val diffTruncated: Boolean,
+    val risks: List<String>,
+    val output: String?,
+    val exitCode: Long?
+) {
+    val pending get() = status == "pending"
+    val reviewable: Boolean
+        get() {
+            if (!pending || diffTruncated || risks.any { it.isBlank() || hidden.containsMatchIn(it) }) return false
+            if (hidden.containsMatchIn(title)) return false
+            return when (kind) {
+                "run_command" -> diff == null && !command.isNullOrBlank() && command.length <= 16_000 &&
+                    !hidden.containsMatchIn(command)
+                "write_file", "edit_file" -> command == null && !diff.isNullOrBlank() && diff.length <= 60_000 &&
+                    "--- " in diff && "\n+++ " in diff && "\n@@ " in diff && !hidden.containsMatchIn(diff)
+                else -> false
+            }
+        }
+
+    companion object {
+        // Do not let invisible direction controls, terminal escapes or lone CRs misrepresent an approval.
+        private val hidden = Regex("[\\p{Cf}\\x00-\\x08\\x0b\\x0c\\x0e-\\x1f\\x7f-\\x9f]|\\r(?!\\n)")
+    }
+}
+
+internal data class DeskTask(
+    val summary: DeskSummary,
+    val seq: Long,
+    val messages: List<DeskMessage>,
+    val steps: List<DeskStep>,
+    val todos: List<DeskTodo>,
+    val planReady: Boolean,
+    val output: String = "",
+    val thinking: Boolean = false,
+    val error: String? = null
+) {
+    val canAct get() = planReady && summary.mode == "plan" && summary.state != "working" &&
+        summary.pending == 0 && steps.none { it.pending || it.status == "running" }
+
+    /** A gap means the local preview is obsolete. Replace it from task.get before accepting input. */
+    fun applyEvent(envelope: JsonObject): DeskTask? {
+        require(envelope.string("type") == "event")
+        // v1 server spreads the event into the envelope, so a task update replaces the outer task ID
+        // with a TaskSummary. PROTOCOL.md also describes an equivalent nested event object.
+        val event = envelope["event"] as? JsonObject ?: envelope
+        val task = when (val field = envelope.getValue("task")) {
+            is JsonObject -> field.string("id")
+            is JsonPrimitive -> field.asText()
+            else -> error("Invalid task field")
+        }.checkedId()
+        val next = envelope.number("seq").also { require(it > 0) }
+        if (task != summary.id || next <= seq) return this
+        if (next != seq + 1) return null
+        return when (event.string("event")) {
+            "task" -> {
+                val updated = event.getValue("task").jsonObject.summary()
+                require(updated.id == task)
+                copy(summary = updated, seq = next, todos = event.todos(), planReady = event.flag("planReady"))
+            }
+            "step" -> {
+                val step = event.getValue("step").jsonObject.step()
+                val list = steps.upsert(step, 40) { it.id == step.id }
+                copy(seq = next, steps = list, planReady = false)
+            }
+            "text", "reply" -> {
+                val id = event.string("message").checkedId()
+                val prior = messages.firstOrNull { it.id == id } ?: DeskMessage(id, "assistant", "", "streaming")
+                require(prior.role == "assistant")
+                val updated = if (event.string("event") == "text") {
+                    prior.copy(text = (prior.text + event.string("delta")).takeLast(20_000))
+                } else prior.copy(status = event.string("status").take(32))
+                copy(seq = next, messages = messages.upsert(updated, 60) { it.id == id }, thinking = false)
+            }
+            "thinking" -> copy(seq = next, thinking = true)
+            "output" -> copy(seq = next, output = (output + event.string("delta")).takeLast(8000))
+            "error" -> copy(seq = next, thinking = false, error = event.string("message").take(500), planReady = false)
+            else -> null
+        }
+    }
+}
+
+private fun <T> List<T>.upsert(value: T, limit: Int, matches: (T) -> Boolean): List<T> {
+    val index = indexOfFirst(matches)
+    return if (index < 0) (this + value).takeLast(limit) else toMutableList().apply { set(index, value) }
+}
+
+private fun <T> JsonArray.objects(max: Int, decode: JsonObject.() -> T): List<T> {
+    require(size <= max)
+    return map { it.jsonObject.decode() }
+}
+
+private fun <T> List<T>.distinctIds(id: (T) -> String) = also { require(distinctBy(id).size == size) }
+
+internal fun JsonElement.folders() = jsonArray.objects(1_000) {
+    DeskFolder(string("id").checkedId(), string("name").deviceLabel())
+}.distinctIds { it.id }
+
+internal fun JsonObject.info(expectedId: String): DeskInfo {
+    require(number("protocol") == 1L && getValue("device").jsonObject.string("id") == expectedId)
+    val desk = getValue("desk").jsonObject
+    return DeskInfo(desk.string("name").deviceLabel(), desk.string("version").take(40), getValue("folders").folders())
+}
+
+internal fun JsonElement.summaries() = jsonArray.objects(5000) { summary() }.distinctIds { it.id }
+internal fun JsonObject.summary() = DeskSummary(
+    string("id").checkedId(), string("title").take(500), string("folder").take(256),
+    string("mode").also { require(it == "plan" || it == "act") },
+    string("state").also { require(it in setOf("working", "waiting", "finished", "idle")) },
+    number("pending").also { require(it in 0..100_000) }.toInt()
+)
+
+private fun JsonObject.optional(key: String) = get(key)?.jsonPrimitive?.asText()
+private fun JsonObject.step(): DeskStep {
+    val title = string("title")
+    val command = optional("command")
+    val diff = optional("diff")
+    val risks = get("risks")?.jsonArray.orEmpty()
+    val riskLabels = risks.take(16).map { it.jsonPrimitive.asText() }
+    // The transport limit is per packet, not per retained step. Bound the rolling snapshot too.
+    val clipped = title.length > 16_000 || (command?.length ?: 0) > 16_000 || (diff?.length ?: 0) > 60_000 ||
+        risks.size > 16 || riskLabels.any { it.length > 1000 }
+    return DeskStep(
+        string("id").checkedId(), string("kind").checkedId(), string("status").checkedId(), title.take(16_000),
+        command?.take(16_000), diff?.take(60_000), clipped || ("diffTruncated" in this && flag("diffTruncated")),
+        riskLabels.map { it.take(1000) }, optional("output")?.takeLast(8000),
+        if ("exitCode" in this) number("exitCode") else null
+    )
+}
+private fun JsonObject.todos() = get("todos")?.jsonArray?.objects(500) {
+    DeskTodo(string("text").take(2000), string("state").take(40))
+}.orEmpty()
+
+internal fun JsonObject.snapshot(taskId: String): DeskTask {
+    val task = getValue("task").jsonObject
+    val summary = task.summary()
+    require(summary.id == taskId)
+    return DeskTask(
+        summary, number("seq").also { require(it >= 0) },
+        task.getValue("messages").jsonArray.objects(60) {
+            val role = string("role").also { require(it in setOf("user", "assistant", "tool")) }
+            DeskMessage(string("id").checkedId(), role, string("text").take(20_100), string("status").take(32))
+        }.distinctIds { it.id },
+        task.getValue("steps").jsonArray.objects(40) { step() }.distinctIds { it.id },
+        task.todos(), task.flag("planReady")
+    )
+}
