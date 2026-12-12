@@ -3,8 +3,12 @@
 <p align="center">AI chat for Android that takes hundreds of photos in one message.<br>Free, open source, no account.</p>
 <p align="center"><a href="https://github.com/orcaonmars/Orbit/releases/latest"><b>Download the APK</b></a> · <a href="obtainium://add/https://github.com/orcaonmars/Orbit">Add to Obtainium</a></p>
 <p align="center">
+  <img src="docs/screenshots/1.1/01-photos.png" width="200" alt="Eight receipt photos sent in one message">
+  <img src="docs/screenshots/1.1/02-answer.png" width="200" alt="A table of totals from the receipts">
+  <img src="docs/screenshots/1.1/04-code.png" width="200" alt="A code reply with a highlighted Kotlin example">
+  <img src="docs/screenshots/1.1/05-search.png" width="200" alt="A web-search answer with its sources">
   <img src="docs/screenshots/1.1/03-providers.png" width="200" alt="First run with the provider choices, dark theme">
-  <img src="docs/screenshots/1.1/06-light.png" width="200" alt="First run, light theme">
+  <img src="docs/screenshots/1.1/06-light.png" width="200" alt="The receipts chat in the light theme with the Tide accent">
 </p>
 
 ## Features
