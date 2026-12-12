@@ -26,10 +26,10 @@ import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.unit.dp
 import com.hydrogen.ai.companion.AskPcProposal
+import com.hydrogen.ai.ui.theme.OrbitFonts
 import com.hydrogen.ai.ui.theme.OrbitTheme
 
 /**
@@ -78,7 +78,7 @@ internal fun AskPcSuggestionCard(
             SelectionContainer {
                 Text(
                     text = proposal.targetPath,
-                    style = MaterialTheme.typography.bodyMedium.copy(fontFamily = FontFamily.Monospace)
+                    style = MaterialTheme.typography.bodyMedium.copy(fontFamily = OrbitFonts.Mono)
                 )
             }
             proposal.reason?.let { reason ->

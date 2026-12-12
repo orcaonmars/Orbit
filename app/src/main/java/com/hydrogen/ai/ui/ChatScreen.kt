@@ -3194,9 +3194,7 @@ private fun EmptyChatPlaceholder(
                     project != null -> project.name
                     else -> StartGreeting.greeting(now.hour, firstName)
                 },
-                style = MaterialTheme.typography.headlineMedium.copy(
-                    fontSize = 32.sp, lineHeight = 38.sp, fontWeight = FontWeight.Medium, letterSpacing = (-0.8).sp
-                ),
+                style = MaterialTheme.typography.displaySmall,
                 color = orbit.text,
                 textAlign = TextAlign.Center,
                 modifier = Modifier.semantics { heading() }

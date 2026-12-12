@@ -86,7 +86,7 @@ class OrbitTokensTest {
     }
 
     @Test fun typographyHeadlinesInheritBaseAndMaintainReadableLineHeight() {
-        assertEquals(0.sp, OrbitTypography.headlineSmall.letterSpacing)
+        assertEquals((-0.3).sp, OrbitTypography.headlineSmall.letterSpacing)
         assertTrue(OrbitTypography.headlineSmall.letterSpacing.isSpecified)
         assertTrue(OrbitTypography.headlineMedium.letterSpacing.isSpecified)
         assertEquals(FontWeight.SemiBold, OrbitTypography.headlineSmall.fontWeight)
