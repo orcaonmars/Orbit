@@ -141,7 +141,7 @@ fun PersonaPicker(
                 selected = active?.id == persona?.id,
                 onClick = {
                     if (active?.id != persona?.id) {
-                        haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                        haptics.performHapticFeedback(HapticFeedbackType.SegmentTick)
                         onPick(persona)
                     }
                 }
