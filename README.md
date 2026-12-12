@@ -7,7 +7,7 @@
   <img src="docs/screenshots/1.1/02-answer.png" width="200" alt="A table of totals from the receipts">
   <img src="docs/screenshots/1.1/04-code.png" width="200" alt="A code reply with a highlighted Kotlin example">
   <img src="docs/screenshots/1.1/05-search.png" width="200" alt="A web-search answer with its sources">
-  <img src="docs/screenshots/1.1/03-providers.png" width="200" alt="First run with the provider choices, dark theme">
+  <img src="docs/screenshots/1.1/03-providers.png" width="200" alt="Models sheet listing a connected local server">
   <img src="docs/screenshots/1.1/06-light.png" width="200" alt="The receipts chat in the light theme with the Tide accent">
 </p>
 
