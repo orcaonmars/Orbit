@@ -357,3 +357,15 @@ px hyperframes). The v3 video is built from real phone screens, so it is not reu
 - Key setup: the editor already follows the requested order (connect, choose a model, save and test). Extras sit behind "Advanced settings". No code change made without a device check.
 - Phone: focus moved to another app again (`com.anthropic.aibo`) before the retest. Phone checks skipped; no taps or captures taken there.
 - Next: phone retest if Orbit is in focus, then the polish pass.
+
+## Phone retest on the key setup (debug build, Orbit in focus)
+- Brought `com.hydrogen.ai.debug` to the front with `am start`; checked focus before each tap and capture.
+- Checked on device, without entering a key or contacting any provider: Models sheet, "Add or manage providers" (saved connection and service list), the Google Gemini setup screen (key field with Paste, "Remember API key on this device", model list, "Find models for this key", "Save and test connection", "Save and close").
+- Observed: the connect, choose-model, connect order matches the request. Extras stay behind "Advanced settings".
+- Observed, not fixed: the chat showed "Long chat: the oldest message is no longer sent". It is a real notice in the UI, not a crash. Worth a copy review in the polish pass.
+- Phone returned to the Claude Duet launch screen with a launcher intent at the end.
+- Nothing uninstalled, no data cleared, no photos or personal content touched.
+
+## Handoff (top of this file is the summary)
+- Done this round: launch video (`docs/launch/orbit-launch.mp4`), phone retest of the key setup, notes.
+- Not done: polish pass. The weakest item seen on device is the long-chat notice copy above.
