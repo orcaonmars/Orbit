@@ -1685,7 +1685,7 @@ private fun ConversationDrawerContent(
                             )
                         }
                         if (query.isNotEmpty()) {
-                            IconButton(onClick = { query = "" }, modifier = Modifier.size(36.dp)) {
+                            IconButton(onClick = { query = "" }, modifier = Modifier.size(48.dp)) {
                                 Icon(OrbitIcons.Close, contentDescription = "Clear search", modifier = Modifier.size(18.dp))
                             }
                         }
@@ -2181,7 +2181,7 @@ private fun DrawerConversationRow(
                 )
             }
             Box {
-                IconButton(onClick = { menuOpen = true }, modifier = Modifier.size(40.dp)) {
+                IconButton(onClick = { menuOpen = true }, modifier = Modifier.size(48.dp)) {
                     Icon(
                         OrbitIcons.MoreHorizontal,
                         contentDescription = "Chat options",
@@ -3871,7 +3871,7 @@ private fun VersionSwitcher(message: ChatMessage, enabled: Boolean, onShowVersio
                 onShowVersion(target)
             },
             enabled = active,
-            modifier = Modifier.size(40.dp)
+            modifier = Modifier.size(48.dp)
         ) {
             Icon(icon, contentDescription = label, tint = if (active) orbit.muted else orbit.faint.copy(alpha = 0.5f), modifier = Modifier.size(24.dp))
         }
@@ -4331,7 +4331,7 @@ private fun MessageActions(
                 IconButton(
                     onClick = { perform(action) },
                     enabled = enabled(action),
-                    modifier = Modifier.size(36.dp)
+                    modifier = Modifier.size(48.dp)
                 ) {
                     Box(
                         contentAlignment = Alignment.Center,
@@ -4349,7 +4349,7 @@ private fun MessageActions(
             }
             if (plan.overflow.isNotEmpty()) {
                 Box {
-                    IconButton(onClick = { menuOpen = true }, modifier = Modifier.size(36.dp)) {
+                    IconButton(onClick = { menuOpen = true }, modifier = Modifier.size(48.dp)) {
                         Icon(
                             OrbitIcons.MoreHorizontal,
                             contentDescription = stringResource(R.string.reply_more_actions),
