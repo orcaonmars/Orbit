@@ -47,6 +47,7 @@ object AboutOrbit {
             modules = listOf(
                 "androidx.core.ktx",
                 "androidx.core.splashscreen",
+                "androidx.exifinterface",
                 "androidx.activity.compose",
                 "androidx.lifecycle.runtime.ktx",
                 "androidx.lifecycle.runtime.compose",
