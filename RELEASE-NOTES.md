@@ -8,7 +8,7 @@
 - Turn haptics on or off in Settings.
 - The + button in the message box opens a sheet with three tiles.
 - A shimmer shows while Orbit is thinking. Copying a reply shows a check mark.
-- Settings goes back the way the back gesture previews it.
+- Settings shows a preview while you swipe back.
 - A new app icon, a launch animation and the Geist and Instrument Serif fonts.
 
 ## Fixes
