@@ -215,6 +215,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.ModalDrawerSheet
 import androidx.compose.material3.ModalNavigationDrawer
 import androidx.compose.material3.PermanentDrawerSheet
@@ -2951,6 +2952,69 @@ private val ONBOARDING_CHOICES = listOf(
 )
 
 /**
+ * The + in the composer: three large tiles (Camera, Photos, Files) and a quiet row for saved prompts. Camera is
+ * left out on devices without a camera app to take photos with.
+ */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun AttachSheet(
+    onDismiss: () -> Unit,
+    onCamera: (() -> Unit)?,
+    onPhotos: () -> Unit,
+    onFiles: () -> Unit,
+    onSavedPrompts: () -> Unit
+) {
+    val orbit = OrbitTheme.colors
+    val shapes = LocalOrbitShapeTokens.current
+    ModalBottomSheet(
+        onDismissRequest = onDismiss,
+        shape = shapes.sheet,
+        containerColor = orbit.raised
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = OrbitTheme.space.xl)
+                .padding(bottom = OrbitTheme.space.xxl),
+            verticalArrangement = Arrangement.spacedBy(OrbitTheme.space.m)
+        ) {
+            Text("Add to your message", style = MaterialTheme.typography.titleLarge, color = orbit.text)
+            Row(horizontalArrangement = Arrangement.spacedBy(OrbitTheme.space.m)) {
+                onCamera?.let { AttachTile(OrbitIcons.Camera, "Camera", it, Modifier.weight(1f)) }
+                AttachTile(OrbitIcons.Image, "Photos", onPhotos, Modifier.weight(1f))
+                AttachTile(OrbitIcons.File, "Files", onFiles, Modifier.weight(1f))
+            }
+            TextButton(onClick = onSavedPrompts, modifier = Modifier.fillMaxWidth()) {
+                Icon(OrbitIcons.Bookmark, contentDescription = null, modifier = Modifier.size(18.dp))
+                Spacer(Modifier.width(OrbitTheme.space.xs))
+                Text("Saved prompts", style = MaterialTheme.typography.labelLarge)
+            }
+        }
+    }
+}
+
+@Composable
+private fun AttachTile(icon: ImageVector, label: String, onClick: () -> Unit, modifier: Modifier = Modifier) {
+    val orbit = OrbitTheme.colors
+    val shapes = LocalOrbitShapeTokens.current
+    Column(
+        modifier = modifier
+            .heightIn(min = 96.dp)
+            .clip(shapes.l)
+            .background(orbit.surface2)
+            .border(1.dp, orbit.line, shapes.l)
+            .clickable(role = Role.Button, onClick = onClick)
+            .padding(OrbitTheme.space.m),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.Center
+    ) {
+        Icon(icon, contentDescription = null, tint = orbit.accent, modifier = Modifier.size(28.dp))
+        Spacer(Modifier.height(OrbitTheme.space.s))
+        Text(label, style = MaterialTheme.typography.labelLarge, color = orbit.text)
+    }
+}
+
+/**
  * The first-run choices as compact rows in one grouped card: a tinted 36 dp icon circle, the title, one line of
  * hint and a chevron. Four rows fit above the composer on a 640 dp phone.
  */
@@ -4530,7 +4594,7 @@ private fun ComposerBar(
                 .clip(cardShape)
                 .background(orbit.raised)
                 .border(1.dp, borderColor, cardShape)
-                .padding(top = space.m, bottom = space.s)
+                .padding(top = space.m, bottom = space.m)
         ) {
             val fieldStyle = MaterialTheme.typography.bodyLarge.copy(color = orbit.text)
             val fieldModifier = Modifier
@@ -4676,28 +4740,13 @@ private fun ComposerBar(
                             modifier = Modifier.size(20.dp)
                         )
                     }
-                    OrbitMenu(expanded = showAttachMenu, onDismissRequest = { showAttachMenu = false }) {
-                        OrbitMenuItem(
-                            text = { Text("Photo") },
-                            leadingIcon = { Icon(OrbitIcons.Image, contentDescription = null) },
-                            onClick = { showAttachMenu = false; onPickImages() }
-                        )
-                        if (onTakePhoto != null) {
-                            OrbitMenuItem(
-                                text = { Text("Camera") },
-                                leadingIcon = { Icon(OrbitIcons.Camera, contentDescription = null) },
-                                onClick = { showAttachMenu = false; onTakePhoto() }
-                            )
-                        }
-                        OrbitMenuItem(
-                            text = { Text("File (text, code, PDF)") },
-                            leadingIcon = { Icon(OrbitIcons.File, contentDescription = null) },
-                            onClick = { showAttachMenu = false; onPickFile() }
-                        )
-                        OrbitMenuItem(
-                            text = { Text("Saved prompts") },
-                            leadingIcon = { Icon(OrbitIcons.Bookmark, contentDescription = null) },
-                            onClick = { showAttachMenu = false; showPrompts = true }
+                    if (showAttachMenu) {
+                        AttachSheet(
+                            onDismiss = { showAttachMenu = false },
+                            onCamera = onTakePhoto?.let { take -> { showAttachMenu = false; take() } },
+                            onPhotos = { showAttachMenu = false; onPickImages() },
+                            onFiles = { showAttachMenu = false; onPickFile() },
+                            onSavedPrompts = { showAttachMenu = false; showPrompts = true }
                         )
                     }
                 }
@@ -4750,7 +4799,7 @@ private fun ComposerBar(
                 ) { mode ->
                     when (mode) {
                         0 -> SunButton(
-                            icon = OrbitIcons.ArrowUpward,
+                            icon = OrbitIcons.Stop,
                             contentDescription = "Stop response",
                             onClick = onCancelSend,
                             size = 44.dp,

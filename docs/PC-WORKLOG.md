@@ -224,3 +224,10 @@ Not done in step 2: a visual redesign of these screens. The current screens are 
 - Not done: real thumbnails in the strip. The reader reports progress, not images, so the tiles are tinted.
 - Not done: the wavy bar. LinearWavyProgressIndicator is not in Material3 1.4.0 (the newest BOM that builds at compileSdk 35). It needs the newer BOM and compileSdk 37; see the BOM note above.
 - Verification: testDebugUnitTest 2,782 tests, 0 failures, 2 skipped; lintDebug pass.
+
+## 1.1 polish: composer (design spec item 5)
+
+- The + opens a sheet with three large tiles (Camera when a camera exists, Photos, Files) and a Saved prompts row. It replaces the dropdown. Screenshot: docs/screenshots/1.1/composer-attach-sheet.png.
+- The stop state of the send button uses the existing Stop glyph in the same 200 ms swap.
+- Composer bottom padding is 12 dp to match the top. The surface, 1 dp border and 28 dp radius were already in place.
+- Verification: testDebugUnitTest 2,782 tests, 0 failures, 2 skipped; lintDebug pass.
