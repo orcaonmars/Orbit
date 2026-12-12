@@ -175,7 +175,7 @@ class Orbit11ProviderMetadataBoundaryAcceptanceTest {
         )
         val queries = listOf(
             "anthropic", "google gemini", "custom providers", "pc",
-            "on your pc", "another-service", "SECRET", "lm studio",
+            "on your pc", "custom", "SECRET", "lm studio",
         )
         for (q in queries) {
             val full = ProviderCatalog.search(q)

@@ -2931,7 +2931,7 @@ private val ONBOARDING_CHOICES = listOf(
         ProviderPreset.GOOGLE_GEMINI, "Google Gemini", "Gemini models with your own AI Studio API key.",
         OrbitIcons.Sparkle
     ),
-    OnboardingChoice(ProviderPreset.CUSTOM, "Another service", "Any OpenAI-compatible URL and key.", OrbitIcons.Cloud)
+    OnboardingChoice(ProviderPreset.CUSTOM, "Custom (OpenAI-compatible)", "Any OpenAI-compatible URL, your key and a model.", OrbitIcons.Cloud)
 )
 
 internal data class EmptyChatLayoutSpec(

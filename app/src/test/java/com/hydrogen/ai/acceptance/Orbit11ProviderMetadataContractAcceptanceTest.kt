@@ -211,7 +211,7 @@ class Orbit11ProviderMetadataContractAcceptanceTest {
         assertEquals(listOf(ProviderPreset.HYDROGEN_RELAY), grouped[PresetGroup.PC])
 
         val reversedCustom = listOf(ProviderPreset.CUSTOM_ANTHROPIC, ProviderPreset.CUSTOM)
-        assertEquals(reversedCustom, ProviderCatalog.search("another-service", reversedCustom))
+        assertEquals(reversedCustom, ProviderCatalog.search("custom", reversedCustom))
     }
 
     @Test

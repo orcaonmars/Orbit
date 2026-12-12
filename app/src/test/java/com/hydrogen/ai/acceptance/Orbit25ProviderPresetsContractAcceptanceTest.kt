@@ -27,7 +27,7 @@ class Orbit25ProviderPresetsContractAcceptanceTest {
         val other = ProviderPresets.inGroup(PresetGroup.OTHER)
 
         assertEquals(ProviderPreset.entries.toList(), hosted + pc + other)
-        assertEquals(18, hosted.size)
+        assertEquals(8, hosted.size)
         assertEquals(listOf(ProviderPreset.LM_STUDIO, ProviderPreset.OLLAMA, ProviderPreset.HYDROGEN_RELAY), pc)
         assertEquals(listOf(ProviderPreset.CUSTOM, ProviderPreset.CUSTOM_ANTHROPIC), other)
 
@@ -47,19 +47,7 @@ class Orbit25ProviderPresetsContractAcceptanceTest {
 
         val moreServices = hosted.filterNot { it in featured }
         assertEquals(
-            listOf(
-                ProviderPreset.DEEPSEEK,
-                ProviderPreset.XAI,
-                ProviderPreset.TOGETHER,
-                ProviderPreset.FIREWORKS,
-                ProviderPreset.CEREBRAS,
-                ProviderPreset.HUGGING_FACE,
-                ProviderPreset.NVIDIA,
-                ProviderPreset.MOONSHOT,
-                ProviderPreset.QWEN,
-                ProviderPreset.SAMBANOVA,
-                ProviderPreset.COHERE
-            ),
+            listOf(ProviderPreset.DEEPSEEK, ProviderPreset.XAI),
             moreServices
         )
         assertEquals(hosted.size, featured.size + moreServices.size)
@@ -74,20 +62,20 @@ class Orbit25ProviderPresetsContractAcceptanceTest {
             assertTrue("subtitle of ${preset.name}", preset.subtitle.isNotBlank())
             assertTrue("keyLabel of ${preset.name}", preset.keyLabel.isNotBlank())
         }
-        assertEquals("Another service", ProviderPreset.CUSTOM.title)
-        assertEquals("Another service, Anthropic format", ProviderPreset.CUSTOM_ANTHROPIC.title)
+        assertEquals("Custom (OpenAI-compatible)", ProviderPreset.CUSTOM.title)
+        assertEquals("Custom (Anthropic-compatible)", ProviderPreset.CUSTOM_ANTHROPIC.title)
     }
 
     @Test
     fun hostLabelShowsOfficialHostForHostedCardsAndNothingForCustomCards() {
         assertEquals("api.openai.com", ProviderPreset.OPENAI.hostLabel)
         assertEquals("openrouter.ai", ProviderPreset.OPENROUTER.hostLabel)
-        assertEquals("cleanapis.com", ProviderPreset.CLEAN_APIS.hostLabel)
+
         assertEquals("api.groq.com", ProviderPreset.GROQ.hostLabel)
-        assertEquals("api.fireworks.ai", ProviderPreset.FIREWORKS.hostLabel)
-        assertEquals("router.huggingface.co", ProviderPreset.HUGGING_FACE.hostLabel)
-        assertEquals("dashscope-intl.aliyuncs.com", ProviderPreset.QWEN.hostLabel)
-        assertEquals("api.cohere.ai", ProviderPreset.COHERE.hostLabel)
+
+
+
+
 
         val hostedLabels = ProviderPresets.inGroup(PresetGroup.HOSTED).map { it.hostLabel }
         assertTrue(hostedLabels.all { it.isNotBlank() })
@@ -182,7 +170,7 @@ class Orbit25ProviderPresetsContractAcceptanceTest {
 
     @Test
     fun hostedCardLookupRoundTripsEachOfficialAddressIncludingPastedSuffixes() {
-        assertEquals(16, hostedRelayPresets.size)
+        assertEquals(6, hostedRelayPresets.size)
         hostedRelayPresets.forEach { preset ->
             val base = preset.defaultBaseUrl
             assertEquals("plain ${preset.name}", preset, ProviderPresets.hostedPresetFor(base))
@@ -226,10 +214,10 @@ class Orbit25ProviderPresetsContractAcceptanceTest {
             ProviderPreset.OPENROUTER to "https://openrouter.ai/api/v1/models",
             ProviderPreset.GROQ to "https://api.groq.com/openai/v1/models",
             ProviderPreset.MISTRAL to "https://api.mistral.ai/v1/models",
-            ProviderPreset.FIREWORKS to "https://api.fireworks.ai/inference/v1/models",
-            ProviderPreset.HUGGING_FACE to "https://router.huggingface.co/v1/models",
-            ProviderPreset.QWEN to "https://dashscope-intl.aliyuncs.com/compatible-mode/v1/models",
-            ProviderPreset.COHERE to "https://api.cohere.ai/compatibility/v1/models"
+
+
+
+
         )
         expected.forEach { (preset, url) ->
             assertEquals(preset.name, url, ProviderPresets.openAiEndpoint(preset.defaultBaseUrl, "models"))
