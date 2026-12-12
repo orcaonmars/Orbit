@@ -32,10 +32,12 @@ class PhotoBatchReaderTest {
     private class FakeComposer : ImageSheetComposer {
         var made = 0
         val firstNumbers = mutableListOf<Int>()
+        val tiles = mutableMapOf<String, List<String>>()
         val discarded = mutableListOf<String>()
         override suspend fun compose(items: List<AttachmentManifestItem>, firstNumber: Int): AttachmentManifestItem {
             made++
             firstNumbers += firstNumber
+            tiles["sheet$made"] = items.map { it.id }
             return AttachmentManifestItem("sheet$made", "grid", "image/jpeg", 1L, "file:/cache/sheet$made.jpg")
         }
         override fun discard(item: AttachmentManifestItem) { discarded += item.id }
@@ -110,6 +112,50 @@ class PhotoBatchReaderTest {
         assertEquals(original.correlationId, ready.request.correlationId)
         // The chat's own copy is untouched.
         assertEquals("Which receipt is biggest?", original.messages.single().content)
+    }
+
+    @Test fun twoHundredEclipsePhotosReachSevenReadingRequestsAndOneFinalAnswer() = runTest {
+        val ranges = listOf(1..29, 30..58, 59..87, 88..116, 117..144, 145..172, 173..200)
+        val photos = (1..200).map(::image)
+        val original = request(listOf(user("u", "Which photo shows totality?", photos)))
+        val composer = FakeComposer()
+        val packer = DispatchImagePacker(composer)
+        val progress = mutableListOf<PhotoBatchReader.Progress>()
+        fun note(n: Int) = "Photo $n: " + if (n == 147) "total" else "partial"
+        val service = FakeService(ranges.mapTo(mutableListOf()) { range ->
+            ok(range.joinToString("\n", transform = ::note))
+        })
+
+        val ready = PhotoBatchReader(packer).prepare(original, 8, "s", service::send) { progress += it }
+            as PhotoBatchReader.Outcome.Ready
+        assertEquals(7, ready.roundsRead)
+        assertEquals(0, ready.roundsMissed)
+        assertEquals(ranges, progress.map { it.first..it.last })
+        assertEquals(7, service.sent.size)
+        service.sent.forEachIndexed { index, part ->
+            val range = ranges[index]
+            assertTrue(part.messages.single().content.contains("photos ${range.first} to ${range.last}"))
+            // Inspect the actual singles and tiles, independently of the range in the prompt.
+            val ids = part.attachments.flatMap { composer.tiles[it.id] ?: listOf(it.id) }
+            assertEquals(range.map { "p$it" }, ids)
+        }
+
+        val packed = packer.pack(ready.request, 8, notesCoverAll = true)
+        try {
+            service.send(packed.request)
+        } finally {
+            packer.discard(packed)
+        }
+        assertEquals(8, service.sent.size)
+        assertEquals(8, service.sent.map { it.correlationId }.distinct().size)
+        service.sent.forEach {
+            assertEquals(8, it.attachments.size)
+            assertEquals(it.attachments, it.messages.single().attachments)
+        }
+        val final = service.sent.last().messages.single()
+        assertEquals((1..200).map(::note), final.content.lines().filter { it.startsWith("Photo ") })
+        assertEquals(composer.made, composer.discarded.size)
+        assertEquals(photos, original.messages.single().attachments)
     }
 
     @Test fun theAnswerRequestPacksToTheLimitAndSaysTheNotesCoverTheRest() = runTest {

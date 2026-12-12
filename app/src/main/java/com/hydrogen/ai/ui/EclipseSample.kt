@@ -27,7 +27,8 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.Saver
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -56,7 +57,13 @@ internal class EclipseSample private constructor(private val step: Int?) {
         const val COUNT = 200
         const val MATCH = 147
         private val parts = PhotoReadingPlan.rounds(COUNT, cap = 8)
+        val readingRequests = parts.size
         val Ready = EclipseSample(null)
+        // Retain just the position on rotation, including the ready and answered screens.
+        val PositionSaver = Saver<EclipseSample, Int>(
+            save = { it.step ?: -1 },
+            restore = { if (it in 0..parts.size) EclipseSample(it) else Ready }
+        )
     }
 
     val answered = step == parts.size
@@ -79,7 +86,7 @@ internal class EclipseSample private constructor(private val step: Int?) {
 
 @Composable
 internal fun EclipseSampleButton() {
-    var open by remember { mutableStateOf(false) }
+    var open by rememberSaveable { mutableStateOf(false) }
     FilledTonalButton(
         onClick = { open = true },
         shape = OrbitButtonShape,
@@ -98,7 +105,7 @@ private fun EclipseSampleDialog(onDismiss: () -> Unit) {
     val space = OrbitTheme.space
     val reducedMotion = rememberReducedMotion()
     // Leaving the dialog discards the sample and cancels the timer.
-    var sample by remember { mutableStateOf(EclipseSample.Ready) }
+    var sample by rememberSaveable(stateSaver = EclipseSample.PositionSaver) { mutableStateOf(EclipseSample.Ready) }
     val progress = sample.progress
     val answered = sample.answered
     val scroll = rememberScrollState()
@@ -106,10 +113,14 @@ private fun EclipseSampleDialog(onDismiss: () -> Unit) {
     LaunchedEffect(answered, progress != null, scroll.maxValue) {
         scroll.scrollTo(if (answered || progress != null) scroll.maxValue else 0)
     }
-    LaunchedEffect(sample) {
+    LaunchedEffect(sample, reducedMotion) {
         if (progress != null) {
-            delay(540)
-            sample = sample.advance()
+            if (reducedMotion) {
+                sample = sample.onAction(reducedMotion = true)
+            } else {
+                delay(540)
+                sample = sample.advance()
+            }
         }
     }
 
@@ -131,7 +142,7 @@ private fun EclipseSampleDialog(onDismiss: () -> Unit) {
                         modifier = Modifier.semantics { heading() }
                     )
                     Text(
-                        "Fictional sample. Nothing is sent or saved.",
+                        "Scripted demo. No photos leave your phone and no model is called.",
                         style = MaterialTheme.typography.bodyMedium,
                         color = orbit.muted
                     )
@@ -158,16 +169,23 @@ private fun EclipseSampleDialog(onDismiss: () -> Unit) {
                             verticalArrangement = Arrangement.spacedBy(space.xs)
                         ) {
                             Text(
-                                "Photo ${EclipseSample.MATCH}",
+                                "Sample answer · Photo ${EclipseSample.MATCH}",
                                 color = orbit.accent,
                                 style = MaterialTheme.typography.titleMedium
                             )
                             Text(
-                                "The Moon covers the Sun. Only the bright corona is visible.",
+                                "The Moon covers the Sun’s disk. A bright corona surrounds it.",
                                 color = orbit.text,
                                 style = MaterialTheme.typography.bodyMedium
                             )
                         }
+                        Text(
+                            "In a real chat with an eight-image limit and grids, Orbit would make " +
+                                "${EclipseSample.readingRequests} requests to read the photos and one to answer. " +
+                                "Your provider may charge for each.",
+                            color = orbit.muted,
+                            style = MaterialTheme.typography.bodyMedium
+                        )
                     }
                 }
                 Spacer(Modifier.height(space.m))
@@ -179,7 +197,8 @@ private fun EclipseSampleDialog(onDismiss: () -> Unit) {
                     Text(when {
                         answered -> "Try again"
                         progress != null -> "Show answer"
-                        else -> "Send sample"
+                        reducedMotion -> "Show sample answer"
+                        else -> "Play sample"
                     })
                 }
                 TextButton(onClick = onDismiss, modifier = Modifier.heightIn(min = space.touch)) {
@@ -224,6 +243,7 @@ private fun EclipseIllustration(coverage: Float, reducedMotion: Boolean) {
             radius = radius
         )
         val shift = (1f - phase) * radius
-        drawCircle(sky, radius * .97f, center + Offset(shift, -.35f * shift))
+        // Cover the bright disk at totality. A smaller Moon would leave an annular eclipse.
+        drawCircle(sky, radius * 1.04f, center + Offset(shift, -.35f * shift))
     }
 }

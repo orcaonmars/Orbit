@@ -4,13 +4,13 @@ One image shows the entire Sun covered by the Moon, with a bright corona around 
 
 ## Try it without connecting
 
-On builds with **Try a sample**, tap it on the welcome screen and choose **Send sample**. This is a scripted walkthrough on your phone. It uses no key, reads no personal photos and makes no service requests. If you are using the 1.1.0 release, use the image set below instead.
+In builds from this branch, choose **Try a sample** on the welcome screen before connecting a service. Tap **Play sample** or, with animations disabled, **Show sample answer**. You can skip ahead with **Show answer**. The walkthrough uses a scripted answer, reads no personal photos and makes no service requests. The public 1.1.0 APK supports the exercise below without the walkthrough.
 
 ## Run it with your own model
 
-1. [Download the demo set](launch/ad/eclipse-200.zip) and extract it. These are purpose-made illustrations and one eclipse photograph. You can test a smaller set first with files 141–150.
+1. [Download the demo set](launch/ad/eclipse-200.zip?raw=true) and extract it. These are purpose-made illustrations and one eclipse photograph. You can test a smaller set first with files 141–150.
 2. Start a new chat with a model that accepts photos. Attach the numbered files in ascending order. Ask **Which image shows totality? Give the three-digit number printed on it and explain what you see.**
-3. Check the estimate in the photo tray before sending. One chat message can make several paid requests. Only send if you are comfortable with the cost and with the chosen service receiving these images.
+3. Check the planned extra request count in the photo tray before sending. One chat message can make several paid requests. Only send if you are comfortable with the cost and with the chosen service receiving these images.
 4. Watch the progress and compare your answer with the example below. Different models can give different answers or miss details. Use the number printed on the frame if the picker changed the order.
 
 <details>
@@ -19,6 +19,10 @@ On builds with **Try a sample**, tap it on the welcome screen and choose **Send 
 Frame **147** shows the corona surrounding a completely dark disk. The others still have a visible crescent or a partly covered Sun.
 
 </details>
+
+## Compare titles
+
+To try the second part of the film, start a fresh chat with just the totality image and ask **Give this shot a title.** On the completed reply, choose **Ask another model**, pick another photo-capable model from the same service and tap **Ask**. Repeat to compare up to four answers including the first. Each comparison resends the question and may resend attachments, which can incur charges. Follow-up messages use the first answer. The film’s four titles are scripted examples.
 
 ## How it works
 

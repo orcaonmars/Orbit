@@ -68,8 +68,14 @@ fun CompareModelsDialog(
                 modifier = Modifier.heightIn(max = 420.dp).verticalScroll(rememberScrollState())
             ) {
                 Text(
-                    "The same question goes to the model you pick and its answer appears below the first one, " +
-                        "so you can compare them. Later messages keep using the first answer.",
+                    "Compare up to ${CompareModelsPolicy.MAX_ANSWERS} answers, one model at a time. " +
+                        "Your chat continues from the first answer.",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                Text(
+                    "Your service receives the question again and may receive earlier messages and attachments. " +
+                        "Extra requests may cost money.",
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )

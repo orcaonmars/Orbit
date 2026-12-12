@@ -9,7 +9,7 @@ The comparison changed three decisions. Keep setup requirements next to the down
 
 ## How rare is 100,000?
 
-[This public GitHub search](https://github.com/search?q=llm+chat+android+language%3AKotlin+fork%3Afalse&type=repositories) returned **272 distinct repositories**. All three pages were collected through the [repository search API](https://api.github.com/search/repositories?q=llm+chat+android+language%3AKotlin+fork%3Afalse&per_page=100). The attached [data](Orbit-repositories.csv) records every match, its age and its star count. The filters cover non-fork Kotlin repositories whose indexed metadata matches all three terms. The results include libraries and prototypes, miss some clients with different keywords or languages and can change with the search index. The case studies below add deliberate comparisons outside that search.
+[This public GitHub search](https://github.com/search?q=llm+chat+android+language%3AKotlin+fork%3Afalse&type=repositories) returned **272 distinct repositories**. All three pages were collected through the [repository search API](https://api.github.com/search/repositories?q=llm+chat+android+language%3AKotlin+fork%3Afalse&per_page=100). The attached [data](REPOSITORIES.csv) records every match, its age and its star count. The filters cover non-fork Kotlin repositories whose indexed metadata matches all three terms. The results include libraries and prototypes, miss some clients with different keywords or languages and can change with the search index. The case studies below add deliberate comparisons outside that search.
 
 | Minimum project age | Projects | Zero stars | 10+ | 100+ | 1,000+ | 10,000+ |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
@@ -43,7 +43,7 @@ At five million downloads over two years the average would have to exceed 6,840 
 
 ## Music and editorial direction
 
-The [interview with editor Zack Arnold](https://blog.frame.io/2021/06/02/art-of-the-cut-cobra-kai-zack-arnold/) suggests checking that an edit works silent and fitting accents after the story is clear. [Frame.io on musical endings](https://blog.frame.io/2017/11/08/make-music-fit-your-video/) explains why a cue needs a convincing finish. The new cut uses an actual [Modena Chamber Orchestra performance](https://commons.wikimedia.org/wiki/File:The_Modena_Chamber_Orchestra_-_Vivaldi%27s_Summer,_RV_315_-_III._Presto.ogg) with its natural final chord and a [recorded camera shutter](https://freesound.org/people/aGreenGuy/sounds/723156/). The violin briefly has the frame to itself around the reveal. The music is one continuous passage with human timing. There is no repeating beat underneath it.
+The [interview with editor Zack Arnold](https://blog.frame.io/2021/06/02/art-of-the-cut-cobra-kai-zack-arnold/) suggests checking that an edit works silent and fitting accents after the story is clear. [Frame.io on musical endings](https://blog.frame.io/2017/11/08/make-music-fit-your-video/) explains why a cue needs a convincing finish. The new cut uses a [recorded Vivaldi performance](https://commons.wikimedia.org/wiki/File:The_Modena_Chamber_Orchestra_-_Vivaldi%27s_Summer,_RV_315_-_III._Presto.ogg) with its natural final chord and a [recorded camera shutter](https://freesound.org/people/aGreenGuy/sounds/723156/). The violin briefly has the frame to itself around the reveal. The music is one continuous passage with human timing. There is no repeating beat underneath it.
 
 ---
 

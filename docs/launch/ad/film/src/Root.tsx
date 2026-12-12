@@ -1,5 +1,5 @@
-import { Composition } from "remotion";
-import { Film } from "./Composition";
+import { Composition, Still } from "remotion";
+import { Film, Poster } from "./Composition";
 
 export const RemotionRoot = () => (
   <>
@@ -19,5 +19,6 @@ export const RemotionRoot = () => (
       fps={60}
       durationInFrames={1860}
     />
+    <Still id="Poster" component={Poster} width={1920} height={900} />
   </>
 );

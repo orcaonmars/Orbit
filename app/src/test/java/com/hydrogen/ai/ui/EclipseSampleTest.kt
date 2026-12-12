@@ -1,5 +1,6 @@
 package com.hydrogen.ai.ui
 
+import androidx.compose.runtime.saveable.SaverScope
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -26,6 +27,21 @@ class EclipseSampleTest {
         assertNull(sample.progress)
         assertSame(sample, sample.advance())
         assertSame(ready, sample.onAction(reducedMotion = false))
+    }
+
+    @Test
+    fun recreatingTheDialogKeepsTheSameRangeAndNeverStartsANewRun() {
+        fun recreate(sample: EclipseSample) = with(EclipseSample.PositionSaver) {
+            val position = with(SaverScope { true }) { requireNotNull(save(sample)) }
+            requireNotNull(restore(position))
+        }
+        assertSame(EclipseSample.Ready, recreate(EclipseSample.Ready))
+        val reading = EclipseSample.Ready.onAction(false).advance().advance()
+        val restored = recreate(reading)
+        assertEquals("Reading photos 59 to 87 of 200", restored.progress?.label)
+        assertEquals("Reading photos 88 to 116 of 200", restored.advance().progress?.label)
+        assertTrue(recreate(restored.onAction(reducedMotion = true)).answered)
+        assertSame(EclipseSample.Ready, EclipseSample.PositionSaver.restore(100))
     }
 
     @Test
