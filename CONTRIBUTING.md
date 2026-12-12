@@ -1,45 +1,43 @@
 # Contributing to Orbit
 
-Orbit aims to make everyday AI conversations dependable and easy to use. Reliability, clear recovery paths,
-accessibility and a consistent interface come before adding more features.
+Thanks for looking. Orbit is a small app, and the most useful help is a focused fix with a test. Reliability and clear error messages come before new features.
 
-## Before changing code
+## Start here
 
-Check existing issues and pull requests. For a larger feature, describe the user problem, existing alternatives
-and a small way to measure improvement first. Keep fixes focused and preserve the app's visual identity.
+1. Look at [good first issues](docs/GOOD-FIRST-ISSUES.md) or the open issues.
+2. For a bigger change, open an issue first and say what problem it solves.
+3. Keep one change per pull request.
 
-Use a branch or isolated worktree. Follow the existing Kotlin and Compose conventions. Avoid new dependencies
-when the current Android and Kotlin libraries can do the job.
+## Build and test
 
-## Build and verify
+Follow [docs/BUILDING.md](docs/BUILDING.md). Before you open a pull request, run:
 
-Follow [BUILDING.md](docs/BUILDING.md). Run the tests relevant to the change, then the full JVM suite, lint and
-debug build before requesting integration. Run device checks when changing keyboard/IME behavior, accessibility,
-layout, storage, credentials or lifecycle handling. Use disposable test data and synthetic keys.
+```sh
+./gradlew :app:testDebugUnitTest :app:lintDebug :app:assembleDebug
+```
 
-Add a regression case that explains the failure. Keep its original assertion strong. If existing tests disagree,
-document the intended contract and source evidence, then request independent review before changing expectations.
-Report failures and skipped tests by name; a skipped check has not passed.
+If you change layout, text on screen, keyboard, storage or sign-in, also check it on an emulator at 320 dp. Use test data and fake keys only.
+
+## Code and copy
+
+- Follow the Kotlin and Compose style already in the code.
+- Don't add a dependency when the current libraries can do the job.
+- Words in the app follow [docs/VOICE.md](docs/VOICE.md): short, plain, no hype.
+- Every bug fix comes with a test that fails before the fix.
+- If you change a string that a test checks, change the test in the same commit.
 
 ## Pull requests
 
-Explain the concrete problem, the resulting behavior and how you verified it. Include:
+- Describe what changed and why, in plain words.
+- Say how you checked it (which tests, which screen).
+- Keep commit messages short and in the present tense.
 
-- The source commit and relevant test commands, results and skipped test IDs.
-- Before/after screenshots for visible changes, with light/dark themes and large text when relevant.
-- Compatibility, migration and known limitations, including any checks you could not run.
+## Not accepted
 
-Do not include keys, private conversations, signing material, local machine paths or unreviewed internal evidence.
-Review logs and screenshots before attaching them. Discuss a suspected sensitive issue through the repository's
-configured private reporting route if one is available; do not place sensitive details in a public issue.
+- Keys, keystores, or anything with real personal data.
+- Telemetry or analytics.
+- Changes that send chats or photos anywhere other than the model the user picked.
 
-Changes require independent review before integration. Publishing, production signing and release approval are
-maintainer-controlled steps. A passing development workflow does not approve a release.
+## Questions
 
-## Bug reports
-
-Include the Orbit version, Android version, device or emulator, the steps to reproduce and what you expected.
-Use fictional prompts or a minimal synthetic fixture. For provider issues, include the service and API format,
-but remove credentials, private endpoints and conversation content.
-
-Contributions are made under the project's [MIT license](LICENSE). Preserve third-party notices and attribution.
+Open a discussion or an issue. Please don't send private details about your key or your chats.
