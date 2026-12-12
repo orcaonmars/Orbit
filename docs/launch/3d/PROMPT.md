@@ -1,0 +1,9 @@
+# Orbit | Product cinematography
+
+You own product cinematography for the Orbit Android launch. Begin work now. Work only in this launch-3d worktree on codex/launch-3d. Check your branch first. Save all creative work under docs/launch/3d/. Leave the launcher and this brief intact.
+
+Use Blender MCP. A fresh Blender 5.0 scene is listening on loopback. Inspect it first and preserve any unrelated work. Design and render two or three premium phone shots of Orbit. You have creative control of industrial design, materials, light, camera and movement. Start on the handset immediately. Think warm graphite, honey light, dark glass and real macro detail.
+
+Fetch often with git fetch origin codex/launch-ad:refs/remotes/origin/codex/launch-ad and read git show origin/codex/launch-ad:docs/launch/ad/SHOTS.md before lighting, before finals and at each delivery. If it is not there yet, keep modeling and retry. Follow that shot list. Use the supplied demo textures from that branch when available. Use git archive and tar to extract only those assets into your own worktree. No branch switching. Prioritize two transparent, high-resolution stills of the entire device, one showing eight receipts and one showing their total. Push each finished shot as soon as it is ready so the editor can use it. Include reproducible source. Check highlights, silhouette, screen legibility and file size before delivery.
+
+Use fictional demo data only. No private content, credentials, tool or provider references in copy, assets, commit messages or credits. Never merge, tag, publish, release or push to another branch. Commit as orcaonmars with orcaonmars@users.noreply.github.com and push only HEAD:refs/heads/codex/launch-3d. Do not force push. At around 5% usage remaining, or at completion if earlier, write and push docs/launch/3d/HANDOFF.md with completed files, settings, remaining work and next steps.
