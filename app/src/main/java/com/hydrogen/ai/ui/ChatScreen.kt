@@ -274,6 +274,7 @@ import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
+import com.hydrogen.ai.ui.theme.OrbitFonts
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -2967,11 +2968,9 @@ private data class OnboardingChoice(
     val icon: ImageVector
 )
 
+// One main path on a new install. Local servers and custom services sit behind "Other services" below.
 private val ONBOARDING_CHOICES = listOf(
-    OnboardingChoice(ProviderPreset.LM_STUDIO, "LM Studio on this PC", "Runs locally, no key needed", OrbitIcons.Computer),
-    OnboardingChoice(ProviderPreset.OLLAMA, "Ollama on this PC", "Runs locally, no key needed", OrbitIcons.Terminal),
-    OnboardingChoice(ProviderPreset.GOOGLE_GEMINI, "Google Gemini", "Your AI Studio key", OrbitIcons.Sparkle),
-    OnboardingChoice(ProviderPreset.CUSTOM, "Custom (OpenAI)", "Any OpenAI-compatible server", OrbitIcons.Cloud)
+    OnboardingChoice(ProviderPreset.GOOGLE_GEMINI, "Google Gemini", "Your AI Studio key", OrbitIcons.Sparkle)
 )
 
 /**
@@ -3346,7 +3345,9 @@ private fun EmptyChatPlaceholder(
                     project != null -> project.name
                     else -> StartGreeting.greeting(now.hour, firstName)
                 },
-                style = MaterialTheme.typography.displaySmall,
+                style = if (!configured) {
+                    MaterialTheme.typography.headlineMedium.copy(fontFamily = OrbitFonts.Sans, fontWeight = FontWeight.Medium)
+                } else MaterialTheme.typography.displaySmall,
                 color = orbit.text,
                 textAlign = TextAlign.Center,
                 modifier = Modifier.semantics { heading() }
@@ -3482,7 +3483,7 @@ private fun EmptyChatPlaceholder(
                     color = orbit.muted,
                     textAlign = TextAlign.Center
                 )
-                TextButton(onClick = onOpenSettings) { Text("All providers and settings") }
+                TextButton(onClick = onOpenSettings) { Text("Other services and local models") }
             }
             if (!companion.isPaired && !temporary) {
                 Spacer(Modifier.height(spacing.m))

@@ -192,6 +192,7 @@ fun RelaySettingsSheet(
     var providerSearch by rememberSaveable { mutableStateOf("") }
     var modelSearch by rememberSaveable(preset) { mutableStateOf("") }
     var showAllHosted by rememberSaveable { mutableStateOf(false) }
+    var showMoreProviders by rememberSaveable { mutableStateOf(false) }
     var showAllSaved by rememberSaveable { mutableStateOf(false) }
     var showCatalog by rememberSaveable { mutableStateOf(startWithCatalog || !relayConfig.isConfigured) }
     var confirmDeleteCredential by remember(credentialDraftKey) { mutableStateOf(false) }
@@ -373,16 +374,8 @@ fun RelaySettingsSheet(
                     }
                 }
             }
-            TextButton(onClick = {
-                choose(ProviderPreset.CUSTOM)
-                baseUrl = ""
-                modelId = ""
-                tokenInput = ""
-                openAiProtocol = com.hydrogen.ai.model.OpenAiProtocol.CHAT_COMPLETIONS
-                reasoningMode = ReasoningMode.AUTO
-                validationError = null
-            }) { Text("Add a custom service") }
             val groups = ProviderCatalog.grouped(providerSearch)
+            val showOthers = showMoreProviders || providerSearch.isNotBlank()
             if (groups.isEmpty()) {
                 Text(
                     "No services match. Choose Custom to add your own server.",
@@ -394,11 +387,13 @@ fun RelaySettingsSheet(
                 }
             }
             groups.forEach { (group, options) ->
+                if (group != PresetGroup.HOSTED && !showOthers) return@forEach
                 val shown = if (group == PresetGroup.HOSTED && providerSearch.isBlank() && !showAllHosted) {
                     options.filter { it in ProviderPresets.FEATURED_HOSTED || it == preset }
                 } else options
+                val collapsedHosted = group == PresetGroup.HOSTED && providerSearch.isBlank() && !showAllHosted
                 Text(
-                    "${group.label} (${options.size})",
+                    if (collapsedHosted) "Main services" else "${group.label} (${options.size})",
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     style = MaterialTheme.typography.labelMedium
                 )
@@ -418,6 +413,22 @@ fun RelaySettingsSheet(
                     }
                 }
             }
+                if (providerSearch.isBlank()) {
+                    TextButton(onClick = { showMoreProviders = !showMoreProviders }) {
+                        Text(if (showMoreProviders) "Hide local servers and custom" else "More: local servers and custom")
+                    }
+                }
+                if (showOthers) {
+                    TextButton(onClick = {
+                        choose(ProviderPreset.CUSTOM)
+                        baseUrl = ""
+                        modelId = ""
+                        tokenInput = ""
+                        openAiProtocol = com.hydrogen.ai.model.OpenAiProtocol.CHAT_COMPLETIONS
+                        reasoningMode = ReasoningMode.AUTO
+                        validationError = null
+                    }) { Text("Add a custom service") }
+                }
             } else {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     TextButton(onClick = { showCatalog = true; focusManager.clearFocus() }) {
