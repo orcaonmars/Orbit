@@ -12,6 +12,8 @@ enum class ThemeMode(val label: String) {
  * Midnight (see ThemeContrastTest); order is the picker order.
  */
 enum class AccentId(val label: String) {
+    /** Android 12+ only: the system's wallpaper colour, or Sun when it cannot be read as text on Orbit's backgrounds. */
+    WALLPAPER("Wallpaper"),
     SUN("Sun"),
     TIDE("Tide"),
     NEBULA("Nebula"),

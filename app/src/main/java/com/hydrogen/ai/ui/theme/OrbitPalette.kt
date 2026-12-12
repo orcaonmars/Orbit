@@ -1,11 +1,17 @@
 package com.hydrogen.ai.ui.theme
 
+import android.content.Context
+import android.os.Build
+import androidx.compose.material3.dynamicDarkColorScheme
+import androidx.compose.material3.dynamicLightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.toArgb
 import com.hydrogen.ai.model.AccentId
+import com.hydrogen.ai.model.ContrastPolicy
 
 /**
  * Orbit's color tokens (docs/ORBIT_DESIGN.md, section 3). Warm neutrals, one accent. UI code reads them through
@@ -73,13 +79,48 @@ object OrbitAccents {
 
     val all: List<OrbitAccent> = listOf(Sun, Tide, Nebula, Ember, Glacier)
 
+    /** The static accent for [id]. Wallpaper has no fixed colour, so it is Sun here; [resolve] reads the wallpaper. */
     fun of(id: AccentId): OrbitAccent = when (id) {
+        AccentId.WALLPAPER -> Sun
         AccentId.SUN -> Sun
         AccentId.TIDE -> Tide
         AccentId.NEBULA -> Nebula
         AccentId.EMBER -> Ember
         AccentId.GLACIER -> Glacier
     }
+}
+
+/**
+ * Resolves an accent choice to colours. Wallpaper takes the system's primary colour for each theme (Android 12+) and
+ * keeps it only when it reaches 4.5:1 on that theme's background, the same bar as the fixed accents; otherwise Sun.
+ */
+fun resolveAccent(context: Context, id: AccentId): OrbitAccent {
+    if (id != AccentId.WALLPAPER) return OrbitAccents.of(id)
+    if (Build.VERSION.SDK_INT < 31) return OrbitAccents.Sun
+    val nightPrimary = dynamicDarkColorScheme(context).primary
+    val paperPrimary = dynamicLightColorScheme(context).primary
+    return wallpaperAccent(nightPrimary, paperPrimary)
+}
+
+internal fun wallpaperAccent(nightPrimary: Color, paperPrimary: Color): OrbitAccent {
+    val nightOk = ContrastPolicy.contrastRatio(nightPrimary.toArgb(), OrbitPalettes.Night.bg.toArgb()) >= 4.5
+    val paperOk = ContrastPolicy.contrastRatio(paperPrimary.toArgb(), OrbitPalettes.Paper.bg.toArgb()) >= 4.5
+    if (!nightOk || !paperOk) return OrbitAccents.Sun
+    return OrbitAccent(
+        name = "Wallpaper",
+        nightAccent = nightPrimary,
+        nightFill = nightPrimary,
+        nightOn = onColorFor(nightPrimary),
+        paperAccent = paperPrimary,
+        paperFill = paperPrimary,
+        paperOn = onColorFor(paperPrimary)
+    )
+}
+
+private fun onColorFor(fill: Color): Color {
+    val onBlack = ContrastPolicy.contrastRatio(Color.Black.toArgb(), fill.toArgb())
+    val onWhite = ContrastPolicy.contrastRatio(Color.White.toArgb(), fill.toArgb())
+    return if (onBlack >= onWhite) Color.Black else Color.White
 }
 
 object OrbitPalettes {
