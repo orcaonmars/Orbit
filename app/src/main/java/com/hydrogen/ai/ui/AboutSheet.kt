@@ -227,6 +227,36 @@ fun LicensesSheet(onDismiss: () -> Unit, onBack: () -> Unit) {
             }
             Spacer(Modifier.height(OrbitTheme.space.m))
 
+            Text(
+                AboutOrbit.TYPEFACES_HEADING,
+                style = MaterialTheme.typography.titleSmall,
+                color = orbit.text,
+                modifier = Modifier.semantics { heading() }
+            )
+            Spacer(Modifier.height(OrbitTheme.space.xs))
+            AboutCard {
+                AboutOrbit.TYPEFACES.forEachIndexed { index, face ->
+                    if (index > 0) HorizontalDivider(color = orbit.line, modifier = Modifier.padding(start = OrbitTheme.space.l))
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clearAndSetSemantics {
+                                contentDescription = "${face.name}. ${face.by}. ${face.license}."
+                            }
+                            .padding(horizontal = OrbitTheme.space.l, vertical = OrbitTheme.space.m),
+                        verticalArrangement = Arrangement.spacedBy(OrbitTheme.space.xxs)
+                    ) {
+                        Text(face.name, style = MaterialTheme.typography.titleSmall, color = orbit.text)
+                        Text(
+                            "${face.by}, ${face.license}",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = orbit.muted
+                        )
+                    }
+                }
+            }
+            Spacer(Modifier.height(OrbitTheme.space.m))
+
             if (licenseText.isNotEmpty()) {
                 AboutCard {
                     Row(

@@ -5,4 +5,11 @@
     <style name="Theme.HydrogenAI" parent="android:Theme.Material.Light.NoActionBar">
         <item name="android:windowBackground">@color/orbit_paper_background</item>
     </style>
+
+    <!-- Launch theme: the Orbit mark turns a quarter on the paper background, then the app theme takes over. -->
+    <style name="Theme.HydrogenAI.Starting" parent="Theme.SplashScreen">
+        <item name="windowSplashScreenBackground">@color/orbit_paper_background</item>
+        <item name="windowSplashScreenAnimatedIcon">@drawable/ic_splash_mark</item>
+        <item name="postSplashScreenTheme">@style/Theme.HydrogenAI</item>
+    </style>
 </resources>
