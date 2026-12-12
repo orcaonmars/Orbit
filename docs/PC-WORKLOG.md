@@ -231,3 +231,5 @@ Not done in step 2: a visual redesign of these screens. The current screens are 
 - The stop state of the send button uses the existing Stop glyph in the same 200 ms swap.
 - Composer bottom padding is 12 dp to match the top. The surface, 1 dp border and 28 dp radius were already in place.
 - Verification: testDebugUnitTest 2,782 tests, 0 failures, 2 skipped; lintDebug pass.
+
+- Top bar: a 1 dp bottom line fades in when chat content scrolls under the top bar (180 ms, instant with reduced motion). JVM tests and lint green.
