@@ -1,5 +1,18 @@
 # Orbit work log
 
+## Ship readiness (overnight, to codex/orbit-1.1 at 514f9e1)
+
+Short and honest: the build, lint and JVM tests are green. Orbit is close to shippable, but it is not verified on a real phone yet.
+
+- Green: 2,783 JVM tests, 0 failures (2 skipped, need real hardware). Debug lint: no errors. Release lint: 0 errors, 33 warnings (style and dependency-version hints). Unsigned release build succeeds.
+- Not done: no signed release was built. The signing key was not used or opened tonight.
+- Not verified: the phone (R3CY10BKWKP) was unauthorised, so airplane mode, rotation, process death and drawer predictive back were not re-checked on a device tonight.
+- Performance: cold start about 2.05 s and 3.95% janky frames on the emulator. No baseline profile yet.
+- Codex: the second worker could not run on this PC (Windows sandbox lock). Model id gpt-6.3-astra works.
+- Not checked: PR #1 CI and review state (no gh CLI here). Check it before merging; PR #1 stays unmerged.
+
+Next: unlock the phone and re-run the device checks; fix the Codex sandbox; decide on a baseline profile; then review PR #1.
+
 Branch `orbit/pc-continuous-1.0`, from `orbit/release-lead-20261207` at `e4b3ae6`.
 
 ## Done
