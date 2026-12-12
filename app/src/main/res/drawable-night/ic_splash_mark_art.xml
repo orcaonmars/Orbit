@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Splash mark on the Night background: a cream ring with the Sun dot (the same colours as the launcher icon). -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <path
+        android:fillColor="#00000000"
+        android:pathData="M74.41,45.80A22,22 0,1 1,50.90 31.22"
+        android:strokeWidth="6"
+        android:strokeColor="#FFF1ECE4"
+        android:strokeLineCap="round" />
+    <group
+        android:name="dot"
+        android:pivotX="54"
+        android:pivotY="54">
+        <path
+            android:fillColor="#FFF2B14C"
+            android:pathData="M56,43a9,9 0,1 0,18 0a9,9 0,1 0,-18 0z" />
+    </group>
+</vector>

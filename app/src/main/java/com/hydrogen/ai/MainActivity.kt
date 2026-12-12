@@ -9,6 +9,7 @@ import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -57,6 +58,10 @@ class MainActivity : ComponentActivity() {
     private var appearance by mutableStateOf(AppearancePrefs())
 
     override fun onCreate(savedInstanceState: Bundle?) {
+        // The launch mark turns on the paper or Night background (ic_splash_mark.xml), then fades out in 200 ms.
+        installSplashScreen().setOnExitAnimationListener { screen ->
+            screen.view.animate().alpha(0f).setDuration(200).withEndAction { screen.remove() }.start()
+        }
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         // The emulator reaches the PC as 10.0.2.2; a real phone uses loopback through a USB adb reverse tunnel.
