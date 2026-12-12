@@ -1,26 +1,52 @@
-<p align="center"><img src="docs/brand/orbit-mark-dark.png" width="96" alt="Orbit"></p>
+<p align="center"><img src="docs/launch/orbit-demo.gif" width="260" alt="Orbit: photos sent in one message, then a table of totals"></p>
 <h1 align="center">Orbit</h1>
-<p align="center">AI chat for Android that takes hundreds of photos in one message.<br>Free, open source, no account.</p>
-<p align="center"><a href="https://github.com/orcaonmars/Orbit/releases/latest"><b>Download the APK</b></a> · <a href="obtainium://add/https://github.com/orcaonmars/Orbit">Add to Obtainium</a></p>
 <p align="center">
-  <img src="docs/screenshots/1.1/01-photos.png" width="200" alt="Eight receipt photos sent in one message">
-  <img src="docs/screenshots/1.1-phone/chat-receipts.png" width="200" alt="A table of totals from the receipts, shot on a phone">
-  <img src="docs/screenshots/1.1/04-code.png" width="200" alt="A code reply with a highlighted Kotlin example">
-  <img src="docs/screenshots/1.1/05-search.png" width="200" alt="A web-search answer with its sources">
-  <img src="docs/screenshots/1.1/03-providers.png" width="200" alt="Models sheet listing a connected local server">
-  <img src="docs/screenshots/1.1/06-light.png" width="200" alt="The receipts chat in the light theme with the Tide accent">
+  <a href="https://github.com/orcaonmars/Orbit/releases/latest"><img alt="Latest release" src="https://img.shields.io/github/v/release/orcaonmars/Orbit"></a>
+  <a href="LICENSE"><img alt="License: MIT" src="https://img.shields.io/github/license/orcaonmars/Orbit"></a>
+  <a href="https://github.com/orcaonmars/Orbit/actions/workflows/android.yml"><img alt="Build status" src="https://github.com/orcaonmars/Orbit/actions/workflows/android.yml/badge.svg"></a>
 </p>
+<p align="center"><b>A chat app for Android that can read hundreds of photos at once.</b><br>Free and open source. No account.</p>
+<p align="center"><a href="https://github.com/orcaonmars/Orbit/releases/latest"><b>Download the APK</b></a> · <a href="obtainium://add/https://github.com/orcaonmars/Orbit">Add to Obtainium</a></p>
 
-## Features
-- Hundreds of photos in one message, with a progress bar while it reads them
-- OpenAI, Claude, Gemini, OpenRouter, Groq and more, or your own models with Ollama or LM Studio
-- Web search with sources
-- Chats and keys stay on your phone. No analytics.
+Orbit is a chat app for AI models. Send it text, photos or files, and it answers. You bring your own key from
+OpenAI, Claude, Gemini, OpenRouter or Groq, or run a model on your own computer with Ollama or LM Studio.
+
+**Good for:** anyone with an AI key who wants a simple app on their phone, and people who want to send a pile of
+photos (receipts, notes, a whiteboard) in one message.
+
+## What it does
+
+- **Lots of photos in one go.** Orbit splits them across messages when a model can't take them all at once, and
+  shows the progress.
+- **Your models, your way.** Pick a hosted service or a server on your own network.
+- **Web search with sources.** Where the model supports it, answers link to where they came from.
+- **Keeps your data on your phone.** Chats, notes and keys stay on the phone. No analytics, no account.
+- **Handy extras.** Search across chats, pin the ones you use, export a chat to Markdown or PDF, and share text or
+  photos into Orbit from other apps.
 
 ## Install
-Grab the APK from Releases and open it. Needs Android 8.0 or newer. Add your API key and start chatting.
 
-## Build
-JDK 21 and Android SDK 35, then `./gradlew :app:assembleDebug`. More in [BUILDING.md](docs/BUILDING.md).
+1. Download the APK from the [releases page](https://github.com/orcaonmars/Orbit/releases/latest), or add it with
+   [Obtainium](https://obtainium.imranr.dev/) to get updates.
+2. Open the file and allow installs from your browser if Android asks.
+3. Open Orbit, pick a service, paste your key, and start chatting.
 
-MIT. Made by Orcaonmars.
+Needs Android 8.0 or newer.
+
+## Build it yourself
+
+You need JDK 21 and Android SDK 35.
+
+```sh
+./gradlew :app:assembleDebug
+```
+
+The full steps, tests and release notes are in [docs/BUILDING.md](docs/BUILDING.md).
+
+## Contributing
+
+Read [CONTRIBUTING.md](CONTRIBUTING.md) first. Small, focused fixes with a test are the easiest to review.
+
+## License
+
+MIT. Made by [orcaonmars](https://github.com/orcaonmars).
