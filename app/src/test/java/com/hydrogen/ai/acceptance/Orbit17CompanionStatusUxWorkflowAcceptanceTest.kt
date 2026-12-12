@@ -90,7 +90,7 @@ class Orbit17CompanionStatusUxWorkflowAcceptanceTest {
     fun unreachableLanPcThenReachableUnpairedPcShowsPairingPromptAndSafetyNote() {
         val unreachable = CompanionStatusText.unreachable(loopback = false)
         assertEquals(
-            "Can't reach your PC. Check that the PC Companion is running and the address is right, then tap Check connection.",
+            "Can't reach your PC. Check that the Orbit PC Companion is running and the address is right, then tap Check connection.",
             unreachable
         )
 
@@ -192,7 +192,7 @@ class Orbit17CompanionStatusUxWorkflowAcceptanceTest {
 
         assertEquals(
             "Can't reach your PC. This address only works over USB. To connect over Wi-Fi, turn on Wi-Fi mode in the " +
-                "PC Companion and tap Change address.",
+                "Orbit PC Companion and tap Change address.",
             CompanionStatusText.unreachable(loopback = true)
         )
         assertNull(CompanionStatusText.safetyNote(null))

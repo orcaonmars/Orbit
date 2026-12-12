@@ -163,7 +163,7 @@ internal fun DeskPairPanel(controller: DeskController, active: Boolean) {
                 Button({ review(input) }, Modifier.fillMaxWidth(), enabled = input.isNotBlank(), shape = OrbitButtonShape) {
                     Text("Review code")
                 }
-                DeskHint("Preview for Orbit Desktop with phone link v1. Keep using PC Companion for the Python app.")
+                DeskHint("Preview for Orbit Desktop with phone link v1. Keep using Orbit PC Companion for the Python app.")
             }
         }
     }

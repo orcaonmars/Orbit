@@ -109,7 +109,7 @@ not install a lower version over a higher one, then rewrite `model/WhatsNew.kt` 
 
 ## Companion tests
 
-Two JVM tests use the real PC Companion in a throwaway loopback process:
+Two JVM tests use the real Orbit PC Companion in a throwaway loopback process:
 
 - `com.hydrogen.ai.companion.CompanionInteropTest.overUsbThePhonePairsAndTalksToTheRealCompanion`
 - `com.hydrogen.ai.companion.CompanionInteropTest.overWifiThePhonePairsWithAProofOnlyAndTalksToTheRealCompanion`

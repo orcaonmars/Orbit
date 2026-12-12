@@ -3,7 +3,7 @@
 This preview is included only in Android debug builds. It targets the
 [desktop phone-link v1 contract](https://github.com/orcaonmars/orbit-desktop/blob/71c1dd5547c1fde3fdeb1b884df9feca76fd26bf/docs/PROTOCOL.md)
 at revision `71c1dd5`. A desktop build with the **Phone** page is required.
-Use the separate **PC Companion** menu for the older Python application.
+Use the separate **Orbit PC Companion** menu for the older Python application.
 
 ## Pair your own PC
 

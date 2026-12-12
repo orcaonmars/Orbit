@@ -1,7 +1,7 @@
 package com.hydrogen.ai.companion
 
 /**
- * Plain-language wording for the PC Companion status card, kept pure so it can be unit-tested.
+ * Plain-language wording for the Orbit PC Companion status card, kept pure so it can be unit-tested.
  *
  * The raw health and session fields stay available through [technicalLines], which the sheet shows under
  * "Technical details" for support. Nothing here ever includes key material.
@@ -16,9 +16,9 @@ object CompanionStatusText {
      */
     fun unreachable(loopback: Boolean): String = if (loopback) {
         "Can't reach your PC. This address only works over USB. To connect over Wi-Fi, turn on Wi-Fi mode in the " +
-            "PC Companion and tap Change address."
+            "Orbit PC Companion and tap Change address."
     } else {
-        "Can't reach your PC. Check that the PC Companion is running and the address is right, then tap Check connection."
+        "Can't reach your PC. Check that the Orbit PC Companion is running and the address is right, then tap Check connection."
     }
 
     /**

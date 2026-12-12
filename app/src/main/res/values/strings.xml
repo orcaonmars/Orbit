@@ -54,7 +54,7 @@
     <string name="studio_settings_connections">Connections</string>
     <string name="studio_settings_models">Models and providers</string>
     <string name="studio_settings_models_hint">Add a service, paste its key, pick a model</string>
-    <string name="studio_settings_companion">PC Companion</string>
+    <string name="studio_settings_companion">Orbit PC Companion</string>
     <string name="studio_settings_information">Information</string>
     <string name="studio_settings_privacy">Privacy and data</string>
     <string name="studio_settings_about">About Orbit</string>

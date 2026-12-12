@@ -517,7 +517,7 @@ class HttpCompanionClient(
         } catch (e: LanConnectException) {
             return CompanionResult.Failure(
                 code = "network_error",
-                userMessage = "Can't reach your PC at $lanHost. Check that Wi-Fi mode is on in the PC Companion, " +
+                userMessage = "Can't reach your PC at $lanHost. Check that Wi-Fi mode is on in the Orbit PC Companion, " +
                     "that both are on the same Wi-Fi, and that Windows allowed Private networks."
             )
         } catch (e: Exception) {

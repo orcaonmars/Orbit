@@ -912,7 +912,7 @@ fun ChatScreen(
                         closeThen { settingsPreset = null; showSettings = true }),
                     if (DesktopEntry.enabled) DrawerMenuAction("Orbit Desktop", OrbitIcons.Computer,
                         closeThen { showDesktop = true }) else null,
-                    DrawerMenuAction("PC Companion", OrbitIcons.Computer, closeThen { showCompanionSheet = true }),
+                    DrawerMenuAction("Orbit PC Companion", OrbitIcons.Computer, closeThen { showCompanionSheet = true }),
                     DrawerMenuAction("Settings", OrbitIcons.Settings, closeThen { openSettingsHome() })
                 )
             }
