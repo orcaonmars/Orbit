@@ -165,9 +165,9 @@ object PreflightValidator {
         if (droppedCount > 0) {
             // Same plain wording as the context meter label, so the banner and the footer never disagree in words.
             warnings += if (droppedCount == 1) {
-                "Long chat: the oldest message is not sent to fit the model context. It remains in your chat."
+                "Long chat: the oldest message isn't sent to this model. It stays in the chat."
             } else {
-                "Long chat: the oldest $droppedCount messages are not sent to fit the model context. They remain in your chat."
+                "Long chat: the oldest $droppedCount messages aren't sent to this model. They stay in the chat."
             }
         }
         val retainedAttachments = dispatch.flatMap { it.attachments }.map { it.id }.toSet()

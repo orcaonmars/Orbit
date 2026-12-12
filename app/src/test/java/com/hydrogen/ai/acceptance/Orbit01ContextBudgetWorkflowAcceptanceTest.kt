@@ -67,7 +67,7 @@ class Orbit01ContextBudgetWorkflowAcceptanceTest {
         assertEquals(ContextUsage(1_300L, budget, 1, overLimit = false), usage)
         assertEquals(sendable.size - trimmedSendable.size, usage.droppedMessages)
         assertEquals(ContextUsage.Level.TRIMMED, usage.level)
-        assertEquals("Long chat: the oldest message is no longer sent", usage.label)
+        assertEquals("Long chat: the oldest message isn't sent to this model. It stays in the chat", usage.label)
 
         // Trimming the unfiltered history counts the failed 5,000-char reply and drops one more turn.
         val trimmedRaw = ContextWindowTrimmer.trim(history, "", emptySet(), budget)
@@ -171,7 +171,7 @@ class Orbit01ContextBudgetWorkflowAcceptanceTest {
             )
             val usage = ContextMeter.measure(history, "", ProviderRoute.LOCAL_OFFLINE, budgetChars = budget)
             assertEquals(ContextUsage(840L, budget, 2, overLimit = false), usage)
-            assertEquals("Long chat: the oldest 2 messages are no longer sent", usage.label)
+            assertEquals("Long chat: the oldest 2 messages aren't sent to this model. They stay in the chat", usage.label)
         }
 
         assertSame(history, ContextWindowTrimmer.trim(history, "", emptySet(), 840))

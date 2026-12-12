@@ -119,7 +119,7 @@ class Orbit01ContextBudgetContractAcceptanceTest {
         assertEquals(listOf("u2", "a2", "u3"), trimmed2.map { it.id })
         val usage2 = ContextMeter.measure(step2, "", route, budgetChars = budget)
         assertEquals(ContextUsage(500L, budget, 2, overLimit = false), usage2)
-        assertEquals("Long chat: the oldest 2 messages are no longer sent", usage2.label)
+        assertEquals("Long chat: the oldest 2 messages aren't sent to this model. They stay in the chat", usage2.label)
 
         val step3 = step2 + a3
         val trimmed3 = ContextWindowTrimmer.trim(step3, "", emptySet(), budget)

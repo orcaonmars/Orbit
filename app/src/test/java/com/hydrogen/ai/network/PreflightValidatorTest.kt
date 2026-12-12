@@ -162,7 +162,7 @@ class PreflightValidatorTest {
         assertTrue(result.estimatedInputTokens <= 100)
         assertTrue(result.includedImages.isEmpty())
         assertEquals(setOf("image-1"), result.omittedAttachmentIds)
-        assertTrue(result.warnings.any { it.contains("remain in your chat") })
+        assertTrue(result.warnings.any { it.contains("They stay in the chat") || it.contains("It stays in the chat") })
         assertFalse(old.attachments.single().omittedFromRemote)
     }
 

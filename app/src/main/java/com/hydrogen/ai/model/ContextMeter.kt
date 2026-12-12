@@ -52,8 +52,8 @@ data class ContextUsage(
             Level.HIDDEN -> ""
             Level.OVER_LIMIT -> "Current prompt or instructions may be too large for this model"
             Level.TRIMMED ->
-                if (droppedMessages == 1) "Long chat: the oldest message is no longer sent"
-                else "Long chat: the oldest $droppedMessages messages are no longer sent"
+                if (droppedMessages == 1) "Long chat: the oldest message isn't sent to this model. It stays in the chat"
+                else "Long chat: the oldest $droppedMessages messages aren't sent to this model. They stay in the chat"
             Level.NEAR -> "This chat is $percent% full. Older messages may be left out"
             Level.NOTICE -> "This chat is $percent% full"
         }

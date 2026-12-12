@@ -161,9 +161,9 @@ class ContextMeterTest {
         assertTrue(plan.droppedCount > 0)
         assertEquals(plan.droppedCount, usage.droppedMessages)
         assertEquals(ContextUsage.Level.TRIMMED, usage.level)
-        assertEquals("Long chat: the oldest ${plan.droppedCount} messages are no longer sent", usage.label)
+        assertEquals("Long chat: the oldest ${plan.droppedCount} messages aren't sent to this model. They stay in the chat", usage.label)
         assertEquals(
-            "Long chat: the oldest message is no longer sent",
+            "Long chat: the oldest message isn't sent to this model. It stays in the chat",
             ContextUsage(usedChars = 1, budgetChars = 10, droppedMessages = 1).label
         )
     }
