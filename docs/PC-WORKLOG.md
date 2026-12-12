@@ -217,3 +217,10 @@ Not done in step 2: a visual redesign of these screens. The current screens are 
 - Model pill: before a provider is set up it shows "Choose a model" instead of the internal default id.
 - Lint: newer Compose lint flags context.getString inside click and coroutine handlers. MessageActions resolves its share strings while composing; ProjectSheet reads strings through LocalResources.
 - Verification: testDebugUnitTest 2,782 tests, 0 failures, 2 skipped; lintDebug pass.
+
+## 1.1 polish: photo-reading card (design spec item 4)
+
+- The reading card shows a strip of up to 8 tiles that light up with the fraction read, the existing "Reading photos …" label, and a 6 dp rounded bar. The bar's TalkBack label is unchanged, so the device photo tests still find it.
+- Not done: real thumbnails in the strip. The reader reports progress, not images, so the tiles are tinted.
+- Not done: the wavy bar. LinearWavyProgressIndicator is not in Material3 1.4.0 (the newest BOM that builds at compileSdk 35). It needs the newer BOM and compileSdk 37; see the BOM note above.
+- Verification: testDebugUnitTest 2,782 tests, 0 failures, 2 skipped; lintDebug pass.
