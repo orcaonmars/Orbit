@@ -7,6 +7,10 @@ pluginManagement {
                 includeGroupByRegex("com\\.google.*")
             }
         }
+        // Hosted runners can share a throttled outbound address. Keep the normal repository as fallback.
+        if (System.getenv("GITHUB_ACTIONS") == "true") {
+            maven("https://maven-central.storage-download.googleapis.com/maven2/")
+        }
         mavenCentral()
         gradlePluginPortal()
     }
@@ -21,6 +25,10 @@ dependencyResolutionManagement {
                 includeGroupByRegex("com\\.android.*")
                 includeGroupByRegex("com\\.google.*")
             }
+        }
+        // Hosted runners can share a throttled outbound address. Keep the normal repository as fallback.
+        if (System.getenv("GITHUB_ACTIONS") == "true") {
+            maven("https://maven-central.storage-download.googleapis.com/maven2/")
         }
         mavenCentral()
     }
