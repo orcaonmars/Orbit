@@ -56,11 +56,11 @@ class ProviderMetadataWorkflowTest {
     @Test
     fun errorBodyAfterSuggestionsKeepsActiveQueryClearableWithNoResults() {
         val limit = 40
-        val query = "pro"
+        val query = "lite"
         val suggestions = GoogleModelCatalog.suggestions
         assertFalse(ModelCatalogSearch.shouldShowSearch(suggestions.size, limit, ""))
         assertTrue(ModelCatalogSearch.shouldShowSearch(suggestions.size, limit, query))
-        assertEquals(listOf("gemini-2.5-pro"), ModelCatalogSearch.filter(suggestions, query))
+        assertEquals(listOf("gemini-3.5-flash-lite"), ModelCatalogSearch.filter(suggestions, query))
 
         val refreshed = GoogleModelCatalog.parse("""{"error": {"code": 429, "status": "RESOURCE_EXHAUSTED"}}""")
         assertTrue(refreshed.isEmpty())

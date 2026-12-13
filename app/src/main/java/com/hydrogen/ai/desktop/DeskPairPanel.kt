@@ -139,20 +139,20 @@ internal fun DeskPairPanel(controller: DeskController, active: Boolean) {
                 TextButton(::reset) { Text("Use another code") }
             }
             else -> {
-                Text("Bring your tasks along", style = OrbitTheme.type.headlineSmall)
-                DeskHint("Start a plan, follow progress and review changes in the folders you share from Orbit Desktop.")
+                Text("Pair with your PC", style = OrbitTheme.type.headlineSmall)
+                DeskHint("Start a plan, follow progress and review changes in shared folders.")
                 DeskCard {
                     DeskHeading("On your computer")
                     Text("Open Phone in Orbit Desktop. Turn on phone access and choose Show pairing code.", style = OrbitTheme.type.bodyMedium)
-                    DeskHint("Use the same local network. Each code is private and expires in five minutes.")
+                    DeskHint("Use the same local network or Tailscale. Keep the code private. It expires in five minutes.")
                 }
                 val cameraAvailable = LocalContext.current.packageManager.hasSystemFeature(PackageManager.FEATURE_CAMERA_ANY)
                 if (cameraAvailable) {
-                    OutlinedButton(camera, Modifier.fillMaxWidth(), shape = OrbitButtonShape) {
+                    Button(camera, Modifier.fillMaxWidth(), shape = OrbitButtonShape) {
                         Icon(OrbitIcons.Camera, null, Modifier.padding(end = space.s))
                         Text("Photograph the QR code")
                     }
-                    DeskHint("Take a close photo with your camera app. Orbit reads it locally and deletes the temporary photo.")
+                    DeskHint("Orbit reads the photo on this phone, then deletes its temporary copy.")
                 }
                 OutlinedButton(pickImage, Modifier.fillMaxWidth(), shape = OrbitButtonShape) { Text("Choose QR image") }
                 OutlinedTextField(

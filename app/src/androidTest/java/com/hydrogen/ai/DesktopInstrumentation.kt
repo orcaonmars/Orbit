@@ -84,6 +84,7 @@ class DesktopInstrumentation : Instrumentation() {
 
     private fun DeskTestPeer.scenario() {
         accept {
+            answerHeartbeats = true
             read("tasks.list")
             reply("[]")
             fun fleet(status: String) {
@@ -152,7 +153,6 @@ class DesktopInstrumentation : Instrumentation() {
             check(vault.load() == null)
             DeskTestPeer().use { peer ->
                 checkQr(peer.input)
-                val server = pool.submit { peer.scenario() }
                 stage = "open desktop"
                 activity = startActivitySync(Intent(targetContext, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
                 waitForIdleSync()
@@ -165,10 +165,14 @@ class DesktopInstrumentation : Instrumentation() {
                 ui.text(peer.input, secret = true)
                 ui.click("Review code", true)
                 ui.waitFor("PC fingerprint")
+                screen("verify-pc")
                 val last = peer.target.fingerprint.takeLast(4)
                 ui.text(if (last == "0000") "FFFF" else "0000")
                 ui.waitFor("Fingerprint mismatch. Check the code on your PC.", true)
+                screen("mismatch")
                 ui.text(last)
+                // Start the peer's accept timeout only once the UI is ready to connect.
+                val server = pool.submit { peer.scenario() }
                 ui.click("Pair this phone", true)
                 ui.waitFor("Start a plan")
                 val prefs = targetContext.getSharedPreferences("orbit_desktop_link", Context.MODE_PRIVATE)
@@ -181,6 +185,10 @@ class DesktopInstrumentation : Instrumentation() {
                 ui.click("Task fleet")
                 ui.waitFor("Pause")
                 screen("fleet")
+                ui.click("New task")
+                ui.waitFor("Cancel")
+                screen("new-task")
+                ui.click("Cancel")
                 ui.click("Pause")
                 ui.waitFor("Resume")
                 screen("paused")
@@ -194,13 +202,16 @@ class DesktopInstrumentation : Instrumentation() {
                 stage = "start and stream"
                 ui.waitFor("Tasks in your shared folders will appear here.")
                 ui.text("Plan a viewing guide")
+                screen("plan-input")
                 ui.click("Create plan", true)
                 ui.waitFor("Plan ready for review.", true)
                 screen("plan")
                 ui.click("Review plan")
+                screen("plan-review")
                 ui.click("Switch to Act")
                 stage = "approve diff"
                 ui.waitFor("guide.md")
+                screen("edit-ready")
                 ui.click("Review step")
                 ui.waitFor("diff") { it.text?.contains("+Visit on Friday evening") == true }
                 screen("diff")
@@ -210,28 +221,36 @@ class DesktopInstrumentation : Instrumentation() {
                 ui.click("Review step")
                 ui.click("Reject", true)
                 ui.text("Keep this file")
+                screen("reject")
                 ui.click("Send rejection", true)
                 stage = "explicit risk confirmation"
                 ui.waitFor("Risky step")
                 ui.click("Review step")
                 ui.waitFor("display example")
+                screen("risk-review")
                 ui.click("Review risks", true)
                 ui.waitFor("Approve this risky step?")
                 screen("risk")
                 ui.click("Approve risky step")
                 stage = "stop"
                 ui.waitFor("working state") { it.text?.contains("Working") == true }
+                ui.waitFor("Running on your PC")
+                screen("working")
                 ui.click("Stop task")
                 ui.waitFor("finished state") { it.text?.contains("Finished") == true }
+                ui.waitFor("The task finished without a message. Check the shared folder on your PC or send a follow-up.")
+                screen("finished")
                 ui.click("All desktop tasks")
                 ui.click("Disconnect from PC", true)
                 stage = "reconnect"
+                screen("reconnect")
                 ui.click("Connect to PC", true)
                 ui.waitFor("Add a viewing guide", true)
                 ui.click("Disconnect from PC", true)
                 server.get(4, TimeUnit.SECONDS)
                 stage = "forget"
                 ui.click("Forget this PC", true)
+                screen("forget")
                 ui.click("Forget PC")
                 ui.waitFor("On your computer")
                 check(vault.generation != generation && vault.load() == null && !prefs.contains("paired"))

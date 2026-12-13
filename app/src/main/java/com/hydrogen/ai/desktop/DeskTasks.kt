@@ -164,8 +164,9 @@ internal fun DeskTaskPanel(controller: DeskController, task: DeskTask) {
         if (task.error != null) item { Text(task.error, color = OrbitTheme.colors.negative) }
         items(pending, key = { "pending-" + it.id }) { step ->
             DeskCard {
-                Text(if (step.risks.isNotEmpty()) "Risky step" else "Needs review",
-                    style = OrbitTheme.type.labelLarge, color = OrbitTheme.colors.warning)
+                Text(if (step.risks.isNotEmpty()) "Risky step" else step.kind.replace('_', ' ').replaceFirstChar { it.uppercase() },
+                    style = OrbitTheme.type.labelLarge,
+                    color = if (step.risks.isNotEmpty()) OrbitTheme.colors.warning else OrbitTheme.colors.muted)
                 Text(step.title.ifBlank { step.kind }, style = OrbitTheme.type.titleMedium, maxLines = 3, overflow = TextOverflow.Ellipsis)
                 Button({ review = DeskReview(task.summary.id, step) }, enabled = !busy, shape = OrbitButtonShape) {
                     Text("Review step")
@@ -173,6 +174,21 @@ internal fun DeskTaskPanel(controller: DeskController, task: DeskTask) {
             }
         }
         if (task.summary.pending > pending.size) item { DeskHint("Open this task on the PC to review earlier steps.") }
+        if (task.summary.pending == 0 && task.steps.isEmpty() && task.messages.isEmpty() &&
+            task.todos.isEmpty() && task.output.isBlank() && task.error == null && !task.thinking
+        ) item {
+            DeskCard {
+                when (task.summary.state) {
+                    "working" -> {
+                        DeskHeading("Running on your PC")
+                        DeskHint("You can leave this screen. Replies and steps to review will appear here.")
+                    }
+                    "waiting" -> DeskHint("Check Orbit Desktop for the next step.")
+                    "finished" -> DeskHint("The task finished without a message. Check the shared folder on your PC or send a follow-up.")
+                    else -> DeskHint("Send a message to start work in this folder.")
+                }
+            }
+        }
         if (task.todos.isNotEmpty()) item { DeskHeading("Progress") }
         items(task.todos) { todo ->
             Text("${todo.state.replace('_', ' ')}  /  ${todo.text}", style = OrbitTheme.type.bodyMedium)

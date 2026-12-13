@@ -133,8 +133,7 @@ private object DemoChats {
                 **Day 4: Baixa and Chiado.** Shops, a long lunch and the old cafes.
                 **Day 5: Free time.** Pick a viewpoint or a beach day, then fly home.
 
-                For the budget, a guesthouse in Mouraria or Graca keeps the hotel near 600 euros for four nights, and
-                a daily food budget of about 35 euros for two covers most meals.
+                Set aside €600 for four nights in Mouraria or Graça. At €70 a day for meals, that leaves €250 for extras.
             """.trimIndent()
         ),
         chat(
@@ -159,21 +158,20 @@ private object DemoChats {
         ),
         chat(
             id = "demo-code",
-            title = "Why does my loop print twice?",
+            title = "Why does my loop repeat the list?",
             now = now - 120_000,
-            user = "My loop prints every name twice. Why?\n\n```kotlin\nval names = listOf(\"Ana\", \"Ben\")\nfor (name in names) {\n    println(name)\n    names.forEach { println(name) }\n}\n```",
+            user = "Why does this loop repeat the entire list?\n\n```kotlin\nval names = listOf(\"Sun\", \"Moon\")\nfor (name in names) {\n    println(name)\n    names.forEach { println(name) }\n}\n```",
             reply = """
-                The inner `forEach` runs once for every name, and it prints the current name again. Remove it and keep
-                one line in the loop:
+                The inner `forEach` prints the entire list on each pass. Remove it to print each name once.
 
                 ```kotlin
-                val names = listOf("Ana", "Ben")
+                val names = listOf("Sun", "Moon")
                 for (name in names) {
                     println(name)
                 }
                 ```
 
-                The output is now `Ana` and `Ben`, one line each.
+                The output is now `Sun` and `Moon`, one line each.
             """.trimIndent()
         )
     )
