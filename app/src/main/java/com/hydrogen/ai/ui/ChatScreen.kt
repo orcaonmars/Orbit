@@ -2383,7 +2383,7 @@ private fun ChatScaffold(
         containerColor = MaterialTheme.colorScheme.background,
         topBar = {
             CenterAlignedTopAppBar(
-                colors = TopAppBarDefaults.centerAlignedTopAppBarColors(
+                colors = TopAppBarDefaults.topAppBarColors(
                     containerColor = MaterialTheme.colorScheme.background
                 ),
                 title = {
@@ -2966,15 +2966,10 @@ private val MESSAGE_COLUMN_MAX_WIDTH = 720.dp
 private val USER_BUBBLE_MAX_WIDTH = 560.dp
 
 private data class OnboardingChoice(
-    val preset: ProviderPreset,
     val title: String,
     val detail: String,
-    val icon: ImageVector
-)
-
-// One main path on a new install. Local servers and custom services sit behind "Other services" below.
-private val ONBOARDING_CHOICES = listOf(
-    OnboardingChoice(ProviderPreset.GOOGLE_GEMINI, "Google Gemini", "Your AI Studio key", OrbitIcons.Sparkle)
+    val icon: ImageVector,
+    val onClick: () -> Unit
 )
 
 /**
@@ -3042,12 +3037,11 @@ private fun AttachTile(icon: ImageVector, label: String, onClick: () -> Unit, mo
 
 /**
  * The first-run choices as compact rows in one grouped card: a tinted 36 dp icon circle, the title, one line of
- * hint and a chevron. Four rows fit above the composer on a 640 dp phone.
+ * hint and a chevron. The desktop option is hidden during a temporary chat.
  */
 @Composable
 private fun OnboardingChoiceRows(
     choices: List<OnboardingChoice>,
-    onPick: (ProviderPreset) -> Unit,
     modifier: Modifier = Modifier
 ) {
     val orbit = OrbitTheme.colors
@@ -3064,7 +3058,7 @@ private fun OnboardingChoiceRows(
                 modifier = Modifier
                     .fillMaxWidth()
                     .heightIn(min = 56.dp)
-                    .clickable(role = Role.Button) { onPick(choice.preset) }
+                    .clickable(role = Role.Button, onClick = choice.onClick)
                     .padding(horizontal = OrbitTheme.space.l, vertical = OrbitTheme.space.s),
                 verticalAlignment = Alignment.CenterVertically
             ) {
@@ -3125,6 +3119,7 @@ internal object EmptyChatLayoutPolicy {
         val compactHeight = maxHeightDp < 520f
         val largeFont = fontScale >= 1.5f
         val heroSizeDp = when {
+            !configured -> 144
             compactHeight && largeFont -> 120
             compactHeight -> 144
             largeFont -> 160
@@ -3140,7 +3135,7 @@ internal object EmptyChatLayoutPolicy {
             heroSizeDp = heroSizeDp,
             topSpacerDp = topSpacerDp,
             verticalPaddingDp = verticalPaddingDp,
-            showHero = configured,
+            showHero = configured || (maxHeightDp >= 580f && !largeFont),
             showPromptCards = configured && !temporary && !hasProject && !showAssistants
         )
     }
@@ -3329,7 +3324,7 @@ private fun EmptyChatPlaceholder(
         ) {
             if (layout.topSpacerDp > 0) Spacer(Modifier.height(layout.topSpacerDp.dp))
             if (!layout.showHero) {
-                // On short screens the decorative arc goes, so all four provider choices fit above the composer.
+                // Give the setup actions priority on short screens.
                 if (!shortScreen) {
                     HorizonArc(time = now)
                     Spacer(Modifier.height(spacing.l))
@@ -3362,7 +3357,7 @@ private fun EmptyChatPlaceholder(
                 label = "start-subline"
             ) { shown ->
                 val subline = when {
-                    !configured -> "Chat with your models or check a task on your PC."
+                    !configured -> if (temporary) "Choose a model for this temporary chat." else "Choose a model or pair your PC."
                     temporary -> TemporaryChatCopy.START_LINE
                     shown != null -> shown.greeting
                     customInstructions -> "Your own chat instructions are on."
@@ -3475,20 +3470,16 @@ private fun EmptyChatPlaceholder(
             }
             if (!configured) {
                 OnboardingChoiceRows(
-                    choices = ONBOARDING_CHOICES,
-                    onPick = onSetupProvider,
+                    choices = buildList {
+                        add(OnboardingChoice("Google Gemini", "Use a Google AI Studio key", OrbitIcons.Sparkle) {
+                            onSetupProvider(ProviderPreset.GOOGLE_GEMINI)
+                        })
+                        add(OnboardingChoice("More providers", "OpenAI, Anthropic, local models and more", OrbitIcons.Cloud, onOpenSettings))
+                        if (!temporary) add(OnboardingChoice("Orbit Desktop", "Pair a PC to review plans and changes", OrbitIcons.Computer, onOpenDesktop))
+                    },
                     modifier = Modifier.widthIn(max = 420.dp).fillMaxWidth()
                 )
-                Spacer(Modifier.height(spacing.m))
-                Text(
-                    text = "Pick a service, paste its key, and choose a model. No Orbit account needed.",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = orbit.muted,
-                    textAlign = TextAlign.Center
-                )
-                TextButton(onClick = onOpenSettings) { Text("Other services and local models") }
-            }
-            if (!temporary) {
+            } else if (!temporary) {
                 Spacer(Modifier.height(spacing.m))
                 TextButton(onClick = onOpenDesktop) {
                     Icon(OrbitIcons.Computer, contentDescription = null, tint = orbit.muted, modifier = Modifier.size(16.dp))
@@ -4933,8 +4924,7 @@ private fun PromptLibraryDialog(
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(OrbitTheme.space.s)) {
                 Text(
-                    text = "Tap a prompt to add it to your message. Write {{topic}} in a saved prompt to " +
-                        "fill in that blank each time. Stored only on this phone.",
+                    text = "Tap a prompt to insert it. Use {{topic}} for a blank you can fill in each time.",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )

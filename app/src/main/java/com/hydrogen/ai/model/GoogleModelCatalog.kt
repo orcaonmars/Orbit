@@ -10,7 +10,7 @@ import kotlinx.serialization.json.jsonPrimitive
 /** Chat models for the Google Gemini provider: built-in suggestions and parsing of the key's own model list. */
 object GoogleModelCatalog {
     /** Shown before the key's list is loaded; the first entry is the default. */
-    val suggestions: List<String> = listOf(HydrogenDefaults.PRIMARY_MODEL_ID, "gemini-2.5-pro", "gemini-2.5-flash")
+    val suggestions: List<String> = listOf(HydrogenDefaults.PRIMARY_MODEL_ID, "gemini-3.8-flash", "gemini-3.5-flash-lite")
 
     /** Models that answer generateContent but cannot hold a text chat (speech, image, embedding, live audio). */
     private val NON_CHAT_MARKERS = listOf("embedding", "aqa", "-tts", "image-generation", "native-audio", "-live")

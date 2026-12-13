@@ -1,6 +1,9 @@
 package com.hydrogen.ai.ui
 
+import com.hydrogen.ai.model.OpenAiProtocol
 import com.hydrogen.ai.model.ProviderPreset
+import com.hydrogen.ai.model.ProviderReadiness
+import com.hydrogen.ai.model.RelayConfig
 import java.nio.file.Files
 import java.nio.file.Paths
 import org.junit.Assert.assertEquals
@@ -13,6 +16,27 @@ import org.junit.Test
  * original Orbit outline set: cloud/computer server labels, key, rename, delete, in-use check and manage connections.
  */
 class OrbitConnectionIconsTest {
+    @Test
+    fun connectionChecksFollowTheTestedPathModelProtocolAndKey() {
+        val saved = RelayConfig(baseUrl = "https://example.org/Team", modelId = "example")
+        fun match(
+            config: RelayConfig = saved, url: String = saved.baseUrl, model: String = saved.modelId,
+            protocol: OpenAiProtocol = saved.openAiProtocol, newKey: Boolean = false,
+            preset: ProviderPreset = ProviderPreset.CUSTOM
+        ) = matchConnectionDraft(config, ProviderPreset.CUSTOM, preset, url, model, protocol, newKey)
+
+        assertEquals(ConnectionMatch.CURRENT, match(url = "https://EXAMPLE.org/Team/v1/chat/completions", model = " example "))
+        assertEquals(ConnectionMatch.DIFFERENT, match(config = saved.copy(modelId = "")))
+        assertEquals(ConnectionMatch.DIFFERENT, match(url = "https://example.org/team"))
+        assertEquals(ConnectionMatch.DIFFERENT, match(url = "https://example.org/Other"))
+        assertEquals(ConnectionMatch.DIFFERENT, match(url = "https://example.net/Team"))
+        assertEquals(ConnectionMatch.DIFFERENT, match(preset = ProviderPreset.OPENAI))
+        assertEquals(ConnectionMatch.DIFFERENT, match(url = ""))
+        assertEquals(ConnectionMatch.SAME_ENDPOINT, match(model = "other"))
+        assertEquals(ConnectionMatch.SAME_ENDPOINT, match(newKey = true))
+        assertEquals(ConnectionMatch.SAME_ENDPOINT, match(protocol = OpenAiProtocol.RESPONSES))
+    }
+
     private fun source(name: String): String =
         String(Files.readAllBytes(Paths.get("src/main/java/com/hydrogen/ai/ui/$name")), Charsets.UTF_8)
 
@@ -159,6 +183,16 @@ class OrbitConnectionIconsTest {
             "No models were returned. You can still enter a model ID manually.",
             modelDiscoveryGuidance(ProviderPreset.CUSTOM, "https://api.example.com/v1", true, false, true, 0, "")
         )
+    }
+
+    @Test
+    fun onlyCurrentTestedConnectionsShowVerificationResults() {
+        val verified = ProviderReadiness(configured = true, lastVerifiedAtEpochMs = 100)
+        assertEquals(verified, verifiedConnection(verified, true))
+        assertEquals(null, verifiedConnection(verified, false))
+        assertEquals(null, verifiedConnection(verified.copy(configured = false), true))
+        assertEquals(null, verifiedConnection(ProviderReadiness(configured = true), true))
+        assertTrue(source("RelaySettingsSheet.kt").contains("selected = relayConfig.isConfigured && option == savedPreset"))
     }
 
     @Test

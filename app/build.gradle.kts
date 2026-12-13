@@ -58,7 +58,7 @@ android {
             }
         )
         // Bump both together, then rewrite model/WhatsNew.kt so the next update shows its own notes.
-        versionCode = 13
+        versionCode = 14
         versionName = "1.2.0"
     }
 

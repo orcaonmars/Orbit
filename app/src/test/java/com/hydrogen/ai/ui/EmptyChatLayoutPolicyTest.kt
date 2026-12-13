@@ -63,7 +63,10 @@ class EmptyChatLayoutPolicyTest {
             EmptyChatLayoutPolicy.resolve(780f, 1.0f, configured = true, temporary = false, hasProject = false, showAssistants = true).showPromptCards
         )
         val firstRun = EmptyChatLayoutPolicy.resolve(780f, 1.0f, configured = false, temporary = false, hasProject = false, showAssistants = false)
-        assertFalse(firstRun.showHero)
+        assertTrue(firstRun.showHero)
+        assertTrue(firstRun.heroSizeDp < 196)
+        assertFalse(EmptyChatLayoutPolicy.resolve(479f, 1f, false, false, false, false).showHero)
+        assertFalse(EmptyChatLayoutPolicy.resolve(780f, 1.5f, false, false, false, false).showHero)
         assertFalse(firstRun.showPromptCards)
     }
 

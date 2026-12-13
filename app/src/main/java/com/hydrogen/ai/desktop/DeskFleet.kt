@@ -82,7 +82,7 @@ internal fun DeskFleetPanel(controller: DeskController) {
                     Text(if (creating) "Cancel" else "New task")
                 }
             }
-            if (controller.problem == null) DeskHint("Refresh to check progress. Review file changes on your PC.")
+            if (controller.problem == null) DeskHint("Refresh for updates. Review edits on your PC.")
         }
         if (creating) item {
             DeskCard {
@@ -94,9 +94,9 @@ internal fun DeskFleetPanel(controller: DeskController) {
                     }
                 }
                 OutlinedTextField(model, { if (it.length <= 256) model = it }, Modifier.fillMaxWidth(),
-                    enabled = ready, label = { Text("Model ID") }, singleLine = true)
+                    enabled = ready, label = { Text("Model ID") }, shape = OrbitTheme.shapes.m, singleLine = true)
                 OutlinedTextField(goal, { if (it.length <= 8000) goal = it }, Modifier.fillMaxWidth(),
-                    enabled = ready, label = { Text("Goal") }, minLines = 2, maxLines = 6)
+                    enabled = ready, label = { Text("Goal") }, shape = OrbitTheme.shapes.m, minLines = 2, maxLines = 6)
                 Button({
                     controller.startFleet(goal, model, provider) {
                         goal = ""
@@ -117,7 +117,7 @@ internal fun DeskFleetPanel(controller: DeskController) {
                 DeskHeading(item.title)
                 Text("${labels.getValue(item.status)} · ${item.turns} of ${item.limit} turns", color = OrbitTheme.colors.accent)
                 if (item.note.isNotBlank() && item.status !in setOf("done", "stopped", "paused")) DeskHint(item.note)
-                Row {
+                FlowRow {
                     item.actions.forEach { action ->
                         TextButton({ controller.changeFleet(item, action) }, enabled = ready) {
                             Text(action.replaceFirstChar { it.uppercase() })

@@ -74,6 +74,7 @@ import com.hydrogen.ai.model.ProviderPreset
 import com.hydrogen.ai.model.ProviderPresets
 import com.hydrogen.ai.model.ProviderReadiness
 import com.hydrogen.ai.model.ProviderRoute
+import com.hydrogen.ai.model.OpenAiProtocol
 import com.hydrogen.ai.model.RelayConfig
 import com.hydrogen.ai.model.WebSearch
 import com.hydrogen.ai.model.SavedConnection
@@ -316,19 +317,22 @@ fun RelaySettingsSheet(
         ) {
             Text(if (showCatalog) "Choose a provider" else preset.title, style = MaterialTheme.typography.titleLarge)
             Text(
-                text = if (showCatalog) "Choose a service to connect. You can switch between saved providers anytime." else "Add your key, choose a model, then connect. Keys stay on this phone.",
+                text = when {
+                    showCatalog -> "Connect a hosted service or a model on your own computer."
+                    !preset.keyRequired -> "Enter the server address and choose a model."
+                    else -> "Choose a model and add your key. Orbit saves keys only on this phone."
+                },
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
-            val draftUrl = if (preset.showsBaseUrl) ProviderPresets.normalizeBaseUrl(baseUrl) else preset.defaultBaseUrl
-            val draftOrigin = ProviderPresets.originOf(draftUrl)
-            val sameEndpoint = preset == savedPreset && draftOrigin != null && draftOrigin ==
-                ProviderPresets.originOf(relayConfig.effectiveBaseUrl)
-            val sameModel = modelId.trim() == relayConfig.modelId.trim()
-            val currentConnection = sameEndpoint && sameModel && tokenInput.isBlank()
+            val draft = matchConnectionDraft(
+                relayConfig, savedPreset, preset, effectiveUrl, modelId, openAiProtocol, tokenInput.isNotBlank()
+            )
+            val sameEndpoint = draft != ConnectionMatch.DIFFERENT
+            val currentConnection = draft == ConnectionMatch.CURRENT
+            val checked = verifiedConnection(readiness, currentConnection)
             val fieldStates = connectionFieldStates(validationError)
             if (showCatalog) {
-            SectionLabel("Find a service")
             OutlinedTextField(
                 value = providerSearch,
                 onValueChange = { providerSearch = it },
@@ -401,7 +405,7 @@ fun RelaySettingsSheet(
                     shown.forEach { option ->
                         ProviderOptionRow(
                             preset = option,
-                            selected = option == preset,
+                            selected = relayConfig.isConfigured && option == savedPreset,
                             onClick = { choose(option) }
                         )
                     }
@@ -439,7 +443,7 @@ fun RelaySettingsSheet(
                 }
 
 
-            SectionLabel("1. Server")
+            SectionLabel(if (preset.showsBaseUrl) "1. Server address" else "1. API key")
             if (preset.showsBaseUrl) {
                 OutlinedTextField(
                     value = baseUrl,
@@ -746,13 +750,13 @@ fun RelaySettingsSheet(
                 enabled = !isCheckingHealth && !modelList.isLoading,
                 modifier = Modifier.fillMaxWidth()
             ) { Text("Save and close") }
-            if (currentConnection && readiness.lastVerifiedAtEpochMs != null) {
+            if (checked != null) {
                 Column(
                     modifier = Modifier.bringIntoViewRequester(resultRequester),
                     verticalArrangement = Arrangement.spacedBy(OrbitTheme.space.xs)
                 ) {
-                    ConnectionStatusRow(readiness = readiness, isCurrent = true)
-                    com.hydrogen.ai.model.ConnectionResultNotes.of(readiness).forEach { note ->
+                    ConnectionStatusRow(readiness = checked, isCurrent = true)
+                    com.hydrogen.ai.model.ConnectionResultNotes.of(checked).forEach { note ->
                         Text(note, style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
@@ -849,20 +853,29 @@ fun RelaySettingsSheet(
                 SwitchRow("Stream responses", streamingEnabled) { streamingEnabled = it }
 
                 HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-                Text("Verified capabilities", style = MaterialTheme.typography.titleSmall)
-                CapabilityRow("Configured", if (readiness.configured) VerificationState.PASS else VerificationState.FAIL)
-                CapabilityRow("Server reachable", readiness.relayReachable)
-                CapabilityRow("Key accepted", readiness.authenticated)
-                CapabilityRow("Text generation", readiness.textGeneration)
-                CapabilityRow("Streaming", readiness.streaming)
-                CapabilityRow("Images / attachments", readiness.vision)
-                CapabilityRow("Tools", readiness.tools)
-                CapabilityRow("PC Work mode", readiness.workMode)
-                Text(
-                    text = capabilities.sharedQuotaNote,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
+                if (checked != null) {
+                    Text("Connection checks", style = MaterialTheme.typography.titleSmall)
+                    CapabilityRow("Server reachable", checked.relayReachable)
+                    CapabilityRow("Key accepted", checked.authenticated)
+                    CapabilityRow("Text generation", checked.textGeneration)
+                    CapabilityRow("Streaming", checked.streaming)
+                    CapabilityRow("Images and files", checked.vision)
+                    CapabilityRow("Tools", checked.tools)
+                    if (checked.workMode != VerificationState.UNAVAILABLE) {
+                        CapabilityRow("PC Work mode", checked.workMode)
+                    }
+                    Text(
+                        text = capabilities.sharedQuotaNote,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                } else {
+                    Text(
+                        text = "Save and test this connection to see which features it supports.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
             }
             }
             Spacer(modifier = Modifier.height(OrbitTheme.space.s))
@@ -915,13 +928,38 @@ internal fun modelDiscoveryGuidance(
     return null
 }
 
+internal enum class ConnectionMatch { DIFFERENT, SAME_ENDPOINT, CURRENT }
+
+/** Credentials may be shared by origin. A test result belongs to the precise endpoint and model. */
+internal fun matchConnectionDraft(
+    saved: RelayConfig,
+    savedPreset: ProviderPreset,
+    preset: ProviderPreset,
+    url: String,
+    model: String,
+    protocol: OpenAiProtocol,
+    replacingKey: Boolean
+): ConnectionMatch {
+    if (!saved.isConfigured || savedPreset != preset || saved.route != preset.route ||
+        ProviderPresets.originOf(url) == null ||
+        ProviderPresets.endpointIdentity(url) != ProviderPresets.endpointIdentity(saved.effectiveBaseUrl)
+    ) return ConnectionMatch.DIFFERENT
+    if (replacingKey || saved.modelId.trim() != model.trim() || saved.openAiProtocol != protocol) {
+        return ConnectionMatch.SAME_ENDPOINT
+    }
+    return ConnectionMatch.CURRENT
+}
+
+internal fun verifiedConnection(readiness: ProviderReadiness, current: Boolean): ProviderReadiness? =
+    readiness.takeIf { current && it.configured && it.lastVerifiedAtEpochMs != null }
+
 internal fun testVsActivateGuidance(
     isCurrentConnection: Boolean,
     isCheckingHealth: Boolean
 ): String = when {
     isCheckingHealth -> "Testing this connection now. Wait for the result before closing."
-    isCurrentConnection -> "This provider is already active. Test checks it again without changing your setup, or close to return to chat."
-    else -> "Save and test activates this provider and verifies it now. Save and close activates it right away without testing."
+    isCurrentConnection -> "This provider is already active. Test it again or return to your chat."
+    else -> "Save and test checks the connection now. Save and close skips the test."
 }
 
 /**
