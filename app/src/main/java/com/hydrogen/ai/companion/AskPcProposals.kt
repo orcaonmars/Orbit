@@ -48,7 +48,7 @@ internal fun takeCodePoints(text: String, max: Int): String {
  *
  * ```orbit-pc
  * action: preview | list
- * path: C:\Users\me\Notes\plan.txt
+ * path: C:\Projects\me\Notes\plan.txt
  * reason: one short sentence
  * ```
  *

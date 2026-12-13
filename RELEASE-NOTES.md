@@ -1,18 +1,19 @@
-# Orbit 1.1.0
+# Orbit 1.2.0
 
 ## Highlights
 
-- **Web search with sources.** OpenAI chats can search the web. Each reply lists its sources.
-- **Many photos in one message.** Send hundreds of photos at once. Orbit reads them in parts and shows the progress.
-- **Simpler setup for a service.** Pick a service, paste its key, and choose a model.
-- **Clearer long chats.** Long chats show which messages were not sent. The reply length limit is named in plain words.
-- **Settings.** The accent color can follow your wallpaper on Android 12 and newer. Haptics can be turned off.
-- **Orbit PC Companion.** The PC pairing feature now carries this name.
+- **Orbit Desktop.** Pair your phone with a PC using a QR code or a pairing code. Compare the fingerprint on both screens before connecting. The link is encrypted and only the phone and the PC you paired can read it.
+- **Tasks from your phone.** Start a task in a folder you share from Orbit Desktop, follow its progress, and send follow-up messages.
+- **Review on the go.** Read the changes a task proposes and approve or reject each step. Risky steps ask you to confirm first.
+- **Task fleet.** Start a text task, check progress, or pause a run. Your provider keys stay on the PC.
+- **Privacy page.** It now reports a pairing with Orbit Desktop, as well as a pairing with the PC Companion.
+- **Photo batches.** A large batch of photos can be cancelled while it runs.
 
 ## Upgrading
 
 - Your chats, notes and settings stay as they were. You will see this release's notes once.
 - Backups saved from Settings do not include keys. Add your keys again after restoring on a new phone.
+- Orbit Desktop pairing is optional. Pair with a PC only if you want it.
 - Requires Android 8.0 or newer.
 
 ## Verify the download

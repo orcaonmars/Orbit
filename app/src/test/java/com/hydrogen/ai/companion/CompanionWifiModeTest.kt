@@ -367,7 +367,7 @@ class CompanionWifiModeTest {
             assertArrayEquals(sessionKey, session.sessionKeyBytes)
 
             val approval = client.requestApproval(
-                session, WorkActionType.READ_FILE_PREVIEW, "C:\\Users\\me\\Orbit-Shared\\notes.txt", "Read notes", "idem_wifi_0001"
+                session, WorkActionType.READ_FILE_PREVIEW, "C:\\Projects\\me\\Orbit-Shared\\notes.txt", "Read notes", "idem_wifi_0001"
             )
             assertEquals("PENDING", (approval as CompanionResult.Success).value.status)
 

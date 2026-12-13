@@ -9,16 +9,14 @@ package com.hydrogen.ai.model
 object WhatsNew {
     data class Item(val title: String, val body: String)
 
-    const val TITLE = "What's new in Orbit 1.1"
+    const val TITLE = "What's new in Orbit 1.2"
     const val SUBTITLE = "Your chats, notes and settings stay as they were."
     const val DONE = "Start chatting"
 
     val ITEMS: List<Item> = listOf(
-        Item("Web search", "OpenAI chats can search the web, with sources under each reply."),
-        Item("Many photos", "Send hundreds of photos in one message. Orbit reads them in parts and shows the progress."),
-        Item("Adding a service", "Pick a service, paste its key, then choose a model."),
-        Item("Reply length", "Services that limit reply length show the limit in plain words."),
-        Item("Settings", "Accent color can follow your wallpaper. Haptics can be turned off.")
+        Item("Orbit Desktop", "Pair your phone with a PC using a QR code. Compare the fingerprint on both screens before connecting."),
+        Item("Review on the go", "Start a plan in a shared folder, read the diff and approve or reject changes from your phone."),
+        Item("Task fleet", "Start a text task, check progress or pause a run. Your provider keys stay on the PC.")
     )
 
     /**

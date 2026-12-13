@@ -393,7 +393,7 @@ class ChatViewModelCompanionTest {
     @Test
     fun readFilePreviewAutoWaitsApprovalPollsRunningTaskAndFormatsSafePreview() = runTest(testDispatcher) {
         val sessionStore = InMemoryCompanionSessionStore().apply { saveSession(testSession()) }
-        val targetFile = "C:\\Users\\owner\\Documents\\Hydrogen-Work-Sandbox\\approved-preview-example.txt"
+        val targetFile = "C:\\Projects\\owner\\Documents\\Hydrogen-Work-Sandbox\\approved-preview-example.txt"
         var approvalPolls = 0
         var taskPolls = 0
         val client = object : StubCompanionClient() {

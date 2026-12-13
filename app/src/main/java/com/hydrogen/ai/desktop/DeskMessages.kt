@@ -49,7 +49,7 @@ internal data class DeskStep(
 
     companion object {
         // Do not let invisible direction controls, terminal escapes or lone CRs misrepresent an approval.
-        private val hidden = Regex("[\\p{Cf}\\x00-\\x08\\x0b\\x0c\\x0e-\\x1f\\x7f-\\x9f]|\\r(?!\\n)")
+        private val hidden = Regex("[\\p{Cf}\\x00-\\x08\\x0b\\x0c\\x0e-\\x1f\\x7f-\\x9f]|\\r(?!\\n)|\\[(?:hidden|pairing code)]")
     }
 }
 

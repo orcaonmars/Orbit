@@ -88,7 +88,7 @@ internal fun DeskTasks(controller: DeskController, info: DeskInfo) {
             }
         }
         item {
-            DeskHint("Only tasks in shared folders appear here. Leaving this screen disconnects the phone. Tasks keep running on your PC.")
+            DeskHint("Tasks keep running on your PC after you disconnect.")
             TextButton(onClick = controller::disconnect) { Text("Disconnect from PC") }
         }
     }
@@ -152,7 +152,7 @@ internal fun DeskTaskPanel(controller: DeskController, task: DeskTask) {
             DeskHeading(task.summary.title.ifBlank { "Untitled task" })
             DeskStatus(task.summary)
             FlowRow(horizontalArrangement = Arrangement.spacedBy(space.s)) {
-                if (task.canAct) Button({ plan = task }, enabled = !busy, shape = OrbitButtonShape) { Text("Start Act") }
+                if (task.canAct) Button({ plan = task }, enabled = !busy, shape = OrbitButtonShape) { Text("Review plan") }
                 if (task.summary.state == "working" || task.summary.state == "waiting" || pending.isNotEmpty()) {
                     OutlinedButton(controller::stop, enabled = !busy, shape = OrbitButtonShape) {
                         Icon(OrbitIcons.Stop, null, Modifier.padding(end = space.xs))
@@ -224,7 +224,7 @@ internal fun DeskTaskPanel(controller: DeskController, task: DeskTask) {
     if (proposal != null) AlertDialog(
         onDismissRequest = { plan = null },
         title = { Text("Work on this plan?") },
-        text = { Text("Orbit Desktop will switch to Act in ${task.summary.folder}. Review individual changes and commands before they run.") },
+        text = { Text("Orbit Desktop will switch to Act in ${task.summary.folder}. Your desktop permissions apply. Orbit will ask before running steps that need review.") },
         confirmButton = {
             TextButton({ plan = null; controller.actOnPlan(proposal) }, enabled = !busy && proposal == task) {
                 Text("Switch to Act")

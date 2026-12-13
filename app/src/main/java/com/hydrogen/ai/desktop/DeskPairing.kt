@@ -103,6 +103,9 @@ internal class DeskOffer private constructor(
 ) {
     val fingerprint = fingerprint(key)
 
+    fun matchesFingerprint(lastGroup: String) = lastGroup.length == 4 &&
+        fingerprint.takeLast(4).equals(lastGroup, ignoreCase = true)
+
     fun target(address: DeskAddress): DeskTarget {
         require(address in addresses)
         return DeskTarget(name, key, address, port)

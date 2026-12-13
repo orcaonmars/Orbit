@@ -28,11 +28,34 @@ import java.util.concurrent.TimeUnit
 /** Real Compose, TCP, IK and Android Keystore. The desktop and every task are synthetic, on loopback only. */
 class DesktopInstrumentation : Instrumentation() {
     private var disposable = false
+    private var capture = false
 
     override fun onCreate(arguments: Bundle?) {
         super.onCreate(arguments)
         disposable = arguments?.getString("disposableSynthetic") == "true"
+        capture = arguments?.getString("screens") == "true"
         start()
+    }
+
+    // Only the isolated emulator scenario can capture its own synthetic views. The actual dialog stays secure.
+    private fun screen(name: String) {
+        if (!capture || !disposable || android.os.Build.VERSION.SDK_INT < 29) return
+        waitForIdleSync()
+        Thread.sleep(350)
+        var bitmap: Bitmap? = null
+        runOnMainSync {
+            val root = android.view.inspector.WindowInspector.getGlobalWindowViews()
+                .lastOrNull { it.isShown && it.hasWindowFocus() && it.width > 0 && it.height > 0 }
+                ?: return@runOnMainSync
+            bitmap = Bitmap.createBitmap(root.width, root.height, Bitmap.Config.ARGB_8888).also {
+                root.draw(android.graphics.Canvas(it))
+            }
+        }
+        bitmap?.let {
+            val dir = File(targetContext.cacheDir, "desktop-scenario").apply { mkdirs() }
+            File(dir, "$name.png").outputStream().use { output -> it.compress(Bitmap.CompressFormat.PNG, 100, output) }
+            it.recycle()
+        }
     }
 
     private fun checkQr(input: String) {
@@ -61,6 +84,19 @@ class DesktopInstrumentation : Instrumentation() {
 
     private fun DeskTestPeer.scenario() {
         accept {
+            read("tasks.list")
+            reply("[]")
+            fun fleet(status: String) {
+                read("fleet.list")
+                reply("""[{"id":"job","title":"Check the viewing guide","status":"$status","turns":2,"maxTurns":12,"healthNote":"On track"}]""")
+            }
+            fleet("running")
+            for ((action, status) in listOf("pause" to "paused", "resume" to "running", "stop" to "stopped")) {
+                val control = read("fleet.control")
+                check(control.string("task") == "job" && control.string("action") == action)
+                reply()
+                fleet(status)
+            }
             read("tasks.list")
             reply("[]")
             val start = read("task.start")
@@ -125,9 +161,14 @@ class DesktopInstrumentation : Instrumentation() {
                 ui.click("Orbit Desktop")
                 stage = "pair and verify"
                 ui.waitFor("On your computer")
+                screen("pair")
                 ui.text(peer.input, secret = true)
                 ui.click("Review code", true)
                 ui.waitFor("PC fingerprint")
+                val last = peer.target.fingerprint.takeLast(4)
+                ui.text(if (last == "0000") "FFFF" else "0000")
+                ui.waitFor("Fingerprint mismatch. Check the code on your PC.", true)
+                ui.text(last)
                 ui.click("Pair this phone", true)
                 ui.waitFor("Start a plan")
                 val prefs = targetContext.getSharedPreferences("orbit_desktop_link", Context.MODE_PRIVATE)
@@ -135,17 +176,34 @@ class DesktopInstrumentation : Instrumentation() {
                 check(!ciphertext.contains("Studio PC") && !ciphertext.contains("127.0.0.1") && !ciphertext.contains(peer.input))
                 val generation = vault.generation
                 requireNotNull(vault.load()).use { check(it.target.fingerprint == peer.target.fingerprint) }
+                stage = "fleet"
+                screen("projects")
+                ui.click("Task fleet")
+                ui.waitFor("Pause")
+                screen("fleet")
+                ui.click("Pause")
+                ui.waitFor("Resume")
+                screen("paused")
+                ui.click("Resume")
+                ui.waitFor("Pause")
+                ui.click("Stop")
+                ui.waitFor("stopped") { it.text?.contains("Stopped") == true }
+                screen("stopped")
+                ui.click("Projects")
+                ui.waitFor("Start a plan")
                 stage = "start and stream"
                 ui.waitFor("Tasks in your shared folders will appear here.")
                 ui.text("Plan a viewing guide")
                 ui.click("Create plan", true)
                 ui.waitFor("Plan ready for review.", true)
-                ui.click("Start Act")
+                screen("plan")
+                ui.click("Review plan")
                 ui.click("Switch to Act")
                 stage = "approve diff"
                 ui.waitFor("guide.md")
                 ui.click("Review step")
                 ui.waitFor("diff") { it.text?.contains("+Visit on Friday evening") == true }
+                screen("diff")
                 ui.click("Approve step", true)
                 stage = "reject with note"
                 ui.waitFor("notes.md")
@@ -159,6 +217,7 @@ class DesktopInstrumentation : Instrumentation() {
                 ui.waitFor("display example")
                 ui.click("Review risks", true)
                 ui.waitFor("Approve this risky step?")
+                screen("risk")
                 ui.click("Approve risky step")
                 stage = "stop"
                 ui.waitFor("working state") { it.text?.contains("Working") == true }
@@ -187,7 +246,7 @@ class DesktopInstrumentation : Instrumentation() {
                 }
                 val marker = "ORBIT_DESKTOP_PASS"
                 File(targetContext.filesDir, "desktop-receipt.json").writeText(
-                    """{"result":"$marker","peer":"synthetic-loopback","qr":"generated","ik":"paired","plan":true,"stream":true,"diff":"approved","rejection":"with-note","risk":"confirmed","stop":true,"reconnect":true,"forgotten":true,"staleSave":"blocked"}"""
+                    """{"result":"$marker","peer":"synthetic-loopback","qr":"generated","ik":"paired","fleet":true,"fingerprint":true,"plan":true,"stream":true,"diff":"approved","rejection":"with-note","risk":"confirmed","stop":true,"reconnect":true,"forgotten":true,"staleSave":"blocked"}"""
                 )
                 result.putString("stream", marker)
             }

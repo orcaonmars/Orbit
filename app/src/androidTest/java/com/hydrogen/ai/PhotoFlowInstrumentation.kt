@@ -75,7 +75,11 @@ class PhotoFlowInstrumentation : Instrumentation() {
         return list
     }
 
-    private fun screen(): List<AccessibilityNodeInfo> = nodes(uiAutomation.rootInActiveWindow)
+    private fun screen(): List<AccessibilityNodeInfo> {
+        // AnimatedContent replaces Send with Stop. The cached accessibility tree can retain the outgoing button.
+        if (Build.VERSION.SDK_INT >= 34) uiAutomation.clearCache()
+        return nodes(uiAutomation.rootInActiveWindow)
+    }
 
     private fun AccessibilityNodeInfo.said(): String =
         listOfNotNull(text?.toString(), contentDescription?.toString()).joinToString(" | ")

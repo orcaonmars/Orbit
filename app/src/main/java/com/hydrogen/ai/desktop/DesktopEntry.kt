@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
@@ -45,6 +46,9 @@ import androidx.compose.ui.unit.dp
 internal object DesktopEntry {
     const val enabled = true
     fun forget(context: Context) = DeskVault(context).forget()
+
+    /** Whether an Orbit Desktop pairing is saved. Used by the privacy page, which must not decrypt anything. */
+    fun isPaired(context: Context): Boolean = DeskVault(context).hasPairing()
 
     @Composable
     fun Panel(onClose: () -> Unit) {
@@ -113,6 +117,15 @@ internal object DesktopEntry {
                         }
                         IconButton(onClick = close) { Icon(OrbitIcons.Close, "Close desktop") }
                     }
+                    if (info != null && task == null) {
+                        Row(Modifier.widthIn(max = 720.dp).fillMaxWidth().padding(horizontal = space.l),
+                            horizontalArrangement = Arrangement.spacedBy(space.s)) {
+                            FilterChip(!controller.showingFleet, { controller.showFleet(false) },
+                                { Text("Projects") }, enabled = !controller.busy)
+                            FilterChip(controller.showingFleet, { controller.showFleet(true) },
+                                { Text("Task fleet") }, enabled = !controller.busy)
+                        }
+                    }
                     if (controller.busy) LinearProgressIndicator(Modifier.widthIn(max = 720.dp).fillMaxWidth())
                     controller.problem?.let {
                         Text(it, Modifier.widthIn(max = 720.dp).fillMaxWidth().padding(space.l)
@@ -122,6 +135,7 @@ internal object DesktopEntry {
                     Column(Modifier.widthIn(max = 720.dp).fillMaxWidth().weight(1f)) {
                         when {
                             task != null -> DeskTaskPanel(controller, task)
+                            info != null && controller.showingFleet -> DeskFleetPanel(controller)
                             info != null -> DeskTasks(controller, info)
                             else -> DeskPairPanel(controller, active)
                         }

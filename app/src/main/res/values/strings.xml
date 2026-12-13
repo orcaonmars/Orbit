@@ -54,6 +54,9 @@
     <string name="studio_settings_connections">Connections</string>
     <string name="studio_settings_models">Models and providers</string>
     <string name="studio_settings_models_hint">Add a service, paste its key, pick a model</string>
+    <string name="studio_settings_desktop">Orbit Desktop</string>
+    <string name="studio_settings_desktop_hint">Pair with a PC, manage tasks and review changes</string>
+    <string name="studio_settings_companion_hint">Browse files with the separate Companion app</string>
     <string name="studio_settings_companion">Orbit PC Companion</string>
     <string name="studio_settings_information">Information</string>
     <string name="studio_settings_privacy">Privacy and data</string>

@@ -39,6 +39,10 @@ internal class DeskController(private val scope: CoroutineScope, private val vau
         private set
     var tasks by mutableStateOf(emptyList<DeskSummary>())
         private set
+    var fleetItems by mutableStateOf(emptyList<FleetItem>())
+        private set
+    var showingFleet by mutableStateOf(false)
+        private set
     var task by mutableStateOf<DeskTask?>(null)
         private set
     var problem by mutableStateOf<String?>(null)
@@ -191,6 +195,8 @@ internal class DeskController(private val scope: CoroutineScope, private val vau
         info = null
         task = null
         tasks = emptyList()
+        showingFleet = false
+        fleetItems = emptyList()
         draft = ""
         buffered = null
         resync = false
@@ -219,7 +225,43 @@ internal class DeskController(private val scope: CoroutineScope, private val vau
         if (!channel.trySend(operation).isSuccess) busy = false
     }
 
+    fun showFleet(open: Boolean) {
+        if (task != null || showingFleet == open) return
+        submit {
+            showingFleet = open
+            fleetItems = emptyList()
+            if (open) fleetItems = fleet()
+            else tasks = tasks()
+        }
+    }
+
+    fun startFleet(goal: String, model: String, provider: String, sent: () -> Unit) {
+        if (!showingFleet || goal.isBlank() || model.isBlank()) return
+        submit {
+            uncertain = true
+            newFleetTask(goal, model, provider)
+            uncertain = false
+            sent()
+            fleetItems = fleet()
+        }
+    }
+
+    fun changeFleet(item: FleetItem, action: String) {
+        if (!showingFleet || item !in fleetItems || action !in item.actions) return
+        submit {
+            uncertain = true
+            controlFleet(item, action)
+            uncertain = false
+            fleetItems = fleet()
+        }
+    }
+
     fun refresh() = submit {
+        if (showingFleet) {
+            fleetItems = emptyList()
+            fleetItems = fleet()
+            return@submit
+        }
         val id = task?.summary?.id
         if (id != null) openSnapshot(id)
         else {

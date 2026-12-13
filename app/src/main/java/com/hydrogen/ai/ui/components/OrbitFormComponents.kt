@@ -113,7 +113,7 @@ private fun FormFieldPreview() {
             value = "",
             onValueChange = {},
             label = "Email address",
-            placeholder = "you@example.com",
+            placeholder = "Enter your email",
             enabled = false
         )
         Text("Preview only", style = MaterialTheme.typography.labelMedium, color = colors.muted)

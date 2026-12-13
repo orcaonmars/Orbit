@@ -119,6 +119,30 @@ class PrivacySummaryTest {
     }
 
     @Test
+    fun pcSectionCountsAnOrbitDesktopPairing() {
+        // A saved Orbit Desktop pairing alone must not be reported as "No PC is paired".
+        val desktopOnly = lines(facts().copy(desktopPaired = true), "Your PC")
+        assertTrue(desktopOnly.first().startsWith("Orbit Desktop is paired"))
+        assertTrue(desktopOnly.any { it.contains("approved there") })
+        assertFalse(desktopOnly.any { it.contains("No PC is paired") })
+        assertFalse(desktopOnly.any { it.contains("PC Companion") })
+
+        // Both links saved: each one is named, and the approval line appears once.
+        val both = lines(facts(paired = true).copy(desktopPaired = true), "Your PC")
+        assertEquals(3, both.size)
+        assertTrue(both.any { it.startsWith("Orbit Desktop is paired") })
+        assertTrue(both.any { it.contains("PC Companion") })
+        assertEquals(1, both.count { it.contains("approved there") })
+
+        // Neither link saved: the original "not paired" line only.
+        assertTrue(lines(facts(), "Your PC").single().contains("No PC is paired"))
+        assertEquals(
+            PrivacySummary.sections(facts()),
+            PrivacySummary.sections(facts().copy(desktopPaired = false))
+        )
+    }
+
+    @Test
     fun pageAlwaysStatesNoTracking() {
         val text = PrivacySummary.asText(facts())
         assertTrue(text.contains("no analytics, ads or crash reporting"))

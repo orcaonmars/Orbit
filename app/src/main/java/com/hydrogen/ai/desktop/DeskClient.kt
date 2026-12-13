@@ -31,6 +31,7 @@ private fun JsonObject.result(expected: Long): JsonElement {
         val code = getValue("error").jsonObject.string("code")
         throw DeskRefusal(when (code) {
             "not-found" -> "That task is no longer available. Refresh the list."
+            "fleet-disabled" -> "Open Phone on your PC and turn on fleet access, then refresh."
             "denied" -> "The PC refused this request. Check the folder or review the latest step."
             "busy" -> "The desktop is still working. Wait for the current step."
             "rate-limited" -> "Too many requests. Wait a minute before trying again."
@@ -103,7 +104,7 @@ internal class DeskClient(
                         put("type", "hello")
                         put("id", 1)
                         put("protocol", 1)
-                        put("app", "Orbit Android 1.1")
+                        put("app", "Orbit Android ${com.hydrogen.ai.BuildConfig.VERSION_NAME}")
                     })
                     val details = connected.receive().result(1).jsonObject.info(identity.id)
                     socket.soTimeout = 90_000
@@ -162,6 +163,26 @@ internal class DeskClient(
                 pending.compareAndSet(reply, null)
             }
         }
+
+    suspend fun fleet() = request("fleet.list").fleetItems()
+
+    suspend fun newFleetTask(goal: String, model: String, provider: String): String {
+        require(goal.isNotBlank() && goal.length <= 8000 && model.isNotBlank() && model.length <= 256)
+        require(provider in fleetProviders)
+        return request("fleet.start") {
+            put("goal", goal.trim())
+            put("model", model.trim())
+            put("provider", provider)
+        }.jsonObject.string("id").checkedId()
+    }
+
+    suspend fun controlFleet(item: FleetItem, action: String) {
+        require(action in item.actions)
+        request("fleet.control") {
+            put("task", item.id.checkedId())
+            put("action", action)
+        }
+    }
 
     suspend fun folders() = request("folders.list").folders()
     suspend fun tasks() = request("tasks.list").summaries()

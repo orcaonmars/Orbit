@@ -20,11 +20,11 @@ class AskPcProposalsTest {
 
     @Test
     fun `parses a preview proposal with reason and phone-side summary`() {
-        val p = AskPcProposals.parse(reply("action: preview\npath: C:\\Users\\me\\Notes\\plan.txt\nreason: Check tomorrow's plan."))
+        val p = AskPcProposals.parse(reply("action: preview\npath: C:\\Projects\\me\\Notes\\plan.txt\nreason: Check tomorrow's plan."))
         assertNotNull(p)
         p!!
         assertEquals(WorkActionType.READ_FILE_PREVIEW, p.actionType)
-        assertEquals("C:\\Users\\me\\Notes\\plan.txt", p.targetPath)
+        assertEquals("C:\\Projects\\me\\Notes\\plan.txt", p.targetPath)
         assertEquals("Check tomorrow's plan.", p.reason)
         assertEquals("Preview plan.txt", p.summary)
         assertEquals("plan.txt", p.targetName)
@@ -32,9 +32,9 @@ class AskPcProposalsTest {
 
     @Test
     fun `parses a list proposal, normalizes slashes and trailing separator`() {
-        val p = AskPcProposals.parse(reply("Action: LIST\nPath: \"C:/Users/me/Notes/\""))!!
+        val p = AskPcProposals.parse(reply("Action: LIST\nPath: \"C:/Projects/me/Notes/\""))!!
         assertEquals(WorkActionType.LIST_DIRECTORY, p.actionType)
-        assertEquals("C:\\Users\\me\\Notes", p.targetPath)
+        assertEquals("C:\\Projects\\me\\Notes", p.targetPath)
         assertEquals("List Notes", p.summary)
         assertNull(p.reason)
     }
@@ -53,14 +53,14 @@ class AskPcProposalsTest {
             "\\\\?\\C:\\Windows\\file.txt", // device path
             "Notes\\plan.txt", // relative
             "/etc/passwd",
-            "C:\\Users\\..\\Windows\\system.ini",
-            "C:\\Users\\.\\me",
-            "C:\\Users\\me\\file.txt:secret", // alternate data stream
-            "C:\\Users\\me\\a*b.txt",
-            "C:\\Users\\me\\notes.txt.", // Windows drops the dot
-            "C:\\Users\\\u202Etxt.exe", // bidi override disguises the name
-            "C:\\Users\\me\\a\u0000b",
-            "C:\\Users\\\\me",
+            "C:\\Projects\\..\\Windows\\system.ini",
+            "C:\\Projects\\.\\me",
+            "C:\\Projects\\me\\file.txt:secret", // alternate data stream
+            "C:\\Projects\\me\\a*b.txt",
+            "C:\\Projects\\me\\notes.txt.", // Windows drops the dot
+            "C:\\Projects\\\u202Etxt.exe", // bidi override disguises the name
+            "C:\\Projects\\me\\a\u0000b",
+            "C:\\Projects\\\\me",
             "C:\\" + "a".repeat(1100)
         )
         for (path in bad) {
@@ -88,7 +88,7 @@ class AskPcProposalsTest {
 
     @Test
     fun `unterminated block is hidden but never parsed`() {
-        val streaming = "Let me look.\n\n```orbit-pc\naction: preview\npath: C:\\Users\\me\\pl"
+        val streaming = "Let me look.\n\n```orbit-pc\naction: preview\npath: C:\\Projects\\me\\pl"
         assertNull(AskPcProposals.parse(streaming))
         assertEquals("Let me look.", AskPcProposals.displayText(streaming))
     }
@@ -181,8 +181,8 @@ class AskPcProposalsTest {
 
     @Test
     fun `crlf replies parse`() {
-        val content = "Ok.\r\n\r\n```orbit-pc\r\naction: list\r\npath: C:\\Users\\me\r\n```\r\n"
-        assertEquals("C:\\Users\\me", AskPcProposals.parse(content)!!.targetPath)
+        val content = "Ok.\r\n\r\n```orbit-pc\r\naction: list\r\npath: C:\\Projects\\me\r\n```\r\n"
+        assertEquals("C:\\Projects\\me", AskPcProposals.parse(content)!!.targetPath)
         assertEquals("Ok.", AskPcProposals.displayText(content))
     }
 }

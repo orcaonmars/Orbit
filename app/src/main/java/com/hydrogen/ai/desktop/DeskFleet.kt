@@ -1,0 +1,131 @@
+package com.hydrogen.ai.desktop
+
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.material3.Button
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import com.hydrogen.ai.ui.OrbitButtonShape
+import com.hydrogen.ai.ui.theme.OrbitTheme
+import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.jsonArray
+import kotlinx.serialization.json.jsonObject
+
+internal val fleetProviders = mapOf(
+    "any" to "Any", "openai" to "OpenAI", "anthropic" to "Anthropic",
+    "google" to "Google", "openrouter" to "OpenRouter", "custom" to "Custom"
+)
+
+private val labels = mapOf(
+    "running" to "Running", "queued" to "Queued", "paused" to "Paused", "stopped" to "Stopped",
+    "needs-attention" to "Review on PC", "waiting-key" to "Waiting for a key", "done" to "Complete"
+)
+
+internal data class FleetItem(
+    val id: String, val title: String, val status: String, val turns: Long, val limit: Long, val note: String
+) {
+    val actions get() = when (status) {
+        "running", "queued", "waiting-key" -> listOf("pause", "stop")
+        "paused" -> listOf("resume", "stop")
+        "stopped" -> listOf("resume")
+        "needs-attention" -> listOf("stop")
+        else -> emptyList()
+    }
+}
+
+internal fun JsonElement.fleetItems(): List<FleetItem> {
+    val rows = jsonArray
+    require(rows.size <= 50)
+    val ids = mutableSetOf<String>()
+    return rows.map { row ->
+        with(row.jsonObject) {
+            val id = string("id").checkedId()
+            require(ids.add(id))
+            val status = string("status")
+            val limit = number("maxTurns")
+            val turns = number("turns")
+            require(status in labels && limit in 1..200 && turns in 0..limit)
+            val note = string("healthNote")
+            FleetItem(id, string("title").deviceLabel(), status, turns, limit,
+                if (note.isBlank()) "" else note.deviceLabel())
+        }
+    }
+}
+
+@Composable
+internal fun DeskFleetPanel(controller: DeskController) {
+    val space = OrbitTheme.space
+    var creating by remember { mutableStateOf(false) }
+    var model by remember { mutableStateOf("") }
+    var goal by remember { mutableStateOf("") }
+    var provider by remember { mutableStateOf("any") }
+    val ready = !controller.busy
+    LazyColumn(contentPadding = PaddingValues(space.l), verticalArrangement = Arrangement.spacedBy(space.m)) {
+        item {
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                DeskHeading("Tasks on your PC")
+                TextButton({ creating = !creating }, enabled = ready) {
+                    Text(if (creating) "Cancel" else "New task")
+                }
+            }
+            if (controller.problem == null) DeskHint("Refresh to check progress. Review file changes on your PC.")
+        }
+        if (creating) item {
+            DeskCard {
+                DeskHeading("New text task")
+                DeskHint("Uses a key on your PC. Your provider may charge for requests.")
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(space.s)) {
+                    fleetProviders.forEach { (id, label) ->
+                        FilterChip(provider == id, { provider = id }, { Text(label) }, enabled = ready)
+                    }
+                }
+                OutlinedTextField(model, { if (it.length <= 256) model = it }, Modifier.fillMaxWidth(),
+                    enabled = ready, label = { Text("Model ID") }, singleLine = true)
+                OutlinedTextField(goal, { if (it.length <= 8000) goal = it }, Modifier.fillMaxWidth(),
+                    enabled = ready, label = { Text("Goal") }, minLines = 2, maxLines = 6)
+                Button({
+                    controller.startFleet(goal, model, provider) {
+                        goal = ""
+                        creating = false
+                    }
+                }, Modifier.fillMaxWidth(), enabled = ready && goal.isNotBlank() && model.isNotBlank(),
+                    shape = OrbitButtonShape) { Text("Start task") }
+            }
+        }
+        if (controller.fleetItems.isEmpty() && ready && !creating && controller.problem == null) item {
+            DeskCard {
+                DeskHeading("No tasks yet")
+                DeskHint("Start a text task here or add a project task on your PC.")
+            }
+        }
+        items(controller.fleetItems, key = { it.id }) { item ->
+            DeskCard {
+                DeskHeading(item.title)
+                Text("${labels.getValue(item.status)} · ${item.turns} of ${item.limit} turns", color = OrbitTheme.colors.accent)
+                if (item.note.isNotBlank() && item.status !in setOf("done", "stopped", "paused")) DeskHint(item.note)
+                Row {
+                    item.actions.forEach { action ->
+                        TextButton({ controller.changeFleet(item, action) }, enabled = ready) {
+                            Text(action.replaceFirstChar { it.uppercase() })
+                        }
+                    }
+                }
+            }
+        }
+        item { TextButton(controller::disconnect) { Text("Disconnect from PC") } }
+    }
+}

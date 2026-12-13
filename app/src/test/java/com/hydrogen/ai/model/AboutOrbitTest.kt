@@ -59,7 +59,9 @@ class AboutOrbitTest {
         val repositoryLicense = File("../LICENSE").readLines().first().trim()
         assertEquals(repositoryLicense, AboutOrbit.MIT)
         assertEquals("Orbit itself is free software under the $repositoryLicense.", AboutOrbit.ORBIT_LICENSE_LINE)
-        assertTrue(AboutOrbit.LIBRARIES.all { it.license == AboutOrbit.APACHE_2 })
+        assertEquals(AboutOrbit.MIT, AboutOrbit.LIBRARIES.single { "noise" in it.modules }.license)
+        val bundled = File("src/main/assets/desktop-licenses.txt").readText()
+        assertTrue(bundled.contains("MIT License") && bundled.contains("Permission is hereby granted"))
     }
 
     @Test fun theBundledLicenseIsTheFullApacheText() {
@@ -67,7 +69,7 @@ class AboutOrbitTest {
         assertTrue(text.contains("Apache License"))
         assertTrue(text.contains("Version 2.0, January 2004"))
         assertTrue(text.contains("END OF TERMS AND CONDITIONS"))
-        assertTrue(AboutOrbit.LIBRARIES.all { it.license == AboutOrbit.APACHE_2 })
+        assertTrue(AboutOrbit.LIBRARIES.filterNot { "noise" in it.modules }.all { it.license == AboutOrbit.APACHE_2 })
     }
 
     @Test fun reflowJoinsHardLineBreaksButKeepsEveryWord() {
