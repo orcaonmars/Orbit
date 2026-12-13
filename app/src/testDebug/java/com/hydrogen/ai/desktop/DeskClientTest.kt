@@ -22,6 +22,59 @@ private fun String.obj() = Json.parseToJsonElement(this).jsonObject
 class DeskClientTest {
     private class Done : Exception()
 
+    private val fleetRow = """{"id":"run-1","status":"running","title":"Review notes","turns":1,"maxTurns":12,"healthNote":"On track"}"""
+
+    @Test fun rejectsAmbiguousOrOversizedFleetSnapshots() {
+        val invalid = listOf("[$fleetRow,$fleetRow]", "[${fleetRow.replace("running", "unknown")}]",
+            "[${fleetRow.replace("run-1", "../folder")}]", "[${fleetRow.replace("12", "201")}]")
+        for (body in invalid) assertThrows(IllegalArgumentException::class.java) {
+            Json.parseToJsonElement(body).fleetItems()
+        }
+    }
+
+    @Test fun verifiesFingerprintAndRunsFleetInOneAuthenticatedSession() = runBlocking {
+        withTimeout(12_000) {
+            DeskTestPeer().use { peer ->
+                val check = peer.target.fingerprint.takeLast(4)
+                assertTrue(peer.offer.matchesFingerprint(check.lowercase()))
+                assertFalse(peer.offer.matchesFingerprint(check.drop(1)))
+                assertFalse(peer.offer.matchesFingerprint(if (check == "0000") "0001" else "0000"))
+                val host = async(Dispatchers.IO) {
+                    peer.accept {
+                        val create = read("fleet.start")
+                        assertEquals(setOf("type", "id", "provider", "goal", "model"), create.keys)
+                        assertEquals("Review notes", create.string("goal"))
+                        reply(fleetRow)
+                        read("fleet.list")
+                        reply("[$fleetRow]")
+                        for (action in listOf("pause", "resume", "stop")) {
+                            val request = read("fleet.control")
+                            assertEquals(action, request.string("action"))
+                            assertEquals("run-1", request.string("task"))
+                            reply()
+                        }
+                        expectClose()
+                    }
+                }
+                DeskIdentity.create().use { identity ->
+                    val client = DeskClient()
+                    try {
+                        client.run(peer.target, identity, peer.offer, {}) {
+                            assertEquals("run-1", client.newFleetTask(" Review notes ", "local", "custom"))
+                            val item = client.fleet().single()
+                            client.controlFleet(item, "pause")
+                            client.controlFleet(item.copy(status = "paused"), "resume")
+                            client.controlFleet(item, "stop")
+                            assertTrue(item.copy(status = "done").actions.isEmpty())
+                            throw Done()
+                        }
+                    } catch (_: Done) { }
+                }
+                host.await()
+            }
+        }
+    }
+
     @Test fun pairsStreamsSplitRepliesSendsTypedRequestsAndReconnectsWithoutProof() = runBlocking {
         withTimeout(12_000) {
             val text = "Moon 🌒".repeat(8000)

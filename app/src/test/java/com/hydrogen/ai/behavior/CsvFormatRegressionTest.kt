@@ -67,10 +67,10 @@ class CsvFormatRegressionTest {
     fun formulaCharactersAfterTheFirstMeaningfulCharacterAreNotGuarded() {
         val t = table(
             cells("A", "B", "C", "D", "E", "F"),
-            cells("a=1", "1+1", "x@y.com", "5-3", "Total -", "x, =y")
+            cells("a=1", "1+1", "orcaonmars@users.noreply.github.com", "5-3", "Total -", "x, =y")
         )
-        assertEquals("A,B,C,D,E,F\na=1,1+1,x@y.com,5-3,Total -,\"x, =y\"", TableCsv.toCsv(t))
-        assertEquals("A\tB\tC\tD\tE\tF\na=1\t1+1\tx@y.com\t5-3\tTotal -\tx, =y", TableCsv.toTsv(t))
+        assertEquals("A,B,C,D,E,F\na=1,1+1,orcaonmars@users.noreply.github.com,5-3,Total -,\"x, =y\"", TableCsv.toCsv(t))
+        assertEquals("A\tB\tC\tD\tE\tF\na=1\t1+1\torcaonmars@users.noreply.github.com\t5-3\tTotal -\tx, =y", TableCsv.toTsv(t))
     }
 
     @Test

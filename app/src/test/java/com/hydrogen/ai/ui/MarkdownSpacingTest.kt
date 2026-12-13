@@ -107,7 +107,7 @@ class MarkdownSpacingTest {
     fun linkSafetyAllowsOnlyWebAndMailtoUrls() {
         assertTrue(isSafeLinkUrl("https://example.com/docs"))
         assertTrue(isSafeLinkUrl("  HTTP://example.com  "))
-        assertTrue(isSafeLinkUrl("mailto:support@example.com"))
+        assertTrue(isSafeLinkUrl("mailto:orcaonmars@users.noreply.github.com"))
 
         assertFalse(isSafeLinkUrl(null))
         assertFalse(isSafeLinkUrl(""))

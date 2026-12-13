@@ -82,6 +82,47 @@ private fun readPhoto(file: File): String {
 
 /** Same user-initiated FileProvider camera contract as the chat composer, without importing an attachment. */
 @Composable
+internal fun rememberDeskPicker(onCode: (String) -> Unit, onError: (String) -> Unit): () -> Unit {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    val picker = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri ->
+        if (uri == null) return@rememberLauncherForActivityResult
+        scope.launch {
+            try {
+                val text = withContext(Dispatchers.IO) {
+                    require(uri.scheme == "content" && uri.authority != "${context.packageName}.fileprovider")
+                    val file = File.createTempFile("orbit-qr-", ".tmp", context.cacheDir)
+                    try {
+                        requireNotNull(context.contentResolver.openInputStream(uri)).use { input ->
+                            file.outputStream().use { output ->
+                                val bytes = ByteArray(8192)
+                                var total = 0
+                                while (true) {
+                                    val count = input.read(bytes)
+                                    if (count < 0) break
+                                    total += count
+                                    require(count > 0 && total <= 16 * 1024 * 1024)
+                                    output.write(bytes, 0, count)
+                                }
+                            }
+                        }
+                        readPhoto(file)
+                    } finally { file.delete() }
+                }
+                onCode(text)
+            } catch (cancel: CancellationException) {
+                throw cancel
+            } catch (_: Exception) {
+                onError("Choose an image of just the QR code, up to 16 MB.")
+            }
+        }
+    }
+    return {
+        try { picker.launch("image/*") } catch (_: Exception) { onError("Paste the code from your PC instead.") }
+    }
+}
+
+@Composable
 internal fun rememberDeskCamera(onCode: (String) -> Unit, onError: (String) -> Unit): () -> Unit {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()

@@ -121,7 +121,7 @@ class ChatBackupCodecTest {
             attachments = listOf(
                 AttachmentManifestItem(
                     id = "a-1",
-                    displayName = "C:\\Users\\alice\\Documents/secret.pdf",
+                    displayName = "C:\\Projects\\alice\\Documents/secret.pdf",
                     mimeType = "application/pdf",
                     sizeBytes = -12L,
                     localUri = "content://com.hydrogen.ai/files/secret.pdf"

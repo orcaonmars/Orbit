@@ -1,4 +1,4 @@
-﻿import org.jetbrains.kotlin.gradle.dsl.JvmTarget
+import org.jetbrains.kotlin.gradle.dsl.JvmTarget
 
 plugins {
     alias(libs.plugins.android.application)
@@ -58,8 +58,8 @@ android {
             }
         )
         // Bump both together, then rewrite model/WhatsNew.kt so the next update shows its own notes.
-        versionCode = 12
-        versionName = "1.1.0"
+        versionCode = 13
+        versionName = "1.2.0"
     }
 
     signingConfigs {
@@ -152,9 +152,8 @@ dependencies {
     implementation(libs.androidx.compose.material3)
     implementation(libs.androidx.compose.material.icons.extended)
     debugImplementation(libs.androidx.compose.ui.tooling)
-    // The Orbit Desktop preview (debug builds only) needs these two libraries for pairing and QR codes.
-    debugImplementation(libs.noise)
-    debugImplementation(libs.zxing)
+    implementation(libs.noise)
+    implementation(libs.zxing)
 
     implementation(libs.kotlinx.serialization.json)
 

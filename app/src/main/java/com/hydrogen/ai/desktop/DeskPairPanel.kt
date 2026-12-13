@@ -62,6 +62,7 @@ internal fun DeskPairPanel(controller: DeskController, active: Boolean) {
         }
     }
     val camera = rememberDeskCamera(::review) { issue = it }
+    val pickImage = rememberDeskPicker(::review) { issue = it }
     val preview = offer
     LaunchedEffect(active) { if (!active) reset() }
     DisposableEffect(Unit) { onDispose { offer?.destroy() } }
@@ -102,11 +103,20 @@ internal fun DeskPairPanel(controller: DeskController, active: Boolean) {
             }
             preview != null -> {
                 var selected by remember(preview) { mutableStateOf(preview.addresses.firstOrNull { !it.tailnet }) }
+                var check by remember(preview) { mutableStateOf("") }
                 DeskHeading("Pair with ${preview.name}?")
                 DeskHint("Only use a code you opened yourself on a trusted PC. This phone will be able to review and approve changes in shared folders.")
                 DeskCard {
                     Text("PC fingerprint", style = OrbitTheme.type.labelLarge)
-                    Text(preview.fingerprint, fontFamily = FontFamily.Monospace)
+                    Text(preview.fingerprint.dropLast(4) + "••••", fontFamily = FontFamily.Monospace)
+                    DeskHint("Compare the first three groups with the PC fingerprint next to the QR code. Enter the last group from your PC.")
+                    OutlinedTextField(check, { value ->
+                        if (value.length <= 4 && value.all { it in "0123456789abcdefABCDEF" }) check = value.uppercase()
+                    }, Modifier.fillMaxWidth(), label = { Text("Last four characters") }, singleLine = true,
+                        isError = check.length == 4 && !preview.matchesFingerprint(check))
+                    if (check.length == 4 && !preview.matchesFingerprint(check)) {
+                        Text("Fingerprint mismatch. Check the code on your PC.", color = OrbitTheme.colors.negative)
+                    }
                     Column(Modifier.selectableGroup()) {
                         for (address in preview.addresses) {
                             Row(
@@ -125,7 +135,7 @@ internal fun DeskPairPanel(controller: DeskController, active: Boolean) {
                     val address = selected ?: return@Button
                     offer = null
                     controller.connect(preview, address)
-                }, modifier = Modifier.fillMaxWidth(), enabled = selected != null, shape = OrbitButtonShape) { Text("Pair this phone") }
+                }, modifier = Modifier.fillMaxWidth(), enabled = selected != null && preview.matchesFingerprint(check), shape = OrbitButtonShape) { Text("Pair this phone") }
                 TextButton(::reset) { Text("Use another code") }
             }
             else -> {
@@ -144,6 +154,7 @@ internal fun DeskPairPanel(controller: DeskController, active: Boolean) {
                     }
                     DeskHint("Take a close photo with your camera app. Orbit reads it locally and deletes the temporary photo.")
                 }
+                OutlinedButton(pickImage, Modifier.fillMaxWidth(), shape = OrbitButtonShape) { Text("Choose QR image") }
                 OutlinedTextField(
                     value = input,
                     onValueChange = {

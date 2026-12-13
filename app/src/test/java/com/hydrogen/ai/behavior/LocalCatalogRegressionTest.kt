@@ -73,7 +73,7 @@ class LocalCatalogRegressionTest {
 
     @Test
     fun modelIdsWithFolderOrUrlPrefixesKeepOnlyTheFileNameInLabels() {
-        val windowsPath = "C:\\Users\\synthetic\\models\\gemma-3-4b-it-q4_k_m"
+        val windowsPath = "C:\\Projects\\synthetic\\models\\gemma-3-4b-it-q4_k_m"
         assertEquals("gemma-3-4b-it-q4_k_m", ModelDisplayName.of(windowsPath))
         assertEquals("Gemma 3 4B", ModelDisplayName.friendly(windowsPath))
         assertEquals("Gemma 3 4B", ModelDisplayName.short(windowsPath))

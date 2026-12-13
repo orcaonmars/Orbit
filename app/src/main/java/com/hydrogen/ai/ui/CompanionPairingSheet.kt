@@ -511,8 +511,8 @@ private fun CompanionWorkSection(
         label = { Text("Absolute Allowlisted PC Path") },
         placeholder = {
             Text(
-                if (selectedAction == WorkActionType.LIST_DIRECTORY) "e.g. C:\\Users\\<user>\\Documents\\Orbit-Shared"
-                else "e.g. C:\\Users\\<user>\\Documents\\Orbit-Shared\\notes.txt"
+                if (selectedAction == WorkActionType.LIST_DIRECTORY) "e.g. C:\\Projects\\Orbit-Shared"
+                else "e.g. C:\\Projects\\Orbit-Shared\\notes.txt"
             )
         },
         supportingText = {
