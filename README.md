@@ -1,58 +1,56 @@
-<p align="center"><img src="docs/launch/orbit-demo.gif" width="260" alt="Orbit: photos sent in one message, then a table of totals"></p>
-<h1 align="center">Orbit</h1>
+[![Orbit for Android. Your models. One chat. The Orbit welcome screen in dark mode.](docs/brand/orbit-banner.jpg)](https://github.com/orcaonmars/Orbit/releases/latest)
+
+<h1 align="center">Orbit for Android</h1>
+
+<p align="center">Use your own API key or local server. Compare up to four answers in one chat.<br>Free and open source · Android 8.0+ · No Orbit account</p>
+
+<p align="center"><a href="https://github.com/orcaonmars/Orbit/releases/latest"><b>Download the APK</b></a> &nbsp; · &nbsp; <a href="#get-started">Set up Orbit</a> &nbsp; · &nbsp; <a href="#build-and-contribute">Build from source</a></p>
+
 <p align="center">
-  <a href="https://github.com/orcaonmars/Orbit/releases/latest"><img alt="Latest release" src="https://img.shields.io/github/v/release/orcaonmars/Orbit"></a>
-  <a href="LICENSE"><img alt="License: MIT" src="https://img.shields.io/github/license/orcaonmars/Orbit"></a>
-  <a href="https://github.com/orcaonmars/Orbit/actions/workflows/android.yml"><img alt="Build status" src="https://github.com/orcaonmars/Orbit/actions/workflows/android.yml/badge.svg"></a>
+  <a href="docs/screenshots/field-notes/switch.png"><img src="docs/screenshots/field-notes/switch.png" width="31%" alt="Switch between saved models from OpenAI, Google and Anthropic, or connect a local server"></a>
+  <a href="docs/screenshots/field-notes/paper.png"><img src="docs/screenshots/field-notes/paper.png" width="31%" alt="A light mode chat plans a Yosemite book around scale, movement and light"></a>
+  <a href="docs/screenshots/field-notes/compare.png"><img src="docs/screenshots/field-notes/compare.png" width="31%" alt="Two models suggest titles for the same book, Light on Granite and Where Water Burns"></a>
 </p>
-<p align="center">
-  <img src="docs/screenshots/1.1-public/firstrun.png" width="150" alt="Welcome screen with the service list">
-  <img src="docs/screenshots/1.1-public/drawer.png" width="150" alt="Chat list with search and projects">
-  <img src="docs/screenshots/1.1-public/chat.png" width="150" alt="A reply with a table and a long-chat notice">
-  <img src="docs/screenshots/1.1-public/settings.png" width="150" alt="Settings">
-</p>
-<p align="center"><b>A chat app for Android that can read hundreds of photos at once.</b><br>Free and open source. No account.</p>
-<p align="center"><a href="https://github.com/orcaonmars/Orbit/releases/latest"><b>Download the APK</b></a> · <a href="obtainium://add/https://github.com/orcaonmars/Orbit">Add to Obtainium</a></p>
 
-Orbit is a chat app for AI models. Send it text, photos or files, and it answers. You bring your own key from
-OpenAI, Claude, Gemini, OpenRouter or Groq, or run a model on your own computer with Ollama or LM Studio.
+<p align="center"><i>Field Notes</i> · A 35-second tour with demo conversations<br><a href="https://raw.githubusercontent.com/orcaonmars/Orbit/20318378c89b99c5cef7b302ec062e77b11da23b/docs/launch/ad/orbit-wide.mp4">Download widescreen</a> · <a href="https://raw.githubusercontent.com/orcaonmars/Orbit/20318378c89b99c5cef7b302ec062e77b11da23b/docs/launch/ad/orbit-vertical.mp4">Download portrait</a> · <a href="https://github.com/orcaonmars/Orbit/blob/20318378c89b99c5cef7b302ec062e77b11da23b/docs/launch/ad/TRANSCRIPT.md">Read the transcript</a></p>
 
-**Good for:** anyone with an AI key who wants a simple app on their phone, and people who want to send a pile of
-photos (receipts, notes, a whiteboard) in one message.
+## Get a second opinion
 
-## What it does
+Try asking *“Give my Yosemite photo book a three-word title.”* One model suggests **Light on Granite**. Another offers **Where Water Burns**.
 
-- **Lots of photos in one go.** Orbit splits them across messages when a model can't take them all at once, and
-  shows the progress.
-- **Your models, your way.** Pick a hosted service or a server on your own network.
-- **Web search with sources.** Where the model supports it, answers link to where they came from.
-- **Keeps your data on your phone.** Chats, notes and keys stay on the phone. No analytics, no account.
-- **Handy extras.** Search across chats, pin the ones you use, export a chat to Markdown or PDF, and share text or
-  photos into Orbit from other apps.
+On the latest reply, tap **More reply actions → Ask another model**. Choose another model on the same service. You can compare up to four answers, one at a time. When you continue the chat, only the original answer goes into the next prompt.
 
-## Install
+- **Check a detail.** Turn on web search in a supported OpenAI text chat. [See the sources](docs/screenshots/field-notes/sources.png) behind an answer about Yosemite’s golden waterfall.
+- **Explore a different ending.** Tap **Branch from here** to try another direction while keeping the original conversation.
+- **Work across chats.** Add reference files and instructions to a project once. New chats in the project can use them too.
+- **Sort through a whole shoot.** Attach hundreds of photos in one message. Orbit splits them into batches for your vision model and shows progress as it goes.
+- **Take the result with you.** Export a conversation to Markdown or PDF, or copy a table as CSV.
 
-1. Download the APK from the [releases page](https://github.com/orcaonmars/Orbit/releases/latest), or add it with
-   [Obtainium](https://obtainium.imranr.dev/) to get updates.
-2. Open the file and allow installs from your browser if Android asks.
-3. Open Orbit, pick a service, paste your key, and start chatting.
+## Get started
 
-Needs Android 8.0 or newer.
+1. Open the [latest release](https://github.com/orcaonmars/Orbit/releases/latest) and download the APK under **Assets**. Open it on your phone and allow installs from your browser if Android asks.
+2. Connect a service with your own API key, or enter the address of a server your phone can reach.
+3. Tap the model name at the top of the chat to choose a model. Send your first message.
 
-## Build it yourself
+| Connection | What you need |
+| --- | --- |
+| OpenAI, Anthropic, Google AI Studio, OpenRouter or Groq | An API key from that service |
+| Ollama or LM Studio | A running model and a server address on your network |
 
-You need JDK 21 and Android SDK 35.
+Orbit is free. **Your provider may charge for requests**, including extra answers, searches and photo batches.
 
-```sh
-./gradlew :app:assembleDebug
-```
+For updates through [Obtainium](https://obtainium.imranr.dev/), add `https://github.com/orcaonmars/Orbit` as the source. See the [release notes and download verification guide](RELEASE-NOTES.md).
 
-The full steps and tests are in [docs/BUILDING.md](docs/BUILDING.md). Release notes are in [RELEASE-NOTES.md](RELEASE-NOTES.md).
+## Where your data goes
 
-## Contributing
+Orbit stores your chats and keys on your phone. When you send a message, the service or server you chose receives the prompt, relevant context and attachments. **Temporary chat** leaves the conversation out of your saved history. Your provider’s own data policy still applies.
 
-Read [CONTRIBUTING.md](CONTRIBUTING.md) first. Small, focused fixes with a test are the easiest to review.
+No ads or analytics. Orbit backups exclude API keys.
 
-## License
+## Build and contribute
 
-MIT. Made by [orcaonmars](https://github.com/orcaonmars).
+With JDK 21 and Android SDK 35 installed, run `./gradlew :app:assembleDebug`. The [build guide](docs/BUILDING.md) covers setup and tests.
+
+Curious how Orbit handles hundreds of photos? Read the [batching logic](app/src/main/java/com/hydrogen/ai/model/PhotoReadingPlan.kt) and [its tests](app/src/test/java/com/hydrogen/ai/model/PhotoReadingPlanTest.kt). To help out, pick a [first issue](docs/GOOD-FIRST-ISSUES.md) and check the [contribution guide](CONTRIBUTING.md).
+
+[MIT license](LICENSE) · Made by [orcaonmars](https://github.com/orcaonmars)
