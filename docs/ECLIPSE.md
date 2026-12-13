@@ -22,7 +22,7 @@ Frame **147** shows the corona surrounding a completely dark disk. The others st
 
 ## Compare titles
 
-To try the second part of the film, start a fresh chat with just the totality image and ask **Give this shot a title.** On the completed reply, choose **Ask another model**, pick another photo-capable model from the same service and tap **Ask**. Repeat to compare up to four answers including the first. Each comparison resends the question and may resend attachments, which can incur charges. Follow-up messages use the first answer. The film’s four titles are scripted examples.
+For a variation on the title comparison in [Field Notes](launch/ad/TRANSCRIPT.md), start a fresh chat with just the totality image and ask **Give this shot a title.** On the completed reply, choose **Ask another model**, pick another photo-capable model from the same service and tap **Ask**. Repeat to compare up to four answers including the first. Each comparison resends the question and may resend attachments, which can incur charges. Follow-up messages use the first answer. The two titles in the film are scripted examples.
 
 ## How it works
 

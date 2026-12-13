@@ -14,7 +14,7 @@
 
 For [v1.1.0](https://github.com/orcaonmars/Orbit/releases/tag/v1.1.0), choose `Orbit-1.1.0.apk` under **Assets**. It requires Android 8.0 or later. The package is `io.github.orcaonmars.orbit`, version code 12.
 
-The original release description omitted the last character of the APK checksum. The complete value below matches the downloaded file and the [GitHub asset digest](https://api.github.com/repos/orcaonmars/Orbit/releases/tags/v1.1.0). Use these values only for this release.
+The APK checksum below matches the [v1.1.0 release](https://github.com/orcaonmars/Orbit/releases/tag/v1.1.0), the downloaded file and the [GitHub asset digest](https://api.github.com/repos/orcaonmars/Orbit/releases/tags/v1.1.0). Use these values only for this release.
 
 | SHA-256 | Expected value |
 | --- | --- |

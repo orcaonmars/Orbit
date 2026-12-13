@@ -15,12 +15,11 @@ Build a free, open-source Android and Windows AI workspace that can compete with
 - Engineering: do not redo shipped 1.0 work; use current Git evidence, real device/provider tests, stable release gates and review. Keep agents on isolated worktrees; no destructive overwrites or credential copying. Do not merge, tag or publish as part of the launch experiment.
 
 ## Growth and positioning
-Lead with the strongest demonstrable action, not an exhaustive feature list: 200 photos. One message. Show an unmistakable result, then compare answers and communicate model freedom. Make the GitHub landing page, download path, screenshots, first-run experience and a no-key scripted sample work together. Prioritize activation and repeat use, not just stars. Study competing repositories and treat observed associations as hypotheses, not proof of what caused success/failure. Keep release promises aligned with the downloadable app.
+
+Show a task people can repeat on their own phone. Give newcomers the download, setup requirements and a realistic example together. Keep the 200-photo set as a separate exercise for people evaluating larger workloads. Measure downloads and repeat use separately from stars.
 
 ## Creative direction
-The owner rejected the first receipt trailer and its generic music. New direction: premium restrained Apple-like product cinematography, original Orbit identity, clear pacing, confident typography, real recorded music and intentional sound design. The 31-second Totality concept demonstrates selecting the sole total eclipse among 200 numbered frames; the visual demonstration is scripted, not evidence of model accuracy. Use demo data only. No AI-production mentions in the public ad. Deliver both 1080x1920 and 1920x1080 masters; keep editable sources, music credits, and proof frames. No claims about unreleased features.
 
-## Priority sequence
-1. Finish the launch branch sample, source, licenses, both masters and QA; retain prior rejected version in Git history.
-2. Verify a real APK, demo behavior and the release/README link before publication.
-3. Continue 1.1 UX, provider reliability and approved pairing work in isolated branches. Focus on measurable user outcomes and avoid speculative feature bloat.
+[Field Notes](launch/ad/TRANSCRIPT.md) follows an everyday project through real Android screens. A photographer chooses a model, drafts an outline, checks a source, picks a cover and compares titles. The title from the second reply appears on the finished cover. The phone stays out of the final brand card. A recorded piano performance carries both 35-second edits.
+
+Use fictional data. Distinguish scripted interaction from live results, the sample from ordinary service requests, and features in the current APK from changes unique to this branch. Keep the [source credits](launch/ad/film/README.md#credits) with the edit.

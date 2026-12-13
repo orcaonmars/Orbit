@@ -1,7 +1,11 @@
 # Orbit launch research
 12 December 2026 · Android · Internal working paper
 
-## The decision
+## Editorial update
+
+The final [Field Notes trailer](TRANSCRIPT.md) follows a Yosemite book project. It demonstrates model choice, web citations, images, comparison and projects. The original study below proposed the eclipse as the main story. That demonstration now lives in the [standalone exercise](../../ECLIPSE.md). The new piano recording and image credits are in the [production notes](film/README.md#credits).
+
+## Initial recommendation
 
 **Lead with a task that is easy to repeat.** In a roll of 200 eclipse images, ask which one caught totality. Give people the same demo before they connect a service. Use a single Android download action in the trailer. The project page can invite developers to check the batching code, try the sample set and star the project if it is useful.
 
@@ -43,7 +47,7 @@ At five million downloads over two years the average would have to exceed 6,840 
 
 ## Music and editorial direction
 
-The [interview with editor Zack Arnold](https://blog.frame.io/2021/06/02/art-of-the-cut-cobra-kai-zack-arnold/) suggests checking that an edit works silent and fitting accents after the story is clear. [Frame.io on musical endings](https://blog.frame.io/2017/11/08/make-music-fit-your-video/) explains why a cue needs a convincing finish. The new cut uses a [recorded Vivaldi performance](https://commons.wikimedia.org/wiki/File:The_Modena_Chamber_Orchestra_-_Vivaldi%27s_Summer,_RV_315_-_III._Presto.ogg) with its natural final chord and a [recorded camera shutter](https://freesound.org/people/aGreenGuy/sounds/723156/). The violin briefly has the frame to itself around the reveal. The music is one continuous passage with human timing. There is no repeating beat underneath it.
+The [interview with editor Zack Arnold](https://blog.frame.io/2021/06/02/art-of-the-cut-cobra-kai-zack-arnold/) suggests checking that an edit works silent and fitting accents after the story is clear. [Frame.io on musical endings](https://blog.frame.io/2017/11/08/make-music-fit-your-video/) explains why a cue needs a convincing finish. The earlier Totality cut used a [recorded Vivaldi performance](https://commons.wikimedia.org/wiki/File:The_Modena_Chamber_Orchestra_-_Vivaldi%27s_Summer,_RV_315_-_III._Presto.ogg) with its natural final chord and a [recorded camera shutter](https://freesound.org/people/aGreenGuy/sounds/723156/). The violin briefly has the frame to itself around the reveal. The music is one continuous passage with human timing. There is no repeating beat underneath it.
 
 ---
 

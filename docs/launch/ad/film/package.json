@@ -1,7 +1,7 @@
 {
   "name": "orbit-launch",
   "version": "1.0.0",
-  "description": "Totality: 200 photos, one message",
+  "description": "Orbit for Android | Field Notes",
   "license": "UNLICENSED",
   "engines": {
     "node": "^20.19.0 || ^22.13.0 || >=24"
@@ -33,14 +33,15 @@
     "build": "remotion bundle",
     "upgrade": "remotion upgrade",
     "lint": "eslint src && tsc",
-    "art": "node art.mjs",
-    "music": "node sound.mjs",
+    "art": "node silk.mjs",
+    "music": "node prelude.mjs",
     "proof": "node out-preview.mjs",
-    "poster": "remotion still Poster ../totality.jpg --jpeg-quality=96",
+    "banner": "remotion still Banner ../../../brand/orbit-banner.jpg --jpeg-quality=96",
     "verify": "node verify.mjs",
     "portrait": "remotion render Portrait ../orbit-vertical.mp4 --concurrency=6 --crf=16 --audio-bitrate=256k",
     "wide": "remotion render Wide ../orbit-wide.mp4 --concurrency=6 --crf=16 --audio-bitrate=256k",
-    "demo": "node roll.mjs"
+    "demo": "node stills.mjs",
+    "social": "remotion still Social ../../../social-preview.png --scale=0.6666666666666666"
   },
   "allowScripts": {
     "esbuild": false

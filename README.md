@@ -1,44 +1,40 @@
-<p align="center"><img src="docs/brand/icon-512.png" width="88" alt=""></p>
+[![Orbit. Your models. One chat. Open source for Android. No Orbit account. The model picker and a Yosemite book outline in dark and light themes.](docs/brand/orbit-banner.jpg)](docs/launch/ad/orbit-wide.mp4?raw=true)
+
 <h1 align="center">Orbit for Android</h1>
 
-<p align="center"><b>Send hundreds of photos in one message.</b><br>Compare up to four answers from AI models you choose.</p>
+<p align="center">Ask once, compare up to four answers, and keep your chats and files together in projects.<br>Free and open source · Android 8+ · No Orbit account</p>
 
-<p align="center"><a href="https://github.com/orcaonmars/Orbit/releases/latest"><b>Download the Android APK</b></a> · Android 8+ · Free and open source</p>
+<p align="center"><a href="https://github.com/orcaonmars/Orbit/releases/latest"><b>Download the Android APK</b></a> · <a href="RELEASE-NOTES.md#verify-orbit-110">Verify v1.1.0</a> · <a href="#build-and-contribute">Build from source</a></p>
 
-<p align="center">Bring your own API key or connect to a compatible server.<br>Your provider may charge for several requests per message.</p>
+<p align="center"><b>Watch <i>Field Notes</i></b> · 35-second scripted tour<br><a href="docs/launch/ad/orbit-wide.mp4?raw=true">Widescreen</a> · <a href="docs/launch/ad/orbit-vertical.mp4?raw=true">Portrait</a> · <a href="docs/launch/ad/TRANSCRIPT.md">Descriptive transcript</a></p>
 
-[![Watch Totality in widescreen. A grid of eclipse images illustrates “200 photos. One message.”](docs/launch/ad/totality.jpg)](docs/launch/ad/orbit-wide.mp4?raw=true)
+## Start a conversation
 
-<p align="center"><i>Totality</i> · 31-second scripted demo<br><a href="docs/launch/ad/orbit-wide.mp4?raw=true">Wide MP4</a> · <a href="docs/launch/ad/orbit-vertical.mp4?raw=true">Portrait MP4</a> · <a href="docs/launch/ad/TRANSCRIPT.md">Descriptive transcript</a></p>
+1. Download the APK under **Assets** on the release page and open it to install. Android may ask you to allow installs from your browser.
+2. Connect a provider with your API key or enter a compatible server address your phone can reach. Pick a model in the top bar. **Providers may charge for requests**, including searches, extra answers and photo batches.
+3. Try *Give my Yosemite photo book a three-word title.* On the latest reply, open **More reply actions → Ask another model**. Choose another compatible model on the same service to compare answers without retyping the prompt.
 
-## Try it with your own model
+<p align="center">
+  <img src="docs/launch/ad/film/public/ui/switch.png" width="23%" alt="Choose a saved model or manage providers and a local server">
+  <img src="docs/launch/ad/film/public/ui/paper.png" width="23%" alt="A photo book outline organized around scale, movement and light">
+  <img src="docs/launch/ad/film/public/ui/sources.png" width="23%" alt="OpenAI web search answer with two National Park Service sources expanded">
+  <img src="docs/launch/ad/film/public/ui/compare.png" width="23%" alt="Two title ideas for the same book, Light on Granite and Where Water Burns">
+</p>
 
-1. Under **Assets** on the release page, download the `.apk` file. For v1.1.0, [verify `Orbit-1.1.0.apk`](RELEASE-NOTES.md#verify-orbit-110). Open the file to install. Android may ask you to allow installs from your browser.
-2. In Orbit, enter your provider’s API key or connect to a server your phone can reach. Choose a model that accepts photos.
-3. [Get the numbered eclipse images](docs/ECLIPSE.md#run-it-with-your-own-model). Attach frames 141–150 or all 200. Ask **Which image shows totality? Give the three-digit number printed on it and explain what you see.**
-4. If Orbit splits the photos into batches to fit your provider’s image limit, check the extra request count in the photo tray before sending. Compare the result with the guide.
-
-The v1.1.0 APK uses the earlier icon. The new icon and the offline **Try a sample** walkthrough are in [builds from this source](#build-and-contribute).
-
-If you use Obtainium, add `https://github.com/orcaonmars/Orbit` as the source. See the [release notes](RELEASE-NOTES.md) for updates.
+*Captured in Orbit with fictional conversations. [Film and photo credits](docs/launch/ad/film/README.md#credits). The v1.1.0 APK includes OpenAI web search and uses the earlier icon. The new icon and offline **Try a sample** walkthrough are in [source builds](#build-and-contribute).*
 
 ## What you can do
 
 | When you want to… | In Orbit |
 | --- | --- |
-| Find one image in a shoot | Attach a set in one message. Orbit can read it in parts, then answer from numbered notes and an overview. [Try the example](docs/ECLIPSE.md). |
-| Get a second opinion | Choose **Ask another model** on the latest reply. Compare up to four answers, one at a time, without retyping the question. |
-| Explore a different direction | Choose **Branch from here** to keep the original conversation intact. |
-| Work with the same files tomorrow | Group chats into a project with shared files and instructions. Search your history or pin a chat. |
-| Check an answer | Use web search in a supported text chat and open the listed sources. |
-| Take the work elsewhere | Export a conversation to Markdown or PDF, or copy a table as CSV. |
+| Compare answers | Keep up to four answers together, including the original. Request one more at a time. |
+| Check a detail | Enable web search in a supported text chat and open the sources behind an answer. |
+| Pick a cover | Attach photos and ask a vision model to choose. For larger sets, review the extra requests before sending. [Try a 200-photo example](docs/ECLIPSE.md). |
+| Keep working tomorrow | Give a project files and instructions that new chats can share. Search history or pin a chat. |
+| Explore another idea | Choose **Branch from here** to keep the original conversation intact. |
+| Take the work elsewhere | Export to Markdown or PDF, or copy a table as CSV. |
 
-<p align="center">
-  <img src="docs/screenshots/1.1-public/firstrun.png" width="22%" alt="Welcome screen with Google Gemini and a link to other services and local models">
-  <img src="docs/screenshots/1.1-public/drawer.png" width="22%" alt="Chat drawer with search, New project and recent conversations">
-  <img src="docs/screenshots/1.1-public/chat.png" width="22%" alt="A reply groups eight receipts in a table with Copy table and Copy CSV actions">
-  <img src="docs/screenshots/1.1-public/settings.png" width="22%" alt="Searchable settings for personalization, memory, appearance and providers">
-</p>
+For Obtainium, add `https://github.com/orcaonmars/Orbit` as the source. See the [release notes](RELEASE-NOTES.md) for updates.
 
 ## Where your data goes
 

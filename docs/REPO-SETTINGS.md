@@ -4,7 +4,7 @@ Not applied. These are suggested values for the GitHub repository settings page.
 
 ## Description (under 350 characters)
 
-> Chat app for Android for AI models. Send hundreds of photos in one message. Use your own key from OpenAI, Claude, Gemini and more, or run a model on your PC with Ollama or LM Studio. Free, open source, no account.
+> Open-source Android chat for your own models. Connect with a key or your own server, compare up to four answers, check web sources and share files across chats in a project. No Orbit account, ads or tracking.
 
 ## Website
 
