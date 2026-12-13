@@ -932,7 +932,7 @@ internal object CompanionPairingSheetHelper {
     fun validateBaseUrl(rawUrl: String): String? {
         val trimmed = rawUrl.trim()
         if (trimmed.isEmpty()) {
-            return "Enter a Orbit PC Companion address."
+            return "Enter an Orbit PC Companion address."
         }
         if (trimmed.any { it.isWhitespace() }) {
             return "Address cannot contain spaces."

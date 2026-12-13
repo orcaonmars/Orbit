@@ -47,6 +47,9 @@ internal object DesktopEntry {
     const val enabled = true
     fun forget(context: Context) = DeskVault(context).forget()
 
+    /** Whether an Orbit Desktop pairing is saved. Used by the privacy page, which must not decrypt anything. */
+    fun isPaired(context: Context): Boolean = DeskVault(context).hasPairing()
+
     @Composable
     fun Panel(onClose: () -> Unit) {
         val context = LocalContext.current.applicationContext

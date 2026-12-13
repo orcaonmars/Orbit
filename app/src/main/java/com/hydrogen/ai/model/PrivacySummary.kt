@@ -13,7 +13,9 @@ data class PrivacyFacts(
     val memoryEnabled: Boolean,
     val savedPromptCount: Int,
     /** A personal profile (name, about, reply style) is saved; it rides in every chat's system message. */
-    val hasPersonalProfile: Boolean = false
+    val hasPersonalProfile: Boolean = false,
+    /** An Orbit Desktop pairing is saved on this phone (the newer link, separate from [companionPaired]). */
+    val desktopPaired: Boolean = false
 )
 
 data class PrivacySection(val title: String, val lines: List<String>)
@@ -50,7 +52,7 @@ object PrivacySummary {
     fun sections(facts: PrivacyFacts): List<PrivacySection> = listOf(
         PrivacySection("Where your messages go", messageLines(facts)),
         PrivacySection("What stays on this phone", storedLines(facts)),
-        PrivacySection("Your PC", pcLines(facts.companionPaired)),
+        PrivacySection("Your PC", pcLines(facts.companionPaired, facts.desktopPaired)),
         PrivacySection("Microphone", MICROPHONE_LINES),
         PrivacySection(
             "No tracking",
@@ -146,15 +148,20 @@ object PrivacySummary {
         "Dictated words stay in the message box until you send them."
     )
 
-    private fun pcLines(paired: Boolean): List<String> =
-        if (paired) {
-            listOf(
-                "Your PC is paired. Orbit contacts it only when you ask, over an encrypted session.",
-                "Nothing happens on the PC until it's approved there."
-            )
-        } else {
-            listOf("No PC is paired, so Orbit doesn't talk to any computer.")
+    private fun pcLines(companionPaired: Boolean, desktopPaired: Boolean): List<String> {
+        if (!companionPaired && !desktopPaired) {
+            return listOf("No PC is paired, so Orbit doesn't talk to any computer.")
         }
+        return buildList {
+            if (desktopPaired) {
+                add("Orbit Desktop is paired. Orbit contacts it only while you have it open, over an encrypted session.")
+            }
+            if (companionPaired) {
+                add("Your PC is paired with the PC Companion. Orbit contacts it only when you ask, over an encrypted session.")
+            }
+            add("Nothing happens on the PC until it's approved there.")
+        }
+    }
 
     private fun plural(count: Int, noun: String): String =
         when (count) {

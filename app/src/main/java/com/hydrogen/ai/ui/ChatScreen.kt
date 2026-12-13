@@ -933,7 +933,7 @@ fun ChatScreen(
             onTemporaryChat = { on -> if (on) viewModel.startTemporaryChat() else viewModel.leaveTemporaryChat() },
             onOpenSettingsHome = openSettingsHome,
             onOpenProject = { projectSheet = it },
-            onOpenCompanion = { showCompanionSheet = true },
+            onOpenDesktop = { showDesktop = true },
             onOpenSettings = {
                 settingsPreset = null
                 showSettings = true
@@ -1047,6 +1047,7 @@ fun ChatScreen(
             onModels = { settingsPreset = null; showSettings = true },
             onAppearance = if (appearanceController != null) ({ showAppearance = true }) else null,
             onPrivacy = { privacyFromAbout = false; showPrivacy = true },
+            onDesktop = { showDesktop = true },
             onCompanion = { showCompanionSheet = true },
             onAbout = { showAbout = true },
             onBackup = { backupExporter.launch("orbit-chats-backup.json") },
@@ -1089,6 +1090,9 @@ fun ChatScreen(
                 }.getOrDefault(0)
             }
         }
+        val desktopPaired by produceState(initialValue = false, showPrivacy) {
+            value = withContext(Dispatchers.IO) { runCatching { DesktopEntry.isPaired(context) }.getOrDefault(false) }
+        }
         PrivacySheet(
             facts = PrivacyFacts(
                 route = state.relayConfig.route,
@@ -1097,7 +1101,8 @@ fun ChatScreen(
                 chatCount = state.savedConversations.count { it.messages.isNotEmpty() },
                 memoryCount = state.memoryItems.size,
                 memoryEnabled = state.memoryEnabled,
-                savedPromptCount = promptCount
+                savedPromptCount = promptCount,
+                desktopPaired = desktopPaired
             ),
             onDeleteAll = {
                 showPrivacy = false
@@ -2301,7 +2306,7 @@ private fun ChatScaffold(
     onOpenSettingsHome: () -> Unit,
     /** Opens the project sheet for a project id (from the pill above a project chat). */
     onOpenProject: (String) -> Unit = {},
-    onOpenCompanion: () -> Unit,
+    onOpenDesktop: () -> Unit,
     onOpenSettings: () -> Unit,
     onSwitchModel: () -> Unit,
     onSetupProvider: (ProviderPreset) -> Unit,
@@ -2559,7 +2564,7 @@ private fun ChatScaffold(
             state = state,
             onOpenSettings = onOpenSettings,
             onSetupProvider = onSetupProvider,
-            onOpenCompanion = onOpenCompanion,
+            onOpenDesktop = onOpenDesktop,
             onRetryMessage = onRetryMessage,
             onShowVersion = onShowVersion,
             onCompare = onCompare,
@@ -2585,7 +2590,7 @@ private fun ChatBodyContent(
     state: ChatUiState,
     onOpenSettings: () -> Unit,
     onSetupProvider: (ProviderPreset) -> Unit,
-    onOpenCompanion: () -> Unit,
+    onOpenDesktop: () -> Unit,
     onRetryMessage: (String) -> Unit,
     onShowVersion: (messageId: String, target: Int) -> Unit,
     onCompare: (String) -> Unit,
@@ -2711,11 +2716,10 @@ private fun ChatBodyContent(
             EmptyChatPlaceholder(
                 modelId = state.relayConfig.modelId,
                 configured = state.readiness.configured,
-                companion = state.companion,
                 workMode = state.readiness.workMode,
                 onOpenSettings = onOpenSettings,
                 onSetupProvider = onSetupProvider,
-                onOpenCompanion = onOpenCompanion,
+                onOpenDesktop = onOpenDesktop,
                 onUsePrompt = { onDraftChange(PromptLibrary.insertIntoDraft(state.draftText, it)) },
                 systemPrompt = state.activeConversation?.systemPrompt.orEmpty(),
                 temporary = state.isTemporaryChat,
@@ -3224,11 +3228,10 @@ private fun StartCard(
 private fun EmptyChatPlaceholder(
     modelId: String,
     configured: Boolean,
-    companion: CompanionUiState,
     workMode: VerificationState,
     onOpenSettings: () -> Unit,
     onSetupProvider: (ProviderPreset) -> Unit,
-    onOpenCompanion: () -> Unit,
+    onOpenDesktop: () -> Unit,
     onUsePrompt: (String) -> Unit,
     systemPrompt: String = "",
     /** A temporary chat: the heading says so and the line under it explains what that means. */
@@ -3359,7 +3362,7 @@ private fun EmptyChatPlaceholder(
                 label = "start-subline"
             ) { shown ->
                 val subline = when {
-                    !configured -> "Send hundreds of photos in one message."
+                    !configured -> "Chat with your models or check a task on your PC."
                     temporary -> TemporaryChatCopy.START_LINE
                     shown != null -> shown.greeting
                     customInstructions -> "Your own chat instructions are on."
@@ -3485,13 +3488,13 @@ private fun EmptyChatPlaceholder(
                 )
                 TextButton(onClick = onOpenSettings) { Text("Other services and local models") }
             }
-            if (!companion.isPaired && !temporary) {
+            if (!temporary) {
                 Spacer(Modifier.height(spacing.m))
-                TextButton(onClick = onOpenCompanion) {
+                TextButton(onClick = onOpenDesktop) {
                     Icon(OrbitIcons.Computer, contentDescription = null, tint = orbit.muted, modifier = Modifier.size(16.dp))
                     Spacer(Modifier.width(OrbitTheme.space.xs))
                     Text(
-                        text = "Pair your Windows PC",
+                        text = "Connect to Orbit Desktop",
                         style = MaterialTheme.typography.labelMedium,
                         color = orbit.muted
                     )

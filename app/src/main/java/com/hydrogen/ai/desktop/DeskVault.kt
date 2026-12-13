@@ -96,6 +96,9 @@ internal class DeskVault(context: Context) : DeskStorage {
         }
     }
 
+    /** True when a pairing record is saved. Cheap: it does not decrypt or touch the key. */
+    fun hasPairing(): Boolean = synchronized(lock) { prefs.contains(RECORD) }
+
     override fun forget() = synchronized(lock) {
         epoch.incrementAndGet()
         try {

@@ -105,7 +105,7 @@ internal fun DeskPairPanel(controller: DeskController, active: Boolean) {
                 var selected by remember(preview) { mutableStateOf(preview.addresses.firstOrNull { !it.tailnet }) }
                 var check by remember(preview) { mutableStateOf("") }
                 DeskHeading("Pair with ${preview.name}?")
-                DeskHint("Only use a code you opened yourself on a trusted PC. This phone will be able to review and approve changes in shared folders.")
+                DeskHint("This phone can review and approve changes in shared folders.")
                 DeskCard {
                     Text("PC fingerprint", style = OrbitTheme.type.labelLarge)
                     Text(preview.fingerprint.dropLast(4) + "••••", fontFamily = FontFamily.Monospace)
@@ -174,7 +174,7 @@ internal fun DeskPairPanel(controller: DeskController, active: Boolean) {
                 Button({ review(input) }, Modifier.fillMaxWidth(), enabled = input.isNotBlank(), shape = OrbitButtonShape) {
                     Text("Review code")
                 }
-                DeskHint("Preview for Orbit Desktop with phone link v1. Keep using Orbit PC Companion for the Python app.")
+                DeskHint("Pair only with a PC you control. You can disconnect or revoke access at any time.")
             }
         }
     }

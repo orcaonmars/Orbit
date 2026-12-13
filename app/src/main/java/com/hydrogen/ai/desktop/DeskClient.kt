@@ -104,7 +104,7 @@ internal class DeskClient(
                         put("type", "hello")
                         put("id", 1)
                         put("protocol", 1)
-                        put("app", "Orbit Android 1.1")
+                        put("app", "Orbit Android ${com.hydrogen.ai.BuildConfig.VERSION_NAME}")
                     })
                     val details = connected.receive().result(1).jsonObject.info(identity.id)
                     socket.soTimeout = 90_000

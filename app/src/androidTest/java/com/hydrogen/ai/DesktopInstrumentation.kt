@@ -197,7 +197,7 @@ class DesktopInstrumentation : Instrumentation() {
                 ui.click("Create plan", true)
                 ui.waitFor("Plan ready for review.", true)
                 screen("plan")
-                ui.click("Start Act")
+                ui.click("Review plan")
                 ui.click("Switch to Act")
                 stage = "approve diff"
                 ui.waitFor("guide.md")

@@ -82,7 +82,7 @@ internal fun DeskFleetPanel(controller: DeskController) {
                     Text(if (creating) "Cancel" else "New task")
                 }
             }
-            DeskHint("Turn on fleet access under Phone on your PC. Refresh to see the latest progress.")
+            if (controller.problem == null) DeskHint("Refresh to check progress. Review file changes on your PC.")
         }
         if (creating) item {
             DeskCard {
@@ -116,7 +116,7 @@ internal fun DeskFleetPanel(controller: DeskController) {
             DeskCard {
                 DeskHeading(item.title)
                 Text("${labels.getValue(item.status)} · ${item.turns} of ${item.limit} turns", color = OrbitTheme.colors.accent)
-                if (item.note.isNotBlank()) DeskHint(item.note)
+                if (item.note.isNotBlank() && item.status !in setOf("done", "stopped", "paused")) DeskHint(item.note)
                 Row {
                     item.actions.forEach { action ->
                         TextButton({ controller.changeFleet(item, action) }, enabled = ready) {

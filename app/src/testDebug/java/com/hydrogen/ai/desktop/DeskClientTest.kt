@@ -259,7 +259,8 @@ class DeskClientTest {
         val review = DeskReview("t1", file)
         assertThrows(IllegalArgumentException::class.java) { review.decision(task, true, false, "") }
         for (changed in listOf(
-            file.copy(diff = "different"), file.copy(diffTruncated = true), file.copy(status = "done"),
+            file.copy(diff = "different"), file.copy(title = "[hidden]"), file.copy(diff = file.diff + "\n+[pairing code]"),
+            file.copy(diffTruncated = true), file.copy(status = "done"),
             file.copy(kind = "other"), file.copy(command = "hidden"), file.copy(diff = null),
             file.copy(diff = file.diff + "\u202e")
         )) {
