@@ -39,7 +39,7 @@ object MarkdownParser {
     const val MAX_INPUT_CHARS = 200_000
 
     private val FENCE = Regex("""^(`{3,}|~{3,})\s*([^\s`]*).*$""")
-    private val HEADING = Regex("""^(#{1,6})\s+(.*?)\s*#*\s*$""")
+    private val HEADING = Regex("""^(#{1,6})\s+(.*)$""")
     private val RULE = Regex("""^(?:(?:\*\s*){3,}|(?:-\s*){3,}|(?:_\s*){3,})$""")
     private val LIST_ITEM = Regex("""^(\s*)([-*+]|\d{1,9}[.)])\s+(.*)$""")
     private const val ESCAPABLE = "\\`*_[]()#+-.!>~|"
@@ -101,6 +101,9 @@ object MarkdownParser {
             if (fence != null) {
                 flushParagraph()
                 val marker = fence.groupValues[1]
+                // A fence indented under a list item ("1. Run:\n   ```") is indented with the item; that indentation
+                // belongs to the list, not the code, so it is removed from each code line (as CommonMark does).
+                val fenceIndent = line.takeWhile { it == ' ' || it == '\t' }.length
                 val codeLines = mutableListOf<String>()
                 var closed = false
                 i++
@@ -111,7 +114,7 @@ object MarkdownParser {
                         i++
                         break
                     }
-                    codeLines += lines[i]
+                    codeLines += stripIndent(lines[i], fenceIndent)
                     i++
                 }
                 blocks += MdBlock.CodeBlock(fence.groupValues[2], codeLines.joinToString("\n"), closed)
@@ -144,7 +147,7 @@ object MarkdownParser {
                 }
                 heading != null -> {
                     flushParagraph()
-                    blocks += MdBlock.Heading(heading.groupValues[1].length, parseInline(heading.groupValues[2]))
+                    blocks += MdBlock.Heading(heading.groupValues[1].length, parseInline(headingText(heading.groupValues[2])))
                 }
                 RULE.matches(trimmed) -> {
                     flushParagraph()
@@ -171,6 +174,25 @@ object MarkdownParser {
         flushItem()
         flushParagraph()
         return blocks
+    }
+
+    /**
+     * Drops an optional closing run of `#` (`## Title ##`). It only counts when a space comes before it, so the
+     * hash that ends a word stays: `## Learning C#` keeps its "C#".
+     */
+    private fun headingText(raw: String): String {
+        val text = raw.trimEnd()
+        var hashStart = text.length
+        while (hashStart > 0 && text[hashStart - 1] == '#') hashStart--
+        if (hashStart == text.length || (hashStart > 0 && !text[hashStart - 1].isWhitespace())) return text
+        return text.substring(0, hashStart).trimEnd()
+    }
+
+    /** Removes at most [count] leading spaces or tabs from [line]. */
+    private fun stripIndent(line: String, count: Int): String {
+        var n = 0
+        while (n < count && n < line.length && (line[n] == ' ' || line[n] == '\t')) n++
+        return line.substring(n)
     }
 
     /** Header line + delimiter line (`|---|:--:|`) with the same column count, or null. */
