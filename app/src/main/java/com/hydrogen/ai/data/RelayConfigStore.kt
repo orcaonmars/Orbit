@@ -1,6 +1,7 @@
 package com.hydrogen.ai.data
 
 import android.content.Context
+import androidx.core.content.edit
 import com.hydrogen.ai.model.HydrogenDefaults
 import com.hydrogen.ai.model.ImageLimits
 import com.hydrogen.ai.model.ProviderRoute
@@ -261,21 +262,21 @@ class SharedPrefsRelayConfigStore(context: Context) : RelayConfigStore {
     }
 
     override fun saveConfig(config: RelayConfig) {
-        prefs.edit()
-            .putString(KEY_ROUTE, config.route.name)
-            .putString(KEY_BASE_URL, config.baseUrl.trim().trimEnd('/'))
-            .putString(KEY_MODEL_ID, config.modelId.trim())
-            .putInt(KEY_MAX_TOKENS, config.maxContextTokensBudget.coerceAtLeast(4_000))
-            .putInt(KEY_MAX_IMAGES_V2, config.maxImagesPerRequest.coerceIn(0, ImageLimits.MAX_SETTING))
-            .putBoolean(KEY_STREAMING_ENABLED, config.streamingEnabled)
-            .putBoolean(KEY_REMEMBER_TOKEN, config.rememberTokenInKeystore)
-            .putBoolean(KEY_WEB_SEARCH, config.route == ProviderRoute.GOOGLE_AI_STUDIO_DIRECT && config.webSearchEnabled)
-            .putBoolean(KEY_OPENAI_WEB_SEARCH, config.route == ProviderRoute.GEMINI_HYDROGEN_RELAY &&
+        prefs.edit {
+            putString(KEY_ROUTE, config.route.name)
+            putString(KEY_BASE_URL, config.baseUrl.trim().trimEnd('/'))
+            putString(KEY_MODEL_ID, config.modelId.trim())
+            putInt(KEY_MAX_TOKENS, config.maxContextTokensBudget.coerceAtLeast(4_000))
+            putInt(KEY_MAX_IMAGES_V2, config.maxImagesPerRequest.coerceIn(0, ImageLimits.MAX_SETTING))
+            putBoolean(KEY_STREAMING_ENABLED, config.streamingEnabled)
+            putBoolean(KEY_REMEMBER_TOKEN, config.rememberTokenInKeystore)
+            putBoolean(KEY_WEB_SEARCH, config.route == ProviderRoute.GOOGLE_AI_STUDIO_DIRECT && config.webSearchEnabled)
+            putBoolean(KEY_OPENAI_WEB_SEARCH, config.route == ProviderRoute.GEMINI_HYDROGEN_RELAY &&
                 com.hydrogen.ai.model.WebSearch.enabled(config))
-            .putString("reasoning_mode", config.reasoningMode.name)
-            .putStringSet("openrouter_reasoning_models", config.openRouterReasoningModels.take(2000).toSet())
-            .putString(KEY_OPENAI_PROTOCOL, config.openAiProtocol.name)
-            .apply()
+            putString("reasoning_mode", config.reasoningMode.name)
+            putStringSet("openrouter_reasoning_models", config.openRouterReasoningModels.take(2000).toSet())
+            putString(KEY_OPENAI_PROTOCOL, config.openAiProtocol.name)
+        }
     }
 
     override suspend fun resetForPrivacy() = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
