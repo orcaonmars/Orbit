@@ -10,7 +10,7 @@ enum class ReasoningMode(val label: String, val effort: String?, val description
     MEDIUM("Medium", "medium", "Balanced speed and depth"),
     HIGH("High", "high", "Hard problems and coding"),
     EXTRA_HIGH("Extra High", "xhigh", "Extended analysis and planning"),
-    ULTRA("Ultra", "max", "Most effort the model allows, and slowest");
+    ULTRA("Ultra", "max", "Maximum supported effort; slowest");
 
     val isExtended: Boolean get() = this == EXTRA_HIGH || this == ULTRA
 
