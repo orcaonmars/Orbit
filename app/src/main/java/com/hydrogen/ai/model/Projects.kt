@@ -63,12 +63,12 @@ object Projects {
 
     /** One line, trimmed and capped; null when blank. */
     fun normalizeName(raw: String): String? =
-        raw.replace(Regex("\\s+"), " ").trim().take(MAX_NAME).trim().ifBlank { null }
+        clip(raw.replace(Regex("\\s+"), " ").trim(), MAX_NAME).trim().ifBlank { null }
 
-    fun cleanInstructions(raw: String): String = raw.replace("\r\n", "\n").trim().take(MAX_INSTRUCTIONS).trim()
+    fun cleanInstructions(raw: String): String = clip(raw.replace("\r\n", "\n").trim(), MAX_INSTRUCTIONS).trim()
 
     private fun cleanFileName(raw: String): String =
-        raw.replace(Regex("[\\r\\n\\t\"<>]+"), " ").replace(Regex(" +"), " ").trim().take(120).ifBlank { "file" }
+        raw.replace(Regex("[\\r\\n\\t\"<>]+"), " ").replace(Regex(" +"), " ").trim().let { clip(it, 120) }.ifBlank { "file" }
 
     fun clean(project: Project): Project = project.copy(
         name = normalizeName(project.name) ?: "Untitled project",
@@ -81,11 +81,17 @@ object Projects {
                 val text = f.text.replace("\r\n", "\n")
                 f.copy(
                     name = cleanFileName(f.name),
-                    text = text.take(MAX_FILE_CHARS),
+                    text = clip(text, MAX_FILE_CHARS),
                     truncated = f.truncated || text.length > MAX_FILE_CHARS
                 )
             }
     )
+
+    /** The first [max] chars of [text], without leaving half of an emoji (a lone high surrogate) at the end. */
+    private fun clip(text: String, max: Int): String {
+        val cut = text.take(max)
+        return if (cut.length < text.length && cut.lastOrNull()?.isHighSurrogate() == true) cut.dropLast(1) else cut
+    }
 
     /** Characters of file text a project holds, for the "how full" meter. */
     fun filesChars(project: Project): Int = project.files.sumOf { it.text.length }
@@ -94,8 +100,11 @@ object Projects {
     fun fileContext(project: Project): List<ProjectFileContext> {
         var left = FILES_BUDGET_CHARS
         return clean(project).files.map { file ->
-            val shown = file.text.trimEnd().take(left).trimEnd()
-            left -= shown.length
+            val full = file.text.trimEnd()
+            val cut = clip(full, left)
+            val shown = cut.trimEnd()
+            // A cut that had to drop half of an emoji used up the budget; don't start the next file with 1 char.
+            left = if (cut.length < left && cut.length < full.length) 0 else left - shown.length
             ProjectFileContext(file, shown)
         }
     }

@@ -41,8 +41,13 @@ object UserMemory {
     private val wordSeparators = Regex("[^\\p{L}\\p{N}]+")
 
     /** Trims, collapses whitespace (including newlines) and clips to [MAX_ITEM_CHARS]. */
-    fun clean(text: String): String =
-        text.replace(whitespace, " ").trim().take(MAX_ITEM_CHARS).trim()
+    fun clean(text: String): String {
+        val collapsed = text.replace(whitespace, " ").trim()
+        var cut = collapsed.take(MAX_ITEM_CHARS)
+        // Don't keep half of an emoji that straddles the limit.
+        if (cut.length < collapsed.length && cut.lastOrNull()?.isHighSurrogate() == true) cut = cut.dropLast(1)
+        return cut.trim()
+    }
 
     /** Lowercased words without accents or punctuation; used only for duplicate detection. */
     private fun words(text: String): Set<String> =

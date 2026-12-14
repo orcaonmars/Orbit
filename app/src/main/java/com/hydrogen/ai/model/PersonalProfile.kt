@@ -32,10 +32,16 @@ object Personal {
 
     /** One line for the name, trimmed text for the two fields, each within its limit. */
     fun clean(profile: PersonalProfile): PersonalProfile = PersonalProfile(
-        name = profile.name.replace(Regex("\\s+"), " ").trim().take(MAX_NAME).trim(),
-        about = profile.about.trim().take(MAX_FIELD).trim(),
-        replyStyle = profile.replyStyle.trim().take(MAX_FIELD).trim()
+        name = clip(profile.name.replace(Regex("\\s+"), " ").trim(), MAX_NAME).trim(),
+        about = clip(profile.about.trim(), MAX_FIELD).trim(),
+        replyStyle = clip(profile.replyStyle.trim(), MAX_FIELD).trim()
     )
+
+    /** The first [max] chars of [text], without leaving half of an emoji (a lone high surrogate) at the end. */
+    private fun clip(text: String, max: Int): String {
+        val cut = text.take(max)
+        return if (cut.length < text.length && cut.lastOrNull()?.isHighSurrogate() == true) cut.dropLast(1) else cut
+    }
 
     /** The part of the system message that describes you, or null when every field is blank. */
     fun systemBlock(profile: PersonalProfile): String? {
