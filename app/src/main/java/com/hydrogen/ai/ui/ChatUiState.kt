@@ -10,6 +10,7 @@ import com.hydrogen.ai.model.AttachmentManifestItem
 import com.hydrogen.ai.model.Conversation
 import com.hydrogen.ai.model.MemoryItem
 import com.hydrogen.ai.model.PersonalProfile
+import com.hydrogen.ai.model.PrivacyFacts
 import com.hydrogen.ai.model.ProviderCapabilities
 import com.hydrogen.ai.model.ProviderReadiness
 import com.hydrogen.ai.model.RelayConfig
@@ -118,4 +119,16 @@ data class ChatUiState(
 
     val isTemporaryChat: Boolean
         get() = activeConversation?.temporary == true
+
+    internal fun privacyFacts(promptCount: Int, desktopPaired: Boolean) = PrivacyFacts(
+        route = relayConfig.route,
+        endpointUrl = relayConfig.effectiveBaseUrl,
+        companionPaired = companion.isPaired,
+        chatCount = savedConversations.count { it.messages.isNotEmpty() },
+        memoryCount = memoryItems.size,
+        memoryEnabled = memoryEnabled,
+        savedPromptCount = promptCount,
+        hasPersonalProfile = !personal.isEmpty,
+        desktopPaired = desktopPaired
+    )
 }

@@ -319,7 +319,6 @@ import com.hydrogen.ai.model.MessageRole
 import com.hydrogen.ai.model.RegeneratePolicy
 import com.hydrogen.ai.model.MessageStatus
 import com.hydrogen.ai.model.PromptLibrary
-import com.hydrogen.ai.model.PrivacyFacts
 import com.hydrogen.ai.model.PromptPackCodec
 import com.hydrogen.ai.model.ProviderPreset
 import com.hydrogen.ai.model.ProviderReadiness
@@ -1103,16 +1102,7 @@ fun ChatScreen(
             value = withContext(Dispatchers.IO) { runCatching { DesktopEntry.isPaired(context) }.getOrDefault(false) }
         }
         PrivacySheet(
-            facts = PrivacyFacts(
-                route = state.relayConfig.route,
-                endpointUrl = state.relayConfig.effectiveBaseUrl,
-                companionPaired = state.companion.session != null,
-                chatCount = state.savedConversations.count { it.messages.isNotEmpty() },
-                memoryCount = state.memoryItems.size,
-                memoryEnabled = state.memoryEnabled,
-                savedPromptCount = promptCount,
-                desktopPaired = desktopPaired
-            ),
+            facts = state.privacyFacts(promptCount, desktopPaired),
             onDeleteAll = {
                 showPrivacy = false
                 settingsSession = false

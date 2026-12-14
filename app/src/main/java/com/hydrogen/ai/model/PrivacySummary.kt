@@ -12,7 +12,7 @@ data class PrivacyFacts(
     val memoryCount: Int,
     val memoryEnabled: Boolean,
     val savedPromptCount: Int,
-    /** A personal profile (name, about, reply style) is saved; it rides in every chat's system message. */
+    /** A saved personal profile is included in messages without web search, even in temporary chats. */
     val hasPersonalProfile: Boolean = false,
     /** An Orbit Desktop pairing is saved on this phone (the newer link, separate from [companionPaired]). */
     val desktopPaired: Boolean = false
@@ -114,7 +114,8 @@ object PrivacySummary {
             else -> "Your ${facts.memoryCount} memory notes are added to each chat, so they go to the same place."
         }
         val profile = if (facts.hasPersonalProfile) {
-            "Your personal profile is added to each chat, temporary chats included, so it goes to the same place."
+            "Your personal profile goes to the same place, even in temporary chats. " +
+                "Messages that use web search leave it out."
         } else {
             null
         }
