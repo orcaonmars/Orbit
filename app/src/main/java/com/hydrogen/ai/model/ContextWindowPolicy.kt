@@ -93,11 +93,23 @@ object ContextWindowPolicy {
      * Estimates budget-equivalent character cost for [text].
      * ASCII/Latin text averages ~4 chars per token (weight 1), whereas CJK characters
      * typically tokenize to ~1 token per character (weight [CJK_CHAR_WEIGHT]).
+     * Other text costs one per UTF-16 code unit, so an emoji's surrogate pair costs 2; a surrogate pair that encodes a
+     * supplementary CJK ideograph (Extension B and later) costs [CJK_CHAR_WEIGHT] like any other ideograph.
      */
     fun estimatedCharsLong(text: String): Long {
         var total = 0L
-        for (i in 0 until text.length) {
-            total += if (isCjk(text[i])) CJK_CHAR_WEIGHT.toLong() else 1L
+        var i = 0
+        while (i < text.length) {
+            val ch = text[i]
+            val next = if (i + 1 < text.length) text[i + 1] else null
+            if (ch.isHighSurrogate() && next != null && next.isLowSurrogate()) {
+                val codePoint = 0x10000 + ((ch.code - 0xD800) shl 10) + (next.code - 0xDC00)
+                total += if (isSupplementaryCjk(codePoint)) CJK_CHAR_WEIGHT.toLong() else 2L
+                i += 2
+            } else {
+                total += if (isCjk(ch)) CJK_CHAR_WEIGHT.toLong() else 1L
+                i++
+            }
         }
         return total
     }
@@ -116,4 +128,7 @@ object ContextWindowPolicy {
             code in 0xF900..0xFAFF ||    // CJK Compatibility Ideographs
             code in 0xFF00..0xFFEF       // Halfwidth and Fullwidth Forms
     }
+
+    /** Supplementary and Tertiary Ideographic Planes: CJK Extensions B to J and Compatibility Ideographs Supplement. */
+    private fun isSupplementaryCjk(codePoint: Int): Boolean = codePoint in 0x20000..0x3FFFF
 }
