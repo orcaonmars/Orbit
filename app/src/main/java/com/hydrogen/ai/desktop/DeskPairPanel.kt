@@ -109,7 +109,7 @@ internal fun DeskPairPanel(controller: DeskController, active: Boolean) {
                 DeskCard {
                     Text("PC fingerprint", style = OrbitTheme.type.labelLarge)
                     Text(preview.fingerprint.dropLast(4) + "••••", fontFamily = FontFamily.Monospace)
-                    DeskHint("Compare the first three groups with the PC fingerprint next to the QR code. Enter the last group from your PC.")
+                    DeskHint("Check that the first three groups match the PC fingerprint next to the QR code. Then enter the last group from your PC.")
                     OutlinedTextField(check, { value ->
                         if (value.length <= 4 && value.all { it in "0123456789abcdefABCDEF" }) check = value.uppercase()
                     }, Modifier.fillMaxWidth(), label = { Text("Last four characters") }, singleLine = true,
@@ -181,7 +181,7 @@ internal fun DeskPairPanel(controller: DeskController, active: Boolean) {
     if (forget) AlertDialog(
         onDismissRequest = { forget = false },
         title = { Text("Forget this PC?") },
-        text = { Text("This deletes the pairing key on this phone. Revoke the phone on the PC too. Running tasks will continue.") },
+        text = { Text("This deletes the pairing key on this phone. Revoke the phone on the PC too. Running tasks keep going.") },
         confirmButton = { TextButton({ forget = false; controller.forget() }) { Text("Forget PC") } },
         dismissButton = { TextButton({ forget = false }) { Text("Cancel") } }
     )

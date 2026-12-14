@@ -104,7 +104,7 @@ internal fun DeskReviewPanel(
                         if (step.title != step.command) Text(step.title.take(500), style = OrbitTheme.type.titleMedium)
                     }
                     if (!valid) item {
-                        Text("This step changed. Return to the task and review the current version.", color = OrbitTheme.colors.warning)
+                        Text("This step changed. Go back to the task and review the new version.", color = OrbitTheme.colors.warning)
                     } else {
                         if (step.risks.isNotEmpty()) item {
                             Text("Risky step", color = OrbitTheme.colors.warning, style = OrbitTheme.type.titleMedium)
@@ -113,7 +113,7 @@ internal fun DeskReviewPanel(
                         if (step.command != null) item { DeskCode(step.command.take(16_000)) }
                         if (step.diff != null) item { DeskCode(step.diff.take(60_000), diff = true) }
                         if (!step.reviewable) item {
-                            Text("A complete, readable preview is required. Review this step on your PC to approve it.",
+                            Text("There's no full preview of this step here. Review it on your PC to approve it.",
                                 color = OrbitTheme.colors.warning)
                         }
                         if (rejecting) item {

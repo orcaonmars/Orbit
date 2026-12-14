@@ -122,7 +122,7 @@ internal fun AppearancePanel(controller: AppearanceController, modifier: Modifie
                 modifier = Modifier.semantics { heading() }
             )
             Text(
-                "Theme, accent and pure black. Changes apply across Orbit immediately.",
+                "Theme, accent and pure black. Changes apply right away.",
                 style = MaterialTheme.typography.bodyMedium,
                 color = OrbitTheme.colors.muted
             )

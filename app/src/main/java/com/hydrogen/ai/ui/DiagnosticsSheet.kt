@@ -54,7 +54,7 @@ fun DiagnosticsSheet(
         ) {
             Text("Connection diagnostics", style = MaterialTheme.typography.titleLarge)
             Text(
-                "Problems are stored only on this phone. Reports exclude chat text, attachments, and API keys.",
+                "Errors stay on this phone. Reports never include chat text, attachments or API keys.",
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
@@ -63,7 +63,7 @@ fun DiagnosticsSheet(
                     Column(Modifier.fillMaxWidth().padding(OrbitTheme.space.l)) {
                         Text("No recent connection errors", style = MaterialTheme.typography.titleMedium)
                         Text(
-                            "When a provider fails, you'll find a reason and suggested fixes here.",
+                            "If a provider fails, the reason and fixes show up here.",
                             style = MaterialTheme.typography.bodySmall
                         )
                     }
@@ -94,7 +94,7 @@ fun DiagnosticsSheet(
                             )
                             Text(entry.message, style = MaterialTheme.typography.bodyMedium)
                             TextButton(onClick = { expandedId = if (expanded) null else entry.id }) {
-                                Text(if (expanded) "Hide details" else "What to do and technical details")
+                                Text(if (expanded) "Hide details" else "Show fixes and details")
                             }
                             if (expanded) {
                                 ErrorExplainer.steps(entry).forEachIndexed { index, step ->
@@ -115,7 +115,7 @@ fun DiagnosticsSheet(
                 }
                 if (entries.size > 50) {
                     Text(
-                        "Showing the newest 50 of ${entries.size}. Copy report includes all saved entries.",
+                        "Showing the newest 50 of ${entries.size}. Copy report includes every saved error.",
                         style = MaterialTheme.typography.bodySmall
                     )
                 }
