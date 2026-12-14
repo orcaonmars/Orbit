@@ -86,6 +86,8 @@ internal object LanHttpTransport {
     /**
      * Sends one request and returns the reply as soon as its headers arrive; the body is read from
      * [LanHttpStream.body] as it streams in. The caller must close the result. `readTimeoutMs` applies to each read.
+     * [onSocket] receives the socket before it connects, so a caller can close it from another thread to stop a
+     * blocked connect or read.
      */
     fun open(
         address: ByteArray,
@@ -96,11 +98,13 @@ internal object LanHttpTransport {
         body: ByteArray?,
         connectTimeoutMs: Int,
         readTimeoutMs: Int,
-        maxBodyBytes: Long = MAX_STREAM_BYTES
+        maxBodyBytes: Long = MAX_STREAM_BYTES,
+        onSocket: (Socket) -> Unit = {}
     ): LanHttpStream {
         val request = buildRequest(address, port, method, pathAndQuery, headers, body)
         val socket = Socket()
         try {
+            onSocket(socket)
             try {
                 socket.connect(InetSocketAddress(InetAddress.getByAddress(address), port), connectTimeoutMs)
             } catch (e: IOException) {
