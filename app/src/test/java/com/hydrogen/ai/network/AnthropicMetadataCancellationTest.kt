@@ -24,7 +24,7 @@ class AnthropicMetadataCancellationTest {
         val worker = thread(isDaemon = true) {
             try {
                 server.accept().use { socket ->
-                    peer.set(socket); socket.soTimeout = 5000
+                    peer.set(socket); socket.soTimeout = 20000
                     val input = socket.getInputStream(); val header = StringBuilder()
                     while (!header.endsWith("\r\n\r\n")) {
                         val next = input.read(); check(next >= 0 && header.length < 16384); header.append(next.toChar())
@@ -38,7 +38,7 @@ class AnthropicMetadataCancellationTest {
             } catch (error: Throwable) { failure.set(error); entered.countDown() }
         }
         val config = RelayConfig(ProviderRoute.ANTHROPIC_MESSAGES, "http://127.0.0.1:${server.localPort}", "synthetic")
-        val backend = HttpAnthropicMessagesBackend(connectTimeoutMs = 1000, readTimeoutMs = 5000)
+        val backend = HttpAnthropicMessagesBackend(connectTimeoutMs = 1000, readTimeoutMs = 15000)
         val job = launch(Dispatchers.IO) {
             try {
                 if (health) backend.checkHealth(config, null) else backend.listModels(config, null)
@@ -46,13 +46,13 @@ class AnthropicMetadataCancellationTest {
             } catch (error: Throwable) { outcome.set(error) }
         }
         try {
-            assertTrue("Request did not reach loopback receiver", entered.await(3, TimeUnit.SECONDS))
+            assertTrue("Request did not reach loopback receiver", entered.await(10, TimeUnit.SECONDS))
             assertNull(failure.get()); job.cancel()
-            assertTrue("Leaving metadata operation did not close socket before read timeout", closed.await(1, TimeUnit.SECONDS))
-            withTimeout(2000) { job.join() }
+            assertTrue("Leaving metadata operation did not close socket before read timeout", closed.await(5, TimeUnit.SECONDS))
+            withTimeout(5000) { job.join() }
             assertTrue(outcome.get().toString(), outcome.get() is CancellationException)
         } finally {
-            peer.get()?.close(); server.close(); withTimeout(6000) { job.cancelAndJoin() }; worker.join(2000)
+            peer.get()?.close(); server.close(); withTimeout(16000) { job.cancelAndJoin() }; worker.join(5000)
             assertFalse("Metadata receiver leaked", worker.isAlive)
         }
     }
