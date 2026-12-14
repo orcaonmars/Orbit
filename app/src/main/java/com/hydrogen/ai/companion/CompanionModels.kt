@@ -243,6 +243,8 @@ object CompanionPathHelper {
         if (clean.isEmpty() || clean == ".") return null
         val isWindows = '\\' in clean && '/' !in clean
         val trimmed = clean.trimEnd('/', '\\')
+        // A bare root such as "/" has no parent; "." would jump to the workspace instead.
+        if (trimmed.isEmpty()) return null
         if (trimmed.length <= 2 && trimmed.endsWith(":")) return null
         val lastSep = maxOf(trimmed.lastIndexOf('/'), trimmed.lastIndexOf('\\'))
         if (lastSep < 0) return "."
