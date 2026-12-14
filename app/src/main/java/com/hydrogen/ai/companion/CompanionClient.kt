@@ -1,6 +1,7 @@
 package com.hydrogen.ai.companion
 
 import com.hydrogen.ai.model.LocalServerPresets
+import com.hydrogen.ai.network.withCancellableCloseables
 import java.io.ByteArrayOutputStream
 import java.io.IOException
 import java.io.InputStream
@@ -8,6 +9,7 @@ import java.net.HttpURLConnection
 import java.net.URI
 import java.net.URL
 import java.util.UUID
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.encodeToString
@@ -494,7 +496,7 @@ class HttpCompanionClient(
         }
     }
 
-    private fun <T> executeHttp(
+    private suspend fun <T> executeHttp(
         method: String,
         urlString: String,
         body: String?,
@@ -508,6 +510,9 @@ class HttpCompanionClient(
             } else {
                 exchangePlatform(method, urlString, body, headers)
             }
+        } catch (e: CancellationException) {
+            // The user left or cancelled: never report that as "can't reach your PC".
+            throw e
         } catch (e: ResponseTooLargeException) {
             return CompanionResult.Failure(
                 code = "response_too_large",
@@ -547,7 +552,7 @@ class HttpCompanionClient(
     }
 
     /** Wi-Fi mode: plain HTTP to a private IPv4 literal over [LanHttpTransport] (docs/WIFI_MODE_SPEC.md). */
-    private fun exchangeLan(
+    private suspend fun exchangeLan(
         method: String,
         urlString: String,
         host: String,
@@ -562,16 +567,20 @@ class HttpCompanionClient(
         allHeaders["Cache-Control"] = "no-store"
         allHeaders.putAll(headers)
         if (body != null) allHeaders["Content-Type"] = "application/json; charset=utf-8"
-        val response = LanHttpTransport.exchange(
-            address = lanDialAddress(address),
-            port = if (uri.port == -1) 80 else uri.port,
-            method = method,
-            pathAndQuery = pathAndQuery,
-            headers = allHeaders,
-            body = body?.toByteArray(Charsets.UTF_8),
-            connectTimeoutMs = connectTimeoutMs,
-            readTimeoutMs = readTimeoutMs
-        )
+        // Cancelling closes the socket, so a PC that is slow to answer doesn't hold it open until the read timeout.
+        val response = withCancellableCloseables { register ->
+            LanHttpTransport.exchange(
+                address = lanDialAddress(address),
+                port = if (uri.port == -1) 80 else uri.port,
+                method = method,
+                pathAndQuery = pathAndQuery,
+                headers = allHeaders,
+                body = body?.toByteArray(Charsets.UTF_8),
+                connectTimeoutMs = connectTimeoutMs,
+                readTimeoutMs = readTimeoutMs,
+                onSocket = register
+            )
+        }
         return response.status to response.body
     }
 
