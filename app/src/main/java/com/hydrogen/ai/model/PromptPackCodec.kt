@@ -90,8 +90,10 @@ object PromptPackCodec {
         val token = text.substring(start + PREFIX.length).takeWhile { !it.isWhitespace() }
         if (token.isEmpty()) return failure("The prompt pack is empty.")
         if (token.length > MAX_TOKEN) return failure("The prompt pack is too long.")
+        // A pasted code often ends in a wrapper or punctuation ("`", ")", "."): none of it is part of the token.
+        val base64 = token.trimEnd { !isBase64Char(it) && it != '=' }.trimEnd('=')
         val decoded = try {
-            String(Base64.getUrlDecoder().decode(token.trimEnd('=')), Charsets.UTF_8)
+            String(Base64.getUrlDecoder().decode(base64), Charsets.UTF_8)
         } catch (e: IllegalArgumentException) {
             return failure("The prompt pack is damaged.")
         }
@@ -113,6 +115,9 @@ object PromptPackCodec {
         }
         return Result.success(prompts.distinct())
     }
+
+    private fun isBase64Char(c: Char): Boolean =
+        c in 'A'..'Z' || c in 'a'..'z' || c in '0'..'9' || c == '-' || c == '_'
 
     private fun autoTitle(text: String): String =
         clip(text.lineSequence().map { it.trim() }.firstOrNull { it.isNotEmpty() }.orEmpty(), AUTO_TITLE).trim()

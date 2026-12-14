@@ -198,9 +198,18 @@ object MarkdownParser {
             val backslashes = body.dropLast(1).takeLastWhile { it == '\\' }.length
             if (backslashes % 2 == 0) body = body.dropLast(1)
         }
+        val first = splitCells(body, literalBacktick = -1)
+        // A backtick that never closes is plain text (CommonMark), so it must not swallow the following cells.
+        return if (first.unclosedAt < 0) first.cells else splitCells(body, literalBacktick = first.unclosedAt).cells
+    }
+
+    private class SplitCells(val cells: List<String>, val unclosedAt: Int)
+
+    private fun splitCells(body: String, literalBacktick: Int): SplitCells {
         val cells = mutableListOf<String>()
         val cell = StringBuilder()
         var inCode = false
+        var openedAt = -1
         var i = 0
         while (i < body.length) {
             val c = body[i]
@@ -218,7 +227,10 @@ object MarkdownParser {
                     i += 2
                     continue
                 }
-                c == '`' -> inCode = !inCode
+                c == '`' && i != literalBacktick -> {
+                    inCode = !inCode
+                    if (inCode) openedAt = i
+                }
                 c == '|' && !inCode -> {
                     cells += cell.toString().trim()
                     cell.clear()
@@ -230,7 +242,7 @@ object MarkdownParser {
             i++
         }
         cells += cell.toString().trim()
-        return cells
+        return SplitCells(cells, if (inCode) openedAt else -1)
     }
 
     fun parseInline(text: String): List<MdSpan> {
