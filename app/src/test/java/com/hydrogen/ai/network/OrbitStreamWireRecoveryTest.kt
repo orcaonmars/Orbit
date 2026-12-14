@@ -17,9 +17,9 @@ import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
-import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
@@ -91,11 +91,11 @@ class OrbitStreamWireRecoveryTest {
         try {
             val config = RelayConfig(ProviderRoute.GEMINI_HYDROGEN_RELAY,
                 "http://127.0.0.1:${server.address.port}", "orbit-stream-fixture", streamingEnabled = true)
-            val store = FileConversationStore(root, dispatcher)
+            val store = FileConversationStore(root)
             val creds = InMemoryRelayCredentialStore(mapOf(config.route to "synthetic-wire-key"))
             val backend = HttpGeminiHydrogenRelayBackend(connectTimeoutMs = 1000, readTimeoutMs = if (ending == Ending.CANCEL) 5000 else 450)
             val vm = ChatViewModel(store, ConfigStore(config), creds, backend) { 1000L }
-            advanceUntilIdle()
+            vm.uiState.first { !it.isLoading }
             vm.updateDraft("Synthetic stream question")
             vm.sendMessage()
             if (ending == Ending.CANCEL) {
@@ -126,9 +126,12 @@ class OrbitStreamWireRecoveryTest {
             withContext(Dispatchers.IO) { assertTrue(serverSettled.await(3, TimeUnit.SECONDS)) }
             runCurrent()
             assertEquals(terminal, vm.uiState.value.activeConversation!!.messages.last())
-            assertEquals(terminal, FileConversationStore(root, dispatcher).loadConversations().single().messages.last())
-            val restarted = ChatViewModel(FileConversationStore(root, dispatcher), ConfigStore(config), creds, backend) { 2000L }
-            advanceUntilIdle()
+            // Stop updates the UI before saving. The server finishing doesn't mean the phone has finished
+            // writing. Read through the writer's mutex to wait behind the checkpoint and terminal save.
+            assertEquals(terminal, store.loadConversations().single().messages.last())
+            val reopened = FileConversationStore(root)
+            val restarted = ChatViewModel(reopened, ConfigStore(config), creds, backend) { 2000L }
+            restarted.uiState.first { !it.isLoading }
             assertEquals(terminal, restarted.uiState.value.activeConversation!!.messages.last())
             assertFalse(restarted.uiState.value.isSending)
             restarted.retryMessage(terminal.id)
@@ -143,7 +146,7 @@ class OrbitStreamWireRecoveryTest {
             if (ending == Ending.TIMEOUT || ending == Ending.EOF) assertNotEquals(terminal.correlationId, recovered.correlationId)
             else assertEquals(terminal.correlationId, recovered.correlationId)
             assertEquals(terminal.content, recovered.otherVersions.single().messages.single().content)
-            assertEquals(recovered, FileConversationStore(root, dispatcher).loadConversations().single().messages.last())
+            assertEquals(recovered, reopened.loadConversations().single().messages.last())
         } finally { release.countDown(); server.stop(0); pool.shutdownNow(); root.deleteRecursively() }
     }
     @Test fun actualReadTimeoutPreservesIncompleteReplyAcrossRestartAndRegeneration() = runTest(dispatcher, timeout = 20.seconds) { exercise(Ending.TIMEOUT) }
