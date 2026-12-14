@@ -7,7 +7,7 @@ package com.hydrogen.ai.model
  */
 object ConnectionResultNotes {
     const val QUOTA_CAVEAT =
-        "A successful connection confirms access, not remaining generation quota. Send a short chat to check inference."
+        "This checks access, not your remaining quota. Send a short message to test a reply."
 
     fun failed(r: ProviderReadiness): Boolean =
         r.relayReachable == VerificationState.FAIL ||

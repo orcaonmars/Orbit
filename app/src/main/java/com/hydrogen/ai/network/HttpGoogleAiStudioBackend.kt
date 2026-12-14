@@ -106,7 +106,7 @@ class HttpGoogleAiStudioBackend(
                     if (code in 200..299) {
                         RelayHealthResult.Reachable(
                             authenticated = true,
-                            detail = "Google AI Studio model '$model' metadata returned HTTP $code (auth verified; inference untested)."
+                            detail = "Google AI Studio key accepted for '$model' (HTTP $code). Send a message to test a reply."
                         )
                     } else {
                         RelayHealthResult.Failure(

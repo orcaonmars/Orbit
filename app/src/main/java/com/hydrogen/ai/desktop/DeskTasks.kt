@@ -240,7 +240,7 @@ internal fun DeskTaskPanel(controller: DeskController, task: DeskTask) {
     if (proposal != null) AlertDialog(
         onDismissRequest = { plan = null },
         title = { Text("Work on this plan?") },
-        text = { Text("Orbit Desktop will switch to Act in ${task.summary.folder}. Your desktop permissions apply. Orbit will ask before running steps that need review.") },
+        text = { Text("Orbit Desktop switches to Act in ${task.summary.folder}, with your desktop permissions. Steps that need review wait for your OK.") },
         confirmButton = {
             TextButton({ plan = null; controller.actOnPlan(proposal) }, enabled = !busy && proposal == task) {
                 Text("Switch to Act")
