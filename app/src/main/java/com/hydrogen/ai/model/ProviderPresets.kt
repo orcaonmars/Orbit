@@ -70,7 +70,7 @@ enum class ProviderPreset(
     ),
     OPENROUTER(
         title = "OpenRouter",
-        subtitle = "Free and paid models; :free variants need no prepaid credits",
+        subtitle = "Many models, some free without credits",
         route = ProviderRoute.GEMINI_HYDROGEN_RELAY,
         baseUrlProvider = { "https://openrouter.ai/api" },
         defaultModelId = "openrouter/free",

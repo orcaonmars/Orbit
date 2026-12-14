@@ -112,7 +112,7 @@ fun StudioSettingsScreen(
                 stringResource(R.string.studio_settings_desktop_hint), OrbitIcons.Computer, onDesktop,
                 searchKeywords = StudioSettingsSearchKeywords.DESKTOP),
             SettingsDestination(stringResource(R.string.studio_settings_companion),
-                stringResource(R.string.studio_settings_companion_hint), OrbitIcons.Computer, onCompanion,
+                stringResource(R.string.studio_settings_companion_hint), OrbitIcons.Folder, onCompanion,
                 searchKeywords = StudioSettingsSearchKeywords.COMPANION)
         ),
         stringResource(R.string.studio_settings_data) to listOf(
