@@ -281,6 +281,13 @@ class HttpGoogleAiStudioBackend(
         }
     }
 
+    /**
+     * Gemini wants a functionCall's args as a JSON object. A saved call from another provider's reply can carry a
+     * blank, cut-off or non-object arguments string, which would otherwise throw and break the whole send.
+     */
+    private fun functionCallArgs(argumentsJson: String): JsonObject =
+        runCatching { json.parseToJsonElement(argumentsJson) }.getOrNull() as? JsonObject ?: JsonObject(emptyMap())
+
     internal data class PayloadBuildResult(
         val body: JsonObject? = null,
         val usedVision: Boolean = false,
@@ -331,7 +338,7 @@ class HttpGoogleAiStudioBackend(
                             "functionCall",
                             buildJsonObject {
                                 put("name", call.name)
-                                put("args", json.parseToJsonElement(call.argumentsJson))
+                                put("args", functionCallArgs(call.argumentsJson))
                             }
                         )
                         val sig = call.thoughtSignature ?: meta.thoughtSignature
