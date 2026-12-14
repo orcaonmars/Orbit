@@ -176,7 +176,7 @@ object PdfMarkdown {
         val raw = heading ?: lines.firstOrNull().orEmpty()
         val spans = MarkdownParser.parseInline(raw.replace(LINE_MARKER, ""))
         val plain = spans.joinToString("") { it.text }.replace(Regex("\\s+"), " ").trim()
-        return (if (plain.length > 60) plain.take(59).trimEnd() + "…" else plain).ifEmpty { "Document" }
+        return (if (plain.length > 60) takeWhole(plain, 59).trimEnd() + "…" else plain).ifEmpty { "Document" }
     }
 
     /** A safe file name for [title], ending in ".pdf". */
@@ -184,8 +184,13 @@ object PdfMarkdown {
         val clean = title.replace(Regex("[\\\\/:*?\"<>|\\p{Cntrl}…]"), " ")
             .replace(Regex("\\s+"), " ")
             .trim(' ', '.')
-            .take(60)
-            .trim(' ', '.')
-        return clean.ifEmpty { "Document" } + ".pdf"
+        return takeWhole(clean, 60).trim(' ', '.').ifEmpty { "Document" } + ".pdf"
+    }
+
+    /** The first [max] chars of [text], one fewer when the cut would split an emoji's surrogate pair. */
+    private fun takeWhole(text: String, max: Int): String {
+        if (text.length <= max) return text
+        val end = if (max > 0 && text[max - 1].isHighSurrogate()) max - 1 else max
+        return text.substring(0, end)
     }
 }
