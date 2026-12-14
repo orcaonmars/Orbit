@@ -43,7 +43,8 @@ import com.hydrogen.ai.ui.theme.OrbitTheme
 internal object PersonalCopy {
     const val TITLE = "Personalization"
     const val EXPLAINER =
-        "Orbit adds this to every chat, temporary ones too. It stays on this phone. Leave a box empty to skip it."
+        "Orbit saves this profile on your phone and sends it to the model, even in temporary chats. " +
+            "Messages that use web search leave it out. Leave any box blank to skip it."
     const val ABOUT_HINT = "Your work, what you're learning, anything that helps"
     const val STYLE_HINT = "Or write your own"
     const val QUICK_PICKS = "Quick picks"
