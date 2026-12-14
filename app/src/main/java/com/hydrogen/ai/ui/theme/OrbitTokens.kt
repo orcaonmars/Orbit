@@ -2,6 +2,7 @@ package com.hydrogen.ai.ui.theme
 
 import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.Easing
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Typography
 import androidx.compose.runtime.Immutable
@@ -49,19 +50,17 @@ data class OrbitShapeTokens(
 
 /** Central durations and easing for UI animation. Consumers must respect reduced motion. */
 @Immutable
-data class OrbitMotionTokens(
-    val fastMs: Int = 120,
-    val standardMs: Int = 220,
-    val emphasizedMs: Int = 350,
-    val longMs: Int = 500,
-    /** One sweep of the "Thinking" shimmer. */
-    val shimmerMs: Int = 1200,
-    val standardEasing: Easing = CubicBezierEasing(0.2f, 0f, 0f, 1f),
-    val emphasizedDecelerate: Easing = CubicBezierEasing(0.05f, 0.7f, 0.1f, 1f),
-    val emphasizedAccelerate: Easing = CubicBezierEasing(0.3f, 0f, 0.8f, 0.15f),
-    val dragSpringDampingRatio: Float = 0.88f,
-    val dragSpringStiffness: Float = 420f
-)
+data class OrbitMotionTokens(val reduced: Boolean = false) {
+    val fastMs = if (reduced) 0 else 100
+    val standardMs = if (reduced) 0 else 150
+    val panelMs = if (reduced) 0 else 200
+    val followMs = if (reduced) 0 else 128
+    val cycleMs = 1_200
+    val standardEasing: Easing = CubicBezierEasing(0.22f, 0.75f, 0.24f, 1f)
+    fun <T> tap() = tween<T>(fastMs, easing = standardEasing)
+    fun <T> enter() = tween<T>(standardMs, easing = standardEasing)
+    fun <T> panel() = tween<T>(panelMs, easing = standardEasing)
+}
 
 internal val LocalOrbitSpacing = staticCompositionLocalOf { OrbitSpacing() }
 internal val LocalOrbitShapeTokens = staticCompositionLocalOf { OrbitShapeTokens() }

@@ -167,7 +167,7 @@ fun HydrogenAITheme(
         LocalOrbitPalette provides palette,
         LocalOrbitSpacing provides OrbitSpacing(),
         LocalOrbitShapeTokens provides OrbitShapeTokens(),
-        LocalOrbitMotionTokens provides OrbitMotionTokens(),
+        LocalOrbitMotionTokens provides rememberOrbitMotion(),
         LocalOrbitTypography provides OrbitTypography,
         LocalAppearanceController provides controller
     ) {

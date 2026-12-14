@@ -1,8 +1,6 @@
 package com.hydrogen.ai.ui
 
 import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.FastOutSlowInEasing
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.Composable
@@ -47,13 +45,14 @@ internal fun rememberLocalMinute(): LocalTime {
 internal fun HorizonArc(time: LocalTime, modifier: Modifier = Modifier) {
     val orbit = OrbitTheme.colors
     val sky = StartGreeting.skyPosition(time.hour * 60 + time.minute)
-    val reducedMotion = rememberReducedMotion()
+    val motion = OrbitTheme.motion
+    val reducedMotion = motion.reduced
     val travel = remember { Animatable(if (reducedMotion) sky.fraction else 0f) }
     LaunchedEffect(sky.fraction, sky.day, reducedMotion) {
         // A new day or night starts the dot at the left again rather than sliding it backwards across the sky.
         if (sky.fraction < travel.value - 0.5f) travel.snapTo(0f)
         if (reducedMotion) travel.snapTo(sky.fraction)
-        else travel.animateTo(sky.fraction, tween(durationMillis = 600, easing = FastOutSlowInEasing))
+        else travel.animateTo(sky.fraction, motion.panel())
     }
     Canvas(
         modifier = modifier

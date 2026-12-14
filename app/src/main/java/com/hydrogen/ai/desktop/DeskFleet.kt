@@ -84,7 +84,7 @@ internal fun DeskFleetPanel(controller: DeskController) {
             }
             if (controller.problem == null) DeskHint("Refresh for updates. Review edits on your PC.")
         }
-        if (creating) item {
+        if (creating) item(key = "new-task") {
             DeskCard {
                 DeskHeading("New text task")
                 DeskHint("Uses an API key saved on your PC. Your provider may charge for requests.")
@@ -112,10 +112,14 @@ internal fun DeskFleetPanel(controller: DeskController) {
                 DeskHint("Start a text task here or add a project task on your PC.")
             }
         }
-        items(controller.fleetItems, key = { it.id }) { item ->
+        items(controller.fleetItems, key = { "task-${it.id}" }, contentType = { "task" }) { item ->
             DeskCard {
                 DeskHeading(item.title)
-                Text("${labels.getValue(item.status)} · ${item.turns} of ${item.limit} turns", color = OrbitTheme.colors.accent)
+                androidx.compose.animation.Crossfade(
+                    targetState = item.status, animationSpec = OrbitTheme.motion.enter(), label = "task-status"
+                ) { status ->
+                    Text("${labels.getValue(status)} · ${item.turns} of ${item.limit} turns", color = OrbitTheme.colors.accent)
+                }
                 if (item.note.isNotBlank() && item.status !in setOf("done", "stopped", "paused")) DeskHint(item.note)
                 FlowRow {
                     item.actions.forEach { action ->

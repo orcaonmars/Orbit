@@ -29,11 +29,47 @@ import java.util.concurrent.TimeUnit
 class DesktopInstrumentation : Instrumentation() {
     private var disposable = false
     private var capture = false
+    private var busy = false
+    @Volatile private var sample = false
+    @Volatile private var complete = false
+    private fun captureDraws(): Thread? {
+        if (!capture || !disposable || android.os.Build.VERSION.SDK_INT < 29) return null
+        val dir = File(targetContext.cacheDir, "desktop-scenario").apply { mkdirs() }
+        return kotlin.concurrent.thread(name="synthetic-draws") {
+            val began = android.os.SystemClock.elapsedRealtime()
+            java.io.DataOutputStream(File(dir, "motion.bin").outputStream().buffered()).use { output ->
+                while (!complete) {
+                    if (!sample) { Thread.sleep(20); continue }
+                    var image: Bitmap? = null
+                    runOnMainSync {
+                        if (!sample) return@runOnMainSync
+                        val root = android.view.inspector.WindowInspector.getGlobalWindowViews()
+                            .lastOrNull { it.isShown && it.hasWindowFocus() && it.width > 0 && it.height > 0 }
+                            ?: return@runOnMainSync
+                        val scale = 0.5f
+                        image = Bitmap.createBitmap((root.width * scale).toInt(), (root.height * scale).toInt(), Bitmap.Config.ARGB_8888).also {
+                            root.draw(android.graphics.Canvas(it).apply { scale(scale, scale) })
+                        }
+                    }
+                    image?.let {
+                        val bytes = java.io.ByteArrayOutputStream()
+                        it.compress(Bitmap.CompressFormat.JPEG, 84, bytes)
+                        it.recycle()
+                        output.writeInt((android.os.SystemClock.elapsedRealtime()-began).toInt())
+                        output.writeInt(bytes.size())
+                        bytes.writeTo(output)
+                    }
+                    Thread.sleep(46)
+                }
+            }
+        }
+    }
 
     override fun onCreate(arguments: Bundle?) {
         super.onCreate(arguments)
         disposable = arguments?.getString("disposableSynthetic") == "true"
         capture = arguments?.getString("screens") == "true"
+        busy = arguments?.getString("busy") == "true"
         start()
     }
 
@@ -89,7 +125,10 @@ class DesktopInstrumentation : Instrumentation() {
             reply("[]")
             fun fleet(status: String) {
                 read("fleet.list")
-                reply("""[{"id":"job","title":"Check the viewing guide","status":"$status","turns":2,"maxTurns":12,"healthNote":"On track"}]""")
+                val other = if (busy) (1..49).joinToString("") { i ->
+                    """,{"id":"job$i","title":"Guide section $i","status":"done","turns":2,"maxTurns":12,"healthNote":"Ready"}"""
+                } else ""
+                reply("""[{"id":"job","title":"Check the viewing guide","status":"$status","turns":2,"maxTurns":12,"healthNote":"On track"}$other]""")
             }
             fleet("running")
             for ((action, status) in listOf("pause" to "paused", "resume" to "running", "stop" to "stopped")) {
@@ -143,6 +182,7 @@ class DesktopInstrumentation : Instrumentation() {
     override fun onStart() {
         super.onStart()
         val ui = SyntheticUi(this, disposable)
+        val recorder = captureDraws()
         val result = Bundle()
         val pool = Executors.newSingleThreadExecutor()
         var activity: Activity? = null
@@ -156,15 +196,18 @@ class DesktopInstrumentation : Instrumentation() {
                 stage = "open desktop"
                 activity = startActivitySync(Intent(targetContext, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
                 waitForIdleSync()
+                sample = true
                 ui.click("Open conversations")
                 ui.click("Settings")
                 ui.click("Orbit Desktop")
                 stage = "pair and verify"
                 ui.waitFor("On your computer")
                 screen("pair")
+                sample = false
                 ui.text(peer.input, secret = true)
                 ui.click("Review code", true)
                 ui.waitFor("PC fingerprint")
+                sample = true
                 screen("verify-pc")
                 val last = peer.target.fingerprint.takeLast(4)
                 ui.text(if (last == "0000") "FFFF" else "0000")
@@ -185,6 +228,13 @@ class DesktopInstrumentation : Instrumentation() {
                 ui.click("Task fleet")
                 ui.waitFor("Pause")
                 screen("fleet")
+                if (busy) {
+                    repeat(7) { i ->
+                        uiAutomation.executeShellCommand(if (i < 3) "input swipe 360 1180 360 480 450" else "input swipe 360 500 360 1210 295").close()
+                        Thread.sleep(650)
+                    }
+                    ui.waitFor("Pause")
+                }
                 ui.click("New task")
                 ui.waitFor("Cancel")
                 screen("new-task")
@@ -263,6 +313,8 @@ class DesktopInstrumentation : Instrumentation() {
                     check(runCatching { vault.save(it, stale) }.isFailure)
                     check(vault.load() == null)
                 }
+                complete = true
+                recorder?.join(3500)
                 val marker = "ORBIT_DESKTOP_PASS"
                 File(targetContext.filesDir, "desktop-receipt.json").writeText(
                     """{"result":"$marker","peer":"synthetic-loopback","qr":"generated","ik":"paired","fleet":true,"fingerprint":true,"plan":true,"stream":true,"diff":"approved","rejection":"with-note","risk":"confirmed","stop":true,"reconnect":true,"forgotten":true,"staleSave":"blocked"}"""
@@ -275,6 +327,7 @@ class DesktopInstrumentation : Instrumentation() {
             result.putString("stream", "ORBIT_DESKTOP_FAIL $stage ${error.javaClass.simpleName} $detail")
             finish(Activity.RESULT_CANCELED, result)
         } finally {
+            complete = true
             pool.shutdownNow()
             activity?.let { runOnMainSync { it.finish() } }
         }

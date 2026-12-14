@@ -30,6 +30,7 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.style.TextOverflow
 import com.hydrogen.ai.ui.OrbitButtonShape
 import com.hydrogen.ai.ui.OrbitIcons
+import com.hydrogen.ai.ui.orbitArrival
 import com.hydrogen.ai.ui.theme.OrbitTheme
 
 @OptIn(ExperimentalLayoutApi::class)
@@ -118,6 +119,7 @@ private fun DeskStatus(summary: DeskSummary) {
     val status = if (summary.pending > 0) "Needs review (${summary.pending})" else summary.state.replaceFirstChar { it.uppercase() }
     Text(
         "${summary.folder}  /  ${summary.mode.replaceFirstChar { it.uppercase() }}  /  $status",
+        modifier = Modifier.orbitArrival(status),
         style = OrbitTheme.type.bodySmall,
         color = if (summary.pending > 0) OrbitTheme.colors.warning else OrbitTheme.colors.muted
     )

@@ -40,6 +40,7 @@ import com.hydrogen.ai.network.HttpGeminiHydrogenRelayBackend
 import com.hydrogen.ai.network.HttpGoogleAiStudioBackend
 import com.hydrogen.ai.network.RoutingChatBackend
 import com.hydrogen.ai.ui.ChatScreen
+import com.hydrogen.ai.ui.theme.OrbitMotionTokens
 import com.hydrogen.ai.ui.ChatViewModel
 import com.hydrogen.ai.ui.theme.HydrogenAITheme
 import java.io.File
@@ -60,11 +61,18 @@ class MainActivity : ComponentActivity() {
     private var appearance by mutableStateOf(AppearancePrefs())
 
     override fun onCreate(savedInstanceState: Bundle?) {
-        // The launch mark turns on the paper or Night background (ic_splash_mark.xml), then fades out in 200 ms.
-        installSplashScreen().setOnExitAnimationListener { screen ->
-            screen.view.animate().alpha(0f).setDuration(200).withEndAction { screen.remove() }.start()
-        }
+        val splash = installSplashScreen()
         super.onCreate(savedInstanceState)
+        // Keep one continuous surface until Compose has the first usable frame.
+        // Slow storage still gets an accessible loading state after a bounded wait.
+        var firstFrameReady = false
+        val deadline = android.os.SystemClock.uptimeMillis() + 1_600L
+        splash.setKeepOnScreenCondition { !firstFrameReady && android.os.SystemClock.uptimeMillis() < deadline }
+        splash.setOnExitAnimationListener { screen ->
+            if (!android.animation.ValueAnimator.areAnimatorsEnabled()) screen.remove()
+            else screen.view.animate().alpha(0f).setDuration(OrbitMotionTokens().fastMs.toLong())
+                .withEndAction { screen.remove() }.start()
+        }
         enableEdgeToEdge()
         // The emulator reaches the PC as 10.0.2.2; a real phone uses loopback through a USB adb reverse tunnel.
         LocalServerPresets.pcHost = if (isEmulator()) LocalServerPresets.EMULATOR_HOST else LocalServerPresets.DEVICE_HOST
@@ -149,6 +157,7 @@ class MainActivity : ComponentActivity() {
                 }
                 ChatScreen(
                     viewModel = chatViewModel,
+                    onContentReady = { firstFrameReady = true },
                     sharedContent = pendingShare,
                     onSharedContentConsumed = { pendingShare = null },
                     quickAction = pendingQuickAction,

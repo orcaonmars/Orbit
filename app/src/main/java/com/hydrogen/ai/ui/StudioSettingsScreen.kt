@@ -162,7 +162,7 @@ fun StudioSettingsScreen(
         color = colors.bg,
         contentColor = colors.text
     ) {
-        Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding(),
+        Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().orbitArrival(),
             horizontalAlignment = Alignment.CenterHorizontally) {
             Row(Modifier.widthIn(max = 640.dp).fillMaxWidth().padding(horizontal = space.l, vertical = space.s),
                 verticalAlignment = Alignment.CenterVertically,

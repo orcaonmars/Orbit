@@ -37,11 +37,12 @@ import com.hydrogen.ai.ui.theme.OrbitTheme
  */
 @Composable
 fun ContextMeterRow(usage: ContextUsage?, modifier: Modifier = Modifier) {
+    val motion = OrbitTheme.motion
     val level = usage?.level ?: ContextUsage.Level.HIDDEN
     AnimatedVisibility(
         visible = level != ContextUsage.Level.HIDDEN,
-        enter = fadeIn() + expandVertically(),
-        exit = fadeOut() + shrinkVertically(),
+        enter = fadeIn(motion.enter()) + expandVertically(motion.enter()),
+        exit = fadeOut(motion.tap()) + shrinkVertically(motion.enter()),
         modifier = modifier
     ) {
         val scheme = MaterialTheme.colorScheme
@@ -53,6 +54,7 @@ fun ContextMeterRow(usage: ContextUsage?, modifier: Modifier = Modifier) {
         }
         val progress by animateFloatAsState(
             targetValue = if (level == ContextUsage.Level.TRIMMED || level == ContextUsage.Level.OVER_LIMIT) 1f else (usage?.fraction ?: 0f).coerceIn(0f, 1f),
+            animationSpec = motion.enter(),
             label = "context-progress"
         )
         Row(

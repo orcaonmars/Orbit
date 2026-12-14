@@ -72,4 +72,31 @@ class StreamingMarkdownTest {
     @Test fun keepsLinesWithWords() = assertEquals("A\n## Day 2", StreamingMarkdown.settled("A\n## Day 2"))
     @Test fun keepsPlainText() = assertEquals("Hello", StreamingMarkdown.settled("Hello"))
     @Test fun singleLineMarkerBecomesEmpty() = assertEquals("", StreamingMarkdown.settled("#"))
+
+    @Test fun previewKeepsCompleteWordsAndProtectsInlineFormatting() {
+        assertEquals("Look", StreamingMarkdown.preview("Look nor"))
+        assertEquals("Look", StreamingMarkdown.preview("Look **far to the "))
+        assertEquals("Look **far to the north**", StreamingMarkdown.preview("Look **far to the north** now"))
+        assertEquals("Read", StreamingMarkdown.preview("Read [guide](https://exa"))
+        assertEquals("Read `x`", StreamingMarkdown.preview("Read `x` now"))
+        assertEquals("観測地", StreamingMarkdown.preview("観測地"))
+        assertEquals("x".repeat(5000), StreamingMarkdown.preview("x".repeat(5000)))
+    }
+
+    @Test fun previewWaitsForTableStructureAndCompleteRows() {
+        val first = "Tonight\n\n"
+        val header = "| Time | Target |\n| --- | --- |\n"
+        for (i in header.indices) assertEquals("Tonight", StreamingMarkdown.preview(first + header.take(i)))
+        val row = "| 9 pm | Moon |"
+        for (i in row.indices) assertEquals((first + header).trim(), StreamingMarkdown.preview(first + header + row.take(i)))
+        assertEquals(first + header + row, StreamingMarkdown.preview(first + header + row + "\n| 10"))
+    }
+
+    @Test fun previewStreamsLiteralCodeAndSuppressesPartialFences() {
+        val prefix = "Example\n\n```kotlin\nval name ="
+        assertEquals("Example", StreamingMarkdown.preview("Example\n\n```kotlin"))
+        assertEquals(prefix, StreamingMarkdown.preview(prefix))
+        assertEquals(prefix, StreamingMarkdown.preview(prefix + "\n``"))
+        assertEquals("$prefix\n|", StreamingMarkdown.preview("$prefix\n|"))
+    }
 }
