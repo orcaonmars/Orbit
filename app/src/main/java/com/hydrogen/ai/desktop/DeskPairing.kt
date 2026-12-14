@@ -49,6 +49,15 @@ internal fun String.takeWhole(max: Int): String {
     return substring(0, cut.coerceAtLeast(0))
 }
 
+/** At most [max] chars from the end, never starting on the second half of an emoji or other surrogate pair. */
+internal fun String.takeLastWhole(max: Int): String {
+    if (length <= max) return this
+    val start = length - max.coerceAtLeast(0)
+    val splitsPair = start in 1 until length && Character.isLowSurrogate(this[start]) &&
+        Character.isHighSurrogate(this[start - 1])
+    return substring(if (splitsPair) start + 1 else start)
+}
+
 internal fun parseDeskJson(bytes: ByteArray): JsonObject {
     val body = bytes.decodeToString(throwOnInvalidSequence = true)
     // Limit depth and element count before a JSON tree can allocate unbounded numbers of tiny elements.
