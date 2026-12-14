@@ -18,6 +18,7 @@ import java.io.ByteArrayOutputStream
 import java.io.IOException
 import java.io.InputStream
 import java.net.HttpURLConnection
+import java.net.Socket
 import java.net.URI
 import java.net.URL
 import kotlinx.coroutines.CancellationException
@@ -705,7 +706,8 @@ class HttpGeminiHydrogenRelayBackend(
         method: String,
         endpoint: String,
         headers: Map<String, String>,
-        body: ByteArray? = null
+        body: ByteArray? = null,
+        onSocket: (Socket) -> Unit = {}
     ): LanHttpStream {
         require(headers.keys.none { it.equals("Authorization", ignoreCase = true) }) { "No keys over plain Wi-Fi." }
         return LanHttpTransport.open(
@@ -716,7 +718,8 @@ class HttpGeminiHydrogenRelayBackend(
             headers = headers,
             body = body,
             connectTimeoutMs = connectTimeoutMs,
-            readTimeoutMs = readTimeoutMs
+            readTimeoutMs = readTimeoutMs,
+            onSocket = onSocket
         )
     }
 
@@ -829,22 +832,25 @@ class HttpGeminiHydrogenRelayBackend(
             "Idempotency-Key" to request.correlationId
         )
         try {
-            openWifi(target, "POST", "/v1/chat/completions", headers, payload).use { reply ->
-                if (reply.status !in 200..299) {
-                    val body = readCapped(reply.body)
-                    return ChatDispatchResult.Failure(wifiHttpFailure(reply.status, body, reply.headers["retry-after"]))
+            // Stop closes the socket, so a reply the server is still thinking about doesn't hold the read open.
+            withCancellableCloseables { register ->
+                openWifi(target, "POST", "/v1/chat/completions", headers, payload, onSocket = register).use { reply ->
+                    if (reply.status !in 200..299) {
+                        val body = readCapped(reply.body)
+                        return ChatDispatchResult.Failure(wifiHttpFailure(reply.status, body, reply.headers["retry-after"]))
+                    }
+                    return SseStreamReader.handleSuccessBody(
+                        code = reply.status,
+                        contentType = reply.contentType,
+                        openBody = { reply.body },
+                        useStream = useStream,
+                        model = model,
+                        usedVision = usedVision,
+                        sourceLayer = "relay",
+                        onStreamDelta = onStreamDelta,
+                        route = ProviderRoute.GEMINI_HYDROGEN_RELAY
+                    )
                 }
-                return SseStreamReader.handleSuccessBody(
-                    code = reply.status,
-                    contentType = reply.contentType,
-                    openBody = { reply.body },
-                    useStream = useStream,
-                    model = model,
-                    usedVision = usedVision,
-                    sourceLayer = "relay",
-                    onStreamDelta = onStreamDelta,
-                    route = ProviderRoute.GEMINI_HYDROGEN_RELAY
-                )
             }
         } catch (ce: CancellationException) {
             throw ce
