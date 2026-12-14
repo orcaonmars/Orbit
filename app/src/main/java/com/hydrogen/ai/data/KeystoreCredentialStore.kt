@@ -4,6 +4,7 @@ import android.content.Context
 import android.security.keystore.KeyGenParameterSpec
 import android.security.keystore.KeyProperties
 import android.util.Base64
+import androidx.core.content.edit
 import com.hydrogen.ai.model.ProviderRoute
 import com.hydrogen.ai.model.RelayConfig
 import java.security.KeyStore
@@ -41,18 +42,20 @@ class AndroidKeystoreCredentialStore(context: Context) : RelayCredentialStore {
             val key = CredentialBinding.preferenceKey(binding)
             val clean = token?.trim().orEmpty()
             if (clean.isEmpty()) {
-                prefs.edit().remove(key).apply()
+                prefs.edit { remove(key) }
                 return
             }
             val cipher = Cipher.getInstance(TRANSFORMATION)
             cipher.init(Cipher.ENCRYPT_MODE, getOrCreateSecretKey())
             cipher.updateAAD(binding.toByteArray(Charsets.UTF_8))
             val encrypted = cipher.doFinal(clean.toByteArray(Charsets.UTF_8))
-            prefs.edit().putString(
-                key,
-                Base64.encodeToString(cipher.iv, Base64.NO_WRAP) + ":" +
-                    Base64.encodeToString(encrypted, Base64.NO_WRAP)
-            ).apply()
+            prefs.edit {
+                putString(
+                    key,
+                    Base64.encodeToString(cipher.iv, Base64.NO_WRAP) + ":" +
+                        Base64.encodeToString(encrypted, Base64.NO_WRAP)
+                )
+            }
         }
     }
 
@@ -72,7 +75,7 @@ class AndroidKeystoreCredentialStore(context: Context) : RelayCredentialStore {
             val key = CredentialBinding.preferenceKey(scope)
             val clean = cleanBackupTokens(tokens)
             if (clean.isEmpty()) {
-                prefs.edit().remove(key).apply()
+                prefs.edit { remove(key) }
                 return
             }
             val cipher = Cipher.getInstance(TRANSFORMATION)
@@ -80,11 +83,13 @@ class AndroidKeystoreCredentialStore(context: Context) : RelayCredentialStore {
             // Bound to this one service, like the main key, and kept apart from it.
             cipher.updateAAD(scope.toByteArray(Charsets.UTF_8))
             val encrypted = cipher.doFinal(clean.joinToString("\n").toByteArray(Charsets.UTF_8))
-            prefs.edit().putString(
-                key,
-                Base64.encodeToString(cipher.iv, Base64.NO_WRAP) + ":" +
-                    Base64.encodeToString(encrypted, Base64.NO_WRAP)
-            ).apply()
+            prefs.edit {
+                putString(
+                    key,
+                    Base64.encodeToString(cipher.iv, Base64.NO_WRAP) + ":" +
+                        Base64.encodeToString(encrypted, Base64.NO_WRAP)
+                )
+            }
         }
     }
 
@@ -123,7 +128,7 @@ class AndroidKeystoreCredentialStore(context: Context) : RelayCredentialStore {
         synchronized(CREDENTIAL_LOCK) {
             val clean = token?.trim().orEmpty()
             if (clean.isEmpty()) {
-                prefs.edit().remove(keyFor(route)).apply()
+                prefs.edit { remove(keyFor(route)) }
                 return
             }
             val cipher = Cipher.getInstance(TRANSFORMATION)
@@ -131,13 +136,13 @@ class AndroidKeystoreCredentialStore(context: Context) : RelayCredentialStore {
             val encrypted = cipher.doFinal(clean.toByteArray(Charsets.UTF_8))
             val ivB64 = Base64.encodeToString(cipher.iv, Base64.NO_WRAP)
             val dataB64 = Base64.encodeToString(encrypted, Base64.NO_WRAP)
-            prefs.edit().putString(keyFor(route), "$ivB64:$dataB64").apply()
+            prefs.edit { putString(keyFor(route), "$ivB64:$dataB64") }
         }
     }
 
     override fun clearPersistedTokens() {
         synchronized(CREDENTIAL_LOCK) {
-            prefs.edit().clear().apply()
+            prefs.edit { clear() }
         }
     }
 

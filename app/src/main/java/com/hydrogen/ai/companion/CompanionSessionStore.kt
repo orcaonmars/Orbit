@@ -4,6 +4,7 @@ import android.content.Context
 import android.security.keystore.KeyGenParameterSpec
 import android.security.keystore.KeyProperties
 import android.util.Base64
+import androidx.core.content.edit
 import java.security.KeyStore
 import javax.crypto.Cipher
 import javax.crypto.KeyGenerator
@@ -101,10 +102,10 @@ class AndroidKeystoreCompanionSessionStore(context: Context) : CompanionSessionS
     }
 
     override fun saveConfig(config: CompanionConfig) {
-        prefs.edit()
-            .putString(KEY_BASE_URL, config.baseUrl.trim().trimEnd('/'))
-            .putString(KEY_DEVICE_NAME, config.deviceName.trim().ifBlank { CompanionDefaults.DEFAULT_DEVICE_NAME })
-            .apply()
+        prefs.edit {
+            putString(KEY_BASE_URL, config.baseUrl.trim().trimEnd('/'))
+            putString(KEY_DEVICE_NAME, config.deviceName.trim().ifBlank { CompanionDefaults.DEFAULT_DEVICE_NAME })
+        }
     }
 
     override fun loadSession(): CompanionSession? {
@@ -155,27 +156,27 @@ class AndroidKeystoreCompanionSessionStore(context: Context) : CompanionSessionS
 
     override fun saveSession(session: CompanionSession) {
         val packedKey = encryptSessionKey(session.sessionKeyBytes)
-        prefs.edit()
-            .putString(KEY_SESSION_URL, session.baseUrl.trim().trimEnd('/'))
-            .putString(KEY_DEVICE_ID, session.deviceId)
-            .putString(KEY_SESSION_DEVICE_NAME, session.deviceName)
-            .putString(KEY_KEY_ID, session.keyId)
-            .putString(KEY_TRANSPORT, session.encryptedTransport)
-            .putLong(KEY_PAIRED_AT, session.pairedAtEpochSec)
-            .putString(KEY_ENC_SESSION_KEY, packedKey)
-            .apply()
+        prefs.edit {
+            putString(KEY_SESSION_URL, session.baseUrl.trim().trimEnd('/'))
+            putString(KEY_DEVICE_ID, session.deviceId)
+            putString(KEY_SESSION_DEVICE_NAME, session.deviceName)
+            putString(KEY_KEY_ID, session.keyId)
+            putString(KEY_TRANSPORT, session.encryptedTransport)
+            putLong(KEY_PAIRED_AT, session.pairedAtEpochSec)
+            putString(KEY_ENC_SESSION_KEY, packedKey)
+        }
     }
 
     override fun clearSession() {
-        prefs.edit()
-            .remove(KEY_SESSION_URL)
-            .remove(KEY_DEVICE_ID)
-            .remove(KEY_SESSION_DEVICE_NAME)
-            .remove(KEY_KEY_ID)
-            .remove(KEY_TRANSPORT)
-            .remove(KEY_PAIRED_AT)
-            .remove(KEY_ENC_SESSION_KEY)
-            .apply()
+        prefs.edit {
+            remove(KEY_SESSION_URL)
+            remove(KEY_DEVICE_ID)
+            remove(KEY_SESSION_DEVICE_NAME)
+            remove(KEY_KEY_ID)
+            remove(KEY_TRANSPORT)
+            remove(KEY_PAIRED_AT)
+            remove(KEY_ENC_SESSION_KEY)
+        }
         deleteSecretKey()
     }
 

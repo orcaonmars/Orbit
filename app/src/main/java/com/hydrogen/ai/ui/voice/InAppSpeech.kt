@@ -149,7 +149,8 @@ class InAppSpeech(context: Context) {
         recognizer?.let { return it }
         val wantOnDevice = usesOnDevice
         val created = runCatching {
-            if (wantOnDevice && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            // usesOnDevice is only true on API 31+ (see onDeviceAvailable).
+            if (wantOnDevice) {
                 SpeechRecognizer.createOnDeviceSpeechRecognizer(appContext)
             } else {
                 SpeechRecognizer.createSpeechRecognizer(appContext)

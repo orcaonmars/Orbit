@@ -7,6 +7,7 @@ import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Paint
+import androidx.core.graphics.createBitmap
 import com.hydrogen.ai.data.FileConversationStore
 import com.hydrogen.ai.data.SharedPrefsRelayConfigStore
 import com.hydrogen.ai.model.RelayConfig
@@ -87,7 +88,7 @@ private fun writeReceipt(dir: File, index: Int, now: Long): AttachmentManifestIt
     val total = 4.25 + index * 3.1
     val width = 600
     val height = 900
-    val bitmap = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
+    val bitmap = createBitmap(width, height, Bitmap.Config.ARGB_8888)
     val canvas = Canvas(bitmap)
     canvas.drawColor(Color.rgb(250, 248, 243))
     val ink = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.rgb(40, 38, 34); textSize = 34f }

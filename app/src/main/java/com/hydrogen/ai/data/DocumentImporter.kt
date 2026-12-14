@@ -6,6 +6,7 @@ import android.graphics.Color
 import android.graphics.pdf.PdfRenderer
 import android.net.Uri
 import android.provider.OpenableColumns
+import androidx.core.graphics.createBitmap
 import com.hydrogen.ai.model.AttachmentManifestItem
 import com.hydrogen.ai.model.DocxTextExtractor
 import com.hydrogen.ai.model.FileAttachPolicy
@@ -178,7 +179,7 @@ class DocumentImporter(private val attachmentStorage: LocalAttachmentStorage) {
                 for (index in 0 until count) {
                     val jpeg = renderer.openPage(index).use { page ->
                         val (w, h) = FileAttachPolicy.renderSize(page.width, page.height)
-                        val bitmap = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
+                        val bitmap = createBitmap(w, h, Bitmap.Config.ARGB_8888)
                         try {
                             bitmap.eraseColor(Color.WHITE) // PDFs are transparent by default
                             page.render(bitmap, null, null, PdfRenderer.Page.RENDER_MODE_FOR_DISPLAY)
