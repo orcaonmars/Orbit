@@ -8,18 +8,9 @@ import android.graphics.Path
 import android.graphics.RadialGradient
 import android.graphics.RectF
 import android.graphics.Shader
-import androidx.compose.animation.core.LinearEasing
-import androidx.compose.animation.core.RepeatMode
-import androidx.compose.animation.core.animateFloat
-import androidx.compose.animation.core.infiniteRepeatable
-import androidx.compose.animation.core.rememberInfiniteTransition
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.State
-import androidx.compose.runtime.mutableFloatStateOf
-import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.graphics.Color
@@ -40,7 +31,6 @@ import kotlin.math.cos
 import kotlin.math.sin
 
 /** One lap of the moon, in milliseconds. Slow enough to read as calm, not as a loading spinner. */
-private const val LAP_MS = 11_000
 
 /** The ring's height as a share of its width: how far it is tilted toward the viewer. */
 private const val TILT = 0.27f
@@ -63,32 +53,18 @@ private val LANES = listOf(
 
 /**
  * The start screen's mark: a shaded planet with a banded, tilted ring and a moon in the accent color circling it.
- * The moon passes behind the planet and in front of it, and lights the side of the planet it faces.
- * Everything that does not move is drawn once per size into dithered bitmaps at the exact pixel size, so it stays
- * sharp and free of gradient banding; each frame only places the moon. The lap runs in the draw phase (no
- * recomposition per frame) and stops under reduced motion. Purely decorative, so screen readers skip it.
+ * The ring and its highlights are drawn once per size. The moon stays still when idle.
  */
 @Composable
 internal fun OrbitHero(modifier: Modifier = Modifier, size: Dp = 208.dp) {
     val orbit = OrbitTheme.colors
-    val reducedMotion = rememberReducedMotion()
-    val turns: State<Float> = if (reducedMotion) {
-        remember { mutableFloatStateOf(REST_TURNS) }
-    } else {
-        rememberInfiniteTransition(label = "orbit-hero").animateFloat(
-            initialValue = REST_TURNS,
-            targetValue = REST_TURNS + 1f,
-            animationSpec = infiniteRepeatable(tween(LAP_MS, easing = LinearEasing), RepeatMode.Restart),
-            label = "orbit-hero-lap"
-        )
-    }
     Box(
         modifier
             .size(width = size, height = size * 0.66f)
             .clearAndSetSemantics { }
             .drawWithCache {
                 val scene = OrbitScene(orbit, this.size.width.toInt().coerceAtLeast(1), this.size.height.toInt().coerceAtLeast(1))
-                onDrawBehind { drawIntoCanvas { scene.draw(it.nativeCanvas, turns.value) } }
+                onDrawBehind { drawIntoCanvas { scene.draw(it.nativeCanvas, REST_TURNS) } }
             }
     )
 }

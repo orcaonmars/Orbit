@@ -41,8 +41,8 @@ import androidx.compose.animation.Crossfade
 import androidx.compose.animation.togetherWith
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
-import androidx.compose.animation.scaleIn
-import androidx.compose.animation.scaleOut
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.material3.SmallFloatingActionButton
 import androidx.compose.material3.SuggestionChip
 import androidx.compose.runtime.derivedStateOf
@@ -67,6 +67,8 @@ import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.ui.zIndex
 import androidx.compose.animation.core.Animatable
+import androidx.compose.foundation.gestures.animateScrollBy
+import kotlinx.coroutines.flow.collectLatest
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.material.icons.rounded.ArrowUpward
@@ -350,17 +352,24 @@ fun ChatScreen(
     sharedContent: SharedContent? = null,
     onSharedContentConsumed: () -> Unit = {},
     quickAction: QuickAction? = null,
-    onQuickActionConsumed: () -> Unit = {}
+    onQuickActionConsumed: () -> Unit = {},
+    onContentReady: () -> Unit = {}
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     if (state.isLoading) {
         Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background), contentAlignment = Alignment.Center) {
-            androidx.compose.material3.CircularProgressIndicator(
+            OrbitIndicator(
+                spinning = true,
+                size = 44.dp,
                 modifier = Modifier.semantics { contentDescription = "Loading your chats" }
             )
         }
         // Pending shares and quick actions stay unconsumed until the saved history is available.
         return
+    }
+    androidx.compose.runtime.DisposableEffect(Unit) {
+        onContentReady()
+        onDispose { }
     }
     val drawerState = rememberDrawerState(initialValue = DrawerValue.Closed)
     val scope = rememberCoroutineScope()
@@ -993,8 +1002,8 @@ fun ChatScreen(
         }
         AnimatedVisibility(
             visible = voiceChatPhase != null,
-            enter = fadeIn(tween(240)),
-            exit = fadeOut(tween(180))
+            enter = fadeIn(OrbitTheme.motion.enter()),
+            exit = fadeOut(OrbitTheme.motion.tap())
         ) {
             VoiceChatScreen(
                 phase = voiceChatPhase ?: VoiceConversation.Phase.LISTENING,
@@ -1593,6 +1602,7 @@ private fun ConversationDrawerContent(
         )
     }
 
+    val drawerMotion = OrbitTheme.motion
     val listState = rememberLazyListState()
     val scope = rememberCoroutineScope()
     // Each list starts at its top.
@@ -1700,7 +1710,7 @@ private fun ConversationDrawerContent(
         ) {
             if (showProjects) {
                 item(key = "section-projects", contentType = "header") {
-                    DrawerSectionTitle("Projects", Modifier.animateItem())
+                    DrawerSectionTitle("Projects", Modifier.animateItem(fadeInSpec = null, placementSpec = drawerMotion.enter(), fadeOutSpec = null))
                 }
                 items(shownProjects, key = { "project-${it.id}" }, contentType = { "nav" }) { project ->
                     val count = projectChatCounts[project.id] ?: 0
@@ -1709,7 +1719,7 @@ private fun ConversationDrawerContent(
                         label = project.name,
                         trailing = if (count > 0) count.toString() else null,
                         onClick = { onViewChange(DrawerView.project(project.id)) },
-                        modifier = Modifier.animateItem()
+                        modifier = Modifier.animateItem(fadeInSpec = null, placementSpec = drawerMotion.enter(), fadeOutSpec = null)
                     )
                 }
                 if (hiddenProjects > 0) {
@@ -1718,7 +1728,7 @@ private fun ConversationDrawerContent(
                             icon = OrbitIcons.ChevronDown,
                             label = "Show all ${projects.size} projects",
                             onClick = { showAllProjects = true },
-                            modifier = Modifier.animateItem()
+                            modifier = Modifier.animateItem(fadeInSpec = null, placementSpec = drawerMotion.enter(), fadeOutSpec = null)
                         )
                     }
                 }
@@ -1727,7 +1737,7 @@ private fun ConversationDrawerContent(
                         icon = OrbitIcons.FolderAdd,
                         label = "New project",
                         onClick = { onNewProject(null) },
-                        modifier = Modifier.animateItem()
+                        modifier = Modifier.animateItem(fadeInSpec = null, placementSpec = drawerMotion.enter(), fadeOutSpec = null)
                     )
                 }
             }
@@ -1767,7 +1777,7 @@ private fun ConversationDrawerContent(
             sections.forEach { (title, sectionChats) ->
                 if (title.isNotEmpty()) {
                     item(key = "section-$title", contentType = "header") {
-                        DrawerSectionTitle(title, Modifier.animateItem())
+                        DrawerSectionTitle(title, Modifier.animateItem(fadeInSpec = null, placementSpec = drawerMotion.enter(), fadeOutSpec = null))
                     }
                 }
                 items(sectionChats, key = { it.id }, contentType = { "chat" }) { conversation ->
@@ -1785,12 +1795,12 @@ private fun ConversationDrawerContent(
                             val pinning = !conversation.pinned
                             onTogglePin(conversation.id)
                             // A newly pinned chat jumps to the top section; follow it so the change is visible.
-                            if (pinning) scope.launch { listState.animateScrollToItem(firstChatIndex) }
+                            if (pinning) scope.launch { listState.scrollToItem(firstChatIndex) }
                         },
                         onArchive = { onArchive(conversation.id, !conversation.archived) },
                         onMove = { moveTarget = conversation },
                         onDelete = { deleteTarget = conversation },
-                        modifier = Modifier.animateItem()
+                        modifier = Modifier.animateItem(fadeInSpec = null, placementSpec = drawerMotion.enter(), fadeOutSpec = null)
                     )
                 }
             }
@@ -1802,7 +1812,7 @@ private fun ConversationDrawerContent(
                         trailing = archivedCount.toString(),
                         onClick = { onViewChange(DrawerView.ARCHIVED) },
                         modifier = Modifier
-                            .animateItem()
+                            .animateItem(fadeInSpec = null, placementSpec = drawerMotion.enter(), fadeOutSpec = null)
                             .padding(top = OrbitTheme.space.s)
                     )
                 }
@@ -2605,8 +2615,16 @@ private fun ChatBodyContent(
     onCloseFind: () -> Unit = {}
 ) {
     val messages = state.activeConversation?.messages.orEmpty()
+    val motion = OrbitTheme.motion
     // What the screen, copy, share and read-aloud use: replies without their hidden ```orbit-pc block.
-    val shownMessages = remember(messages) { messages.map(::withoutAskPcBlock) }
+    val shownMessages = remember(messages) {
+        // Only format rows that are requested. New deltas never need to parse the entire history.
+        object : AbstractList<ChatMessage>() {
+            private val formatted = mutableMapOf<Int, ChatMessage>()
+            override val size = messages.size
+            override fun get(index: Int) = formatted.getOrPut(index) { displayMessage(messages[index]) }
+        }
+    }
     var findQuery by rememberSaveable(state.activeConversationId) { mutableStateOf("") }
     var findPosition by rememberSaveable(state.activeConversationId) { mutableStateOf(0) }
     val findMatches = remember(shownMessages, findQuery, findOpen) {
@@ -2684,7 +2702,11 @@ private fun ChatBodyContent(
                 }
             }
         }
-        AnimatedVisibility(visible = state.isTemporaryChat, enter = fadeIn(tween(200)), exit = fadeOut(tween(150))) {
+        AnimatedVisibility(
+            visible = state.isTemporaryChat,
+            enter = fadeIn(motion.enter()) + expandVertically(motion.enter()),
+            exit = fadeOut(motion.tap()) + shrinkVertically(motion.enter())
+        ) {
             TemporaryChatBanner()
         }
         // An empty project chat names its project in the start screen's heading instead.
@@ -2708,11 +2730,7 @@ private fun ChatBodyContent(
             NoticeCard(text = state.preflightWarnings.joinToString("\n"))
         }
 
-        if (state.isLoading) {
-            Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                CircularProgressIndicator(color = MaterialTheme.colorScheme.onSurfaceVariant)
-            }
-        } else if (messages.isEmpty()) {
+        if (messages.isEmpty()) {
             EmptyChatPlaceholder(
                 modelId = state.relayConfig.modelId,
                 configured = state.readiness.configured,
@@ -2731,11 +2749,12 @@ private fun ChatBodyContent(
             )
         } else {
             val chatId = state.activeConversationId
-            val listState = key(chatId) { rememberLazyListState() }
+            val listState = key(chatId) { rememberLazyListState(initialFirstVisibleItemIndex = messages.size) }
             var followingLatest by rememberSaveable(chatId) { mutableStateOf(true) }
             val latestUserId = messages.lastOrNull { it.role == MessageRole.USER }?.id
             var observedUserId by remember(chatId) { mutableStateOf(latestUserId) }
-            val last = messages.lastOrNull()
+            val lastIndex = messages.lastIndex
+            val anchorHeight = with(LocalDensity.current) { 1.dp.roundToPx() }
             // A version flip is reading in place, even if the restored branch contains a new user id.
             val flippedAt = remember(chatId) { longArrayOf(0L) }
             val userScroll = remember(listState) {
@@ -2761,15 +2780,30 @@ private fun ChatBodyContent(
                     if (selectedMatch != null) listState.scrollToItem(selectedMatch)
                 }
             }
-            LaunchedEffect(chatId, latestUserId, last?.id, last?.content?.length, last?.turnMetadata?.thinkingSummary?.length,
-                last?.status, followingLatest, findOpen) {
+            LaunchedEffect(chatId, latestUserId, lastIndex, followingLatest, findOpen, motion) {
                 val sent = latestUserId != null && latestUserId != observedUserId
                 observedUserId = latestUserId
                 val flipped = android.os.SystemClock.uptimeMillis() - flippedAt[0] < 1_000
-                if (!findOpen && ChatScrollPolicy.shouldFollow(followingLatest, sent, flipped)) {
+                if (findOpen || !ChatScrollPolicy.shouldFollow(followingLatest, sent, flipped)) return@LaunchedEffect
+                if (sent) {
                     followingLatest = true
-                    // A real end anchor works even when a single reply is taller than the entire viewport.
-                    listState.scrollToItem(messages.size)
+                    listState.scrollToItem(lastIndex + 1)
+                }
+                // Watch geometry, never the token count or the offset changed by our own scroll.
+                snapshotFlow {
+                    val info = listState.layoutInfo
+                    info.visibleItemsInfo.lastOrNull { it.index == lastIndex }?.size to info.viewportEndOffset
+                }.collectLatest { (height, _) ->
+                    if (height == null || !followingLatest || !listState.canScrollForward) return@collectLatest
+                    val info = listState.layoutInfo
+                    val reply = info.visibleItemsInfo.lastOrNull { it.index == lastIndex } ?: return@collectLatest
+                    val remaining = ChatScrollPolicy.remaining(
+                        reply.offset + reply.size, info.mainAxisItemSpacing + anchorHeight + info.afterContentPadding,
+                        info.viewportEndOffset
+                    )
+                    if (remaining == 0) return@collectLatest
+                    if (motion.reduced) listState.scrollToItem(lastIndex + 1)
+                    else listState.animateScrollBy(remaining.toFloat(), tween(motion.followMs, easing = motion.standardEasing))
                 }
             }
             val showJump by remember(listState) {
@@ -2781,7 +2815,7 @@ private fun ChatBodyContent(
             val scrolledUnder by remember(listState) { derivedStateOf { listState.canScrollBackward } }
             val topLineAlpha by animateFloatAsState(
                 targetValue = if (scrolledUnder) 1f else 0f,
-                animationSpec = tween(if (rememberReducedMotion()) 0 else 180),
+                animationSpec = motion.enter(),
                 label = "top-line"
             )
             HorizontalDivider(
@@ -2791,7 +2825,7 @@ private fun ChatBodyContent(
             )
             LazyColumn(
                 state = listState,
-                modifier = Modifier.fillMaxSize().nestedScroll(userScroll),
+                modifier = Modifier.fillMaxSize().nestedScroll(userScroll).orbitArrival(chatId),
                 contentPadding = PaddingValues(horizontal = OrbitTheme.space.l, vertical = OrbitTheme.space.m),
                 verticalArrangement = Arrangement.spacedBy(OrbitTheme.space.l)
             ) {
@@ -2807,11 +2841,7 @@ private fun ChatBodyContent(
                     // Landscape and tablets: keep lines at a readable length, centred, instead of
                     // stretching replies edge to edge. Phones in portrait are narrower than the cap.
                     Box(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            // Slide only, no fade: the list jumps to its end on every streamed chunk, and a fade
-                            // restarted each time left the whole conversation dimmed until the reply finished.
-                            .animateItem(fadeInSpec = null, fadeOutSpec = null),
+                        modifier = Modifier.fillMaxWidth(),
                         contentAlignment = Alignment.TopCenter
                     ) {
                     MessageItem(
@@ -2880,8 +2910,8 @@ private fun ChatBodyContent(
             // Qualified: the enclosing Column would otherwise pick ColumnScope.AnimatedVisibility.
             androidx.compose.animation.AnimatedVisibility(
                 visible = showJump && !findOpen,
-                enter = fadeIn() + scaleIn(),
-                exit = fadeOut() + scaleOut(),
+                enter = fadeIn(motion.enter()),
+                exit = fadeOut(motion.tap()),
                 modifier = Modifier
                     .align(Alignment.BottomCenter)
                     .padding(bottom = OrbitTheme.space.m)
@@ -2908,10 +2938,13 @@ private fun ChatBodyContent(
     }
 }
 
-/** [message] as the screen shows it: an assistant reply without its ```orbit-pc block (same object if none). */
-private fun withoutAskPcBlock(message: ChatMessage): ChatMessage {
+/** Apply privacy filtering before preparing any incremental Markdown for display. */
+private fun displayMessage(message: ChatMessage): ChatMessage {
     if (message.role != MessageRole.ASSISTANT) return message
-    val shown = AskPcProposals.displayText(message.content)
+    val visible = AskPcProposals.displayText(message.content)
+    val shown = if (message.status == MessageStatus.STREAMING || message.status == MessageStatus.DISPATCHED) {
+        com.hydrogen.ai.model.StreamingMarkdown.preview(visible)
+    } else visible
     return if (shown == message.content) message else message.copy(content = shown)
 }
 
@@ -3140,11 +3173,6 @@ internal object EmptyChatLayoutPolicy {
         )
     }
 
-    fun cardEntranceDelayMs(index: Int, reducedMotion: Boolean): Long =
-        if (reducedMotion) 0L else 100L + 60L * index.coerceAtLeast(0)
-
-    fun cardEntranceDurationMs(reducedMotion: Boolean, standardLongMs: Int): Int =
-        if (reducedMotion) 0 else standardLongMs
 }
 
 /**
@@ -3303,7 +3331,6 @@ private fun EmptyChatPlaceholder(
     val orbit = OrbitTheme.colors
     val spacing = LocalOrbitSpacing.current
     val motion = LocalOrbitMotionTokens.current
-    val reducedMotion = rememberReducedMotion()
     val now = rememberLocalMinute()
     BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
         val layout = EmptyChatLayoutPolicy.resolve(
@@ -3353,7 +3380,7 @@ private fun EmptyChatPlaceholder(
             Spacer(Modifier.height(spacing.s))
             Crossfade(
                 targetState = if (configured) persona else null,
-                animationSpec = tween(if (reducedMotion) 0 else motion.standardMs),
+                animationSpec = motion.enter(),
                 label = "start-subline"
             ) { shown ->
                 val subline = when {
@@ -3389,33 +3416,13 @@ private fun EmptyChatPlaceholder(
                         color = orbit.faint,
                         modifier = Modifier.padding(start = spacing.xs)
                     )
-                    ideas.forEachIndexed { i, idea ->
-                        val shown = remember(idea.id) { Animatable(if (reducedMotion) 1f else 0f) }
-                        LaunchedEffect(idea.id, reducedMotion) {
-                            if (reducedMotion) {
-                                shown.snapTo(1f)
-                            } else {
-                                kotlinx.coroutines.delay(EmptyChatLayoutPolicy.cardEntranceDelayMs(i, reducedMotion = false))
-                                shown.animateTo(
-                                    1f,
-                                    tween(
-                                        durationMillis = EmptyChatLayoutPolicy.cardEntranceDurationMs(false, motion.longMs),
-                                        easing = motion.standardEasing
-                                    )
-                                )
-                            }
-                        }
+                    ideas.forEach { idea ->
                         StartCard(
                             icon = startIdeaIcon(idea.kind),
                             title = idea.title,
                             detail = idea.detail,
                             onClick = { onUsePrompt(idea.draft) },
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .graphicsLayer {
-                                    alpha = shown.value
-                                    translationY = (1f - shown.value) * 12.dp.toPx()
-                                }
+                            modifier = Modifier.fillMaxWidth()
                         )
                     }
                 }
@@ -3896,7 +3903,7 @@ private fun ThoughtLine(messageId: String, thinking: String, live: Boolean, thin
                 .padding(end = OrbitTheme.space.xs)
                 .semantics { stateDescription = if (open) "Shown" else "Hidden" }
         ) {
-            OrbitIndicator(spinning = live, size = 14.dp, ringColor = orbit.muted, dotColor = orbit.accent)
+            OrbitIndicator(spinning = false, size = 14.dp, ringColor = orbit.muted, dotColor = orbit.accent)
             Spacer(Modifier.width(OrbitTheme.space.s))
             Text(text = label, style = MaterialTheme.typography.bodyMedium.copy(fontSize = 14.sp), color = orbit.muted)
             Icon(
@@ -4230,9 +4237,9 @@ private fun MessageActions(
         finishedHere[0] = true
         return
     }
-    val still = rememberReducedMotion()
-    val reveal = remember(message.id) { Animatable(if (finishedHere[0] && !still) 0f else 1f) }
-    LaunchedEffect(message.id) { reveal.animateTo(1f, tween(240)) }
+    val motion = OrbitTheme.motion
+    val reveal = remember(message.id) { Animatable(if (finishedHere[0] && !motion.reduced) 0f else 1f) }
+    if (finishedHere[0]) LaunchedEffect(message.id, motion) { reveal.animateTo(1f, motion.enter()) }
     val copyText = ConversationMarkdownExporter.messageText(message)
     val context = LocalContext.current
     // Resolved here, while composing, so the click handler below does not read resources from the context.
@@ -4310,7 +4317,7 @@ private fun MessageActions(
     var menuOpen by remember(message.id) { mutableStateOf(false) }
     BoxWithConstraints(Modifier.fillMaxWidth()) {
         val plan = ReplyActionLayout.plan(available, maxWidth.value)
-        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.graphicsLayer { alpha = reveal.value }) {
+        Row(verticalAlignment = Alignment.CenterVertically, modifier = if (finishedHere[0]) Modifier.graphicsLayer { alpha = reveal.value } else Modifier) {
             for (action in plan.inline) {
                 val speaking = action == ReplyAction.READ && isSpeaking
                 val showCheck = action == ReplyAction.COPY && justCopied
@@ -4371,22 +4378,10 @@ private fun MessageBody(message: ChatMessage) {
         val streaming = message.status == MessageStatus.DISPATCHED || message.status == MessageStatus.STREAMING
         val search = message.turnMetadata?.webSearch
         val body = remember(message.content, streaming, search) {
-            if (streaming) com.hydrogen.ai.model.StreamingMarkdown.settled(message.content)
+            if (streaming) message.content
             else search?.inlineMarkdown(message.content) ?: message.content
         }
-        // A reply that is still arriving fades in once, over 180 ms, as its first words land. Fading each new chunk
-        // would make the whole reply flicker, so this stays a single soft entrance. Reduced motion skips it.
-        val motion = LocalOrbitMotionTokens.current
-        val reducedMotion = rememberReducedMotion()
-        val entrance = remember(message.id) { Animatable(if (streaming && !reducedMotion) 0f else 1f) }
-        LaunchedEffect(message.id) {
-            if (streaming && !reducedMotion && entrance.value < 1f) {
-                entrance.animateTo(1f, tween(durationMillis = 180, easing = motion.standardEasing))
-            }
-        }
-        Box(modifier = Modifier.graphicsLayer { alpha = entrance.value }) {
-            MarkdownMessage(content = body)
-        }
+        MarkdownMessage(content = body)
     } else {
         val streaming = message.status == MessageStatus.DISPATCHED || message.status == MessageStatus.STREAMING
         val parts = remember(message.content) { PdfMarkdown.splitReply(message.content) }
@@ -4448,7 +4443,7 @@ private fun ComposerBar(
     val orbit = OrbitTheme.colors
     val space = OrbitTheme.space
     val keyboardController = LocalSoftwareKeyboardController.current
-    val reducedMotion = rememberReducedMotion()
+    val motion = OrbitTheme.motion
     var composerFocused by remember { mutableStateOf(false) }
     val promptStore = remember(context) {
         PromptLibraryStore(File(context.filesDir, "hydrogen_prompts.json"))
@@ -4637,7 +4632,7 @@ private fun ComposerBar(
         val cardShape = OrbitTheme.shapes.xxl
         val borderColor by animateColorAsState(
             targetValue = if (dictation != null || composerFocused) orbit.accent.copy(alpha = 0.65f) else orbit.line,
-            animationSpec = tween(if (reducedMotion) 0 else 120),
+            animationSpec = motion.tap(),
             label = "composer-border"
         )
         val configuration = LocalConfiguration.current
@@ -4722,6 +4717,10 @@ private fun ComposerBar(
                                 .minimumInteractiveComponentSize()
                                 .semantics { contentDescription = "${if (cleanApisBudget) "Reply length limit" else "Reasoning effort"}: ${effectiveMode.label}" }
                         ) {
+                            if (!cleanApisBudget && !largeFont && configuration.screenWidthDp >= 380) {
+                                EffortOrbit(effectiveMode, Modifier.size(32.dp, 14.dp))
+                                Spacer(Modifier.width(OrbitTheme.space.xs))
+                            }
                             Text(if (cleanApisBudget) "Length: ${effectiveMode.label}" else "Think: ${effectiveMode.label}", color = orbit.text, style = MaterialTheme.typography.labelMedium)
                             Icon(OrbitIcons.ChevronDown, contentDescription = null, tint = orbit.muted,
                                 modifier = Modifier.size(16.dp))
@@ -4818,12 +4817,10 @@ private fun ComposerBar(
                 } else {
                     Spacer(Modifier.weight(1f))
                 }
-                val enterMs = if (reducedMotion) 0 else 160
-                val exitMs = if (reducedMotion) 0 else 110
                 androidx.compose.animation.AnimatedVisibility(
                     visible = voiceAvailable && !isSending,
-                    enter = fadeIn(tween(enterMs)) + scaleIn(tween(enterMs), initialScale = 0.8f),
-                    exit = fadeOut(tween(exitMs)) + scaleOut(tween(exitMs), targetScale = 0.8f)
+                    enter = fadeIn(motion.enter()) + androidx.compose.animation.expandHorizontally(motion.enter()),
+                    exit = fadeOut(motion.tap()) + androidx.compose.animation.shrinkHorizontally(motion.enter())
                 ) {
                     IconButton(
                         modifier = Modifier.minimumInteractiveComponentSize(),
@@ -4841,12 +4838,11 @@ private fun ComposerBar(
                     ) -> 1
                     else -> 2
                 }
-                // Send, stop and voice swap with a short scale and fade instead of snapping.
+                // Keep the action in the same touch target while its meaning changes.
                 androidx.compose.animation.AnimatedContent(
                     targetState = actionMode,
                     transitionSpec = {
-                        (fadeIn(tween(enterMs)) + scaleIn(tween(if (reducedMotion) 0 else 200), initialScale = 0.7f)) togetherWith
-                            (fadeOut(tween(exitMs)) + scaleOut(tween(exitMs), targetScale = 0.7f))
+                        (fadeIn(motion.enter()) togetherWith fadeOut(motion.tap())).using(null)
                     },
                     contentAlignment = Alignment.Center,
                     label = "composer-action"
@@ -5129,10 +5125,9 @@ private fun formatBytes(bytes: Long): String = when {
  */
 @Composable
 private fun PhotoReadingIndicator(status: PhotoReadingStatus, modifier: Modifier = Modifier) {
-    val reducedMotion = rememberReducedMotion()
     val fraction by androidx.compose.animation.core.animateFloatAsState(
         targetValue = status.fraction.coerceIn(0f, 1f),
-        animationSpec = tween(if (reducedMotion) 0 else 400),
+        animationSpec = OrbitTheme.motion.enter(),
         label = "photoReading"
     )
     val orbit = OrbitTheme.colors

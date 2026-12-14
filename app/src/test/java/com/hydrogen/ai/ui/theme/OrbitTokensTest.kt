@@ -28,23 +28,22 @@ class OrbitTokensTest {
         assertEquals(RoundedCornerShape(percent = 50), tokens.pill)
     }
 
-    @Test fun motionIsMonotonicAndMatchesDirectorBrief() {
-        val tokens = OrbitMotionTokens()
-        assertEquals(listOf(120, 220, 350, 500),
-            listOf(tokens.fastMs, tokens.standardMs, tokens.emphasizedMs, tokens.longMs))
-        assertTrue(tokens.fastMs < tokens.standardMs)
-        assertTrue(tokens.dragSpringDampingRatio in 0.85f..0.9f)
-        assertTrue(tokens.dragSpringStiffness in 380f..500f)
+    @Test fun shortMotionIsOrderedAndNeverOvershoots() {
+        val motion = OrbitMotionTokens()
+        assertTrue(motion.fastMs in 1 until motion.followMs)
+        assertTrue(motion.followMs <= motion.standardMs)
+        assertTrue(motion.standardMs < motion.panelMs && motion.panelMs <= 220)
+        val samples = (0..100).map { motion.standardEasing.transform(it / 100f) }
+        assertTrue(samples.all { it in 0f..1f })
+        assertTrue(samples.zipWithNext().all { (a, b) -> a <= b })
     }
 
-    @Test fun easingCurvesKeepDirectionalShape() {
-        val tokens = OrbitMotionTokens()
-        val standardMid = tokens.standardEasing.transform(0.5f)
-        val decelerateMid = tokens.emphasizedDecelerate.transform(0.5f)
-        val accelerateMid = tokens.emphasizedAccelerate.transform(0.5f)
-        assertTrue(standardMid > 0.5f && standardMid < 1f)
-        assertTrue(decelerateMid > 0.5f && decelerateMid < 1f)
-        assertTrue(accelerateMid > 0f && accelerateMid < 0.5f)
+    @Test fun removingMotionAlsoRemovesTheScrollAndPanelDelays() {
+        val motion = OrbitMotionTokens(reduced = true)
+        assertEquals(0, motion.tap<Float>().durationMillis)
+        assertEquals(0, motion.enter<Float>().durationMillis)
+        assertEquals(0, motion.panel<Float>().durationMillis)
+        assertEquals(0, motion.followMs)
     }
 
     @Test fun typographyReusesExistingAccessibleScale() {

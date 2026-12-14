@@ -149,24 +149,24 @@ fun VoiceOrb(
     val colors = OrbitTheme.colors
     val reducedMotion = rememberReducedMotion()
     val speaking = phase == VoiceConversation.Phase.SPEAKING
-    val ringColor by animateColorAsState(if (speaking) colors.accent else colors.line, tween(240), label = "orb-ring")
+    val ringColor by animateColorAsState(if (speaking) colors.accent else colors.line, OrbitTheme.motion.panel(), label = "orb-ring")
     val targetScale = if (!reducedMotion && listening && phase == VoiceConversation.Phase.LISTENING) {
         1f + 0.10f * level.coerceIn(0f, 1f)
     } else {
         1f
     }
-    val orbScale by animateFloatAsState(targetScale, tween(120), label = "orb-scale")
-    val degrees = rememberOrbitAngle(
+    val orbScale by animateFloatAsState(targetScale, OrbitTheme.motion.tap(), label = "orb-scale")
+    val degrees by rememberOrbitAngle(
         spinning = phase == VoiceConversation.Phase.THINKING,
         reducedMotion = reducedMotion,
         rest = TOP_DEGREES
     )
     val ripple = if (speaking && !reducedMotion) {
         val transition = rememberInfiniteTransition(label = "orb-ripple")
-        val p by transition.animateFloat(
+        val p = transition.animateFloat(
             initialValue = 0f,
             targetValue = 1f,
-            animationSpec = infiniteRepeatable(tween(1_400, easing = LinearEasing), RepeatMode.Restart),
+            animationSpec = infiniteRepeatable(tween(OrbitTheme.motion.cycleMs, easing = LinearEasing), RepeatMode.Restart),
             label = "ripple"
         )
         p
@@ -180,7 +180,8 @@ fun VoiceOrb(
         val stroke = 2.dp.toPx()
         val dotRadius = 7.dp.toPx()
         if (ripple != null) {
-            listOf(ripple, (ripple + 0.5f) % 1f).forEach { p ->
+            repeat(2) { i ->
+                val p = (ripple.value + i * 0.5f) % 1f
                 drawCircle(
                     color = colors.accent.copy(alpha = 0.32f * (1f - p)),
                     radius = ringRadius * (1f + 0.42f * p),
@@ -222,6 +223,7 @@ fun VoiceChatScreen(
 ) {
     val colors = OrbitTheme.colors
     BackHandler(onBack = onEnd)
+    val motion = OrbitTheme.motion
     val status = VoiceConversation.status(phase, muted, listening)
     Column(
         modifier = modifier
@@ -252,7 +254,7 @@ fun VoiceChatScreen(
         }
         AnimatedContent(
             targetState = status,
-            transitionSpec = { fadeIn(tween(180)) togetherWith fadeOut(tween(180)) },
+            transitionSpec = { fadeIn(motion.enter()) togetherWith fadeOut(motion.tap()) },
             label = "voice-status"
         ) { text ->
             Text(

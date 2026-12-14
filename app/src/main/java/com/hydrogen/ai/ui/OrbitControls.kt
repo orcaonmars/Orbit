@@ -1,9 +1,7 @@
 package com.hydrogen.ai.ui
 
-import android.provider.Settings
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
@@ -29,53 +27,45 @@ import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.inset
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.hydrogen.ai.ui.theme.OrbitTheme
-import kotlin.math.ceil
+import kotlin.math.round
 import kotlin.math.cos
 import kotlin.math.sin
 
 /** True when the phone's animations are turned off (Settings > Accessibility > Remove animations). */
 @Composable
-fun rememberReducedMotion(): Boolean {
-    val context = LocalContext.current
-    return remember(context) {
-        runCatching {
-            Settings.Global.getFloat(context.contentResolver, Settings.Global.ANIMATOR_DURATION_SCALE, 1f) == 0f
-        }.getOrDefault(false)
-    }
-}
+fun rememberReducedMotion(): Boolean = OrbitTheme.motion.reduced
 
 /** Where the dot rests when nothing is happening: 1 o'clock, which is the static logo. */
 internal const val REST_DEGREES = -60f
 /** Straight up, where the voice chat dot waits while listening. */
 internal const val TOP_DEGREES = -90f
-private const val TURN_MS = 1_200
 
 /**
  * The dot's angle on the ring, in degrees clockwise from 3 o'clock. While [spinning] it goes round once every
- * 1.2 s; when it stops it eases forward to [rest] instead of jumping back. Reduced motion keeps it at rest.
+ * 1.2 s; when it stops it returns along the shortest arc to [rest]. Reduced motion keeps it at rest.
  */
 @Composable
-internal fun rememberOrbitAngle(spinning: Boolean, reducedMotion: Boolean, rest: Float = REST_DEGREES): Float {
+internal fun rememberOrbitAngle(spinning: Boolean, reducedMotion: Boolean, rest: Float = REST_DEGREES): androidx.compose.runtime.State<Float> {
+    val motion = OrbitTheme.motion
     val angle = remember { Animatable(rest) }
     LaunchedEffect(spinning, reducedMotion, rest) {
         if (spinning && !reducedMotion) {
             while (true) {
-                angle.animateTo(angle.value + 360f, tween(TURN_MS, easing = LinearEasing))
+                angle.animateTo(angle.value + 360f, tween(motion.cycleMs, easing = LinearEasing))
             }
         } else {
-            val turns = ceil((angle.value - rest) / 360f)
+            val turns = round((angle.value - rest) / 360f)
             val target = rest + turns * 360f
-            if (reducedMotion) angle.snapTo(target) else angle.animateTo(target, tween(600, easing = FastOutSlowInEasing))
+            if (reducedMotion) angle.snapTo(target) else if (angle.value != target) angle.animateTo(target, motion.enter())
         }
     }
-    return angle.value
+    return angle.asState()
 }
 
 internal fun DrawScope.drawOrbit(ringColor: Color, dotColor: Color, degrees: Float, ringWidth: Float, dotRadius: Float) {
@@ -101,7 +91,7 @@ fun OrbitIndicator(
     ringColor: Color = OrbitTheme.colors.line,
     dotColor: Color = OrbitTheme.colors.accent
 ) {
-    val degrees = rememberOrbitAngle(spinning, rememberReducedMotion())
+    val degrees by rememberOrbitAngle(spinning, rememberReducedMotion())
     Canvas(modifier.size(size)) {
         val s = this.size.minDimension
         drawOrbit(ringColor, dotColor, degrees, ringWidth = s * 0.09f, dotRadius = s * 0.14f)
@@ -124,9 +114,9 @@ fun SunButton(
     stopping: Boolean = false
 ) {
     val colors = OrbitTheme.colors
-    val fill by animateColorAsState(if (enabled) colors.accentFill else colors.surface2, tween(120), label = "sun-fill")
-    val tint by animateColorAsState(if (enabled) colors.onAccent else colors.faint, tween(120), label = "sun-icon")
-    val degrees = rememberOrbitAngle(stopping, rememberReducedMotion())
+    val fill by animateColorAsState(if (enabled) colors.accentFill else colors.surface2, OrbitTheme.motion.tap(), label = "sun-fill")
+    val tint by animateColorAsState(if (enabled) colors.onAccent else colors.faint, OrbitTheme.motion.tap(), label = "sun-icon")
+    val degrees by rememberOrbitAngle(stopping, rememberReducedMotion())
     Box(
         modifier = modifier
             .minimumInteractiveComponentSize()

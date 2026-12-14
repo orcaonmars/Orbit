@@ -12,7 +12,8 @@ class ComposerBarPolicyTest {
 
     @Test fun composerTracksFocusAndRespectsReducedMotion() {
         val src = source()
-        assertTrue(src.contains("val reducedMotion = rememberReducedMotion()"))
+        // The border animates through the shared motion tokens, whose durations drop to zero under reduced motion.
+        assertTrue(Regex("""animationSpec = motion\.tap\(\),\s+label = "composer-border"""").containsMatchIn(src))
         assertTrue(src.contains("var composerFocused by remember { mutableStateOf(false) }"))
         assertTrue(src.contains(".onFocusChanged { composerFocused = it.isFocused }"))
         assertTrue(src.contains("label = \"composer-border\""))

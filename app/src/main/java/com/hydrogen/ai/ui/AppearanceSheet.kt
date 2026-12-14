@@ -4,9 +4,7 @@ import android.os.Build
 import androidx.compose.ui.platform.LocalContext
 import com.hydrogen.ai.ui.theme.resolveAccent
 import androidx.compose.animation.animateColorAsState
-import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.spring
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -618,7 +616,7 @@ private fun AccentSwatch(label: String, fill: Color, onFill: Color, selected: Bo
     )
     val check by animateFloatAsState(
         if (selected) 1f else 0f,
-        animationSpec = spring(dampingRatio = Spring.DampingRatioMediumBouncy),
+        animationSpec = OrbitTheme.motion.enter(),
         label = "accent-check"
     )
     Column(

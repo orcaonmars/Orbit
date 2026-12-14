@@ -1,0 +1,7 @@
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <instrumentation android:name="com.hydrogen.ai.DesktopInstrumentation" android:targetPackage="com.hydrogen.ai.debug" />
+    <instrumentation android:name="com.hydrogen.ai.MotionInstrumentation" android:targetPackage="com.hydrogen.ai.debug" />
+    <instrumentation android:name="com.hydrogen.ai.PhotoFlowInstrumentation" android:targetPackage="com.hydrogen.ai.debug" />
+    <instrumentation android:name="com.hydrogen.ai.WebSearchInstrumentation" android:targetPackage="com.hydrogen.ai.debug" />
+    <instrumentation android:name="com.hydrogen.ai.ReleaseUiInstrumentation" android:targetPackage="com.hydrogen.ai.debug" />
+</manifest>

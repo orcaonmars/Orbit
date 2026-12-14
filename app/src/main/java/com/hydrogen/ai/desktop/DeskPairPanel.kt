@@ -36,6 +36,7 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import com.hydrogen.ai.ui.OrbitButtonShape
 import com.hydrogen.ai.ui.OrbitIcons
+import com.hydrogen.ai.ui.orbitArrival
 import com.hydrogen.ai.ui.theme.OrbitTheme
 import kotlinx.coroutines.delay
 
@@ -76,7 +77,8 @@ internal fun DeskPairPanel(controller: DeskController, active: Boolean) {
         }
     }
     Column(
-        Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(space.l),
+        Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(space.l)
+            .orbitArrival(controller.connecting to (preview != null)),
         verticalArrangement = Arrangement.spacedBy(space.l)
     ) {
         when {

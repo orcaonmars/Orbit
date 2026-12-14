@@ -4,6 +4,7 @@ import android.content.Context
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -40,6 +41,7 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.hydrogen.ai.ui.OrbitIcons
+import com.hydrogen.ai.ui.orbitArrival
 import com.hydrogen.ai.ui.theme.OrbitTheme
 import androidx.compose.ui.unit.dp
 
@@ -126,13 +128,17 @@ internal object DesktopEntry {
                                 { Text("Task fleet") }, enabled = !controller.busy)
                         }
                     }
-                    if (controller.busy) LinearProgressIndicator(Modifier.widthIn(max = 720.dp).fillMaxWidth())
+                    // A refresh must not push the entire task or pairing form down.
+                    androidx.compose.foundation.layout.Box(Modifier.widthIn(max = 720.dp).fillMaxWidth().height(4.dp)) {
+                        if (controller.busy) LinearProgressIndicator(Modifier.fillMaxWidth())
+                    }
                     controller.problem?.let {
                         Text(it, Modifier.widthIn(max = 720.dp).fillMaxWidth().padding(space.l)
                             .semantics { liveRegion = LiveRegionMode.Polite },
                             style = OrbitTheme.type.bodyMedium, color = OrbitTheme.colors.negative)
                     }
-                    Column(Modifier.widthIn(max = 720.dp).fillMaxWidth().weight(1f)) {
+                    val page = task?.summary?.id ?: if (info == null) "pair" else if (controller.showingFleet) "fleet" else "tasks"
+                    Column(Modifier.widthIn(max = 720.dp).fillMaxWidth().weight(1f).orbitArrival(page)) {
                         when {
                             task != null -> DeskTaskPanel(controller, task)
                             info != null && controller.showingFleet -> DeskFleetPanel(controller)

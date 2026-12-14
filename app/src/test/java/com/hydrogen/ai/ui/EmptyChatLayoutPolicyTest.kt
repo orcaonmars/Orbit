@@ -69,14 +69,4 @@ class EmptyChatLayoutPolicyTest {
         assertFalse(EmptyChatLayoutPolicy.resolve(780f, 1.5f, false, false, false, false).showHero)
         assertFalse(firstRun.showPromptCards)
     }
-
-    @Test fun reducedMotionDisablesCardEntranceTiming() {
-        assertEquals(0L, EmptyChatLayoutPolicy.cardEntranceDelayMs(2, reducedMotion = true))
-        assertEquals(0, EmptyChatLayoutPolicy.cardEntranceDurationMs(reducedMotion = true, standardLongMs = 500))
-        assertTrue(
-            EmptyChatLayoutPolicy.cardEntranceDelayMs(2, reducedMotion = false) >
-                EmptyChatLayoutPolicy.cardEntranceDelayMs(0, reducedMotion = false)
-        )
-        assertEquals(500, EmptyChatLayoutPolicy.cardEntranceDurationMs(reducedMotion = false, standardLongMs = 500))
-    }
 }

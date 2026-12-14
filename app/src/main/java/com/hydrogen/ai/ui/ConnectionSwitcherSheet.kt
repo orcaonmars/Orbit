@@ -3,7 +3,6 @@ package com.hydrogen.ai.ui
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateContentSize
-import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInHorizontally
@@ -93,6 +92,7 @@ fun ConnectionSwitcherSheet(
 ) {
     val haptics = LocalHapticFeedback.current
     val orbit = OrbitTheme.colors
+    val motion = OrbitTheme.motion
     val space = OrbitTheme.space
     var query by rememberSaveable { mutableStateOf("") }
     var selectedServer by rememberSaveable { mutableStateOf<String?>(null) }
@@ -126,7 +126,7 @@ fun ConnectionSwitcherSheet(
                 verticalAlignment = Alignment.CenterVertically,
                 modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)
             ) {
-                AnimatedVisibility(visible = chosen != null) {
+                AnimatedVisibility(visible = chosen != null, enter = fadeIn(motion.enter()), exit = fadeOut(motion.tap())) {
                     IconButton(onClick = goBack) {
                         Icon(
                             OrbitIcons.ArrowBack,
@@ -203,8 +203,9 @@ fun ConnectionSwitcherSheet(
                 targetState = chosen?.first,
                 transitionSpec = {
                     val forward = targetState != null
-                    (slideInHorizontally(tween(220)) { w -> if (forward) w / 8 else -w / 8 } + fadeIn(tween(220)))
-                        .togetherWith(fadeOut(tween(120)))
+                    (slideInHorizontally(motion.enter()) { w -> if (forward) w / 30 else -w / 30 } + fadeIn(motion.enter()))
+                        .togetherWith(fadeOut(motion.tap()))
+                        .using(androidx.compose.animation.SizeTransform { _, _ -> motion.panel() })
                 },
                 label = "switcher-level"
             ) { server ->

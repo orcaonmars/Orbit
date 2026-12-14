@@ -60,7 +60,7 @@ fun TemporaryChatGlyph(
     color: Color = LocalContentColor.current
 ) {
     val accent = OrbitTheme.colors.accent
-    val tint by animateColorAsState(if (on) accent else color, label = "temporary-glyph")
+    val tint by animateColorAsState(if (on) accent else color, OrbitTheme.motion.tap(), label = "temporary-glyph")
     Canvas(modifier.size(size)) {
         val s = this.size.minDimension
         val ringWidth = s * 0.085f
