@@ -46,7 +46,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
@@ -166,12 +166,12 @@ fun AboutSheet(
 @Composable
 fun LicensesSheet(onDismiss: () -> Unit, onBack: () -> Unit) {
     val orbit = OrbitTheme.colors
-    val context = LocalContext.current
+    val resources = LocalResources.current
     // Read off the main thread: the full license text is a raw resource.
     val licenseText by androidx.compose.runtime.produceState(initialValue = emptyList<String>()) {
         value = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
             runCatching {
-                context.resources.openRawResource(R.raw.apache_license_2_0).bufferedReader().use { it.readText() }
+                resources.openRawResource(R.raw.apache_license_2_0).bufferedReader().use { it.readText() }
             }.map(AboutOrbit::reflow).getOrDefault(emptyList())
         }
     }
