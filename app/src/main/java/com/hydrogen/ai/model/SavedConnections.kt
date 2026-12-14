@@ -82,7 +82,7 @@ object SavedConnections {
             modelId = model,
             webSearchEnabled = connection.webSearchEnabled &&
                 WebSearch.supportedBy(connection.route, baseUrl, model, connection.openAiProtocol) != null,
-            label = connection.label.trim().take(MAX_LABEL),
+            label = takeWhole(connection.label.trim(), MAX_LABEL),
             openAiProtocol = if (connection.route == ProviderRoute.GEMINI_HYDROGEN_RELAY)
                 connection.openAiProtocol else OpenAiProtocol.CHAT_COMPLETIONS
         )
@@ -106,7 +106,7 @@ object SavedConnections {
         list.map { if (it.sameTarget(connection)) it.copy(pinned = pinned) else it }
 
     fun rename(list: List<SavedConnection>, connection: SavedConnection, rawLabel: String): List<SavedConnection> {
-        val clean = rawLabel.trim().take(MAX_LABEL)
+        val clean = takeWhole(rawLabel.trim(), MAX_LABEL)
         return list.map { if (it.sameTarget(connection)) it.copy(label = clean) else it }
     }
 
@@ -173,4 +173,8 @@ object SavedConnections {
             .mapNotNull(::sanitize)
             .distinctBy { it.key }
             .take(MAX)
+
+    /** At most [max] chars, never ending on the first half of an emoji's surrogate pair. */
+    private fun takeWhole(text: String, max: Int): String =
+        text.take(max).let { if (it.isNotEmpty() && it.last().isHighSurrogate()) it.dropLast(1) else it }
 }

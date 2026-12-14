@@ -527,8 +527,9 @@ object RelayErrorClassifier {
      */
     fun detailOf(responseBody: String): String {
         val parsed = runCatching { json.parseToJsonElement(responseBody.trim()) }.getOrNull()
-        val text = (parsed as? JsonObject)?.let { root -> serverMessage(root) } ?: responseBody.take(400)
-        return SecretRedactor.redact(text).take(400).ifBlank { responseBody.take(400).ifBlank { "(empty reply)" } }
+        val text = (parsed as? JsonObject)?.let { root -> serverMessage(root) } ?: takeWhole(responseBody, 400)
+        return takeWhole(SecretRedactor.redact(text), 400)
+            .ifBlank { takeWhole(responseBody, 400).ifBlank { "(empty reply)" } }
     }
 
     private fun serverMessage(root: JsonObject): String? {
@@ -558,9 +559,13 @@ object RelayErrorClassifier {
         val text = ((root["error"] as? JsonObject)?.get("message") as? JsonPrimitive)?.contentOrNull
             ?: (root["message"] as? JsonPrimitive)?.contentOrNull
             ?: return ""
-        val clean = SecretRedactor.redact(text).trim().take(200)
+        val clean = takeWhole(SecretRedactor.redact(text).trim(), 200)
         return if (clean.isEmpty()) "" else " ${svc ?: "The service"} says: \"$clean\""
     }
+
+    /** At most [max] chars, never ending on the first half of an emoji's surrogate pair. */
+    private fun takeWhole(text: String, max: Int): String =
+        text.take(max).let { if (it.isNotEmpty() && it.last().isHighSurrogate()) it.dropLast(1) else it }
 
     fun parseRetryAfterSeconds(headerValue: String?): Int? {
         val raw = headerValue?.trim().orEmpty()

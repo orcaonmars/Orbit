@@ -82,17 +82,17 @@ object FileAttachPolicy {
     fun formatForDraft(displayName: String, text: String, truncatedBySize: Boolean): String {
         val normalized = text.replace("\r\n", "\n").replace('\r', '\n').trimEnd()
         val clipped = normalized.length > MAX_TEXT_CHARS
-        val body = if (clipped) normalized.take(MAX_TEXT_CHARS) else normalized
+        val body = if (clipped) takeWhole(normalized, MAX_TEXT_CHARS) else normalized
         val longestRun = Regex("`+").findAll(body).maxOfOrNull { it.value.length } ?: 0
         val fence = "`".repeat(maxOf(3, longestRun + 1))
         val language = TEXT_EXTENSIONS[extensionOf(displayName)].orEmpty()
         val note = if (clipped || truncatedBySize) "\n(File truncated: only the beginning is included.)" else ""
-        return "File: ${displayName.replace('\n', ' ').take(120)}\n$fence$language\n$body\n$fence$note"
+        return "File: ${takeWhole(displayName.replace('\n', ' '), 120)}\n$fence$language\n$body\n$fence$note"
     }
 
     /** What to say when a picked file can't be attached. */
     fun unsupportedMessage(displayName: String): String {
-        val name = displayName.replace('\n', ' ').take(120)
+        val name = takeWhole(displayName.replace('\n', ' '), 120)
         return when (extensionOf(displayName)) {
             "doc" -> "'$name' is an older Word file. Save it as .docx in Word and attach it again."
             "docx" -> "'$name' is a Word file. Attach it again."
@@ -103,7 +103,7 @@ object FileAttachPolicy {
 
     /** What to say when a Word file has no words Orbit can read. */
     fun wordFailureMessage(displayName: String, reason: String?): String {
-        val name = displayName.replace('\n', ' ').take(120)
+        val name = takeWhole(displayName.replace('\n', ' '), 120)
         return when (reason) {
             DocxTextExtractor.REASON_ENCRYPTED -> "'$name' is password-protected or an older Word file. Save it as a normal .docx and try again."
             DocxTextExtractor.REASON_NO_TEXT -> "'$name' has no text Orbit can read. It may be only pictures."
@@ -143,4 +143,8 @@ object FileAttachPolicy {
         val h = (pageHeightPt * scale).toInt().coerceAtLeast(1)
         return w to h
     }
+
+    /** At most [max] chars, never ending on the first half of an emoji's surrogate pair. */
+    private fun takeWhole(text: String, max: Int): String =
+        text.take(max).let { if (it.isNotEmpty() && it.last().isHighSurrogate()) it.dropLast(1) else it }
 }
