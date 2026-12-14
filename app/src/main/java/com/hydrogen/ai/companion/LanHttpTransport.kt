@@ -57,6 +57,10 @@ internal object LanHttpTransport {
     private val RESPONSE_TOKEN = Regex("""^[!#$%&'*+.^_\x60|~0-9A-Za-z-]+$""")
     private val CHUNK_SIZE = Regex("""^[0-9A-Fa-f]{1,8}$""")
 
+    /**
+     * Sends one request and reads the whole reply. [onSocket] receives the socket before it connects, so a caller can
+     * close it from another thread to stop a blocked connect or read.
+     */
     fun exchange(
         address: ByteArray,
         port: Int,
@@ -65,10 +69,12 @@ internal object LanHttpTransport {
         headers: Map<String, String>,
         body: ByteArray?,
         connectTimeoutMs: Int,
-        readTimeoutMs: Int
+        readTimeoutMs: Int,
+        onSocket: (Socket) -> Unit = {}
     ): LanHttpResponse {
         val request = buildRequest(address, port, method, pathAndQuery, headers, body)
         Socket().use { socket ->
+            onSocket(socket)
             try {
                 socket.connect(InetSocketAddress(InetAddress.getByAddress(address), port), connectTimeoutMs)
             } catch (e: IOException) {
