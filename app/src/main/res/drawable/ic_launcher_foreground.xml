@@ -1,19 +1,41 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- The Orbit mark, as in the app (OrbitIndicator at rest): a cream ring with a sun-colored dot at 1 o'clock.
-     The ring stops short of the dot so the two read apart at launcher size. Ring radius 22, stroke 6, dot
-     radius 9, centred on 54,54: the whole mark stays inside the 66dp adaptive-icon safe zone (radius 33). -->
+<!-- The Orbit mark, shared with the desktop icon: an orbit ring that reads as a speech bubble, a folded gold tail at
+     the lower left and an amber sun in the opening. Everything stays within radius 32 of the centre, inside the
+     66dp adaptive-icon safe zone. -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:aapt="http://schemas.android.com/aapt"
     android:width="108dp"
     android:height="108dp"
     android:viewportWidth="108"
     android:viewportHeight="108">
     <path
-        android:fillColor="#00000000"
-        android:pathData="M74.41,45.80A22,22 0,1 1,50.90 31.22"
-        android:strokeWidth="6"
-        android:strokeColor="#FFF1ECE4"
-        android:strokeLineCap="round" />
+        android:pathData="M33.35 67.62Q34.1 68.75 33.83 70.45L32.58 76.68Q32.28 78.04 33.63 77.66L40.15 75.8Q41.52 75.42 42.76 76.05L43.5 72.2L37 66.25Z">
+        <aapt:attr name="android:fillColor">
+            <gradient android:type="linear" android:startX="0" android:startY="68" android:endX="0" android:endY="79"
+                android:startColor="#FFFFEABF" android:endColor="#FFFFB95E" />
+        </aapt:attr>
+    </path>
     <path
-        android:fillColor="#FFF2B14C"
-        android:pathData="M56,43a9,9 0,1 0,18 0a9,9 0,1 0,-18 0z" />
+        android:pathData="M32.74 77.56Q32.97 77.85 33.63 77.66L40.15 75.8Q41.52 75.42 42.76 76.05L43.5 72.2L39 71.8Z">
+        <aapt:attr name="android:fillColor">
+            <gradient android:type="linear" android:startX="41" android:startY="72" android:endX="36" android:endY="77"
+                android:startColor="#FFB6622C" android:endColor="#FFFFC581" />
+        </aapt:attr>
+    </path>
+    <path
+        android:pathData="M54 33.5A20.5 20.5 0 1 0 74.5 54"
+        android:strokeWidth="8.5"
+        android:strokeLineCap="round">
+        <aapt:attr name="android:strokeColor">
+            <gradient android:type="linear" android:startX="0" android:startY="45" android:endX="0" android:endY="79"
+                android:startColor="#FFFFF7E6" android:endColor="#FFFFD392" />
+        </aapt:attr>
+    </path>
+    <path
+        android:pathData="M68.5 33.65A5.85 5.85 0 0 1 68.5 45.35A5.85 5.85 0 0 1 68.5 33.65Z">
+        <aapt:attr name="android:fillColor">
+            <gradient android:type="linear" android:startX="64.5" android:startY="34.5" android:endX="70.5" android:endY="44.5"
+                android:startColor="#FFFFDA4E" android:endColor="#FFFF7E11" />
+        </aapt:attr>
+    </path>
 </vector>

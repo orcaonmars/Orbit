@@ -1,23 +1,31 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Splash mark on the paper background: an ink ring with the Sun dot. The dot is its own group so the splash
-     animation (ic_splash_mark.xml) can turn it a quarter about the centre. -->
+<!-- Splash mark on the paper background: the Orbit mark in ink with the amber sun. The sun is its own group so the
+     splash animation (ic_splash_mark.xml) can let it rise into place. -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:aapt="http://schemas.android.com/aapt"
     android:width="108dp"
     android:height="108dp"
     android:viewportWidth="108"
     android:viewportHeight="108">
     <path
+        android:pathData="M33.35 67.62Q34.1 68.75 33.83 70.45L32.58 76.68Q32.28 78.04 33.63 77.66L40.15 75.8Q41.52 75.42 42.76 76.05L43.5 72.2L37 66.25Z"
+        android:fillColor="#FF1F1E1B" />
+    <path
+        android:pathData="M54 33.5A20.5 20.5 0 1 0 74.5 54"
+        android:strokeWidth="8.5"
+        android:strokeLineCap="round"
         android:fillColor="#00000000"
-        android:pathData="M74.41,45.80A22,22 0,1 1,50.90 31.22"
-        android:strokeWidth="6"
-        android:strokeColor="#FF1F1E1B"
-        android:strokeLineCap="round" />
+        android:strokeColor="#FF1F1E1B" />
     <group
-        android:name="dot"
-        android:pivotX="54"
-        android:pivotY="54">
+        android:name="sun"
+        android:pivotX="68.5"
+        android:pivotY="39.5">
         <path
-            android:fillColor="#FFF2B14C"
-            android:pathData="M56,43a9,9 0,1 0,18 0a9,9 0,1 0,-18 0z" />
+            android:pathData="M68.5 33.65A5.85 5.85 0 0 1 68.5 45.35A5.85 5.85 0 0 1 68.5 33.65Z">
+            <aapt:attr name="android:fillColor">
+                <gradient android:type="linear" android:startX="64.5" android:startY="34.5" android:endX="70.5" android:endY="44.5"
+                    android:startColor="#FFFFDA4E" android:endColor="#FFFF7E11" />
+            </aapt:attr>
+        </path>
     </group>
 </vector>
