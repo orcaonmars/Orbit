@@ -139,7 +139,7 @@ internal fun rememberDeskCamera(onCode: (String) -> Unit, onError: (String) -> U
             } catch (cancel: CancellationException) {
                 throw cancel
             } catch (_: Exception) {
-                onError("Could not read the QR code. Fill the photo with the whole square or paste the code.")
+                onError("Couldn't read the QR code. Fill the photo with the whole square or paste the code.")
             } finally {
                 file.delete()
             }

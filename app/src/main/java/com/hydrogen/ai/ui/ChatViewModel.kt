@@ -1069,7 +1069,7 @@ class ChatViewModel(
     fun importBackup(text: String, onResult: (String) -> Unit) {
         viewModelScope.launch {
             when (val decoded = ChatBackupCodec.decode(text)) {
-                is ChatBackupCodec.DecodeResult.Failure -> onResult("Import failed: ${decoded.reason}")
+                is ChatBackupCodec.DecodeResult.Failure -> onResult("Couldn't restore chats. ${decoded.reason}")
                 is ChatBackupCodec.DecodeResult.Success -> {
                     val merged = ChatBackupCodec.merge(_uiState.value.conversations, decoded.conversations)
                     if (merged.added > 0) {
@@ -1698,7 +1698,7 @@ class ChatViewModel(
                         session.sessionKeyBytes.fill(0)
                         _uiState.update { it.copy(companion = it.companion.copy(
                             isPairing = false,
-                            errorMessage = "Could not save the PC pairing. Try pairing again."
+                            errorMessage = "Couldn't save the PC pairing. Try pairing again."
                         )) }
                         return@launch
                     }

@@ -41,7 +41,7 @@
     <string name="saved_prompts_cancel">Cancel</string>
     <string name="studio_settings_search">Search settings</string>
     <string name="studio_settings_clear_search">Clear settings search</string>
-    <string name="studio_settings_no_results">No matching settings</string>
+    <string name="studio_settings_no_results">No settings match that.</string>
     <string name="studio_settings_search_hint">Try a different word.</string>
     <string name="model_catalog_search">Search available models</string>
     <string name="studio_settings_preferences">Preferences</string>
@@ -56,7 +56,7 @@
     <string name="studio_settings_models_hint">Add a service, paste its key, pick a model</string>
     <string name="studio_settings_desktop">Orbit Desktop</string>
     <string name="studio_settings_desktop_hint">Pair with a PC, manage tasks and review changes</string>
-    <string name="studio_settings_companion_hint">Browse PC files with the Companion app</string>
+    <string name="studio_settings_companion_hint">Browse your PC\'s files from this phone</string>
     <string name="studio_settings_companion">Orbit PC Companion</string>
     <string name="studio_settings_information">Information</string>
     <string name="studio_settings_privacy">Privacy and data</string>
@@ -75,7 +75,7 @@
     <string name="studio_settings_export">Export chat history</string>
     <string name="studio_settings_export_hint">Save chats as a Markdown file you can read anywhere</string>
     <string name="project_import_in_progress">Still adding files…</string>
-    <string name="project_discard_title">Discard unsaved project edits?</string>
+    <string name="project_discard_title">Discard your changes?</string>
     <string name="project_discard_body">Your name and instructions won\'t be saved.</string>
     <string name="project_discard">Discard</string>
     <string name="project_keep_editing">Keep editing</string>
@@ -93,9 +93,9 @@
         <item quantity="other">Added %1$d files.</item>
     </plurals>
     <!-- These read correctly for one file and for many, so they stay plain strings. -->
-    <string name="project_import_failed_count" tools:ignore="PluralsCandidate">%1$d could not be added. %2$s</string>
-    <string name="project_import_full_count" tools:ignore="PluralsCandidate">%1$d not imported because the project is full.</string>
-    <string name="project_import_unprocessed_count" tools:ignore="PluralsCandidate">%1$d didn\'t get processed. Pick them again in a smaller batch.</string>
+    <string name="project_import_failed_count" tools:ignore="PluralsCandidate">%1$d couldn\'t be added. %2$s</string>
+    <string name="project_import_full_count" tools:ignore="PluralsCandidate">%1$d not added because the project is full.</string>
+    <string name="project_import_unprocessed_count" tools:ignore="PluralsCandidate">%1$d not added. Pick them again, a few at a time.</string>
     <string name="reply_play_resume">Resume reading</string>
     <string name="reply_play_pause">Pause reading</string>
     <string name="reply_play_paused">Reading paused</string>
@@ -106,7 +106,7 @@
     <string name="reply_try_again">Try again</string>
     <string name="reply_share">Share</string>
     <string name="reply_share_title">Share answer</string>
-    <string name="reply_share_failed">No app can share text</string>
+    <string name="reply_share_failed">No app here can share text.</string>
     <string name="reply_compare">Ask another model</string>
     <string name="reply_branch">Branch from here</string>
     <string name="reply_more_actions">More reply actions</string>

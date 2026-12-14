@@ -31,7 +31,7 @@ internal val fleetProviders = mapOf(
 
 private val labels = mapOf(
     "running" to "Running", "queued" to "Queued", "paused" to "Paused", "stopped" to "Stopped",
-    "needs-attention" to "Review on PC", "waiting-key" to "Waiting for a key", "done" to "Complete"
+    "needs-attention" to "Review on PC", "waiting-key" to "Waiting for an API key", "done" to "Complete"
 )
 
 internal data class FleetItem(
@@ -87,7 +87,7 @@ internal fun DeskFleetPanel(controller: DeskController) {
         if (creating) item {
             DeskCard {
                 DeskHeading("New text task")
-                DeskHint("Uses a key on your PC. Your provider may charge for requests.")
+                DeskHint("Uses an API key saved on your PC. Your provider may charge for requests.")
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(space.s)) {
                     fleetProviders.forEach { (id, label) ->
                         FilterChip(provider == id, { provider = id }, { Text(label) }, enabled = ready)

@@ -135,7 +135,7 @@ fun MemorySheet(
                     if (onAdd(newText)) {
                         newText = ""
                     } else {
-                        addError = "That note could not be added. Check for duplicates."
+                        addError = "Couldn't add that note. It may already be saved."
                     }
                 }
             }

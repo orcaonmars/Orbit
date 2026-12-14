@@ -71,7 +71,7 @@ internal class DeskWire(private val frames: DeskFrames, private val ciphers: Cip
             joined.write(clear, 1, size - 1)
             if (clear[0].toInt() == 0) return parseDeskJson(joined.toByteArray())
         }
-        throw DeskFailure("The desktop sent too many pieces in one message.")
+        throw DeskFailure("Your PC sent a message too long to receive. Try again.")
     }
 
     override fun close() = ciphers.destroy()
@@ -119,7 +119,7 @@ internal class DeskWire(private val frames: DeskFrames, private val ciphers: Cip
                     "pairing-expired" -> "The code expired or was already used. Show a new code."
                     "not-paired" -> "This phone is no longer paired. Forget the PC and pair again."
                     "unsupported-version" -> "Update Orbit on both devices before connecting."
-                    else -> "Pairing failed. Check the code and try again."
+                    else -> "Couldn't pair. Check the code and try again."
                 })
                 require(reply.string("device") == identity.id)
                 return DeskWire(frames, state.split())

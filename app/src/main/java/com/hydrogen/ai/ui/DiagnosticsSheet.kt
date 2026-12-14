@@ -128,7 +128,7 @@ fun DiagnosticsSheet(
         AlertDialog(
             onDismissRequest = { confirmClear = false },
             title = { Text("Clear diagnostic history?") },
-            text = { Text("This deletes saved error reports from this device. It does not delete chats or keys.") },
+            text = { Text("This deletes saved error reports from this device. Your chats and keys stay.") },
             confirmButton = {
                 TextButton(onClick = { confirmClear = false; onClear() }) { Text("Clear history") }
             },

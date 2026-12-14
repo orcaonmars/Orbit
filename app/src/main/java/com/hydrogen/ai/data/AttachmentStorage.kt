@@ -72,7 +72,7 @@ class LocalAttachmentStorage(
         val attachmentId = UUID.randomUUID().toString()
         val safeName = sanitizeFileName(displayName)
         if (!attachmentsDir.isDirectory && !attachmentsDir.mkdirs() && !attachmentsDir.isDirectory) {
-            return@withContext AttachmentImportResult.Failure("Could not create attachment storage.")
+            return@withContext AttachmentImportResult.Failure("Couldn't make room for attachments on this phone.")
         }
         cleanupAbandonedTempFiles()
         val tempFile = File(attachmentsDir, "${TEMP_PREFIX}${attachmentId}_${safeName}${TEMP_SUFFIX}")
@@ -82,7 +82,7 @@ class LocalAttachmentStorage(
         try {
             val stream = openInput()
                 ?: return@withContext AttachmentImportResult.Failure(
-                    "Cannot open attachment stream for '$displayName'."
+                    "Couldn't open '$displayName'."
                 )
             var totalBytes = 0L
             stream.use { input ->
@@ -105,7 +105,7 @@ class LocalAttachmentStorage(
             }
             coroutineContext.ensureActive()
             if (totalBytes <= 0L) {
-                return@withContext AttachmentImportResult.Failure("Attachment '$displayName' is empty.")
+                return@withContext AttachmentImportResult.Failure("'$displayName' is empty.")
             }
             if (!tempFile.renameTo(destFile)) {
                 return@withContext AttachmentImportResult.Failure(
@@ -125,7 +125,7 @@ class LocalAttachmentStorage(
         } catch (e: CancellationException) {
             throw e
         } catch (_: IllegalArgumentException) {
-            AttachmentImportResult.Failure("Attachment exceeds the local storage limit or is invalid.")
+            AttachmentImportResult.Failure("This file is too large to attach, or it can't be read.")
         } catch (_: Exception) {
             AttachmentImportResult.Failure("Could not import '$displayName'. Check file access and available storage.")
         } finally {

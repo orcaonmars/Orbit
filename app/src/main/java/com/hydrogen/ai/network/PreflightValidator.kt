@@ -99,9 +99,9 @@ object PreflightValidator {
 
         if (omittedImages.isNotEmpty()) {
             val toolCount = omittedImages.count { it.isFromToolResult }
-            val toolNote = if (toolCount > 0) " (including $toolCount nested tool screenshot(s))" else ""
-            warnings += "${omittedImages.size} older attachment(s)$toolNote exceed the ${maxImages}-image route " +
-                "budget and will not be sent remotely; all originals remain saved locally."
+            val toolNote = if (toolCount > 0) " (including $toolCount from tool results)" else ""
+            warnings += "${omittedImages.size} older photo(s)$toolNote are over this service's ${maxImages}-photo " +
+                "limit, so they will not be sent remotely. The originals stay saved on this phone."
         }
         var currentPhotosNote: String? = null
         // Only about the message being sent: on a text-only follow-up those photos were explained when they went.
