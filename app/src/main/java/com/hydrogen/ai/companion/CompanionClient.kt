@@ -84,17 +84,17 @@ object CompanionUrlSafety {
 
     fun validate(rawUrl: String): String? {
         val trimmed = rawUrl.trim().trimEnd('/')
-        if (trimmed.isEmpty()) return "Companion URL is required."
-        val uri = runCatching { URI(trimmed) }.getOrNull() ?: return "Invalid companion URL."
-        val scheme = uri.scheme?.lowercase() ?: return "Companion URL must include http:// or https://."
-        val host = uri.host?.lowercase()?.trim('[', ']') ?: return "Companion URL is missing a host."
+        if (trimmed.isEmpty()) return "Enter your PC Companion address."
+        val uri = runCatching { URI(trimmed) }.getOrNull() ?: return "That PC Companion address isn't valid."
+        val scheme = uri.scheme?.lowercase() ?: return "Start the address with http:// or https://."
+        val host = uri.host?.lowercase()?.trim('[', ']') ?: return "The address needs a PC name or IP address."
         return when {
             scheme == "https" -> null
             scheme == "http" && host in LOOPBACK_HOSTS -> null
             scheme == "http" && privateIpv4(host) != null -> null
             scheme == "http" -> "Plain http:// only works for this PC over USB (127.0.0.1), the emulator (10.0.2.2) " +
                 "or a PC on your Wi-Fi typed as numbers, like 192.168.1.20. Use https:// for anything else."
-            else -> "Unsupported URL scheme '$scheme'."
+            else -> "Use an address that starts with http:// or https://."
         }
     }
 

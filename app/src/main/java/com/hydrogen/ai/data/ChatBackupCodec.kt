@@ -102,16 +102,16 @@ object ChatBackupCodec {
         val backup = try {
             json.decodeFromString<ChatBackup>(normalized)
         } catch (_: Exception) {
-            return DecodeResult.Failure("This is not a valid Orbit chat backup.")
+            return DecodeResult.Failure("This file isn't a readable Orbit chat backup.")
         } catch (_: StackOverflowError) {
             // Versions nest, so a crafted file could nest them deep enough to overflow the decoder.
-            return DecodeResult.Failure("This is not a valid Orbit chat backup.")
+            return DecodeResult.Failure("This file isn't a readable Orbit chat backup.")
         }
-        if (backup.format != FORMAT) return DecodeResult.Failure("This is not an Orbit chat backup.")
+        if (backup.format != FORMAT) return DecodeResult.Failure("This file isn't an Orbit chat backup.")
         if (backup.version > VERSION) {
-            return DecodeResult.Failure("This backup was made by a newer Orbit version.")
+            return DecodeResult.Failure("This backup is from a newer version of Orbit. Update Orbit to restore it.")
         }
-        if (backup.version != VERSION) return DecodeResult.Failure("Unsupported backup version.")
+        if (backup.version != VERSION) return DecodeResult.Failure("Orbit can't read this backup version.")
         // No count caps here: the file is already fully decoded (bounded by MAX_IMPORT_CHARS), so a count cap
         // would add no parsing safety and could refuse a large backup that this same app exported.
         return try {
@@ -122,9 +122,9 @@ object ChatBackupCodec {
                 .filter { it.messages.isNotEmpty() }
             DecodeResult.Success(sanitized)
         } catch (_: IllegalArgumentException) {
-            DecodeResult.Failure("The backup contains invalid or excessively nested message versions.")
+            DecodeResult.Failure("Some message versions in this backup are damaged or nested too deeply to load.")
         } catch (_: StackOverflowError) {
-            DecodeResult.Failure("The backup contains excessively nested message versions.")
+            DecodeResult.Failure("Some message versions in this backup are nested too deeply to load.")
         }
     }
 

@@ -33,10 +33,10 @@ private fun JsonObject.result(expected: Long): JsonElement {
             "not-found" -> "That task is no longer available. Refresh the list."
             "fleet-disabled" -> "Open Phone on your PC and turn on fleet access, then refresh."
             "denied" -> "The PC refused this request. Check the folder or review the latest step."
-            "busy" -> "The desktop is still working. Wait for the current step."
+            "busy" -> "Your PC is still on the current step. Wait for it to finish."
             "rate-limited" -> "Too many requests. Wait a minute before trying again."
             "unsupported" -> "Update Orbit on both devices before continuing."
-            else -> "The desktop could not complete this request. Check the task on the PC."
+            else -> "Your PC couldn't finish this request. Check the task there."
         })
     }
     return getValue("result")
@@ -110,7 +110,7 @@ internal class DeskClient(
                     socket.soTimeout = 90_000
                     details
                 }
-            } ?: throw DeskFailure("The PC did not answer. Check the network and phone access.")
+            } ?: throw DeskFailure("Your PC didn't answer. Check your network and phone access on the PC.")
             val connected = checkNotNull(wire)
             coroutineScope {
                 launch {
@@ -119,7 +119,7 @@ internal class DeskClient(
                         when (message.string("type")) {
                             "event" -> onEvent(message)
                             "reply" -> require(pending.get()?.complete(message) == true)
-                            else -> throw DeskFailure("Update both apps to use the same phone link version.")
+                            else -> throw DeskFailure("Update Orbit on both devices so they can connect.")
                         }
                     }
                 }
@@ -152,7 +152,7 @@ internal class DeskClient(
                 val response = withTimeoutOrNull(timeoutMs) {
                     io { checkNotNull(wire).send(body) }
                     reply.await()
-                } ?: throw DeskFailure("The request timed out. Reconnect and check its status on the PC.")
+                } ?: throw DeskFailure("Your PC took too long to answer. Reconnect and check the task there.")
                 response.result(id)
             } catch (rejected: DeskRefusal) {
                 throw rejected

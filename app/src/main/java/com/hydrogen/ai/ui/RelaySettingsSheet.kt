@@ -812,7 +812,7 @@ fun RelaySettingsSheet(
             val cleanApisBudget = com.hydrogen.ai.model.ReasoningPolicy.isCleanApis(if (preset.showsBaseUrl) baseUrl else preset.defaultBaseUrl)
             Text(if (cleanApisBudget) "Reply length limit" else "Reasoning effort", style = MaterialTheme.typography.titleSmall)
             if (!supportsEffort) {
-                Text("This model does not have a known effort control. It uses its own reasoning defaults.",
+                Text("Orbit can't set how hard this model thinks, so it uses its own default.",
                     style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             } else Column(verticalArrangement = Arrangement.spacedBy(OrbitTheme.space.xxs)) {
                 ReasoningMode.entries.chunked(2).forEach { modes ->

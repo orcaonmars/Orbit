@@ -74,7 +74,7 @@ internal class DeskController(private val scope: CoroutineScope, private val vau
                 throw cancel
             } catch (_: Exception) {
                 unreadable = true
-                problem = "The saved pairing could not be opened. Forget it and pair again."
+                problem = "Couldn't open the saved pairing. Forget it and pair again."
             } finally {
                 if (generation == current) busy = false
             }
@@ -96,7 +96,7 @@ internal class DeskController(private val scope: CoroutineScope, private val vau
             } catch (cancel: CancellationException) {
                 throw cancel
             } catch (_: Exception) {
-                problem = "Could not remove this pairing. Revoke the phone on your PC."
+                problem = "Couldn't remove this pairing. Remove this phone on your PC instead."
             } finally {
                 if (generation == current) busy = false
             }
@@ -135,7 +135,7 @@ internal class DeskController(private val scope: CoroutineScope, private val vau
                         } catch (cancel: CancellationException) {
                             throw cancel
                         } catch (_: Exception) {
-                            throw DeskFailure("Could not save this link. Revoke this phone on the PC before pairing again.")
+                            throw DeskFailure("Couldn't save this pairing. Remove this phone on your PC, then pair again.")
                         }
                     }
                     pair.close()
@@ -159,7 +159,7 @@ internal class DeskController(private val scope: CoroutineScope, private val vau
                     uncertain -> "Connection lost. Check the task on your PC before sending again."
                     error is DeskFailure -> error.description
                     error is DeskRefusal -> error.reason
-                    else -> "Could not stay connected. Check the PC, its pairing and your network."
+                    else -> "Couldn't stay connected. Check your PC, its pairing and your network."
                 }
             } finally {
                 channel.cancel()

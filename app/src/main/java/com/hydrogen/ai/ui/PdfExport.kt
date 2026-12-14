@@ -56,7 +56,7 @@ object PdfExport {
         partial.outputStream().use { render(title, markdown, it) }
         if (!partial.renameTo(file)) {
             partial.delete()
-            error("Could not save the PDF")
+            error("Couldn't save the PDF")
         }
         return file
     }

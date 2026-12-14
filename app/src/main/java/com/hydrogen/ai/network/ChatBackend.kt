@@ -77,7 +77,7 @@ interface ChatBackend {
 
     /** Lists model ids the configured server offers. Providers without a model list report it as unsupported. */
     suspend fun listModels(config: RelayConfig, bearerToken: String?): ModelListResult =
-        ModelListResult.Failure("This provider does not offer a model list; enter the model id manually.")
+        ModelListResult.Failure("This provider doesn't list its models. Type the model name instead.")
 
     suspend fun sendChat(
         request: ChatDispatchRequest,
