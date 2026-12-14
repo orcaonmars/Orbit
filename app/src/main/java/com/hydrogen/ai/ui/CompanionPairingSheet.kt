@@ -43,6 +43,7 @@ import com.hydrogen.ai.companion.CompanionDefaults
 import com.hydrogen.ai.companion.CompanionPairingInputParser
 import com.hydrogen.ai.companion.CompanionPathHelper
 import com.hydrogen.ai.companion.CompanionStatusText
+import com.hydrogen.ai.companion.CompanionUrlSafety
 import com.hydrogen.ai.companion.WorkActionType
 import com.hydrogen.ai.companion.WorkTask
 import com.hydrogen.ai.companion.WorkTaskResult
@@ -141,9 +142,8 @@ fun CompanionPairingSheet(
             }
             if (showEndpointSettings) {
                 Text(
-                    text = "Encrypted end to end (X25519 + HKDF-SHA256 + AES-256-GCM). Default address on this phone:" +
-                        "${CompanionDefaults.defaultUrl()}. On Wi-Fi, turn on Wi-Fi mode on your PC and type the address " +
-                        "it shows, like 192.168.1.20.",
+                    text = "On Wi-Fi, turn on Wi-Fi mode in Orbit PC Companion and enter the address it shows, " +
+                        "like 192.168.1.20. The default address on this phone is ${CompanionDefaults.defaultUrl()}.",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -930,13 +930,15 @@ private fun WorkTaskResultPreview(
 internal object CompanionPairingSheetHelper {
 
     fun validateBaseUrl(rawUrl: String): String? {
-        val trimmed = rawUrl.trim()
-        if (trimmed.isEmpty()) {
+        val input = rawUrl.trim()
+        if (input.isEmpty()) {
             return "Enter an Orbit PC Companion address."
         }
-        if (trimmed.any { it.isWhitespace() }) {
+        if (input.any { it.isWhitespace() }) {
             return "Address cannot contain spaces."
         }
+        // Validate an explicit port before normalization can supply the default one.
+        val trimmed = if ("://" in input) input else "http://$input"
         val schemeEnd = trimmed.indexOf("://")
         if (schemeEnd <= 0) {
             return "Address must start with http:// or https://."
@@ -983,10 +985,10 @@ internal object CompanionPairingSheetHelper {
                 return "Port must be a number between 1 and 65535."
             }
         }
-        return null
+        return CompanionUrlSafety.validate(trimmed)
     }
 
-    fun normalizeBaseUrl(rawUrl: String): String = rawUrl.trim()
+    fun normalizeBaseUrl(rawUrl: String): String = CompanionUrlSafety.normalize(rawUrl)
 
     fun normalizeDeviceName(rawName: String): String =
         rawName.trim().ifBlank { CompanionDefaults.DEFAULT_DEVICE_NAME }

@@ -139,11 +139,23 @@ class AskPcCardModelTest {
 
         assertEquals("Enter an Orbit PC Companion address.", CompanionPairingSheetHelper.validateBaseUrl("   "))
         assertEquals("Address cannot contain spaces.", CompanionPairingSheetHelper.validateBaseUrl("http://192.168.1.5 :18812"))
-        assertEquals("Address must start with http:// or https://.", CompanionPairingSheetHelper.validateBaseUrl("192.168.1.5:18812"))
         assertEquals("Address must start with http:// or https://.", CompanionPairingSheetHelper.validateBaseUrl("ftp://192.168.1.5:18812"))
         assertEquals("Address must include a host or IP address.", CompanionPairingSheetHelper.validateBaseUrl("http://"))
         assertEquals("Port must be a number between 1 and 65535.", CompanionPairingSheetHelper.validateBaseUrl("http://127.0.0.1:99999"))
         assertEquals("Port must be a number between 1 and 65535.", CompanionPairingSheetHelper.validateBaseUrl("http://127.0.0.1:abc"))
+    }
+
+    @Test
+    fun companionAcceptsTheAddressShownInItsWifiInstructions() {
+        val sheet = CompanionPairingSheetHelper
+        assertNull(sheet.validateBaseUrl("192.168.1.20"))
+        assertNull(sheet.validateBaseUrl(" 192.168.1.5:18812 "))
+        assertEquals("http://192.168.1.20:18812", sheet.normalizeBaseUrl("192.168.1.20"))
+        assertEquals("http://192.168.1.5:19000", sheet.normalizeBaseUrl("192.168.1.5:19000"))
+        assertTrue(sheet.canSubmitPairing(false, "192.168.1.20", "test-id", "123456"))
+        assertFalse(sheet.canSubmitPairing(false, "192.168.1.20:65536", "test-id", "123456"))
+        assertFalse(sheet.canSubmitPairing(false, "http://example.org", "test-id", "123456"))
+        assertFalse(sheet.canSubmitPairing(false, "192.168.1.999", "test-id", "123456"))
     }
 
     @Test
