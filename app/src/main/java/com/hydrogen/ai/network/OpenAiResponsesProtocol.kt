@@ -353,7 +353,7 @@ internal object OpenAiResponsesProtocol {
         body: String, model: String, usedVision: Boolean, serviceName: String?, webSearch: Boolean = false
     ): ChatDispatchResult {
         val root = runCatching { json.parseToJsonElement(body) as? JsonObject }.getOrNull()
-            ?: return emptyReply(serviceName, SecretRedactor.redact(body.take(400)).ifBlank { "(empty reply)" })
+            ?: return emptyReply(serviceName, SecretRedactor.redact(body.takeWhole(400)).ifBlank { "(empty reply)" })
         val error = root["error"]
         if (error != null && error != JsonNull) {
             return ChatDispatchResult.Failure(errorFrom(error, serviceName, FAILED_MESSAGE))
@@ -388,6 +388,13 @@ internal object OpenAiResponsesProtocol {
         }
         val body = openBody()?.bufferedReader(Charsets.UTF_8)?.use { it.readText() }.orEmpty()
         return finishJsonBody(body, model, usedVision, serviceName, webSearch)
+    }
+
+    /** [take] that never ends on half of an emoji's surrogate pair, so a cut detail stays valid text. */
+    private fun String.takeWhole(max: Int): String {
+        if (length <= max) return this
+        val end = if (max > 0 && this[max - 1].isHighSurrogate()) max - 1 else max
+        return substring(0, end)
     }
 
     private fun emptyReply(serviceName: String?, technical: String): ChatDispatchResult.Failure =

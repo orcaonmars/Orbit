@@ -606,13 +606,13 @@ class HttpAnthropicMessagesBackend(
         /** A whole (not streamed) reply: {"content":[{"type":"text","text":...}], "stop_reason":...}. */
         fun parseCompleteReply(body: String, service: String?): ReplyOutcome {
             val root = runCatching { json.parseToJsonElement(body) as? JsonObject }.getOrNull()
-                ?: return ReplyOutcome("", "", null, unreadable = SecretRedactor.redact(body.take(400)).ifBlank { "(empty reply)" })
+                ?: return ReplyOutcome("", "", null, unreadable = SecretRedactor.redact(body.takeWhole(400)).ifBlank { "(empty reply)" })
             if (root["type"].str() == "error" || root["error"] is JsonObject) {
                 val classified = RelayErrorClassifier.classifySseErrorPayload(body, ProviderRoute.ANTHROPIC_MESSAGES, service)
                     ?: ProviderError(
                         category = ProviderErrorCategory.UNKNOWN_PROTOCOL,
                         userMessage = "${service ?: "The service"} returned an unreadable error. Tap Retry.",
-                        technicalDetail = SecretRedactor.redact(body.take(400)),
+                        technicalDetail = SecretRedactor.redact(body.takeWhole(400)),
                         sourceLayer = "provider"
                     )
                 return ReplyOutcome("", "", null, error = classified)
@@ -630,7 +630,7 @@ class HttpAnthropicMessagesBackend(
                 text = text.toString(),
                 thinking = thinking.toString(),
                 stopReason = root["stop_reason"].str(),
-                unreadable = if (root["content"] == null) SecretRedactor.redact(body.take(400)) else null
+                unreadable = if (root["content"] == null) SecretRedactor.redact(body.takeWhole(400)) else null
             )
         }
 
@@ -666,7 +666,7 @@ class HttpAnthropicMessagesBackend(
                 currentCoroutineContext().ensureActive()
                 val event = runCatching { json.parseToJsonElement(payload) as? JsonObject }.getOrNull()
                 if (event == null) {
-                    if (firstMalformed == null) firstMalformed = SecretRedactor.redact(payload.take(400))
+                    if (firstMalformed == null) firstMalformed = SecretRedactor.redact(payload.takeWhole(400))
                     return true
                 }
                 when (event["type"].str()) {
@@ -720,7 +720,7 @@ class HttpAnthropicMessagesBackend(
                             ?: ProviderError(
                                 category = ProviderErrorCategory.UNKNOWN_PROTOCOL,
                                 userMessage = "${service ?: "The service"} returned an unreadable error while streaming. Tap Retry.",
-                                technicalDetail = SecretRedactor.redact(payload.take(400)),
+                                technicalDetail = SecretRedactor.redact(payload.takeWhole(400)),
                                 sourceLayer = "provider"
                             )
                         return false
@@ -792,6 +792,13 @@ class HttpAnthropicMessagesBackend(
                 if (line.length >= limit) return BoundedRead(line.toString(), true)
                 line.append(ch.toChar())
             }
+        }
+
+        /** [take] that never ends on half of an emoji's surrogate pair, so a cut detail stays valid text. */
+        private fun String.takeWhole(max: Int): String {
+            if (length <= max) return this
+            val end = if (max > 0 && this[max - 1].isHighSurrogate()) max - 1 else max
+            return substring(0, end)
         }
 
         private fun JsonElement?.str(): String? = (this as? JsonPrimitive)?.contentOrNull

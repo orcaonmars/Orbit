@@ -30,6 +30,13 @@ internal object SseStreamReader {
     const val EMPTY_REPLY_MESSAGE =
         "The AI sent back an empty reply. Tap Retry, or try another model."
 
+    /** [take] that never ends on half of an emoji's surrogate pair, so a cut detail stays valid text. */
+    private fun String.takeWhole(max: Int): String {
+        if (length <= max) return this
+        val end = if (max > 0 && this[max - 1].isHighSurrogate()) max - 1 else max
+        return substring(0, end)
+    }
+
     fun filteredMessage(serviceName: String?): String =
         if (serviceName == null) FILTERED_MESSAGE
         else "$serviceName's safety filter blocked this reply. Try rewording your message."
@@ -138,7 +145,7 @@ internal object SseStreamReader {
                     category = ProviderErrorCategory.CONTENT_FILTERED,
                     httpStatus = code,
                     userMessage = filteredMessage(serviceName),
-                    technicalDetail = SecretRedactor.redact("finishReason=${parsed.finishReason ?: "filtered"}; " + body.take(400)),
+                    technicalDetail = SecretRedactor.redact("finishReason=${parsed.finishReason ?: "filtered"}; " + body.takeWhole(400)),
                     sourceLayer = sourceLayer
                 )
             )
@@ -149,7 +156,7 @@ internal object SseStreamReader {
                     category = ProviderErrorCategory.UNKNOWN_PROTOCOL,
                     httpStatus = code,
                     userMessage = emptyReplyMessage(serviceName),
-                    technicalDetail = SecretRedactor.redact(body.take(400)).ifBlank { "(empty reply)" },
+                    technicalDetail = SecretRedactor.redact(body.takeWhole(400)).ifBlank { "(empty reply)" },
                     sourceLayer = sourceLayer
                 )
             )
