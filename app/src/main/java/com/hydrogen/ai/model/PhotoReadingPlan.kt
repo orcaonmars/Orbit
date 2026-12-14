@@ -127,5 +127,9 @@ object PhotoReadingPlan {
 
     private fun clip(text: String): String =
         if (text.length <= MAX_ROUND_NOTES_CHARS) text
-        else text.take(MAX_ROUND_NOTES_CHARS).trimEnd() + " [cut for length]"
+        else takeWhole(text, MAX_ROUND_NOTES_CHARS).trimEnd() + " [cut for length]"
+
+    /** At most [max] chars, never ending on the first half of an emoji's surrogate pair. */
+    private fun takeWhole(text: String, max: Int): String =
+        text.take(max).let { if (it.isNotEmpty() && it.last().isHighSurrogate()) it.dropLast(1) else it }
 }

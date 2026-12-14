@@ -56,7 +56,7 @@ object ErrorLog {
         modelId: String,
         knownSecrets: Collection<String?> = emptyList()
     ): ErrorLogEntry {
-        val cleanService = service?.trim()?.takeIf { it.isNotEmpty() }?.take(MAX_SERVICE_LENGTH)
+        val cleanService = service?.trim()?.takeIf { it.isNotEmpty() }?.let { takeWhole(it, MAX_SERVICE_LENGTH) }
         return ErrorLogEntry(
             id = id.trim().take(MAX_ID_LENGTH),
             atEpochMs = atEpochMs,
@@ -65,9 +65,9 @@ object ErrorLog {
             service = cleanService,
             serverHost = if (cleanService == null) hostOf(baseUrl).take(MAX_SERVER_HOST_LENGTH) else "",
             modelId = modelId.trim().take(MAX_MODEL_ID_LENGTH),
-            message = SecretRedactor.redact(error.userMessage, knownSecrets).take(MAX_MESSAGE_LENGTH),
-            detail = SecretRedactor.redact(error.technicalDetail, knownSecrets).take(MAX_DETAIL_LENGTH),
-            sourceLayer = error.sourceLayer.trim().take(MAX_SOURCE_LAYER_LENGTH),
+            message = takeWhole(SecretRedactor.redact(error.userMessage, knownSecrets), MAX_MESSAGE_LENGTH),
+            detail = takeWhole(SecretRedactor.redact(error.technicalDetail, knownSecrets), MAX_DETAIL_LENGTH),
+            sourceLayer = takeWhole(error.sourceLayer.trim(), MAX_SOURCE_LAYER_LENGTH),
             retryAfterSeconds = error.retryAfterSeconds
         )
     }
@@ -100,12 +100,12 @@ object ErrorLog {
 
     private fun normalize(entry: ErrorLogEntry): ErrorLogEntry = entry.copy(
         id = entry.id.trim().take(MAX_ID_LENGTH),
-        service = entry.service?.trim()?.takeIf { it.isNotEmpty() }?.take(MAX_SERVICE_LENGTH),
+        service = entry.service?.trim()?.takeIf { it.isNotEmpty() }?.let { takeWhole(it, MAX_SERVICE_LENGTH) },
         serverHost = entry.serverHost.trim().take(MAX_SERVER_HOST_LENGTH),
         modelId = entry.modelId.trim().take(MAX_MODEL_ID_LENGTH),
-        message = SecretRedactor.redact(entry.message, emptyList()).take(MAX_MESSAGE_LENGTH),
-        detail = SecretRedactor.redact(entry.detail, emptyList()).take(MAX_DETAIL_LENGTH),
-        sourceLayer = entry.sourceLayer.trim().take(MAX_SOURCE_LAYER_LENGTH)
+        message = takeWhole(SecretRedactor.redact(entry.message, emptyList()), MAX_MESSAGE_LENGTH),
+        detail = takeWhole(SecretRedactor.redact(entry.detail, emptyList()), MAX_DETAIL_LENGTH),
+        sourceLayer = takeWhole(entry.sourceLayer.trim(), MAX_SOURCE_LAYER_LENGTH)
     )
 
     private fun hostOf(baseUrl: String): String {
@@ -113,4 +113,8 @@ object ErrorLog {
         val host = uri.host ?: return ""
         return if (uri.port > 0) "$host:${uri.port}" else host
     }
+
+    /** At most [max] chars, never ending on the first half of an emoji's surrogate pair. */
+    private fun takeWhole(text: String, max: Int): String =
+        text.take(max).let { if (it.isNotEmpty() && it.last().isHighSurrogate()) it.dropLast(1) else it }
 }
