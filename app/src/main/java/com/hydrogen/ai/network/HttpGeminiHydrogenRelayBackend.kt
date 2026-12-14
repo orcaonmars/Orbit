@@ -741,46 +741,49 @@ class HttpGeminiHydrogenRelayBackend(
         }
 
     /** Health for a Wi-Fi model server: its OpenAI-compatible model list, fetched without a key. */
-    private fun checkWifiHealth(target: WifiModelTarget, baseUrl: String, modelId: String): RelayHealthResult {
+    private suspend fun checkWifiHealth(target: WifiModelTarget, baseUrl: String, modelId: String): RelayHealthResult {
         try {
-            openWifi(target, "GET", "/v1/models", mapOf("Accept" to "application/json")).use { reply ->
-                val body = readCapped(reply.body)
-                if (reply.status !in 200..299) {
-                    return RelayHealthResult.Failure(wifiHttpFailure(reply.status, body, reply.headers["retry-after"]))
-                }
-                val ids = parseOpenAiModelIds(body) ?: return RelayHealthResult.Failure(
-                    ProviderError(
-                        category = ProviderErrorCategory.UNKNOWN_PROTOCOL,
-                        httpStatus = reply.status,
-                        userMessage = "$baseUrl answered, but /v1/models did not return a model list the way LM Studio " +
-                            "or Ollama do. Check the address and port.",
-                        technicalDetail = body.take(400),
-                        sourceLayer = "local_model"
-                    )
-                )
-                if (ids.isEmpty()) {
-                    return RelayHealthResult.Failure(
+            // Leaving the screen mid-test closes the socket instead of holding it open until the read timeout.
+            withCancellableCloseables { register ->
+                openWifi(target, "GET", "/v1/models", mapOf("Accept" to "application/json"), onSocket = register).use { reply ->
+                    val body = readCapped(reply.body)
+                    if (reply.status !in 200..299) {
+                        return RelayHealthResult.Failure(wifiHttpFailure(reply.status, body, reply.headers["retry-after"]))
+                    }
+                    val ids = parseOpenAiModelIds(body) ?: return RelayHealthResult.Failure(
                         ProviderError(
                             category = ProviderErrorCategory.UNKNOWN_PROTOCOL,
                             httpStatus = reply.status,
-                            userMessage = "The server at $baseUrl is reachable over Wi-Fi, but lists no models, so nothing " +
-                                "can answer chat. Load ${if (modelId.isEmpty()) "a model" else "'$modelId'"} there " +
-                                "(e.g. in LM Studio), then re-test.",
+                            userMessage = "$baseUrl answered, but /v1/models did not return a model list the way LM Studio " +
+                                "or Ollama do. Check the address and port.",
                             technicalDetail = body.take(400),
                             sourceLayer = "local_model"
                         )
                     )
+                    if (ids.isEmpty()) {
+                        return RelayHealthResult.Failure(
+                            ProviderError(
+                                category = ProviderErrorCategory.UNKNOWN_PROTOCOL,
+                                httpStatus = reply.status,
+                                userMessage = "The server at $baseUrl is reachable over Wi-Fi, but lists no models, so nothing " +
+                                    "can answer chat. Load ${if (modelId.isEmpty()) "a model" else "'$modelId'"} there " +
+                                    "(e.g. in LM Studio), then re-test.",
+                                technicalDetail = body.take(400),
+                                sourceLayer = "local_model"
+                            )
+                        )
+                    }
+                    val modelNote = when {
+                        modelId.isEmpty() -> "no model picked"
+                        modelId in ids -> "'$modelId' is listed"
+                        else -> "'$modelId' isn't listed"
+                    }
+                    return RelayHealthResult.Reachable(
+                        authenticated = false,
+                        detail = "Model server on your Wi-Fi found at /v1/models (${ids.size} model(s); $modelNote). " +
+                            "On plain Wi-Fi no access key is sent. Send a message to test a reply."
+                    )
                 }
-                val modelNote = when {
-                    modelId.isEmpty() -> "no model picked"
-                    modelId in ids -> "'$modelId' is listed"
-                    else -> "'$modelId' isn't listed"
-                }
-                return RelayHealthResult.Reachable(
-                    authenticated = false,
-                    detail = "Model server on your Wi-Fi found at /v1/models (${ids.size} model(s); $modelNote). " +
-                        "On plain Wi-Fi no access key is sent. Send a message to test a reply."
-                )
             }
         } catch (e: IOException) {
             return RelayHealthResult.Failure(
@@ -794,21 +797,23 @@ class HttpGeminiHydrogenRelayBackend(
         }
     }
 
-    private fun listWifiModels(target: WifiModelTarget, baseUrl: String): ModelListResult {
+    private suspend fun listWifiModels(target: WifiModelTarget, baseUrl: String): ModelListResult {
         try {
-            openWifi(target, "GET", "/v1/models", mapOf("Accept" to "application/json")).use { reply ->
-                val body = readCapped(reply.body)
-                if (reply.status == 401 || reply.status == 403) return ModelListResult.Failure(WIFI_KEY_REFUSED_MESSAGE)
-                if (reply.status !in 200..299) {
-                    return ModelListResult.Failure("Server at $baseUrl answered /v1/models with HTTP ${reply.status}.")
-                }
-                val ids = parseOpenAiModelIds(body)
-                    ?: return ModelListResult.Failure("Server at $baseUrl did not return an OpenAI-compatible model list.")
-                val normalized = normalizeModelIds(ids)
-                return if (normalized.isEmpty()) {
-                    ModelListResult.Failure("Server at $baseUrl lists no models. Load a model there (e.g. in LM Studio), then try again.")
-                } else {
-                    ModelListResult.Success(normalized)
+            withCancellableCloseables { register ->
+                openWifi(target, "GET", "/v1/models", mapOf("Accept" to "application/json"), onSocket = register).use { reply ->
+                    val body = readCapped(reply.body)
+                    if (reply.status == 401 || reply.status == 403) return ModelListResult.Failure(WIFI_KEY_REFUSED_MESSAGE)
+                    if (reply.status !in 200..299) {
+                        return ModelListResult.Failure("Server at $baseUrl answered /v1/models with HTTP ${reply.status}.")
+                    }
+                    val ids = parseOpenAiModelIds(body)
+                        ?: return ModelListResult.Failure("Server at $baseUrl did not return an OpenAI-compatible model list.")
+                    val normalized = normalizeModelIds(ids)
+                    return if (normalized.isEmpty()) {
+                        ModelListResult.Failure("Server at $baseUrl lists no models. Load a model there (e.g. in LM Studio), then try again.")
+                    } else {
+                        ModelListResult.Success(normalized)
+                    }
                 }
             }
         } catch (e: IOException) {
