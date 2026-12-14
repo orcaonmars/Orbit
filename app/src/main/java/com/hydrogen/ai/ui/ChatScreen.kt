@@ -1373,7 +1373,10 @@ fun ChatScreen(
     if (showCompanionSheet) {
         CompanionPairingSheet(
             companionState = state.companion,
-            onDismiss = { showCompanionSheet = false },
+            onDismiss = {
+                viewModel.cancelCompanionConnection()
+                showCompanionSheet = false
+            },
             onCheckHealth = viewModel::checkCompanionHealth,
             onPair = viewModel::pairWithCompanion,
             onRevoke = viewModel::revokeCompanionPairing,

@@ -226,7 +226,7 @@ fun CompanionPairingSheet(
                 )
             }
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
-                TextButton(onClick = onDismiss) { Text("Close") }
+                TextButton(onClick = onDismiss) { Text(if (companionState.isPairing) "Cancel pairing" else "Close") }
             }
             Spacer(Modifier.height(OrbitTheme.space.m))
         }

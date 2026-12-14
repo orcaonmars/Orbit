@@ -30,6 +30,7 @@ import com.hydrogen.ai.network.RelayHealthResult
 import com.hydrogen.ai.network.StreamDelta
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.advanceUntilIdle
@@ -1280,6 +1281,58 @@ class ChatViewModelCompanionTest {
         assertEquals("Companion pairing revoked.", companion.statusMessage)
         assertEquals(2, statusCalls.size)
     }
+    @Test fun removingLocalPairingCancelsTheRequest() = runTest(testDispatcher) {
+        var waiting = false
+        val client = object : StubCompanionClient() {
+            override suspend fun pairDevice(baseUrl: String, deviceName: String, pairingId: String, pairingCode: String): Nothing {
+                waiting = true
+                try { awaitCancellation() } finally { waiting = false }
+            }
+        }
+        val vm = createViewModel(client)
+        advanceUntilIdle()
+        vm.pairWithCompanion("http://127.0.0.1:18812", "Phone", "test-id", "123456")
+        runCurrent()
+        assertTrue(waiting)
+        vm.clearLocalCompanionSession()
+        runCurrent()
+        assertFalse("The pairing request is still in flight", waiting)
+        assertFalse(vm.uiState.value.companion.isPairing)
+    }
+
+    @Test fun closingPairingCancelsTheRequestAndAllowsAnImmediateRetry() = runTest(testDispatcher) {
+        var cancelled = false
+        var attempts = 0
+        val store = InMemoryCompanionSessionStore()
+        val client = object : StubCompanionClient() {
+            override suspend fun pairDevice(baseUrl: String, deviceName: String, pairingId: String, pairingCode: String): CompanionResult<CompanionSession> {
+                if (++attempts == 1) {
+                    try { awaitCancellation() } finally { cancelled = true }
+                }
+                return CompanionResult.Success(testSession(baseUrl))
+            }
+            override suspend fun checkHealth(baseUrl: String): Nothing = awaitCancellation()
+        }
+        val vm = createViewModel(client, store)
+        advanceUntilIdle()
+        fun pair() = vm.pairWithCompanion("http://127.0.0.1:18812", "Phone", "test-id", "123456")
+        pair()
+        runCurrent()
+        vm.cancelCompanionConnection()
+        assertFalse(vm.uiState.value.companion.isPairing)
+        assertNull(store.loadSession())
+        pair()
+        runCurrent()
+        assertTrue(cancelled)
+        assertTrue(vm.uiState.value.companion.isCheckingHealth)
+        vm.cancelCompanionConnection()
+        runCurrent()
+        assertFalse(vm.uiState.value.companion.isCheckingHealth)
+        assertNotNull(store.loadSession())
+        assertTrue(vm.uiState.value.companion.isPaired)
+        assertNull(vm.uiState.value.companion.errorMessage)
+    }
+
     @Test fun latePairReplyCannotRestoreSessionAfterPrivacyDeletion() = runTest(testDispatcher) {
         lateinit var complete: (CompanionResult<CompanionSession>) -> Unit
         val returned = testSession()

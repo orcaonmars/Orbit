@@ -33,18 +33,18 @@ internal class LanHttpStream internal constructor(
 }
 
 /**
- * A tiny HTTP/1.1 client for private-network addresses on the home Wi-Fi (docs/WIFI_MODE_SPEC.md).
+ * A tiny HTTP/1.1 client for private-network addresses on the home Wi-Fi and the local USB tunnel.
  *
  * Android's network security config keeps plain HTTP blocked for everything except loopback/emulator hosts, and it
  * cannot allow IP ranges, so Wi-Fi requests to a private IPv4 literal come here instead of relaxing it app-wide.
  * Two users:
  * - The Orbit PC Companion ([exchange]): every body is AES-GCM encrypted end to end, the secret-free /health check, or the
- *   v2 pairing request, which carries a proof and never the pairing code. Chunked replies are refused.
+ *   v2 pairing request. Only USB/emulator pairing supports the legacy code and chunked replies.
  * - The user's own model server on the PC (LM Studio/Ollama, [open]): plain chat, models and health requests. The
  *   caller never sends an access key here (HttpGeminiHydrogenRelayBackend refuses to); chunked replies are accepted
  *   because those servers stream chat that way.
  *
- * No DNS: the caller passes the four address bytes. No redirects, no keep-alive.
+ * No DNS: the caller passes the address bytes. No redirects, no keep-alive.
  */
 internal object LanHttpTransport {
     const val MAX_RESPONSE_BYTES = 8 * 1024 * 1024
@@ -70,8 +70,11 @@ internal object LanHttpTransport {
         body: ByteArray?,
         connectTimeoutMs: Int,
         readTimeoutMs: Int,
+        maxBodyBytes: Int = MAX_RESPONSE_BYTES,
+        allowChunked: Boolean = false,
         onSocket: (Socket) -> Unit = {}
     ): LanHttpResponse {
+        require(maxBodyBytes in 1..MAX_RESPONSE_BYTES)
         val request = buildRequest(address, port, method, pathAndQuery, headers, body)
         Socket().use { socket ->
             onSocket(socket)
@@ -85,7 +88,7 @@ internal object LanHttpTransport {
             val out = socket.getOutputStream()
             out.write(request)
             out.flush()
-            return readResponse(socket.getInputStream(), MAX_RESPONSE_BYTES)
+            return readResponse(BufferedInputStream(socket.getInputStream()), maxBodyBytes, allowChunked)
         }
     }
 
@@ -136,13 +139,14 @@ internal object LanHttpTransport {
         headers: Map<String, String>,
         body: ByteArray?
     ): ByteArray {
-        require(address.size == 4) { "Wi-Fi addresses must be IPv4." }
+        val ipv6Loopback = address.size == 16 && InetAddress.getByAddress(address).isLoopbackAddress
+        require(address.size == 4 || ipv6Loopback) { "Wi-Fi addresses must be IPv4." }
         require(port in 1..65535) { "Invalid port." }
         require(method == "GET" || method == "POST") { "Unsupported method." }
         require(pathAndQuery.startsWith("/") && pathAndQuery.none { it.isWhitespace() || it.code < 0x21 || it.code > 0x7e }) {
             "Invalid request path."
         }
-        val host = address.joinToString(".") { (it.toInt() and 0xff).toString() }
+        val host = if (ipv6Loopback) "[::1]" else address.joinToString(".") { (it.toInt() and 0xff).toString() }
         val lines = ArrayList<String>()
         lines += "$method $pathAndQuery HTTP/1.1"
         lines += "Host: $host:$port"
@@ -159,22 +163,25 @@ internal object LanHttpTransport {
         return if (body == null) head else head + body
     }
 
-    /** Reads one HTTP/1.x response. Honors Content-Length, else reads to EOF; refuses chunked bodies. */
-    internal fun readResponse(input: InputStream, maxBodyBytes: Int): LanHttpResponse {
+    /** Only the loopback Companion accepts chunked replies. Always reject ambiguous framing. */
+    internal fun readResponse(input: InputStream, maxBodyBytes: Int, allowChunked: Boolean = false): LanHttpResponse {
         val head = parseHead(readHead(input))
         val transferEncoding = head.headers["transfer-encoding"]
         if (head.contentLength != null && transferEncoding != null) {
             throw IOException("The PC sent conflicting framing headers.")
         }
-        if (transferEncoding != null && !transferEncoding.equals("identity", ignoreCase = true)) {
+        val chunked = allowChunked && transferEncoding.equals("chunked", ignoreCase = true)
+        if (!chunked && transferEncoding != null && !transferEncoding.equals("identity", ignoreCase = true)) {
             throw IOException("The PC sent a chunked reply, which Orbit doesn't accept.")
         }
         val contentLength = head.contentLength
         val bodyBytes = if (contentLength != null) {
-            if (contentLength > maxBodyBytes) throw IOException("The PC's reply is too large.")
+            if (contentLength > maxBodyBytes) throw ResponseTooLargeException(head.status, maxBodyBytes)
             readExactly(input, contentLength.toInt())
+        } else if (chunked) {
+            ChunkedBody(input, maxBodyBytes.toLong()) { throw ResponseTooLargeException(head.status, maxBodyBytes) }.readBytes()
         } else {
-            readToEof(input, maxBodyBytes)
+            readToEof(input, maxBodyBytes, head.status)
         }
         return LanHttpResponse(status = head.status, body = String(bodyBytes, Charsets.UTF_8))
     }
@@ -273,13 +280,13 @@ internal object LanHttpTransport {
         return buffer
     }
 
-    private fun readToEof(input: InputStream, maxBytes: Int): ByteArray {
+    private fun readToEof(input: InputStream, maxBytes: Int, status: Int): ByteArray {
         val out = ByteArrayOutputStream()
         val chunk = ByteArray(8 * 1024)
         while (true) {
             val n = input.read(chunk)
             if (n == -1) return out.toByteArray()
-            if (out.size() + n > maxBytes) throw IOException("The PC's reply is too large.")
+            if (out.size() + n > maxBytes) throw ResponseTooLargeException(status, maxBytes)
             out.write(chunk, 0, n)
         }
     }
@@ -320,7 +327,11 @@ internal object LanHttpTransport {
     }
 
     /** Decodes `Transfer-Encoding: chunked` (RFC 9112 7.1) as it arrives. Trailers are read and dropped. */
-    private class ChunkedBody(private val input: InputStream, private val limit: Long) : InputStream() {
+    private class ChunkedBody(
+        private val input: InputStream,
+        private val limit: Long,
+        private val tooLarge: () -> Nothing = { throw IOException("The server's reply is too large.") }
+    ) : InputStream() {
         private var remainingInChunk = 0L
         private var total = 0L
         private var finished = false
@@ -341,7 +352,7 @@ internal object LanHttpTransport {
                     return -1
                 }
                 total += remainingInChunk
-                if (total > limit) throw IOException("The server's reply is too large.")
+                if (total > limit) tooLarge()
             }
             val n = input.read(b, off, minOf(len.toLong(), remainingInChunk).toInt())
             if (n == -1) throw IOException("The server's reply was cut short.")

@@ -1,8 +1,11 @@
 package com.hydrogen.ai.companion
 
+import java.io.ByteArrayInputStream
 import java.io.IOException
 import java.net.InetAddress
 import java.net.ServerSocket
+import java.net.SocketException
+import java.net.SocketTimeoutException
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.CancellationException
@@ -13,10 +16,69 @@ import kotlinx.coroutines.withTimeout
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
+import org.junit.Assert.fail
 import org.junit.Test
 
-/** Cancelling a PC Companion request over Wi-Fi must close the socket, not wait out the read timeout. */
+/** Cancelling a PC Companion request must close the socket before the read timeout. */
 class CompanionStopClosesSocketTest {
+
+    @Test
+    fun cancellingUsbPairingClosesTheConnection() = checkUsbCancellation(partialReply = false)
+
+    @Test
+    fun cancellingUsbPairingWhileReadingTheBodyClosesTheConnection() = checkUsbCancellation(partialReply = true)
+
+    @Test
+    fun usbAcceptsChunkedRepliesButRejectsConflictingLengths() {
+        fun reply(extra: String) = ByteArrayInputStream(
+            "HTTP/1.1 200 OK\r\nTransfer-Encoding: chunked\r\n$extra\r\n2\r\n{}\r\n0\r\n\r\n".toByteArray()
+        )
+        assertEquals("{}", LanHttpTransport.readResponse(reply(""), 2, allowChunked = true).body)
+        try {
+            LanHttpTransport.readResponse(reply("Content-Length: 2\r\n"), 2, allowChunked = true)
+            fail("Ambiguous USB reply accepted")
+        } catch (_: IOException) {
+        }
+    }
+
+    private fun checkUsbCancellation(partialReply: Boolean) = runBlocking {
+        ServerSocket(0, 1, InetAddress.getByName("127.0.0.1")).use { server ->
+            server.soTimeout = 10_000
+            val client = HttpCompanionClient(readTimeoutMs = 60_000)
+            var outcome: Throwable? = null
+            val job = launch(Dispatchers.IO) {
+                try {
+                    client.pairDevice("http://127.0.0.1:${server.localPort}", "Phone", "test-id", "123456")
+                } catch (e: CancellationException) {
+                    outcome = e
+                    throw e
+                }
+            }
+            server.accept().use { peer ->
+                peer.soTimeout = 5_000
+                val input = peer.getInputStream().bufferedReader(Charsets.ISO_8859_1)
+                assertEquals("POST /pair/complete HTTP/1.1", input.readLine())
+                val headers = generateSequence { input.readLine() }.takeWhile { it.isNotEmpty() }.toList()
+                val length = headers.single { it.startsWith("Content-Length:", ignoreCase = true) }
+                    .substringAfter(':').trim().toInt()
+                assertTrue(length > 0)
+                repeat(length) { assertTrue(input.read() != -1) }
+                if (partialReply) {
+                    peer.getOutputStream().write("HTTP/1.1 200 OK\r\nContent-Length: 20\r\n\r\n{".toByteArray())
+                }
+                job.cancel()
+                try {
+                    assertEquals("Expected the phone to hang up", -1, input.read())
+                } catch (_: SocketTimeoutException) {
+                    fail("The USB pairing connection stayed open after cancellation")
+                } catch (_: SocketException) {
+                    // Reset instead of EOF is also a disconnect.
+                }
+                withTimeout(5_000) { job.join() }
+                assertTrue("Pairing returned a result instead of cancellation", outcome is CancellationException)
+            }
+        }
+    }
 
     @Test
     fun cancellingAWifiCompanionRequestClosesTheConnection() = runBlocking {
