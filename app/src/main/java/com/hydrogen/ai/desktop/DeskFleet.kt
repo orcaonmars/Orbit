@@ -23,6 +23,7 @@ import com.hydrogen.ai.ui.theme.OrbitTheme
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
 
 internal val fleetProviders = mapOf(
     "any" to "Any", "openai" to "OpenAI", "anthropic" to "Anthropic",
@@ -35,7 +36,9 @@ private val labels = mapOf(
 )
 
 internal data class FleetItem(
-    val id: String, val title: String, val status: String, val turns: Long, val limit: Long, val note: String
+    val id: String, val title: String, val status: String, val turns: Long, val limit: Long, val note: String,
+    /** Time left in the task's budget, in words, from Orbit Desktop. Empty when the task has none or the PC is older. */
+    val budget: String = ""
 ) {
     val actions get() = when (status) {
         "running", "queued", "waiting-key" -> listOf("pause", "stop")
@@ -60,7 +63,9 @@ internal fun JsonElement.fleetItems(): List<FleetItem> {
             require(status in labels && limit in 1..200 && turns in 0..limit)
             // A note of only control or format characters is missing, not the device's default label.
             val note = string("healthNote").deviceLabel(fallback = "")
-            FleetItem(id, string("title").deviceLabel(), status, turns, limit, note)
+            // Optional: older desktop versions do not send it.
+            val budget = get("budget")?.jsonPrimitive?.takeIf { it.isString }?.content?.deviceLabel(fallback = "").orEmpty()
+            FleetItem(id, string("title").deviceLabel(), status, turns, limit, note, budget)
         }
     }
 }
@@ -118,7 +123,8 @@ internal fun DeskFleetPanel(controller: DeskController) {
                 androidx.compose.animation.Crossfade(
                     targetState = item.status, animationSpec = OrbitTheme.motion.enter(), label = "task-status"
                 ) { status ->
-                    Text("${labels.getValue(status)} · ${item.turns} of ${item.limit} turns", color = OrbitTheme.colors.accent)
+                    val budget = if (item.budget.isNotEmpty()) " · ${item.budget}" else ""
+                    Text("${labels.getValue(status)} · ${item.turns} of ${item.limit} turns$budget", color = OrbitTheme.colors.accent)
                 }
                 if (item.note.isNotBlank() && item.status !in setOf("done", "stopped", "paused")) DeskHint(item.note)
                 FlowRow {
