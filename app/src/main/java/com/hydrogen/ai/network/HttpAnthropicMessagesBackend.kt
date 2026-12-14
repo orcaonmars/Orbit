@@ -522,9 +522,12 @@ class HttpAnthropicMessagesBackend(
             }
         }
 
-        /** Claude 3 models (except 3.7) cap replies at 4,096 tokens; everything else gets room for thinking. */
+        /**
+         * Claude 3 models (except 3.7) cap replies at 4,096 tokens; everything else gets room for thinking.
+         * A dotted version ("claude-3.5-sonnet") is read like the dash form, as in [supportsAdaptiveThinking].
+         */
         fun maxTokensFor(model: String): Int {
-            val id = model.trim().lowercase().substringAfterLast('/')
+            val id = model.trim().lowercase().substringAfterLast('/').replace('.', '-')
             return if (id.startsWith("claude-3-") && !id.startsWith("claude-3-7")) SAFE_MAX_TOKENS else DEFAULT_MAX_TOKENS
         }
 
