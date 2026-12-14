@@ -13,7 +13,7 @@ import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-class DeskPairingTest {
+class DeskPairingParsingTest {
     private val now = 1_000_000L
     private val desktopKey = ByteArray(32) { (it + 1).toByte() }
 
