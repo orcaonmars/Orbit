@@ -2,6 +2,7 @@ package com.hydrogen.ai.companion
 
 import com.hydrogen.ai.model.LocalServerPresets
 import com.hydrogen.ai.network.withCancellableCloseables
+import com.hydrogen.ai.network.withCancellableConnection
 import java.io.ByteArrayOutputStream
 import java.io.IOException
 import java.io.InputStream
@@ -11,6 +12,8 @@ import java.net.URL
 import java.util.UUID
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
@@ -505,8 +508,8 @@ class HttpCompanionClient(
     ): CompanionResult<T> {
         val lanHost = CompanionUrlSafety.lanIpv4Host(urlString)
         val (statusCode, responseText) = try {
-            if (lanHost != null) {
-                exchangeLan(method, urlString, lanHost, body, headers)
+            if (lanHost != null || (urlString.startsWith("http://", true) && CompanionUrlSafety.isLoopback(urlString))) {
+                exchangeLocal(method, urlString, lanHost, body, headers)
             } else {
                 exchangePlatform(method, urlString, body, headers)
             }
@@ -522,7 +525,8 @@ class HttpCompanionClient(
         } catch (e: LanConnectException) {
             return CompanionResult.Failure(
                 code = "network_error",
-                userMessage = "Can't reach your PC at $lanHost. Check that Wi-Fi mode is on in the Orbit PC Companion, " +
+                userMessage = if (lanHost == null) CompanionStatusText.unreachable(loopback = true)
+                else "Can't reach your PC at $lanHost. Check that Wi-Fi mode is on in the Orbit PC Companion, " +
                     "that both are on the same Wi-Fi, and that Windows allowed Private networks."
             )
         } catch (e: Exception) {
@@ -551,16 +555,23 @@ class HttpCompanionClient(
         }
     }
 
-    /** Wi-Fi mode: plain HTTP to a private IPv4 literal over [LanHttpTransport] (docs/WIFI_MODE_SPEC.md). */
-    private suspend fun exchangeLan(
+    /** Close the socket itself on Stop. HttpURLConnection.disconnect can wait on a blocked body read. */
+    private suspend fun exchangeLocal(
         method: String,
         urlString: String,
-        host: String,
+        lanHost: String?,
         body: String?,
         headers: Map<String, String>
     ): Pair<Int, String> {
         val uri = URI(urlString)
-        val address = CompanionUrlSafety.privateIpv4(host) ?: throw IllegalArgumentException("Not a Wi-Fi address.")
+        val address = if (lanHost != null) {
+            lanDialAddress(requireNotNull(CompanionUrlSafety.privateIpv4(lanHost)))
+        } else when (uri.host.lowercase().trim('[', ']')) {
+            "localhost", LocalServerPresets.DEVICE_HOST -> byteArrayOf(127, 0, 0, 1)
+            LocalServerPresets.EMULATOR_HOST -> byteArrayOf(10, 0, 2, 2)
+            "::1" -> ByteArray(16).apply { this[15] = 1 }
+            else -> throw IllegalArgumentException("Not a loopback address.")
+        }
         val pathAndQuery = uri.rawPath.orEmpty().ifEmpty { "/" } + (uri.rawQuery?.let { "?$it" } ?: "")
         val allHeaders = LinkedHashMap<String, String>()
         allHeaders["Accept"] = "application/json"
@@ -570,7 +581,7 @@ class HttpCompanionClient(
         // Cancelling closes the socket, so a PC that is slow to answer doesn't hold it open until the read timeout.
         val response = withCancellableCloseables { register ->
             LanHttpTransport.exchange(
-                address = lanDialAddress(address),
+                address = address,
                 port = if (uri.port == -1) 80 else uri.port,
                 method = method,
                 pathAndQuery = pathAndQuery,
@@ -578,55 +589,52 @@ class HttpCompanionClient(
                 body = body?.toByteArray(Charsets.UTF_8),
                 connectTimeoutMs = connectTimeoutMs,
                 readTimeoutMs = readTimeoutMs,
+                maxBodyBytes = maxResponseBytes,
+                allowChunked = lanHost == null,
                 onSocket = register
             )
         }
+        currentCoroutineContext().ensureActive()
         return response.status to response.body
     }
 
-    private fun exchangePlatform(
+    private suspend fun exchangePlatform(
         method: String,
         urlString: String,
         body: String?,
         headers: Map<String, String>
     ): Pair<Int, String> {
-        var connection: HttpURLConnection? = null
+        val connection = URL(urlString).openConnection() as HttpURLConnection
         try {
-            val url = URL(urlString)
-            connection = (url.openConnection() as HttpURLConnection).apply {
-                requestMethod = method
-                connectTimeout = connectTimeoutMs
-                readTimeout = readTimeoutMs
-                useCaches = false
+            return withCancellableConnection(connection) {
+                connection.requestMethod = method
+                connection.connectTimeout = connectTimeoutMs
+                connection.readTimeout = readTimeoutMs
+                connection.useCaches = false
                 // Never follow redirects: a redirect could bypass CompanionUrlSafety validation.
-                instanceFollowRedirects = false
-                setRequestProperty("Accept", "application/json")
-                setRequestProperty("Cache-Control", "no-store")
-                headers.forEach { (k, v) -> setRequestProperty(k, v) }
+                connection.instanceFollowRedirects = false
+                connection.setRequestProperty("Accept", "application/json")
+                connection.setRequestProperty("Cache-Control", "no-store")
+                headers.forEach { (k, v) -> connection.setRequestProperty(k, v) }
                 if (body != null) {
                     val bytes = body.toByteArray(Charsets.UTF_8)
-                    doOutput = true
-                    setRequestProperty("Content-Type", "application/json; charset=utf-8")
+                    connection.doOutput = true
+                    connection.setRequestProperty("Content-Type", "application/json; charset=utf-8")
                     // Intentionally buffered (no fixed-length streaming mode): in streaming mode the
                     // JDK HttpURLConnection discards the connection on HTTP 401 (HttpRetryException),
                     // leaving errorStream null and losing structured error codes like replay_detected.
-                    outputStream.use { it.write(bytes) }
+                    connection.outputStream.use { it.write(bytes) }
                 }
-            }
 
-            val statusCode = connection.responseCode
-            if (connection.contentLengthLong > maxResponseBytes) {
-                throw ResponseTooLargeException(statusCode, maxResponseBytes)
+                val statusCode = connection.responseCode
+                if (connection.contentLengthLong > maxResponseBytes) {
+                    throw ResponseTooLargeException(statusCode, maxResponseBytes)
+                }
+                val stream = if (statusCode in 200..299) connection.inputStream else connection.errorStream
+                statusCode to readBoundedBody(stream, maxResponseBytes, statusCode)
             }
-            val stream = if (statusCode in 200..299) {
-                connection.inputStream
-            } else {
-                connection.errorStream
-            }
-            val responseText = readBoundedBody(stream, maxResponseBytes, statusCode)
-            return statusCode to responseText
         } finally {
-            connection?.disconnect()
+            connection.disconnect()
         }
     }
     private fun readBoundedBody(stream: InputStream?, maxBytes: Int, statusCode: Int): String {
@@ -651,5 +659,5 @@ class HttpCompanionClient(
 }
 
 
-private class ResponseTooLargeException(val httpStatus: Int, val maxBytes: Int) :
+internal class ResponseTooLargeException(val httpStatus: Int, val maxBytes: Int) :
     IOException("Companion response exceeded $maxBytes bytes (HTTP $httpStatus).")
