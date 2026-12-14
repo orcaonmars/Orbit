@@ -126,6 +126,67 @@ class ChatViewModelCompanionTest {
     ) { 10_000L }
 
     @Test
+    fun failedRecheckDropsThePreviousPcCapabilitiesAndWorkReadiness() = runTest(testDispatcher) {
+        val url = "http://127.0.0.1:18812"
+        var online = true
+        val vm = createViewModel(object : StubCompanionClient() {
+            override suspend fun pairDevice(baseUrl: String, deviceName: String, pairingId: String, pairingCode: String) =
+                CompanionResult.Success(testSession(baseUrl))
+
+            override suspend fun checkHealth(baseUrl: String) = if (online) {
+                CompanionResult.Success(CompanionHealthSnapshot(status = "paired", workEnabled = true))
+            } else {
+                CompanionResult.Failure("network_error", "Can't reach your PC.")
+            }
+        })
+        advanceUntilIdle()
+        vm.pairWithCompanion(url, "Phone", "pair_1", "123456-abcd")
+        advanceUntilIdle()
+        assertEquals(VerificationState.PASS, vm.uiState.value.readiness.workMode)
+
+        online = false
+        vm.checkCompanionHealth(url, "Phone")
+        assertTrue(vm.uiState.value.companion.isCheckingHealth)
+        assertNull(vm.uiState.value.companion.health)
+        assertEquals(VerificationState.UNKNOWN, vm.uiState.value.readiness.workMode)
+        advanceUntilIdle()
+        assertNull(vm.uiState.value.companion.health)
+        assertEquals("Can't reach your PC.", vm.uiState.value.companion.errorMessage)
+        assertEquals(VerificationState.UNKNOWN, vm.uiState.value.readiness.workMode)
+        assertTrue(vm.uiState.value.companion.isPaired)
+    }
+
+    @Test
+    fun checkingOrPairingAnotherPcCannotReuseThePreviousPcStatus() = runTest(testDispatcher) {
+        val reachable = "http://127.0.0.1:18432"
+        val offline = "http://127.0.0.1:1"
+        val vm = createViewModel(object : StubCompanionClient() {
+            override suspend fun checkHealth(baseUrl: String) = if (baseUrl == reachable) {
+                CompanionResult.Success(CompanionHealthSnapshot(status = "unpaired"))
+            } else {
+                CompanionResult.Failure("network_error", "Can't reach your PC.")
+            }
+
+            override suspend fun pairDevice(baseUrl: String, deviceName: String, pairingId: String, pairingCode: String) =
+                CompanionResult.Failure("network_error", "Can't reach your PC.")
+        })
+        advanceUntilIdle()
+        for (pair in listOf(false, true)) {
+            vm.checkCompanionHealth(reachable, "Phone")
+            advanceUntilIdle()
+            assertNotNull(vm.uiState.value.companion.health)
+            if (pair) vm.pairWithCompanion(offline, "Phone", "pair_1", "123456-abcd")
+            else vm.checkCompanionHealth(offline, "Phone")
+            advanceUntilIdle()
+            val state = vm.uiState.value.companion
+            assertEquals(offline, state.config.baseUrl)
+            assertEquals("Can't reach your PC.", state.errorMessage)
+            assertNull(state.health)
+            assertNull(state.statusMessage)
+        }
+    }
+
+    @Test
     fun pairingAndHealthSyncUpdatesWorkModeAndPersistsSession() = runTest(testDispatcher) {
         var workEnabledResponse = false
         val sessionStore = InMemoryCompanionSessionStore()

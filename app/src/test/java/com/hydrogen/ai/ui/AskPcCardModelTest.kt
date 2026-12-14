@@ -166,7 +166,23 @@ class AskPcCardModelTest {
     }
 
     @Test
-    fun `connection status hint reflects busy and reconnect states`() {
+    fun `editing the address hides results for a different PC`() {
+        val checked = paired.copy(
+            config = paired.config.copy(baseUrl = "http://192.168.1.20:18812"),
+            health = CompanionHealthSnapshot(status = "paired"),
+            statusMessage = "Connection checked."
+        )
+        assertEquals(checked, CompanionPairingSheetHelper.statusForAddress(checked, " 192.168.1.20/ "))
+        val edited = CompanionPairingSheetHelper.statusForAddress(checked, "192.168.1.21")
+        assertNull(edited.health)
+        assertNull(edited.statusMessage)
+        assertEquals(checked.session, edited.session)
+        val failed = checked.copy(errorMessage = "Can't reach your PC.")
+        assertNull(CompanionPairingSheetHelper.statusForAddress(failed, "").errorMessage)
+    }
+
+    @Test
+    fun `connection hints show progress without turning all errors into connection failures`() {
         assertEquals(
             "Checking connection to your PC…",
             CompanionPairingSheetHelper.connectionStatusHint(CompanionUiState(isCheckingHealth = true))
@@ -179,14 +195,8 @@ class AskPcCardModelTest {
             "Unpairing from your PC…",
             CompanionPairingSheetHelper.connectionStatusHint(paired.copy(isRevoking = true))
         )
-        assertEquals(
-            "Connection issue detected. Tap Check connection or Change address to reconnect.",
-            CompanionPairingSheetHelper.connectionStatusHint(paired.copy(errorMessage = "Timed out"))
-        )
-        assertEquals(
-            "Could not reach your PC. Confirm Orbit PC Companion is running and check the address.",
-            CompanionPairingSheetHelper.connectionStatusHint(CompanionUiState(errorMessage = "Connection refused"))
-        )
+        assertNull(CompanionPairingSheetHelper.connectionStatusHint(paired.copy(errorMessage = "Approval expired.")))
+        assertNull(CompanionPairingSheetHelper.connectionStatusHint(CompanionUiState(errorMessage = "Wrong code.")))
         assertNull(CompanionPairingSheetHelper.connectionStatusHint(paired))
     }
 
