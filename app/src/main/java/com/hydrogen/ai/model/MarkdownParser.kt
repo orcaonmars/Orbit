@@ -101,6 +101,9 @@ object MarkdownParser {
             if (fence != null) {
                 flushParagraph()
                 val marker = fence.groupValues[1]
+                // A fence indented under a list item ("1. Run:\n   ```") is indented with the item; that indentation
+                // belongs to the list, not the code, so it is removed from each code line (as CommonMark does).
+                val fenceIndent = line.takeWhile { it == ' ' || it == '\t' }.length
                 val codeLines = mutableListOf<String>()
                 var closed = false
                 i++
@@ -111,7 +114,7 @@ object MarkdownParser {
                         i++
                         break
                     }
-                    codeLines += lines[i]
+                    codeLines += stripIndent(lines[i], fenceIndent)
                     i++
                 }
                 blocks += MdBlock.CodeBlock(fence.groupValues[2], codeLines.joinToString("\n"), closed)
@@ -171,6 +174,13 @@ object MarkdownParser {
         flushItem()
         flushParagraph()
         return blocks
+    }
+
+    /** Removes at most [count] leading spaces or tabs from [line]. */
+    private fun stripIndent(line: String, count: Int): String {
+        var n = 0
+        while (n < count && n < line.length && (line[n] == ' ' || line[n] == '\t')) n++
+        return line.substring(n)
     }
 
     /** Header line + delimiter line (`|---|:--:|`) with the same column count, or null. */
