@@ -567,8 +567,13 @@ object RelayErrorClassifier {
         return if (raw.isEmpty()) null else raw.toIntOrNull()?.coerceAtLeast(1)
     }
 
-    private fun parseRetryDelayFromBody(bodyLower: String): Int? =
-        Regex(""""retrydelay"\s*:\s*"(\d+)s"""").find(bodyLower)?.groupValues?.get(1)?.toIntOrNull()?.coerceAtLeast(1)
+    /** Google's RetryInfo delay, such as "16s" or "2.5s" (a fraction of a second rounds up to the next second). */
+    private fun parseRetryDelayFromBody(bodyLower: String): Int? {
+        val match = Regex(""""retrydelay"\s*:\s*"(\d+)(?:\.(\d+))?s"""").find(bodyLower) ?: return null
+        val whole = match.groupValues[1].toIntOrNull() ?: return null
+        val roundUp = if (match.groupValues[2].any { it != '0' } && whole < Int.MAX_VALUE) 1 else 0
+        return (whole + roundUp).coerceAtLeast(1)
+    }
 
 
 }
