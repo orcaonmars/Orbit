@@ -41,7 +41,9 @@ object SecretRedactor {
         Regex("""(?i)(authorization["']?\s*[:=]\s*["']?(?:basic|token|apikey)\s+)([^\s"',}&]{6,})"""),
         Regex("""(?i)((?:x-api-key|x-goog-api-key|authorization|api[_-]?key|access[_-]?token)["']?\s*[:=]\s*["']?)([^\s"',}&]{8,})"""),
         Regex("""(?i)([?&](?:key|token|api_key)=)([^\s&"']{8,})"""),
-        Regex("""(?i)((?:token|secret|password|api[_-]?key)["']?\s*[:=]\s*["']?)([^\s"',}&]{6,})""")
+        Regex("""(?i)((?:token|secret|password|api[_-]?key)["']?\s*[:=]\s*["']?)([^\s"',}&]{6,})"""),
+        // The password in a URL's user info: "https://user:secret@proxy.example".
+        Regex("""(?i)(\b[a-z][a-z0-9+.\-]*://[^/\s:@]*:)([^/\s@]+)(?=@)""")
     )
 
     fun redact(text: String, knownSecrets: Collection<String?> = emptyList()): String {

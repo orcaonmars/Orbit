@@ -58,9 +58,9 @@ internal fun JsonElement.fleetItems(): List<FleetItem> {
             val limit = number("maxTurns")
             val turns = number("turns")
             require(status in labels && limit in 1..200 && turns in 0..limit)
-            val note = string("healthNote")
-            FleetItem(id, string("title").deviceLabel(), status, turns, limit,
-                if (note.isBlank()) "" else note.deviceLabel())
+            // A note of only control or format characters is missing, not the device's default label.
+            val note = string("healthNote").deviceLabel(fallback = "")
+            FleetItem(id, string("title").deviceLabel(), status, turns, limit, note)
         }
     }
 }

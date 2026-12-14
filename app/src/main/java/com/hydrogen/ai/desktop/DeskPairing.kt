@@ -38,7 +38,8 @@ internal fun JsonObject.flag(key: String) = getValue(key).jsonPrimitive.run { re
 internal fun String.checkedId() = also { require(length in 1..128 && ID.matches(this)) }
 private val ID = Regex("[A-Za-z0-9_-]+")
 private val UNSAFE_LABEL = Regex("[\\p{Cc}\\p{Cf}]")
-internal fun String.deviceLabel() = replace(UNSAFE_LABEL, "").trim().take(80).ifEmpty { "Orbit Desktop" }
+internal fun String.deviceLabel(fallback: String = "Orbit Desktop") =
+    replace(UNSAFE_LABEL, "").trim().take(80).ifEmpty { fallback }
 
 internal fun parseDeskJson(bytes: ByteArray): JsonObject {
     val body = bytes.decodeToString(throwOnInvalidSequence = true)
