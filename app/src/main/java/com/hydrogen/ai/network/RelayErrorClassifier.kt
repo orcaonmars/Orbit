@@ -562,10 +562,9 @@ object RelayErrorClassifier {
         return if (clean.isEmpty()) "" else " ${svc ?: "The service"} says: \"$clean\""
     }
 
-    fun parseRetryAfterSeconds(headerValue: String?): Int? {
-        val raw = headerValue?.trim().orEmpty()
-        return if (raw.isEmpty()) null else raw.toIntOrNull()?.coerceAtLeast(1)
-    }
+    /** Retry-After as seconds or an HTTP date ([RetryAfterPolicy.parseSeconds]), at least 1. */
+    fun parseRetryAfterSeconds(headerValue: String?): Int? =
+        RetryAfterPolicy.parseSeconds(headerValue)?.coerceAtLeast(1)
 
     private fun parseRetryDelayFromBody(bodyLower: String): Int? =
         Regex(""""retrydelay"\s*:\s*"(\d+)s"""").find(bodyLower)?.groupValues?.get(1)?.toIntOrNull()?.coerceAtLeast(1)

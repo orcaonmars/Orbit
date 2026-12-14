@@ -4,16 +4,21 @@ import com.hydrogen.ai.model.ProviderError
 import com.hydrogen.ai.model.ProviderErrorCategory
 import com.hydrogen.ai.model.ProviderRoute
 import com.hydrogen.ai.model.RelayConfig
+import kotlinx.coroutines.delay
 
 /**
  * Sends each request to the backend for the connection's format: OpenAI-compatible, Google, or Anthropic.
  * Every failure leaving here has the key that was sent hidden, whatever its shape: a failure is kept with its chat,
  * shown under "How to fix" and copied by "Copy details", and a server may echo a key the patterns don't know.
+ *
+ * A chat the provider turns away as busy or rate-limited (429, 503, 529) before any reply arrives is sent once more
+ * after a short wait, on every route alike ([sendWithOverloadRetry], [RetryAfterPolicy]). [retryPause] is the wait.
  */
 class RoutingChatBackend(
     private val relayBackend: ChatBackend,
     private val googleAiStudioBackend: ChatBackend,
-    private val anthropicBackend: ChatBackend = HttpAnthropicMessagesBackend()
+    private val anthropicBackend: ChatBackend = HttpAnthropicMessagesBackend(),
+    private val retryPause: suspend (millis: Long) -> Unit = { delay(it) }
 ) : ChatBackend {
 
     override suspend fun checkHealth(config: RelayConfig, bearerToken: String?): RelayHealthResult {
@@ -42,15 +47,18 @@ class RoutingChatBackend(
         bearerToken: String?,
         onStreamDelta: suspend (StreamDelta) -> Unit
     ): ChatDispatchResult {
-        val result = when (config.route) {
-            ProviderRoute.GEMINI_HYDROGEN_RELAY ->
-                relayBackend.sendChat(request, config, bearerToken, onStreamDelta)
-            ProviderRoute.GOOGLE_AI_STUDIO_DIRECT ->
-                googleAiStudioBackend.sendChat(request, config, bearerToken, onStreamDelta)
-            ProviderRoute.ANTHROPIC_MESSAGES ->
-                anthropicBackend.sendChat(request, config, bearerToken, onStreamDelta)
-            ProviderRoute.LOCAL_OFFLINE ->
-                ChatDispatchResult.Failure(localUnavailableError())
+        val backend = when (config.route) {
+            ProviderRoute.GEMINI_HYDROGEN_RELAY -> relayBackend
+            ProviderRoute.GOOGLE_AI_STUDIO_DIRECT -> googleAiStudioBackend
+            ProviderRoute.ANTHROPIC_MESSAGES -> anthropicBackend
+            ProviderRoute.LOCAL_OFFLINE -> null
+        }
+        val result = if (backend == null) {
+            ChatDispatchResult.Failure(localUnavailableError())
+        } else {
+            sendWithOverloadRetry(onStreamDelta, retryPause) { deltas ->
+                backend.sendChat(request, config, bearerToken, deltas)
+            }
         }
         return if (result is ChatDispatchResult.Failure) ChatDispatchResult.Failure(result.error.hiding(bearerToken)) else result
     }
