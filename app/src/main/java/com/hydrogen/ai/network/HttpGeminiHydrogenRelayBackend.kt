@@ -104,7 +104,7 @@ class HttpGeminiHydrogenRelayBackend(
                                 "connection and key weren't checked. Check the address. For a server on another PC, use " +
                                 "https and add its key.",
                             technicalDetail = SecretRedactor.redact(
-                                "GET /v1/gemini/status -> $code; " + body.take(400), listOf(token)
+                                "GET /v1/gemini/status -> $code; " + body.takeWhole(400), listOf(token)
                             ),
                             sourceLayer = "relay"
                         )
@@ -496,7 +496,7 @@ class HttpGeminiHydrogenRelayBackend(
                     httpStatus = code,
                     userMessage = "The server at ${hostAndPort(baseUrl)} answered, but it doesn't look like LM Studio, " +
                         "Ollama or another OpenAI-format server. Check the address and port.",
-                    technicalDetail = SecretRedactor.redact("GET /v1/models -> $code; " + body.take(400), listOf(token)),
+                    technicalDetail = SecretRedactor.redact("GET /v1/models -> $code; " + body.takeWhole(400), listOf(token)),
                     sourceLayer = "local_model"
                 )
             )
@@ -512,7 +512,7 @@ class HttpGeminiHydrogenRelayBackend(
                         userMessage = "The server at ${hostAndPort(baseUrl)} is running but lists no models, so nothing " +
                             "can answer yet. Load ${if (modelId.isEmpty()) "a model" else "'$modelId'"} in LM Studio or " +
                             "Ollama, then test again.",
-                        technicalDetail = SecretRedactor.redact("GET /v1/models -> $code; " + body.take(400), listOf(token)),
+                        technicalDetail = SecretRedactor.redact("GET /v1/models -> $code; " + body.takeWhole(400), listOf(token)),
                         sourceLayer = "local_model"
                     )
                 )
@@ -607,7 +607,7 @@ class HttpGeminiHydrogenRelayBackend(
                     httpStatus = code,
                     userMessage = "${serviceNameOf(baseUrl) ?: hostAndPort(baseUrl)} answered, but not like an " +
                         "OpenAI-format service. Check the address, or pick the Anthropic format if the service uses it.",
-                    technicalDetail = SecretRedactor.redact("GET /v1/models -> $code; " + body.take(400), listOf(token)),
+                    technicalDetail = SecretRedactor.redact("GET /v1/models -> $code; " + body.takeWhole(400), listOf(token)),
                     sourceLayer = "relay"
                 )
             )
@@ -733,7 +733,7 @@ class HttpGeminiHydrogenRelayBackend(
                 },
                 httpStatus = status,
                 userMessage = WIFI_KEY_REFUSED_MESSAGE,
-                technicalDetail = body.take(400),
+                technicalDetail = body.takeWhole(400),
                 sourceLayer = "local_model"
             )
         } else {
@@ -756,7 +756,7 @@ class HttpGeminiHydrogenRelayBackend(
                             httpStatus = reply.status,
                             userMessage = "$baseUrl answered, but /v1/models did not return a model list the way LM Studio " +
                                 "or Ollama do. Check the address and port.",
-                            technicalDetail = body.take(400),
+                            technicalDetail = body.takeWhole(400),
                             sourceLayer = "local_model"
                         )
                     )
@@ -768,7 +768,7 @@ class HttpGeminiHydrogenRelayBackend(
                                 userMessage = "The server at $baseUrl is reachable over Wi-Fi, but lists no models, so nothing " +
                                     "can answer chat. Load ${if (modelId.isEmpty()) "a model" else "'$modelId'"} there " +
                                     "(e.g. in LM Studio), then re-test.",
-                                technicalDetail = body.take(400),
+                                technicalDetail = body.takeWhole(400),
                                 sourceLayer = "local_model"
                             )
                         )
@@ -905,6 +905,13 @@ class HttpGeminiHydrogenRelayBackend(
         const val MAX_LISTED_MODELS = 2_000
         private const val MAX_ERROR_BODY_BYTES = 256 * 1024
         private const val MAX_RESPONSE_BODY_BYTES = 2 * 1024 * 1024
+
+        /** [take] that never ends on half of an emoji's surrogate pair, so a cut detail stays valid text. */
+        private fun String.takeWhole(max: Int): String {
+            if (length <= max) return this
+            val end = if (max > 0 && this[max - 1].isHighSurrogate()) max - 1 else max
+            return substring(0, end)
+        }
 
         /**
          * True for the error a chat template gives when it has no system role, for example LM Studio's
