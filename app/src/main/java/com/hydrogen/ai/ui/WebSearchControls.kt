@@ -93,7 +93,7 @@ internal fun WebSearchButton(
             title = { Text(if (paused) "Web search paused" else "Let ${provider.provider} search the web?") },
             text = {
                 Text(
-                    if (paused) "This chat contains images. Start a new text chat to search, or turn off Web for this connection."
+                    if (paused) "This chat has images. Start a new text chat to search, or turn off Web for this connection."
                     else searchDisclosure(provider) + "\n\nThis choice is saved for this connection. Tap the globe to turn it off.",
                     modifier = Modifier.verticalScroll(rememberScrollState())
                 )
@@ -122,8 +122,8 @@ internal fun WebSearchSources(result: WebSearchResult?) {
         Text(
             when {
                 result?.failed == true -> "Web search didn’t finish. Check the answer before relying on it."
-                result == null -> "No web search reported"
-                else -> "Web search returned no usable citations"
+                result == null -> "No web search used"
+                else -> "Web search found no sources"
             },
             color = if (result == null) colors.muted else colors.warning,
             style = MaterialTheme.typography.bodySmall

@@ -68,8 +68,8 @@ fun CompareModelsDialog(
                 modifier = Modifier.heightIn(max = 420.dp).verticalScroll(rememberScrollState())
             ) {
                 Text(
-                    "The same question goes to the model you pick and its answer appears below the first one, " +
-                        "so you can compare them. Later messages keep using the first answer.",
+                    "Orbit sends the same question to the model you pick and shows its answer below the first, " +
+                        "so you can compare. Later messages build on the first answer.",
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )

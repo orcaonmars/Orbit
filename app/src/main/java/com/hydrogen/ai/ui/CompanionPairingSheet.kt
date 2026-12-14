@@ -322,7 +322,7 @@ private fun CompanionPairingActions(
         )
         Text(
             text = "On your PC, open Orbit PC Companion and click Generate pairing code. Type the pairing ID and " +
-                "code it shows. Each code works once, for a short time.",
+                "code it shows. Each code works once and expires quickly.",
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant
         )
@@ -430,8 +430,8 @@ private fun CompanionWorkSection(
         fontWeight = FontWeight.SemiBold
     )
     Text(
-        text = "List a shared folder or preview a text file, read-only. Only folders you shared in Orbit PC Companion " +
-            "can be used, and each request has to be approved there on your PC.",
+        text = "List a shared folder or preview a text file, read-only. Orbit only sees folders you shared in Orbit PC Companion, " +
+            "and you approve each request on your PC.",
         style = MaterialTheme.typography.bodySmall,
         color = MaterialTheme.colorScheme.onSurfaceVariant
     )
@@ -449,7 +449,7 @@ private fun CompanionWorkSection(
                 onClick = onClearWorkState,
                 enabled = !pairingBusy && !companionState.isRequestingApproval && !companionState.isCancellingWorkTask
             ) {
-                Text("Clear Work State")
+                Text("Clear work")
             }
         }
     }
@@ -508,7 +508,7 @@ private fun CompanionWorkSection(
     OutlinedTextField(
         value = targetPath,
         onValueChange = { targetPath = it },
-        label = { Text("Absolute Allowlisted PC Path") },
+        label = { Text("Path on your PC") },
         placeholder = {
             Text(
                 if (selectedAction == WorkActionType.LIST_DIRECTORY) "e.g. C:\\Projects\\Orbit-Shared"
@@ -539,7 +539,7 @@ private fun CompanionWorkSection(
             horizontalArrangement = Arrangement.SpaceBetween
         ) {
             Text(
-                text = "Staged chunk offset: ${companionState.pendingWorkOffsetBytes} B",
+                text = "Next part starts at byte ${companionState.pendingWorkOffsetBytes}",
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.primary
             )
@@ -577,7 +577,7 @@ private fun CompanionWorkSection(
         enabled = !busy && targetPath.isNotBlank(),
         modifier = Modifier.fillMaxWidth()
     ) {
-        Text(if (companionState.isRequestingApproval) "Requesting Approval..." else "Request PC Approval")
+        Text(if (companionState.isRequestingApproval) "Requesting approval…" else "Request PC Approval")
     }
 }
 
@@ -683,7 +683,7 @@ private fun CompanionApprovalCard(
                         onClick = onStartWorkTask,
                         enabled = !busy
                     ) {
-                        Text(if (isRunningWorkTask) "Running..." else "Run Approved Task")
+                        Text(if (isRunningWorkTask) "Running…" else "Run task")
                     }
                 }
             }
@@ -760,7 +760,7 @@ private fun CompanionWorkTaskCard(
                         onClick = onCancelWorkTask,
                         enabled = !pairingBusy && !isCancellingWorkTask
                     ) {
-                        Text(if (isCancellingWorkTask) "Cancelling..." else "Cancel Task")
+                        Text(if (isCancellingWorkTask) "Cancelling…" else "Cancel task")
                     }
                 }
             }
@@ -804,7 +804,7 @@ private fun WorkTaskResultPreview(
                     horizontalArrangement = Arrangement.SpaceBetween
                 ) {
                     Text(
-                        text = "Directory: ${result.directoryName ?: "-"}, ${result.entryCount ?: result.entries.size} entries" +
+                        text = "Folder: ${result.directoryName ?: "-"}, ${result.entryCount ?: result.entries.size} entries" +
                             if (result.truncated) " (truncated)" else "",
                         style = MaterialTheme.typography.labelMedium,
                         fontWeight = FontWeight.SemiBold,
@@ -955,14 +955,14 @@ internal object CompanionPairingSheetHelper {
         if (authority.startsWith("[")) {
             val closeBracket = authority.indexOf(']')
             if (closeBracket <= 1) {
-                return "Invalid IPv6 host in address."
+                return "That IPv6 address isn't valid."
             }
             hostPart = authority.substring(1, closeBracket)
             val afterBracket = authority.substring(closeBracket + 1)
             portPart = when {
                 afterBracket.isEmpty() -> null
                 afterBracket.startsWith(":") -> afterBracket.substring(1)
-                else -> return "Invalid port in address."
+                else -> return "That port isn't valid."
             }
         } else {
             val colonIndex = authority.indexOf(':')

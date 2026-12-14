@@ -74,7 +74,7 @@ object CompanionStatusText {
             "APPROVED" -> "Approved on your PC. Run it when you're ready."
             "CONSUMED" -> "Approved and used. The task below has the result."
             "DENIED" -> "Denied on your PC. Nothing ran. You can request it again above."
-            "EXPIRED" -> "Request expired before it was approved on your PC. Nothing ran. You can request it again above."
+            "EXPIRED" -> "Request expired before you approved it on your PC. Nothing ran. You can request it again above."
             "DISCONNECTED" -> "Disconnected from your PC. Nothing ran. Reconnect in Orbit PC Companion and tap Check connection."
             "REVOKED" -> "Withdrawn on your PC. Nothing ran. You can request it again above."
             "" -> "Status on your PC is unavailable. Tap Check connection."
