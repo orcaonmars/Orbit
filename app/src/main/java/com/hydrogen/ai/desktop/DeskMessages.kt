@@ -97,13 +97,13 @@ internal data class DeskTask(
                 val prior = messages.firstOrNull { it.id == id } ?: DeskMessage(id, "assistant", "", "streaming")
                 require(prior.role == "assistant")
                 val updated = if (event.string("event") == "text") {
-                    prior.copy(text = (prior.text + event.string("delta")).takeLast(20_000))
+                    prior.copy(text = (prior.text + event.string("delta")).takeLastWhole(20_000))
                 } else prior.copy(status = event.string("status").take(32))
                 copy(seq = next, messages = messages.upsert(updated, 60) { it.id == id }, thinking = false)
             }
             "thinking" -> copy(seq = next, thinking = true)
-            "output" -> copy(seq = next, output = (output + event.string("delta")).takeLast(8000))
-            "error" -> copy(seq = next, thinking = false, error = event.string("message").take(500), planReady = false)
+            "output" -> copy(seq = next, output = (output + event.string("delta")).takeLastWhole(8000))
+            "error" -> copy(seq = next, thinking = false, error = event.string("message").takeWhole(500), planReady = false)
             else -> null
         }
     }
@@ -133,7 +133,7 @@ internal fun JsonObject.info(expectedId: String): DeskInfo {
 
 internal fun JsonElement.summaries() = jsonArray.objects(5000) { summary() }.distinctIds { it.id }
 internal fun JsonObject.summary() = DeskSummary(
-    string("id").checkedId(), string("title").take(500), string("folder").take(256),
+    string("id").checkedId(), string("title").takeWhole(500), string("folder").take(256),
     string("mode").also { require(it == "plan" || it == "act") },
     string("state").also { require(it in setOf("working", "waiting", "finished", "idle")) },
     number("pending").also { require(it in 0..100_000) }.toInt()
@@ -152,7 +152,7 @@ private fun JsonObject.step(): DeskStep {
     return DeskStep(
         string("id").checkedId(), string("kind").checkedId(), string("status").checkedId(), title.take(16_000),
         command?.take(16_000), diff?.take(60_000), clipped || ("diffTruncated" in this && flag("diffTruncated")),
-        riskLabels.map { it.take(1000) }, optional("output")?.takeLast(8000),
+        riskLabels.map { it.take(1000) }, optional("output")?.takeLastWhole(8000),
         if ("exitCode" in this) number("exitCode") else null
     )
 }

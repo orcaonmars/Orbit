@@ -39,7 +39,24 @@ internal fun String.checkedId() = also { require(length in 1..128 && ID.matches(
 private val ID = Regex("[A-Za-z0-9_-]+")
 private val UNSAFE_LABEL = Regex("[\\p{Cc}\\p{Cf}]")
 internal fun String.deviceLabel(fallback: String = "Orbit Desktop") =
-    replace(UNSAFE_LABEL, "").trim().take(80).ifEmpty { fallback }
+    replace(UNSAFE_LABEL, "").trim().takeWhole(80).ifEmpty { fallback }
+
+/** At most [max] chars from the start, never ending on the first half of an emoji or other surrogate pair. */
+internal fun String.takeWhole(max: Int): String {
+    if (length <= max) return this
+    val splitsPair = max > 0 && Character.isHighSurrogate(this[max - 1]) && Character.isLowSurrogate(this[max])
+    val cut = if (splitsPair) max - 1 else max
+    return substring(0, cut.coerceAtLeast(0))
+}
+
+/** At most [max] chars from the end, never starting on the second half of an emoji or other surrogate pair. */
+internal fun String.takeLastWhole(max: Int): String {
+    if (length <= max) return this
+    val start = length - max.coerceAtLeast(0)
+    val splitsPair = start in 1 until length && Character.isLowSurrogate(this[start]) &&
+        Character.isHighSurrogate(this[start - 1])
+    return substring(if (splitsPair) start + 1 else start)
+}
 
 internal fun parseDeskJson(bytes: ByteArray): JsonObject {
     val body = bytes.decodeToString(throwOnInvalidSequence = true)
