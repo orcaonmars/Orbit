@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Orbit's launcher tile: a soft radial glow, #2A2724 at the centre fading to #141312 at the edge. The same
-     tile is the splash background in dark mode. Also the background of the launcher shortcuts. -->
+<!-- Orbit's launcher field: deep warm brown, lit from the upper right where the sun sits. Also the background of
+     the launcher shortcuts. -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:aapt="http://schemas.android.com/aapt"
     android:width="108dp"
@@ -12,11 +12,11 @@
         <aapt:attr name="android:fillColor">
             <gradient
                 android:type="radial"
-                android:centerX="54"
-                android:centerY="54"
-                android:gradientRadius="76">
-                <item android:color="#FF2A2724" android:offset="0" />
-                <item android:color="#FF141312" android:offset="1" />
+                android:centerX="81"
+                android:centerY="18"
+                android:gradientRadius="51">
+                <item android:color="#FF412B22" android:offset="0" />
+                <item android:color="#FF120E13" android:offset="1" />
             </gradient>
         </aapt:attr>
     </path>

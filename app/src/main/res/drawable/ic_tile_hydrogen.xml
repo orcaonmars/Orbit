@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Quick Settings tile: the launcher's Orbit mark (planet, orbit, satellite) as a 24dp monochrome glyph
-     (the system tints it). Same paths as ic_launcher_foreground, cropped to its centre, with a bolder ring. -->
+<!-- Quick Settings tile: the Orbit mark (ring, tail and sun) as a 24dp monochrome glyph that the system tints.
+     Same paths as ic_launcher_foreground, cropped to the mark, with a bolder ring. -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="24dp"
     android:height="24dp"
@@ -9,21 +9,17 @@
     <group
         android:translateX="-24"
         android:translateY="-24">
-        <group
-            android:pivotX="54"
-            android:pivotY="54"
-            android:rotation="-28">
-            <path
-                android:fillColor="#00000000"
-                android:pathData="M27,54a27,11.5 0,1 0,54 0a27,11.5 0,1 0,-54 0z"
-                android:strokeWidth="3.6"
-                android:strokeColor="#FFFFFF" />
-            <path
-                android:fillColor="#FFFFFF"
-                android:pathData="M76.4,50.6a4,4 0,1 1,8 0a4,4 0,1 1,-8 0z" />
-        </group>
         <path
-            android:fillColor="#FFFFFF"
-            android:pathData="M42,54a12,12 0,1 0,24 0a12,12 0,1 0,-24 0z" />
+            android:pathData="M33.35 67.62Q34.1 68.75 33.83 70.45L32.58 76.68Q32.28 78.04 33.63 77.66L40.15 75.8Q41.52 75.42 42.76 76.05L43.5 72.2L37 66.25Z"
+            android:fillColor="#FFFFFFFF" />
+        <path
+            android:pathData="M54 33.5A20.5 20.5 0 1 0 74.5 54"
+            android:strokeWidth="10"
+            android:strokeLineCap="round"
+            android:fillColor="#00000000"
+            android:strokeColor="#FFFFFFFF" />
+        <path
+            android:pathData="M68.5 33A6.5 6.5 0 0 1 68.5 46A6.5 6.5 0 0 1 68.5 33Z"
+            android:fillColor="#FFFFFFFF" />
     </group>
 </vector>
