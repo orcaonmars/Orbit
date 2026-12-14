@@ -93,7 +93,7 @@ class FileChatDraftStore(
                 null -> return protect("Orbit couldn't check your unsent draft file. The original is unchanged and new drafts can't be saved.")
                 true -> Unit
             }
-            if (Files.size(file.toPath()) > MAX_FILE_BYTES) return protect("The unsent draft file is too large to read safely. The original is unchanged and new drafts cannot be saved until it is recovered.")
+            if (Files.size(file.toPath()) > MAX_FILE_BYTES) return protect("Your unsent draft file is too large to read. The original is unchanged, but new drafts can't be saved for now.")
             beforeRead?.invoke()
             val schema = openDraftInput(file).buffered().use { json.decodeFromStream<ChatDraftSchema>(it) }
             if (schema.schemaVersion > 1) return protect("Your unsent drafts came from a newer Orbit. Update Orbit before saving them. The original is unchanged.")

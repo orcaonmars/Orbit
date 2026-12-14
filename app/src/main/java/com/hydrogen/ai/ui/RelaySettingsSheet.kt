@@ -824,8 +824,8 @@ fun RelaySettingsSheet(
                     }
                 }
             }
-            if (supportsEffort && cleanApisBudget) Text("This service limits how long each reply can be, including any hidden thinking. A higher limit does not guarantee deeper thinking, and the model may reject it.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            if (supportsEffort && !cleanApisBudget) Text("Automatic uses model defaults. Higher effort can increase latency and token usage. Unsupported levels are disabled. On OpenRouter, the upstream model may map the requested effort to its nearest supported level.",
+            if (supportsEffort && cleanApisBudget) Text("This caps how long each reply can be, hidden thinking included. A higher cap doesn't mean deeper thinking, and some models reject it.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            if (supportsEffort && !cleanApisBudget) Text("Automatic uses the model's default. Higher effort is slower and uses more tokens. On OpenRouter, the model may round to its nearest level.",
                 style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             OutlinedButton(shape = com.hydrogen.ai.ui.OrbitButtonShape, onClick = onOpenDiagnostics, modifier = Modifier.fillMaxWidth()) {
                 Text("Connection diagnostics")

@@ -1997,7 +1997,7 @@ class ChatViewModel(
                                 activeApprovalTargetPath = cleanPath,
                                 activeApprovalAction = actionType,
                                 activeTask = null,
-                                statusMessage = "Approval ${approval.approvalId} requested (${approval.status}). Approve locally on Windows PC.",
+                                statusMessage = "Approval ${approval.approvalId} requested. Approve it in Orbit PC Companion on your PC.",
                                 errorMessage = null
                             )
                         )
@@ -2165,7 +2165,7 @@ class ChatViewModel(
                 companion = it.companion.copy(
                     isPollingApproval = false,
                     statusMessage = approval?.let { apr ->
-                        "Stopped waiting for approval ${apr.approvalId} (${apr.status}). Tap Check Once or Wait anytime."
+                        "Stopped waiting for approval ${apr.approvalId}. Tap Check Once or Wait to check again."
                     },
                     errorMessage = null
                 )
@@ -2233,12 +2233,12 @@ class ChatViewModel(
     ) {
         val statusMsg = when (updated.status) {
             "APPROVED" -> "Approval ${updated.approvalId} APPROVED on Windows PC. Ready to run."
-            "PENDING" -> if (stillWaiting) "Waiting for explicit Windows owner approval (${updated.approvalId})..." else "Approval ${updated.approvalId}: PENDING."
+            "PENDING" -> if (stillWaiting) "Waiting for explicit approval on your PC (${updated.approvalId})…" else "Approval ${updated.approvalId}: PENDING."
             "DENIED", "EXPIRED", "REVOKED" -> null
             else -> "Approval ${updated.approvalId}: ${updated.status}."
         }
         val errorMsg = if (updated.status in setOf("DENIED", "EXPIRED", "REVOKED")) {
-            "Approval ${updated.approvalId} was ${updated.status} on Windows PC. Request a new approval if needed."
+            "Approval ${updated.approvalId} was ${updated.status} on your PC. Request it again if you still need it."
         } else {
             null
         }
@@ -2518,7 +2518,7 @@ class ChatViewModel(
                     pendingWorkOffsetBytes = null,
                     activeTask = null,
                     statusMessage = null,
-                    errorMessage = "PC companion rejected or revoked this pairing (${failure.code}: ${failure.userMessage}); local session cleared. Pair again from PC."
+                    errorMessage = "Your PC rejected or revoked this pairing (${failure.code}: ${failure.userMessage}). This phone's pairing was cleared. Pair again from your PC."
                 )
                 state.copy(
                     companion = cleared,
@@ -2577,7 +2577,7 @@ class ChatViewModel(
             val saved = addMemory(rememberText)
             val notice = when {
                 saved && state.memoryEnabled -> "Saved to memory: $cleaned"
-                saved -> "Saved to memory (memory is off, so chats won't use it yet): $cleaned"
+                saved -> "Saved to memory (turn memory on to use it): $cleaned"
                 else -> "Already in memory: $cleaned"
             }
             _uiState.update { it.copy(draftText = "", notice = notice, preflightWarnings = emptyList()) }

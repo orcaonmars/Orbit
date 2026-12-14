@@ -86,7 +86,7 @@ object ErrorExplainer {
             ProviderErrorCategory.CANCELLED -> listOf("Tap Retry to send it again.")
             ProviderErrorCategory.UNKNOWN_PROTOCOL -> listOf(
                 "Check the server address in Models and providers.",
-                "Check that the format matches the service: most use the OpenAI format, Claude models use the Anthropic format.",
+                "Check the format: most services use OpenAI, Claude models use Anthropic.",
                 "If it keeps happening, tap Copy details and keep it for help."
             )
             ProviderErrorCategory.OUT_OF_CREDITS -> listOf(
@@ -96,13 +96,13 @@ object ErrorExplainer {
             )
             ProviderErrorCategory.PAYMENT_REQUIRED_402 -> listOf(
                 "Check the plan, balance and billing status on $site.",
-                "If you have usable credits, check whether your selected model is included in the plan.",
+                "If you have credits, check that your plan includes this model.",
                 "If the account looks fine there, contact $svc support with the error details.",
                 "Orbit never pays for anything or changes plans by itself."
             )
             ProviderErrorCategory.BILLING_NOT_VERIFIED -> listOf(
                 "Open $site and check the payment method or account verification on its billing page.",
-                "A free allowance can't be used until that check passes, and Orbit can't fix it from this phone.",
+                "A free allowance won't work until that check passes.",
                 "If the account looks fine there, contact $svc support and include the text under Details.",
                 "Orbit never pays for anything and never switches services by itself."
             )

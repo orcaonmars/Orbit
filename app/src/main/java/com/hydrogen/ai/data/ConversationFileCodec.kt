@@ -25,9 +25,9 @@ data class ChatsLoadProblem(
     /** The one-off notice shown after starting. Plain words; the kept copy is why nothing is lost. */
     val notice: String
         get() = when {
-            newerSchemaVersion != null -> "Your saved chats came from a newer version of Orbit. Update Orbit before saving changes. The original file is unchanged."
-            recoveryLimited -> "Orbit couldn't safely read this large chats file. The original is unchanged. New changes cannot be saved until the file is recovered."
-            preservationFailed -> "Orbit could not make a backup of the damaged chats file. The original is still on this phone. New changes cannot be saved until the file is preserved. Free up storage and try again."
+            newerSchemaVersion != null -> "Your saved chats came from a newer Orbit. Update Orbit before saving changes. The original file is unchanged."
+            recoveryLimited -> "Your chats file is too large to read. The original is unchanged, but new changes can't be saved for now."
+            preservationFailed -> "Orbit couldn't back up the damaged chats file. The original is still on this phone. Free up storage and try again; until then, changes can't be saved."
             unreadable -> "Orbit couldn't read your saved chats, so it started fresh. A copy of the old file is kept on this phone."
             skippedChats > 0 && skippedMessages > 0 ->
                 "${count(skippedChats, "saved chat")} and ${count(skippedMessages, "message")} couldn't be read and were left out. A copy is kept on this phone."

@@ -111,7 +111,7 @@ class HttpGeminiHydrogenRelayBackend(
                 } else if (code in 200..299) {
                     RelayHealthResult.Reachable(
                         authenticated = token.isNotEmpty(),
-                        detail = "Relay /v1/gemini/status returned HTTP $code (health only; inference untested)."
+                        detail = "Relay is up (HTTP $code). Send a message to test a reply."
                     )
                 } else {
                     RelayHealthResult.Failure(
@@ -219,7 +219,7 @@ class HttpGeminiHydrogenRelayBackend(
             return ChatDispatchResult.Failure(
                 ProviderError(
                     category = ProviderErrorCategory.UNSUPPORTED_CAPABILITY,
-                    userMessage = "The Responses API isn't available for model servers on your Wi-Fi yet. " +
+                    userMessage = "Model servers on your Wi-Fi use Chat Completions, not the Responses API. " +
                         "Switch to Chat Completions in Advanced settings.",
                     sourceLayer = "client"
                 )
@@ -517,14 +517,14 @@ class HttpGeminiHydrogenRelayBackend(
                 )
             }
             val modelNote = when {
-                modelId.isEmpty() -> "no model configured"
-                modelId in ids -> "configured model '$modelId' is listed"
-                else -> "configured model '$modelId' is NOT listed"
+                modelId.isEmpty() -> "no model picked"
+                modelId in ids -> "'$modelId' is listed"
+                else -> "'$modelId' isn't listed"
             }
             return RelayHealthResult.Reachable(
                 authenticated = false,
-                detail = "Local OpenAI-compatible server reachable via /v1/models (${ids.size} model(s); $modelNote). " +
-                    "/v1/gemini/status is not supported there (HTTP $statusCode). Bearer token not verified; health only, inference untested."
+                detail = "Local server found at /v1/models (${ids.size} model(s); $modelNote). " +
+                    "The key isn't checked here (status check: HTTP $statusCode). Send a message to test a reply."
             )
         } finally {
             conn?.disconnect()
@@ -769,14 +769,14 @@ class HttpGeminiHydrogenRelayBackend(
                     )
                 }
                 val modelNote = when {
-                    modelId.isEmpty() -> "no model configured"
-                    modelId in ids -> "configured model '$modelId' is listed"
-                    else -> "configured model '$modelId' is NOT listed"
+                    modelId.isEmpty() -> "no model picked"
+                    modelId in ids -> "'$modelId' is listed"
+                    else -> "'$modelId' isn't listed"
                 }
                 return RelayHealthResult.Reachable(
                     authenticated = false,
-                    detail = "Model server on your Wi-Fi reachable via /v1/models (${ids.size} model(s); $modelNote). " +
-                        "Plain Wi-Fi: no access key is sent. Health only, inference untested."
+                    detail = "Model server on your Wi-Fi found at /v1/models (${ids.size} model(s); $modelNote). " +
+                        "On plain Wi-Fi no access key is sent. Send a message to test a reply."
                 )
             }
         } catch (e: IOException) {
@@ -985,8 +985,8 @@ class HttpGeminiHydrogenRelayBackend(
             val free = data["is_free_tier"] as? JsonPrimitive ?: return null
             if (free.isString) return null
             return when (free.content) {
-                "true" -> "OpenRouter key accepted (free tier). Choose a free model; inference and limits are untested."
-                "false" -> "OpenRouter key accepted. Model access and inference are untested; paid models may incur charges."
+                "true" -> "OpenRouter key accepted (free tier). Pick a free model and send a message to test it."
+                "false" -> "OpenRouter key accepted. Paid models charge your account. Send a message to test a reply."
                 else -> null
             }
         }

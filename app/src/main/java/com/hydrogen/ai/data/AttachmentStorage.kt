@@ -55,7 +55,7 @@ class LocalAttachmentStorage(
         val normalizedMimeType = mimeType.lowercase().substringBefore(';').trim()
         if (!normalizedMimeType.startsWith("image/") || normalizedMimeType.length <= "image/".length) {
             return@withContext AttachmentImportResult.Failure(
-                "Unsupported attachment '$displayName' ($mimeType). Only image attachments are supported."
+                "'$displayName' isn't an image ($mimeType). Only images can be attached here."
             )
         }
         if (maxPersistBytes <= 0L) {
@@ -65,7 +65,7 @@ class LocalAttachmentStorage(
         }
         if (reportedSizeBytes > maxPersistBytes) {
             return@withContext AttachmentImportResult.Failure(
-                "Attachment '$displayName' exceeds the ${maxPersistBytes / (1024 * 1024)} MB local storage limit."
+                "'$displayName' is larger than the ${maxPersistBytes / (1024 * 1024)} MB attachment limit."
             )
         }
 
@@ -96,7 +96,7 @@ class LocalAttachmentStorage(
                         totalBytes += read
                         if (totalBytes > maxPersistBytes) {
                             throw IllegalArgumentException(
-                                "Attachment '$displayName' exceeds the ${maxPersistBytes / (1024 * 1024)} MB local storage limit."
+                                "'$displayName' is larger than the ${maxPersistBytes / (1024 * 1024)} MB attachment limit."
                             )
                         }
                         output.write(buffer, 0, read)
