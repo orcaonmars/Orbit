@@ -25,11 +25,15 @@ class DeskClientTest {
     private val fleetRow = """{"id":"run-1","status":"running","title":"Review notes","turns":1,"maxTurns":12,"healthNote":"On track"}"""
 
     @Test fun rejectsAmbiguousOrOversizedFleetSnapshots() {
-        val invalid = listOf("[$fleetRow,$fleetRow]", "[${fleetRow.replace("running", "unknown")}]",
+        val invalid = listOf("[$fleetRow,$fleetRow]",
             "[${fleetRow.replace("run-1", "../folder")}]", "[${fleetRow.replace("12", "201")}]")
         for (body in invalid) assertThrows(IllegalArgumentException::class.java) {
             Json.parseToJsonElement(body).fleetItems()
         }
+        // A status this phone does not know only changes the words: it reads as Off and offers no actions.
+        val unknown = Json.parseToJsonElement("[${fleetRow.replace("running", "unknown")}]").fleetItems().single()
+        assertEquals(WatchLabel.Off, unknown.watch.label)
+        assertTrue(unknown.actions.isEmpty())
     }
 
     @Test fun verifiesFingerprintAndRunsFleetInOneAuthenticatedSession() = runBlocking {
