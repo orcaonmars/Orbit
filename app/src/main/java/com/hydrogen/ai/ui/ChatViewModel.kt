@@ -1612,16 +1612,7 @@ class ChatViewModel(
         val epoch = ++companionSessionEpoch
         val normalizedConfig = normalizeCompanionConfig(baseUrl, deviceName)
         companionSessionStore.saveConfig(normalizedConfig)
-        _uiState.update {
-            it.copy(
-                companion = it.companion.copy(
-                    config = normalizedConfig,
-                    isCheckingHealth = true,
-                    statusMessage = null,
-                    errorMessage = null
-                )
-            )
-        }
+        beginCompanionConnection(normalizedConfig, pairing = false)
         companionConnectionJob = viewModelScope.launch {
             val result = companionClient.checkHealth(normalizedConfig.baseUrl)
             if (!companionOperationCurrent(epoch)) return@launch
@@ -1668,6 +1659,24 @@ class ChatViewModel(
         }
     }
 
+    private fun beginCompanionConnection(config: CompanionConfig, pairing: Boolean) {
+        // A previous check says nothing about the new address or whether the PC is still online.
+        _uiState.update {
+            val connecting = it.companion.copy(
+                config = config,
+                health = null,
+                isCheckingHealth = !pairing,
+                isPairing = pairing,
+                statusMessage = null,
+                errorMessage = null
+            )
+            it.copy(
+                companion = connecting,
+                readiness = it.readiness.copy(workMode = computeWorkMode(connecting))
+            )
+        }
+    }
+
     fun pairWithCompanion(
         baseUrl: String,
         deviceName: String,
@@ -1680,16 +1689,7 @@ class ChatViewModel(
         val parsedChallenge = CompanionPairingInputParser.normalize(pairingId, pairingCode)
         val normalizedConfig = normalizeCompanionConfig(baseUrl, deviceName)
         companionSessionStore.saveConfig(normalizedConfig)
-        _uiState.update {
-            it.copy(
-                companion = it.companion.copy(
-                    config = normalizedConfig,
-                    isPairing = true,
-                    statusMessage = null,
-                    errorMessage = null
-                )
-            )
-        }
+        beginCompanionConnection(normalizedConfig, pairing = true)
         companionConnectionJob = viewModelScope.launch {
             val result = companionClient.pairDevice(
                 baseUrl = normalizedConfig.baseUrl,

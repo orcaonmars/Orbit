@@ -106,7 +106,7 @@ fun CompanionPairingSheet(
             verticalArrangement = Arrangement.spacedBy(OrbitTheme.space.s)
         ) {
             Text("Orbit PC Companion for Windows", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold)
-            CompanionStatusCard(companionState)
+            CompanionStatusCard(CompanionPairingSheetHelper.statusForAddress(companionState, baseUrl))
             // FlowRow, not a weighted Row: at large font sizes the second button moves to its own line
             // instead of squeezing "Check connection" until it breaks mid-word.
             FlowRow(
@@ -253,8 +253,10 @@ private fun CompanionStatusCard(companionState: CompanionUiState) {
                 fontWeight = FontWeight.SemiBold,
                 color = if (paired) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface
             )
-            CompanionStatusText.summary(paired, health).forEach { line ->
-                Text(line, style = MaterialTheme.typography.bodyMedium)
+            if (health != null || (!companionState.isCheckingHealth && companionState.errorMessage == null)) {
+                CompanionStatusText.summary(paired, health).forEach { line ->
+                    Text(line, style = MaterialTheme.typography.bodyMedium)
+                }
             }
             CompanionStatusText.safetyNote(health)?.let { note ->
                 Text(note, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -993,14 +995,15 @@ internal object CompanionPairingSheetHelper {
     fun normalizeDeviceName(rawName: String): String =
         rawName.trim().ifBlank { CompanionDefaults.DEFAULT_DEVICE_NAME }
 
+    fun statusForAddress(state: CompanionUiState, address: String): CompanionUiState =
+        if (normalizeBaseUrl(address) == normalizeBaseUrl(state.config.baseUrl)) state
+        else state.copy(health = null, statusMessage = null, errorMessage = null)
+
     fun connectionStatusHint(state: CompanionUiState): String? = when {
         state.isCheckingHealth -> "Checking connection to your PC…"
         state.isPairing -> "Completing encrypted pairing with your PC…"
         state.isRevoking -> "Unpairing from your PC…"
-        state.session != null && state.errorMessage != null ->
-            "Connection issue detected. Tap Check connection or Change address to reconnect."
-        state.session == null && state.health == null && state.errorMessage != null ->
-            "Could not reach your PC. Confirm Orbit PC Companion is running and check the address."
+        // The operation already supplies a specific error. A wrong code doesn't mean the PC is offline.
         else -> null
     }
 
