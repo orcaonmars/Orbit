@@ -227,6 +227,9 @@ data class WorkTaskEnvelope(
 
 object CompanionPathHelper {
     private const val MAX_DRAFT_INSERT_CHARS = 3_500
+    private const val TRUNCATED_NOTE = "\n...(preview truncated for chat draft)"
+    /** "\n```\n" before the preview and "\n```" after it. */
+    private const val FENCE_OVERHEAD = 9
 
     fun joinPath(basePath: String, childName: String): String {
         val cleanChild = childName.trim().trim('/', '\\')
@@ -281,12 +284,20 @@ object CompanionPathHelper {
             val readLen = result.bytesRead ?: 0
             val total = result.totalSizeBytes ?: readLen.toLong()
             val header = "[PC File: ${result.fileName ?: task.targetName} · bytes $startOffset..${startOffset + readLen} of $total B]"
-            "$header\n```\n$text\n```"
+            val whole = "$header\n```\n$text\n```"
+            if (whole.length > MAX_DRAFT_INSERT_CHARS) {
+                // Shorten the preview inside the fence, so the code block still closes before the note.
+                val room = (MAX_DRAFT_INSERT_CHARS - header.length - FENCE_OVERHEAD).coerceAtLeast(0)
+                var end = minOf(room, text.length)
+                if (end in 1 until text.length && text[end - 1].isHighSurrogate()) end--
+                return "$header\n```\n${text.take(end)}\n```$TRUNCATED_NOTE"
+            }
+            whole
         }
         return if (body.length <= MAX_DRAFT_INSERT_CHARS) {
             body
         } else {
-            body.take(MAX_DRAFT_INSERT_CHARS) + "\n...(preview truncated for chat draft)"
+            body.take(MAX_DRAFT_INSERT_CHARS) + TRUNCATED_NOTE
         }
     }
 }
