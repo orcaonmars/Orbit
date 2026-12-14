@@ -114,13 +114,17 @@ private fun DeskFolderPicker(folders: List<DeskFolder>, selected: DeskFolder?, e
 }
 
 @Composable
-private fun DeskStatus(summary: DeskSummary) {
-    val status = if (summary.pending > 0) "Needs review (${summary.pending})" else summary.state.replaceFirstChar { it.uppercase() }
-    Text(
-        "${summary.folder}  /  ${summary.mode.replaceFirstChar { it.uppercase() }}  /  $status",
-        style = OrbitTheme.type.bodySmall,
-        color = if (summary.pending > 0) OrbitTheme.colors.warning else OrbitTheme.colors.muted
-    )
+private fun DeskStatus(summary: DeskSummary, detailed: Boolean = false) {
+    val watch = DeskWatch.task(summary.state, summary.pending)
+    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(OrbitTheme.space.s)) {
+        DeskWatchBadge(watch)
+        Text(
+            "${summary.folder}  /  ${summary.mode.replaceFirstChar { it.uppercase() }}",
+            style = OrbitTheme.type.bodySmall, color = OrbitTheme.colors.muted,
+            maxLines = 1, overflow = TextOverflow.Ellipsis
+        )
+    }
+    if (detailed) DeskHint(watch.detail)
 }
 
 @Composable
@@ -150,7 +154,7 @@ internal fun DeskTaskPanel(controller: DeskController, task: DeskTask) {
     LazyColumn(contentPadding = PaddingValues(space.l), verticalArrangement = Arrangement.spacedBy(space.m)) {
         item {
             DeskHeading(task.summary.title.ifBlank { "Untitled task" })
-            DeskStatus(task.summary)
+            DeskStatus(task.summary, detailed = true)
             FlowRow(horizontalArrangement = Arrangement.spacedBy(space.s)) {
                 if (task.canAct) Button({ plan = task }, enabled = !busy, shape = OrbitButtonShape) { Text("Review plan") }
                 if (task.summary.state == "working" || task.summary.state == "waiting" || pending.isNotEmpty()) {

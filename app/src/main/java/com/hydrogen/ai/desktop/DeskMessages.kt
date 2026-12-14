@@ -135,7 +135,8 @@ internal fun JsonElement.summaries() = jsonArray.objects(5000) { summary() }.dis
 internal fun JsonObject.summary() = DeskSummary(
     string("id").checkedId(), string("title").take(500), string("folder").take(256),
     string("mode").also { require(it == "plan" || it == "act") },
-    string("state").also { require(it in setOf("working", "waiting", "finished", "idle")) },
+    // The state only chooses words and buttons, so a newer or unknown value shows as Off instead of failing.
+    string("state").take(32),
     number("pending").also { require(it in 0..100_000) }.toInt()
 )
 
