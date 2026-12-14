@@ -507,9 +507,10 @@ class HttpAnthropicMessagesBackend(
         /**
          * Claude models that take adaptive thinking: Opus and Sonnet 4.6 and later, Haiku 5.5 and later, and Fable.
          * A dated id such as "claude-opus-4-20250514" is version 4, not 4.20. Other models get no thinking setting.
+         * A version typed with a dot ("claude-opus-5.5") is read like the dash form; the id sent is unchanged.
          */
         fun supportsAdaptiveThinking(model: String): Boolean {
-            val id = model.trim().lowercase().substringAfterLast('/')
+            val id = model.trim().lowercase().substringAfterLast('/').replace('.', '-')
             if (id.startsWith("claude-fable")) return true
             val match = CLAUDE_VERSION.find(id) ?: return false
             val family = match.groupValues[1]
