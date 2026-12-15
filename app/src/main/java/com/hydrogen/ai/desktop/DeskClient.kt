@@ -23,13 +23,14 @@ import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.put
 
-internal class DeskRefusal(val reason: String) : IOException(reason)
+/** The PC said no. [reason] is the phone's own wording; [code] is the PC's error code. */
+internal class DeskRefusal(val reason: String, val code: String = "") : IOException(reason)
 
 private fun JsonObject.result(expected: Long): JsonElement {
     require(string("type") == "reply" && number("re") == expected)
     if (!flag("ok")) {
         val code = getValue("error").jsonObject.string("code")
-        throw DeskRefusal(when (code) {
+        throw DeskRefusal(code = code, reason = when (code) {
             "not-found" -> "That task is no longer available. Refresh the list."
             "fleet-disabled" -> "Open Phone on your PC and turn on fleet access, then refresh."
             "denied" -> "The PC refused this request. Check the folder or review the latest step."
@@ -181,6 +182,24 @@ internal class DeskClient(
         request("fleet.control") {
             put("task", item.id.checkedId())
             put("action", action)
+        }
+    }
+
+    /** Adds guidance the task reads on its next turn. Needs Orbit Desktop with `fleet.steer`. */
+    suspend fun steerFleet(item: FleetItem, text: String) {
+        val note = text.trim()
+        require(item.steerable && note.isNotEmpty() && note.length <= FLEET_GUIDANCE_LIMIT)
+        try {
+            request("fleet.steer") {
+                put("task", item.id.checkedId())
+                put("text", note)
+            }
+        } catch (refused: DeskRefusal) {
+            throw when (refused.code) {
+                "denied" -> DeskRefusal("Your PC can't take guidance for this task right now. It may have ended, be waiting for your answer, or still have unread notes.", refused.code)
+                "unsupported" -> DeskRefusal("Update Orbit Desktop on your PC to send guidance from your phone.", refused.code)
+                else -> refused
+            }
         }
     }
 
