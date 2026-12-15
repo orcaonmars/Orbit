@@ -49,6 +49,11 @@ internal data class FleetItem(
     }
 }
 
+internal fun turnCount(turns: Int, limit: Int): String = when {
+    turns > limit -> "$turns turns · limit $limit"
+    else -> "$turns of $limit ${if (limit == 1) "turn" else "turns"}"
+}
+
 internal fun JsonElement.fleetItems(): List<FleetItem> {
     val rows = jsonArray
     require(rows.size <= 50)
@@ -60,7 +65,8 @@ internal fun JsonElement.fleetItems(): List<FleetItem> {
             val status = string("status")
             val limit = number("maxTurns")
             val turns = number("turns")
-            require(status in labels && limit in 1..200 && turns in 0..limit)
+            // A follow-up turn may run past the limit, which stays as the owner set it.
+            require(status in labels && limit in 1..200 && turns in 0..1000)
             // A note of only control or format characters is missing, not the device's default label.
             val note = string("healthNote").deviceLabel(fallback = "")
             // Optional: older desktop versions do not send it.
@@ -124,7 +130,7 @@ internal fun DeskFleetPanel(controller: DeskController) {
                     targetState = item.status, animationSpec = OrbitTheme.motion.enter(), label = "task-status"
                 ) { status ->
                     val budget = if (item.budget.isNotEmpty()) " · ${item.budget}" else ""
-                    Text("${labels.getValue(status)} · ${item.turns} of ${item.limit} turns$budget", color = OrbitTheme.colors.accent)
+                    Text("${labels.getValue(status)} · ${turnCount(item.turns, item.limit)}$budget", color = OrbitTheme.colors.accent)
                 }
                 if (item.note.isNotBlank() && item.status !in setOf("done", "stopped", "paused")) DeskHint(item.note)
                 FlowRow {
