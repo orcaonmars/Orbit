@@ -2,6 +2,7 @@ package com.hydrogen.ai.desktop
 
 import kotlinx.serialization.json.Json
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -90,6 +91,23 @@ class DeskFleetTest {
             fleetProviders.keys.toList()
         )
         assertEquals("OpenRouter", fleetProviders["openrouter"])
+    }
+
+    @Test fun readsTheQuestionATaskWaitsOn() {
+        val waiting = """{"id":"q1","title":"Plan","status":"needs-attention","maxTurns":10,"turns":2,"healthNote":"","question":"Which database?\n‮Use staging or\u0007 prod?"}"""
+        val item = Json.parseToJsonElement("[$waiting]").fleetItems().single()
+        assertEquals("Which database?\nUse staging or prod?", item.question)
+        assertTrue(item.answerable)
+        assertEquals("Waiting for your answer", item.statusLabel)
+        val running = item.copy(status = "running")
+        assertFalse(running.answerable)
+        assertEquals("Running", running.statusLabel)
+        val approval = items("""[{"id":"q2","title":"Edit","status":"needs-attention","maxTurns":10,"turns":2,"healthNote":""}]""").single()
+        assertEquals("", approval.question)
+        assertFalse(approval.answerable)
+        assertEquals("Review on PC", approval.statusLabel)
+        assertEquals(FLEET_QUESTION_LIMIT, ("x".repeat(3000)).questionText().length)
+        assertEquals("a\n\nb", "a\n\n\n\n\nb".questionText())
     }
 
     @Test fun localProvidersSayNoKeyIsNeeded() {

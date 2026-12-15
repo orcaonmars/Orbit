@@ -46,8 +46,15 @@ private val labels = mapOf(
 internal data class FleetItem(
     val id: String, val title: String, val status: String, val turns: Long, val limit: Long, val note: String,
     /** Time left in the task's budget, in words, from Orbit Desktop. Empty when the task has none or the PC is older. */
-    val budget: String = ""
+    val budget: String = "",
+    /** The question the task waits on. Empty when there is none or the PC is older. */
+    val question: String = ""
 ) {
+    /** A question can be answered from the phone. Approvals are still decided on the PC. */
+    val answerable get() = status == "needs-attention" && question.isNotEmpty()
+
+    val statusLabel get() = if (answerable) "Waiting for your answer" else labels.getValue(status)
+
     val actions get() = when (status) {
         "running", "queued", "waiting-key" -> listOf("pause", "stop")
         "paused" -> listOf("resume", "stop")
@@ -62,6 +69,15 @@ internal data class FleetItem(
 
 /** The longest guidance Orbit Desktop takes at once. */
 internal const val FLEET_GUIDANCE_LIMIT = 2000
+
+/** The longest answer Orbit Desktop keeps, and the longest question the phone shows. */
+internal const val FLEET_ANSWER_LIMIT = 4000
+internal const val FLEET_QUESTION_LIMIT = 1000
+
+private val UNSAFE_QUESTION = Regex("[\\p{Cf}]|[\\p{Cc}&&[^\\n]]")
+
+/** A question keeps its line breaks but loses other control and format characters. */
+internal fun String.questionText() = replace(UNSAFE_QUESTION, "").replace(Regex("\\n{3,}"), "\n\n").trim().takeWhole(FLEET_QUESTION_LIMIT)
 
 internal fun turnCount(turns: Long, limit: Long): String = when {
     turns > limit -> "$turns turns · limit $limit"
@@ -85,7 +101,8 @@ internal fun JsonElement.fleetItems(): List<FleetItem> {
             val note = string("healthNote").deviceLabel(fallback = "")
             // Optional: older desktop versions do not send it.
             val budget = get("budget")?.jsonPrimitive?.takeIf { it.isString }?.content?.deviceLabel(fallback = "").orEmpty()
-            FleetItem(id, string("title").deviceLabel(), status, turns, limit, note, budget)
+            val question = get("question")?.jsonPrimitive?.takeIf { it.isString }?.content?.questionText().orEmpty()
+            FleetItem(id, string("title").deviceLabel(), status, turns, limit, note, budget, question)
         }
     }
 }
@@ -100,6 +117,8 @@ internal fun DeskFleetPanel(controller: DeskController) {
     var steering by remember { mutableStateOf<String?>(null) }
     var guidance by remember { mutableStateOf("") }
     var sentTo by remember { mutableStateOf<String?>(null) }
+    var sentNote by remember { mutableStateOf("") }
+    var answers by remember { mutableStateOf(mapOf<String, String>()) }
     val ready = !controller.busy
     LazyColumn(contentPadding = PaddingValues(space.l), verticalArrangement = Arrangement.spacedBy(space.m)) {
         item {
@@ -144,13 +163,28 @@ internal fun DeskFleetPanel(controller: DeskController) {
             DeskCard {
                 DeskHeading(item.title)
                 androidx.compose.animation.Crossfade(
-                    targetState = item.status, animationSpec = OrbitTheme.motion.enter(), label = "task-status"
+                    targetState = item.statusLabel, animationSpec = OrbitTheme.motion.enter(), label = "task-status"
                 ) { status ->
                     val budget = if (item.budget.isNotEmpty()) " · ${item.budget}" else ""
-                    Text("${labels.getValue(status)} · ${turnCount(item.turns, item.limit)}$budget", color = OrbitTheme.colors.accent)
+                    Text("$status · ${turnCount(item.turns, item.limit)}$budget", color = OrbitTheme.colors.accent)
                 }
-                if (item.note.isNotBlank() && item.status !in setOf("done", "stopped", "paused")) DeskHint(item.note)
-                if (sentTo == item.id && steering != item.id) DeskHint("Guidance sent. The task reads it on its next turn.")
+                if (item.note.isNotBlank() && item.status !in setOf("done", "stopped", "paused") && !item.answerable) DeskHint(item.note)
+                if (sentTo == item.id && steering != item.id) DeskHint(sentNote)
+                if (item.answerable) {
+                    Text(item.question)
+                    val answer = answers[item.id].orEmpty()
+                    OutlinedTextField(answer, { if (it.length <= FLEET_ANSWER_LIMIT) answers = answers + (item.id to it) }, Modifier.fillMaxWidth(),
+                        enabled = ready, label = { Text("Your answer") }, shape = OrbitTheme.shapes.m, minLines = 2, maxLines = 6)
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+                        Button({
+                            controller.answerFleet(item, answer) {
+                                answers = answers - item.id
+                                sentTo = item.id
+                                sentNote = "Answer sent. The task continues on your PC."
+                            }
+                        }, enabled = ready && answer.isNotBlank(), shape = OrbitButtonShape) { Text("Send answer") }
+                    }
+                }
                 if (steering == item.id && item.steerable) {
                     OutlinedTextField(guidance, { if (it.length <= FLEET_GUIDANCE_LIMIT) guidance = it }, Modifier.fillMaxWidth(),
                         enabled = ready, label = { Text("Guidance") }, shape = OrbitTheme.shapes.m, minLines = 2, maxLines = 5,
@@ -162,6 +196,7 @@ internal fun DeskFleetPanel(controller: DeskController) {
                                 guidance = ""
                                 steering = null
                                 sentTo = item.id
+                                sentNote = "Guidance sent. The task reads it on its next turn."
                             }
                         }, enabled = ready && guidance.isNotBlank(), shape = OrbitButtonShape) { Text("Send") }
                     }
