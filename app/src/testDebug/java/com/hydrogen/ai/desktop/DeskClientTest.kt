@@ -62,6 +62,12 @@ class DeskClientTest {
                         deny()
                         read("fleet.steer")
                         deny("unsupported")
+                        val answer = read("fleet.answer")
+                        assertEquals(setOf("type", "id", "task", "text"), answer.keys)
+                        assertEquals("Use staging.", answer.string("text"))
+                        reply()
+                        read("fleet.answer")
+                        deny()
                         expectClose()
                     }
                 }
@@ -90,6 +96,11 @@ class DeskClientTest {
                             assertThrows(IllegalArgumentException::class.java) {
                                 runBlocking { client.steerFleet(item, "x".repeat(FLEET_GUIDANCE_LIMIT + 1)) }
                             }
+                            val asking = item.copy(status = "needs-attention", question = "Which database?")
+                            assertThrows(IllegalArgumentException::class.java) { runBlocking { client.answerFleet(item, "Use staging.") } }
+                            client.answerFleet(asking, " Use staging. ")
+                            val late = runCatching { client.answerFleet(asking, "Prod") }.exceptionOrNull() as DeskRefusal
+                            assertEquals("This task isn't waiting for an answer anymore. Refresh the list.", late.reason)
                             throw Done()
                         }
                     } catch (_: Done) { }

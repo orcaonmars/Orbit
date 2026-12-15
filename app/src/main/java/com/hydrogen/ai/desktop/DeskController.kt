@@ -268,6 +268,18 @@ internal class DeskController(private val scope: CoroutineScope, private val vau
         }
     }
 
+    fun answerFleet(item: FleetItem, text: String, sent: () -> Unit) {
+        if (!showingFleet || item !in fleetItems || !item.answerable) return
+        if (text.isBlank() || text.trim().length > FLEET_ANSWER_LIMIT) return
+        submit {
+            uncertain = true
+            answerFleet(item, text)
+            uncertain = false
+            sent()
+            fleetItems = fleet()
+        }
+    }
+
     fun refresh() = submit {
         if (showingFleet) {
             fleetItems = emptyList()
