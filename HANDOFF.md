@@ -41,6 +41,12 @@ Already fixed on main before this pass: backup and device-transfer exclusions, p
 | --- | --- |
 | #46 | A PC fleet task shows the turn limit the owner set. When an approved step runs one turn past it, the phone shows the turns used over the set limit instead of raising the limit. Turn counts are read as Long, matching the other parsed task fields. |
 
+### Guidance from the phone
+
+| PR | What |
+| --- | --- |
+| #48 | A PC fleet task that is running, queued, waiting for a key or paused has **Add guidance**. The note goes to Orbit Desktop as `fleet.steer` (desktop #77), and the task reads it on its next turn. When the PC refuses, the phone says why in its own words; an older PC asks for an Orbit Desktop update. |
+
 ## Checked by hand
 
 Checked on an Android 14 emulator: welcome, the provider list, the Orbit Desktop pairing screen, the drawer, Settings and About.
@@ -51,7 +57,6 @@ The Orbit Desktop dialogs set a secure-window flag, so screenshots and screen re
 
 ## What's left
 
-- **Steering from the phone.** The desktop can add guidance to a running fleet task (desktop #31). The phone shows the task but can't send guidance yet. The bridge would need a `fleet.steer` call.
 - **Old error log entries.** Entries saved before #42 are re-checked for key-shaped text when they load. A key with no recognisable shape stays in an old entry until the log is cleared.
 - **Release.** The version reads 1.2.0, but no tag or store build has been made. Release notes need a pass before one is.
 

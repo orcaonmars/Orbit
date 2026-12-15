@@ -47,7 +47,13 @@ internal data class FleetItem(
         "needs-attention" -> listOf("stop")
         else -> emptyList()
     }
+
+    /** Guidance is for a task still at work. A task asking a question is answered on the PC. */
+    val steerable get() = status in setOf("running", "queued", "waiting-key", "paused")
 }
+
+/** The longest guidance Orbit Desktop takes at once. */
+internal const val FLEET_GUIDANCE_LIMIT = 2000
 
 internal fun turnCount(turns: Long, limit: Long): String = when {
     turns > limit -> "$turns turns · limit $limit"
@@ -83,6 +89,9 @@ internal fun DeskFleetPanel(controller: DeskController) {
     var model by remember { mutableStateOf("") }
     var goal by remember { mutableStateOf("") }
     var provider by remember { mutableStateOf("any") }
+    var steering by remember { mutableStateOf<String?>(null) }
+    var guidance by remember { mutableStateOf("") }
+    var sentTo by remember { mutableStateOf<String?>(null) }
     val ready = !controller.busy
     LazyColumn(contentPadding = PaddingValues(space.l), verticalArrangement = Arrangement.spacedBy(space.m)) {
         item {
@@ -133,7 +142,26 @@ internal fun DeskFleetPanel(controller: DeskController) {
                     Text("${labels.getValue(status)} · ${turnCount(item.turns, item.limit)}$budget", color = OrbitTheme.colors.accent)
                 }
                 if (item.note.isNotBlank() && item.status !in setOf("done", "stopped", "paused")) DeskHint(item.note)
+                if (sentTo == item.id && steering != item.id) DeskHint("Guidance sent. The task reads it on its next turn.")
+                if (steering == item.id && item.steerable) {
+                    OutlinedTextField(guidance, { if (it.length <= FLEET_GUIDANCE_LIMIT) guidance = it }, Modifier.fillMaxWidth(),
+                        enabled = ready, label = { Text("Guidance") }, shape = OrbitTheme.shapes.m, minLines = 2, maxLines = 5,
+                        supportingText = { Text("For example: keep the public API as it is.") })
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(space.s, androidx.compose.ui.Alignment.End)) {
+                        TextButton({ steering = null; guidance = "" }, enabled = ready) { Text("Cancel") }
+                        Button({
+                            controller.steerFleet(item, guidance) {
+                                guidance = ""
+                                steering = null
+                                sentTo = item.id
+                            }
+                        }, enabled = ready && guidance.isNotBlank(), shape = OrbitButtonShape) { Text("Send") }
+                    }
+                }
                 FlowRow {
+                    if (item.steerable && steering != item.id) {
+                        TextButton({ steering = item.id; guidance = ""; sentTo = null }, enabled = ready) { Text("Add guidance") }
+                    }
                     item.actions.forEach { action ->
                         TextButton({ controller.changeFleet(item, action) }, enabled = ready) {
                             Text(action.replaceFirstChar { it.uppercase() })

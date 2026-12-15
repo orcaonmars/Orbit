@@ -130,13 +130,13 @@ internal class DeskEndpoint(private val wire: DeskWire, private val socket: Sock
             put("result", result)
         })
     }
-    fun deny() {
+    fun deny(code: String = "denied") {
         wire.send(buildJsonObject {
             put("type", "reply")
             put("re", lastId)
             put("ok", false)
             putJsonObject("error") {
-                put("code", "denied")
+                put("code", code)
                 put("message", "Synthetic untrusted error")
             }
         })

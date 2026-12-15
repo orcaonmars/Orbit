@@ -53,6 +53,15 @@ class DeskClientTest {
                             assertEquals("run-1", request.string("task"))
                             reply()
                         }
+                        val steer = read("fleet.steer")
+                        assertEquals(setOf("type", "id", "task", "text"), steer.keys)
+                        assertEquals("run-1", steer.string("task"))
+                        assertEquals("Keep the public API as it is.", steer.string("text"))
+                        reply()
+                        read("fleet.steer")
+                        deny()
+                        read("fleet.steer")
+                        deny("unsupported")
                         expectClose()
                     }
                 }
@@ -66,6 +75,21 @@ class DeskClientTest {
                             client.controlFleet(item.copy(status = "paused"), "resume")
                             client.controlFleet(item, "stop")
                             assertTrue(item.copy(status = "done").actions.isEmpty())
+                            client.steerFleet(item, "  Keep the public API as it is.  ")
+                            val denied = runCatching { client.steerFleet(item, "Go on") }.exceptionOrNull() as DeskRefusal
+                            assertTrue(denied.reason.startsWith("Your PC can't take guidance"))
+                            assertFalse(denied.reason.contains("Synthetic untrusted error"))
+                            val older = runCatching { client.steerFleet(item, "Go on") }.exceptionOrNull() as DeskRefusal
+                            assertEquals("Update Orbit Desktop on your PC to send guidance from your phone.", older.reason)
+                            for (ended in listOf("done", "stopped", "needs-attention")) {
+                                assertFalse(item.copy(status = ended).steerable)
+                                assertThrows(IllegalArgumentException::class.java) {
+                                    runBlocking { client.steerFleet(item.copy(status = ended), "Go on") }
+                                }
+                            }
+                            assertThrows(IllegalArgumentException::class.java) {
+                                runBlocking { client.steerFleet(item, "x".repeat(FLEET_GUIDANCE_LIMIT + 1)) }
+                            }
                             throw Done()
                         }
                     } catch (_: Done) { }
