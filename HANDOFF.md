@@ -46,6 +46,7 @@ Already fixed on main before this pass: backup and device-transfer exclusions, p
 | PR | What |
 | --- | --- |
 | #48 | A PC fleet task that is running, queued, waiting for a key or paused has **Add guidance**. The note goes to Orbit Desktop as `fleet.steer` (desktop #77), and the task reads it on its next turn. When the PC refuses, the phone says why in its own words; an older PC asks for an Orbit Desktop update. |
+| #49 | New text tasks can run on LM Studio or Ollama on the PC, which need no API key (desktop #55). The hint under the form says so. |
 
 ## Checked by hand
 
