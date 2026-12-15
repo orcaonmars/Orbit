@@ -27,6 +27,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.unit.dp
 import com.hydrogen.ai.model.PrivacyFacts
@@ -109,16 +110,27 @@ fun PrivacySheet(
         val matches = typed.trim() == DELETE_ALL_CONFIRM_WORD
         AlertDialog(
             onDismissRequest = { confirming = false },
-            title = { Text("Delete everything on this phone?") },
+            // The heading sits in the scrolling body, not the title slot. At large text sizes the dialog runs out of
+            // height, and a fixed title squeezed the field until it vanished. The buttons stay pinned below.
             text = {
-                Column(verticalArrangement = Arrangement.spacedBy(OrbitTheme.space.s)) {
+                Column(
+                    modifier = Modifier.verticalScroll(rememberScrollState()),
+                    verticalArrangement = Arrangement.spacedBy(OrbitTheme.space.s)
+                ) {
+                    Text(
+                        "Delete everything on this phone?",
+                        style = MaterialTheme.typography.headlineSmall,
+                        color = MaterialTheme.colorScheme.onSurface,
+                        modifier = Modifier.padding(bottom = OrbitTheme.space.s).semantics { heading() }
+                    )
                     Text("This can't be undone. Export any chats you want to keep first. Type $DELETE_ALL_CONFIRM_WORD to confirm.")
                     OutlinedTextField(
                         value = typed,
                         onValueChange = { typed = it.take(20) },
                         singleLine = true,
                         label = { Text("Type $DELETE_ALL_CONFIRM_WORD") },
-                        keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Characters),
+                        // Done closes the keyboard, so the buttons it covered come back into view.
+                        keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Characters, imeAction = ImeAction.Done),
                         modifier = Modifier.fillMaxWidth()
                     )
                 }
