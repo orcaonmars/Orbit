@@ -45,10 +45,17 @@ class DeskFleetTest {
         assertThrows(IllegalArgumentException::class.java) { items("[${row(status = "exploded")}]") }
     }
 
+    @Test fun keepsTheSetLimitAfterAFollowUpRunsPastIt() {
+        assertEquals(6, items("[${row(maxTurns = 5, turns = 6)}]").single().turns)
+        assertEquals("6 turns · limit 5", turnCount(6, 5))
+        assertEquals("1 of 1 turn", turnCount(1, 1))
+        assertEquals("3 of 10 turns", turnCount(3, 10))
+    }
+
     @Test fun rejectsTurnCountsOutsideTheLimit() {
         assertThrows(IllegalArgumentException::class.java) { items("[${row(maxTurns = 0, turns = 0)}]") }
         assertThrows(IllegalArgumentException::class.java) { items("[${row(maxTurns = 201, turns = 0)}]") }
-        assertThrows(IllegalArgumentException::class.java) { items("[${row(maxTurns = 5, turns = 6)}]") }
+        assertThrows(IllegalArgumentException::class.java) { items("[${row(maxTurns = 5, turns = 1001)}]") }
         assertThrows(IllegalArgumentException::class.java) { items("[${row(turns = -1)}]") }
         assertEquals(200L, items("[${row(maxTurns = 200, turns = 200)}]").single().turns)
     }
