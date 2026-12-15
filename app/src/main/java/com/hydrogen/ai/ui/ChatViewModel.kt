@@ -83,6 +83,7 @@ import com.hydrogen.ai.network.PreflightAssessment
 import com.hydrogen.ai.network.PreflightValidator
 import com.hydrogen.ai.network.RelayHealthResult
 import com.hydrogen.ai.network.StreamDelta
+import com.hydrogen.ai.network.SecretRedactor
 import java.util.UUID
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
@@ -2853,10 +2854,28 @@ class ChatViewModel(
         var mainFailureTransient = false
         while (true) {
             var streamed = false
-            val result = backend.sendChat(request, config, keys[index]) { delta ->
-                streamed = true
-                onStreamDelta(delta)
+            val received = try {
+                backend.sendChat(request, config, keys[index]) { delta ->
+                    streamed = true
+                    onStreamDelta(delta)
+                }
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (failure: Exception) {
+                ChatDispatchResult.Failure(ProviderError(
+                    category = ProviderErrorCategory.UNKNOWN_PROTOCOL,
+                    userMessage = CLIENT_FAILURE_MESSAGE,
+                    technicalDetail = "${failure::class.java.simpleName}: ${failure.message.orEmpty()}",
+                    sourceLayer = "client"
+                ))
             }
+            // Use this request's captured keys, even if saved credentials changed while it ran.
+            // Sanitize before failures reach UI state, chat persistence or the diagnostic log.
+            val result = if (received is ChatDispatchResult.Failure) received.copy(error = received.error.copy(
+                userMessage = SecretRedactor.redact(received.error.userMessage, keys),
+                technicalDetail = SecretRedactor.redact(received.error.technicalDetail, keys),
+                sourceLayer = SecretRedactor.redact(received.error.sourceLayer, keys)
+            )) else received
             val tryNext = result is ChatDispatchResult.Failure && !streamed &&
                 index < keys.lastIndex && result.error.category in KEY_RELAY_CATEGORIES
             if (tryNext) {

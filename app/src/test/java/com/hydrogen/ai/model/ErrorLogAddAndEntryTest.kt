@@ -18,6 +18,40 @@ class ErrorLogAddAndEntryTest {
         assertTrue(ErrorLog.shouldRecord(ProviderError(ProviderErrorCategory.NETWORK_TIMEOUT, userMessage = "Offline")))
     }
 
+    @Test fun keyEchoedAsModelOrSourceIsHiddenEverywhere() {
+        val key = "LOCAL_FAKE_KEY_7hQ2mZ4w"
+        val error = ProviderError(
+            category = ProviderErrorCategory.SERVER_5XX,
+            httpStatus = 503,
+            userMessage = "Down",
+            technicalDetail = "HTTP 503",
+            sourceLayer = "server:$key"
+        )
+        val logged = ErrorLog.entryFor(
+            id = "e1", error = error, atEpochMs = 1L, service = null,
+            baseUrl = "http://127.0.0.1:1234/v1", modelId = key, knownSecrets = listOf(key)
+        )
+        assertFalse(logged.toString().contains(key))
+        assertFalse(ErrorLog.encode(listOf(logged)).contains(key))
+        assertEquals("[hidden]", logged.modelId)
+        assertEquals("server:[hidden]", logged.sourceLayer)
+        assertEquals("127.0.0.1:1234", logged.serverHost)
+    }
+
+    @Test fun savedEntriesHideKeyShapedMetadataWhenLoaded() {
+        val saved = ErrorLogEntry(
+            id = "old", atEpochMs = 1L, category = ProviderErrorCategory.SERVER_5XX, message = "Down",
+            // Built at run time so no key-shaped text sits in the source.
+            modelId = "sk-" + "ant-" + "a".repeat(16), sourceLayer = "server:sk-" + "or-" + "b".repeat(16)
+        )
+        val loaded = ErrorLog.decode(kotlinx.serialization.json.Json.encodeToString(
+            kotlinx.serialization.builtins.ListSerializer(ErrorLogEntry.serializer()), listOf(saved)
+        )).single()
+        assertEquals("[hidden]", loaded.modelId)
+        assertEquals("server:[hidden]", loaded.sourceLayer)
+        assertEquals("Down", loaded.message)
+    }
+
     @Test fun namedServiceEntryKeepsNoServerHostAndTrimsFields() {
         val error = ProviderError(
             category = ProviderErrorCategory.OVERLOADED,

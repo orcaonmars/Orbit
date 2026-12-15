@@ -8,7 +8,8 @@ import kotlinx.serialization.json.JsonArray
 
 /**
  * One failed request, as kept in Settings → Error log. It holds what went wrong and where, never the chat text,
- * attachments or keys: [detail] and [message] pass through [SecretRedactor] before they are stored.
+ * attachments or keys: every text field, including the model and server, passes through [SecretRedactor] before it is
+ * stored, because a misbehaving server can echo a key back as a model ID.
  */
 @Serializable
 data class ErrorLogEntry(
@@ -56,18 +57,18 @@ object ErrorLog {
         modelId: String,
         knownSecrets: Collection<String?> = emptyList()
     ): ErrorLogEntry {
-        val cleanService = service?.trim()?.takeIf { it.isNotEmpty() }?.let { takeWhole(it, MAX_SERVICE_LENGTH) }
+        val cleanService = service?.trim()?.takeIf { it.isNotEmpty() }?.let { clean(it, knownSecrets, MAX_SERVICE_LENGTH) }
         return ErrorLogEntry(
             id = id.trim().take(MAX_ID_LENGTH),
             atEpochMs = atEpochMs,
             category = error.category,
             httpStatus = error.httpStatus,
             service = cleanService,
-            serverHost = if (cleanService == null) hostOf(baseUrl).take(MAX_SERVER_HOST_LENGTH) else "",
-            modelId = modelId.trim().take(MAX_MODEL_ID_LENGTH),
-            message = takeWhole(SecretRedactor.redact(error.userMessage, knownSecrets), MAX_MESSAGE_LENGTH),
-            detail = takeWhole(SecretRedactor.redact(error.technicalDetail, knownSecrets), MAX_DETAIL_LENGTH),
-            sourceLayer = takeWhole(error.sourceLayer.trim(), MAX_SOURCE_LAYER_LENGTH),
+            serverHost = if (cleanService == null) clean(hostOf(baseUrl), knownSecrets, MAX_SERVER_HOST_LENGTH) else "",
+            modelId = clean(modelId, knownSecrets, MAX_MODEL_ID_LENGTH),
+            message = clean(error.userMessage, knownSecrets, MAX_MESSAGE_LENGTH),
+            detail = clean(error.technicalDetail, knownSecrets, MAX_DETAIL_LENGTH),
+            sourceLayer = clean(error.sourceLayer, knownSecrets, MAX_SOURCE_LAYER_LENGTH),
             retryAfterSeconds = error.retryAfterSeconds
         )
     }
@@ -100,13 +101,17 @@ object ErrorLog {
 
     private fun normalize(entry: ErrorLogEntry): ErrorLogEntry = entry.copy(
         id = entry.id.trim().take(MAX_ID_LENGTH),
-        service = entry.service?.trim()?.takeIf { it.isNotEmpty() }?.let { takeWhole(it, MAX_SERVICE_LENGTH) },
-        serverHost = entry.serverHost.trim().take(MAX_SERVER_HOST_LENGTH),
-        modelId = entry.modelId.trim().take(MAX_MODEL_ID_LENGTH),
-        message = takeWhole(SecretRedactor.redact(entry.message, emptyList()), MAX_MESSAGE_LENGTH),
-        detail = takeWhole(SecretRedactor.redact(entry.detail, emptyList()), MAX_DETAIL_LENGTH),
-        sourceLayer = takeWhole(entry.sourceLayer.trim(), MAX_SOURCE_LAYER_LENGTH)
+        service = entry.service?.trim()?.takeIf { it.isNotEmpty() }?.let { clean(it, emptyList(), MAX_SERVICE_LENGTH) },
+        serverHost = clean(entry.serverHost, emptyList(), MAX_SERVER_HOST_LENGTH),
+        modelId = clean(entry.modelId, emptyList(), MAX_MODEL_ID_LENGTH),
+        message = clean(entry.message, emptyList(), MAX_MESSAGE_LENGTH),
+        detail = clean(entry.detail, emptyList(), MAX_DETAIL_LENGTH),
+        sourceLayer = clean(entry.sourceLayer, emptyList(), MAX_SOURCE_LAYER_LENGTH)
     )
+
+    /** Hidden keys first, then the length limit, so a limit can never cut a key in half and leave part of it. */
+    private fun clean(text: String, knownSecrets: Collection<String?>, max: Int): String =
+        takeWhole(SecretRedactor.redact(text.trim(), knownSecrets), max)
 
     private fun hostOf(baseUrl: String): String {
         val uri = runCatching { java.net.URI(baseUrl.trim()) }.getOrNull() ?: return ""
