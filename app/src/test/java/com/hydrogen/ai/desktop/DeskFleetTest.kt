@@ -86,9 +86,16 @@ class DeskFleetTest {
 
     @Test fun providerChoicesStartWithAny() {
         assertEquals(
-            listOf("any", "openai", "anthropic", "google", "openrouter", "custom"),
+            listOf("any", "openai", "anthropic", "google", "openrouter", "custom", "lmstudio", "ollama"),
             fleetProviders.keys.toList()
         )
         assertEquals("OpenRouter", fleetProviders["openrouter"])
+    }
+
+    @Test fun localProvidersSayNoKeyIsNeeded() {
+        assertEquals("Runs on LM Studio on your PC. No API key is needed.", newTaskHint("lmstudio"))
+        assertEquals("Runs on Ollama on your PC. No API key is needed.", newTaskHint("ollama"))
+        assertTrue(newTaskHint("openrouter").startsWith("Uses an API key saved on your PC."))
+        assertTrue(localFleetProviders.all { it in fleetProviders })
     }
 }

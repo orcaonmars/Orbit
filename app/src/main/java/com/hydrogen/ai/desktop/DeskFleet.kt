@@ -27,8 +27,16 @@ import kotlinx.serialization.json.jsonPrimitive
 
 internal val fleetProviders = mapOf(
     "any" to "Any", "openai" to "OpenAI", "anthropic" to "Anthropic",
-    "google" to "Google", "openrouter" to "OpenRouter", "custom" to "Custom"
+    "google" to "Google", "openrouter" to "OpenRouter", "custom" to "Custom",
+    "lmstudio" to "LM Studio", "ollama" to "Ollama"
 )
+
+/** Providers that run on the PC itself and need no API key. */
+internal val localFleetProviders = setOf("lmstudio", "ollama")
+
+internal fun newTaskHint(provider: String): String =
+    if (provider in localFleetProviders) "Runs on ${fleetProviders.getValue(provider)} on your PC. No API key is needed."
+    else "Uses an API key saved on your PC. Your provider may charge for requests."
 
 private val labels = mapOf(
     "running" to "Running", "queued" to "Queued", "paused" to "Paused", "stopped" to "Stopped",
@@ -107,7 +115,7 @@ internal fun DeskFleetPanel(controller: DeskController) {
         if (creating) item(key = "new-task") {
             DeskCard {
                 DeskHeading("New text task")
-                DeskHint("Uses an API key saved on your PC. Your provider may charge for requests.")
+                DeskHint(newTaskHint(provider))
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(space.s)) {
                     fleetProviders.forEach { (id, label) ->
                         FilterChip(provider == id, { provider = id }, { Text(label) }, enabled = ready)
