@@ -15,6 +15,7 @@ import java.io.ByteArrayInputStream
 import java.io.ByteArrayOutputStream
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.withContext
 
 sealed interface DocumentImportResult {
@@ -90,34 +91,59 @@ class DocumentImporter(private val attachmentStorage: LocalAttachmentStorage) {
     private fun readUpTo(context: Context, uri: Uri, limit: Int): ByteArray? =
         context.contentResolver.openInputStream(uri)?.use { input -> FileAttachPolicy.readUpTo(input, limit) }
 
-    suspend fun import(context: Context, uri: Uri, maxPdfPages: Int): DocumentImportResult =
-        withContext(Dispatchers.IO) {
-            try {
-                var displayName = uri.lastPathSegment ?: "file"
-                context.contentResolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use { c ->
-                    if (c.moveToFirst() && !c.isNull(0)) displayName = c.getString(0) ?: displayName
+    suspend fun import(context: Context, uri: Uri, maxPdfPages: Int): DocumentImportResult {
+        // IO may finish before a cancelled caller receives and takes ownership of its images.
+        var unclaimed = emptyList<AttachmentManifestItem>()
+        try {
+            return withContext(Dispatchers.IO) {
+                importDocument(context, uri, maxPdfPages).also {
+                    if (it is DocumentImportResult.Images) unclaimed = it.items
                 }
-                val mimeType = context.contentResolver.getType(uri)
-                when (FileAttachPolicy.classify(mimeType, displayName)) {
-                    FileAttachPolicy.Kind.TEXT -> importText(context, uri, displayName)
-                    FileAttachPolicy.Kind.PDF -> importPdf(context, uri, displayName, maxPdfPages)
-                    FileAttachPolicy.Kind.WORD -> importWord(context, uri, displayName)
-                    FileAttachPolicy.Kind.IMAGE -> when (val r = attachmentStorage.importContentUri(context, uri)) {
-                        is AttachmentImportResult.Success -> DocumentImportResult.Images(listOf(r.item))
-                        is AttachmentImportResult.Failure -> DocumentImportResult.Failure(r.reason)
-                    }
-                    FileAttachPolicy.Kind.UNSUPPORTED -> DocumentImportResult.Failure(
-                        FileAttachPolicy.unsupportedMessage(displayName)
-                    )
-                }
-            } catch (e: CancellationException) {
-                throw e
-            } catch (e: SecurityException) {
-                DocumentImportResult.Failure("Orbit was not given access to that file.")
-            } catch (e: Exception) {
-                DocumentImportResult.Failure("Could not read the file: ${e.message ?: e.javaClass.simpleName}")
             }
+        } catch (cancelled: CancellationException) {
+            withContext(NonCancellable) {
+                withContext(Dispatchers.IO) {
+                    unclaimed.forEach { item ->
+                        runCatching {
+                            check(attachmentStorage.deleteIfOwned(item.localUri) ||
+                                resolveLocalAttachmentFile(item.localUri) == null) {
+                                "Could not remove a cancelled document attachment."
+                            }
+                        }.exceptionOrNull()?.let(cancelled::addSuppressed)
+                    }
+                }
+            }
+            throw cancelled
         }
+    }
+
+    private suspend fun importDocument(context: Context, uri: Uri, maxPdfPages: Int): DocumentImportResult {
+        return try {
+            var displayName = uri.lastPathSegment ?: "file"
+            context.contentResolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use { c ->
+                if (c.moveToFirst() && !c.isNull(0)) displayName = c.getString(0) ?: displayName
+            }
+            val mimeType = context.contentResolver.getType(uri)
+            when (FileAttachPolicy.classify(mimeType, displayName)) {
+                FileAttachPolicy.Kind.TEXT -> importText(context, uri, displayName)
+                FileAttachPolicy.Kind.PDF -> importPdf(context, uri, displayName, maxPdfPages)
+                FileAttachPolicy.Kind.WORD -> importWord(context, uri, displayName)
+                FileAttachPolicy.Kind.IMAGE -> when (val r = attachmentStorage.importContentUri(context, uri)) {
+                    is AttachmentImportResult.Success -> DocumentImportResult.Images(listOf(r.item))
+                    is AttachmentImportResult.Failure -> DocumentImportResult.Failure(r.reason)
+                }
+                FileAttachPolicy.Kind.UNSUPPORTED -> DocumentImportResult.Failure(
+                    FileAttachPolicy.unsupportedMessage(displayName)
+                )
+            }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: SecurityException) {
+            DocumentImportResult.Failure("Orbit was not given access to that file.")
+        } catch (e: Exception) {
+            DocumentImportResult.Failure("Could not read the file: ${e.message ?: e.javaClass.simpleName}")
+        }
+    }
 
     private fun importText(context: Context, uri: Uri, displayName: String): DocumentImportResult {
         val limit = FileAttachPolicy.MAX_TEXT_BYTES
