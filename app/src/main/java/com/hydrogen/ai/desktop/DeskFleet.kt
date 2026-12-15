@@ -49,9 +49,9 @@ internal data class FleetItem(
     }
 }
 
-internal fun turnCount(turns: Int, limit: Int): String = when {
+internal fun turnCount(turns: Long, limit: Long): String = when {
     turns > limit -> "$turns turns · limit $limit"
-    else -> "$turns of $limit ${if (limit == 1) "turn" else "turns"}"
+    else -> "$turns of $limit ${if (limit == 1L) "turn" else "turns"}"
 }
 
 internal fun JsonElement.fleetItems(): List<FleetItem> {
