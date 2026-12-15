@@ -35,6 +35,12 @@ An earlier Codex QA session stopped mid-investigation. Its findings were checked
 
 Already fixed on main before this pass: backup and device-transfer exclusions, per-service key drafts, the DOCX expansion budget, pairing key cleanup, and marking a PDF partial when a compressed stream is damaged.
 
+### Fleet turn limit
+
+| PR | What |
+| --- | --- |
+| #46 | A PC fleet task shows the turn limit the owner set. When an approved step runs one turn past it, the phone shows the turns used over the set limit instead of raising the limit. Turn counts are read as Long, matching the other parsed task fields. |
+
 ## Checked by hand
 
 Checked on an Android 14 emulator: welcome, the provider list, the Orbit Desktop pairing screen, the drawer, Settings and About.
