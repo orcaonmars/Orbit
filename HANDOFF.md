@@ -9,17 +9,44 @@ Where Orbit for Android stands after the December 2026 integration work. Nothing
 | #33 | Motion: calm shared motion tokens, stable Markdown while a reply streams, reduced-motion support, and a test that holds the composer border to the tokens. |
 | #34 | Icon: the new Orbit mark on the launcher icon, splash screen, themed icon and Quick Settings tile. |
 | #35 | Fleet budgets: a PC fleet task's time budget shows on the phone (for example "2 h left"). The field is optional, so older desktop builds still work. |
-| this PR | Polish from a screen sweep: a shorter OpenRouter line in the provider list, and a folder icon for Orbit PC Companion so it no longer shares the Orbit Desktop icon. |
+| #36 | Polish from a screen sweep: a shorter OpenRouter line in the provider list, and a folder icon for Orbit PC Companion so it no longer shares the Orbit Desktop icon. |
+
+### From other sessions
+
+#37 to #41 came from a parallel session on `codex/android-fixes` and were merged by it:
+
+- #37: the USB connection closes when Companion pairing is cancelled.
+- #38: a test waits for chat writes before checking stream recovery.
+- #39: the Wi-Fi address shown in Companion setup is accepted.
+- #40: stale PC status clears when checking a connection or pairing.
+- #41: Privacy shows saved personalization and explains when it is sent.
+
+#32 added 41 tests from a cloud session; it was re-run on current main before it was merged.
+
+### Finishing the Codex QA and security work
+
+An earlier Codex QA session stopped mid-investigation. Its findings were checked against main, and the ones still open were fixed:
+
+| PR | What |
+| --- | --- |
+| #42 | A provider error that echoed the API key was shown and saved in the chat as is. Errors are now redacted with the keys used for that request, including after all backup keys fail or the request throws. The error log also redacts the model, server, service and source, so a key echoed as a model ID no longer survives in Copy report. |
+| #43 | An image saved just as its chat was cancelled stayed on the phone with nothing pointing at it. The importer now deletes it if the result never arrives. |
+| #44 | At font scale 2 on a small screen, the Delete everything dialog squeezed its DELETE field out of sight. The body now scrolls above pinned buttons, and the keyboard's Done closes it. |
+
+Already fixed on main before this pass: backup and device-transfer exclusions, per-service key drafts, the DOCX expansion budget, pairing key cleanup, and marking a PDF partial when a compressed stream is damaged.
 
 ## Checked by hand
 
 Checked on an Android 14 emulator: welcome, the provider list, the Orbit Desktop pairing screen, the drawer, Settings and About.
+
+The Delete everything dialog (#44) was checked on an Android 15 emulator at 360x640 dp with font scale 2.0, typing DELETE with the keyboard open, and again at normal size.
 
 The Orbit Desktop dialogs set a secure-window flag, so screenshots and screen recordings of it come out black. That's intended.
 
 ## What's left
 
 - **Steering from the phone.** The desktop can add guidance to a running fleet task (desktop #31). The phone shows the task but can't send guidance yet. The bridge would need a `fleet.steer` call.
+- **Old error log entries.** Entries saved before #42 are re-checked for key-shaped text when they load. A key with no recognisable shape stays in an old entry until the log is cleared.
 - **Release.** The version reads 1.2.0, but no tag or store build has been made. Release notes need a pass before one is.
 
 ## Building
