@@ -10,6 +10,8 @@ import java.net.URI
 import java.util.UUID
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
 
@@ -51,20 +53,52 @@ class LocalAttachmentStorage(
         mimeType: String,
         reportedSizeBytes: Long = 0L,
         openInput: () -> InputStream?
-    ): AttachmentImportResult = withContext(Dispatchers.IO) {
+    ): AttachmentImportResult {
+        var committedFile: File? = null
+        try {
+            return withContext(Dispatchers.IO) {
+                copyToPrivateStorage(displayName, mimeType, reportedSizeBytes, openInput) { committedFile = it }
+            }
+        } catch (cancelled: CancellationException) {
+            // IO can finish before a cancelled caller receives the result and takes ownership.
+            val unclaimed = committedFile
+            if (unclaimed != null) {
+                try {
+                    withContext(NonCancellable) {
+                        withContext(Dispatchers.IO) {
+                            if (!unclaimed.delete() && unclaimed.exists()) {
+                                throw java.io.IOException("Could not remove a cancelled attachment.")
+                            }
+                        }
+                    }
+                } catch (cleanupFailure: Exception) {
+                    cancelled.addSuppressed(cleanupFailure)
+                }
+            }
+            throw cancelled
+        }
+    }
+
+    private fun CoroutineScope.copyToPrivateStorage(
+        displayName: String,
+        mimeType: String,
+        reportedSizeBytes: Long,
+        openInput: () -> InputStream?,
+        onCommitted: (File) -> Unit
+    ): AttachmentImportResult {
         val normalizedMimeType = mimeType.lowercase().substringBefore(';').trim()
         if (!normalizedMimeType.startsWith("image/") || normalizedMimeType.length <= "image/".length) {
-            return@withContext AttachmentImportResult.Failure(
+            return AttachmentImportResult.Failure(
                 "'$displayName' isn't an image ($mimeType). Only images can be attached here."
             )
         }
         if (maxPersistBytes <= 0L) {
-            return@withContext AttachmentImportResult.Failure(
+            return AttachmentImportResult.Failure(
                 "Attachment storage limit is invalid."
             )
         }
         if (reportedSizeBytes > maxPersistBytes) {
-            return@withContext AttachmentImportResult.Failure(
+            return AttachmentImportResult.Failure(
                 "'$displayName' is larger than the ${maxPersistBytes / (1024 * 1024)} MB attachment limit."
             )
         }
@@ -72,16 +106,16 @@ class LocalAttachmentStorage(
         val attachmentId = UUID.randomUUID().toString()
         val safeName = sanitizeFileName(displayName)
         if (!attachmentsDir.isDirectory && !attachmentsDir.mkdirs() && !attachmentsDir.isDirectory) {
-            return@withContext AttachmentImportResult.Failure("Couldn't make room for attachments on this phone.")
+            return AttachmentImportResult.Failure("Couldn't make room for attachments on this phone.")
         }
         cleanupAbandonedTempFiles()
         val tempFile = File(attachmentsDir, "${TEMP_PREFIX}${attachmentId}_${safeName}${TEMP_SUFFIX}")
         val destFile = File(attachmentsDir, "${attachmentId}_$safeName")
         var committed = false
 
-        try {
+        return try {
             val stream = openInput()
-                ?: return@withContext AttachmentImportResult.Failure(
+                ?: return AttachmentImportResult.Failure(
                     "Couldn't open '$displayName'."
                 )
             var totalBytes = 0L
@@ -105,14 +139,15 @@ class LocalAttachmentStorage(
             }
             coroutineContext.ensureActive()
             if (totalBytes <= 0L) {
-                return@withContext AttachmentImportResult.Failure("'$displayName' is empty.")
+                return AttachmentImportResult.Failure("'$displayName' is empty.")
             }
             if (!tempFile.renameTo(destFile)) {
-                return@withContext AttachmentImportResult.Failure(
+                return AttachmentImportResult.Failure(
                     "Could not import '$displayName'. Check file access and available storage."
                 )
             }
             committed = true
+            onCommitted(destFile)
             AttachmentImportResult.Success(
                 AttachmentManifestItem(
                     id = attachmentId,
