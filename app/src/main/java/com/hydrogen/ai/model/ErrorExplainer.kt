@@ -1,6 +1,7 @@
 package com.hydrogen.ai.model
 
 import com.hydrogen.ai.network.NetworkErrorClassifier
+import com.hydrogen.ai.network.RetryAfterPolicy
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -79,7 +80,7 @@ object ErrorExplainer {
                 "Shorter messages and fewer images use less of the limit."
             )
             ProviderErrorCategory.SERVER_5XX -> listOf(
-                "Wait a moment, then tap Retry.",
+                waitStep(error.retryAfterSeconds, "Wait a moment, then tap Retry."),
                 "If it keeps failing, pick another model."
             )
             ProviderErrorCategory.NETWORK_TIMEOUT -> networkSteps(error.sourceLayer, ownServer)
@@ -216,8 +217,7 @@ object ErrorExplainer {
 
     private fun waitStep(retryAfterSeconds: Int?, fallback: String): String = when {
         retryAfterSeconds == null || retryAfterSeconds <= 0 -> fallback
-        retryAfterSeconds < 90 -> "Wait about $retryAfterSeconds seconds, then tap Retry."
-        else -> "Wait about ${(retryAfterSeconds + 59) / 60} minutes, then tap Retry."
+        else -> "Wait ${RetryAfterPolicy.describeWait(retryAfterSeconds)}, then tap Retry."
     }
 
     /**

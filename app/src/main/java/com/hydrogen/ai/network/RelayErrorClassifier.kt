@@ -567,10 +567,9 @@ object RelayErrorClassifier {
     private fun takeWhole(text: String, max: Int): String =
         text.take(max).let { if (it.isNotEmpty() && it.last().isHighSurrogate()) it.dropLast(1) else it }
 
-    fun parseRetryAfterSeconds(headerValue: String?): Int? {
-        val raw = headerValue?.trim().orEmpty()
-        return if (raw.isEmpty()) null else raw.toIntOrNull()?.coerceAtLeast(1)
-    }
+    /** Retry-After as seconds or an HTTP date ([RetryAfterPolicy.parseSeconds]), at least 1. */
+    fun parseRetryAfterSeconds(headerValue: String?): Int? =
+        RetryAfterPolicy.parseSeconds(headerValue)?.coerceAtLeast(1)
 
     /** Google's RetryInfo delay, such as "16s" or "2.5s" (a fraction of a second rounds up to the next second). */
     private fun parseRetryDelayFromBody(bodyLower: String): Int? {
