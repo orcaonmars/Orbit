@@ -3219,7 +3219,6 @@ internal data class EmptyChatLayoutSpec(
     val heroSizeDp: Int,
     val topSpacerDp: Int,
     val verticalPaddingDp: Int,
-    val showHero: Boolean,
     val showPromptCards: Boolean
 )
 
@@ -3235,6 +3234,7 @@ internal object EmptyChatLayoutPolicy {
         val compactHeight = maxHeightDp < 520f
         val largeFont = fontScale >= 1.5f
         val heroSizeDp = when {
+            !configured && (maxHeightDp < 580f || largeFont) -> 88
             !configured -> 144
             compactHeight && largeFont -> 120
             compactHeight -> 144
@@ -3251,7 +3251,6 @@ internal object EmptyChatLayoutPolicy {
             heroSizeDp = heroSizeDp,
             topSpacerDp = topSpacerDp,
             verticalPaddingDp = verticalPaddingDp,
-            showHero = configured || (maxHeightDp >= 580f && !largeFont),
             showPromptCards = configured && !temporary && !hasProject && !showAssistants
         )
     }
@@ -3325,13 +3324,14 @@ internal fun EmptyChatPlaceholder(
     onOpenDesktop: () -> Unit,
     onUsePrompt: (String) -> Unit,
     systemPrompt: String = "",
-    /** A temporary chat: the heading says so and the line under it explains what that means. */
+    /** A temporary chat keeps its privacy label and never greets by name. */
     temporary: Boolean = false,
-    /** A new chat in a project: the heading is the project's name and the line under it says what it uses. */
+    /** A new chat in a project keeps its project label above the greeting. */
     project: Project? = null,
-    /** From Settings → Personal, for "Good evening, Sam". */
+    /** From Settings → Personal, only in a configured, ordinary chat. */
     firstName: String? = null,
-    onPickPersona: ((Persona?) -> Unit)? = null
+    onPickPersona: ((Persona?) -> Unit)? = null,
+    localHour: Int = rememberLocalHour()
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -3430,7 +3430,6 @@ internal fun EmptyChatPlaceholder(
     val orbit = OrbitTheme.colors
     val spacing = LocalOrbitSpacing.current
     val motion = LocalOrbitMotionTokens.current
-    val now = rememberLocalMinute()
     BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
         val layout = EmptyChatLayoutPolicy.resolve(
             maxHeightDp = maxHeight.value,
@@ -3449,31 +3448,19 @@ internal fun EmptyChatPlaceholder(
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
             if (layout.topSpacerDp > 0) Spacer(Modifier.height(layout.topSpacerDp.dp))
-            if (!layout.showHero) {
-                // Give the setup actions priority on short screens.
-                if (!shortScreen) {
-                    HorizonArc(time = now)
-                    Spacer(Modifier.height(spacing.l))
-                }
-            } else {
-                OrbitHero(size = layout.heroSizeDp.dp)
-                Spacer(Modifier.height(spacing.m))
-                Spacer(Modifier.height(spacing.l))
+            val contextTitle = when {
+                !configured -> "Welcome to Orbit"
+                temporary -> TemporaryChatCopy.TITLE
+                else -> project?.name
             }
+            EmptyChatGreeting(
+                hour = localHour,
+                name = firstName.takeIf { contextTitle == null },
+                contextTitle = contextTitle,
+                heroSize = layout.heroSizeDp.dp
+            )
             // One of the short questions under the greeting, picked once per new chat.
             val startLine = rememberSaveable { StartGreeting.SUBLINES.random() }
-            Text(
-                text = when {
-                    !configured -> "Welcome to Orbit"
-                    temporary -> TemporaryChatCopy.TITLE
-                    project != null -> project.name
-                    else -> StartGreeting.greeting(now.hour, firstName)
-                },
-                style = if (!configured) OrbitTheme.type.headlineMedium else OrbitTheme.type.displaySmall,
-                color = orbit.text,
-                textAlign = TextAlign.Center,
-                modifier = Modifier.fillMaxWidth().semantics { heading() }
-            )
             Spacer(Modifier.height(spacing.s))
             Crossfade(
                 targetState = if (configured) persona else null,

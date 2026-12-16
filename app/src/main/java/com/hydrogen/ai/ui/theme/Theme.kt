@@ -99,12 +99,15 @@ private fun Typography.withFamily(family: FontFamily): Typography = copy(
 private val base = Typography().withFamily(OrbitFonts.Sans)
 
 /**
- * Orbit type (docs/ORBIT_DESIGN.md, section 4), bundled Geist for UI and reply text and Instrument Serif for the
- * empty-chat greeting. Sizes are sp / line height. The reply style is bodyLarge (16/26), the UI style bodyMedium
+ * Bundled Geist for controls and reply text, Instrument Serif for greetings, empty states and large titles.
+ * Sizes are sp / line height. The reply style is bodyLarge (16/26), the UI style bodyMedium
  * (15/21), and the meta style labelSmall (12/16). Code uses [OrbitFonts.Mono] at 13.5/20.
  */
 internal val OrbitTypography = base.copy(
-    // The empty-chat greeting: Instrument Serif, the only serif in the app.
+    // Instrument Serif ships at regular weight. Keep labels and actions in Geist.
+    displayLarge = base.displayLarge.copy(fontFamily = OrbitFonts.Serif),
+    displayMedium = base.displayMedium.copy(fontFamily = OrbitFonts.Serif),
+    headlineLarge = base.headlineLarge.copy(fontFamily = OrbitFonts.Serif),
     displaySmall = base.displaySmall.copy(
         fontFamily = OrbitFonts.Serif,
         fontWeight = FontWeight.Normal,
@@ -113,19 +116,22 @@ internal val OrbitTypography = base.copy(
         letterSpacing = (-0.5).sp
     ),
     headlineSmall = base.headlineSmall.copy(
-        fontWeight = FontWeight.SemiBold,
+        fontFamily = OrbitFonts.Serif,
+        fontWeight = FontWeight.Normal,
         fontSize = 24.sp,
         lineHeight = 30.sp,
         letterSpacing = (-0.3).sp
     ),
     headlineMedium = base.headlineMedium.copy(
-        fontWeight = FontWeight.SemiBold,
+        fontFamily = OrbitFonts.Serif,
+        fontWeight = FontWeight.Normal,
         fontSize = 28.sp,
         lineHeight = 34.sp,
         letterSpacing = (-0.28).sp
     ),
     titleLarge = base.titleLarge.copy(
-        fontWeight = FontWeight.SemiBold,
+        fontFamily = OrbitFonts.Serif,
+        fontWeight = FontWeight.Normal,
         fontSize = 20.sp,
         lineHeight = 26.sp,
         letterSpacing = (-0.2).sp

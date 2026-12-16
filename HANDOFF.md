@@ -8,6 +8,12 @@ The [mobile comparison](docs/FEATURE-PARITY.md) records the reviewed source snap
 
 ## Android screen polish
 
+- Every empty chat shows the ringed planet and a greeting based on local time. The greeting
+  changes at 05:00, 12:00, 18:00 and 23:00, and refreshes on return. Only an ordinary configured
+  chat uses the profile name. Setup, temporary and project chats keep their own labels.
+  Display titles and empty states use bundled Instrument Serif; body and control text use Geist.
+  Check actual TalkBack heading navigation and system contrast on a phone.
+
 - Night and the launch window follow [Orbit Desktop’s Observatory palette](https://github.com/orcaonmars/orbit-desktop/blob/main/docs/DESIGN.md). Keep the phone’s type scale, Paper, pure black and saved accents. Wallpaper colors must pass contrast on tinted rows too. `NightFieldContrastTest` checks the drawn edges of the form and both search inputs at 200% text size.
 - The theme now supplies the outline icon family, Markdown colors and code type, Material and custom corner shapes, spacing and tap targets. The launcher silhouette identifies Orbit; the moving orbit still indicates activity. Use the existing reduced-motion tokens.
 - Run `:app:testDebugUnitTest` and `:app:lintDebug`. The debug JVM tests include Compose rendered on a simulated 320 dp window at 200% font scale, and check text layout, accessibility semantics and clicks. This is not an on-device screen-reader pass. Gradle stages the API 35 runtime before the debug tests; keep its image version aligned with Robolectric when upgrading.

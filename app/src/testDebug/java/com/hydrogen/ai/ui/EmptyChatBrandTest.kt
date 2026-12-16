@@ -1,0 +1,159 @@
+package com.hydrogen.ai.ui
+
+import android.graphics.Bitmap
+import android.graphics.Canvas
+import android.graphics.Paint
+import android.graphics.Typeface
+import android.view.View
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalFontFamilyResolver
+import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.assert
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performSemanticsAction
+import androidx.compose.ui.text.TextLayoutResult
+import androidx.compose.ui.unit.dp
+import com.hydrogen.ai.R
+import com.hydrogen.ai.model.ContrastPolicy
+import com.hydrogen.ai.model.Project
+import com.hydrogen.ai.ui.components.OrbitEmptyState
+import com.hydrogen.ai.ui.theme.HydrogenAITheme
+import com.hydrogen.ai.ui.theme.LocalOrbitMotionTokens
+import com.hydrogen.ai.ui.theme.OrbitFonts
+import com.hydrogen.ai.ui.theme.OrbitMotionTokens
+import com.hydrogen.ai.ui.theme.OrbitTheme
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
+
+@RunWith(RobolectricTestRunner::class)
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+@Config(sdk = [35], qualifiers = "w320dp-h568dp-mdpi")
+class EmptyChatBrandTest {
+    @get:Rule val compose = createComposeRule()
+
+    private fun verifySerif(text: String) {
+        val measured = mutableListOf<TextLayoutResult>()
+        compose.onNodeWithText(text).performScrollTo().assertIsDisplayed().apply {
+            assertTextFits()
+            performSemanticsAction(SemanticsActions.GetTextLayoutResult) { it(measured) }
+        }
+        assertEquals(OrbitFonts.Serif, measured.single().layoutInput.style.fontFamily)
+    }
+
+    @Test fun bundledFacesAreUsedInsteadOfSilentlyFallingBack() {
+        fun width(face: Typeface) = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            typeface = face
+            textSize = 48f
+        }.measureText("Still up? Good morning")
+        compose.atLargeType {
+            val resolver = LocalFontFamilyResolver.current
+            val resources = LocalContext.current.resources
+            for ((family, resource) in listOf(
+                OrbitFonts.Serif to R.font.instrument_serif_regular, OrbitFonts.Sans to R.font.geist_variable
+            )) {
+                val resolved = resolver.resolve(family).value as Typeface
+                assertEquals(width(resources.getFont(resource)), width(resolved), 0.1f)
+            }
+        }
+    }
+
+    @Test fun compactSetupAndPrivateAndProjectChatsKeepTheirContextAndPlanet() {
+        val configured = mutableStateOf(false)
+        val temporary = mutableStateOf(false)
+        val project = mutableStateOf<Project?>(null)
+        val hour = mutableStateOf(23)
+        val dark = mutableStateOf(true)
+        lateinit var host: View
+        compose.atLargeType {
+            HydrogenAITheme(darkTheme = dark.value) {
+                CompositionLocalProvider(LocalOrbitMotionTokens provides OrbitMotionTokens(reduced = true)) {
+                    host = LocalView.current
+                    val palette = OrbitTheme.colors
+                    assertTrue(ContrastPolicy.contrastRatio(palette.text.toArgb(), palette.bg.toArgb()) >= 7.0)
+                    Box(Modifier.fillMaxWidth().height(320.dp).background(palette.bg)) {
+                        EmptyChatPlaceholder(
+                            configured = configured.value, temporary = temporary.value, project = project.value,
+                            onOpenSettings = {}, onSetupProvider = {}, onOpenDesktop = {}, onUsePrompt = {},
+                            firstName = "TestProfile", localHour = hour.value
+                        )
+                    }
+                }
+            }
+        }
+        fun checkPlanet() {
+            val bounds = compose.onNodeWithTag("emptyChatPlanet").performScrollTo().assertIsDisplayed()
+                .fetchSemanticsNode().boundsInRoot
+            val pixels = compose.runOnIdle {
+                Bitmap.createBitmap(host.width, host.height, Bitmap.Config.ARGB_8888).also { host.draw(Canvas(it)) }
+            }
+            try {
+                val colors = mutableSetOf<Int>()
+                for (x in bounds.left.toInt() until bounds.right.toInt()) {
+                    for (y in bounds.top.toInt() until bounds.bottom.toInt()) colors += pixels.getPixel(x, y)
+                }
+                assertTrue("Expected a shaded planet, not blank space", colors.size > 32)
+            } finally {
+                pixels.recycle()
+            }
+        }
+        checkPlanet()
+        verifySerif("Still up?")
+        val heading = SemanticsMatcher.keyIsDefined(SemanticsProperties.Heading)
+        compose.onNodeWithText("Welcome to Orbit").assert(heading)
+        compose.runOnIdle { hour.value = 5; dark.value = false }
+        verifySerif("Good morning")
+        checkPlanet()
+        compose.runOnIdle { configured.value = true; temporary.value = true; hour.value = 12 }
+        checkPlanet()
+        compose.onNodeWithText(TemporaryChatCopy.TITLE).assert(heading)
+        verifySerif("Good afternoon")
+        compose.onNodeWithText(TemporaryChatCopy.START_LINE).performScrollTo().assertTextFits()
+        compose.onNodeWithText("TestProfile", substring = true).assertDoesNotExist()
+        val projectName = "Project layout notes for a long workshop"
+        compose.runOnIdle { temporary.value = false; project.value = Project("p", projectName); hour.value = 18 }
+        checkPlanet()
+        compose.onNodeWithText(projectName).assert(heading).performScrollTo().assertTextFits()
+        verifySerif("Good evening")
+        compose.runOnIdle { project.value = null }
+        checkPlanet()
+        compose.onNodeWithText("Good evening, TestProfile").assert(heading)
+        verifySerif("Good evening, TestProfile")
+        compose.runOnIdle { hour.value = 23 }
+        verifySerif("Still up?")
+    }
+
+    @Test fun emptyResultsUseSerifAndKeepBodyCopyDistinct() {
+        compose.atLargeType {
+            OrbitEmptyState("No results", "Try a different search.")
+        }
+        val results = mutableListOf<TextLayoutResult>()
+        for ((text, family) in listOf("No results" to OrbitFonts.Serif, "Try a different search." to OrbitFonts.Sans)) {
+            compose.onNodeWithText(text).assertIsDisplayed().apply {
+                assertTextFits()
+                performSemanticsAction(SemanticsActions.GetTextLayoutResult) { it(results) }
+            }
+            assertEquals(family, results.last().layoutInput.style.fontFamily)
+        }
+    }
+}

@@ -4,8 +4,15 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import java.time.LocalTime
 
 class EmptyChatLayoutPolicyTest {
+    @Test fun clockRefreshesAtTheMinuteBoundaryWithoutBusyWaiting() {
+        assertEquals(60_000L, millisUntilNextMinute(LocalTime.MIDNIGHT))
+        assertEquals(1L, millisUntilNextMinute(LocalTime.of(22, 59, 59, 999_999_999)))
+        assertEquals(751L, millisUntilNextMinute(LocalTime.of(4, 59, 59, 249_000_000)))
+    }
+
     @Test fun compactLandscapeShrinksHeroAndSpacing() {
         val portrait = EmptyChatLayoutPolicy.resolve(
             maxHeightDp = 780f,
@@ -63,10 +70,12 @@ class EmptyChatLayoutPolicyTest {
             EmptyChatLayoutPolicy.resolve(780f, 1.0f, configured = true, temporary = false, hasProject = false, showAssistants = true).showPromptCards
         )
         val firstRun = EmptyChatLayoutPolicy.resolve(780f, 1.0f, configured = false, temporary = false, hasProject = false, showAssistants = false)
-        assertTrue(firstRun.showHero)
         assertTrue(firstRun.heroSizeDp < 196)
-        assertFalse(EmptyChatLayoutPolicy.resolve(479f, 1f, false, false, false, false).showHero)
-        assertFalse(EmptyChatLayoutPolicy.resolve(780f, 1.5f, false, false, false, false).showHero)
+        for ((height, scale) in listOf(479f to 1f, 780f to 1.5f, 320f to 2f)) {
+            val compact = EmptyChatLayoutPolicy.resolve(height, scale, false, false, false, false)
+            assertTrue(compact.heroSizeDp in 1 until firstRun.heroSizeDp)
+            assertFalse(compact.showPromptCards)
+        }
         assertFalse(firstRun.showPromptCards)
     }
 }
