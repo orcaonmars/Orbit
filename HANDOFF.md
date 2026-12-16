@@ -123,6 +123,14 @@ a separately consented delivery route.
 The JVM suite checks duplicate snapshots, cancellation, permission denial, notification tap
 receipts and the large-type controls. Test lock-screen behavior on a real phone separately.
 
+## Requests for other lanes
+
+- After the Desktop shared-folder start contract lands, verify its final wording and add a
+  separate, explicit folder review on Android. Keep text-only starts as the default. Check
+  the PC’s current Fleet grant before using the opaque folder ID and exact display name.
+  Missing grants and clipped, altered or ambiguous folder names must never authorize a
+  shared-folder start. A refusal or disconnect must not silently retry as a text task.
+
 ## Checked by hand
 
 Checked on an Android 14 emulator: welcome, the provider list, the Orbit Desktop pairing screen, the drawer, Settings and About.
@@ -153,10 +161,14 @@ encrypted peer using the [desktop v1 protocol](https://github.com/orcaonmars/orb
 
 While Fleet is visible it reads a snapshot after five idle seconds. An update does not block typing.
 Drafts belong to the displayed Fleet question and its [revision](https://github.com/orcaonmars/orbit-desktop/blob/main/docs/PROTOCOL.md#answering-a-fleet-question).
-The phone checks the question again before sending. Desktop #146 consumes the reviewed revision
-once, even when another phone answers first. Older PCs and incomplete previews show the question
+The phone checks the question again before sending. [Desktop #146](https://github.com/orcaonmars/orbit-desktop/pull/146)
+accepts just one answer per revision, even across multiple phones. Older PCs and incomplete previews show the question
 without a reply field. Answer there instead. Reconnecting never resends an answer. Fleet approvals
 stay on the PC. Run the encrypted loopback tests in DeskControllerTest and DeskClientTest.
+
+The answer editor keeps a draft while you scroll, but not across a different question, connection
+or screen recreation. The send control names its task for screen readers. DesktopLayoutTest
+checks both review and PC-only fallback at 200% text; confirm keyboard and TalkBack on a phone.
 
 The mic beside a project prompt, follow-up, Fleet goal, question or guidance note only edits
 the draft after review. Changing the connection, selected project or question discards speech

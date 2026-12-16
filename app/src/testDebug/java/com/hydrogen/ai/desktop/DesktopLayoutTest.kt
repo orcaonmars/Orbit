@@ -20,15 +20,19 @@ import androidx.compose.ui.test.assertHasClickAction
 import androidx.compose.ui.test.assertHeightIsAtLeast
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertWidthIsEqualTo
+import androidx.compose.ui.test.junit4.StateRestorationTester
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.unit.dp
 import com.hydrogen.ai.ui.assertTextFits
 import com.hydrogen.ai.ui.atLargeType
+import com.hydrogen.ai.ui.theme.HydrogenAITheme
 import com.hydrogen.ai.ui.theme.LocalOrbitMotionTokens
 import com.hydrogen.ai.ui.theme.OrbitMotionTokens
 import com.hydrogen.ai.ui.theme.OrbitTheme
@@ -137,6 +141,74 @@ class DesktopLayoutTest {
                 assertEquals(0, edits)
             }
         }
+    }
+
+    private val question = FleetItem(
+        "week", "Notes", "needs-attention", 1, 5, "", question = "Which week?",
+        questionRevision = "e912d538-af81-44a0-8bb5-5d29df810c47"
+    )
+
+    @Test fun answerReviewRequiresAnExplicitTapOnTheDisplayedRevisionAndKeepsStopInReach() {
+        val item = mutableStateOf(question.copy(questionRevision = null))
+        val session = mutableStateOf(Any())
+        val events = mutableListOf<String>()
+        val visible = mutableStateOf(true)
+        show {
+            val row = item.value
+            val answers = rememberFleetAnswers(session.value, listOf(row))
+            if (visible.value) DeskCard {
+                FleetAnswerReview(row, session.value, answers, true) { text, clear -> events.add(text); clear() }
+                FleetControls(row, true, false, { error("Guidance offered") }) { events.add(it) }
+            }
+        }
+        fits("Which week?")
+        fits("Open this task on your PC to review and answer it.")
+        compose.onNodeWithContentDescription("Your answer").assertDoesNotExist()
+        compose.onNodeWithContentDescription("Dictate answer").assertDoesNotExist()
+        compose.onNodeWithText("Send answer").assertDoesNotExist()
+        compose.onNodeWithContentDescription("Stop: Notes").performScrollTo().performClick()
+        compose.runOnIdle { item.value = question }
+        compose.onNodeWithText("Which week?").assert(
+            SemanticsMatcher.expectValue(SemanticsProperties.LiveRegion, LiveRegionMode.Polite)
+        )
+        val field = compose.onNodeWithContentDescription("Your answer")
+        val send = compose.onNodeWithContentDescription("Send answer: Notes")
+        send.assertIsNotEnabled()
+        fits("Send answer")
+        field.performScrollTo().performTextInput("Next week")
+        compose.runOnIdle { visible.value = false }
+        compose.onNodeWithContentDescription("Your answer").assertDoesNotExist()
+        compose.runOnIdle { visible.value = true }
+        field.assert(SemanticsMatcher.expectValue(SemanticsProperties.EditableText, AnnotatedString("Next week")))
+        compose.runOnIdle { item.value = question.copy(questionRevision = "e912d538-af81-44a0-8bb5-5d29df810c48") }
+        send.assertIsNotEnabled()
+        field.assert(SemanticsMatcher.expectValue(SemanticsProperties.EditableText, AnnotatedString("")))
+        field.performTextInput("Tomorrow")
+        compose.runOnIdle { session.value = Any() }
+        send.assertIsNotEnabled()
+        field.performScrollTo().performTextInput("Friday")
+        send.performScrollTo().assertHeightIsAtLeast(48.dp).assertHasClickAction().performClick()
+        send.assertIsNotEnabled()
+        compose.runOnIdle { assertEquals(listOf("stop", "Friday"), events) }
+    }
+
+    @Test fun privateAnswerDoesNotSurviveSavedStateRecreationOrSubmitItself() {
+        val restore = StateRestorationTester(compose)
+        val session = Any()
+        restore.setContent {
+            HydrogenAITheme(darkTheme = true) {
+                val answers = rememberFleetAnswers(session, listOf(question))
+                DeskCard {
+                    FleetAnswerReview(question, session, answers, true) { _, _ -> error("Unexpected send") }
+                }
+            }
+        }
+        compose.onNodeWithContentDescription("Your answer").performTextInput("Unsent draft")
+        restore.emulateSavedInstanceStateRestore()
+        compose.onNodeWithContentDescription("Your answer").assert(
+            SemanticsMatcher.expectValue(SemanticsProperties.EditableText, AnnotatedString(""))
+        )
+        compose.onNodeWithContentDescription("Send answer: Notes").assertIsNotEnabled()
     }
 
     @Test fun taskTitleStatusAndOverBudgetUsageWrapWithMeaningfulWatchLabel() {
