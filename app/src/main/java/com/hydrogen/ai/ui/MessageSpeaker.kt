@@ -14,6 +14,9 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleEventEffect
+import com.hydrogen.ai.ui.voice.SpeechFocus
 import com.hydrogen.ai.model.PlaybackGeneration
 import com.hydrogen.ai.model.ReplyPlaybackPolicy
 import com.hydrogen.ai.model.SpeakableText
@@ -29,8 +32,9 @@ class MessageSpeaker(context: Context) {
     private val appContext = context.applicationContext
     private val main = Handler(Looper.getMainLooper())
     private var tts: TextToSpeech? = null
+    private val focus = SpeechFocus(appContext)
+    private val initTimeout = Runnable { if (!ready) engineFailed() }
     private var ready = false
-    private var pending: Pair<String, List<String>>? = null
 
     var speakingId by mutableStateOf<String?>(null)
         private set
@@ -43,6 +47,7 @@ class MessageSpeaker(context: Context) {
         private set
     private var currentChunks: List<String> = emptyList()
     private var currentChunk = 0
+    private var currentOffset = 0
     var paused by mutableStateOf(false)
         private set
     var speed by mutableFloatStateOf(1f)
@@ -73,53 +78,49 @@ class MessageSpeaker(context: Context) {
         paused = false
         currentChunks = chunks
         currentChunk = 0
+        currentOffset = 0
         speakingId = messageId
         caption = null
-        if (ready) speakNow(messageId, chunks) else {
-            pending = messageId to chunks
-            ensureEngine()
-        }
+        if (ready) speakNow() else ensureEngine()
         return true
     }
 
     fun stop() {
         playback.advance()
-        pending = null
         paused = false
         currentChunks = emptyList()
         currentChunk = 0
         speakingId = null
         caption = null
-        tts?.stop()
+        runCatching { tts?.stop() }
+        focus.release()
     }
 
-    /** Android TTS has no pause primitive. Resume restarts the current short speech chunk. */
+    /** Android speech has no pause primitive. Save the most recent word and flush the queue. */
     fun pause() {
         if (speakingId == null || paused) return
         playback.advance()
-        pending = null
         paused = true
-        tts?.stop()
+        runCatching { tts?.stop() }
+        focus.release()
     }
 
     fun resume() {
-        val id = speakingId ?: return
-        if (!paused || currentChunks.isEmpty()) return
+        if (speakingId == null || !paused || currentChunks.isEmpty()) return
         paused = false
         playback.advance()
-        val remaining = ReplyPlaybackPolicy.remaining(currentChunks, currentChunk)
-        if (ready) speakNow(id, remaining) else {
-            pending = id to remaining
-            ensureEngine()
-        }
+        currentChunks = ReplyPlaybackPolicy.remaining(currentChunks, currentChunk, currentOffset)
+        currentChunk = 0
+        currentOffset = 0
+        if (ready) speakNow() else ensureEngine()
     }
 
     fun setPlaybackSpeed(value: Float) {
         val next = ReplyPlaybackPolicy.normalizeSpeed(value)
         if (next == speed) return
         speed = next
-        tts?.setSpeechRate(speed)
-        // Apply immediately to queued speech by restarting the current chunk.
+        runCatching { tts?.setSpeechRate(speed) }
+        // Apply immediately from the last reported word.
         if (speakingId != null && !paused && ready) {
             pause()
             resume()
@@ -128,68 +129,91 @@ class MessageSpeaker(context: Context) {
 
     fun shutdown() {
         stop()
-        tts?.shutdown()
+        main.removeCallbacks(initTimeout)
+        runCatching { tts?.shutdown() }
         tts = null
         ready = false
+    }
+
+    private fun engineFailed(reason: String = "Read aloud needs a text-to-speech engine on this phone.") {
+        val id = speakingId
+        shutdown()
+        if (id != null) {
+            Toast.makeText(appContext, reason, Toast.LENGTH_LONG).show()
+            onFinished?.invoke(id, false)
+        }
     }
 
     private fun ensureEngine() {
         if (tts != null) return
         var created: TextToSpeech? = null
-        created = TextToSpeech(appContext) { status ->
-            main.post {
-                if (!isCurrentEngine(tts, created)) return@post
-                if (status == TextToSpeech.SUCCESS) {
+        try {
+            created = TextToSpeech(appContext) { status ->
+                main.post {
+                    val engine = tts ?: return@post
+                    if (!isCurrentEngine(engine, created) || ready) return@post
+                    main.removeCallbacks(initTimeout)
+                    if (status != TextToSpeech.SUCCESS) return@post engineFailed()
+                    try {
+                        if (engine.setOnUtteranceProgressListener(listener) != TextToSpeech.SUCCESS) {
+                            return@post engineFailed()
+                        }
+                        engine.setAudioAttributes(focus.attributes)
+                        engine.setSpeechRate(speed)
+                        chooseBestVoice(engine)
+                    } catch (_: RuntimeException) {
+                        return@post engineFailed()
+                    }
                     ready = true
-                    tts?.setOnUtteranceProgressListener(listener)
-                    tts?.setSpeechRate(speed)
-                    chooseBestVoice()
-                    if (!paused) pending?.let { (id, chunks) -> speakNow(id, chunks) }
-                } else {
-                    val failedId = speakingId
-                    stop()
-                    failedId?.let { onFinished?.invoke(it, false) }
-                    tts?.shutdown()
-                    tts = null
-                    Toast.makeText(appContext, "Read aloud needs a text-to-speech engine on this phone.", Toast.LENGTH_LONG).show()
+                    if (!paused && speakingId != null) speakNow()
                 }
-                pending = null
             }
+            tts = created
+            main.postDelayed(initTimeout, ENGINE_INIT_MS)
+        } catch (_: RuntimeException) {
+            engineFailed()
         }
-        tts = created
     }
 
     /** Swaps the engine's default voice for its best installed on-device voice in the phone's language, if any. */
-    private fun chooseBestVoice() {
-        val engine = tts ?: return
-        runCatching {
-            val locale = java.util.Locale.getDefault()
-            val voices = engine.voices?.toList().orEmpty()
-            val candidates = voices.map { v ->
-                TtsVoiceRanker.Candidate(
-                    name = v.name,
-                    language = v.locale.language,
-                    country = v.locale.country,
-                    quality = v.quality,
-                    latency = v.latency,
-                    needsNetwork = v.isNetworkConnectionRequired,
-                    notInstalled = v.features?.contains(TextToSpeech.Engine.KEY_FEATURE_NOT_INSTALLED) == true
-                )
-            }
-            val best = TtsVoiceRanker.pick(candidates, locale.language, locale.country) ?: return
-            voices.firstOrNull { it.name == best.name }?.let { engine.voice = it }
+    private fun chooseBestVoice(engine: TextToSpeech) {
+        val locale = java.util.Locale.getDefault()
+        val voices = engine.voices?.toList().orEmpty()
+        val candidates = voices.map { v ->
+            TtsVoiceRanker.Candidate(
+                name = v.name,
+                language = v.locale.language,
+                country = v.locale.country,
+                quality = v.quality,
+                latency = v.latency,
+                needsNetwork = v.isNetworkConnectionRequired,
+                notInstalled = v.features?.contains(TextToSpeech.Engine.KEY_FEATURE_NOT_INSTALLED) == true
+            )
         }
+        val best = TtsVoiceRanker.pick(candidates, locale.language, locale.country)
+        voices.firstOrNull { it.name == best?.name }?.let { engine.voice = it }
     }
 
-    private fun speakNow(messageId: String, chunks: List<String>) {
+    private fun speakNow() {
         val engine = tts ?: return
-        currentChunks = chunks
-        currentChunk = 0
-        caption = VoiceConversation.captionAt(chunks.first(), 0)
-        chunks.forEachIndexed { index, chunk ->
+        // A service may reject a voice change or silently revert to a network-only default.
+        val voice = runCatching { engine.voice }.getOrNull()
+        if (voice == null || voice.isNetworkConnectionRequired ||
+            voice.features?.contains(TextToSpeech.Engine.KEY_FEATURE_NOT_INSTALLED) == true
+        ) {
+            engineFailed("Install an offline voice in your phone's speech settings.")
+            return
+        }
+        if (!focus.acquire(::stop)) {
+            engineFailed("Another app is using audio. Try again when it's finished.")
+            return
+        }
+        caption = VoiceConversation.captionAt(currentChunks.first(), 0)
+        currentChunks.forEachIndexed { index, chunk ->
             val mode = if (index == 0) TextToSpeech.QUEUE_FLUSH else TextToSpeech.QUEUE_ADD
             val utteranceId = playback.utteranceId(index)
-            if (engine.speak(chunk, mode, null, utteranceId) == TextToSpeech.ERROR) {
+            val result = runCatching { engine.speak(chunk, mode, null, utteranceId) }
+            if (result.getOrNull() != TextToSpeech.SUCCESS) {
                 fail(utteranceId)
                 return
             }
@@ -203,7 +227,7 @@ class MessageSpeaker(context: Context) {
         main.post {
             if (chunkIndex(utteranceId) == null) return@post
             val id = speakingId ?: return@post
-            stop()
+            shutdown()
             onFinished?.invoke(id, false)
         }
     }
@@ -212,7 +236,8 @@ class MessageSpeaker(context: Context) {
         override fun onStart(utteranceId: String?) {
             main.post {
                 val index = chunkIndex(utteranceId) ?: return@post
-                if (speakingId == null) return@post
+                if (speakingId == null || index < currentChunk || (index == currentChunk && currentOffset > 0)) return@post
+                if (index != currentChunk) currentOffset = 0
                 currentChunk = index
                 currentChunks.getOrNull(index)?.let { caption = VoiceConversation.captionAt(it, 0) }
             }
@@ -222,8 +247,13 @@ class MessageSpeaker(context: Context) {
             main.post {
                 if (speakingId == null) return@post
                 val index = chunkIndex(utteranceId) ?: return@post
-                val next = currentChunks.getOrNull(index)?.let { VoiceConversation.captionAt(it, start) }
-                if (next != null && next != caption) caption = next
+                val chunk = currentChunks[index]
+                if (index < currentChunk || start !in chunk.indices) return@post
+                if (index == currentChunk && start < currentOffset) return@post
+                currentChunk = index
+                currentOffset = start
+                val next = VoiceConversation.captionAt(chunk, start)
+                if (next != caption) caption = next
             }
         }
 
@@ -237,8 +267,13 @@ class MessageSpeaker(context: Context) {
                 currentChunks = emptyList()
                 currentChunk = 0
                 caption = null
+                focus.release()
                 onFinished?.invoke(id, true)
             }
+        }
+
+        override fun onStop(utteranceId: String?, interrupted: Boolean) {
+            main.post { if (chunkIndex(utteranceId) != null) stop() }
         }
 
         @Deprecated("Deprecated in Java")
@@ -248,6 +283,7 @@ class MessageSpeaker(context: Context) {
     }
 
     internal companion object {
+        const val ENGINE_INIT_MS = 10_000L
         fun isCurrentEngine(active: Any?, callbackEngine: Any?): Boolean =
             active != null && active === callbackEngine
     }
@@ -257,6 +293,7 @@ class MessageSpeaker(context: Context) {
 fun rememberMessageSpeaker(): MessageSpeaker {
     val context = LocalContext.current
     val speaker = remember(context) { MessageSpeaker(context) }
+    LifecycleEventEffect(Lifecycle.Event.ON_STOP) { speaker.stop() }
     DisposableEffect(speaker) { onDispose { speaker.shutdown() } }
     return speaker
 }
