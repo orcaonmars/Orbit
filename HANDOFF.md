@@ -2,6 +2,10 @@
 
 Where Orbit for Android stands after the December 2026 integration work. Nothing here has been tagged or published as a release.
 
+## Android feature parity
+
+The [mobile comparison](docs/FEATURE-PARITY.md) records the reviewed source snapshot, official references and five ranked follow-ups. Start with backup round trips. Phone-only checks are separate from JVM and Compose results.
+
 ## Android screen polish
 
 - Night and the launch window follow [Orbit Desktop’s Observatory palette](https://github.com/orcaonmars/orbit-desktop/blob/main/docs/DESIGN.md). Keep the phone’s type scale, Paper, pure black and saved accents. Wallpaper colors must pass contrast on tinted rows too. `NightFieldContrastTest` checks the drawn edges of the form and both search inputs at 200% text size.
