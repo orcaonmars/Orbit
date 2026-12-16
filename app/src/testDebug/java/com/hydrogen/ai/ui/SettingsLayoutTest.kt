@@ -76,6 +76,29 @@ class SettingsLayoutTest {
         compose.runOnIdle { assertEquals(1, opened) }
     }
 
+    @Test fun failedReadNeverShowsABlankEditorAndRetryAnnouncesItsProgress() {
+        val issue = mutableStateOf<PanelProblem?>(PanelProblem.UNREADABLE)
+        val panel = SavedPanel.MEMORY
+        var retries = 0
+        compose.atLargeType {
+            SavedPanelHost(panel, issue.value, { retries++; issue.value = PanelProblem.READING }, {}) {
+                androidx.compose.material3.Text("Saved notes", Modifier.fillMaxWidth())
+            }
+        }
+        fits(panel.openError)
+        fits("Your saved data hasn’t been changed. Try opening it again.")
+        compose.onNodeWithText("Try again", useUnmergedTree = true).assertTextFits()
+        compose.onNodeWithText("Close", useUnmergedTree = true).assertTextFits()
+        compose.onNodeWithText("Saved notes").assertDoesNotExist()
+        compose.onNodeWithText("Try again").assertIsDisplayed().performClick()
+        fits(panel.status(PanelProblem.READING))
+        compose.onNodeWithText(panel.status(PanelProblem.READING)).assert(SemanticsMatcher.expectValue(
+            SemanticsProperties.LiveRegion, LiveRegionMode.Polite))
+        compose.onNodeWithText("Try again").assertDoesNotExist()
+        compose.runOnIdle { assertEquals(1, retries); issue.value = null }
+        compose.onNodeWithText("Saved notes").assertIsDisplayed().assertTextFits()
+    }
+
     @Test fun formErrorsWrapAndAreAnnouncedWithoutChangingFocus() {
         val problem = "Enter a project name before adding files."
         compose.atLargeType {
@@ -102,7 +125,7 @@ class SettingsLayoutTest {
                     onViewChange = {}, onNewChat = {}, onNewChatInProject = {}, onSelect = {},
                     onDelete = {}, onRename = { _, _ -> }, onTogglePin = {}, onArchive = { _, _ -> },
                     onMoveToProject = { _, _ -> }, onEditProject = { edit = it },
-                    onNewProject = {}, onOpenSettings = {}
+                    onNewProject = {}, onRetryProjects = {}, onOpenSettings = {}
                 )
             }
         }

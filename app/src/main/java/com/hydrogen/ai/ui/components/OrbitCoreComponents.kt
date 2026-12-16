@@ -23,7 +23,6 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Alignment
@@ -118,7 +117,7 @@ fun OrbitEmptyState(title: String, description: String, modifier: Modifier = Mod
         Text(description, Modifier.fillMaxWidth(), style = MaterialTheme.typography.bodyMedium, color = colors.muted, textAlign = TextAlign.Center)
         if (actionLabel != null && onAction != null) {
             Spacer(Modifier.height(OrbitTheme.space.xs))
-            TextButton(onClick = onAction) { Text(actionLabel) }
+            OrbitButton(actionLabel, onClick = onAction, style = OrbitButtonStyle.Secondary)
         }
     }
 }

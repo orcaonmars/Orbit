@@ -82,11 +82,14 @@ object ErrorLog {
     fun encode(entries: List<ErrorLogEntry>): String =
         json.encodeToString(serializer, canonicalize(entries))
 
-    fun decode(text: String): List<ErrorLogEntry> {
-        val array = runCatching { json.parseToJsonElement(text) as? JsonArray }.getOrNull() ?: return emptyList()
+    fun decode(text: String): List<ErrorLogEntry> = decodeOrNull(text).orEmpty()
+
+    internal fun decodeOrNull(text: String): List<ErrorLogEntry>? {
+        val array = runCatching { json.parseToJsonElement(text) as? JsonArray }.getOrNull() ?: return null
         val decoded = array.mapNotNull { element ->
             runCatching { json.decodeFromJsonElement(ErrorLogEntry.serializer(), element) }.getOrNull()
         }
+        if (array.isNotEmpty() && decoded.isEmpty()) return null
         return canonicalize(decoded)
     }
 

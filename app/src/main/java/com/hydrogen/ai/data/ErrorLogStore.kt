@@ -9,6 +9,7 @@ import kotlinx.coroutines.withContext
 /** Settings → Error log. Device-local only; never sent anywhere by Orbit. */
 interface ErrorLogStore {
     suspend fun load(): List<ErrorLogEntry>
+    suspend fun readForDisplay(): List<ErrorLogEntry> = load()
     suspend fun save(entries: List<ErrorLogEntry>)
 }
 
@@ -23,8 +24,11 @@ class InMemoryErrorLogStore(private var entries: List<ErrorLogEntry> = emptyList
 class FileErrorLogStore(private val dir: File) : ErrorLogStore {
     private val file get() = File(dir, "orbit_error_log.json")
 
-    override suspend fun load(): List<ErrorLogEntry> = withContext(Dispatchers.IO) {
-        runCatching { if (file.exists()) ErrorLog.decode(file.readText()) else emptyList() }.getOrDefault(emptyList())
+    override suspend fun load(): List<ErrorLogEntry> = read(strict = false)
+    override suspend fun readForDisplay(): List<ErrorLogEntry> = read(strict = true)
+
+    private suspend fun read(strict: Boolean): List<ErrorLogEntry> = withContext(Dispatchers.IO) {
+        panelSnapshot(file, emptyList(), strict, ErrorLog::decodeOrNull)
     }
 
     override suspend fun save(entries: List<ErrorLogEntry>) = withContext(Dispatchers.IO) {
