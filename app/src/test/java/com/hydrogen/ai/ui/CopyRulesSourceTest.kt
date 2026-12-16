@@ -42,4 +42,18 @@ class CopyRulesSourceTest {
         val offenders = literals().filter { (_, s) -> stale.any { s.contains(it) } }.toList()
         assertTrue("Old screen or button names in visible strings: $offenders", offenders.isEmpty())
     }
+
+    @Test
+    fun screensDoNotShipUnfinishedCopy() {
+        val unfinished = listOf("coming soon", "work in progress", "under construction", "not implemented",
+            "preview only", "lorem ipsum")
+        val resources = File("src/main/res").walkTopDown()
+            .filter { it.isFile && it.name == "strings.xml" }
+            .flatMap { file -> file.readLines().asSequence().map { file.name to it } }
+        val messages = (literals() + resources).toList()
+        assertTrue("Missing application sources", messages.any { it.first == "ChatScreen.kt" })
+        assertTrue("Missing string resources", messages.any { it.first == "strings.xml" })
+        val offenders = messages.filter { (_, text) -> unfinished.any { text.contains(it, ignoreCase = true) } }
+        assertTrue("Unfinished copy: $offenders", offenders.isEmpty())
+    }
 }

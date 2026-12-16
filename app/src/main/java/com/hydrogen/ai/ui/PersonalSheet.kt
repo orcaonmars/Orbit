@@ -1,12 +1,11 @@
 package com.hydrogen.ai.ui
 
+import com.hydrogen.ai.ui.components.OrbitTextField
 import com.hydrogen.ai.ui.theme.OrbitIcons
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -29,7 +28,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
@@ -99,11 +97,11 @@ fun PersonalSheet(
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
 
-            OutlinedTextField(
+            OrbitTextField(
                 value = name,
                 // One line, and no more than the limit: a pasted newline becomes a space.
                 onValueChange = { name = it.replace('\n', ' ').take(Personal.MAX_NAME) },
-                label = { Text(Personal.NAME_LABEL) },
+                label = Personal.NAME_LABEL,
                 singleLine = true,
                 keyboardOptions = KeyboardOptions(
                     capitalization = KeyboardCapitalization.Words,
@@ -182,9 +180,10 @@ fun PersonalSheet(
                 modifier = Modifier.fillMaxWidth()
             )
 
-            Row(
+            FlowRow(
                 modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalArrangement = Arrangement.spacedBy(OrbitTheme.space.xs)
             ) {
                 TextButton(
                     onClick = {
@@ -194,7 +193,6 @@ fun PersonalSheet(
                     },
                     enabled = anything
                 ) { Text(PersonalCopy.CLEAR) }
-                Spacer(Modifier.weight(1f))
                 Button(
                     shape = com.hydrogen.ai.ui.OrbitButtonShape,
                     onClick = { onSave(Personal.clean(draft)) },

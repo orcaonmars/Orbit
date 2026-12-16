@@ -1,5 +1,8 @@
 package com.hydrogen.ai.ui
 
+import androidx.compose.ui.semantics.contentDescription
+import com.hydrogen.ai.ui.components.OrbitDialog
+import androidx.compose.foundation.layout.FlowRow
 import com.hydrogen.ai.ui.theme.OrbitIcons
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
@@ -13,7 +16,6 @@ import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -37,7 +39,6 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.hydrogen.ai.R
 import androidx.compose.ui.res.stringResource
@@ -233,7 +234,8 @@ fun MemorySheet(
                                 maxLines = 4,
                                 modifier = Modifier.fillMaxWidth()
                             )
-                            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+                            FlowRow(modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(space.s, Alignment.End)) {
                                 TextButton(onClick = { editingId = null; editError = null }) { Text("Cancel") }
                                 TextButton(
                                     enabled = editText.isNotBlank(),
@@ -250,37 +252,29 @@ fun MemorySheet(
                             }
                         }
                     } else {
-                        Column(modifier = Modifier.fillMaxWidth()) {
-                        Row(
-                            modifier = Modifier.padding(start = OrbitTheme.space.m, top = OrbitTheme.space.xs, bottom = OrbitTheme.space.xs, end = OrbitTheme.space.xs),
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Text(
-                                item.text,
-                                style = MaterialTheme.typography.bodyMedium,
-                                maxLines = 6,
-                                overflow = TextOverflow.Ellipsis,
-                                modifier = Modifier.weight(1f)
-                            )
-                            IconButton(onClick = {
-                                editingId = item.id
-                                editText = item.text
-                                editError = null
-                            }) {
-                                Icon(OrbitIcons.Edit, contentDescription = "Edit note: ${item.text.take(40)}")
+                        Column(Modifier.fillMaxWidth().padding(space.m)) {
+                            Text(item.text, modifier = Modifier.fillMaxWidth(), style = OrbitTheme.type.bodyMedium)
+                            FlowRow(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(space.xs, Alignment.End)
+                            ) {
+                                val label = stringResource(if (item.pinned) R.string.memory_unpin else R.string.memory_pin)
+                                TextButton(
+                                    onClick = { onSetPinned(item.id, !item.pinned) },
+                                    modifier = Modifier.heightIn(min = OrbitTheme.space.touch)
+                                        .semantics { contentDescription = "$label: ${item.text.take(40)}" }
+                                ) { Text(label) }
+                                IconButton(onClick = {
+                                    editingId = item.id
+                                    editText = item.text
+                                    editError = null
+                                }) {
+                                    Icon(OrbitIcons.Edit, contentDescription = "Edit note: ${item.text.take(40)}")
+                                }
+                                IconButton(onClick = { pendingDelete = item }) {
+                                    Icon(OrbitIcons.Delete, contentDescription = "Delete note: ${item.text.take(40)}")
+                                }
                             }
-                            IconButton(onClick = {
-                                pendingDelete = item
-                            }) {
-                                Icon(OrbitIcons.Delete, contentDescription = "Delete note: ${item.text.take(40)}")
-                            }
-                        }
-                        TextButton(
-                            onClick = { onSetPinned(item.id, !item.pinned) },
-                            modifier = Modifier.padding(horizontal = space.s).heightIn(min = OrbitTheme.space.touch)
-                        ) {
-                            Text(stringResource(if (item.pinned) R.string.memory_unpin else R.string.memory_pin))
-                        }
                         }
                     }
                 }
@@ -295,36 +289,36 @@ fun MemorySheet(
         }
     }
 
-    if (confirmClear) {
-        AlertDialog(
-            onDismissRequest = { confirmClear = false },
-            title = { Text("Forget all ${items.size} notes?") },
-            text = { Text("This deletes every memory note from this phone. It can't be undone.") },
-            confirmButton = {
-                TextButton(onClick = {
-                    confirmClear = false
-                    editingId = null
-                    pendingDelete = null
-                    onClearAll()
-                }) { Text("Forget everything", color = MaterialTheme.colorScheme.error) }
-            },
-            dismissButton = { TextButton(onClick = { confirmClear = false }) { Text("Cancel") } }
-        )
-    }
+    OrbitDialog(
+        visible = confirmClear,
+        title = "Forget all ${items.size} notes?",
+        message = "This deletes every memory note from this phone. It can't be undone.",
+        confirmLabel = "Forget everything",
+        dismissLabel = "Cancel",
+        destructive = true,
+        onConfirm = {
+            confirmClear = false
+            editingId = null
+            pendingDelete = null
+            onClearAll()
+        },
+        onDismiss = { confirmClear = false }
+    )
 
     pendingDelete?.let { item ->
-        AlertDialog(
-            onDismissRequest = { pendingDelete = null },
-            title = { Text("Delete this note?") },
-            text = { Text("Remove \"${item.text}\" from saved memory on this phone?") },
-            confirmButton = {
-                TextButton(onClick = {
-                    if (editingId == item.id) editingId = null
-                    pendingDelete = null
-                    onRemove(item.id)
-                }) { Text("Delete", color = MaterialTheme.colorScheme.error) }
+        OrbitDialog(
+            visible = true,
+            title = "Delete this note?",
+            message = "Remove “${item.text}” from saved memory on this phone?",
+            confirmLabel = "Delete",
+            dismissLabel = "Cancel",
+            destructive = true,
+            onConfirm = {
+                if (editingId == item.id) editingId = null
+                pendingDelete = null
+                onRemove(item.id)
             },
-            dismissButton = { TextButton(onClick = { pendingDelete = null }) { Text("Cancel") } }
+            onDismiss = { pendingDelete = null }
         )
     }
 }

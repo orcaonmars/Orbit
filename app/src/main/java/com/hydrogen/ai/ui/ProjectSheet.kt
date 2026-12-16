@@ -1,5 +1,9 @@
 package com.hydrogen.ai.ui
 
+import com.hydrogen.ai.ui.components.OrbitTextField
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.foundation.layout.FlowRow
 import com.hydrogen.ai.ui.theme.OrbitIcons
 import android.content.ActivityNotFoundException
 import android.net.Uri
@@ -59,7 +63,6 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.hydrogen.ai.data.DocumentImporter
 import com.hydrogen.ai.data.TextReadResult
@@ -115,10 +118,10 @@ fun ProjectChatBanner(name: String, onClick: () -> Unit, modifier: Modifier = Mo
     Box(modifier.fillMaxWidth().padding(horizontal = OrbitTheme.space.l, vertical = OrbitTheme.space.xs), contentAlignment = Alignment.Center) {
         Surface(
             onClick = onClick,
-            shape = OrbitTheme.shapes.pill,
+            shape = OrbitTheme.shapes.m,
             color = MaterialTheme.colorScheme.surface,
             border = BorderStroke(1.dp, orbit.line),
-            modifier = Modifier.semantics(mergeDescendants = true) {
+            modifier = Modifier.heightIn(min = OrbitTheme.space.touch).semantics(mergeDescendants = true) {
                 contentDescription = ProjectCopy.bannerDescription(name)
             }
         ) {
@@ -136,9 +139,7 @@ fun ProjectChatBanner(name: String, onClick: () -> Unit, modifier: Modifier = Mo
                 Text(
                     name,
                     style = MaterialTheme.typography.labelMedium,
-                    color = orbit.muted,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
+                    color = orbit.muted
                 )
             }
         }
@@ -308,8 +309,6 @@ fun ProjectSheet(
             Text(
                 project?.name ?: ProjectCopy.NEW_TITLE,
                 style = MaterialTheme.typography.titleLarge,
-                maxLines = 2,
-                overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.semantics { heading() }
             )
             Text(
@@ -318,17 +317,12 @@ fun ProjectSheet(
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
             val showNameError = !nameOk && (name.isNotEmpty() || project != null)
-            OutlinedTextField(
+            OrbitTextField(
                 value = name,
                 onValueChange = { name = it.replace('\n', ' ').take(Projects.MAX_NAME) },
-                label = { Text(ProjectCopy.NAME) },
-                singleLine = true,
+                label = ProjectCopy.NAME,
                 isError = showNameError,
-                supportingText = if (showNameError) {
-                    { Text(ProjectCopy.NAME_ERROR) }
-                } else {
-                    null
-                },
+                supportingText = ProjectCopy.NAME_ERROR.takeIf { showNameError },
                 keyboardOptions = KeyboardOptions(
                     capitalization = KeyboardCapitalization.Sentences,
                     imeAction = ImeAction.Next
@@ -372,18 +366,16 @@ fun ProjectSheet(
                 )
             }
 
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(top = OrbitTheme.space.xs),
-                verticalAlignment = Alignment.CenterVertically
+            FlowRow(
+                modifier = Modifier.fillMaxWidth().padding(top = OrbitTheme.space.xs),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalArrangement = Arrangement.spacedBy(OrbitTheme.space.xs)
             ) {
                 if (project != null) {
                     TextButton(onClick = { confirmDelete = true }, enabled = !reading) {
                         Text(ProjectCopy.DELETE, color = MaterialTheme.colorScheme.error)
                     }
                 }
-                Spacer(Modifier.weight(1f))
                 if (project == null) {
                     Button(shape = com.hydrogen.ai.ui.OrbitButtonShape, onClick = { onCreate(name, instructions) }, enabled = nameOk) { Text(ProjectCopy.CREATE) }
                 } else {
@@ -405,20 +397,12 @@ private fun ProjectFilesSection(
 ) {
     val numbers = remember { NumberFormat.getIntegerInstance() }
     val orbit = OrbitTheme.colors
-    Row(
-        verticalAlignment = Alignment.Bottom,
+    FlowRow(
+        horizontalArrangement = Arrangement.SpaceBetween,
         modifier = Modifier.fillMaxWidth()
     ) {
-        OrbitSectionHeader(
-            label = "${ProjectCopy.FILES} (${project.files.size} / ${Projects.MAX_FILES})",
-            modifier = Modifier.weight(1f)
-        )
-        if (reading) {
-            CircularProgressIndicator(
-                strokeWidth = 2.dp,
-                modifier = Modifier.padding(bottom = OrbitTheme.space.s).size(OrbitTheme.space.xl)
-            )
-        } else {
+        OrbitSectionHeader(label = "${ProjectCopy.FILES} (${project.files.size} / ${Projects.MAX_FILES})")
+        if (!reading) {
             TextButton(
                 onClick = onAdd,
                 enabled = project.files.size < Projects.MAX_FILES,
@@ -445,6 +429,7 @@ private fun ProjectFilesSection(
                 Spacer(Modifier.width(OrbitTheme.space.s))
                 Text(
                     ProjectCopy.READING_FILES,
+                    modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -465,7 +450,7 @@ private fun ProjectFilesSection(
                     importError,
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onErrorContainer,
-                    modifier = Modifier.weight(1f)
+                    modifier = Modifier.weight(1f).semantics { liveRegion = LiveRegionMode.Polite }
                 )
                 IconButton(onClick = onDismissError) {
                     Icon(
@@ -478,7 +463,7 @@ private fun ProjectFilesSection(
             }
         }
     }
-    if (project.files.isEmpty()) {
+    if (project.files.isEmpty() && !reading && importError == null) {
         Surface(
             shape = OrbitTheme.shapes.m,
             color = MaterialTheme.colorScheme.surface,
@@ -503,9 +488,10 @@ private fun ProjectFilesSection(
     if (preview != null) {
         AlertDialog(
             onDismissRequest = { previewId = null },
-            title = { Text(preview.file.name, maxLines = 2, overflow = TextOverflow.Ellipsis) },
             text = {
-                Column(verticalArrangement = Arrangement.spacedBy(OrbitTheme.space.m)) {
+                Column(Modifier.verticalScroll(rememberScrollState()),
+                    verticalArrangement = Arrangement.spacedBy(OrbitTheme.space.m)) {
+                    Text(preview.file.name, Modifier.semantics { heading() }, style = OrbitTheme.type.titleMedium)
                     Text(
                         stringResource(R.string.project_file_context_count, numbers.format(preview.sentChars), numbers.format(preview.storedChars)),
                         style = MaterialTheme.typography.labelMedium,
@@ -517,8 +503,7 @@ private fun ProjectFilesSection(
                     SelectionContainer {
                         Text(
                             preview.file.text,
-                            style = MaterialTheme.typography.bodyMedium,
-                            modifier = Modifier.heightIn(max = 360.dp).verticalScroll(rememberScrollState())
+                            style = MaterialTheme.typography.bodyMedium
                         )
                     }
                 }
@@ -578,9 +563,7 @@ private fun ProjectFilesSection(
                 ) {
                     Text(
                         file.name,
-                        style = MaterialTheme.typography.bodyLarge,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
+                        style = MaterialTheme.typography.bodyLarge
                     )
                     Text(
                         when {

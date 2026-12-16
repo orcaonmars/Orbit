@@ -1,5 +1,10 @@
 package com.hydrogen.ai.ui
 
+import androidx.compose.ui.semantics.heading
+import androidx.compose.foundation.layout.FlowRow
+import android.content.ActivityNotFoundException
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.LiveRegionMode
 import com.hydrogen.ai.ui.theme.OrbitIcons
 import android.content.ClipData
 import android.content.Context
@@ -43,7 +48,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
@@ -51,7 +55,6 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.core.content.FileProvider
 import com.hydrogen.ai.model.PdfMarkdown
@@ -108,7 +111,8 @@ fun DocumentCard(document: ReplyPart.Document, streaming: Boolean, showTextToggl
 
     val subtitle = when {
         writing -> "Writing the document…"
-        state is DocumentState.Failed -> "Couldn't make the PDF. Show text to read it here."
+        state is DocumentState.Failed -> if (showTextToggle) "Couldn’t make the PDF. Tap Show text to read it here."
+            else "Couldn’t make the PDF. Your reply is still above."
         ready != null -> "PDF, ${ready.pages} ${if (ready.pages == 1) "page" else "pages"}"
         else -> "Making the PDF…"
     }
@@ -128,7 +132,7 @@ fun DocumentCard(document: ReplyPart.Document, streaming: Boolean, showTextToggl
                     modifier = Modifier
                         .size(width = 56.dp, height = 79.dp)
                         .clip(OrbitTheme.shapes.xs)
-                        .background(Color.White)
+                        .background(orbit.surface2)
                         .border(1.dp, orbit.line, OrbitTheme.shapes.xs)
                 ) {
                     when {
@@ -152,11 +156,13 @@ fun DocumentCard(document: ReplyPart.Document, streaming: Boolean, showTextToggl
                         text = document.title,
                         style = MaterialTheme.typography.titleSmall,
                         fontWeight = FontWeight.SemiBold,
-                        maxLines = 2,
-                        overflow = TextOverflow.Ellipsis
+                        modifier = Modifier.fillMaxWidth().semantics { heading() }
                     )
                     Spacer(Modifier.height(OrbitTheme.space.xxs))
-                    Text(text = subtitle, style = MaterialTheme.typography.bodySmall, color = orbit.muted)
+                    Text(text = subtitle, modifier = Modifier.fillMaxWidth().semantics {
+                        liveRegion = LiveRegionMode.Polite
+                    }, style = OrbitTheme.type.bodySmall,
+                        color = if (state is DocumentState.Failed) orbit.negative else orbit.muted)
                     if (!document.complete && !streaming) {
                         Text(
                             text = "The reply stopped early, so the end may be missing.",
@@ -169,15 +175,29 @@ fun DocumentCard(document: ReplyPart.Document, streaming: Boolean, showTextToggl
             if (ready != null) {
                 Spacer(Modifier.height(OrbitTheme.space.s))
                 val compact = PaddingValues(horizontal = OrbitTheme.space.l, vertical = OrbitTheme.space.s)
-                Row(horizontalArrangement = Arrangement.spacedBy(OrbitTheme.space.s)) {
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(OrbitTheme.space.s)) {
                     FilledTonalButton(
                         shape = com.hydrogen.ai.ui.OrbitButtonShape,
                         onClick = { openPdf(context, ready.file) },
                         contentPadding = compact,
                         modifier = Modifier.semantics { contentDescription = "Open ${document.title}" }
                     ) { Text("Open") }
-                    OutlinedButton(shape = com.hydrogen.ai.ui.OrbitButtonShape, onClick = { sharePdf(context, ready.file) }, contentPadding = compact) { Text("Share") }
-                    OutlinedButton(shape = com.hydrogen.ai.ui.OrbitButtonShape, onClick = { saveLauncher.launch(ready.file.name) }, contentPadding = compact) { Text("Save") }
+                    OutlinedButton(
+                        shape = OrbitButtonShape, onClick = { sharePdf(context, ready.file) }, contentPadding = compact,
+                        modifier = Modifier.semantics { contentDescription = "Share ${document.title}" }
+                    ) { Text("Share") }
+                    OutlinedButton(
+                        shape = OrbitButtonShape, contentPadding = compact,
+                        modifier = Modifier.semantics { contentDescription = "Save ${document.title}" },
+                        onClick = {
+                            try {
+                                saveLauncher.launch(ready.file.name)
+                            } catch (_: ActivityNotFoundException) {
+                                Toast.makeText(context, "No file picker is available. Try Share instead.",
+                                    Toast.LENGTH_LONG).show()
+                            }
+                        }
+                    ) { Text("Save") }
                 }
             }
             if (showTextToggle && !writing) {

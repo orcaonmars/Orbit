@@ -56,7 +56,8 @@ data class ModelListUiState(
     val baseUrl: String = "",
     val modelIds: List<String> = emptyList(),
     val message: String? = null,
-    val reasoningModelIds: Set<String>? = null
+    val reasoningModelIds: Set<String>? = null,
+    val failed: Boolean = false
 )
 
 data class ParkedChatDraft(val text: String, val attachments: List<AttachmentManifestItem>)

@@ -8,6 +8,7 @@ Where Orbit for Android stands after the December 2026 integration work. Nothing
 - Run `:app:testDebugUnitTest` and `:app:lintDebug`. The debug JVM tests include Compose rendered on a simulated 320 dp window at 200% font scale, and check text layout, accessibility semantics and clicks. This is not an on-device screen-reader pass. Gradle stages the API 35 runtime before the debug tests; keep its image version aligned with Robolectric when upgrading.
 - The Desktop panel now keeps long PC names, connection errors and navigation in the scrolling content. Fleet shows actual turn usage separately from status; the displayed count can exceed the limit after a follow-up. Pairing still requires fingerprint verification. Orbit PC Companion remains a separate read-only flow.
 - Chat keeps the system text scale. At compact sizes the composer scrolls from its action row, saved prompts use one scrollable list, and the attachment choices stack. The voice panel keeps its mute and end buttons onscreen while notes and captions scroll. An unreadable assistant library is distinct from an empty one; the editor only reports success after the write finishes.
+- Settings sheets now use the shared form fields and confirmation dialogs. Model discovery keeps successful empty catalogs distinct from failures, and cancellations do not replace newer results. The compact-window JVM tests exercise settings search, long provider labels, model retries, document progress and the project drawer. They check the effective text scale even in separate dialog windows.
 
 ## Merged
 

@@ -35,9 +35,12 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
 
 internal fun ComposeContentTestRule.atLargeType(content: @Composable () -> Unit) {
+    // Dialogs and sheets create their own windows and read the platform font size again.
+    RuntimeEnvironment.setFontScale(2f)
     setContent {
         CompositionLocalProvider(LocalDensity provides Density(LocalDensity.current.density, 2f)) {
             HydrogenAITheme(darkTheme = true) { content() }
@@ -51,6 +54,7 @@ internal fun SemanticsNodeInteraction.assertTextFits() {
     performSemanticsAction(SemanticsActions.GetTextLayoutResult) { it(results) }
     assertTrue("No measured text", results.isNotEmpty())
     results.forEach { result ->
+        assertEquals("Expected twice the default text size", 2f, result.layoutInput.density.fontScale, 0f)
         assertFalse(
             "Clipped ${result.layoutInput.text}: ${result.size}, paragraph ${result.multiParagraph.width} x " +
                 "${result.multiParagraph.height}, ${result.lineCount} lines, ${result.layoutInput.constraints}",

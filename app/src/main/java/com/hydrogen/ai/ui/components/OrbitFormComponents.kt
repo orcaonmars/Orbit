@@ -1,5 +1,9 @@
 package com.hydrogen.ai.ui.components
 
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -37,7 +41,8 @@ fun OrbitTextField(
     singleLine: Boolean = true,
     placeholder: String? = null,
     isError: Boolean = false,
-    supportingText: String? = null
+    supportingText: String? = null,
+    keyboardOptions: KeyboardOptions = KeyboardOptions.Default
 ) {
     val colors = OrbitTheme.colors
     val errorColor = MaterialTheme.colorScheme.error
@@ -47,10 +52,13 @@ fun OrbitTextField(
         modifier = modifier.fillMaxWidth(),
         enabled = enabled,
         singleLine = singleLine,
+        keyboardOptions = keyboardOptions,
         isError = isError,
         label = { Text(label) },
         placeholder = if (placeholder != null) ({ Text(placeholder) }) else null,
-        supportingText = if (supportingText != null) ({ Text(supportingText) }) else null,
+        supportingText = if (supportingText != null) {
+            { Text(supportingText, Modifier.semantics { if (isError) liveRegion = LiveRegionMode.Polite }) }
+        } else null,
         shape = OrbitTheme.shapes.l,
         colors = OutlinedTextFieldDefaults.colors(
             focusedBorderColor = colors.accent,
@@ -114,6 +122,5 @@ private fun FormFieldPreview() {
             placeholder = "Enter your email",
             enabled = false
         )
-        Text("Preview only", style = MaterialTheme.typography.labelMedium, color = colors.muted)
     }
 }

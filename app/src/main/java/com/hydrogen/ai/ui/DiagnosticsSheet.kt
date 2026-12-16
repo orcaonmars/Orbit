@@ -1,15 +1,20 @@
 package com.hydrogen.ai.ui
 
+import com.hydrogen.ai.ui.components.OrbitDialog
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.heading
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
@@ -25,8 +30,6 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalClipboardManager
-import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import com.hydrogen.ai.BuildConfig
 import com.hydrogen.ai.model.ErrorExplainer
@@ -41,7 +44,11 @@ fun DiagnosticsSheet(
     onClear: () -> Unit,
     onDismiss: () -> Unit
 ) {
-    val clipboard = LocalClipboardManager.current
+    val context = LocalContext.current
+    var copyProblem by remember { mutableStateOf(false) }
+    fun copyReport(report: String) {
+        copyProblem = !copyOrbitText(context, "Orbit connection report", report)
+    }
     var expandedId by remember { mutableStateOf<String?>(null) }
     var confirmClear by remember { mutableStateOf(false) }
     ModalBottomSheet(onDismissRequest = onDismiss, containerColor = MaterialTheme.colorScheme.surface) {
@@ -50,7 +57,7 @@ fun DiagnosticsSheet(
                 .padding(horizontal = OrbitTheme.space.xl).padding(bottom = OrbitTheme.space.xxl),
             verticalArrangement = Arrangement.spacedBy(OrbitTheme.space.m)
         ) {
-            Text("Connection diagnostics", style = MaterialTheme.typography.titleLarge)
+            Text("Connection diagnostics", Modifier.semantics { heading() }, style = OrbitTheme.type.titleLarge)
             Text(
                 "Errors stay on this phone. Reports never include chat text, attachments or API keys.",
                 style = MaterialTheme.typography.bodySmall,
@@ -67,13 +74,16 @@ fun DiagnosticsSheet(
                     }
                 }
             } else {
-                Row(horizontalArrangement = Arrangement.spacedBy(OrbitTheme.space.s)) {
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(OrbitTheme.space.s)) {
                     OutlinedButton(shape = com.hydrogen.ai.ui.OrbitButtonShape, onClick = {
-                        clipboard.setText(
-                            AnnotatedString(ErrorExplainer.reportAll(entries, BuildConfig.VERSION_NAME))
-                        )
+                        copyReport(ErrorExplainer.reportAll(entries, BuildConfig.VERSION_NAME))
                     }) { Text("Copy report") }
                     TextButton(onClick = { confirmClear = true }) { Text("Clear history") }
+                }
+                if (copyProblem) {
+                    Text("Couldn’t copy the report. Check clipboard access and try again.",
+                        Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+                        style = OrbitTheme.type.bodyMedium, color = OrbitTheme.colors.negative)
                 }
                 entries.take(50).forEach { entry ->
                     val expanded = expandedId == entry.id
@@ -103,9 +113,7 @@ fun DiagnosticsSheet(
                                     Text(entry.detail, style = MaterialTheme.typography.bodySmall)
                                 }
                                 TextButton(onClick = {
-                                    clipboard.setText(
-                                        AnnotatedString(ErrorExplainer.report(entry, BuildConfig.VERSION_NAME))
-                                    )
+                                    copyReport(ErrorExplainer.report(entry, BuildConfig.VERSION_NAME))
                                 }) { Text("Copy this error") }
                             }
                         }
@@ -122,15 +130,14 @@ fun DiagnosticsSheet(
             Button(shape = com.hydrogen.ai.ui.OrbitButtonShape, onClick = onDismiss, modifier = Modifier.fillMaxWidth()) { Text("Done") }
         }
     }
-    if (confirmClear) {
-        AlertDialog(
-            onDismissRequest = { confirmClear = false },
-            title = { Text("Clear diagnostic history?") },
-            text = { Text("This deletes saved error reports from this device. Your chats and keys stay.") },
-            confirmButton = {
-                TextButton(onClick = { confirmClear = false; onClear() }) { Text("Clear history") }
-            },
-            dismissButton = { TextButton(onClick = { confirmClear = false }) { Text("Cancel") } }
-        )
-    }
+    OrbitDialog(
+        visible = confirmClear,
+        title = "Clear diagnostic history?",
+        message = "This deletes saved error reports from this device. Your chats and keys stay.",
+        confirmLabel = "Clear history",
+        dismissLabel = "Cancel",
+        destructive = true,
+        onConfirm = { confirmClear = false; onClear() },
+        onDismiss = { confirmClear = false }
+    )
 }

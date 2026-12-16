@@ -1,5 +1,8 @@
 package com.hydrogen.ai.ui
 
+import com.hydrogen.ai.ui.components.OrbitEmptyState
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.LiveRegionMode
 import com.hydrogen.ai.ui.theme.OrbitIcons
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
@@ -51,7 +54,6 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.hydrogen.ai.R
 import com.hydrogen.ai.model.LocalServerPresets
@@ -80,6 +82,9 @@ import com.hydrogen.ai.ui.theme.OrbitTheme
 fun ConnectionSwitcherSheet(
     current: RelayConfig,
     connections: List<SavedConnection>,
+    loading: Boolean,
+    problem: String?,
+    onRetry: () -> Unit,
     onSwitch: (SavedConnection) -> Unit,
     /** Confirmed: drop one saved model. [replacement] is set when it was in use and Orbit must switch first. */
     onRemove: (connection: SavedConnection, replacement: SavedConnection?) -> Unit,
@@ -120,14 +125,14 @@ fun ConnectionSwitcherSheet(
                 .verticalScroll(rememberScrollState())
                 .padding(horizontal = space.l)
                 .padding(bottom = space.xxl)
-                .animateContentSize()
+                .animateContentSize(motion.panel())
         ) {
             Row(
                 verticalAlignment = Alignment.CenterVertically,
                 modifier = Modifier.fillMaxWidth().heightIn(min = OrbitTheme.space.touch)
             ) {
                 AnimatedVisibility(visible = chosen != null, enter = fadeIn(motion.enter()), exit = fadeOut(motion.tap())) {
-                    IconButton(onClick = goBack) {
+                    IconButton(modifier = Modifier.size(OrbitTheme.space.touch), onClick = goBack) {
                         Icon(
                             OrbitIcons.ArrowBack,
                             contentDescription = stringResource(R.string.switcher_back_services),
@@ -140,8 +145,6 @@ fun ConnectionSwitcherSheet(
                     chosen?.let { providerName(it.first, isLocalConnection(it.second.first()), multipleLocalServers) }
                         ?: stringResource(R.string.switcher_title),
                     style = MaterialTheme.typography.titleLarge,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
                     modifier = Modifier
                         .weight(1f)
                         .padding(horizontal = OrbitTheme.space.xs)
@@ -154,14 +157,7 @@ fun ConnectionSwitcherSheet(
                     )
                 }
             }
-            if (connections.isEmpty()) {
-                Text(
-                    "Models you chat with show up here, so you can go back to any of them in one tap.",
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = orbit.muted,
-                    modifier = Modifier.padding(horizontal = OrbitTheme.space.xs, vertical = space.m)
-                )
-            }
+            SwitcherStatus(loading, problem, connections.isEmpty(), onRetry)
             if (searchable.size > 5 || query.isNotEmpty()) {
                 Spacer(Modifier.height(space.s))
                 OrbitSearchField(
@@ -177,6 +173,7 @@ fun ConnectionSwitcherSheet(
                     style = MaterialTheme.typography.bodyMedium,
                     color = orbit.muted,
                     modifier = Modifier.padding(vertical = space.xxl, horizontal = space.xs)
+                        .semantics { liveRegion = LiveRegionMode.Polite }
                 )
             }
             val showModels: @Composable (List<SavedConnection>, Boolean) -> Unit = { models, withServer ->
@@ -310,6 +307,20 @@ fun ConnectionSwitcherSheet(
     }
 }
 
+@Composable
+internal fun SwitcherStatus(loading: Boolean, problem: String?, empty: Boolean, onRetry: () -> Unit) {
+    val status = Modifier.fillMaxWidth().semantics { liveRegion = LiveRegionMode.Polite }
+    when {
+        loading -> Text("Opening saved models…", status, style = OrbitTheme.type.bodyMedium,
+            color = OrbitTheme.colors.muted)
+        problem != null -> {
+            Text(problem, status, style = OrbitTheme.type.bodyMedium, color = OrbitTheme.colors.negative)
+            TextButton(onClick = onRetry) { Text("Reload saved models") }
+        }
+        empty -> OrbitEmptyState("No saved models", "Connect a service to start. You can switch between saved models here.")
+    }
+}
+
 private fun displayName(connection: SavedConnection): String =
     connection.label.ifBlank { ModelDisplayName.friendly(connection.modelId) }
 
@@ -373,7 +384,7 @@ private fun DeleteDialog(
 private fun ProviderMenu(name: String, onDelete: () -> Unit) {
     var open by remember { mutableStateOf(false) }
     Box {
-        IconButton(onClick = { open = true }) {
+        IconButton(modifier = Modifier.size(OrbitTheme.space.touch), onClick = { open = true }) {
             Icon(OrbitIcons.MoreHorizontal, contentDescription = "Options for $name", tint = OrbitTheme.colors.muted,
                 modifier = Modifier.size(20.dp))
         }
@@ -484,9 +495,7 @@ private fun ServerLabel(server: String, local: Boolean) {
         Text(
             server,
             style = MaterialTheme.typography.labelMedium,
-            color = orbit.faint,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis
+            color = orbit.faint
         )
     }
 }
@@ -532,9 +541,7 @@ private fun ProviderRow(
             Text(
                 title,
                 style = MaterialTheme.typography.bodyLarge,
-                color = orbit.text,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis
+                color = orbit.text
             )
             val detail = listOfNotNull(
                 server.takeIf { local && title != server },
@@ -542,15 +549,14 @@ private fun ProviderRow(
                 (if (favorites == 1) "1 favorite" else "$favorites favorites").takeIf { favorites > 0 },
                 stringResource(R.string.switcher_in_use).takeIf { active }
             ).joinToString(", ")
-            Text(detail, style = MaterialTheme.typography.labelMedium, color = orbit.muted,
-                maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(detail, style = MaterialTheme.typography.labelMedium, color = orbit.muted)
         }
         ProviderMenu(name = title, onDelete = onDelete)
     }
 }
 
 @Composable
-private fun ModelRow(
+internal fun ModelRow(
     connection: SavedConnection,
     selected: Boolean,
     caption: String?,
@@ -583,8 +589,6 @@ private fun ModelRow(
                     style = MaterialTheme.typography.bodyLarge,
                     fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
                     color = orbit.text,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.weight(1f, fill = false)
                 )
                 if (connection.pinned) {
@@ -604,8 +608,7 @@ private fun ModelRow(
                 connection.reasoningMode.label.takeIf { connection.reasoningMode != ReasoningMode.AUTO }
             ).joinToString(", ")
             if (detail.isNotBlank()) {
-                Text(detail, style = MaterialTheme.typography.labelMedium, color = orbit.muted,
-                    maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(detail, style = MaterialTheme.typography.labelMedium, color = orbit.muted)
             }
         }
         if (selected) {
@@ -613,7 +616,7 @@ private fun ModelRow(
                 modifier = Modifier.size(18.dp))
         }
         Box {
-            IconButton(onClick = { menuOpen = true }) {
+            IconButton(modifier = Modifier.size(OrbitTheme.space.touch), onClick = { menuOpen = true }) {
                 Icon(OrbitIcons.MoreHorizontal, contentDescription = "Options for $title", tint = orbit.muted,
                     modifier = Modifier.size(20.dp))
             }

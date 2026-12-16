@@ -1,5 +1,10 @@
 package com.hydrogen.ai.ui
 
+import androidx.compose.ui.semantics.heading
+import com.hydrogen.ai.ui.components.OrbitTextField
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.LiveRegionMode
 import com.hydrogen.ai.ui.theme.OrbitIcons
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -15,7 +20,6 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -29,7 +33,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.hydrogen.ai.model.CompareModelsPolicy
 import com.hydrogen.ai.model.ModelDisplayName
@@ -48,7 +51,7 @@ fun CompareModelsDialog(
     onAsk: (String) -> Unit
 ) {
     LaunchedEffect(Unit) {
-        if (modelList.modelIds.isEmpty() && !modelList.isLoading) onLoadModels()
+        if (modelList.modelIds.isEmpty() && !modelList.isLoading && modelList.message == null) onLoadModels()
     }
     val choices = CompareModelsPolicy.choices(modelList.modelIds, answered)
     var selected by remember { mutableStateOf("") }
@@ -58,13 +61,18 @@ fun CompareModelsDialog(
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        icon = { Icon(OrbitIcons.Compare, contentDescription = null) },
-        title = { Text("Ask another model") },
         text = {
             Column(
                 verticalArrangement = Arrangement.spacedBy(OrbitTheme.space.s),
-                modifier = Modifier.heightIn(max = 420.dp).verticalScroll(rememberScrollState())
+                modifier = Modifier.verticalScroll(rememberScrollState())
             ) {
+                // Keep the heading in the scrolling body so a large font never crowds out the picker.
+                Row(verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(OrbitTheme.space.s)) {
+                    Icon(OrbitIcons.Compare, contentDescription = null, tint = OrbitTheme.colors.accent)
+                    Text("Ask another model", Modifier.weight(1f).semantics { heading() },
+                        style = OrbitTheme.type.titleMedium, color = OrbitTheme.colors.text)
+                }
                 Text(
                     "Orbit sends the same question to the model you pick and shows its answer below the first, " +
                         "so you can compare. Later messages build on the first answer.",
@@ -77,16 +85,19 @@ fun CompareModelsDialog(
                         horizontalArrangement = Arrangement.spacedBy(OrbitTheme.space.s)
                     ) {
                         CircularProgressIndicator(modifier = Modifier.size(18.dp), strokeWidth = 2.dp)
-                        Text("Loading models…", style = MaterialTheme.typography.bodyMedium)
+                        Text("Loading models…", Modifier.weight(1f).semantics { liveRegion = LiveRegionMode.Polite },
+                            style = OrbitTheme.type.bodyMedium)
                     }
-                    choices.isEmpty() -> Text(
-                        if (modelList.modelIds.isEmpty()) {
-                            (modelList.message?.let { "$it " } ?: "") + "Type a model name below."
-                        } else {
-                            "Every listed model has answered. Type another model name below."
-                        },
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    modelList.failed -> {
+                        Text(modelList.message.orEmpty(), Modifier.fillMaxWidth().semantics { liveRegion = LiveRegionMode.Polite },
+                            color = OrbitTheme.colors.negative, style = OrbitTheme.type.bodyMedium)
+                        TextButton(onClick = onLoadModels) { Text("Try again") }
+                    }
+                    choices.isEmpty() && (modelList.message != null || modelList.modelIds.isNotEmpty()) -> Text(
+                        if (modelList.modelIds.isEmpty()) modelList.message.orEmpty()
+                        else "Every listed model has answered. Type another model name below.",
+                        modifier = Modifier.fillMaxWidth().semantics { liveRegion = LiveRegionMode.Polite },
+                        style = OrbitTheme.type.bodyMedium, color = OrbitTheme.colors.muted
                     )
                     else -> choices.forEach { id ->
                         val isSelected = typed.isBlank() && selected == id
@@ -101,24 +112,23 @@ fun CompareModelsDialog(
                                     onClick = { selected = id; typed = "" },
                                     role = Role.RadioButton
                                 )
+                                .heightIn(min = OrbitTheme.space.touch)
                                 .padding(end = OrbitTheme.space.s)
                         ) {
                             RadioButton(selected = isSelected, onClick = null)
-                            Column {
-                                Text(ModelDisplayName.of(id), style = MaterialTheme.typography.bodyLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            Column(Modifier.weight(1f).padding(vertical = OrbitTheme.space.s)) {
+                                Text(ModelDisplayName.of(id), style = MaterialTheme.typography.bodyLarge)
                                 if (ModelDisplayName.of(id) != id) {
-                                    Text(id, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                    Text(id, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                                 }
                             }
                         }
                     }
                 }
-                OutlinedTextField(
+                OrbitTextField(
                     value = typed,
                     onValueChange = { typed = it.take(200) },
-                    label = { Text("Or type a model name") },
-                    singleLine = true,
-                    modifier = Modifier.fillMaxWidth()
+                    label = "Model name"
                 )
             }
         },

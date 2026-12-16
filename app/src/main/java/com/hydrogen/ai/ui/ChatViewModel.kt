@@ -78,7 +78,6 @@ import com.hydrogen.ai.network.ChatBackend
 import com.hydrogen.ai.network.ChatDispatchRequest
 import com.hydrogen.ai.network.ChatDispatchResult
 import com.hydrogen.ai.network.HttpGeminiHydrogenRelayBackend
-import com.hydrogen.ai.network.ModelListResult
 import com.hydrogen.ai.network.PreflightAssessment
 import com.hydrogen.ai.network.PreflightValidator
 import com.hydrogen.ai.network.RelayHealthResult
@@ -750,13 +749,6 @@ class ChatViewModel(
             }
         }
         return accepted
-    }
-
-    fun stagedAttachmentCount(targetId: String?): Int {
-        val state = _uiState.value
-        if (targetId == null) return 0
-        return if (targetId == state.activeConversationId) state.stagedAttachments.size
-        else state.parkedDrafts[targetId]?.attachments?.size ?: 0
     }
 
     fun removeStagedAttachment(attachmentId: String) {
@@ -1508,13 +1500,7 @@ class ChatViewModel(
         val config = providerDraft(route, url, model)
         val token = pasted?.let { ProviderPresets.splitPastedKeys(it).firstOrNull() }
             ?: credentialStore.getToken(config)
-        return when (val result = backend.listModels(config, token)) {
-            is ModelListResult.Success -> ModelListUiState(
-                baseUrl = url, modelIds = result.modelIds,
-                message = (if (result.modelIds.size == 1) "1 model found" else "${result.modelIds.size} models found") + ". Choose one, then connect.", reasoningModelIds = result.reasoningModelIds
-            )
-            is ModelListResult.Failure -> ModelListUiState(baseUrl = url, message = result.message)
-        }
+        return loadCatalog(url) { backend.listModels(config, token) }
     }
 
     private var modelListGeneration = 0L
@@ -1527,25 +1513,15 @@ class ChatViewModel(
         val token = credentialStore.getToken(config)
         _uiState.update { it.copy(modelList = ModelListUiState(isLoading = true, baseUrl = config.baseUrl)) }
         viewModelScope.launch {
-            val result = backend.listModels(config, token)
+            val listed = loadCatalog(config.baseUrl) { backend.listModels(config, token) }
             if (generation != modelListGeneration) return@launch
-            val listed = when (result) {
-                is ModelListResult.Success -> ModelListUiState(
-                    baseUrl = config.baseUrl,
-                    modelIds = result.modelIds,
-                    message = result.modelIds.size.let { n ->
-                        if (n == 1) "1 model available. Tap it, then Save." else "$n models available. Tap one, then Save."
-                    }
-                )
-                is ModelListResult.Failure -> ModelListUiState(baseUrl = config.baseUrl, message = result.message)
-            }
             val current = _uiState.value.relayConfig
             if (current.route != config.route || current.effectiveBaseUrl != config.effectiveBaseUrl ||
                 credentialStore.getToken(config) != token) {
                 _uiState.update { it.copy(modelList = ModelListUiState()) }
                 return@launch
             }
-            val catalog = (result as? ModelListResult.Success)?.reasoningModelIds
+            val catalog = listed.reasoningModelIds
             val updated = if (catalog != null && com.hydrogen.ai.model.ReasoningPolicy.isOpenRouter(current.effectiveBaseUrl))
                 normalizeReasoning(current.copy(openRouterReasoningModels = catalog)) else current
             if (updated != current) configStore.saveConfig(updated)

@@ -1,5 +1,11 @@
 package com.hydrogen.ai.ui
 
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.foundation.layout.heightIn
 import com.hydrogen.ai.ui.theme.OrbitIcons
 import androidx.compose.foundation.BorderStroke
@@ -56,7 +62,6 @@ import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.ImeAction
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.hydrogen.ai.data.MAX_BACKUP_KEYS
 import com.hydrogen.ai.data.CredentialBinding
@@ -196,7 +201,7 @@ fun RelaySettingsSheet(
     var confirmDeleteCredential by remember(credentialDraftKey) { mutableStateOf(false) }
     var showBackups by remember(credentialDraftKey) { mutableStateOf(false) }
     var backupInput by remember(credentialDraftKey) { mutableStateOf("") }
-    var browseRequest by remember { mutableStateOf(0) }
+    var browseRequest by remember { mutableIntStateOf(0) }
     val storedKeyLabel = savedKeyFor(preset.route, effectiveUrl)
     var modelList by remember(preset, effectiveUrl, tokenInput) { mutableStateOf(ModelListUiState()) }
     LaunchedEffect(preset, effectiveUrl, tokenInput, browseRequest) {
@@ -431,11 +436,10 @@ fun RelaySettingsSheet(
                     }) { Text("Add a custom service") }
                 }
             } else {
-                Row(verticalAlignment = Alignment.CenterVertically) {
+                FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                     TextButton(onClick = { showCatalog = true; focusManager.clearFocus() }) {
                         Text("All providers")
                     }
-                    Spacer(Modifier.weight(1f))
                     if (!preset.showsBaseUrl) Text(preset.hostLabel, style = MaterialTheme.typography.labelSmall)
                 }
 
@@ -457,7 +461,7 @@ fun RelaySettingsSheet(
                 )
                 val pcServers = pcServerChoices(preset, pcWifiHost)
                 if (pcServers.isNotEmpty()) {
-                    Row(horizontalArrangement = Arrangement.spacedBy(OrbitTheme.space.s)) {
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(OrbitTheme.space.s)) {
                         pcServers.forEach { (label, url) ->
                             val chosen = ProviderPresets.normalizeBaseUrl(baseUrl).equals(url, ignoreCase = true)
                             FilterChip(
@@ -568,20 +572,19 @@ fun RelaySettingsSheet(
                         }
                     }
                     if (backupKeyLabels.size < MAX_BACKUP_KEYS) {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
+                        Column(verticalArrangement = Arrangement.spacedBy(OrbitTheme.space.xs)) {
                             OutlinedTextField(
                                 value = backupInput,
                                 onValueChange = { backupInput = it },
                                 label = { Text("Backup keys") },
                                 supportingText = { Text("Paste one key, or several, one per line.") },
                                 visualTransformation = PasswordVisualTransformation(),
-                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password, imeAction = ImeAction.Done),
+                                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password, imeAction = ImeAction.Done),
                                 singleLine = false,
                                 maxLines = 3,
                                 shape = OrbitTheme.shapes.m,
-                                modifier = Modifier.weight(1f)
+                                modifier = Modifier.fillMaxWidth()
                             )
-                            Spacer(Modifier.width(OrbitTheme.space.s))
                             OutlinedButton(
                                 shape = com.hydrogen.ai.ui.OrbitButtonShape,
                                 onClick = {
@@ -662,6 +665,7 @@ fun RelaySettingsSheet(
                     Text(
                         when {
                             modelList.isLoading -> "Loading models…"
+                            modelList.failed -> "Try finding models again"
                             preset == ProviderPreset.OPENROUTER -> "Find free and available models"
                             isGoogle -> "Find models for this key"
                             else -> "Find models"
@@ -676,9 +680,13 @@ fun RelaySettingsSheet(
                     listedForThisUrl = listedForThisUrl,
                     discoveredCount = modelList.modelIds.size,
                     selectedModelId = modelId.trim()
-                )?.let { guidance ->
+                )?.takeUnless {
+                    // A result-specific message below takes priority over a generic empty hint.
+                    listedForThisUrl && modelList.message != null && modelList.modelIds.isEmpty()
+                }?.let { guidance ->
                     Text(
                         text = guidance,
+                        modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -688,20 +696,24 @@ fun RelaySettingsSheet(
                         Text(
                             text = if (preset == ProviderPreset.OPENROUTER && modelList.modelIds.isNotEmpty()) "$message Public catalog; actual access depends on your key and provider limits." else message,
                             style = MaterialTheme.typography.bodySmall,
-                            color = if (modelList.modelIds.isEmpty()) MaterialTheme.colorScheme.error
+                            modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+                            color = if (modelList.failed) MaterialTheme.colorScheme.error
                             else MaterialTheme.colorScheme.onSurfaceVariant
                         )
                     }
-                    val displayedModelIds = if (preset == ProviderPreset.OPENROUTER) {
-                        ProviderPresets.openRouterModels(modelList.modelIds, openRouterFreeOnly)
-                    } else {
-                        modelList.modelIds
+                    // Suggestions already appear above the button; don’t duplicate them as server results.
+                    val displayedModelIds = when {
+                        modelList.failed || modelList.modelIds.isEmpty() -> emptyList()
+                        preset == ProviderPreset.OPENROUTER ->
+                            ProviderPresets.openRouterModels(modelList.modelIds, openRouterFreeOnly)
+                        else -> modelList.modelIds
                     }
                     if (preset == ProviderPreset.OPENROUTER && openRouterFreeOnly && modelList.modelIds.isNotEmpty()) {
                         Text("${displayedModelIds.size} free options shown. Other models are hidden.",
                             style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
-                    if (com.hydrogen.ai.model.ModelCatalogSearch.shouldShowSearch(displayedModelIds.size, MAX_MODEL_CHOICES, modelSearch)) {
+                    if (displayedModelIds.isNotEmpty() &&
+                        com.hydrogen.ai.model.ModelCatalogSearch.shouldShowSearch(displayedModelIds.size, MAX_MODEL_CHOICES, modelSearch)) {
                         OrbitSearchField(
                             value = modelSearch, onValueChange = { modelSearch = it },
                             label = stringResource(R.string.model_catalog_search),
@@ -709,7 +721,7 @@ fun RelaySettingsSheet(
                         )
                     }
                     val matches = com.hydrogen.ai.model.ModelCatalogSearch.filter(displayedModelIds, modelSearch)
-                    if (matches.isEmpty() && modelSearch.isNotBlank()) {
+                    if (displayedModelIds.isNotEmpty() && matches.isEmpty() && modelSearch.isNotBlank()) {
                         Text("No matching models. Try a shorter name.", style = MaterialTheme.typography.bodySmall)
                     }
                     ModelChoiceList(
@@ -728,11 +740,13 @@ fun RelaySettingsSheet(
             }
 
             validationError?.let {
-                Text(text = it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
+                Text(text = it, modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+                    style = OrbitTheme.type.bodySmall, color = OrbitTheme.colors.negative)
             }
             SectionLabel("3. Save and test")
             Text(
                 text = testVsActivateGuidance(currentConnection, isCheckingHealth),
+                modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
@@ -768,13 +782,13 @@ fun RelaySettingsSheet(
             if (showAdvanced) {
             if (preset.route == ProviderRoute.GEMINI_HYDROGEN_RELAY) {
                 Text("API format", style = MaterialTheme.typography.titleSmall)
-                Row(horizontalArrangement = Arrangement.spacedBy(OrbitTheme.space.s)) {
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(OrbitTheme.space.s)) {
                     com.hydrogen.ai.model.OpenAiProtocol.entries.forEach { protocol ->
                         FilterChip(
                             selected = openAiProtocol == protocol,
                             onClick = { openAiProtocol = protocol },
                             label = { Text(protocol.label) },
-                            modifier = Modifier.weight(1f)
+                            modifier = Modifier.heightIn(min = OrbitTheme.space.touch)
                         )
                     }
                 }
@@ -815,14 +829,18 @@ fun RelaySettingsSheet(
             if (!supportsEffort) {
                 Text("Orbit can't set how hard this model thinks, so it uses its own default.",
                     style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            } else Column(verticalArrangement = Arrangement.spacedBy(OrbitTheme.space.xxs)) {
-                ReasoningMode.entries.chunked(2).forEach { modes ->
-                    Row(horizontalArrangement = Arrangement.spacedBy(OrbitTheme.space.s)) {
-                        modes.forEach { mode ->
-                            FilterChip(selected = effectiveMode == mode, enabled = mode in availableModes, onClick = { reasoningMode = mode },
-                                label = { Text(if (cleanApisBudget && mode != ReasoningMode.AUTO) "${mode.label}: ${com.hydrogen.ai.model.ReasoningPolicy.cleanApisBudget(if (preset.showsBaseUrl) baseUrl else preset.defaultBaseUrl, mode)}" else mode.label) }, modifier = Modifier.weight(1f))
-                        }
-                    }
+            } else FlowRow(horizontalArrangement = Arrangement.spacedBy(OrbitTheme.space.s)) {
+                ReasoningMode.entries.forEach { mode ->
+                    val budget = if (cleanApisBudget && mode != ReasoningMode.AUTO) {
+                        com.hydrogen.ai.model.ReasoningPolicy.cleanApisBudget(effectiveUrl, mode)
+                    } else null
+                    FilterChip(
+                        selected = effectiveMode == mode,
+                        enabled = mode in availableModes,
+                        onClick = { reasoningMode = mode },
+                        label = { Text(if (budget == null) mode.label else "${mode.label}: $budget") },
+                        modifier = Modifier.heightIn(min = OrbitTheme.space.touch)
+                    )
                 }
             }
             if (supportsEffort && cleanApisBudget) Text("This caps how long each reply can be, hidden thinking included. A higher cap doesn't mean deeper thinking, and some models reject it.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -1057,7 +1075,10 @@ private fun ModelChoiceList(ids: List<String>, selectedId: String, onPick: (Stri
         Column {
             ids.forEachIndexed { index, id ->
                 if (index > 0) HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-                Surface(onClick = { onPick(id) }, color = Color.Transparent) {
+                Surface(
+                    onClick = { onPick(id) }, color = Color.Transparent,
+                    modifier = Modifier.heightIn(min = OrbitTheme.space.touch).semantics { selected = id == selectedId }
+                ) {
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
@@ -1067,8 +1088,6 @@ private fun ModelChoiceList(ids: List<String>, selectedId: String, onPick: (Stri
                         Text(
                             text = id,
                             style = MaterialTheme.typography.bodyMedium,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
                             modifier = Modifier.weight(1f)
                         )
                         if (id == selectedId) {
@@ -1133,6 +1152,7 @@ internal fun SwitchRow(label: String, checked: Boolean, onChange: (Boolean) -> U
     Row(
         modifier = Modifier
             .fillMaxWidth()
+            .heightIn(min = OrbitTheme.space.touch)
             .toggleable(
                 value = checked,
                 role = Role.Switch,
@@ -1147,7 +1167,10 @@ internal fun SwitchRow(label: String, checked: Boolean, onChange: (Boolean) -> U
 
 @Composable
 private fun CapabilityRow(label: String, state: VerificationState) {
-    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+    FlowRow(
+        modifier = Modifier.fillMaxWidth().semantics(mergeDescendants = true) {},
+        horizontalArrangement = Arrangement.spacedBy(OrbitTheme.space.s)
+    ) {
         Text(text = label, style = MaterialTheme.typography.bodyMedium)
         Text(
             text = state.label,
