@@ -70,7 +70,7 @@ A setting of 100 images allowed about 200 MB of encoded data before counting tem
 
 A read timeout only limits the gap between reads. Repeated heartbeats could leave the composer waiting indefinitely.
 
-**Fixed.** Each routed chat attempt has a ten-minute ceiling, separate from socket timeouts. An expired request explains how to retry. Pressing Stop still cancels immediately. Photo batches get a separate budget per part.
+**Fixed.** Each routed chat attempt ends after ten minutes without new text, thinking or tool calls, and after an hour in any case, separate from socket timeouts. Heartbeats do not count as output. An expired request explains how to retry. Pressing Stop still cancels immediately. Photo batches get a separate budget per part.
 
 **Evidence:** `OverloadRetryTest` simulates a never-finishing stream on every route with virtual time. It checks that cleanup drops expired callbacks, keeps the earlier partial answer, does not send twice and respects Stop before the deadline.
 

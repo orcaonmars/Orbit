@@ -4,13 +4,60 @@ import com.hydrogen.ai.model.ProviderError
 import com.hydrogen.ai.model.ProviderErrorCategory
 import com.hydrogen.ai.model.ProviderRoute
 import com.hydrogen.ai.model.RelayConfig
+import java.util.concurrent.atomic.AtomicLong
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
 
-// Socket read timeouts alone don't bound a stream of keep-alive events or an upload.
-private const val CHAT_ATTEMPT_DEADLINE_MS = 10 * 60 * 1_000L
+// Socket read timeouts alone don't bound a stream of keep-alive events or an upload. An attempt ends after
+// ten minutes without new output, so a long reply that keeps streaming isn't cut off, and after an hour in any case.
+internal const val CHAT_IDLE_LIMIT_MS = 10 * 60 * 1_000L
+internal const val CHAT_ATTEMPT_CEILING_MS = 60 * 60 * 1_000L
+
+private fun StreamDelta.showsProgress() = textDelta.isNotEmpty() || thinkingDelta.isNotEmpty() || toolCalls.isNotEmpty()
+
+/** Runs [block] until it returns. Null when it goes [idleMs] without calling progress, or runs past [ceilingMs]. */
+internal suspend fun <T : Any> withProgressTimeoutOrNull(
+    idleMs: Long,
+    ceilingMs: Long,
+    block: suspend (progress: () -> Unit) -> T
+): T? = withTimeoutOrNull(ceilingMs) {
+    coroutineScope {
+        val ticks = AtomicLong()
+        var idle = false
+        val work = async { block { ticks.incrementAndGet() } }
+        val watchdog = launch {
+            val step = idleMs / 10
+            var seen = ticks.get()
+            var quiet = 0L
+            while (true) {
+                delay(step)
+                val now = ticks.get()
+                if (now != seen) {
+                    seen = now
+                    quiet = 0
+                } else if (++quiet * step >= idleMs) {
+                    idle = true
+                    work.cancel()
+                    return@launch
+                }
+            }
+        }
+        try {
+            work.await()
+        } catch (stopped: CancellationException) {
+            // Only the watchdog's own cancellation is a timeout. Stop from the caller stays a cancellation.
+            if (idle && isActive) null else throw stopped
+        } finally {
+            watchdog.cancel()
+        }
+    }
+}
 
 /**
  * Sends each request to the backend for the connection's format: OpenAI-compatible, Google, or Anthropic.
@@ -66,13 +113,16 @@ class RoutingChatBackend(
             ChatDispatchResult.Failure(localUnavailableError())
         } else {
             sendWithOverloadRetry(onStreamDelta, retryPause) { deltas ->
-                // Each attempt (including a photo round) has its own deadline. A parent cancellation
+                // Each attempt (including a photo round) has its own limits. A parent cancellation
                 // is still Stop, not a timeout; the transport's cancellation handler closes the socket.
-                withTimeoutOrNull(CHAT_ATTEMPT_DEADLINE_MS) {
+                withProgressTimeoutOrNull(CHAT_IDLE_LIMIT_MS, CHAT_ATTEMPT_CEILING_MS) { progress ->
                     val attempt = currentCoroutineContext()
                     backend.sendChat(request, config, bearerToken) { delta ->
                         // A buffered callback can arrive while the expired socket is closing.
-                        if (attempt.isActive) deltas(delta)
+                        if (attempt.isActive) {
+                            if (delta.showsProgress()) progress()
+                            deltas(delta)
+                        }
                     }
                 } ?: ChatDispatchResult.Failure(ProviderError(
                     category = ProviderErrorCategory.NETWORK_TIMEOUT,
