@@ -63,6 +63,10 @@ Already fixed on main before this pass: backup and device-transfer exclusions, p
 | --- | --- |
 | #51 | Four finished branches from December 13: long-press and TalkBack Pin and Archive on drawer chats; one retry after the wait the server asks for (up to 20 s) when a provider is busy before any reply arrives; the desktop's continuity word (Watching, Restarted, Needs you, Paused, Done) on PC fleet and coding tasks; and a pairing code from a newer Orbit Desktop asks for an update instead of a rescan. Main's strict fleet status and task state parsing was kept. `orbit/burst-android-staging` only merged two of these. |
 
+## Android chat quality
+
+- See [the 2.0 chat audit](docs/AUDIT-2.0.md). Comparison retries use the selected question, not the newest turn. If the service changes, switch back before retrying. The latest partial answer and regenerated comparisons stay in Versions.
+
 ## Network cancellation
 
 Stop takes precedence over a late connection result. Metadata checks use keyless loopback HTTP and require actual socket closure before the read deadline.

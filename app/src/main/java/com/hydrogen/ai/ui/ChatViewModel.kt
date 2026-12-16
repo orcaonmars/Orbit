@@ -55,6 +55,7 @@ import com.hydrogen.ai.model.WebSearch
 import com.hydrogen.ai.model.allowsPcProposal
 import com.hydrogen.ai.model.ChatMessage
 import com.hydrogen.ai.data.ChatBackupCodec
+import com.hydrogen.ai.model.CompareModelsPolicy
 import com.hydrogen.ai.model.Conversation
 import com.hydrogen.ai.model.ConversationTitler
 import com.hydrogen.ai.model.ConversationListTools
@@ -2899,39 +2900,48 @@ class ChatViewModel(
         }
     }
 
-    /** Drops the oldest turns when a long chat would overflow the model's context window. */
+    /** Retries the selected reply in place, or keeps the previous version when regenerating it. */
     fun retryMessage(messageId: String) {
         val state = _uiState.value
-        if (state.isSending) return
+        if (state.isLoading || state.isSending || state.isDeletingLocalData) return
         val active = state.activeConversation ?: return
         val targetIndex = active.messages.indexOfFirst { it.id == messageId }
         if (targetIndex < 0) return
         val failedMessage = active.messages[targetIndex]
         val mode = RegeneratePolicy.modeFor(active.messages, messageId) ?: return
-        if (failedMessage.comparison) {
-            // A compared answer is asked again of its own model, not the chat's current one.
-            val without = active.copy(messages = active.messages.filterNot { it.id == messageId })
-            if (!com.hydrogen.ai.model.CompareModelsPolicy.canCompare(without.messages)) return
-            _uiState.update { it.copy(conversations = upsertConversation(it.conversations, without)) }
-            compareWith(failedMessage.modelId)
-            return
-        }
-
         val now = clock()
         val regenerating = mode == RegeneratePolicy.Mode.REGENERATE
         val preservePartial = !regenerating && targetIndex == active.messages.lastIndex && failedMessage.role == MessageRole.ASSISTANT &&
             failedMessage.content.isNotBlank() && failedMessage.turnMetadata?.toolCalls.isNullOrEmpty()
         val historyBeforeFailed = active.messages.take(targetIndex)
-        val turnConfig = WebSearch.forTurn(state.relayConfig, historyBeforeFailed)
-        val preflight = PreflightValidator.assess(withInstructions(historyBeforeFailed, active, turnConfig), turnConfig)
+        // A comparison can be retried long after its question. Never append it to a newer turn or
+        // send the other answers as context. Keep the chat's own model and attachment marks intact.
+        val comparison = failedMessage.comparison
+        val requestHistory = if (comparison) {
+            if (!CompareModelsPolicy.canCompare(historyBeforeFailed)) return
+            CompareModelsPolicy.promptHistory(historyBeforeFailed)
+        } else historyBeforeFailed
+        val previous = failedMessage.requestProfile
+        val targetConfig = if (comparison) {
+            val model = (previous?.requestedModel ?: failedMessage.modelId).trim()
+            if (model.isEmpty()) return
+            normalizeReasoning(state.relayConfig.copy(modelId = model, webSearchEnabled = false))
+        } else state.relayConfig
+        val turnConfig = if (comparison) targetConfig else WebSearch.forTurn(targetConfig, requestHistory)
         val profile = com.hydrogen.ai.model.ReplyRequestProfile.from(normalizeReasoning(turnConfig))
+        if (comparison && previous != null && (previous.route != profile.route ||
+            previous.endpointFingerprint != profile.endpointFingerprint || previous.openAiProtocol != profile.openAiProtocol)) {
+            _uiState.update { it.copy(notice = "Switch back to the service used for this comparison, then try again.") }
+            return
+        }
+        val preflight = PreflightValidator.assess(withInstructions(requestHistory, active, turnConfig), turnConfig)
         val changedTarget = failedMessage.requestProfile?.let { !it.sameRequestTarget(profile) } ?: false
         val retryingAssistant = failedMessage.copy(
             // A regenerated reply is a new version beside the old one, so it gets its own id and time. It also needs a
             // fresh idempotency key, otherwise the relay returns the stored reply. A retry of a failed reply reuses all three.
             id = if (regenerating || preservePartial) UUID.randomUUID().toString() else failedMessage.id,
             correlationId = if (regenerating || changedTarget) UUID.randomUUID().toString() else failedMessage.correlationId,
-            modelId = state.relayConfig.modelId,
+            modelId = targetConfig.modelId,
             requestProfile = profile,
             createdAtEpochMs = if (regenerating) now else failedMessage.createdAtEpochMs,
             status = MessageStatus.DISPATCHED,
@@ -2940,7 +2950,7 @@ class ChatViewModel(
             error = null,
             thinkingMs = null
         )
-        val markedHistoryBeforeFailed = applyOmittedAttachmentMarks(historyBeforeFailed, preflight)
+        val markedHistoryBeforeFailed = if (comparison) historyBeforeFailed else applyOmittedAttachmentMarks(historyBeforeFailed, preflight)
         if (preflight.blockingError != null) {
             val blocked = failedMessage.copy(error = preflight.blockingError)
             val blockedMessages = (markedHistoryBeforeFailed + blocked + active.messages.drop(targetIndex + 1))
@@ -2958,7 +2968,8 @@ class ChatViewModel(
             markedHistoryBeforeFailed + retryingAssistant + active.messages.drop(targetIndex + 1)
         }
         val stagedConversation = active.copy(updatedAtEpochMs = now, messages = updatedMessages,
-            modelId = state.relayConfig.modelId, route = state.relayConfig.route)
+            modelId = if (comparison) active.modelId else targetConfig.modelId,
+            route = if (comparison) active.route else targetConfig.route)
         val stagedList = upsertConversation(state.conversations, stagedConversation)
 
         _uiState.update {
@@ -2977,11 +2988,11 @@ class ChatViewModel(
                 val result = sendWithKeyRelay(
                     request = ChatDispatchRequest(
                         correlationId = retryingAssistant.correlationId,
-                        modelId = state.relayConfig.modelId,
+                        modelId = targetConfig.modelId,
                         messages = dispatchMessages,
                         attachments = preflight.includedImages,
                         omittedAttachmentIds = preflight.omittedAttachmentIds,
-                        stream = state.relayConfig.streamingEnabled
+                        stream = targetConfig.streamingEnabled
                     ),
                     config = turnConfig,
                     onStreamDelta = { delta ->
@@ -2995,9 +3006,9 @@ class ChatViewModel(
                 applyDispatchResult(
                     conversationId = stagedConversation.id,
                     assistantMessageId = retryingAssistant.id,
-                    dispatchConfig = state.relayConfig,
+                    dispatchConfig = targetConfig,
                     result = result,
-                    hadAttachments = historyBeforeFailed.lastOrNull()?.attachments?.isNotEmpty() == true
+                    hadAttachments = requestHistory.lastOrNull()?.attachments?.isNotEmpty() == true
                 )
             } catch (_: CancellationException) {
                 withContext(NonCancellable) {
@@ -3008,7 +3019,7 @@ class ChatViewModel(
                     applyDispatchResult(
                         conversationId = stagedConversation.id,
                         assistantMessageId = retryingAssistant.id,
-                        dispatchConfig = state.relayConfig,
+                        dispatchConfig = targetConfig,
                         result = ChatDispatchResult.Failure(
                             ProviderError(
                                 category = ProviderErrorCategory.UNKNOWN_PROTOCOL,
@@ -3017,7 +3028,7 @@ class ChatViewModel(
                                 sourceLayer = "client"
                             )
                         ),
-                        hadAttachments = historyBeforeFailed.lastOrNull()?.attachments?.isNotEmpty() == true
+                        hadAttachments = requestHistory.lastOrNull()?.attachments?.isNotEmpty() == true
                     )
                 }
             } finally {
@@ -3036,10 +3047,10 @@ class ChatViewModel(
     fun compareWith(modelId: String) {
         val model = modelId.trim()
         val state = _uiState.value
-        if (model.isEmpty() || state.isSending) return
+        if (model.isEmpty() || state.isLoading || state.isSending || state.isDeletingLocalData) return
         val active = state.activeConversation ?: return
-        if (!com.hydrogen.ai.model.CompareModelsPolicy.canCompare(active.messages)) return
-        val question = com.hydrogen.ai.model.CompareModelsPolicy.promptHistory(active.messages)
+        if (!CompareModelsPolicy.canCompare(active.messages)) return
+        val question = CompareModelsPolicy.promptHistory(active.messages)
         // The comparison model has no independent search opt-in.
         val config = normalizeReasoning(state.relayConfig.copy(modelId = model, webSearchEnabled = false))
         val now = clock()
