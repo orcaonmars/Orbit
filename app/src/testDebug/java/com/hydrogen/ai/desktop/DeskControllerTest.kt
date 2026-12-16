@@ -441,6 +441,126 @@ class DeskControllerTest {
         }
     }
 
+    private val page = "https://example.com/news"
+    private val waiting = """{"id":"request","title":"Bulletin","status":"needs-attention","turns":0,"maxTurns":12,"healthNote":"Waiting for page review on the PC."}"""
+
+    private fun DeskEndpoint.openPageList() {
+        read("tasks.list")
+        reply("[]")
+        read("fleet.list")
+        reply("[]")
+    }
+
+    @Test fun pageProposalIsSeparateFromTextAndFoldersAndOnlyWaitsForLocalReview() = runBlocking {
+        withTimeout(12_000) {
+            DeskTestPeer().use { peer ->
+                val controller = DeskController(this, TestStorage(), fleetRefreshMs = 60_000L)
+                val host = async(Dispatchers.IO) {
+                    peer.accept(fleetReadPage = true) {
+                        openPageList()
+                        val start = read("fleet.start")
+                        assertEquals(setOf("id", "type", "goal", "model", "provider", "readPage"), start.keys)
+                        assertEquals(page, start.string("readPage"))
+                        assertEquals("Bulletin", start.string("goal"))
+                        assertEquals("local", start.string("model"))
+                        assertEquals("ollama", start.string("provider"))
+                        reply(waiting)
+                        read("fleet.list")
+                        reply("[$waiting]")
+                        val stop = read("fleet.control")
+                        assertEquals("stop", stop.string("action"))
+                        reply()
+                        read("fleet.list")
+                        reply("[]")
+                        expectClose()
+                    }
+                }
+                controller.openFleet(peer)
+                controller.reviewFleetPage()
+                val old = requireNotNull(controller.fleetPageReview)
+                old.edit(page)
+                controller.useTextFleet()
+                controller.reviewFleetPage()
+                val review = requireNotNull(controller.fleetPageReview)
+                review.edit(page)
+                controller.startPageFleet(old, page, "Goal", "local", "ollama") { error("Old page") }
+                controller.startPageFleet(review, page + "2", "Goal", "local", "ollama") { error("Unseen page") }
+                controller.startPageFleet(review, page, "Goal", "local", "any") { error("Wrong provider") }
+                controller.startFleet("Goal", "local", "ollama") { error("Text fallback") }
+                controller.reviewFleetFolders()
+                assertNull(controller.fleetFolderReview)
+                assertFalse(controller.busy)
+                val ids = mutableListOf<String>()
+                repeat(2) { controller.startPageFleet(review, page, " Bulletin ", " local ", "ollama") { ids.add(it) } }
+                until { !controller.busy }
+                assertEquals(listOf("request"), ids)
+                assertNull(controller.fleetPageReview)
+                val item = controller.fleetItems.single()
+                assertEquals("Review on PC", item.statusLabel)
+                assertEquals(listOf("stop"), item.actions)
+                controller.answerFleet(item, "Continue") { error("No phone decision") }
+                controller.changeFleet(item, "resume")
+                assertFalse(controller.busy)
+                controller.changeFleet(item, "stop")
+                until { !controller.busy }
+                controller.disconnect()
+                host.await()
+            }
+        }
+    }
+
+    @Test fun pageRefusalOrUncertainReceiptNeverStartsAgainEvenAcrossAnOlderReconnect() = runBlocking {
+        withTimeout(12_000) {
+            for (outcome in listOf("denied", "unsupported", "malformed", "unexpected", "lost")) {
+                DeskTestPeer().use { peer ->
+                    val controller = DeskController(this, TestStorage(), fleetRefreshMs = 60_000L) { }
+                    val host = async(Dispatchers.IO) {
+                        peer.accept(fleetReadPage = true) {
+                            openPageList()
+                            assertEquals(page, read("fleet.start").string("readPage"))
+                            when (outcome) {
+                                "lost" -> return@accept
+                                "malformed" -> reply("null")
+                                "unexpected" -> reply(running)
+                                else -> deny(outcome)
+                            }
+                            read("fleet.list")
+                            reply("[]")
+                            expectClose()
+                        }
+                        if (outcome == "lost") peer.accept(pairing = false) {
+                            openPageList()
+                            expectClose()
+                        }
+                    }
+                    controller.openFleet(peer)
+                    controller.reviewFleetPage()
+                    val review = requireNotNull(controller.fleetPageReview)
+                    review.edit(page)
+                    controller.startPageFleet(review, page, "Bulletin", "local", "ollama") { error("Unconfirmed") }
+                    until { !controller.busy && controller.showingFleet }
+                    val reason = requireNotNull(controller.problem)
+                    assertFalse(reason.contains("Synthetic"))
+                    when (outcome) {
+                        "lost" -> {
+                            assertTrue(reason.contains("Check"))
+                            controller.reviewFleetPage()
+                            assertNull(controller.fleetPageReview)
+                        }
+                        "unsupported" -> assertTrue(reason.contains("Update"))
+                        "denied" -> assertTrue(reason.contains("Settings"))
+                        else -> assertTrue(reason.contains("Check Fleet"))
+                    }
+                    assertTrue(controller.fleetPageReview?.address.isNullOrEmpty())
+                    controller.startPageFleet(review, page, "Bulletin", "local", "ollama") { error("Stale") }
+                    assertFalse(controller.busy)
+                    controller.disconnect()
+                    host.await()
+                }
+            }
+        }
+    }
+
     private val shared = """[{"id":"f1","name":"Observatory","fleet":true}]"""
 
     private suspend fun DeskController.openFleet(peer: DeskTestPeer) {

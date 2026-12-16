@@ -215,6 +215,12 @@ is empty, update Orbit Desktop, enable Fleet access and share the folder again f
 the PC. File changes and Fleet approvals stay on the PC. On a phone, check keyboard resizing,
 TalkBack and disconnecting during a start; inspect the task list before starting again.
 
+The [public page request](https://github.com/orcaonmars/orbit-desktop/blob/main/docs/PROTOCOL.md#proposing-a-public-page)
+requires an explicit capability on the current encrypted connection. The phone proposes only
+one direct HTTPS address, a named provider, model and goal. It never fetches the address,
+decides a page review or retries a refused request as text. A missing receipt triggers a
+task list check, not another start. See FleetPageTest and DeskControllerTest.
+
 A [folder start](https://github.com/orcaonmars/orbit-desktop/blob/main/docs/PROTOCOL.md#starting-fleet-in-a-shared-folder)
 uses a separate request. The phone checks the exact reviewed ID and unchanged
 name against a fresh list of Fleet shares. A clipped, ambiguous or unpinned choice stays off
