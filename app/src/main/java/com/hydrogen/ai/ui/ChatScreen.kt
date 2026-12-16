@@ -898,6 +898,7 @@ fun ChatScreen(
                 val project = state.activeProject
                 if (project != null) viewModel.newChatInProject(project.id) else viewModel.createNewConversation()
             },
+            onTemporaryProfile = viewModel::setTemporaryProfile,
             onTemporaryChat = { on -> if (on) viewModel.startTemporaryChat() else viewModel.leaveTemporaryChat() },
             onOpenSettingsHome = openSettingsHome,
             onOpenProject = { projectSheet = it },
@@ -2367,6 +2368,7 @@ private fun ChatScaffold(
     onNewChat: () -> Unit,
     /** True starts a temporary chat; false ends it and goes back to the chat that was open before. */
     onTemporaryChat: (Boolean) -> Unit = {},
+    onTemporaryProfile: (String, Boolean) -> Unit,
     onOpenSettingsHome: () -> Unit,
     /** Opens the project sheet for a project id (from the pill above a project chat). */
     onOpenProject: (String) -> Unit = {},
@@ -2618,6 +2620,7 @@ private fun ChatScaffold(
             onRetryMessage = onRetryMessage,
             onShowVersion = onShowVersion,
             onCompare = onCompare,
+            onTemporaryProfile = onTemporaryProfile,
             onBranch = onBranch,
             // Hidden during voice chat: that loop sends what you say, not taps.
             onLoadModels = onLoadModels,
@@ -2656,7 +2659,8 @@ internal fun ChatBodyContent(
     findOpen: Boolean = false,
     requestedFind: String? = null,
     onFindHandled: () -> Unit = {},
-    onCloseFind: () -> Unit = {}
+    onCloseFind: () -> Unit = {},
+    onTemporaryProfile: (String, Boolean) -> Unit = { _, _ -> }
 ) {
     val messages = state.activeConversation?.messages.orEmpty()
     val motion = OrbitTheme.motion
@@ -2759,7 +2763,7 @@ internal fun ChatBodyContent(
                 enter = fadeIn(motion.enter()) + expandVertically(motion.enter()),
                 exit = fadeOut(motion.tap()) + shrinkVertically(motion.enter())
             ) {
-                TemporaryChatBanner()
+                TemporaryChatBanner(state, onTemporaryProfile)
             }
             // An empty project chat names its project in the start screen's heading instead.
             val project = state.activeProject

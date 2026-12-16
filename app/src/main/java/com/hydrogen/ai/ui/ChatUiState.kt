@@ -109,7 +109,9 @@ data class ChatUiState(
     /** Set while a reply's photos are being read in parts; null otherwise. Never saved. */
     val photoReading: PhotoReadingStatus? = null,
     /** Picker work lives only for this screen's ViewModel, never in a saved state bundle. */
-    val importingPhotoChats: Set<String> = emptySet()
+    val importingPhotoChats: Set<String> = emptySet(),
+    /** A fresh opaque, in-memory opt-in for the current temporary chat. Never contains profile text. */
+    internal val temporaryProfileGrant: String? = null
 ) {
     val importingPhotos: Boolean
         get() = activeConversationId in importingPhotoChats
@@ -128,6 +130,10 @@ data class ChatUiState(
 
     val isTemporaryChat: Boolean
         get() = activeConversation?.temporary == true
+
+    // A comparison or a photo can pause search. Don't start sending a profile just because a turn can't search.
+    internal val activeTemporaryGrant: String?
+        get() = temporaryProfileGrant?.takeIf { isTemporaryChat && !personal.isEmpty && !relayConfig.webSearchEnabled }
 
     internal fun privacyFacts(promptCount: Int, desktopPaired: Boolean) = PrivacyFacts(
         route = relayConfig.route,

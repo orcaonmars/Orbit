@@ -48,6 +48,7 @@ import com.hydrogen.ai.data.cleanBackupTokens
 import com.hydrogen.ai.model.OrbitInstructions
 import com.hydrogen.ai.model.Personal
 import com.hydrogen.ai.model.PersonalProfile
+import com.hydrogen.ai.model.ReplyRequestProfile
 import com.hydrogen.ai.model.SharedContent
 import com.hydrogen.ai.model.ShareIntentParser
 import com.hydrogen.ai.model.UserMemory
@@ -472,13 +473,13 @@ class ChatViewModel(
         }
     }
 
-    // ---- Personal (device-local; sent in the system message of every chat) ----
+    // ---- Personal (device-local; optional in temporary chats) ----
 
     /** Settings → Personal → Save. Blank fields are simply left out of the system message. */
     fun savePersonal(profile: PersonalProfile) {
         if (_uiState.value.panelProblems[SavedPanel.PERSONAL]?.read == true) return
         val cleaned = Personal.clean(profile)
-        _uiState.update { it.copy(personal = cleaned) }
+        _uiState.update { if (it.personal == cleaned) it else it.copy(personal = cleaned, temporaryProfileGrant = null) }
         savePanel(SavedPanel.PERSONAL)
     }
 
@@ -561,6 +562,7 @@ class ChatViewModel(
                 _uiState.update {
                     it.copy(
                         personal = PersonalProfile(),
+                        temporaryProfileGrant = null,
                         panelProblems = emptyMap(),
                         projects = emptyList(),
                         errorLog = emptyList(),
@@ -653,7 +655,7 @@ class ChatViewModel(
                     { state -> state.copy(memoryItems = notes.items, memoryEnabled = notes.enabled) }
                 }
                 SavedPanel.PERSONAL -> personalStore.readForDisplay().let { profile ->
-                    { state -> state.copy(personal = profile) }
+                    { state -> state.copy(personal = profile, temporaryProfileGrant = null) }
                 }
                 SavedPanel.PROJECTS -> projectStore.readForDisplay().let { projects ->
                     { state -> state.copy(projects = projects) }
@@ -721,15 +723,20 @@ class ChatViewModel(
         }
     }
 
-    /**
-     * The dispatch's single system message, without the PC hint: Orbit's reply style, Personal, memory (never in a
-     * temporary chat), then the chat's own instructions. See [OrbitInstructions].
-     */
-    private fun instructionsFor(conversation: Conversation): String {
-        val state = _uiState.value
+    private fun ChatUiState.requestProfileFor(config: RelayConfig): ReplyRequestProfile {
+        val profile = ReplyRequestProfile.from(normalizeReasoning(config))
+        val grant = activeTemporaryGrant ?: return profile
+        return if (profile.webSearchEnabled) profile else profile.copy(temporaryProfileGrant = grant)
+    }
+
+    /** Saved profile is opt-in per temporary chat. Memory and projects are never attached to one. */
+    private fun instructionsFor(conversation: Conversation, state: ChatUiState): String {
+        val personal = if (conversation.temporary &&
+            (conversation.id != state.activeConversationId || state.activeTemporaryGrant == null)
+        ) PersonalProfile() else state.personal
         val memory = if (conversation.temporary || !state.memoryEnabled) null else UserMemory.systemBlock(state.memoryItems)
         val project = if (conversation.temporary) null else Projects.systemBlock(Projects.projectOf(conversation, state.projects))
-        return OrbitInstructions.compose(state.personal, memory, conversation.systemPrompt, project)
+        return OrbitInstructions.compose(personal, memory, conversation.systemPrompt, project)
     }
 
     /** Personal details, saved memory, project files and PC capabilities stay out of web-enabled turns. */
@@ -741,7 +748,7 @@ class ChatViewModel(
         if (WebSearch.enabled(turnConfig)) {
             return OrbitInstructions.applyTo(messages, OrbitInstructions.WEB_STYLE, createdAt)
         }
-        val withSystem = OrbitInstructions.applyTo(messages, instructionsFor(conversation), createdAt)
+        val withSystem = OrbitInstructions.applyTo(messages, instructionsFor(conversation, state), createdAt)
         return AskPcProposals.applySystemHint(withSystem, askPcHintEnabled(state), createdAt)
     }
 
@@ -1110,10 +1117,17 @@ class ChatViewModel(
         viewModelScope.launch { persistConversations(updatedList) }
     }
 
-    /**
-     * Opens a temporary chat: never saved or backed up, left out of the chat list, and it skips memory (Personal still
-     * applies). Leaving it in any way discards it. There is only ever one; starting another replaces it.
-     */
+    /** A delayed dialog must not grant access to the next chat or change a request already in flight. */
+    internal fun setTemporaryProfile(chatId: String, include: Boolean) {
+        _uiState.update { state ->
+            if (state.activeConversationId != chatId || !state.isTemporaryChat || state.isLoading ||
+                state.isSending || state.isDeletingLocalData || include == (state.temporaryProfileGrant != null) ||
+                (include && (state.personal.isEmpty || state.relayConfig.webSearchEnabled))
+            ) state else state.copy(temporaryProfileGrant = if (include) UUID.randomUUID().toString() else null)
+        }
+    }
+
+    /** A temporary chat starts without a profile and is discarded on leaving. It never uses saved memory. */
     fun startTemporaryChat() {
         val state = _uiState.value
         if (state.isTemporaryChat && state.activeConversation?.messages.isNullOrEmpty()) return
@@ -1125,6 +1139,7 @@ class ChatViewModel(
             it.withDraftSwappedTo(fresh.id).copy(
                 conversations = listOf(fresh) + it.conversations,
                 activeConversationId = fresh.id,
+                temporaryProfileGrant = null,
                 preflightWarnings = emptyList()
             )
         }
@@ -1166,6 +1181,7 @@ class ChatViewModel(
             state.copy(
                 isSending = if (stoppingReply) false else state.isSending,
                 conversations = state.conversations.filterNot { it.id == temp.id },
+                temporaryProfileGrant = null,
                 parkedDrafts = state.parkedDrafts - temp.id,
                 // Null, so the draft swap that follows drops the temporary chat's unsent text instead of keeping it.
                 activeConversationId = if (wasOpen) null else state.activeConversationId,
@@ -2845,7 +2861,7 @@ class ChatViewModel(
                 createdAtEpochMs = now + 1,
                 modelId = state.relayConfig.modelId,
                 status = MessageStatus.FAILED,
-                requestProfile = com.hydrogen.ai.model.ReplyRequestProfile.from(normalizeReasoning(turnConfig)),
+                requestProfile = state.requestProfileFor(turnConfig),
                 error = preflight.blockingError
             )
             val updatedConversation = active.copy(
@@ -2880,7 +2896,7 @@ class ChatViewModel(
             createdAtEpochMs = now + 1,
             modelId = state.relayConfig.modelId,
             status = MessageStatus.DISPATCHED,
-            requestProfile = com.hydrogen.ai.model.ReplyRequestProfile.from(normalizeReasoning(turnConfig))
+            requestProfile = state.requestProfileFor(turnConfig)
         )
 
         val stagedConversation = active.copy(
@@ -3151,7 +3167,7 @@ class ChatViewModel(
             normalizeReasoning(state.relayConfig.copy(modelId = model, webSearchEnabled = false))
         } else state.relayConfig
         val turnConfig = if (comparison) targetConfig else WebSearch.forTurn(targetConfig, requestHistory)
-        val profile = com.hydrogen.ai.model.ReplyRequestProfile.from(normalizeReasoning(turnConfig))
+        val profile = state.requestProfileFor(turnConfig)
         if (comparison && previous != null && (previous.route != profile.route ||
             previous.endpointFingerprint != profile.endpointFingerprint || previous.openAiProtocol != profile.openAiProtocol)) {
             _uiState.update { it.copy(notice = "Switch back to the service used for this comparison, then try again.") }
@@ -3288,7 +3304,7 @@ class ChatViewModel(
             status = if (preflight.blockingError != null) MessageStatus.FAILED else MessageStatus.DISPATCHED,
             error = preflight.blockingError,
             comparison = true,
-            requestProfile = com.hydrogen.ai.model.ReplyRequestProfile.from(config)
+            requestProfile = state.requestProfileFor(config)
         )
         val stagedConversation = active.copy(updatedAtEpochMs = now, messages = active.messages + answer)
         val stagedList = upsertConversation(state.conversations, stagedConversation)

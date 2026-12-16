@@ -12,7 +12,7 @@ data class PrivacyFacts(
     val memoryCount: Int,
     val memoryEnabled: Boolean,
     val savedPromptCount: Int,
-    /** A saved personal profile is included in messages without web search, even in temporary chats. */
+    /** Whether Personal has saved details to disclose, not this chat’s sharing choice. */
     val hasPersonalProfile: Boolean = false,
     /** An Orbit Desktop pairing is saved on this phone (the newer link, separate from [companionPaired]). */
     val desktopPaired: Boolean = false
@@ -110,11 +110,11 @@ object PrivacySummary {
         val memory = when {
             facts.memoryCount == 0 -> null
             !facts.memoryEnabled -> "Memory is off, so your memory notes aren't sent."
-            facts.memoryCount == 1 -> "Your memory note is added to each chat, so it goes to the same place."
-            else -> "Your ${facts.memoryCount} memory notes are added to each chat, so they go to the same place."
+            facts.memoryCount == 1 -> "Your memory note is added to saved chats without web search."
+            else -> "Your ${facts.memoryCount} memory notes are added to saved chats without web search."
         }
         val profile = if (facts.hasPersonalProfile) {
-            "Your personal profile goes to the same place, even in temporary chats. " +
+            "Your personal profile goes to the same place for saved chats. In temporary chats, it’s off unless you turn it on. " +
                 "Messages that use web search leave it out."
         } else {
             null

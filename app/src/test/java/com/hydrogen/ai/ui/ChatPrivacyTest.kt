@@ -21,6 +21,8 @@ class ChatPrivacyTest {
         val text = PrivacySummary.asText(facts)
         assertTrue(text.contains("personal profile"))
         assertTrue(text.contains("temporary chats"))
+        assertTrue(text.contains("off unless you turn it on"))
+        assertTrue(PersonalCopy.EXPLAINER.contains("off unless you turn it on"))
         assertTrue(text.contains("web search", ignoreCase = true))
         assertFalse(text.contains(profile.replyStyle))
         assertTrue(PersonalCopy.EXPLAINER.contains("model"))
