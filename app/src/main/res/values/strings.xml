@@ -67,6 +67,7 @@
     <string name="chat_jump_to_latest">Jump to latest</string>
     <string name="studio_settings_data">Data controls</string>
     <string name="studio_settings_local_profile">Stays on this phone</string>
+    <string name="studio_profile_and_settings">Profile and settings</string>
     <string name="studio_settings_privacy_hint">See what\'s stored and delete it</string>
     <string name="studio_settings_backup">Back up chats</string>
     <string name="studio_settings_backup_hint">Save chat text and versions as JSON. No files, drafts, temporary chats or keys.</string>

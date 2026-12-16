@@ -8,6 +8,8 @@ package com.hydrogen.ai.model
 object ConnectionResultNotes {
     const val QUOTA_CAVEAT =
         "This checks access, not your remaining quota. Send a short message to test a reply."
+    private const val QUOTA_ONLY = "This checks access, not your remaining quota."
+    private const val TEST_HINT = "Send a message to test a reply."
 
     fun failed(r: ProviderReadiness): Boolean =
         r.relayReachable == VerificationState.FAIL ||
@@ -23,6 +25,7 @@ object ConnectionResultNotes {
 
     fun of(r: ProviderReadiness): List<String> = buildList {
         if (!statusRowShowsDetail(r) && r.statusDetail.isNotBlank()) add(r.statusDetail)
-        if (succeeded(r)) add(QUOTA_CAVEAT)
+        // Most success details already end with the "send a message" hint, so don't say it twice.
+        if (succeeded(r)) add(if (r.statusDetail.trimEnd().endsWith(TEST_HINT)) QUOTA_ONLY else QUOTA_CAVEAT)
     }
 }

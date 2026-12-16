@@ -77,7 +77,7 @@ object PrivacySummary {
                 if (facts.route == ProviderRoute.LOCAL_OFFLINE) {
                     "The on-device model isn't installed, so no messages are sent anywhere."
                 } else {
-                    "No server is set up yet, so no messages are sent anywhere."
+                    "No model provider is set up yet, so no messages are sent anywhere."
                 }
             MessageDestination.THIS_DEVICE ->
                 "Your messages go to a model server running on this phone ($host). They stay on this phone."

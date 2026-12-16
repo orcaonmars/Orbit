@@ -315,6 +315,15 @@ fun ChatScreen(
     }
     val drawerState = rememberDrawerState(initialValue = DrawerValue.Closed)
     val scope = rememberCoroutineScope()
+    // Opening the chat list (by tap or swipe) puts the keyboard away so it doesn't cover the list.
+    val drawerFocus = androidx.compose.ui.platform.LocalFocusManager.current
+    val drawerKeyboard = LocalSoftwareKeyboardController.current
+    LaunchedEffect(drawerState.targetValue) {
+        if (drawerState.targetValue == DrawerValue.Open) {
+            drawerFocus.clearFocus()
+            drawerKeyboard?.hide()
+        }
+    }
     // System Back closes the open chat list instead of leaving the app. With the list
     // closed, Back only sends Hydrogen to the background: finishing the activity would
     // clear the ViewModel and cancel a reply that is still streaming.
@@ -874,11 +883,11 @@ fun ChatScreen(
                     appearanceController?.let {
                         DrawerMenuAction("Appearance", OrbitIcons.Contrast, closeThen { showAppearance = true })
                     },
-                    DrawerMenuAction("Models and providers", OrbitIcons.Cloud,
+                    DrawerMenuAction("Models and providers", OrbitIcons.Key,
                         closeThen { settingsPreset = null; showSettings = true }),
                     if (DesktopEntry.enabled) DrawerMenuAction("Orbit Desktop", OrbitIcons.Computer,
                         closeThen { showDesktop = true }) else null,
-                    DrawerMenuAction("Orbit PC Companion", OrbitIcons.Computer, closeThen { showCompanionSheet = true }),
+                    DrawerMenuAction("Orbit PC Companion", OrbitIcons.Folder, closeThen { showCompanionSheet = true }),
                     DrawerMenuAction("Settings", OrbitIcons.Settings, closeThen { openSettingsHome() })
                 )
             }
@@ -1883,7 +1892,7 @@ internal fun profileInitials(name: String): String =
 private fun DrawerSettingsFooter(name: String, onClick: () -> Unit, menu: List<DrawerMenuAction> = emptyList()) {
     val colors = OrbitTheme.colors
     val space = OrbitTheme.space
-    val title = name.trim().ifBlank { stringResource(com.hydrogen.ai.R.string.studio_settings) }
+    val title = name.trim().ifBlank { stringResource(com.hydrogen.ai.R.string.studio_profile_and_settings) }
     val initials = profileInitials(name)
     var menuOpen by remember { mutableStateOf(false) }
     Box(Modifier.fillMaxWidth().padding(horizontal = space.s, vertical = space.s)) {
