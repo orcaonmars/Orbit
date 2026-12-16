@@ -483,7 +483,10 @@ private fun quietActionColors() = androidx.compose.material3.ButtonDefaults.text
 private fun rememberAnnotated(spans: List<MdSpan>): AnnotatedString {
     val codeBackground = OrbitTheme.colors.code
     val linkColor = OrbitTheme.colors.accent
-    return remember(spans, codeBackground, linkColor) { spansToAnnotated(spans, codeBackground, linkColor) }
+    val photos = LocalPhotoLinks.current
+    return remember(spans, codeBackground, linkColor, photos) {
+        spansToAnnotated(spans, codeBackground, linkColor, photos)
+    }
 }
 
 internal fun copyOrbitText(context: Context, label: String, text: String): Boolean =
@@ -502,8 +505,11 @@ internal fun isSafeLinkUrl(url: String?): Boolean {
         (lower.startsWith("mailto:") && trimmed.length > "mailto:".length)
 }
 
-private fun spansToAnnotated(spans: List<MdSpan>, codeBackground: Color, linkColor: Color): AnnotatedString =
+internal fun spansToAnnotated(
+    spans: List<MdSpan>, codeBackground: Color, linkColor: Color, photos: PhotoLinks?
+): AnnotatedString =
     buildAnnotatedString {
+        val links = TextLinkStyles(SpanStyle(color = linkColor, textDecoration = TextDecoration.Underline))
         for (span in spans) {
             val style = SpanStyle(
                 fontWeight = if (span.bold) FontWeight.Bold else null,
@@ -514,19 +520,16 @@ private fun spansToAnnotated(spans: List<MdSpan>, codeBackground: Color, linkCol
                 background = if (span.code) codeBackground else Color.Unspecified
             )
             val url = span.url?.trim()
-            if (isSafeLinkUrl(url)) {
+            // A model-supplied destination must never replace the local action for a photo label.
+            if (isSafeLinkUrl(url) && !(photos != null && hasPhotoLabel(span.text))) {
                 // The spec underlines links on hover only. A phone has no hover, so links keep the underline: color
                 // alone would be the only cue that the text is a link.
-                withLink(
-                    LinkAnnotation.Url(
-                        url!!,
-                        TextLinkStyles(SpanStyle(color = linkColor, textDecoration = TextDecoration.Underline))
-                    )
-                ) {
+                withLink(LinkAnnotation.Url(url!!, links)) {
                     withStyle(style) { append(span.text) }
                 }
             } else {
                 withStyle(style) { append(span.text) }
             }
         }
+        if (photos != null) linkPhotos(spans, photos, links)
     }

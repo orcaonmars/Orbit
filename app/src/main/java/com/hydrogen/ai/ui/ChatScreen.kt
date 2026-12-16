@@ -2953,6 +2953,7 @@ internal fun ChatBodyContent(
                         keyPage = errorKeyPage,
                         ownServer = errorOwnServer,
                         photoReading = state.photoReading?.takeIf { it.replyId == message.id },
+                        replyPhotos = answerPhotos(chatId, shownMessages, index),
                         extra = askPc?.let { proposal ->
                             {
                                 AskPcSuggestionCard(
@@ -3764,7 +3765,8 @@ private fun MessageItem(
     /** Shown between an assistant reply and its action row (the "Ask your PC" card). */
     extra: (@Composable () -> Unit)? = null,
     /** While this reply's photos are read in parts before the answer: which part, and how far along. */
-    photoReading: PhotoReadingStatus? = null
+    photoReading: PhotoReadingStatus? = null,
+    replyPhotos: AnswerPhotos? = null
 ) {
     if (message.role == MessageRole.USER) {
         val context = LocalContext.current
@@ -3907,7 +3909,11 @@ private fun MessageItem(
                     color = OrbitTheme.colors.faint, modifier = Modifier.padding(start = OrbitTheme.space.xxxl))
             }
             MessageAttachments(message)
-            MessageStatusContent(message, isSending, onRetry, showBody = true, onOpenSettings = onOpenSettings, serviceName = serviceName, keyPage = keyPage, ownServer = ownServer, photoReading = photoReading)
+            MessageStatusContent(
+                message, isSending, onRetry, showBody = true, onOpenSettings = onOpenSettings,
+                serviceName = serviceName, keyPage = keyPage, ownServer = ownServer,
+                photoReading = photoReading, replyPhotos = replyPhotos
+            )
             if (message.status == MessageStatus.COMPLETED && message.requestProfile?.webSearchEnabled == true) {
                 WebSearchSources(message.turnMetadata?.webSearch)
             }
@@ -4123,7 +4129,8 @@ private fun MessageStatusContent(
     serviceName: String? = null,
     keyPage: String? = null,
     ownServer: Boolean = false,
-    photoReading: PhotoReadingStatus? = null
+    photoReading: PhotoReadingStatus? = null,
+    replyPhotos: AnswerPhotos? = null
 ) {
     val muted = MaterialTheme.colorScheme.onSurfaceVariant
     val haptics = LocalHapticFeedback.current
@@ -4324,7 +4331,7 @@ private fun MessageStatusContent(
                 ThoughtLine(messageId = message.id, thinking = thinking, live = false, thinkingMs = message.thinkingMs)
             }
             if (showBody && message.content.isNotBlank()) {
-                MessageBody(message)
+                MessageBody(message, replyPhotos)
             }
             if (showBody && meta != null && (meta.toolCalls.isNotEmpty() || meta.isTruncated)) {
                 val metaNotes = buildList {
@@ -4500,7 +4507,7 @@ private fun MessageActions(
  * model wrote between `<pdf>` tags becomes a PDF card.
  */
 @Composable
-private fun MessageBody(message: ChatMessage) {
+private fun MessageBody(message: ChatMessage, replyPhotos: AnswerPhotos? = null) {
     if (message.role == MessageRole.USER) {
         Text(text = message.content, style = MaterialTheme.typography.bodyLarge)
     } else if (!PdfMarkdown.hasDocument(message.content)) {
@@ -4510,14 +4517,14 @@ private fun MessageBody(message: ChatMessage) {
             if (streaming) message.content
             else search?.inlineMarkdown(message.content) ?: message.content
         }
-        MarkdownMessage(content = body)
+        WithAnswerPhotos(replyPhotos) { MarkdownMessage(content = body) }
     } else {
         val streaming = message.status == MessageStatus.DISPATCHED || message.status == MessageStatus.STREAMING
         val parts = remember(message.content) { PdfMarkdown.splitReply(message.content) }
         Column(verticalArrangement = Arrangement.spacedBy(OrbitTheme.space.m)) {
             parts.forEach { part ->
                 when (part) {
-                    is ReplyPart.Text -> MarkdownMessage(content = part.markdown)
+                    is ReplyPart.Text -> WithAnswerPhotos(replyPhotos) { MarkdownMessage(content = part.markdown) }
                     is ReplyPart.Document -> DocumentCard(document = part, streaming = streaming)
                 }
             }
