@@ -200,7 +200,7 @@ class DesktopInstrumentation : Instrumentation() {
                 waitForIdleSync()
                 sample = true
                 ui.click("Open conversations")
-                ui.click("Settings")
+                ui.click("Profile and settings")
                 ui.click("Orbit Desktop")
                 stage = "pair and verify"
                 ui.waitFor("On your computer")

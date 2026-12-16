@@ -46,4 +46,15 @@ class ConnectionResultNotesTest {
         val r = ready(VerificationState.PASS, VerificationState.UNKNOWN, "Reachable.")
         assertEquals(listOf("Reachable."), ConnectionResultNotes.of(r))
     }
+
+    @Test
+    fun theTestHintIsNotRepeated() {
+        val notes = ConnectionResultNotes.of(
+            ready(VerificationState.PASS, VerificationState.PASS, "Key accepted. Send a message to test a reply.")
+        )
+        assertEquals(
+            listOf("Key accepted. Send a message to test a reply.", "This checks access, not your remaining quota."),
+            notes
+        )
+    }
 }

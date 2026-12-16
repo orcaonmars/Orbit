@@ -4,7 +4,7 @@ Start, watch and steer [Orbit Desktop](https://github.com/orcaonmars/orbit-deskt
 
 <p align="center">
   <a href="docs/screenshots/showcase/compare.png"><img width="32%" alt="Two titles for a Yosemite photo book: Light on Granite and Where Water Burns" src="docs/screenshots/showcase/compare.png"></a>
-  <a href="docs/screenshots/showcase/drawer.png"><img width="32%" alt="Chat drawer with projects, a Lisbon itinerary and a search box" src="docs/screenshots/showcase/drawer.png"></a>
+  <a href="docs/screenshots/showcase/drawer.png"><img width="32%" alt="Chat drawer with projects, three recent chats and a search box" src="docs/screenshots/showcase/drawer.png"></a>
   <a href="docs/screenshots/showcase/settings.png"><img width="32%" alt="Settings for appearance, memory and model connections" src="docs/screenshots/showcase/settings.png"></a>
 </p>
 

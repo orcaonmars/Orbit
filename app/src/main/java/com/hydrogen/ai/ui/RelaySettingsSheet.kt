@@ -445,7 +445,12 @@ fun RelaySettingsSheet(
                     TextButton(onClick = { showCatalog = true; focusManager.clearFocus() }) {
                         Text("All providers")
                     }
-                    if (!preset.showsBaseUrl) Text(preset.hostLabel, style = MaterialTheme.typography.labelSmall)
+                    if (!preset.showsBaseUrl) Text(
+                        preset.hostLabel,
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.align(Alignment.CenterVertically)
+                    )
                 }
 
 
