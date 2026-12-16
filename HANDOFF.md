@@ -76,11 +76,13 @@ Stop takes precedence over a late connection result. Metadata checks use keyless
 
 ## Voice turns
 
-- Voice chat sends a final recognition result only into the same empty composer. Partial words can stay in an editable dictation draft, not a hands-free send. Interrupting playback while muted leaves the microphone off.
+- Voice chat sends a final recognition result only into the same empty composer. Even when you finish while the recognizer is busy, partial words stay in an editable dictation draft or are discarded in hands-free mode. Interrupting playback while muted leaves the microphone off.
 - Switching chats or leaving the app cancels listening. A failed on-device session needs a new tap before using the phone's speech service. JVM tests drive the Android recognition callbacks and timers without a microphone.
 - On a phone, check a denied permission and retry, a missing speech language, backgrounding while talking, and interrupting a reply with the mic muted.
 
 ## Requests for other lanes
+
+- Android verification: diagnose intermittent `:app:packageDebug` failures in runs [49731067727](https://github.com/orcaonmars/Orbit/actions/runs/49731067727), [49733291270](https://github.com/orcaonmars/Orbit/actions/runs/49733291270) and [49734531457](https://github.com/orcaonmars/Orbit/actions/runs/49734531457). All three stop at `PackageAndroidArtifact$IncrementalSplitterRunnable` with no nested cause; JVM tests, lint and unsigned assembly completed. Capture a narrowly redacted packaging stack trace and fix the cause without skipping checks or retrying a red run.
 
 - Desktop Fleet and pairing: issue a revision for each pending question. Check it atomically when accepting `fleet.answer` and reject stale replies. Update `docs/PROTOCOL.md` and coordinate compatible client tests with Android. Answers must still be submitted explicitly and never replayed after reconnecting.
 
