@@ -88,10 +88,11 @@ internal object AndroidImageCodec {
         }
         val decoded = BitmapFactory.decodeByteArray(bytes, 0, bytes.size, opts) ?: return null
         val matrix = orientationMatrix(b.orientation)
-        val (w, _) = ImageSendSizing.fitWithin(decoded.width, decoded.height, maxEdge)
-        if (w != decoded.width) {
-            val scale = w.toFloat() / decoded.width
-            matrix.postScale(scale, scale)
+        val (w, h) = ImageSendSizing.fitWithin(decoded.width, decoded.height, maxEdge)
+        if (w != decoded.width || h != decoded.height) {
+            // Round each edge separately before orientation. A 1px-wide screenshot still
+            // needs to shrink vertically; its width alone would produce a scale of one.
+            matrix.preScale(w.toFloat() / decoded.width, h.toFloat() / decoded.height)
         }
         if (matrix.isIdentity) return decoded
         val out = Bitmap.createBitmap(decoded, 0, 0, decoded.width, decoded.height, matrix, true)
@@ -131,7 +132,15 @@ internal object AndroidImageCodec {
                     drawBitmap(bitmap, 0f, 0f, Paint(Paint.FILTER_BITMAP_FLAG))
                 }
             }
-            compressToJpegBytes { out -> opaque.compress(Bitmap.CompressFormat.JPEG, quality, out) }
+            // Highly textured images can exceed the inline size budget even after resizing.
+            // Reuse the same bitmap and lower quality only when necessary.
+            var level = quality
+            var bytes = compressToJpegBytes { out -> opaque.compress(Bitmap.CompressFormat.JPEG, level, out) }
+            while (bytes != null && bytes.size > ImageSendSizing.PASSTHROUGH_MAX_BYTES && level > 40) {
+                level = (level - 15).coerceAtLeast(40)
+                bytes = compressToJpegBytes { out -> opaque.compress(Bitmap.CompressFormat.JPEG, level, out) }
+            }
+            bytes?.takeIf { it.size <= ImageSendSizing.PASSTHROUGH_MAX_BYTES }
         } finally {
             if (opaque !== bitmap) opaque.recycle()
         }
