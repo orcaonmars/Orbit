@@ -86,6 +86,8 @@ import com.hydrogen.ai.network.StreamDelta
 import com.hydrogen.ai.network.SecretRedactor
 import java.util.UUID
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.delay
@@ -2830,6 +2832,7 @@ class ChatViewModel(
         // A per-minute limit on the main key clears by itself, so it must not permanently reorder the saved keys.
         var mainFailureTransient = false
         while (true) {
+            currentCoroutineContext().ensureActive()
             var streamed = false
             val received = try {
                 backend.sendChat(request, config, keys[index]) { delta ->
@@ -2846,6 +2849,7 @@ class ChatViewModel(
                     sourceLayer = "client"
                 ))
             }
+            currentCoroutineContext().ensureActive()
             // Use this request's captured keys, even if saved credentials changed while it ran.
             // Sanitize before failures reach UI state, chat persistence or the diagnostic log.
             val result = if (received is ChatDispatchResult.Failure) received.copy(error = received.error.copy(
@@ -2937,9 +2941,9 @@ class ChatViewModel(
         val preflight = PreflightValidator.assess(withInstructions(requestHistory, active, turnConfig), turnConfig)
         val changedTarget = failedMessage.requestProfile?.let { !it.sameRequestTarget(profile) } ?: false
         val retryingAssistant = failedMessage.copy(
-            // A regenerated reply is a new version beside the old one, so it gets its own id and time. It also needs a
-            // fresh idempotency key, otherwise the relay returns the stored reply. A retry of a failed reply reuses all three.
-            id = if (regenerating || preservePartial) UUID.randomUUID().toString() else failedMessage.id,
+            // A stopped job may still be closing its socket. Give each attempt a distinct local target
+            // so late output and cleanup cannot reach its retry. Only the wire id is reused for a retry.
+            id = UUID.randomUUID().toString(),
             correlationId = if (regenerating || changedTarget) UUID.randomUUID().toString() else failedMessage.correlationId,
             modelId = targetConfig.modelId,
             requestProfile = profile,

@@ -19,6 +19,9 @@ import com.hydrogen.ai.network.RelayHealthResult
 import com.hydrogen.ai.network.StreamDelta
 import java.nio.file.Files
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.awaitCancellation
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.StandardTestDispatcher
@@ -892,4 +895,63 @@ class ChatViewModelPersistenceAndRetryTest {
         } finally { root.deleteRecursively() }
     }
 
+
+    @Test
+    fun staleStopCleanupCannotCancelAnImmediateRetryOfTheSameQuestion() = runTest(testDispatcher) {
+        val directory = Files.createTempDirectory("orbit-retry").toFile()
+        try {
+            val store = FileConversationStore(directory, testDispatcher)
+            val releaseOld = CompletableDeferred<Unit>()
+            val releaseNew = CompletableDeferred<Unit>()
+            val ids = mutableListOf<String>()
+            val backend = object : ChatBackend {
+                override suspend fun checkHealth(config: RelayConfig, bearerToken: String?) =
+                    RelayHealthResult.Reachable(true, "ok")
+
+                override suspend fun sendChat(
+                    request: ChatDispatchRequest, config: RelayConfig, bearerToken: String?,
+                    onStreamDelta: suspend (StreamDelta) -> Unit
+                ): ChatDispatchResult {
+                    ids += request.correlationId
+                    if (ids.size == 1) {
+                        try {
+                            awaitCancellation()
+                        } finally {
+                            withContext(NonCancellable) {
+                                releaseOld.await()
+                                onStreamDelta(StreamDelta("Old output"))
+                            }
+                        }
+                    }
+                    releaseNew.await()
+                    return ChatDispatchResult.Success("Fresh answer", request.modelId)
+                }
+            }
+            val vm = ChatViewModel(store, FakeConfigStore(testConfig()), InMemoryRelayCredentialStore(), backend)
+            runCurrent()
+            vm.updateDraft("Question")
+            vm.sendMessage()
+            runCurrent()
+            vm.cancelActiveSend()
+            runCurrent()
+            val stopped = vm.uiState.value.activeConversation!!.messages.last()
+            assertEquals(MessageStatus.CANCELLED, stopped.status)
+            vm.retryMessage(stopped.id)
+            runCurrent()
+            releaseOld.complete(Unit)
+            runCurrent()
+            val retry = vm.uiState.value
+            releaseNew.complete(Unit)
+            advanceUntilIdle()
+            assertEquals(listOf(stopped.correlationId, stopped.correlationId), ids)
+            assertTrue(retry.isSending)
+            assertEquals("", retry.activeConversation!!.messages.last().content)
+            val answer = store.loadConversations().single().messages.last()
+            assertEquals(MessageStatus.COMPLETED, answer.status)
+            assertEquals("Fresh answer", answer.content)
+            assertFalse(vm.uiState.value.isSending)
+        } finally {
+            directory.deleteRecursively()
+        }
+    }
 }
