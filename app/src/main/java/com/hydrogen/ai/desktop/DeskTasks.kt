@@ -1,5 +1,10 @@
 package com.hydrogen.ai.desktop
 
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.contentDescription
+import com.hydrogen.ai.ui.theme.OrbitCodeStyle
 import com.hydrogen.ai.ui.theme.OrbitIcons
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -27,8 +32,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.text.font.FontFamily
-import androidx.compose.ui.text.style.TextOverflow
 import com.hydrogen.ai.ui.OrbitButtonShape
 import com.hydrogen.ai.ui.orbitArrival
 import com.hydrogen.ai.ui.theme.OrbitTheme
@@ -38,10 +41,14 @@ import com.hydrogen.ai.ui.theme.OrbitTheme
 internal fun DeskTasks(controller: DeskController, info: DeskInfo) {
     val space = OrbitTheme.space
     var folder by remember(info.folders) { mutableStateOf(info.folders.singleOrNull()) }
+    val list = rememberLazyListState()
+    LaunchedEffect(controller.problem) { if (controller.problem != null) list.scrollToItem(0) }
     LazyColumn(
+        state = list,
         contentPadding = PaddingValues(space.l),
         verticalArrangement = Arrangement.spacedBy(space.m)
     ) {
+        item { DeskNavigation(controller) }
         item {
             if (info.folders.isEmpty()) {
                 DeskCard {
@@ -69,7 +76,10 @@ internal fun DeskTasks(controller: DeskController, info: DeskInfo) {
             }
         }
         item { DeskHeading("Recent tasks") }
-        if (controller.tasks.isEmpty() && !controller.busy) item { DeskHint("Tasks in your shared folders will appear here.") }
+        if (controller.tasks.isEmpty() && controller.problem == null) item {
+            if (controller.busy) DeskLoading("Getting projects from your PC…")
+            else DeskHint("Tasks in shared folders will appear here after you start a plan.")
+        }
         items(controller.tasks, key = { it.id }) { item ->
             Surface(
                 onClick = { controller.open(item.id) }, enabled = !controller.busy,
@@ -80,11 +90,10 @@ internal fun DeskTasks(controller: DeskController, info: DeskInfo) {
                     horizontalArrangement = Arrangement.spacedBy(space.s)
                 ) {
                     Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(space.xs)) {
-                        Text(item.title.ifBlank { "Untitled task" }, style = OrbitTheme.type.titleMedium,
-                            maxLines = 2, overflow = TextOverflow.Ellipsis)
+                        Text(item.title.ifBlank { "Untitled task" }, style = OrbitTheme.type.titleMedium)
                         DeskStatus(item)
                     }
-                    Icon(OrbitIcons.ChevronRight, "Open task", tint = OrbitTheme.colors.muted)
+                    Icon(OrbitIcons.ChevronRight, null, tint = OrbitTheme.colors.muted)
                 }
             }
         }
@@ -117,16 +126,14 @@ private fun DeskFolderPicker(folders: List<DeskFolder>, selected: DeskFolder?, e
 @Composable
 private fun DeskStatus(summary: DeskSummary, detailed: Boolean = false) {
     val watch = DeskWatch.task(summary.state, summary.pending)
-    Row(
+    Column(
         Modifier.orbitArrival(watch.label),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(OrbitTheme.space.s)
+        verticalArrangement = Arrangement.spacedBy(OrbitTheme.space.s)
     ) {
         DeskWatchBadge(watch)
         Text(
             "${summary.folder}  /  ${summary.mode.replaceFirstChar { it.uppercase() }}",
-            style = OrbitTheme.type.bodySmall, color = OrbitTheme.colors.muted,
-            maxLines = 1, overflow = TextOverflow.Ellipsis
+            style = OrbitTheme.type.bodySmall, color = OrbitTheme.colors.muted
         )
     }
     if (detailed) DeskHint(watch.detail)
@@ -136,9 +143,10 @@ private fun DeskStatus(summary: DeskSummary, detailed: Boolean = false) {
 private fun DeskPrompt(controller: DeskController, label: String, action: String, enabled: Boolean, send: () -> Unit) {
     val space = OrbitTheme.space
     Column(Modifier.padding(top = space.xs), verticalArrangement = Arrangement.spacedBy(space.s)) {
+        Text(label, style = OrbitTheme.type.labelLarge)
         OutlinedTextField(
-            controller.draft, controller::changeDraft, label = { Text(label) },
-            modifier = Modifier.fillMaxWidth(), enabled = !controller.busy,
+            controller.draft, controller::changeDraft,
+            modifier = Modifier.fillMaxWidth().semantics { contentDescription = label }, enabled = !controller.busy,
             shape = OrbitTheme.shapes.l, minLines = 2, maxLines = 6
         )
         Button(
@@ -156,7 +164,10 @@ internal fun DeskTaskPanel(controller: DeskController, task: DeskTask) {
     var plan by remember(task.summary.id) { mutableStateOf<DeskTask?>(null) }
     val pending = task.steps.filter { it.pending }
     val busy = controller.busy
-    LazyColumn(contentPadding = PaddingValues(space.l), verticalArrangement = Arrangement.spacedBy(space.m)) {
+    val list = rememberLazyListState()
+    LaunchedEffect(controller.problem) { if (controller.problem != null) list.scrollToItem(0) }
+    LazyColumn(state = list, contentPadding = PaddingValues(space.l), verticalArrangement = Arrangement.spacedBy(space.m)) {
+        item { DeskNavigation(controller) }
         item {
             DeskHeading(task.summary.title.ifBlank { "Untitled task" })
             DeskStatus(task.summary, detailed = true)
@@ -170,13 +181,13 @@ internal fun DeskTaskPanel(controller: DeskController, task: DeskTask) {
                 }
             }
         }
-        if (task.error != null) item { Text(task.error, color = OrbitTheme.colors.negative) }
+        if (task.error != null) item { DeskProblem(task.error) }
         items(pending, key = { "pending-" + it.id }) { step ->
             DeskCard {
                 Text(if (step.risks.isNotEmpty()) "Risky step" else step.kind.replace('_', ' ').replaceFirstChar { it.uppercase() },
                     style = OrbitTheme.type.labelLarge,
                     color = if (step.risks.isNotEmpty()) OrbitTheme.colors.warning else OrbitTheme.colors.muted)
-                Text(step.title.ifBlank { step.kind }, style = OrbitTheme.type.titleMedium, maxLines = 3, overflow = TextOverflow.Ellipsis)
+                Text(step.title.ifBlank { step.kind }, style = OrbitTheme.type.titleMedium)
                 Button({ review = DeskReview(task.summary.id, step) }, enabled = !busy, shape = OrbitButtonShape) {
                     Text("Review step")
                 }
@@ -204,7 +215,7 @@ internal fun DeskTaskPanel(controller: DeskController, task: DeskTask) {
         }
         if (task.output.isNotBlank()) item {
             DeskHeading("Live output")
-            Text(task.output, style = OrbitTheme.type.bodySmall, fontFamily = FontFamily.Monospace)
+            Text(task.output, style = OrbitCodeStyle)
         }
         items(task.messages, key = { "message-" + it.id }) { item ->
             Column(verticalArrangement = Arrangement.spacedBy(space.xs)) {
@@ -216,12 +227,12 @@ internal fun DeskTaskPanel(controller: DeskController, task: DeskTask) {
                 Text(item.text, style = OrbitTheme.type.bodyLarge)
             }
         }
-        if (task.thinking) item { DeskHint("Thinking…") }
+        if (task.thinking) item { DeskLoading("Working on your PC…") }
         items(task.steps.filterNot { it.pending }.asReversed(), key = { "step-" + it.id }) { step ->
             var expanded by remember { mutableStateOf(false) }
             DeskCard {
                 DeskHint("${step.kind.replace('_', ' ')}  /  ${step.status}")
-                Text(step.title.ifBlank { step.kind }, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                Text(step.title.ifBlank { step.kind })
                 if (step.output != null || step.diff != null) {
                     TextButton({ expanded = !expanded }) { Text(if (expanded) "Hide details" else "View details") }
                     if (expanded) {

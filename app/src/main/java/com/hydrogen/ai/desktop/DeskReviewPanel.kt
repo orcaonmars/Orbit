@@ -1,5 +1,6 @@
 package com.hydrogen.ai.desktop
 
+import com.hydrogen.ai.ui.theme.OrbitCodeStyle
 import com.hydrogen.ai.ui.theme.OrbitIcons
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -32,7 +33,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
-import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
@@ -60,7 +60,7 @@ internal fun DeskCode(text: String, diff: Boolean = false) {
         }
     }
     Surface(Modifier.fillMaxWidth(), shape = OrbitTheme.shapes.m, color = colors.code) {
-        Text(lines, Modifier.padding(OrbitTheme.space.m), fontFamily = FontFamily.Monospace, style = OrbitTheme.type.bodySmall)
+        Text(lines, Modifier.padding(OrbitTheme.space.m), style = OrbitCodeStyle)
     }
 }
 

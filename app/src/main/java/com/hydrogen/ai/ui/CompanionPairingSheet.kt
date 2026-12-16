@@ -1,7 +1,15 @@
 package com.hydrogen.ai.ui
 
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.Alignment
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.material3.Icon
+import com.hydrogen.ai.ui.theme.OrbitIcons
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
@@ -105,7 +113,9 @@ fun CompanionPairingSheet(
                 .padding(horizontal = OrbitTheme.space.xl, vertical = OrbitTheme.space.m),
             verticalArrangement = Arrangement.spacedBy(OrbitTheme.space.s)
         ) {
-            Text("Orbit PC Companion for Windows", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold)
+            Text("Orbit PC Companion", Modifier.semantics { heading() }, style = OrbitTheme.type.titleLarge)
+            Text("Read files from a Windows PC you trust.", style = OrbitTheme.type.bodyMedium,
+                color = OrbitTheme.colors.muted)
             CompanionStatusCard(CompanionPairingSheetHelper.statusForAddress(companionState, baseUrl))
             // FlowRow, not a weighted Row: at large font sizes the second button moves to its own line
             // instead of squeezing "Check connection" until it breaks mid-word.
@@ -236,8 +246,8 @@ fun CompanionPairingSheet(
 @Composable
 private fun CompanionStatusCard(companionState: CompanionUiState) {
     Surface(
-        color = MaterialTheme.colorScheme.surfaceVariant,
-        shape = MaterialTheme.shapes.medium,
+        color = OrbitTheme.colors.surface2,
+        shape = OrbitTheme.shapes.xl,
         modifier = Modifier.fillMaxWidth()
     ) {
         Column(
@@ -247,12 +257,19 @@ private fun CompanionStatusCard(companionState: CompanionUiState) {
             val session = companionState.session
             val health = companionState.health
             val paired = session != null
-            Text(
-                text = CompanionStatusText.headline(paired),
-                style = MaterialTheme.typography.titleSmall,
-                fontWeight = FontWeight.SemiBold,
-                color = if (paired) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface
-            )
+            Row(
+                Modifier.semantics(mergeDescendants = true) { heading() },
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(OrbitTheme.space.s)
+            ) {
+                Icon(if (paired) OrbitIcons.Lock else OrbitIcons.Computer, null,
+                    tint = if (paired) OrbitTheme.colors.positive else OrbitTheme.colors.accent)
+                Text(CompanionStatusText.headline(paired), style = OrbitTheme.type.titleMedium)
+            }
+            if (companionState.isCheckingHealth) {
+                Text("Checking your connection…", Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+                    style = OrbitTheme.type.bodySmall, color = OrbitTheme.colors.muted)
+            }
             if (health != null || (!companionState.isCheckingHealth && companionState.errorMessage == null)) {
                 CompanionStatusText.summary(paired, health).forEach { line ->
                     Text(line, style = MaterialTheme.typography.bodyMedium)
@@ -265,10 +282,12 @@ private fun CompanionStatusCard(companionState: CompanionUiState) {
                 Text(warning, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
             }
             companionState.statusMessage?.let { msg ->
-                Text(msg, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.primary)
+                Text(msg, Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+                    style = OrbitTheme.type.bodySmall, color = OrbitTheme.colors.accent)
             }
             companionState.errorMessage?.let { err ->
-                Text(err, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
+                Text(err, Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+                    style = OrbitTheme.type.bodySmall, color = OrbitTheme.colors.negative)
             }
             CompanionPairingSheetHelper.connectionStatusHint(companionState)?.let { hint ->
                 Text(
@@ -491,10 +510,8 @@ private fun CompanionWorkSection(
         )
     }
 
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .horizontalScroll(rememberScrollState()),
+    FlowRow(
+        modifier = Modifier.fillMaxWidth(),
         horizontalArrangement = Arrangement.spacedBy(OrbitTheme.space.s)
     ) {
         WorkActionType.entries.forEach { action ->
@@ -536,9 +553,9 @@ private fun CompanionWorkSection(
     )
 
     if (companionState.pendingWorkOffsetBytes != null && selectedAction == WorkActionType.READ_FILE_PREVIEW) {
-        Row(
+        FlowRow(
             modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween
+            horizontalArrangement = Arrangement.spacedBy(OrbitTheme.space.s)
         ) {
             Text(
                 text = "Next part starts at byte ${companionState.pendingWorkOffsetBytes}",
@@ -549,7 +566,7 @@ private fun CompanionWorkSection(
                 onClick = { onStageWorkTarget(selectedAction, targetPath, null) },
                 enabled = !busy
             ) {
-                Text("Reset Offset")
+                Text("Start from the beginning")
             }
         }
     }
@@ -579,7 +596,7 @@ private fun CompanionWorkSection(
         enabled = !busy && targetPath.isNotBlank(),
         modifier = Modifier.fillMaxWidth()
     ) {
-        Text(if (companionState.isRequestingApproval) "Requesting approval…" else "Request PC Approval")
+        Text(if (companionState.isRequestingApproval) "Requesting approval…" else "Request approval on PC")
     }
 }
 
@@ -600,8 +617,8 @@ private fun CompanionApprovalCard(
 ) {
     val scopeDisplay = targetPath.trim().ifBlank { approval.targetName }
     Surface(
-        color = MaterialTheme.colorScheme.surfaceVariant,
-        shape = MaterialTheme.shapes.medium,
+        color = OrbitTheme.colors.surface2,
+        shape = OrbitTheme.shapes.xl,
         modifier = Modifier.fillMaxWidth()
     ) {
         Column(
@@ -661,7 +678,7 @@ private fun CompanionApprovalCard(
                         onClick = onStopWaitingForApproval,
                         enabled = !pairingBusy
                     ) {
-                        Text("Stop Waiting")
+                        Text("Stop waiting")
                     }
                 } else if (approval.status == "PENDING") {
                     OutlinedButton(
@@ -669,7 +686,7 @@ private fun CompanionApprovalCard(
                         onClick = onRefreshApproval,
                         enabled = !busy
                     ) {
-                        Text("Check Once")
+                        Text("Check once")
                     }
                     OutlinedButton(
                         shape = com.hydrogen.ai.ui.OrbitButtonShape,
@@ -709,8 +726,8 @@ private fun CompanionWorkTaskCard(
 ) {
     val active = task.status == "QUEUED" || task.status == "RUNNING"
     Surface(
-        color = MaterialTheme.colorScheme.surfaceVariant,
-        shape = MaterialTheme.shapes.medium,
+        color = OrbitTheme.colors.surface2,
+        shape = OrbitTheme.shapes.xl,
         modifier = Modifier.fillMaxWidth()
     ) {
         Column(
@@ -755,7 +772,7 @@ private fun CompanionWorkTaskCard(
                         onClick = onRefreshWorkTask,
                         enabled = !busy
                     ) {
-                        Text(if (isRunningWorkTask) "Polling..." else "Refresh Task")
+                        Text(if (isRunningWorkTask) "Checking…" else "Refresh task")
                     }
                     OutlinedButton(
                         shape = com.hydrogen.ai.ui.OrbitButtonShape,
@@ -806,7 +823,7 @@ private fun WorkTaskResultPreview(
                     horizontalArrangement = Arrangement.SpaceBetween
                 ) {
                     Text(
-                        text = "Folder: ${result.directoryName ?: "-"}, ${result.entryCount ?: result.entries.size} entries" +
+                        text = "Folder: ${result.directoryName ?: "Shared folder"}, ${result.entryCount ?: result.entries.size} entries" +
                             if (result.truncated) " (truncated)" else "",
                         style = MaterialTheme.typography.labelMedium,
                         fontWeight = FontWeight.SemiBold,
@@ -823,7 +840,7 @@ private fun WorkTaskResultPreview(
                 }
                 if (result.entries.isEmpty()) {
                     Text(
-                        text = "(empty directory)",
+                        text = "This folder is empty.",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -844,7 +861,10 @@ private fun WorkTaskResultPreview(
                         val rowModifier = if (nextAction != null && !busy) {
                             Modifier
                                 .fillMaxWidth()
-                                .clickable { onStageWorkTarget(nextAction, nextPath, null) }
+                                .heightIn(min = OrbitTheme.space.touch)
+                                .clickable(role = Role.Button, onClickLabel = "Use for next request") {
+                                    onStageWorkTarget(nextAction, nextPath, null)
+                                }
                                 .padding(vertical = OrbitTheme.space.xs)
                         } else {
                             Modifier
@@ -852,8 +872,12 @@ private fun WorkTaskResultPreview(
                                 .padding(vertical = OrbitTheme.space.xs)
                         }
                         Text(
-                            text = "[${entry.kind}] ${entry.name}$sizeSuffix" +
-                                if (entry.kind == "symlink") " (blocked)" else "",
+                            text = when (entry.kind) {
+                                "dir" -> "Folder: ${entry.name}"
+                                "file" -> entry.name + sizeSuffix
+                                "symlink" -> "${entry.name}, link blocked"
+                                else -> "${entry.name}, preview unavailable"
+                            },
                             style = MaterialTheme.typography.bodySmall,
                             fontFamily = OrbitFonts.Mono,
                             color = if (nextAction != null) {
@@ -872,7 +896,7 @@ private fun WorkTaskResultPreview(
                 val endOffset = startOffset + bytesRead
                 val encodingLabel = result.encoding?.takeIf { it.isNotBlank() }?.let { ", $it" }.orEmpty()
                 Text(
-                    text = "File: ${result.fileName ?: "-"}, $startOffset..$endOffset/$totalBytes B$encodingLabel" +
+                    text = "File: ${result.fileName ?: "Shared file"}, $startOffset..$endOffset/$totalBytes B$encodingLabel" +
                         if (result.truncated) " (truncated)" else "",
                     style = MaterialTheme.typography.labelMedium,
                     fontWeight = FontWeight.SemiBold
@@ -893,12 +917,11 @@ private fun WorkTaskResultPreview(
                     )
                 } else {
                     Text(
-                        text = result.previewText.orEmpty().ifEmpty { "(empty file)" },
+                        text = result.previewText.orEmpty().ifEmpty { if (startOffset > 0) "You’ve reached the end of the file." else "This file is empty." },
                         style = MaterialTheme.typography.bodySmall,
                         fontFamily = OrbitFonts.Mono,
                         modifier = Modifier
                             .fillMaxWidth()
-                            .horizontalScroll(rememberScrollState())
                     )
                     if (result.truncated && bytesRead > 0 && currentTargetPath.isNotBlank()) {
                         val nextOffset = startOffset + bytesRead

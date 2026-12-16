@@ -9,6 +9,8 @@ androidxLifecycle = "2.8.7"
 coroutines = "1.10.1"
 junit = "4.13.2"
 robolectric = "4.18"
+# SDK 35, the pre-instrumented image selected by Robolectric 4.18.
+robolectricApi35 = "15-robolectric-14663667-2-i7"
 kotlin = "2.3.20"
 kotlinxSerializationJson = "1.8.0"
 noise = "0.1.1"
@@ -22,6 +24,7 @@ androidx-compose-ui = { group = "androidx.compose.ui", name = "ui" }
 androidx-compose-ui-test = { group = "androidx.compose.ui", name = "ui-test-junit4" }
 androidx-compose-ui-test-manifest = { group = "androidx.compose.ui", name = "ui-test-manifest" }
 robolectric = { module = "org.robolectric:robolectric", version.ref = "robolectric" }
+robolectricApi35 = { module = "org.robolectric:android-all-instrumented", version.ref = "robolectricApi35" }
 androidx-compose-ui-tooling = { group = "androidx.compose.ui", name = "ui-tooling" }
 androidx-compose-ui-tooling-preview = { group = "androidx.compose.ui", name = "ui-tooling-preview" }
 androidx-core-ktx = { module = "androidx.core:core-ktx", version.ref = "androidxCore" }

@@ -48,7 +48,7 @@ class DeskFleetTest {
 
     @Test fun keepsTheSetLimitAfterAFollowUpRunsPastIt() {
         assertEquals(6, items("[${row(maxTurns = 5, turns = 6)}]").single().turns)
-        assertEquals("6 turns · limit 5", turnCount(6, 5))
+        assertEquals("6 turns, limit 5", turnCount(6, 5))
         assertEquals("1 of 1 turn", turnCount(1, 1))
         assertEquals("3 of 10 turns", turnCount(3, 10))
     }

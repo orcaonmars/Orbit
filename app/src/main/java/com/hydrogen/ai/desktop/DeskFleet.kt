@@ -1,5 +1,18 @@
 package com.hydrogen.ai.desktop
 
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
+import com.hydrogen.ai.ui.components.OrbitButton
+import com.hydrogen.ai.ui.components.OrbitButtonStyle
 import com.hydrogen.ai.ui.theme.OrbitIcons
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.FlowRow
@@ -76,7 +89,7 @@ internal data class FleetItem(
         else -> emptyList()
     }
 
-    /** Guidance is for a task still at work. A task asking a question is answered on the PC. */
+    /** Guidance is for a task still at work. Questions have their own answer field. */
     val steerable get() = status in setOf("running", "queued", "waiting-key", "paused")
 }
 
@@ -93,7 +106,7 @@ private val UNSAFE_QUESTION = Regex("[\\p{Cf}]|[\\p{Cc}&&[^\\n]]")
 internal fun String.questionText() = replace(UNSAFE_QUESTION, "").replace(Regex("\\n{3,}"), "\n\n").trim().takeWhole(FLEET_QUESTION_LIMIT)
 
 internal fun turnCount(turns: Long, limit: Long): String = when {
-    turns > limit -> "$turns turns · limit $limit"
+    turns > limit -> "$turns turns, limit $limit"
     else -> "$turns of $limit ${if (limit == 1L) "turn" else "turns"}"
 }
 
@@ -139,7 +152,9 @@ internal fun DeskWatchBadge(watch: WatchView, modifier: Modifier = Modifier) {
         WatchLabel.Off -> OrbitIcons.EyeOff
     }
     Row(
-        modifier.clearAndSetSemantics { contentDescription = watch.accessibleLabel },
+        modifier.clearAndSetSemantics { contentDescription = watch.accessibleLabel }
+            .background(tint.copy(alpha = 0.09f), OrbitTheme.shapes.m)
+            .padding(horizontal = OrbitTheme.space.s, vertical = OrbitTheme.space.xs),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(OrbitTheme.space.xs)
     ) {
@@ -161,16 +176,14 @@ internal fun DeskFleetPanel(controller: DeskController) {
     var sentNote by remember { mutableStateOf("") }
     var answers by remember { mutableStateOf(mapOf<String, String>()) }
     val ready = !controller.busy
-    LazyColumn(contentPadding = PaddingValues(space.l), verticalArrangement = Arrangement.spacedBy(space.m)) {
-        item {
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
-                DeskHeading("Tasks on your PC")
-                TextButton({ creating = !creating }, enabled = ready) {
-                    Text(if (creating) "Cancel" else "New task")
-                }
+    val list = rememberLazyListState()
+    LaunchedEffect(controller.problem) { if (controller.problem != null) list.scrollToItem(0) }
+    LazyColumn(state = list, contentPadding = PaddingValues(space.l), verticalArrangement = Arrangement.spacedBy(space.m)) {
+        item(key = "navigation") { DeskNavigation(controller) }
+        item(key = "overview") {
+            FleetOverview(controller.fleetItems, creating, controller.busy, controller.problem) {
+                creating = !creating
             }
-            if (controller.problem == null) DeskHint("Refresh for updates. Review edits on your PC.")
         }
         if (creating) item(key = "new-task") {
             DeskCard {
@@ -178,7 +191,8 @@ internal fun DeskFleetPanel(controller: DeskController) {
                 DeskHint(newTaskHint(provider))
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(space.s)) {
                     fleetProviders.forEach { (id, label) ->
-                        FilterChip(provider == id, { provider = id }, { Text(label) }, enabled = ready)
+                        FilterChip(provider == id, { provider = id }, { Text(label) }, enabled = ready,
+                            modifier = Modifier.heightIn(min = space.touch))
                     }
                 }
                 OutlinedTextField(model, { if (it.length <= 256) model = it }, Modifier.fillMaxWidth(),
@@ -194,24 +208,14 @@ internal fun DeskFleetPanel(controller: DeskController) {
                     shape = OrbitButtonShape) { Text("Start task") }
             }
         }
-        if (controller.fleetItems.isEmpty() && ready && !creating && controller.problem == null) item {
-            DeskCard {
-                DeskHeading("No tasks yet")
-                DeskHint("Start a text task here or add a project task on your PC.")
-            }
-        }
         items(controller.fleetItems, key = { "task-${it.id}" }, contentType = { "task" }) { item ->
-            DeskCard {
-                DeskHeading(item.title)
-                DeskWatchBadge(item.watch)
-                androidx.compose.animation.Crossfade(
-                    targetState = item.statusLabel, animationSpec = OrbitTheme.motion.enter(), label = "task-status"
-                ) { status ->
-                    val budget = if (item.budget.isNotEmpty()) " · ${item.budget}" else ""
-                    Text("$status · ${turnCount(item.turns, item.limit)}$budget", color = OrbitTheme.colors.accent)
-                }
+            DeskCard(highlight = item.watch.tone == WatchTone.Attention) {
+                FleetTaskHeading(item)
                 if (item.note.isNotBlank() && item.status !in setOf("done", "stopped", "paused") && !item.answerable) DeskHint(item.note)
-                if (sentTo == item.id && steering != item.id) DeskHint(sentNote)
+                if (sentTo == item.id && steering != item.id) {
+                    Text(sentNote, Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+                        style = OrbitTheme.type.bodyMedium, color = OrbitTheme.colors.positive)
+                }
                 if (item.answerable) {
                     Text(item.question)
                     val answer = answers[item.id].orEmpty()
@@ -231,7 +235,7 @@ internal fun DeskFleetPanel(controller: DeskController) {
                     OutlinedTextField(guidance, { if (it.length <= FLEET_GUIDANCE_LIMIT) guidance = it }, Modifier.fillMaxWidth(),
                         enabled = ready, label = { Text("Guidance") }, shape = OrbitTheme.shapes.m, minLines = 2, maxLines = 5,
                         supportingText = { Text("For example: keep the public API as it is.") })
-                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(space.s, androidx.compose.ui.Alignment.End)) {
+                    FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(space.s, Alignment.End)) {
                         TextButton({ steering = null; guidance = "" }, enabled = ready) { Text("Cancel") }
                         Button({
                             controller.steerFleet(item, guidance) {
@@ -243,18 +247,98 @@ internal fun DeskFleetPanel(controller: DeskController) {
                         }, enabled = ready && guidance.isNotBlank(), shape = OrbitButtonShape) { Text("Send") }
                     }
                 }
-                FlowRow {
-                    if (item.steerable && steering != item.id) {
-                        TextButton({ steering = item.id; guidance = ""; sentTo = null }, enabled = ready) { Text("Add guidance") }
-                    }
-                    item.actions.forEach { action ->
-                        TextButton({ controller.changeFleet(item, action) }, enabled = ready) {
-                            Text(action.replaceFirstChar { it.uppercase() })
-                        }
-                    }
-                }
+                FleetControls(item, ready, steering == item.id,
+                    onGuide = { steering = item.id; guidance = ""; sentTo = null },
+                    onAction = { controller.changeFleet(item, it) })
             }
         }
         item { TextButton(controller::disconnect) { Text("Disconnect from PC") } }
+    }
+}
+
+/** Keep the PC as the source of truth. No local timer or simulated progress. */
+internal fun fleetOverview(items: List<FleetItem>): String {
+    val total = items.size
+    val running = items.count { it.status == "running" }
+    val waiting = items.count { it.watch.tone == WatchTone.Attention }
+    return buildList {
+        add(if (total == 1) "1 task" else "$total tasks")
+        if (running > 0) add("$running running")
+        if (waiting > 0) add(if (waiting == 1) "1 needs you" else "$waiting need you")
+    }.joinToString(", ")
+}
+
+@Composable
+internal fun FleetOverview(
+    items: List<FleetItem>, creating: Boolean, busy: Boolean, problem: String?, toggleCreate: () -> Unit
+) {
+    when {
+        busy && items.isEmpty() && !creating -> DeskLoading("Getting tasks from your PC…")
+        problem != null && items.isEmpty() && !creating -> Unit // DeskNavigation already shows the error and retry.
+        else -> {
+            val empty = items.isEmpty()
+            DeskIntro(
+                OrbitIcons.Waveform, "Fleet",
+                if (empty) "No tasks yet" else fleetOverview(items),
+                if (empty) "Start a text task here, or add a project task on your PC."
+                else "Refresh to see the latest progress. Review file changes on your PC."
+            ) {
+                OrbitButton(if (creating) "Cancel" else "New task", toggleCreate,
+                    style = if (creating) OrbitButtonStyle.Secondary else OrbitButtonStyle.Primary,
+                    leadingIcon = if (creating) OrbitIcons.Close else OrbitIcons.Add, enabled = !busy)
+            }
+        }
+    }
+}
+
+@Composable
+internal fun FleetTaskHeading(item: FleetItem) {
+    val colors = OrbitTheme.colors
+    val space = OrbitTheme.space
+    val turns = turnCount(item.turns, item.limit)
+    DeskWatchBadge(item.watch)
+    DeskHeading(item.title.ifBlank { "Untitled task" })
+    androidx.compose.animation.Crossfade(
+        targetState = item.statusLabel, animationSpec = OrbitTheme.motion.enter(), label = "task-status"
+    ) { status ->
+        Text(status, style = OrbitTheme.type.bodyMedium, color = colors.text)
+    }
+    // This measures turns used, not percent complete. A follow-up may run over budget.
+    Column(
+        Modifier.fillMaxWidth().semantics(mergeDescendants = true) { },
+        verticalArrangement = Arrangement.spacedBy(space.s)
+    ) {
+        val used = item.turns.toFloat().div(item.limit).coerceIn(0f, 1f)
+        Box(Modifier.fillMaxWidth().height(space.xs).background(colors.line, OrbitTheme.shapes.pill)) {
+            Box(Modifier.fillMaxWidth(used).height(space.xs).background(colors.accent, OrbitTheme.shapes.pill))
+        }
+        Text(if (item.budget.isBlank()) turns else "$turns, ${item.budget}",
+            style = OrbitTheme.type.labelMedium, color = colors.muted)
+    }
+}
+
+/** Keep destructive actions visually distinct. Every control names its task for linear navigation. */
+@Composable
+internal fun FleetControls(
+    item: FleetItem, ready: Boolean, steering: Boolean, onGuide: () -> Unit, onAction: (String) -> Unit
+) {
+    if (item.actions.isEmpty()) return
+    val gap = Arrangement.spacedBy(OrbitTheme.space.s)
+    FlowRow(horizontalArrangement = gap, verticalArrangement = gap) {
+        if (item.steerable && !steering) {
+            OrbitButton("Add guidance", onGuide, Modifier.semantics { contentDescription = "Add guidance: ${item.title}" },
+                enabled = ready, style = OrbitButtonStyle.Tonal, leadingIcon = OrbitIcons.Edit)
+        }
+        item.actions.forEach { action ->
+            val label = action.replaceFirstChar { it.uppercase() }
+            val icon = when (action) {
+                "pause" -> OrbitIcons.Pause
+                "resume" -> OrbitIcons.Play
+                else -> OrbitIcons.Stop
+            }
+            OrbitButton(label, { onAction(action) }, Modifier.semantics { contentDescription = "$label: ${item.title}" },
+                enabled = ready, leadingIcon = icon,
+                style = if (action == "stop") OrbitButtonStyle.Danger else OrbitButtonStyle.Secondary)
+        }
     }
 }

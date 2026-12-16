@@ -1,0 +1,141 @@
+package com.hydrogen.ai.desktop
+
+import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.assert
+import androidx.compose.ui.test.assertHasClickAction
+import androidx.compose.ui.test.assertHeightIsAtLeast
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertWidthIsEqualTo
+import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.unit.dp
+import com.hydrogen.ai.ui.assertTextFits
+import com.hydrogen.ai.ui.atLargeType
+import com.hydrogen.ai.ui.theme.LocalOrbitMotionTokens
+import com.hydrogen.ai.ui.theme.OrbitMotionTokens
+import com.hydrogen.ai.ui.theme.OrbitTheme
+import org.junit.Assert.assertEquals
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
+
+@RunWith(RobolectricTestRunner::class)
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+@Config(sdk = [35], qualifiers = "w320dp-h568dp-mdpi")
+class DesktopLayoutTest {
+    @get:Rule val compose = createComposeRule()
+
+    private fun show(content: @Composable () -> Unit) {
+        compose.atLargeType {
+            CompositionLocalProvider(LocalOrbitMotionTokens provides OrbitMotionTokens(reduced = true)) {
+                Column(
+                    Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(OrbitTheme.space.l),
+                    verticalArrangement = Arrangement.spacedBy(OrbitTheme.space.m)
+                ) { content() }
+            }
+        }
+        compose.onRoot().assertWidthIsEqualTo(320.dp)
+    }
+
+    private fun fits(label: String) {
+        compose.onNodeWithText(label, useUnmergedTree = true).performScrollTo().assertIsDisplayed().assertTextFits()
+    }
+
+    private fun press(label: String) {
+        compose.onNodeWithText(label).performScrollTo().assertHeightIsAtLeast(48.dp)
+            .assertHasClickAction().performClick()
+    }
+
+    @Test fun pairingDoesNotOfferCameraWhenMissingAndBothButtonsWorkWhenAvailable() {
+        val camera = mutableStateOf(false)
+        var photos = 0
+        var picked = 0
+        show { PairingStart(camera.value, { photos++ }, { picked++ }) }
+        compose.onNodeWithText("Photograph QR code").assertDoesNotExist()
+        fits("Pair with your PC")
+        compose.onNodeWithText("Pair with your PC").assert(SemanticsMatcher.keyIsDefined(SemanticsProperties.Heading))
+        fits("Choose QR image")
+        press("Choose QR image")
+        compose.runOnIdle { camera.value = true }
+        fits("Photograph QR code")
+        press("Photograph QR code")
+        compose.runOnIdle { assertEquals(1, photos); assertEquals(1, picked) }
+    }
+
+    @Test fun taskTitleStatusAndOverBudgetUsageWrapWithMeaningfulWatchLabel() {
+        val item = FleetItem("one", "Review the documentation for the west coast storefront",
+            "needs-attention", 11, 10, "", "2 hours 15 minutes left", "Which section should I use?")
+        show {
+            FleetOverview(listOf(item), creating = false, busy = false, problem = null) {}
+            DeskCard(highlight = true) { FleetTaskHeading(item) }
+        }
+        fits("1 task, 1 needs you")
+        fits(item.title)
+        fits("Waiting for your answer")
+        fits("11 turns, limit 10, 2 hours 15 minutes left")
+        compose.onNodeWithContentDescription(item.watch.accessibleLabel).performScrollTo().assertIsDisplayed()
+    }
+
+    @Test fun guidancePauseAndStopStayReachableAndRespectPendingWork() {
+        val task = FleetItem("one", "Review storefront documentation", "running", 2, 5, "")
+        val ready = mutableStateOf(true)
+        val events = mutableListOf<String>()
+        show {
+            DeskCard { FleetControls(task, ready.value, false, { events.add("guide") }, { events.add(it) }) }
+        }
+        for (label in listOf("Add guidance", "Pause", "Stop")) {
+            fits(label)
+            val control = compose.onNodeWithContentDescription("$label: ${task.title}")
+            control.performScrollTo().assertHeightIsAtLeast(48.dp).assertHasClickAction().performClick()
+        }
+        compose.runOnIdle {
+            assertEquals(listOf("guide", "pause", "stop"), events)
+            ready.value = false
+        }
+        compose.onNodeWithContentDescription("Stop: ${task.title}").assertIsNotEnabled()
+    }
+
+    @Test fun loadingAndErrorsDoNotPretendThatTheFleetIsEmpty() {
+        val problem = mutableStateOf<String?>(null)
+        val busy = mutableStateOf(true)
+        var retries = 0
+        var starts = 0
+        val failure = "Couldn’t reach this PC. Check your local network, then refresh."
+        show {
+            problem.value?.let { DeskProblem(it) { retries++ } }
+            FleetOverview(emptyList(), creating = false, busy = busy.value, problem = problem.value) { starts++ }
+        }
+        compose.onNodeWithText("Getting tasks from your PC…").assertIsDisplayed()
+        compose.onNodeWithText("No tasks yet").assertDoesNotExist()
+        compose.runOnIdle { busy.value = false; problem.value = failure }
+        compose.onNodeWithText("No tasks yet").assertDoesNotExist()
+        compose.onNodeWithText(failure).assert(SemanticsMatcher.expectValue(
+            SemanticsProperties.LiveRegion, LiveRegionMode.Polite))
+        fits(failure)
+        press("Refresh tasks")
+        compose.runOnIdle { problem.value = null }
+        fits("No tasks yet")
+        press("New task")
+        compose.runOnIdle { assertEquals(1, retries); assertEquals(1, starts) }
+    }
+}
