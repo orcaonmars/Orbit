@@ -5,7 +5,7 @@ import kotlinx.serialization.json.Json
 
 /**
  * Settings → Personal: what Orbit calls you, what it should know about you and how it should reply. Kept on this
- * device only and sent inside the system message of every chat, temporary chats included (memory is not).
+ * device. Web search leaves it out; a temporary chat only uses it with explicit consent.
  */
 @Serializable
 data class PersonalProfile(

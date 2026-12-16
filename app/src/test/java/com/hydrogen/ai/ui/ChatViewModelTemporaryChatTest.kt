@@ -9,9 +9,14 @@ import com.hydrogen.ai.data.UserMemoryState
 import com.hydrogen.ai.model.AttachmentManifestItem
 import com.hydrogen.ai.model.ChatMessage
 import com.hydrogen.ai.model.Conversation
+import com.hydrogen.ai.model.ConversationMarkdownExporter
+import com.hydrogen.ai.model.ReplyRequestProfile
+import kotlinx.serialization.json.Json
 import com.hydrogen.ai.model.MemoryItem
 import com.hydrogen.ai.model.OrbitInstructions
 import com.hydrogen.ai.model.PersonalProfile
+import com.hydrogen.ai.model.ProviderError
+import com.hydrogen.ai.model.ProviderErrorCategory
 import com.hydrogen.ai.model.ProviderRoute
 import com.hydrogen.ai.model.RelayConfig
 import com.hydrogen.ai.model.SystemPromptPolicy
@@ -70,6 +75,7 @@ class ChatViewModelTemporaryChatTest {
 
     private class RecordingBackend : ChatBackend {
         val requests = mutableListOf<ChatDispatchRequest>()
+        var failNext = false
         override suspend fun checkHealth(config: RelayConfig, bearerToken: String?) =
             RelayHealthResult.Reachable(authenticated = true, detail = "ok")
 
@@ -80,6 +86,12 @@ class ChatViewModelTemporaryChatTest {
             onStreamDelta: suspend (StreamDelta) -> Unit
         ): ChatDispatchResult {
             requests += request
+            if (failNext) {
+                failNext = false
+                return ChatDispatchResult.Failure(ProviderError(
+                    ProviderErrorCategory.UNKNOWN_PROTOCOL, userMessage = "Synthetic failure"
+                ))
+            }
             return ChatDispatchResult.Success(assistantText = "ok", modelId = config.modelId, wasStreamed = false)
         }
     }
@@ -122,7 +134,7 @@ class ChatViewModelTemporaryChatTest {
     }
 
     @Test
-    fun temporaryChatIsNeverSavedAndSkipsMemoryButKeepsPersonal() = runTest(testDispatcher) {
+    fun temporaryChatIsNeverSavedAndSkipsMemoryAndPersonalByDefault() = runTest(testDispatcher) {
         val s = setup(
             memory = InMemoryUserMemoryStore(UserMemoryState(items = listOf(MemoryItem("m", "I live in Toronto", 1L)))),
             personal = InMemoryPersonalStore(PersonalProfile(name = "Orbit"))
@@ -136,7 +148,7 @@ class ChatViewModelTemporaryChatTest {
 
         val system = systemOf(s.backend.requests.single())!!.content
         assertTrue(system.startsWith(OrbitInstructions.DEFAULT_STYLE))
-        assertTrue(system.contains("Their name is Orbit."))
+        assertFalse(system.contains("Their name is Orbit."))
         assertFalse(system.contains("Toronto"))
 
         val state = s.vm.uiState.value
@@ -145,6 +157,117 @@ class ChatViewModelTemporaryChatTest {
         assertTrue(s.store.everSaved.none { c -> c.temporary || c.messages.any { it.content == "Secret question" } })
         assertEquals("No saved messages to back up yet.", s.vm.backupExport.begin { error("Nothing to save") })
         assertFalse(s.vm.exportAllMarkdown().contains("Secret question"))
+    }
+
+    @Test
+    fun consentIsLocalToOneChatAndChangesTheActualContextPreview() = runTest(testDispatcher) {
+        val profile = PersonalProfile(name = "Orbit", about = "Profile marker", replyStyle = "Use meters.")
+        val s = setup(personal = InMemoryPersonalStore(profile),
+            memory = InMemoryUserMemoryStore(UserMemoryState(listOf(MemoryItem("m", "Memory marker", 1L)))))
+        advanceUntilIdle()
+        val saved = s.vm.uiState.value.activeConversationId!!
+        s.vm.setTemporaryProfile(saved, true)
+        assertEquals(null, s.vm.uiState.value.temporaryProfileGrant)
+        s.vm.startTemporaryChat()
+        val id = s.vm.uiState.value.activeConversationId!!
+        s.vm.updateDraft("Draft")
+        val without = s.vm.contextUsage().usedChars
+        s.vm.setTemporaryProfile(id, true)
+        assertTrue(s.vm.contextUsage().usedChars > without)
+        assertTrue(s.backend.requests.isEmpty())
+        s.vm.sendMessage()
+        s.vm.setTemporaryProfile(id, false) // Ignore changes while a request is in flight.
+        advanceUntilIdle()
+        assertTrue(s.vm.uiState.value.activeTemporaryGrant != null)
+        val system = systemOf(s.backend.requests.single())!!.content
+        assertTrue(system.contains("Profile marker"))
+        assertTrue(system.contains("Use meters."))
+        assertFalse(system.contains("Memory marker"))
+        val chat = s.vm.uiState.value.activeConversation!!
+        assertTrue(chat.messages.none { "Profile marker" in it.content })
+        assertFalse(ConversationMarkdownExporter.export(chat).contains("Profile marker"))
+        val sent = chat.messages.last().requestProfile!!
+        val encoded = Json.encodeToString(ReplyRequestProfile.serializer(), sent)
+        assertFalse(encoded.contains(sent.temporaryProfileGrant!!))
+        assertEquals(null, Json.decodeFromString(ReplyRequestProfile.serializer(), encoded).temporaryProfileGrant)
+        assertTrue(ChatExport.chat(chat).isEmpty)
+        assertFalse(s.vm.exportAllMarkdown().contains("Profile marker"))
+        assertTrue(s.store.everSaved.none { it.temporary })
+        assertEquals("No saved messages to back up yet.", s.vm.backupExport.begin { error("No export") })
+
+        s.vm.leaveTemporaryChat()
+        assertEquals(saved, s.vm.uiState.value.activeConversationId)
+        assertEquals(null, s.vm.uiState.value.temporaryProfileGrant)
+        s.vm.send("Saved question")
+        advanceUntilIdle()
+        assertTrue(systemOf(s.backend.requests.last())!!.content.contains("Profile marker"))
+        assertTrue(systemOf(s.backend.requests.last())!!.content.contains("Memory marker"))
+        s.vm.startTemporaryChat()
+        s.vm.setTemporaryProfile(id, true) // Stale review, different temporary chat.
+        s.vm.send("New temp")
+        advanceUntilIdle()
+        assertFalse(s.backend.requests.last().messages.any { "marker" in it.content })
+        assertEquals(profile, s.personal.load())
+    }
+
+    @Test
+    fun retryUsesFreshIdentityOnlyWhenTheProfileGrantChanges() = runTest(testDispatcher) {
+        val s = setup(personal = InMemoryPersonalStore(PersonalProfile(about = "Profile marker")))
+        advanceUntilIdle()
+        s.vm.startTemporaryChat()
+        val id = s.vm.uiState.value.activeConversationId!!
+        s.vm.setTemporaryProfile(id, true)
+        s.vm.send("Question")
+        advanceUntilIdle()
+        s.backend.failNext = true
+        s.vm.compareWith("gemini-2.5-pro")
+        advanceUntilIdle()
+        val comparison = s.backend.requests.last()
+        assertTrue(systemOf(comparison)!!.content.contains("Profile marker"))
+        s.backend.failNext = true
+        s.vm.retryMessage(s.vm.uiState.value.activeConversation!!.messages.last().id)
+        advanceUntilIdle()
+        assertEquals(comparison.correlationId, s.backend.requests.last().correlationId)
+        s.vm.setTemporaryProfile(id, false)
+        s.vm.retryMessage(s.vm.uiState.value.activeConversation!!.messages.last().id)
+        advanceUntilIdle()
+        val retry = s.backend.requests.last()
+        assertEquals(4, s.backend.requests.size)
+        assertTrue(retry.correlationId != comparison.correlationId)
+        assertEquals(comparison.modelId, retry.modelId)
+        assertFalse(retry.messages.any { "Profile marker" in it.content })
+        s.vm.startEditingMessage(s.vm.uiState.value.activeConversation!!.messages.first().id)
+        s.vm.send("Updated question")
+        advanceUntilIdle()
+        assertEquals("Updated question", s.backend.requests.last().messages.last().content)
+        assertFalse(s.backend.requests.last().messages.any { "Profile marker" in it.content })
+    }
+
+    @Test
+    fun webDoesNotReintroduceProfileOnComparisonOrImageTurnsAndEditingProfileRevokesAccess() = runTest(testDispatcher) {
+        val s = setup(personal = InMemoryPersonalStore(PersonalProfile(name = "Profile marker")))
+        advanceUntilIdle()
+        s.vm.startTemporaryChat()
+        val id = s.vm.uiState.value.activeConversationId!!
+        s.vm.setTemporaryProfile(id, true)
+        s.vm.setWebSearch(true)
+        assertTrue(s.vm.uiState.value.relayConfig.webSearchEnabled)
+        s.vm.send("Public question")
+        advanceUntilIdle()
+        s.vm.compareWith("gemini-2.5-pro")
+        advanceUntilIdle()
+        s.vm.addStagedAttachment(AttachmentManifestItem("p", "frame.png", "image/png", 20, "file:/synthetic.png"))
+        s.vm.send("Read the photo")
+        advanceUntilIdle()
+        assertEquals(3, s.backend.requests.size)
+        assertTrue(s.backend.requests.all { request -> request.messages.none { "Profile marker" in it.content } })
+        s.vm.setWebSearch(false)
+        assertTrue(s.vm.uiState.value.activeTemporaryGrant != null)
+        s.vm.savePersonal(PersonalProfile(about = "Different marker"))
+        assertEquals(null, s.vm.uiState.value.temporaryProfileGrant)
+        s.vm.send("Another question")
+        advanceUntilIdle()
+        assertFalse(s.backend.requests.last().messages.any { "marker" in it.content })
     }
 
     @Test

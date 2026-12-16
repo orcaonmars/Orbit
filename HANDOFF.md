@@ -170,6 +170,20 @@ The Orbit Desktop dialogs set a secure-window flag, so screenshots and screen re
 
 The repository has no Android Fleet or Orbit Desktop pairing screenshot. The README uses three cropped app screenshots instead. The older welcome screen links to Orbit PC Companion, not the Desktop pairing panel.
 
+## Temporary chat privacy
+
+A temporary chat starts with saved profile details off. Tap **Temporary chat, profile off**
+and confirm **Use profile** to include them for this chat only. The model can receive the
+profile on normal turns, comparisons and retries. Web search pauses it, including on photos
+and comparisons while the search switch is on. Changing the saved profile clears the choice.
+
+Turning it off stops adding profile details to new requests. Earlier replies are still part of
+the conversation and could mention those details. Start a new temporary chat to clear that
+context. Orbit does not save the chat or include it in backups. A provider may keep requests.
+
+Check on a phone: at large text sizes, focus the banner with TalkBack, cancel, opt in, rotate,
+then leave the chat. A new temporary chat should start off without changing saved chats.
+
 ## Private connection reports
 
 Connection failures and health details hide known credential values, including short, encoded and

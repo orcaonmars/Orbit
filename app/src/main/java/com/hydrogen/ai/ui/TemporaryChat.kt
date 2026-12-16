@@ -4,20 +4,26 @@ import androidx.compose.animation.animateColorAsState
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.material3.Icon
 import androidx.compose.material3.IconToggleButton
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -26,12 +32,15 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import com.hydrogen.ai.ui.components.OrbitDialog
+import com.hydrogen.ai.ui.theme.OrbitIcons
 import com.hydrogen.ai.ui.theme.OrbitTheme
 import kotlin.math.PI
 import kotlin.math.cos
@@ -40,8 +49,13 @@ import kotlin.math.sin
 /** What the banner and the start screen say in a temporary chat. One place, so they never disagree. */
 internal object TemporaryChatCopy {
     const val TITLE = "Temporary chat"
-    const val BANNER = "Temporary chat. It won't be saved or use memory."
-    const val START_LINE = "This one won't be saved, won't show up in your chats and won't use or add to memory."
+    const val BANNER = "Temporary chat, no saved history or memory"
+    const val PROFILE_OFF = "Temporary chat, profile off"
+    const val PROFILE_ON = "Temporary chat, profile on"
+    const val PROFILE_PAUSED = "Temporary chat, profile paused"
+    const val START_LINE = "Orbit won’t save this chat or use memory. Your provider may keep messages."
+    const val ALLOW = "Use profile"
+    const val EXCLUDE = "Turn off"
     const val MENU_START = "Temporary chat"
     const val MENU_END = "End temporary chat"
 }
@@ -103,30 +117,79 @@ fun TemporaryChatToggle(on: Boolean, onChange: (Boolean) -> Unit) {
     }
 }
 
-/** The quiet pill under the top bar for as long as a temporary chat is open. */
+/** The choice belongs to the active chat, never to a remembered or restored screen. */
 @Composable
-fun TemporaryChatBanner(modifier: Modifier = Modifier) {
+internal fun TemporaryChatBanner(
+    state: ChatUiState,
+    onChange: (String, Boolean) -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val chatId = state.activeConversation?.takeIf { it.temporary }?.id ?: return
     val orbit = OrbitTheme.colors
     val shape = OrbitTheme.shapes.l
-    Box(modifier.fillMaxWidth().padding(horizontal = OrbitTheme.space.l, vertical = OrbitTheme.space.xs), contentAlignment = Alignment.Center) {
+    val space = OrbitTheme.space
+    val hasProfile = !state.personal.isEmpty
+    val included = state.temporaryProfileGrant != null
+    val web = state.relayConfig.webSearchEnabled
+    val canChange = hasProfile && !state.isSending && !state.isDeletingLocalData && !state.isLoading
+    var reviewing by remember(chatId, state.personal, included, web, canChange) { mutableStateOf(false) }
+    val label = when {
+        !hasProfile -> TemporaryChatCopy.BANNER
+        included && web -> TemporaryChatCopy.PROFILE_PAUSED
+        included -> TemporaryChatCopy.PROFILE_ON
+        else -> TemporaryChatCopy.PROFILE_OFF
+    }
+    Box(modifier.fillMaxWidth().padding(horizontal = space.l, vertical = space.xs), contentAlignment = Alignment.Center) {
         Row(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.Center,
             modifier = Modifier
                 .clip(shape)
                 .background(MaterialTheme.colorScheme.surface)
-                .border(1.dp, orbit.line, shape)
-                .padding(start = OrbitTheme.space.s, end = OrbitTheme.space.m, top = OrbitTheme.space.xs, bottom = OrbitTheme.space.xs)
-                .semantics(mergeDescendants = true) {}
+                .border(1.dp, if (included && !web) orbit.accent else orbit.line, shape)
+                .then(if (hasProfile) Modifier.heightIn(min = space.touch).clickable(
+                    enabled = canChange, role = Role.Button, onClickLabel = "Review profile use"
+                ) { reviewing = true } else Modifier.semantics(mergeDescendants = true) {})
+                .padding(horizontal = space.m, vertical = space.xs)
         ) {
             TemporaryChatGlyph(on = true, size = 14.dp)
-            Spacer(Modifier.width(OrbitTheme.space.s))
-            Text(
-                TemporaryChatCopy.BANNER,
-                style = MaterialTheme.typography.labelMedium,
-                color = orbit.muted,
-                textAlign = TextAlign.Center
-            )
+            Spacer(Modifier.width(space.s))
+            Text(label, modifier = Modifier.weight(1f, fill = false), style = MaterialTheme.typography.labelMedium,
+                color = if (included && !web) orbit.accent else orbit.muted, textAlign = TextAlign.Center)
+            if (hasProfile) {
+                Spacer(Modifier.width(space.s))
+                Icon(OrbitIcons.ChevronDown, contentDescription = null, tint = orbit.muted, modifier = Modifier.size(space.l))
+            }
         }
+    }
+    if (reviewing) {
+        val infoOnly = web && !included
+        OrbitDialog(
+            visible = true,
+            title = when {
+                infoOnly -> "Profile off"
+                included -> "Turn off your profile?"
+                else -> "Send your saved profile?"
+            },
+            message = when {
+                infoOnly -> "Web search is on. Orbit leaves out your saved profile, even for comparisons and photos."
+                included -> (if (web) "Web search already pauses your profile. " else "") +
+                    "Orbit will stop adding it to requests in this chat. Earlier replies can still contain details. " +
+                    "Start a new temporary chat for a clean history."
+                else -> "Orbit will send your saved name, details and reply preferences to the models you use in this " +
+                    "chat, including comparisons and retries. Web search leaves them out. Your provider may keep messages."
+            },
+            confirmLabel = when {
+                infoOnly -> "OK"
+                included -> TemporaryChatCopy.EXCLUDE
+                else -> TemporaryChatCopy.ALLOW
+            },
+            dismissLabel = if (infoOnly) null else "Cancel",
+            onDismiss = { reviewing = false },
+            onConfirm = {
+                reviewing = false
+                if (!infoOnly) onChange(chatId, !included)
+            }
+        )
     }
 }

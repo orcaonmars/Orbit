@@ -1,6 +1,7 @@
 package com.hydrogen.ai.model
 
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.Transient
 import java.net.URI
 import java.net.URISyntaxException
 import java.security.MessageDigest
@@ -17,13 +18,15 @@ data class ReplyRequestProfile(
     val completionBudget: Int? = null,
     /** Which endpoint the reply came from. Defaults to Chat Completions for records saved before 0.3.5. */
     val openAiProtocol: OpenAiProtocol = OpenAiProtocol.CHAT_COMPLETIONS,
-    val webSearchEnabled: Boolean = false
+    val webSearchEnabled: Boolean = false,
+    /** Never reuse a cached answer from a different temporary profile choice. Not sent or persisted. */
+    @Transient internal val temporaryProfileGrant: String? = null
 ) {
     fun sameRequestTarget(other: ReplyRequestProfile): Boolean =
         route == other.route && endpointFingerprint == other.endpointFingerprint &&
             requestedModel == other.requestedModel && reasoningMode == other.reasoningMode &&
             completionBudget == other.completionBudget && openAiProtocol == other.openAiProtocol &&
-            webSearchEnabled == other.webSearchEnabled
+            webSearchEnabled == other.webSearchEnabled && temporaryProfileGrant == other.temporaryProfileGrant
 
     /**
      * What was asked of the model beyond the defaults, as its own short line under the reply header; null when
