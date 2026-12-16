@@ -2,6 +2,7 @@ package com.hydrogen.ai.desktop
 
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.jsonArray
@@ -139,24 +140,26 @@ internal fun JsonObject.summary() = DeskSummary(
     number("pending").also { require(it in 0..100_000) }.toInt()
 )
 
-private fun JsonObject.optional(key: String) = get(key)?.jsonPrimitive?.asText()
+/** Optional view fields may be omitted or, from other encoders, sent as null. Both mean absent. */
+private fun JsonObject.present(key: String) = get(key)?.takeUnless { it is JsonNull }
+private fun JsonObject.optional(key: String) = present(key)?.jsonPrimitive?.asText()
 private fun JsonObject.step(): DeskStep {
     val title = string("title")
     val command = optional("command")
     val diff = optional("diff")
-    val risks = get("risks")?.jsonArray.orEmpty()
+    val risks = present("risks")?.jsonArray.orEmpty()
     val riskLabels = risks.take(16).map { it.jsonPrimitive.asText() }
     // The transport limit is per packet, not per retained step. Bound the rolling snapshot too.
     val clipped = title.length > 16_000 || (command?.length ?: 0) > 16_000 || (diff?.length ?: 0) > 60_000 ||
         risks.size > 16 || riskLabels.any { it.length > 1000 }
     return DeskStep(
         string("id").checkedId(), string("kind").checkedId(), string("status").checkedId(), title.take(16_000),
-        command?.take(16_000), diff?.take(60_000), clipped || ("diffTruncated" in this && flag("diffTruncated")),
+        command?.take(16_000), diff?.take(60_000), clipped || (present("diffTruncated") != null && flag("diffTruncated")),
         riskLabels.map { it.take(1000) }, optional("output")?.takeLastWhole(8000),
-        if ("exitCode" in this) number("exitCode") else null
+        if (present("exitCode") != null) number("exitCode") else null
     )
 }
-private fun JsonObject.todos() = get("todos")?.jsonArray?.objects(500) {
+private fun JsonObject.todos() = present("todos")?.jsonArray?.objects(500) {
     DeskTodo(string("text").take(2000), string("state").take(40))
 }.orEmpty()
 
