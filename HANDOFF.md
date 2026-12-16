@@ -75,6 +75,8 @@ The Delete everything dialog (#44) was checked on an Android 15 emulator at 360x
 
 The Orbit Desktop dialogs set a secure-window flag, so screenshots and screen recordings of it come out black. That's intended.
 
+The repository has no Android Fleet or Orbit Desktop pairing screenshot. The README uses three cropped app screenshots instead. The older welcome screen links to Orbit PC Companion, not the Desktop pairing panel.
+
 ## Private connection reports
 
 Connection failures and health details hide known credential values, including short, encoded and

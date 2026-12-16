@@ -33,10 +33,11 @@ fails with `jlink executable ... does not exist`. Use a full JDK 21. Check that 
 ## Build
 
 ```sh
-./gradlew :app:assembleDebug
+bash gradlew :app:assembleDebug
 ```
 
-On Windows, use `gradlew.bat` in place of `./gradlew`.
+On Windows, run `.\gradlew.bat :app:assembleDebug` in PowerShell. For the commands below, replace
+`./gradlew` with `.\gradlew.bat` on Windows or `bash gradlew` on macOS and Linux.
 
 The debug APK is `app/build/outputs/apk/debug/app-debug.apk`. It is signed with the Android debug key and has the
 application ID `com.hydrogen.ai.debug`, so it installs next to the released app.
