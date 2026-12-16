@@ -116,7 +116,6 @@ import java.time.ZoneId
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.fillMaxHeight
-import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.selection.SelectionContainer
@@ -4562,8 +4561,7 @@ internal fun ComposerBar(
     ComposerViewport { short, largeFont, compactControls ->
         ContextMeterRow(usage = contextUsage)
         if (stagedAttachments.isNotEmpty() || importingPhotos) {
-            // The tray (docs/ORBIT_DESIGN.md, Attachments): 56 dp photos with a remove button on the corner. The
-            // count only shows when it is over what the model takes in one message.
+            // The preview and the remove action have separate targets in the photo tray.
             val overLimit = stagedAttachments.size > maxImagesPerRequest
             Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 if (importingPhotos) {
@@ -4574,17 +4572,20 @@ internal fun ComposerBar(
                         modifier = Modifier.weight(1f).padding(horizontal = OrbitTheme.space.xs)
                     )
                 } else {
+                    val uniqueIds = remember(stagedAttachments) {
+                        stagedAttachments.groupingBy { it.id }.eachCount().filterValues { it == 1 }.keys
+                    }
+                    val remove = if (!isSending) DraftPhotoRemoval(uniqueIds, onRemoveAttachment) else null
                     LazyRow(
                         modifier = Modifier.weight(1f),
                         horizontalArrangement = Arrangement.spacedBy(OrbitTheme.space.xs),
                         contentPadding = PaddingValues(horizontal = OrbitTheme.space.xxs)
                     ) {
-                        items(stagedAttachments, key = { it.id }, contentType = { "attachment" }) { item ->
-                            StagedPhoto(
-                                item = item,
-                                enabled = !isSending,
-                                onRemove = { onRemoveAttachment(item.id) }
-                            )
+                        itemsIndexed(stagedAttachments,
+                            key = { index, item -> if (item.id in uniqueIds) item.id else index },
+                            contentType = { _, _ -> "attachment" }
+                        ) { index, _ ->
+                            StagedPhoto(stagedAttachments, index, remove)
                         }
                     }
                 }
@@ -5108,41 +5109,29 @@ private fun readinessColor(readiness: ProviderReadiness) = when {
     else -> MaterialTheme.colorScheme.onSurfaceVariant
 }
 
-/**
- * One photo in the composer tray: a 56 dp square with a small round remove button sitting on its top right
- * corner. The button is drawn at 22 dp; Compose still gives it a full 48 dp touch area inside the tray.
- */
 @Composable
-private fun StagedPhoto(item: AttachmentManifestItem, enabled: Boolean, onRemove: () -> Unit) {
-    val orbit = OrbitTheme.colors
-    Box(Modifier.padding(top = OrbitTheme.space.s, end = OrbitTheme.space.s)) {
-        AttachmentThumbnail(
-            localUri = item.localUri,
-            contentDescription = item.displayName,
-            maxDimensionPx = 192,
-            modifier = Modifier
-                .size(OrbitTheme.space.row)
-                .border(1.dp, orbit.line, OrbitTheme.shapes.thumb)
-        )
-        Box(
-            contentAlignment = Alignment.Center,
-            modifier = Modifier
-                .minimumInteractiveComponentSize()
-                .align(Alignment.TopEnd)
-                .offset(x = OrbitTheme.space.s, y = -OrbitTheme.space.s)
-                .size(22.dp)
-                .clip(CircleShape)
-                .background(orbit.surface)
-                .border(1.dp, orbit.line, CircleShape)
-                .clickable(enabled = enabled, role = Role.Button) { onRemove() }
-                .semantics { contentDescription = "Remove ${item.displayName}" }
-        ) {
-            Icon(
-                imageVector = OrbitIcons.Close,
-                contentDescription = null,
-                tint = if (enabled) orbit.text else orbit.muted,
-                modifier = Modifier.size(12.dp)
-            )
+private fun StagedPhoto(photos: List<AttachmentManifestItem>, index: Int, removal: DraftPhotoRemoval?) {
+    val item = photos[index]
+    val number = index + 1
+    val remove = removal?.action(item)
+    val space = OrbitTheme.space
+    val colors = OrbitTheme.colors
+    val label = if (photos.size == 1) item.displayName else "photo $number of ${photos.size}, ${item.displayName}"
+    Row(verticalAlignment = Alignment.CenterVertically,
+        modifier = Modifier.clip(OrbitTheme.shapes.thumb).background(colors.surface2)) {
+        PhotoTarget(photos, index, Modifier.minimumInteractiveComponentSize().clip(OrbitTheme.shapes.thumb), removal) {
+            Box {
+                AttachmentThumbnail(item.localUri, label, 192, Modifier.size(space.row))
+                if (photos.size > 1) {
+                    Text("$number", Modifier.align(Alignment.BottomStart)
+                        .background(colors.surface, OrbitTheme.shapes.xs)
+                        .padding(horizontal = space.xs).clearAndSetSemantics {},
+                        style = OrbitTheme.type.labelSmall, color = colors.text)
+                }
+            }
+        }
+        IconButton(modifier = Modifier.size(space.touch), onClick = { remove?.invoke() }, enabled = remove != null) {
+            Icon(OrbitIcons.Close, "Remove $label", Modifier.size(space.xl))
         }
     }
 }
