@@ -1,7 +1,15 @@
+import java.lang.management.ManagementFactory
+
 // The normal Gradle summary can stop at the worker wrapper. Inspect only the failed
 // debug packager; never print exception messages, file names or raw stack traces.
 gradle.taskGraph.afterTask { Task task, TaskState state ->
-    if (task.path != ':app:packageDebug' || state.failure == null) return
+    if (task.path != ':app:packageDebug') return
+    // Verify the actual build JVM budget rather than the wrapper's command line.
+    def os = ManagementFactory.operatingSystemMXBean
+    def mib = { long bytes -> bytes.intdiv(1024 * 1024) }
+    println "[packageDebug] MiB: heap limit ${mib(Runtime.runtime.maxMemory())}, " +
+        "system ${mib(os.totalMemorySize)}, free ${mib(os.freeMemorySize)}"
+    if (state.failure == null) return
 
     def known = ~/(?:com\.android|org\.gradle|org\.bouncycastle|com\.google\.common|java|javax|jdk|sun|kotlin)\.[A-Za-z0-9_.$]+/
     def pending = [state.failure]

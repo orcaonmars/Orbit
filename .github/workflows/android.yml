@@ -54,7 +54,9 @@ jobs:
       - name: Run JVM, lint, debug and unsigned release gates
         shell: bash
         run: |
-          bash gradlew -I .github/scripts/package_trace.gradle --no-build-cache --max-workers=2 --continue --console=plain \
+          # APK compression runs inside the build JVM, not the test process.
+          bash gradlew '-Dorg.gradle.jvmargs=-Xmx4096m -Dfile.encoding=UTF-8' \
+            -I .github/scripts/package_trace.gradle --no-build-cache --max-workers=2 --continue --console=plain \
             :app:testDebugUnitTest :app:lintDebug :app:assembleDebug :app:assembleRelease
 
       - name: Check debug packaging diagnostics

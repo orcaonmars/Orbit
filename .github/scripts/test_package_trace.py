@@ -1,6 +1,7 @@
 """Exercise a real Gradle worker failure without the Android SDK or network."""
 
 from pathlib import Path
+import re
 import subprocess
 import sys
 from tempfile import TemporaryDirectory
@@ -45,6 +46,9 @@ def check(launcher):
     trace = [line for line in result.stdout.splitlines() if line.startswith("[packageDebug]")]
     if result.returncode != 1 or ":app:packageRelease FAILED" not in result.stdout:
         raise RuntimeError("The failing fixture must remain red and run both tasks")
+    budget = r"\[packageDebug\] MiB: heap limit [1-9]\d*, system [1-9]\d*, free \d+"
+    if not any(re.fullmatch(budget, line) for line in trace):
+        raise RuntimeError("Missing the build JVM and runner memory budget")
     expected = {
         "[packageDebug] cause: java.lang.NullPointerException",
         "[packageDebug] at com.android.fixture.Packager.pack:37",

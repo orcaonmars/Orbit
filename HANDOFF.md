@@ -83,8 +83,6 @@ Stop takes precedence over a late connection result. Metadata checks use keyless
 
 ## Requests for other lanes
 
-- Android verification: diagnose intermittent `:app:packageDebug` failures in runs [49731067727](https://github.com/orcaonmars/Orbit/actions/runs/49731067727), [49733291270](https://github.com/orcaonmars/Orbit/actions/runs/49733291270), [49734531457](https://github.com/orcaonmars/Orbit/actions/runs/49734531457) and [49736177668](https://github.com/orcaonmars/Orbit/actions/runs/49736177668). All four stop at `PackageAndroidArtifact$IncrementalSplitterRunnable` with no nested cause; JVM tests, lint and unsigned assembly completed. The cause is still open. Look for `[packageDebug]` in the next failure: CI now reports nested exception types and source lines without adding messages or file paths. Reproduce the specific cause before changing task order or memory limits. No checks are skipped or retried.
-
 - Desktop Fleet and pairing: issue a revision for each pending question. Check it atomically when accepting `fleet.answer` and reject stale replies. Update `docs/PROTOCOL.md` and coordinate compatible client tests with Android. Answers must still be submitted explicitly and never replayed after reconnecting.
 
 ## Checked by hand
@@ -130,5 +128,7 @@ waiting request. New USB and Wi-Fi pairings require a version of Orbit PC Compan
 two-way pairing proofs. See [How Orbit protects your data](docs/SECURITY.md) for the review rules.
 
 ## Building
+
+The debug APK worker ran out of heap [reading](https://github.com/orcaonmars/Orbit/actions/runs/49739444082/job/153224373975) and [compressing](https://github.com/orcaonmars/Orbit/actions/runs/49739434245/job/153224340361) entries. CI gives the Gradle build JVM 4 GiB; local builds keep their 2 GiB default. Look for `[packageDebug]` in the job log for the effective heap and runner memory, plus exception types and source lines on failure. No raw stack traces or retries.
 
 See [docs/BUILDING.md](docs/BUILDING.md). Unit tests: `./gradlew testDebugUnitTest`. CI runs the `verify` check on every pull request.
