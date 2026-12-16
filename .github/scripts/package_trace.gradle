@@ -1,0 +1,26 @@
+// The normal Gradle summary can stop at the worker wrapper. Inspect only the failed
+// debug packager; never print exception messages, file names or raw stack traces.
+gradle.taskGraph.afterTask { Task task, TaskState state ->
+    if (task.path != ':app:packageDebug' || state.failure == null) return
+
+    def known = ~/(?:com\.android|org\.gradle|org\.bouncycastle|com\.google\.common|java|javax|jdk|sun|kotlin)\.[A-Za-z0-9_.$]+/
+    def pending = [state.failure]
+    def seen = Collections.newSetFromMap(new IdentityHashMap())
+    while (pending && seen.size() < 16) {
+        Throwable failure = pending.remove(0)
+        if (!seen.add(failure)) continue
+        String type = failure.class.name
+        println "[packageDebug] cause: ${type ==~ known ? type : '<other>'}"
+        if (!type.startsWith('org.gradle.')) {
+            failure.stackTrace.findAll { frame ->
+                frame.className ==~ known && frame.methodName ==~ /[A-Za-z0-9_$<>-]+/
+            }.take(8).each { frame ->
+                println "[packageDebug] at ${frame.className}.${frame.methodName}:${frame.lineNumber}"
+            }
+        }
+        // Worker and task failures may wrap more than one cause.
+        if (failure.respondsTo('getCauses')) pending.addAll(failure.causes)
+        else if (failure.cause != null) pending.add(failure.cause)
+        pending.addAll(failure.suppressed.toList())
+    }
+}

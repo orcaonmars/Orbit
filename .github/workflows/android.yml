@@ -54,8 +54,13 @@ jobs:
       - name: Run JVM, lint, debug and unsigned release gates
         shell: bash
         run: |
-          bash gradlew --no-build-cache --max-workers=2 --continue --console=plain \
+          bash gradlew -I .github/scripts/package_trace.gradle --no-build-cache --max-workers=2 --continue --console=plain \
             :app:testDebugUnitTest :app:lintDebug :app:assembleDebug :app:assembleRelease
+
+      - name: Check debug packaging diagnostics
+        if: always()
+        shell: bash
+        run: python3 .github/scripts/test_package_trace.py
 
       - name: Print lint issues
         if: always()
