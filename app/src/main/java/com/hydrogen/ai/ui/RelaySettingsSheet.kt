@@ -307,6 +307,7 @@ fun RelaySettingsSheet(
     }
     LaunchedEffect(preset, showCatalog) { if (!showCatalog) detailsScroll.scrollTo(0) }
     ModalBottomSheet(
+        modifier = Modifier.orbitLift(),
         onDismissRequest = onDismiss,
         sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
         containerColor = MaterialTheme.colorScheme.surface

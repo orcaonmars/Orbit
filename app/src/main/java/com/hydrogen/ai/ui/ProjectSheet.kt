@@ -293,6 +293,7 @@ fun ProjectSheet(
     }
 
     ModalBottomSheet(
+        modifier = Modifier.orbitLift(),
         onDismissRequest = saveAndClose,
         sheetState = rememberModalBottomSheetState(
             skipPartiallyExpanded = true,

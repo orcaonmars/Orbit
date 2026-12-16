@@ -84,6 +84,7 @@ import com.hydrogen.ai.ui.theme.onFillFor
 @Composable
 fun AppearanceSheet(controller: AppearanceController, onDismiss: () -> Unit) {
     ModalBottomSheet(
+        modifier = Modifier.orbitLift(),
         onDismissRequest = onDismiss,
         sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
         containerColor = MaterialTheme.colorScheme.surfaceContainerLow

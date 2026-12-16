@@ -23,7 +23,7 @@ class OrbitMenuTest {
 
     @Test fun menuModifierOnlyConstrainsWidthAndAddsNoSecondScroller() {
         val menuCall = source.substringAfter("DropdownMenu(").substringBefore("content = content")
-        assertTrue(menuCall.contains("modifier = modifier.widthIn(min = 220.dp).padding(horizontal = space.s),"))
+        assertTrue(menuCall.contains("modifier = modifier.widthIn(min = 220.dp).padding(horizontal = space.s).then(arrival),"))
         assertFalse(menuCall.contains("verticalScroll"))
     }
 }
