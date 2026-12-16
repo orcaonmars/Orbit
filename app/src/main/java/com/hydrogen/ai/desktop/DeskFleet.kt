@@ -30,6 +30,8 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -193,10 +195,9 @@ internal fun DeskFleetPanel(controller: DeskController) {
     var guidance by remember { mutableStateOf("") }
     var sentTo by remember { mutableStateOf<String?>(null) }
     var sentNote by remember { mutableStateOf("") }
-    var answers by remember(controller.draftSession) { mutableStateOf(mapOf<FleetPrompt, String>()) }
+    val session = controller.draftSession
+    val answers = rememberFleetAnswers(session, controller.fleetItems)
     LaunchedEffect(controller.fleetItems) {
-        val open = controller.fleetItems.mapNotNull { it.prompt }.toSet()
-        answers = answers.filterKeys { it in open }
         if (sentTo != null && controller.fleetItems.none { it.id == sentTo && !it.answerable }) sentTo = null
         if (steering != null && controller.fleetItems.none { it.id == steering && it.steerable }) {
             steering = null
@@ -250,22 +251,13 @@ internal fun DeskFleetPanel(controller: DeskController) {
                     Text(sentNote, Modifier.semantics { liveRegion = LiveRegionMode.Polite },
                         style = OrbitTheme.type.bodyMedium, color = OrbitTheme.colors.positive)
                 }
-                val prompt = item.prompt
-                if (item.answerable) Text(item.question)
-                if (item.answerable && prompt == null) DeskHint("Open this task on your PC to review and answer it.")
-                if (prompt != null) {
-                    val answer = answers[prompt].orEmpty()
-                    DeskDraftField(controller.draftSession, DeskDraft.Answer, prompt, answer, ready) {
-                        answers = answers + (prompt to it)
-                    }
-                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
-                        Button({
-                            controller.answerFleet(item, answer) {
-                                answers = answers - prompt
-                                sentTo = item.id
-                                sentNote = "Answer sent. The task continues on your PC."
-                            }
-                        }, enabled = ready && answer.isNotBlank(), shape = OrbitButtonShape) { Text("Send answer") }
+                FleetAnswerReview(item, session, answers, ready) { answer, clear ->
+                    if (session === controller.draftSession) {
+                        controller.answerFleet(item, answer) {
+                            clear()
+                            sentTo = item.id
+                            sentNote = "Answer sent to your PC."
+                        }
                     }
                 }
                 if (steering == item.id && item.steerable) {
@@ -290,6 +282,43 @@ internal fun DeskFleetPanel(controller: DeskController) {
             }
         }
         item { TextButton(controller::disconnect) { Text("Disconnect from PC") } }
+    }
+}
+
+/** Survive scrolling, not a new pairing session or recreation of this private panel. */
+@Composable
+internal fun rememberFleetAnswers(session: Any, items: List<FleetItem>): MutableMap<FleetPrompt, String> {
+    val answers = remember(session) { mutableStateMapOf<FleetPrompt, String>() }
+    LaunchedEffect(session, items) {
+        val open = items.mapNotNull { it.prompt }.toSet()
+        answers.keys.filterNot { it in open }.forEach { answers.remove(it) }
+    }
+    return answers
+}
+
+@Composable
+internal fun FleetAnswerReview(
+    item: FleetItem, session: Any, answers: MutableMap<FleetPrompt, String>, ready: Boolean,
+    send: (String, () -> Unit) -> Unit
+) {
+    if (!item.answerable) return
+    val prompt = item.prompt
+    Text(item.question, Modifier.fillMaxWidth().semantics { liveRegion = LiveRegionMode.Polite },
+        style = OrbitTheme.type.bodyLarge)
+    if (prompt == null) {
+        Text("Open this task on your PC to review and answer it.", Modifier.fillMaxWidth(),
+            color = OrbitTheme.colors.muted, style = OrbitTheme.type.bodyMedium)
+        return
+    }
+    // A new question must not inherit the selection, input connection or mic from the previous one.
+    key(session, prompt) {
+        val answer = answers[prompt].orEmpty()
+        DeskDraftField(session, DeskDraft.Answer, prompt, answer, ready) { answers[prompt] = it }
+        OrbitButton(
+            "Send answer", { send(answer) { answers.remove(prompt) } },
+            Modifier.fillMaxWidth().semantics { contentDescription = "Send answer: ${item.title}" },
+            enabled = ready && answer.isNotBlank()
+        )
     }
 }
 
