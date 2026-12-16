@@ -92,6 +92,8 @@ import com.hydrogen.ai.ui.theme.LocalOrbitSpacing
 import com.hydrogen.ai.ui.theme.OrbitTheme
 import com.hydrogen.ai.ui.voice.DictationToolbar
 import com.hydrogen.ai.ui.voice.InAppSpeech
+import com.hydrogen.ai.ui.voice.ManualVoiceTurn
+import com.hydrogen.ai.ui.voice.VoiceModeDialog
 import com.hydrogen.ai.ui.voice.OrbTap
 import com.hydrogen.ai.ui.voice.VoiceChatScreen
 import com.hydrogen.ai.ui.voice.acceptsVoiceTurn
@@ -459,7 +461,12 @@ fun ChatScreen(
             stillHere()
         } else if (afterMicGranted == null) {
             afterMicGranted = stillHere
-            micPermission.launch(Manifest.permission.RECORD_AUDIO)
+            try {
+                micPermission.launch(Manifest.permission.RECORD_AUDIO)
+            } catch (_: RuntimeException) {
+                afterMicGranted = null
+                showMicNeeded = true
+            }
         }
     }
     // Dictation: words appear in the message box as you talk; the check (or 3 s of quiet) keeps them unsent.
@@ -482,7 +489,11 @@ fun ChatScreen(
             )
         }
     }
-    // Voice chat: listen → send → read the reply aloud → listen again, until the user ends it.
+    // Only hands-free sessions restart the microphone after playback.
+    val manualTurn = remember(speech) { ManualVoiceTurn(context, speech) }
+    androidx.compose.runtime.DisposableEffect(manualTurn) { onDispose { manualTurn.cancel() } }
+    var chooseVoiceMode by remember { mutableStateOf(false) }
+    var manualVoice by remember { mutableStateOf(false) }
     var voiceChat by remember { mutableStateOf(false) }
     var voiceTarget by remember { mutableStateOf<String?>(null) }
     var voiceAwaitFrom by remember { mutableStateOf<Int?>(null) }
@@ -497,6 +508,7 @@ fun ChatScreen(
             voiceMuted = false
             voiceCaption = null
             voiceQuietTurns = 0
+            manualTurn.cancel()
             if (speech.mode == InAppSpeech.Mode.TURN) speech.cancel()
             speaker.stop()
             reason?.let { Toast.makeText(context, it, Toast.LENGTH_SHORT).show() }
@@ -552,10 +564,42 @@ fun ChatScreen(
             Toast.makeText(context, "No camera app found.", Toast.LENGTH_SHORT).show()
         }
     }
-    // One voice turn: hear one thing, then send it. Two quiet turns in a row stop listening until the orb is
-    // tapped, so the mic isn't left open in an empty room.
+    fun receiveTurn(heard: String) {
+        if (!voiceChat || voiceMuted || !speech.inForeground || voiceAwaitFrom != null) return
+        if (!viewModel.uiState.value.acceptsVoiceTurn(voiceTarget)) {
+            endVoiceChat("The chat changed. Check your draft before sending.")
+            return
+        }
+        if (VoiceConversation.isStopPhrase(heard)) {
+            endVoiceChat(null)
+            return
+        }
+        voiceQuietTurns = 0
+        voiceCaption = heard
+        val before = viewModel.uiState.value.activeConversation?.messages?.size ?: 0
+        viewModel.updateDraft(heard)
+        viewModel.sendMessage()
+        val after = viewModel.uiState.value.activeConversation?.messages?.size ?: 0
+        if (after > before) voiceAwaitFrom = before else endVoiceChat("Couldn't send that, so voice chat ended.")
+    }
+
+    fun startManualTurn(held: Boolean): ((Boolean) -> Unit)? {
+        if (!voiceChat || !manualVoice || voiceMuted || voiceAwaitFrom != null || speaker.speakingId != null ||
+            manualTurn.active || !speech.inForeground
+        ) return null
+        if (!viewModel.uiState.value.acceptsVoiceTurn(voiceTarget)) {
+            endVoiceChat("The chat changed. Check your draft before sending.")
+            return null
+        }
+        voiceCaption = null
+        return manualTurn.begin(held, ::receiveTurn) { error ->
+            voiceCaption = error
+            if (error == Dictation.MIC_PERMISSION_MESSAGE) showMicNeeded = true
+        }
+    }
+
     fun listenTurn() {
-        if (!voiceChat || voiceMuted || !speech.inForeground) return
+        if (!voiceChat || manualVoice || voiceMuted || !speech.inForeground) return
         if (!viewModel.uiState.value.acceptsVoiceTurn(voiceTarget)) {
             endVoiceChat("The chat changed. Check your draft before sending.")
             return
@@ -563,49 +607,44 @@ fun ChatScreen(
         speech.start(
             InAppSpeech.Mode.TURN,
             onResult = { heard ->
-                when {
-                    !voiceChat || voiceMuted || !speech.inForeground -> Unit
-                    !viewModel.uiState.value.acceptsVoiceTurn(voiceTarget) ->
-                        endVoiceChat("The chat changed. Check your draft before sending.")
-                    heard == null -> {
-                        voiceQuietTurns++
-                        if (voiceQuietTurns < 2) listenTurn() else voiceCaption = Dictation.NO_SPEECH_MESSAGE
-                    }
-                    VoiceConversation.isStopPhrase(heard) -> endVoiceChat(null)
-                    else -> {
-                        voiceQuietTurns = 0
-                        voiceCaption = heard
-                        val before = viewModel.uiState.value.activeConversation?.messages?.size ?: 0
-                        viewModel.updateDraft(heard)
-                        viewModel.sendMessage()
-                        val after = viewModel.uiState.value.activeConversation?.messages?.size ?: 0
-                        if (after > before) voiceAwaitFrom = before else endVoiceChat("Couldn't send that, so voice chat ended.")
-                    }
+                if (heard != null) receiveTurn(heard)
+                else if (voiceChat && !voiceMuted && !manualVoice && speech.inForeground) {
+                    // Two quiet turns in a row leave the mic off.
+                    voiceQuietTurns++
+                    if (voiceQuietTurns < 2) listenTurn() else voiceCaption = Dictation.NO_SPEECH_MESSAGE
                 }
             },
-            onFailure = { message ->
-                // Stay in voice chat with the mic idle; the caption says what went wrong and the orb retries.
-                if (voiceChat) voiceCaption = message
-            }
+            onFailure = { message -> if (voiceChat) voiceCaption = message }
         )
     }
     val startVoiceChat: () -> Unit = {
-        if (voiceAvailable) withMic {
+        if (voiceAvailable && !voiceChat && afterMicGranted == null) {
             speaker.stop()
             speech.cancel()
-            voiceAwaitFrom = null
-            voiceCaption = null
-            voiceQuietTurns = 0
-            voiceMuted = false
-            voiceTarget = viewModel.uiState.value.activeConversationId
-            voiceChat = true
-            listenTurn()
+            chooseVoiceMode = true
         }
     }
-    // When a reply has been read out in full, listen for the next thing to say.
+    if (chooseVoiceMode) {
+        VoiceModeDialog(
+            note = if (speech.usesOnDevice) Dictation.ON_DEVICE_NOTE else Dictation.SERVICE_NOTE,
+            onDismiss = { chooseVoiceMode = false },
+            onSelect = { manual ->
+                if (chooseVoiceMode) {
+                    chooseVoiceMode = false
+                    withMic {
+                        voiceTarget = viewModel.uiState.value.activeConversationId
+                        manualVoice = manual
+                        voiceChat = true
+                        if (!manual) listenTurn()
+                    }
+                }
+            }
+        )
+    }
+    // Only hands-free turns may request a new microphone session here.
     SideEffect {
         speaker.onFinished = { _, finished ->
-            if (voiceChat && voiceAwaitFrom == null) {
+            if (voiceChat && !manualVoice && voiceAwaitFrom == null) {
                 if (finished) listenTurn() else endVoiceChat("Couldn't read the reply aloud, so voice chat ended.")
             }
         }
@@ -623,16 +662,21 @@ fun ChatScreen(
             VoiceConversation.Next.Wait -> Unit
             is VoiceConversation.Next.Speak -> {
                 voiceAwaitFrom = null
-                if (!speaker.speak(next.message.id, PdfMarkdown.plainText(AskPcProposals.displayText(next.message.content)))) listenTurn()
+                val reply = PdfMarkdown.plainText(AskPcProposals.displayText(next.message.content))
+                if (!speaker.speak(next.message.id, reply) && !manualVoice) listenTurn()
             }
             is VoiceConversation.Next.End -> endVoiceChat(next.reason)
         }
     }
     // End immediately on stop: a backgrounded screen may not recompose until it is visible again.
     fun clearVoiceSession() {
+        chooseVoiceMode = false
         afterMicGranted = null
         endVoiceChat(null)
         speech.cancel()
+    }
+    LifecycleEventEffect(Lifecycle.Event.ON_PAUSE) {
+        if (voiceChat && manualVoice) clearVoiceSession()
     }
     LifecycleEventEffect(Lifecycle.Event.ON_STOP) { clearVoiceSession() }
     LaunchedEffect(state.activeConversationId) { clearVoiceSession() }
@@ -648,14 +692,22 @@ fun ChatScreen(
         if (voiceMuted) {
             voiceMuted = false
             voiceQuietTurns = 0
-            if (voiceChatPhase == VoiceConversation.Phase.LISTENING) withMic { listenTurn() }
+            if (!manualVoice && voiceChatPhase == VoiceConversation.Phase.LISTENING) withMic { listenTurn() }
         } else {
             voiceMuted = true
+            manualTurn.cancel()
             if (voiceListening) speech.cancel()
         }
     }
-    val onVoiceOrbTap: () -> Unit = {
-        when (val tap = orbTap(speaker.speakingId != null, voiceAwaitFrom != null, voiceListening, voiceMuted)) {
+    val onVoiceOrbTap: () -> Unit = tap@{
+        if (!voiceChat) return@tap
+        if (manualVoice) {
+            when {
+                speaker.speakingId != null -> speaker.stop()
+                manualTurn.active -> manualTurn.finishTap()
+                else -> startManualTurn(held = false)
+            }
+        } else when (val tap = orbTap(speaker.speakingId != null, voiceAwaitFrom != null, voiceListening, voiceMuted)) {
             OrbTap.STOP_READING -> speaker.stop()
             OrbTap.WAIT -> Unit
             OrbTap.FINISH -> speech.finish()
@@ -931,7 +983,10 @@ fun ChatScreen(
                 listening = voiceListening,
                 level = speech.level,
                 muted = voiceMuted,
-                caption = if (voiceListening) Dictation.transcript(speech.committed, speech.partial) ?: voiceCaption else voiceCaption,
+                manual = manualTurn.takeIf { manualVoice },
+                onHold = { startManualTurn(held = true) },
+                caption = if (voiceListening) Dictation.transcript(speech.committed, speech.partial) ?: voiceCaption
+                    else manualTurn.preview ?: voiceCaption,
                 note = if (speech.usesOnDevice) Dictation.ON_DEVICE_NOTE else Dictation.SERVICE_NOTE,
                 onOrbTap = onVoiceOrbTap,
                 onToggleMute = toggleVoiceMute,

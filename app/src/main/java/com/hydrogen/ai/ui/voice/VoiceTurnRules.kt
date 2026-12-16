@@ -4,7 +4,8 @@ import com.hydrogen.ai.ui.ChatUiState
 
 /** A turn may finish after another window, a share or a picker has changed the composer. */
 internal fun ChatUiState.acceptsVoiceTurn(sourceChat: String?): Boolean =
-    activeConversationId == sourceChat && !isLoading && !isDeletingLocalData && !isSending &&
+    sourceChat != null && activeConversationId == sourceChat && !importingPhotos &&
+        !isLoading && !isDeletingLocalData && !isSending &&
         draftText.isBlank() && stagedAttachments.isEmpty() && editingMessageId == null
 
 /** Interrupting a reply is never permission to unmute. A separate tap can resume the mic. */

@@ -48,6 +48,7 @@ class InAppSpeech(context: Context) {
     /** Bumped when a whole session starts or ends, for timers that outlive one stretch. */
     private var session = 0
     private var busyRetries = 0
+    private var retryBusy = true
 
     private var startedAt = 0L
     private var lastSpeechAt: Long? = null
@@ -100,10 +101,11 @@ class InAppSpeech(context: Context) {
      * Starts listening. [onResult] gets the text heard (null when nothing was said); [onFailure] gets a short
      * message when the recognizer fails. Neither is called after [cancel]. Starting again cancels the last session.
      */
-    fun start(mode: Mode, onResult: (String?) -> Unit, onFailure: (String) -> Unit) {
+    fun start(mode: Mode, onResult: (String?) -> Unit, onFailure: (String) -> Unit, retryBusy: Boolean = true) {
         cancel()
         if (!inForeground) return
         this.mode = mode
+        this.retryBusy = retryBusy
         this.onResult = onResult
         this.onFailure = onFailure
         committed = ""
@@ -312,7 +314,7 @@ class InAppSpeech(context: Context) {
                 finishing -> finishWithoutFinal()
                 Dictation.isNoSpeech(error) && mode == Mode.TURN -> finishWithoutFinal()
                 Dictation.isNoSpeech(error) -> segmentEnded()
-                error == Dictation.Error.RECOGNIZER_BUSY && busyRetries < MAX_BUSY_RETRIES -> {
+                error == Dictation.Error.RECOGNIZER_BUSY && retryBusy && busyRetries < MAX_BUSY_RETRIES -> {
                     busyRetries++
                     listenAgain(BUSY_RETRY_DELAY_MS)
                     runCatching { recognizer?.cancel() }
