@@ -16,7 +16,10 @@ import com.hydrogen.ai.network.ImageSheetComposer
 import java.io.File
 import java.util.UUID
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
 
 /**
@@ -38,8 +41,8 @@ class AndroidImageSheetComposer(
     }
 
     override suspend fun compose(items: List<AttachmentManifestItem>, firstNumber: Int): AttachmentManifestItem? =
-        withContext(Dispatchers.IO) {
-            if (items.isEmpty()) return@withContext null
+        composeOwnedGrid(discard = ::discard) {
+            if (items.isEmpty()) return@composeOwnedGrid null
             var sheet: Bitmap? = null
             try {
                 val layout = ImageSheetPlanner.layout(items.size)
@@ -50,6 +53,7 @@ class AndroidImageSheetComposer(
                 val imagePaint = Paint(Paint.FILTER_BITMAP_FLAG or Paint.ANTI_ALIAS_FLAG)
                 var anyDrawn = false
                 items.forEachIndexed { i, item ->
+                    ensureActive()
                     val cell = layout.cells[i]
                     canvas.drawRect(Rect(cell.x, cell.y, cell.x + cell.width, cell.y + cell.height), tilePaint)
                     val photo = (AndroidImageCodec.read(context, item.localUri, item.mimeType, maxBytes)
@@ -67,7 +71,8 @@ class AndroidImageSheetComposer(
                     }
                     drawNumber(canvas, (firstNumber + i).toString(), cell)
                 }
-                if (!anyDrawn) return@withContext null
+                ensureActive()
+                if (!anyDrawn) return@composeOwnedGrid null
                 writeSheetAttachment(
                     outDir = outDir,
                     prefix = PREFIX,
@@ -122,6 +127,21 @@ class AndroidImageSheetComposer(
         val BACKGROUND = Color.rgb(32, 33, 36)
         val TILE = Color.rgb(48, 49, 52)
         val BADGE = Color.argb(215, 0, 0, 0)
+    }
+}
+
+/** A cancelled return from IO can lose a completed file before the packer can own it. */
+internal suspend fun composeOwnedGrid(
+    dispatcher: CoroutineDispatcher = Dispatchers.IO,
+    discard: (AttachmentManifestItem) -> Unit,
+    render: CoroutineScope.() -> AttachmentManifestItem?
+): AttachmentManifestItem? {
+    var unclaimed: AttachmentManifestItem? = null
+    return try {
+        withContext(dispatcher) { render().also { unclaimed = it } }
+    } catch (cancelled: CancellationException) {
+        unclaimed?.let { item -> runCatching { discard(item) }.onFailure(cancelled::addSuppressed) }
+        throw cancelled
     }
 }
 

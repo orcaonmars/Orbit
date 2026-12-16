@@ -26,10 +26,26 @@ The chat scrolls by message, so a single 500-photo message created 500 preview j
 
 **Evidence:** `BatchPhotoLayoutTest` renders 500 attachments at 320 dp and twice normal text size. It checks that distant previews aren't composed, scrolls to the last and back, and verifies that one photo needs no additional scrolling.
 
-## 4. Medium · Keep-alive traffic could keep a reply open forever
+## 4. High · Large photo rounds could retain or reuse the wrong notes
+
+The final request clipped long notes, but the cache and in-progress results still held the original response for every part. Two different questions or file addresses could also share the same short string hash.
+
+**Fixed.** Clip notes at 8,000 characters before retaining them. Keep at most 128 parts, enough for 500 photos even with only one four-photo grid per request. Match the question, service, model and ordered photo references using a length-prefixed digest.
+
+**Evidence:** `PhotoBatchReaderTest` covers matching string hashes, oversize notes, up to four grids at once for a 500-photo message and reusing 125 completed parts.
+
+## 5. Medium · Keep-alive traffic could keep a reply open forever
 
 A read timeout only limits the gap between reads. Repeated heartbeats could leave the composer waiting indefinitely.
 
 **Fixed.** Each routed chat attempt has a ten-minute ceiling, separate from socket timeouts. An expired request explains how to retry. Pressing Stop still cancels immediately. Photo batches get a separate budget per part.
 
 **Evidence:** `OverloadRetryTest` simulates a never-finishing stream on every route with virtual time. It checks that cleanup drops expired callbacks, keeps the earlier partial answer, does not send twice and respects Stop before the deadline.
+
+## 6. Medium · An offline photo batch kept trying every part
+
+An offline phone could spend the rest of a large selection making requests that could not connect. Stop could also arrive while a completed grid was returning to the main thread, leaving no owner to discard the file.
+
+**Fixed.** Stop on name, connection or secure-connection errors, and after two consecutive parts time out. Preserve successful parts for retry. Check cancellation between tiles, grids and requests, and remove unclaimed files.
+
+**Evidence:** `PhotoBatchReaderTest` checks offline and repeated timeout request counts, including a non-suspending transport and a cancelled grid maker. `ImageEncodingRegressionTest` cancels the handoff after writing a real temporary file.
