@@ -80,6 +80,7 @@ class CompanionCryptoAndClientTest {
         val server = HttpServer.create(InetSocketAddress("127.0.0.1", 0), 0)
         val executor = Executors.newSingleThreadExecutor()
         server.executor = executor
+        val fixtureCode = java.util.UUID.randomUUID().toString()
         server.createContext("/pair/complete") { ex ->
             val obj = json.parseToJsonElement(ex.requestBody.bufferedReader(Charsets.UTF_8).readText()).jsonObject
             val clientPub = CompanionCrypto.decodeB64(obj["clientPublicKeyB64"]!!.jsonPrimitive.content)
@@ -88,9 +89,14 @@ class CompanionCryptoAndClientTest {
             sessionKey = CompanionCrypto.deriveSessionKey(
                 shared,
                 obj["pairingId"]!!.jsonPrimitive.content,
-                obj["pairingCode"]!!.jsonPrimitive.content
+                fixtureCode
             )
-            val resp = """{"paired":true,"deviceId":"$pairedDeviceId","keyId":"k_test1","serverPublicKeyB64":"${CompanionCrypto.encodeB64(serverKp.publicKey)}","encryptedTransport":"x25519-hkdf-aes256gcm","pairedAt":1700000000}"""
+            assertFalse(obj.containsKey("pairingCode"))
+            val proof = CompanionCrypto.pairingServerProof(
+                obj["pairingId"]!!.jsonPrimitive.content, fixtureCode, pairedDeviceId,
+                CompanionCrypto.encodeB64(clientPub), CompanionCrypto.encodeB64(serverKp.publicKey), "k_test1"
+            )
+            val resp = """{"paired":true,"serverProof":"$proof","deviceId":"$pairedDeviceId","keyId":"k_test1","serverPublicKeyB64":"${CompanionCrypto.encodeB64(serverKp.publicKey)}","encryptedTransport":"x25519-hkdf-aes256gcm","pairedAt":1700000000}"""
             val bytes = resp.toByteArray(Charsets.UTF_8)
             ex.sendResponseHeaders(200, bytes.size.toLong())
             ex.responseBody.use { it.write(bytes) }
@@ -141,7 +147,7 @@ class CompanionCryptoAndClientTest {
         try {
             val client = HttpCompanionClient(clockSeconds = { 1700000000L })
             val baseUrl = "http://127.0.0.1:${server.address.port}"
-            val session = (client.pairDevice(baseUrl, "Pixel Test", "pair_1", "code_1") as CompanionResult.Success).value
+            val session = (client.pairDevice(baseUrl, "Pixel Test", "pair_1", fixtureCode) as CompanionResult.Success).value
             val apr = (client.requestApproval(session, WorkActionType.LIST_DIRECTORY, "apps", "List apps", "idem_12345678") as CompanionResult.Success).value
             assertEquals("PENDING", apr.status)
             val polled = (client.getApprovalStatus(session, "apr_1") as CompanionResult.Success).value
@@ -169,18 +175,23 @@ class CompanionCryptoAndClientTest {
         val server = HttpServer.create(InetSocketAddress("127.0.0.1", 0), 0)
         val executor = Executors.newSingleThreadExecutor()
         server.executor = executor
+        val fixtureCode = java.util.UUID.randomUUID().toString()
         server.createContext("/pair/complete") { ex ->
             val obj = json.parseToJsonElement(ex.requestBody.bufferedReader(Charsets.UTF_8).readText()).jsonObject
             val pairingId = obj["pairingId"]!!.jsonPrimitive.content
-            val pairingCode = obj["pairingCode"]!!.jsonPrimitive.content
             val devId = obj["deviceId"]!!.jsonPrimitive.content
             val clientPub = CompanionCrypto.decodeB64(obj["clientPublicKeyB64"]!!.jsonPrimitive.content)
             sessionKey = CompanionCrypto.deriveSessionKey(
                 CompanionCrypto.computeSharedSecret(serverKp.privateKey, clientPub),
                 pairingId,
-                pairingCode
+                fixtureCode
             )
-            val bytes = """{"paired":true,"deviceId":"$devId","keyId":"k_read","serverPublicKeyB64":"${CompanionCrypto.encodeB64(serverKp.publicKey)}","encryptedTransport":"x25519-hkdf-aes256gcm","pairedAt":1700000000}""".toByteArray(Charsets.UTF_8)
+            assertFalse(obj.containsKey("pairingCode"))
+            val proof = CompanionCrypto.pairingServerProof(
+                obj["pairingId"]!!.jsonPrimitive.content, fixtureCode, devId,
+                CompanionCrypto.encodeB64(clientPub), CompanionCrypto.encodeB64(serverKp.publicKey), "k_read"
+            )
+            val bytes = """{"paired":true,"serverProof":"$proof","deviceId":"$devId","keyId":"k_read","serverPublicKeyB64":"${CompanionCrypto.encodeB64(serverKp.publicKey)}","encryptedTransport":"x25519-hkdf-aes256gcm","pairedAt":1700000000}""".toByteArray(Charsets.UTF_8)
             ex.sendResponseHeaders(200, bytes.size.toLong())
             ex.responseBody.use { it.write(bytes) }
         }
@@ -222,7 +233,7 @@ class CompanionCryptoAndClientTest {
         server.start()
         try {
             val client = HttpCompanionClient(clockSeconds = { 1700000000L })
-            val session = (client.pairDevice("http://127.0.0.1:${server.address.port}", "Pixel Test", "pair_read", "code_read") as CompanionResult.Success).value
+            val session = (client.pairDevice("http://127.0.0.1:${server.address.port}", "Pixel Test", "pair_read", fixtureCode) as CompanionResult.Success).value
             val relErr = client.requestApproval(session, WorkActionType.READ_FILE_PREVIEW, "approved-preview-example.txt", "Rel", "idem_rel_1234") as CompanionResult.Failure
             assertEquals(403, relErr.httpStatus)
             assertEquals("relative_path_denied", relErr.code)

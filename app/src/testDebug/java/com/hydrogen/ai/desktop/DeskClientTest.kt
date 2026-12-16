@@ -200,6 +200,44 @@ class DeskClientTest {
         }
     }
 
+    @Test fun aClosedSessionRejectsQueuedRequestsImmediately() = runBlocking {
+        val client = DeskClient()
+        client.close()
+        client.close()
+        val failure = runCatching { client.stop("t1") }.exceptionOrNull()
+        assertTrue(failure is DeskFailure)
+    }
+
+    @Test fun closingAPairedSessionReleasesAnOutstandingRequest() = runBlocking {
+        withTimeout(6000) {
+            DeskTestPeer().use { peer ->
+                val requested = kotlinx.coroutines.CompletableDeferred<Unit>()
+                val host = async(Dispatchers.IO) {
+                    peer.accept {
+                        read("task.start")
+                        requested.complete(Unit)
+                        expectClose()
+                    }
+                }
+                DeskIdentity.create().use { identity ->
+                    val client = DeskClient(timeoutMs = 30_000)
+                    val ready = kotlinx.coroutines.CompletableDeferred<Unit>()
+                    val session = launch {
+                        runCatching { client.run(peer.target, identity, peer.offer, {}) { ready.complete(Unit) } }
+                    }
+                    ready.await()
+                    val request = async { runCatching { client.start("f1", "Review this folder") } }
+                    requested.await()
+                    client.close()
+                    val error = withTimeout(2000) { request.await().exceptionOrNull() }
+                    assertTrue(error is DeskFailure)
+                    session.join()
+                }
+                host.await()
+            }
+        }
+    }
+
     @Test fun cancelledWhileReadingClosesSocketAndNeverResends() = runBlocking {
         withTimeout(6000) {
             DeskTestPeer().use { peer ->
@@ -292,6 +330,9 @@ class DeskClientTest {
         assertFalse(pending.canAct)
         val file = pending.steps.single()
         val review = DeskReview("t1", file)
+        assertThrows(IllegalArgumentException::class.java) {
+            review.decision(pending.copy(steps = listOf(file, file)), true, false, "")
+        }
         assertThrows(IllegalArgumentException::class.java) { review.decision(task, true, false, "") }
         for (changed in listOf(
             file.copy(diff = "different"), file.copy(title = "[hidden]"), file.copy(diff = file.diff + "\n+[pairing code]"),

@@ -126,12 +126,20 @@ internal class DeskOffer private constructor(
 
     fun target(address: DeskAddress): DeskTarget {
         require(address in addresses)
-        return DeskTarget(name, key, address, port)
+        return DeskTarget(name, key.copyOf(), address, port)
     }
 
     fun checkTime(now: Long) {
         if (expires <= now) throw DeskFailure("This code expired. Show a new code on your computer.")
         if (expires > now + 6 * 60_000) throw DeskFailure("Check the time on both devices and show a new code.")
+    }
+
+    /** Check the scanned endpoint before connecting, and again before presenting proof. */
+    fun checkEndpoint(target: DeskTarget, now: Long) {
+        checkTime(now)
+        if (target.port != port || target.address !in addresses || !key.contentEquals(target.key) ||
+            code.all { it == 0.toByte() }
+        ) throw DeskFailure("Show a new pairing code on your PC and scan it again.")
     }
 
     fun proof(phone: ByteArray, desktop: ByteArray): String {

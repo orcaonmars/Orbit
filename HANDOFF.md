@@ -84,6 +84,12 @@ labelled forms. Tests use generated markers, and the path-cleanup fixture uses a
 - **Old error log entries.** Entries saved before #42 are re-checked for key-shaped text when they load. A key with no recognisable shape stays in an old entry until the log is cleared.
 - **Release.** The version reads 1.2.0, but no tag or store build has been made. Release notes need a pass before one is.
 
+## Pairing and phone requests
+
+A scanned offer is checked before connecting and at the handshake. Closing a session releases any
+waiting request. New USB and Wi-Fi pairings require a version of Orbit PC Companion that supports
+two-way pairing proofs. See [How Orbit protects your data](docs/SECURITY.md) for the review rules.
+
 ## Building
 
 See [docs/BUILDING.md](docs/BUILDING.md). Unit tests: `./gradlew testDebugUnitTest`. CI runs the `verify` check on every pull request.
