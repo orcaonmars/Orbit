@@ -32,6 +32,7 @@ import com.hydrogen.ai.data.FileConversationStore
 import com.hydrogen.ai.data.InMemoryRelayCredentialStore
 import com.hydrogen.ai.data.LocalAttachmentStorage
 import com.hydrogen.ai.data.SharedPrefsRelayConfigStore
+import com.hydrogen.ai.desktop.DesktopAlertNotifications
 import com.hydrogen.ai.model.LocalServerPresets
 import com.hydrogen.ai.model.QuickAction
 import com.hydrogen.ai.model.ShareIntentParser
@@ -57,6 +58,8 @@ class MainActivity : ComponentActivity() {
     /** Pending launcher-shortcut or Quick Settings tile action; consumed once by ChatScreen. */
     private var pendingQuickAction by mutableStateOf<QuickAction?>(null)
 
+    private var pendingDesktopAlert by mutableStateOf<String?>(null)
+
     /** Theme, accent and pure black from the Appearance sheet; saved on every change. */
     private var appearance by mutableStateOf(AppearancePrefs())
 
@@ -81,6 +84,10 @@ class MainActivity : ComponentActivity() {
             pendingShare = readShare(intent)
             pendingQuickAction = QuickAction.fromIntentAction(intent?.action)
         }
+
+        val alerts = DesktopAlertNotifications(applicationContext)
+        pendingDesktopAlert = if (savedInstanceState == null) alerts.knownToken(intent)
+            else savedInstanceState.getString(DESKTOP_ALERT_TOKEN)?.takeIf { alerts.lookup(it) != null }
 
         val conversationStore = FileConversationStore(File(filesDir, "hydrogen_chats"))
         val configStore = SharedPrefsRelayConfigStore(applicationContext)
@@ -161,7 +168,9 @@ class MainActivity : ComponentActivity() {
                     sharedContent = pendingShare,
                     onSharedContentConsumed = { pendingShare = null },
                     quickAction = pendingQuickAction,
-                    onQuickActionConsumed = { pendingQuickAction = null }
+                    onQuickActionConsumed = { pendingQuickAction = null },
+                    desktopAlertToken = pendingDesktopAlert,
+                    onDesktopAlertClosed = { pendingDesktopAlert = null }
                 )
             }
         }
@@ -173,14 +182,22 @@ class MainActivity : ComponentActivity() {
         super.onDestroy()
     }
 
+    override fun onSaveInstanceState(outState: Bundle) {
+        super.onSaveInstanceState(outState)
+        pendingDesktopAlert?.let { outState.putString(DESKTOP_ALERT_TOKEN, it) }
+    }
+
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         setIntent(intent)
         readShare(intent)?.let { pendingShare = it }
         QuickAction.fromIntentAction(intent.action)?.let { pendingQuickAction = it }
+        DesktopAlertNotifications(applicationContext).knownToken(intent)?.let { pendingDesktopAlert = it }
     }
 
     private companion object {
+        const val DESKTOP_ALERT_TOKEN = "desktopAlertReview"
+
         // The same scrims enableEdgeToEdge() uses by default (only visible with 3-button navigation).
         val LightNavScrim = AndroidColor.argb(0xE6, 0xFF, 0xFF, 0xFF)
         val DarkNavScrim = AndroidColor.argb(0x80, 0x1B, 0x1B, 0x1B)

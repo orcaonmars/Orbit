@@ -6,6 +6,11 @@
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC" />
 
+    <!-- Only while the owner chooses to watch a paired network device. -->
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_CONNECTED_DEVICE" />
+    <uses-permission android:name="android.permission.CHANGE_NETWORK_STATE" />
+
     <!-- Dictation and voice chat listen inside the app. Asked for the first time you tap the mic, only used
          while the recording bar or voice chat is on screen, and the audio is never saved. -->
     <uses-permission android:name="android.permission.RECORD_AUDIO" />
@@ -98,6 +103,11 @@
             android:name=".ReplyKeepAliveService"
             android:exported="false"
             android:foregroundServiceType="dataSync" />
+        <service
+            android:name=".desktop.DesktopAlertService"
+            android:exported="false"
+            android:foregroundServiceType="connectedDevice"
+            android:stopWithTask="true" />
         <!-- Hands the phone's camera app one temporary file to save a photo into ("Camera" in the
              attach menu). Hydrogen never opens the camera itself, so it needs no CAMERA permission. -->
         <provider

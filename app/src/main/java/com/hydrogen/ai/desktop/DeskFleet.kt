@@ -195,7 +195,11 @@ internal fun DeskFleetPanel(controller: DeskController) {
     }
     val ready = !controller.busy
     val list = rememberLazyListState()
+    val alertTask = controller.fleetItems.firstOrNull { it.id == controller.alertFocus }
+    val ordered = if (alertTask == null) controller.fleetItems
+        else listOf(alertTask) + controller.fleetItems.filterNot { it.id == alertTask.id }
     LaunchedEffect(controller.problem) { if (controller.problem != null) list.scrollToItem(0) }
+    LaunchedEffect(alertTask?.id) { if (alertTask != null) list.scrollToItem(3) }
     LazyColumn(state = list, contentPadding = PaddingValues(space.l), verticalArrangement = Arrangement.spacedBy(space.m)) {
         item(key = "navigation") { DeskNavigation(controller) }
         item(key = "overview") {
@@ -203,6 +207,7 @@ internal fun DeskFleetPanel(controller: DeskController) {
                 creating = !creating
             }
         }
+        item(key = "task-alerts") { DesktopAlertControls() }
         if (creating) item(key = "new-task") {
             DeskCard {
                 DeskHeading("New text task")
@@ -225,8 +230,10 @@ internal fun DeskFleetPanel(controller: DeskController) {
                     shape = OrbitButtonShape) { Text("Start task") }
             }
         }
-        items(controller.fleetItems, key = { "task-${it.id}" }, contentType = { "task" }) { item ->
-            DeskCard(highlight = item.watch.tone == WatchTone.Attention) {
+        items(ordered, key = { "task-${it.id}" }, contentType = { "task" }) { item ->
+            val fromAlert = item.id == alertTask?.id
+            DeskCard(highlight = fromAlert || item.watch.tone == WatchTone.Attention) {
+                if (fromAlert) DeskHint("Opened from your task alert")
                 FleetTaskHeading(item)
                 if (item.note.isNotBlank() && item.status !in setOf("done", "stopped", "paused") && !item.answerable) DeskHint(item.note)
                 if (sentTo == item.id && steering != item.id) {

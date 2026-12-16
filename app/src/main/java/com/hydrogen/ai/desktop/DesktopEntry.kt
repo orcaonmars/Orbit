@@ -36,6 +36,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -61,19 +62,30 @@ import androidx.compose.ui.unit.dp
 
 internal object DesktopEntry {
     const val enabled = true
-    fun forget(context: Context) = DeskVault(context).forget()
+    fun forget(context: Context) {
+        DesktopAlertService.stop(context, clearNotices = true)
+        DeskVault(context).forget()
+    }
 
     /** Whether an Orbit Desktop pairing is saved. Used by the privacy page, which must not decrypt anything. */
     fun isPaired(context: Context): Boolean = DeskVault(context).hasPairing()
 
     @Composable
-    fun Panel(onClose: () -> Unit) {
+    fun Panel(onClose: () -> Unit, alertToken: String? = null) {
         val context = LocalContext.current.applicationContext
         val scope = rememberCoroutineScope()
-        val controller = remember { DeskController(scope, DeskVault(context)) }
+        val alert = remember(alertToken) { alertToken?.let(DesktopAlertNotifications(context)::lookup) }
+        val controller = remember(alert) { DeskController(scope, DeskVault(context), initialAlert = alert) }
         val owner = LocalLifecycleOwner.current
         var active by remember { mutableStateOf(false) }
-        DisposableEffect(owner) {
+        var attemptedAlert by remember { mutableStateOf(false) }
+        LaunchedEffect(active, controller.saved, controller.busy, alert) {
+            if (alert != null && active && controller.saved != null && !controller.busy && !attemptedAlert) {
+                attemptedAlert = true
+                controller.connect()
+            }
+        }
+        DisposableEffect(owner, controller) {
             val observer = LifecycleEventObserver { _, event ->
                 when (event) {
                     Lifecycle.Event.ON_START -> {
@@ -140,7 +152,16 @@ internal object DesktopEntry {
                             task != null -> DeskTaskPanel(controller, task)
                             info != null && controller.showingFleet -> DeskFleetPanel(controller)
                             info != null -> DeskTasks(controller, info)
-                            else -> DeskPairPanel(controller, active)
+                            else -> DeskPairPanel(
+                                controller, active,
+                                alertHint = when {
+                                    alertToken == null -> null
+                                    alert == null -> "This alert expired. Open the task list to see the latest status."
+                                    !controller.busy && controller.saved == null ->
+                                        "This alert needs the PC it came from. Pair your desktop to see its current tasks."
+                                    else -> null
+                                }
+                            )
                         }
                     }
                 }
