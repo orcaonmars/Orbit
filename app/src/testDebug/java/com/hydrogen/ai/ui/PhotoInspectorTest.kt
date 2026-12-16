@@ -7,11 +7,15 @@ import android.graphics.Paint
 import android.view.View
 import androidx.activity.ComponentDialog
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.InputMode
 import androidx.compose.ui.input.InputModeManager
 import androidx.compose.ui.platform.LocalInputModeManager
 import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.assertHeightIsAtLeast
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsFocused
@@ -23,14 +27,20 @@ import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performFirstLinkClick
 import androidx.compose.ui.test.performImeAction
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextReplacement
+import androidx.compose.ui.text.LinkAnnotation
 import androidx.compose.ui.unit.dp
 import androidx.exifinterface.media.ExifInterface
 import com.hydrogen.ai.model.AttachmentManifestItem
 import com.hydrogen.ai.model.ChatMessage
+import com.hydrogen.ai.model.Conversation
 import com.hydrogen.ai.model.MessageRole
+import com.hydrogen.ai.model.ProviderReadiness
+import com.hydrogen.ai.ui.theme.LocalOrbitMotionTokens
+import com.hydrogen.ai.ui.theme.OrbitMotionTokens
 import java.io.File
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
@@ -116,6 +126,51 @@ class PhotoInspectorTest {
         compose.onNodeWithText("Photo 500 of 500").assertDoesNotExist()
         compose.onNodeWithText("500 photos").assertIsDisplayed()
         assertArrayEquals(original, file.readBytes())
+    }
+
+    @OptIn(ExperimentalTestApi::class)
+    @Test fun answerLinksOpenTheRightPrivateCopyAndCannotFollowTheSameNumberIntoAnotherChat() {
+        val file = receipt("37.png", 128, 64)
+        val batch = (1..214).map { photo(it, if (it == 37) file.toURI().toString() else "") }
+        val question = ChatMessage("q", "turn", MessageRole.USER, "", 1, attachments = batch)
+        val answer = ChatMessage("a", "turn", MessageRole.ASSISTANT, "See **photo 37**.", 2)
+        val chat = Conversation("thread", "Photos", 1, 2, messages = listOf(question, answer))
+        val active = mutableStateOf(chat)
+        compose.atLargeType {
+            CompositionLocalProvider(LocalOrbitMotionTokens provides OrbitMotionTokens(reduced = true)) {
+                ChatBodyContent(
+                    modifier = Modifier.fillMaxSize(), speaker = rememberMessageSpeaker(),
+                    state = ChatUiState(isLoading = false, conversations = listOf(active.value),
+                        activeConversationId = active.value.id, readiness = ProviderReadiness(configured = true)),
+                    onOpenSettings = {}, onSetupProvider = {}, onOpenDesktop = {}, onRetryMessage = {},
+                    onShowVersion = { _, _ -> }, onCompare = {}, onBranch = {}, onLoadModels = {},
+                    onDraftChange = {}, onEditMessage = {}, onSetSystemPrompt = { _, _ -> },
+                    onAskPcAction = { _, _ -> }
+                )
+            }
+        }
+        val text = compose.onNodeWithText("See photo 37.", useUnmergedTree = true)
+        text.assertIsDisplayed().assertTextFits()
+        val original = text.fetchSemanticsNode().config[SemanticsProperties.Text].single()
+        val stale = original.getLinkAnnotations(0, original.length).single().item as LinkAnnotation.Clickable
+        text.performFirstLinkClick()
+        compose.onNodeWithText("Photo 37 of 214").assertIsDisplayed().assertTextFits()
+        waitForPhoto(37)
+        compose.onNodeWithText("Remove from draft").assertDoesNotExist()
+        // Even a branch with identical messages must not keep the old inspector open.
+        compose.runOnIdle { active.value = chat.copy(id = "branch") }
+        compose.onNodeWithText("Photo 37 of 214").assertDoesNotExist()
+        // A delayed press from the old composition has no authority over this one.
+        compose.runOnIdle { stale.linkInteractionListener!!.onClick(stale) }
+        compose.onNodeWithText("Photo 37 of 214").assertDoesNotExist()
+        compose.runOnIdle {
+            active.value = active.value.copy(messages = listOf(question.copy(attachments = batch.reversed()), answer))
+        }
+        text.performFirstLinkClick()
+        compose.onNodeWithText("Photo 37 of 214").assertIsDisplayed()
+        val missing = "This photo isn’t available on this phone."
+        compose.waitUntil(5_000) { compose.onAllNodesWithText(missing).fetchSemanticsNodes().isNotEmpty() }
+        compose.onNodeWithContentDescription("Full photo 37").assertDoesNotExist()
     }
 
     @Test fun backReturnsKeyboardFocusToTheOriginalPhoto() {

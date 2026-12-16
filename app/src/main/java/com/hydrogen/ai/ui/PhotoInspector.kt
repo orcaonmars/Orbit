@@ -85,7 +85,7 @@ internal fun PhotoTarget(
 }
 
 @Composable
-private fun PhotoInspector(
+internal fun PhotoInspector(
     photos: List<AttachmentManifestItem>,
     start: Int,
     removal: DraftPhotoRemoval?,
