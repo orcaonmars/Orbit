@@ -67,6 +67,7 @@ Already fixed on main before this pass: backup and device-transfer exclusions, p
 
 - See [the 2.0 chat audit](docs/AUDIT-2.0.md). Comparison retries use the selected question, not the newest turn. If the service changes, switch back before retrying. The latest partial answer and regenerated comparisons stay in Versions.
 - Stopped replies have a separate local identity from their retries. The request id still supports safe retries on the server. Each network attempt has a ten-minute ceiling in addition to its shorter socket timeouts.
+- Long photo messages use a scrollable preview row, not one bitmap per attachment. Check both ends of a 500-photo batch with `BatchPhotoLayoutTest`.
 
 ## Network cancellation
 

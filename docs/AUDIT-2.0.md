@@ -18,7 +18,15 @@ A stopped reply with no text reused its local identity on Retry. If the first re
 
 **Evidence:** `ChatViewModelPersistenceAndRetryTest` holds the cancelled callback until the retry is in flight, emits late text and verifies that only the new result makes it to disk.
 
-## 3. Medium · Keep-alive traffic could keep a reply open forever
+## 3. High · Opening a sent batch decoded every thumbnail
+
+The chat scrolls by message, so a single 500-photo message created 500 preview jobs and held the resulting bitmaps together. The composer already loaded its previews lazily, but sent messages did not.
+
+**Fixed.** Messages with more than three photos now show a count and a horizontal list that composes only nearby cards. At most two previews decode at once. If memory is tight, the file name and original remain available without a preview.
+
+**Evidence:** `BatchPhotoLayoutTest` renders 500 attachments at 320 dp and twice normal text size. It checks that distant previews aren't composed, scrolls to the last and back, and verifies that one photo needs no additional scrolling.
+
+## 4. Medium · Keep-alive traffic could keep a reply open forever
 
 A read timeout only limits the gap between reads. Repeated heartbeats could leave the composer waiting indefinitely.
 
