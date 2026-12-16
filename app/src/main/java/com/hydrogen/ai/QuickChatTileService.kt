@@ -1,7 +1,6 @@
 package com.hydrogen.ai
 
 import android.app.PendingIntent
-import android.content.Intent
 import android.os.Build
 import android.service.quicksettings.Tile
 import android.service.quicksettings.TileService
@@ -27,11 +26,7 @@ class QuickChatTileService : TileService() {
     }
 
     private fun openNewChat() {
-        // SINGLE_TOP + CLEAR_TOP reuse a running Hydrogen (onNewIntent), so a reply that is still
-        // streaming in another chat keeps going.
-        val intent = Intent(this, MainActivity::class.java)
-            .setAction(QuickAction.NEW_CHAT.intentAction)
-            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP)
+        val intent = QuickActionIntents.entry(this, QuickAction.NEW_CHAT)
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
             startActivityAndCollapse(
                 PendingIntent.getActivity(

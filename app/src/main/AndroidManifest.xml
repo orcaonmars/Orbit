@@ -76,6 +76,14 @@
                 android:name="android.app.shortcuts"
                 android:resource="@xml/shortcuts" />
         </activity>
+        <!-- Android starts its own published shortcuts under the application identity. Keep
+             this separate task private; the shortcut's CLEAR_TASK must not affect the chat. -->
+        <activity
+            android:name=".ShortcutActivity"
+            android:exported="false"
+            android:excludeFromRecents="true"
+            android:taskAffinity=""
+            android:theme="@android:style/Theme.NoDisplay" />
         <!-- "Ask Orbit" Quick Settings tile; it only opens a new chat in the app. -->
         <service
             android:name=".QuickChatTileService"

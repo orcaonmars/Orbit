@@ -10,7 +10,7 @@
         android:shortcutShortLabel="@string/shortcut_new_chat_short">
         <intent
             android:action="com.hydrogen.ai.action.NEW_CHAT"
-            android:targetClass="com.hydrogen.ai.MainActivity"
+            android:targetClass="com.hydrogen.ai.ShortcutActivity"
             android:targetPackage="com.hydrogen.ai.debug" />
     </shortcut>
     <shortcut
@@ -21,7 +21,7 @@
         android:shortcutShortLabel="@string/shortcut_photo_short">
         <intent
             android:action="com.hydrogen.ai.action.ASK_PHOTO"
-            android:targetClass="com.hydrogen.ai.MainActivity"
+            android:targetClass="com.hydrogen.ai.ShortcutActivity"
             android:targetPackage="com.hydrogen.ai.debug" />
     </shortcut>
     <shortcut
@@ -32,7 +32,7 @@
         android:shortcutShortLabel="@string/shortcut_voice_short">
         <intent
             android:action="com.hydrogen.ai.action.VOICE"
-            android:targetClass="com.hydrogen.ai.MainActivity"
+            android:targetClass="com.hydrogen.ai.ShortcutActivity"
             android:targetPackage="com.hydrogen.ai.debug" />
     </shortcut>
 </shortcuts>

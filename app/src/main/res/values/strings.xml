@@ -10,7 +10,7 @@
     <!-- Quick Settings tile. -->
     <string name="tile_label">Ask Orbit</string>
     <!-- Home-screen widget. -->
-    <string name="widget_hint">Ask Orbit…</string>
+    <string name="widget_hint">Ask Orbit</string>
     <string name="widget_open_chat">Start a new Orbit chat</string>
     <string name="widget_description">Type, snap a photo or talk. It goes straight to Orbit.</string>
     <string name="switcher_search">Search models</string>

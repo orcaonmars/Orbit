@@ -2,8 +2,8 @@ package com.hydrogen.ai.model
 
 /**
  * One-tap entry points from outside the app: the launcher's long-press shortcuts
- * (res/xml/shortcuts.xml) and the Quick Settings tile. Each opens a fresh chat; CAMERA and VOICE then
- * hand off to the phone's own camera or speech-recognizer app. Nothing is ever sent automatically.
+ * (res/xml/shortcuts.xml), the home widget and the Quick Settings tile. Each opens a fresh chat.
+ * Photo and voice fill an editable draft. Nothing is ever sent automatically.
  */
 enum class QuickAction(val intentAction: String) {
     NEW_CHAT("com.hydrogen.ai.action.NEW_CHAT"),
