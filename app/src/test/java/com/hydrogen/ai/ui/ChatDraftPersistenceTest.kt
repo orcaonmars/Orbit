@@ -9,7 +9,10 @@ import java.io.IOException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.test.*
 import org.junit.After
 import org.junit.Assert.*
@@ -252,5 +255,141 @@ class ChatDraftPersistenceTest {
         assertEquals(listOf(image), restarted.uiState.value.stagedAttachments)
         assertTrue(owned.exists()); assertFalse(image.localUri in deleted)
         assertTrue(backing.loadConversations().all { it.messages.isEmpty() })
+    }
+
+    private fun imported(index: Int) = AttachmentImportResult.Success(
+        AttachmentManifestItem("$index", "image.jpg", "image/jpeg", 4L, "file:///test/$index.jpg")
+    )
+
+    @Test fun selectionDuringRestoreSurvivesDetachingTheScreenAndStaysWithItsChat() = runTest(dispatcher) {
+        val root = folder.newFolder()
+        seed(root)
+        val vm = model(root)
+        val gate = CompletableDeferred<Unit>()
+        val selection = vm.importPhotos("a", 3) { index ->
+            if (index == 1) gate.await()
+            imported(index)
+        }
+        runCurrent()
+        assertTrue(vm.uiState.value.importingPhotos)
+        assertEquals(listOf(imported(0).item), vm.uiState.value.stagedAttachments)
+        vm.updateDraft("Wait for the selection")
+        vm.sendMessage()
+        runCurrent()
+        assertTrue(vm.uiState.value.activeConversation!!.messages.isEmpty())
+        vm.selectConversation("b")
+        assertFalse(vm.uiState.value.importingPhotos)
+        gate.complete(Unit)
+        selection.join()
+        advanceUntilIdle()
+        assertTrue(vm.uiState.value.stagedAttachments.isEmpty())
+        vm.viewModelScope.cancel()
+        advanceUntilIdle()
+        val restored = model(root)
+        advanceUntilIdle()
+        restored.selectConversation("a")
+        assertFalse(restored.uiState.value.importingPhotos)
+        assertEquals((0..2).map { imported(it).item }, restored.uiState.value.stagedAttachments)
+        assertEquals("Wait for the selection", restored.uiState.value.draftText)
+    }
+
+    @Test fun interruptedImportRestoresOnlyCompletedCopiesAndNeverSendsThem() = runTest(dispatcher) {
+        val root = folder.newFolder()
+        seed(root)
+        val vm = model(root)
+        advanceUntilIdle()
+        vm.importPhotos("a", 500) { if (it == 2) awaitCancellation() else imported(it) }
+        advanceUntilIdle()
+        vm.viewModelScope.cancel()
+        advanceUntilIdle()
+        val restored = model(root)
+        advanceUntilIdle()
+        assertFalse(restored.uiState.value.importingPhotos)
+        assertEquals(listOf(imported(0).item, imported(1).item), restored.uiState.value.stagedAttachments)
+        assertTrue(restored.uiState.value.activeConversation!!.messages.isEmpty())
+    }
+
+    @Test fun overlappingSelectionsKeepOrderAndSkipOnlyTheUnreadablePhoto() = runTest(dispatcher) {
+        val root = folder.newFolder()
+        seed(root)
+        val vm = model(root)
+        advanceUntilIdle()
+        val gate = CompletableDeferred<Unit>()
+        vm.importPhotos("a", 2) { if (it == 0) gate.await(); imported(it) }
+        vm.importPhotos("a", 3) {
+            if (it == 1) throw SecurityException("internal details")
+            imported(2 + it)
+        }
+        assertTrue(vm.uiState.value.stagedAttachments.isEmpty())
+        gate.complete(Unit)
+        advanceUntilIdle()
+        val state = vm.uiState.value
+        assertFalse(state.importingPhotos)
+        assertEquals(listOf("0", "1", "2", "4"), state.stagedAttachments.map { it.id })
+        assertTrue(state.preflightWarnings.any { it.contains("access") })
+        assertFalse(state.preflightWarnings.any { it.contains("internal details") })
+    }
+
+    @Test fun clearDeleteAndPrivacyResetCancelSlowAndQueuedCopies() = runTest(dispatcher) {
+        for (action in listOf("clear", "delete", "privacy")) {
+            val root = folder.newFolder()
+            seed(root)
+            val deleted = mutableListOf<String>()
+            val vm = model(root, onDelete = { deleted.add(it) })
+            advanceUntilIdle()
+            val gate = CompletableDeferred<Unit>()
+            val slow = vm.importPhotos("a", 3) {
+                if (it == 1) withContext(NonCancellable) { gate.await() }
+                imported(it)
+            }
+            val queued = vm.importPhotos("a", 1) { error("A cleared selection must not start") }
+            var wiped = false
+            when (action) {
+                "clear" -> {
+                    vm.clearStagedAttachments()
+                    assertFalse(vm.uiState.value.importingPhotos)
+                }
+                "delete" -> vm.deleteConversation("a")
+                "privacy" -> vm.deleteAllLocalData(onFinished = { wiped = it })
+            }
+            runCurrent()
+            assertFalse(wiped)
+            gate.complete(Unit)
+            advanceUntilIdle()
+            assertTrue(action, slow.isCancelled && queued.isCancelled)
+            assertEquals(action, action == "privacy", wiped)
+            assertEquals(action, listOf("file:///test/0.jpg", "file:///test/1.jpg"), deleted.sorted())
+            assertFalse(action, vm.uiState.value.importingPhotos)
+            assertTrue(action, vm.uiState.value.stagedAttachments.isEmpty())
+            assertTrue(action, FileChatDraftStore(root, dispatcher).load().isEmpty())
+        }
+    }
+
+    @Test fun incomingShareWaitsForHistoryAndDoesNotBelongToTheFirstScreen() = runTest(dispatcher) {
+        val root = folder.newFolder()
+        seed(root)
+        val vm = model(root)
+        val gate = CompletableDeferred<Unit>()
+        val share = SharedContent("Look at these", listOf("content://test/first", "content://test/second"))
+        val started = mutableListOf<Int>()
+        assertTrue(vm.uiState.value.isLoading)
+        vm.receiveShare(share) {
+            started += it
+            gate.await()
+            imported(it)
+        }
+        assertTrue(started.isEmpty())
+        runCurrent()
+        assertEquals("Look at these", vm.uiState.value.draftText)
+        assertTrue(vm.uiState.value.importingPhotos)
+        vm.selectConversation("b")
+        gate.complete(Unit)
+        advanceUntilIdle()
+        assertEquals(listOf(0, 1), started)
+        assertTrue(vm.uiState.value.stagedAttachments.isEmpty())
+        vm.selectConversation("a")
+        assertEquals("Look at these", vm.uiState.value.draftText)
+        assertEquals(listOf("0", "1"), vm.uiState.value.stagedAttachments.map { it.id })
+        assertTrue(vm.uiState.value.activeConversation!!.messages.isEmpty())
     }
 }

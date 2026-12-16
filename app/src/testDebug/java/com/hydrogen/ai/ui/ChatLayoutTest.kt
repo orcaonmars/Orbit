@@ -1,5 +1,7 @@
 package com.hydrogen.ai.ui
 
+import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.foundation.layout.size
 import com.hydrogen.ai.model.SavedPrompt
@@ -71,7 +73,7 @@ class ChatLayoutTest {
                 Box(Modifier.fillMaxWidth().height(300.dp)) {
                     ComposerBar(
                         maxImagesPerRequest = 4, draftText = "A long message that runs across several lines. ".repeat(10),
-                        stagedAttachments = emptyList(), isSending = sending.value, onDraftChange = {},
+                        stagedAttachments = emptyList(), isSending = sending.value, importingPhotos = false, onDraftChange = {},
                         onPickImages = {}, onTakePhoto = null, onPickFile = {}, voiceAvailable = true,
                         onVoiceInput = {}, composerFocus = requester, onRemoveAttachment = {}, onClearAttachments = {},
                         onSend = { events.add("send"); sending.value = true }, onCancelSend = { events.add("stop") }
@@ -170,5 +172,29 @@ class ChatLayoutTest {
         }
         compose.onNodeWithContentDescription(unavailable).assertIsDisplayed()
         compose.onNodeWithContentDescription("Loading preview for $name").assertDoesNotExist()
+    }
+
+    @Test fun unfinishedSelectionBlocksSendingOnAShortScreenUntilAllPhotosAreReady() {
+        val importing = mutableStateOf(true)
+        val requester = FocusRequester()
+        compose.atLargeType {
+            CompositionLocalProvider(LocalOrbitMotionTokens provides OrbitMotionTokens(reduced = true)) {
+                Box(Modifier.fillMaxWidth().height(300.dp)) {
+                    ComposerBar(
+                        maxImagesPerRequest = 4, draftText = "Sort these", stagedAttachments = emptyList(),
+                        isSending = false, importingPhotos = importing.value, onDraftChange = {},
+                        onPickImages = {}, onTakePhoto = null, onPickFile = {}, voiceAvailable = false,
+                        onVoiceInput = {}, composerFocus = requester, onRemoveAttachment = {}, onClearAttachments = {},
+                        onSend = {}, onCancelSend = {}
+                    )
+                }
+            }
+        }
+        compose.onNodeWithText("Adding photos…").assertIsDisplayed().assertTextFits()
+        compose.onNodeWithText("Clear all").assertIsDisplayed().assertHasClickAction()
+        compose.onNodeWithContentDescription("Send message").assertIsDisplayed().assertIsNotEnabled()
+        compose.runOnIdle { importing.value = false }
+        compose.onNodeWithText("Adding photos…").assertDoesNotExist()
+        compose.onNodeWithContentDescription("Send message").assertIsEnabled()
     }
 }

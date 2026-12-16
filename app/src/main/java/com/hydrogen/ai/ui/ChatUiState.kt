@@ -107,8 +107,14 @@ data class ChatUiState(
     val panelProblems: Map<SavedPanel, PanelProblem> = emptyMap(),
     val isDeletingLocalData: Boolean = false,
     /** Set while a reply's photos are being read in parts; null otherwise. Never saved. */
-    val photoReading: PhotoReadingStatus? = null
+    val photoReading: PhotoReadingStatus? = null,
+    /** Picker work lives only for this screen's ViewModel, never in a saved state bundle. */
+    val importingPhotoChats: Set<String> = emptySet()
 ) {
+    val importingPhotos: Boolean
+        get() = activeConversationId in importingPhotoChats
+
+
     /** The open chat's project, if it has one that still exists. */
     val activeProject: com.hydrogen.ai.model.Project?
         get() = com.hydrogen.ai.model.Projects.projectOf(activeConversation, projects)

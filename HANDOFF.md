@@ -73,6 +73,7 @@ Already fixed on main before this pass: backup and device-transfer exclusions, p
 - Numbered grids are opaque. Each JPEG uses one sheet buffer; the canvas releases it immediately on success or Stop. Check both paths with `PhotoGridSurfaceTest`.
 - Each photo part owns one set of temporary grids. Stop discards them, even at the file handoff. Retry can reuse up to 128 completed parts while this screen is alive; a lost connection no longer sends the remaining parts.
 - File names, sizes and types are read off the main thread. Revoked access shows a recoverable message without provider details. The import handoff still owns cancellation cleanup.
+- The chat owns picker, camera and inbound share copies. Rotation keeps the selection running; a new process restores completed draft copies only. Send waits until the selection finishes.
 
 ## Network cancellation
 

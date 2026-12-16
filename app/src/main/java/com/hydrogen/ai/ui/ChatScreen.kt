@@ -220,7 +220,6 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import com.hydrogen.ai.data.AttachmentImportResult
 import com.hydrogen.ai.data.ChatBackupCodec
 import com.hydrogen.ai.data.LocalAttachmentStorage
 import com.hydrogen.ai.data.DeletionAttempts
@@ -287,6 +286,16 @@ fun ChatScreen(
     onContentReady: () -> Unit = {}
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
+    val app = LocalContext.current.applicationContext
+    val attachmentStorage = remember(app) { LocalAttachmentStorage(File(app.filesDir, "hydrogen_attachments")) }
+    // Hand off once, even while saved chats are loading. The Activity need not outlive the copies.
+    LaunchedEffect(sharedContent) {
+        val shared = sharedContent ?: return@LaunchedEffect
+        viewModel.receiveShare(shared) { index ->
+            attachmentStorage.importContentUri(app, shared.imageUris[index].toUri(), shared.declaredImageType)
+        }
+        onSharedContentConsumed()
+    }
     if (state.isLoading) {
         Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background), contentAlignment = Alignment.Center) {
             OrbitIndicator(
@@ -295,7 +304,7 @@ fun ChatScreen(
                 modifier = Modifier.semantics { contentDescription = "Loading your chats" }
             )
         }
-        // Pending shares and quick actions stay unconsumed until the saved history is available.
+        // Quick actions stay unconsumed until the saved history is available.
         return
     }
     androidx.compose.runtime.DisposableEffect(Unit) {
@@ -402,10 +411,6 @@ fun ChatScreen(
             }
         }
     }
-    val attachmentStorage = remember(context) {
-        LocalAttachmentStorage(File(context.filesDir, "hydrogen_attachments"))
-    }
-
     var pendingImageChat by rememberSaveable { mutableStateOf<String?>(null) }
     val imagePicker = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.GetMultipleContents()
@@ -413,13 +418,8 @@ fun ChatScreen(
         val targetId = pendingImageChat
         pendingImageChat = null
         if (uris.isNotEmpty() && targetId != null) {
-            scope.launch {
-                uris.forEach { uri ->
-                    when (val imported = attachmentStorage.importContentUri(context, uri)) {
-                        is AttachmentImportResult.Success -> viewModel.addStagedAttachment(imported.item, targetId)
-                        is AttachmentImportResult.Failure -> viewModel.reportAttachmentImportFailure(imported.reason)
-                    }
-                }
+            viewModel.importPhotos(targetId, uris.size) { index ->
+                attachmentStorage.importContentUri(app, uris[index])
             }
         }
     }
@@ -510,26 +510,27 @@ fun ChatScreen(
         pendingCameraPath = null
         pendingCameraChat = null
         val photo = File(path)
-        scope.launch {
-            if (saved && photo.length() > 0L && targetId != null) {
-                val name = "photo_" + SimpleDateFormat("yyyyMMdd_HHmmss", Locale.US).format(Date()) + ".jpg"
-                when (val imported = attachmentStorage.importFromStream(
+        if (saved && photo.length() > 0L && targetId != null) {
+            val name = "photo_" + SimpleDateFormat("yyyyMMdd_HHmmss", Locale.US).format(Date()) + ".jpg"
+            val copy = viewModel.importPhotos(targetId, 1) {
+                attachmentStorage.importFromStream(
                     displayName = name,
                     mimeType = "image/jpeg",
                     reportedSizeBytes = photo.length(),
                     openInput = { photo.inputStream() }
-                )) {
-                    is AttachmentImportResult.Success -> viewModel.addStagedAttachment(imported.item, targetId)
-                    is AttachmentImportResult.Failure -> viewModel.reportAttachmentImportFailure(imported.reason)
-                }
+                )
             }
-            withContext(Dispatchers.IO) { photo.delete() }
+            copy.invokeOnCompletion { runCatching { photo.delete() } }
+        } else {
+            scope.launch(Dispatchers.IO) { photo.delete() }
         }
     }
     val takePhoto: () -> Unit = {
         val dir = File(context.cacheDir, "camera").apply { mkdirs() }
         // Leftovers from a capture the system abandoned (process death mid-camera) are removed here.
-        dir.listFiles()?.forEach { it.delete() }
+        // A recent capture can still be queued behind a large selection.
+        val cutoff = System.currentTimeMillis() - 60 * 60 * 1000L
+        dir.listFiles()?.filter { it.lastModified() < cutoff }?.forEach { it.delete() }
         val file = File(dir, "capture_${System.currentTimeMillis()}.jpg")
         val uri = FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", file)
         pendingCameraChat = viewModel.uiState.value.activeConversationId
@@ -742,39 +743,6 @@ fun ChatScreen(
                 }
             }
         }
-    }
-
-    // Content shared from another app goes into the composer for review; it is never auto-sent.
-    LaunchedEffect(sharedContent, state.isLoading) {
-        if (state.isLoading) return@LaunchedEffect
-        val shared = sharedContent ?: return@LaunchedEffect
-        val targetId = viewModel.uiState.value.activeConversationId
-        if (targetId == null) return@LaunchedEffect
-        if (!shared.text.isNullOrBlank()) {
-            viewModel.appendImportedText(targetId, shared.text)
-        }
-        var importedImages = 0
-        shared.imageUris.forEach { raw ->
-            val imported = runCatching {
-                attachmentStorage.importContentUri(context, raw.toUri(), shared.declaredImageType)
-            }
-                .getOrElse { AttachmentImportResult.Failure("Could not read a shared image.") }
-            when (imported) {
-                is AttachmentImportResult.Success -> {
-                    if (viewModel.addStagedAttachment(imported.item, targetId)) importedImages++
-                }
-                is AttachmentImportResult.Failure -> viewModel.reportAttachmentImportFailure(imported.reason)
-            }
-        }
-        val parts = buildList {
-            if (!shared.text.isNullOrBlank()) add("text added to the message box")
-            if (importedImages > 0) add("$importedImages image(s) attached")
-            if (shared.droppedItems > 0) add("${shared.droppedItems} unsupported item(s) skipped")
-        }
-        if (parts.isNotEmpty()) {
-            Toast.makeText(context, "Shared: " + parts.joinToString(", ") + ".", Toast.LENGTH_LONG).show()
-        }
-        onSharedContentConsumed()
     }
 
     val backupExporter = rememberLauncherForActivityResult(
@@ -2549,6 +2517,7 @@ private fun ChatScaffold(
                 maxImagesPerRequest = com.hydrogen.ai.model.ImageLimits.effectiveCap(state.relayConfig),
                 draftText = state.draftText,
                 stagedAttachments = state.stagedAttachments,
+                importingPhotos = state.importingPhotos,
                 isSending = state.isSending,
                 onDraftChange = onDraftChange,
                 onPickImages = onPickImages,
@@ -2883,7 +2852,7 @@ private fun ChatBodyContent(
                         },
                         shareText = if (message.role == MessageRole.ASSISTANT) ShareAnswer.text(shownMessages, index) else null,
                         offerPdf = PdfMarkdown.offersPdf(shownMessages, index),
-                        canEdit = EditResendPolicy.canEdit(messages, message.id, state.isSending),
+                        canEdit = !state.importingPhotos && EditResendPolicy.canEdit(messages, message.id, state.isSending),
                         isBeingEdited = message.id == state.editingMessageId,
                         onEdit = { onEditMessage(message.id) },
                         isSpeaking = speaker.speakingId == message.id,
@@ -4488,6 +4457,7 @@ internal fun ComposerBar(
     onClearAttachments: () -> Unit,
     onSend: () -> Unit,
     onCancelSend: () -> Unit,
+    importingPhotos: Boolean = false,
     isEditing: Boolean = false,
     onCancelEdit: () -> Unit = {},
     contextUsage: ContextUsage? = null,
@@ -4552,25 +4522,34 @@ internal fun ComposerBar(
     }
     ComposerViewport { short, largeFont, compactControls ->
         ContextMeterRow(usage = contextUsage)
-        if (stagedAttachments.isNotEmpty()) {
+        if (stagedAttachments.isNotEmpty() || importingPhotos) {
             // The tray (docs/ORBIT_DESIGN.md, Attachments): 56 dp photos with a remove button on the corner. The
             // count only shows when it is over what the model takes in one message.
             val overLimit = stagedAttachments.size > maxImagesPerRequest
             Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                LazyRow(
-                    modifier = Modifier.weight(1f),
-                    horizontalArrangement = Arrangement.spacedBy(OrbitTheme.space.xs),
-                    contentPadding = PaddingValues(horizontal = OrbitTheme.space.xxs)
-                ) {
-                    items(stagedAttachments, key = { it.id }, contentType = { "attachment" }) { item ->
-                        StagedPhoto(
-                            item = item,
-                            enabled = !isSending,
-                            onRemove = { onRemoveAttachment(item.id) }
-                        )
+                if (importingPhotos) {
+                    Text(
+                        text = if (stagedAttachments.isEmpty()) "Adding photos…" else "Adding photos: ${stagedAttachments.size}",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.weight(1f).padding(horizontal = OrbitTheme.space.xs)
+                    )
+                } else {
+                    LazyRow(
+                        modifier = Modifier.weight(1f),
+                        horizontalArrangement = Arrangement.spacedBy(OrbitTheme.space.xs),
+                        contentPadding = PaddingValues(horizontal = OrbitTheme.space.xxs)
+                    ) {
+                        items(stagedAttachments, key = { it.id }, contentType = { "attachment" }) { item ->
+                            StagedPhoto(
+                                item = item,
+                                enabled = !isSending,
+                                onRemove = { onRemoveAttachment(item.id) }
+                            )
+                        }
                     }
                 }
-                if (stagedAttachments.size > 1) {
+                if (stagedAttachments.size > 1 || importingPhotos) {
                     TextButton(
                         onClick = onClearAttachments,
                         enabled = !isSending,
@@ -4582,7 +4561,7 @@ internal fun ComposerBar(
                     }
                 }
             }
-            if (overLimit) {
+            if (overLimit && !importingPhotos) {
                 val plan = com.hydrogen.ai.model.ImageSheetPlanner.plan(stagedAttachments, maxImagesPerRequest)
                 val readsInParts = com.hydrogen.ai.model.PhotoReadingPlan.needsReading(
                     stagedAttachments.size, maxImagesPerRequest
@@ -4891,6 +4870,7 @@ internal fun ComposerBar(
                 }
                 val actionMode = when {
                     isSending -> 0
+                    importingPhotos -> 2
                     onStartVoiceChat != null && VoiceInputPolicy.showMicInsteadOfSend(
                         voiceAvailable, isSending, draftText, stagedAttachments.isNotEmpty()
                     ) -> 1
@@ -4925,7 +4905,7 @@ internal fun ComposerBar(
                         else -> SunButton(
                             icon = OrbitIcons.ArrowUpward,
                             contentDescription = if (isEditing) "Send edited message" else "Send message",
-                            enabled = draftText.isNotBlank() || stagedAttachments.isNotEmpty(),
+                            enabled = !importingPhotos && (draftText.isNotBlank() || stagedAttachments.isNotEmpty()),
                             size = 44.dp,
                             onClick = {
                                 haptics.performHapticFeedback(HapticFeedbackType.Confirm)
