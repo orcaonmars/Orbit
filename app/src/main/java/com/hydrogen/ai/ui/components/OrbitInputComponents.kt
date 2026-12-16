@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Text
@@ -77,7 +78,7 @@ fun OrbitSearchField(
         enabled = enabled,
         singleLine = true,
         label = { Text(label) },
-        shape = OrbitTheme.shapes.l,
+        shape = OrbitTheme.shapes.m,
         leadingIcon = {
             Icon(
                 imageVector = OrbitIcons.Search,
@@ -97,7 +98,7 @@ fun OrbitSearchField(
         },
         colors = OutlinedTextFieldDefaults.colors(
             focusedBorderColor = colors.accent,
-            unfocusedBorderColor = colors.line,
+            unfocusedBorderColor = MaterialTheme.colorScheme.outline,
             disabledBorderColor = colors.line.copy(alpha = 0.5f),
             focusedTextColor = colors.text,
             unfocusedTextColor = colors.text,
@@ -128,7 +129,7 @@ fun OrbitSearchField(
         enabled = enabled,
         singleLine = true,
         label = { Text(label) },
-        shape = OrbitTheme.shapes.l,
+        shape = OrbitTheme.shapes.m,
         leadingIcon = {
             Icon(
                 imageVector = OrbitIcons.Search,
@@ -148,7 +149,7 @@ fun OrbitSearchField(
         },
         colors = OutlinedTextFieldDefaults.colors(
             focusedBorderColor = colors.accent,
-            unfocusedBorderColor = colors.line,
+            unfocusedBorderColor = MaterialTheme.colorScheme.outline,
             disabledBorderColor = colors.line.copy(alpha = 0.5f),
             focusedTextColor = colors.text,
             unfocusedTextColor = colors.text,

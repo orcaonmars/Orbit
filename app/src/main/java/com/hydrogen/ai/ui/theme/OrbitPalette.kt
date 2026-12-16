@@ -9,12 +9,13 @@ import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.graphics.toArgb
 import com.hydrogen.ai.model.AccentId
 import com.hydrogen.ai.model.ContrastPolicy
 
 /**
- * Orbit's color tokens (docs/ORBIT_DESIGN.md, section 3). Warm neutrals, one accent. UI code reads them through
+ * Observatory: graphite surfaces, warm text and one accent, shared with Orbit Desktop. UI code reads them through
  * [OrbitTheme.colors]; the Material color scheme is derived from the same tokens so stock components match.
  */
 @Immutable
@@ -71,7 +72,7 @@ data class OrbitAccent(
 object OrbitAccents {
     // Paper Sun text accent is #9A520A (not the first draft's #A65A0A) so links also pass 4.5:1 on surface-2, and
     // its on-accent is dark like Night's: white on #C46F12 was only 3.73:1, #1D1405 is 4.88:1.
-    val Sun = OrbitAccent("Sun", Color(0xFFF2B14C), Color(0xFFF2B14C), Color(0xFF1D1405), Color(0xFF9A520A), Color(0xFFC46F12), Color(0xFF1D1405))
+    val Sun = OrbitAccent("Sun", Color(0xFFDDA77F), Color(0xFFDDA77F), Color(0xFF24160C), Color(0xFF9A520A), Color(0xFFC46F12), Color(0xFF1D1405))
     val Tide = OrbitAccent("Tide", Color(0xFF5FD0BF), Color(0xFF5FD0BF), Color(0xFF04201C), Color(0xFF0F6B63), Color(0xFF0F766E), Color.White)
     val Nebula = OrbitAccent("Nebula", Color(0xFFB9A2FF), Color(0xFFB9A2FF), Color(0xFF1A1033), Color(0xFF6142C2), Color(0xFF6D4ACF), Color.White)
     val Ember = OrbitAccent("Ember", Color(0xFFFF8F70), Color(0xFFFF8F70), Color(0xFF2A0C04), Color(0xFFA8401F), Color(0xFFB4472A), Color.White)
@@ -92,7 +93,7 @@ object OrbitAccents {
 
 /**
  * Resolves an accent choice to colours. Wallpaper takes the system's primary colour for each theme (Android 12+) and
- * keeps it only when it reaches 4.5:1 on that theme's background, the same bar as the fixed accents; otherwise Sun.
+ * keeps it only when labels remain readable on both the page and selected rows; otherwise Sun.
  */
 fun resolveAccent(context: Context, id: AccentId): OrbitAccent {
     if (id != AccentId.WALLPAPER) return OrbitAccents.of(id)
@@ -103,9 +104,9 @@ fun resolveAccent(context: Context, id: AccentId): OrbitAccent {
 }
 
 internal fun wallpaperAccent(nightPrimary: Color, paperPrimary: Color): OrbitAccent {
-    val nightOk = ContrastPolicy.contrastRatio(nightPrimary.toArgb(), OrbitPalettes.Night.bg.toArgb()) >= 4.5
-    val paperOk = ContrastPolicy.contrastRatio(paperPrimary.toArgb(), OrbitPalettes.Paper.bg.toArgb()) >= 4.5
-    if (!nightOk || !paperOk) return OrbitAccents.Sun
+    if (!OrbitPalettes.Night.supports(nightPrimary) || !OrbitPalettes.Paper.supports(paperPrimary)) {
+        return OrbitAccents.Sun
+    }
     return OrbitAccent(
         name = "Wallpaper",
         nightAccent = nightPrimary,
@@ -117,6 +118,13 @@ internal fun wallpaperAccent(nightPrimary: Color, paperPrimary: Color): OrbitAcc
     )
 }
 
+// A wallpaper accent that reads on the page can disappear on an already raised, tinted selection.
+private fun OrbitPalette.supports(primary: Color): Boolean {
+    val selected = primary.copy(alpha = accentSoft.alpha).compositeOver(surface2)
+    return ContrastPolicy.meetsAa(primary.toArgb(), bg.toArgb()) &&
+        ContrastPolicy.meetsAa(primary.toArgb(), selected.toArgb())
+}
+
 private fun onColorFor(fill: Color): Color {
     val onBlack = ContrastPolicy.contrastRatio(Color.Black.toArgb(), fill.toArgb())
     val onWhite = ContrastPolicy.contrastRatio(Color.White.toArgb(), fill.toArgb())
@@ -126,25 +134,25 @@ private fun onColorFor(fill: Color): Color {
 object OrbitPalettes {
     val Night = OrbitPalette(
         dark = true,
-        bg = Color(0xFF141312),
-        sidebar = Color(0xFF1A1917),
-        surface = Color(0xFF1F1E1B),
-        surface2 = Color(0xFF282622),
-        raised = Color(0xFF22201D),
-        bubble = Color(0xFF2B2823),
-        code = Color(0xFF0F0E0D),
-        line = Color(0xFF34312C),
-        text = Color(0xFFF1ECE4),
-        muted = Color(0xFFB3AA9C),
-        faint = Color(0xFF978F81),
-        accent = Color(0xFFF2B14C),
-        accentFill = Color(0xFFF2B14C),
-        onAccent = Color(0xFF1D1405),
-        accentSoft = Color(0xFFF2B14C).copy(alpha = 0.14f),
+        bg = Color(0xFF16181A),
+        sidebar = Color(0xFF191B1E),
+        surface = Color(0xFF222428),
+        surface2 = Color(0xFF2D3034),
+        raised = Color(0xFF25272B),
+        bubble = Color(0xFF303137),
+        code = Color(0xFF111315),
+        line = Color(0xFF3A3D42),
+        text = Color(0xFFF3F0EA),
+        muted = Color(0xFFC2BAB0),
+        faint = Color(0xFFABA499),
+        accent = OrbitAccents.Sun.nightAccent,
+        accentFill = OrbitAccents.Sun.nightFill,
+        onAccent = OrbitAccents.Sun.nightOn,
+        accentSoft = OrbitAccents.Sun.nightFill.copy(alpha = 0.14f),
         positive = Color(0xFF8FD19E),
         negative = Color(0xFFFF9F8F),
         warning = Color(0xFFE8A317),
-        scrim = Color(0xFF080706).copy(alpha = 0.62f)
+        scrim = Color(0xFF080A0C).copy(alpha = 0.68f)
     )
 
     val Paper = OrbitPalette(
@@ -160,10 +168,10 @@ object OrbitPalettes {
         text = Color(0xFF1E1B16),
         muted = Color(0xFF5E574B),
         faint = Color(0xFF6F675A),
-        accent = Color(0xFF9A520A),
-        accentFill = Color(0xFFC46F12),
-        onAccent = Color(0xFF1D1405),
-        accentSoft = Color(0xFFC46F12).copy(alpha = 0.07f),
+        accent = OrbitAccents.Sun.paperAccent,
+        accentFill = OrbitAccents.Sun.paperFill,
+        onAccent = OrbitAccents.Sun.paperOn,
+        accentSoft = OrbitAccents.Sun.paperFill.copy(alpha = 0.07f),
         positive = Color(0xFF2F6B3A),
         negative = Color(0xFFB3261E),
         warning = Color(0xFF8A5A00),
@@ -179,7 +187,7 @@ object OrbitPalettes {
         raised = Color(0xFF161513),
         bubble = Color(0xFF1F1D1A),
         code = Color(0xFF0A0A09),
-        line = Color(0xFF262420)
+        line = Color(0xFF35312D)
     )
 
     fun of(dark: Boolean, pureBlack: Boolean = false, accent: OrbitAccent = OrbitAccents.Sun): OrbitPalette {
@@ -193,7 +201,7 @@ object OrbitPalettes {
             accent = accent.textFor(dark),
             accentFill = fill,
             onAccent = accent.onFillFor(dark),
-            accentSoft = fill.copy(alpha = if (dark) 0.14f else 0.07f)
+            accentSoft = fill.copy(alpha = base.accentSoft.alpha)
         )
     }
 }
@@ -209,8 +217,7 @@ object OrbitTheme {
 }
 
 /**
- * Token colours for the `code` background (docs/ORBIT_DESIGN.md, "Code colors"). Warm like the rest of the
- * palette; every token meets WCAG AA (4.5:1) on `code` in Night, Paper and Midnight (see ThemeContrastTest).
+ * Token colours for the `code` background. Every token meets WCAG AA (4.5:1) on `code` in Night, Paper and Midnight (see ThemeContrastTest).
  */
 internal data class CodePalette(val keyword: Color, val string: Color, val comment: Color, val number: Color)
 
@@ -222,10 +229,10 @@ internal val PaperCodePalette = CodePalette(
 )
 
 internal val NightCodePalette = CodePalette(
-    keyword = Color(0xFFF2B14C),
-    string = Color(0xFFA8CF8E),
-    comment = Color(0xFF8E8678),
-    number = Color(0xFFF29A7E)
+    keyword = OrbitAccents.Sun.nightAccent,
+    string = Color(0xFFABD0A0),
+    comment = Color(0xFFA3A19B),
+    number = Color(0xFFE9AB9A)
 )
 
 internal fun codePaletteFor(dark: Boolean): CodePalette = if (dark) NightCodePalette else PaperCodePalette

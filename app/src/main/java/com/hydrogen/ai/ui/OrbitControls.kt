@@ -147,5 +147,5 @@ fun SunButton(
     }
 }
 
-/** Text buttons use a modest 12 dp corner, the same as OrbitButton, instead of Material's default full pill. */
+/** Text buttons use the same control corner as OrbitButton, instead of Material's default full pill. */
 val OrbitButtonShape @Composable get() = OrbitTheme.shapes.m

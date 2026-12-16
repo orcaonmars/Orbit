@@ -198,6 +198,20 @@ class ThemeContrastTest {
     }
 
     @Test
+    fun wallpaperAccentMustReadOnTintedSelectionsToo() {
+        val night = Color(0xFFA1A1A1)
+        val paper = Color(0xFF696969)
+        for ((primary, palette) in listOf(night to OrbitPalettes.Night, paper to OrbitPalettes.Paper)) {
+            assertTrue(ContrastPolicy.meetsAa(primary.toArgb(), palette.bg.toArgb()))
+            assertTrue(ContrastPolicy.meetsAa(primary.toArgb(), palette.surface2.toArgb()))
+            val selected = primary.copy(alpha = palette.accentSoft.alpha).compositeOver(palette.surface2)
+            assertTrue(!ContrastPolicy.meetsAa(primary.toArgb(), selected.toArgb()))
+        }
+        assertEquals(OrbitAccents.Sun, wallpaperAccent(night, Color.Black))
+        assertEquals(OrbitAccents.Sun, wallpaperAccent(Color.White, paper))
+    }
+
+    @Test
     fun wallpaperAccentKeepsTextSafePrimariesAndFallsBackToSunOtherwise() {
         // A near-black primary is unreadable on the Night background, so the wallpaper gives way to Sun.
         assertEquals(OrbitAccents.Sun, wallpaperAccent(Color(0xFF2A2724), Color(0xFF6142C2)))

@@ -12,6 +12,19 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class OrbitTokensTest {
+    @Test fun nightMatchesTheDesktopDeskAndSun() {
+        val night = OrbitPalettes.of(dark = true)
+        assertEquals(OrbitPalettes.Night, night)
+        assertEquals(Color(0xFF16181A), night.bg)
+        assertEquals(Color(0xFF191B1E), night.sidebar)
+        assertEquals(Color(0xFF222428), night.surface)
+        assertEquals(Color(0xFF25272B), night.raised)
+        assertEquals(Color(0xFFF3F0EA), night.text)
+        assertEquals(Color(0xFFDDA77F), night.accent)
+        assertEquals(night.accent, night.accentFill)
+        assertEquals(Color(0xFF24160C), night.onAccent)
+    }
+
     @Test fun spacingFollowsStudioScale() {
         val tokens = OrbitSpacing()
         assertEquals(listOf(2, 4, 8, 12, 16, 20, 24, 32, 48).map { it.dp },
@@ -22,8 +35,9 @@ class OrbitTokensTest {
     @Test fun shapesUseConsistentCorners() {
         val tokens = OrbitShapeTokens()
         assertEquals(RoundedCornerShape(6.dp), tokens.xs)
-        assertEquals(RoundedCornerShape(12.dp), tokens.m)
+        assertEquals(RoundedCornerShape(10.dp), tokens.m)
         assertEquals(RoundedCornerShape(16.dp), tokens.l)
+        assertEquals(RoundedCornerShape(20.dp), tokens.xl)
         assertEquals(RoundedCornerShape(28.dp), tokens.xxl)
         assertEquals(RoundedCornerShape(percent = 50), tokens.pill)
     }
