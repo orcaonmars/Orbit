@@ -441,6 +441,202 @@ class DeskControllerTest {
         }
     }
 
+    private val shared = """[{"id":"f1","name":"Observatory","fleet":true}]"""
+
+    private suspend fun DeskController.openFleet(peer: DeskTestPeer) {
+        load()
+        until { !busy }
+        connect(peer.offer, peer.target.address)
+        until { !busy && info != null }
+        showFleet(true)
+        until { !busy && showingFleet }
+    }
+
+    private fun DeskEndpoint.openFleet() {
+        read("tasks.list")
+        reply("[]")
+        read("fleet.list")
+        reply("[]")
+        read("folders.list")
+        reply(shared)
+    }
+
+    private suspend fun DeskController.reviewFolder(): DeskFolder {
+        reviewFleetFolders()
+        until { !busy }
+        val review = requireNotNull(fleetFolderReview)
+        assertNull(review.selected)
+        return review.choices.single().also(review::choose)
+    }
+
+    @Test fun sharedStartRequiresAnExplicitCurrentChoiceAndNeverAddsPermissions() = runBlocking {
+        withTimeout(12_000) {
+            DeskTestPeer().use { peer ->
+                val controller = DeskController(this, TestStorage(), fleetRefreshMs = 60_000L)
+                val host = async(Dispatchers.IO) {
+                    peer.accept {
+                        openFleet()
+                        read("folders.list")
+                        reply(shared)
+                        read("folders.list")
+                        reply(shared)
+                        val request = read("fleet.startShared")
+                        assertEquals(setOf("id", "type", "goal", "model", "provider", "folder", "folderName"), request.keys)
+                        assertEquals("f1", request.string("folder"))
+                        assertEquals("Observatory", request.string("folderName"))
+                        assertEquals("Review notes", request.string("goal"))
+                        assertEquals("sample", request.string("model"))
+                        assertEquals("ollama", request.string("provider"))
+                        reply(running)
+                        read("fleet.list")
+                        reply("[$running]")
+                        expectClose()
+                    }
+                }
+                controller.openFleet(peer)
+                assertNull(controller.fleetFolderReview)
+                val obsolete = controller.reviewFolder()
+                controller.reviewFleetFolders()
+                until { !controller.busy }
+                val latest = requireNotNull(controller.fleetFolderReview)
+                val current = latest.choices.single()
+                latest.choose(obsolete)
+                assertNull(latest.selected)
+                controller.startSharedFleet(current, "Review", "sample", "ollama") { error("No explicit choice") }
+                assertFalse(controller.busy)
+                latest.choose(current)
+                var starts = 0
+                controller.startFleet("Review", "sample", "ollama") { error("Silent fallback") }
+                controller.startSharedFleet(obsolete, "Review", "sample", "ollama") { error("Older review") }
+                controller.startSharedFleet(current.copy(), "Review", "sample", "ollama") { error("Unseen choice") }
+                assertFalse(controller.busy)
+                repeat(2) {
+                    controller.startSharedFleet(current, " Review notes ", "sample", "ollama") { starts++ }
+                }
+                until { !controller.busy }
+                assertEquals(1, starts)
+                assertNull(controller.fleetFolderReview)
+                assertEquals("run-1", controller.fleetItems.single().id)
+                controller.disconnect()
+                host.await()
+            }
+        }
+    }
+
+    @Test fun changedRevokedOrLegacyFolderNeverSendsAStart() = runBlocking {
+        withTimeout(12_000) {
+            for (changed in listOf("[]", TEST_FOLDERS, shared.replace("Observatory", "Archive"), shared.replace("f1", "f2"))) {
+                DeskTestPeer().use { peer ->
+                    val controller = DeskController(this, TestStorage(), fleetRefreshMs = 60_000L)
+                    val host = async(Dispatchers.IO) {
+                        peer.accept {
+                            openFleet()
+                            read("folders.list")
+                            reply(changed)
+                            expectClose()
+                        }
+                    }
+                    controller.openFleet(peer)
+                    val folder = controller.reviewFolder()
+                    controller.startSharedFleet(folder, "Review", "sample", "any") { error("Changed choice") }
+                    until { !controller.busy }
+                    assertTrue(controller.problem.orEmpty().contains("folder changed"))
+                    assertFalse(folder in requireNotNull(controller.fleetFolderReview).choices)
+                    controller.disconnect()
+                    host.await()
+                }
+            }
+        }
+    }
+
+    @Test fun forgettingThePairDuringTheFinalFolderCheckStopsTheStart() = runBlocking {
+        withTimeout(12_000) {
+            DeskTestPeer().use { peer ->
+                val vault = TestStorage()
+                val controller = DeskController(this, vault, fleetRefreshMs = 60_000L)
+                val checking = CompletableDeferred<Unit>()
+                val respond = CountDownLatch(1)
+                val host = async(Dispatchers.IO) {
+                    peer.accept {
+                        openFleet()
+                        read("folders.list")
+                        checking.complete(Unit)
+                        check(respond.await(5, TimeUnit.SECONDS))
+                        reply(shared)
+                        expectClose()
+                    }
+                }
+                controller.openFleet(peer)
+                val folder = controller.reviewFolder()
+                controller.startSharedFleet(folder, "Review", "sample", "ollama") { error("Stale pairing") }
+                checking.await()
+                vault.forget()
+                respond.countDown()
+                until { !controller.busy && controller.info == null }
+                assertTrue(controller.problem.orEmpty().contains("pairing changed"))
+                assertNull(controller.fleetFolderReview)
+                host.await()
+            }
+        }
+    }
+
+    @Test fun aRefusalOrLostReceiptRetiresTheReviewWithoutAnAutomaticTextTask() = runBlocking {
+        withTimeout(12_000) {
+            for (code in listOf("unsupported", "denied", "failed", "missing", "disconnect")) {
+                DeskTestPeer().use { peer ->
+                    val controller = DeskController(this, TestStorage(), fleetRefreshMs = 60_000L) { }
+                    val host = async(Dispatchers.IO) {
+                        peer.accept {
+                            openFleet()
+                            read("folders.list")
+                            reply(shared)
+                            read("fleet.startShared")
+                            when (code) {
+                                "disconnect" -> return@accept
+                                "failed", "missing" -> {
+                                    if (code == "failed") deny(code) else reply("null")
+                                    read("fleet.list")
+                                    reply("[$running]")
+                                }
+                                else -> {
+                                    deny(code)
+                                    read("fleet.list")
+                                    reply("[]")
+                                }
+                            }
+                            expectClose()
+                        }
+                        if (code == "disconnect") peer.accept(pairing = false) {
+                            read("tasks.list")
+                            reply("[]")
+                            read("fleet.list")
+                            reply("[$running]")
+                            expectClose()
+                        }
+                    }
+                    controller.openFleet(peer)
+                    val folder = controller.reviewFolder()
+                    controller.startSharedFleet(folder, "Review", "sample", "any") { error("Unconfirmed") }
+                    until { !controller.busy && controller.showingFleet }
+                    val message = requireNotNull(controller.problem)
+                    when (code) {
+                        "unsupported" -> assertTrue(message.contains("update Orbit Desktop"))
+                        "denied" -> assertTrue(message.contains("share it again"))
+                        else -> {
+                            assertTrue(message.contains("Check"))
+                            assertEquals("run-1", controller.fleetItems.single().id)
+                        }
+                    }
+                    assertTrue(controller.fleetFolderReview?.choices.isNullOrEmpty())
+                    controller.startSharedFleet(folder, "Review", "sample", "any") { error("Retried") }
+                    assertFalse(controller.busy)
+                    controller.disconnect()
+                    host.await()
+                }
+            }
+        }
+    }
+
     @Test fun aDifferentQuestionOrRevisionNeedsAFreshAnswer() = runBlocking {
         withTimeout(12_000) {
             for (changed in listOf(

@@ -1,5 +1,6 @@
 package com.hydrogen.ai.desktop
 
+import java.text.Normalizer
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonNull
@@ -9,7 +10,7 @@ import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 
-internal data class DeskFolder(val id: String, val name: String)
+internal data class DeskFolder(val id: String, val name: String, val fleet: Boolean = false)
 internal data class DeskInfo(val name: String, val version: String, val folders: List<DeskFolder>)
 internal data class DeskSummary(
     val id: String,
@@ -122,9 +123,23 @@ private fun <T> JsonArray.objects(max: Int, decode: JsonObject.() -> T): List<T>
 
 private fun <T> List<T>.distinctIds(id: (T) -> String) = also { require(distinctBy(id).size == size) }
 
-internal fun JsonElement.folders() = jsonArray.objects(1_000) {
-    DeskFolder(string("id").checkedId(), string("name").deviceLabel())
-}.distinctIds { it.id }
+private val UNREVIEWABLE_FOLDER = Regex("""[\p{Cs}\p{Zl}\p{Zp}/\\:]|\[(?:hidden|pairing code)]""")
+
+// Match the PC's case-insensitive, canonically equivalent label check, including
+// other project folders. The normalized form must never replace the label we echo.
+private fun DeskFolder.labelKey() = Normalizer.normalize(name, Normalizer.Form.NFC).lowercase()
+
+internal fun JsonElement.folders(): List<DeskFolder> {
+    val rows = jsonArray.objects(1_000) {
+        val raw = string("name")
+        val label = raw.deviceLabel()
+        val eligible = get("fleet") == JsonPrimitive(true) && raw == label && raw.isNotBlank() &&
+            raw != "." && raw != ".." && !UNREVIEWABLE_FOLDER.containsMatchIn(raw)
+        DeskFolder(string("id").checkedId(), label, eligible)
+    }.distinctIds { it.id }
+    val counts = rows.groupingBy { it.labelKey() }.eachCount()
+    return rows.map { if (it.fleet && counts[it.labelKey()] != 1) it.copy(fleet = false) else it }
+}
 
 internal fun JsonObject.info(expectedId: String): DeskInfo {
     require(number("protocol") == 1L && getValue("device").jsonObject.string("id") == expectedId)
