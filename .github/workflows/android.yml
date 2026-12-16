@@ -69,13 +69,14 @@ jobs:
         shell: bash
         run: python3 .github/scripts/summarize_lint.py app/build/reports/lint-results-debug.xml
 
-      - name: Account for every JVM skip
+      - name: Check performance coverage and account for every JVM skip
         if: always()
         shell: bash
         run: |
           mkdir -p ci-results
+          python3 .github/scripts/test_performance_coverage.py
           python3 .github/scripts/check_test_results.py app/build/test-results/testDebugUnitTest \
-            --output ci-results/jvm-results.json
+            --require-performance --output ci-results/jvm-results.json
 
       - name: Record APK checksums
         if: always()
