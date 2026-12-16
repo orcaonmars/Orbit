@@ -98,12 +98,20 @@ class OrbitTokensTest {
         }
     }
 
-    @Test fun typographyHeadlinesInheritBaseAndMaintainReadableLineHeight() {
+    @Test fun largeTitlesUseRealSerifWeightWhileControlsKeepGeist() {
         assertEquals((-0.3).sp, OrbitTypography.headlineSmall.letterSpacing)
         assertTrue(OrbitTypography.headlineSmall.letterSpacing.isSpecified)
         assertTrue(OrbitTypography.headlineMedium.letterSpacing.isSpecified)
-        assertEquals(FontWeight.SemiBold, OrbitTypography.headlineSmall.fontWeight)
-        assertEquals(FontWeight.SemiBold, OrbitTypography.headlineMedium.fontWeight)
+        with(OrbitTypography) {
+            for (style in listOf(displayLarge, displayMedium, displaySmall, headlineLarge, headlineMedium, headlineSmall, titleLarge)) {
+                assertEquals(OrbitFonts.Serif, style.fontFamily)
+                assertEquals(FontWeight.Normal, style.fontWeight)
+            }
+            for (style in listOf(bodyLarge, bodyMedium, bodySmall, labelLarge, labelMedium, labelSmall, titleMedium, titleSmall)) {
+                assertEquals(OrbitFonts.Sans, style.fontFamily)
+            }
+            assertEquals(OrbitFonts.Mono, OrbitCodeStyle.fontFamily)
+        }
         assertTrue(OrbitTypography.headlineSmall.lineHeight.value > OrbitTypography.headlineSmall.fontSize.value)
         assertTrue(OrbitTypography.headlineMedium.lineHeight.value > OrbitTypography.headlineMedium.fontSize.value)
     }

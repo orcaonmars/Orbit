@@ -30,15 +30,13 @@ import kotlin.math.PI
 import kotlin.math.cos
 import kotlin.math.sin
 
-/** One lap of the moon, in milliseconds. Slow enough to read as calm, not as a loading spinner. */
-
 /** The ring's height as a share of its width: how far it is tilted toward the viewer. */
 private const val TILT = 0.27f
 
 /** The whole system leans a little, so it reads as an object in space rather than a diagram. */
 private const val LEAN_DEG = -13f
 
-/** Where the moon waits when animations are off: front left, in front of the planet. */
+/** The moon rests to the left, clear of the planet silhouette. */
 private const val REST_TURNS = 0.62f
 
 /** Ring lanes: radius as a share of the outer radius, stroke width as a share of the size, and opacity. */
@@ -56,7 +54,7 @@ private val LANES = listOf(
  * The ring and its highlights are drawn once per size. The moon stays still when idle.
  */
 @Composable
-internal fun OrbitHero(modifier: Modifier = Modifier, size: Dp = 208.dp) {
+internal fun OrbitHero(size: Dp, daylight: Boolean, modifier: Modifier = Modifier) {
     val orbit = OrbitTheme.colors
     Box(
         modifier
@@ -64,7 +62,7 @@ internal fun OrbitHero(modifier: Modifier = Modifier, size: Dp = 208.dp) {
             .clearAndSetSemantics { }
             .drawWithCache {
                 val scene = OrbitScene(orbit, this.size.width.toInt().coerceAtLeast(1), this.size.height.toInt().coerceAtLeast(1))
-                onDrawBehind { drawIntoCanvas { scene.draw(it.nativeCanvas, REST_TURNS) } }
+                onDrawBehind { drawIntoCanvas { scene.draw(it.nativeCanvas, if (daylight) 1f - REST_TURNS else REST_TURNS) } }
             }
     )
 }

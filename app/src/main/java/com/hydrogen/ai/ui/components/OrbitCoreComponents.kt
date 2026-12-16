@@ -112,7 +112,7 @@ fun OrbitEmptyState(title: String, description: String, modifier: Modifier = Mod
     Column(modifier.fillMaxWidth().padding(OrbitTheme.space.xxl),
         verticalArrangement = Arrangement.spacedBy(OrbitTheme.space.s),
         horizontalAlignment = Alignment.CenterHorizontally) {
-        Text(title, style = MaterialTheme.typography.titleMedium, color = colors.text,
+        Text(title, style = MaterialTheme.typography.headlineSmall, color = colors.text,
             textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth().semantics { heading() })
         Text(description, Modifier.fillMaxWidth(), style = MaterialTheme.typography.bodyMedium, color = colors.muted, textAlign = TextAlign.Center)
         if (actionLabel != null && onAction != null) {

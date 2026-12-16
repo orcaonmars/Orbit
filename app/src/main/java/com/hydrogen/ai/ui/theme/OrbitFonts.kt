@@ -1,7 +1,9 @@
 package com.hydrogen.ai.ui.theme
 
 import androidx.compose.ui.text.ExperimentalTextApi
+import androidx.compose.ui.text.font.DeviceFontFamilyName
 import androidx.compose.ui.text.font.Font
+import androidx.compose.ui.text.font.FontLoadingStrategy
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontVariation
 import androidx.compose.ui.text.font.FontWeight
@@ -10,9 +12,9 @@ import com.hydrogen.ai.R
 /**
  * Orbit's typefaces, all bundled under the SIL Open Font License (licenses in assets/licenses).
  *
- * - [Sans]: Geist, for every UI and reply style.
+ * - [Sans]: Geist, for controls, captions and body text.
  * - [Mono]: Geist Mono, for code, keys and other exact text.
- * - [Serif]: Instrument Serif, for the empty-chat greeting only.
+ * - [Serif]: Instrument Serif, for greetings, empty states and large headings.
  *
  * Geist ships as a variable font. Each weight below pins its axis value, so 400, 500 and 600 render the
  * intended weight on every Android version Orbit supports (API 26 and up).
@@ -30,10 +32,15 @@ object OrbitFonts {
     )
 
     val Serif: FontFamily = FontFamily(
-        Font(R.font.instrument_serif_regular, FontWeight.Normal)
+        Font(R.font.instrument_serif_regular, loadingStrategy = FontLoadingStrategy.OptionalLocal),
+        Font(DeviceFontFamilyName("serif"))
     )
 
     @OptIn(ExperimentalTextApi::class)
     private fun variableWeight(resId: Int, weight: FontWeight, axis: Int): Font =
-        Font(resId, weight = weight, variationSettings = FontVariation.Settings(FontVariation.weight(axis)))
+        // Fall through to the system face on a device that cannot load a variable axis.
+        Font(
+            resId, weight = weight, loadingStrategy = FontLoadingStrategy.OptionalLocal,
+            variationSettings = FontVariation.Settings(FontVariation.weight(axis))
+        )
 }
