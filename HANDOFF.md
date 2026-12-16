@@ -12,6 +12,13 @@ Where Orbit for Android stands after the December 2026 integration work. Nothing
 - Settings sheets now use the shared form fields and confirmation dialogs. Model discovery keeps successful empty catalogs distinct from failures, and cancellations do not replace newer results. The compact-window JVM tests exercise settings search, long provider labels, model retries, document progress and the project drawer. They check the effective text scale even in separate dialog windows.
 - Personal, memory, projects and diagnostics distinguish a missing file from an unreadable one. Retry reopens only the affected list or saves its latest edit; it never reloads an active conversation. Privacy counts wait for successful reads.
 
+## Organizing and sharing chats
+
+- Search in the drawer covers saved and archived chats, project names, visible message text and attachment names. Selecting a passage opens Find in chat. A project can be opened directly or assigned from a result, including an archived one.
+- The chat menu shares one chat or saves it as Markdown. Project export includes the chats visible in that project; Settings exports the saved history, including archived chats. Neither export includes temporary chats, unsent drafts, earlier versions, project instructions or attachment files.
+- A large share uses a read-only document grant rather than putting the transcript into the share intent. Temporary chats never use this cache. The next chat screen startup removes cached shares over a day old.
+- Test with the debug JVM suite and lint. The compact-window tests exercise search navigation, accessible filing, the document picker and share grants. Check recipient app behavior on a phone separately.
+
 ## Merged
 
 | PR | What it did |

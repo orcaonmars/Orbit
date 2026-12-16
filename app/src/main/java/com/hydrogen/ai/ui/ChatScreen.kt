@@ -351,6 +351,7 @@ fun ChatScreen(
     }
     // The chat list's view (all chats, archived, or a project) and the project sheet: "" is a new project, else its id.
     var drawerView by rememberSaveable { mutableStateOf(DrawerView.MAIN) }
+    var requestedFind by remember { mutableStateOf<Pair<String, String>?>(null) }
     var projectSheet by remember { mutableStateOf<String?>(null) }
     // A chat waiting to go into the project being created from "Move to project".
     var pendingMoveChat by remember { mutableStateOf<String?>(null) }
@@ -799,27 +800,7 @@ fun ChatScreen(
         }
     }
 
-    val markdownExporter = rememberLauncherForActivityResult(
-        contract = ActivityResultContracts.CreateDocument("text/markdown")
-    ) { uri ->
-        if (uri != null) {
-            val payload = viewModel.exportAllMarkdown()
-            scope.launch {
-                val ok = withContext(Dispatchers.IO) {
-                    runCatching {
-                        context.contentResolver.openOutputStream(uri, "wt")?.use {
-                            it.write(payload.toByteArray(Charsets.UTF_8))
-                        } != null
-                    }.getOrDefault(false)
-                }
-                Toast.makeText(
-                    context,
-                    if (ok) "Chats exported as Markdown." else "Export failed: could not write the file.",
-                    Toast.LENGTH_LONG
-                ).show()
-            }
-        }
-    }
+    val chatDocuments = rememberChatDocuments(state.conversations)
 
     val backupImporter = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.OpenDocument()
@@ -869,6 +850,11 @@ fun ChatScreen(
                 viewModel.selectConversation(id)
                 if (!twoPane) scope.launch { drawerState.close() }
             },
+            onSelectMatch = { id, query ->
+                requestedFind = id to query
+                viewModel.selectConversation(id)
+                if (!twoPane) scope.launch { drawerState.close() }
+            },
             onDelete = viewModel::deleteConversation,
             onRename = viewModel::renameConversation,
             onTogglePin = viewModel::togglePinned,
@@ -876,6 +862,7 @@ fun ChatScreen(
             onMoveToProject = viewModel::moveToProject,
             onEditProject = { projectId -> projectSheet = projectId },
             onRetryProjects = { viewModel.retryPanel(SavedPanel.PROJECTS) },
+            onExportProject = { id -> chatDocuments.export(ChatExport.project(state.conversations, id)) },
             onNewProject = { moveChatId ->
                 pendingMoveChat = moveChatId
                 projectSheet = ""
@@ -910,6 +897,9 @@ fun ChatScreen(
             state = state,
             contextUsage = remember(state) { viewModel.contextUsage() },
             onOpenDrawer = if (twoPane) null else openDrawer,
+            chatDocuments = chatDocuments,
+            requestedFind = requestedFind?.takeIf { it.first == state.activeConversationId }?.second,
+            onFindHandled = { requestedFind = null },
             // Inside a project, a new chat stays in that project.
             onNewChat = {
                 val project = state.activeProject
@@ -1037,13 +1027,7 @@ fun ChatScreen(
             onAbout = { showAbout = true },
             onBackup = { backupExporter.launch("orbit-chats-backup.json") },
             onRestore = { backupImporter.launch(arrayOf("application/json", "text/plain")) },
-            onExportMarkdown = {
-                if (state.savedConversations.any { it.messages.isNotEmpty() }) {
-                    markdownExporter.launch("orbit-chats.md")
-                } else {
-                    Toast.makeText(context, "No chats to export yet.", Toast.LENGTH_SHORT).show()
-                }
-            },
+            onExportMarkdown = { chatDocuments.export(ChatExport.history(state.conversations)) },
             onDismiss = { settingsSession = false; settingsQuery = TextFieldValue() }
         )
     }
@@ -1427,6 +1411,8 @@ internal fun ConversationDrawerContent(
     onNewProject: (moveChatId: String?) -> Unit,
     onRetryProjects: () -> Unit,
     onOpenSettings: () -> Unit,
+    onSelectMatch: (String, String) -> Unit = { id, _ -> onSelect(id) },
+    onExportProject: (String) -> Unit = {},
     profileMenu: List<DrawerMenuAction> = emptyList()
 ) {
     // Saveable: rotating, unfolding or a light/dark switch recreates the screen and would otherwise clear the search.
@@ -1452,12 +1438,16 @@ internal fun ConversationDrawerContent(
     BackHandler(enabled = backEnabled && !inMain) { onViewChange(DrawerView.MAIN) }
 
     val searching = inMain && query.isNotBlank()
-    val chats = remember(state.conversations, projectIds, inArchive, openProjectId, searching, query) {
+    var searchAttempt by remember { mutableIntStateOf(0) }
+    val search = if (searching && (permanent || backEnabled)) {
+        rememberLibrarySearch(query.trim(), state.conversations, projects, searchAttempt)
+    } else null
+    val results = search?.results
+    val chats = remember(state.conversations, projectIds, inArchive, openProjectId, searching, results) {
         when {
             inArchive -> ConversationListTools.archived(state.conversations)
             openProjectId != null -> ConversationListTools.inProject(state.conversations, openProjectId)
-            // Search reaches every saved chat, archived and project chats included.
-            searching -> ConversationListTools.filter(ConversationListTools.searchable(state.conversations), query)
+            searching -> results?.currentChats(state.conversations).orEmpty()
             // No temporary chats, no empty new chat until its first message, no archived or project chats.
             else -> ConversationListTools.forDrawer(state.conversations, projectIds)
         }
@@ -1469,22 +1459,23 @@ internal fun ConversationDrawerContent(
             .groupingBy { it }
             .eachCount()
     }
-    // While searching, each result shows its highlighted title plus a snippet from the newest matching message.
-    val previews = remember(chats, searching, query) {
-        if (!searching) emptyMap() else chats.associate { it.id to ConversationListTools.preview(it, query) }
-    }
+    val previews = results?.previews.orEmpty()
     // Search shows one flat "Results" list and the archive one flat list; otherwise pinned chats, then by date.
     val sections: List<Pair<String, List<Conversation>>> = remember(chats, searching, inArchive) {
         when {
-            searching -> listOf("Results" to chats)
+            searching -> if (chats.isEmpty()) emptyList() else listOf("Chats (" + chats.size + ")" to chats)
             inArchive -> if (chats.isEmpty()) emptyList() else listOf("" to chats)
             else -> groupForDrawer(chats)
         }
     }
-    val showProjects = inMain && !searching
-    val shownProjects =
-        if (showAllProjects || projects.size <= DRAWER_PROJECTS_SHOWN) projects else projects.take(DRAWER_PROJECTS_SHOWN - 1)
-    val hiddenProjects = projects.size - shownProjects.size
+    val mainList = inMain && !searching
+    val shownProjects = when {
+        searching -> results?.projects.orEmpty()
+        showAllProjects || projects.size <= DRAWER_PROJECTS_SHOWN -> projects
+        else -> projects.take(DRAWER_PROJECTS_SHOWN - 1)
+    }
+    val showProjects = mainList || searching && shownProjects.isNotEmpty()
+    val hiddenProjects = if (mainList) projects.size - shownProjects.size else 0
     // Index of the first chat section, so a newly pinned chat can be scrolled into view below the projects.
     val firstChatIndex = when {
         showProjects -> 2 + shownProjects.size + (if (hiddenProjects > 0) 1 else 0)
@@ -1540,6 +1531,15 @@ internal fun ConversationDrawerContent(
     }
 
     moveTarget?.let { target ->
+        // Never offer a blank folder list or save a move to a project that failed to persist.
+        val problem = state.panelProblems[SavedPanel.PROJECTS]
+        if (problem != null) {
+            SavedPanelHost(
+                SavedPanel.PROJECTS, problem, onRetry = { onRetryProjects() },
+                onClose = { moveTarget = null }
+            ) {}
+            return@let
+        }
         val current = target.projectId?.takeIf { it in projectIds }
         AlertDialog(
             onDismissRequest = { moveTarget = null },
@@ -1587,7 +1587,7 @@ internal fun ConversationDrawerContent(
     val listState = rememberLazyListState()
     val scope = rememberCoroutineScope()
     // Each list starts at its top.
-    LaunchedEffect(view) { listState.scrollToItem(0) }
+    LaunchedEffect(view, query) { listState.scrollToItem(0) }
 
     ChatListSheet(permanent = permanent) {
         when {
@@ -1646,14 +1646,14 @@ internal fun ConversationDrawerContent(
                         ) {
                             if (query.isEmpty()) {
                                 Text(
-                                    "Search chats",
+                                    "Search chats and projects",
                                     style = MaterialTheme.typography.bodyLarge,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
                             }
                             BasicTextField(
                                 value = query,
-                                onValueChange = { query = it },
+                                onValueChange = { query = com.hydrogen.ai.model.ChatFind.boundQuery(it) },
                                 singleLine = true,
                                 textStyle = MaterialTheme.typography.bodyLarge.copy(color = MaterialTheme.colorScheme.onSurface),
                                 cursorBrush = SolidColor(MaterialTheme.colorScheme.onSurface),
@@ -1686,6 +1686,14 @@ internal fun ConversationDrawerContent(
                         label = "New chat in this project",
                         onClick = { onNewChatInProject(openProject.id) }
                     )
+                    if (chats.isNotEmpty()) {
+                        DrawerNavRow(
+                            icon = OrbitIcons.File,
+                            label = "Export project chats",
+                            trailing = chats.size.toString(),
+                            onClick = { onExportProject(openProject.id) }
+                        )
+                    }
                     ProjectSummaryCard(project = openProject, onClick = { onEditProject(openProject.id) })
                 }
             } else if (inArchive) {
@@ -1722,7 +1730,7 @@ internal fun ConversationDrawerContent(
                         )
                     }
                 }
-                item(key = "project-new", contentType = "nav") {
+                if (mainList) item(key = "project-new", contentType = "nav") {
                     val problem = state.panelProblems[SavedPanel.PROJECTS]
                     if (problem != null) {
                         val panel = SavedPanel.PROJECTS
@@ -1742,7 +1750,26 @@ internal fun ConversationDrawerContent(
                     )
                 }
             }
-            if (chats.isEmpty() && !searching && !inArchive && openProject == null) {
+            if (searching && (results == null || chats.isEmpty() && shownProjects.isEmpty())) {
+                item(key = "search-status", contentType = "empty") {
+                    val status = Modifier.semantics { liveRegion = LiveRegionMode.Polite }
+                    when {
+                        search?.failed == true -> OrbitEmptyState(
+                            "Couldn’t search your chats", "Try again or change your search.", status,
+                            actionLabel = "Try again", onAction = { searchAttempt++ }
+                        )
+                        results == null -> Text(
+                            "Searching chats…", modifier = status.padding(OrbitTheme.space.m),
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                        else -> OrbitEmptyState(
+                            "No matches", "Try a chat title, project, message or attachment name.", status,
+                            actionLabel = "Show all chats", onAction = { query = "" }
+                        )
+                    }
+                }
+            } else if (chats.isEmpty() && mainList) {
                 item(key = "empty", contentType = "empty") {
                     Column(
                         horizontalAlignment = Alignment.CenterHorizontally,
@@ -1750,15 +1777,18 @@ internal fun ConversationDrawerContent(
                     ) {
                         OrbitMark(size = OrbitTheme.space.huge)
                         Spacer(Modifier.height(OrbitTheme.space.m))
-                        OrbitEmptyState("No chats yet", "Your saved conversations will appear here.",
-                            actionLabel = "New chat", onAction = onNewChat)
+                        val filed = archivedCount > 0 || projectChatCounts.isNotEmpty()
+                        OrbitEmptyState(
+                            if (filed) "Your chats are filed" else "No chats yet",
+                            if (filed) "Search above to find a saved chat." else "Your saved conversations will appear here.",
+                            actionLabel = "New chat", onAction = onNewChat
+                        )
                     }
                 }
-            } else if (chats.isEmpty()) {
+            } else if (chats.isEmpty() && !searching) {
                 item(key = "empty", contentType = "empty") {
                     Text(
                         text = when {
-                            searching -> "No chats match \"${query.trim()}\"."
                             inArchive -> "No archived chats. Archive a chat from its options menu to keep it here."
                             openProject != null -> "Chats you start here use this project's instructions and files."
                             else -> "Your chats will show up here."
@@ -1780,8 +1810,16 @@ internal fun ConversationDrawerContent(
                         conversation = conversation,
                         selected = conversation.id == state.activeConversationId,
                         preview = previews[conversation.id],
-                        contextLabel = if (searching) searchContextLabel(conversation, projectNames) else null,
-                        onSelect = { onSelect(conversation.id) },
+                        contextLabel = when {
+                            searching -> searchContextLabel(conversation, projectNames)
+                            inArchive -> conversation.projectId?.let { projectNames[it] }
+                            else -> null
+                        },
+                        onSelect = {
+                            if ((previews[conversation.id]?.matchingMessages ?: 0) > 0) {
+                                onSelectMatch(conversation.id, query.trim())
+                            } else onSelect(conversation.id)
+                        },
                         onRename = {
                             renameText = conversation.title
                             renameTarget = conversation
@@ -1790,7 +1828,7 @@ internal fun ConversationDrawerContent(
                             val pinning = !conversation.pinned
                             onTogglePin(conversation.id)
                             // A newly pinned chat jumps to the top section; follow it so the change is visible.
-                            if (pinning) scope.launch { listState.scrollToItem(firstChatIndex) }
+                            if (pinning && !searching) scope.launch { listState.scrollToItem(firstChatIndex) }
                         },
                         onArchive = { onArchive(conversation.id, !conversation.archived) },
                         onMove = { moveTarget = conversation },
@@ -1799,7 +1837,7 @@ internal fun ConversationDrawerContent(
                     )
                 }
             }
-            if (showProjects && archivedCount > 0) {
+            if (mainList && archivedCount > 0) {
                 item(key = "archived-link", contentType = "nav") {
                     DrawerNavRow(
                         icon = OrbitIcons.Archive,
@@ -2119,6 +2157,7 @@ private fun DrawerConversationRow(
     val archiveLabel = if (conversation.archived) "Unarchive" else "Archive"
     val accessibilityActions = buildList {
         if (!conversation.archived) add(CustomAccessibilityAction(pinLabel) { onTogglePin(); true })
+        add(CustomAccessibilityAction("Move to project") { onMove(); true })
         add(CustomAccessibilityAction(archiveLabel) { onArchive(); true })
     }
     Surface(
@@ -2227,16 +2266,14 @@ private fun DrawerConversationRow(
                             onRename()
                         }
                     )
-                    if (!conversation.archived) {
-                        OrbitMenuItem(
-                            text = { Text("Move to project") },
-                            leadingIcon = { Icon(OrbitIcons.Folder, contentDescription = null) },
-                            onClick = {
-                                menuOpen = false
-                                onMove()
-                            }
-                        )
-                    }
+                    OrbitMenuItem(
+                        text = { Text("Move to project") },
+                        leadingIcon = { Icon(OrbitIcons.Folder, contentDescription = null) },
+                        onClick = {
+                            menuOpen = false
+                            onMove()
+                        }
+                    )
                     OrbitMenuItem(
                         text = { Text(archiveLabel) },
                         leadingIcon = {
@@ -2317,6 +2354,9 @@ private fun ChatScaffold(
     contextUsage: com.hydrogen.ai.model.ContextUsage,
     /** Null when the chat list is already on screen beside the chat (two-pane), so there is no menu button. */
     onOpenDrawer: (() -> Unit)?,
+    chatDocuments: ChatDocuments,
+    requestedFind: String?,
+    onFindHandled: () -> Unit,
     onNewChat: () -> Unit,
     /** True starts a temporary chat; false ends it and goes back to the chat that was open before. */
     onTemporaryChat: (Boolean) -> Unit = {},
@@ -2469,9 +2509,8 @@ private fun ChatScaffold(
                         IconButton(onClick = { menuOpen = true }) {
                             Icon(OrbitIcons.MoreHorizontal, contentDescription = "More options")
                         }
-                        val shareContext = LocalContext.current
                         val conversation = state.activeConversation
-                        val shareable = conversation?.takeIf { conv -> conv.messages.any { it.content.isNotBlank() } }
+                        val shareable = if (menuOpen) conversation?.takeIf(ConversationMarkdownExporter::hasContent) else null
                         OrbitMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
                             // Empty chats have the switch in the top bar; this is the way in (and out) mid-chat.
                             if (!conversation?.messages.isNullOrEmpty()) {
@@ -2510,21 +2549,7 @@ private fun ChatScaffold(
                                     leadingIcon = { Icon(OrbitIcons.Search, contentDescription = null) },
                                     onClick = { menuOpen = false; findOpen = true }
                                 )
-                                OrbitMenuItem(
-                                    text = { Text("Share chat") },
-                                    leadingIcon = { Icon(OrbitIcons.Share, contentDescription = null) },
-                                    onClick = {
-                                        menuOpen = false
-                                        val send = Intent(Intent.ACTION_SEND).apply {
-                                            type = "text/plain"
-                                            putExtra(Intent.EXTRA_SUBJECT, shareable.title)
-                                            putExtra(Intent.EXTRA_TEXT, ConversationMarkdownExporter.export(shareable))
-                                        }
-                                        runCatching {
-                                            shareContext.startActivity(Intent.createChooser(send, "Share chat"))
-                                        }
-                                    }
-                                )
+                                ChatDocumentMenuItems(shareable, chatDocuments) { menuOpen = false }
                             }
                             OrbitMenuItem(
                                 text = { Text("Settings") },
@@ -2594,7 +2619,9 @@ private fun ChatScaffold(
             onAskPcAction = onAskPcAction,
             onOpenProject = onOpenProject,
             speaker = speaker,
-            findOpen = findOpen,
+            findOpen = findOpen || requestedFind != null,
+            requestedFind = requestedFind,
+            onFindHandled = { findOpen = true; onFindHandled() },
             onCloseFind = { findOpen = false }
         )
     }
@@ -2619,6 +2646,8 @@ private fun ChatBodyContent(
     onAskPcAction: (messageId: String, action: AskPcCardAction) -> Unit,
     onOpenProject: (String) -> Unit = {},
     findOpen: Boolean = false,
+    requestedFind: String? = null,
+    onFindHandled: () -> Unit = {},
     onCloseFind: () -> Unit = {}
 ) {
     val messages = state.activeConversation?.messages.orEmpty()
@@ -2634,8 +2663,16 @@ private fun ChatBodyContent(
     }
     var findQuery by rememberSaveable(state.activeConversationId) { mutableStateOf("") }
     var findPosition by rememberSaveable(state.activeConversationId) { mutableIntStateOf(0) }
-    val findMatches = remember(shownMessages, findQuery, findOpen) {
-        if (findOpen) com.hydrogen.ai.model.ChatFind.matches(shownMessages, findQuery) else emptyList()
+    val searchTerm = requestedFind ?: findQuery
+    val findMatches = remember(shownMessages, searchTerm, findOpen) {
+        if (findOpen) com.hydrogen.ai.model.ChatFind.matches(shownMessages, searchTerm) else emptyList()
+    }
+    LaunchedEffect(requestedFind) {
+        if (requestedFind != null) {
+            findQuery = requestedFind
+            findPosition = com.hydrogen.ai.model.ChatFind.drawerPosition(shownMessages, findMatches, requestedFind)
+            onFindHandled()
+        }
     }
     val selectedMatch = findMatches.getOrNull(findPosition.coerceIn(0, (findMatches.size - 1).coerceAtLeast(0)))
     // Failure steps name the current connection's service and key page (same lookups the settings sheet uses).
@@ -2678,7 +2715,7 @@ private fun ChatBodyContent(
                             OutlinedTextField(
                                 value = findQuery,
                                 onValueChange = {
-                                    findQuery = it.take(com.hydrogen.ai.model.ChatFind.MAX_QUERY_LENGTH)
+                                    findQuery = com.hydrogen.ai.model.ChatFind.boundQuery(it)
                                     findPosition = 0
                                 },
                                 singleLine = true, label = { Text("Find in chat") },

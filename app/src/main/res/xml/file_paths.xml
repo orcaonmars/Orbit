@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Only the temporary camera folder and PDFs the user opens or shares are shareable; chats and attachments are never
-     exposed. -->
+<!-- Temporary camera files and user-selected documents (PDFs and long chat shares) only.
+     The conversation store and original attachments are outside these roots. -->
 <paths>
     <cache-path name="camera" path="camera/" />
     <cache-path name="documents" path="documents/" />

@@ -1,5 +1,7 @@
 package com.hydrogen.ai.model
 
+import com.hydrogen.ai.companion.AskPcProposals
+
 /** Pure helpers for the conversation drawer (search + rename), kept testable outside Compose. */
 object ConversationListTools {
 
@@ -27,7 +29,7 @@ object ConversationListTools {
 
     /** Every chat search can find: archived ones and project chats too, never a temporary or empty one. */
     fun searchable(conversations: List<Conversation>): List<Conversation> =
-        conversations.filter { !it.temporary && it.messages.any { message -> message.role != MessageRole.SYSTEM } }
+        conversations.filter { !it.temporary && it.messages.any(::isVisible) }
 
     /**
      * The drawer's sections for the chats it lists: pinned chats first (in the order given), then the date groups
@@ -79,13 +81,53 @@ object ConversationListTools {
      * Case-insensitive match on title or any message text, either as written or with Markdown symbols removed
      * (so "hello world" finds "hello **world**"); a blank query keeps every conversation.
      */
-    fun filter(conversations: List<Conversation>, query: String): List<Conversation> {
+    fun filter(
+        conversations: List<Conversation>,
+        query: String,
+        matchingProjects: Set<String> = emptySet(),
+        checkActive: () -> Unit = {}
+    ): List<Conversation> {
         val needle = query.trim()
         if (needle.isEmpty()) return conversations
         return conversations.filter { conversation ->
-            ChatSearch.hasMatch(conversation.title, needle) ||
-                conversation.messages.any { it.role != MessageRole.SYSTEM && messageMatches(it, needle) }
+            checkActive()
+            conversation.projectId in matchingProjects || ChatSearch.hasMatch(conversation.title, needle) ||
+                conversation.messages.any {
+                    checkActive()
+                    isVisible(it) && messageMatches(searchText(it), needle)
+                }
         }
+    }
+
+    data class LibraryResults(
+        val projects: List<Project>,
+        val chats: List<Conversation>,
+        val previews: Map<String, SearchPreview>
+    ) {
+        /** Drop stale text while the next scan runs. A rebuilt but equal chat is still the same result. */
+        fun currentChats(snapshot: List<Conversation>): List<Conversation> {
+            val current = snapshot.associateBy { it.id }
+            return chats.mapNotNull { match -> current[match.id]?.takeIf { it == match } }
+        }
+    }
+
+    /** A project name finds the folder and its chats, including archived ones, but never searches project files. */
+    fun searchLibrary(
+        conversations: List<Conversation>,
+        projects: List<Project>,
+        query: String,
+        checkActive: () -> Unit = {}
+    ): LibraryResults {
+        if (query.isBlank()) return LibraryResults(emptyList(), emptyList(), emptyMap())
+        val folders = projects.filter { ChatSearch.hasMatch(it.name, query) }
+        val chats = filter(searchable(conversations), query, folders.mapTo(HashSet()) { it.id }, checkActive)
+        val previews = buildMap {
+            for (chat in chats) {
+                checkActive()
+                preview(chat, query, checkActive)?.let { put(chat.id, it) }
+            }
+        }
+        return LibraryResults(folders, chats, previews)
     }
 
     /** What the drawer shows for one search result. */
@@ -104,12 +146,20 @@ object ConversationListTools {
     )
 
     /** Snippet and highlight ranges for a conversation that [filter] kept; null for a blank query or no match. */
-    fun preview(conversation: Conversation, query: String): SearchPreview? {
+    fun preview(conversation: Conversation, query: String, checkActive: () -> Unit = {}): SearchPreview? {
         val needle = query.trim()
         if (needle.isEmpty()) return null
-        val matching = conversation.messages.filter { it.role != MessageRole.SYSTEM && messageMatches(it, needle) }
-        val snippet = matching.asReversed().firstNotNullOfOrNull { message ->
-            ChatSearch.snippet(message.content, needle)?.takeUnless { repeatsTitle(it, conversation.title) }
+        var matching = 0
+        var snippet: String? = null
+        for (message in conversation.messages.asReversed()) {
+            checkActive()
+            if (!isVisible(message)) continue
+            val text = searchText(message)
+            if (!messageMatches(text, needle)) continue
+            matching++
+            if (snippet == null) {
+                snippet = ChatSearch.snippet(text, needle)?.takeUnless { repeatsTitle(it, conversation.title) }
+            }
         }
         val titleHighlights = ChatSearch.matchRanges(conversation.title, needle)
         if (snippet == null && titleHighlights.isEmpty()) return null
@@ -117,7 +167,7 @@ object ConversationListTools {
             snippet = snippet,
             snippetHighlights = snippet?.let { ChatSearch.snippetRanges(it, needle) }.orEmpty(),
             titleHighlights = titleHighlights,
-            matchingMessages = matching.size
+            matchingMessages = matching
         )
     }
 
@@ -125,7 +175,17 @@ object ConversationListTools {
     private fun repeatsTitle(snippet: String, title: String): Boolean =
         title.contains(snippet.removePrefix(ChatSearch.ELLIPSIS).removeSuffix(ChatSearch.ELLIPSIS).trim(), ignoreCase = true)
 
-    private fun messageMatches(message: ChatMessage, needle: String): Boolean =
-        ChatSearch.hasMatch(message.content, needle) ||
-            ChatSearch.hasMatch(ChatSearch.plain(message.content), needle)
+    internal fun isVisible(message: ChatMessage): Boolean =
+        message.role != MessageRole.SYSTEM && message.status != MessageStatus.STAGED
+
+    /** The same visible text as the chat, plus attachment labels, never a URI, proposal or alternate version. */
+    internal fun searchText(message: ChatMessage): String {
+        if (!isVisible(message)) return ""
+        val body = if (message.role == MessageRole.ASSISTANT) AskPcProposals.displayText(message.content) else message.content
+        if (message.attachments.isEmpty()) return body
+        return body + "\n" + message.attachments.joinToString("\n") { it.displayName }
+    }
+
+    internal fun messageMatches(text: String, needle: String): Boolean =
+        ChatSearch.hasMatch(text, needle) || ChatSearch.hasMatch(ChatSearch.plain(text), needle)
 }
