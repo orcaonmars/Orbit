@@ -54,12 +54,21 @@ import com.hydrogen.ai.ui.components.OrbitButtonStyle
 import com.hydrogen.ai.ui.theme.OrbitIcons
 import com.hydrogen.ai.ui.theme.OrbitTheme
 
+/** The existing composer action removes by ID, never by position or filename. Refuse ambiguous IDs. */
+internal class DraftPhotoRemoval(private val uniqueIds: Set<String>, private val remove: (String) -> Unit) {
+    fun action(item: AttachmentManifestItem): (() -> Unit)? {
+        if (item.id.isBlank() || item.id !in uniqueIds) return null
+        return { remove(item.id) }
+    }
+}
+
 /** Keep the opener alive behind the dialog. A replaced batch must not inherit another chat's selection. */
 @Composable
 internal fun PhotoTarget(
     photos: List<AttachmentManifestItem>,
     index: Int,
     modifier: Modifier = Modifier,
+    removal: DraftPhotoRemoval? = null,
     content: @Composable () -> Unit
 ) {
     var open by remember(photos, index) { mutableStateOf(false) }
@@ -72,11 +81,16 @@ internal fun PhotoTarget(
         anchor.requestFocus()
         open = true
     }) { content() }
-    if (open) PhotoInspector(photos, index, onClose = { open = false })
+    if (open) PhotoInspector(photos, index, removal, onClose = { open = false })
 }
 
 @Composable
-private fun PhotoInspector(photos: List<AttachmentManifestItem>, start: Int, onClose: () -> Unit) {
+private fun PhotoInspector(
+    photos: List<AttachmentManifestItem>,
+    start: Int,
+    removal: DraftPhotoRemoval?,
+    onClose: () -> Unit
+) {
     var selected by remember { mutableIntStateOf(start) }
     // Handlers belong to the rendered frame, even when two taps arrive before the next composition.
     val index = selected
@@ -107,7 +121,12 @@ private fun PhotoInspector(photos: List<AttachmentManifestItem>, start: Int, onC
                         jumping = false
                     }
                 } else {
-                    key(index) { PhotoFrame(photos[index], index + 1, Modifier.weight(1f)) }
+                    val remove = removal?.action(photos[index])
+                    key(index) {
+                        PhotoFrame(photos[index], index + 1, Modifier.weight(1f), remove?.let { action ->
+                            { onClose(); action() }
+                        })
+                    }
                     if (photos.size > 1) {
                         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.SpaceBetween) {
@@ -128,13 +147,19 @@ private fun PhotoInspector(photos: List<AttachmentManifestItem>, start: Int, onC
 }
 
 @Composable
-internal fun PhotoFrame(photo: AttachmentManifestItem, number: Int, modifier: Modifier) {
+internal fun PhotoFrame(
+    photo: AttachmentManifestItem,
+    number: Int,
+    modifier: Modifier,
+    onRemove: (() -> Unit)? = null
+) {
     val space = OrbitTheme.space
     val preview = rememberPhotoPreview(photo.localUri, PHOTO_PREVIEW_EDGE)
     val bitmap = preview?.bitmap
     BoxWithConstraints(modifier.fillMaxWidth()) {
         // Scroll only the frame and its caption on short screens. Keep both navigation bars reachable.
-        val height = (maxHeight - space.row).coerceAtLeast(space.row * 3)
+        val captionSpace = if (onRemove == null) space.row else space.row * 2
+        val height = (maxHeight - captionSpace).coerceAtLeast(space.row * 3)
         Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState())) {
             if (bitmap != null) {
                 Image(bitmap, "Full photo $number", Modifier.fillMaxWidth().height(height),
@@ -147,6 +172,10 @@ internal fun PhotoFrame(photo: AttachmentManifestItem, number: Int, modifier: Mo
                         style = OrbitTheme.type.bodyMedium, textAlign = TextAlign.Center
                     )
                 }
+            }
+            if (onRemove != null) {
+                OrbitButton("Remove from draft", onRemove, Modifier.fillMaxWidth(),
+                    style = OrbitButtonStyle.Danger)
             }
             Text(photo.displayName, Modifier.fillMaxWidth().padding(vertical = space.s),
                 style = OrbitTheme.type.bodySmall, color = OrbitTheme.colors.muted, textAlign = TextAlign.Center)

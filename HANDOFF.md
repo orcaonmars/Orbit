@@ -99,6 +99,7 @@ Already fixed on main before this pass: backup and device-transfer exclusions, p
 - Stopped replies have a separate local identity from their retries. The request id still supports safe retries on the server. Each network attempt has a ten-minute ceiling in addition to its shorter socket timeouts.
 - Long photo messages use a scrollable preview row, not one bitmap per attachment. Check both ends of a 500-photo batch with `BatchPhotoLayoutTest`.
 - Tap a photo in a message to see its whole frame, then **Go to…** to enter its number in that message. Numbers follow the original attachment order, even when names repeat. Previews load only from private copies and stay read-only. Check both edges of a wide receipt, Back and TalkBack focus on a phone.
+- Draft photos use the same numbering. Tap the picture to review it or the separate close button to unstage it. **Remove from draft** acts on the displayed photo, not the one that opened the viewer. Review never edits the source image.
 - Numbered grids are opaque. Each JPEG uses one sheet buffer; the canvas releases it immediately on success or Stop. Check both paths with `PhotoGridSurfaceTest`.
 - Each photo part owns one set of temporary grids. Stop discards them, even at the file handoff. Retry can reuse up to 128 completed parts while this screen is alive; a lost connection no longer sends the remaining parts.
 - File names, sizes and types are read off the main thread. Revoked access shows a recoverable message without provider details. The import handoff still owns cancellation cleanup.
