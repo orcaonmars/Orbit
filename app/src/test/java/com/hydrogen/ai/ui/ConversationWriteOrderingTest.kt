@@ -6,6 +6,7 @@ import com.hydrogen.ai.data.FileChatDraftStore
 import com.hydrogen.ai.data.FileConversationStore
 import com.hydrogen.ai.data.InMemoryRelayCredentialStore
 import com.hydrogen.ai.data.RelayConfigStore
+import com.hydrogen.ai.data.AttachmentImportResult
 import com.hydrogen.ai.model.AttachmentManifestItem
 import com.hydrogen.ai.model.Conversation
 import com.hydrogen.ai.model.RelayConfig
@@ -174,6 +175,25 @@ class ConversationWriteOrderingTest {
         assertTrue(removed.isEmpty())
         assertEquals(listOf(photo), drafts.load()["a"]?.attachments)
         assertEquals(listOf("a", "b", "c"), history.loadConversations().map { it.id })
+    }
+
+    @Test fun aFailedDeleteKeepsThePhotosStillBeingAdded() = runTest(dispatcher) {
+        val model = start(fail = true)
+        val gate = CompletableDeferred<Unit>()
+        val import = model.importPhotos("a", 1) {
+            gate.await()
+            AttachmentImportResult.Success(photo)
+        }
+        runCurrent()
+        holdDelete(model, "a")
+        release.complete(Unit)
+        advanceUntilIdle()
+        gate.complete(Unit)
+        advanceUntilIdle()
+
+        assertTrue(import.isCompleted && !import.isCancelled)
+        assertEquals(listOf(photo), model.uiState.value.stagedAttachments)
+        assertTrue(removed.isEmpty())
     }
 
     @Test fun deletingTheOriginalSelectionDoesNotSwitchAwayFromTheNewerOne() = runTest(dispatcher) {

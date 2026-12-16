@@ -1519,7 +1519,6 @@ class ChatViewModel(
     }
 
     fun deleteConversation(conversationId: String) {
-        cancelPhotoImports(conversationId)
         val cancellingActiveSend = activeSendTarget?.first == conversationId
         val jobToCancel = if (cancellingActiveSend) activeSendJob else null
         if (cancellingActiveSend) {
@@ -1541,6 +1540,9 @@ class ChatViewModel(
                 if (cancellingActiveSend && activeSendTarget == null) _uiState.update { it.copy(isSending = false) }
                 return@launchHistoryChange
             }
+            // Only once the chat is really gone: a failed delete keeps the photos still being added to it.
+            // Photos that finished during the write are removed with the rest of its unsent files below.
+            cancelPhotoImports(conversationId)
             discardedDraftIds += conversationId
 
             // Navigation and typing continue during the write. Only remove this ID from the
