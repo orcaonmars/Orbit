@@ -50,6 +50,22 @@ object ConversationListTools {
 
     const val PINNED_TITLE = "Pinned"
 
+    /**
+     * Where a search result lives when that is not the main list: its project, the archive, or both. Null for a chat
+     * in the main list, or in a project that no longer exists. Search reaches archived chats, so they say so here.
+     */
+    fun searchLocationLabel(conversation: Conversation, projectNames: Map<String, String>): String? {
+        val project = conversation.projectId?.let { projectNames[it] }
+        return when {
+            project != null && conversation.archived -> "$project, archived"
+            project != null -> project
+            conversation.archived -> ARCHIVED_LABEL
+            else -> null
+        }
+    }
+
+    const val ARCHIVED_LABEL = "Archived"
+
     /** Archived chats, newest first. */
     fun archived(conversations: List<Conversation>): List<Conversation> =
         searchable(conversations).filter { it.archived }.sortedWith(NEWEST_FIRST)

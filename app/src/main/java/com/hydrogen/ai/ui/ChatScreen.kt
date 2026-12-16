@@ -263,6 +263,8 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.CustomAccessibilityAction
+import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.role
@@ -1412,15 +1414,8 @@ private fun groupForDrawer(chats: List<Conversation>): List<Pair<String, List<Co
     ConversationListTools.drawerSections(chats, System.currentTimeMillis(), ZoneId.systemDefault())
 
 /** Where a search result lives when that is not the main list: its project, the archive, or both. */
-private fun searchContextLabel(conversation: Conversation, projectNames: Map<String, String>): String? {
-    val project = conversation.projectId?.let { projectNames[it] }
-    return when {
-        project != null && conversation.archived -> "$project, archived"
-        project != null -> project
-        conversation.archived -> "Archived"
-        else -> null
-    }
-}
+private fun searchContextLabel(conversation: Conversation, projectNames: Map<String, String>): String? =
+    ConversationListTools.searchLocationLabel(conversation, projectNames)
 
 private fun fileCountLabel(count: Int): String = when (count) {
     0 -> "No files"
@@ -2097,7 +2092,9 @@ private fun highlightRanges(text: String, ranges: List<IntRange>, style: SpanSty
  * One chat in the drawer: a single-line title, quiet selected fill and its actions behind a menu. While searching,
  * [preview] adds highlighted matches and a snippet from the newest matching message, and [contextLabel] says where
  * the chat lives (a project, or the archive). An archived chat's menu offers Unarchive, Rename and Delete.
+ * Long-press opens the menu too, and TalkBack offers Pin and Archive (or Unarchive) as row actions.
  */
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun DrawerConversationRow(
     conversation: Conversation,
@@ -2113,11 +2110,27 @@ private fun DrawerConversationRow(
     modifier: Modifier = Modifier
 ) {
     var menuOpen by remember { mutableStateOf(false) }
+    // TalkBack reaches the common list actions straight from the row, without opening the menu.
+    val pinLabel = if (conversation.pinned) "Unpin" else "Pin"
+    val archiveLabel = if (conversation.archived) "Unarchive" else "Archive"
+    val accessibilityActions = buildList {
+        if (!conversation.archived) add(CustomAccessibilityAction(pinLabel) { onTogglePin(); true })
+        add(CustomAccessibilityAction(archiveLabel) { onArchive(); true })
+    }
     Surface(
-        onClick = onSelect,
         shape = OrbitTheme.shapes.m,
         color = if (selected) OrbitTheme.colors.accentSoft else Color.Transparent,
-        modifier = modifier.fillMaxWidth()
+        modifier = modifier
+            .fillMaxWidth()
+            .clip(OrbitTheme.shapes.m)
+            // Long-press opens the same menu as the options button, as in other chat apps.
+            .combinedClickable(
+                onClickLabel = "Open chat",
+                onLongClickLabel = "Chat options",
+                onLongClick = { menuOpen = true },
+                onClick = onSelect
+            )
+            .semantics { customActions = accessibilityActions }
     ) {
         Row(
             verticalAlignment = Alignment.CenterVertically,
@@ -2192,7 +2205,7 @@ private fun DrawerConversationRow(
                 OrbitMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
                     if (!conversation.archived) {
                         OrbitMenuItem(
-                            text = { Text(if (conversation.pinned) "Unpin" else "Pin") },
+                            text = { Text(pinLabel) },
                             leadingIcon = {
                                 Icon(
                                     OrbitIcons.Pin,
@@ -2224,7 +2237,7 @@ private fun DrawerConversationRow(
                         )
                     }
                     OrbitMenuItem(
-                        text = { Text(if (conversation.archived) "Unarchive" else "Archive") },
+                        text = { Text(archiveLabel) },
                         leadingIcon = {
                             Icon(
                                 if (conversation.archived) OrbitIcons.Unarchive else OrbitIcons.Archive,

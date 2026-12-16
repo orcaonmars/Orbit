@@ -150,13 +150,21 @@ internal class DeskOffer private constructor(
     companion object {
         private const val PREFIX = "orbit-desk:1:"
         const val MAX_LENGTH = 4096
+        private val VERSIONED = Regex("^orbit-desk:([0-9]{1,4}):")
+        private const val UPDATE = "This code is from a newer Orbit Desktop. Update Orbit on this phone, then scan again."
 
         fun read(raw: String, now: Long = System.currentTimeMillis()): DeskOffer {
             try {
                 val input = raw.trim()
-                require(input.length <= MAX_LENGTH && input.startsWith(PREFIX))
+                require(input.length <= MAX_LENGTH)
+                // A newer desktop bumps the version in the prefix and the body. Ask for an update, not a rescan.
+                val prefixed = VERSIONED.find(input)?.groupValues?.get(1)?.toIntOrNull()
+                if (prefixed != null && prefixed > 1) throw DeskFailure(UPDATE)
+                require(input.startsWith(PREFIX))
                 val data = parseDeskJson(Base64.getUrlDecoder().decode(input.removePrefix(PREFIX)))
-                require(data.number("v") == 1L)
+                val version = data.number("v")
+                if (version > 1L) throw DeskFailure(UPDATE)
+                require(version == 1L)
                 val keys = data.string("k").readKey(32)
                 require(keys.any { it != 0.toByte() })
                 val port = data.number("p").also { require(it in 1024..65535) }.toInt()

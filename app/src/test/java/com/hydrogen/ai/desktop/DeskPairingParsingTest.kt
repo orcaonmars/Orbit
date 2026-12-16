@@ -189,7 +189,8 @@ class DeskPairingParsingTest {
         assertEquals(generic, failure("hello"))
         assertEquals(generic, failure(code().removePrefix("orbit-desk:1:")))
         assertEquals(generic, failure("orbit-desk:1:!!!"))
-        assertEquals(generic, failure(code(v = 2)))
+        // A newer desktop's code asks for an update instead (DeskOfferPayloadTest covers it), so v = 0 stands in here.
+        assertEquals(generic, failure(code(v = 0)))
         assertEquals(generic, failure(code(key = ByteArray(32))))
         assertEquals(generic, failure(code(key = ByteArray(31) { 1 })))
         assertEquals(generic, failure(code(port = 80)))
