@@ -14,7 +14,17 @@ ALLOWED_SKIPS = {
 }
 
 
-def inspect_reports(directory):
+# Full CI must not silently pass if a test filter or source-set change drops a budget.
+PERFORMANCE_CASES = {
+    "com.hydrogen.ai.ui.StartupPerformanceBudgetTest.coldRestoreVisitsEachDurableMessageOnceAndTypingDoesNotRevisitHistory",
+    "com.hydrogen.ai.ui.ScrollPerformanceBudgetTest.scrollingToEarlierTurnsDoesNotRescanTheTranscript",
+    "com.hydrogen.ai.desktop.PairedIdlePerformanceBudgetTest.connectedPanelsOnlyWakeForTheExpectedHeartbeatAndVisibleFleetReads",
+    "com.hydrogen.ai.desktop.PairedIdlePerformanceBudgetTest.optionalWatchHasAtMostAnHourOfScheduledReads",
+}
+
+
+def inspect_reports(directory, *, require_performance=False):
+    missing = PERFORMANCE_CASES.copy() if require_performance else set()
     reports = sorted(Path(directory).glob("TEST-*.xml"))
     result = {"reports": len(reports), "tests": 0, "failures": 0, "errors": 0, "skipped": []}
     executed_companion = set()
@@ -42,13 +52,18 @@ def inspect_reports(directory):
                     "allowed": test_id in ALLOWED_SKIPS,
                     "reason": skip.get("message") or (skip.text or "").strip() or "JUnit assumption/skip",
                 })
-            elif test_id in ALLOWED_SKIPS and case.find("failure") is None and case.find("error") is None:
-                executed_companion.add(test_id)
+            elif case.find("failure") is None and case.find("error") is None:
+                missing.discard(test_id)
+                if test_id in ALLOWED_SKIPS:
+                    executed_companion.add(test_id)
     result["passed"] = result["tests"] - result["failures"] - result["errors"] - len(result["skipped"])
     result["companion_cases_passed"] = sorted(executed_companion)
     result["complete_companion_verification"] = executed_companion == ALLOWED_SKIPS
+    if require_performance:
+        result["missing_performance_budgets"] = sorted(missing)
     result["acceptable"] = (
         bool(reports)
+        and not missing
         and result["tests"] > 0
         and result["failures"] == 0
         and result["errors"] == 0
@@ -61,9 +76,10 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("directory")
     parser.add_argument("--output", type=Path)
+    parser.add_argument("--require-performance", action="store_true")
     args = parser.parse_args()
     try:
-        result = inspect_reports(args.directory)
+        result = inspect_reports(args.directory, require_performance=args.require_performance)
     except (ET.ParseError, OSError, ValueError) as error:
         print(f"Invalid JUnit reports: {type(error).__name__}", file=sys.stderr)
         return 1
