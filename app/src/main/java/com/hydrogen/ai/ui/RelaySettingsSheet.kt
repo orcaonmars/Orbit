@@ -1,5 +1,8 @@
 package com.hydrogen.ai.ui
 
+import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.liveRegion
@@ -290,7 +293,6 @@ fun RelaySettingsSheet(
     }
 
     val space = OrbitTheme.space
-    val shapes = OrbitTheme.shapes
     val catalogScroll = rememberScrollState()
     val detailsScroll = rememberScrollState()
     val resultRequester = remember { BringIntoViewRequester() }
@@ -317,7 +319,11 @@ fun RelaySettingsSheet(
                 .padding(bottom = space.xxxl),
             verticalArrangement = Arrangement.spacedBy(space.l)
         ) {
-            Text(if (showCatalog) "Choose a provider" else preset.title, style = MaterialTheme.typography.titleLarge)
+            Text(
+                if (showCatalog) "Choose a provider" else preset.title,
+                modifier = Modifier.semantics { heading() },
+                style = MaterialTheme.typography.titleLarge
+            )
             Text(
                 text = when {
                     showCatalog -> "Connect a hosted service or a model on your own computer."
@@ -335,14 +341,11 @@ fun RelaySettingsSheet(
             val checked = verifiedConnection(readiness, currentConnection)
             val fieldStates = connectionFieldStates(validationError)
             if (showCatalog) {
-            OutlinedTextField(
+            OrbitSearchField(
                 value = providerSearch,
                 onValueChange = { providerSearch = it },
-                label = { Text("Search providers") },
-                placeholder = { Text("Name, protocol or hostname") },
-                singleLine = true,
-                shape = shapes.m,
-                modifier = Modifier.fillMaxWidth()
+                label = "Find a provider",
+                clearDescription = "Clear provider search"
             )
             val savedMatches = searchConnections(SavedConnections.favoritesFirst(savedConnections), providerSearch)
             if (savedMatches.isNotEmpty()) {
@@ -382,9 +385,10 @@ fun RelaySettingsSheet(
             }
             val groups = ProviderCatalog.grouped(providerSearch)
             val showOthers = showMoreProviders || providerSearch.isNotBlank()
-            if (groups.isEmpty()) {
+            if (groups.isEmpty() && savedMatches.isEmpty()) {
                 Text(
-                    "No services match. Choose Custom to add your own server.",
+                    "No providers match. Try another name or add a custom server.",
+                    modifier = Modifier.fillMaxWidth().semantics { liveRegion = LiveRegionMode.Polite },
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -400,6 +404,7 @@ fun RelaySettingsSheet(
                 val collapsedHosted = group == PresetGroup.HOSTED && providerSearch.isBlank() && !showAllHosted
                 Text(
                     if (collapsedHosted) "Main services" else "${group.label} (${options.size})",
+                    modifier = Modifier.semantics { heading() },
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     style = MaterialTheme.typography.labelMedium
                 )
@@ -696,7 +701,7 @@ fun RelaySettingsSheet(
                         Text(
                             text = if (preset == ProviderPreset.OPENROUTER && modelList.modelIds.isNotEmpty()) "$message Public catalog; actual access depends on your key and provider limits." else message,
                             style = MaterialTheme.typography.bodySmall,
-                            modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+                            modifier = Modifier.fillMaxWidth().semantics { liveRegion = LiveRegionMode.Polite },
                             color = if (modelList.failed) MaterialTheme.colorScheme.error
                             else MaterialTheme.colorScheme.onSurfaceVariant
                         )
@@ -722,7 +727,11 @@ fun RelaySettingsSheet(
                     }
                     val matches = com.hydrogen.ai.model.ModelCatalogSearch.filter(displayedModelIds, modelSearch)
                     if (displayedModelIds.isNotEmpty() && matches.isEmpty() && modelSearch.isNotBlank()) {
-                        Text("No matching models. Try a shorter name.", style = MaterialTheme.typography.bodySmall)
+                        Text(
+                            "No matching models. Try a shorter name.",
+                            modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+                            style = MaterialTheme.typography.bodySmall
+                        )
                     }
                     ModelChoiceList(
                         ids = matches.take(MAX_MODEL_CHOICES),
@@ -1024,7 +1033,7 @@ private fun SectionLabel(text: String) {
         text = text,
         style = MaterialTheme.typography.labelLarge,
         color = MaterialTheme.colorScheme.onSurfaceVariant,
-        modifier = Modifier.padding(top = OrbitTheme.space.s)
+        modifier = Modifier.padding(top = OrbitTheme.space.s).semantics { heading() }
     )
 }
 
@@ -1038,7 +1047,11 @@ private fun ProviderOptionRow(preset: ProviderPreset, selected: Boolean, onClick
             width = if (selected) 1.5.dp else 1.dp,
             color = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant
         ),
-        modifier = Modifier.fillMaxWidth()
+        modifier = Modifier.fillMaxWidth().heightIn(min = OrbitTheme.space.touch)
+            .semantics {
+                role = Role.Button
+                this.selected = selected
+            }
     ) {
         Row(
             modifier = Modifier.padding(horizontal = OrbitTheme.space.m, vertical = OrbitTheme.space.m),
@@ -1055,7 +1068,7 @@ private fun ProviderOptionRow(preset: ProviderPreset, selected: Boolean, onClick
             if (selected) {
                 Icon(
                     imageVector = OrbitIcons.Check,
-                    contentDescription = "Selected",
+                    contentDescription = null,
                     tint = MaterialTheme.colorScheme.primary
                 )
             }
@@ -1072,12 +1085,13 @@ private fun ModelChoiceList(ids: List<String>, selectedId: String, onPick: (Stri
         color = MaterialTheme.colorScheme.surface,
         modifier = Modifier.fillMaxWidth()
     ) {
-        Column {
+        Column(Modifier.selectableGroup()) {
             ids.forEachIndexed { index, id ->
                 if (index > 0) HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
                 Surface(
+                    selected = id == selectedId,
                     onClick = { onPick(id) }, color = Color.Transparent,
-                    modifier = Modifier.heightIn(min = OrbitTheme.space.touch).semantics { selected = id == selectedId }
+                    modifier = Modifier.heightIn(min = OrbitTheme.space.touch).semantics { role = Role.RadioButton }
                 ) {
                     Row(
                         modifier = Modifier
@@ -1093,7 +1107,7 @@ private fun ModelChoiceList(ids: List<String>, selectedId: String, onPick: (Stri
                         if (id == selectedId) {
                             Icon(
                                 imageVector = OrbitIcons.Check,
-                                contentDescription = "Selected",
+                                contentDescription = null,
                                 tint = MaterialTheme.colorScheme.primary,
                                 modifier = Modifier.size(18.dp)
                             )
@@ -1123,7 +1137,9 @@ private fun ConnectionStatusRow(readiness: ProviderReadiness, isCurrent: Boolean
     Surface(
         shape = OrbitTheme.shapes.m,
         color = MaterialTheme.colorScheme.surfaceVariant,
-        modifier = Modifier.fillMaxWidth()
+        modifier = Modifier.fillMaxWidth().semantics(mergeDescendants = true) {
+            liveRegion = LiveRegionMode.Polite
+        }
     ) {
         Column(modifier = Modifier.padding(horizontal = OrbitTheme.space.m, vertical = OrbitTheme.space.s)) {
             Row(verticalAlignment = Alignment.CenterVertically) {

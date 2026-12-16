@@ -118,7 +118,7 @@ internal fun AppearancePanel(controller: AppearanceController, modifier: Modifie
             Text(
                 "Appearance",
                 style = MaterialTheme.typography.titleLarge,
-                modifier = Modifier.semantics { heading() }
+                modifier = Modifier.semantics { heading() }.fillMaxWidth()
             )
             Text(
                 "Theme, accent and pure black. Changes apply right away.",
@@ -232,7 +232,7 @@ internal fun AppearancePanel(controller: AppearanceController, modifier: Modifie
                         modifier = Modifier.weight(1f),
                         verticalArrangement = Arrangement.spacedBy(space.xxs)
                     ) {
-                        Text("Pure black", style = MaterialTheme.typography.titleSmall)
+                        Text("Pure black", Modifier.fillMaxWidth(), style = MaterialTheme.typography.titleSmall)
                         Text(
                             if (dark) "True black for OLED screens. Easier on the eyes and the battery at night."
                             else "Takes effect whenever the dark theme is on.",
@@ -273,7 +273,7 @@ internal fun AppearancePanel(controller: AppearanceController, modifier: Modifie
                         modifier = Modifier.weight(1f),
                         verticalArrangement = Arrangement.spacedBy(space.xxs)
                     ) {
-                        Text("Haptics", style = MaterialTheme.typography.titleSmall)
+                        Text("Haptics", Modifier.fillMaxWidth(), style = MaterialTheme.typography.titleSmall)
                         Text(
                             "Light taps when you send, pick something or a reply fails.",
                             style = MaterialTheme.typography.bodySmall,
@@ -405,6 +405,7 @@ private fun ThemeChoiceCard(
     }
     val borderColor by animateColorAsState(
         if (selected) orbit.accent else orbit.line,
+        animationSpec = OrbitTheme.motion.tap(),
         label = "theme-card-border"
     )
     Surface(
@@ -612,6 +613,7 @@ private fun AccentSwatch(label: String, fill: Color, onFill: Color, selected: Bo
     val orbit = OrbitTheme.colors
     val ring by animateColorAsState(
         if (selected) orbit.text else Color.Transparent,
+        animationSpec = OrbitTheme.motion.tap(),
         label = "accent-ring"
     )
     val check by animateFloatAsState(
@@ -651,6 +653,7 @@ private fun AccentSwatch(label: String, fill: Color, onFill: Color, selected: Bo
         Spacer(Modifier.height(OrbitTheme.space.xxs))
         Text(
             label,
+            modifier = Modifier.width(IntrinsicSize.Max),
             style = MaterialTheme.typography.labelMedium,
             color = if (selected) orbit.text else orbit.muted
         )

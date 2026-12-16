@@ -4,7 +4,9 @@ import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.LiveRegionMode
 import com.hydrogen.ai.ui.theme.OrbitIcons
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -31,8 +33,10 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.paneTitle
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.unit.dp
@@ -94,6 +98,7 @@ fun StudioSettingsScreen(
 ) {
     val space = OrbitTheme.space
     val colors = OrbitTheme.colors
+    val settingsTitle = stringResource(R.string.studio_settings)
     val preferences = listOfNotNull(
         SettingsDestination(stringResource(R.string.studio_settings_personal),
             stringResource(R.string.studio_settings_personal_hint), OrbitIcons.Edit, onPersonal,
@@ -156,7 +161,7 @@ fun StudioSettingsScreen(
         }
     }
     Surface(
-        modifier = Modifier.fillMaxSize().graphicsLayer {
+        modifier = Modifier.fillMaxSize().semantics { paneTitle = settingsTitle }.graphicsLayer {
             val scale = 1f - 0.1f * backProgress
             scaleX = scale
             scaleY = scale
@@ -165,20 +170,19 @@ fun StudioSettingsScreen(
         color = colors.bg,
         contentColor = colors.text
     ) {
-        Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().orbitArrival(),
-            horizontalAlignment = Alignment.CenterHorizontally) {
+        SettingsViewport { results ->
             Row(Modifier.widthIn(max = 640.dp).fillMaxWidth().padding(horizontal = space.l, vertical = space.s),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(space.s)) {
-                Text(stringResource(R.string.studio_settings), style = MaterialTheme.typography.titleLarge,
+                Text(settingsTitle, style = MaterialTheme.typography.titleLarge,
                     modifier = Modifier.weight(1f).semantics { heading() })
                 TextButton(onClick = onDismiss) { Text(stringResource(R.string.studio_settings_done)) }
             }
             OrbitSearchField(query, onQueryChange, stringResource(R.string.studio_settings_search),
                 stringResource(R.string.studio_settings_clear_search),
                 modifier = Modifier.widthIn(max = 640.dp).padding(horizontal = space.l, vertical = space.s))
-            Column(Modifier.weight(1f).widthIn(max = 640.dp).fillMaxWidth()
-                .verticalScroll(rememberScrollState()).padding(horizontal = space.l, vertical = space.s),
+            Column(results.widthIn(max = 640.dp).fillMaxWidth()
+                .padding(horizontal = space.l, vertical = space.s),
                 verticalArrangement = Arrangement.spacedBy(space.xs)) {
                 if (sections.isEmpty()) {
                     OrbitEmptyState(stringResource(R.string.studio_settings_no_results),
@@ -201,6 +205,25 @@ fun StudioSettingsScreen(
                     }
                 }
             }
+        }
+    }
+}
+
+/** Keep search pinned only when the title, field and a useful part of the list fit together. */
+@Composable
+private fun SettingsViewport(content: @Composable (Modifier) -> Unit) {
+    BoxWithConstraints(
+        Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().imePadding().orbitArrival()
+    ) {
+        val pinnedHeight = (OrbitTheme.space.touch + OrbitTheme.space.row) * 2 * LocalDensity.current.fontScale
+        val short = maxHeight < pinnedHeight
+        val page = rememberScrollState()
+        val list = rememberScrollState()
+        Column(
+            modifier = Modifier.fillMaxSize().then(if (short) Modifier.verticalScroll(page) else Modifier),
+            horizontalAlignment = Alignment.CenterHorizontally
+        ) {
+            content(if (short) Modifier else Modifier.weight(1f).verticalScroll(list))
         }
     }
 }

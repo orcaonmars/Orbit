@@ -203,7 +203,12 @@ import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.CollectionInfo
+import androidx.compose.ui.semantics.CollectionItemInfo
+import androidx.compose.ui.semantics.collectionInfo
+import androidx.compose.ui.semantics.collectionItemInfo
 import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.isTraversalGroup
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
@@ -3115,6 +3120,10 @@ private fun OnboardingChoiceRows(
             .clip(shapes.l)
             .background(orbit.surface)
             .border(BorderStroke(1.dp, orbit.line), shapes.l)
+            .semantics {
+                isTraversalGroup = true
+                collectionInfo = CollectionInfo(rowCount = choices.size, columnCount = 1)
+            }
     ) {
         choices.forEachIndexed { index, choice ->
             if (index > 0) HorizontalDivider(color = orbit.line, thickness = 1.dp)
@@ -3123,6 +3132,7 @@ private fun OnboardingChoiceRows(
                     .fillMaxWidth()
                     .heightIn(min = OrbitTheme.space.row)
                     .clickable(role = Role.Button, onClick = choice.onClick)
+                    .semantics { collectionItemInfo = CollectionItemInfo(index, 1, 0, 1) }
                     .padding(horizontal = OrbitTheme.space.l, vertical = OrbitTheme.space.s),
                 verticalAlignment = Alignment.CenterVertically
             ) {
