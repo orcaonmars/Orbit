@@ -162,6 +162,20 @@ Before each release:
 - Update `model/WhatsNew.kt` so the next update shows its own notes.
 - Attach the signed APK to the GitHub release, and list its SHA-256 and the certificate's SHA-256 in the release notes.
 
+### Publish from GitHub Actions
+
+**Actions → Publish release → Run workflow** builds, signs and publishes a release in one manual run. It never runs on a
+push or pull request. Set three repository secrets first, in **Settings → Secrets and variables → Actions**:
+
+- `ORBIT_SIGNING_KEY_BASE64`: the key file from step 1, as base64 (`[Convert]::ToBase64String([IO.File]::ReadAllBytes($path))`)
+- `ORBIT_SIGNING_ALIAS`: the key alias, such as `orbit`
+- `ORBIT_SIGNING_PASS`: the key password
+
+Enter the `versionName` from `app/build.gradle.kts` (for example `1.2.0`). The run stops before building if a secret is
+missing, the version differs or tag `vX.Y.Z` exists. It runs the JVM tests and lint and builds the release APK with the
+key, which exists only for that job. `apksigner` checks the signature. The run then creates release **Orbit for Android X.Y.Z** with tag `vX.Y.Z`
+on the selected commit, with `Orbit-Android-X.Y.Z.apk`, its SHA-256 and the certificate's SHA-256.
+
 ## Continuous integration
 
 [`.github/workflows/android.yml`](../.github/workflows/android.yml) runs on every push, pull request and manual
