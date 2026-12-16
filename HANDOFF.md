@@ -99,6 +99,11 @@ action. An unanswered decision stays marked for verification. Leaving the panel,
 app or revoking the phone ends automatic retries. `DeskControllerTest` checks this against a local
 encrypted peer using the [desktop v1 protocol](https://github.com/orcaonmars/orbit-desktop/blob/main/docs/PROTOCOL.md).
 
+While Fleet is visible it reads a snapshot after five idle seconds. An update does not block typing.
+Draft answers belong to the displayed question and its revision. Before sending, the phone checks
+the question again. Fleet approvals stay on the PC. The v1 wire format has no atomic question ID;
+the PC still needs to check that a task is waiting for input.
+
 A scanned offer is checked before connecting and at the handshake. Closing a session releases any
 waiting request. New USB and Wi-Fi pairings require a version of Orbit PC Companion that supports
 two-way pairing proofs. See [How Orbit protects your data](docs/SECURITY.md) for the review rules.

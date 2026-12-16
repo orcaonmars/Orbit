@@ -99,6 +99,7 @@ class DesktopLayoutTest {
             DeskCard(highlight = true) { FleetTaskHeading(item) }
         }
         fits("1 task, 1 needs you")
+        fits("Progress updates while you’re here. Review file changes on your PC.")
         fits(item.title)
         fits("Waiting for your answer")
         fits("11 turns, limit 10, 2 hours 15 minutes left")
