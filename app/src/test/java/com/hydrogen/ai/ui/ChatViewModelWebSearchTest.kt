@@ -56,6 +56,8 @@ class ChatViewModelWebSearchTest {
         assertTrue(vm.addMemory("Private memory"))
         val projectId = vm.createProject("Private name", "Private instructions")!!
         assertTrue(vm.addProjectFile(projectId, "secret.txt", "Private file", false))
+        assertTrue(vm.addProjectFile(projectId, "secret.txt", "Private priority", false))
+        vm.moveProjectFile(projectId, vm.uiState.value.projects.single().files.last().id, ProjectFileMove.UP)
         vm.newChatInProject(projectId)
         advanceUntilIdle()
         vm.setSystemPrompt(vm.uiState.value.activeConversationId!!, "Private prompt")
@@ -81,6 +83,7 @@ class ChatViewModelWebSearchTest {
         val followUp = calls.last()
         assertFalse(followUp.second.webSearchEnabled)
         val instructions = followUp.first.messages.first().content
+        assertTrue(instructions.indexOf("Private priority") in 0 until instructions.indexOf("Private file"))
         for (value in listOf("Private Name", "Private memory", "Private instructions", "Private file", "Private prompt")) {
             assertTrue(value, value in instructions)
         }

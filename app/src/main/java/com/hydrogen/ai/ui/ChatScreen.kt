@@ -1156,6 +1156,7 @@ fun ChatScreen(
                     },
                     onSave = viewModel::updateProject,
                     onAddFile = viewModel::addProjectFile,
+                    onMoveFile = viewModel::moveProjectFile,
                     onRemoveFile = viewModel::removeProjectFile,
                     onDelete = { id ->
                         viewModel.deleteProject(id)

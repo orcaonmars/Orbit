@@ -37,6 +37,7 @@ import com.hydrogen.ai.data.InMemoryProjectStore
 import com.hydrogen.ai.data.ProjectStore
 import com.hydrogen.ai.model.Project
 import com.hydrogen.ai.model.ProjectFile
+import com.hydrogen.ai.model.ProjectFileMove
 import com.hydrogen.ai.model.Projects
 import com.hydrogen.ai.data.InMemoryUserMemoryStore
 import com.hydrogen.ai.data.PersonalStore
@@ -1431,6 +1432,25 @@ class ChatViewModel(
         }
         if (added) savePanel(SavedPanel.PROJECTS)
         return added
+    }
+
+    fun moveProjectFile(projectId: String, fileId: String, move: ProjectFileMove) {
+        val now = clock()
+        var moved = false
+        _uiState.update { state ->
+            moved = false
+            if (state.isLoading || state.isDeletingLocalData || state.panelProblems[SavedPanel.PROJECTS] != null) {
+                return@update state
+            }
+            val index = state.projects.indexOfFirst { it.id == projectId }
+            if (index < 0) return@update state
+            val project = state.projects[index]
+            val updated = Projects.moveFile(project, fileId, move, now)
+            if (updated === project) return@update state
+            moved = true
+            state.copy(projects = state.projects.toMutableList().apply { set(index, updated) })
+        }
+        if (moved) savePanel(SavedPanel.PROJECTS)
     }
 
     fun removeProjectFile(projectId: String, fileId: String) {

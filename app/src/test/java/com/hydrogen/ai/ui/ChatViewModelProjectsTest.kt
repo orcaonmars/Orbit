@@ -3,11 +3,15 @@ package com.hydrogen.ai.ui
 import com.hydrogen.ai.data.ChatBackupCodec
 import com.hydrogen.ai.data.ConversationStore
 import com.hydrogen.ai.data.encode
+import com.hydrogen.ai.data.FileProjectStore
 import com.hydrogen.ai.data.InMemoryProjectStore
+import com.hydrogen.ai.data.ProjectStore
 import com.hydrogen.ai.data.InMemoryRelayCredentialStore
 import com.hydrogen.ai.data.RelayConfigStore
 import com.hydrogen.ai.model.Conversation
 import com.hydrogen.ai.model.Project
+import com.hydrogen.ai.model.ProjectFile
+import com.hydrogen.ai.model.ProjectFileMove
 import com.hydrogen.ai.model.Projects
 import com.hydrogen.ai.model.ProviderRoute
 import com.hydrogen.ai.model.RelayConfig
@@ -35,10 +39,13 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
+import org.junit.Rule
+import org.junit.rules.TemporaryFolder
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class ChatViewModelProjectsTest {
 
+    @get:Rule val temp = TemporaryFolder()
     private val testDispatcher = StandardTestDispatcher()
 
     @Before
@@ -92,10 +99,10 @@ class ChatViewModelProjectsTest {
         val vm: ChatViewModel,
         val store: RecordingConversationStore,
         val backend: RecordingBackend,
-        val projects: InMemoryProjectStore
+        val projects: ProjectStore
     )
 
-    private fun setup(projects: InMemoryProjectStore = InMemoryProjectStore()): Setup {
+    private fun setup(projects: ProjectStore = InMemoryProjectStore()): Setup {
         val store = RecordingConversationStore()
         val backend = RecordingBackend()
         val clock = longArrayOf(1_000L)
@@ -227,6 +234,85 @@ class ChatViewModelProjectsTest {
         s.vm.send("Second")
         advanceUntilIdle()
         assertFalse(systemOf(s.backend.requests.last()).contains("Keep costs in euros."))
+    }
+
+    @Test fun reorderingDuplicateNamesPersistsWithoutSendingAndMatchesNextNonWebRequest() = runTest(testDispatcher) {
+        val large = ProjectFile("a", "notes.txt", "x".repeat(Projects.FILES_BUDGET_CHARS - 4))
+        val priority = ProjectFile("b", "notes.txt", "BETAextra", truncated = true)
+        val other = ProjectFile("c", "notes.txt", "CHARLIE")
+        val project = Project("p", "Saved", files = listOf(large, priority, other))
+        val peer = project.copy(id = "peer")
+        val s = setup(InMemoryProjectStore(listOf(project, peer)))
+        advanceUntilIdle()
+        s.vm.updateDraft("Do not send")
+        s.vm.moveProjectFile("p", other.id, ProjectFileMove.UP)
+        s.vm.moveProjectFile("p", priority.id, ProjectFileMove.UP)
+        s.vm.moveProjectFile("p", priority.id, ProjectFileMove.UP)
+        advanceUntilIdle()
+        assertEquals("Do not send", s.vm.uiState.value.draftText)
+        assertTrue(s.backend.requests.isEmpty())
+        assertEquals(peer, s.projects.load().last())
+        val directory = temp.newFolder()
+        FileProjectStore(directory).save(s.projects.load())
+        val reopened = setup(InMemoryProjectStore(FileProjectStore(directory).readForDisplay()))
+        advanceUntilIdle()
+        val actual = reopened.vm.uiState.value.projects.first()
+        assertEquals(listOf(priority, large, other), actual.files)
+        val preview = Projects.fileContext(actual)
+        assertEquals(Projects.FILES_BUDGET_CHARS, preview.sumOf { it.sentChars })
+        assertEquals(priority.text, preview.first().includedText)
+        assertTrue(preview[1].partial)
+        assertTrue(preview[2].omitted)
+        reopened.vm.newChatInProject("p")
+        advanceUntilIdle()
+        reopened.vm.send("Read the sources")
+        advanceUntilIdle()
+        val system = systemOf(reopened.backend.requests.single())
+        assertTrue(system.contains(Projects.systemBlock(actual)!!))
+        assertFalse(system.contains(other.text))
+        assertFalse(system.contains(large.text))
+    }
+
+    @Test fun boundariesAndMissingIdsDoNotWriteAndSaveFailureCanBeRetried() = runTest(testDispatcher) {
+        val files = listOf(ProjectFile("a", "a", "first"), ProjectFile("b", "b", "second"))
+        val initial = Project("p", "Local", files = files)
+        val store = object : ProjectStore {
+            var writes = 0
+            var saved = listOf(initial)
+            override suspend fun load() = saved
+            override suspend fun save(projects: List<Project>) {
+                if (++writes == 1) throw java.io.IOException("unavailable")
+                saved = projects
+            }
+        }
+        val s = setup(store)
+        advanceUntilIdle()
+        s.vm.moveProjectFile("missing", "b", ProjectFileMove.UP)
+        s.vm.moveProjectFile("p", "missing", ProjectFileMove.DOWN)
+        s.vm.moveProjectFile("p", "a", ProjectFileMove.UP)
+        s.vm.moveProjectFile("p", "b", ProjectFileMove.DOWN)
+        advanceUntilIdle()
+        assertEquals(0, store.writes)
+        s.vm.moveProjectFile("p", "a", ProjectFileMove.DOWN)
+        advanceUntilIdle()
+        val panel = SavedPanel.PROJECTS
+        assertEquals(PanelProblem.NOT_SAVED, s.vm.uiState.value.panelProblems[panel])
+        assertEquals(panel.saveError, s.vm.uiState.value.notice)
+        assertEquals(initial, store.saved.single())
+        assertEquals(files.reversed(), s.vm.uiState.value.projects.single().files)
+        s.vm.retryPanel(panel)
+        advanceUntilIdle()
+        assertNull(s.vm.uiState.value.panelProblems[panel])
+        assertEquals(files.reversed(), store.saved.single().files)
+        assertTrue(s.backend.requests.isEmpty())
+    }
+
+    @Test fun previewSegmentsKeepAllTextAndWholeSurrogatePairs() {
+        val original = "x".repeat(767) + "\uD83D\uDE80" + "\n".repeat(55_000)
+        val parts = projectPreviewChunks(original)
+        assertTrue(parts.none { it.last().isHighSurrogate() || it.first().isLowSurrogate() })
+        assertTrue(parts.all { it.length <= 768 })
+        assertEquals(original, parts.joinToString(""))
     }
 
     @Test
