@@ -40,14 +40,10 @@ class DesktopAlertService : Service() {
 
         val alerts = DesktopAlertNotifications(this)
         val vault = DeskVault(this)
-        if (!alerts.canNotify() || !vault.hasPairing()) {
-            finish(if (alerts.canNotify()) DesktopAlertStatus.PAIR_CHANGED else DesktopAlertStatus.NO_PERMISSION)
-            return START_NOT_STICKY
-        }
+        // Started with startForegroundService: Android ends the app if this service stops before
+        // calling startForeground, so go to the foreground before any check that can stop it.
         try {
             alerts.ensureChannels()
-            // A new explicit watch starts with a fresh roster; don't carry old pending alerts into it.
-            alerts.forgetAll()
             val notification = foregroundNotice()
             if (Build.VERSION.SDK_INT >= 29) {
                 startForeground(DESKTOP_WATCH_ID, notification, ServiceInfo.FOREGROUND_SERVICE_TYPE_CONNECTED_DEVICE)
@@ -58,6 +54,12 @@ class DesktopAlertService : Service() {
             finish(DesktopAlertStatus.NOT_AVAILABLE)
             return START_NOT_STICKY
         }
+        if (!alerts.canNotify() || !vault.hasPairing()) {
+            finish(if (alerts.canNotify()) DesktopAlertStatus.PAIR_CHANGED else DesktopAlertStatus.NO_PERMISSION)
+            return START_NOT_STICKY
+        }
+        // A new explicit watch starts with a fresh roster; don't carry old pending alerts into it.
+        alerts.forgetAll()
         watch.value = DesktopAlertStatus.STARTING
         val expected = vault.generation
         active = scope.launch {
@@ -137,8 +139,20 @@ class DesktopAlertService : Service() {
         }
 
         fun stop(context: Context, clearNotices: Boolean = false) {
-            context.stopService(Intent(context, DesktopAlertService::class.java))
+            val service = Intent(context, DesktopAlertService::class.java)
+            val pending = watch.value.active
             watch.value = DesktopAlertStatus.IDLE
+            if (pending) {
+                // A start may still be on its way. Queue STOP behind it, so the service reaches
+                // startForeground first and then stops itself.
+                try {
+                    context.startService(service.setAction(STOP))
+                } catch (_: RuntimeException) {
+                    context.stopService(service)
+                }
+            } else {
+                context.stopService(service)
+            }
             if (clearNotices) DesktopAlertNotifications(context).forgetAll()
         }
     }
