@@ -2,6 +2,9 @@ package com.hydrogen.ai.ui.theme
 
 import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.Easing
+import androidx.compose.animation.core.FiniteAnimationSpec
+import androidx.compose.animation.core.snap
+import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Shapes
@@ -69,6 +72,14 @@ data class OrbitMotionTokens(val reduced: Boolean = false) {
     val followMs = if (reduced) 0 else 128
     val cycleMs = 1_200
     val standardEasing: Easing = CubicBezierEasing(0.22f, 0.75f, 0.24f, 1f)
+    // Material 3 Expressive spatial tokens. Our pinned Material 1.4.0 keeps MotionScheme internal;
+    // use Compose's public springs rather than accessing that API or changing the BOM.
+    fun spatial(fast: Boolean = false): FiniteAnimationSpec<Float> = when {
+        reduced -> snap()
+        fast -> spring(dampingRatio = .60f, stiffness = 800f)
+        else -> spring(dampingRatio = .80f, stiffness = 380f)
+    }
+
     fun <T> tap() = tween<T>(fastMs, easing = standardEasing)
     fun <T> enter() = tween<T>(standardMs, easing = standardEasing)
     fun <T> panel() = tween<T>(panelMs, easing = standardEasing)

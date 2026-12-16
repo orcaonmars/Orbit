@@ -10,7 +10,7 @@ import androidx.compose.ui.platform.LocalHapticFeedback
  * Wraps the platform haptics so the Appearance switch silences every tap in one place. Every call site keeps using
  * LocalHapticFeedback, so nothing has to check the preference itself.
  *
- * Cue mapping (docs/ORBIT_DESIGN.md, "Haptics"): send = Confirm, first word = light tick, finished = none,
+ * Cue mapping: send and successful copy = light tick, finished = none,
  * long press = LongPress, toggles, chips and accents = SegmentTick, error = Reject.
  */
 internal class GatedHapticFeedback(
@@ -26,4 +26,9 @@ internal class GatedHapticFeedback(
 internal fun rememberGatedHaptics(enabled: Boolean): HapticFeedback {
     val inner = LocalHapticFeedback.current
     return remember(inner, enabled) { GatedHapticFeedback(inner, enabled) }
+}
+
+/** A small platform tick. A missing haptic service must not prevent the action. */
+internal fun HapticFeedback.lightTick() {
+    runCatching { performHapticFeedback(HapticFeedbackType.TextHandleMove) }
 }

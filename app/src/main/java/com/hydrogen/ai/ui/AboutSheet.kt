@@ -70,6 +70,7 @@ fun AboutSheet(
 ) {
     val orbit = OrbitTheme.colors
     ModalBottomSheet(
+        modifier = Modifier.orbitLift(),
         onDismissRequest = onDismiss,
         sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
         containerColor = MaterialTheme.colorScheme.surfaceContainerLow
@@ -174,6 +175,7 @@ fun LicensesSheet(onDismiss: () -> Unit, onBack: () -> Unit) {
     var showLicense by rememberSaveable { mutableStateOf(false) }
 
     ModalBottomSheet(
+        modifier = Modifier.orbitLift(),
         onDismissRequest = onDismiss,
         sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
         containerColor = MaterialTheme.colorScheme.surfaceContainerLow

@@ -67,7 +67,10 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.hapticfeedback.HapticFeedback
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalHapticFeedback
+import com.hydrogen.ai.ui.theme.lightTick
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.LinkAnnotation
 import androidx.compose.ui.text.SpanStyle
@@ -199,8 +202,9 @@ private fun TableView(table: MdBlock.Table) {
     }
     val naturalWidth = widths.fold(0.dp) { a, b -> a + b }
     val context = LocalContext.current
+    val haptics = LocalHapticFeedback.current
     fun copy(label: String, text: String) {
-        if (!copyOrbitText(context, label, text)) {
+        if (!copyOrbitText(context, label, text, haptics)) {
             Toast.makeText(context, R.string.markdown_copy_failed, Toast.LENGTH_SHORT).show()
         } else if (android.os.Build.VERSION.SDK_INT < 33) {
             // Android 13+ shows its own clipboard confirmation.
@@ -314,6 +318,7 @@ private fun highlight(code: String, language: String, palette: CodePalette): Ann
 @Composable
 private fun CodeBlockView(block: MdBlock.CodeBlock) {
     val context = LocalContext.current
+    val haptics = LocalHapticFeedback.current
     val orbit = OrbitTheme.colors
     val background = orbit.code
     val palette = codePaletteFor(orbit.dark)
@@ -378,7 +383,7 @@ private fun CodeBlockView(block: MdBlock.CodeBlock) {
             val space = OrbitTheme.space
             val codeLabel = block.language.ifBlank { stringResource(R.string.reply_code_label) }
             val onCopy: () -> Unit = {
-                if (copyOrbitText(context, "Orbit code", block.code)) {
+                if (copyOrbitText(context, "Orbit code", block.code, haptics)) {
                     copiedAt = System.nanoTime().coerceAtLeast(1L)
                 } else {
                     copiedAt = 0L
@@ -486,11 +491,12 @@ private fun rememberAnnotated(spans: List<MdSpan>): AnnotatedString {
     return remember(spans, codeBackground, linkColor) { spansToAnnotated(spans, codeBackground, linkColor) }
 }
 
-internal fun copyOrbitText(context: Context, label: String, text: String): Boolean =
+internal fun copyOrbitText(context: Context, label: String, text: String, haptics: HapticFeedback): Boolean =
     runCatching {
         val clipboard = context.getSystemService(ClipboardManager::class.java) ?: return false
         clipboard.setPrimaryClip(ClipData.newPlainText(label, text))
-    }.isSuccess
+    }.onSuccess { haptics.lightTick() }.isSuccess
+
 private const val COPIED_LABEL_MS = 1_500L
 
 internal fun isSafeLinkUrl(url: String?): Boolean {

@@ -37,6 +37,7 @@ import com.hydrogen.ai.ui.theme.OrbitTheme
 @Composable
 fun WhatsNewSheet(onDismiss: () -> Unit) {
     ModalBottomSheet(
+        modifier = Modifier.orbitLift(),
         onDismissRequest = onDismiss,
         sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
         containerColor = MaterialTheme.colorScheme.surfaceContainerLow

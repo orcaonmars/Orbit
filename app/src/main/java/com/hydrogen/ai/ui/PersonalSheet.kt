@@ -74,6 +74,7 @@ fun PersonalSheet(
     val anything = !draft.isEmpty
 
     ModalBottomSheet(
+        modifier = Modifier.orbitLift(),
         onDismissRequest = onDismiss,
         sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
         containerColor = MaterialTheme.colorScheme.surfaceContainerLow

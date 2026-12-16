@@ -115,6 +115,7 @@ fun ConnectionSwitcherSheet(
     }
     val goBack = { selectedServer = null; query = "" }
     ModalBottomSheet(
+        modifier = Modifier.orbitLift(),
         onDismissRequest = { if (chosen != null) goBack() else onDismiss() },
         sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
         containerColor = MaterialTheme.colorScheme.surfaceContainerLow

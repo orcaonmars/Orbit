@@ -31,10 +31,11 @@ fun OrbitMenu(
 ) {
     val colors = OrbitTheme.colors
     val space = OrbitTheme.space
+    val arrival = if (expanded) Modifier.orbitLift(fast = true) else Modifier
     DropdownMenu(
         expanded = expanded,
         onDismissRequest = onDismissRequest,
-        modifier = modifier.widthIn(min = 220.dp).padding(horizontal = space.s),
+        modifier = modifier.widthIn(min = 220.dp).padding(horizontal = space.s).then(arrival),
         offset = offset,
         shape = OrbitTheme.shapes.l,
         containerColor = colors.surface2,

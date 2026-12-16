@@ -6,6 +6,7 @@ import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.semantics.heading
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -45,13 +46,18 @@ fun DiagnosticsSheet(
     onDismiss: () -> Unit
 ) {
     val context = LocalContext.current
+    val haptics = LocalHapticFeedback.current
     var copyProblem by remember { mutableStateOf(false) }
     fun copyReport(report: String) {
-        copyProblem = !copyOrbitText(context, "Orbit connection report", report)
+        copyProblem = !copyOrbitText(context, "Orbit connection report", report, haptics)
     }
     var expandedId by remember { mutableStateOf<String?>(null) }
     var confirmClear by remember { mutableStateOf(false) }
-    ModalBottomSheet(onDismissRequest = onDismiss, containerColor = MaterialTheme.colorScheme.surface) {
+    ModalBottomSheet(
+        modifier = Modifier.orbitLift(),
+        onDismissRequest = onDismiss,
+        containerColor = MaterialTheme.colorScheme.surface
+    ) {
         Column(
             modifier = Modifier.fillMaxWidth().verticalScroll(rememberScrollState())
                 .padding(horizontal = OrbitTheme.space.xl).padding(bottom = OrbitTheme.space.xxl),

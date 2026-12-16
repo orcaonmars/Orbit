@@ -11,8 +11,6 @@ import androidx.compose.ui.platform.LocalWindowInfo
 import com.hydrogen.ai.ui.theme.OrbitIcons
 import android.app.Activity
 import android.content.ActivityNotFoundException
-import android.content.ClipData
-import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
@@ -40,7 +38,6 @@ import com.hydrogen.ai.model.QuickAction
 import com.hydrogen.ai.model.Persona
 import com.hydrogen.ai.model.Personas
 import androidx.compose.animation.Crossfade
-import androidx.compose.animation.togetherWith
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.expandVertically
@@ -89,6 +86,7 @@ import com.hydrogen.ai.ui.theme.LocalOrbitMotionTokens
 import com.hydrogen.ai.ui.theme.LocalOrbitShapeTokens
 import com.hydrogen.ai.ui.theme.LocalOrbitSpacing
 import com.hydrogen.ai.ui.theme.OrbitTheme
+import com.hydrogen.ai.ui.theme.lightTick
 import com.hydrogen.ai.ui.voice.DictationToolbar
 import com.hydrogen.ai.ui.voice.InAppSpeech
 import com.hydrogen.ai.ui.voice.ManualVoiceTurn
@@ -2671,6 +2669,7 @@ internal fun ChatBodyContent(
     onTemporaryProfile: (String, Boolean) -> Unit = { _, _ -> }
 ) {
     val messages = state.activeConversation?.messages.orEmpty()
+    val incoming = rememberIncomingTurn(state.activeConversationId, messages, state.isSending)
     val motion = OrbitTheme.motion
     // What the screen, copy, share and read-aloud use: replies without their hidden ```orbit-pc block.
     val shownMessages = remember(messages) {
@@ -2904,7 +2903,7 @@ internal fun ChatBodyContent(
                     // Landscape and tablets: keep lines at a readable length, centred, instead of
                     // stretching replies edge to edge. Phones in portrait are narrower than the cap.
                     Box(
-                        modifier = Modifier.fillMaxWidth(),
+                        modifier = Modifier.fillMaxWidth().turnArrival(incoming, index),
                         contentAlignment = Alignment.TopCenter
                     ) {
                     MessageItem(
@@ -3080,6 +3079,7 @@ private fun AttachSheet(
     val orbit = OrbitTheme.colors
     val shapes = LocalOrbitShapeTokens.current
     ModalBottomSheet(
+        modifier = Modifier.orbitLift(),
         onDismissRequest = onDismiss,
         shape = shapes.sheet,
         containerColor = orbit.raised
@@ -3823,7 +3823,7 @@ private fun MessageItem(
                             leadingIcon = { Icon(OrbitIcons.Copy, contentDescription = null) },
                             onClick = {
                                 menuOpen = false
-                                val copied = copyOrbitText(context, "Orbit message", message.content)
+                                val copied = copyOrbitText(context, "Orbit message", message.content, haptics)
                                 if (!copied || android.os.Build.VERSION.SDK_INT < 33) {
                                     Toast.makeText(context, if (copied) R.string.markdown_copied else R.string.markdown_copy_failed, Toast.LENGTH_SHORT).show()
                                 }
@@ -4127,17 +4127,9 @@ private fun MessageStatusContent(
 ) {
     val muted = MaterialTheme.colorScheme.onSurfaceVariant
     val haptics = LocalHapticFeedback.current
-    // A light tick when the first word lands, and a reject tick when a reply that was still streaming here fails.
-    // Replies loaded already finished (or already failed) stay silent, so scrolling past them never buzzes.
-    val hasWords = message.content.isNotBlank()
-    val wordsAtStart = remember(message.id) { hasWords }
+    // Only a live failure gets error feedback. Streamed words must not double the send tick.
     val wasLive = remember(message.id) { booleanArrayOf(false) }
     if (message.status == MessageStatus.DISPATCHED || message.status == MessageStatus.STREAMING) wasLive[0] = true
-    LaunchedEffect(message.id, hasWords) {
-        if (hasWords && !wordsAtStart && message.status == MessageStatus.STREAMING) {
-            haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-        }
-    }
     LaunchedEffect(message.id, message.status) {
         if (wasLive[0] && message.status == MessageStatus.FAILED) {
             haptics.performHapticFeedback(HapticFeedbackType.Reject)
@@ -4306,9 +4298,11 @@ private fun MessageStatusContent(
                                     appendLine(err.userMessage)
                                     if (detail.isNotEmpty()) appendLine(detail)
                                 }.trimEnd()
-                                cardContext.getSystemService(ClipboardManager::class.java)
-                                    ?.setPrimaryClip(ClipData.newPlainText("Orbit error", report))
-                                Toast.makeText(cardContext, "Copied", Toast.LENGTH_SHORT).show()
+                                val copied = copyOrbitText(cardContext, "Orbit error", report, haptics)
+                                if (!copied || android.os.Build.VERSION.SDK_INT < 33) {
+                                    val label = if (copied) R.string.markdown_copied else R.string.markdown_copy_failed
+                                    Toast.makeText(cardContext, label, Toast.LENGTH_SHORT).show()
+                                }
                             }, colors = errorActionColors) {
                                 Text("Copy details", color = onError.copy(alpha = 0.85f))
                             }
@@ -4400,8 +4394,7 @@ private fun MessageActions(
     fun perform(action: ReplyAction) {
         when (action) {
             ReplyAction.COPY -> {
-                haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                val copied = copyOrbitText(context, "Orbit message", copyText)
+                val copied = copyOrbitText(context, "Orbit message", copyText, haptics)
                 if (copied) {
                     justCopied = true
                 } else {
@@ -4973,52 +4966,38 @@ internal fun ComposerBar(
                         Icon(OrbitIcons.Mic, contentDescription = "Dictate", tint = orbit.muted)
                     }
                 }
-                val actionMode = when {
-                    isSending -> 0
-                    importingPhotos -> 2
-                    onStartVoiceChat != null && VoiceInputPolicy.showMicInsteadOfSend(
+                val voice = !isSending && !importingPhotos && onStartVoiceChat != null &&
+                    VoiceInputPolicy.showMicInsteadOfSend(
                         voiceAvailable, isSending, draftText, stagedAttachments.isNotEmpty()
-                    ) -> 1
-                    else -> 2
-                }
-                // Keep the action in the same touch target while its meaning changes.
-                androidx.compose.animation.AnimatedContent(
-                    targetState = actionMode,
-                    transitionSpec = {
-                        (fadeIn(motion.enter()) togetherWith fadeOut(motion.tap())).using(null)
+                    )
+                // One live button, even while the icon changes. Stop never waits for an outgoing
+                // Send button to disappear and keyboard focus stays on the same target.
+                SunButton(
+                    icon = if (voice) OrbitIcons.Waveform else OrbitIcons.ArrowUpward,
+                    contentDescription = when {
+                        isSending -> "Stop response"
+                        voice -> "Start voice chat"
+                        isEditing -> "Send edited message"
+                        else -> "Send message"
                     },
-                    contentAlignment = Alignment.Center,
-                    label = "composer-action"
-                ) { mode ->
-                    when (mode) {
-                        0 -> SunButton(
-                            icon = OrbitIcons.Stop,
-                            contentDescription = "Stop response",
-                            onClick = onCancelSend,
-                            size = 44.dp,
-                            stopping = true
-                        )
-                        1 -> SunButton(
-                            icon = OrbitIcons.Waveform,
-                            contentDescription = "Start voice chat",
-                            size = 44.dp,
-                            onClick = {
+                    stopping = isSending,
+                    enabled = isSending || voice ||
+                        (!importingPhotos && (draftText.isNotBlank() || stagedAttachments.isNotEmpty())),
+                    size = 44.dp,
+                    onClick = {
+                        when {
+                            isSending -> onCancelSend()
+                            voice -> {
                                 keyboardController?.hide()
-                                onStartVoiceChat?.invoke()
+                                onStartVoiceChat()
                             }
-                        )
-                        else -> SunButton(
-                            icon = OrbitIcons.ArrowUpward,
-                            contentDescription = if (isEditing) "Send edited message" else "Send message",
-                            enabled = !importingPhotos && (draftText.isNotBlank() || stagedAttachments.isNotEmpty()),
-                            size = 44.dp,
-                            onClick = {
-                                haptics.performHapticFeedback(HapticFeedbackType.Confirm)
+                            else -> {
+                                haptics.lightTick()
                                 onSend()
                             }
-                        )
+                        }
                     }
-                }
+                )
             }
         }
         // Keep actions in view instead of requiring a scroll past the reminder on short windows.
