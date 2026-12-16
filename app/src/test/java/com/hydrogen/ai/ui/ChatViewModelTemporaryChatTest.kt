@@ -85,7 +85,7 @@ class ChatViewModelTemporaryChatTest {
     }
 
     private val config = RelayConfig(route = ProviderRoute.GOOGLE_AI_STUDIO_DIRECT, modelId = "gemini-2.5-flash")
-    private val creds = InMemoryRelayCredentialStore(mapOf(ProviderRoute.GOOGLE_AI_STUDIO_DIRECT to "test-key"))
+    private val creds = InMemoryRelayCredentialStore(mapOf(ProviderRoute.GOOGLE_AI_STUDIO_DIRECT to ProviderRoute.GOOGLE_AI_STUDIO_DIRECT.name))
 
     private fun systemOf(request: ChatDispatchRequest): ChatMessage? =
         request.messages.firstOrNull { it.id == SystemPromptPolicy.MESSAGE_ID }
@@ -125,7 +125,7 @@ class ChatViewModelTemporaryChatTest {
     fun temporaryChatIsNeverSavedAndSkipsMemoryButKeepsPersonal() = runTest(testDispatcher) {
         val s = setup(
             memory = InMemoryUserMemoryStore(UserMemoryState(items = listOf(MemoryItem("m", "I live in Toronto", 1L)))),
-            personal = InMemoryPersonalStore(PersonalProfile(name = "Sam"))
+            personal = InMemoryPersonalStore(PersonalProfile(name = "Orbit"))
         )
         advanceUntilIdle()
 
@@ -136,14 +136,14 @@ class ChatViewModelTemporaryChatTest {
 
         val system = systemOf(s.backend.requests.single())!!.content
         assertTrue(system.startsWith(OrbitInstructions.DEFAULT_STYLE))
-        assertTrue(system.contains("Their name is Sam."))
+        assertTrue(system.contains("Their name is Orbit."))
         assertFalse(system.contains("Toronto"))
 
         val state = s.vm.uiState.value
         assertTrue(state.activeConversation!!.messages.any { it.content == "Secret question" })
         assertTrue(state.savedConversations.none { it.temporary })
         assertTrue(s.store.everSaved.none { c -> c.temporary || c.messages.any { it.content == "Secret question" } })
-        assertFalse(s.vm.exportBackupJson().contains("Secret question"))
+        assertEquals("No saved messages to back up yet.", s.vm.backupExport.begin { error("Nothing to save") })
         assertFalse(s.vm.exportAllMarkdown().contains("Secret question"))
     }
 
@@ -357,17 +357,17 @@ class ChatViewModelTemporaryChatTest {
         val s = setup()
         advanceUntilIdle()
 
-        s.vm.savePersonal(PersonalProfile(name = "  Sam   Lee ", about = "I teach math.", replyStyle = ""))
+        s.vm.savePersonal(PersonalProfile(name = "  Orbit   Fixture ", about = "I teach math.", replyStyle = ""))
         advanceUntilIdle()
-        assertEquals(PersonalProfile(name = "Sam Lee", about = "I teach math."), s.personal.load())
-        assertEquals("Sam Lee", s.vm.uiState.value.personal.name)
+        assertEquals(PersonalProfile(name = "Orbit Fixture", about = "I teach math."), s.personal.load())
+        assertEquals("Orbit Fixture", s.vm.uiState.value.personal.name)
 
         s.vm.send("Hello")
         advanceUntilIdle()
 
         val system = systemOf(s.backend.requests.single())!!.content
         assertTrue(system.indexOf(OrbitInstructions.DEFAULT_STYLE) == 0)
-        assertTrue(system.contains("Their name is Sam Lee."))
+        assertTrue(system.contains("Their name is Orbit Fixture."))
         assertTrue(system.contains("I teach math."))
         assertFalse(system.contains("How the user wants you to reply"))
         // Personal rides in the system message only; it is never written into the chat.
@@ -376,9 +376,9 @@ class ChatViewModelTemporaryChatTest {
 
     @Test
     fun personalLoadsOnStartAndDeleteAllWipesIt() = runTest(testDispatcher) {
-        val s = setup(personal = InMemoryPersonalStore(PersonalProfile(name = "Sam", replyStyle = "Keep it short.")))
+        val s = setup(personal = InMemoryPersonalStore(PersonalProfile(name = "Orbit", replyStyle = "Keep it short.")))
         advanceUntilIdle()
-        assertEquals("Sam", s.vm.uiState.value.personal.name)
+        assertEquals("Orbit", s.vm.uiState.value.personal.name)
 
         s.vm.deleteAllLocalData()
         advanceUntilIdle()

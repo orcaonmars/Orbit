@@ -14,6 +14,12 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
+/** Read the exact portable file through the same size-limited reader as the picker. */
+internal fun ChatBackupCodec.encode(conversations: List<Conversation>, nowEpochMs: Long): String {
+    val prepared = prepare(conversations, nowEpochMs) as ChatBackupFile.Ready
+    return (prepared.open().use(::readText) as ChatBackupCodec.ReadResult.Success).text
+}
+
 class ChatBackupCodecTest {
 
     private fun message(id: String, status: MessageStatus = MessageStatus.COMPLETED, withAttachment: Boolean = false) =
@@ -121,18 +127,19 @@ class ChatBackupCodecTest {
             attachments = listOf(
                 AttachmentManifestItem(
                     id = "a-1",
-                    displayName = "C:\\Projects\\alice\\Documents/secret.pdf",
+                    displayName = "samples/notes\\report.pdf",
                     mimeType = "application/pdf",
                     sizeBytes = -12L,
-                    localUri = "content://com.hydrogen.ai/files/secret.pdf"
+                    localUri = "content://com.hydrogen.ai/files/report.pdf"
                 )
             )
         )
 
         val encoded = ChatBackupCodec.encode(listOf(conversation("a", 5L, leaky)), nowEpochMs = 42L)
         assertFalse(encoded.contains("content://"))
-        assertFalse(encoded.contains("Users"))
-        assertTrue(encoded.contains("\"displayName\":\"secret.pdf\""))
+        assertFalse(encoded.contains("samples"))
+        assertFalse(encoded.contains("notes"))
+        assertTrue(encoded.contains("\"displayName\":\"report.pdf\""))
         assertTrue(encoded.contains("\"sizeBytes\":0"))
 
         val decoded = ChatBackupCodec.decode(encoded) as ChatBackupCodec.DecodeResult.Success
@@ -184,17 +191,40 @@ class ChatBackupCodecTest {
 
     @Test
     fun oversizedMultibyteExportReportsTooLargeInsteadOfInvalidJson() {
-        val content = "\u4E2D".repeat(ChatBackupCodec.MAX_IMPORT_BYTES / 3 + 10)
-        val encoded = ChatBackupCodec.encode(
-            listOf(conversation("a", 5L, message("1").copy(content = content))), nowEpochMs = 42L
-        )
-        val bytes = encoded.toByteArray(Charsets.UTF_8)
+        val payload = "\u4E2D".repeat(ChatBackupCodec.MAX_IMPORT_BYTES / 3 + 10)
+        val oversized = conversation("a", 5L, message("1").copy(content = payload))
+        val result = ChatBackupCodec.prepare(listOf(oversized), 42L) as ChatBackupFile.Failure
+        assertTrue(result.reason.contains("20 MB"))
+        // A file made by an older build still receives the original precise import error.
+        val encoded = Json.encodeToString(ChatBackup.serializer(), ChatBackup(conversations = listOf(oversized)))
         assertTrue(encoded.length < ChatBackupCodec.MAX_IMPORT_CHARS)
-        assertTrue(bytes.size > ChatBackupCodec.MAX_IMPORT_BYTES)
         assertEquals(
             ChatBackupCodec.ReadResult.Failure("The file is too large to import."),
-            ChatBackupCodec.readText(ByteArrayInputStream(bytes))
+            ChatBackupCodec.readText(encoded.byteInputStream())
         )
+    }
+
+    @Test
+    fun exactUtf8BackupFitsAndOneMoreByteFailsBeforeSaving() {
+        fun source(text: String) = listOf(conversation("a", 5L, message("1").copy(content = text)))
+        val sample = "\u4E2D\uD83D\uDE80\n\""
+        val remaining = ChatBackupCodec.MAX_IMPORT_BYTES - ChatBackupCodec.encode(source(sample), 42L).toByteArray().size
+        val text = sample + "\u4E2D".repeat(remaining / 3) + "x".repeat(remaining % 3)
+        val document = ChatBackupCodec.prepare(source(text), 42L) as ChatBackupFile.Ready
+        val read = document.open().use(ChatBackupCodec::readText) as ChatBackupCodec.ReadResult.Success
+        assertEquals(ChatBackupCodec.MAX_IMPORT_BYTES, read.text.toByteArray().size)
+        val restored = ChatBackupCodec.decode(read.text) as ChatBackupCodec.DecodeResult.Success
+        assertTrue(text == restored.conversations.single().messages.single().content)
+        assertTrue(ChatBackupCodec.prepare(source(text + "x"), 42L) is ChatBackupFile.Failure)
+    }
+
+    @Test
+    fun backupWithUnrestorableIdsIsNeverOfferedToThePicker() {
+        val chat = conversation("a", 5L, message("1"))
+        assertTrue(ChatBackupCodec.prepare(listOf(chat, chat), 42L) is ChatBackupFile.Failure)
+        assertTrue(ChatBackupCodec.prepare(listOf(chat.copy(id = "")), 42L) is ChatBackupFile.Failure)
+        assertTrue(ChatBackupCodec.prepare(listOf(chat.copy(messages = chat.messages + chat.messages)), 42L)
+            is ChatBackupFile.Failure)
     }
 
     @Test

@@ -26,6 +26,18 @@ The [mobile comparison](docs/FEATURE-PARITY.md) records the reviewed source snap
 - A large share uses a read-only document grant rather than putting the transcript into the share intent. Temporary chats never use this cache. The next chat screen startup removes cached shares over a day old.
 - Test with the debug JVM suite and lint. The compact-window tests exercise search navigation, accessible filing, the document picker and share grants. Check recipient app behavior on a phone separately.
 
+## Chat backup files
+
+Settings → Back up chats checks the portable JSON before showing the file picker. The restore limit
+is 20,000,000 UTF-8 bytes, including JSON escapes. A larger history stays on the phone; Markdown
+is an alternative for reading, not a restorable backup. Chat text, versions and archived chats
+are included, not temporary chats, drafts, attachment files, device paths or connection settings.
+
+The picker holds only an in-memory snapshot. A changed history, lost process or cancelled picker
+can’t trigger a fresh write. Orbit reopens the saved file and checks its bytes before reporting
+success. Check on a phone with local and cloud document providers, including delayed reads,
+cancelling the picker, and rotating before picking a destination.
+
 ## Merged
 
 | PR | What it did |

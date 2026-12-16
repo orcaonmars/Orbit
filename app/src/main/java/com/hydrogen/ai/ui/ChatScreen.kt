@@ -748,27 +748,7 @@ fun ChatScreen(
         }
     }
 
-    val backupExporter = rememberLauncherForActivityResult(
-        contract = ActivityResultContracts.CreateDocument("application/json")
-    ) { uri ->
-        if (uri != null) {
-            val payload = viewModel.exportBackupJson()
-            scope.launch {
-                val ok = withContext(Dispatchers.IO) {
-                    runCatching {
-                        context.contentResolver.openOutputStream(uri, "wt")?.use {
-                            it.write(payload.toByteArray(Charsets.UTF_8))
-                        } != null
-                    }.getOrDefault(false)
-                }
-                Toast.makeText(
-                    context,
-                    if (ok) "Chats backed up." else "Backup failed: could not write the file.",
-                    Toast.LENGTH_LONG
-                ).show()
-            }
-        }
-    }
+    val backupExporter = rememberBackupExporter(viewModel.backupExport)
 
     val chatDocuments = rememberChatDocuments(state.conversations)
 
@@ -995,7 +975,7 @@ fun ChatScreen(
             onDesktop = { showDesktop = true },
             onCompanion = { showCompanionSheet = true },
             onAbout = { showAbout = true },
-            onBackup = { backupExporter.launch("orbit-chats-backup.json") },
+            onBackup = backupExporter,
             onRestore = { backupImporter.launch(arrayOf("application/json", "text/plain")) },
             onExportMarkdown = { chatDocuments.export(ChatExport.history(state.conversations)) },
             onDismiss = { settingsSession = false; settingsQuery = TextFieldValue() }
@@ -4068,7 +4048,7 @@ private fun MessageAttachmentCard(
                         style = OrbitTheme.type.labelLarge
                     )
                     Text(
-                        text = (if (photos.size > 1) "${index + 1} / ${photos.size} · " else "") +
+                        text = (if (photos.size > 1) "${index + 1} of ${photos.size}, " else "") +
                             formatBytes(attachment.sizeBytes) +
                             if (attachment.omittedFromRemote) ", kept on device" else "",
                         modifier = Modifier.fillMaxWidth(),
