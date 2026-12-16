@@ -54,7 +54,7 @@ class PreflightValidatorTest {
         assertEquals(40, result.includedImages.size)
         assertTrue(result.omittedImages.isEmpty())
         assertEquals(
-            "This message has 40 photos, more than the service can look at closely at once, so Orbit will read " +
+            "This message has 40 photos, more than fit clearly in one request, so Orbit will read " +
                 "them in 2 parts before answering.",
             result.currentPhotosNote
         )
@@ -80,12 +80,16 @@ class PreflightValidatorTest {
     }
 
     @Test fun eachPhotoCostsWhatItsServiceCharges() {
-        fun cost(config: RelayConfig): Int {
-            val withPhotos = PreflightValidator.assess(listOf(msg("What is this?", (1..10).map(::image))), config)
-            val without = PreflightValidator.assess(listOf(msg("What is this?")), config)
+        fun cost(config: RelayConfig, heapMiB: Int = 512): Int {
+            val heap = heapMiB * 1_024L * 1_024L
+            val withPhotos = PreflightValidator.assess(listOf(msg("What is this?", (1..10).map(::image))), config, heap)
+            val without = PreflightValidator.assess(listOf(msg("What is this?")), config, heap)
             return withPhotos.estimatedInputTokens - without.estimatedInputTokens
         }
-        assertEquals(22_000, cost(RelayConfig(baseUrl = "https://api.openai.com/v1", modelId = "gpt-5.5")))
+        val route = RelayConfig(baseUrl = "https://api.openai.com/v1", modelId = "gpt-5.5")
+        assertEquals(22_000, cost(route))
+        // The same ten photos become eight images on a smaller heap. The meter must count the grids, not all ten.
+        assertEquals(17_600, cost(route, heapMiB = 192))
         assertEquals(11_000, cost(RelayConfig(route = com.hydrogen.ai.model.ProviderRoute.GOOGLE_AI_STUDIO_DIRECT)))
         assertEquals(24_000, cost(RelayConfig(route = com.hydrogen.ai.model.ProviderRoute.ANTHROPIC_MESSAGES)))
     }

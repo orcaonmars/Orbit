@@ -96,10 +96,22 @@ object ImageLimits {
      */
     const val MANY_IMAGES_MAX_EDGE_PX = 3_000
 
-    /** The count Orbit actually uses: the owner's own number when they set one, otherwise the provider's. */
+    /** The configured ceiling: the owner's own number when they set one, otherwise the provider's. */
     fun effectiveCap(config: RelayConfig): Int =
         if (config.maxImagesPerRequest > 0) config.maxImagesPerRequest.coerceAtMost(MAX_SETTING)
         else providerCap(config)
+
+    /**
+     * Limit the live request, not the number of originals a person may attach. A 1.5 MB image
+     * becomes 2 MB in Base64. Reserve space for simultaneous strings, JSON and wire bytes,
+     * leaving 64 MiB for the screen, history and one decode. Use the heap ceiling, not free
+     * memory, so the tray, context check, dispatch and retry all plan the same parts.
+     */
+    internal fun batchCap(config: RelayConfig, heapBytes: Long = Runtime.getRuntime().maxMemory()): Int {
+        val availableMiB = heapBytes / (1024L * 1024) - 64
+        val slots = (availableMiB / 16).coerceIn(1L, MAX_SETTING.toLong()).toInt()
+        return minOf(effectiveCap(config), slots)
+    }
 
     /** OpenRouter passes images to the model's own provider, so its cap follows the model family. */
     private fun openRouterCap(model: String): Int = when {

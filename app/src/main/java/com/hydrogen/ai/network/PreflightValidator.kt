@@ -74,11 +74,12 @@ object PreflightValidator {
 
     fun assess(
         messages: List<ChatMessage>,
-        config: RelayConfig
+        config: RelayConfig,
+        heapBytes: Long = Runtime.getRuntime().maxMemory()
     ): PreflightAssessment {
         val sendable = CompareModelsPolicy.context(messages).filter(ContextMeter::isSent)
         val allImages = sendable.flatMap { it.attachments }
-        val maxImages = ImageLimits.effectiveCap(config).coerceAtLeast(1)
+        val maxImages = ImageLimits.batchCap(config, heapBytes).coerceAtLeast(1)
         val warnings = mutableListOf<String>()
 
         // The newest message with photos is the one being sent: all of its photos always go, and any beyond the
@@ -92,7 +93,7 @@ object PreflightValidator {
         val omittedImages: List<AttachmentManifestItem> = earlier.dropLast(earlierRoom).map {
             it.copy(
                 omittedFromRemote = true,
-                omissionReason = "Exceeds route image cap ($maxImages). Original retained locally."
+                omissionReason = "Exceeds the image cap ($maxImages). Original retained locally."
             )
         }
         val omittedIds = omittedImages.map { it.id }.toSet()
@@ -100,7 +101,7 @@ object PreflightValidator {
         if (omittedImages.isNotEmpty()) {
             val toolCount = omittedImages.count { it.isFromToolResult }
             val toolNote = if (toolCount > 0) " (including $toolCount from tool results)" else ""
-            warnings += "${omittedImages.size} older photo(s)$toolNote are over this service's ${maxImages}-photo " +
+            warnings += "${omittedImages.size} older photo(s)$toolNote are over this request's ${maxImages}-photo " +
                 "limit, so they will not be sent remotely. The originals stay saved on this phone."
         }
         var currentPhotosNote: String? = null
@@ -112,7 +113,7 @@ object PreflightValidator {
                 // Too many for readable grids: Orbit reads them in parts first, so none are left out.
                 PhotoReadingPlan.sendNote(current.size, PhotoReadingPlan.rounds(current.size, maxImages).size)
             } else if (plan.dropped.isEmpty()) {
-                "This message has ${current.size} photos and the service takes $maxImages per message, so " +
+                "This message has ${current.size} photos and each request fits up to $maxImages, so " +
                     "${current.size - plan.singles.size} of them will be combined into numbered grid images."
             } else {
                 "This message has ${current.size} photos. ${plan.dropped.size} of them won't fit even in grids " +

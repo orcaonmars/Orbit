@@ -116,4 +116,20 @@ class ImageLimitsTest {
         // A model prefix only matters on OpenRouter.
         assertEquals(2_400, ImageLimits.tokensPerPhoto(relay("https://api.example.com/v1", "openai/gpt-5")))
     }
+
+    @Test fun smallerHeapsUseMorePartsWithoutOverridingALowerServiceOrOwnerLimit() {
+        val unlimited = relay("https://orbit.invalid", images = ImageLimits.MAX_SETTING)
+        val mib = 1_024L * 1_024
+        for ((heap, cap) in listOf(64 to 1, 96 to 2, 128 to 4, 192 to 8, 256 to 12, 512 to 28)) {
+            val actual = ImageLimits.batchCap(unlimited, heap * mib)
+            assertEquals(cap, actual)
+            val parts = PhotoReadingPlan.rounds(500, actual)
+            assertEquals((0 until 500).toList(), parts.flatMap { it.toList() })
+            org.junit.Assert.assertTrue(parts.all { it.count() <= cap * PhotoReadingPlan.READABLE_TILES })
+        }
+        assertEquals(100, ImageLimits.batchCap(unlimited, Long.MAX_VALUE))
+        assertEquals(3, ImageLimits.batchCap(unlimited.copy(maxImagesPerRequest = 3), 256 * mib))
+        assertEquals(8, ImageLimits.batchCap(relay("https://api.mistral.ai"), 512 * mib))
+        assertEquals(0, ImageLimits.batchCap(RelayConfig(route = ProviderRoute.LOCAL_OFFLINE), 512 * mib))
+    }
 }

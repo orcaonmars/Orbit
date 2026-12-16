@@ -220,7 +220,7 @@ class ImageOverflowTest {
 
     @Test fun trayTextExplainsTheGridsInPlainWords() {
         assertEquals(
-            "12 photos. This service takes 8 per message, so photos 5 to 12 will go in 4 numbered grids.",
+            "12 photos. Each request fits up to 8, so photos 5 to 12 will go in 4 numbered grids.",
             stagedOverLimitText(12, 8, 4, 4, 0)
         )
         assertTrue(stagedOverLimitText(50, 5, 0, 5, 5).contains("5 more won't fit"))

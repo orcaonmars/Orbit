@@ -2956,7 +2956,7 @@ class ChatViewModel(
         config: RelayConfig,
         onStreamDelta: suspend (StreamDelta) -> Unit
     ): ChatDispatchResult {
-        val cap = com.hydrogen.ai.model.ImageLimits.effectiveCap(config)
+        val cap = com.hydrogen.ai.model.ImageLimits.batchCap(config)
         // Too many photos to send readably in one request: read them in parts first, each part its own request,
         // and send the answer request with every part's notes. The reply shows which part is being read.
         val replyId = activeSendTarget?.second
