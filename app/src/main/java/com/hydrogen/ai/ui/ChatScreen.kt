@@ -225,7 +225,6 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import com.hydrogen.ai.data.ChatBackupCodec
 import com.hydrogen.ai.data.LocalAttachmentStorage
 import com.hydrogen.ai.data.DeletionAttempts
 import com.hydrogen.ai.data.LocalDataCleanup
@@ -761,19 +760,12 @@ fun ChatScreen(
         contract = ActivityResultContracts.OpenDocument()
     ) { uri ->
         if (uri != null) {
-            scope.launch {
-                val result = withContext(Dispatchers.IO) {
-                    runCatching {
-                        context.contentResolver.openInputStream(uri)?.use(ChatBackupCodec::readText)
-                    }.getOrNull()
-                }
-                when (result) {
-                    null -> Toast.makeText(context, "Import failed: could not read the file.", Toast.LENGTH_LONG).show()
-                    is ChatBackupCodec.ReadResult.Failure ->
-                        Toast.makeText(context, result.reason, Toast.LENGTH_LONG).show()
-                    is ChatBackupCodec.ReadResult.Success -> viewModel.importBackup(result.text) { message ->
-                        Toast.makeText(context, message, Toast.LENGTH_LONG).show()
-                    }
+            val app = context.applicationContext
+            if (!isExternalDocument(uri, app.packageName)) {
+                Toast.makeText(app, "Choose an Orbit backup from your files.", Toast.LENGTH_LONG).show()
+            } else {
+                viewModel.importBackup({ app.contentResolver.openInputStream(uri) }) { message ->
+                    Toast.makeText(app, message, Toast.LENGTH_LONG).show()
                 }
             }
         }
@@ -981,7 +973,13 @@ fun ChatScreen(
             onCompanion = { showCompanionSheet = true },
             onAbout = { showAbout = true },
             onBackup = backupExporter,
-            onRestore = { backupImporter.launch(arrayOf("application/json", "text/plain")) },
+            onRestore = {
+                try {
+                    backupImporter.launch(arrayOf("application/json", "text/plain"))
+                } catch (_: RuntimeException) {
+                    Toast.makeText(context, "Couldn’t open the file picker. Try again.", Toast.LENGTH_LONG).show()
+                }
+            },
             onExportMarkdown = { chatDocuments.export(ChatExport.history(state.conversations)) },
             onDismiss = { settingsSession = false; settingsQuery = TextFieldValue() }
         )

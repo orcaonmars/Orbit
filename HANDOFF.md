@@ -4,7 +4,7 @@ Where Orbit for Android stands after the December 2026 integration work. Nothing
 
 ## Android feature parity
 
-The [mobile comparison](docs/FEATURE-PARITY.md) records the reviewed source snapshot, official references and five ranked follow-ups. Start with backup round trips. Phone-only checks are separate from JVM and Compose results.
+The [mobile comparison](docs/FEATURE-PARITY.md) records the reviewed source snapshot, official references and five ranked follow-ups. See [chat backup files](#chat-backup-files) for the first follow-up. Phone-only checks are separate from JVM and Compose results.
 
 ## Android screen polish
 
@@ -34,9 +34,11 @@ is an alternative for reading, not a restorable backup. Chat text, versions and 
 are included, not temporary chats, drafts, attachment files, device paths or connection settings.
 
 The picker holds only an in-memory snapshot. A changed history, lost process or cancelled picker
-can’t trigger a fresh write. Orbit reopens the saved file and checks its bytes before reporting
-success. Check on a phone with local and cloud document providers, including delayed reads,
-cancelling the picker, and rotating before picking a destination.
+can’t trigger a fresh write. Orbit requires a new, empty destination and reopens the saved
+file to verify every byte. Restore reads only a chosen document, skips existing chat IDs and
+reports additions only after a successful history save. Check on a phone with local and cloud
+document providers, including delayed reads, cancelling the picker, and rotating before picking
+a destination.
 
 ## Merged
 

@@ -16,14 +16,20 @@ import java.io.OutputStream
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.asCoroutineDispatcher
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 /** Owned by the chat ViewModel across rotation. Nothing goes into saved state or a temporary file. */
-internal class ChatBackupExport(private val state: () -> ChatUiState, private val clock: () -> Long) {
+internal class ChatBackupExport(
+    private val state: () -> ChatUiState,
+    private val restoring: () -> Boolean = { false },
+    private val clock: () -> Long
+) {
     private class Pending(val source: List<Conversation>, val file: ChatBackupFile.Ready)
     private var pending: Pending? = null
     private var busy = false
+    val active: Boolean get() = busy || pending != null
 
     private fun unchanged(source: List<Conversation>): Boolean {
         val current = state()
@@ -32,7 +38,7 @@ internal class ChatBackupExport(private val state: () -> ChatUiState, private va
 
     /** Returns a user-facing refusal, or launches the picker once for the verified snapshot. */
     suspend fun begin(launch: () -> Unit): String? {
-        if (busy || pending != null) return "Finish the current backup first."
+        if (active || restoring()) return "Finish the current backup or restore first."
         val start = state()
         if (start.isLoading || start.isDeletingLocalData) return "Wait for your chats to finish updating."
         if (start.isSending) return "Wait for the reply to finish or tap Stop before backing up."
@@ -70,8 +76,17 @@ internal class ChatBackupExport(private val state: () -> ChatUiState, private va
         return try {
             withContext(Dispatchers.IO) {
                 if (!unchanged(request.source)) return@withContext CHANGED
-                if (request.file.writeVerified(output, readBack)) "Chats backed up."
-                else "Couldn’t verify this backup. Try saving to another location."
+                // A cloud provider may block while checking the destination. Recheck both
+                // cancellation and history immediately before requesting write access.
+                val verified = request.file.writeVerified({
+                    ensureActive()
+                    if (unchanged(request.source)) output() else null
+                }, readBack)
+                when {
+                    verified -> "Chats backed up."
+                    !unchanged(request.source) -> CHANGED
+                    else -> "Couldn’t verify this backup. Try saving to another location."
+                }
             }
         } catch (e: CancellationException) {
             throw e

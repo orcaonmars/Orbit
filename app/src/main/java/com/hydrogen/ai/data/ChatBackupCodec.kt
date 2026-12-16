@@ -57,7 +57,7 @@ object ChatBackupCodec {
             if (FileAttachPolicy.isTruncatedBySize(bytes.size, MAX_IMPORT_BYTES)) {
                 ReadResult.Failure("The file is too large to import.")
             } else {
-                ReadResult.Success(String(bytes, Charsets.UTF_8))
+                ReadResult.Success(bytes.decodeToString(throwOnInvalidSequence = true))
             }
         } catch (_: IOException) {
             ReadResult.Failure("Import failed: could not read the file.")
