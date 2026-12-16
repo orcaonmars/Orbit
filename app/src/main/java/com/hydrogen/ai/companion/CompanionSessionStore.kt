@@ -15,6 +15,7 @@ interface CompanionSessionStore {
     fun loadConfig(): CompanionConfig
     fun saveConfig(config: CompanionConfig)
     fun loadSession(): CompanionSession?
+    /** Commit the verified session and the address shown in the pairing UI together. */
     fun saveSession(session: CompanionSession)
     fun clearSession()
     suspend fun clearSessionForPrivacy() {
@@ -51,6 +52,7 @@ class InMemoryCompanionSessionStore(
         synchronized(sessionLock) {
             this.session?.sessionKeyBytes?.fill(0)
             this.session = copySession(session)
+            saveConfig(CompanionConfig(baseUrl = session.baseUrl, deviceName = session.deviceName))
         }
     }
 
@@ -157,6 +159,8 @@ class AndroidKeystoreCompanionSessionStore(context: Context) : CompanionSessionS
     override fun saveSession(session: CompanionSession) {
         val packedKey = encryptSessionKey(session.sessionKeyBytes)
         prefs.edit {
+            putString(KEY_BASE_URL, session.baseUrl.trim().trimEnd('/'))
+            putString(KEY_DEVICE_NAME, session.deviceName)
             putString(KEY_SESSION_URL, session.baseUrl.trim().trimEnd('/'))
             putString(KEY_DEVICE_ID, session.deviceId)
             putString(KEY_SESSION_DEVICE_NAME, session.deviceName)

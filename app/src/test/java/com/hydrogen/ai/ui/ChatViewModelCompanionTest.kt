@@ -1480,6 +1480,100 @@ class ChatViewModelCompanionTest {
         assertEquals("new_device", vm.uiState.value.companion.session?.deviceId)
     }
 
+    @Test fun fileLinkReplacementKeepsTheSavedAddressAndApprovalUntilCommit() = runTest(testDispatcher) {
+        val old = "http://127.0.0.1:18812"
+        val next = "http://127.0.0.1:18813"
+        val backing = InMemoryCompanionSessionStore().apply { saveSession(testSession(old)) }
+        var failWrite = true
+        val store = object : com.hydrogen.ai.companion.CompanionSessionStore by backing {
+            override fun saveSession(session: CompanionSession) {
+                if (failWrite) throw java.io.IOException("keystore unavailable")
+                backing.saveSession(session)
+            }
+        }
+        var attempts = 0
+        val client = object : StubCompanionClient() {
+            override suspend fun requestApproval(session: CompanionSession, actionType: WorkActionType,
+                targetPath: String, summary: String, idempotencyKey: String) =
+                CompanionResult.Success(CompanionApproval("old", actionType.wireName, targetPath, "APPROVED"))
+            override suspend fun pairDevice(baseUrl: String, deviceName: String, pairingId: String, pairingCode: String) =
+                if (++attempts == 1) CompanionResult.Failure("expired", "Use a new pairing code.")
+                else CompanionResult.Success(testSession(baseUrl))
+            override suspend fun checkHealth(baseUrl: String) =
+                CompanionResult.Success(CompanionHealthSnapshot(status = "paired"))
+        }
+        val vm = createViewModel(client, store)
+        advanceUntilIdle()
+        val first = requireNotNull(vm.uiState.value.companion.session)
+        vm.requestCompanionApproval(WorkActionType.LIST_DIRECTORY, "notes", "List")
+        vm.pairWithCompanion(next, "Phone", "test-id", "123456")
+        advanceUntilIdle()
+        assertEquals(0, attempts) // An operation on the old connection is still in flight.
+        repeat(2) {
+            vm.pairWithCompanion(next, "Phone", "test-id", "123456")
+            assertTrue(vm.uiState.value.companion.isPairing)
+            vm.startCompanionWorkTask() // No file use while the replacement is in flight.
+            advanceUntilIdle()
+            val retained = vm.uiState.value.companion
+            assertNotNull(retained.errorMessage)
+            assertEquals(first, retained.session)
+            assertEquals("old", retained.activeApproval?.approvalId)
+            assertEquals(old, retained.config.baseUrl)
+            assertEquals(old, store.loadConfig().baseUrl)
+            assertEquals(old, store.loadSession()?.baseUrl)
+            assertTrue(first.sessionKeyBytes.any { it != 0.toByte() })
+        }
+        failWrite = false
+        vm.pairWithCompanion(next, "Phone", "test-id", "123456")
+        advanceUntilIdle()
+        val replaced = vm.uiState.value.companion
+        assertEquals(next, store.loadConfig().baseUrl)
+        assertEquals(next, store.loadSession()?.baseUrl)
+        assertEquals(next, replaced.session?.baseUrl)
+        assertEquals(next, replaced.config.baseUrl)
+        assertTrue(first.sessionKeyBytes.all { it == 0.toByte() })
+        assertNull(replaced.activeApproval)
+        assertEquals("", replaced.activeApprovalTargetPath)
+        assertNull(replaced.activeTask)
+        assertTrue(replaced.askPcSends.isEmpty())
+        vm.startCompanionWorkTask()
+        advanceUntilIdle()
+    }
+
+    @Test fun aCancelledReplacementCannotDisplaceTheNextSavedPc() = runTest(testDispatcher) {
+        val old = "http://127.0.0.1:18812"
+        val discarded = testSession("http://127.0.0.1:18813")
+        val next = "http://127.0.0.1:18814"
+        val store = InMemoryCompanionSessionStore().apply { saveSession(testSession(old)) }
+        lateinit var reply: () -> Unit
+        val client = object : StubCompanionClient() {
+            override suspend fun pairDevice(baseUrl: String, deviceName: String, pairingId: String,
+                pairingCode: String): CompanionResult<CompanionSession> {
+                if (baseUrl != discarded.baseUrl) return CompanionResult.Success(testSession(baseUrl))
+                return kotlin.coroutines.suspendCoroutine { c ->
+                    reply = { c.resumeWith(Result.success(CompanionResult.Success(discarded))) }
+                }
+            }
+            override suspend fun checkHealth(baseUrl: String) =
+                CompanionResult.Success(CompanionHealthSnapshot(status = "paired"))
+        }
+        val vm = createViewModel(client, store)
+        advanceUntilIdle()
+        vm.pairWithCompanion(discarded.baseUrl, "Phone", "test-id", "123456")
+        runCurrent()
+        vm.cancelCompanionConnection()
+        assertEquals(old, store.loadConfig().baseUrl)
+        assertEquals(old, vm.uiState.value.companion.session?.baseUrl)
+        vm.pairWithCompanion(next, "Phone", "test-id", "123456")
+        advanceUntilIdle()
+        reply()
+        advanceUntilIdle()
+        assertEquals(next, store.loadConfig().baseUrl)
+        assertEquals(next, store.loadSession()?.baseUrl)
+        assertEquals(next, vm.uiState.value.companion.session?.baseUrl)
+        assertTrue(discarded.sessionKeyBytes.all { it == 0.toByte() })
+    }
+
     @Test fun failingSessionSaveReportsUnpairedWithoutCrashing() = runTest(testDispatcher) {
         val backing = InMemoryCompanionSessionStore()
         val store = object : com.hydrogen.ai.companion.CompanionSessionStore by backing {

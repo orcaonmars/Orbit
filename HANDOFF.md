@@ -171,6 +171,13 @@ a separately consented delivery route.
 The JVM suite checks duplicate snapshots, cancellation, permission denial, notification tap
 receipts and the large-type controls. Test lock-screen behavior on a real phone separately.
 
+## Saved PC file pairings
+
+A replacement keeps the saved file link and address until the PC proves the new pairing and
+the phone stores it. After a successful switch, approvals, task previews and chat request buttons
+from the previous PC are discarded. No Desktop key or folder grant is reused. Check cancellation,
+a delayed reply and storage failure with `ChatViewModelCompanionTest`.
+
 ## Requests for other lanes
 
 - Keep phone folder starts and any public-page request separate. Starting in a shared
