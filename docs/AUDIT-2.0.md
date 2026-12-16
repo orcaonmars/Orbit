@@ -58,7 +58,15 @@ A one-pixel-wide screenshot could remain 4,000 pixels tall. A detailed photo at 
 
 **Evidence:** `PhotoEncodingTest` uses native JVM graphics to decode three narrow screenshots and encode a full-size textured photo within the budget.
 
-## 8. Medium · Keep-alive traffic could keep a reply open forever
+## 8. High · A large service limit was not a phone memory budget
+
+A setting of 100 images allowed about 200 MB of encoded data before counting temporary JSON and transport buffers, too much for a 192 MiB heap.
+
+**Fixed.** Keep the smaller of the configured limit and a stable heap-based ceiling. Allow 16 MiB per encoded image for simultaneous representations and reserve 64 MiB for the screen, history and decoding. Group remaining photos into grids or extra reading parts. This is a planning bound, not a measurement of device peak memory.
+
+**Evidence:** `ImageLimitsTest` checks ordered coverage of all 500 photos from 64 to 512 MiB heaps. `PreflightValidatorTest` checks that the same ten photos are estimated as eight transmitted images on a 192 MiB heap and ten on a 512 MiB heap. `PhotoBatchMemoryTest` generates 500 small JPEGs and runs the native graphics and payload paths. A local run with a 192 MiB JVM heap completed 16 parts, kept at most eight grids at a time and removed them all. It does not model a phone’s native heap or camera files.
+
+## 9. Medium · Keep-alive traffic could keep a reply open forever
 
 A read timeout only limits the gap between reads. Repeated heartbeats could leave the composer waiting indefinitely.
 
@@ -66,7 +74,7 @@ A read timeout only limits the gap between reads. Repeated heartbeats could leav
 
 **Evidence:** `OverloadRetryTest` simulates a never-finishing stream on every route with virtual time. It checks that cleanup drops expired callbacks, keeps the earlier partial answer, does not send twice and respects Stop before the deadline.
 
-## 9. Medium · An offline photo batch kept trying every part
+## 10. Medium · An offline photo batch kept trying every part
 
 An offline phone could spend the rest of a large selection making requests that could not connect. Stop could also arrive while a completed grid was returning to the main thread, leaving no owner to discard the file.
 

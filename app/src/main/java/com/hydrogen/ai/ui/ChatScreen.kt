@@ -2539,7 +2539,7 @@ private fun ChatScaffold(
                 onStartVoiceChat = onStartVoiceChat,
                 dictation = dictation,
                 contextUsage = contextUsage,
-                maxImagesPerRequest = com.hydrogen.ai.model.ImageLimits.effectiveCap(state.relayConfig),
+                maxImagesPerRequest = com.hydrogen.ai.model.ImageLimits.batchCap(state.relayConfig),
                 draftText = state.draftText,
                 stagedAttachments = state.stagedAttachments,
                 importingPhotos = state.importingPhotos,
@@ -5278,7 +5278,7 @@ internal const val PHOTO_READING_PROGRESS_LABEL = "Photo reading progress"
 internal fun stagedOverLimitText(total: Int, cap: Int, singles: Int, sheets: Int, dropped: Int): String {
     if (cap <= 0) return "This connection can't take photos."
     val grids = if (sheets == 1) "1 numbered grid" else "$sheets numbered grids"
-    val lead = "$total photos. This service takes $cap per message, so photos ${singles + 1} to " +
+    val lead = "$total photos. Each request fits up to $cap, so photos ${singles + 1} to " +
         "${total - dropped} will go in $grids."
     return if (dropped > 0) "$lead $dropped more won't fit. Remove some, or send them in another message." else lead
 }

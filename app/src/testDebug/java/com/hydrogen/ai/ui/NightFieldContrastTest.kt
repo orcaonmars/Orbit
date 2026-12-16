@@ -9,7 +9,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.toArgb
-import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.colorResource
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.test.assertHeightIsAtLeast
@@ -42,7 +42,7 @@ class NightFieldContrastTest {
         compose.atLargeType {
             host = LocalView.current
             val palette = OrbitTheme.colors
-            assertEquals(LocalContext.current.getColor(R.color.orbit_night_background), palette.bg.toArgb())
+            assertEquals(colorResource(R.color.orbit_night_background).toArgb(), palette.bg.toArgb())
             Column(Modifier.fillMaxSize().background(palette.bg).padding(OrbitTheme.space.l)) {
                 OrbitTextField("", {}, "Name", Modifier.testTag("form"))
                 OrbitSearchField("", {}, "Search", "Clear", Modifier.testTag("search"))

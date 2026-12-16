@@ -117,12 +117,12 @@ object PhotoReadingPlan {
 
     /** The line under the photo tray before sending, when the photos will be read in rounds. */
     fun trayText(total: Int, cap: Int, rounds: Int): String =
-        "$total photos. This service takes $cap per message, so Orbit will read them in $rounds parts first, " +
+        "$total photos. Each request fits up to $cap, so Orbit will read them in $rounds parts first, " +
             "then answer. That's $rounds extra requests."
 
     /** The warning shown with the message once it's sent. */
     fun sendNote(total: Int, rounds: Int): String =
-        "This message has $total photos, more than the service can look at closely at once, so Orbit will read " +
+        "This message has $total photos, more than fit clearly in one request, so Orbit will read " +
             "them in $rounds parts before answering."
 
     /** Apply the limit before retaining notes in memory as well as when formatting a request. */

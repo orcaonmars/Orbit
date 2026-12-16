@@ -78,7 +78,7 @@ class PhotoReadingPlanTest {
         assertEquals("Reading photos 21 to 40 of 60", PhotoReadingPlan.progressLabel(21, 40, 60))
         assertEquals("Reading photo 7 of 7", PhotoReadingPlan.progressLabel(7, 7, 7))
         assertEquals(
-            "40 photos. This service takes 8 per message, so Orbit will read them in 2 parts first, then answer. " +
+            "40 photos. Each request fits up to 8, so Orbit will read them in 2 parts first, then answer. " +
                 "That's 2 extra requests.",
             PhotoReadingPlan.trayText(40, 8, 2)
         )
