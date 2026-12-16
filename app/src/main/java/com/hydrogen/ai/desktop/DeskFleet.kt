@@ -99,6 +99,8 @@ internal data class FleetItem(
     val steerable get() = status in setOf("running", "queued", "waiting-key", "paused")
 }
 
+internal const val FLEET_GOAL_LIMIT = 8_000
+
 /** The longest guidance Orbit Desktop takes at once. */
 internal const val FLEET_GUIDANCE_LIMIT = 2000
 
@@ -213,8 +215,7 @@ internal fun DeskFleetPanel(controller: DeskController) {
                 }
                 OutlinedTextField(model, { if (it.length <= 256) model = it }, Modifier.fillMaxWidth(),
                     enabled = ready, label = { Text("Model ID") }, shape = OrbitTheme.shapes.m, singleLine = true)
-                OutlinedTextField(goal, { if (it.length <= 8000) goal = it }, Modifier.fillMaxWidth(),
-                    enabled = ready, label = { Text("Goal") }, shape = OrbitTheme.shapes.m, minLines = 2, maxLines = 6)
+                DeskDraftField(controller.draftSession, DeskDraft.Goal, provider to model, goal, ready) { goal = it }
                 Button({
                     controller.startFleet(goal, model, provider) {
                         goal = ""
@@ -236,8 +237,9 @@ internal fun DeskFleetPanel(controller: DeskController) {
                 if (prompt != null) {
                     Text(item.question)
                     val answer = answers[prompt].orEmpty()
-                    OutlinedTextField(answer, { if (it.length <= FLEET_ANSWER_LIMIT) answers = answers + (prompt to it) }, Modifier.fillMaxWidth(),
-                        enabled = ready, label = { Text("Your answer") }, shape = OrbitTheme.shapes.m, minLines = 2, maxLines = 6)
+                    DeskDraftField(controller.draftSession, DeskDraft.Answer, prompt, answer, ready) {
+                        answers = answers + (prompt to it)
+                    }
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
                         Button({
                             controller.answerFleet(item, answer) {
@@ -249,9 +251,9 @@ internal fun DeskFleetPanel(controller: DeskController) {
                     }
                 }
                 if (steering == item.id && item.steerable) {
-                    OutlinedTextField(guidance, { if (it.length <= FLEET_GUIDANCE_LIMIT) guidance = it }, Modifier.fillMaxWidth(),
-                        enabled = ready, label = { Text("Guidance") }, shape = OrbitTheme.shapes.m, minLines = 2, maxLines = 5,
-                        supportingText = { Text("For example: keep the public API as it is.") })
+                    DeskDraftField(controller.draftSession, DeskDraft.Guidance, item.id, guidance, ready) {
+                        guidance = it
+                    }
                     FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(space.s, Alignment.End)) {
                         TextButton({ steering = null; guidance = "" }, enabled = ready) { Text("Cancel") }
                         Button({

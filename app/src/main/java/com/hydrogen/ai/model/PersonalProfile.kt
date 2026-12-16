@@ -98,6 +98,8 @@ object Personal {
     fun encode(profile: PersonalProfile): String = json.encodeToString(PersonalProfile.serializer(), clean(profile))
 
     /** A damaged or unreadable file gives an empty profile rather than an error. */
-    fun decode(text: String): PersonalProfile =
-        runCatching { clean(json.decodeFromString(PersonalProfile.serializer(), text)) }.getOrDefault(PersonalProfile())
+    fun decode(text: String): PersonalProfile = decodeOrNull(text) ?: PersonalProfile()
+
+    internal fun decodeOrNull(text: String): PersonalProfile? =
+        runCatching { clean(json.decodeFromString(PersonalProfile.serializer(), text)) }.getOrNull()
 }

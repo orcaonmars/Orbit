@@ -42,18 +42,25 @@ object VoiceConversation {
     fun captionAt(text: String, offset: Int): String {
         if (text.isEmpty()) return ""
         val at = offset.coerceIn(0, text.length - 1)
-        val enders = ".!?\n"
+        fun boundary(i: Int): Boolean = when (text[i]) {
+            '!', '?', '\n', '。', '！', '？' -> true
+            '.' -> !(text.getOrNull(i - 1)?.isDigit() == true && text.getOrNull(i + 1)?.isDigit() == true)
+            else -> false
+        }
         var start = at
-        while (start > 0 && text[start - 1] !in enders) start--
+        while (start > 0 && !boundary(start - 1)) start--
         var end = at
-        while (end < text.length && text[end] !in enders) end++
+        while (end < text.length && !boundary(end)) end++
         if (end < text.length && text[end] != '\n') end++
         return text.substring(start, end).trim()
     }
 
+    private val separators = Regex("[^\\p{L}\\p{M}\\p{N}']+")
+
     /** True when the user said they are done ("stop", "goodbye", "that's all"…), not a message to send. */
     fun isStopPhrase(transcript: String): Boolean {
-        val words = transcript.lowercase().replace(Regex("[^a-z' ]"), " ").trim().replace(Regex("\\s+"), " ")
+        // Preserve numbers and words in every script. "Stop 2" and mixed-language requests are not exits.
+        val words = transcript.lowercase().replace('’', '\'').replace(separators, " ").trim()
         return words in stopPhrases
     }
 

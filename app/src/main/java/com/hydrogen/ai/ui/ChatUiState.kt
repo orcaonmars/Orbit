@@ -103,6 +103,8 @@ data class ChatUiState(
     val projects: List<com.hydrogen.ai.model.Project> = emptyList(),
     /** Settings → Error log: recent failures, newest first. Device-local, with no chat text or keys. */
     val errorLog: List<com.hydrogen.ai.model.ErrorLogEntry> = emptyList(),
+    /** Missing entries have loaded normally; only unresolved reads and writes are tracked. */
+    val panelProblems: Map<SavedPanel, PanelProblem> = emptyMap(),
     val isDeletingLocalData: Boolean = false,
     /** Set while a reply's photos are being read in parts; null otherwise. Never saved. */
     val photoReading: PhotoReadingStatus? = null

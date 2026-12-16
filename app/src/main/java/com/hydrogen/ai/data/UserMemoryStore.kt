@@ -14,6 +14,7 @@ data class UserMemoryState(
 /** Where "Memory you control" is kept. Device-local only. */
 interface UserMemoryStore {
     suspend fun load(): UserMemoryState
+    suspend fun readForDisplay(): UserMemoryState = load()
     suspend fun save(state: UserMemoryState)
 }
 
@@ -29,9 +30,11 @@ class FileUserMemoryStore(private val dir: File) : UserMemoryStore {
     private val itemsFile get() = File(dir, "orbit_memory.json")
     private val offMarker get() = File(dir, "orbit_memory_off")
 
-    override suspend fun load(): UserMemoryState = withContext(Dispatchers.IO) {
-        val items = runCatching { if (itemsFile.exists()) UserMemory.decode(itemsFile.readText()) else emptyList() }
-            .getOrDefault(emptyList())
+    override suspend fun load(): UserMemoryState = read(strict = false)
+    override suspend fun readForDisplay(): UserMemoryState = read(strict = true)
+
+    private suspend fun read(strict: Boolean): UserMemoryState = withContext(Dispatchers.IO) {
+        val items = panelSnapshot(itemsFile, emptyList(), strict, UserMemory::decodeOrNull)
         UserMemoryState(items = items, enabled = !offMarker.exists())
     }
 

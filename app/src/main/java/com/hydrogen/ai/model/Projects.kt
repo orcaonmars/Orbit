@@ -164,11 +164,13 @@ object Projects {
         json.encodeToString(ProjectsFile.serializer(), ProjectsFile(projects = projects.map(::clean)))
 
     /** A damaged or unreadable file gives no projects rather than an error. */
-    fun decode(text: String): List<Project> = runCatching {
+    fun decode(text: String): List<Project> = decodeOrNull(text).orEmpty()
+
+    internal fun decodeOrNull(text: String): List<Project>? = runCatching {
         json.decodeFromString(ProjectsFile.serializer(), text).projects
             .filter { it.id.isNotBlank() }
             .distinctBy { it.id }
             .take(MAX_PROJECTS)
             .map(::clean)
-    }.getOrDefault(emptyList())
+    }.getOrNull()
 }

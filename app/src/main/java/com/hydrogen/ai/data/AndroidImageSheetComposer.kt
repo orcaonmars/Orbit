@@ -43,50 +43,47 @@ class AndroidImageSheetComposer(
     override suspend fun compose(items: List<AttachmentManifestItem>, firstNumber: Int): AttachmentManifestItem? =
         composeOwnedGrid(discard = ::discard) {
             if (items.isEmpty()) return@composeOwnedGrid null
-            var sheet: Bitmap? = null
             try {
                 val layout = ImageSheetPlanner.layout(items.size)
-                sheet = createBitmap(layout.width, layout.height)
-                val canvas = Canvas(sheet)
-                canvas.drawColor(BACKGROUND)
-                val tilePaint = Paint().apply { color = TILE }
-                val imagePaint = Paint(Paint.FILTER_BITMAP_FLAG or Paint.ANTI_ALIAS_FLAG)
-                var anyDrawn = false
-                items.forEachIndexed { i, item ->
-                    ensureActive()
-                    val cell = layout.cells[i]
-                    canvas.drawRect(Rect(cell.x, cell.y, cell.x + cell.width, cell.y + cell.height), tilePaint)
-                    val photo = (AndroidImageCodec.read(context, item.localUri, item.mimeType, maxBytes)
-                        as? AndroidImageCodec.Read.Bytes)?.let { AndroidImageCodec.decodeUpright(it.data, cell.width) }
-                    if (photo != null) {
-                        try {
-                            val fit = ImageSheetPlanner.fitInside(photo.width, photo.height, cell)
-                            canvas.drawBitmap(photo, null, Rect(fit.x, fit.y, fit.x + fit.width, fit.y + fit.height), imagePaint)
-                            anyDrawn = true
-                        } finally {
-                            photo.recycle()
+                withPhotoGrid(layout.width, layout.height) { canvas, sheet ->
+                    canvas.drawColor(BACKGROUND)
+                    val tilePaint = Paint().apply { color = TILE }
+                    val imagePaint = Paint(Paint.FILTER_BITMAP_FLAG or Paint.ANTI_ALIAS_FLAG)
+                    var anyDrawn = false
+                    items.forEachIndexed { i, item ->
+                        ensureActive()
+                        val cell = layout.cells[i]
+                        canvas.drawRect(Rect(cell.x, cell.y, cell.x + cell.width, cell.y + cell.height), tilePaint)
+                        val photo = (AndroidImageCodec.read(context, item.localUri, item.mimeType, maxBytes)
+                            as? AndroidImageCodec.Read.Bytes)?.let { AndroidImageCodec.decodeUpright(it.data, cell.width) }
+                        if (photo != null) {
+                            try {
+                                val fit = ImageSheetPlanner.fitInside(photo.width, photo.height, cell)
+                                canvas.drawBitmap(photo, null, Rect(fit.x, fit.y, fit.x + fit.width, fit.y + fit.height), imagePaint)
+                                anyDrawn = true
+                            } finally {
+                                photo.recycle()
+                            }
+                        } else {
+                            drawCentred(canvas, "Photo ${firstNumber + i} could not be read", cell, cell.width / 16f)
                         }
-                    } else {
-                        drawCentred(canvas, "Photo ${firstNumber + i} could not be read", cell, cell.width / 16f)
+                        drawNumber(canvas, (firstNumber + i).toString(), cell)
                     }
-                    drawNumber(canvas, (firstNumber + i).toString(), cell)
+                    ensureActive()
+                    if (!anyDrawn) return@composeOwnedGrid null
+                    writeSheetAttachment(
+                        outDir = outDir,
+                        prefix = PREFIX,
+                        firstNumber = firstNumber,
+                        itemCount = items.size,
+                        encode = { AndroidImageCodec.encodeJpeg(sheet) }
+                    )
                 }
-                ensureActive()
-                if (!anyDrawn) return@composeOwnedGrid null
-                writeSheetAttachment(
-                    outDir = outDir,
-                    prefix = PREFIX,
-                    firstNumber = firstNumber,
-                    itemCount = items.size,
-                    encode = { AndroidImageCodec.encodeJpeg(sheet) }
-                )
             } catch (e: CancellationException) {
                 throw e
             } catch (_: Throwable) {
                 // Out of memory or an unreadable photo: the caller says which photos could not be included.
                 null
-            } finally {
-                sheet?.recycle()
             }
         }
 
@@ -127,6 +124,25 @@ class AndroidImageSheetComposer(
         val BACKGROUND = Color.rgb(32, 33, 36)
         val TILE = Color.rgb(48, 49, 52)
         val BADGE = Color.argb(215, 0, 0, 0)
+    }
+}
+
+/**
+ * The background covers the entire grid. Marking it opaque prevents the JPEG encoder
+ * from making a second full-size copy to flatten transparency. Release the drawing
+ * surface before recycling its pixels, even on cancellation or a failed encode.
+ */
+internal inline fun <T> withPhotoGrid(width: Int, height: Int, draw: (Canvas, Bitmap) -> T): T {
+    val sheet = createBitmap(width, height, hasAlpha = false)
+    try {
+        val canvas = Canvas(sheet)
+        return try {
+            draw(canvas, sheet)
+        } finally {
+            canvas.setBitmap(null)
+        }
+    } finally {
+        sheet.recycle()
     }
 }
 

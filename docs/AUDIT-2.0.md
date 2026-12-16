@@ -26,13 +26,13 @@ The chat scrolls by message, so a single 500-photo message created 500 preview j
 
 **Evidence:** `BatchPhotoLayoutTest` renders 500 attachments at 320 dp and twice normal text size. It checks that distant previews aren't composed, scrolls to the last and back, and verifies that one photo needs no additional scrolling.
 
-## 4. High · Large photo rounds could retain or reuse the wrong notes
+## 4. High · Large photo rounds retained extra data and could reuse the wrong notes
 
-The final request clipped long notes, but the cache and in-progress results still held the original response for every part. Two different questions or file addresses could also share the same short string hash.
+Even a solid grid was treated as transparent. Each JPEG needed another full-size bitmap and the canvas held on to its pixels. The final request clipped long notes, but the cache and in-progress results still held the original response for every part. Two different questions or file addresses could also share the same short string hash.
 
-**Fixed.** Clip notes at 8,000 characters before retaining them. Keep at most 128 parts, enough for 500 photos even with only one four-photo grid per request. Match the question, service, model and ordered photo references using a length-prefixed digest.
+**Fixed.** Draw onto one opaque surface and detach the canvas before recycling its bitmap. Clip notes at 8,000 characters before retaining them. Keep at most 128 parts, enough for 500 photos even with only one four-photo grid per request. Match the question, service, model and ordered photo references using a length-prefixed digest.
 
-**Evidence:** `PhotoBatchReaderTest` covers matching string hashes, oversize notes, up to four grids at once for a 500-photo message and reusing 125 completed parts.
+**Evidence:** `PhotoGridSurfaceTest` checks the opaque image and release of the canvas after encoding and cancellation. `PhotoBatchReaderTest` covers matching string hashes, oversize notes, up to four grids at once for a 500-photo message and reusing 125 completed parts.
 
 ## 5. Medium · Keep-alive traffic could keep a reply open forever
 

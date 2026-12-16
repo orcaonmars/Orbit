@@ -11,6 +11,7 @@ import kotlinx.coroutines.withContext
 /** Where Settings → Personal is kept. Device-local only. */
 interface PersonalStore {
     suspend fun load(): PersonalProfile
+    suspend fun readForDisplay(): PersonalProfile = load()
     suspend fun save(profile: PersonalProfile)
 }
 
@@ -26,10 +27,12 @@ class FilePersonalStore(private val dir: File) : PersonalStore {
     private val file get() = File(dir, "orbit_personal.json")
     private val mutex = Mutex()
 
-    override suspend fun load(): PersonalProfile = mutex.withLock {
+    override suspend fun load(): PersonalProfile = read(strict = false)
+    override suspend fun readForDisplay(): PersonalProfile = read(strict = true)
+
+    private suspend fun read(strict: Boolean): PersonalProfile = mutex.withLock {
         withContext(Dispatchers.IO) {
-            runCatching { if (file.exists()) Personal.decode(file.readText()) else PersonalProfile() }
-                .getOrDefault(PersonalProfile())
+            panelSnapshot(file, PersonalProfile(), strict, Personal::decodeOrNull)
         }
     }
 
