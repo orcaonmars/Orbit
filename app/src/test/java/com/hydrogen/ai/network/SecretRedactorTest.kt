@@ -151,4 +151,15 @@ class SecretRedactorTest {
         assertFalse(once.contains("ghp_$filler"))
         assertFalse(once.contains("abc%2Bdef%2Fghi%3D123"))
     }
+
+    @Test
+    fun aShortPlaceholderKeyIsHiddenOnlyWhereItStandsAlone() {
+        val text = "Failed to connect to localhost: Connection refused (max retries exceeded) with key x."
+        assertEquals(
+            "Failed to connect to localhost: Connection refused (max retries exceeded) with key [hidden].",
+            SecretRedactor.redact(text, listOf("x"))
+        )
+        assertEquals("lm-studio said [hidden]", SecretRedactor.redact("lm-studio said lm", listOf("lm")))
+        assertEquals("prefix [hidden]_suffix", SecretRedactor.redact("prefix abcdef_suffix", listOf("abcdef")))
+    }
 }
