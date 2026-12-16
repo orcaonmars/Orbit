@@ -167,6 +167,39 @@ class OverloadRetryTest {
     }
 
     @Test
+    fun aLongReplyThatKeepsStreamingIsNotCutOff() = runTest {
+        val transport = ScriptedTransport({ emit ->
+            // Fifteen minutes of steady thinking and text, longer than the idle limit.
+            repeat(15) { minute ->
+                delay(60_000)
+                emit(if (minute % 2 == 0) StreamDelta(thinkingDelta = "step $minute") else StreamDelta("part $minute "))
+            }
+            ChatDispatchResult.Success("Done", "m")
+        })
+        val result = RoutingChatBackend(transport, transport, transport).sendChat(request, RelayConfig(), null) { }
+        assertTrue(result is ChatDispatchResult.Success)
+        assertEquals(1, transport.sends)
+    }
+
+    @Test
+    fun aReplyThatOnlyTricklesStillEndsAtTheCeiling() = runTest {
+        var closed = false
+        val transport = ScriptedTransport({ emit ->
+            try {
+                // One character a minute for far longer than the ceiling.
+                repeat(1_000) { delay(60_000); emit(StreamDelta(".")) }
+                ChatDispatchResult.Success("Never", "m")
+            } finally {
+                closed = true
+            }
+        })
+        val result = RoutingChatBackend(transport, transport, transport).sendChat(request, RelayConfig(), null) { }
+        assertTrue(closed)
+        assertEquals(ProviderErrorCategory.NETWORK_TIMEOUT, (result as ChatDispatchResult.Failure).error.category)
+        assertTrue(testScheduler.currentTime >= CHAT_ATTEMPT_CEILING_MS)
+    }
+
+    @Test
     fun stopBeforeTheDeadlineIsStillCancellation() = runTest {
         var closed = false
         val transport = ScriptedTransport({ try { awaitCancellation() } finally { closed = true } })
