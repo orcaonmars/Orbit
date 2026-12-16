@@ -10,6 +10,7 @@ Where Orbit for Android stands after the December 2026 integration work. Nothing
 - Chat keeps the system text scale. At compact sizes the composer scrolls from its action row, saved prompts use one scrollable list, and the attachment choices stack. An unreadable assistant library is distinct from an empty one; the editor only reports success after the write finishes.
 - The voice panel keeps mute, end and the current action in reach as captions scroll. The middle button finishes a turn, interrupts playback or starts listening. On a phone, check TalkBack focus order at large text sizes and try reduced motion.
 - Settings sheets now use the shared form fields and confirmation dialogs. Model discovery keeps successful empty catalogs distinct from failures, and cancellations do not replace newer results. The compact-window JVM tests exercise settings search, long provider labels, model retries, document progress and the project drawer. They check the effective text scale even in separate dialog windows.
+- Personal, memory, projects and diagnostics distinguish a missing file from an unreadable one. Retry reopens only the affected list or saves its latest edit; it never reloads an active conversation. Privacy counts wait for successful reads.
 
 ## Merged
 

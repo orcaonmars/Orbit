@@ -11,6 +11,7 @@ import kotlinx.coroutines.withContext
 /** Where projects (their instructions and file text) are kept. Device-local only. */
 interface ProjectStore {
     suspend fun load(): List<Project>
+    suspend fun readForDisplay(): List<Project> = load()
     suspend fun save(projects: List<Project>)
 }
 
@@ -26,10 +27,12 @@ class FileProjectStore(private val dir: File) : ProjectStore {
     private val file get() = File(dir, "orbit_projects.json")
     private val mutex = Mutex()
 
-    override suspend fun load(): List<Project> = mutex.withLock {
+    override suspend fun load(): List<Project> = read(strict = false)
+    override suspend fun readForDisplay(): List<Project> = read(strict = true)
+
+    private suspend fun read(strict: Boolean): List<Project> = mutex.withLock {
         withContext(Dispatchers.IO) {
-            runCatching { if (file.exists()) Projects.decode(file.readText()) else emptyList() }
-                .getOrDefault(emptyList())
+            panelSnapshot(file, emptyList(), strict, Projects::decodeOrNull)
         }
     }
 

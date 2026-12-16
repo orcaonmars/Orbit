@@ -335,12 +335,11 @@ class ChatViewModel(
                 config = companionConfig,
                 session = companionSession
             )
-            val memory = runCatching { memoryStore.load() }.getOrDefault(UserMemoryState())
-            val personal = runCatching { personalStore.load() }.getOrDefault(PersonalProfile())
-            val projects = runCatching { projectStore.load() }.getOrDefault(emptyList())
-            val errorLog = runCatching { errorLogStore.load() }.getOrDefault(emptyList())
+            val panels = SavedPanel.entries.fold(_uiState.value) { snapshot, panel ->
+                readPanel(panel)(snapshot)
+            }
             val hadSavedData = loaded.isNotEmpty() || loadProblem != null || savedConfig.isConfigured ||
-                memory.items.isNotEmpty() || !personal.isEmpty || projects.isNotEmpty()
+                panels.memoryItems.isNotEmpty() || !panels.personal.isEmpty || panels.projects.isNotEmpty()
             val lastSeenVersion = runCatching { appVersionStore.lastSeenVersion() }.getOrDefault(currentVersionCode)
             val showWhatsNew = WhatsNew.shouldShow(lastSeenVersion, currentVersionCode, hadSavedData)
             if (!showWhatsNew) recordVersionSeen()
@@ -349,9 +348,10 @@ class ChatViewModel(
                     whatsNew = showWhatsNew,
                     notice = conversationStore.lastLoadProblem()?.notice ?: loadProblem?.notice ?: draftStore.lastLoadNotice() ?: (if (!draftsLoaded) DRAFT_LOAD_FAILED_NOTICE else null) ?:
                         (if (recoveredSend) "An unsaved message was recovered in its chat's draft. Review it before sending." else null) ?: it.notice,
-                    personal = personal,
-                    projects = projects,
-                    errorLog = errorLog,
+                    personal = panels.personal,
+                    projects = panels.projects,
+                    errorLog = panels.errorLog,
+                    panelProblems = panels.panelProblems,
                     isLoading = false,
                     conversations = initialList,
                     activeConversationId = initialActive,
@@ -365,8 +365,8 @@ class ChatViewModel(
                     capabilities = initialConfig.capabilities(),
                     readiness = buildBaselineReadiness(initialConfig, hasToken, computeWorkMode(initialCompanion)),
                     companion = initialCompanion,
-                    memoryItems = memory.items,
-                    memoryEnabled = memory.enabled
+                    memoryItems = panels.memoryItems,
+                    memoryEnabled = panels.memoryEnabled
                 )
             }
         }
@@ -376,11 +376,12 @@ class ChatViewModel(
 
     /** Adds a note (newest first; past [UserMemory.MAX_ITEMS] the oldest drops). False when blank or a duplicate. */
     fun addMemory(text: String): Boolean {
+        if (_uiState.value.panelProblems[SavedPanel.MEMORY]?.read == true) return false
         val before = _uiState.value.memoryItems
         val after = UserMemory.add(before, text, UUID.randomUUID().toString(), clock())
         if (after == before) return false
         _uiState.update { it.copy(memoryItems = after) }
-        persistMemory()
+        savePanel(SavedPanel.MEMORY)
         return true
     }
 
@@ -389,7 +390,7 @@ class ChatViewModel(
         val after = UserMemory.update(before, id, text)
         if (after == before) return false
         _uiState.update { it.copy(memoryItems = after) }
-        persistMemory()
+        savePanel(SavedPanel.MEMORY)
         return true
     }
 
@@ -398,22 +399,22 @@ class ChatViewModel(
         val after = UserMemory.setPinned(before, id, pinned)
         if (after == before) return
         _uiState.update { it.copy(memoryItems = after) }
-        persistMemory()
+        savePanel(SavedPanel.MEMORY)
     }
 
     fun removeMemory(id: String) {
         _uiState.update { it.copy(memoryItems = UserMemory.remove(it.memoryItems, id)) }
-        persistMemory()
+        savePanel(SavedPanel.MEMORY)
     }
 
     fun clearMemory() {
         _uiState.update { it.copy(memoryItems = emptyList()) }
-        persistMemory()
+        savePanel(SavedPanel.MEMORY)
     }
 
     fun setMemoryEnabled(enabled: Boolean) {
         _uiState.update { it.copy(memoryEnabled = enabled) }
-        persistMemory()
+        savePanel(SavedPanel.MEMORY)
     }
 
     /**
@@ -460,11 +461,10 @@ class ChatViewModel(
 
     /** Settings → Personal → Save. Blank fields are simply left out of the system message. */
     fun savePersonal(profile: PersonalProfile) {
+        if (_uiState.value.panelProblems[SavedPanel.PERSONAL]?.read == true) return
         val cleaned = Personal.clean(profile)
         _uiState.update { it.copy(personal = cleaned) }
-        viewModelScope.launch {
-            personalSaveLock.withLock { runCatching { personalStore.save(_uiState.value.personal) } }
-        }
+        savePanel(SavedPanel.PERSONAL)
     }
 
     /**
@@ -543,6 +543,7 @@ class ChatViewModel(
                 _uiState.update {
                     it.copy(
                         personal = PersonalProfile(),
+                        panelProblems = emptyMap(),
                         projects = emptyList(),
                         errorLog = emptyList(),
                         isSending = false,
@@ -591,7 +592,7 @@ class ChatViewModel(
     /** Settings → Error log → Clear. */
     fun clearErrorLog() {
         _uiState.update { it.copy(errorLog = emptyList()) }
-        viewModelScope.launch { errorLogLock.withLock { runCatching { errorLogStore.save(emptyList()) } } }
+        savePanel(SavedPanel.DIAGNOSTICS)
     }
 
     /** The hosted service the current connection talks to ("Anthropic"), or null for your own server. */
@@ -603,7 +604,8 @@ class ChatViewModel(
      * isn't a problem, so it is skipped too. Keys this phone knows are hidden again on top of the pattern redaction.
      */
     private fun recordError(error: ProviderError, config: RelayConfig, modelId: String, temporary: Boolean) {
-        if (temporary || !ErrorLog.shouldRecord(error)) return
+        if (temporary || !ErrorLog.shouldRecord(error) ||
+            _uiState.value.panelProblems[SavedPanel.DIAGNOSTICS]?.read == true) return
         val entry = ErrorLog.entryFor(
             id = UUID.randomUUID().toString(),
             error = error,
@@ -615,17 +617,88 @@ class ChatViewModel(
                 runCatching { credentialStore.getBackupTokens(config) }.getOrDefault(emptyList())
         )
         _uiState.update { it.copy(errorLog = ErrorLog.add(it.errorLog, entry)) }
+        savePanel(SavedPanel.DIAGNOSTICS)
+    }
+
+    private fun panelLock(panel: SavedPanel): Mutex = when (panel) {
+        SavedPanel.MEMORY -> memorySaveLock
+        SavedPanel.PERSONAL -> personalSaveLock
+        SavedPanel.PROJECTS -> projectSaveLock
+        SavedPanel.DIAGNOSTICS -> errorLogLock
+    }
+
+    /** Apply only the requested fields after I/O: a retry must not roll back a live draft or a reply. */
+    private suspend fun readPanel(panel: SavedPanel): (ChatUiState) -> ChatUiState {
+        val apply: (ChatUiState) -> ChatUiState = try {
+            when (panel) {
+                SavedPanel.MEMORY -> memoryStore.readForDisplay().let { notes ->
+                    { state -> state.copy(memoryItems = notes.items, memoryEnabled = notes.enabled) }
+                }
+                SavedPanel.PERSONAL -> personalStore.readForDisplay().let { profile ->
+                    { state -> state.copy(personal = profile) }
+                }
+                SavedPanel.PROJECTS -> projectStore.readForDisplay().let { projects ->
+                    { state -> state.copy(projects = projects) }
+                }
+                SavedPanel.DIAGNOSTICS -> errorLogStore.readForDisplay().let { reports ->
+                    { state -> state.copy(errorLog = reports) }
+                }
+            }
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (_: Exception) {
+            return { state -> state.withPanelProblem(panel, PanelProblem.UNREADABLE) }
+        }
+        return { state -> apply(state).withPanelProblem(panel, null) }
+    }
+
+    fun retryPanel(panel: SavedPanel) {
+        val state = _uiState.value
+        val problem = state.panelProblems[panel] ?: return
+        if (state.isDeletingLocalData || problem.busy) return
+        _uiState.update { it.withPanelProblem(panel, if (problem.read) PanelProblem.READING else PanelProblem.SAVING) }
+        if (!problem.read) {
+            savePanel(panel)
+            return
+        }
         viewModelScope.launch {
-            errorLogLock.withLock { runCatching { errorLogStore.save(_uiState.value.errorLog) } }
+            panelLock(panel).withLock {
+                val apply = readPanel(panel)
+                _uiState.update {
+                    if (it.isDeletingLocalData || it.panelProblems[panel] != PanelProblem.READING) it else apply(it)
+                }
+            }
         }
     }
 
-    /** Saves the latest memory state; the lock keeps quick successive edits in order. */
-    private fun persistMemory() {
+    /** Keep writes ordered, retain unsaved edits in memory, and never replace an unreadable snapshot. */
+    private fun savePanel(panel: SavedPanel) {
         viewModelScope.launch {
-            memorySaveLock.withLock {
+            panelLock(panel).withLock {
                 val state = _uiState.value
-                runCatching { memoryStore.save(UserMemoryState(state.memoryItems, state.memoryEnabled)) }
+                if (state.isDeletingLocalData || state.panelProblems[panel]?.read == true) return@withLock
+                val issue = try {
+                    when (panel) {
+                        SavedPanel.MEMORY -> memoryStore.save(UserMemoryState(state.memoryItems, state.memoryEnabled))
+                        SavedPanel.PERSONAL -> personalStore.save(state.personal)
+                        SavedPanel.PROJECTS -> projectStore.save(state.projects)
+                        SavedPanel.DIAGNOSTICS -> errorLogStore.save(state.errorLog)
+                    }
+                    null
+                } catch (cancelled: CancellationException) {
+                    throw cancelled
+                } catch (_: Exception) {
+                    PanelProblem.NOT_SAVED
+                }
+                _uiState.update { current ->
+                    if (current.isDeletingLocalData) return@update current
+                    val updated = current.withPanelProblem(panel, issue)
+                    if (issue != null && current.panelProblems[panel] != issue) {
+                        updated.copy(notice = panel.saveError)
+                    } else if (issue == null && updated.notice == panel.saveError) {
+                        updated.copy(notice = null)
+                    } else updated
+                }
             }
         }
     }
@@ -1168,6 +1241,7 @@ class ChatViewModel(
 
     /** Creates a project and returns its id, or null when the name is blank or there are already too many. */
     fun createProject(name: String, instructions: String = ""): String? {
+        if (_uiState.value.panelProblems[SavedPanel.PROJECTS]?.read == true) return null
         val cleanName = Projects.normalizeName(name) ?: return null
         if (_uiState.value.projects.size >= Projects.MAX_PROJECTS) return null
         val now = clock()
@@ -1179,7 +1253,7 @@ class ChatViewModel(
             updatedAtEpochMs = now
         )
         _uiState.update { it.copy(projects = listOf(project) + it.projects) }
-        persistProjects()
+        savePanel(SavedPanel.PROJECTS)
         return project.id
     }
 
@@ -1195,7 +1269,7 @@ class ChatViewModel(
                 )
             })
         }
-        persistProjects()
+        savePanel(SavedPanel.PROJECTS)
     }
 
     /** Adds a file's text to a project. False when the project is full ([Projects.MAX_FILES]) or the text is blank. */
@@ -1210,7 +1284,7 @@ class ChatViewModel(
                 if (p.id != projectId) p else Projects.withFile(p, file, now)?.also { added = true } ?: p
             })
         }
-        if (added) persistProjects()
+        if (added) savePanel(SavedPanel.PROJECTS)
         return added
     }
 
@@ -1222,7 +1296,7 @@ class ChatViewModel(
                 else p.copy(files = p.files.filterNot { it.id == fileId }, updatedAtEpochMs = now)
             })
         }
-        persistProjects()
+        savePanel(SavedPanel.PROJECTS)
     }
 
     /** Deletes a project. Its chats are kept and go back to the main list, without the project's instructions. */
@@ -1230,7 +1304,7 @@ class ChatViewModel(
         if (_uiState.value.projects.none { it.id == projectId }) return
         val release: (Conversation) -> Conversation = { if (it.projectId == projectId) it.copy(projectId = null) else it }
         _uiState.update { state -> state.copy(projects = state.projects.filterNot { it.id == projectId }) }
-        persistProjects()
+        savePanel(SavedPanel.PROJECTS)
         viewModelScope.launch {
             persistConversations(_uiState.value.conversations.map(release))
             _uiState.update { state -> state.copy(conversations = state.conversations.map(release)) }
@@ -1253,13 +1327,6 @@ class ChatViewModel(
                     notice = if (name != null) "Moved to $name." else "Removed from the project."
                 )
             }
-        }
-    }
-
-    /** Saves the latest projects; the lock keeps quick successive edits in order. */
-    private fun persistProjects() {
-        viewModelScope.launch {
-            projectSaveLock.withLock { runCatching { projectStore.save(_uiState.value.projects) } }
         }
     }
 
@@ -2571,9 +2638,15 @@ class ChatViewModel(
             null
         }
         if (rememberText != null) {
+            if (state.panelProblems[SavedPanel.MEMORY]?.read == true) {
+                // Keep the draft. Never send a local command to the model or mistake a failed read for a duplicate.
+                _uiState.update { it.copy(notice = "Couldn’t open your notes. Try again in Settings, Memory.") }
+                return
+            }
             val cleaned = UserMemory.clean(rememberText)
             val saved = addMemory(rememberText)
             val notice = when {
+                _uiState.value.panelProblems[SavedPanel.MEMORY] == PanelProblem.NOT_SAVED -> SavedPanel.MEMORY.saveError
                 saved && state.memoryEnabled -> "Saved to memory: $cleaned"
                 saved -> "Saved to memory (turn memory on to use it): $cleaned"
                 else -> "Already in memory: $cleaned"
