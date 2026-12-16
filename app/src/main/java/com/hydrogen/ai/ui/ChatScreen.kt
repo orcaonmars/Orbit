@@ -3950,42 +3950,64 @@ private fun ThoughtLine(messageId: String, thinking: String, live: Boolean, thin
 }
 
 @Composable
-private fun MessageAttachments(message: ChatMessage) {
-    if (message.attachments.isEmpty()) return
+internal fun MessageAttachments(message: ChatMessage) {
+    val photos = message.attachments
+    if (photos.isEmpty()) return
     Column(verticalArrangement = Arrangement.spacedBy(OrbitTheme.space.xs)) {
-        message.attachments.forEach { attachment ->
-            Surface(
-                shape = OrbitTheme.shapes.m,
-                color = MaterialTheme.colorScheme.surface,
-                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
+        if (photos.size <= 3) {
+            photos.forEach { MessageAttachmentCard(it) }
+        } else {
+            // A message is one item in the chat list. Composing all its thumbnails here would keep
+            // hundreds of decoded bitmaps alive until the entire message leaves the viewport.
+            Text("${photos.size} photos", modifier = Modifier.fillMaxWidth(),
+                style = OrbitTheme.type.labelLarge, color = OrbitTheme.colors.muted)
+            LazyRow(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(OrbitTheme.space.s)
             ) {
-                Row(
-                    modifier = Modifier.padding(OrbitTheme.space.xs),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(OrbitTheme.space.s)
-                ) {
-                    AttachmentThumbnail(
-                        localUri = attachment.localUri,
-                        contentDescription = attachment.displayName,
-                        maxDimensionPx = 256,
-                        modifier = Modifier.size(OrbitTheme.space.touch)
-                    )
-                    Column(
-                        verticalArrangement = Arrangement.spacedBy(OrbitTheme.space.xxs),
-                        modifier = Modifier.weight(1f, fill = false).padding(end = OrbitTheme.space.s)
-                    ) {
-                        Text(
-                            text = attachment.displayName,
-                            style = OrbitTheme.type.labelLarge
-                        )
-                        Text(
-                            text = formatBytes(attachment.sizeBytes) +
-                                if (attachment.omittedFromRemote) ", kept on device" else "",
-                            style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    }
+                items(photos, contentType = { "photo" }) { attachment ->
+                    MessageAttachmentCard(attachment, Modifier.fillParentMaxWidth(0.9f))
                 }
+            }
+        }
+    }
+}
+
+@Composable
+private fun MessageAttachmentCard(attachment: AttachmentManifestItem, modifier: Modifier = Modifier) {
+    Surface(
+        modifier = modifier,
+        shape = OrbitTheme.shapes.m,
+        color = MaterialTheme.colorScheme.surface,
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
+    ) {
+        Row(
+            modifier = Modifier.padding(OrbitTheme.space.xs),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(OrbitTheme.space.s)
+        ) {
+            AttachmentThumbnail(
+                localUri = attachment.localUri,
+                contentDescription = attachment.displayName,
+                maxDimensionPx = 256,
+                modifier = Modifier.size(OrbitTheme.space.touch)
+            )
+            Column(
+                verticalArrangement = Arrangement.spacedBy(OrbitTheme.space.xxs),
+                modifier = Modifier.weight(1f, fill = false).padding(end = OrbitTheme.space.s)
+            ) {
+                Text(
+                    text = attachment.displayName,
+                    modifier = Modifier.fillMaxWidth(),
+                    style = OrbitTheme.type.labelLarge
+                )
+                Text(
+                    text = formatBytes(attachment.sizeBytes) +
+                        if (attachment.omittedFromRemote) ", kept on device" else "",
+                    modifier = Modifier.fillMaxWidth(),
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
             }
         }
     }
@@ -5109,10 +5131,13 @@ internal fun AttachmentThumbnail(
     }
 }
 
+// Keep thumbnail decodes across the composer and the chat bounded even during a fast fling.
+private val thumbnailDispatcher = Dispatchers.IO.limitedParallelism(2)
+
 private suspend fun decodeSampledAttachmentBitmap(
     localUri: String,
     maxDimensionPx: Int
-): ImageBitmap? = withContext(Dispatchers.IO) {
+): ImageBitmap? = withContext(thumbnailDispatcher) {
     val file = resolveLocalAttachmentFile(localUri) ?: return@withContext null
     try {
         val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
@@ -5122,6 +5147,9 @@ private suspend fun decodeSampledAttachmentBitmap(
             inSampleSize = computeSampleSize(bounds.outWidth, bounds.outHeight, maxDimensionPx, maxDimensionPx)
         }
         BitmapFactory.decodeFile(file.absolutePath, decodeOpts)?.asImageBitmap()
+    } catch (_: OutOfMemoryError) {
+        // A missing preview must never take down the chat. Its original is still attached.
+        null
     } catch (_: Exception) {
         null
     }
