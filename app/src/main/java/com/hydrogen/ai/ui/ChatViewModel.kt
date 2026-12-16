@@ -1943,12 +1943,15 @@ class ChatViewModel(
         pairingCode: String
     ) {
         val current = _uiState.value.companion
-        if (_uiState.value.isDeletingLocalData || current.isCheckingHealth || current.isPairing || current.isRevoking) return
+        if (_uiState.value.isDeletingLocalData || current.isCheckingHealth || current.isPairing ||
+            current.isRevoking || current.isWorkBusy) return
         val epoch = ++companionSessionEpoch
         val parsedChallenge = CompanionPairingInputParser.normalize(pairingId, pairingCode)
         val normalizedConfig = normalizeCompanionConfig(baseUrl, deviceName)
-        companionSessionStore.saveConfig(normalizedConfig)
-        beginCompanionConnection(normalizedConfig, pairing = true)
+        // During replacement the saved address belongs to the old link until the new proof is verified
+        // and saved. A failed or cancelled attempt must not redirect its next health check.
+        if (!current.isPaired) companionSessionStore.saveConfig(normalizedConfig)
+        beginCompanionConnection(if (current.isPaired) current.config else normalizedConfig, pairing = true)
         companionConnectionJob = viewModelScope.launch {
             val result = companionClient.pairDevice(
                 baseUrl = normalizedConfig.baseUrl,
@@ -1976,15 +1979,16 @@ class ChatViewModel(
                         )) }
                         return@launch
                     }
-                    // Pairing is committed. Closing during the optional health refresh must keep the session.
+                    // An approval, file result or chat button from the previous PC cannot follow the new link.
+                    // Closing during the optional health check keeps the newly committed session.
+                    cancelCompanionPollingJobs()
+                    current.session?.sessionKeyBytes?.takeUnless { it === session.sessionKeyBytes }?.fill(0)
                     _uiState.update {
-                        val updatedCompanion = it.companion.copy(
-                            isPairing = false,
+                        val updatedCompanion = CompanionUiState(
+                            config = normalizeCompanionConfig(session.baseUrl, session.deviceName),
                             isCheckingHealth = true,
                             session = session,
-                            health = null,
-                            statusMessage = "Paired with PC companion (key ${session.keyId}).",
-                            errorMessage = null
+                            statusMessage = "PC files paired."
                         )
                         it.copy(
                             companion = updatedCompanion,
@@ -2222,7 +2226,7 @@ class ChatViewModel(
     ) {
         val current = _uiState.value.companion
         val session = current.session ?: return
-        if (current.isRevoking || current.isRequestingApproval || current.isRunningWorkTask) return
+        if (current.isPairing || current.isRevoking || current.isRequestingApproval || current.isRunningWorkTask) return
         val cleanPath = targetPath.trim()
         if (cleanPath.isEmpty()) {
             _uiState.update {
@@ -2308,7 +2312,7 @@ class ChatViewModel(
         val state = _uiState.value
         val current = state.companion
         val session = current.session ?: return
-        if (current.isRevoking || current.isRequestingApproval || current.isRunningWorkTask) return
+        if (current.isPairing || current.isRevoking || current.isRequestingApproval || current.isRunningWorkTask) return
         val previous = current.askPcSends[messageId]
         if (previous?.sending == true) return
         if (previous?.approvalId != null) {
@@ -2401,7 +2405,7 @@ class ChatViewModel(
         val current = _uiState.value.companion
         val session = current.session ?: return
         val approval = current.activeApproval ?: return
-        if (current.isRevoking) return
+        if (current.isPairing || current.isRevoking) return
         approvalPollJob?.cancel()
         approvalPollJob = null
         _uiState.update {
@@ -2429,7 +2433,7 @@ class ChatViewModel(
         val current = _uiState.value.companion
         val session = current.session ?: return
         val approval = current.activeApproval ?: return
-        if (current.isRevoking || current.isRequestingApproval || approval.status != "PENDING") return
+        if (current.isPairing || current.isRevoking || current.isRequestingApproval || approval.status != "PENDING") return
         launchApprovalPollingLoop(session, approval.approvalId)
     }
 
@@ -2539,7 +2543,7 @@ class ChatViewModel(
         val current = _uiState.value.companion
         val session = current.session ?: return
         val approval = current.activeApproval ?: return
-        if (current.isRevoking || current.isRunningWorkTask) return
+        if (current.isPairing || current.isRevoking || current.isRunningWorkTask) return
         if (approval.status != "APPROVED") {
             _uiState.update {
                 it.copy(
@@ -2700,7 +2704,7 @@ class ChatViewModel(
         val current = _uiState.value.companion
         val session = current.session ?: return
         val task = current.activeTask ?: return
-        if (current.isRevoking) return
+        if (current.isPairing || current.isRevoking) return
         workTaskPollJob?.cancel()
         workTaskPollJob = null
         _uiState.update {
@@ -2740,7 +2744,7 @@ class ChatViewModel(
         val current = _uiState.value.companion
         val session = current.session ?: return
         val task = current.activeTask ?: return
-        if (current.isRevoking || current.isCancellingWorkTask) return
+        if (current.isPairing || current.isRevoking || current.isCancellingWorkTask) return
         workTaskPollJob?.cancel()
         workTaskPollJob = null
         _uiState.update {
