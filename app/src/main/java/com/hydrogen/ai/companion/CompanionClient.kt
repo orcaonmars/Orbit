@@ -121,7 +121,7 @@ object CompanionUrlSafety {
     }
 
     /**
-     * True for USB/emulator addresses, where the legacy pairing code may still travel (it never leaves the PC).
+     * True for USB/emulator addresses, used for transport selection and connection guidance.
      * 10.0.2.2 is the PC only inside the emulator; on a real phone it is an ordinary Wi-Fi address.
      */
     fun isLoopback(url: String): Boolean {
@@ -212,12 +212,9 @@ class HttpCompanionClient(
         val deviceId = "and_${UUID.randomUUID().toString().replace("-", "").take(16)}"
         val keyPair = CompanionCrypto.generateX25519KeyPair()
         val clientPublicKeyB64 = CompanionCrypto.encodeB64(keyPair.publicKey)
-        // Pairing v2 (docs/WIFI_MODE_SPEC.md): prove the code instead of sending it. The legacy code field goes
-        // only to USB/emulator addresses, where it never leaves the PC, so an older Companion still pairs.
-        val loopback = CompanionUrlSafety.isLoopback(cleanUrl)
+        // Use the same proof-based pairing on every transport. The code stays on the device.
         val payloadJson = buildJsonObject {
             put("pairingId", cleanId)
-            if (loopback) put("pairingCode", cleanCode)
             put("deviceId", deviceId)
             put("deviceName", cleanName)
             put("clientPublicKeyB64", clientPublicKeyB64)
@@ -236,9 +233,7 @@ class HttpCompanionClient(
                 )
             }
             // The PC must prove it knows the code, over exactly the keys we exchanged, before anything is saved.
-            // Over USB an older Companion has no proof yet; over Wi-Fi a proof is required.
             val proofFailure = when {
-                parsed.serverProof.isBlank() && loopback -> null
                 parsed.serverProof.isBlank() -> "pc_proof_missing"
                 parsed.deviceId.isNotBlank() && parsed.deviceId != deviceId -> "pc_proof_failed"
                 !CompanionCrypto.verifyPairingServerProof(
@@ -255,8 +250,12 @@ class HttpCompanionClient(
             if (proofFailure != null) {
                 return@executeHttp CompanionResult.Failure(
                     proofFailure,
-                    "This PC couldn't prove it showed you that code. Nothing was saved. Check the address and " +
-                        "pair again with a new code."
+                    if (proofFailure == "pc_proof_missing") {
+                        "Update Orbit PC Companion and pair again with a new code. Nothing was saved."
+                    } else {
+                        "This PC couldn't prove it showed you that code. Nothing was saved. " +
+                            "Check the address and pair again with a new code."
+                    }
                 )
             }
             val serverPub = runCatching { CompanionCrypto.decodeB64(parsed.serverPublicKeyB64) }.getOrNull()

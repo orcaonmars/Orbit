@@ -26,6 +26,17 @@ internal fun pairingInput(
 }
 
 class DeskPairingTest {
+    @Test fun aPreviewExpiresAndBelongsToOnlyOneEndpoint() {
+        val offer = DeskOffer.read(pairingInput(), TEST_NOW)
+        val target = offer.target(offer.addresses.first())
+        offer.checkEndpoint(target, TEST_NOW)
+        val other = DeskTarget(target.name, target.key, target.address, if (target.port == 1024) 1025 else 1024)
+        assertThrows(DeskFailure::class.java) { offer.checkEndpoint(other, TEST_NOW) }
+        assertThrows(DeskFailure::class.java) { offer.checkEndpoint(target, offer.expires) }
+        offer.destroy()
+        assertThrows(DeskFailure::class.java) { offer.checkEndpoint(target, TEST_NOW) }
+    }
+
     @Test fun proofUsesTheDesktopUtf8CodeAndBothRawPublicKeys() {
         val offer = DeskOffer.read(pairingInput(), TEST_NOW)
         val phone = ByteArray(32) { it.toByte() }

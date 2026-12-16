@@ -402,7 +402,7 @@ class CompanionWifiModeTest {
 
             val missing = client.pairDevice(base, "Pixel", "pair_1", "111111-11111111")
             assertEquals("pc_proof_missing", (missing as CompanionResult.Failure).code)
-            assertTrue(missing.userMessage.startsWith("This PC couldn't prove it showed you that code. Nothing was saved."))
+            assertTrue(missing.userMessage.startsWith("Update Orbit PC Companion"))
 
             mode = "wrongCode"
             val wrong = client.pairDevice(base, "Pixel", "pair_1", "111111-11111111")
@@ -415,24 +415,28 @@ class CompanionWifiModeTest {
     }
 
     @Test
-    fun overUsbTheLegacyCodeStillGoesAndAnOlderCompanionWithoutAProofStillPairs() = runTest {
+    fun usbUsesProofAndGivesUpdateGuidanceWhenThePcDoesNotSupportIt() = runTest {
         val serverKp = CompanionCrypto.generateX25519KeyPair()
         val spub = CompanionCrypto.encodeB64(serverKp.publicKey)
-        var sendBadProof = false
+        val code = java.util.UUID.randomUUID().toString()
+        var includeProof = true
         MiniHttpServer { req ->
             val f = json.parseToJsonElement(req.body).jsonObject.fields()
-            assertEquals("222222-22222222", f["pairingCode"])
+            assertFalse("pairingCode" in f)
+            assertFalse(req.body.contains(code))
             assertNotNull(f["pairingProof"])
-            val proof = if (sendBadProof) "AAAA" else ""
+            val proof = if (includeProof) CompanionCrypto.pairingServerProof(
+                f["pairingId"]!!, code, f["deviceId"]!!, f["clientPublicKeyB64"]!!, spub, "k1"
+            ) else ""
             200 to """{"paired":true,"deviceId":"${f["deviceId"]}","keyId":"k1","serverPublicKeyB64":"$spub","serverProof":"$proof"}"""
         }.use { server ->
             val client = HttpCompanionClient(clockSeconds = { 1700000000L })
             val base = "http://127.0.0.1:${server.port}"
-            assertTrue(client.pairDevice(base, "Pixel", "pair_1", "222222-22222222") is CompanionResult.Success)
-
-            sendBadProof = true
-            val bad = client.pairDevice(base, "Pixel", "pair_1", "222222-22222222")
-            assertEquals("pc_proof_failed", (bad as CompanionResult.Failure).code)
+            assertTrue(client.pairDevice(base, "Pixel", "pair_1", code) is CompanionResult.Success)
+            includeProof = false
+            val missing = client.pairDevice(base, "Pixel", "pair_1", code) as CompanionResult.Failure
+            assertEquals("pc_proof_missing", missing.code)
+            assertTrue(missing.userMessage.contains("Update Orbit PC Companion"))
         }
     }
 

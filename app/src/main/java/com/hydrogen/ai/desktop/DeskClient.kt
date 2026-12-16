@@ -69,18 +69,26 @@ internal class DeskClient(
     private val pingMs: Long = 30_000
 ) : AutoCloseable {
     private val socket = Socket(Proxy.NO_PROXY)
-    private var wire: DeskWire? = null
+    @Volatile private var wire: DeskWire? = null
     private val gate = Mutex()
     private val pending = AtomicReference<CompletableDeferred<JsonObject>?>(null)
     private var nextId = 2L
 
-    override fun close() {
+    private fun disconnected() = DeskFailure("The connection closed. Check the task on your PC before sending again.")
+
+    private fun closeSocket() {
         try { socket.close() } catch (_: IOException) { }
+    }
+
+    override fun close() {
+        closeSocket()
+        pending.getAndSet(null)?.completeExceptionally(disconnected())
     }
 
     private suspend fun <T> io(work: () -> T): T = withContext(Dispatchers.IO) {
         suspendCancellableCoroutine { continuation ->
-            continuation.invokeOnCancellation { close() }
+            // Preserve coroutine cancellation instead of racing it with a synthetic disconnect.
+            continuation.invokeOnCancellation { closeSocket() }
             if (continuation.isActive) continuation.resumeWith(runCatching(work))
         }
     }
@@ -95,6 +103,7 @@ internal class DeskClient(
         try {
             val info = withTimeoutOrNull(minOf(timeoutMs, 10_000)) {
                 io {
+                    offer?.checkEndpoint(target, System.currentTimeMillis())
                     socket.tcpNoDelay = true
                     socket.connect(InetSocketAddress(target.address.address(), target.port), 6000)
                     socket.soTimeout = 10_000
@@ -150,8 +159,10 @@ internal class DeskClient(
             val reply = CompletableDeferred<JsonObject>()
             check(pending.compareAndSet(null, reply))
             try {
+                // A close may race registration or a queued request. Never send on a stale session.
+                val connected = wire?.takeUnless { socket.isClosed } ?: throw disconnected()
                 val response = withTimeoutOrNull(timeoutMs) {
-                    io { checkNotNull(wire).send(body) }
+                    io { connected.send(body) }
                     reply.await()
                 } ?: throw DeskFailure("Your PC took too long to answer. Reconnect and check the task there.")
                 response.result(id)

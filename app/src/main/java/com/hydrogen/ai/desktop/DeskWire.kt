@@ -84,7 +84,7 @@ internal class DeskWire(private val frames: DeskFrames, private val ciphers: Cip
             offer: DeskOffer?,
             now: Long = System.currentTimeMillis()
         ): DeskWire {
-            offer?.checkTime(now)
+            offer?.checkEndpoint(target, now)
             val state = HandshakeState(DESK_NOISE, HandshakeState.INITIATOR)
             try {
                 val prologue = DESK_PROLOGUE.encodeToByteArray()
