@@ -28,7 +28,10 @@ class RoutingChatBackend(
             ProviderRoute.ANTHROPIC_MESSAGES -> anthropicBackend.checkHealth(config, bearerToken)
             ProviderRoute.LOCAL_OFFLINE -> RelayHealthResult.Failure(localUnavailableError())
         }
-        return if (result is RelayHealthResult.Failure) RelayHealthResult.Failure(result.error.hiding(bearerToken)) else result
+        return when (result) {
+            is RelayHealthResult.Failure -> RelayHealthResult.Failure(result.error.hiding(bearerToken))
+            is RelayHealthResult.Reachable -> result.copy(detail = hideKey(result.detail, bearerToken))
+        }
     }
 
     override suspend fun listModels(config: RelayConfig, bearerToken: String?): ModelListResult {
@@ -67,18 +70,15 @@ class RoutingChatBackend(
         if (key.isNullOrBlank()) return this
         return copy(
             userMessage = hideKey(userMessage, key),
-            technicalDetail = SecretRedactor.redact(technicalDetail, listOf(key))
+            technicalDetail = SecretRedactor.redact(technicalDetail, listOf(key)),
+            sourceLayer = hideKey(sourceLayer, key)
         )
     }
 
-    /** Plain-language text is only touched when it actually holds the key, so its wording stays as written. */
-    private fun hideKey(text: String, key: String?): String {
-        val clean = key?.trim().orEmpty()
-        if (clean.length < 6 || text.isEmpty()) return text
-        val redacted = SecretRedactor.redact(text, listOf(clean))
-        val unchangedByPatterns = SecretRedactor.redact(text)
-        return if (redacted == unchangedByPatterns) text else redacted
-    }
+    // Always return the scrubbed text, including when a pattern and the sent value
+    // produce exactly the same replacement.
+    private fun hideKey(text: String, key: String?): String =
+        if (key.isNullOrBlank()) text else SecretRedactor.redact(text, listOf(key))
 
     private fun localUnavailableError(): ProviderError = ProviderError(
         category = ProviderErrorCategory.UNSUPPORTED_CAPABILITY,

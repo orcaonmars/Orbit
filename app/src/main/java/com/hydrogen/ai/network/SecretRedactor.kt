@@ -42,7 +42,7 @@ object SecretRedactor {
         Regex("""(?i)((?:x-api-key|x-goog-api-key|authorization|api[_-]?key|access[_-]?token)["']?\s*[:=]\s*["']?)([^\s"',}&]{8,})"""),
         Regex("""(?i)([?&](?:key|token|api_key)=)([^\s&"']{8,})"""),
         Regex("""(?i)((?:token|secret|password|api[_-]?key)["']?\s*[:=]\s*["']?)([^\s"',}&]{6,})"""),
-        // The password in a URL's user info: "https://user:secret@proxy.example".
+        // The password in a URL authority.
         Regex("""(?i)(\b[a-z][a-z0-9+.\-]*://[^/\s:@]*:)([^/\s@]+)(?=@)""")
     )
 
@@ -52,10 +52,13 @@ object SecretRedactor {
         val candidates = linkedSetOf<String>()
         for (secret in knownSecrets) {
             val s = secret?.trim().orEmpty()
-            if (s.length < 6) continue
+            if (s.isEmpty()) continue
             candidates.add(s)
             val urlEncoded = runCatching { URLEncoder.encode(s, "UTF-8") }.getOrNull()
-            if (!urlEncoded.isNullOrEmpty() && urlEncoded != s) candidates.add(urlEncoded)
+            if (!urlEncoded.isNullOrEmpty() && urlEncoded != s) {
+                candidates.add(urlEncoded)
+                candidates.add(urlEncoded.replace("+", "%20"))
+            }
             val jsonEscaped = escapeJson(s)
             if (jsonEscaped != s) candidates.add(jsonEscaped)
         }

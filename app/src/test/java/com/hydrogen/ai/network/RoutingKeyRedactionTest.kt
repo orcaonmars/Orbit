@@ -15,7 +15,7 @@ class RoutingKeyRedactionTest {
 
     private val key = "mykey-7Q2w9Zx41"   // no recognised prefix, so only the sent key can hide it
 
-    private class Echoing(private val message: String, private val detail: String) : ChatBackend {
+    private class Echoing(private val message: String, private val detail: String, private val layer: String = "client") : ChatBackend {
         override suspend fun checkHealth(config: RelayConfig, bearerToken: String?): RelayHealthResult =
             RelayHealthResult.Failure(error())
         override suspend fun listModels(config: RelayConfig, bearerToken: String?): ModelListResult =
@@ -30,7 +30,8 @@ class RoutingKeyRedactionTest {
             category = ProviderErrorCategory.values().first(),
             httpStatus = 401,
             userMessage = message,
-            technicalDetail = detail
+            technicalDetail = detail,
+            sourceLayer = layer
         )
     }
 
@@ -56,6 +57,27 @@ class RoutingKeyRedactionTest {
             val models = router(backend).listModels(config, key) as ModelListResult.Failure
             assertFalse(models.message.contains(key))
         }
+    }
+
+    @Test
+    fun diagnosticTextStaysScrubbedWhenLabelAndKnownValueMatch() = runTest {
+        val marker = "z".repeat(12)
+        val backend = Echoing("Token: $marker", "status", "source $marker")
+        val route = router(backend)
+        val sent = route.sendChat(request, RelayConfig(), marker) { } as ChatDispatchResult.Failure
+        assertEquals("Token: [hidden]", sent.error.userMessage)
+        assertEquals("source [hidden]", sent.error.sourceLayer)
+        val models = route.listModels(RelayConfig(), marker) as ModelListResult.Failure
+        assertEquals("Token: [hidden] status", models.message)
+    }
+
+    @Test
+    fun shortAndEncodedValuesStayOutOfReports() = runTest {
+        val marker = listOf("q", "z").joinToString(" ")
+        val backend = Echoing("Invalid $marker", "input q%20z or q+z")
+        val error = (router(backend).checkHealth(RelayConfig(), marker) as RelayHealthResult.Failure).error
+        assertEquals("Invalid [hidden]", error.userMessage)
+        assertEquals("input [hidden] or [hidden]", error.technicalDetail)
     }
 
     @Test

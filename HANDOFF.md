@@ -74,6 +74,11 @@ The Delete everything dialog (#44) was checked on an Android 15 emulator at 360x
 
 The Orbit Desktop dialogs set a secure-window flag, so screenshots and screen recordings of it come out black. That's intended.
 
+## Private connection reports
+
+Connection failures and health details hide known credential values, including short, encoded and
+labelled forms. Tests use generated markers, and the path-cleanup fixture uses a generic task folder.
+
 ## What's left
 
 - **Old error log entries.** Entries saved before #42 are re-checked for key-shaped text when they load. A key with no recognisable shape stays in an old entry until the log is cleared.
