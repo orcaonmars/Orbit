@@ -258,9 +258,15 @@ class ChatViewModel(
                 }
                 if (conversation.temporary) continue
                 val current = candidates[id] ?: ParkedChatDraft("", emptyList())
-                val pending = conversation.messages.filter { it.role == MessageRole.USER &&
-                    !userMessageIsDurable(id, it.id, it.content, it.attachments) }
-                    .map { PendingDraftMessage(it.id, it.content, it.attachments.toList()) }
+                // Unchanged snapshots cannot contain a new send. Avoid walking their rows
+                // (and building a user-message index) on every keystroke in any chat.
+                val pending = if (conversation.messages === durableConversations[id]?.messages) {
+                    emptyList()
+                } else {
+                    conversation.messages.filter { it.role == MessageRole.USER &&
+                        !userMessageIsDurable(id, it.id, it.content, it.attachments) }
+                        .map { PendingDraftMessage(it.id, it.content, it.attachments.toList()) }
+                }
                 if (current.text.isNotEmpty() || current.attachments.isNotEmpty() || pending.isNotEmpty()) {
                     put(id, StoredChatDraft(current.text, current.attachments.toList(), pending))
                 }
@@ -327,7 +333,8 @@ class ChatViewModel(
                 throw cancelled
             } catch (_: Exception) { draftsLoaded = false; emptyMap() }
             lastSavedDrafts = loadedDrafts
-            val restoredDrafts = loadedDrafts.filterKeys { id -> initialList.any { it.id == id && !it.temporary } }
+            // The saved-chat index already covers all restorable drafts, including archived chats.
+            val restoredDrafts = loadedDrafts.filterKeys { id -> durableConversations[id]?.temporary == false }
                 .mapValues { (id, draft) -> restoreDraft(id, draft) }
             val initialActive = initialList.first { !it.archived }.id
             val initialDraft = restoredDrafts[initialActive]
