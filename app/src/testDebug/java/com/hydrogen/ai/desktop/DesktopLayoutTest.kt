@@ -120,7 +120,7 @@ class DesktopLayoutTest {
         ShadowSpeechRecognizer.setIsOnDeviceRecognitionAvailable(true)
         shadowOf(RuntimeEnvironment.getApplication()).grantPermissions(Manifest.permission.RECORD_AUDIO)
         val session = mutableStateOf(Any())
-        val question = mutableStateOf(FleetPrompt("task", "Which week?", 1))
+        val question = mutableStateOf(FleetPrompt("task", "Which week?", "e912d538-af81-44a0-8bb5-5d29df810c47"))
         var edits = 0
         show { DeskCard { DeskDraftField(session.value, DeskDraft.Answer, question.value, "", true) { edits++ } } }
         for (reconnect in listOf(false, true)) {
@@ -129,7 +129,7 @@ class DesktopLayoutTest {
             val listener = compose.runOnIdle { shadowOf(ShadowSpeechRecognizer.getLatestSpeechRecognizer()) }
             compose.runOnIdle {
                 if (reconnect) session.value = Any()
-                else question.value = question.value.copy(updated = 2)
+                else question.value = question.value.copy(revision = "e912d538-af81-44a0-8bb5-5d29df810c48")
             }
             compose.onNodeWithText("Listening").assertDoesNotExist()
             compose.runOnIdle {
@@ -141,7 +141,8 @@ class DesktopLayoutTest {
 
     @Test fun taskTitleStatusAndOverBudgetUsageWrapWithMeaningfulWatchLabel() {
         val item = FleetItem("one", "Review the documentation for the west coast storefront",
-            "needs-attention", 11, 10, "", "2 hours 15 minutes left", "Which section should I use?")
+            "needs-attention", 11, 10, "", "2 hours 15 minutes left", "Which section should I use?",
+            questionRevision = "e912d538-af81-44a0-8bb5-5d29df810c47")
         show {
             FleetOverview(listOf(item), creating = false, busy = false, problem = null) {}
             DeskCard(highlight = true) { FleetTaskHeading(item) }

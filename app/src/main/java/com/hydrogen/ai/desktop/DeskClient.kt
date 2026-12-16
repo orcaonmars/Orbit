@@ -220,16 +220,21 @@ internal class DeskClient(
     /** Answers the question the task waits on. Needs Orbit Desktop with `fleet.answer`. */
     suspend fun answerFleet(item: FleetItem, text: String) {
         val answer = text.trim()
-        require(item.answerable && answer.isNotEmpty() && answer.length <= FLEET_ANSWER_LIMIT)
+        val prompt = requireNotNull(item.prompt)
+        require(answer.isNotEmpty() && answer.length <= FLEET_ANSWER_LIMIT)
         try {
-            request("fleet.answer") {
-                put("task", item.id.checkedId())
+            val receipt = request("fleet.answer") {
+                put("task", prompt.task.checkedId())
+                put("questionRevision", prompt.revision)
                 put("text", answer)
+            }
+            if (receipt !is JsonObject || receipt.isNotEmpty()) {
+                throw DeskRefusal("Your answer couldn’t be confirmed. Check the task on your PC before sending again.")
             }
         } catch (refused: DeskRefusal) {
             throw when (refused.code) {
-                "denied" -> DeskRefusal("This task isn't waiting for an answer anymore. Refresh the list.", refused.code)
-                "unsupported" -> DeskRefusal("Update Orbit Desktop on your PC to answer from your phone.", refused.code)
+                "denied" -> DeskRefusal("The PC didn’t accept this answer. Refresh the task or answer on your PC.", refused.code)
+                "unsupported" -> DeskRefusal("Answer on your PC, or update Orbit Desktop to answer from your phone.", refused.code)
                 else -> refused
             }
         }
