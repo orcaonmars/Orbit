@@ -147,9 +147,8 @@ receipts and the large-type controls. Test lock-screen behavior on a real phone 
 
 ## Requests for other lanes
 
-- The [shared-folder start contract](https://github.com/orcaonmars/orbit-desktop/blob/main/docs/PROTOCOL.md#starting-fleet-in-a-shared-folder)
-  is supported by the phone client. Add the explicit folder review to the Fleet form.
-  Keep text-only starts as the default and never preselect a folder.
+- Keep phone folder starts and any public-page request separate. Starting in a shared
+  folder never grants web access or permission to apply an edit.
 
 ## Checked by hand
 
@@ -186,7 +185,14 @@ accepts just one answer per revision, even across multiple phones. Older PCs and
 without a reply field. Answer there instead. Reconnecting never resends an answer. Fleet approvals
 stay on the PC. Run the encrypted loopback tests in DeskControllerTest and DeskClientTest.
 
-A folder start uses a separate request. The phone checks the exact reviewed ID and unchanged
+Fleet → New task starts with text only. **Use a PC folder** shows only eligible folders.
+Select one, check its full name and tap **Start task**. Nothing is preselected. If the list
+is empty, update Orbit Desktop, enable Fleet access and share the folder again from Phone on
+the PC. File changes and Fleet approvals stay on the PC. On a phone, check keyboard resizing,
+TalkBack and disconnecting during a start; inspect the task list before starting again.
+
+A [folder start](https://github.com/orcaonmars/orbit-desktop/blob/main/docs/PROTOCOL.md#starting-fleet-in-a-shared-folder)
+uses a separate request. The phone checks the exact reviewed ID and unchanged
 name against a fresh list of Fleet shares. A clipped, ambiguous or unpinned choice stays off
 that list. The PC rechecks the grant and folder identity before starting. A missing receipt
 leads to a fresh task list, not another start. See the encrypted cases in DeskControllerTest.
