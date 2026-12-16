@@ -23,6 +23,9 @@ import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.put
 
+/** Protocol v1 uses the same text limit for a new plan and a follow-up. */
+internal const val DESK_PROMPT_LIMIT = 64_000
+
 /** The PC said no. [reason] is the phone's own wording; [code] is the PC's error code. */
 internal class DeskRefusal(val reason: String, val code: String = "") : IOException(reason)
 
@@ -179,7 +182,7 @@ internal class DeskClient(
     suspend fun fleet() = request("fleet.list").fleetItems()
 
     suspend fun newFleetTask(goal: String, model: String, provider: String): String {
-        require(goal.isNotBlank() && goal.length <= 8000 && model.isNotBlank() && model.length <= 256)
+        require(goal.isNotBlank() && goal.length <= FLEET_GOAL_LIMIT && model.isNotBlank() && model.length <= 256)
         require(provider in fleetProviders)
         return request("fleet.start") {
             put("goal", goal.trim())
@@ -235,7 +238,7 @@ internal class DeskClient(
     suspend fun folders() = request("folders.list").folders()
     suspend fun tasks() = request("tasks.list").summaries()
     suspend fun start(folder: String, prompt: String): String {
-        require(prompt.isNotBlank() && prompt.length <= 64_000)
+        require(prompt.isNotBlank() && prompt.length <= DESK_PROMPT_LIMIT)
         return request("task.start") {
             put("folder", folder.checkedId())
             put("prompt", prompt)
@@ -250,7 +253,7 @@ internal class DeskClient(
     }
 
     suspend fun send(task: String, text: String) {
-        require(text.isNotBlank() && text.length <= 64_000)
+        require(text.isNotBlank() && text.length <= DESK_PROMPT_LIMIT)
         request("task.send") { put("task", task.checkedId()); put("text", text) }
     }
 

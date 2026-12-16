@@ -81,7 +81,7 @@ Stop takes precedence over a late connection result. Metadata checks use keyless
 
 ## Requests for other lanes
 
-- Phone steering: use `ui.voice.TaskDictation(target, field, value, limit, enabled, onValueChange)` as the microphone for task prompts, Fleet goals, guidance and answers. Bind `target` to the connection, task or folder, and current question where applicable. The callback is for editing the draft only. Keep Send, Review and every approval separate. The voice tests cover the protected review dialog at 200% type.
+- Desktop Fleet and pairing: issue a revision for each pending question. Check it atomically when accepting `fleet.answer` and reject stale replies. Update `docs/PROTOCOL.md` and coordinate compatible client tests with Android. Answers must still be submitted explicitly and never replayed after reconnecting.
 
 ## Checked by hand
 
@@ -115,6 +115,11 @@ While Fleet is visible it reads a snapshot after five idle seconds. An update do
 Draft answers belong to the displayed question and its revision. Before sending, the phone checks
 the question again. Fleet approvals stay on the PC. The v1 wire format has no atomic question ID;
 the PC still needs to check that a task is waiting for input.
+
+The mic beside a project prompt, follow-up, Fleet goal, question or guidance note only edits
+the draft after review. Changing the connection, selected project or question discards speech
+in progress. Sending and approving still need separate taps. Check the microphone service,
+backgrounding and audio interruptions on a real phone.
 
 A scanned offer is checked before connecting and at the handshake. Closing a session releases any
 waiting request. New USB and Wi-Fi pairings require a version of Orbit PC Companion that supports

@@ -157,6 +157,7 @@ class DeskControllerTest {
                 controller.open("t1")
                 until { !controller.busy && controller.task != null }
                 val review = DeskReview("t1", controller.task!!.steps.single())
+                val originalSession = controller.draftSession
                 controller.decide(review, approve = true, confirmedRisk = false, note = "")
                 until { controller.reconnecting }
                 assertNull(controller.task)
@@ -166,6 +167,7 @@ class DeskControllerTest {
                 retry.complete(Unit)
                 until { !controller.busy && controller.task?.seq == 6L }
                 assertEquals("Resumed", controller.task!!.messages.last().text)
+                assertTrue(originalSession !== controller.draftSession)
                 assertTrue(controller.task!!.steps.isEmpty())
                 assertTrue(controller.problem!!.contains("before sending again"))
                 assertEquals(1, vault.saves.get())
@@ -400,6 +402,53 @@ class DeskControllerTest {
                 until { !controller.busy && controller.problem != null }
                 assertTrue(controller.problem!!.contains("turn on fleet access"))
                 assertTrue(controller.fleetItems.isEmpty())
+                controller.disconnect()
+                host.await()
+            }
+        }
+    }
+
+    @Test fun losingAnAnswerReceiptNeverSendsTheDraftTwice() = runBlocking {
+        withTimeout(12_000) {
+            DeskTestPeer().use { peer ->
+                val controller = DeskController(this, TestStorage(), fleetRefreshMs = 60_000L) { }
+                val restored = CompletableDeferred<Unit>()
+                val host = async(Dispatchers.IO) {
+                    peer.accept {
+                        read("tasks.list")
+                        reply("[]")
+                        repeat(2) {
+                            read("fleet.list")
+                            reply("[$question]")
+                        }
+                        assertEquals("Next week", read("fleet.answer").string("text"))
+                        // The phone cannot know whether the PC received this answer.
+                    }
+                    peer.accept(pairing = false) {
+                        read("tasks.list")
+                        reply("[]")
+                        read("fleet.list")
+                        reply("[$question]")
+                        restored.complete(Unit)
+                        expectClose()
+                    }
+                }
+                controller.load()
+                until { !controller.busy }
+                controller.connect(peer.offer, peer.target.address)
+                until { !controller.busy && controller.info != null }
+                controller.showFleet(true)
+                until { !controller.busy && controller.fleetItems.isNotEmpty() }
+                val originalSession = controller.draftSession
+                val item = controller.fleetItems.single()
+                var acknowledged = false
+                controller.answerFleet(item, "Next week") { acknowledged = true }
+                restored.await()
+                until { !controller.busy && controller.fleetItems.isNotEmpty() }
+                assertFalse(acknowledged)
+                assertTrue(originalSession !== controller.draftSession)
+                assertEquals(item.prompt, controller.fleetItems.single().prompt)
+                assertTrue(controller.problem!!.contains("before sending again"))
                 controller.disconnect()
                 host.await()
             }
