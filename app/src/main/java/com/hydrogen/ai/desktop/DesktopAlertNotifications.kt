@@ -1,0 +1,145 @@
+package com.hydrogen.ai.desktop
+
+import android.Manifest
+import android.app.Notification
+import android.app.NotificationChannel
+import android.app.NotificationManager
+import android.app.PendingIntent
+import android.content.Context
+import android.content.Intent
+import android.content.pm.PackageManager
+import android.os.Build
+import androidx.core.content.ContextCompat
+import androidx.core.content.edit
+import androidx.core.net.toUri
+import com.hydrogen.ai.MainActivity
+import com.hydrogen.ai.R
+import java.util.UUID
+
+internal const val DESKTOP_ALERT_CHANNEL = "orbit_desktop_task_updates"
+internal const val DESKTOP_WATCH_CHANNEL = "orbit_desktop_watching"
+internal const val DESKTOP_WATCH_ID = 4102
+internal const val DESKTOP_ALERT_ID = 4103
+
+private const val OPEN_REVIEW = "com.hydrogen.ai.action.REVIEW_DESKTOP_TASK"
+private const val REVIEW_URI = "orbit-alert://task/"
+private const val RECEIPT_MS = 24 * 60 * 60 * 1000L
+
+private val receiptToken = Regex("[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}")
+private val pairTag = Regex("[A-Za-z0-9_-]{22}")
+private val launchFlags = Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP
+
+private data class DesktopAlertReceipt(val token: String, val target: DesktopAlertTarget, val expires: Long) {
+    fun encode() = listOf(token, target.area.name, target.id, target.pairing, expires).joinToString("|")
+}
+
+private fun decodeReceipt(value: Any?, now: Long): DesktopAlertReceipt? {
+    val fields = (value as? String)?.takeIf { it.length <= 220 }?.split('|') ?: return null
+    if (fields.size != 5 || !receiptToken.matches(fields[0]) || !pairTag.matches(fields[3])) return null
+    val expiry = fields[4].toLongOrNull()?.takeIf { it > now && it - now <= RECEIPT_MS } ?: return null
+    val area = AlertArea.entries.firstOrNull { it.name == fields[1] } ?: return null
+    val id = runCatching { fields[2].checkedId() }.getOrNull() ?: return null
+    return DesktopAlertReceipt(fields[0], DesktopAlertTarget(area, id, fields[3]), expiry)
+}
+
+/** Private, expiring receipts are the only way to look up a task from an exported activity intent. */
+internal class DesktopAlertNotifications(
+    private val context: Context,
+    private val clock: () -> Long = System::currentTimeMillis
+) {
+    private val manager = requireNotNull(context.getSystemService(NotificationManager::class.java))
+    private val prefs = context.getSharedPreferences("orbit_desktop_alert_receipts", Context.MODE_PRIVATE)
+
+    fun canNotify(): Boolean =
+        (Build.VERSION.SDK_INT < 33 || ContextCompat.checkSelfPermission(
+            context, Manifest.permission.POST_NOTIFICATIONS
+        ) == PackageManager.PERMISSION_GRANTED) && manager.areNotificationsEnabled() &&
+            listOf(DESKTOP_ALERT_CHANNEL, DESKTOP_WATCH_CHANNEL).all {
+                manager.getNotificationChannel(it)?.importance != NotificationManager.IMPORTANCE_NONE
+            }
+
+    fun ensureChannels() {
+        manager.createNotificationChannels(listOf(
+            NotificationChannel(DESKTOP_ALERT_CHANNEL, "Desktop task updates", NotificationManager.IMPORTANCE_DEFAULT)
+                .apply { description = "Questions and completed tasks from the PC you paired." },
+            NotificationChannel(DESKTOP_WATCH_CHANNEL, "Watching desktop tasks", NotificationManager.IMPORTANCE_LOW)
+                .apply { description = "Shown while Orbit is watching your paired PC." }
+        ))
+    }
+
+    fun knownToken(intent: Intent?): String? {
+        if (intent?.action != OPEN_REVIEW) return null
+        // No extras, action parameters, path traversal, host overrides or untrusted task IDs.
+        val raw = intent.dataString ?: return null
+        if (!raw.startsWith(REVIEW_URI) || raw.length != REVIEW_URI.length + 36) return null
+        val token = raw.removePrefix(REVIEW_URI)
+        return token.takeIf { lookup(it) != null }
+    }
+
+    fun lookup(token: String): DesktopAlertTarget? {
+        if (!receiptToken.matches(token)) return null
+        val now = clock()
+        return synchronized(lock) {
+            prefs.all.values.firstNotNullOfOrNull { decodeReceipt(it, now)?.takeIf { it.token == token }?.target }
+        }
+    }
+
+    fun forgetAll() = synchronized(lock) {
+        val keys = prefs.all.keys
+        prefs.edit { clear() }
+        keys.forEach { manager.cancel(it, DESKTOP_ALERT_ID) }
+    }
+
+    @android.annotation.SuppressLint("MissingPermission") // Checked again before posting, including on Android 13+.
+    fun apply(pairing: String, changes: DesktopAlertChanges) = synchronized(lock) {
+        if (!canNotify()) return@synchronized
+        val now = clock()
+        val forgotten = changes.clear.mapTo(mutableSetOf()) { it.tag }
+        val adding = changes.alerts.takeLast(MAX_RECEIPTS).associateBy { it.key.tag }
+        val kept = prefs.all.mapNotNull { (key, value) ->
+            val receipt = decodeReceipt(value, now)
+            when {
+                receipt == null || receipt.target.pairing != pairing -> { forgotten += key; null }
+                key in forgotten || key in adding -> null
+                else -> key to receipt
+            }
+        }.sortedByDescending { it.second.expires }
+        kept.drop(MAX_RECEIPTS - adding.size).forEach { forgotten += it.first }
+        if (forgotten.isEmpty() && adding.isEmpty()) return@synchronized
+
+        val edit = prefs.edit()
+        for (key in forgotten) {
+            edit.remove(key)
+            manager.cancel(key, DESKTOP_ALERT_ID)
+        }
+        val created = adding.map { (tag, alert) ->
+            val target = DesktopAlertTarget(alert.key.area, alert.key.id.checkedId(), pairing)
+            val receipt = DesktopAlertReceipt(UUID.randomUUID().toString(), target, now + RECEIPT_MS)
+            edit.putString(tag, receipt.encode())
+            Triple(tag, alert.kind, receipt.token)
+        }
+        edit.apply()
+        created.forEach { (tag, kind, token) -> manager.notify(tag, DESKTOP_ALERT_ID, notice(kind, token)) }
+    }
+
+    private fun notice(kind: AlertKind, token: String): Notification {
+        val review = Intent(context, MainActivity::class.java).setAction(OPEN_REVIEW)
+            .setData((REVIEW_URI + token).toUri()).addFlags(launchFlags)
+        val open = PendingIntent.getActivity(context, 0, review, PendingIntent.FLAG_IMMUTABLE)
+        return Notification.Builder(context, DESKTOP_ALERT_CHANNEL)
+            .setSmallIcon(R.drawable.ic_stat_reply)
+            .setContentTitle(if (kind == AlertKind.QUESTION) "A desktop task has a question" else "A desktop task finished")
+            .setContentText("Open Orbit to review on your phone.")
+            .setVisibility(Notification.VISIBILITY_PRIVATE)
+            .setAutoCancel(true)
+            .setOnlyAlertOnce(true)
+            .setTimeoutAfter(RECEIPT_MS)
+            .setContentIntent(open)
+            .build()
+    }
+
+    companion object {
+        private const val MAX_RECEIPTS = 16
+        private val lock = Any()
+    }
+}

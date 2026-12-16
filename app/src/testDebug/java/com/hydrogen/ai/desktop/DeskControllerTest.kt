@@ -6,6 +6,7 @@ import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
+import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
@@ -219,6 +220,137 @@ class DeskControllerTest {
                 assertFalse(controller.connecting)
                 if (forget) assertTrue(controller.problem!!.contains("pairing changed"))
                 assertEquals(1, vault.saves.get())
+                host.await()
+            }
+        }
+    }
+
+    @Test fun desktopWatchReadsOnlyPairedRostersAndStopClosesTheSocket() = runBlocking {
+        withTimeout(12_000) {
+            DeskTestPeer().use { peer ->
+                val vault = TestStorage()
+                val host = async(Dispatchers.IO) {
+                    peer.accept {
+                        read("tasks.list")
+                        reply("[]")
+                        expectClose()
+                    }
+                    peer.accept(pairing = false) {
+                        read("fleet.list")
+                        reply("[$running]")
+                        read("tasks.list")
+                        reply("[{$TEST_SUMMARY}]")
+                        read("fleet.list")
+                        reply("[$question]")
+                        read("tasks.list")
+                        reply("[{$TEST_SUMMARY}]")
+                        expectClose()
+                    }
+                }
+                val paired = DeskController(this, vault)
+                paired.load()
+                until { !paired.busy }
+                paired.connect(peer.offer, peer.target.address)
+                until { !paired.busy && paired.info != null }
+                paired.disconnect()
+
+                // There is no activity or panel during this watch.
+                val alert = CompletableDeferred<DesktopAlert>()
+                val watch = async {
+                    watchDesktopAlerts(
+                        read = { emit -> readDesktopAlertSnapshots(vault, {}, emit, pollMs = 100) },
+                        status = {},
+                        changes = { _, update -> update.alerts.forEach { alert.complete(it) } }
+                    )
+                }
+                val posted = alert.await()
+                assertEquals(AlertKind.QUESTION, posted.kind)
+                assertEquals(DesktopTaskKey(AlertArea.FLEET, "run-1"), posted.key)
+                watch.cancelAndJoin()
+                host.await()
+            }
+        }
+    }
+
+    @Test fun notificationNavigationOpensOnlyExistingTasksAndDoesNotSendAnyAction() = runBlocking {
+        withTimeout(12_000) {
+            DeskTestPeer().use { peer ->
+                val vault = TestStorage()
+                val fleetId = "run-1"
+                val currentQuestion = """{"id":"run-1","title":"Review field notes","status":"needs-attention","turns":1,"maxTurns":4,"healthNote":"","question":"Which folder?"}"""
+                val host = async(Dispatchers.IO) {
+                    peer.accept {
+                        read("tasks.list")
+                        reply("[]")
+                        expectClose()
+                    }
+                    peer.accept(pairing = false) {
+                        read("tasks.list")
+                        reply("[]")
+                        read("fleet.list")
+                        reply("[$currentQuestion]")
+                        expectClose()
+                    }
+                    peer.accept(pairing = false) {
+                        read("tasks.list")
+                        reply("[{$TEST_SUMMARY}]")
+                        // An absent task ID must not even reach task.get.
+                        expectClose()
+                    }
+                    peer.accept(pairing = false) {
+                        read("tasks.list")
+                        reply("[{$TEST_SUMMARY}]")
+                        assertEquals("t1", read("task.get").string("task"))
+                        reply(TEST_TASK)
+                        expectClose()
+                    }
+                }
+                val first = DeskController(this, vault)
+                first.load()
+                until { !first.busy }
+                first.connect(peer.offer, peer.target.address)
+                until { !first.busy && first.info != null }
+                first.disconnect()
+                val pairing = requireNotNull(vault.load()).use { it.alertPairingId() }
+
+                val fleet = DeskController(this, vault, initialAlert = DesktopAlertTarget(AlertArea.FLEET, fleetId, pairing))
+                fleet.load()
+                until { !fleet.busy }
+                fleet.connect()
+                until { !fleet.busy && fleet.alertFocus != null }
+                assertTrue(fleet.showingFleet)
+                assertTrue(fleet.fleetItems.single().answerable)
+                assertEquals(fleetId, fleet.alertFocus)
+                fleet.disconnect()
+
+                val removed = DeskController(this, vault,
+                    initialAlert = DesktopAlertTarget(AlertArea.PROJECT, "removed", pairing))
+                removed.load()
+                until { !removed.busy }
+                removed.connect()
+                until { !removed.busy && removed.problem != null }
+                assertNull(removed.task)
+                assertTrue(removed.problem!!.contains("no longer shared"))
+                removed.disconnect()
+
+                val project = DeskController(this, vault, initialAlert = DesktopAlertTarget(AlertArea.PROJECT, "t1", pairing))
+                project.load()
+                until { !project.busy }
+                project.connect()
+                until { project.task != null && !project.busy }
+                assertEquals("t1", project.task!!.summary.id)
+                assertTrue(project.draft.isEmpty())
+                project.disconnect()
+
+                val obsolete = DeskController(this, vault,
+                    initialAlert = DesktopAlertTarget(AlertArea.PROJECT, "t1", alertDigest("different pairing")))
+                obsolete.load()
+                until { !obsolete.busy }
+                obsolete.connect()
+                until { !obsolete.busy && obsolete.problem != null }
+                assertNull(obsolete.info)
+                assertTrue(obsolete.problem!!.contains("different pairing"))
+                obsolete.disconnect()
                 host.await()
             }
         }

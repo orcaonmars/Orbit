@@ -100,6 +100,25 @@ Stop takes precedence over a late connection result. Metadata checks use keyless
 - Switching chats or leaving the app cancels listening. A failed on-device session needs a new tap before using the phone's speech service. JVM tests drive the Android recognition callbacks and timers without a microphone.
 - On a phone, check a denied permission and retry, a missing speech language, backgrounding while talking, and interrupting a reply with the mic muted.
 
+## Desktop task alerts
+
+On the phone, open Orbit Desktop → Fleet and tap **Watch for an hour**. This is an opt-in
+foreground watch of the existing encrypted pairing. It checks for new Fleet questions, Fleet
+completion and shared project completion every 20 seconds. Its visible notification has **Stop
+watching**. Task alerts never show a name, answer, question or output on the lock screen.
+Opening one rechecks the ID on the paired PC and shows its current review screen. It never sends
+an answer, accepts a step or starts a task.
+
+Allow Android notifications before starting. The watch retries a lost connection at most three
+times in a row, then stops. It does not start on its own, and ends after an hour, when Orbit is
+dismissed or force-stopped, or when permissions or pairing are lost. Reconnecting checks current
+states; it cannot replay events missed while offline. If a task has disappeared, open Fleet or Projects
+for the latest list. Requests to add always-on alerts without an active local watch would need
+a separately consented delivery route.
+
+The JVM suite checks duplicate snapshots, cancellation, permission denial, notification tap
+receipts and the large-type controls. Test lock-screen behavior on a real phone separately.
+
 ## Requests for other lanes
 
 - Desktop Fleet and pairing: issue a revision for each pending question. Check it atomically when accepting `fleet.answer` and reject stale replies. Update `docs/PROTOCOL.md` and coordinate compatible client tests with Android. Answers must still be submitted explicitly and never replayed after reconnecting.

@@ -51,6 +51,7 @@ internal class DeskController(
     private val scope: CoroutineScope,
     private val vault: DeskStorage,
     private val fleetRefreshMs: Long = 5_000L,
+    initialAlert: DesktopAlertTarget? = null,
     private val retryWait: suspend (Long) -> Unit = { delay(it) }
 ) {
     var saved by mutableStateOf<SavedDesktop?>(null)
@@ -80,6 +81,9 @@ internal class DeskController(
         private set
     var draft by mutableStateOf("")
         private set
+    var alertFocus by mutableStateOf<String?>(null)
+        private set
+    private var reviewAlert = initialAlert
     private var resumeTask: String? = null
     private var resumeFleet = false
     private var pairingVersion = 0L
@@ -208,6 +212,12 @@ internal class DeskController(
             }
             val pair = binding ?: throw DeskFailure(STALE_PAIR)
             if (vault.generation != expected || (offer == null && pair.display() != saved)) throw DeskFailure(STALE_PAIR)
+            reviewAlert?.let { alert ->
+                if (alert.pairing != pair.alertPairingId()) {
+                    reviewAlert = null
+                    throw DeskFailure("This alert is from a different pairing. Open the task list to check your PC.")
+                }
+            }
             client.run(pair.target, pair.identity, offer, { event ->
                 if (generation == token) onEvent(event)
             }) { details ->
@@ -231,13 +241,19 @@ internal class DeskController(
                 info = details
                 operate(client) {
                     tasks = tasks()
-                    val id = resumeTask
-                    // A fresh subscribed snapshot handles restarts, trimmed journals and other devices.
-                    if (id != null && tasks.any { it.id == id }) openSnapshot(id)
-                    else resumeTask = null
-                    if (resumeFleet) {
-                        showingFleet = true
-                        refreshFleet()
+                    val alert = reviewAlert
+                    if (alert != null) {
+                        reviewDesktopAlert(alert)
+                        reviewAlert = null
+                    } else {
+                        val id = resumeTask
+                        // A fresh subscribed snapshot handles restarts, trimmed journals and other devices.
+                        if (id != null && tasks.any { it.id == id }) openSnapshot(id)
+                        else resumeTask = null
+                        if (resumeFleet) {
+                            showingFleet = true
+                            refreshFleet()
+                        }
                     }
                 }
                 serve(client, channel)
@@ -246,6 +262,24 @@ internal class DeskController(
             channel.cancel()
             client.close()
             binding?.close()
+        }
+    }
+
+    /** An alert is a read-only route. Match an existing ID in a fresh authenticated roster before opening. */
+    private suspend fun DeskClient.reviewDesktopAlert(alert: DesktopAlertTarget) {
+        when (alert.area) {
+            AlertArea.FLEET -> {
+                resumeFleet = true
+                showingFleet = true
+                refreshFleet()
+                alertFocus = fleetItems.firstOrNull { it.id == alert.id }?.id
+                if (alertFocus == null) problem = "That desktop task is no longer in Fleet."
+            }
+            AlertArea.PROJECT -> {
+                val found = tasks.firstOrNull { it.id == alert.id }
+                if (found != null) openSnapshot(found.id)
+                else problem = "That desktop task is no longer shared with this phone."
+            }
         }
     }
 
@@ -320,6 +354,7 @@ internal class DeskController(
         job = null
         resumeFleet = false
         if (uncertain) problem = "Disconnected. Check the task on your PC before sending again."
+        alertFocus = null
         clearConnection()
     }
 
@@ -340,6 +375,7 @@ internal class DeskController(
         submit {
             resumeFleet = open
             showingFleet = open
+            if (!open) alertFocus = null
             fleetItems = emptyList()
             if (open) refreshFleet()
             else tasks = tasks()

@@ -45,7 +45,8 @@ import com.hydrogen.ai.ui.theme.OrbitTheme
 import kotlinx.coroutines.delay
 
 @Composable
-internal fun DeskPairPanel(controller: DeskController, active: Boolean) {
+internal fun DeskPairPanel(controller: DeskController, active: Boolean, alertHint: String? = null) {
+    val context = LocalContext.current
     val saved = controller.saved
     val space = OrbitTheme.space
     var input by remember { mutableStateOf("") }
@@ -88,6 +89,7 @@ internal fun DeskPairPanel(controller: DeskController, active: Boolean) {
             .orbitArrival(controller.connecting to (preview != null)),
         verticalArrangement = Arrangement.spacedBy(space.l)
     ) {
+        alertHint?.let { DeskProblem(it) }
         controller.problem?.let { DeskProblem(it) }
         when {
             controller.connecting -> DeskConnectionProgress(controller.reconnecting, controller::disconnect)
@@ -178,7 +180,13 @@ internal fun DeskPairPanel(controller: DeskController, active: Boolean) {
         onDismissRequest = { forget = false },
         title = { Text("Forget this PC?") },
         text = { Text("This deletes the pairing key on this phone. Revoke the phone on the PC too. Running tasks keep going.") },
-        confirmButton = { TextButton({ forget = false; controller.forget() }) { Text("Forget PC") } },
+        confirmButton = {
+            TextButton({
+                forget = false
+                DesktopAlertService.stop(context, clearNotices = true)
+                controller.forget()
+            }) { Text("Forget PC") }
+        },
         dismissButton = { TextButton({ forget = false }) { Text("Cancel") } }
     )
 }

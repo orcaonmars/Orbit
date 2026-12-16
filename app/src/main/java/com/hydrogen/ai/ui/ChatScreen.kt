@@ -283,7 +283,9 @@ fun ChatScreen(
     onSharedContentConsumed: () -> Unit = {},
     quickAction: QuickAction? = null,
     onQuickActionConsumed: () -> Unit = {},
-    onContentReady: () -> Unit = {}
+    onContentReady: () -> Unit = {},
+    desktopAlertToken: String? = null,
+    onDesktopAlertClosed: () -> Unit = {}
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val app = LocalContext.current.applicationContext
@@ -1296,8 +1298,13 @@ fun ChatScreen(
         }
     }
 
-    if (DesktopEntry.enabled && showDesktop) {
-        DesktopEntry.Panel(onClose = { showDesktop = false })
+    if (DesktopEntry.enabled && (showDesktop || desktopAlertToken != null)) {
+        key(desktopAlertToken) {
+            DesktopEntry.Panel(
+                alertToken = desktopAlertToken,
+                onClose = { showDesktop = false; onDesktopAlertClosed() }
+            )
+        }
     }
     if (showCompanionSheet) {
         CompanionPairingSheet(
