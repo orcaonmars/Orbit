@@ -82,6 +82,15 @@ class DesktopLayoutTest {
         compose.runOnIdle { assertEquals(1, photos); assertEquals(1, picked) }
     }
 
+    @Test fun reconnectingExplainsWhatWillHappenAndCanBeCancelled() {
+        var cancelled = false
+        show { DeskConnectionProgress(reconnecting = true) { cancelled = true } }
+        fits("Reconnecting to your PC…")
+        fits("Check Wi-Fi or Tailscale and keep Orbit Desktop open. Orbit won’t resend any actions.")
+        press("Cancel connection")
+        compose.runOnIdle { assertEquals(true, cancelled) }
+    }
+
     @Test fun taskTitleStatusAndOverBudgetUsageWrapWithMeaningfulWatchLabel() {
         val item = FleetItem("one", "Review the documentation for the west coast storefront",
             "needs-attention", 11, 10, "", "2 hours 15 minutes left", "Which section should I use?")

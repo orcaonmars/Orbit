@@ -93,6 +93,12 @@ labelled forms. Tests use generated markers, and the path-cleanup fixture uses a
 
 ## Pairing and phone requests
 
+An open phone panel retries a dropped desktop connection after 2, 6 and 18 seconds. It authenticates
+the saved pairing again and fetches a fresh task or Fleet view. It never repeats a pairing offer or
+action. An unanswered decision stays marked for verification. Leaving the panel, backgrounding the
+app or revoking the phone ends automatic retries. `DeskControllerTest` checks this against a local
+encrypted peer using the [desktop v1 protocol](https://github.com/orcaonmars/orbit-desktop/blob/main/docs/PROTOCOL.md).
+
 A scanned offer is checked before connecting and at the handshake. Closing a session releases any
 waiting request. New USB and Wi-Fi pairings require a version of Orbit PC Companion that supports
 two-way pairing proofs. See [How Orbit protects your data](docs/SECURITY.md) for the review rules.
