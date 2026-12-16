@@ -17,7 +17,7 @@ import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.long
 
 /** Only fixed local descriptions may reach the UI. Decoder exceptions can contain the entire pairing code. */
-internal class DeskFailure(val description: String) : IOException(description)
+internal class DeskFailure(val description: String, val network: Boolean = false) : IOException(description)
 
 internal fun ByteArray.base64Url(): String = Base64.getUrlEncoder().withoutPadding().encodeToString(this)
 
