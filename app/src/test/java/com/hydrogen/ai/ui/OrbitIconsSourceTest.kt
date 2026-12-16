@@ -13,7 +13,7 @@ class OrbitIconsSourceTest {
 
     @Test
     fun sharedIconsProvideOriginalRoundedVectors() {
-        val icons = source("OrbitIcons.kt")
+        val icons = source("theme/OrbitIcons.kt")
         assertTrue(icons.contains("object OrbitIcons"))
         assertTrue(icons.contains("val ArrowUpward: ImageVector"))
         assertTrue(icons.contains("val Check: ImageVector"))

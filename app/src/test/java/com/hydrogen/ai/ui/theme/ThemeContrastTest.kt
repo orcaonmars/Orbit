@@ -6,10 +6,6 @@ import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.graphics.toArgb
 import com.hydrogen.ai.model.AccentId
 import com.hydrogen.ai.model.ContrastPolicy
-import com.hydrogen.ai.ui.CodePalette
-import com.hydrogen.ai.ui.NightCodePalette
-import com.hydrogen.ai.ui.PaperCodePalette
-import com.hydrogen.ai.ui.codePaletteFor
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test

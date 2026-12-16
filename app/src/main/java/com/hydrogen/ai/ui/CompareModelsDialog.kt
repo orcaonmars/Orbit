@@ -1,5 +1,6 @@
 package com.hydrogen.ai.ui
 
+import com.hydrogen.ai.ui.theme.OrbitIcons
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -9,10 +10,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.Compare
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
@@ -60,7 +58,7 @@ fun CompareModelsDialog(
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        icon = { Icon(com.hydrogen.ai.ui.OrbitIcons.Compare, contentDescription = null) },
+        icon = { Icon(OrbitIcons.Compare, contentDescription = null) },
         title = { Text("Ask another model") },
         text = {
             Column(

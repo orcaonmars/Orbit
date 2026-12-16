@@ -1,5 +1,6 @@
 package com.hydrogen.ai.ui
 
+import com.hydrogen.ai.ui.theme.OrbitIcons
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -9,14 +10,9 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.toggleable
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.AddCircle
-import androidx.compose.material.icons.outlined.Delete
-import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
@@ -112,7 +108,7 @@ fun MemorySheet(
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .heightIn(min = 56.dp)
+                        .heightIn(min = OrbitTheme.space.row)
                         .toggleable(value = enabled, role = Role.Switch, onValueChange = onSetEnabled)
                         .padding(horizontal = OrbitTheme.space.m, vertical = OrbitTheme.space.s),
                     verticalAlignment = Alignment.CenterVertically
@@ -154,7 +150,7 @@ fun MemorySheet(
                 },
                 trailingIcon = {
                     IconButton(onClick = submitNew, enabled = newText.isNotBlank()) {
-                        Icon(com.hydrogen.ai.ui.OrbitIcons.Add, contentDescription = "Add note")
+                        Icon(OrbitIcons.Add, contentDescription = "Add note")
                     }
                 },
                 isError = addError != null,

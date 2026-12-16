@@ -12,7 +12,7 @@ class OrbitIconsMigrationTest {
         String(Files.readAllBytes(Paths.get("src/main/java/com/hydrogen/ai/ui/$file")), Charsets.UTF_8)
 
     @Test fun customIconsDeclareNamedVectorsAndConsistentViewport() {
-        val icons = source("OrbitIcons.kt")
+        val icons = source("theme/OrbitIcons.kt")
         assertTrue(icons.contains("object OrbitIcons"))
         assertTrue(icons.contains("val ArrowUpward: ImageVector"))
         assertTrue(icons.contains("val Check: ImageVector"))
@@ -28,7 +28,7 @@ class OrbitIconsMigrationTest {
 
     @Test fun migratedAppearanceUsesCustomVectorsAndValidPathSyntax() {
         val appearance = source("AppearanceSheet.kt")
-        val icons = source("OrbitIcons.kt")
+        val icons = source("theme/OrbitIcons.kt")
         assertTrue(appearance.contains("Icon(OrbitIcons.ArrowUpward"))
         assertTrue(appearance.contains("OrbitIcons.Check"))
         assertFalse(appearance.contains("Icons.Rounded.ArrowUpward"))

@@ -1,5 +1,6 @@
 package com.hydrogen.ai.ui
 
+import com.hydrogen.ai.ui.theme.OrbitIcons
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -7,8 +8,6 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.Face
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -58,7 +57,7 @@ fun PersonaEditorDialog(
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        icon = { Icon(com.hydrogen.ai.ui.OrbitIcons.Person, contentDescription = null) },
+        icon = { Icon(OrbitIcons.Person, contentDescription = null) },
         title = { Text(if (editing == null) "Create an assistant" else "Edit ${editing.name}") },
         text = {
             Column(

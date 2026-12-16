@@ -1,5 +1,7 @@
 package com.hydrogen.ai.ui
 
+import androidx.compose.foundation.layout.heightIn
+import com.hydrogen.ai.ui.theme.OrbitIcons
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.ExperimentalFoundationApi
@@ -18,12 +20,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.CheckCircle
-import androidx.compose.material.icons.filled.KeyboardArrowDown
-import androidx.compose.material.icons.filled.KeyboardArrowUp
 import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
@@ -743,7 +740,7 @@ fun RelaySettingsSheet(
                 shape = com.hydrogen.ai.ui.OrbitButtonShape,
                 onClick = { if (persistDraftIfValid()) { awaitingTestResult = true; onCheckHealth() } },
                 enabled = !isCheckingHealth && !modelList.isLoading,
-                modifier = Modifier.fillMaxWidth().height(48.dp)
+                modifier = Modifier.fillMaxWidth().heightIn(min = OrbitTheme.space.touch)
             ) { Text(if (isCheckingHealth) "Checking connection…" else "Save and test connection") }
             TextButton(
                 onClick = { if (persistDraftIfValid()) onDismiss() },
@@ -766,7 +763,7 @@ fun RelaySettingsSheet(
             }
             TextButton(onClick = { showAdvanced = !showAdvanced }) {
                 Text(if (showAdvanced) "Hide advanced settings" else "Advanced settings")
-                Icon(if (showAdvanced) com.hydrogen.ai.ui.OrbitIcons.ChevronUp else com.hydrogen.ai.ui.OrbitIcons.ChevronDown, null)
+                Icon(if (showAdvanced) OrbitIcons.ChevronUp else OrbitIcons.ChevronDown, null)
             }
             if (showAdvanced) {
             if (preset.route == ProviderRoute.GEMINI_HYDROGEN_RELAY) {
@@ -1039,7 +1036,7 @@ private fun ProviderOptionRow(preset: ProviderPreset, selected: Boolean, onClick
             }
             if (selected) {
                 Icon(
-                    imageVector = com.hydrogen.ai.ui.OrbitIcons.Check,
+                    imageVector = OrbitIcons.Check,
                     contentDescription = "Selected",
                     tint = MaterialTheme.colorScheme.primary
                 )
@@ -1076,7 +1073,7 @@ private fun ModelChoiceList(ids: List<String>, selectedId: String, onPick: (Stri
                         )
                         if (id == selectedId) {
                             Icon(
-                                imageVector = com.hydrogen.ai.ui.OrbitIcons.Check,
+                                imageVector = OrbitIcons.Check,
                                 contentDescription = "Selected",
                                 tint = MaterialTheme.colorScheme.primary,
                                 modifier = Modifier.size(18.dp)

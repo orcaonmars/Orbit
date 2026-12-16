@@ -1,5 +1,6 @@
 package com.hydrogen.ai.ui
 
+import com.hydrogen.ai.ui.theme.OrbitSpacing
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import com.hydrogen.ai.ui.components.OrbitButtonSize
@@ -13,7 +14,7 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-/** JVM contracts for the M4 reusable component pilot, not a screenshot test. */
+/** JVM contracts for shared controls. */
 class OrbitCoreComponentsTest {
     private val primary = Color(0xFFDD8822)
     private val onPrimary = Color.Black
@@ -44,8 +45,8 @@ class OrbitCoreComponentsTest {
     }
 
     @Test fun buttonSizesMatchDesignContract() {
-        assertEquals(40.dp, OrbitButtonSize.M.height)
-        assertEquals(48.dp, OrbitButtonSize.L.height)
+        assertEquals(48.dp, OrbitButtonSize.M.minimumHeight(OrbitSpacing()))
+        assertEquals(56.dp, OrbitButtonSize.L.minimumHeight(OrbitSpacing()))
     }
 
     @Test fun disabledPaintScalesExistingAlphaInsteadOfOverwritingIt() {

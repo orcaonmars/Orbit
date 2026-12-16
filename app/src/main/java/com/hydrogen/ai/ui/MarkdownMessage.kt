@@ -1,5 +1,10 @@
 package com.hydrogen.ai.ui
 
+import com.hydrogen.ai.ui.theme.CodePalette
+import com.hydrogen.ai.ui.theme.OrbitCodeStyle
+import com.hydrogen.ai.ui.theme.codePaletteFor
+import com.hydrogen.ai.ui.theme.OrbitSpacing
+import com.hydrogen.ai.ui.theme.OrbitIcons
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
@@ -36,11 +41,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
-
 import androidx.compose.foundation.text.selection.SelectionContainer
-import androidx.compose.material.icons.Icons
-
-import androidx.compose.material.icons.filled.ContentCopy
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -57,10 +58,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.em
-import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.delay
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -92,7 +91,6 @@ import com.hydrogen.ai.model.MarkdownParser
 import com.hydrogen.ai.model.MdBlock
 import com.hydrogen.ai.model.MdSpan
 import com.hydrogen.ai.model.TableCsv
-
 import com.hydrogen.ai.ui.theme.OrbitFonts
 import com.hydrogen.ai.ui.theme.OrbitTheme
 import android.widget.Toast
@@ -109,7 +107,7 @@ fun MarkdownMessage(content: String, modifier: Modifier = Modifier) {
     SelectionContainer(modifier = modifier) {
         Column {
             blocks.forEachIndexed { i, block ->
-                if (i > 0) Spacer(Modifier.height(markdownBlockGap(blocks[i - 1], block).dp))
+                if (i > 0) Spacer(Modifier.height(markdownBlockGap(blocks[i - 1], block, OrbitTheme.space).dp))
                 key(markdownBlockKey(i, block)) {
                     MarkdownBlock(block)
                 }
@@ -125,14 +123,14 @@ internal fun markdownBlockKey(index: Int, block: MdBlock): String = "$index:${bl
  * with what follows it, framed blocks (code/tables) get 16 from surrounding blocks unless directly under a heading,
  * a rule gets 24 on each side, and everything else is 12 (the paragraph spacing).
  */
-internal fun markdownBlockGap(previous: MdBlock, next: MdBlock): Int = when {
-    previous is MdBlock.Rule || next is MdBlock.Rule -> 24
-    next is MdBlock.Heading -> 16
-    previous is MdBlock.Heading -> 12
+internal fun markdownBlockGap(previous: MdBlock, next: MdBlock, space: OrbitSpacing = tableSpacing): Int = when {
+    previous is MdBlock.Rule || next is MdBlock.Rule -> space.xxl.value.toInt()
+    next is MdBlock.Heading -> space.l.value.toInt()
+    previous is MdBlock.Heading -> space.m.value.toInt()
     previous is MdBlock.CodeBlock || next is MdBlock.CodeBlock ||
-        previous is MdBlock.Table || next is MdBlock.Table -> 16
-    previous is MdBlock.ListItem && next is MdBlock.ListItem -> 6
-    else -> 12
+        previous is MdBlock.Table || next is MdBlock.Table -> space.l.value.toInt()
+    previous is MdBlock.ListItem && next is MdBlock.ListItem -> space.compact.value.toInt()
+    else -> space.m.value.toInt()
 }
 
 internal fun listIndentLevel(indent: Int): Int = indent.coerceIn(0, MAX_LIST_INDENT)
@@ -253,8 +251,7 @@ private fun TableView(table: MdBlock.Table) {
 
 private const val MAX_LIST_INDENT = 4
 private const val MEASURED_TABLE_ROWS = 100
-private const val TABLE_CELL_PADDING_H = 12
-private const val TABLE_CELL_PADDING_V = 10
+private val tableSpacing = OrbitSpacing()
 private const val TABLE_MIN_COL_DP = 24f
 private const val TABLE_MAX_COL_DP = 220f
 
@@ -262,7 +259,7 @@ internal fun tableColumnWidthDp(measuredWidthDp: Float, fontScale: Float): Float
     val scale = fontScale.coerceAtLeast(1f)
     val minContent = (TABLE_MIN_COL_DP * scale).coerceAtMost(TABLE_MAX_COL_DP)
     val maxContent = TABLE_MAX_COL_DP * scale.coerceAtMost(1.5f)
-    return measuredWidthDp.coerceIn(minContent, maxContent) + (TABLE_CELL_PADDING_H * 2)
+    return measuredWidthDp.coerceIn(minContent, maxContent) + (tableSpacing.m.value * 2)
 }
 
 @Composable
@@ -281,34 +278,12 @@ private fun TableRow(cells: List<List<MdSpan>>, align: List<MdAlign>, widths: Li
                     MdAlign.END -> TextAlign.End
                 },
                 modifier = Modifier
-                    .width(widths.getOrElse(c) { (TABLE_MIN_COL_DP + TABLE_CELL_PADDING_H * 2).dp })
-                    .padding(horizontal = TABLE_CELL_PADDING_H.dp, vertical = TABLE_CELL_PADDING_V.dp)
+                    .width(widths.getOrElse(c) { (TABLE_MIN_COL_DP + tableSpacing.m.value * 2).dp })
+                    .padding(horizontal = OrbitTheme.space.m, vertical = OrbitTheme.space.s)
             )
         }
     }
 }
-
-/**
- * Token colours for the `code` background (docs/ORBIT_DESIGN.md, "Code colors"). Warm like the rest of the
- * palette; every token meets WCAG AA (4.5:1) on `code` in Night, Paper and Midnight (see ThemeContrastTest).
- */
-internal data class CodePalette(val keyword: Color, val string: Color, val comment: Color, val number: Color)
-
-internal val PaperCodePalette = CodePalette(
-    keyword = Color(0xFF9A520A),
-    string = Color(0xFF44702A),
-    comment = Color(0xFF6F675A),
-    number = Color(0xFFA8401F)
-)
-
-internal val NightCodePalette = CodePalette(
-    keyword = Color(0xFFF2B14C),
-    string = Color(0xFFA8CF8E),
-    comment = Color(0xFF8E8678),
-    number = Color(0xFFF29A7E)
-)
-
-internal fun codePaletteFor(dark: Boolean): CodePalette = if (dark) NightCodePalette else PaperCodePalette
 
 internal const val MAX_HIGHLIGHT_CHARS = 20_000
 
@@ -440,7 +415,7 @@ private fun CodeBlockView(block: MdBlock.CodeBlock) {
                         FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) { actions() }
                     }
                 } else {
-                    Row(Modifier.fillMaxWidth().height(36.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Row(Modifier.fillMaxWidth().heightIn(min = space.touch), verticalAlignment = Alignment.CenterVertically) {
                         label(Modifier.weight(1f))
                         actions()
                     }
@@ -450,7 +425,7 @@ private fun CodeBlockView(block: MdBlock.CodeBlock) {
             val codeScroll = rememberScrollState()
             Text(
                 text = highlighted,
-                style = CodeTextStyle,
+                style = OrbitCodeStyle,
                 color = orbit.text,
                 softWrap = false,
                 modifier = Modifier
@@ -511,9 +486,6 @@ private fun rememberAnnotated(spans: List<MdSpan>): AnnotatedString {
     val linkColor = OrbitTheme.colors.accent
     return remember(spans, codeBackground, linkColor) { spansToAnnotated(spans, codeBackground, linkColor) }
 }
-
-/** Code text: 14 sp at 1.55 (docs/ORBIT_DESIGN.md, section 4). */
-private val CodeTextStyle = TextStyle(fontFamily = OrbitFonts.Mono, fontSize = 13.5.sp, lineHeight = 20.sp)
 
 internal fun copyOrbitText(context: Context, label: String, text: String): Boolean =
     runCatching {

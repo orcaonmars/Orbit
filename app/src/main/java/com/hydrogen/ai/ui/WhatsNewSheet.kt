@@ -80,7 +80,7 @@ private fun WhatsNewRow(item: WhatsNew.Item) {
     ) {
         Box(
             modifier = Modifier
-                .padding(top = 7.dp)
+                .padding(top = OrbitTheme.space.s)
                 .size(6.dp)
                 .background(OrbitTheme.colors.accent, CircleShape)
         )

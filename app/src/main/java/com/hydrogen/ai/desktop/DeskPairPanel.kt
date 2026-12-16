@@ -1,5 +1,6 @@
 package com.hydrogen.ai.desktop
 
+import com.hydrogen.ai.ui.theme.OrbitIcons
 import android.content.pm.PackageManager
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -35,7 +36,6 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import com.hydrogen.ai.ui.OrbitButtonShape
-import com.hydrogen.ai.ui.OrbitIcons
 import com.hydrogen.ai.ui.orbitArrival
 import com.hydrogen.ai.ui.theme.OrbitTheme
 import kotlinx.coroutines.delay

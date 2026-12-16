@@ -1,5 +1,10 @@
 package com.hydrogen.ai.ui.components
 
+import com.hydrogen.ai.ui.theme.OrbitSpacing
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -9,7 +14,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
@@ -31,9 +35,13 @@ import com.hydrogen.ai.ui.theme.LocalOrbitPalette
 import com.hydrogen.ai.ui.theme.OrbitPalettes
 import com.hydrogen.ai.ui.theme.OrbitTheme
 
-/** M4 pilot components. Existing screens are intentionally unchanged until visual review. */
+/** Shared action, divider and empty-state components. */
 enum class OrbitButtonStyle { Primary, Secondary, Tonal, Ghost, Danger }
-enum class OrbitButtonSize(val height: Dp) { M(40.dp), L(48.dp) }
+enum class OrbitButtonSize {
+    M, L;
+
+    fun minimumHeight(space: OrbitSpacing): Dp = if (this == L) space.row else space.touch
+}
 
 internal data class OrbitButtonPaint(val background: Color, val foreground: Color)
 
@@ -68,7 +76,7 @@ fun OrbitButton(
     Button(
         onClick = onClick,
         enabled = enabled && !loading,
-        modifier = modifier.height(size.height),
+        modifier = modifier.heightIn(min = size.minimumHeight(OrbitTheme.space)),
         shape = OrbitTheme.shapes.m,
         colors = ButtonDefaults.buttonColors(
             containerColor = paint.background,
@@ -85,7 +93,7 @@ fun OrbitButton(
             } else if (leadingIcon != null) {
                 Icon(leadingIcon, contentDescription = null, modifier = Modifier.size(18.dp))
             }
-            Text(text)
+            Text(text, textAlign = TextAlign.Center)
         }
     }
 }
@@ -102,8 +110,9 @@ fun OrbitEmptyState(title: String, description: String, modifier: Modifier = Mod
     Column(modifier.fillMaxWidth().padding(OrbitTheme.space.xxl),
         verticalArrangement = Arrangement.spacedBy(OrbitTheme.space.s),
         horizontalAlignment = Alignment.CenterHorizontally) {
-        Text(title, style = MaterialTheme.typography.titleMedium, color = colors.text)
-        Text(description, style = MaterialTheme.typography.bodyMedium, color = colors.muted)
+        Text(title, style = MaterialTheme.typography.titleMedium, color = colors.text,
+            textAlign = TextAlign.Center, modifier = Modifier.semantics { heading() })
+        Text(description, style = MaterialTheme.typography.bodyMedium, color = colors.muted, textAlign = TextAlign.Center)
         if (actionLabel != null && onAction != null) {
             Spacer(Modifier.height(OrbitTheme.space.xs))
             TextButton(onClick = onAction) { Text(actionLabel) }

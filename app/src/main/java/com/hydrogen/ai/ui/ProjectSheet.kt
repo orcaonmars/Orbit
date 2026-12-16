@@ -1,5 +1,6 @@
 package com.hydrogen.ai.ui
 
+import com.hydrogen.ai.ui.theme.OrbitIcons
 import android.content.ActivityNotFoundException
 import android.net.Uri
 import android.widget.Toast
@@ -25,12 +26,8 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.Description
-import androidx.compose.material.icons.outlined.Folder
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
@@ -118,7 +115,7 @@ fun ProjectChatBanner(name: String, onClick: () -> Unit, modifier: Modifier = Mo
     Box(modifier.fillMaxWidth().padding(horizontal = OrbitTheme.space.l, vertical = OrbitTheme.space.xs), contentAlignment = Alignment.Center) {
         Surface(
             onClick = onClick,
-            shape = RoundedCornerShape(50),
+            shape = OrbitTheme.shapes.pill,
             color = MaterialTheme.colorScheme.surface,
             border = BorderStroke(1.dp, orbit.line),
             modifier = Modifier.semantics(mergeDescendants = true) {
@@ -130,7 +127,7 @@ fun ProjectChatBanner(name: String, onClick: () -> Unit, modifier: Modifier = Mo
                 modifier = Modifier.padding(start = OrbitTheme.space.s, end = OrbitTheme.space.m, top = OrbitTheme.space.xs, bottom = OrbitTheme.space.xs)
             ) {
                 Icon(
-                    com.hydrogen.ai.ui.OrbitIcons.Folder,
+                    OrbitIcons.Folder,
                     contentDescription = null,
                     tint = orbit.muted,
                     modifier = Modifier.size(14.dp)
@@ -425,7 +422,7 @@ private fun ProjectFilesSection(
             TextButton(
                 onClick = onAdd,
                 enabled = project.files.size < Projects.MAX_FILES,
-                modifier = Modifier.heightIn(min = 48.dp)
+                modifier = Modifier.heightIn(min = OrbitTheme.space.touch)
             ) {
                 Icon(OrbitIcons.Add, contentDescription = null, modifier = Modifier.size(18.dp))
                 Spacer(Modifier.size(OrbitTheme.space.xs))
@@ -540,7 +537,7 @@ private fun ProjectFilesSection(
         modifier = Modifier
             .fillMaxWidth()
             .height(6.dp)
-            .clip(RoundedCornerShape(3.dp))
+            .clip(OrbitTheme.shapes.pill)
     )
     Text(
         if (stored > used) {
@@ -562,11 +559,11 @@ private fun ProjectFilesSection(
             Row(
                 verticalAlignment = Alignment.CenterVertically,
                 modifier = Modifier
-                    .heightIn(min = 56.dp)
+                    .heightIn(min = OrbitTheme.space.row)
                     .padding(start = OrbitTheme.space.m, top = OrbitTheme.space.xs, bottom = OrbitTheme.space.xs, end = OrbitTheme.space.xs)
             ) {
                 Icon(
-                    com.hydrogen.ai.ui.OrbitIcons.File,
+                    OrbitIcons.File,
                     contentDescription = null,
                     tint = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.size(20.dp)
@@ -574,7 +571,7 @@ private fun ProjectFilesSection(
                 Column(
                     modifier = Modifier
                         .weight(1f)
-                        .heightIn(min = 48.dp)
+                        .heightIn(min = OrbitTheme.space.touch)
                         .clickable(role = Role.Button, onClickLabel = stringResource(R.string.project_open_file)) { previewId = file.id }
                         .padding(horizontal = OrbitTheme.space.m, vertical = OrbitTheme.space.xs),
                     verticalArrangement = Arrangement.Center

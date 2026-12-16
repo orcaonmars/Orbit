@@ -1,5 +1,6 @@
 package com.hydrogen.ai.ui
 
+import com.hydrogen.ai.ui.theme.OrbitIcons
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateContentSize
@@ -21,7 +22,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -124,7 +124,7 @@ fun ConnectionSwitcherSheet(
         ) {
             Row(
                 verticalAlignment = Alignment.CenterVertically,
-                modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)
+                modifier = Modifier.fillMaxWidth().heightIn(min = OrbitTheme.space.touch)
             ) {
                 AnimatedVisibility(visible = chosen != null, enter = fadeIn(motion.enter()), exit = fadeOut(motion.tap())) {
                     IconButton(onClick = goBack) {
@@ -259,7 +259,7 @@ fun ConnectionSwitcherSheet(
                     .fillMaxWidth()
                     .clip(OrbitTheme.shapes.m)
                     .clickable(role = Role.Button, onClick = onOpenSettings)
-                    .heightIn(min = 52.dp)
+                    .heightIn(min = OrbitTheme.space.row)
                     .padding(horizontal = OrbitTheme.space.m)
             ) {
                 Icon(OrbitIcons.Tune, contentDescription = null, tint = orbit.muted, modifier = Modifier.size(20.dp))
@@ -510,7 +510,7 @@ private fun ProviderRow(
             .fillMaxWidth()
             .clip(OrbitTheme.shapes.m)
             .clickable(role = Role.Button, onClick = onClick)
-            .heightIn(min = 60.dp)
+            .heightIn(min = OrbitTheme.space.row)
             .padding(start = OrbitTheme.space.m, top = OrbitTheme.space.s, bottom = OrbitTheme.space.s)
     ) {
         Box(
@@ -573,7 +573,7 @@ private fun ModelRow(
             .clip(OrbitTheme.shapes.m)
             .background(if (selected) selectedBand else Color.Transparent)
             .selectable(selected = selected, role = Role.RadioButton, onClick = onClick)
-            .heightIn(min = 52.dp)
+            .heightIn(min = OrbitTheme.space.row)
             .padding(start = OrbitTheme.space.m)
     ) {
         Column(modifier = Modifier.weight(1f).padding(vertical = OrbitTheme.space.s)) {

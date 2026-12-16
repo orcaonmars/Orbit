@@ -96,6 +96,9 @@ android {
         targetCompatibility = JavaVersion.VERSION_17
     }
 
+    // JVM layout tests render the real Compose hierarchy without a phone or emulator.
+    testOptions.unitTests.isIncludeAndroidResources = true
+
     buildFeatures {
         compose = true
         aidl = false
@@ -150,13 +153,15 @@ dependencies {
     implementation(libs.androidx.compose.ui)
     implementation(libs.androidx.compose.ui.tooling.preview)
     implementation(libs.androidx.compose.material3)
-    implementation(libs.androidx.compose.material.icons.extended)
     debugImplementation(libs.androidx.compose.ui.tooling)
     implementation(libs.noise)
     implementation(libs.zxing)
 
     implementation(libs.kotlinx.serialization.json)
 
+    debugImplementation(libs.androidx.compose.ui.test.manifest)
+    testImplementation(libs.androidx.compose.ui.test)
+    testImplementation(libs.robolectric)
     testImplementation(libs.junit)
     testImplementation(libs.kotlinx.coroutines.test)
 }

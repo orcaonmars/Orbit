@@ -1,5 +1,6 @@
 package com.hydrogen.ai.desktop
 
+import com.hydrogen.ai.ui.theme.OrbitIcons
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
@@ -38,7 +39,6 @@ import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import androidx.compose.ui.window.SecureFlagPolicy
 import com.hydrogen.ai.ui.OrbitButtonShape
-import com.hydrogen.ai.ui.OrbitIcons
 import com.hydrogen.ai.ui.theme.OrbitTheme
 
 /** Untrusted program output is shown literally, never interpreted as Markdown, a link or an app action. */

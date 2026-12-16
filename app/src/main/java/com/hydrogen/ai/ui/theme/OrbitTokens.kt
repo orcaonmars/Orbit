@@ -4,6 +4,7 @@ import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.Easing
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Shapes
 import androidx.compose.material3.Typography
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.staticCompositionLocalOf
@@ -14,12 +15,13 @@ import androidx.compose.ui.unit.dp
  * Shared Orbit Studio design tokens. Do not duplicate OrbitPalette or change
  * the existing Night, Paper, Midnight or accent choices.
  *
- * These are semantic constants for gradual screen migration, not a second theme.
+ * Used by both the Material defaults and Orbit components.
  */
 @Immutable
 data class OrbitSpacing(
     val xxs: Dp = 2.dp,
     val xs: Dp = 4.dp,
+    val compact: Dp = 6.dp,
     val s: Dp = 8.dp,
     val m: Dp = 12.dp,
     val l: Dp = 16.dp,
@@ -28,7 +30,8 @@ data class OrbitSpacing(
     val xxxl: Dp = 32.dp,
     val huge: Dp = 48.dp,
     /** The smallest tappable height (Material's 48 dp). A size for touch targets, not a gap between things. */
-    val touch: Dp = 48.dp
+    val touch: Dp = 48.dp,
+    val row: Dp = 56.dp
 )
 
 @Immutable
@@ -44,8 +47,17 @@ data class OrbitShapeTokens(
     val bubble: RoundedCornerShape = RoundedCornerShape(topStart = 20.dp, topEnd = 6.dp, bottomEnd = 20.dp, bottomStart = 20.dp),
     /** Photo thumbnails in a grid and the reading strip. */
     val thumb: RoundedCornerShape = RoundedCornerShape(14.dp),
+    val drawer: RoundedCornerShape = RoundedCornerShape(topEnd = 20.dp, bottomEnd = 20.dp),
     /** Top corners of bottom sheets. */
     val sheet: RoundedCornerShape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp)
+)
+
+internal fun OrbitShapeTokens.materialShapes() = Shapes(
+    extraSmall = xs,
+    small = s,
+    medium = m,
+    large = l,
+    extraLarge = xxl
 )
 
 /** Central durations and easing for UI animation. Consumers must respect reduced motion. */

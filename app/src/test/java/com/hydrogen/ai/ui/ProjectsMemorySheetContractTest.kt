@@ -19,8 +19,8 @@ class ProjectsMemorySheetContractTest {
     @Test fun projectSheetUsesOrbitSectionHeaderErrorAndTouchAffordances() {
         assertTrue(projectSource.contains("OrbitSectionHeader("))
         assertTrue(projectSource.contains("Enter a project name."))
-        assertTrue(projectSource.contains("heightIn(min = 48.dp)"))
-        assertTrue(projectSource.contains("heightIn(min = 56.dp)"))
+        assertTrue(projectSource.contains("heightIn(min = OrbitTheme.space.touch)"))
+        assertTrue(projectSource.contains("heightIn(min = OrbitTheme.space.row)"))
     }
 
     @Test fun projectSheetPreservesDeleteAndDiscardConfirmations() {

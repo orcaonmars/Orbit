@@ -1,5 +1,6 @@
 package com.hydrogen.ai.ui
 
+import com.hydrogen.ai.ui.theme.OrbitIcons
 import android.content.ClipData
 import android.content.Context
 import android.content.Intent
@@ -23,9 +24,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.PictureAsPdf
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
@@ -145,7 +143,7 @@ fun DocumentCard(document: ReplyPart.Document, streaming: Boolean, showTextToggl
                             color = orbit.accent,
                             modifier = Modifier.size(20.dp)
                         )
-                        else -> Icon(com.hydrogen.ai.ui.OrbitIcons.File, contentDescription = null, tint = orbit.muted)
+                        else -> Icon(OrbitIcons.File, contentDescription = null, tint = orbit.muted)
                     }
                 }
                 Spacer(Modifier.width(OrbitTheme.space.m))
@@ -210,7 +208,7 @@ fun MakePdfOffer(content: String) {
         )
     } else {
         TextButton(onClick = { made = true }, contentPadding = PaddingValues(horizontal = OrbitTheme.space.xs)) {
-            Icon(com.hydrogen.ai.ui.OrbitIcons.File, contentDescription = null, modifier = Modifier.size(18.dp))
+            Icon(OrbitIcons.File, contentDescription = null, modifier = Modifier.size(18.dp))
             Spacer(Modifier.width(OrbitTheme.space.s))
             Text("Make a PDF")
         }

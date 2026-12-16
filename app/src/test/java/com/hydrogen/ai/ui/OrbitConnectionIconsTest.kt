@@ -42,7 +42,7 @@ class OrbitConnectionIconsTest {
 
     @Test
     fun sharedIconsAddNetworkKeyEditAndTuneVariants() {
-        val icons = source("OrbitIcons.kt")
+        val icons = source("theme/OrbitIcons.kt")
         val expected = listOf(
             "Cloud" to "OrbitCloud",
             "Computer" to "OrbitComputer",

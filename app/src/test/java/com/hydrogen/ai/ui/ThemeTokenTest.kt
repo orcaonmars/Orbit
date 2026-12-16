@@ -1,40 +1,61 @@
 package com.hydrogen.ai.ui
 
-import java.nio.file.Files
-import java.nio.file.Path
-import java.nio.file.Paths
+import com.hydrogen.ai.ui.theme.OrbitIcons
+import com.hydrogen.ai.ui.theme.OrbitShapeTokens
+import com.hydrogen.ai.ui.theme.OrbitSpacing
+import com.hydrogen.ai.ui.theme.materialShapes
+import androidx.compose.ui.unit.dp
+import java.io.File
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
-/**
- * Existing screen colour debt must not grow during Orbit Studio migration.
- * The theme package owns colour constants, so it is intentionally excluded.
- */
+/** Check the actual call sites too: a screen can import the theme and still bypass its defaults. */
 class ThemeTokenTest {
-    private val inlineColour = Regex("""Color\s*\(\s*0x[0-9A-Fa-f]{8}\s*\)""")
-
-    @Test
-    fun noAdditionalHardcodedScreenColors() {
-        val uiRoot = Paths.get("src/main/java/com/hydrogen/ai/ui")
-        val counts = sortedMapOf<String, Int>()
-        Files.walk(uiRoot).use { paths ->
-            paths.filter { path: Path ->
-                Files.isRegularFile(path) &&
-                    path.toString().endsWith(".kt") &&
-                    !uiRoot.relativize(path).startsWith("theme")
-            }.forEach { path ->
-                val matches = inlineColour.findAll(String(Files.readAllBytes(path), Charsets.UTF_8)).count()
-                if (matches > 0) counts[uiRoot.relativize(path).toString().replace('\\', '/')] = matches
-            }
-        }
-        // Existing debt recorded from an inspected source scan on Nov 22.
-        // Reduce these numbers only when the corresponding screen is migrated.
-        assertEquals(
-            "No additional inline UI colors; use OrbitTheme colors instead",
-            sortedMapOf(
-                "MarkdownMessage.kt" to 8
-            ),
-            counts
+    @Test fun allScreensUseSharedStyleAndIconFamilies() {
+        val rules = listOf(
+            Regex("""Color\s*\(\s*0x[0-9A-Fa-f]{8}\s*\)"""),
+            Regex("""\bRoundedCornerShape\("""),
+            Regex("""\d\.sp\b"""),
+            Regex("""import androidx\.compose\.material\.icons\."""),
+            Regex("""(?:padding|spacedBy)\([^)]*\b[1-9]\d*\.dp\b""")
         )
+        val root = File("src/main/java/com/hydrogen/ai")
+        val screens = listOf("ui", "desktop").flatMap { folder ->
+            File(root, folder).walkTopDown()
+                .filter { it.extension == "kt" && it.parentFile?.name != "theme" }
+                .toList()
+        }
+        assertTrue("Missing screen sources", screens.size > 30)
+        val violations = screens.flatMap { screen ->
+            val source = screen.readText()
+            rules.mapNotNull { rule -> rule.find(source)?.let { "${screen.name}: ${it.value}" } }
+        }
+        assertEquals(emptyList<String>(), violations)
+    }
+
+    @Test fun stockAndCustomComponentsUseIdenticalCorners() {
+        val corners = OrbitShapeTokens()
+        val material = corners.materialShapes()
+        assertEquals(corners.xs, material.extraSmall)
+        assertEquals(corners.s, material.small)
+        assertEquals(corners.m, material.medium)
+        assertEquals(corners.l, material.large)
+        assertEquals(corners.xxl, material.extraLarge)
+        assertEquals(48.dp, OrbitSpacing().touch)
+        assertEquals(56.dp, OrbitSpacing().row)
+    }
+
+    @Test fun navigationMirrorsButMediaAndSymbolsKeepTheirMeaning() {
+        assertTrue(OrbitIcons.ArrowBack.autoMirror)
+        assertTrue(OrbitIcons.ChevronRight.autoMirror)
+        assertTrue(OrbitIcons.ChevronLeft.autoMirror)
+        assertTrue(!OrbitIcons.Play.autoMirror)
+        assertTrue(!OrbitIcons.Check.autoMirror)
+        for (icon in listOf(OrbitIcons.Calculator, OrbitIcons.Calendar, OrbitIcons.Envelope,
+            OrbitIcons.Flag, OrbitIcons.Checklist, OrbitIcons.Book, OrbitIcons.Gift)) {
+            assertEquals(24.dp, icon.defaultWidth)
+            assertEquals(24.dp, icon.defaultHeight)
+        }
     }
 }

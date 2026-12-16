@@ -215,3 +215,25 @@ object OrbitTheme {
     val motion: OrbitMotionTokens @Composable @ReadOnlyComposable get() = LocalOrbitMotionTokens.current
     val type: androidx.compose.material3.Typography @Composable @ReadOnlyComposable get() = LocalOrbitTypography.current
 }
+
+/**
+ * Token colours for the `code` background (docs/ORBIT_DESIGN.md, "Code colors"). Warm like the rest of the
+ * palette; every token meets WCAG AA (4.5:1) on `code` in Night, Paper and Midnight (see ThemeContrastTest).
+ */
+internal data class CodePalette(val keyword: Color, val string: Color, val comment: Color, val number: Color)
+
+internal val PaperCodePalette = CodePalette(
+    keyword = Color(0xFF9A520A),
+    string = Color(0xFF44702A),
+    comment = Color(0xFF6F675A),
+    number = Color(0xFFA8401F)
+)
+
+internal val NightCodePalette = CodePalette(
+    keyword = Color(0xFFF2B14C),
+    string = Color(0xFFA8CF8E),
+    comment = Color(0xFF8E8678),
+    number = Color(0xFFF29A7E)
+)
+
+internal fun codePaletteFor(dark: Boolean): CodePalette = if (dark) NightCodePalette else PaperCodePalette
