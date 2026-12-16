@@ -86,9 +86,11 @@ import com.hydrogen.ai.network.PreflightValidator
 import com.hydrogen.ai.network.RelayHealthResult
 import com.hydrogen.ai.network.StreamDelta
 import com.hydrogen.ai.network.SecretRedactor
+import java.io.InputStream
 import java.util.UUID
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.job
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
@@ -1235,30 +1237,67 @@ class ChatViewModel(
         }
     }
 
-    internal val backupExport = ChatBackupExport({ _uiState.value }, clock)
+    private var restoringBackup = false
+    internal val backupExport = ChatBackupExport({ _uiState.value }, { restoringBackup }, clock)
 
     /** Every saved chat as one readable Markdown file (newest first); empty when there is nothing to export. */
     fun exportAllMarkdown(): String =
         com.hydrogen.ai.model.ConversationMarkdownExporter.exportAll(_uiState.value.savedConversations)
 
-    /** Adds conversations from a backup; existing conversations are never overwritten. */
-    fun importBackup(text: String, onResult: (String) -> Unit) {
-        viewModelScope.launch {
-            when (val decoded = ChatBackupCodec.decode(text)) {
-                is ChatBackupCodec.DecodeResult.Failure -> onResult("Couldn't restore chats. ${decoded.reason}")
-                is ChatBackupCodec.DecodeResult.Success -> {
-                    val merged = ChatBackupCodec.merge(_uiState.value.conversations, decoded.conversations)
-                    if (merged.added > 0) {
-                        persistConversations(merged.conversations)
-                        _uiState.update { it.copy(conversations = merged.conversations) }
-                    }
-                    onResult(
-                        "Imported ${merged.added} conversation(s)" +
-                            if (merged.skipped > 0) "; ${merged.skipped} already on this phone." else "."
-                    )
+    /** The picker has returned a document. Read, validate and merge against a fixed history off the UI thread. */
+    internal fun importBackup(open: () -> InputStream?, onResult: (String) -> Unit): Job = viewModelScope.launch {
+        val before = _uiState.value
+        if (restoringBackup || backupExport.active || before.isLoading || before.isDeletingLocalData || before.isSending) {
+            onResult("Wait for your chats to finish updating, then restore again.")
+            return@launch
+        }
+        restoringBackup = true
+        try {
+            onResult(restoreBackup(before.conversations, open))
+        } finally {
+            restoringBackup = false
+        }
+    }
+
+    private suspend fun restoreBackup(existing: List<Conversation>, open: () -> InputStream?): String {
+        val readError = "Couldn’t read the backup. Choose a different file."
+        val changed = "Your chats changed. Check your history before restoring again."
+        fun stillCurrent(): Boolean {
+            val current = _uiState.value
+            return !current.isDeletingLocalData && !current.isSending && current.conversations === existing
+        }
+        val merged = try {
+            val decoded = withContext(Dispatchers.IO) {
+                when (val document = open()?.use(ChatBackupCodec::readText)) {
+                    is ChatBackupCodec.ReadResult.Success -> ChatBackupCodec.decode(document.text)
+                    is ChatBackupCodec.ReadResult.Failure -> ChatBackupCodec.DecodeResult.Failure(document.reason)
+                    null -> ChatBackupCodec.DecodeResult.Failure(readError)
                 }
             }
+            when (decoded) {
+                is ChatBackupCodec.DecodeResult.Failure -> return decoded.reason
+                is ChatBackupCodec.DecodeResult.Success -> withContext(Dispatchers.Default) {
+                    ChatBackupCodec.merge(existing, decoded.conversations)
+                }
+            }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Exception) {
+            return readError
+        } catch (_: OutOfMemoryError) {
+            return "Not enough memory to restore. Close other apps and try again."
         }
+        if (!stillCurrent()) return changed
+        if (merged.added == 0) {
+            return if (merged.skipped == 0) "No saved chats in this file." else "These chats are already on this phone."
+        }
+        if (!persistConversations(merged.conversations)) {
+            return "Couldn’t save the restored chats. Check your storage and try again."
+        }
+        if (!stillCurrent()) return changed
+        _uiState.update { it.copy(conversations = merged.conversations) }
+        val count = if (merged.added == 1) "1 chat" else "${merged.added} chats"
+        return "Restored $count." + if (merged.skipped > 0) " ${merged.skipped} already on this phone." else ""
     }
 
     /** Renames a conversation locally; blank titles are ignored and list order is unchanged. */

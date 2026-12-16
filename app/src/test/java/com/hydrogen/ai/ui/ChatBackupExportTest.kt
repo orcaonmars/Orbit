@@ -101,7 +101,7 @@ class ChatBackupExportTest {
                 out
             }, {
                 val bytes = out.toByteArray()
-                when (mode) {
+                if (bytes.isEmpty()) bytes.inputStream() else when (mode) {
                     "missing" -> null
                     "truncated" -> bytes.copyOf(bytes.size - 1).inputStream()
                     "changed" -> bytes.apply { this[0] = 0 }.inputStream()
@@ -117,12 +117,33 @@ class ChatBackupExportTest {
         }
     }
 
+    @Test fun anExistingOrUnreadableDestinationIsNeverTruncated() = runTest {
+        for (bytes in listOf("previous backup".toByteArray(), null)) {
+            var wrote = false
+            assertNull(session.begin {})
+            val result = session.save({ wrote = true; ByteArrayOutputStream() }, { bytes?.inputStream() })
+            assertFalse(wrote)
+            assertFalse(result == "Chats backed up.")
+        }
+    }
+
+    @Test fun deletionWhileCheckingADestinationCancelsThePendingWrite() = runTest {
+        assertNull(session.begin {})
+        var wrote = false
+        val result = session.save({ wrote = true; ByteArrayOutputStream() }, {
+            current = current.copy(isDeletingLocalData = true)
+            ByteArray(0).inputStream()
+        })
+        assertFalse(wrote)
+        assertTrue(result.contains("changed"))
+    }
+
     @Test fun pickerFailureAndCancellationAllowAnotherExplicitAttempt() = runTest {
         assertNotNull(session.begin { throw IllegalStateException("fixture") })
         assertNoWrite()
         assertNull(session.begin {})
         try {
-            session.save({ throw CancellationException() }, { null })
+            session.save({ throw CancellationException() }, { ByteArray(0).inputStream() })
             error("Cancellation was swallowed")
         } catch (_: CancellationException) {
             assertNull(session.begin {})

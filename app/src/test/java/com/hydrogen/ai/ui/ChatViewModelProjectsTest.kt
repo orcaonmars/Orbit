@@ -1,6 +1,8 @@
 package com.hydrogen.ai.ui
 
+import com.hydrogen.ai.data.ChatBackupCodec
 import com.hydrogen.ai.data.ConversationStore
+import com.hydrogen.ai.data.encode
 import com.hydrogen.ai.data.InMemoryProjectStore
 import com.hydrogen.ai.data.InMemoryRelayCredentialStore
 import com.hydrogen.ai.data.RelayConfigStore
@@ -15,7 +17,9 @@ import com.hydrogen.ai.network.ChatDispatchRequest
 import com.hydrogen.ai.network.ChatDispatchResult
 import com.hydrogen.ai.network.RelayHealthResult
 import com.hydrogen.ai.network.StreamDelta
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.advanceUntilIdle
@@ -49,8 +53,10 @@ class ChatViewModelProjectsTest {
 
     private class RecordingConversationStore : ConversationStore {
         var saved: List<Conversation> = emptyList()
+        var refuseWrite = false
         override suspend fun loadConversations(): List<Conversation> = saved
         override suspend fun saveConversations(conversations: List<Conversation>) {
+            if (refuseWrite) throw java.io.IOException("synthetic storage failure")
             saved = conversations
         }
     }
@@ -375,6 +381,85 @@ class ChatViewModelProjectsTest {
         val back = (restored as com.hydrogen.ai.data.ChatBackupCodec.DecodeResult.Success).conversations.first { it.id == chat }
         assertTrue(back.archived)
         assertEquals(id, back.projectId)
+    }
+
+    @Test
+    fun explicitRestoreSkipsDuplicatesAndReportsOnlyDurableWrites() = runTest(testDispatcher) {
+        val s = setup()
+        advanceUntilIdle()
+        s.vm.send("Keep this chat")
+        advanceUntilIdle()
+        val before = s.vm.uiState.value.conversations
+        val original = s.vm.uiState.value.activeConversation!!
+        val fresh = original.copy(id = "new", title = "Restored notes", archived = true)
+        val backup = ChatBackupCodec.encode(listOf(original.copy(title = "Do not overwrite"), fresh), 1L)
+        val main = Thread.currentThread()
+        var result = ""
+        val read = { check(Thread.currentThread() !== main); backup.byteInputStream() }
+        s.store.refuseWrite = true
+        s.vm.importBackup(read) { result = it }.join()
+        assertTrue(result.startsWith("Couldn’t save"))
+        assertFalse(result.contains("synthetic"))
+        assertTrue(s.vm.uiState.value.conversations === before)
+        assertFalse(s.store.saved.any { it.id == fresh.id })
+        s.store.refuseWrite = false
+        s.vm.importBackup(read) { result = it }.join()
+        assertEquals("Restored 1 chat. 1 already on this phone.", result)
+        assertEquals(original, s.store.saved.single { it.id == original.id })
+        assertTrue(s.store.saved.single { it.id == fresh.id }.archived)
+        assertEquals(s.store.saved, s.vm.uiState.value.conversations)
+        s.vm.importBackup(read) { result = it }.join()
+        assertEquals("These chats are already on this phone.", result)
+        assertEquals(1, s.vm.uiState.value.conversations.count { it.id == fresh.id })
+    }
+
+    @Test
+    fun aPendingReadNeverRestoresOverANewerEditOrStartsASecondTransfer() = runTest(testDispatcher) {
+        val s = setup()
+        advanceUntilIdle()
+        s.vm.send("A saved question")
+        advanceUntilIdle()
+        val original = s.vm.uiState.value.activeConversation!!
+        val backup = ChatBackupCodec.encode(listOf(original.copy(id = "different")), 1L)
+        val entered = CompletableDeferred<Unit>()
+        val finish = CompletableDeferred<Unit>()
+        var result = ""
+        val first = s.vm.importBackup({
+            entered.complete(Unit)
+            runBlocking { finish.await() }
+            backup.byteInputStream()
+        }) { result = it }
+        try {
+            entered.await()
+            var opened = false
+            s.vm.importBackup({ opened = true; null }) {}.join()
+            assertNotNull(s.vm.backupExport.begin { opened = true })
+            assertFalse(opened)
+            s.vm.renameConversation(original.id, "New title")
+            advanceUntilIdle()
+        } finally {
+            finish.complete(Unit)
+        }
+        first.join()
+        assertTrue(result.contains("changed"))
+        assertEquals("New title", s.vm.uiState.value.activeConversation!!.title)
+        assertFalse(s.store.saved.any { it.id == "different" })
+    }
+
+    @Test
+    fun damagedUtf8AndLostGrantsLeaveChatsUnchanged() = runTest(testDispatcher) {
+        val s = setup()
+        advanceUntilIdle()
+        val before = s.vm.uiState.value.conversations
+        val bytes = """{"format":"hydrogen-chat-backup","version":1,"conversations":[],"note":"x"}""".toByteArray()
+        bytes[bytes.lastIndex - 2] = 0xC2.toByte()
+        var message = ""
+        s.vm.importBackup({ bytes.inputStream() }) { message = it }.join()
+        assertTrue(message.contains("read"))
+        s.vm.importBackup({ throw SecurityException("fixture") }) { message = it }.join()
+        assertTrue(message.contains("read"))
+        assertFalse(message.contains("fixture"))
+        assertTrue(s.vm.uiState.value.conversations === before)
     }
 
     @Test

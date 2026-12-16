@@ -16,6 +16,9 @@ internal sealed interface ChatBackupFile {
 
         /** A provider can truncate a file without throwing from write or close. Verify the complete document. */
         fun writeVerified(output: () -> OutputStream?, readBack: () -> InputStream?): Boolean {
+            // CreateDocument should return a new file. Do not truncate an existing backup if a
+            // provider unexpectedly hands us a non-empty document, or cannot confirm that it is new.
+            if (readBack()?.use { it.read() } != -1) return false
             val target = output() ?: return false
             target.use { stream -> chunks.forEach { stream.write(it) } }
             val saved = readBack() ?: return false
