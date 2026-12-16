@@ -5,10 +5,12 @@ import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.Button
 import androidx.compose.material3.FilterChip
+import androidx.compose.material3.Icon
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -17,10 +19,16 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.unit.dp
 import com.hydrogen.ai.ui.OrbitButtonShape
+import com.hydrogen.ai.ui.OrbitIcons
 import com.hydrogen.ai.ui.theme.OrbitTheme
 import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
@@ -48,8 +56,13 @@ internal data class FleetItem(
     /** Time left in the task's budget, in words, from Orbit Desktop. Empty when the task has none or the PC is older. */
     val budget: String = "",
     /** The question the task waits on. Empty when there is none or the PC is older. */
-    val question: String = ""
+    val question: String = "",
+    /** Orbit Desktop's continuity health ("healthy", "stalled" and so on). Empty when the PC is older. */
+    val health: String = ""
 ) {
+    /** The continuity word Orbit Desktop shows for this task: Watching, Restarted, Needs you, Paused or Done. */
+    val watch get() = DeskWatch.fleet(status, health)
+
     /** A question can be answered from the phone. Approvals are still decided on the PC. */
     val answerable get() = status == "needs-attention" && question.isNotEmpty()
 
@@ -102,8 +115,36 @@ internal fun JsonElement.fleetItems(): List<FleetItem> {
             // Optional: older desktop versions do not send it.
             val budget = get("budget")?.jsonPrimitive?.takeIf { it.isString }?.content?.deviceLabel(fallback = "").orEmpty()
             val question = get("question")?.jsonPrimitive?.takeIf { it.isString }?.content?.questionText().orEmpty()
-            FleetItem(id, string("title").deviceLabel(), status, turns, limit, note, budget, question)
+            val health = (get("health") as? JsonPrimitive)?.takeIf { it.isString }?.content?.take(32).orEmpty()
+            FleetItem(id, string("title").deviceLabel(), status, turns, limit, note, budget, question, health)
         }
+    }
+}
+
+/** The continuity word with a matching icon and colour. Screen readers hear the word and its meaning. */
+@Composable
+internal fun DeskWatchBadge(watch: WatchView, modifier: Modifier = Modifier) {
+    val colors = OrbitTheme.colors
+    val tint = when (watch.tone) {
+        WatchTone.Active -> colors.accent
+        WatchTone.Attention -> colors.warning
+        WatchTone.Quiet -> if (watch.label == WatchLabel.Done) colors.positive else colors.muted
+    }
+    val icon = when (watch.label) {
+        WatchLabel.Watching -> OrbitIcons.Waveform
+        WatchLabel.Restarted -> OrbitIcons.Refresh
+        WatchLabel.NeedsYou -> OrbitIcons.Info
+        WatchLabel.Paused -> OrbitIcons.Pause
+        WatchLabel.Done -> OrbitIcons.Check
+        WatchLabel.Off -> OrbitIcons.EyeOff
+    }
+    Row(
+        modifier.clearAndSetSemantics { contentDescription = watch.accessibleLabel },
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(OrbitTheme.space.xs)
+    ) {
+        Icon(icon, null, Modifier.size(16.dp), tint = tint)
+        Text(watch.label.text, style = OrbitTheme.type.labelLarge, color = tint)
     }
 }
 
@@ -162,6 +203,7 @@ internal fun DeskFleetPanel(controller: DeskController) {
         items(controller.fleetItems, key = { "task-${it.id}" }, contentType = { "task" }) { item ->
             DeskCard {
                 DeskHeading(item.title)
+                DeskWatchBadge(item.watch)
                 androidx.compose.animation.Crossfade(
                     targetState = item.statusLabel, animationSpec = OrbitTheme.motion.enter(), label = "task-status"
                 ) { status ->
