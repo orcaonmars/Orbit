@@ -6,6 +6,7 @@ Where Orbit for Android stands after the December 2026 integration work. Nothing
 
 - The theme now supplies the outline icon family, Markdown colors and code type, Material and custom corner shapes, spacing and tap targets. The launcher silhouette identifies Orbit; the moving orbit still indicates activity. Use the existing reduced-motion tokens.
 - Run `:app:testDebugUnitTest` and `:app:lintDebug`. The debug JVM tests include Compose rendered on a simulated 320 dp window at 200% font scale, and check text layout, accessibility semantics and clicks. This is not an on-device screen-reader pass.
+- The Desktop panel now keeps long PC names, connection errors and navigation in the scrolling content. Fleet shows actual turn usage separately from status; the displayed count can exceed the limit after a follow-up. Pairing still requires fingerprint verification. Orbit PC Companion remains a separate read-only flow.
 
 ## Merged
 

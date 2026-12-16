@@ -1,5 +1,11 @@
 package com.hydrogen.ai.desktop
 
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import com.hydrogen.ai.ui.theme.OrbitCodeStyle
+import com.hydrogen.ai.ui.components.OrbitButton
+import com.hydrogen.ai.ui.components.OrbitButtonSize
+import com.hydrogen.ai.ui.components.OrbitButtonStyle
 import com.hydrogen.ai.ui.theme.OrbitIcons
 import android.content.pm.PackageManager
 import androidx.compose.foundation.layout.Arrangement
@@ -15,7 +21,6 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
-import androidx.compose.material3.Icon
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.RadioButton
@@ -32,7 +37,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import com.hydrogen.ai.ui.OrbitButtonShape
@@ -76,29 +80,34 @@ internal fun DeskPairPanel(controller: DeskController, active: Boolean) {
             }
         }
     }
+    // State can change while the user is at the bottom of the form. Start each stage at its heading.
+    val scroll = rememberScrollState()
+    LaunchedEffect(preview, saved, controller.connecting, controller.problem) { scroll.scrollTo(0) }
     Column(
-        Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(space.l)
+        Modifier.fillMaxWidth().verticalScroll(scroll).padding(space.l)
             .orbitArrival(controller.connecting to (preview != null)),
         verticalArrangement = Arrangement.spacedBy(space.l)
     ) {
+        controller.problem?.let { DeskProblem(it) }
         when {
             controller.connecting -> {
-                DeskHeading("Connecting securely")
+                DeskLoading("Connecting securely…")
                 DeskHint("Keep Orbit Desktop open on your PC.")
                 OutlinedButton(controller::disconnect, shape = OrbitButtonShape) { Text("Cancel connection") }
             }
-            controller.busy -> DeskHint("Checking for a saved pairing…")
+            controller.busy -> DeskLoading("Checking for a saved pairing…")
             saved != null || controller.unreadable -> {
                 if (saved != null) {
-                    DeskCard {
-                        DeskHeading(saved.name)
-                        DeskHint(saved.host)
-                        Text("PC fingerprint", style = OrbitTheme.type.labelLarge)
-                        Text(saved.pcPrint, fontFamily = FontFamily.Monospace)
-                        Text("Phone fingerprint", style = OrbitTheme.type.labelLarge)
-                        Text(saved.phonePrint, fontFamily = FontFamily.Monospace)
+                    DeskIntro(OrbitIcons.Computer, "Paired PC", saved.name, saved.host) {
+                        OrbitButton("Connect to PC", { controller.connect() }, Modifier.fillMaxWidth(),
+                            leadingIcon = OrbitIcons.Lock, size = OrbitButtonSize.L)
                     }
-                    Button({ controller.connect() }, Modifier.fillMaxWidth(), shape = OrbitButtonShape) { Text("Connect to PC") }
+                    DeskCard {
+                        Text("PC fingerprint", style = OrbitTheme.type.labelLarge)
+                        Text(saved.pcPrint, style = OrbitCodeStyle)
+                        Text("Phone fingerprint", style = OrbitTheme.type.labelLarge)
+                        Text(saved.phonePrint, style = OrbitCodeStyle)
+                    }
                 }
                 DeskHint("To revoke this phone, open Phone on the PC and choose Revoke next to the matching fingerprint.")
                 TextButton({ forget = true }) { Text("Forget this PC", color = OrbitTheme.colors.negative) }
@@ -106,19 +115,22 @@ internal fun DeskPairPanel(controller: DeskController, active: Boolean) {
             preview != null -> {
                 var selected by remember(preview) { mutableStateOf(preview.addresses.firstOrNull { !it.tailnet }) }
                 var check by remember(preview) { mutableStateOf("") }
-                DeskHeading("Pair with ${preview.name}?")
-                DeskHint("This phone can review and approve changes in shared folders.")
+                DeskIntro(OrbitIcons.Shield, "Step 2 of 2: Verify", "Pair with ${preview.name}?",
+                    "This phone can review and approve changes in shared folders.")
                 DeskCard {
                     Text("PC fingerprint", style = OrbitTheme.type.labelLarge)
-                    Text(preview.fingerprint.dropLast(4) + "••••", fontFamily = FontFamily.Monospace)
+                    Text(preview.fingerprint.dropLast(4) + "••••", style = OrbitCodeStyle)
                     DeskHint("Check that the first three groups match the PC fingerprint next to the QR code. Then enter the last group from your PC.")
+                    Text("Last four characters", style = OrbitTheme.type.labelLarge)
                     OutlinedTextField(check, { value ->
                         if (value.length <= 4 && value.all { it in "0123456789abcdefABCDEF" }) check = value.uppercase()
-                    }, Modifier.fillMaxWidth(), label = { Text("Last four characters") }, singleLine = true,
+                    }, Modifier.fillMaxWidth().semantics { contentDescription = "Last four characters" }, singleLine = true,
+                        shape = OrbitTheme.shapes.m,
                         isError = check.length == 4 && !preview.matchesFingerprint(check))
                     if (check.length == 4 && !preview.matchesFingerprint(check)) {
-                        Text("Fingerprint mismatch. Check the code on your PC.", color = OrbitTheme.colors.negative)
+                        DeskProblem("Those characters don’t match. Check the code on your PC.")
                     }
+                    Text("PC address", style = OrbitTheme.type.labelLarge)
                     Column(Modifier.selectableGroup()) {
                         for (address in preview.addresses) {
                             Row(
@@ -141,22 +153,8 @@ internal fun DeskPairPanel(controller: DeskController, active: Boolean) {
                 TextButton(::reset) { Text("Use another code") }
             }
             else -> {
-                Text("Pair with your PC", style = OrbitTheme.type.headlineSmall)
-                DeskHint("Start a plan, follow progress and review changes in shared folders.")
-                DeskCard {
-                    DeskHeading("On your computer")
-                    Text("Open Phone in Orbit Desktop. Turn on phone access and choose Show pairing code.", style = OrbitTheme.type.bodyMedium)
-                    DeskHint("Use the same local network or Tailscale. Keep the code private. It expires in five minutes.")
-                }
                 val cameraAvailable = LocalContext.current.packageManager.hasSystemFeature(PackageManager.FEATURE_CAMERA_ANY)
-                if (cameraAvailable) {
-                    Button(camera, Modifier.fillMaxWidth(), shape = OrbitButtonShape) {
-                        Icon(OrbitIcons.Camera, null, Modifier.padding(end = space.s))
-                        Text("Photograph the QR code")
-                    }
-                    DeskHint("Orbit reads the photo on this phone, then deletes its temporary copy.")
-                }
-                OutlinedButton(pickImage, Modifier.fillMaxWidth(), shape = OrbitButtonShape) { Text("Choose QR image") }
+                PairingStart(cameraAvailable, camera, pickImage)
                 OutlinedTextField(
                     value = input,
                     onValueChange = {
@@ -166,13 +164,13 @@ internal fun DeskPairPanel(controller: DeskController, active: Boolean) {
                         } else issue = "That code is too long. Copy just the pairing code."
                     },
                     modifier = Modifier.fillMaxWidth(),
-                    label = { Text("Paste pairing code") },
+                    label = { Text("Pairing code") },
                     singleLine = true,
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
                     visualTransformation = PasswordVisualTransformation(),
                     shape = OrbitTheme.shapes.m
                 )
-                issue?.let { Text(it, color = OrbitTheme.colors.negative, style = OrbitTheme.type.bodyMedium) }
+                issue?.let { DeskProblem(it) }
                 Button({ review(input) }, Modifier.fillMaxWidth(), enabled = input.isNotBlank(), shape = OrbitButtonShape) {
                     Text("Review code")
                 }
@@ -187,4 +185,25 @@ internal fun DeskPairPanel(controller: DeskController, active: Boolean) {
         confirmButton = { TextButton({ forget = false; controller.forget() }) { Text("Forget PC") } },
         dismissButton = { TextButton({ forget = false }) { Text("Cancel") } }
     )
+}
+
+@Composable
+internal fun PairingStart(hasCamera: Boolean, camera: () -> Unit, pickImage: () -> Unit) {
+    DeskIntro(OrbitIcons.Phone, "Step 1 of 2: Connect", "Pair with your PC",
+        "Follow tasks, send guidance and review changes without leaving your phone.")
+    DeskCard {
+        DeskHeading("On your computer")
+        Text("Open Phone in Orbit Desktop. Turn on phone access and choose Show pairing code.",
+            style = OrbitTheme.type.bodyMedium)
+        DeskHint("Use the same local network or Tailscale. Keep the code private. It expires in five minutes.")
+    }
+    DeskHeading("On this phone")
+    if (hasCamera) {
+        OrbitButton("Photograph QR code", camera, Modifier.fillMaxWidth(),
+            size = OrbitButtonSize.L, leadingIcon = OrbitIcons.Camera)
+        DeskHint("Orbit reads the photo here, then deletes its temporary copy.")
+    }
+    OrbitButton("Choose QR image", pickImage, Modifier.fillMaxWidth(), leadingIcon = OrbitIcons.Image,
+        style = if (hasCamera) OrbitButtonStyle.Secondary else OrbitButtonStyle.Primary)
+    DeskHint("Or paste the pairing code from your PC.")
 }

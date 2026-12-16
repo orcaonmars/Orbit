@@ -1,5 +1,7 @@
 package com.hydrogen.ai.ui.components
 
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.IntrinsicSize
 import com.hydrogen.ai.ui.theme.OrbitSpacing
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.ui.text.style.TextAlign
@@ -93,7 +95,8 @@ fun OrbitButton(
             } else if (leadingIcon != null) {
                 Icon(leadingIcon, contentDescription = null, modifier = Modifier.size(18.dp))
             }
-            Text(text, textAlign = TextAlign.Center)
+            // A centred label beside an icon can otherwise reuse a wider paragraph after measurement.
+            Text(text, modifier = Modifier.width(IntrinsicSize.Max), textAlign = TextAlign.Center)
         }
     }
 }
