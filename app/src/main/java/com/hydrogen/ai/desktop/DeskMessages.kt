@@ -64,6 +64,8 @@ internal data class DeskTask(
     val steps: List<DeskStep>,
     val todos: List<DeskTodo>,
     val planReady: Boolean,
+    /** Names the plan on screen. Start sends it so the PC refuses a plan that changed after it was shown. */
+    val planRevision: String? = null,
     val output: String = "",
     val thinking: Boolean = false,
     val error: String? = null
@@ -89,12 +91,14 @@ internal data class DeskTask(
             "task" -> {
                 val updated = event.getValue("task").jsonObject.summary()
                 require(updated.id == task)
-                copy(summary = updated, seq = next, todos = event.todos(), planReady = event.flag("planReady"))
+                val ready = event.flag("planReady")
+                copy(summary = updated, seq = next, todos = event.todos(), planReady = ready,
+                    planRevision = if (ready) event.planRevision() else null)
             }
             "step" -> {
                 val step = event.getValue("step").jsonObject.step()
                 val list = steps.upsert(step, 40) { it.id == step.id }
-                copy(seq = next, steps = list, planReady = false)
+                copy(seq = next, steps = list, planReady = false, planRevision = null)
             }
             "text", "reply" -> {
                 val id = event.string("message").checkedId()
@@ -107,10 +111,16 @@ internal data class DeskTask(
             }
             "thinking" -> copy(seq = next, thinking = true)
             "output" -> copy(seq = next, output = (output + event.string("delta")).takeLastWhole(8000))
-            "error" -> copy(seq = next, thinking = false, error = event.string("message").takeWhole(500), planReady = false)
+            "error" -> copy(seq = next, thinking = false, error = event.string("message").takeWhole(500), planReady = false, planRevision = null)
             else -> null
         }
     }
+}
+
+/** Older PCs leave the revision out; Start then sends none, as before. */
+private fun JsonObject.planRevision(): String? = (this["planRevision"] as? JsonPrimitive)?.let {
+    require(it.isString)
+    it.content.checkedId()
 }
 
 private fun <T> List<T>.upsert(value: T, limit: Int, matches: (T) -> Boolean): List<T> {
@@ -194,6 +204,7 @@ internal fun JsonObject.snapshot(taskId: String): DeskTask {
             DeskMessage(string("id").checkedId(), role, string("text").take(20_100), string("status").take(32))
         }.distinctIds { it.id },
         task.getValue("steps").jsonArray.objects(40) { step() }.distinctIds { it.id },
-        task.todos(), task.flag("planReady")
+        task.todos(), task.flag("planReady"),
+        planRevision = if (task.flag("planReady")) task.planRevision() else null
     )
 }
