@@ -71,7 +71,7 @@ internal object DesktopEntry {
     fun isPaired(context: Context): Boolean = DeskVault(context).hasPairing()
 
     @Composable
-    fun Panel(onClose: () -> Unit, alertToken: String? = null) {
+    fun Panel(onClose: () -> Unit, alertToken: String? = null, onOpenPcFiles: (() -> Unit)? = null) {
         val context = LocalContext.current.applicationContext
         val scope = rememberCoroutineScope()
         val alert = remember(alertToken) { alertToken?.let(DesktopAlertNotifications(context)::lookup) }
@@ -151,9 +151,10 @@ internal object DesktopEntry {
                         when {
                             task != null -> DeskTaskPanel(controller, task)
                             info != null && controller.showingFleet -> DeskFleetPanel(controller)
-                            info != null -> DeskTasks(controller, info)
+                            info != null -> DeskTasks(controller, info, onOpenPcFiles)
                             else -> DeskPairPanel(
                                 controller, active,
+                                onOpenPcFiles = onOpenPcFiles,
                                 alertHint = when {
                                     alertToken == null -> null
                                     alert == null -> "This alert expired. Open the task list to see the latest status."

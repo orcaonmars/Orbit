@@ -192,7 +192,7 @@ class CompanionStatusUxWorkflowTest {
 
         assertEquals(
             "Can't reach your PC. This address only works over USB. To connect over Wi-Fi, turn on Wi-Fi mode in the " +
-                "Orbit PC Companion and tap Change address.",
+                "Orbit PC Companion and tap Replace file pairing.",
             CompanionStatusText.unreachable(loopback = true)
         )
         assertNull(CompanionStatusText.safetyNote(null))

@@ -888,11 +888,15 @@ class ChatViewModelCompanionTest {
         advanceUntilIdle()
 
         assertNull(vmReplay.uiState.value.companion.session)
+        assertTrue(vmReplay.uiState.value.companion.filePairingRejected)
+        assertNull(vmReplay.uiState.value.companion.health)
         assertNull(sessionStoreReplay.loadSession())
         assertFalse(vmReplay.uiState.value.companion.isPollingApproval)
         assertEquals(VerificationState.UNAVAILABLE, vmReplay.uiState.value.readiness.workMode)
         assertTrue(vmReplay.uiState.value.companion.errorMessage?.contains("revoked", ignoreCase = true) == true)
 
+        vmReplay.clearLocalCompanionSession()
+        assertFalse(vmReplay.uiState.value.companion.canManagePcFiles)
         val sessionStoreOffline = InMemoryCompanionSessionStore().apply { saveSession(testSession()) }
         val offlineClient = object : StubCompanionClient() {
             override suspend fun requestApproval(

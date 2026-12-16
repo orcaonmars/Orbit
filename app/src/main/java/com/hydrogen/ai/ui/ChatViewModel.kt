@@ -1891,7 +1891,7 @@ class ChatViewModel(
                                 "Connection checked."
                             },
                             errorMessage = if (staleLocalSession) {
-                                "This phone is unpaired on your PC. Tap Remove from phone, then pair again."
+                                "This phone is unpaired on your PC. Choose Replace file pairing to use a new code."
                             } else {
                                 null
                             }
@@ -2104,6 +2104,7 @@ class ChatViewModel(
         _uiState.update {
             val updatedCompanion = it.companion.copy(
                 config = if (resetConfig) CompanionConfig() else it.companion.config,
+                filePairingRejected = false,
                 session = null,
                 health = null,
                 isCheckingHealth = false,
@@ -2790,7 +2791,9 @@ class ChatViewModel(
             companionSessionStore.clearSession()
             _uiState.update { state ->
                 val cleared = transform(state.companion).copy(
+                    filePairingRejected = state.companion.isPaired,
                     session = null,
+                    health = null,
                     isPollingApproval = false,
                     isRunningWorkTask = false,
                     isCancellingWorkTask = false,
@@ -2799,7 +2802,7 @@ class ChatViewModel(
                     pendingWorkOffsetBytes = null,
                     activeTask = null,
                     statusMessage = null,
-                    errorMessage = "Your PC rejected or revoked this pairing (${failure.code}: ${failure.userMessage}). This phone's pairing was cleared. Pair again from your PC."
+                    errorMessage = "Your PC rejected or revoked this file pairing (${failure.code}). Use a new code from that PC to reconnect."
                 )
                 state.copy(
                     companion = cleared,

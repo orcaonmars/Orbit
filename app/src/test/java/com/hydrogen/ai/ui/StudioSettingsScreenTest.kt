@@ -36,7 +36,7 @@ class StudioSettingsScreenTest {
         assertTrue(source.contains("onAppearance"))
         assertTrue(source.contains("onModels"))
         assertTrue(source.contains("onDesktop"))
-        assertTrue(source.contains("onCompanion"))
+        assertFalse(source.contains("onCompanion"))
         assertTrue(source.contains("onPrivacy"))
         assertTrue(source.contains("onBackup"))
         assertTrue(source.contains("onRestore"))
@@ -57,14 +57,9 @@ class StudioSettingsScreenTest {
         assertFalse(SettingsSearch.matches("privacy", "Connections", "Models", *modelKeywords))
 
         val desktopKeywords = StudioSettingsSearchKeywords.DESKTOP.toTypedArray()
-        for (word in listOf("fleet", "qr", "approvals", "tasks")) {
+        for (word in listOf("fleet", "qr", "approvals", "tasks", "pair", "Orbit PC Companion", "browse files", "PC folders")) {
             assertTrue(SettingsSearch.matches(word, "Orbit Desktop", *desktopKeywords))
         }
-        val companionKeywords = StudioSettingsSearchKeywords.COMPANION.toTypedArray()
-        assertTrue(SettingsSearch.matches("pc", "Connections", "Companion", *companionKeywords))
-        assertTrue(SettingsSearch.matches("desktop", "Connections", "Companion", *companionKeywords))
-        assertTrue(SettingsSearch.matches("pair", "Connections", "Companion", *companionKeywords))
-
         val exportKeywords = StudioSettingsSearchKeywords.EXPORT.toTypedArray()
         assertTrue(SettingsSearch.matches("markdown", "Data", "Export", *exportKeywords))
     }

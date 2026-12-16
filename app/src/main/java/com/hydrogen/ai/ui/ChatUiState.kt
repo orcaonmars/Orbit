@@ -34,8 +34,16 @@ data class CompanionUiState(
     val statusMessage: String? = null,
     val errorMessage: String? = null,
     /** "Ask your PC" cards by assistant message id, after the user tapped Send (in memory only). */
-    val askPcSends: Map<String, AskPcSend> = emptyMap()
+    val askPcSends: Map<String, AskPcSend> = emptyMap(),
+    /** A rejected file link can be repaired during this app session. It grants no file access. */
+    val filePairingRejected: Boolean = false
 ) {
+    val canManagePcFiles: Boolean
+        get() = isPaired || filePairingRejected
+
+    val allowFileRequests: Boolean
+        get() = isPaired && (health == null || (health.status.equals("paired", ignoreCase = true) && health.workEnabled))
+
     val isPaired: Boolean
         get() = session != null
 
