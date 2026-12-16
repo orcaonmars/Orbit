@@ -73,6 +73,36 @@ class DeskMessagesTest {
         }
     }
 
+    @Test fun fleetRequiresAnExplicitBooleanGrantAndTheWholeUnchangedName() {
+        fun row(name: String, flag: String = "true") = Json.parseToJsonElement(
+            """[{"id":"f1","name":"$name","fleet":$flag}]"""
+        ).folders().single()
+        assertEquals(DeskFolder("f1", "A".repeat(80), true), row("A".repeat(80)))
+        assertTrue(row("Notes 🌒").fleet)
+        for (flag in listOf("false", "null", "1", "\"true\"", "{}", "[]")) {
+            assertFalse(row("Notes", flag).fleet)
+        }
+        for (label in listOf(
+            " Extra space", "Hidden\\u0007", "Hidden\\u202e", "A".repeat(81),
+            "Line\\u2028break", "Tab\\tstop", "Hidden\\ud800", "[hidden]", "[pairing code]", "",
+            "parent/child", "parent\\\\child", "folder:path", ".", ".."
+        )) assertFalse(row(label).fleet)
+    }
+
+    @Test fun fleetRejectsAmbiguousLabelsIncludingAnotherProjectsCleanedDisplayName() {
+        val roster = """[
+            {"id":"f1","name":"Caf\u00e9","fleet":true},
+            {"id":"f2","name":"CAFE\u0301","fleet":true},
+            {"id":"f3","name":"Notes","fleet":true},
+            {"id":"f4","name":"Notes\u0007"},
+            {"id":"f5","name":"Reports","fleet":true}
+        ]"""
+        val info = obj("""{"protocol":1,"device":{"id":"dev"},"desk":{"name":"PC","version":"1"},
+            "folders":$roster}""").info("dev")
+        assertEquals(5, info.folders.size)
+        assertEquals(listOf("f5"), info.folders.filter { it.fleet }.map { it.id })
+    }
+
     @Test fun infoChecksProtocolAndDevice() {
         val json = """{"protocol":1,"device":{"id":"dev"},"desk":{"name":"Office PC","version":"1.2.3"},
             "folders":[{"id":"f1","name":"Repo"}]}"""

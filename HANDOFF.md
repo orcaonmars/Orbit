@@ -147,11 +147,9 @@ receipts and the large-type controls. Test lock-screen behavior on a real phone 
 
 ## Requests for other lanes
 
-- After the Desktop shared-folder start contract lands, verify its final wording and add a
-  separate, explicit folder review on Android. Keep text-only starts as the default. Check
-  the PC’s current Fleet grant before using the opaque folder ID and exact display name.
-  Missing grants and clipped, altered or ambiguous folder names must never authorize a
-  shared-folder start. A refusal or disconnect must not silently retry as a text task.
+- The [shared-folder start contract](https://github.com/orcaonmars/orbit-desktop/blob/main/docs/PROTOCOL.md#starting-fleet-in-a-shared-folder)
+  is supported by the phone client. Add the explicit folder review to the Fleet form.
+  Keep text-only starts as the default and never preselect a folder.
 
 ## Checked by hand
 
@@ -187,6 +185,11 @@ The phone checks the question again before sending. [Desktop #146](https://githu
 accepts just one answer per revision, even across multiple phones. Older PCs and incomplete previews show the question
 without a reply field. Answer there instead. Reconnecting never resends an answer. Fleet approvals
 stay on the PC. Run the encrypted loopback tests in DeskControllerTest and DeskClientTest.
+
+A folder start uses a separate request. The phone checks the exact reviewed ID and unchanged
+name against a fresh list of Fleet shares. A clipped, ambiguous or unpinned choice stays off
+that list. The PC rechecks the grant and folder identity before starting. A missing receipt
+leads to a fresh task list, not another start. See the encrypted cases in DeskControllerTest.
 
 The answer editor keeps a draft while you scroll, but not across a different question, connection
 or screen recreation. The send control names its task for screen readers. DesktopLayoutTest

@@ -31,6 +31,17 @@ internal data class SavedDesktop(
     val phonePrint: String
 )
 
+/** A fresh read creates fresh choices even when the PC returns the same labels. */
+internal class FleetFolderReview(folders: List<DeskFolder>) {
+    val choices = folders.filter { it.fleet }
+    var selected by mutableStateOf<DeskFolder?>(null)
+        private set
+
+    fun choose(folder: DeskFolder) {
+        if (choices.any { it === folder }) selected = folder
+    }
+}
+
 private fun DeskPair.display() = SavedDesktop(target.name, target.address.host, target.fingerprint, identity.fingerprint)
 private typealias Operation = suspend DeskClient.() -> Unit
 
@@ -63,6 +74,8 @@ internal class DeskController(
     var tasks by mutableStateOf(emptyList<DeskSummary>())
         private set
     var fleetItems by mutableStateOf(emptyList<FleetItem>())
+        private set
+    var fleetFolderReview by mutableStateOf<FleetFolderReview?>(null)
         private set
     var showingFleet by mutableStateOf(false)
         private set
@@ -338,6 +351,7 @@ internal class DeskController(
         task = null
         tasks = emptyList()
         showingFleet = false
+        fleetFolderReview = null
         fleetItems = emptyList()
         draft = ""
         buffered = null
@@ -376,14 +390,62 @@ internal class DeskController(
             resumeFleet = open
             showingFleet = open
             if (!open) alertFocus = null
+            fleetFolderReview = null
             fleetItems = emptyList()
             if (open) refreshFleet()
             else tasks = tasks()
         }
     }
 
+    fun useTextFleet() {
+        if (!busy) fleetFolderReview = null
+    }
+
+    fun reviewFleetFolders() {
+        if (!showingFleet || busy) return
+        fleetFolderReview = FleetFolderReview(emptyList())
+        submit { readFleetFolders() }
+    }
+
+    private suspend fun DeskClient.readFleetFolders(): FleetFolderReview {
+        if (vault.generation != pairingVersion) throw DeskFailure(STALE_PAIR)
+        val current = folders()
+        if (vault.generation != pairingVersion) throw DeskFailure(STALE_PAIR)
+        info = info?.copy(folders = current)
+        return FleetFolderReview(current).also { fleetFolderReview = it }
+    }
+
+    fun startSharedFleet(folder: DeskFolder, goal: String, model: String, provider: String, sent: () -> Unit) {
+        if (!showingFleet || busy || fleetFolderReview?.selected !== folder) return
+        if (goal.isBlank() || goal.length > FLEET_GOAL_LIMIT || model.isBlank() || model.length > 256 ||
+            provider !in fleetProviders) return
+        submit {
+            // Retire this choice before suspending. Only the reviewed ID and exact name
+            // may be used, and only if the PC still grants them at the time of the tap.
+            fleetFolderReview = FleetFolderReview(emptyList())
+            if (problem != null) return@submit
+            if (folder !in readFleetFolders().choices) {
+                problem = "This folder changed. Check sharing on your PC and choose a folder again."
+                return@submit
+            }
+            uncertain = true
+            try {
+                newSharedFleetTask(folder, goal, model, provider)
+            } catch (refusal: DeskRefusal) {
+                fleetFolderReview = FleetFolderReview(emptyList())
+                uncertain = refusal.code == "unconfirmed" || refusal.code == "failed"
+                if (refusal.code != "fleet-disabled") refreshFleet()
+                throw refusal
+            }
+            uncertain = false
+            fleetFolderReview = null
+            sent()
+            refreshFleet()
+        }
+    }
+
     fun startFleet(goal: String, model: String, provider: String, sent: () -> Unit) {
-        if (!showingFleet || goal.isBlank() || model.isBlank()) return
+        if (!showingFleet || fleetFolderReview != null || goal.isBlank() || model.isBlank()) return
         submit {
             if (problem != null) return@submit
             uncertain = true
@@ -455,7 +517,10 @@ internal class DeskController(
 
     fun refresh() = submit {
         if (showingFleet) {
+            val choosing = fleetFolderReview != null
+            if (choosing) fleetFolderReview = FleetFolderReview(emptyList())
             refreshFleet()
+            if (choosing) readFleetFolders()
             return@submit
         }
         val id = task?.summary?.id

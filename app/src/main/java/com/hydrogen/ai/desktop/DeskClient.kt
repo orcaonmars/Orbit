@@ -16,6 +16,7 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
+import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonObjectBuilder
@@ -189,6 +190,33 @@ internal class DeskClient(
             put("model", model.trim())
             put("provider", provider)
         }.jsonObject.string("id").checkedId()
+    }
+
+    /** Separate from fleet.start: a refused folder must never become a text task. */
+    suspend fun newSharedFleetTask(folder: DeskFolder, goal: String, model: String, provider: String) {
+        require(folder.fleet && goal.isNotBlank() && goal.length <= FLEET_GOAL_LIMIT)
+        require(provider in fleetProviders && model.isNotBlank() && model.length <= 256)
+        val receipt = try {
+            request("fleet.startShared") {
+                put("folder", folder.id.checkedId())
+                put("folderName", folder.name)
+                put("goal", goal.trim())
+                put("model", model.trim())
+                put("provider", provider)
+            }
+        } catch (refusal: DeskRefusal) {
+            throw when (refusal.code) {
+                "denied", "not-found" -> DeskRefusal(
+                    "Check the folder on your PC. Remove it from sharing and share it again if needed.", refusal.code)
+                "unsupported" -> DeskRefusal(
+                    "Start on your PC, or update Orbit Desktop to start in a shared folder.", refusal.code)
+                else -> refusal
+            }
+        }
+        // The v1 receipt is a task view, not just a successful transport response.
+        if (runCatching { JsonArray(listOf(receipt)).fleetItems().single() }.isFailure) {
+            throw DeskRefusal("Your PC didn’t confirm the start. Check Fleet before starting another task.", "unconfirmed")
+        }
     }
 
     suspend fun controlFleet(item: FleetItem, action: String) {
