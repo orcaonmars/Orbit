@@ -1,5 +1,6 @@
 package com.hydrogen.ai.desktop
 
+import android.Manifest
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -32,10 +33,14 @@ import com.hydrogen.ai.ui.theme.LocalOrbitMotionTokens
 import com.hydrogen.ai.ui.theme.OrbitMotionTokens
 import com.hydrogen.ai.ui.theme.OrbitTheme
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.RuntimeEnvironment
+import org.robolectric.Shadows.shadowOf
+import org.robolectric.shadows.ShadowSpeechRecognizer
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 
@@ -89,6 +94,49 @@ class DesktopLayoutTest {
         fits("Check Wi-Fi or Tailscale and keep Orbit Desktop open. Orbit won’t resend any actions.")
         press("Cancel connection")
         compose.runOnIdle { assertEquals(true, cancelled) }
+    }
+
+    @Test fun taskDraftLabelsLeaveRoomForTheMicAndKeepInputLimits() {
+        val session = Any()
+        val field = mutableStateOf(DeskDraft.Plan)
+        val subject = mutableStateOf<String?>("task")
+        val draft = mutableStateOf("")
+        show {
+            DeskCard { DeskDraftField(session, field.value, subject.value, draft.value, true) { draft.value = it } }
+        }
+        for (kind in DeskDraft.entries) {
+            compose.runOnIdle { field.value = kind }
+            fits(kind.label)
+            compose.onNodeWithContentDescription("Dictate " + kind.spokenLabel).performScrollTo()
+                .assertHeightIsAtLeast(48.dp).assertHasClickAction().assertIsDisplayed()
+        }
+        compose.runOnIdle { field.value = DeskDraft.Plan; subject.value = null }
+        compose.onNodeWithContentDescription("Dictate task prompt").assertIsNotEnabled()
+        compose.runOnIdle { field.value = DeskDraft.Guidance; subject.value = "task"; draft.value = "x".repeat(2_000) }
+        compose.onNodeWithContentDescription("Dictate guidance").assertIsNotEnabled()
+    }
+
+    @Test fun aNewConnectionOrQuestionDiscardsSpeechBeforeItCanChangeTheAnswer() {
+        ShadowSpeechRecognizer.setIsOnDeviceRecognitionAvailable(true)
+        shadowOf(RuntimeEnvironment.getApplication()).grantPermissions(Manifest.permission.RECORD_AUDIO)
+        val session = mutableStateOf(Any())
+        val question = mutableStateOf(FleetPrompt("task", "Which week?", 1))
+        var edits = 0
+        show { DeskCard { DeskDraftField(session.value, DeskDraft.Answer, question.value, "", true) { edits++ } } }
+        for (reconnect in listOf(false, true)) {
+            compose.onNodeWithContentDescription("Dictate answer").performScrollTo().performClick()
+            compose.onNodeWithText("Listening").assertIsDisplayed()
+            val listener = compose.runOnIdle { shadowOf(ShadowSpeechRecognizer.getLatestSpeechRecognizer()) }
+            compose.runOnIdle {
+                if (reconnect) session.value = Any()
+                else question.value = question.value.copy(updated = 2)
+            }
+            compose.onNodeWithText("Listening").assertDoesNotExist()
+            compose.runOnIdle {
+                assertTrue(listener.isDestroyed)
+                assertEquals(0, edits)
+            }
+        }
     }
 
     @Test fun taskTitleStatusAndOverBudgetUsageWrapWithMeaningfulWatchLabel() {

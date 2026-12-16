@@ -75,6 +75,9 @@ internal class DeskController(
         private set
     var reconnecting by mutableStateOf(false)
         private set
+    // Opaque UI identity only. The speech control never receives a client or pairing.
+    var draftSession by mutableStateOf(Any())
+        private set
     var draft by mutableStateOf("")
         private set
     private var resumeTask: String? = null
@@ -222,6 +225,7 @@ internal class DeskController(
                 }
                 pair.close()
                 saved = pair.display()
+                draftSession = Any()
                 reconnecting = false
                 connecting = false
                 info = details
@@ -320,7 +324,7 @@ internal class DeskController(
     }
 
     fun changeDraft(text: String) {
-        if (!busy && text.length <= 64_000) draft = text
+        if (!busy && text.length <= DESK_PROMPT_LIMIT) draft = text
     }
 
     private fun submit(operation: Operation) {
