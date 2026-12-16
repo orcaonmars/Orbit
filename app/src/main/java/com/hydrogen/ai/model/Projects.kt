@@ -42,6 +42,8 @@ data class ProjectFileContext(val file: ProjectFile, val includedText: String) {
     val partial: Boolean get() = sentChars in 1 until storedChars
 }
 
+enum class ProjectFileMove(val offset: Int) { UP(-1), DOWN(1) }
+
 object Projects {
     const val VERSION = 1
     const val MAX_NAME = 60
@@ -109,6 +111,16 @@ object Projects {
         }
     }
 
+    /** Priority is the existing saved list order. Never use a display name or a stale row index. */
+    fun moveFile(project: Project, fileId: String, move: ProjectFileMove, nowEpochMs: Long): Project {
+        val files = project.files
+        val from = files.indexOfFirst { it.id == fileId }
+        val to = from + move.offset
+        if (from < 0 || to !in files.indices) return project
+        val reordered = files.toMutableList().apply { add(to, removeAt(from)) }
+        return project.copy(files = reordered, updatedAtEpochMs = nowEpochMs)
+    }
+
     /** A new file for [project], or null when it already has [MAX_FILES] files or the text is blank. */
     fun withFile(project: Project, file: ProjectFile, nowEpochMs: Long): Project? {
         if (project.files.size >= MAX_FILES || file.text.isBlank()) return null
@@ -117,8 +129,8 @@ object Projects {
     }
 
     /**
-     * The project's part of the system message: its name, instructions and files, in the order the files were
-     * added. Files share [FILES_BUDGET_CHARS]; the one that runs over is cut with a note, and any after it are
+     * The project's part of the system message: its name, instructions and files in saved priority order.
+     * Files share [FILES_BUDGET_CHARS]; the one that runs over is cut with a note, and any after it are
      * named but left out, so the model never thinks it has seen a file it hasn't.
      */
     fun systemBlock(project: Project?): String? {

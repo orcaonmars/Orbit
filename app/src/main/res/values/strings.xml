@@ -79,11 +79,11 @@
     <string name="project_discard_body">Your name and instructions won\'t be saved.</string>
     <string name="project_discard">Discard</string>
     <string name="project_keep_editing">Keep editing</string>
-    <string name="project_context_partial">%1$s of %2$s characters fit in this project. Everything you saved stays on this phone.</string>
+    <string name="project_context_partial">%1$s of %2$s characters fit. The rest stays on this phone.</string>
     <string name="project_context_full">%1$s of %2$s characters used.</string>
     <string name="project_file_context_count">%1$s of %2$s characters used</string>
     <string name="project_file_import_truncated">Only the start of the file made it in.</string>
-    <string name="project_file_omitted">Saved on this phone, not sent to the model</string>
+    <string name="project_file_omitted">File name only, no text</string>
     <string name="project_file_included">%1$s characters used</string>
     <string name="project_open_file">Preview saved file</string>
     <string name="project_file_empty">No readable text in this file.</string>

@@ -26,6 +26,16 @@ The [mobile comparison](docs/FEATURE-PARITY.md) records the reviewed source snap
 - A large share uses a read-only document grant rather than putting the transcript into the share intent. Temporary chats never use this cache. The next chat screen startup removes cached shares over a day old.
 - Test with the debug JVM suite and lint. The compact-window tests exercise search navigation, accessible filing, the document picker and share grants. Check recipient app behavior on a phone separately.
 
+## Project file priority
+
+In a project, move files up or down to choose which text fits the 40,000-character limit.
+Tap a file to see the included text and what stays on this phone. If no text fits, only the
+file name is listed in the request. Moving a file changes its saved position, not its contents,
+and sends nothing. Web-enabled turns still skip project files.
+
+Check the order after reopening and use **Try again** if saving fails. On a phone, confirm
+TalkBack announces file positions and keyboard focus follows a moved file at 200% text.
+
 ## Chat backup files
 
 Settings → Back up chats checks the portable JSON before showing the file picker. The restore limit

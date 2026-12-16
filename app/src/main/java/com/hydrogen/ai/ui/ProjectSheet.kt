@@ -13,7 +13,13 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.relocation.BringIntoViewRequester
+import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.text.selection.SelectionContainer
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.key
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
@@ -61,12 +67,15 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.unit.dp
 import com.hydrogen.ai.data.DocumentImporter
 import com.hydrogen.ai.data.TextReadResult
 import com.hydrogen.ai.model.Project
+import com.hydrogen.ai.model.ProjectFileContext
+import com.hydrogen.ai.model.ProjectFileMove
 import com.hydrogen.ai.model.ProjectImportBudget
 import com.hydrogen.ai.model.Projects
 import com.hydrogen.ai.ui.components.OrbitSectionHeader
@@ -160,6 +169,7 @@ fun ProjectSheet(
     onCreate: (name: String, instructions: String) -> Unit,
     onSave: (projectId: String, name: String, instructions: String) -> Unit,
     onAddFile: (projectId: String, name: String, text: String, truncated: Boolean) -> Boolean,
+    onMoveFile: (projectId: String, fileId: String, move: ProjectFileMove) -> Unit,
     onRemoveFile: (projectId: String, fileId: String) -> Unit,
     onDelete: (projectId: String) -> Unit,
     onDismiss: () -> Unit
@@ -362,6 +372,7 @@ fun ProjectSheet(
                             }
                         }
                     },
+                    onMove = { fileId, move -> onMoveFile(project.id, fileId, move) },
                     onRemove = { fileId -> onRemoveFile(project.id, fileId) }
                 )
             }
@@ -393,6 +404,7 @@ private fun ProjectFilesSection(
     importError: String?,
     onDismissError: () -> Unit,
     onAdd: () -> Unit,
+    onMove: (String, ProjectFileMove) -> Unit,
     onRemove: (String) -> Unit
 ) {
     val numbers = remember { NumberFormat.getIntegerInstance() }
@@ -463,7 +475,8 @@ private fun ProjectFilesSection(
             }
         }
     }
-    if (project.files.isEmpty() && !reading && importError == null) {
+    if (project.files.isEmpty()) {
+        if (reading || importError != null) return
         Surface(
             shape = OrbitTheme.shapes.m,
             color = MaterialTheme.colorScheme.surface,
@@ -486,31 +499,14 @@ private fun ProjectFilesSection(
     var previewId by rememberSaveable(project.id) { mutableStateOf<String?>(null) }
     val preview = entries.firstOrNull { it.file.id == previewId }
     if (preview != null) {
-        AlertDialog(
-            onDismissRequest = { previewId = null },
-            text = {
-                Column(Modifier.verticalScroll(rememberScrollState()),
-                    verticalArrangement = Arrangement.spacedBy(OrbitTheme.space.m)) {
-                    Text(preview.file.name, Modifier.semantics { heading() }, style = OrbitTheme.type.titleMedium)
-                    Text(
-                        stringResource(R.string.project_file_context_count, numbers.format(preview.sentChars), numbers.format(preview.storedChars)),
-                        style = MaterialTheme.typography.labelMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                    if (preview.file.truncated) {
-                        Text(stringResource(R.string.project_file_import_truncated), style = MaterialTheme.typography.bodySmall)
-                    }
-                    SelectionContainer {
-                        Text(
-                            preview.file.text,
-                            style = MaterialTheme.typography.bodyMedium
-                        )
-                    }
-                }
-            },
-            confirmButton = { TextButton(onClick = { previewId = null }) { Text(ProjectCopy.DONE) } }
-        )
+        ProjectFilePreview(preview, numbers, onDismiss = { previewId = null })
     }
+    Text(
+        if (entries.size > 1) "Move important files up. Web searches skip project files."
+        else "Web searches skip project files.",
+        style = MaterialTheme.typography.bodySmall,
+        color = MaterialTheme.colorScheme.onSurfaceVariant
+    )
     // A plain meter: a visible track, no gap and no end dot, so a nearly empty project reads as "nearly empty".
     LinearProgressIndicator(
         progress = { (used.toFloat() / budget).coerceIn(0f, 1f) },
@@ -533,52 +529,147 @@ private fun ProjectFilesSection(
         style = MaterialTheme.typography.bodySmall,
         color = if (stored > used) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant
     )
-    entries.forEach { entry ->
-        val file = entry.file
-        Surface(
-            shape = OrbitTheme.shapes.m,
-            color = MaterialTheme.colorScheme.surface,
-            border = BorderStroke(1.dp, orbit.line),
-            modifier = Modifier.fillMaxWidth()
-        ) {
+    var movedId by remember(project.id) { mutableStateOf<String?>(null) }
+    entries.forEachIndexed { index, entry ->
+        val id = entry.file.id
+        key(id) {
+            ProjectFileRow(
+                entry, numbers, index, entries.size, reading, movedId == id,
+                onOpen = { previewId = id },
+                onMove = { move ->
+                    movedId = id
+                    onMove(id, move)
+                },
+                onRemove = {
+                    movedId = null
+                    onRemove(id)
+                }
+            )
+        }
+    }
+}
+
+@Composable
+private fun ProjectFileRow(
+    entry: ProjectFileContext,
+    numbers: NumberFormat,
+    index: Int,
+    count: Int,
+    reading: Boolean,
+    moved: Boolean,
+    onOpen: () -> Unit,
+    onMove: (ProjectFileMove) -> Unit,
+    onRemove: () -> Unit
+) {
+    val name = entry.file.name
+    val position = "${index + 1} of $count"
+    val controls = remember { BringIntoViewRequester() }
+    LaunchedEffect(index) {
+        if (moved) controls.bringIntoView()
+    }
+    Surface(
+        shape = OrbitTheme.shapes.m,
+        color = MaterialTheme.colorScheme.surface,
+        border = BorderStroke(1.dp, OrbitTheme.colors.line),
+        modifier = Modifier.fillMaxWidth()
+    ) {
+        Column {
             Row(
+                Modifier.fillMaxWidth().heightIn(min = OrbitTheme.space.row)
+                    .clickable(role = Role.Button, onClickLabel = stringResource(R.string.project_open_file), onClick = onOpen)
+                    .semantics { stateDescription = "File $position" }
+                    .padding(OrbitTheme.space.m),
                 verticalAlignment = Alignment.CenterVertically,
-                modifier = Modifier
-                    .heightIn(min = OrbitTheme.space.row)
-                    .padding(start = OrbitTheme.space.m, top = OrbitTheme.space.xs, bottom = OrbitTheme.space.xs, end = OrbitTheme.space.xs)
+                horizontalArrangement = Arrangement.spacedBy(OrbitTheme.space.s)
             ) {
-                Icon(
-                    OrbitIcons.File,
-                    contentDescription = null,
-                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.size(20.dp)
-                )
-                Column(
-                    modifier = Modifier
-                        .weight(1f)
-                        .heightIn(min = OrbitTheme.space.touch)
-                        .clickable(role = Role.Button, onClickLabel = stringResource(R.string.project_open_file)) { previewId = file.id }
-                        .padding(horizontal = OrbitTheme.space.m, vertical = OrbitTheme.space.xs),
-                    verticalArrangement = Arrangement.Center
-                ) {
-                    Text(
-                        file.name,
-                        style = MaterialTheme.typography.bodyLarge
-                    )
+                Icon(OrbitIcons.File, null, tint = OrbitTheme.colors.muted, modifier = Modifier.size(20.dp))
+                Column(Modifier.weight(1f)) {
+                    Text(name, Modifier.fillMaxWidth(), style = MaterialTheme.typography.bodyLarge)
                     Text(
                         when {
                             entry.omitted -> stringResource(R.string.project_file_omitted)
                             entry.partial -> stringResource(R.string.project_file_context_count, numbers.format(entry.sentChars), numbers.format(entry.storedChars))
                             else -> stringResource(R.string.project_file_included, numbers.format(entry.sentChars))
                         },
+                        Modifier.fillMaxWidth(),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }
-                IconButton(onClick = { onRemove(file.id) }, enabled = !reading) {
-                    Icon(OrbitIcons.Close, contentDescription = "Remove ${file.name}", modifier = Modifier.size(18.dp))
+            }
+            Row(
+                Modifier.fillMaxWidth().bringIntoViewRequester(controls)
+                    .padding(start = OrbitTheme.space.m, end = OrbitTheme.space.xs, bottom = OrbitTheme.space.xs),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    position,
+                    Modifier.weight(1f).semantics { if (moved) liveRegion = LiveRegionMode.Polite },
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                val target = Modifier.size(OrbitTheme.space.touch)
+                if (count > 1) {
+                    IconButton({ onMove(ProjectFileMove.UP) }, target, enabled = !reading && index > 0) {
+                        Icon(OrbitIcons.ChevronUp, "Move $name up, file $position")
+                    }
+                    IconButton({ onMove(ProjectFileMove.DOWN) }, target, enabled = !reading && index < count - 1) {
+                        Icon(OrbitIcons.ChevronDown, "Move $name down, file $position")
+                    }
+                }
+                IconButton(onClick = onRemove, modifier = target, enabled = !reading) {
+                    Icon(OrbitIcons.Close, "Remove $name, file $position", modifier = Modifier.size(18.dp))
                 }
             }
         }
+    }
+}
+
+@Composable
+private fun ProjectFilePreview(preview: ProjectFileContext, numbers: NumberFormat, onDismiss: () -> Unit) {
+    // Bound each paragraph layout even for 60,000 lines at large font sizes.
+    val included = remember(preview) { projectPreviewChunks(preview.includedText) }
+    val excluded = remember(preview) { projectPreviewChunks(preview.file.text.drop(preview.sentChars)) }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        text = {
+            LazyColumn(Modifier.fillMaxWidth()) {
+                item {
+                    Text(preview.file.name, Modifier.fillMaxWidth().semantics { heading() }, style = OrbitTheme.type.titleMedium)
+                    Text(
+                        stringResource(R.string.project_file_context_count, numbers.format(preview.sentChars), numbers.format(preview.storedChars)),
+                        Modifier.fillMaxWidth(),
+                        style = MaterialTheme.typography.labelMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    if (preview.file.truncated) {
+                        Text(stringResource(R.string.project_file_import_truncated), style = MaterialTheme.typography.bodySmall)
+                    }
+                }
+                if (included.isNotEmpty()) {
+                    item { OrbitSectionHeader(label = "Included without web search") }
+                    items(included) { text -> SelectionContainer { Text(text, Modifier.fillMaxWidth()) } }
+                }
+                if (preview.partial || preview.omitted) {
+                    item { OrbitSectionHeader(label = "Text left out") }
+                    items(excluded) { text -> SelectionContainer { Text(text, Modifier.fillMaxWidth()) } }
+                }
+            }
+        },
+        confirmButton = { TextButton(onClick = onDismiss) { Text(ProjectCopy.DONE) } }
+    )
+}
+
+internal fun projectPreviewChunks(text: String): List<String> = buildList {
+    var start = 0
+    while (start < text.length) {
+        var end = minOf(start + 768, text.length)
+        if (end < text.length) {
+            val boundary = (end downTo end - 128).firstOrNull { text[it - 1].isWhitespace() }
+            if (boundary != null) end = boundary
+            else if (text[end - 1].isHighSurrogate()) end--
+        }
+        add(text.substring(start, end))
+        start = end
     }
 }
