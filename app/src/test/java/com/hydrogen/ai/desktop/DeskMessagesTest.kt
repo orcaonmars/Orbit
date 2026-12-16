@@ -152,6 +152,33 @@ class DeskMessagesTest {
         assertTrue(ready.copy(steps = listOf(step(status = "done"))).canAct)
     }
 
+    @Test fun thePlanRevisionFollowsTheReadyPlanOnly() {
+        val snapshot = obj(
+            """{"seq":3,"task":{"id":"t1","title":"Fix tests","folder":"repo","mode":"plan","state":"idle","pending":0,
+                "messages":[],"steps":[],"planReady":true,"planRevision":"plan-1"}}"""
+        ).snapshot("t1")
+        assertEquals("plan-1", snapshot.planRevision)
+        assertNull(baseTask().planRevision)
+
+        val revised = snapshot.applyEvent(obj(
+            """{"type":"event","seq":4,"event":"task","task":$summaryJson,"planReady":true,"planRevision":"plan-2"}"""
+        ))!!
+        assertEquals("plan-2", revised.planRevision)
+        val waiting = revised.applyEvent(obj(
+            """{"type":"event","seq":5,"event":"task","task":$summaryJson,"planReady":false,"planRevision":"plan-2"}"""
+        ))!!
+        assertNull(waiting.planRevision)
+        val stepped = revised.applyEvent(obj(
+            """{"type":"event","task":"t1","seq":5,"event":"step","step":{"id":"s1","kind":"command","status":"pending","title":"Run"}}"""
+        ))!!
+        assertNull(stepped.planRevision)
+        assertThrows(IllegalArgumentException::class.java) {
+            snapshot.applyEvent(obj(
+                """{"type":"event","seq":4,"event":"task","task":$summaryJson,"planReady":true,"planRevision":"not valid!"}"""
+            ))
+        }
+    }
+
     @Test fun staleOrForeignEventsLeaveTheTaskUnchanged() {
         val task = baseTask()
         assertSame(task, task.applyEvent(obj("""{"type":"event","task":"t1","seq":3,"event":"thinking"}""")))

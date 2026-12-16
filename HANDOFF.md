@@ -217,6 +217,8 @@ accepts just one answer per revision, even across multiple phones. Older PCs and
 without a reply field. Answer there instead. Reconnecting never resends an answer. Fleet approvals
 stay on the PC. Run the encrypted loopback tests in DeskControllerTest and DeskClientTest.
 
+Start on a coding task sends the plan revision from the view on screen. If the plan changed on the PC since, the PC refuses and nothing starts; the next update shows the new plan. PCs that do not send a revision start the current plan, as before. See `DeskMessagesTest`.
+
 Fleet → New task starts with text only. **Use a PC folder** shows only eligible folders.
 Select one, check its full name and tap **Start task**. Nothing is preselected. If the list
 is empty, update Orbit Desktop, enable Fleet access and share the folder again from Phone on

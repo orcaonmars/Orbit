@@ -320,7 +320,10 @@ internal class DeskClient(
 
     suspend fun act(current: DeskTask) {
         require(current.canAct)
-        request("task.act") { put("task", current.summary.id.checkedId()) }
+        request("task.act") {
+            put("task", current.summary.id.checkedId())
+            current.planRevision?.let { put("planRevision", it.checkedId()) }
+        }
     }
 
     suspend fun decide(review: DeskReview, current: DeskTask, approve: Boolean, confirmRisk: Boolean, note: String) {
