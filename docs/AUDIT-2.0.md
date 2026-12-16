@@ -24,4 +24,4 @@ A read timeout only limits the gap between reads. Repeated heartbeats could leav
 
 **Fixed.** Each routed chat attempt has a ten-minute ceiling, separate from socket timeouts. An expired request explains how to retry. Pressing Stop still cancels immediately. Photo batches get a separate budget per part.
 
-**Evidence:** `OverloadRetryTest` simulates a never-finishing stream on every route with virtual time. It checks cleanup, retained partial output, no duplicate dispatch, and Stop before the deadline.
+**Evidence:** `OverloadRetryTest` simulates a never-finishing stream on every route with virtual time. It checks that cleanup drops expired callbacks, keeps the earlier partial answer, does not send twice and respects Stop before the deadline.

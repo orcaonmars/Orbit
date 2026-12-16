@@ -74,7 +74,7 @@ internal class DeskClient(
     private val pending = AtomicReference<CompletableDeferred<JsonObject>?>(null)
     private var nextId = 2L
 
-    private fun disconnected() = DeskFailure("The connection closed. Check the task on your PC before sending again.")
+    private fun disconnected() = DeskFailure("The connection closed. Check the task on your PC before sending again.", network = true)
 
     private fun closeSocket() {
         try { socket.close() } catch (_: IOException) { }
@@ -120,7 +120,7 @@ internal class DeskClient(
                     socket.soTimeout = 90_000
                     details
                 }
-            } ?: throw DeskFailure("Your PC didn't answer. Check your network and phone access on the PC.")
+            } ?: throw DeskFailure("Your PC didn't answer. Check your network and phone access on the PC.", network = true)
             val connected = checkNotNull(wire)
             coroutineScope {
                 launch {
@@ -164,7 +164,7 @@ internal class DeskClient(
                 val response = withTimeoutOrNull(timeoutMs) {
                     io { connected.send(body) }
                     reply.await()
-                } ?: throw DeskFailure("Your PC took too long to answer. Reconnect and check the task there.")
+                } ?: throw DeskFailure("Your PC took too long to answer. Reconnect and check the task there.", network = true)
                 response.result(id)
             } catch (rejected: DeskRefusal) {
                 throw rejected

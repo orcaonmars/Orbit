@@ -4,7 +4,9 @@ import com.hydrogen.ai.model.ProviderError
 import com.hydrogen.ai.model.ProviderErrorCategory
 import com.hydrogen.ai.model.ProviderRoute
 import com.hydrogen.ai.model.RelayConfig
+import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.withTimeoutOrNull
 
 // Socket read timeouts alone don't bound a stream of keep-alive events or an upload.
@@ -67,7 +69,11 @@ class RoutingChatBackend(
                 // Each attempt (including a photo round) has its own deadline. A parent cancellation
                 // is still Stop, not a timeout; the transport's cancellation handler closes the socket.
                 withTimeoutOrNull(CHAT_ATTEMPT_DEADLINE_MS) {
-                    backend.sendChat(request, config, bearerToken, deltas)
+                    val attempt = currentCoroutineContext()
+                    backend.sendChat(request, config, bearerToken) { delta ->
+                        // A buffered callback can arrive while the expired socket is closing.
+                        if (attempt.isActive) deltas(delta)
+                    }
                 } ?: ChatDispatchResult.Failure(ProviderError(
                     category = ProviderErrorCategory.NETWORK_TIMEOUT,
                     userMessage = "The service took too long to finish. Tap Retry or try a smaller model.",

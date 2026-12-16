@@ -4,9 +4,9 @@ import com.hydrogen.ai.model.ProviderErrorCategory
 import com.hydrogen.ai.model.ProviderRoute
 import com.hydrogen.ai.model.RelayConfig
 import kotlinx.coroutines.ExperimentalCoroutinesApi
-import kotlinx.coroutines.launch
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.awaitCancellation
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runCurrent
@@ -149,6 +149,8 @@ class OverloadRetryTest {
                     ChatDispatchResult.Success("Too late", "m")
                 } finally {
                     closed = true
+                    // A buffered callback may run synchronously as the cancelled connection closes.
+                    emit(StreamDelta("Expired output"))
                 }
             })
             val output = mutableListOf<String>()

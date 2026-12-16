@@ -90,11 +90,7 @@ internal fun DeskPairPanel(controller: DeskController, active: Boolean) {
     ) {
         controller.problem?.let { DeskProblem(it) }
         when {
-            controller.connecting -> {
-                DeskLoading("Connecting securely…")
-                DeskHint("Keep Orbit Desktop open on your PC.")
-                OutlinedButton(controller::disconnect, shape = OrbitButtonShape) { Text("Cancel connection") }
-            }
+            controller.connecting -> DeskConnectionProgress(controller.reconnecting, controller::disconnect)
             controller.busy -> DeskLoading("Checking for a saved pairing…")
             saved != null || controller.unreadable -> {
                 if (saved != null) {
@@ -185,6 +181,18 @@ internal fun DeskPairPanel(controller: DeskController, active: Boolean) {
         confirmButton = { TextButton({ forget = false; controller.forget() }) { Text("Forget PC") } },
         dismissButton = { TextButton({ forget = false }) { Text("Cancel") } }
     )
+}
+
+@Composable
+internal fun DeskConnectionProgress(reconnecting: Boolean, cancel: () -> Unit) {
+    if (reconnecting) {
+        DeskLoading("Reconnecting to your PC…")
+        DeskHint("Check Wi-Fi or Tailscale and keep Orbit Desktop open. Orbit won’t resend any actions.")
+    } else {
+        DeskLoading("Connecting securely…")
+        DeskHint("Keep Orbit Desktop open on your PC.")
+    }
+    OutlinedButton(cancel, shape = OrbitButtonShape) { Text("Cancel connection") }
 }
 
 @Composable

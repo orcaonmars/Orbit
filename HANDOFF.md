@@ -72,6 +72,12 @@ Already fixed on main before this pass: backup and device-transfer exclusions, p
 
 Stop takes precedence over a late connection result. Metadata checks use keyless loopback HTTP and require actual socket closure before the read deadline.
 
+## Voice turns
+
+- Voice chat sends a final recognition result only into the same empty composer. Partial words can stay in an editable dictation draft, not a hands-free send. Interrupting playback while muted leaves the microphone off.
+- Switching chats or leaving the app cancels listening. A failed on-device session needs a new tap before using the phone's speech service. JVM tests drive the Android recognition callbacks and timers without a microphone.
+- On a phone, check a denied permission and retry, a missing speech language, backgrounding while talking, and interrupting a reply with the mic muted.
+
 ## Checked by hand
 
 Checked on an Android 14 emulator: welcome, the provider list, the Orbit Desktop pairing screen, the drawer, Settings and About.
@@ -93,6 +99,12 @@ labelled forms. Tests use generated markers, and the path-cleanup fixture uses a
 - **Release.** The version reads 1.2.0, but no tag or store build has been made. Release notes need a pass before one is.
 
 ## Pairing and phone requests
+
+An open phone panel retries a dropped desktop connection after 2, 6 and 18 seconds. It authenticates
+the saved pairing again and fetches a fresh task or Fleet view. It never repeats a pairing offer or
+action. An unanswered decision stays marked for verification. Leaving the panel, backgrounding the
+app or revoking the phone ends automatic retries. `DeskControllerTest` checks this against a local
+encrypted peer using the [desktop v1 protocol](https://github.com/orcaonmars/orbit-desktop/blob/main/docs/PROTOCOL.md).
 
 A scanned offer is checked before connecting and at the handshake. Closing a session releases any
 waiting request. New USB and Wi-Fi pairings require a version of Orbit PC Companion that supports
