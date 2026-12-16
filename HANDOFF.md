@@ -7,7 +7,8 @@ Where Orbit for Android stands after the December 2026 integration work. Nothing
 - The theme now supplies the outline icon family, Markdown colors and code type, Material and custom corner shapes, spacing and tap targets. The launcher silhouette identifies Orbit; the moving orbit still indicates activity. Use the existing reduced-motion tokens.
 - Run `:app:testDebugUnitTest` and `:app:lintDebug`. The debug JVM tests include Compose rendered on a simulated 320 dp window at 200% font scale, and check text layout, accessibility semantics and clicks. This is not an on-device screen-reader pass. Gradle stages the API 35 runtime before the debug tests; keep its image version aligned with Robolectric when upgrading.
 - The Desktop panel now keeps long PC names, connection errors and navigation in the scrolling content. Fleet shows actual turn usage separately from status; the displayed count can exceed the limit after a follow-up. Pairing still requires fingerprint verification. Orbit PC Companion remains a separate read-only flow.
-- Chat keeps the system text scale. At compact sizes the composer scrolls from its action row, saved prompts use one scrollable list, and the attachment choices stack. The voice panel keeps its mute and end buttons onscreen while notes and captions scroll. An unreadable assistant library is distinct from an empty one; the editor only reports success after the write finishes.
+- Chat keeps the system text scale. At compact sizes the composer scrolls from its action row, saved prompts use one scrollable list, and the attachment choices stack. An unreadable assistant library is distinct from an empty one; the editor only reports success after the write finishes.
+- The voice panel keeps mute, end and the current action in reach as captions scroll. The middle button finishes a turn, interrupts playback or starts listening. On a phone, check TalkBack focus order at large text sizes and try reduced motion.
 - Settings sheets now use the shared form fields and confirmation dialogs. Model discovery keeps successful empty catalogs distinct from failures, and cancellations do not replace newer results. The compact-window JVM tests exercise settings search, long provider labels, model retries, document progress and the project drawer. They check the effective text scale even in separate dialog windows.
 - Personal, memory, projects and diagnostics distinguish a missing file from an unreadable one. Retry reopens only the affected list or saves its latest edit; it never reloads an active conversation. Privacy counts wait for successful reads.
 
@@ -64,9 +65,25 @@ Already fixed on main before this pass: backup and device-transfer exclusions, p
 | --- | --- |
 | #51 | Four finished branches from December 13: long-press and TalkBack Pin and Archive on drawer chats; one retry after the wait the server asks for (up to 20 s) when a provider is busy before any reply arrives; the desktop's continuity word (Watching, Restarted, Needs you, Paused, Done) on PC fleet and coding tasks; and a pairing code from a newer Orbit Desktop asks for an update instead of a rescan. Main's strict fleet status and task state parsing was kept. `orbit/burst-android-staging` only merged two of these. |
 
+## Android chat quality
+
+- See [the 2.0 chat audit](docs/AUDIT-2.0.md). Comparison retries use the selected question, not the newest turn. If the service changes, switch back before retrying. The latest partial answer and regenerated comparisons stay in Versions.
+- Stopped replies have a separate local identity from their retries. The request id still supports safe retries on the server. Each network attempt has a ten-minute ceiling in addition to its shorter socket timeouts.
+- Long photo messages use a scrollable preview row, not one bitmap per attachment. Check both ends of a 500-photo batch with `BatchPhotoLayoutTest`.
+
 ## Network cancellation
 
 Stop takes precedence over a late connection result. Metadata checks use keyless loopback HTTP and require actual socket closure before the read deadline.
+
+## Voice turns
+
+- Voice chat sends a final recognition result only into the same empty composer. Partial words can stay in an editable dictation draft, not a hands-free send. Interrupting playback while muted leaves the microphone off.
+- Switching chats or leaving the app cancels listening. A failed on-device session needs a new tap before using the phone's speech service. JVM tests drive the Android recognition callbacks and timers without a microphone.
+- On a phone, check a denied permission and retry, a missing speech language, backgrounding while talking, and interrupting a reply with the mic muted.
+
+## Requests for other lanes
+
+- Desktop Fleet and pairing: issue a revision for each pending question. Check it atomically when accepting `fleet.answer` and reject stale replies. Update `docs/PROTOCOL.md` and coordinate compatible client tests with Android. Answers must still be submitted explicitly and never replayed after reconnecting.
 
 ## Checked by hand
 
@@ -75,6 +92,8 @@ Checked on an Android 14 emulator: welcome, the provider list, the Orbit Desktop
 The Delete everything dialog (#44) was checked on an Android 15 emulator at 360x640 dp with font scale 2.0, typing DELETE with the keyboard open, and again at normal size.
 
 The Orbit Desktop dialogs set a secure-window flag, so screenshots and screen recordings of it come out black. That's intended.
+
+The repository has no Android Fleet or Orbit Desktop pairing screenshot. The README uses three cropped app screenshots instead. The older welcome screen links to Orbit PC Companion, not the Desktop pairing panel.
 
 ## Private connection reports
 
@@ -87,6 +106,22 @@ labelled forms. Tests use generated markers, and the path-cleanup fixture uses a
 - **Release.** The version reads 1.2.0, but no tag or store build has been made. Release notes need a pass before one is.
 
 ## Pairing and phone requests
+
+An open phone panel retries a dropped desktop connection after 2, 6 and 18 seconds. It authenticates
+the saved pairing again and fetches a fresh task or Fleet view. It never repeats a pairing offer or
+action. An unanswered decision stays marked for verification. Leaving the panel, backgrounding the
+app or revoking the phone ends automatic retries. `DeskControllerTest` checks this against a local
+encrypted peer using the [desktop v1 protocol](https://github.com/orcaonmars/orbit-desktop/blob/main/docs/PROTOCOL.md).
+
+While Fleet is visible it reads a snapshot after five idle seconds. An update does not block typing.
+Draft answers belong to the displayed question and its revision. Before sending, the phone checks
+the question again. Fleet approvals stay on the PC. The v1 wire format has no atomic question ID;
+the PC still needs to check that a task is waiting for input.
+
+The mic beside a project prompt, follow-up, Fleet goal, question or guidance note only edits
+the draft after review. Changing the connection, selected project or question discards speech
+in progress. Sending and approving still need separate taps. Check the microphone service,
+backgrounding and audio interruptions on a real phone.
 
 A scanned offer is checked before connecting and at the handshake. Closing a session releases any
 waiting request. New USB and Wi-Fi pairings require a version of Orbit PC Companion that supports

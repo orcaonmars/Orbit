@@ -3,12 +3,17 @@ package com.hydrogen.ai.desktop
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import java.io.IOException
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.selects.onTimeout
+import kotlinx.coroutines.selects.select
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.JsonObject
 
@@ -29,8 +34,25 @@ internal data class SavedDesktop(
 private fun DeskPair.display() = SavedDesktop(target.name, target.address.host, target.fingerprint, identity.fingerprint)
 private typealias Operation = suspend DeskClient.() -> Unit
 
+// Three foreground retries per explicit connection, well below the v1 handshake limits.
+private val reconnectDelays = listOf(2_000L, 6_000L, 18_000L)
+private const val CHECK_TASK = "Your last action may have reached the PC. Check the task before sending again."
+private const val STALE_PAIR = "This pairing changed. Reopen Orbit Desktop on your phone to check it."
+private const val OFFLINE = "Can't reach your PC. Wake it, open Orbit Desktop and check Wi-Fi or Tailscale."
+
+private fun Exception.isNetworkLoss() = when (this) {
+    is DeskRefusal -> false
+    is DeskFailure -> network
+    else -> this is IOException
+}
+
 /** Confined to the screen's main scope. Credentials and task contents are never put into SavedState. */
-internal class DeskController(private val scope: CoroutineScope, private val vault: DeskStorage) {
+internal class DeskController(
+    private val scope: CoroutineScope,
+    private val vault: DeskStorage,
+    private val fleetRefreshMs: Long = 5_000L,
+    private val retryWait: suspend (Long) -> Unit = { delay(it) }
+) {
     var saved by mutableStateOf<SavedDesktop?>(null)
         private set
     var unreadable by mutableStateOf(false)
@@ -51,9 +73,16 @@ internal class DeskController(private val scope: CoroutineScope, private val vau
         private set
     var connecting by mutableStateOf(false)
         private set
+    var reconnecting by mutableStateOf(false)
+        private set
+    // Opaque UI identity only. The speech control never receives a client or pairing.
+    var draftSession by mutableStateOf(Any())
+        private set
     var draft by mutableStateOf("")
         private set
     private var resumeTask: String? = null
+    private var resumeFleet = false
+    private var pairingVersion = 0L
     private var job: Job? = null
     private var operations: Channel<Operation>? = null
     private var buffered: MutableList<JsonObject>? = null
@@ -68,6 +97,7 @@ internal class DeskController(private val scope: CoroutineScope, private val vau
         busy = true
         job = scope.launch {
             try {
+                pairingVersion = vault.generation
                 saved = withContext(Dispatchers.IO) { vault.load()?.use { it.display() } }
                 unreadable = false
             } catch (cancel: CancellationException) {
@@ -89,8 +119,10 @@ internal class DeskController(private val scope: CoroutineScope, private val vau
             try {
                 withContext(Dispatchers.IO) { vault.forget() }
                 saved = null
+                pairingVersion = vault.generation
                 unreadable = false
                 resumeTask = null
+                resumeFleet = false
                 problem = null
                 draft = ""
             } catch (cancel: CancellationException) {
@@ -110,64 +142,139 @@ internal class DeskController(private val scope: CoroutineScope, private val vau
             return
         }
         val token = ++generation
-        val expected = vault.generation
-        val channel = Channel<Operation>(1)
-        operations = channel
-        val client = DeskClient()
         connecting = true
         busy = true
         problem = null
         job = scope.launch {
-            var binding: DeskPair? = null
+            var attempt = 0
             try {
-                withContext(Dispatchers.IO) {
-                    binding = if (offer == null) checkNotNull(vault.load())
-                    else DeskPair(offer.target(requireNotNull(address)), DeskIdentity.create())
-                }
-                val pair = checkNotNull(binding)
-                client.run(pair.target, pair.identity, offer, { event ->
-                    if (generation == token) onEvent(event)
-                }) { details ->
-                    if (offer != null) {
-                        offer.destroy()
-                        try {
-                            withContext(Dispatchers.IO) { vault.save(pair, expected) }
-                        } catch (cancel: CancellationException) {
-                            throw cancel
-                        } catch (_: Exception) {
-                            throw DeskFailure("Couldn't save this pairing. Remove this phone on your PC, then pair again.")
+                while (generation == token) {
+                    try {
+                        // A pairing offer is single use. Later attempts can only open a saved binding.
+                        session(token, if (attempt == 0) offer else null, address)
+                        break
+                    } catch (cancel: CancellationException) {
+                        throw cancel
+                    } catch (error: Exception) {
+                        if (generation != token) break
+                        val interrupted = uncertain || problem == CHECK_TASK
+                        clearConnection()
+                        val wait = reconnectDelays.getOrNull(attempt)
+                        val network = error.isNetworkLoss()
+                        if (!network || saved == null || wait == null) {
+                            val reason = when {
+                                error is DeskRefusal -> error.reason
+                                error is DeskFailure && !error.network -> error.description
+                                network -> OFFLINE
+                                else -> "Couldn't verify this connection. Check the pairing on your PC."
+                            }
+                            problem = if (interrupted) "$reason $CHECK_TASK" else reason
+                            break
                         }
+                        connecting = true
+                        reconnecting = true
+                        busy = true
+                        problem = if (interrupted) CHECK_TASK else null
+                        attempt++
+                        retryWait(wait)
                     }
-                    pair.close()
-                    saved = pair.display()
-                    connecting = false
-                    info = details
-                    operate(client) {
-                        tasks = tasks()
-                        val id = resumeTask
-                        // Get a fresh subscribed snapshot even after a short break. This also handles a
-                        // restarted desktop, a discarded event journal and changes made from another device.
-                        if (id != null && tasks.any { it.id == id }) openSnapshot(id)
-                        else resumeTask = null
-                    }
-                    for (operation in channel) operate(client, operation)
-                }
-            } catch (cancel: CancellationException) {
-                throw cancel
-            } catch (error: Exception) {
-                if (token == generation) problem = when {
-                    uncertain -> "Connection lost. Check the task on your PC before sending again."
-                    error is DeskFailure -> error.description
-                    error is DeskRefusal -> error.reason
-                    else -> "Couldn't stay connected. Check your PC, its pairing and your network."
                 }
             } finally {
-                channel.cancel()
-                client.close()
-                binding?.close()
                 offer?.destroy()
                 if (token == generation) clearConnection()
             }
+        }
+    }
+
+    /** Each attempt owns a fresh socket and queue. Only the selected page, never a write, is restored. */
+    private suspend fun session(token: Int, offer: DeskOffer?, address: DeskAddress?) {
+        val expected = vault.generation
+        val channel = Channel<Operation>(1)
+        operations = channel
+        val client = DeskClient()
+        var binding: DeskPair? = null
+        try {
+            if (expected != pairingVersion) throw DeskFailure(STALE_PAIR)
+            withContext(Dispatchers.IO) {
+                binding = if (offer == null) {
+                    try {
+                        vault.load()
+                    } catch (cancel: CancellationException) {
+                        throw cancel
+                    } catch (_: Exception) {
+                        throw DeskFailure("Couldn't open the saved pairing. Forget it and pair again.")
+                    }
+                } else DeskPair(offer.target(requireNotNull(address)), DeskIdentity.create())
+            }
+            val pair = binding ?: throw DeskFailure(STALE_PAIR)
+            if (vault.generation != expected || (offer == null && pair.display() != saved)) throw DeskFailure(STALE_PAIR)
+            client.run(pair.target, pair.identity, offer, { event ->
+                if (generation == token) onEvent(event)
+            }) { details ->
+                if (vault.generation != expected) throw DeskFailure(STALE_PAIR)
+                if (offer != null) {
+                    offer.destroy()
+                    try {
+                        withContext(Dispatchers.IO) { vault.save(pair, expected) }
+                    } catch (cancel: CancellationException) {
+                        throw cancel
+                    } catch (_: Exception) {
+                        throw DeskFailure("Couldn't save this pairing. Remove this phone on your PC, then pair again.")
+                    }
+                    pairingVersion = vault.generation
+                }
+                pair.close()
+                saved = pair.display()
+                draftSession = Any()
+                reconnecting = false
+                connecting = false
+                info = details
+                operate(client) {
+                    tasks = tasks()
+                    val id = resumeTask
+                    // A fresh subscribed snapshot handles restarts, trimmed journals and other devices.
+                    if (id != null && tasks.any { it.id == id }) openSnapshot(id)
+                    else resumeTask = null
+                    if (resumeFleet) {
+                        showingFleet = true
+                        refreshFleet()
+                    }
+                }
+                serve(client, channel)
+            }
+        } finally {
+            channel.cancel()
+            client.close()
+            binding?.close()
+        }
+    }
+
+    // Protocol v1 streams coding tasks, but Fleet is a snapshot. Poll only while its panel
+    // is open and idle. Keep the input fields active during the read and serialize any tap
+    // that arrives in the meantime behind that read. A refusal pauses polling until refresh.
+    @OptIn(ExperimentalCoroutinesApi::class)
+    private suspend fun serve(client: DeskClient, channel: Channel<Operation>) {
+        while (true) {
+            val operation = if (showingFleet && problem == null) select<Operation?> {
+                channel.onReceive { it }
+                onTimeout(fleetRefreshMs) { null }
+            } else channel.receive()
+            if (operation != null) operate(client, operation)
+            else try {
+                client.refreshFleet()
+            } catch (refusal: DeskRefusal) {
+                problem = refusal.reason
+            }
+        }
+    }
+
+    private suspend fun DeskClient.refreshFleet() {
+        try {
+            fleetItems = fleet()
+        } catch (refusal: DeskRefusal) {
+            // Access may have been turned off on the PC. Don't leave old controls available.
+            fleetItems = emptyList()
+            throw refusal
         }
     }
 
@@ -177,6 +284,7 @@ internal class DeskController(private val scope: CoroutineScope, private val vau
             if (resync) task?.summary?.id?.let { client.openSnapshot(it) }
         } catch (refusal: DeskRefusal) {
             problem = refusal.reason
+            if (showingFleet && refusal.code == "fleet-disabled") fleetItems = emptyList()
             val lost = task?.summary?.id
             if (lost != null) {
                 task = null
@@ -202,6 +310,7 @@ internal class DeskController(private val scope: CoroutineScope, private val vau
         resync = false
         uncertain = false
         connecting = false
+        reconnecting = false
         busy = false
     }
 
@@ -209,12 +318,13 @@ internal class DeskController(private val scope: CoroutineScope, private val vau
         generation++
         job?.cancel()
         job = null
+        resumeFleet = false
         if (uncertain) problem = "Disconnected. Check the task on your PC before sending again."
         clearConnection()
     }
 
     fun changeDraft(text: String) {
-        if (!busy && text.length <= 64_000) draft = text
+        if (!busy && text.length <= DESK_PROMPT_LIMIT) draft = text
     }
 
     private fun submit(operation: Operation) {
@@ -228,9 +338,10 @@ internal class DeskController(private val scope: CoroutineScope, private val vau
     fun showFleet(open: Boolean) {
         if (task != null || showingFleet == open) return
         submit {
+            resumeFleet = open
             showingFleet = open
             fleetItems = emptyList()
-            if (open) fleetItems = fleet()
+            if (open) refreshFleet()
             else tasks = tasks()
         }
     }
@@ -238,21 +349,27 @@ internal class DeskController(private val scope: CoroutineScope, private val vau
     fun startFleet(goal: String, model: String, provider: String, sent: () -> Unit) {
         if (!showingFleet || goal.isBlank() || model.isBlank()) return
         submit {
+            if (problem != null) return@submit
             uncertain = true
             newFleetTask(goal, model, provider)
             uncertain = false
             sent()
-            fleetItems = fleet()
+            refreshFleet()
         }
     }
 
     fun changeFleet(item: FleetItem, action: String) {
         if (!showingFleet || item !in fleetItems || action !in item.actions) return
         submit {
+            val current = fleetItems.find { it.id == item.id && action in it.actions }
+            if (current == null) {
+                if (problem == null) problem = "This task changed. Review its latest status."
+                return@submit
+            }
             uncertain = true
-            controlFleet(item, action)
+            controlFleet(current, action)
             uncertain = false
-            fleetItems = fleet()
+            refreshFleet()
         }
     }
 
@@ -260,11 +377,16 @@ internal class DeskController(private val scope: CoroutineScope, private val vau
         if (!showingFleet || item !in fleetItems || !item.steerable) return
         if (text.isBlank() || text.trim().length > FLEET_GUIDANCE_LIMIT) return
         submit {
+            val current = fleetItems.find { it.id == item.id && it.steerable }
+            if (current == null) {
+                if (problem == null) problem = "This task can’t take guidance right now. Check its status."
+                return@submit
+            }
             uncertain = true
-            steerFleet(item, text)
+            steerFleet(current, text)
             uncertain = false
             sent()
-            fleetItems = fleet()
+            refreshFleet()
         }
     }
 
@@ -272,18 +394,26 @@ internal class DeskController(private val scope: CoroutineScope, private val vau
         if (!showingFleet || item !in fleetItems || !item.answerable) return
         if (text.isBlank() || text.trim().length > FLEET_ANSWER_LIMIT) return
         submit {
+            if (problem != null) return@submit
+            // v1 answers carry a task ID, not a question ID. Confirm the displayed prompt
+            // again before submitting; a different question needs a fresh answer.
+            refreshFleet()
+            val current = fleetItems.find { it.prompt == item.prompt }
+            if (current == null) {
+                problem = "This question changed. Review the latest task before answering."
+                return@submit
+            }
             uncertain = true
-            answerFleet(item, text)
+            answerFleet(current, text)
             uncertain = false
             sent()
-            fleetItems = fleet()
+            refreshFleet()
         }
     }
 
     fun refresh() = submit {
         if (showingFleet) {
-            fleetItems = emptyList()
-            fleetItems = fleet()
+            refreshFleet()
             return@submit
         }
         val id = task?.summary?.id

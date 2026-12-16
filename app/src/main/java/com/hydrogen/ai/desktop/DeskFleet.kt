@@ -64,6 +64,9 @@ private val labels = mapOf(
     "needs-attention" to "Review on PC", "waiting-key" to "Waiting for an API key", "done" to "Complete"
 )
 
+/** A draft belongs to one question, not to every future question from the same task. */
+internal data class FleetPrompt(val task: String, val question: String, val updated: Long?)
+
 internal data class FleetItem(
     val id: String, val title: String, val status: String, val turns: Long, val limit: Long, val note: String,
     /** Time left in the task's budget, in words, from Orbit Desktop. Empty when the task has none or the PC is older. */
@@ -71,13 +74,16 @@ internal data class FleetItem(
     /** The question the task waits on. Empty when there is none or the PC is older. */
     val question: String = "",
     /** Orbit Desktop's continuity health ("healthy", "stalled" and so on). Empty when the PC is older. */
-    val health: String = ""
+    val health: String = "",
+    val updated: Long? = null
 ) {
     /** The continuity word Orbit Desktop shows for this task: Watching, Restarted, Needs you, Paused or Done. */
     val watch get() = DeskWatch.fleet(status, health)
 
     /** A question can be answered from the phone. Approvals are still decided on the PC. */
     val answerable get() = status == "needs-attention" && question.isNotEmpty()
+
+    val prompt get() = if (answerable) FleetPrompt(id, question, updated) else null
 
     val statusLabel get() = if (answerable) "Waiting for your answer" else labels.getValue(status)
 
@@ -92,6 +98,8 @@ internal data class FleetItem(
     /** Guidance is for a task still at work. Questions have their own answer field. */
     val steerable get() = status in setOf("running", "queued", "waiting-key", "paused")
 }
+
+internal const val FLEET_GOAL_LIMIT = 8_000
 
 /** The longest guidance Orbit Desktop takes at once. */
 internal const val FLEET_GUIDANCE_LIMIT = 2000
@@ -129,7 +137,8 @@ internal fun JsonElement.fleetItems(): List<FleetItem> {
             val budget = get("budget")?.jsonPrimitive?.takeIf { it.isString }?.content?.deviceLabel(fallback = "").orEmpty()
             val question = get("question")?.jsonPrimitive?.takeIf { it.isString }?.content?.questionText().orEmpty()
             val health = (get("health") as? JsonPrimitive)?.takeIf { it.isString }?.content?.take(32).orEmpty()
-            FleetItem(id, string("title").deviceLabel(), status, turns, limit, note, budget, question, health)
+            val updated = if ("updated" in this) number("updated") else null
+            FleetItem(id, string("title").deviceLabel(), status, turns, limit, note, budget, question, health, updated)
         }
     }
 }
@@ -174,7 +183,16 @@ internal fun DeskFleetPanel(controller: DeskController) {
     var guidance by remember { mutableStateOf("") }
     var sentTo by remember { mutableStateOf<String?>(null) }
     var sentNote by remember { mutableStateOf("") }
-    var answers by remember { mutableStateOf(mapOf<String, String>()) }
+    var answers by remember { mutableStateOf(mapOf<FleetPrompt, String>()) }
+    LaunchedEffect(controller.fleetItems) {
+        val open = controller.fleetItems.mapNotNull { it.prompt }.toSet()
+        answers = answers.filterKeys { it in open }
+        if (sentTo != null && controller.fleetItems.none { it.id == sentTo && !it.answerable }) sentTo = null
+        if (steering != null && controller.fleetItems.none { it.id == steering && it.steerable }) {
+            steering = null
+            guidance = ""
+        }
+    }
     val ready = !controller.busy
     val list = rememberLazyListState()
     LaunchedEffect(controller.problem) { if (controller.problem != null) list.scrollToItem(0) }
@@ -197,8 +215,7 @@ internal fun DeskFleetPanel(controller: DeskController) {
                 }
                 OutlinedTextField(model, { if (it.length <= 256) model = it }, Modifier.fillMaxWidth(),
                     enabled = ready, label = { Text("Model ID") }, shape = OrbitTheme.shapes.m, singleLine = true)
-                OutlinedTextField(goal, { if (it.length <= 8000) goal = it }, Modifier.fillMaxWidth(),
-                    enabled = ready, label = { Text("Goal") }, shape = OrbitTheme.shapes.m, minLines = 2, maxLines = 6)
+                DeskDraftField(controller.draftSession, DeskDraft.Goal, provider to model, goal, ready) { goal = it }
                 Button({
                     controller.startFleet(goal, model, provider) {
                         goal = ""
@@ -216,15 +233,17 @@ internal fun DeskFleetPanel(controller: DeskController) {
                     Text(sentNote, Modifier.semantics { liveRegion = LiveRegionMode.Polite },
                         style = OrbitTheme.type.bodyMedium, color = OrbitTheme.colors.positive)
                 }
-                if (item.answerable) {
+                val prompt = item.prompt
+                if (prompt != null) {
                     Text(item.question)
-                    val answer = answers[item.id].orEmpty()
-                    OutlinedTextField(answer, { if (it.length <= FLEET_ANSWER_LIMIT) answers = answers + (item.id to it) }, Modifier.fillMaxWidth(),
-                        enabled = ready, label = { Text("Your answer") }, shape = OrbitTheme.shapes.m, minLines = 2, maxLines = 6)
+                    val answer = answers[prompt].orEmpty()
+                    DeskDraftField(controller.draftSession, DeskDraft.Answer, prompt, answer, ready) {
+                        answers = answers + (prompt to it)
+                    }
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
                         Button({
                             controller.answerFleet(item, answer) {
-                                answers = answers - item.id
+                                answers = answers - prompt
                                 sentTo = item.id
                                 sentNote = "Answer sent. The task continues on your PC."
                             }
@@ -232,9 +251,9 @@ internal fun DeskFleetPanel(controller: DeskController) {
                     }
                 }
                 if (steering == item.id && item.steerable) {
-                    OutlinedTextField(guidance, { if (it.length <= FLEET_GUIDANCE_LIMIT) guidance = it }, Modifier.fillMaxWidth(),
-                        enabled = ready, label = { Text("Guidance") }, shape = OrbitTheme.shapes.m, minLines = 2, maxLines = 5,
-                        supportingText = { Text("For example: keep the public API as it is.") })
+                    DeskDraftField(controller.draftSession, DeskDraft.Guidance, item.id, guidance, ready) {
+                        guidance = it
+                    }
                     FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(space.s, Alignment.End)) {
                         TextButton({ steering = null; guidance = "" }, enabled = ready) { Text("Cancel") }
                         Button({
@@ -281,7 +300,8 @@ internal fun FleetOverview(
                 OrbitIcons.Waveform, "Fleet",
                 if (empty) "No tasks yet" else fleetOverview(items),
                 if (empty) "Start a text task here, or add a project task on your PC."
-                else "Refresh to see the latest progress. Review file changes on your PC."
+                else if (problem != null) "Refresh for the latest progress. Review file changes on your PC."
+                else "Progress updates while you’re here. Review file changes on your PC."
             ) {
                 OrbitButton(if (creating) "Cancel" else "New task", toggleCreate,
                     style = if (creating) OrbitButtonStyle.Secondary else OrbitButtonStyle.Primary,

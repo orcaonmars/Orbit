@@ -2,8 +2,6 @@ package com.hydrogen.ai.desktop
 
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.semantics.contentDescription
 import com.hydrogen.ai.ui.theme.OrbitCodeStyle
 import com.hydrogen.ai.ui.theme.OrbitIcons
 import androidx.compose.foundation.layout.Arrangement
@@ -21,7 +19,6 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -70,7 +67,7 @@ internal fun DeskTasks(controller: DeskController, info: DeskInfo) {
                 } else {
                     DeskFolderPicker(info.folders, folder, !controller.busy) { folder = it }
                 }
-                DeskPrompt(controller, "What should the PC work on?", "Create plan", folder != null) {
+                DeskPrompt(controller, DeskDraft.Plan, folder?.id, "Create plan") {
                     folder?.let { controller.startTask(it.id) }
                 }
             }
@@ -140,18 +137,16 @@ private fun DeskStatus(summary: DeskSummary, detailed: Boolean = false) {
 }
 
 @Composable
-private fun DeskPrompt(controller: DeskController, label: String, action: String, enabled: Boolean, send: () -> Unit) {
+private fun DeskPrompt(
+    controller: DeskController, field: DeskDraft, target: String?, action: String, send: () -> Unit
+) {
     val space = OrbitTheme.space
     Column(Modifier.padding(top = space.xs), verticalArrangement = Arrangement.spacedBy(space.s)) {
-        Text(label, style = OrbitTheme.type.labelLarge)
-        OutlinedTextField(
-            controller.draft, controller::changeDraft,
-            modifier = Modifier.fillMaxWidth().semantics { contentDescription = label }, enabled = !controller.busy,
-            shape = OrbitTheme.shapes.l, minLines = 2, maxLines = 6
-        )
+        DeskDraftField(controller.draftSession, field, target, controller.draft,
+            !controller.busy, controller::changeDraft)
         Button(
             onClick = send, modifier = Modifier.fillMaxWidth(), shape = OrbitButtonShape,
-            enabled = enabled && !controller.busy && controller.draft.isNotBlank()
+            enabled = target != null && !controller.busy && controller.draft.isNotBlank()
         ) { Text(action) }
     }
 }
@@ -245,7 +240,7 @@ internal fun DeskTaskPanel(controller: DeskController, task: DeskTask) {
             }
         }
         if (pending.isEmpty() && task.summary.state != "working" && task.summary.pending == 0) item {
-            DeskPrompt(controller, "Follow-up message", "Send to PC", true, controller::followUp)
+            DeskPrompt(controller, DeskDraft.FollowUp, task.summary.id, "Send to PC", controller::followUp)
         }
     }
     val selected = review

@@ -44,9 +44,13 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.focusProperties
+import androidx.compose.ui.semantics.hideFromAccessibility
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.semantics.LiveRegionMode
@@ -68,6 +72,7 @@ import kotlin.math.sin
 
 private val BarWidth = 3.dp
 private val BarGap = 3.dp
+private val WaveformWidth = BarWidth * Dictation.BAR_COUNT + BarGap * (Dictation.BAR_COUNT - 1)
 
 /**
  * The live mic level: 28 rounded accent bars, newest on the right, scrolling left as you talk.
@@ -77,19 +82,22 @@ private val BarGap = 3.dp
 fun DictationWaveform(levels: List<Float>, modifier: Modifier = Modifier) {
     val color = OrbitTheme.colors.accent
     val bars = Dictation.bars(levels)
-    val width = BarWidth * bars.size + BarGap * (bars.size - 1)
-    Canvas(modifier.width(width).height(28.dp)) {
-        val barPx = BarWidth.toPx()
-        val step = barPx + BarGap.toPx()
-        bars.forEachIndexed { index, level ->
-            val h = (size.height * level).coerceAtLeast(barPx)
-            drawRoundRect(
-                color = color,
-                topLeft = Offset(index * step, (size.height - h) / 2f),
-                size = Size(barPx, h),
-                cornerRadius = CornerRadius(barPx / 2f)
-            )
-        }
+    Canvas(modifier.width(WaveformWidth).height(28.dp)) { drawVoiceBars(bars, color) }
+}
+
+internal fun DrawScope.drawVoiceBars(bars: List<Float>, color: Color) {
+    // The timer and buttons take priority when text is large. Fit every bar into what remains.
+    val scale = (size.width / WaveformWidth.toPx()).coerceIn(0f, 1f)
+    val barPx = BarWidth.toPx() * scale
+    val step = (BarWidth + BarGap).toPx() * scale
+    bars.forEachIndexed { index, level ->
+        val h = (size.height * level).coerceAtLeast(barPx)
+        drawRoundRect(
+            color = color,
+            topLeft = Offset(index * step, (size.height - h) / 2f),
+            size = Size(barPx, h),
+            cornerRadius = CornerRadius(barPx / 2f)
+        )
     }
 }
 
@@ -242,15 +250,16 @@ fun VoiceChatScreen(
                 color = colors.faint,
                 style = OrbitTheme.type.bodySmall,
                 textAlign = TextAlign.Center,
-                modifier = Modifier.padding(top = OrbitTheme.space.l)
+                modifier = Modifier.fillMaxWidth().padding(top = OrbitTheme.space.l)
             )
             Spacer(Modifier.height(OrbitTheme.space.m))
             Box(
                 modifier = Modifier
                     .clip(CircleShape)
-                    .clickable(enabled = phase != VoiceConversation.Phase.THINKING, role = Role.Button,
-                        onClickLabel = orbActionLabel(phase, muted, listening), onClick = onOrbTap)
-                    .semantics { contentDescription = status },
+                    // Keep the large touch shortcut, but expose only the pinned action to TalkBack and keys.
+                    .focusProperties { canFocus = false }
+                    .semantics { hideFromAccessibility() }
+                    .clickable(enabled = phase != VoiceConversation.Phase.THINKING, onClick = onOrbTap),
                 contentAlignment = Alignment.Center
             ) {
                 VoiceOrb(phase = phase, listening = listening, level = level)
@@ -265,7 +274,7 @@ fun VoiceChatScreen(
                     color = colors.muted,
                     style = OrbitTheme.type.bodyMedium,
                     textAlign = TextAlign.Center,
-                    modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite }
+                    modifier = Modifier.fillMaxWidth().semantics { liveRegion = LiveRegionMode.Polite }
                 )
             }
             Spacer(Modifier.height(OrbitTheme.space.m))
@@ -277,6 +286,12 @@ fun VoiceChatScreen(
             ) {
                 Text(
                     text = caption.orEmpty(),
+                    modifier = Modifier.fillMaxWidth().semantics {
+                        // Announce a stopped mic's recovery prompt, not each partial word or spoken caption.
+                        if (phase == VoiceConversation.Phase.LISTENING && !listening && !muted) {
+                            liveRegion = LiveRegionMode.Polite
+                        }
+                    },
                     color = colors.text,
                     style = OrbitTheme.type.bodyLarge,
                     textAlign = TextAlign.Center
@@ -287,7 +302,7 @@ fun VoiceChatScreen(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = OrbitTheme.space.l, vertical = OrbitTheme.space.m),
+                .padding(horizontal = OrbitTheme.space.xs, vertical = OrbitTheme.space.m),
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically
         ) {
@@ -297,6 +312,21 @@ fun VoiceChatScreen(
                 background = colors.surface2
             ) {
                 Icon(if (muted) OrbitIcons.MicOff else OrbitIcons.Mic, contentDescription = null, tint = colors.text)
+            }
+            val action = orbActionLabel(phase, muted, listening)
+            if (action != null) {
+                VoiceRoundButton(
+                    onClick = onOrbTap,
+                    label = action,
+                    background = colors.accentFill
+                ) {
+                    val icon = when {
+                        phase == VoiceConversation.Phase.SPEAKING -> OrbitIcons.Stop
+                        listening -> OrbitIcons.Check
+                        else -> OrbitIcons.Waveform
+                    }
+                    Icon(icon, contentDescription = null, tint = colors.onAccent)
+                }
             }
             VoiceRoundButton(
                 onClick = onEnd,
@@ -309,9 +339,9 @@ fun VoiceChatScreen(
     }
 }
 
-private fun orbActionLabel(phase: VoiceConversation.Phase, muted: Boolean, listening: Boolean): String = when (phase) {
-    VoiceConversation.Phase.SPEAKING -> "Interrupt"
-    VoiceConversation.Phase.THINKING -> "Wait"
+private fun orbActionLabel(phase: VoiceConversation.Phase, muted: Boolean, listening: Boolean): String? = when (phase) {
+    VoiceConversation.Phase.SPEAKING -> if (muted) "Stop reading" else "Interrupt and talk"
+    VoiceConversation.Phase.THINKING -> null
     VoiceConversation.Phase.LISTENING -> when {
         listening -> "Done talking"
         muted -> "Turn mic on and talk"
@@ -323,7 +353,7 @@ private fun orbActionLabel(phase: VoiceConversation.Phase, muted: Boolean, liste
 private fun VoiceRoundButton(
     onClick: () -> Unit,
     label: String,
-    background: androidx.compose.ui.graphics.Color,
+    background: Color,
     content: @Composable () -> Unit
 ) {
     Box(

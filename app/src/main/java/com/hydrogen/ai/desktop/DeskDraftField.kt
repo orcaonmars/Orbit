@@ -1,0 +1,47 @@
+package com.hydrogen.ai.desktop
+
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import com.hydrogen.ai.ui.theme.OrbitTheme
+import com.hydrogen.ai.ui.voice.TaskDictation
+
+internal enum class DeskDraft(val label: String, val spokenLabel: String, val limit: Int) {
+    Plan("What should the PC work on?", "task prompt", DESK_PROMPT_LIMIT),
+    FollowUp("Follow-up message", "follow-up", DESK_PROMPT_LIMIT),
+    Goal("Goal", "goal", FLEET_GOAL_LIMIT),
+    Answer("Your answer", "answer", FLEET_ANSWER_LIMIT),
+    Guidance("Guidance", "guidance", FLEET_GUIDANCE_LIMIT)
+}
+
+/** Typing and reviewed speech share a single bounded draft. Sending is a separate control. */
+@Composable
+internal fun DeskDraftField(
+    session: Any, field: DeskDraft, target: Any?, value: String, enabled: Boolean,
+    onValueChange: (String) -> Unit
+) {
+    val change: (String) -> Unit = { if (enabled && it.length <= field.limit) onValueChange(it) }
+    Column(verticalArrangement = Arrangement.spacedBy(OrbitTheme.space.xs)) {
+        // Keep the label outside the input so it never competes with the mic at large type.
+        Text(field.label, Modifier.fillMaxWidth(), style = OrbitTheme.type.labelLarge)
+        OutlinedTextField(
+            value, change, Modifier.fillMaxWidth().semantics { contentDescription = field.label },
+            enabled = enabled, shape = OrbitTheme.shapes.m, minLines = 2, maxLines = 6,
+            trailingIcon = {
+                TaskDictation(
+                    Triple(session, field, target), field.spokenLabel, value, field.limit,
+                    enabled && target != null, change
+                )
+            },
+            supportingText = if (field == DeskDraft.Guidance) {
+                { Text("For example: keep the public API as it is.") }
+            } else null
+        )
+    }
+}

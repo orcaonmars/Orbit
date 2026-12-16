@@ -128,7 +128,8 @@ class DesktopInstrumentation : Instrumentation() {
                 val other = if (busy) (1..49).joinToString("") { i ->
                     """,{"id":"job$i","title":"Guide section $i","status":"done","turns":2,"maxTurns":12,"healthNote":"Ready"}"""
                 } else ""
-                reply("""[{"id":"job","title":"Check the viewing guide","status":"$status","turns":2,"maxTurns":12,"healthNote":"On track"}$other]""")
+                idleFleet = """[{"id":"job","title":"Check the viewing guide","status":"$status","turns":2,"maxTurns":12,"healthNote":"On track"}$other]"""
+                reply(checkNotNull(idleFleet))
             }
             fleet("running")
             for ((action, status) in listOf("pause" to "paused", "resume" to "running", "stop" to "stopped")) {
@@ -138,6 +139,7 @@ class DesktopInstrumentation : Instrumentation() {
                 fleet(status)
             }
             read("tasks.list")
+            idleFleet = null
             reply("[]")
             val start = read("task.start")
             check(start.string("prompt") == "Plan a viewing guide" && start.string("folder") == "f1")

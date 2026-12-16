@@ -106,6 +106,7 @@ internal const val TEST_TASK = """{"task":{$TEST_SUMMARY,"planReady":true,"messa
 internal class DeskEndpoint(private val wire: DeskWire, private val socket: Socket) {
     private var lastId = 0L
     var answerHeartbeats = false
+    var idleFleet: String? = null
 
     fun read(type: String): JsonObject {
         while (true) {
@@ -115,6 +116,11 @@ internal class DeskEndpoint(private val wire: DeskWire, private val socket: Sock
             // UI walkthroughs can span multiple heartbeat intervals on a slow emulator.
             if (answerHeartbeats && data.string("type") == "ping" && type != "ping") {
                 reply()
+                continue
+            }
+            if (idleFleet != null && type != "fleet.list" && data.string("type") == "fleet.list") {
+                check(data.keys == setOf("type", "id"))
+                reply(checkNotNull(idleFleet))
                 continue
             }
             check(data.string("type") == type)
