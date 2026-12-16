@@ -50,7 +50,15 @@ The picker copied files from a screen-scoped coroutine. Recreating the screen ca
 
 **Evidence:** `PhotoRotationTest` recreates an activity during a 500-photo selection. `ChatDraftPersistenceTest` starts a fresh model and file store after interruption, switches chats, and covers simultaneous picks, rejected files and privacy cleanup. `ChatLayoutTest` checks Send at twice normal type size.
 
-## 7. Medium · Keep-alive traffic could keep a reply open forever
+## 7. High · Some resized images still exceeded the upload budget
+
+A one-pixel-wide screenshot could remain 4,000 pixels tall. A detailed photo at the intended dimensions still produced a 1,753,088-byte JPEG, more than the per-image budget.
+
+**Fixed.** Scale both axes before applying orientation and lower JPEG quality only when the result exceeds 1,500,000 bytes. Reuse the decoded bitmap. Keep the saved original untouched.
+
+**Evidence:** `PhotoEncodingTest` uses native JVM graphics to decode three narrow screenshots and encode a full-size textured photo within the budget.
+
+## 8. Medium · Keep-alive traffic could keep a reply open forever
 
 A read timeout only limits the gap between reads. Repeated heartbeats could leave the composer waiting indefinitely.
 
@@ -58,7 +66,7 @@ A read timeout only limits the gap between reads. Repeated heartbeats could leav
 
 **Evidence:** `OverloadRetryTest` simulates a never-finishing stream on every route with virtual time. It checks that cleanup drops expired callbacks, keeps the earlier partial answer, does not send twice and respects Stop before the deadline.
 
-## 8. Medium · An offline photo batch kept trying every part
+## 9. Medium · An offline photo batch kept trying every part
 
 An offline phone could spend the rest of a large selection making requests that could not connect. Stop could also arrive while a completed grid was returning to the main thread, leaving no owner to discard the file.
 
