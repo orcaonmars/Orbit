@@ -196,6 +196,7 @@ internal fun DeskFleetPanel(controller: DeskController) {
     var sentTo by remember { mutableStateOf<String?>(null) }
     var sentNote by remember { mutableStateOf("") }
     val session = controller.draftSession
+    val review = controller.fleetFolderReview
     val answers = rememberFleetAnswers(session, controller.fleetItems)
     LaunchedEffect(controller.fleetItems) {
         if (sentTo != null && controller.fleetItems.none { it.id == sentTo && !it.answerable }) sentTo = null
@@ -215,13 +216,14 @@ internal fun DeskFleetPanel(controller: DeskController) {
         item(key = "navigation") { DeskNavigation(controller) }
         item(key = "overview") {
             FleetOverview(controller.fleetItems, creating, controller.busy, controller.problem) {
+                if (creating) controller.useTextFleet()
                 creating = !creating
             }
         }
         item(key = "task-alerts") { DesktopAlertControls() }
         if (creating) item(key = "new-task") {
             DeskCard {
-                DeskHeading("New text task")
+                DeskHeading(if (review == null) "New text task" else "New folder task")
                 DeskHint(newTaskHint(provider))
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(space.s)) {
                     fleetProviders.forEach { (id, label) ->
@@ -231,14 +233,19 @@ internal fun DeskFleetPanel(controller: DeskController) {
                 }
                 OutlinedTextField(model, { if (it.length <= 256) model = it }, Modifier.fillMaxWidth(),
                     enabled = ready, label = { Text("Model ID") }, shape = OrbitTheme.shapes.m, singleLine = true)
-                DeskDraftField(controller.draftSession, DeskDraft.Goal, provider to model, goal, ready) { goal = it }
-                Button({
-                    controller.startFleet(goal, model, provider) {
-                        goal = ""
-                        creating = false
+                val target = Triple(provider, model, review to review?.selected)
+                DeskDraftField(session, DeskDraft.Goal, target, goal, ready) { goal = it }
+                val sent = { goal = ""; creating = false }
+                FleetStartActions(
+                    review, ready, goal.isNotBlank() && model.isNotBlank(),
+                    loadFolders = controller::reviewFleetFolders, useText = controller::useTextFleet,
+                    startText = {
+                        if (session === controller.draftSession) controller.startFleet(goal, model, provider, sent)
+                    },
+                    startShared = { folder ->
+                        if (session === controller.draftSession) controller.startSharedFleet(folder, goal, model, provider, sent)
                     }
-                }, Modifier.fillMaxWidth(), enabled = ready && goal.isNotBlank() && model.isNotBlank(),
-                    shape = OrbitButtonShape) { Text("Start task") }
+                )
             }
         }
         items(ordered, key = { "task-${it.id}" }, contentType = { "task" }) { item ->
@@ -346,7 +353,7 @@ internal fun FleetOverview(
             DeskIntro(
                 OrbitIcons.Waveform, "Fleet",
                 if (empty) "No tasks yet" else fleetOverview(items),
-                if (empty) "Start a text task here, or add a project task on your PC."
+                if (empty) "Start with text, or choose a folder shared by your PC."
                 else if (problem != null) "Refresh for the latest progress. Review file changes on your PC."
                 else "Progress updates while you’re here. Review file changes on your PC."
             ) {

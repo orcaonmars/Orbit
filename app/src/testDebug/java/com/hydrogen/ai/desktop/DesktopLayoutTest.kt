@@ -20,6 +20,10 @@ import androidx.compose.ui.test.assertHasClickAction
 import androidx.compose.ui.test.assertHeightIsAtLeast
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertWidthIsEqualTo
+import androidx.compose.ui.test.hasScrollToIndexAction
+import androidx.compose.ui.test.hasSetTextAction
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.junit4.StateRestorationTester
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.performTextInput
@@ -36,6 +40,11 @@ import com.hydrogen.ai.ui.theme.HydrogenAITheme
 import com.hydrogen.ai.ui.theme.LocalOrbitMotionTokens
 import com.hydrogen.ai.ui.theme.OrbitMotionTokens
 import com.hydrogen.ai.ui.theme.OrbitTheme
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeout
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -209,6 +218,138 @@ class DesktopLayoutTest {
             SemanticsMatcher.expectValue(SemanticsProperties.EditableText, AnnotatedString(""))
         )
         compose.onNodeWithContentDescription("Send answer: Notes").assertIsNotEnabled()
+    }
+
+    @Test fun sharedFleetShowsOneExactLabelAtLargeTypeAndNeverChangesModeOnItsOwn() {
+        val label = "Receipt " + "W".repeat(72)
+        val folder = DeskFolder("copy", label, true)
+        val choices = listOf(DeskFolder("older", "Legacy"), folder)
+        val review = mutableStateOf<FleetFolderReview?>(null)
+        val ready = mutableStateOf(true)
+        val complete = mutableStateOf(false)
+        val starts = mutableListOf<String>()
+        show {
+            DeskCard {
+                FleetStartActions(review.value, ready.value, complete.value,
+                    loadFolders = { review.value = FleetFolderReview(choices) },
+                    useText = { review.value = null }, startText = { starts.add("text") },
+                    startShared = { starts.add(it.id) })
+            }
+        }
+        compose.onNodeWithText("Start task").assertIsNotEnabled()
+        press("Use a PC folder")
+        compose.onNodeWithText("Legacy").assertDoesNotExist()
+        compose.onNodeWithText("Start task").assertDoesNotExist()
+        press(label)
+        fits(label)
+        val start = compose.onNodeWithContentDescription("Start task in $label")
+        start.assertIsNotEnabled()
+        compose.runOnIdle { complete.value = true; ready.value = false }
+        start.assertIsNotEnabled()
+        compose.runOnIdle { ready.value = true }
+        press("Change folder")
+        start.assertDoesNotExist()
+        press(label)
+        compose.runOnIdle { assertTrue(starts.isEmpty()) }
+        start.performScrollTo().assertHeightIsAtLeast(48.dp).assertHasClickAction().performClick()
+        compose.runOnIdle { review.value = FleetFolderReview(listOf(DeskFolder("older", "Legacy"))) }
+        compose.onNodeWithText("Start task").assertDoesNotExist()
+        fits("No folders available for Fleet. Update Orbit Desktop and share a folder again on your PC.")
+        press("Refresh folders")
+        compose.onNodeWithText("Start task").assertDoesNotExist()
+        press("Use text only")
+        press("Start task")
+        compose.runOnIdle { assertEquals(listOf("copy", "text"), starts) }
+    }
+
+    @Test fun startFromTheFleetPanelUsesOnlyTheReviewedFolder() = runBlocking {
+        withTimeout(30_000) {
+            DeskTestPeer().use { peer ->
+                val storage = object : DeskStorage {
+                    override val generation = 0L
+                    override fun load(): DeskPair? = null
+                    override fun save(pair: DeskPair, expectedGeneration: Long) = Unit
+                    override fun forget() = Unit
+                }
+                val controller = DeskController(this, storage, fleetRefreshMs = 60_000)
+                suspend fun awaitReady() {
+                    while (controller.busy) delay(10)
+                    assertEquals(null, controller.problem)
+                }
+                val host = async(Dispatchers.IO) {
+                    peer.accept {
+                        answerHeartbeats = true
+                        read("tasks.list")
+                        reply("[]")
+                        read("fleet.list")
+                        reply("[]")
+                        repeat(2) {
+                            read("folders.list")
+                            reply("""[{"id":"f1","name":"Observatory","fleet":true}]""")
+                        }
+                        val start = read("fleet.startShared")
+                        assertEquals("Observatory", start.string("folderName"))
+                        assertEquals("f1", start.string("folder"))
+                        assertEquals("Review notes", start.string("goal"))
+                        assertEquals("local", start.string("model"))
+                        val task = """{"id":"run","title":"Review notes","status":"queued","turns":0,"maxTurns":12,"healthNote":""}"""
+                        reply(task)
+                        read("fleet.list")
+                        reply("[$task]")
+                        expectClose()
+                    }
+                }
+                try {
+                    controller.load()
+                    awaitReady()
+                    controller.connect(peer.offer, peer.target.address)
+                    awaitReady()
+                    controller.showFleet(true)
+                    awaitReady()
+                    compose.atLargeType { DeskFleetPanel(controller) }
+                    compose.onNode(hasScrollToIndexAction()).performScrollToNode(hasText("New task"))
+                    press("New task")
+                    compose.onNode(hasScrollToIndexAction()).performScrollToNode(hasText("New text task"))
+                    compose.onAllNodes(hasSetTextAction())[0].performScrollTo().performTextInput("local")
+                    compose.onNodeWithContentDescription("Goal").performScrollTo().performTextInput("Review notes")
+                    press("Use a PC folder")
+                    awaitReady()
+                    compose.onNodeWithText("Start task").assertDoesNotExist()
+                    compose.onNodeWithText("Observatory").assertIsDisplayed()
+                    press("Observatory")
+                    fits("Observatory")
+                    compose.runOnIdle { assertEquals("Observatory", controller.fleetFolderReview?.selected?.name) }
+                    compose.onNodeWithContentDescription("Start task in Observatory").performScrollTo().performClick()
+                    awaitReady()
+                    assertEquals("run", controller.fleetItems.single().id)
+                    compose.onNodeWithContentDescription("Goal").assertDoesNotExist()
+                } finally {
+                    controller.disconnect()
+                }
+                host.await()
+            }
+        }
+    }
+
+    @Test fun aRestoredFolderFormNeitherResendsNorReusesTheOldChoice() {
+        val restore = StateRestorationTester(compose)
+        val choices = listOf(DeskFolder("one", "Desk notes", true))
+        var starts = 0
+        restore.setContent {
+            HydrogenAITheme(darkTheme = true) {
+                val review = androidx.compose.runtime.remember { FleetFolderReview(choices) }
+                DeskCard {
+                    FleetStartActions(review, ready = true, complete = true, loadFolders = {}, useText = {},
+                        startText = { error("Text fallback") }, startShared = { starts++ })
+                }
+            }
+        }
+        compose.onNodeWithText("Desk notes").performClick()
+        compose.onNodeWithContentDescription("Start task in Desk notes").performClick()
+        restore.emulateSavedInstanceStateRestore()
+        compose.onNodeWithContentDescription("Start task in Desk notes").assertDoesNotExist()
+        compose.onNodeWithText("Desk notes").assertHasClickAction()
+        compose.runOnIdle { assertEquals(1, starts) }
     }
 
     @Test fun taskTitleStatusAndOverBudgetUsageWrapWithMeaningfulWatchLabel() {
