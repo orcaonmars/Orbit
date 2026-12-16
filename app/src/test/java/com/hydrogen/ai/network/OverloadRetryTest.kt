@@ -5,6 +5,8 @@ import com.hydrogen.ai.model.ProviderRoute
 import com.hydrogen.ai.model.RelayConfig
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runCurrent
@@ -131,6 +133,49 @@ class OverloadRetryTest {
         job.cancel()
         advanceUntilIdle()
 
+        assertTrue(job.isCancelled)
+        assertEquals(1, transport.sends)
+    }
+
+    @Test
+    fun aStreamThatNeverFinishesIsCancelledWithoutReplayingItsOutput() = runTest {
+        for (route in routes) {
+            var closed = false
+            val transport = ScriptedTransport({ emit ->
+                try {
+                    emit(StreamDelta("Partial answer"))
+                    // A heartbeat can keep a socket alive indefinitely without completing a reply.
+                    repeat(40) { delay(30_000) }
+                    ChatDispatchResult.Success("Too late", "m")
+                } finally {
+                    closed = true
+                }
+            })
+            val output = mutableListOf<String>()
+            val result = RoutingChatBackend(transport, transport, transport).sendChat(
+                request, RelayConfig(route = route), null
+            ) { output += it.textDelta }
+            assertTrue(route.name, closed)
+            assertEquals(listOf("Partial answer"), output)
+            assertEquals(1, transport.sends)
+            val failure = result as ChatDispatchResult.Failure
+            assertEquals(ProviderErrorCategory.NETWORK_TIMEOUT, failure.error.category)
+            assertTrue(failure.error.userMessage.contains("Retry"))
+        }
+    }
+
+    @Test
+    fun stopBeforeTheDeadlineIsStillCancellation() = runTest {
+        var closed = false
+        val transport = ScriptedTransport({ try { awaitCancellation() } finally { closed = true } })
+        val job = launch {
+            RoutingChatBackend(transport, transport, transport).sendChat(request, RelayConfig(), null) { }
+            error("Stop must not be reported as a timeout")
+        }
+        runCurrent()
+        job.cancel()
+        runCurrent()
+        assertTrue(closed)
         assertTrue(job.isCancelled)
         assertEquals(1, transport.sends)
     }
