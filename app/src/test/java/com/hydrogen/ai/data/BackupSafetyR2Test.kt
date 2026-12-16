@@ -4,6 +4,8 @@ import com.hydrogen.ai.model.ChatMessage
 import com.hydrogen.ai.model.Conversation
 import com.hydrogen.ai.model.MessageBranch
 import com.hydrogen.ai.model.MessageRole
+import kotlinx.serialization.encodeToString
+import kotlinx.serialization.json.Json
 import org.junit.Assert.*
 import org.junit.Test
 
@@ -19,7 +21,7 @@ class BackupSafetyR2Test {
     )
 
     private fun decode(conversation: Conversation) =
-        ChatBackupCodec.decode(ChatBackupCodec.encode(listOf(conversation), 2L))
+        ChatBackupCodec.decode(Json.encodeToString(ChatBackup(conversations = listOf(conversation))))
 
     @Test fun missingEnvelopeAndUnsupportedVersionFail() {
         for (raw in listOf("{}", """{"format":"hydrogen-chat-backup","version":1}""",

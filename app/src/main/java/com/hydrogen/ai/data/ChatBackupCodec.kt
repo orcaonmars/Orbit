@@ -11,7 +11,9 @@ import java.io.InputStream
 import java.io.IOException
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.Required
-import kotlinx.serialization.encodeToString
+import kotlinx.serialization.ExperimentalSerializationApi
+import kotlinx.serialization.json.decodeFromStream
+import kotlinx.serialization.json.encodeToStream
 import kotlinx.serialization.json.Json
 
 @Serializable
@@ -69,30 +71,62 @@ object ChatBackupCodec {
 
     data class MergeResult(val conversations: List<Conversation>, val added: Int, val skipped: Int)
 
-    fun encode(conversations: List<Conversation>, nowEpochMs: Long): String {
-        val exportable = conversations
-            .filter { it.messages.isNotEmpty() && !it.temporary }
-            .map { conversation ->
-                conversation.copy(
-                    preferredConnection = null,
-                    // Hidden versions too: no device path leaves the phone from any message.
-                    messages = MessageVersions.mapEvery(conversation.messages) { message ->
-                        message.copy(
-                            attachments = message.attachments.map { attachment ->
-                                attachment.copy(
-                                    displayName = attachment.displayName
-                                        .substringAfterLast('/')
-                                        .substringAfterLast('\\')
-                                        .trim(),
-                                    sizeBytes = attachment.sizeBytes.coerceAtLeast(0L),
-                                    localUri = ""
-                                )
-                            }
-                        )
-                    }
-                )
+    /** Run before opening the picker. No document or temporary file exists for a rejected export. */
+    @OptIn(ExperimentalSerializationApi::class)
+    internal fun prepare(conversations: List<Conversation>, nowEpochMs: Long): ChatBackupFile {
+        val saved = conversations.filter { chat ->
+            !chat.temporary && chat.messages.any { it.status != MessageStatus.STAGED }
+        }
+        if (saved.isEmpty()) return ChatBackupFile.Failure("No saved messages to back up yet.")
+        // Project one chat at a time. A large history can hit the byte limit early.
+        val portable = object : AbstractList<Conversation>() {
+            override val size get() = saved.size
+            override fun get(index: Int) = portableCopy(saved[index])
+        }
+        val invalid = ChatBackupFile.Failure("Orbit couldn’t verify this backup. Save individual chats as Markdown.")
+        return try {
+            val target = BackupBuffer()
+            target.buffered(64 * 1024).use {
+                json.encodeToStream(ChatBackup(exportedAtEpochMs = nowEpochMs, conversations = portable), it)
             }
-        return json.encodeToString(ChatBackup(exportedAtEpochMs = nowEpochMs, conversations = exportable))
+            val file = target.snapshot()
+            // Check the actual bytes against restore's version, identity and nested-history rules.
+            val restored = file.open().use { validate(json.decodeFromStream<ChatBackup>(it)) }
+            if (restored is DecodeResult.Success && restored.conversations.size == saved.size) file else invalid
+        } catch (_: BackupBuffer.TooLarge) {
+            ChatBackupFile.Failure("Backup exceeds 20 MB. Save chats as Markdown for reading instead.")
+        } catch (_: Exception) {
+            invalid
+        } catch (_: StackOverflowError) {
+            invalid
+        } catch (_: OutOfMemoryError) {
+            ChatBackupFile.Failure("Not enough memory for a backup. Close other apps and try again.")
+        }
+    }
+
+    private fun portableCopy(conversation: Conversation) = conversation.copy(
+        preferredConnection = null,
+        messages = portableMessages(conversation.messages, 0)
+    )
+
+    // Hidden versions get the same privacy checks as the visible transcript.
+    private fun portableMessages(messages: List<ChatMessage>, depth: Int): List<ChatMessage> {
+        require(depth <= MAX_VERSION_DEPTH)
+        return messages.mapNotNull { message ->
+            if (message.status == MessageStatus.STAGED) return@mapNotNull null
+            // A single outsized field must not become the serializer's new scratch buffer.
+            if (message.content.length > MAX_IMPORT_BYTES) throw BackupBuffer.TooLarge()
+            message.copy(
+                otherVersions = message.otherVersions.map { MessageBranch(portableMessages(it.messages, depth + 1)) },
+                attachments = message.attachments.map { attachment ->
+                    attachment.copy(
+                        displayName = attachment.displayName.substringAfterLast('/').substringAfterLast('\\').trim(),
+                        sizeBytes = attachment.sizeBytes.coerceAtLeast(0L),
+                        localUri = ""
+                    )
+                }
+            )
+        }
     }
 
     fun decode(text: String): DecodeResult {
@@ -107,6 +141,10 @@ object ChatBackupCodec {
             // Versions nest, so a crafted file could nest them deep enough to overflow the decoder.
             return DecodeResult.Failure("This file isn't a readable Orbit chat backup.")
         }
+        return validate(backup)
+    }
+
+    private fun validate(backup: ChatBackup): DecodeResult {
         if (backup.format != FORMAT) return DecodeResult.Failure("This file isn't an Orbit chat backup.")
         if (backup.version > VERSION) {
             return DecodeResult.Failure("This backup is from a newer version of Orbit. Update Orbit to restore it.")

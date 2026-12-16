@@ -69,7 +69,7 @@
     <string name="studio_settings_local_profile">Stays on this phone</string>
     <string name="studio_settings_privacy_hint">See what\'s stored and delete it</string>
     <string name="studio_settings_backup">Back up chats</string>
-    <string name="studio_settings_backup_hint">Save everything to a file. Keys aren\'t included.</string>
+    <string name="studio_settings_backup_hint">Save chat text and versions as JSON. No files, drafts, temporary chats or keys.</string>
     <string name="studio_settings_restore">Restore chats</string>
     <string name="studio_settings_restore_hint">Load chats from a backup file. Your current chats stay.</string>
     <string name="studio_settings_export">Export chat history</string>

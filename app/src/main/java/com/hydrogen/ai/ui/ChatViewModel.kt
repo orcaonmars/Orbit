@@ -1235,8 +1235,7 @@ class ChatViewModel(
         }
     }
 
-    /** JSON backup of every non-empty conversation (no device-local attachment paths). */
-    fun exportBackupJson(): String = ChatBackupCodec.encode(_uiState.value.savedConversations, clock())
+    internal val backupExport = ChatBackupExport({ _uiState.value }, clock)
 
     /** Every saved chat as one readable Markdown file (newest first); empty when there is nothing to export. */
     fun exportAllMarkdown(): String =
