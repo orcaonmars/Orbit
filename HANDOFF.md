@@ -60,6 +60,10 @@ Already fixed on main before this pass: backup and device-transfer exclusions, p
 | --- | --- |
 | #51 | Four finished branches from December 13: long-press and TalkBack Pin and Archive on drawer chats; one retry after the wait the server asks for (up to 20 s) when a provider is busy before any reply arrives; the desktop's continuity word (Watching, Restarted, Needs you, Paused, Done) on PC fleet and coding tasks; and a pairing code from a newer Orbit Desktop asks for an update instead of a rescan. Main's strict fleet status and task state parsing was kept. `orbit/burst-android-staging` only merged two of these. |
 
+## Network cancellation
+
+Stop takes precedence over a late connection result. Metadata checks use keyless loopback HTTP and require actual socket closure before the read deadline.
+
 ## Checked by hand
 
 Checked on an Android 14 emulator: welcome, the provider list, the Orbit Desktop pairing screen, the drawer, Settings and About.

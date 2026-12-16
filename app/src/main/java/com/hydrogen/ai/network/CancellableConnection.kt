@@ -18,8 +18,8 @@ import kotlinx.coroutines.ensureActive
  * Runs a blocking request on [conn] and schedules socket disconnection on Stop. Some HTTP implementations block
  * inside disconnect while a read holds their lock, so cleanup must not run on the thread pressing Stop.
  *
- * If the job is cancelled, the IOException that closing the socket causes is rethrown as a [CancellationException], so
- * callers' IOException handlers never turn a user Stop into a network or provider error.
+ * A transport can report a closed connection as an IOException or a runtime failure. Once the job has
+ * been stopped, preserve the original exception as a cancellation cause. Never mask fatal errors.
  */
 suspend inline fun <T> withCancellableConnection(conn: HttpURLConnection, block: () -> T): T {
     val job = coroutineContext[Job]
@@ -30,17 +30,12 @@ suspend inline fun <T> withCancellableConnection(conn: HttpURLConnection, block:
         val result = block()
         job?.ensureActive()
         return result
-    } catch (e: IOException) {
-        if (disconnected.compareAndSet(false, true)) {
-            runCatching { conn.disconnect() }
-        }
-        if (job != null && !job.isActive) {
-            throw CancellationException("Stopped by the user").also { it.initCause(e) }
-        }
-        throw e
     } catch (t: Throwable) {
         if (disconnected.compareAndSet(false, true)) {
             runCatching { conn.disconnect() }
+        }
+        if (t is Exception && t !is CancellationException && job != null && !job.isActive) {
+            throw CancellationException("Stopped by the user").also { it.initCause(t) }
         }
         throw t
     } finally {
@@ -71,7 +66,9 @@ suspend inline fun <T> withCancellableCloseables(block: (register: (Closeable) -
     val guard = CloseOnCancel(job)
     try {
         job?.ensureActive()
-        return block(guard::register)
+        val result = block(guard::register)
+        job?.ensureActive()
+        return result
     } catch (e: IOException) {
         if (job != null && !job.isActive) {
             throw CancellationException("Stopped by the user").also { it.initCause(e) }

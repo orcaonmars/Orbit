@@ -2,24 +2,23 @@ package com.hydrogen.ai.network
 
 import com.hydrogen.ai.model.ProviderRoute
 import com.hydrogen.ai.model.RelayConfig
-import java.io.IOException
 import java.net.InetAddress
 import java.net.ServerSocket
 import java.net.Socket
-import java.util.concurrent.CountDownLatch
-import java.util.concurrent.TimeUnit
+import java.net.SocketException
 import java.util.concurrent.atomic.AtomicReference
 import kotlin.concurrent.thread
 import kotlinx.coroutines.*
 import org.junit.Assert.*
 import org.junit.Test
 
-/** Actual keyless loopback HTTP, stalled before headers; no provider or personal connection. */
+/** Actual keyless loopback HTTP, stalled in the response headers; no provider or personal connection. */
 class AnthropicMetadataCancellationTest {
     private fun cancelledMetadata(health: Boolean) = runBlocking {
         val server = ServerSocket(0, 1, InetAddress.getByName("127.0.0.1"))
-        val entered = CountDownLatch(1); val closed = CountDownLatch(1)
-        val peer = AtomicReference<Socket?>(); val failure = AtomicReference<Throwable?>()
+        val entered = CompletableDeferred<Unit>()
+        val closed = CompletableDeferred<Unit>()
+        val peer = AtomicReference<Socket?>()
         val outcome = AtomicReference<Throwable?>()
         val worker = thread(isDaemon = true) {
             try {
@@ -31,11 +30,24 @@ class AnthropicMetadataCancellationTest {
                     }
                     check(header.startsWith("GET /v1/models?limit=1000 HTTP/1.1"))
                     check(!header.contains("x-api-key:", ignoreCase = true))
-                    entered.countDown()
-                    try { if (input.read() == -1) closed.countDown() }
-                    catch (_: IOException) { closed.countDown() }
+                    // Establish the response before stopping. No blank line: the client
+                    // still has to block reading headers, without a first-byte retry race.
+                    socket.getOutputStream().apply {
+                        write("HTTP/1.1 200 OK\r\n".toByteArray())
+                        flush()
+                    }
+                    entered.complete(Unit)
+                    try {
+                        check(input.read() == -1)
+                    } catch (_: SocketException) {
+                        // A peer reset also proves closure; a read timeout does not.
+                    }
+                    closed.complete(Unit)
                 }
-            } catch (error: Throwable) { failure.set(error); entered.countDown() }
+            } catch (error: Throwable) {
+                entered.completeExceptionally(error)
+                closed.completeExceptionally(error)
+            }
         }
         val config = RelayConfig(ProviderRoute.ANTHROPIC_MESSAGES, "http://127.0.0.1:${server.localPort}", "synthetic")
         val backend = HttpAnthropicMessagesBackend(connectTimeoutMs = 1000, readTimeoutMs = 15000)
@@ -46,10 +58,12 @@ class AnthropicMetadataCancellationTest {
             } catch (error: Throwable) { outcome.set(error) }
         }
         try {
-            assertTrue("Request did not reach loopback receiver", entered.await(10, TimeUnit.SECONDS))
-            assertNull(failure.get()); job.cancel()
-            assertTrue("Leaving metadata operation did not close socket before read timeout", closed.await(5, TimeUnit.SECONDS))
-            withTimeout(5000) { job.join() }
+            withTimeout(10_000) { entered.await() }
+            job.cancel()
+            withTimeout(5_000) {
+                closed.await()
+                job.join()
+            }
             assertTrue(outcome.get().toString(), outcome.get() is CancellationException)
         } finally {
             peer.get()?.close(); server.close(); withTimeout(16000) { job.cancelAndJoin() }; worker.join(5000)
