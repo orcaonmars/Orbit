@@ -29,17 +29,31 @@ class LocalAttachmentStorage(
      * the content resolver cannot report one. Non-image hints are still rejected below.
      */
     suspend fun importContentUri(context: Context, uri: Uri, mimeTypeHint: String? = null): AttachmentImportResult {
-        var displayName = uri.lastPathSegment ?: "attachment"
-        var sizeBytes = 0L
-        context.contentResolver.query(uri, null, null, null, null)?.use { cursor ->
-            val nameIdx = cursor.getColumnIndex(OpenableColumns.DISPLAY_NAME)
-            val sizeIdx = cursor.getColumnIndex(OpenableColumns.SIZE)
-            if (cursor.moveToFirst()) {
-                if (nameIdx >= 0) displayName = cursor.getString(nameIdx) ?: displayName
-                if (sizeIdx >= 0 && !cursor.isNull(sizeIdx)) sizeBytes = cursor.getLong(sizeIdx)
+        // Even the name and MIME type can involve a slow provider or a revoked permission.
+        // Switch back before handing the file to importFromStream: its cancellation cleanup
+        // must own the final handoff to the caller.
+        val (displayName, mimeType, sizeBytes) = try {
+            withContext(Dispatchers.IO) {
+                var name = uri.lastPathSegment ?: "attachment"
+                var size = 0L
+                val columns = arrayOf(OpenableColumns.DISPLAY_NAME, OpenableColumns.SIZE)
+                context.contentResolver.query(uri, columns, null, null, null)?.use { cursor ->
+                    val nameIdx = cursor.getColumnIndex(OpenableColumns.DISPLAY_NAME)
+                    val sizeIdx = cursor.getColumnIndex(OpenableColumns.SIZE)
+                    if (cursor.moveToFirst()) {
+                        if (nameIdx >= 0) name = cursor.getString(nameIdx) ?: name
+                        if (sizeIdx >= 0 && !cursor.isNull(sizeIdx)) size = cursor.getLong(sizeIdx)
+                    }
+                }
+                ensureActive()
+                val type = context.contentResolver.getType(uri) ?: mimeTypeHint ?: "application/octet-stream"
+                Triple(name, type, size)
             }
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (_: Exception) {
+            return AttachmentImportResult.Failure("Couldn’t open this photo. Choose it again or check file access.")
         }
-        val mimeType = context.contentResolver.getType(uri) ?: mimeTypeHint ?: "application/octet-stream"
         return importFromStream(
             displayName = displayName,
             mimeType = mimeType,
