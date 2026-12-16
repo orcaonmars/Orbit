@@ -257,7 +257,7 @@ internal fun VoiceChatScreen(
             verticalArrangement = Arrangement.Center
         ) {
             Text(
-                text = if (manual != null) "Push to talk · $note" else "Hands-free · $note",
+                text = if (manual != null) "Push to talk, $note" else "Hands-free, $note",
                 color = colors.faint,
                 style = OrbitTheme.type.bodySmall,
                 textAlign = TextAlign.Center,
