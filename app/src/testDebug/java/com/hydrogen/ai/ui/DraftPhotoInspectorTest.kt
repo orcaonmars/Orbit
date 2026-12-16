@@ -1,5 +1,9 @@
 package com.hydrogen.ai.ui
 
+import android.graphics.Bitmap
+import android.graphics.Canvas
+import android.graphics.Color
+import android.view.View
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -9,6 +13,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
@@ -34,12 +39,14 @@ import androidx.compose.ui.unit.dp
 import com.hydrogen.ai.model.AttachmentManifestItem
 import com.hydrogen.ai.ui.theme.LocalOrbitMotionTokens
 import com.hydrogen.ai.ui.theme.OrbitMotionTokens
+import java.io.File
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 
@@ -84,6 +91,7 @@ class DraftPhotoInspectorTest {
 
     @Test fun jumpAndRemoveUseTheReviewedIdentityNotTheOpenerOrTheFilename() {
         compose.atLargeType { Draft() }
+        compose.onNodeWithContentDescription("Show individual photos").performScrollTo().performClick()
         val first = preview("photo 1 of 500, receipt.png")
         val remove = compose.onNodeWithContentDescription("Remove photo 1 of 500, receipt.png")
         // The composer starts at its send row. Scroll the outer viewport, not the horizontal thumbnail list.
@@ -113,6 +121,85 @@ class DraftPhotoInspectorTest {
         compose.runOnIdle { assertEquals(listOf(photos[236].id, photos.first().id), removed) }
     }
 
+    @Test fun stackStaysCompactAndReviewUsesTheDisplayedBatch() {
+        draft.value = photos.take(214)
+        compose.atLargeType { Draft() }
+        val stack = compose.onNodeWithContentDescription("Review 214 photos")
+        stack.performScrollTo().assertIsDisplayed().assertWidthIsAtLeast(48.dp).assertHeightIsAtLeast(48.dp)
+        compose.onNodeWithText("214", useUnmergedTree = true).assertTextFits()
+        compose.onNodeWithContentDescription("Remove photo 1 of 214, receipt.png").assertDoesNotExist()
+        stack.performClick()
+        compose.onNodeWithText("Photo 1 of 214").assertIsDisplayed()
+        compose.runOnIdle { draft.value = photos }
+        compose.onNodeWithText("Photo 1 of 214").assertDoesNotExist()
+        compose.onNodeWithContentDescription("Review 500 photos").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithContentDescription("Show individual photos").performScrollTo()
+            .assertHeightIsAtLeast(48.dp).performClick()
+        compose.onNodeWithContentDescription("Remove photo 1 of 500, receipt.png").assertExists()
+        compose.onNodeWithContentDescription("Stack photos").performScrollTo().performClick()
+        compose.onNodeWithContentDescription("Review 500 photos").assertExists()
+        compose.runOnIdle { assertTrue(removed.isEmpty()) }
+    }
+
+    @Test fun collapsedCoverOnlyReadsTheFirstThreePictures() {
+        val root = File(RuntimeEnvironment.getApplication().filesDir, "hydrogen_attachments").apply { mkdirs() }
+        val colors = listOf(Color.RED, Color.GREEN, Color.BLUE)
+        val covers = colors.mapIndexed { index, color ->
+            val file = File(root, "stack-$index.png")
+            val image = Bitmap.createBitmap(64, 64, Bitmap.Config.ARGB_8888)
+            image.eraseColor(color)
+            file.outputStream().use { assertTrue(image.compress(Bitmap.CompressFormat.PNG, 100, it)) }
+            image.recycle()
+            photos[index].copy(localUri = file.toURI().toString())
+        }
+        val accessed = mutableSetOf<Int>()
+        val measured = object : AbstractList<AttachmentManifestItem>() {
+            override val size = photos.size
+            override fun get(index: Int) = covers[index].also { accessed += index }
+        }
+        lateinit var host: View
+        compose.atLargeType {
+            host = LocalView.current
+            DraftPhotoStack(measured, removal = null)
+        }
+        compose.onNodeWithText("500", useUnmergedTree = true).assertIsDisplayed().assertTextFits()
+        compose.waitUntil(5_000) {
+            compose.onAllNodesWithContentDescription("Loading preview for ", useUnmergedTree = true)
+                .fetchSemanticsNodes().isEmpty()
+        }
+        compose.runOnIdle {
+            assertEquals(setOf(0, 1, 2), accessed)
+            val frame = Bitmap.createBitmap(host.width, host.height, Bitmap.Config.ARGB_8888)
+            try {
+                host.draw(Canvas(frame))
+                val pixels = IntArray(frame.width * frame.height)
+                frame.getPixels(pixels, 0, frame.width, 0, 0, frame.width, frame.height)
+                for (color in colors) assertTrue("Covered thumbnail", pixels.count { it == color } > 60)
+            } finally {
+                frame.recycle()
+            }
+        }
+    }
+
+    @Test fun readingRingReportsActualProgressAndResetsForAnotherReply() {
+        val part = mutableStateOf(PhotoReadingStatus("reply", "Reading photos 81 to 120 of 214", 2f / 6))
+        compose.atLargeType {
+            CompositionLocalProvider(LocalOrbitMotionTokens provides OrbitMotionTokens(reduced = true)) {
+                PhotoReadingIndicator(part.value)
+            }
+        }
+        val ring = compose.onNodeWithContentDescription(PHOTO_READING_PROGRESS_LABEL)
+        fun progress() = ring.fetchSemanticsNode().config[SemanticsProperties.ProgressBarRangeInfo].current
+        compose.onNodeWithText("Reading 81 to 120 of 214").assertIsDisplayed().assertTextFits()
+        compose.onNodeWithContentDescription("Orbit is reading photos 81 to 120 of 214").assertIsDisplayed()
+        assertEquals(2f / 6, progress(), 0.001f)
+        compose.runOnIdle { part.value = PhotoReadingStatus("next", "Reading photos 1 to 20 of 40", 0f) }
+        assertEquals(0f, progress(), 0f)
+        compose.runOnIdle { part.value = PhotoReadingStatus("next", "Reading photos 21 to 40 of 40", .5f) }
+        assertEquals(.5f, progress(), 0f)
+        compose.onNodeWithText("Reading 21 to 40 of 40").assertTextFits()
+    }
+
     @Test fun sendingOrReplacingTheBatchRevokesRemoval() {
         draft.value = photos.take(1)
         compose.atLargeType {
@@ -132,6 +219,7 @@ class DraftPhotoInspectorTest {
     @Test fun malformedDuplicateIdsDoNotOfferToRemoveMultiplePhotosAtOnce() {
         draft.value = listOf(photos.first(), photos.first())
         compose.atLargeType { Draft() }
+        compose.onNodeWithContentDescription("Show individual photos").performScrollTo().performClick()
         compose.onNodeWithContentDescription("Remove photo 1 of 2, receipt.png").assertIsNotEnabled()
         preview("photo 1 of 2, receipt.png")
             .performScrollTo().performClick()

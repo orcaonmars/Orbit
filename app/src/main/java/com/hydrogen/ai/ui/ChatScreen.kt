@@ -125,7 +125,6 @@ import androidx.compose.material3.CenterAlignedTopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
-import androidx.compose.ui.graphics.StrokeCap
 import com.hydrogen.ai.model.ModelDisplayName
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -160,7 +159,6 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.ModalDrawerSheet
@@ -4645,16 +4643,27 @@ internal fun ComposerBar(
                         stagedAttachments.groupingBy { it.id }.eachCount().filterValues { it == 1 }.keys
                     }
                     val remove = if (!isSending) DraftPhotoRemoval(uniqueIds, onRemoveAttachment) else null
-                    LazyRow(
-                        modifier = Modifier.weight(1f),
-                        horizontalArrangement = Arrangement.spacedBy(OrbitTheme.space.xs),
-                        contentPadding = PaddingValues(horizontal = OrbitTheme.space.xxs)
-                    ) {
-                        itemsIndexed(stagedAttachments,
-                            key = { index, item -> if (item.id in uniqueIds) item.id else index },
-                            contentType = { _, _ -> "attachment" }
-                        ) { index, _ ->
-                            StagedPhoto(stagedAttachments, index, remove)
+                    var expanded by remember { mutableStateOf(false) }
+                    if (stagedAttachments.size > 1 && !expanded) {
+                        Box(Modifier.weight(1f)) { DraftPhotoStack(stagedAttachments, remove) }
+                    } else {
+                        LazyRow(
+                            modifier = Modifier.weight(1f),
+                            horizontalArrangement = Arrangement.spacedBy(OrbitTheme.space.xs),
+                            contentPadding = PaddingValues(horizontal = OrbitTheme.space.xxs)
+                        ) {
+                            itemsIndexed(stagedAttachments,
+                                key = { index, item -> if (item.id in uniqueIds) item.id else index },
+                                contentType = { _, _ -> "attachment" }
+                            ) { index, _ ->
+                                StagedPhoto(stagedAttachments, index, remove)
+                            }
+                        }
+                    }
+                    if (stagedAttachments.size > 1) {
+                        IconButton(onClick = { expanded = !expanded }, modifier = Modifier.size(space.touch)) {
+                            if (expanded) Icon(OrbitIcons.ChevronUp, "Stack photos")
+                            else Icon(OrbitIcons.ChevronDown, "Show individual photos")
                         }
                     }
                 }
@@ -5248,61 +5257,6 @@ private fun formatBytes(bytes: Long): String = when {
 }
 
 
-
-/**
- * Before the answer to a message with many photos: the label ("Reading photos 21 to 40 of 60"), a strip of up to
- * eight small tiles that light up as their part is read, and a 6 dp bar under it. The bar is wavy while reading and
- * flat once the last part is done. The tiles are tinted, not real thumbnails: the reader reports progress, not images.
- */
-@Composable
-private fun PhotoReadingIndicator(status: PhotoReadingStatus, modifier: Modifier = Modifier) {
-    val fraction by androidx.compose.animation.core.animateFloatAsState(
-        targetValue = status.fraction.coerceIn(0f, 1f),
-        animationSpec = OrbitTheme.motion.enter(),
-        label = "photoReading"
-    )
-    val orbit = OrbitTheme.colors
-    val lit = kotlin.math.ceil(fraction * PHOTO_READING_TILES).toInt().coerceIn(0, PHOTO_READING_TILES)
-    Column(modifier = modifier, verticalArrangement = Arrangement.spacedBy(OrbitTheme.space.xs)) {
-        TypingIndicator(label = status.label)
-        Row(
-            modifier = Modifier.padding(start = OrbitTheme.space.xxl),
-            horizontalArrangement = Arrangement.spacedBy(OrbitTheme.space.xxs)
-        ) {
-            repeat(PHOTO_READING_TILES) { index ->
-                Box(
-                    modifier = Modifier
-                        .size(18.dp)
-                        .clip(OrbitTheme.shapes.s)
-                        .background(if (index < lit) orbit.accent.copy(alpha = 0.85f) else orbit.surface2)
-                )
-            }
-        }
-        val barModifier = Modifier
-            .padding(start = OrbitTheme.space.xxl)
-            .widthIn(max = 220.dp)
-            .fillMaxWidth()
-            .height(6.dp)
-            // TalkBack reads the bar's percentage under this name.
-            .semantics { contentDescription = PHOTO_READING_PROGRESS_LABEL }
-        LinearProgressIndicator(
-            progress = { fraction },
-            color = MaterialTheme.colorScheme.primary,
-            // `outline`, not the fainter `outlineVariant`, so the empty part of the bar is visible on the chat background.
-            trackColor = MaterialTheme.colorScheme.outline,
-            strokeCap = StrokeCap.Round,
-            gapSize = 0.dp,
-            drawStopIndicator = {},
-            modifier = barModifier.clip(OrbitTheme.shapes.pill)
-        )
-    }
-}
-
-/** How many tiles the reading strip shows at most. */
-private const val PHOTO_READING_TILES = 8
-
-/** The spoken name of the photo-reading bar; the device test finds the bar by it too. */
-internal const val PHOTO_READING_PROGRESS_LABEL = "Photo reading progress"
 
 /** What happens to staged photos beyond the service's per-message limit. */
 internal fun stagedOverLimitText(total: Int, cap: Int, singles: Int, sheets: Int, dropped: Int): String {

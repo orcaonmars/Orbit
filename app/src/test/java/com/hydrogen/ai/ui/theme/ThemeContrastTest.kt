@@ -243,7 +243,7 @@ class ThemeContrastTest {
     }
 
     /**
-     * The reading progress bar (ChatScreen.kt, PhotoReadingIndicator) draws its track in `outline` and its fill in
+     * The reading ring (PhotoBatchUi.kt, PhotoReadingIndicator) draws its track in `outline` and its fill in
      * `primary`, both on the chat background. Each must reach 3:1 (WCAG 1.4.11 non-text contrast) in every theme and
      * accent. The measured ratios are printed as SYNTHETIC_PROGRESS_TRACK so the worklog can quote them.
      */
