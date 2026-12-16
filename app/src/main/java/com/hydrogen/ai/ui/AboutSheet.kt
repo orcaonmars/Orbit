@@ -1,5 +1,9 @@
 package com.hydrogen.ai.ui
 
+import androidx.compose.foundation.Image
+import androidx.compose.ui.res.painterResource
+import androidx.compose.foundation.layout.fillMaxSize
+import com.hydrogen.ai.ui.theme.OrbitIcons
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -15,19 +19,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
-import androidx.compose.material.icons.outlined.AutoAwesome
-import androidx.compose.material.icons.outlined.Description
-import androidx.compose.material.icons.outlined.ExpandLess
-import androidx.compose.material.icons.outlined.ExpandMore
-import androidx.compose.material.icons.outlined.Lock
-import androidx.compose.material.icons.outlined.PrivacyTip
-import androidx.compose.material.icons.outlined.Smartphone
-import androidx.compose.material.icons.outlined.VisibilityOff
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -39,7 +31,6 @@ import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -58,7 +49,6 @@ import androidx.compose.ui.unit.dp
 import com.hydrogen.ai.BuildConfig
 import com.hydrogen.ai.R
 import com.hydrogen.ai.model.AboutOrbit
-import com.hydrogen.ai.ui.theme.OrbitAccents
 import com.hydrogen.ai.ui.theme.OrbitPalettes
 import com.hydrogen.ai.ui.theme.OrbitTheme
 
@@ -108,10 +98,10 @@ fun AboutSheet(
                 color = orbit.text,
                 textAlign = TextAlign.Center
             )
-            Spacer(Modifier.height(22.dp))
+            Spacer(Modifier.height(OrbitTheme.space.xl))
 
             AboutCard {
-                val icons = listOf(com.hydrogen.ai.ui.OrbitIcons.Phone, com.hydrogen.ai.ui.OrbitIcons.EyeOff, com.hydrogen.ai.ui.OrbitIcons.Lock)
+                val icons = listOf(OrbitIcons.Phone, OrbitIcons.EyeOff, OrbitIcons.Lock)
                 AboutOrbit.PROMISES.forEachIndexed { index, line ->
                     Row(
                         modifier = Modifier
@@ -120,7 +110,7 @@ fun AboutSheet(
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Icon(
-                            icons.getOrElse(index) { com.hydrogen.ai.ui.OrbitIcons.Lock },
+                            icons.getOrElse(index) { OrbitIcons.Lock },
                             contentDescription = null,
                             tint = orbit.accent,
                             modifier = Modifier.size(20.dp)
@@ -133,11 +123,11 @@ fun AboutSheet(
             Spacer(Modifier.height(OrbitTheme.space.m))
 
             AboutCard {
-                AboutLinkRow(com.hydrogen.ai.ui.OrbitIcons.Sparkle, AboutOrbit.WHATS_NEW, onWhatsNew)
-                HorizontalDivider(color = orbit.line, modifier = Modifier.padding(start = 50.dp))
-                AboutLinkRow(com.hydrogen.ai.ui.OrbitIcons.Shield, AboutOrbit.PRIVACY, onPrivacy)
-                HorizontalDivider(color = orbit.line, modifier = Modifier.padding(start = 50.dp))
-                AboutLinkRow(com.hydrogen.ai.ui.OrbitIcons.File, AboutOrbit.LICENSES, onLicenses)
+                AboutLinkRow(OrbitIcons.Sparkle, AboutOrbit.WHATS_NEW, onWhatsNew)
+                HorizontalDivider(color = orbit.line, modifier = Modifier.padding(start = OrbitTheme.space.l + OrbitTheme.space.xl + OrbitTheme.space.m))
+                AboutLinkRow(OrbitIcons.Shield, AboutOrbit.PRIVACY, onPrivacy)
+                HorizontalDivider(color = orbit.line, modifier = Modifier.padding(start = OrbitTheme.space.l + OrbitTheme.space.xl + OrbitTheme.space.m))
+                AboutLinkRow(OrbitIcons.File, AboutOrbit.LICENSES, onLicenses)
             }
             Spacer(Modifier.height(OrbitTheme.space.xl))
 
@@ -191,7 +181,7 @@ fun LicensesSheet(onDismiss: () -> Unit, onBack: () -> Unit) {
         ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 IconButton(onClick = onBack, modifier = Modifier.padding(end = OrbitTheme.space.xs)) {
-                    Icon(com.hydrogen.ai.ui.OrbitIcons.ArrowBack, contentDescription = "${AboutOrbit.BACK} to About Orbit")
+                    Icon(OrbitIcons.ArrowBack, contentDescription = "${AboutOrbit.BACK} to About Orbit")
                 }
                 Text(
                     AboutOrbit.LICENSES,
@@ -262,7 +252,7 @@ fun LicensesSheet(onDismiss: () -> Unit, onBack: () -> Unit) {
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .heightIn(min = 52.dp)
+                            .heightIn(min = OrbitTheme.space.row)
                             .clickable(role = Role.Button) { showLicense = !showLicense }
                             .semantics { stateDescription = if (showLicense) "Shown" else "Hidden" }
                             .padding(horizontal = OrbitTheme.space.l),
@@ -275,7 +265,7 @@ fun LicensesSheet(onDismiss: () -> Unit, onBack: () -> Unit) {
                             modifier = Modifier.weight(1f)
                         )
                         Icon(
-                            if (showLicense) com.hydrogen.ai.ui.OrbitIcons.ChevronUp else com.hydrogen.ai.ui.OrbitIcons.ChevronDown,
+                            if (showLicense) OrbitIcons.ChevronUp else OrbitIcons.ChevronDown,
                             contentDescription = null,
                             tint = orbit.muted
                         )
@@ -313,12 +303,8 @@ private fun AppMarkTile() {
             .border(1.dp, OrbitTheme.colors.line, shape),
         contentAlignment = Alignment.Center
     ) {
-        OrbitIndicator(
-            spinning = false,
-            size = 40.dp,
-            ringColor = OrbitPalettes.Night.text,
-            dotColor = OrbitAccents.Sun.nightAccent
-        )
+        // The adaptive foreground includes the launcher safe zone. Fill the tile, keeping that margin.
+        Image(painterResource(R.drawable.ic_launcher_foreground), contentDescription = null, modifier = Modifier.fillMaxSize())
     }
 }
 
@@ -340,7 +326,7 @@ private fun AboutLinkRow(icon: ImageVector, label: String, onClick: () -> Unit) 
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .heightIn(min = 52.dp)
+            .heightIn(min = OrbitTheme.space.row)
             .clickable(role = Role.Button, onClick = onClick)
             .padding(horizontal = OrbitTheme.space.l),
         verticalAlignment = Alignment.CenterVertically
@@ -348,6 +334,6 @@ private fun AboutLinkRow(icon: ImageVector, label: String, onClick: () -> Unit) 
         Icon(icon, contentDescription = null, tint = orbit.muted, modifier = Modifier.size(20.dp))
         Spacer(Modifier.width(OrbitTheme.space.m))
         Text(label, style = MaterialTheme.typography.bodyLarge, color = orbit.text, modifier = Modifier.weight(1f))
-        Icon(com.hydrogen.ai.ui.OrbitIcons.ChevronRight, contentDescription = null, tint = orbit.faint)
+        Icon(OrbitIcons.ChevronRight, contentDescription = null, tint = orbit.faint)
     }
 }

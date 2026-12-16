@@ -845,11 +845,11 @@ private fun WorkTaskResultPreview(
                             Modifier
                                 .fillMaxWidth()
                                 .clickable { onStageWorkTarget(nextAction, nextPath, null) }
-                                .padding(vertical = 3.dp)
+                                .padding(vertical = OrbitTheme.space.xs)
                         } else {
                             Modifier
                                 .fillMaxWidth()
-                                .padding(vertical = 3.dp)
+                                .padding(vertical = OrbitTheme.space.xs)
                         }
                         Text(
                             text = "[${entry.kind}] ${entry.name}$sizeSuffix" +

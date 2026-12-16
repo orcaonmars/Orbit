@@ -9,7 +9,7 @@ import org.junit.Test
 /** Static guard for the next reusable UI components, in addition to the actual Kotlin compile gate. */
 class OrbitInputComponentsTest {
     private val component = Paths.get("src/main/java/com/hydrogen/ai/ui/components/OrbitInputComponents.kt")
-    private val icons = Paths.get("src/main/java/com/hydrogen/ai/ui/OrbitIcons.kt")
+    private val icons = Paths.get("src/main/java/com/hydrogen/ai/ui/theme/OrbitIcons.kt")
     private fun source(path: java.nio.file.Path): String = String(Files.readAllBytes(path), Charsets.UTF_8)
 
     @Test fun searchFieldIsControlledAndHasAWorkingClearAction() {
@@ -36,7 +36,7 @@ class OrbitInputComponentsTest {
 
     @Test fun iconButtonsHaveFortyEightDpTargetAndSemanticDescription() {
         val source = source(component)
-        assertTrue(source.contains("modifier = modifier.size(48.dp)"))
+        assertTrue(source.contains("modifier = modifier.size(OrbitTheme.space.touch)"))
         assertTrue(source.contains("contentDescription = contentDescription"))
         assertTrue(source.contains("modifier = Modifier.size(24.dp)"))
         assertFalse(source.contains("Icons.Default"))

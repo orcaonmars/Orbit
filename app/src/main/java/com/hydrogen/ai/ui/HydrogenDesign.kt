@@ -1,9 +1,10 @@
 package com.hydrogen.ai.ui
 
+import androidx.compose.ui.res.painterResource
+import com.hydrogen.ai.R
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -19,14 +20,15 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.hydrogen.ai.ui.theme.OrbitTheme
 
-/**
- * The Orbit mark: a ring with a small dot resting at 1 o'clock, like a moon on its path
- * (docs/ORBIT_DESIGN.md, section 1). The same drawing as [OrbitIndicator] when it isn't moving.
- */
+/** The launcher and Quick Settings silhouette, tinted by the active Orbit accent. Decorative beside a title. */
 @Composable
-fun HydrogenMark(size: Dp, modifier: Modifier = Modifier) {
-    val colors = OrbitTheme.colors
-    OrbitIndicator(spinning = false, modifier = modifier, size = size, ringColor = colors.muted, dotColor = colors.accent)
+fun OrbitMark(size: Dp, modifier: Modifier = Modifier) {
+    Icon(
+        painter = painterResource(R.drawable.ic_tile_hydrogen),
+        contentDescription = null,
+        tint = OrbitTheme.colors.accent,
+        modifier = modifier.size(size)
+    )
 }
 
 /** The adjacent reply header already supplies the activity mark. Keep its description still. */

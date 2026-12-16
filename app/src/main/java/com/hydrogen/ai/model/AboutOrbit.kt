@@ -64,11 +64,6 @@ object AboutOrbit {
                 "androidx.compose.material3"
             )
         ),
-        Library(
-            name = "Material icons for Compose",
-            by = "The Android Open Source Project and Google",
-            modules = listOf("androidx.compose.material.icons.extended")
-        ),
         Library(name = "ZXing core", by = "ZXing contributors", modules = listOf("zxing")),
         Library(name = "Noise-Java", by = "Signal and Noise-Java contributors", modules = listOf("noise"), license = MIT),
         Library(name = "Guava ListenableFuture", by = "Google and Guava contributors", modules = emptyList()),

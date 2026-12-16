@@ -1,5 +1,6 @@
 package com.hydrogen.ai.ui.voice
 
+import com.hydrogen.ai.ui.theme.OrbitIcons
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.animateColorAsState
@@ -31,11 +32,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.systemBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Check
-import androidx.compose.material.icons.rounded.Close
-import androidx.compose.material.icons.rounded.Mic
-import androidx.compose.material.icons.rounded.MicOff
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.Text
@@ -55,11 +51,9 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.hydrogen.ai.model.Dictation
 import com.hydrogen.ai.model.VoiceConversation
 import com.hydrogen.ai.ui.SunButton
@@ -106,7 +100,7 @@ fun DictationToolbar(speech: InAppSpeech, onCancel: () -> Unit, onDone: () -> Un
     val colors = OrbitTheme.colors
     Row(modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
         IconButton(onClick = onCancel) {
-            Icon(com.hydrogen.ai.ui.OrbitIcons.Close, contentDescription = "Cancel recording", tint = colors.muted)
+            Icon(OrbitIcons.Close, contentDescription = "Cancel recording", tint = colors.muted)
         }
         Box(
             modifier = Modifier
@@ -119,12 +113,11 @@ fun DictationToolbar(speech: InAppSpeech, onCancel: () -> Unit, onDone: () -> Un
         Text(
             text = Dictation.formatElapsed(speech.elapsedMs),
             color = colors.faint,
-            fontSize = 13.sp,
-            style = TextStyle(fontFeatureSettings = "tnum"),
+            style = OrbitTheme.type.labelMedium.copy(fontFeatureSettings = "tnum"),
             modifier = Modifier.padding(horizontal = OrbitTheme.space.s)
         )
         SunButton(
-            icon = com.hydrogen.ai.ui.OrbitIcons.Check,
+            icon = OrbitIcons.Check,
             contentDescription = "Stop and keep the text",
             onClick = onDone,
             enabled = !speech.finishing
@@ -238,7 +231,7 @@ fun VoiceChatScreen(
         Text(
             text = note,
             color = colors.faint,
-            fontSize = 12.sp,
+            style = OrbitTheme.type.bodySmall,
             textAlign = TextAlign.Center,
             modifier = Modifier.padding(top = OrbitTheme.space.l)
         )
@@ -260,7 +253,7 @@ fun VoiceChatScreen(
             Text(
                 text = text,
                 color = colors.muted,
-                fontSize = 15.sp,
+                style = OrbitTheme.type.bodyMedium,
                 textAlign = TextAlign.Center,
                 modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite }
             )
@@ -275,8 +268,7 @@ fun VoiceChatScreen(
             Text(
                 text = caption.orEmpty(),
                 color = colors.text,
-                fontSize = 17.sp,
-                lineHeight = 24.sp,
+                style = OrbitTheme.type.bodyLarge,
                 maxLines = 3,
                 overflow = TextOverflow.Ellipsis,
                 textAlign = TextAlign.Center
@@ -295,14 +287,14 @@ fun VoiceChatScreen(
                 label = if (muted) "Turn mic on" else "Mute mic",
                 background = colors.surface2
             ) {
-                Icon(if (muted) com.hydrogen.ai.ui.OrbitIcons.MicOff else com.hydrogen.ai.ui.OrbitIcons.Mic, contentDescription = null, tint = colors.text)
+                Icon(if (muted) OrbitIcons.MicOff else OrbitIcons.Mic, contentDescription = null, tint = colors.text)
             }
             VoiceRoundButton(
                 onClick = onEnd,
                 label = "End voice chat",
                 background = colors.negative.copy(alpha = 0.18f)
             ) {
-                Icon(com.hydrogen.ai.ui.OrbitIcons.Close, contentDescription = null, tint = colors.negative)
+                Icon(OrbitIcons.Close, contentDescription = null, tint = colors.negative)
             }
         }
     }

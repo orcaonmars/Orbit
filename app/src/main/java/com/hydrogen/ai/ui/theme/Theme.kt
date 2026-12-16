@@ -140,6 +140,11 @@ internal val OrbitTypography = base.copy(
     labelSmall = base.labelSmall.copy(fontWeight = FontWeight.Medium, fontSize = 12.sp, lineHeight = 16.sp, letterSpacing = 0.1.sp)
 )
 
+/** Monospaced blocks follow the same font scale as the rest of the document. */
+internal val OrbitCodeStyle = OrbitTypography.bodyMedium.copy(
+    fontFamily = OrbitFonts.Mono, fontSize = 13.5.sp, lineHeight = 20.sp
+)
+
 /** Current appearance plus a way to change it, for the Appearance sheet. Null in previews and tests. */
 @Immutable
 data class AppearanceController(
@@ -161,18 +166,21 @@ fun HydrogenAITheme(
         OrbitPalettes.of(dark = darkTheme, pureBlack = appearance.pureBlack, accent = resolveAccent(context, appearance.accent))
     }
     val scheme = remember(palette) { orbitColorScheme(palette) }
+    val shapes = remember { OrbitShapeTokens() }
+    val spacing = remember { OrbitSpacing() }
     val haptics = rememberGatedHaptics(appearance.haptics)
     CompositionLocalProvider(
         LocalHapticFeedback provides haptics,
         LocalOrbitPalette provides palette,
-        LocalOrbitSpacing provides OrbitSpacing(),
-        LocalOrbitShapeTokens provides OrbitShapeTokens(),
+        LocalOrbitSpacing provides spacing,
+        LocalOrbitShapeTokens provides shapes,
         LocalOrbitMotionTokens provides rememberOrbitMotion(),
         LocalOrbitTypography provides OrbitTypography,
         LocalAppearanceController provides controller
     ) {
         MaterialTheme(
             colorScheme = scheme,
+            shapes = remember(shapes) { shapes.materialShapes() },
             typography = OrbitTypography,
             content = content
         )

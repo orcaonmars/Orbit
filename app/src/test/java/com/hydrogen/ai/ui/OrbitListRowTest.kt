@@ -17,7 +17,7 @@ class OrbitListRowTest {
         assertTrue(source.contains("Surface("))
         assertTrue(source.contains("onClick = onClick"))
         assertTrue(source.contains("enabled = enabled"))
-        assertTrue(source.contains("defaultMinSize(minHeight = 56.dp)"))
+        assertTrue(source.contains("defaultMinSize(minHeight = space.row)"))
         assertTrue(source.contains("contentDescription = null"))
     }
 

@@ -1,5 +1,6 @@
 package com.hydrogen.ai.ui
 
+import com.hydrogen.ai.ui.theme.OrbitIcons
 import android.os.Build
 import androidx.compose.ui.platform.LocalContext
 import com.hydrogen.ai.ui.theme.resolveAccent
@@ -31,7 +32,6 @@ import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
@@ -491,7 +491,7 @@ private fun SwatchPane(palette: OrbitPalette, modifier: Modifier = Modifier) {
         modifier = modifier
             .background(palette.bg)
             .padding(OrbitTheme.space.xs),
-        verticalArrangement = Arrangement.spacedBy(3.dp)
+        verticalArrangement = Arrangement.spacedBy(OrbitTheme.space.xs)
     ) {
         Box(
             modifier = Modifier
@@ -518,7 +518,7 @@ private fun SwatchPane(palette: OrbitPalette, modifier: Modifier = Modifier) {
         Spacer(Modifier.weight(1f))
         Row(
             modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(3.dp),
+            horizontalArrangement = Arrangement.spacedBy(OrbitTheme.space.xs),
             verticalAlignment = Alignment.CenterVertically
         ) {
             Box(
@@ -557,14 +557,14 @@ private fun AppearancePreview() {
             Box(
                 modifier = Modifier
                     .align(Alignment.End)
-                    .clip(RoundedCornerShape(topStart = 18.dp, topEnd = 6.dp, bottomStart = 18.dp, bottomEnd = 18.dp))
+                    .clip(OrbitTheme.shapes.bubble)
                     .background(orbit.bubble)
                     .padding(horizontal = space.m, vertical = space.s)
             ) {
                 Text("Explain black holes simply", color = orbit.text, style = MaterialTheme.typography.bodyMedium)
             }
             Row(verticalAlignment = Alignment.Top) {
-                HydrogenMark(size = OrbitTheme.space.l, modifier = Modifier.padding(top = space.xxs))
+                OrbitMark(size = OrbitTheme.space.l, modifier = Modifier.padding(top = space.xxs))
                 Spacer(Modifier.width(space.s))
                 Text(
                     buildAnnotatedString {

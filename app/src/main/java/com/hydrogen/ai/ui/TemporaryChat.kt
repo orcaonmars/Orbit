@@ -12,7 +12,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.IconToggleButton
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
@@ -108,7 +107,7 @@ fun TemporaryChatToggle(on: Boolean, onChange: (Boolean) -> Unit) {
 @Composable
 fun TemporaryChatBanner(modifier: Modifier = Modifier) {
     val orbit = OrbitTheme.colors
-    val shape = RoundedCornerShape(50)
+    val shape = OrbitTheme.shapes.pill
     Box(modifier.fillMaxWidth().padding(horizontal = OrbitTheme.space.l, vertical = OrbitTheme.space.xs), contentAlignment = Alignment.Center) {
         Row(
             verticalAlignment = Alignment.CenterVertically,

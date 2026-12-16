@@ -1,5 +1,6 @@
 package com.hydrogen.ai.ui
 
+import com.hydrogen.ai.ui.theme.OrbitIcons
 import android.app.Activity
 import android.content.ActivityNotFoundException
 import android.content.ClipData
@@ -8,11 +9,6 @@ import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.graphics.BitmapFactory
-import androidx.compose.material.icons.outlined.PhotoCamera
-import androidx.compose.material.icons.outlined.Palette
-import androidx.compose.material.icons.outlined.Psychology
-import androidx.compose.material.icons.outlined.Person
-import androidx.compose.material.icons.outlined.PrivacyTip
 import com.hydrogen.ai.ui.theme.LocalAppearanceController
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.core.content.FileProvider
@@ -44,7 +40,6 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.shrinkVertically
 import androidx.compose.material3.SmallFloatingActionButton
-import androidx.compose.material3.SuggestionChip
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.key
 import androidx.compose.ui.geometry.Offset
@@ -60,7 +55,6 @@ import java.util.Date
 import java.util.Locale
 import android.Manifest
 import android.net.Uri
-import android.provider.OpenableColumns
 import android.widget.Toast
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.animateFloatAsState
@@ -71,10 +65,6 @@ import androidx.compose.foundation.gestures.animateScrollBy
 import kotlinx.coroutines.flow.collectLatest
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.runtime.mutableIntStateOf
-import androidx.compose.material.icons.rounded.ArrowUpward
-import androidx.compose.material.icons.rounded.GraphicEq
-import androidx.compose.material.icons.rounded.Mic
-import androidx.compose.material.icons.rounded.Add
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.isImeVisible
@@ -104,55 +94,24 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.combinedClickable
-import androidx.compose.material.icons.automirrored.filled.VolumeUp
-import androidx.compose.material.icons.automirrored.filled.KeyboardArrowLeft
-import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import com.hydrogen.ai.model.MessageVersions
-import androidx.compose.material.icons.filled.PushPin
-import androidx.compose.material.icons.outlined.AutoAwesome
-import androidx.compose.material.icons.outlined.CalendarMonth
-import androidx.compose.material.icons.outlined.Cloud
-import androidx.compose.material.icons.outlined.Computer
-import androidx.compose.material.icons.outlined.Edit
-import androidx.compose.material.icons.outlined.Lightbulb
-import androidx.compose.material.icons.outlined.PushPin
-import androidx.compose.material.icons.outlined.Terminal
-import androidx.compose.material.icons.outlined.Archive
-import androidx.compose.material.icons.outlined.CreateNewFolder
-import androidx.compose.material.icons.outlined.Folder
-import androidx.compose.material.icons.outlined.FolderOff
-import androidx.compose.material.icons.outlined.Unarchive
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.filled.Check
 import androidx.compose.foundation.layout.RowScope
 import com.hydrogen.ai.model.Project
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
 import com.hydrogen.ai.model.AdaptiveLayout
-import com.hydrogen.ai.model.ContextMeter
 import com.hydrogen.ai.model.ContextUsage
 import com.hydrogen.ai.model.EditResendPolicy
 import java.time.ZoneId
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.selection.SelectionContainer
-import androidx.compose.material.icons.filled.ArrowUpward
-import androidx.compose.material.icons.filled.KeyboardArrowDown
-import androidx.compose.material.icons.filled.KeyboardArrowUp
-import androidx.compose.material.icons.filled.MoreVert
-import androidx.compose.material.icons.filled.MoreHoriz
-import androidx.compose.material.icons.outlined.ContentCopy
-import androidx.compose.material.icons.outlined.Description
-import androidx.compose.material.icons.outlined.EditNote
-import androidx.compose.material.icons.outlined.Image
 import androidx.compose.material3.CenterAlignedTopAppBar
-import androidx.compose.material3.FilledIconButton
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
@@ -183,35 +142,11 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.Send
-import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.filled.AttachFile
-import androidx.compose.material.icons.filled.Description
-import androidx.compose.material.icons.filled.BookmarkBorder
-import androidx.compose.material.icons.filled.Close
-import androidx.compose.material.icons.filled.ContentCopy
-import androidx.compose.material.icons.filled.DeleteOutline
-import androidx.compose.material.icons.filled.Edit
-import androidx.compose.material.icons.filled.Search
-import androidx.compose.material.icons.filled.Devices
-import androidx.compose.material.icons.filled.Image
-import androidx.compose.material.icons.filled.Info
 import com.hydrogen.ai.BuildConfig
-import androidx.compose.material.icons.filled.Menu
-import androidx.compose.material.icons.filled.Mic
-import androidx.compose.material.icons.filled.Refresh
-import androidx.compose.material.icons.filled.Settings
-import androidx.compose.material.icons.filled.Share
-import androidx.compose.material.icons.filled.Stop
-import androidx.compose.material.icons.filled.Tune
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DrawerValue
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -224,19 +159,15 @@ import androidx.compose.material3.ModalNavigationDrawer
 import androidx.compose.material3.PermanentDrawerSheet
 import androidx.compose.material3.PermanentNavigationDrawer
 import androidx.compose.material3.VerticalDivider
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.rememberDrawerState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
-import androidx.compose.material.icons.filled.GraphicEq
-import androidx.compose.material.icons.filled.SkipNext
 import com.hydrogen.ai.model.VoiceConversation
 import com.hydrogen.ai.model.PromptTemplate
 import com.hydrogen.ai.model.ShareAnswer
@@ -253,7 +184,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
@@ -295,17 +225,12 @@ import com.hydrogen.ai.data.PromptLibraryStore
 import com.hydrogen.ai.data.SavedConnectionStore
 import com.hydrogen.ai.model.SavedConnection
 import com.hydrogen.ai.model.SavedConnections
-import com.hydrogen.ai.model.ProviderRoute
 import com.hydrogen.ai.data.CustomPersonaStore
 import com.hydrogen.ai.model.CustomPersonaLibrary
 import com.hydrogen.ai.model.PersonaShareCodec
 import com.hydrogen.ai.model.SharedPersona
-import androidx.compose.material.icons.outlined.Face
-import androidx.compose.material.icons.automirrored.outlined.AltRoute
-import androidx.compose.material.icons.outlined.Compare
 import androidx.compose.foundation.lazy.itemsIndexed
 import com.hydrogen.ai.model.CompareModelsPolicy
-import androidx.compose.material.icons.outlined.Share
 import com.hydrogen.ai.data.computeSampleSize
 import com.hydrogen.ai.data.resolveLocalAttachmentFile
 import com.hydrogen.ai.model.AttachmentManifestItem
@@ -316,7 +241,6 @@ import com.hydrogen.ai.model.WebSearch
 import com.hydrogen.ai.model.allowsPcProposal
 import com.hydrogen.ai.model.ConversationMarkdownExporter
 import com.hydrogen.ai.model.SystemPromptPolicy
-import com.hydrogen.ai.model.HydrogenDefaults
 import com.hydrogen.ai.model.MessageRole
 import com.hydrogen.ai.model.RegeneratePolicy
 import com.hydrogen.ai.model.MessageStatus
@@ -325,7 +249,6 @@ import com.hydrogen.ai.model.PromptPackCodec
 import com.hydrogen.ai.model.ProviderPreset
 import com.hydrogen.ai.model.ProviderReadiness
 import com.hydrogen.ai.model.SavedPrompt
-import com.hydrogen.ai.model.ShareIntentParser
 import com.hydrogen.ai.model.VoiceInputPolicy
 import com.hydrogen.ai.model.SharedContent
 import com.hydrogen.ai.model.VerificationState
@@ -1627,7 +1550,7 @@ private fun ConversationDrawerContent(
                         .padding(start = OrbitTheme.space.xl, end = OrbitTheme.space.s, top = OrbitTheme.space.m, bottom = OrbitTheme.space.xs),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    HydrogenMark(size = 22.dp)
+                    OrbitMark(size = OrbitTheme.space.xxl)
                     Spacer(Modifier.width(OrbitTheme.space.s))
                     Text(
                         text = "Orbit",
@@ -1735,16 +1658,11 @@ private fun ConversationDrawerContent(
                         horizontalAlignment = Alignment.CenterHorizontally,
                         modifier = Modifier.fillMaxWidth().padding(vertical = OrbitTheme.space.xl)
                     ) {
-                        OrbitIndicator(
-                            spinning = false,
-                            size = 48.dp,
-                            ringColor = OrbitTheme.colors.muted,
-                            dotColor = OrbitTheme.colors.accent
-                        )
+                        OrbitMark(size = OrbitTheme.space.huge)
                         Spacer(Modifier.height(OrbitTheme.space.m))
                         Text("No chats yet", style = MaterialTheme.typography.titleSmall, color = OrbitTheme.colors.text)
                         Spacer(Modifier.height(OrbitTheme.space.m))
-                        Button(onClick = onNewChat, shape = OrbitTheme.shapes.pill) { Text("New chat") }
+                        Button(onClick = onNewChat, shape = OrbitTheme.shapes.m) { Text("New chat") }
                     }
                 }
             } else if (chats.isEmpty()) {
@@ -2017,7 +1935,7 @@ private fun DrawerNavRow(
     ) {
         Row(
             verticalAlignment = Alignment.CenterVertically,
-            modifier = Modifier.padding(horizontal = OrbitTheme.space.m, vertical = 11.dp)
+            modifier = Modifier.padding(horizontal = OrbitTheme.space.m, vertical = OrbitTheme.space.m)
         ) {
             Icon(
                 icon,
@@ -2073,7 +1991,7 @@ private fun ChatListSheet(permanent: Boolean, content: @Composable ColumnScope.(
     } else {
         ModalDrawerSheet(
             drawerContainerColor = MaterialTheme.colorScheme.surface,
-            drawerShape = RoundedCornerShape(topEnd = 20.dp, bottomEnd = 20.dp),
+            drawerShape = OrbitTheme.shapes.drawer,
             content = content
         )
     }
@@ -2904,7 +2822,7 @@ private fun ChatBodyContent(
                         },
                         modifier = Modifier.widthIn(max = MESSAGE_COLUMN_MAX_WIDTH).then(
                             if (findOpen && index == selectedMatch)
-                                Modifier.border(1.dp, OrbitTheme.colors.accent, RoundedCornerShape(OrbitTheme.space.m)).padding(OrbitTheme.space.xs)
+                                Modifier.border(1.dp, OrbitTheme.colors.accent, OrbitTheme.shapes.m).padding(OrbitTheme.space.xs)
                             else Modifier
                         )
                     )
@@ -3677,7 +3595,7 @@ private fun MessageItem(
         Column(
             modifier = modifier
                 .fillMaxWidth()
-                .padding(start = 64.dp),
+                .padding(start = OrbitTheme.space.xxxl * 2),
             horizontalAlignment = Alignment.End,
             verticalArrangement = Arrangement.spacedBy(OrbitTheme.space.xs)
         ) {
@@ -3807,7 +3725,7 @@ private fun MessageItem(
             message.requestProfile?.requestNote()?.let { note ->
                 // Lines up with the model name, past the 22 dp mark and its 8 dp gap.
                 Text(note, style = MaterialTheme.typography.labelSmall,
-                    color = OrbitTheme.colors.faint, modifier = Modifier.padding(start = 30.dp))
+                    color = OrbitTheme.colors.faint, modifier = Modifier.padding(start = OrbitTheme.space.xxxl))
             }
             MessageAttachments(message)
             MessageStatusContent(message, isSending, onRetry, showBody = true, onOpenSettings = onOpenSettings, serviceName = serviceName, keyPage = keyPage, ownServer = ownServer, photoReading = photoReading)
@@ -3879,7 +3797,7 @@ private fun VersionSwitcher(message: ChatMessage, enabled: Boolean, onShowVersio
         Arrow(position - 1, OrbitIcons.ChevronLeft, "Previous version")
         Text(
             text = "${position + 1} / $count",
-            fontSize = 12.sp,
+            style = OrbitTheme.type.labelSmall,
             color = orbit.faint,
             modifier = Modifier.semantics { contentDescription = "Version ${position + 1} of $count" }
         )
@@ -3911,7 +3829,7 @@ private fun ThoughtLine(messageId: String, thinking: String, live: Boolean, thin
         ) {
             OrbitIndicator(spinning = false, size = 14.dp, ringColor = orbit.muted, dotColor = orbit.accent)
             Spacer(Modifier.width(OrbitTheme.space.s))
-            Text(text = label, style = MaterialTheme.typography.bodyMedium.copy(fontSize = 14.sp), color = orbit.muted)
+            Text(text = label, style = OrbitTheme.type.bodyMedium, color = orbit.muted)
             Icon(
                 if (open) OrbitIcons.ChevronUp else OrbitIcons.ChevronDown,
                 contentDescription = null,
@@ -3935,7 +3853,7 @@ private fun ThoughtLine(messageId: String, thinking: String, live: Boolean, thin
                 SelectionContainer {
                     Text(
                         text = thinking.trim(),
-                        style = MaterialTheme.typography.bodyMedium.copy(fontSize = 14.sp),
+                        style = OrbitTheme.type.bodyMedium,
                         color = orbit.muted
                     )
                 }
@@ -4126,7 +4044,7 @@ private fun MessageStatusContent(
                     }
                     FlowRow(
                         horizontalArrangement = Arrangement.spacedBy(OrbitTheme.space.xs),
-                        verticalArrangement = Arrangement.spacedBy(0.dp)
+                        verticalArrangement = Arrangement.Top
                     ) {
                         val fixLabel = when {
                             keyProblem -> "Check your key"
@@ -4143,7 +4061,7 @@ private fun MessageStatusContent(
                                     containerColor = onError,
                                     contentColor = MaterialTheme.colorScheme.errorContainer
                                 ),
-                                shape = OrbitTheme.shapes.pill
+                                shape = OrbitTheme.shapes.m
                             ) { Text(fixLabel) }
                         }
                         if (detail.isNotEmpty() || steps.isNotEmpty()) {
@@ -4498,7 +4416,7 @@ private fun ComposerBar(
             .imePadding()
             // Wide screens: keep the composer lined up with the centred message column.
             .wrapContentWidth(Alignment.CenterHorizontally)
-            .widthIn(max = MESSAGE_COLUMN_MAX_WIDTH + 24.dp)
+            .widthIn(max = MESSAGE_COLUMN_MAX_WIDTH + OrbitTheme.space.xxl)
             .padding(start = space.m, end = space.m, top = space.xs, bottom = space.s),
         verticalArrangement = Arrangement.spacedBy(OrbitTheme.space.s)
     ) {
@@ -4889,7 +4807,7 @@ private fun ComposerBar(
             CapFontScale(max = LARGE_FONT_SCALE) {
                 Text(
                     text = "Answers can be wrong. Double-check anything important.",
-                    style = MaterialTheme.typography.bodySmall.copy(fontSize = 12.sp, lineHeight = 16.sp),
+                    style = OrbitTheme.type.bodySmall,
                     color = orbit.faint,
                     textAlign = TextAlign.Center,
                     modifier = Modifier.fillMaxWidth()

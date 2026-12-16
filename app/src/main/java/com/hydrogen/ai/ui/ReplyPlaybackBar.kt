@@ -1,11 +1,8 @@
 package com.hydrogen.ai.ui
 
+import com.hydrogen.ai.ui.theme.OrbitIcons
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.*
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Pause
-import androidx.compose.material.icons.filled.PlayArrow
-import androidx.compose.material.icons.filled.Stop
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -32,7 +29,7 @@ internal fun ReplyPlaybackBar(speaker: MessageSpeaker) {
     ) {
         Row(Modifier.fillMaxWidth().padding(horizontal = space.s), verticalAlignment = Alignment.CenterVertically) {
             IconButton(onClick = { if (speaker.paused) speaker.resume() else speaker.pause() }) {
-                Icon(if (speaker.paused) com.hydrogen.ai.ui.OrbitIcons.Play else com.hydrogen.ai.ui.OrbitIcons.Pause,
+                Icon(if (speaker.paused) OrbitIcons.Play else OrbitIcons.Pause,
                     contentDescription = stringResource(if (speaker.paused) R.string.reply_play_resume else R.string.reply_play_pause))
             }
             Column(Modifier.weight(1f)) {
@@ -55,7 +52,7 @@ internal fun ReplyPlaybackBar(speaker: MessageSpeaker) {
                 }
             }
             IconButton(onClick = speaker::stop) {
-                Icon(com.hydrogen.ai.ui.OrbitIcons.Stop, contentDescription = stringResource(R.string.reply_play_stop))
+                Icon(OrbitIcons.Stop, contentDescription = stringResource(R.string.reply_play_stop))
             }
         }
     }

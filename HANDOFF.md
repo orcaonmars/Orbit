@@ -2,6 +2,11 @@
 
 Where Orbit for Android stands after the December 2026 integration work. Nothing here has been tagged or published as a release.
 
+## Android screen polish
+
+- The theme now supplies the outline icon family, Markdown colors and code type, Material and custom corner shapes, spacing and tap targets. The launcher silhouette identifies Orbit; the moving orbit still indicates activity. Use the existing reduced-motion tokens.
+- Run `:app:testDebugUnitTest` and `:app:lintDebug`. The debug JVM tests include Compose rendered on a simulated 320 dp window at 200% font scale, and check text layout, accessibility semantics and clicks. This is not an on-device screen-reader pass.
+
 ## Merged
 
 | PR | What it did |

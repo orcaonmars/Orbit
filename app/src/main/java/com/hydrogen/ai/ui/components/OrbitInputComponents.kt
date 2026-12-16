@@ -1,12 +1,12 @@
 package com.hydrogen.ai.ui.components
 
+import com.hydrogen.ai.ui.theme.OrbitIcons
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -21,7 +21,6 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
-import com.hydrogen.ai.ui.OrbitIcons
 import com.hydrogen.ai.ui.theme.LocalOrbitPalette
 import com.hydrogen.ai.ui.theme.OrbitPalettes
 import com.hydrogen.ai.ui.theme.OrbitTheme
@@ -40,7 +39,7 @@ fun OrbitIconButton(
     IconButton(
         onClick = onClick,
         enabled = enabled,
-        modifier = modifier.size(48.dp).background(
+        modifier = modifier.size(OrbitTheme.space.touch).background(
             if (enabled && selected) colors.surface2 else Color.Transparent,
             OrbitTheme.shapes.m
         )

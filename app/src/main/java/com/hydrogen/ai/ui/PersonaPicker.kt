@@ -1,5 +1,7 @@
 package com.hydrogen.ai.ui
 
+import com.hydrogen.ai.ui.theme.OrbitIcons
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -16,34 +18,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.Add
-import androidx.compose.material.icons.outlined.AutoAwesome
-import androidx.compose.material.icons.outlined.Autorenew
-import androidx.compose.material.icons.outlined.Badge
-import androidx.compose.material.icons.outlined.Balance
-import androidx.compose.material.icons.outlined.BugReport
-import androidx.compose.material.icons.outlined.Calculate
-import androidx.compose.material.icons.outlined.CalendarMonth
-import androidx.compose.material.icons.outlined.Campaign
-import androidx.compose.material.icons.outlined.CardGiftcard
-import androidx.compose.material.icons.outlined.Checklist
-import androidx.compose.material.icons.outlined.Code
-import androidx.compose.material.icons.outlined.Compress
-import androidx.compose.material.icons.outlined.EditNote
-import androidx.compose.material.icons.outlined.Email
-import androidx.compose.material.icons.outlined.Face
-import androidx.compose.material.icons.outlined.Flag
-import androidx.compose.material.icons.outlined.Language
-import androidx.compose.material.icons.outlined.Lightbulb
-import androidx.compose.material.icons.outlined.Quiz
-import androidx.compose.material.icons.outlined.RateReview
-import androidx.compose.material.icons.outlined.RocketLaunch
-import androidx.compose.material.icons.outlined.School
-import androidx.compose.material.icons.outlined.Spellcheck
-import androidx.compose.material.icons.outlined.TipsAndUpdates
-import androidx.compose.material.icons.outlined.Translate
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -76,46 +50,46 @@ internal fun Modifier.bleedHorizontally(amount: Dp): Modifier = layout { measura
     layout(reported, placeable.height) { placeable.place((reported - placeable.width) / 2, 0) }
 }
 
-/** Icon for a persona chip; plain Hydrogen (no persona) uses the sparkle, imported personas a face. */
+/** Icon for a persona chip; plain Orbit (no persona) uses the sparkle, imported personas a face. */
 internal fun personaIcon(persona: Persona?): ImageVector = when (persona?.id) {
-    null -> Icons.Outlined.AutoAwesome
-    "tutor" -> Icons.Outlined.School
-    "coder" -> Icons.Outlined.Code
-    "writer" -> Icons.Outlined.EditNote
-    "translator" -> Icons.Outlined.Translate
-    "coach" -> Icons.Outlined.Flag
-    "brainstorm" -> Icons.Outlined.TipsAndUpdates
-    else -> if (CustomPersonaLibrary.isCustom(persona.id)) Icons.Outlined.Face else Icons.Outlined.AutoAwesome
+    null -> OrbitIcons.Sparkle
+    "tutor" -> OrbitIcons.Book
+    "coder" -> OrbitIcons.Terminal
+    "writer" -> OrbitIcons.Edit
+    "translator" -> OrbitIcons.Web
+    "coach" -> OrbitIcons.Flag
+    "brainstorm" -> OrbitIcons.Sparkle
+    else -> if (CustomPersonaLibrary.isCustom(persona.id)) OrbitIcons.Person else OrbitIcons.Sparkle
 }
 
 /** Icon for a persona starter card, by [com.hydrogen.ai.model.PersonaStarter.icon] key. */
 internal fun starterIcon(key: String): ImageVector = when (key) {
-    "quiz" -> Icons.Outlined.Quiz
-    "math" -> Icons.Outlined.Calculate
-    "calendar" -> Icons.Outlined.CalendarMonth
-    "code" -> Icons.Outlined.Code
-    "bug" -> Icons.Outlined.BugReport
-    "review" -> Icons.Outlined.RateReview
-    "edit" -> Icons.Outlined.EditNote
-    "email" -> Icons.Outlined.Email
-    "shorten" -> Icons.Outlined.Compress
-    "campaign" -> Icons.Outlined.Campaign
-    "translate" -> Icons.Outlined.Translate
-    "language" -> Icons.Outlined.Language
-    "spellcheck" -> Icons.Outlined.Spellcheck
-    "habit" -> Icons.Outlined.Autorenew
-    "checklist" -> Icons.Outlined.Checklist
-    "decide" -> Icons.Outlined.Balance
-    "name" -> Icons.Outlined.Badge
-    "gift" -> Icons.Outlined.CardGiftcard
-    "rocket" -> Icons.Outlined.RocketLaunch
-    else -> Icons.Outlined.Lightbulb
+    "quiz" -> OrbitIcons.Book
+    "math" -> OrbitIcons.Calculator
+    "calendar" -> OrbitIcons.Calendar
+    "code" -> OrbitIcons.Terminal
+    "bug" -> OrbitIcons.Terminal
+    "review" -> OrbitIcons.File
+    "edit" -> OrbitIcons.Edit
+    "email" -> OrbitIcons.Envelope
+    "shorten" -> OrbitIcons.Tune
+    "campaign" -> OrbitIcons.Speaker
+    "translate" -> OrbitIcons.Web
+    "language" -> OrbitIcons.Web
+    "spellcheck" -> OrbitIcons.Check
+    "habit" -> OrbitIcons.Refresh
+    "checklist" -> OrbitIcons.Checklist
+    "decide" -> OrbitIcons.Compare
+    "name" -> OrbitIcons.Person
+    "gift" -> OrbitIcons.Gift
+    "rocket" -> OrbitIcons.ArrowUpward
+    else -> OrbitIcons.Sparkle
 }
 
 /**
- * A scrollable row of assistant chips on the start screen: plain Hydrogen first, then each built-in
+ * A scrollable row of assistant chips on the start screen: plain Orbit first, then each built-in
  * persona, then [custom] ones (made or imported) and, when [onCreate] is set, a "Create" chip at the end.
- * The selected chip wears the accent gradient. [contentPadding] lets the row scroll edge to edge.
+ * The selected chip wears an accent edge. [contentPadding] lets the row scroll edge to edge.
  */
 @Composable
 fun PersonaPicker(
@@ -150,7 +124,7 @@ fun PersonaPicker(
         if (onCreate != null) {
             PersonaChip(
                 label = "Create",
-                icon = Icons.Outlined.Add,
+                icon = OrbitIcons.Add,
                 selected = false,
                 onClick = onCreate,
                 role = Role.Button
@@ -167,11 +141,11 @@ private fun PersonaChip(
     onClick: () -> Unit,
     role: Role = Role.RadioButton
 ) {
-    val shape = RoundedCornerShape(50)
+    val shape = OrbitTheme.shapes.pill
     val orbit = OrbitTheme.colors
     val content = orbit.text
     val base = Modifier
-        .height(38.dp)
+        .heightIn(min = OrbitTheme.space.touch)
         .clip(shape)
         .let {
             if (role == Role.RadioButton) it.selectable(selected = selected, role = role, onClick = onClick)
@@ -188,7 +162,7 @@ private fun PersonaChip(
             base
                 .background(orbit.surface)
                 .border(BorderStroke(1.dp, orbit.line), shape)
-        }.padding(start = OrbitTheme.space.m, end = OrbitTheme.space.m)
+        }.padding(horizontal = OrbitTheme.space.m, vertical = OrbitTheme.space.xs)
     ) {
         Icon(
             icon,

@@ -1,5 +1,6 @@
 package com.hydrogen.ai.ui
 
+import com.hydrogen.ai.ui.theme.OrbitIcons
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
@@ -135,7 +136,7 @@ fun PersonalSheet(
             )
             FlowRow(
                 horizontalArrangement = Arrangement.spacedBy(OrbitTheme.space.s),
-                verticalArrangement = Arrangement.spacedBy(0.dp)
+                verticalArrangement = Arrangement.Top
             ) {
                 val colors = MaterialTheme.colorScheme
                 Personal.STYLE_CHIPS.forEach { chip ->

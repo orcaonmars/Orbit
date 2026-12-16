@@ -1,12 +1,12 @@
 package com.hydrogen.ai.ui.components
 
+import com.hydrogen.ai.ui.theme.OrbitIcons
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -19,14 +19,12 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Alignment
-import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
-import com.hydrogen.ai.ui.OrbitIcons
 import com.hydrogen.ai.ui.theme.LocalOrbitPalette
 import com.hydrogen.ai.ui.theme.OrbitPalettes
 import com.hydrogen.ai.ui.theme.OrbitTheme
@@ -53,7 +51,7 @@ fun OrbitListRow(
     Surface(
         onClick = onClick,
         enabled = enabled,
-        modifier = modifier.fillMaxWidth().defaultMinSize(minHeight = 56.dp)
+        modifier = modifier.fillMaxWidth().defaultMinSize(minHeight = space.row)
             .semantics { if (selected) this.selected = true },
         shape = OrbitTheme.shapes.m,
         color = if (selected) palette.surface2 else palette.surface,
@@ -87,22 +85,17 @@ fun OrbitListRow(
                     Text(
                         subtitle,
                         style = MaterialTheme.typography.bodySmall,
-                        color = palette.muted,
-                        maxLines = 2,
-                        overflow = TextOverflow.Ellipsis
+                        color = palette.muted
                     )
                 }
-            }
-            if (trailingText != null) {
-                Text(
-                    trailingText,
-                    style = MaterialTheme.typography.labelMedium,
-                    color = palette.muted
-                )
+                // Keep auxiliary text with the title so long values cannot take all of its width.
+                if (trailingText != null) {
+                    Text(trailingText, style = MaterialTheme.typography.labelMedium, color = palette.muted)
+                }
             }
             if (showChevron) {
-                Icon(OrbitIcons.ChevronDown, contentDescription = null,
-                    modifier = Modifier.size(18.dp).rotate(-90f), tint = palette.muted)
+                Icon(OrbitIcons.ChevronRight, contentDescription = null,
+                    modifier = Modifier.size(18.dp), tint = palette.muted)
             }
         }
     }
