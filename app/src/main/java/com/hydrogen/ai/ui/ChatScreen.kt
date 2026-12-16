@@ -92,7 +92,10 @@ import com.hydrogen.ai.ui.theme.LocalOrbitSpacing
 import com.hydrogen.ai.ui.theme.OrbitTheme
 import com.hydrogen.ai.ui.voice.DictationToolbar
 import com.hydrogen.ai.ui.voice.InAppSpeech
+import com.hydrogen.ai.ui.voice.OrbTap
 import com.hydrogen.ai.ui.voice.VoiceChatScreen
+import com.hydrogen.ai.ui.voice.acceptsVoiceTurn
+import com.hydrogen.ai.ui.voice.orbTap
 import com.hydrogen.ai.ui.voice.rememberInAppSpeech
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -214,6 +217,8 @@ import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.hydrogen.ai.data.AttachmentImportResult
 import com.hydrogen.ai.data.ChatBackupCodec
@@ -433,25 +438,34 @@ fun ChatScreen(
     val micPermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
         val next = afterMicGranted
         afterMicGranted = null
-        if (granted) next?.invoke() else showMicNeeded = true
+        if (next != null && speech.inForeground) {
+            if (granted) next() else showMicNeeded = true
+        }
     }
     val withMic: (() -> Unit) -> Unit = { action ->
+        val target = viewModel.uiState.value.activeConversationId
+        val stillHere = {
+            if (speech.inForeground && target == viewModel.uiState.value.activeConversationId) action()
+        }
         if (context.checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) {
-            action()
-        } else {
-            afterMicGranted = action
+            stillHere()
+        } else if (afterMicGranted == null) {
+            afterMicGranted = stillHere
             micPermission.launch(Manifest.permission.RECORD_AUDIO)
         }
     }
     // Dictation: words appear in the message box as you talk; the check (or 3 s of quiet) keeps them unsent.
     val startDictation: () -> Unit = {
         if (voiceAvailable) withMic {
+            val target = viewModel.uiState.value.activeConversationId
             speaker.stop()
             speech.start(
                 InAppSpeech.Mode.DICTATION,
                 onResult = { heard ->
+                    val current = viewModel.uiState.value
+                    if (current.activeConversationId != target) return@start
                     if (heard != null) {
-                        viewModel.updateDraft(VoiceInputPolicy.mergeIntoDraft(viewModel.uiState.value.draftText, heard))
+                        viewModel.updateDraft(VoiceInputPolicy.mergeIntoDraft(current.draftText, heard))
                     } else {
                         Toast.makeText(context, Dictation.NO_SPEECH_MESSAGE, Toast.LENGTH_SHORT).show()
                     }
@@ -462,6 +476,7 @@ fun ChatScreen(
     }
     // Voice chat: listen → send → read the reply aloud → listen again, until the user ends it.
     var voiceChat by remember { mutableStateOf(false) }
+    var voiceTarget by remember { mutableStateOf<String?>(null) }
     var voiceAwaitFrom by remember { mutableStateOf<Int?>(null) }
     var voiceMuted by remember { mutableStateOf(false) }
     var voiceCaption by remember { mutableStateOf<String?>(null) }
@@ -469,6 +484,7 @@ fun ChatScreen(
     val endVoiceChat: (String?) -> Unit = { reason ->
         if (voiceChat) {
             voiceChat = false
+            voiceTarget = null
             voiceAwaitFrom = null
             voiceMuted = false
             voiceCaption = null
@@ -531,14 +547,20 @@ fun ChatScreen(
     // tapped, so the mic isn't left open in an empty room.
     fun listenTurn() {
         if (!voiceChat || voiceMuted || !speech.inForeground) return
+        if (!viewModel.uiState.value.acceptsVoiceTurn(voiceTarget)) {
+            endVoiceChat("The chat changed. Check your draft before sending.")
+            return
+        }
         speech.start(
             InAppSpeech.Mode.TURN,
             onResult = { heard ->
                 when {
-                    !voiceChat -> Unit
+                    !voiceChat || voiceMuted || !speech.inForeground -> Unit
+                    !viewModel.uiState.value.acceptsVoiceTurn(voiceTarget) ->
+                        endVoiceChat("The chat changed. Check your draft before sending.")
                     heard == null -> {
                         voiceQuietTurns++
-                        if (voiceQuietTurns < 2) listenTurn()
+                        if (voiceQuietTurns < 2) listenTurn() else voiceCaption = Dictation.NO_SPEECH_MESSAGE
                     }
                     VoiceConversation.isStopPhrase(heard) -> endVoiceChat(null)
                     else -> {
@@ -566,6 +588,7 @@ fun ChatScreen(
             voiceCaption = null
             voiceQuietTurns = 0
             voiceMuted = false
+            voiceTarget = viewModel.uiState.value.activeConversationId
             voiceChat = true
             listenTurn()
         }
@@ -586,6 +609,7 @@ fun ChatScreen(
     val voiceChatMessages = state.activeConversation?.messages.orEmpty()
     LaunchedEffect(voiceAwaitFrom, voiceChatMessages, state.isSending) {
         val from = voiceAwaitFrom ?: return@LaunchedEffect
+        if (!speech.inForeground || voiceTarget != state.activeConversationId) return@LaunchedEffect
         when (val next = VoiceConversation.afterSend(voiceChatMessages, state.isSending, from)) {
             VoiceConversation.Next.Wait -> Unit
             is VoiceConversation.Next.Speak -> {
@@ -595,11 +619,14 @@ fun ChatScreen(
             is VoiceConversation.Next.End -> endVoiceChat(next.reason)
         }
     }
-    // Switching chats ends voice chat and drops a dictation in progress, so nothing lands in the wrong chat.
-    LaunchedEffect(state.activeConversationId) {
+    // End immediately on stop: a backgrounded screen may not recompose until it is visible again.
+    fun clearVoiceSession() {
+        afterMicGranted = null
         endVoiceChat(null)
         speech.cancel()
     }
+    LifecycleEventEffect(Lifecycle.Event.ON_STOP) { clearVoiceSession() }
+    LaunchedEffect(state.activeConversationId) { clearVoiceSession() }
     val voiceChatPhase = when {
         !voiceChat -> null
         speaker.speakingId != null -> VoiceConversation.Phase.SPEAKING
@@ -612,27 +639,22 @@ fun ChatScreen(
         if (voiceMuted) {
             voiceMuted = false
             voiceQuietTurns = 0
-            if (voiceChatPhase == VoiceConversation.Phase.LISTENING) listenTurn()
+            if (voiceChatPhase == VoiceConversation.Phase.LISTENING) withMic { listenTurn() }
         } else {
             voiceMuted = true
             if (voiceListening) speech.cancel()
         }
     }
     val onVoiceOrbTap: () -> Unit = {
-        when {
-            speaker.speakingId != null -> {
-                // Interrupt: stop reading and listen straight away.
-                speaker.stop()
+        when (val tap = orbTap(speaker.speakingId != null, voiceAwaitFrom != null, voiceListening, voiceMuted)) {
+            OrbTap.STOP_READING -> speaker.stop()
+            OrbTap.WAIT -> Unit
+            OrbTap.FINISH -> speech.finish()
+            OrbTap.INTERRUPT_AND_TALK, OrbTap.TALK -> {
+                if (tap == OrbTap.INTERRUPT_AND_TALK) speaker.stop()
                 voiceMuted = false
                 voiceQuietTurns = 0
-                listenTurn()
-            }
-            voiceAwaitFrom != null -> Unit
-            voiceListening -> speech.finish()
-            else -> {
-                voiceMuted = false
-                voiceQuietTurns = 0
-                listenTurn()
+                withMic { listenTurn() }
             }
         }
     }

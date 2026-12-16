@@ -23,6 +23,7 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.hydrogen.ai.model.Dictation
+import com.hydrogen.ai.model.VoiceInputPolicy
 
 /**
  * The phone's own speech recognizer, run inside Orbit instead of the system's speech popup.
@@ -40,8 +41,8 @@ class InAppSpeech(context: Context) {
     private val main = Handler(Looper.getMainLooper())
     private var recognizer: SpeechRecognizer? = null
     private var recognizerOnDevice = false
-    /** Set after the on-device recognizer failed once, so the rest of this screen uses the speech service. */
-    private var preferService = false
+    /** Only a new mic tap can switch an interrupted local session to the phone's speech service. */
+    private var preferService by mutableStateOf(false)
     /** Bumped for every stretch of listening, so late callbacks from an earlier one are ignored. */
     private var generation = 0
     /** Bumped when a whole session starts or ends, for timers that outlive one stretch. */
@@ -55,7 +56,7 @@ class InAppSpeech(context: Context) {
     private var onFailure: ((String) -> Unit)? = null
 
     /** True while the app is on screen; voice chat checks it before it listens again. */
-    var inForeground = true
+    var inForeground by mutableStateOf(true)
         internal set
 
     var active by mutableStateOf(false)
@@ -82,8 +83,11 @@ class InAppSpeech(context: Context) {
 
     /** False when the phone has no speech recognizer Orbit can use; the mic buttons are hidden then. */
     val available: Boolean by lazy {
-        runCatching { SpeechRecognizer.isRecognitionAvailable(appContext) }.getOrDefault(false) || onDeviceAvailable()
+        serviceAvailable() || onDeviceAvailable()
     }
+
+    private fun serviceAvailable() =
+        runCatching { SpeechRecognizer.isRecognitionAvailable(appContext) }.getOrDefault(false)
 
     /** Whether speech is turned into text on this phone (for the privacy note). */
     val usesOnDevice: Boolean get() = !preferService && onDeviceAvailable()
@@ -98,6 +102,7 @@ class InAppSpeech(context: Context) {
      */
     fun start(mode: Mode, onResult: (String?) -> Unit, onFailure: (String) -> Unit) {
         cancel()
+        if (!inForeground) return
         this.mode = mode
         this.onResult = onResult
         this.onFailure = onFailure
@@ -119,9 +124,16 @@ class InAppSpeech(context: Context) {
     fun finish() {
         if (!active || finishing) return
         finishing = true
-        runCatching { recognizer?.stopListening() }
         val id = session
-        main.postDelayed({ if (id == session) complete(Dictation.transcript(committed, partial)) }, Dictation.FINISH_GRACE_MS)
+        runCatching { recognizer?.stopListening() }
+        main.postDelayed({ if (id == session) finishWithoutFinal() }, Dictation.FINISH_GRACE_MS)
+    }
+
+    // A partial is safe in an editable draft, never as an automatically sent voice turn.
+    private fun finishWithoutFinal() {
+        if (mode == Mode.DICTATION) complete(Dictation.transcript(committed, partial))
+        else if (partial.isNotBlank()) fail(Dictation.NO_SPEECH_MESSAGE)
+        else complete(null)
     }
 
     /** Stops and throws away whatever was heard. No callback. */
@@ -133,6 +145,7 @@ class InAppSpeech(context: Context) {
         if (active) runCatching { recognizer?.cancel() }
         active = false
         finishing = false
+        committed = ""
         partial = ""
         level = 0f
         onResult = null
@@ -163,13 +176,13 @@ class InAppSpeech(context: Context) {
 
     /** Starts one stretch of listening. False if no recognizer could be started (the failure was reported). */
     private fun listen(): Boolean {
+        if (!inForeground || !active || finishing) return false
         val engine = ensureRecognizer()
         if (engine == null) {
             fail(Dictation.UNAVAILABLE_MESSAGE)
             return false
         }
         val gen = ++generation
-        engine.setRecognitionListener(Listener(gen))
         val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH)
             .putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
             .putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, true)
@@ -182,8 +195,12 @@ class InAppSpeech(context: Context) {
             intent.putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_POSSIBLY_COMPLETE_SILENCE_LENGTH_MILLIS, Dictation.SILENCE_STOP_MS)
         }
         return try {
+            engine.setRecognitionListener(Listener(gen))
             engine.startListening(intent)
             true
+        } catch (_: SecurityException) {
+            fail(Dictation.MIC_PERMISSION_MESSAGE)
+            false
         } catch (e: RuntimeException) {
             fail(Dictation.errorMessage(Dictation.Error.CLIENT))
             false
@@ -214,14 +231,14 @@ class InAppSpeech(context: Context) {
     private fun complete(text: String?) {
         if (!active) return
         val callback = onResult
-        cancel()
+        if (preferService && recognizerOnDevice) release() else cancel()
         callback?.invoke(text)
     }
 
     private fun fail(message: String) {
         if (!active) return
         val callback = onFailure
-        cancel()
+        release()
         callback?.invoke(message)
     }
 
@@ -249,9 +266,8 @@ class InAppSpeech(context: Context) {
     private inner class Listener(private val gen: Int) : RecognitionListener {
         private fun current() = gen == generation && active
 
-        override fun onReadyForSpeech(params: Bundle?) {
-            if (current()) busyRetries = 0
-        }
+        // Some services report "ready" immediately before "busy". Bound retries even then.
+        override fun onReadyForSpeech(params: Bundle?) = Unit
 
         override fun onBeginningOfSpeech() {
             if (current()) heardSpeech()
@@ -277,37 +293,46 @@ class InAppSpeech(context: Context) {
 
         override fun onResults(results: Bundle?) {
             if (!current()) return
-            best(results)?.let { heardSpeech(); committed = Dictation.join(committed, it) }
+            val text = best(results)
+            if (text == null) {
+                if (mode == Mode.TURN || finishing) finishWithoutFinal() else segmentEnded()
+                return
+            }
+            busyRetries = 0
+            heardSpeech()
+            committed = Dictation.transcript(committed, text).orEmpty()
             partial = ""
-            segmentEnded()
+            if (committed.length >= VoiceInputPolicy.MAX_TRANSCRIPT_CHARS) complete(committed) else segmentEnded()
         }
 
         override fun onError(error: Int) {
             if (!current()) return
             when {
+                error == Dictation.Error.INSUFFICIENT_PERMISSIONS -> fail(Dictation.MIC_PERMISSION_MESSAGE)
+                finishing -> finishWithoutFinal()
+                Dictation.isNoSpeech(error) && mode == Mode.TURN -> finishWithoutFinal()
                 Dictation.isNoSpeech(error) -> segmentEnded()
-                error == Dictation.Error.RECOGNIZER_BUSY && !finishing && busyRetries < MAX_BUSY_RETRIES -> {
+                error == Dictation.Error.RECOGNIZER_BUSY && busyRetries < MAX_BUSY_RETRIES -> {
                     busyRetries++
-                    runCatching { recognizer?.cancel() }
                     listenAgain(BUSY_RETRY_DELAY_MS)
+                    runCatching { recognizer?.cancel() }
                 }
-                Dictation.shouldFallBackToService(error, recognizerOnDevice) -> {
+                // Never reopen a different microphone service under an on-device privacy notice.
+                Dictation.shouldFallBackToService(error, recognizerOnDevice) && serviceAvailable() -> {
                     preferService = true
-                    runCatching { recognizer?.destroy() }
-                    recognizer = null
-                    listen()
+                    if (mode == Mode.DICTATION && Dictation.transcript(committed, partial) != null) {
+                        finishWithoutFinal()
+                    } else fail(Dictation.SERVICE_RETRY_MESSAGE)
                 }
-                // Some recognizers report a client error after stopListening(); keep what was heard.
-                finishing || (mode == Mode.DICTATION && Dictation.transcript(committed, partial) != null) ->
+                mode == Mode.DICTATION && Dictation.transcript(committed, partial) != null ->
                     complete(Dictation.transcript(committed, partial))
                 else -> fail(Dictation.errorMessage(error))
             }
         }
 
-        private fun best(bundle: Bundle?): String? =
+        private fun best(bundle: Bundle?): String? = VoiceInputPolicy.bestTranscript(
             bundle?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)
-                ?.firstOrNull { !it.isNullOrBlank() }
-                ?.trim()
+        )
     }
 
     private companion object {
@@ -324,13 +349,14 @@ fun rememberInAppSpeech(): InAppSpeech {
     val speech = remember(context) { InAppSpeech(context) }
     val lifecycleOwner = LocalLifecycleOwner.current
     DisposableEffect(speech, lifecycleOwner) {
+        speech.inForeground = lifecycleOwner.lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED)
         val observer = LifecycleEventObserver { _, event ->
             when (event) {
                 Lifecycle.Event.ON_START -> speech.inForeground = true
                 Lifecycle.Event.ON_STOP -> {
                     speech.inForeground = false
                     // Android cuts background apps off the mic anyway; stop cleanly instead.
-                    speech.cancel()
+                    speech.release()
                 }
                 else -> Unit
             }
@@ -338,6 +364,7 @@ fun rememberInAppSpeech(): InAppSpeech {
         lifecycleOwner.lifecycle.addObserver(observer)
         onDispose {
             lifecycleOwner.lifecycle.removeObserver(observer)
+            speech.inForeground = false
             speech.release()
         }
     }

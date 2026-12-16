@@ -71,6 +71,12 @@ Already fixed on main before this pass: backup and device-transfer exclusions, p
 
 Stop takes precedence over a late connection result. Metadata checks use keyless loopback HTTP and require actual socket closure before the read deadline.
 
+## Voice turns
+
+- Voice chat sends a final recognition result only into the same empty composer. Partial words can stay in an editable dictation draft, not a hands-free send. Interrupting playback while muted leaves the microphone off.
+- Switching chats or leaving the app cancels listening. A failed on-device session needs a new tap before using the phone's speech service. JVM tests drive the Android recognition callbacks and timers without a microphone.
+- On a phone, check a denied permission and retry, a missing speech language, backgrounding while talking, and interrupting a reply with the mic muted.
+
 ## Checked by hand
 
 Checked on an Android 14 emulator: welcome, the provider list, the Orbit Desktop pairing screen, the drawer, Settings and About.

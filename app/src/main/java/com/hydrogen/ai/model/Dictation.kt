@@ -138,7 +138,7 @@ object Dictation {
 
     /**
      * True when the on-device recognizer failed in a way the phone's regular speech service may not, for example
-     * because the language pack isn't downloaded. Orbit then retries once with the regular service.
+     * because the language pack isn't downloaded. Offer that service on a new mic tap, never mid-turn.
      */
     fun shouldFallBackToService(code: Int, onDevice: Boolean): Boolean = onDevice && code in setOf(
         Error.CLIENT, Error.SERVER, Error.SERVER_DISCONNECTED, Error.LANGUAGE_NOT_SUPPORTED,
@@ -146,6 +146,7 @@ object Dictation {
     )
 
     const val NO_SPEECH_MESSAGE = "Didn't catch that. Try again."
+    const val SERVICE_RETRY_MESSAGE = "On-device speech stopped. Tap to try your phone's speech service."
     const val MIC_PERMISSION_MESSAGE = "Orbit needs the microphone to hear you."
     const val ON_DEVICE_NOTE = "Speech is turned into text on this phone."
     const val SERVICE_NOTE = "Your phone's speech service turns speech into text. Orbit doesn't keep the audio."
