@@ -80,6 +80,7 @@ Stop takes precedence over a late connection result. Metadata checks use keyless
 
 ## Voice turns
 
+- Reply playback asks for short-lived audio focus, checks for an installed offline voice and times out if the engine never starts. An interruption or a backgrounded app stops speech without starting the mic. Resume uses the current word when the service reports it, or the current short passage otherwise. On a phone, interrupt with another audio app and try a call, then pause and resume a long reply.
 - Voice chat sends a final recognition result only into the same empty composer. Even when you finish while the recognizer is busy, partial words stay in an editable dictation draft or are discarded in hands-free mode. Interrupting playback while muted leaves the microphone off.
 - Switching chats or leaving the app cancels listening. A failed on-device session needs a new tap before using the phone's speech service. JVM tests drive the Android recognition callbacks and timers without a microphone.
 - On a phone, check a denied permission and retry, a missing speech language, backgrounding while talking, and interrupting a reply with the mic muted.
