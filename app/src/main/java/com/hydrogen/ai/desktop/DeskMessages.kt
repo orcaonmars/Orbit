@@ -11,7 +11,9 @@ import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 
 internal data class DeskFolder(val id: String, val name: String, val fleet: Boolean = false)
-internal data class DeskInfo(val name: String, val version: String, val folders: List<DeskFolder>)
+internal data class DeskInfo(
+    val name: String, val version: String, val folders: List<DeskFolder>, val fleetReadPage: Boolean = false
+)
 internal data class DeskSummary(
     val id: String,
     val title: String,
@@ -144,7 +146,10 @@ internal fun JsonElement.folders(): List<DeskFolder> {
 internal fun JsonObject.info(expectedId: String): DeskInfo {
     require(number("protocol") == 1L && getValue("device").jsonObject.string("id") == expectedId)
     val desk = getValue("desk").jsonObject
-    return DeskInfo(desk.string("name").deviceLabel(), desk.string("version").take(40), getValue("folders").folders())
+    return DeskInfo(
+        desk.string("name").deviceLabel(), desk.string("version").take(40), getValue("folders").folders(),
+        fleetReadPage = get("fleetReadPage") == JsonPrimitive(true)
+    )
 }
 
 internal fun JsonElement.summaries() = jsonArray.objects(5000) { summary() }.distinctIds { it.id }

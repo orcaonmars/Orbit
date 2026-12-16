@@ -77,6 +77,7 @@ internal class DeskClient(
     private val gate = Mutex()
     private val pending = AtomicReference<CompletableDeferred<JsonObject>?>(null)
     private var nextId = 2L
+    private var pageSupported = false
 
     private fun disconnected() = DeskFailure("The connection closed. Check the task on your PC before sending again.", network = true)
 
@@ -125,6 +126,7 @@ internal class DeskClient(
                     details
                 }
             } ?: throw DeskFailure("Your PC didn't answer. Check your network and phone access on the PC.", network = true)
+            pageSupported = info.fleetReadPage
             val connected = checkNotNull(wire)
             coroutineScope {
                 launch {
@@ -190,6 +192,32 @@ internal class DeskClient(
             put("model", model.trim())
             put("provider", provider)
         }.jsonObject.string("id").checkedId()
+    }
+
+    /** Older desktops can ignore unknown fields. Never send this on an unadvertised connection. */
+    suspend fun newPageFleetTask(page: String, goal: String, model: String, provider: String): String {
+        require(pageSupported && fleetPageAddress(page) == page)
+        require(goal.isNotBlank() && goal.length <= FLEET_GOAL_LIMIT && fleetPageModel(model) && fleetPageProvider(provider))
+        val receipt = try {
+            request("fleet.start") {
+                put("goal", goal.trim())
+                put("model", model.trim())
+                put("provider", provider)
+                put("readPage", page)
+            }
+        } catch (refusal: DeskRefusal) {
+            throw when (refusal.code) {
+                "denied" -> DeskRefusal("Check that web pages are turned on in Settings on your PC.", refusal.code)
+                "bad-request" -> DeskRefusal("Check the public page address and choose a built-in provider.", refusal.code)
+                "unsupported" -> DeskRefusal("Update Orbit Desktop to request a page from your phone.", refusal.code)
+                else -> refusal
+            }
+        }
+        val view = runCatching { JsonArray(listOf(receipt)).fleetItems().single() }.getOrNull()
+        if (view == null || view.status != "needs-attention" || view.answerable || view.turns != 0L) {
+            throw DeskRefusal("The page request wasn’t confirmed. Check Fleet on your PC before trying again.", "unconfirmed")
+        }
+        return view.id
     }
 
     /** Separate from fleet.start: a refused folder must never become a text task. */

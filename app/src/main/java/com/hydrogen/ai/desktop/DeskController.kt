@@ -77,6 +77,8 @@ internal class DeskController(
         private set
     var fleetFolderReview by mutableStateOf<FleetFolderReview?>(null)
         private set
+    var fleetPageReview by mutableStateOf<FleetPageReview?>(null)
+        private set
     var showingFleet by mutableStateOf(false)
         private set
     var task by mutableStateOf<DeskTask?>(null)
@@ -351,6 +353,7 @@ internal class DeskController(
         task = null
         tasks = emptyList()
         showingFleet = false
+        fleetPageReview = null
         fleetFolderReview = null
         fleetItems = emptyList()
         draft = ""
@@ -390,6 +393,7 @@ internal class DeskController(
             resumeFleet = open
             showingFleet = open
             if (!open) alertFocus = null
+            fleetPageReview = null
             fleetFolderReview = null
             fleetItems = emptyList()
             if (open) refreshFleet()
@@ -398,11 +402,44 @@ internal class DeskController(
     }
 
     fun useTextFleet() {
-        if (!busy) fleetFolderReview = null
+        if (busy) return
+        fleetFolderReview = null
+        fleetPageReview = null
+    }
+
+    fun reviewFleetPage() {
+        if (!showingFleet || busy || info?.fleetReadPage != true || fleetFolderReview != null) return
+        fleetPageReview = FleetPageReview()
+    }
+
+    fun startPageFleet(
+        review: FleetPageReview, page: String, goal: String, model: String, provider: String, sent: (String) -> Unit
+    ) {
+        if (!showingFleet || busy || info?.fleetReadPage != true || fleetFolderReview != null ||
+            fleetPageReview !== review || fleetPageAddress(review.address) != page ||
+            goal.isBlank() || goal.length > FLEET_GOAL_LIMIT || !fleetPageModel(model) || !fleetPageProvider(provider)) return
+        submit {
+            if (problem != null || fleetPageReview !== review || fleetPageAddress(review.address) != page) return@submit
+            if (vault.generation != pairingVersion) throw DeskFailure(STALE_PAIR)
+            // Retire the proposal before I/O. Never fall back to text or retry an uncertain start.
+            fleetPageReview = FleetPageReview()
+            uncertain = true
+            val id = try {
+                newPageFleetTask(page, goal, model, provider)
+            } catch (refusal: DeskRefusal) {
+                uncertain = refusal.code == "unconfirmed" || refusal.code == "failed"
+                if (refusal.code != "fleet-disabled") refreshFleet()
+                throw refusal
+            }
+            uncertain = false
+            fleetPageReview = null
+            sent(id)
+            refreshFleet()
+        }
     }
 
     fun reviewFleetFolders() {
-        if (!showingFleet || busy) return
+        if (!showingFleet || busy || fleetPageReview != null) return
         fleetFolderReview = FleetFolderReview(emptyList())
         submit { readFleetFolders() }
     }
@@ -445,7 +482,7 @@ internal class DeskController(
     }
 
     fun startFleet(goal: String, model: String, provider: String, sent: () -> Unit) {
-        if (!showingFleet || fleetFolderReview != null || goal.isBlank() || model.isBlank()) return
+        if (!showingFleet || fleetFolderReview != null || fleetPageReview != null || goal.isBlank() || model.isBlank()) return
         submit {
             if (problem != null) return@submit
             uncertain = true
