@@ -1,6 +1,7 @@
 package com.hydrogen.ai.model
 
 import com.hydrogen.ai.data.ChatBackupCodec
+import com.hydrogen.ai.data.encode
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
 import org.junit.Assert.*
@@ -16,8 +17,8 @@ class ChatConnectionPreferenceTest {
         assertEquals("a", restored.modelId)
         assertFalse(restored.rememberTokenInKeystore)
         assertTrue(restored.openRouterReasoningModels.isEmpty())
-        assertNull(ChatConnectionPreference.capture(a.copy(baseUrl = "https://user:pass@a.example")))
-        assertNull(ChatConnectionPreference.capture(a.copy(baseUrl = "https://a.example?key=secret")))
+        assertNull(ChatConnectionPreference.capture(a.copy(baseUrl = "https://fixture@a.example")))
+        assertNull(ChatConnectionPreference.capture(a.copy(baseUrl = "https://a.example?choice=first")))
         assertNull(ChatConnectionPreference.capture(a.copy(baseUrl = "http://public.example")))
     }
 

@@ -80,7 +80,7 @@ class ChatViewModelProjectsTest {
     }
 
     private val config = RelayConfig(route = ProviderRoute.GOOGLE_AI_STUDIO_DIRECT, modelId = "gemini-2.5-flash")
-    private val creds = InMemoryRelayCredentialStore(mapOf(ProviderRoute.GOOGLE_AI_STUDIO_DIRECT to "test-key"))
+    private val creds = InMemoryRelayCredentialStore(mapOf(ProviderRoute.GOOGLE_AI_STUDIO_DIRECT to ProviderRoute.GOOGLE_AI_STUDIO_DIRECT.name))
 
     private class Setup(
         val vm: ChatViewModel,
@@ -366,7 +366,10 @@ class ChatViewModelProjectsTest {
         s.vm.setArchived(chat, true)
         advanceUntilIdle()
 
-        val json = s.vm.exportBackupJson()
+        val output = java.io.ByteArrayOutputStream()
+        assertNull(s.vm.backupExport.begin {})
+        assertEquals("Chats backed up.", s.vm.backupExport.save({ output }, { output.toByteArray().inputStream() }))
+        val json = output.toString("UTF-8")
         val restored = com.hydrogen.ai.data.ChatBackupCodec.decode(json)
         assertTrue(restored is com.hydrogen.ai.data.ChatBackupCodec.DecodeResult.Success)
         val back = (restored as com.hydrogen.ai.data.ChatBackupCodec.DecodeResult.Success).conversations.first { it.id == chat }
