@@ -121,7 +121,7 @@ class DesktopAlertAndroidTest {
         assertEquals(android.app.Service.START_NOT_STICKY, service.onStartCommand(start, 0, 2))
         assertEquals(DesktopAlertStatus.PAIR_CHANGED, DesktopAlertService.status.value)
         // Even a start that ends at once must reach the foreground first, or Android ends the app.
-        assertNotNull(shadowOf(service).lastForegroundNotification)
+        assertEquals(DESKTOP_WATCH_ID, shadowOf(service).lastForegroundNotificationId)
         assertTrue(shadowOf(service).isForegroundStopped)
         assertTrue(notifications.activeNotifications.isEmpty())
         controller.destroy()
