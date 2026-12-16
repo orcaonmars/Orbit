@@ -7,10 +7,13 @@ import java.io.IOException
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.selects.onTimeout
+import kotlinx.coroutines.selects.select
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.JsonObject
 
@@ -47,6 +50,7 @@ private fun Exception.isNetworkLoss() = when (this) {
 internal class DeskController(
     private val scope: CoroutineScope,
     private val vault: DeskStorage,
+    private val fleetRefreshMs: Long = 5_000L,
     private val retryWait: suspend (Long) -> Unit = { delay(it) }
 ) {
     var saved by mutableStateOf<SavedDesktop?>(null)
@@ -229,15 +233,44 @@ internal class DeskController(
                     else resumeTask = null
                     if (resumeFleet) {
                         showingFleet = true
-                        fleetItems = fleet()
+                        refreshFleet()
                     }
                 }
-                for (operation in channel) operate(client, operation)
+                serve(client, channel)
             }
         } finally {
             channel.cancel()
             client.close()
             binding?.close()
+        }
+    }
+
+    // Protocol v1 streams coding tasks, but Fleet is a snapshot. Poll only while its panel
+    // is open and idle. Keep the input fields active during the read and serialize any tap
+    // that arrives in the meantime behind that read. A refusal pauses polling until refresh.
+    @OptIn(ExperimentalCoroutinesApi::class)
+    private suspend fun serve(client: DeskClient, channel: Channel<Operation>) {
+        while (true) {
+            val operation = if (showingFleet && problem == null) select<Operation?> {
+                channel.onReceive { it }
+                onTimeout(fleetRefreshMs) { null }
+            } else channel.receive()
+            if (operation != null) operate(client, operation)
+            else try {
+                client.refreshFleet()
+            } catch (refusal: DeskRefusal) {
+                problem = refusal.reason
+            }
+        }
+    }
+
+    private suspend fun DeskClient.refreshFleet() {
+        try {
+            fleetItems = fleet()
+        } catch (refusal: DeskRefusal) {
+            // Access may have been turned off on the PC. Don't leave old controls available.
+            fleetItems = emptyList()
+            throw refusal
         }
     }
 
@@ -247,6 +280,7 @@ internal class DeskController(
             if (resync) task?.summary?.id?.let { client.openSnapshot(it) }
         } catch (refusal: DeskRefusal) {
             problem = refusal.reason
+            if (showingFleet && refusal.code == "fleet-disabled") fleetItems = emptyList()
             val lost = task?.summary?.id
             if (lost != null) {
                 task = null
@@ -303,7 +337,7 @@ internal class DeskController(
             resumeFleet = open
             showingFleet = open
             fleetItems = emptyList()
-            if (open) fleetItems = fleet()
+            if (open) refreshFleet()
             else tasks = tasks()
         }
     }
@@ -311,21 +345,27 @@ internal class DeskController(
     fun startFleet(goal: String, model: String, provider: String, sent: () -> Unit) {
         if (!showingFleet || goal.isBlank() || model.isBlank()) return
         submit {
+            if (problem != null) return@submit
             uncertain = true
             newFleetTask(goal, model, provider)
             uncertain = false
             sent()
-            fleetItems = fleet()
+            refreshFleet()
         }
     }
 
     fun changeFleet(item: FleetItem, action: String) {
         if (!showingFleet || item !in fleetItems || action !in item.actions) return
         submit {
+            val current = fleetItems.find { it.id == item.id && action in it.actions }
+            if (current == null) {
+                if (problem == null) problem = "This task changed. Review its latest status."
+                return@submit
+            }
             uncertain = true
-            controlFleet(item, action)
+            controlFleet(current, action)
             uncertain = false
-            fleetItems = fleet()
+            refreshFleet()
         }
     }
 
@@ -333,11 +373,16 @@ internal class DeskController(
         if (!showingFleet || item !in fleetItems || !item.steerable) return
         if (text.isBlank() || text.trim().length > FLEET_GUIDANCE_LIMIT) return
         submit {
+            val current = fleetItems.find { it.id == item.id && it.steerable }
+            if (current == null) {
+                if (problem == null) problem = "This task can’t take guidance right now. Check its status."
+                return@submit
+            }
             uncertain = true
-            steerFleet(item, text)
+            steerFleet(current, text)
             uncertain = false
             sent()
-            fleetItems = fleet()
+            refreshFleet()
         }
     }
 
@@ -345,18 +390,26 @@ internal class DeskController(
         if (!showingFleet || item !in fleetItems || !item.answerable) return
         if (text.isBlank() || text.trim().length > FLEET_ANSWER_LIMIT) return
         submit {
+            if (problem != null) return@submit
+            // v1 answers carry a task ID, not a question ID. Confirm the displayed prompt
+            // again before submitting; a different question needs a fresh answer.
+            refreshFleet()
+            val current = fleetItems.find { it.prompt == item.prompt }
+            if (current == null) {
+                problem = "This question changed. Review the latest task before answering."
+                return@submit
+            }
             uncertain = true
-            answerFleet(item, text)
+            answerFleet(current, text)
             uncertain = false
             sent()
-            fleetItems = fleet()
+            refreshFleet()
         }
     }
 
     fun refresh() = submit {
         if (showingFleet) {
-            fleetItems = emptyList()
-            fleetItems = fleet()
+            refreshFleet()
             return@submit
         }
         val id = task?.summary?.id
