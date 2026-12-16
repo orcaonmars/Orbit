@@ -172,6 +172,21 @@ class CloseOnCancelTest {
     }
 
     @Test
+    fun stopWhileFinishingCannotReturnALateResult() = runBlocking {
+        var returned = false
+        val job = launch {
+            withCancellableCloseables {
+                coroutineContext[Job]!!.cancel()
+                42
+            }
+            returned = true
+        }
+        job.join()
+        assertTrue(job.isCancelled)
+        assertFalse(returned)
+    }
+
+    @Test
     fun anAlreadyStoppedCallerNeverRunsTheBlock() = runBlocking {
         var ran = false
         var outcome: Throwable? = null

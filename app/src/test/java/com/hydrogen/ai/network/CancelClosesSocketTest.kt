@@ -73,6 +73,23 @@ class CancelClosesSocketTest {
     }
 
     @Test
+    fun disconnectDuringResponseParsingStillReportsStop() = runBlocking {
+        val original = IllegalStateException("connection closed")
+        var outcome: Throwable? = null
+        launch(start = CoroutineStart.UNDISPATCHED) {
+            val request = coroutineContext[Job]!!
+            outcome = runCatching {
+                withCancellableConnection<Unit>(fakeConnection()) {
+                    request.cancel()
+                    throw original
+                }
+            }.exceptionOrNull()
+        }.join()
+        assertTrue(outcome is CancellationException)
+        assertSame(original, outcome?.cause)
+    }
+
+    @Test
     fun alreadyCancelledConnectionNeverRunsRequest() = runBlocking {
         var requestRan = false
         var outcome: Throwable? = null
