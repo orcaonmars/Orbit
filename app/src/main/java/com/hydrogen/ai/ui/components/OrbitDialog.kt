@@ -1,5 +1,7 @@
 package com.hydrogen.ai.ui.components
 
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.heading
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -24,7 +26,7 @@ internal fun dialogConfirmColor(destructive: Boolean, accent: Color, negative: C
     if (destructive) negative else accent
 
 /**
- * A reusable, themed Material3 [AlertDialog] for Orbit 0.3 screens.
+ * A reusable, themed Material3 [AlertDialog] for confirmations.
  *
  * Functional contract:
  * - The dialog is shown only while [visible] is true; the caller owns that state.
@@ -77,7 +79,7 @@ fun OrbitDialog(
                 }
             }
         },
-        title = { Text(title, style = MaterialTheme.typography.titleMedium) },
+        title = { Text(title, Modifier.semantics { heading() }, style = OrbitTheme.type.titleMedium) },
         text = {
             Column(modifier = Modifier.verticalScroll(rememberScrollState())) {
                 Text(message, style = MaterialTheme.typography.bodyMedium)

@@ -1,5 +1,9 @@
 package com.hydrogen.ai.ui
 
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.material3.TextButton
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.foundation.Image
 import androidx.compose.ui.res.painterResource
 import androidx.compose.foundation.layout.fillMaxSize
@@ -158,7 +162,9 @@ fun LicensesSheet(onDismiss: () -> Unit, onBack: () -> Unit) {
     val orbit = OrbitTheme.colors
     val resources = LocalResources.current
     // Read off the main thread: the full license text is a raw resource.
-    val licenseText by androidx.compose.runtime.produceState(initialValue = emptyList<String>()) {
+    var licenseAttempt by rememberSaveable { mutableIntStateOf(0) }
+    val licenseText by androidx.compose.runtime.produceState<List<String>?>(null, resources, licenseAttempt) {
+        value = null
         value = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
             runCatching {
                 resources.openRawResource(R.raw.apache_license_2_0).bufferedReader().use { it.readText() }
@@ -247,7 +253,16 @@ fun LicensesSheet(onDismiss: () -> Unit, onBack: () -> Unit) {
             }
             Spacer(Modifier.height(OrbitTheme.space.m))
 
-            if (licenseText.isNotEmpty()) {
+            val paragraphs = licenseText
+            if (paragraphs == null) {
+                Text("Opening the license…", Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+                    style = OrbitTheme.type.bodyMedium, color = orbit.muted)
+            } else if (paragraphs.isEmpty()) {
+                Text("Couldn’t open the license on this phone.",
+                    Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+                    style = OrbitTheme.type.bodyMedium, color = orbit.negative)
+                TextButton(onClick = { licenseAttempt++ }) { Text("Try again") }
+            } else {
                 AboutCard {
                     Row(
                         modifier = Modifier
@@ -276,7 +291,7 @@ fun LicensesSheet(onDismiss: () -> Unit, onBack: () -> Unit) {
                             modifier = Modifier.padding(OrbitTheme.space.l),
                             verticalArrangement = Arrangement.spacedBy(OrbitTheme.space.s)
                         ) {
-                            licenseText.forEach { paragraph ->
+                            paragraphs.forEach { paragraph ->
                                 Text(paragraph, style = MaterialTheme.typography.bodySmall, color = orbit.muted)
                             }
                         }

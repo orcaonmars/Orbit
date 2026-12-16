@@ -1,5 +1,7 @@
 package com.hydrogen.ai.ui
 
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -42,7 +44,9 @@ const val DELETE_ALL_CONFIRM_WORD = "DELETE"
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun PrivacySheet(
-    facts: PrivacyFacts,
+    facts: PrivacyFacts?,
+    loadFailed: Boolean,
+    onRetry: () -> Unit,
     onDeleteAll: () -> Unit,
     onDismiss: () -> Unit
 ) {
@@ -64,7 +68,15 @@ fun PrivacySheet(
         ) {
             Text("Privacy and data", style = MaterialTheme.typography.titleLarge, modifier = Modifier.semantics { heading() })
 
-            PrivacySummary.sections(facts).forEach { section ->
+            if (facts == null) {
+                Text(
+                    if (loadFailed) "Couldn’t check what’s saved on this phone." else "Checking what’s saved on this phone…",
+                    modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+                    color = if (loadFailed) OrbitTheme.colors.negative else OrbitTheme.colors.muted,
+                    style = OrbitTheme.type.bodyMedium
+                )
+                if (loadFailed) TextButton(onClick = onRetry) { Text("Try again") }
+            } else PrivacySummary.sections(facts).forEach { section ->
                 Surface(
                     shape = OrbitTheme.shapes.m,
                     color = MaterialTheme.colorScheme.surfaceContainerHigh,

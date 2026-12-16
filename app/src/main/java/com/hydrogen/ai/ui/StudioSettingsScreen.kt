@@ -1,5 +1,7 @@
 package com.hydrogen.ai.ui
 
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.LiveRegionMode
 import com.hydrogen.ai.ui.theme.OrbitIcons
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -180,7 +182,8 @@ fun StudioSettingsScreen(
                 verticalArrangement = Arrangement.spacedBy(space.xs)) {
                 if (sections.isEmpty()) {
                     OrbitEmptyState(stringResource(R.string.studio_settings_no_results),
-                        stringResource(R.string.studio_settings_search_hint))
+                        stringResource(R.string.studio_settings_search_hint),
+                        modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite })
                 }
                 sections.forEach { (title, rows) ->
                     Column {

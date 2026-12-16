@@ -1,5 +1,6 @@
 package com.hydrogen.ai.data
 
+import org.junit.Assert.assertNull
 import com.hydrogen.ai.model.ProviderRoute
 import com.hydrogen.ai.model.SavedConnection
 import com.hydrogen.ai.model.SavedConnections
@@ -52,6 +53,32 @@ class SavedConnectionStoreTest {
         assertEquals(renamed, reloaded)
         assertEquals(listOf("", "Work"), reloaded.map { it.label })
         assertEquals(listOf(false, true), reloaded.map { it.pinned })
+    }
+
+    @Test fun switcherCanDistinguishMissingEmptyAndUnreadableFiles() {
+        val file = newFile()
+        val store = SavedConnectionStore(file)
+        assertEquals(emptyList<SavedConnection>(), store.readForDisplay())
+        file.writeText("[]")
+        assertEquals(emptyList<SavedConnection>(), store.readForDisplay())
+        file.writeText("[")
+        assertNull(store.readForDisplay())
+        assertEquals("[", file.readText())
+    }
+
+    @Test fun refreshingTheSwitcherDoesNotReplaceAnUnreadableFile() {
+        val file = newFile()
+        val store = SavedConnectionStore(file)
+        val active = connection("models.example.org", "oak")
+        file.writeText("[")
+        val problem = runCatching {
+            store.update(requireReadable = true) { SavedConnections.remember(it, active) }
+        }.exceptionOrNull()
+        assertTrue(problem is java.io.IOException)
+        assertEquals("[", file.readText())
+        file.writeText("[]")
+        assertEquals(listOf(active), store.update(requireReadable = true) { it + active })
+        assertEquals(listOf(active), store.readForDisplay())
     }
 
     @Test fun aDamagedFileLoadsEmptyAndTheNextUpdateReplacesIt() {

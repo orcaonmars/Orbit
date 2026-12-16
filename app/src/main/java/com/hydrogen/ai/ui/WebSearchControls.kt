@@ -38,7 +38,6 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
-import androidx.compose.ui.text.style.TextOverflow
 import com.hydrogen.ai.model.WebSearch
 import com.hydrogen.ai.model.WebSearchResult
 import com.hydrogen.ai.ui.theme.OrbitTheme
@@ -151,13 +150,14 @@ internal fun WebSearchSources(result: WebSearchResult?) {
             horizontalArrangement = Arrangement.spacedBy(space.s)
         ) {
             Icon(OrbitIcons.Web, null, tint = colors.accent, modifier = Modifier.size(space.xl))
-            Text(if (sources.size == 1) "1 source" else "${sources.size} sources",
-                style = MaterialTheme.typography.labelLarge, color = colors.text)
-            Text(
-                if (expanded) "" else sources.map { it.domain }.distinct().joinToString(", "),
-                modifier = Modifier.weight(1f), style = MaterialTheme.typography.bodySmall, color = colors.muted,
-                maxLines = 1, overflow = TextOverflow.Ellipsis
-            )
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(space.xxs)) {
+                Text(if (sources.size == 1) "1 source" else "${sources.size} sources",
+                    style = OrbitTheme.type.labelLarge, color = colors.text)
+                if (!expanded) Text(
+                    sources.map { it.domain }.distinct().joinToString(", "),
+                    style = OrbitTheme.type.bodySmall, color = colors.muted
+                )
+            }
             Icon(if (expanded) OrbitIcons.ChevronUp else OrbitIcons.ChevronDown, null, tint = colors.muted)
         }
         if (expanded) sources.forEachIndexed { index, source ->

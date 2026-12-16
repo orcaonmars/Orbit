@@ -1,22 +1,20 @@
 package com.hydrogen.ai.ui
 
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.heading
+import com.hydrogen.ai.ui.components.OrbitTextField
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.dp
 import com.hydrogen.ai.model.PromptTemplate
 import com.hydrogen.ai.model.SavedPrompt
 import com.hydrogen.ai.ui.theme.OrbitTheme
@@ -33,32 +31,27 @@ fun PromptTemplateDialog(
     val complete = variables.all { values[it].orEmpty().isNotBlank() }
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = {
-            Text(
-                PromptTemplate.blanked(prompt.text),
-                style = MaterialTheme.typography.titleMedium,
-                maxLines = 3,
-                overflow = TextOverflow.Ellipsis
-            )
-        },
         text = {
             Column(
                 verticalArrangement = Arrangement.spacedBy(OrbitTheme.space.s),
-                modifier = Modifier
-                    .heightIn(max = 420.dp)
-                    .verticalScroll(rememberScrollState())
+                modifier = Modifier.verticalScroll(rememberScrollState())
             ) {
+                Text(
+                    PromptTemplate.blanked(prompt.text),
+                    modifier = Modifier.semantics { heading() },
+                    style = OrbitTheme.type.titleMedium
+                )
                 Text(
                     "Fill in the blanks for this prompt.",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
                 variables.forEach { name ->
-                    OutlinedTextField(
+                    OrbitTextField(
                         value = values[name].orEmpty(),
                         onValueChange = { values[name] = it },
-                        label = { Text(PromptTemplate.label(name)) },
-                        modifier = Modifier.fillMaxWidth()
+                        label = PromptTemplate.label(name),
+                        singleLine = false
                     )
                 }
             }

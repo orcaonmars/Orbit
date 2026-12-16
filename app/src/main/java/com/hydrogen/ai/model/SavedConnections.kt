@@ -168,11 +168,13 @@ object SavedConnections {
     fun encode(list: List<SavedConnection>): String = json.encodeToString(serializer, list.take(MAX))
 
     /** Tolerant read: a damaged or foreign file gives an empty list instead of a crash. */
-    fun decode(text: String): List<SavedConnection> =
-        runCatching { json.decodeFromString(serializer, text) }.getOrDefault(emptyList())
-            .mapNotNull(::sanitize)
-            .distinctBy { it.key }
-            .take(MAX)
+    fun decode(text: String): List<SavedConnection> = decodeOrNull(text).orEmpty()
+
+    internal fun decodeOrNull(text: String): List<SavedConnection>? =
+        runCatching { json.decodeFromString(serializer, text) }.getOrNull()
+            ?.mapNotNull(::sanitize)
+            ?.distinctBy { it.key }
+            ?.take(MAX)
 
     /** At most [max] chars, never ending on the first half of an emoji's surrogate pair. */
     private fun takeWhole(text: String, max: Int): String =

@@ -213,7 +213,6 @@ import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.hydrogen.ai.data.AttachmentImportResult
@@ -361,14 +360,41 @@ fun ChatScreen(
         SavedConnectionStore(File(context.filesDir, "hydrogen_connections.json"))
     }
     var savedConnections by remember { mutableStateOf<List<SavedConnection>>(emptyList()) }
+    var loadingConnections by remember { mutableStateOf(true) }
+    var connectionIssue by remember { mutableStateOf<String?>(null) }
+    var connectionAttempt by remember { mutableIntStateOf(0) }
     // Every working server + model is remembered (never its key) so the switcher can jump back to it.
-    LaunchedEffect(state.relayConfig, state.hasToken, state.isDeletingLocalData) {
+    LaunchedEffect(state.relayConfig, state.hasToken, state.isDeletingLocalData, connectionAttempt) {
         if (state.isDeletingLocalData) return@LaunchedEffect
+        loadingConnections = true
+        connectionIssue = null
         val current = SavedConnections.from(state.relayConfig, state.hasToken, System.currentTimeMillis())
-        savedConnections = withContext(Dispatchers.IO) {
-            if (current == null) connectionStore.load()
-            else runCatching { connectionStore.update { SavedConnections.remember(it, current) } }
-                .getOrElse { SavedConnections.remember(connectionStore.load(), current) }
+        val loaded = withContext(Dispatchers.IO) {
+            if (current == null) connectionStore.readForDisplay()
+            else runCatching { connectionStore.update(requireReadable = true) { SavedConnections.remember(it, current) } }.getOrNull()
+        }
+        if (loaded != null) savedConnections = loaded else {
+            connectionIssue = if (current == null) "Couldn’t open saved models. Try loading them again."
+                else "Couldn’t remember this model. Check your phone’s storage."
+            if (current != null) savedConnections = SavedConnections.remember(savedConnections, current)
+        }
+        loadingConnections = false
+    }
+    fun updateConnections(
+        transform: (List<SavedConnection>) -> List<SavedConnection>,
+        onSaved: () -> Unit = {}
+    ) {
+        scope.launch {
+            val updated = withContext(Dispatchers.IO) {
+                runCatching { connectionStore.update(requireReadable = true, transform = transform) }.getOrNull()
+            }
+            if (updated == null) {
+                connectionIssue = "Couldn’t update saved models. Check your storage and try again."
+            } else {
+                connectionIssue = null
+                savedConnections = updated
+                onSaved()
+            }
         }
     }
     val attachmentStorage = remember(context) {
@@ -1017,20 +1043,21 @@ fun ChatScreen(
         WhatsNewSheet(onDismiss = { showWhatsNewAgain = false; showAbout = true })
     }
     if (showPrivacy) {
-        val promptCount by produceState(initialValue = 0, showPrivacy) {
+        var privacyAttempt by remember { mutableIntStateOf(0) }
+        val details by produceState<Result<Pair<Int, Boolean>>?>(null, privacyAttempt) {
+            value = null
             value = withContext(Dispatchers.IO) {
-                // The built-in starter prompts ship with the app, so only the user's own (or edited) ones count.
                 runCatching {
-                    PromptLibraryStore(File(context.filesDir, "hydrogen_prompts.json")).load()
-                        .count { it !in PromptLibrary.starterPrompts }
-                }.getOrDefault(0)
+                    val count = PromptLibraryStore(File(context.filesDir, "hydrogen_prompts.json"))
+                        .loadForEditing().count { it !in PromptLibrary.starterPrompts }
+                    count to DesktopEntry.isPaired(context)
+                }
             }
         }
-        val desktopPaired by produceState(initialValue = false, showPrivacy) {
-            value = withContext(Dispatchers.IO) { runCatching { DesktopEntry.isPaired(context) }.getOrDefault(false) }
-        }
         PrivacySheet(
-            facts = state.privacyFacts(promptCount, desktopPaired),
+            facts = details?.getOrNull()?.let { (count, paired) -> state.privacyFacts(count, paired) },
+            loadFailed = details?.isFailure == true,
+            onRetry = { privacyAttempt++ },
             onDeleteAll = {
                 showPrivacy = false
                 settingsSession = false
@@ -1161,37 +1188,26 @@ fun ChatScreen(
         ConnectionSwitcherSheet(
             current = state.relayConfig,
             connections = savedConnections,
+            loading = loadingConnections,
+            problem = connectionIssue,
+            onRetry = { connectionAttempt++ },
             onSwitch = { target -> switchToSaved(target) },
             onRemove = { target, replacement ->
                 // Switch away first, so the list never loses the model that is in use.
                 if (replacement != null) switchToSaved(replacement)
-                scope.launch {
-                    val updated = withContext(Dispatchers.IO) {
-                        runCatching { connectionStore.update { SavedConnections.remove(it, target) } }.getOrNull()
-                    }
-                    if (updated != null) savedConnections = updated
-                }
+                updateConnections({ SavedConnections.remove(it, target) })
             },
             onRemoveProvider = { models, replacement ->
                 val server = models.firstOrNull() ?: return@ConnectionSwitcherSheet
                 if (replacement != null) switchToSaved(replacement)
                 // The view model refuses to clear the key of the service in use, so this only runs after the switch.
                 viewModel.deleteProviderCredential(server.route, server.baseUrl)
-                scope.launch {
-                    val updated = withContext(Dispatchers.IO) {
-                        runCatching { connectionStore.update { SavedConnections.removeServer(it, server) } }.getOrNull()
-                    }
-                    if (updated != null) savedConnections = updated
+                updateConnections({ SavedConnections.removeServer(it, server) }) {
+                    Toast.makeText(context, "Provider deleted.", Toast.LENGTH_SHORT).show()
                 }
-                Toast.makeText(context, "Provider deleted.", Toast.LENGTH_SHORT).show()
             },
             onPin = { target ->
-                scope.launch {
-                    val updated = withContext(Dispatchers.IO) {
-                        runCatching { connectionStore.update { SavedConnections.setPinned(it, target, !target.pinned) } }.getOrNull()
-                    }
-                    if (updated != null) savedConnections = updated
-                }
+                updateConnections({ SavedConnections.setPinned(it, target, !target.pinned) })
             },
             onRename = { target ->
                 renameConnection = target
@@ -1223,12 +1239,7 @@ fun ChatScreen(
             confirmButton = {
                 TextButton(onClick = {
                     val label = renameConnectionLabel
-                    scope.launch {
-                        val updated = withContext(Dispatchers.IO) {
-                            runCatching { connectionStore.update { SavedConnections.rename(it, target, label) } }.getOrNull()
-                        }
-                        if (updated != null) savedConnections = updated
-                    }
+                    updateConnections({ SavedConnections.rename(it, target, label) })
                     renameConnection = null
                 }) { Text("Save name") }
             },
@@ -1350,7 +1361,7 @@ private fun fileCountLabel(count: Int): String = when (count) {
 }
 
 @Composable
-private fun ConversationDrawerContent(
+internal fun ConversationDrawerContent(
     state: ChatUiState,
     permanent: Boolean = false,
     view: String,
@@ -1426,7 +1437,11 @@ private fun ConversationDrawerContent(
         if (showAllProjects || projects.size <= DRAWER_PROJECTS_SHOWN) projects else projects.take(DRAWER_PROJECTS_SHOWN - 1)
     val hiddenProjects = projects.size - shownProjects.size
     // Index of the first chat section, so a newly pinned chat can be scrolled into view below the projects.
-    val firstChatIndex = if (showProjects) 2 + shownProjects.size + (if (hiddenProjects > 0) 1 else 0) else 0
+    val firstChatIndex = when {
+        showProjects -> 2 + shownProjects.size + (if (hiddenProjects > 0) 1 else 0)
+        openProject != null || inArchive -> 1 // The scrollable project or archive introduction.
+        else -> 0
+    }
 
     renameTarget?.let { target ->
         AlertDialog(
@@ -1459,7 +1474,10 @@ private fun ConversationDrawerContent(
         AlertDialog(
             onDismissRequest = { deleteTarget = null },
             title = { Text("Delete conversation?") },
-            text = { Text("\"${target.title}\" and its ${target.messages.size} messages will be removed from this device.") },
+            text = {
+                Text("\"${target.title}\" and its ${target.messages.size} messages will be removed from this device.",
+                    modifier = Modifier.verticalScroll(rememberScrollState()))
+            },
             confirmButton = {
                 TextButton(onClick = {
                     onDelete(target.id)
@@ -1530,21 +1548,9 @@ private fun ConversationDrawerContent(
                         Icon(OrbitIcons.Edit, contentDescription = "Edit project")
                     }
                 }
-                DrawerActionButton(
-                    icon = OrbitIcons.Add,
-                    label = "New chat in this project",
-                    onClick = { onNewChatInProject(openProject.id) }
-                )
-                ProjectSummaryCard(project = openProject, onClick = { onEditProject(openProject.id) })
             }
             inArchive -> {
                 DrawerSubHeader(title = "Archived chats", onBack = { onViewChange(DrawerView.MAIN) })
-                Text(
-                    text = "Archived chats stay on this phone. Sending a message moves a chat back to your list.",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(horizontal = OrbitTheme.space.xxl, vertical = OrbitTheme.space.xs)
-                )
             }
             else -> {
                 Row(
@@ -1602,7 +1608,7 @@ private fun ConversationDrawerContent(
                                 singleLine = true,
                                 textStyle = MaterialTheme.typography.bodyLarge.copy(color = MaterialTheme.colorScheme.onSurface),
                                 cursorBrush = SolidColor(MaterialTheme.colorScheme.onSurface),
-                                modifier = Modifier.fillMaxWidth()
+                                modifier = Modifier.fillMaxWidth().semantics { contentDescription = "Search chats" }
                             )
                         }
                         if (query.isNotEmpty()) {
@@ -1622,6 +1628,27 @@ private fun ConversationDrawerContent(
             contentPadding = PaddingValues(horizontal = OrbitTheme.space.m, vertical = OrbitTheme.space.xs),
             verticalArrangement = Arrangement.spacedBy(OrbitTheme.space.xxs)
         ) {
+            // Scroll instructions and archive hints with the list. A large system font must
+            // never leave a zero-height viewport for the user's chats.
+            if (openProject != null) {
+                item(key = "project-introduction", contentType = "introduction") {
+                    DrawerActionButton(
+                        icon = OrbitIcons.Add,
+                        label = "New chat in this project",
+                        onClick = { onNewChatInProject(openProject.id) }
+                    )
+                    ProjectSummaryCard(project = openProject, onClick = { onEditProject(openProject.id) })
+                }
+            } else if (inArchive) {
+                item(key = "archive-introduction", contentType = "introduction") {
+                    Text(
+                        text = "Archived chats stay on this phone. Sending a message moves a chat back to your list.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(horizontal = OrbitTheme.space.xxl, vertical = OrbitTheme.space.xs)
+                    )
+                }
+            }
             if (showProjects) {
                 item(key = "section-projects", contentType = "header") {
                     DrawerSectionTitle("Projects", Modifier.animateItem(fadeInSpec = null, placementSpec = drawerMotion.enter(), fadeOutSpec = null))
@@ -1882,9 +1909,10 @@ private fun ProjectSummaryCard(project: Project, onClick: () -> Unit) {
                 } else {
                     MaterialTheme.colorScheme.onSurface
                 },
-                maxLines = 3,
-                overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.padding(top = OrbitTheme.space.xxs)
+                modifier = Modifier
+                    .padding(top = OrbitTheme.space.xxs)
+                    .heightIn(max = with(LocalDensity.current) { OrbitTheme.type.bodyMedium.lineHeight.toDp() * 3 })
+                    .verticalScroll(rememberScrollState())
             )
             Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = OrbitTheme.space.s)) {
                 Icon(

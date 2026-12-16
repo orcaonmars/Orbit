@@ -1,5 +1,6 @@
 package com.hydrogen.ai.ui
 
+import androidx.compose.ui.platform.LocalWindowInfo
 import com.hydrogen.ai.ui.theme.OrbitIcons
 import android.os.Build
 import androidx.compose.ui.platform.LocalContext
@@ -335,7 +336,7 @@ private fun ThemeChooser(
 ) {
     val modes = ThemeMode.values()
     val space = OrbitTheme.space
-    if (LocalDensity.current.fontScale >= 1.5f) {
+    if (LocalDensity.current.fontScale >= 1.3f || LocalWindowInfo.current.containerDpSize.width < 360.dp) {
         Column(
             modifier = modifier
                 .fillMaxWidth()
@@ -426,13 +427,12 @@ private fun ThemeChoiceCard(
                 selected = selected,
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(48.dp)
+                    .height(space.huge)
             )
             Text(
                 mode.label,
                 style = MaterialTheme.typography.labelLarge,
-                color = if (selected) orbit.text else orbit.muted,
-                maxLines = 1
+                color = if (selected) orbit.text else orbit.muted
             )
             Text(
                 themeDescription(mode),
@@ -652,8 +652,6 @@ private fun AccentSwatch(label: String, fill: Color, onFill: Color, selected: Bo
         Text(
             label,
             style = MaterialTheme.typography.labelMedium,
-            maxLines = 1,
-            softWrap = false,
             color = if (selected) orbit.text else orbit.muted
         )
     }
