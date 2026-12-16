@@ -9,6 +9,7 @@ import java.net.URLEncoder
  */
 object SecretRedactor {
     const val HIDDEN = "[hidden]"
+    private const val WHOLE_TOKEN_BELOW = 6
 
     /** Known key shapes, longest prefixes first so "sk-ant-" wins over "sk-". */
     private val KEY_SHAPES = listOf(
@@ -63,7 +64,10 @@ object SecretRedactor {
             if (jsonEscaped != s) candidates.add(jsonEscaped)
         }
         for (candidate in candidates.sortedByDescending { it.length }) {
-            out = out.replace(candidate, HIDDEN)
+            // A very short value, such as a placeholder key for a local server, is hidden only where it stands on its
+            // own. Replacing it inside words would turn "max retries exceeded" into "ma[hidden] retries e[hidden]ceeded".
+            out = if (candidate.length >= WHOLE_TOKEN_BELOW) out.replace(candidate, HIDDEN)
+            else Regex("(?<![A-Za-z0-9_-])" + Regex.escape(candidate) + "(?![A-Za-z0-9_-])").replace(out, HIDDEN)
         }
         for (pattern in LABELLED) {
             out = pattern.replace(out) { m -> m.groupValues[1] + HIDDEN }
