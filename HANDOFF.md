@@ -85,6 +85,10 @@ Already fixed on main before this pass: backup and device-transfer exclusions, p
 - Very narrow screenshots respect the same 1,568-pixel edge as other photos. JPEG quality falls only if the encoded copy exceeds 1,500,000 bytes.
 - The composer, preflight and send now agree on one image budget. At a 192 MiB heap, at most eight encoded images go in a request. A smaller saved limit still wins.
 
+## Android performance
+
+- [Performance budgets](docs/PERFORMANCE.md) cover draft restoration after loading saved history. The JVM fixture checks 100,000 saved rows and an unmatched draft. It does not measure phone launch time.
+
 ## Network cancellation
 
 Stop takes precedence over a late connection result. Metadata checks use keyless loopback HTTP and require actual socket closure before the read deadline.
