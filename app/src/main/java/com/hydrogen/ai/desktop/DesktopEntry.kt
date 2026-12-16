@@ -1,5 +1,21 @@
 package com.hydrogen.ai.desktop
 
+import androidx.compose.material3.TextButton
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.text.style.TextAlign
+import com.hydrogen.ai.ui.OrbitIndicator
 import com.hydrogen.ai.ui.theme.OrbitIcons
 import android.content.Context
 import androidx.compose.foundation.layout.Arrangement
@@ -13,7 +29,6 @@ import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
@@ -34,7 +49,6 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import androidx.compose.ui.window.SecureFlagPolicy
@@ -107,35 +121,18 @@ internal object DesktopEntry {
                         } else {
                             Icon(OrbitIcons.Computer, null, Modifier.padding(space.m), tint = OrbitTheme.colors.accent)
                         }
-                        Column(Modifier.weight(1f)) {
-                            Text("Orbit Desktop", Modifier.semantics { heading() }, style = OrbitTheme.type.titleMedium)
-                            if (info != null) Text(
-                                "Connected to ${info.name}", color = OrbitTheme.colors.muted, style = OrbitTheme.type.bodySmall,
-                                maxLines = 1, overflow = TextOverflow.Ellipsis
-                            )
-                        }
+                        Text("Orbit Desktop", Modifier.weight(1f).semantics { heading() },
+                            style = OrbitTheme.type.titleMedium)
                         if (info != null) IconButton(onClick = controller::refresh, enabled = !controller.busy) {
                             Icon(OrbitIcons.Refresh, "Refresh desktop")
                         }
                         IconButton(onClick = close) { Icon(OrbitIcons.Close, "Close desktop") }
                     }
-                    if (info != null && task == null) {
-                        Row(Modifier.widthIn(max = 720.dp).fillMaxWidth().padding(horizontal = space.l),
-                            horizontalArrangement = Arrangement.spacedBy(space.s)) {
-                            FilterChip(!controller.showingFleet, { controller.showFleet(false) },
-                                { Text("Projects") }, enabled = !controller.busy)
-                            FilterChip(controller.showingFleet, { controller.showFleet(true) },
-                                { Text("Task fleet") }, enabled = !controller.busy)
-                        }
-                    }
                     // A refresh must not push the entire task or pairing form down.
-                    androidx.compose.foundation.layout.Box(Modifier.widthIn(max = 720.dp).fillMaxWidth().height(4.dp)) {
-                        if (controller.busy) LinearProgressIndicator(Modifier.fillMaxWidth())
-                    }
-                    controller.problem?.let {
-                        Text(it, Modifier.widthIn(max = 720.dp).fillMaxWidth().padding(space.l)
-                            .semantics { liveRegion = LiveRegionMode.Polite },
-                            style = OrbitTheme.type.bodyMedium, color = OrbitTheme.colors.negative)
+                    androidx.compose.foundation.layout.Box(Modifier.widthIn(max = 720.dp).fillMaxWidth().height(space.xs)) {
+                        if (controller.busy && info != null) {
+                            LinearProgressIndicator(Modifier.fillMaxWidth().semantics { contentDescription = "Updating tasks" })
+                        }
                     }
                     val page = task?.summary?.id ?: if (info == null) "pair" else if (controller.showingFleet) "fleet" else "tasks"
                     Column(Modifier.widthIn(max = 720.dp).fillMaxWidth().weight(1f).orbitArrival(page)) {
@@ -153,8 +150,9 @@ internal object DesktopEntry {
 }
 
 @Composable
-internal fun DeskCard(content: @Composable ColumnScope.() -> Unit) {
-    Surface(Modifier.fillMaxWidth(), shape = OrbitTheme.shapes.l, color = OrbitTheme.colors.surface) {
+internal fun DeskCard(highlight: Boolean = false, content: @Composable ColumnScope.() -> Unit) {
+    Surface(Modifier.fillMaxWidth(), shape = OrbitTheme.shapes.xl, color = OrbitTheme.colors.surface,
+        border = BorderStroke(1.dp, if (highlight) OrbitTheme.colors.warning else OrbitTheme.colors.line)) {
         Column(Modifier.padding(OrbitTheme.space.l), verticalArrangement = Arrangement.spacedBy(OrbitTheme.space.s), content = content)
     }
 }
@@ -167,4 +165,93 @@ internal fun DeskHeading(text: String) {
 @Composable
 internal fun DeskHint(text: String) {
     Text(text, color = OrbitTheme.colors.muted, style = OrbitTheme.type.bodyMedium)
+}
+
+/** Keep changing content in the scrolling pane, not above it. This also leaves space for the keyboard. */
+@Composable
+internal fun DeskNavigation(controller: DeskController) {
+    val space = OrbitTheme.space
+    val colors = OrbitTheme.colors
+    val name = controller.info?.name ?: return
+    Column(verticalArrangement = Arrangement.spacedBy(space.m)) {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(space.s)) {
+            Icon(OrbitIcons.Lock, null, Modifier.size(space.l), tint = colors.positive)
+            Text("Connected to $name", style = OrbitTheme.type.bodySmall, color = colors.muted)
+        }
+        if (controller.task == null) {
+            Row(
+                Modifier.fillMaxWidth().selectableGroup().background(colors.surface2, OrbitTheme.shapes.l)
+                    .padding(space.xs),
+                horizontalArrangement = Arrangement.spacedBy(space.xs)
+            ) {
+                listOf("Projects", "Fleet").forEachIndexed { index, label ->
+                    val fleet = index == 1
+                    val selected = controller.showingFleet == fleet
+                    Box(
+                        Modifier.weight(1f).clip(OrbitTheme.shapes.m)
+                            .background(if (selected) colors.surface else Color.Transparent)
+                            .selectable(selected, enabled = !controller.busy, role = Role.Tab) { controller.showFleet(fleet) }
+                            .heightIn(min = space.touch).padding(vertical = space.s),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Text(label, style = OrbitTheme.type.labelLarge, textAlign = TextAlign.Center,
+                            color = if (selected) colors.accent else colors.muted)
+                    }
+                }
+            }
+        }
+        controller.problem?.let { DeskProblem(it, if (controller.busy) null else controller::refresh) }
+    }
+}
+
+@Composable
+internal fun DeskProblem(message: String, retry: (() -> Unit)? = null) {
+    val colors = OrbitTheme.colors
+    val space = OrbitTheme.space
+    Column(
+        Modifier.fillMaxWidth().background(colors.surface2, OrbitTheme.shapes.m).padding(space.m),
+        verticalArrangement = Arrangement.spacedBy(space.xs)
+    ) {
+        Text(message, Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+            color = colors.negative, style = OrbitTheme.type.bodyMedium)
+        if (retry != null) TextButton(retry) { Text("Refresh tasks") }
+    }
+}
+
+@Composable
+internal fun DeskLoading(message: String) {
+    Row(
+        Modifier.fillMaxWidth().padding(vertical = OrbitTheme.space.m)
+            .semantics(mergeDescendants = true) { liveRegion = LiveRegionMode.Polite },
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(OrbitTheme.space.m)
+    ) {
+        OrbitIndicator(spinning = true, size = OrbitTheme.space.xxl)
+        DeskHint(message)
+    }
+}
+
+/** One visual anchor per page. The overline describes the current connection or step. */
+@Composable
+internal fun DeskIntro(
+    icon: ImageVector, overline: String, title: String, detail: String,
+    action: (@Composable () -> Unit)? = null
+) {
+    val colors = OrbitTheme.colors
+    val space = OrbitTheme.space
+    Column(
+        Modifier.fillMaxWidth().background(colors.accentSoft, OrbitTheme.shapes.xl).padding(space.xl),
+        verticalArrangement = Arrangement.spacedBy(space.s)
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(space.s)) {
+            Icon(icon, null, Modifier.size(space.xl), tint = colors.accent)
+            Text(overline, style = OrbitTheme.type.labelLarge, color = colors.text)
+        }
+        Text(title, Modifier.fillMaxWidth().semantics { heading() }, style = OrbitTheme.type.headlineSmall, color = colors.text)
+        Text(detail, style = OrbitTheme.type.bodyMedium, color = colors.text)
+        if (action != null) {
+            Spacer(Modifier.height(space.xs))
+            action()
+        }
+    }
 }

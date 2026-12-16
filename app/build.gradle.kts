@@ -138,7 +138,26 @@ composeCompiler {
     includeComposeMappingFile.set(false)
 }
 
+// Layout tests all target API 35. Resolve their runtime once through Gradle, not from inside each
+// test worker. This keeps repository retries, the dependency cache and --offline effective.
+val testLayoutSdk by configurations.creating {
+    isCanBeConsumed = false
+    isTransitive = false
+}
+val testLayoutSdkDir = layout.buildDirectory.dir("testLayoutSdk")
+val stageLayoutTestSdk by tasks.registering(Sync::class) {
+    from(testLayoutSdk)
+    into(testLayoutSdkDir)
+}
+tasks.withType<Test>().configureEach {
+    if (name == "testDebugUnitTest") {
+        inputs.files(stageLayoutTestSdk).withPathSensitivity(PathSensitivity.RELATIVE)
+        systemProperty("robolectric.dependency.dir", testLayoutSdkDir.get().asFile.absolutePath)
+    }
+}
+
 dependencies {
+    testLayoutSdk(libs.robolectricApi35)
     val composeBom = platform(libs.androidx.compose.bom)
     implementation(composeBom)
 

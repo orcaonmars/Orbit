@@ -10,7 +10,8 @@ import org.junit.Test
  */
 class CopyRulesSourceTest {
     private val roots = listOf(
-        "src/main/java/com/hydrogen/ai/ui", "src/main/java/com/hydrogen/ai/model", "src/main/java/com/hydrogen/ai/network"
+        "src/main/java/com/hydrogen/ai/ui", "src/main/java/com/hydrogen/ai/model", "src/main/java/com/hydrogen/ai/network",
+        "src/main/java/com/hydrogen/ai/desktop"
     )
     private val literal = Regex("\"([^\"\\\\\\n]|\\\\.)*\"")
 
