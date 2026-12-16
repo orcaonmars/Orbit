@@ -49,6 +49,12 @@ Already fixed on main before this pass: backup and device-transfer exclusions, p
 | #49 | New text tasks can run on LM Studio or Ollama on the PC, which need no API key (desktop #55). The hint under the form says so. |
 | #50 | A PC fleet task waiting on a question shows it, with an answer field. The answer goes to Orbit Desktop as `fleet.answer` (desktop #79) and the task continues. Approvals are still decided on the PC. |
 
+### Leftover branches
+
+| PR | What |
+| --- | --- |
+| #51 | Four finished branches from December 13: long-press and TalkBack Pin and Archive on drawer chats; one retry after the wait the server asks for (up to 20 s) when a provider is busy before any reply arrives; the desktop's continuity word (Watching, Restarted, Needs you, Paused, Done) on PC fleet and coding tasks; and a pairing code from a newer Orbit Desktop asks for an update instead of a rescan. Main's strict fleet status and task state parsing was kept. `orbit/burst-android-staging` only merged two of these. |
+
 ## Checked by hand
 
 Checked on an Android 14 emulator: welcome, the provider list, the Orbit Desktop pairing screen, the drawer, Settings and About.
