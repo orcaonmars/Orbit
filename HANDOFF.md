@@ -117,6 +117,14 @@ Already fixed on main before this pass: backup and device-transfer exclusions, p
 - Very narrow screenshots respect the same 1,568-pixel edge as other photos. JPEG quality falls only if the encoded copy exceeds 1,500,000 bytes.
 - The composer, preflight and send now agree on one image budget. At a 192 MiB heap, at most eight encoded images go in a request. A smaller saved limit still wins.
 
+## Delayed chat saves
+
+- Deleting a chat changes the open editor only if that chat is still selected when storage
+  finishes. Text and staged photos stay with the current saved or temporary chat. A failed
+  delete leaves the original chat and files available.
+- `ConversationWriteOrderingTest` delays a real history write while the user switches chats,
+  edits a draft or deletes another chat. It checks both the visible editor and a fresh reopen.
+
 ## Android performance
 
 - [Performance budgets](docs/PERFORMANCE.md) cover draft restoration after loading saved history. The JVM fixture checks 100,000 saved rows and an unmatched draft. It does not measure phone launch time.

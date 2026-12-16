@@ -106,6 +106,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.getAndUpdate
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
@@ -173,6 +174,7 @@ class ChatViewModel(
     val uiState: StateFlow<ChatUiState> = _uiState.asStateFlow()
     private val photoImportLock = Mutex()
     private val photoImports = mutableMapOf<Job, String>()
+    private val historySaveLock = Mutex()
     private val draftSaveLock = Mutex()
     private var lastSavedDrafts: Map<String, StoredChatDraft>? = null
     private var draftsLoaded = false
@@ -1511,6 +1513,11 @@ class ChatViewModel(
         }
     }
 
+    /** Serialize snapshot creation through publication, not just the disk writes. */
+    private fun launchHistoryChange(change: suspend () -> Unit) = viewModelScope.launch {
+        historySaveLock.withLock { change() }
+    }
+
     fun deleteConversation(conversationId: String) {
         cancelPhotoImports(conversationId)
         val cancellingActiveSend = activeSendTarget?.first == conversationId
@@ -1520,60 +1527,64 @@ class ChatViewModel(
             activeSendTarget = null
             jobToCancel?.cancel()
         }
-        viewModelScope.launch {
+        launchHistoryChange {
             val current = _uiState.value
-            val deleted = current.conversations.firstOrNull { it.id == conversationId }
+            if (current.conversations.none { it.id == conversationId }) return@launchHistoryChange
+            // Prepare a saved fallback once, even if a temporary chat is currently open.
             val remaining = current.conversations.filterNot { it.id == conversationId }
-            // Something to open that isn't archived: opening an archived chat would look like it came back.
-            val nextList = if (remaining.none { !it.archived }) {
-                listOf(newBlankConversation(clock(), current.relayConfig)) + remaining
-            } else {
-                remaining
-            }
-            // If the save failed the chat is still on disk: keep it (and its files) here too, so what you see is what is kept.
+            val fallback = if (remaining.none { !it.archived && !it.temporary }) {
+                newBlankConversation(clock(), current.relayConfig)
+            } else null
+            val nextList = if (fallback == null) remaining else listOf(fallback) + remaining
+            // On failure the original and its files are still on disk. Keep them in memory too.
             if (!persistConversations(nextList)) {
-                if (cancellingActiveSend) _uiState.update { it.copy(isSending = false) }
-                return@launch
+                if (cancellingActiveSend && activeSendTarget == null) _uiState.update { it.copy(isSending = false) }
+                return@launchHistoryChange
             }
             discardedDraftIds += conversationId
-            val deletingActive = current.activeConversationId == conversationId
-            val deletedDraftUris = current.parkedDrafts[conversationId]?.attachments.orEmpty().map { it.localUri } +
-                (if (deletingActive) {
-                    (current.stagedAttachments + current.draftBeforeEdit?.attachments.orEmpty()).map { it.localUri }
-                } else emptyList())
-            val nextActive = if (deletingActive) {
-                nextList.first { !it.archived }.id
-            } else {
-                current.activeConversationId
-            }
-            _uiState.update {
-                val swapped = if (deletingActive && nextActive != null && it.activeConversationId == conversationId) {
-                    it.copy(
-                        activeConversationId = null,
-                        draftText = "",
-                        stagedAttachments = emptyList(),
-                        editingMessageId = null,
-                        draftBeforeEdit = null
-                    ).withDraftSwappedTo(nextActive)
-                } else it
-                swapped.copy(
-                    parkedDrafts = swapped.parkedDrafts - conversationId,
-                    isSending = if (cancellingActiveSend) false else it.isSending,
-                    conversations = nextList,
-                    activeConversationId = nextActive,
-                    preflightWarnings = if (deletingActive) emptyList() else it.preflightWarnings
-                )
-            }
-            persistDrafts()
-            // Files from hidden versions go too; nothing else can show them once the chat is gone.
-            (deleted?.messages.orEmpty().let { MessageVersions.everyMessage(it).flatMap { m -> m.attachments }.toList() }
-                .map { it.localUri } + deletedDraftUris)
-                .distinct()
-                .filterNot { uri ->
-                    isAttachmentUriReferenced(uri, nextList, _uiState.value.stagedAttachments)
+
+            // Navigation and typing continue during the write. Only remove this ID from the
+            // live state: never pair a newer editor with the selection from before the save.
+            val before = _uiState.getAndUpdate { live ->
+                var survivors = if (live.conversations === current.conversations) nextList else {
+                    val kept = live.conversations.filterNot { it.id == conversationId }
+                    if (fallback == null) kept else listOf(fallback) + kept
                 }
-                .forEach(onDeleteLocalAttachment)
+                val deletingOpen = live.activeConversationId == conversationId
+                // The other chats may have been archived during the write: open a new one rather than an archived one.
+                val next = if (!deletingOpen) null else {
+                    survivors.firstOrNull { !it.archived && !it.temporary }?.id
+                        ?: newBlankConversation(clock(), live.relayConfig).also { survivors = listOf(it) + survivors }.id
+                }
+                val updated = live.copy(
+                    conversations = survivors,
+                    parkedDrafts = live.parkedDrafts - conversationId,
+                    isSending = if (cancellingActiveSend && activeSendTarget == null) false else live.isSending
+                )
+                if (next == null) return@getAndUpdate updated
+                updated.copy(
+                    activeConversationId = null,
+                    draftText = "",
+                    stagedAttachments = emptyList(),
+                    editingMessageId = null,
+                    draftBeforeEdit = null,
+                    preflightWarnings = emptyList()
+                ).withDraftSwappedTo(next).copy(activeConversationId = next)
+            }
+            val deletingActive = before.activeConversationId == conversationId
             if (deletingActive) restoreChatConnection()
+            persistDrafts()
+            // Include files added during the write. A surviving draft or version still owns its files.
+            val deleted = before.conversations.firstOrNull { it.id == conversationId }
+            val unsent = if (deletingActive) before.stagedAttachments + before.draftBeforeEdit?.attachments.orEmpty()
+                else before.parkedDrafts[conversationId]?.attachments.orEmpty()
+            val after = _uiState.value
+            (MessageVersions.everyMessage(deleted?.messages.orEmpty()).flatMap { it.attachments.asSequence() } +
+                unsent.asSequence())
+                .map { it.localUri }
+                .distinct()
+                .filterNot { uri -> isAttachmentUriReferenced(uri, after.conversations, after.stagedAttachments) }
+                .forEach(onDeleteLocalAttachment)
         }
     }
 
