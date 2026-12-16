@@ -2609,7 +2609,7 @@ private fun ChatScaffold(
 }
 
 @Composable
-private fun ChatBodyContent(
+internal fun ChatBodyContent(
     modifier: Modifier,
     speaker: MessageSpeaker,
     state: ChatUiState,
@@ -2901,7 +2901,10 @@ private fun ChatBodyContent(
                         },
                         shareText = if (message.role == MessageRole.ASSISTANT) ShareAnswer.text(shownMessages, index) else null,
                         offerPdf = PdfMarkdown.offersPdf(shownMessages, index),
-                        canEdit = !state.importingPhotos && EditResendPolicy.canEdit(messages, message.id, state.isSending),
+                        // The edit policy scans the transcript. Only an open menu needs that check.
+                        canEdit = {
+                            !state.importingPhotos && EditResendPolicy.canEdit(messages, message.id, state.isSending)
+                        },
                         isBeingEdited = message.id == state.editingMessageId,
                         onEdit = { onEditMessage(message.id) },
                         isSpeaking = speaker.speakingId == message.id,
@@ -3716,7 +3719,7 @@ private fun MessageItem(
     versionsEnabled: Boolean = false,
     onShowVersion: (Int) -> Unit = {},
     canRegenerate: Boolean = false,
-    canEdit: Boolean = false,
+    canEdit: () -> Boolean,
     isBeingEdited: Boolean = false,
     onEdit: () -> Unit = {},
     isSpeaking: Boolean = false,
@@ -3800,7 +3803,7 @@ private fun MessageItem(
                                 }
                             }
                         )
-                        if (canEdit) {
+                        if (canEdit()) {
                             OrbitMenuItem(
                                 text = { Text("Edit and resend") },
                                 leadingIcon = { Icon(OrbitIcons.Edit, contentDescription = null) },

@@ -89,6 +89,7 @@ Already fixed on main before this pass: backup and device-transfer exclusions, p
 ## Android performance
 
 - [Performance budgets](docs/PERFORMANCE.md) cover draft restoration after loading saved history. The JVM fixture checks 100,000 saved rows and an unmatched draft. It does not measure phone launch time.
+- Scrolling no longer evaluates the edit policy for every row. The real menu and a 2,000-message chat are exercised by the native Compose budget.
 
 ## Network cancellation
 
