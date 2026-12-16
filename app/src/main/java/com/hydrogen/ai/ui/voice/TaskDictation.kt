@@ -1,0 +1,176 @@
+package com.hydrogen.ai.ui.voice
+
+import android.Manifest
+import android.content.Intent
+import android.content.pm.PackageManager
+import android.net.Uri
+import android.provider.Settings
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.window.DialogProperties
+import androidx.compose.ui.window.SecureFlagPolicy
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleEventEffect
+import com.hydrogen.ai.model.Dictation
+import com.hydrogen.ai.model.VoiceInputPolicy
+import com.hydrogen.ai.ui.theme.OrbitIcons
+import com.hydrogen.ai.ui.theme.OrbitTheme
+
+/**
+ * Trailing icon for a task prompt, goal, question or guidance draft. [target] includes the
+ * connection and task or question identity. Changing any of them discards the pending session.
+ * This control has no access to sending, approving, or the desktop connection.
+ */
+@Composable
+internal fun TaskDictation(
+    target: Any,
+    field: String,
+    value: String,
+    limit: Int,
+    enabled: Boolean,
+    onValueChange: (String) -> Unit
+) {
+    var open by remember(target, field, value, limit, enabled) { mutableStateOf(false) }
+    IconButton(
+        onClick = { open = true },
+        modifier = Modifier.size(OrbitTheme.space.touch),
+        enabled = enabled && value.length < limit
+    ) {
+        Icon(OrbitIcons.Mic, contentDescription = "Dictate $field")
+    }
+    if (open) {
+        TaskDictationDialog(
+            field, value, limit,
+            dismiss = { open = false },
+            add = { draft -> if (open) { open = false; onValueChange(draft) } }
+        )
+    }
+}
+
+private enum class DraftAction(val label: String) {
+    FINISH("Finish"), SETTINGS("Settings"), RETRY("Try again"), ADD("Add to draft")
+}
+
+@Composable
+private fun TaskDictationDialog(
+    field: String, value: String, limit: Int, dismiss: () -> Unit, add: (String) -> Unit
+) {
+    val context = LocalContext.current
+    val speech = rememberInAppSpeech()
+    var error by remember { mutableStateOf<String?>(null) }
+    var words by remember { mutableStateOf<String?>(null) }
+
+    fun record() {
+        if (!speech.inForeground || speech.active) return
+        words = null
+        error = null
+        speech.start(
+            InAppSpeech.Mode.DICTATION,
+            onResult = { heard ->
+                if (heard == null) error = Dictation.NO_SPEECH_MESSAGE else words = heard
+            },
+            onFailure = { error = it }
+        )
+    }
+
+    val permission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {
+        if (it) record() else error = Dictation.MIC_PERMISSION_MESSAGE
+    }
+    LifecycleEventEffect(Lifecycle.Event.ON_STOP) { dismiss() }
+    LaunchedEffect(Unit) {
+        when {
+            !speech.inForeground -> dismiss()
+            !speech.available -> error = Dictation.UNAVAILABLE_MESSAGE
+            context.checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED -> record()
+            else -> try {
+                permission.launch(Manifest.permission.RECORD_AUDIO)
+            } catch (_: RuntimeException) {
+                error = Dictation.MIC_PERMISSION_MESSAGE
+            }
+        }
+    }
+    val draft = words?.let { VoiceInputPolicy.mergeIntoDraft(value, it) }
+    val tooLong = draft != null && draft.length > limit
+    val action = when {
+        speech.active -> DraftAction.FINISH
+        error == Dictation.MIC_PERMISSION_MESSAGE -> DraftAction.SETTINGS
+        error == Dictation.UNAVAILABLE_MESSAGE -> null
+        error != null || tooLong -> DraftAction.RETRY
+        draft != null -> DraftAction.ADD
+        else -> null
+    }
+    fun close() {
+        speech.release()
+        dismiss()
+    }
+    AlertDialog(
+        properties = DialogProperties(securePolicy = SecureFlagPolicy.SecureOn),
+        onDismissRequest = ::close,
+        title = { Text("Dictate $field", style = OrbitTheme.type.titleMedium) },
+        text = {
+            Column(
+                Modifier.fillMaxWidth().verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(OrbitTheme.space.s)
+            ) {
+                val status = when {
+                    speech.finishing -> "Finishing…"
+                    speech.active -> "Listening"
+                    tooLong -> "This won't fit. Try a shorter message."
+                    draft != null -> "Check your words. Nothing has been sent."
+                    else -> error ?: "Waiting for microphone permission…"
+                }
+                Text(status, Modifier.fillMaxWidth().semantics { liveRegion = LiveRegionMode.Polite })
+                if (speech.active) DictationWaveform(speech.levels)
+                val text = words ?: Dictation.transcript(speech.committed, speech.partial)
+                if (text != null) Text(text, Modifier.fillMaxWidth(), style = OrbitTheme.type.bodyLarge)
+                if (speech.active) Text(
+                    if (speech.usesOnDevice) Dictation.ON_DEVICE_NOTE else Dictation.SERVICE_NOTE,
+                    modifier = Modifier.fillMaxWidth(),
+                    color = OrbitTheme.colors.muted,
+                    style = OrbitTheme.type.bodySmall
+                )
+            }
+        },
+        confirmButton = {
+            if (action != null) TextButton(onClick = {
+                if (!speech.inForeground) close() else when (action) {
+                    DraftAction.FINISH -> speech.finish()
+                    DraftAction.SETTINGS -> {
+                        try {
+                            context.startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                                Uri.fromParts("package", context.packageName, null)))
+                            close()
+                        } catch (_: RuntimeException) {
+                            error = "Couldn't open settings. Allow microphone access in your phone's settings."
+                        }
+                    }
+                    DraftAction.ADD -> if (draft != null && !tooLong) add(draft)
+                    DraftAction.RETRY -> record()
+                }
+            }, enabled = !speech.finishing) { Text(action.label) }
+        },
+        dismissButton = { TextButton(onClick = ::close) { Text("Cancel") } }
+    )
+}

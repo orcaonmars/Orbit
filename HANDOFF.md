@@ -77,6 +77,10 @@ Stop takes precedence over a late connection result. Metadata checks use keyless
 - Switching chats or leaving the app cancels listening. A failed on-device session needs a new tap before using the phone's speech service. JVM tests drive the Android recognition callbacks and timers without a microphone.
 - On a phone, check a denied permission and retry, a missing speech language, backgrounding while talking, and interrupting a reply with the mic muted.
 
+## Requests for other lanes
+
+- Phone steering: use `ui.voice.TaskDictation(target, field, value, limit, enabled, onValueChange)` as the microphone for task prompts, Fleet goals, guidance and answers. Bind `target` to the connection, task or folder, and current question where applicable. The callback is for editing the draft only. Keep Send, Review and every approval separate. The voice tests cover the protected review dialog at 200% type.
+
 ## Checked by hand
 
 Checked on an Android 14 emulator: welcome, the provider list, the Orbit Desktop pairing screen, the drawer, Settings and About.
