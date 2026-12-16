@@ -208,11 +208,11 @@ fun VoiceOrb(
 }
 
 /**
- * Full-screen hands-free voice chat. The orb in the middle shows what Orbit is doing; the status line says it
+ * Full-screen voice chat. The orb in the middle shows what Orbit is doing; the status line says it
  * in words; the caption shows the last thing said (yours while you talk, Orbit's sentence while it reads).
  */
 @Composable
-fun VoiceChatScreen(
+internal fun VoiceChatScreen(
     phase: VoiceConversation.Phase,
     listening: Boolean,
     level: Float,
@@ -222,12 +222,23 @@ fun VoiceChatScreen(
     onOrbTap: () -> Unit,
     onToggleMute: () -> Unit,
     onEnd: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    manual: ManualVoiceTurn? = null,
+    onHold: () -> ((Boolean) -> Unit)? = { null }
 ) {
     val colors = OrbitTheme.colors
     BackHandler(onBack = onEnd)
     val motion = OrbitTheme.motion
-    val status = VoiceConversation.status(phase, muted, listening)
+    val status = when {
+        manual == null -> VoiceConversation.status(phase, muted, listening)
+        phase == VoiceConversation.Phase.SPEAKING -> "Speaking. Tap to stop."
+        phase == VoiceConversation.Phase.THINKING -> "Thinking. Mic off."
+        muted -> "Mic muted"
+        manual.finishing -> "Finishing…"
+        manual.preview != null -> "Mic off. Ready to send."
+        listening -> "Listening"
+        else -> "Push to talk. Mic off."
+    }
     Column(
         modifier = modifier
             .fillMaxSize()
@@ -246,7 +257,7 @@ fun VoiceChatScreen(
             verticalArrangement = Arrangement.Center
         ) {
             Text(
-                text = note,
+                text = if (manual != null) "Push to talk, $note" else "Hands-free, $note",
                 color = colors.faint,
                 style = OrbitTheme.type.bodySmall,
                 textAlign = TextAlign.Center,
@@ -259,7 +270,11 @@ fun VoiceChatScreen(
                     // Keep the large touch shortcut, but expose only the pinned action to TalkBack and keys.
                     .focusProperties { canFocus = false }
                     .semantics { hideFromAccessibility() }
-                    .clickable(enabled = phase != VoiceConversation.Phase.THINKING, onClick = onOrbTap),
+                    .clickable(
+                        enabled = phase != VoiceConversation.Phase.THINKING &&
+                            (manual == null || phase == VoiceConversation.Phase.SPEAKING),
+                        onClick = onOrbTap
+                    ),
                 contentAlignment = Alignment.Center
             ) {
                 VoiceOrb(phase = phase, listening = listening, level = level)
@@ -299,6 +314,11 @@ fun VoiceChatScreen(
             }
         }
         Spacer(Modifier.height(OrbitTheme.space.s))
+        if (manual != null && !muted && phase == VoiceConversation.Phase.LISTENING &&
+            !manual.finishing && (!manual.active || manual.held)
+        ) {
+            HoldToTalk(manual.held, onHold)
+        }
         Row(
             modifier = Modifier
                 .fillMaxWidth()
@@ -308,12 +328,18 @@ fun VoiceChatScreen(
         ) {
             VoiceRoundButton(
                 onClick = onToggleMute,
-                label = if (muted) "Turn mic on" else "Mute mic",
+                label = if (muted && manual != null) "Unmute mic" else if (muted) "Turn mic on" else "Mute mic",
                 background = colors.surface2
             ) {
                 Icon(if (muted) OrbitIcons.MicOff else OrbitIcons.Mic, contentDescription = null, tint = colors.text)
             }
-            val action = orbActionLabel(phase, muted, listening)
+            val action = when {
+                manual == null -> orbActionLabel(phase, muted, listening)
+                phase == VoiceConversation.Phase.SPEAKING -> "Stop reading"
+                phase == VoiceConversation.Phase.THINKING || muted || manual.held || manual.finishing -> null
+                manual.active -> "Finish and send"
+                else -> "Start talking"
+            }
             if (action != null) {
                 VoiceRoundButton(
                     onClick = onOrbTap,
@@ -322,7 +348,7 @@ fun VoiceChatScreen(
                 ) {
                     val icon = when {
                         phase == VoiceConversation.Phase.SPEAKING -> OrbitIcons.Stop
-                        listening -> OrbitIcons.Check
+                        listening || manual?.active == true -> OrbitIcons.Check
                         else -> OrbitIcons.Waveform
                     }
                     Icon(icon, contentDescription = null, tint = colors.onAccent)

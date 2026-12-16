@@ -19,6 +19,8 @@ class VoiceTurnRulesTest {
     @Test fun speechMayOnlySendIntoTheSameUnchangedEmptyComposer() {
         val chat = ChatUiState(isLoading = false, activeConversationId = "original")
         assertTrue(chat.acceptsVoiceTurn("original"))
+        assertFalse(chat.copy(activeConversationId = null).acceptsVoiceTurn(null))
+        assertTrue(chat.copy(importingPhotoChats = setOf("other")).acceptsVoiceTurn("original"))
         val added = AttachmentManifestItem("image", "photo", "image/jpeg", 1L, "content://picker/photo")
         listOf(
             chat.copy(activeConversationId = "other"),
@@ -26,6 +28,7 @@ class VoiceTurnRulesTest {
             chat.copy(isLoading = true),
             chat.copy(isDeletingLocalData = true),
             chat.copy(isSending = true),
+            chat.copy(importingPhotoChats = setOf("original")),
             chat.copy(editingMessageId = "previous"),
             chat.copy(draftText = "Keep this draft"),
             chat.copy(stagedAttachments = listOf(added))
