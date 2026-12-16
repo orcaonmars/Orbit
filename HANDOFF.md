@@ -121,10 +121,6 @@ a separately consented delivery route.
 The JVM suite checks duplicate snapshots, cancellation, permission denial, notification tap
 receipts and the large-type controls. Test lock-screen behavior on a real phone separately.
 
-## Requests for other lanes
-
-- Desktop Fleet and pairing: issue a revision for each pending question. Check it atomically when accepting `fleet.answer` and reject stale replies. Update `docs/PROTOCOL.md` and coordinate compatible client tests with Android. Answers must still be submitted explicitly and never replayed after reconnecting.
-
 ## Checked by hand
 
 Checked on an Android 14 emulator: welcome, the provider list, the Orbit Desktop pairing screen, the drawer, Settings and About.
@@ -154,9 +150,11 @@ app or revoking the phone ends automatic retries. `DeskControllerTest` checks th
 encrypted peer using the [desktop v1 protocol](https://github.com/orcaonmars/orbit-desktop/blob/main/docs/PROTOCOL.md).
 
 While Fleet is visible it reads a snapshot after five idle seconds. An update does not block typing.
-Draft answers belong to the displayed question and its revision. Before sending, the phone checks
-the question again. Fleet approvals stay on the PC. The v1 wire format has no atomic question ID;
-the PC still needs to check that a task is waiting for input.
+Drafts belong to the displayed Fleet question and its [revision](https://github.com/orcaonmars/orbit-desktop/blob/main/docs/PROTOCOL.md#answering-a-fleet-question).
+The phone checks the question again before sending. Desktop #146 consumes the reviewed revision
+once, even when another phone answers first. Older PCs and incomplete previews show the question
+without a reply field. Answer there instead. Reconnecting never resends an answer. Fleet approvals
+stay on the PC. Run the encrypted loopback tests in DeskControllerTest and DeskClientTest.
 
 The mic beside a project prompt, follow-up, Fleet goal, question or guidance note only edits
 the draft after review. Changing the connection, selected project or question discards speech

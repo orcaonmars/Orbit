@@ -3,6 +3,7 @@ package com.hydrogen.ai.desktop
 import kotlinx.serialization.json.Json
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -98,7 +99,8 @@ class DeskFleetTest {
         val item = Json.parseToJsonElement("[$waiting]").fleetItems().single()
         assertEquals("Which database?\nUse staging or prod?", item.question)
         assertTrue(item.answerable)
-        assertEquals("Waiting for your answer", item.statusLabel)
+        assertNull(item.prompt)
+        assertEquals("Review on PC", item.statusLabel)
         val running = item.copy(status = "running")
         assertFalse(running.answerable)
         assertEquals("Running", running.statusLabel)
@@ -108,6 +110,31 @@ class DeskFleetTest {
         assertEquals("Review on PC", approval.statusLabel)
         assertEquals(FLEET_QUESTION_LIMIT, ("x".repeat(3000)).questionText().length)
         assertEquals("a\n\nb", "a\n\n\n\n\nb".questionText())
+    }
+
+    @Test fun phoneAnswersNeedAnExactPreviewAndAnOpaqueRevision() {
+        val revision = "e912d538-af81-44a0-8bb5-5d29df810c47"
+        val asking = row(status = "needs-attention").dropLast(1)
+        fun parse(question: String = "Which week?", wire: String = "\"$revision\"") =
+            items("""[$asking,"question":"$question","questionRevision":$wire}]""").single()
+
+        val current = parse()
+        assertEquals(FleetPrompt("a", "Which week?", revision), current.prompt)
+        assertEquals("Waiting for your answer", current.statusLabel)
+        assertEquals(current.prompt, current.copy(updated = 4L).prompt)
+        assertNull(current.copy(status = "running").prompt)
+        assertNull(current.copy(status = "done").prompt)
+        for (invalid in listOf("null", "true", "123", "[]", "{}", "\"\"", "\"preview\"", "\" $revision\"")) {
+            val partial = parse(wire = invalid)
+            assertNull(partial.prompt)
+            assertEquals("Which week?", partial.question)
+            assertEquals("Review on PC", partial.statusLabel)
+            assertEquals(listOf("stop"), partial.actions)
+        }
+        for (partial in listOf("", "[hidden]", "[pairing code]", "Use\\u0007 this?", "x".repeat(1001))) {
+            assertNull(parse(question = partial).prompt)
+        }
+        assertEquals(1000, parse(question = "x".repeat(1000)).prompt!!.question.length)
     }
 
     @Test fun localProvidersSayNoKeyIsNeeded() {

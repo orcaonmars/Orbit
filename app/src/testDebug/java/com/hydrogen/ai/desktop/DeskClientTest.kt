@@ -35,6 +35,7 @@ class DeskClientTest {
     @Test fun verifiesFingerprintAndRunsFleetInOneAuthenticatedSession() = runBlocking {
         withTimeout(12_000) {
             DeskTestPeer().use { peer ->
+                val revision = "e912d538-af81-44a0-8bb5-5d29df810c47"
                 val check = peer.target.fingerprint.takeLast(4)
                 assertTrue(peer.offer.matchesFingerprint(check.lowercase()))
                 assertFalse(peer.offer.matchesFingerprint(check.drop(1)))
@@ -63,7 +64,8 @@ class DeskClientTest {
                         read("fleet.steer")
                         deny("unsupported")
                         val answer = read("fleet.answer")
-                        assertEquals(setOf("type", "id", "task", "text"), answer.keys)
+                        assertEquals(setOf("type", "id", "task", "text", "questionRevision"), answer.keys)
+                        assertEquals(revision, answer.string("questionRevision"))
                         assertEquals("Use staging.", answer.string("text"))
                         reply()
                         read("fleet.answer")
@@ -96,11 +98,13 @@ class DeskClientTest {
                             assertThrows(IllegalArgumentException::class.java) {
                                 runBlocking { client.steerFleet(item, "x".repeat(FLEET_GUIDANCE_LIMIT + 1)) }
                             }
-                            val asking = item.copy(status = "needs-attention", question = "Which database?")
+                            val preview = item.copy(status = "needs-attention", question = "Which database?")
+                            val asking = preview.copy(questionRevision = revision)
+                            assertThrows(IllegalArgumentException::class.java) { runBlocking { client.answerFleet(preview, "No") } }
                             assertThrows(IllegalArgumentException::class.java) { runBlocking { client.answerFleet(item, "Use staging.") } }
                             client.answerFleet(asking, " Use staging. ")
                             val late = runCatching { client.answerFleet(asking, "Prod") }.exceptionOrNull() as DeskRefusal
-                            assertEquals("This task isn't waiting for an answer anymore. Refresh the list.", late.reason)
+                            assertEquals("The PC didn’t accept this answer. Refresh the task or answer on your PC.", late.reason)
                             throw Done()
                         }
                     } catch (_: Done) { }

@@ -427,20 +427,26 @@ internal class DeskController(
     }
 
     fun answerFleet(item: FleetItem, text: String, sent: () -> Unit) {
-        if (!showingFleet || item !in fleetItems || !item.answerable) return
+        val reviewed = item.prompt ?: return
+        if (!showingFleet || fleetItems.none { it.prompt == reviewed }) return
         if (text.isBlank() || text.trim().length > FLEET_ANSWER_LIMIT) return
         submit {
             if (problem != null) return@submit
-            // v1 answers carry a task ID, not a question ID. Confirm the displayed prompt
-            // again before submitting; a different question needs a fresh answer.
+            // A refresh can invalidate a draft, but must never supply its revision.
             refreshFleet()
-            val current = fleetItems.find { it.prompt == item.prompt }
-            if (current == null) {
+            if (fleetItems.none { it.prompt == reviewed }) {
                 problem = "This question changed. Review the latest task before answering."
                 return@submit
             }
             uncertain = true
-            answerFleet(current, text)
+            try {
+                answerFleet(item, text)
+            } catch (refused: DeskRefusal) {
+                // Another device may have answered after our read. Keep Stop and the
+                // preview, but retire this draft until a fresh review of the task.
+                fleetItems = fleetItems.map { if (it.prompt == reviewed) it.copy(questionRevision = null) else it }
+                throw refused
+            }
             uncertain = false
             sent()
             refreshFleet()

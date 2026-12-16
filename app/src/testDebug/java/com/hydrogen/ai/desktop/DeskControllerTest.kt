@@ -357,7 +357,8 @@ class DeskControllerTest {
     }
 
     private val running = """{"id":"run-1","title":"Review notes","status":"running","turns":1,"maxTurns":12,"healthNote":"On track","updated":1}"""
-    private val question = """{"id":"run-1","title":"Review notes","status":"needs-attention","turns":2,"maxTurns":12,"healthNote":"","question":"Which week?","updated":2}"""
+    private val revision = "e912d538-af81-44a0-8bb5-5d29df810c47"
+    private val question = """{"id":"run-1","title":"Review notes","status":"needs-attention","turns":2,"maxTurns":12,"healthNote":"","question":"Which week?","updated":2,"questionRevision":"$revision"}"""
 
     @Test fun startsWatchesAnswersAndStopsFleetThenResumesTheListWithoutReplaying() = runBlocking {
         withTimeout(12_000) {
@@ -384,7 +385,8 @@ class DeskControllerTest {
                         reply("[$question]")
                         idleFleet = "[$question]"
                         val answer = read("fleet.answer")
-                        assertEquals(setOf("type", "id", "task", "text"), answer.keys)
+                        assertEquals(setOf("type", "id", "task", "text", "questionRevision"), answer.keys)
+                        assertEquals(revision, answer.string("questionRevision"))
                         assertEquals("run-1", answer.string("task"))
                         assertEquals("Next week", answer.string("text"))
                         reply()
@@ -441,7 +443,11 @@ class DeskControllerTest {
 
     @Test fun aDifferentQuestionOrRevisionNeedsAFreshAnswer() = runBlocking {
         withTimeout(12_000) {
-            for (changed in listOf(question.replace("week?", "month?"), question.replace("updated\":2", "updated\":3"))) {
+            for (changed in listOf(
+                question.replace("week?", "month?"),
+                question.replace(revision, "e912d538-af81-44a0-8bb5-5d29df810c48"),
+                question.replace(",\"questionRevision\":\"$revision\"", "")
+            )) {
                 DeskTestPeer().use { peer ->
                     val controller = DeskController(this, TestStorage(), fleetRefreshMs = 60_000L)
                     val host = async(Dispatchers.IO) {
@@ -466,6 +472,56 @@ class DeskControllerTest {
                     until { !controller.busy && controller.problem != null }
                     assertTrue(controller.problem!!.contains("question changed"))
                     assertTrue(previous.prompt != controller.fleetItems.single().prompt)
+                    controller.disconnect()
+                    host.await()
+                }
+            }
+        }
+    }
+
+    @Test fun aRefusedRevisionCannotBeRetriedOrReportedAsSentAndStopStillWorks() = runBlocking {
+        withTimeout(12_000) {
+            for (code in listOf("denied", "unsupported", "missing-receipt")) {
+                DeskTestPeer().use { peer ->
+                    val controller = DeskController(this, TestStorage(), fleetRefreshMs = 60_000L)
+                    val host = async(Dispatchers.IO) {
+                        peer.accept {
+                            read("tasks.list")
+                            reply("[]")
+                            read("fleet.list")
+                            reply("[$question]")
+                            read("fleet.list")
+                            // A timestamp is not the identity of the question.
+                            reply("[" + question.replace("updated\":2", "updated\":3") + "]")
+                            val answer = read("fleet.answer")
+                            assertEquals(revision, answer.string("questionRevision"))
+                            if (code == "missing-receipt") reply("null") else deny(code)
+                            assertEquals("stop", read("fleet.control").string("action"))
+                            reply()
+                            read("fleet.list")
+                            reply("[]")
+                            expectClose()
+                        }
+                    }
+                    controller.load()
+                    until { !controller.busy }
+                    controller.connect(peer.offer, peer.target.address)
+                    until { !controller.busy && controller.info != null }
+                    controller.showFleet(true)
+                    until { !controller.busy && controller.fleetItems.isNotEmpty() }
+                    val shown = controller.fleetItems.single()
+                    controller.answerFleet(shown, "Next week") { error("Unacknowledged answer") }
+                    until { !controller.busy && controller.problem != null }
+                    assertTrue(controller.problem!!.contains("PC"))
+                    assertFalse(controller.problem!!.contains("Synthetic"))
+                    val preview = controller.fleetItems.single()
+                    assertEquals(shown.question, preview.question)
+                    assertNull(preview.prompt)
+                    controller.answerFleet(shown, "Again") { error("Refused answer replayed") }
+                    controller.answerFleet(preview, "Again") { error("Preview submitted") }
+                    assertFalse(controller.busy)
+                    controller.changeFleet(preview, "stop")
+                    until { !controller.busy && controller.fleetItems.isEmpty() }
                     controller.disconnect()
                     host.await()
                 }
@@ -553,7 +609,9 @@ class DeskControllerTest {
                             read("fleet.list")
                             reply("[$question]")
                         }
-                        assertEquals("Next week", read("fleet.answer").string("text"))
+                        val response = read("fleet.answer")
+                        assertEquals("Next week", response.string("text"))
+                        assertEquals(revision, response.string("questionRevision"))
                         // The phone cannot know whether the PC received this answer.
                     }
                     peer.accept(pairing = false) {

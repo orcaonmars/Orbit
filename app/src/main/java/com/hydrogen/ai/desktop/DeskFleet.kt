@@ -65,7 +65,7 @@ private val labels = mapOf(
 )
 
 /** A draft belongs to one question, not to every future question from the same task. */
-internal data class FleetPrompt(val task: String, val question: String, val updated: Long?)
+internal data class FleetPrompt(val task: String, val question: String, val revision: String)
 
 internal data class FleetItem(
     val id: String, val title: String, val status: String, val turns: Long, val limit: Long, val note: String,
@@ -75,17 +75,20 @@ internal data class FleetItem(
     val question: String = "",
     /** Orbit Desktop's continuity health ("healthy", "stalled" and so on). Empty when the PC is older. */
     val health: String = "",
-    val updated: Long? = null
+    val updated: Long? = null,
+    val questionRevision: String? = null
 ) {
     /** The continuity word Orbit Desktop shows for this task: Watching, Restarted, Needs you, Paused or Done. */
     val watch get() = DeskWatch.fleet(status, health)
 
-    /** A question can be answered from the phone. Approvals are still decided on the PC. */
+    /** A pending question can still be shown and announced when only the PC can answer. */
     val answerable get() = status == "needs-attention" && question.isNotEmpty()
 
-    val prompt get() = if (answerable) FleetPrompt(id, question, updated) else null
+    /** Only a complete preview with its own opaque revision accepts an answer from the phone. */
+    val prompt get() = questionRevision?.takeIf { answerable && QUESTION_REVISION.matches(it) }
+        ?.let { FleetPrompt(id, question, it) }
 
-    val statusLabel get() = if (answerable) "Waiting for your answer" else labels.getValue(status)
+    val statusLabel get() = if (prompt != null) "Waiting for your answer" else labels.getValue(status)
 
     val actions get() = when (status) {
         "running", "queued", "waiting-key" -> listOf("pause", "stop")
@@ -108,6 +111,7 @@ internal const val FLEET_GUIDANCE_LIMIT = 2000
 internal const val FLEET_ANSWER_LIMIT = 4000
 internal const val FLEET_QUESTION_LIMIT = 1000
 
+private val QUESTION_REVISION = Regex("[0-9a-fA-F]{8}-(?:[0-9a-fA-F]{4}-){3}[0-9a-fA-F]{12}")
 private val UNSAFE_QUESTION = Regex("[\\p{Cf}]|[\\p{Cc}&&[^\\n]]")
 
 /** A question keeps its line breaks but loses other control and format characters. */
@@ -135,10 +139,16 @@ internal fun JsonElement.fleetItems(): List<FleetItem> {
             val note = string("healthNote").deviceLabel(fallback = "")
             // Optional: older desktop versions do not send it.
             val budget = get("budget")?.jsonPrimitive?.takeIf { it.isString }?.content?.deviceLabel(fallback = "").orEmpty()
-            val question = get("question")?.jsonPrimitive?.takeIf { it.isString }?.content?.questionText().orEmpty()
+            val preview = (get("question") as? JsonPrimitive)?.takeIf { it.isString }?.content.orEmpty()
+            val question = preview.questionText()
+            // Do not permit an answer to a clipped, redacted or locally changed preview.
+            val revision = (get("questionRevision") as? JsonPrimitive)?.takeIf {
+                it.isString && status == "needs-attention" && question.isNotEmpty() && question == preview &&
+                    "[hidden]" !in question && "[pairing code]" !in question && QUESTION_REVISION.matches(it.content)
+            }?.content
             val health = (get("health") as? JsonPrimitive)?.takeIf { it.isString }?.content?.take(32).orEmpty()
             val updated = if ("updated" in this) number("updated") else null
-            FleetItem(id, string("title").deviceLabel(), status, turns, limit, note, budget, question, health, updated)
+            FleetItem(id, string("title").deviceLabel(), status, turns, limit, note, budget, question, health, updated, revision)
         }
     }
 }
@@ -183,7 +193,7 @@ internal fun DeskFleetPanel(controller: DeskController) {
     var guidance by remember { mutableStateOf("") }
     var sentTo by remember { mutableStateOf<String?>(null) }
     var sentNote by remember { mutableStateOf("") }
-    var answers by remember { mutableStateOf(mapOf<FleetPrompt, String>()) }
+    var answers by remember(controller.draftSession) { mutableStateOf(mapOf<FleetPrompt, String>()) }
     LaunchedEffect(controller.fleetItems) {
         val open = controller.fleetItems.mapNotNull { it.prompt }.toSet()
         answers = answers.filterKeys { it in open }
@@ -241,8 +251,9 @@ internal fun DeskFleetPanel(controller: DeskController) {
                         style = OrbitTheme.type.bodyMedium, color = OrbitTheme.colors.positive)
                 }
                 val prompt = item.prompt
+                if (item.answerable) Text(item.question)
+                if (item.answerable && prompt == null) DeskHint("Open this task on your PC to review and answer it.")
                 if (prompt != null) {
-                    Text(item.question)
                     val answer = answers[prompt].orEmpty()
                     DeskDraftField(controller.draftSession, DeskDraft.Answer, prompt, answer, ready) {
                         answers = answers + (prompt to it)
