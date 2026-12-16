@@ -87,7 +87,7 @@ class ErrorLogTest {
 
     @Test
     fun sanitizeEncodeAndDecodeRedactSecretsFromDirectEntries() {
-        val secretBearer = "sk-test-1234567890abcdef123456"
+        val secretBearer = "sk-" + "x".repeat(24)
         val direct = ErrorLogEntry(
             id = "secret-entry",
             atEpochMs = 99L,

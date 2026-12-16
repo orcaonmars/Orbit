@@ -5,6 +5,9 @@ import org.junit.Assert.assertFalse
 import org.junit.Test
 
 class SecretRedactorTest {
+    private val filler = "x".repeat(24)
+    private val marked = "sk-" + filler
+    private val segments = listOf("eyJ" + filler, "eyJ" + filler, filler).joinToString(".")
 
     @Test
     fun redactShortKeyShapedPathSegmentsWithoutRemovingRouteSeparators() {
@@ -28,9 +31,9 @@ class SecretRedactorTest {
     fun redactHidesKeyShapesAndTokensWithoutRevealingSecrets() {
         val sampleDiag = """
             GET /v1/chat/completions HTTP/1.1
-            Authorization: Bearer sk-ant-api03-abcdef1234567890
+            Authorization: Bearer $marked
             x-api-key: secret-diagnostic-key-1234
-            url: https://api.openai.com/v1/models?api_key=AIzaSyA12345678901234567890
+            url: https://api.openai.com/v1/models?api_key=AIza$filler
             body: {"token": "my-secret-token-xyz", "status": "failed"}
         """.trimIndent()
 
@@ -39,9 +42,9 @@ class SecretRedactorTest {
             knownSecrets = listOf("my-secret-token-xyz")
         )
 
-        assertFalse("Raw anthropic key leaked", redacted.contains("sk-ant-api03-abcdef1234567890"))
+        assertFalse("Raw anthropic key leaked", redacted.contains(marked))
         assertFalse("Raw api key header leaked", redacted.contains("secret-diagnostic-key-1234"))
-        assertFalse("Raw google key leaked", redacted.contains("AIzaSyA12345678901234567890"))
+        assertFalse("Raw google key leaked", redacted.contains("AIza$filler"))
         assertFalse("Raw known secret leaked", redacted.contains("my-secret-token-xyz"))
         assertFalse("Internal secret structure leaked", redacted.contains("1234567890"))
 
@@ -104,14 +107,14 @@ class SecretRedactorTest {
     @Test
     fun redactNewProviderAndJwtTokenShapesWithoutFalsePositives() {
         val cases = listOf(
-            "key pplx-1234567890abcdef" to "key [hidden]",
-            "ghp ghp_1234567890abcdef1234" to "ghp [hidden]",
-            "gho gho_1234567890abcdef1234" to "gho [hidden]",
-            "ghs ghs_1234567890abcdef1234" to "ghs [hidden]",
-            "pat github_pat_1234567890abcdef1234" to "pat [hidden]",
-            "oauth ya29.a0AfH6SMB1234567890abcdef" to "oauth [hidden]",
-            "rep r8_1234567890abcdef" to "rep [hidden]",
-            "jwt eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiIxMjM0NTY3ODkwIn0.SflKxwRJSMeKKF2QT4fwpMeJf36POk6yJV_adQssw5c" to "jwt [hidden]"
+            "key pplx-$filler" to "key [hidden]",
+            "ghp ghp_$filler" to "ghp [hidden]",
+            "gho gho_$filler" to "gho [hidden]",
+            "ghs ghs_$filler" to "ghs [hidden]",
+            "pat github_pat_$filler" to "pat [hidden]",
+            "oauth ya29.$filler" to "oauth [hidden]",
+            "rep r8_$filler" to "rep [hidden]",
+            "jwt $segments" to "jwt [hidden]"
         )
         for ((input, expected) in cases) {
             assertEquals(expected, SecretRedactor.redact(input))
@@ -132,10 +135,10 @@ class SecretRedactorTest {
     @Test
     fun redactIsIdempotentOverMixedSample() {
         val sample = """
-            Authorization: Bearer ghp_1234567890abcdef1234
+            Authorization: Bearer ghp_$filler
             x-api-key: abc+def/ghi=123
             url: https://example.invalid/?k=abc%2Bdef%2Fghi%3D123
-            jwt: eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiIxMjM0NTY3ODkwIn0.SflKxwRJSMeKKF2QT4fwpMeJf36POk6yJV_adQssw5c
+            jwt: $segments
             model: gpt-4o
             note: ghp pplx eyJ ya29
         """.trimIndent()
@@ -145,7 +148,7 @@ class SecretRedactorTest {
         val twice = SecretRedactor.redact(once, secrets)
 
         assertEquals(once, twice)
-        assertFalse(once.contains("ghp_1234567890abcdef1234"))
+        assertFalse(once.contains("ghp_$filler"))
         assertFalse(once.contains("abc%2Bdef%2Fghi%3D123"))
     }
 }

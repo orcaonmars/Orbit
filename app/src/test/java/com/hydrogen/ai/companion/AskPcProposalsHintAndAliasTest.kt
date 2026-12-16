@@ -122,7 +122,7 @@ class AskPcProposalsHintAndAliasTest {
 
     @Test
     fun cleanPathNormalisesAndBoundsLength() {
-        assertEquals("C:\\Users\\x", AskPcProposals.cleanPath(" C:/Users/x/ "))
+        assertEquals("C:\\Work\\sample", AskPcProposals.cleanPath(" C:/Work/sample/ "))
         assertEquals("C:\\a\\b", AskPcProposals.cleanPath("C:\\a/b"))
         assertEquals("d:\\a.txt", AskPcProposals.cleanPath("`d:\\a.txt`"))
         assertEquals("C:\\", AskPcProposals.cleanPath("C:\\\\"))
