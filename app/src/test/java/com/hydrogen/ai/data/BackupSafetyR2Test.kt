@@ -4,6 +4,7 @@ import com.hydrogen.ai.model.ChatMessage
 import com.hydrogen.ai.model.Conversation
 import com.hydrogen.ai.model.MessageBranch
 import com.hydrogen.ai.model.MessageRole
+import com.hydrogen.ai.model.MessageStatus
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
 import org.junit.Assert.*
@@ -47,6 +48,25 @@ class BackupSafetyR2Test {
         assertEquals("another-device-project", restored.projectId)
         assertEquals(0, restored.messages.last().versionIndex)
         assertEquals("previous", restored.messages.last().otherVersions.single().messages.single().content)
+    }
+
+    @Test fun droppingEmptyAlternativesDoesNotMoveTheCurrentVersionTwice() {
+        val older = msg("question").copy(content = "earlier")
+        val draft = msg("question").copy(status = MessageStatus.STAGED)
+        val current = msg("question").copy(
+            otherVersions = listOf(MessageBranch(), MessageBranch(listOf(draft)), MessageBranch(listOf(older))),
+            versionIndex = 3
+        )
+        val text = ChatBackupCodec.encode(listOf(chat(current)), 1L)
+        val restored = ChatBackupCodec.decode(text) as ChatBackupCodec.DecodeResult.Success
+        val shown = restored.conversations.single().messages.single()
+        assertEquals("earlier", shown.otherVersions.single().messages.single().content)
+        assertEquals(1, shown.versionIndex)
+    }
+
+    @Test fun unreadableUnicodeCannotBeSavedAsReplacementText() {
+        val invalid = msg("question").copy(content = "incomplete " + 0xD800.toChar())
+        assertTrue(ChatBackupCodec.prepare(listOf(chat(invalid)), 1L) is ChatBackupFile.Failure)
     }
 
     @Test fun mergeDeduplicatesTheImportedList() {

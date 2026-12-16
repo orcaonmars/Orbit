@@ -5,7 +5,6 @@ import com.hydrogen.ai.model.MessageBranch
 import com.hydrogen.ai.model.Conversation
 import com.hydrogen.ai.model.ConversationListTools
 import com.hydrogen.ai.model.MessageStatus
-import com.hydrogen.ai.model.MessageVersions
 import com.hydrogen.ai.model.FileAttachPolicy
 import java.io.InputStream
 import java.io.IOException
@@ -91,7 +90,11 @@ object ChatBackupCodec {
             }
             val file = target.snapshot()
             // Check the actual bytes against restore's version, identity and nested-history rules.
-            val restored = file.open().use { validate(json.decodeFromStream<ChatBackup>(it)) }
+            val decoded = file.open().use { json.decodeFromStream<ChatBackup>(it) }
+            // A UTF-8 writer can replace an unmatched surrogate without throwing. Check every
+            // portable field before restore sanitizes paths, attachments and in-flight status.
+            if (decoded.conversations != portable) return invalid
+            val restored = validate(decoded)
             if (restored is DecodeResult.Success && restored.conversations.size == saved.size) file else invalid
         } catch (_: BackupBuffer.TooLarge) {
             ChatBackupFile.Failure("Backup exceeds 20 MB. Save chats as Markdown for reading instead.")
@@ -195,7 +198,8 @@ object ChatBackupCodec {
         try {
             return messages.filterNot { topLevel && it.status == MessageStatus.STAGED }.map { message ->
                 require(message.id.isNotBlank() && message.id !in prefix)
-                val originalPosition = MessageVersions.position(message)
+                // The loop below walks raw slots, including empty branches. Subtract those once.
+                val originalPosition = message.versionIndex.coerceIn(0, message.otherVersions.size)
                 var keptBeforePosition = 0
                 val versions = message.otherVersions.mapIndexedNotNull { index, branch ->
                     val clean = sanitizePath(branch.messages, prefix, depth + 1, topLevel = false)
