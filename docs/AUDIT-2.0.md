@@ -34,7 +34,15 @@ Even a solid grid was treated as transparent. Each JPEG needed another full-size
 
 **Evidence:** `PhotoGridSurfaceTest` checks the opaque image and release of the canvas after encoding and cancellation. `PhotoBatchReaderTest` covers matching string hashes, oversize notes, up to four grids at once for a 500-photo message and reusing 125 completed parts.
 
-## 5. Medium · Keep-alive traffic could keep a reply open forever
+## 5. High · A revoked photo grant could close the app
+
+Looking up an image name or type could block the main thread before copying began. A file provider that withdrew permission at that point threw an uncaught error.
+
+**Fixed.** Read only name, size and type on a background thread. If the provider fails, explain how to retry without showing its internal error. Keep cancellation distinct from permission failure.
+
+**Evidence:** `AttachmentMetadataTest` uses a local provider that fails the name and type queries separately. It verifies that failed lookups create no files and that valid images are copied without a main-thread lookup.
+
+## 6. Medium · Keep-alive traffic could keep a reply open forever
 
 A read timeout only limits the gap between reads. Repeated heartbeats could leave the composer waiting indefinitely.
 
@@ -42,7 +50,7 @@ A read timeout only limits the gap between reads. Repeated heartbeats could leav
 
 **Evidence:** `OverloadRetryTest` simulates a never-finishing stream on every route with virtual time. It checks that cleanup drops expired callbacks, keeps the earlier partial answer, does not send twice and respects Stop before the deadline.
 
-## 6. Medium · An offline photo batch kept trying every part
+## 7. Medium · An offline photo batch kept trying every part
 
 An offline phone could spend the rest of a large selection making requests that could not connect. Stop could also arrive while a completed grid was returning to the main thread, leaving no owner to discard the file.
 
