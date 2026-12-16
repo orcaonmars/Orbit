@@ -85,10 +85,13 @@ class OrbitConnectionIconsTest {
 
     @Test
     fun chatScreenDrawsNoMaterialIcons() {
+        val material = Regex("(?<![A-Za-z.])Icons\\.(Default|Filled|Outlined|Rounded|AutoMirrored)\\.")
         val chat = source("ChatScreen.kt")
-        val uses = Regex("(?<![A-Za-z.])Icons\\.(Default|Filled|Outlined|Rounded|AutoMirrored)\\.").findAll(chat).count()
-        assertTrue("ChatScreen still draws $uses Material icons", uses == 0)
-        assertTrue(chat.contains("label = \"composer-action\""))
+        val controls = source("OrbitControls.kt")
+        assertFalse("ChatScreen still draws Material icons", material.containsMatchIn(chat))
+        assertFalse("Composer control still draws Material icons", material.containsMatchIn(controls))
+        assertTrue(chat.contains("stopping = isSending"))
+        assertTrue(controls.contains("label = \"composer-action\""))
     }
 
     @Test

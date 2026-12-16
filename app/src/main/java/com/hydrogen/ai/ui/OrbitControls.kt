@@ -154,7 +154,7 @@ fun SunButton(
         if (stopping || icon === OrbitIcons.ArrowUpward) {
             val target = if (stopping) 1f else 0f
             val motion = OrbitTheme.motion
-            val morph by animateFloatAsState(target, motion.spatial(fast = true), label = "send-stop")
+            val morph by animateFloatAsState(target, motion.spatial(fast = true), label = "composer-action")
             Canvas(Modifier.size(size)) {
                 val fraction = if (motion.reduced) target else morph.coerceIn(0f, 1f)
                 drawSendStop(tint, fraction)
