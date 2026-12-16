@@ -59,10 +59,10 @@ fun OrbitTextField(
         supportingText = if (supportingText != null) {
             { Text(supportingText, Modifier.semantics { if (isError) liveRegion = LiveRegionMode.Polite }) }
         } else null,
-        shape = OrbitTheme.shapes.l,
+        shape = OrbitTheme.shapes.m,
         colors = OutlinedTextFieldDefaults.colors(
             focusedBorderColor = colors.accent,
-            unfocusedBorderColor = colors.line,
+            unfocusedBorderColor = MaterialTheme.colorScheme.outline,
             disabledBorderColor = colors.line.copy(alpha = 0.5f),
             errorBorderColor = errorColor,
             focusedTextColor = colors.text,

@@ -26,7 +26,7 @@ class OrbitFormComponentsTest {
         assertTrue(source.contains("enabled = enabled"))
         assertTrue(source.contains("singleLine = singleLine"))
         assertTrue(source.contains("focusedBorderColor = colors.accent"))
-        assertTrue(source.contains("unfocusedBorderColor = colors.line"))
+        assertTrue(source.contains("unfocusedBorderColor = MaterialTheme.colorScheme.outline"))
     }
 
     @Test fun disabledTextFieldStaysVisibleWithOrbitMutedColors() {

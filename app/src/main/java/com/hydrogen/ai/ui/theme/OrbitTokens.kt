@@ -12,8 +12,8 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 
 /**
- * Shared Orbit Studio design tokens. Do not duplicate OrbitPalette or change
- * the existing Night, Paper, Midnight or accent choices.
+ * Shared Orbit design tokens. Use the same 6, 10, 16 and 20 dp corners as the desktop
+ * app for small details, controls, cards and panels. Sheets retain Android's larger corners.
  *
  * Used by both the Material defaults and Orbit components.
  */
@@ -38,7 +38,7 @@ data class OrbitSpacing(
 data class OrbitShapeTokens(
     val xs: RoundedCornerShape = RoundedCornerShape(6.dp),
     val s: RoundedCornerShape = RoundedCornerShape(8.dp),
-    val m: RoundedCornerShape = RoundedCornerShape(12.dp),
+    val m: RoundedCornerShape = RoundedCornerShape(10.dp),
     val l: RoundedCornerShape = RoundedCornerShape(16.dp),
     val xl: RoundedCornerShape = RoundedCornerShape(20.dp),
     val xxl: RoundedCornerShape = RoundedCornerShape(28.dp),
