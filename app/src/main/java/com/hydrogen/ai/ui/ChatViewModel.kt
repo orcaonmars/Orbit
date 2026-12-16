@@ -812,10 +812,12 @@ class ChatViewModel(
             val state = uiState.first { !it.isLoading }
             val target = state.activeConversationId ?: return@launch
             if (state.isDeletingLocalData) return@launch
-            if (!shared.text.isNullOrBlank()) appendImportedText(target, shared.text)
-            if (shared.imageUris.isNotEmpty()) importPhotos(target, shared.imageUris.size, read)
+            // A share is not part of a message being edited: it goes to the chat's own draft.
+            val editing = state.editingMessageId != null
+            if (!shared.text.isNullOrBlank()) appendImportedText(target, shared.text, intoDraft = true)
+            if (shared.imageUris.isNotEmpty()) importPhotos(target, shared.imageUris.size, intoDraft = true, read = read)
             val parts = buildList {
-                if (!shared.text.isNullOrBlank()) add("text added to the message box")
+                if (!shared.text.isNullOrBlank()) add(if (editing) "text added to your draft" else "text added to the message box")
                 if (shared.imageUris.isNotEmpty()) add("adding photos to the draft")
                 if (shared.droppedItems > 0) add("${shared.droppedItems} unsupported item(s) skipped")
             }
@@ -833,6 +835,7 @@ class ChatViewModel(
     internal fun importPhotos(
         targetId: String,
         count: Int,
+        intoDraft: Boolean = false,
         read: suspend (Int) -> AttachmentImportResult
     ): Job = viewModelScope.launch(start = CoroutineStart.UNDISPATCHED) {
         if (count <= 0 || _uiState.value.isDeletingLocalData) return@launch
@@ -861,7 +864,7 @@ class ChatViewModel(
                                 onDeleteLocalAttachment(imported.item.localUri)
                                 return@withLock
                             }
-                            addStagedAttachment(imported.item, targetId)
+                            addStagedAttachment(imported.item, targetId, intoDraft)
                         }
                         is AttachmentImportResult.Failure -> {
                             skipped++
@@ -895,12 +898,23 @@ class ChatViewModel(
         publishPhotoImports()
     }
 
-    /** The target is captured before opening a picker or starting asynchronous file I/O. */
-    fun addStagedAttachment(item: AttachmentManifestItem, targetId: String? = _uiState.value.activeConversationId): Boolean {
+    /**
+     * The target is captured before opening a picker or starting asynchronous file I/O. With [intoDraft], an item for
+     * the open chat skips a message being edited and joins the draft that returns when the edit ends.
+     */
+    fun addStagedAttachment(
+        item: AttachmentManifestItem,
+        targetId: String? = _uiState.value.activeConversationId,
+        intoDraft: Boolean = false
+    ): Boolean {
         var accepted = false
         _uiState.update { state ->
             accepted = !state.isDeletingLocalData && targetId != null && state.conversations.any { it.id == targetId }
             if (!accepted || targetId == null) return@update state
+            val saved = state.draftBeforeEdit
+            if (intoDraft && saved != null && targetId == state.activeConversationId) {
+                return@update state.copy(draftBeforeEdit = saved.copy(attachments = saved.attachments + item))
+            }
             if (targetId != state.activeConversationId) {
                 val before = state.parkedDrafts[targetId] ?: ParkedChatDraft("", emptyList())
                 return@update state.copy(parkedDrafts = state.parkedDrafts +
@@ -928,12 +942,15 @@ class ChatViewModel(
     }
 
     /** Imported text is merged into the originating draft, never whichever chat happens to be open. */
-    fun appendImportedText(targetId: String?, text: String): Boolean {
+    fun appendImportedText(targetId: String?, text: String, intoDraft: Boolean = false): Boolean {
         var accepted = false
         _uiState.update { state ->
             accepted = !state.isDeletingLocalData && targetId != null && state.conversations.any { it.id == targetId }
             if (!accepted || targetId == null) return@update state
-            if (targetId == state.activeConversationId) {
+            val saved = state.draftBeforeEdit
+            if (intoDraft && saved != null && targetId == state.activeConversationId) {
+                state.copy(draftBeforeEdit = saved.copy(text = ShareIntentParser.mergeIntoDraft(saved.text, text)))
+            } else if (targetId == state.activeConversationId) {
                 state.copy(draftText = ShareIntentParser.mergeIntoDraft(state.draftText, text))
             } else {
                 val before = state.parkedDrafts[targetId] ?: ParkedChatDraft("", emptyList())

@@ -392,4 +392,32 @@ class ChatDraftPersistenceTest {
         assertEquals(listOf("0", "1"), vm.uiState.value.stagedAttachments.map { it.id })
         assertTrue(vm.uiState.value.activeConversation!!.messages.isEmpty())
     }
+
+    @Test fun aShareDuringAnEditJoinsTheChatDraftAndSurvivesCancel() = runTest(dispatcher) {
+        val root = folder.newFolder()
+        val sent = ChatMessage(id = "m", correlationId = "m", role = MessageRole.USER, content = "Original",
+            createdAtEpochMs = 1L)
+        FileConversationStore(root, dispatcher).saveConversations(listOf(
+            Conversation("a", "A", 1L, 20L, messages = listOf(sent)), Conversation("b", "B", 1L, 10L)))
+        val deleted = mutableListOf<String>()
+        val vm = model(root, onDelete = { deleted += it })
+        advanceUntilIdle()
+        vm.updateDraft("Unsent")
+        vm.startEditingMessage("m")
+        assertEquals("Original", vm.uiState.value.draftText)
+
+        vm.receiveShare(SharedContent("From the gallery", listOf("content://test/0"))) { imported(it) }
+        advanceUntilIdle()
+        assertEquals("Original", vm.uiState.value.draftText)
+        assertTrue(vm.uiState.value.stagedAttachments.isEmpty())
+
+        vm.cancelEditing()
+        advanceUntilIdle()
+        assertTrue(vm.uiState.value.draftText.startsWith("Unsent"))
+        assertTrue(vm.uiState.value.draftText.contains("From the gallery"))
+        assertEquals(listOf("0"), vm.uiState.value.stagedAttachments.map { it.id })
+        assertTrue(deleted.isEmpty())
+        val saved = FileChatDraftStore(root, dispatcher).load()["a"]
+        assertEquals(listOf("0"), saved?.attachments?.map { it.id })
+    }
 }
