@@ -1,5 +1,6 @@
 package com.hydrogen.ai.data
 
+import org.junit.Assert.assertNull
 import com.hydrogen.ai.model.MemoryItem
 import com.hydrogen.ai.model.PersonaShareCodec
 import com.hydrogen.ai.model.SharedPersona
@@ -8,7 +9,6 @@ import java.io.IOException
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
-import org.junit.Assert.assertTrue
 import org.junit.Assert.fail
 import org.junit.Rule
 import org.junit.Test
@@ -30,11 +30,20 @@ class Runtime2StorageSafetyTest {
         assertEquals(UserMemoryState(listOf(item), enabled = true), FileUserMemoryStore(dir).load())
     }
 
+    @Test fun newAndUnavailableAssistantLibrariesHaveDifferentStates() {
+        val dir = temporaryFolder.newFolder()
+        val store = CustomPersonaStore(File(dir, "personas.json"))
+        assertEquals(emptyList<Any>(), store.load())
+        assertNull(CustomPersonaStore(dir).load())
+        store.save(emptyList())
+        assertEquals(emptyList<Any>(), store.load())
+    }
+
     @Test fun unreadablePersonaFileIsNotDeletedDuringLoad() {
         val file = File(temporaryFolder.newFolder(), "personas.json")
         val original = "{incomplete"
         file.writeText(original)
-        assertTrue(CustomPersonaStore(file).load().isEmpty())
+        assertNull(CustomPersonaStore(file).load())
         assertEquals(original, file.readText())
     }
 

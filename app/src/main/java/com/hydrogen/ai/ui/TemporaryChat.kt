@@ -107,7 +107,7 @@ fun TemporaryChatToggle(on: Boolean, onChange: (Boolean) -> Unit) {
 @Composable
 fun TemporaryChatBanner(modifier: Modifier = Modifier) {
     val orbit = OrbitTheme.colors
-    val shape = OrbitTheme.shapes.pill
+    val shape = OrbitTheme.shapes.l
     Box(modifier.fillMaxWidth().padding(horizontal = OrbitTheme.space.l, vertical = OrbitTheme.space.xs), contentAlignment = Alignment.Center) {
         Row(
             verticalAlignment = Alignment.CenterVertically,

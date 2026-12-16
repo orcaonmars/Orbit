@@ -62,30 +62,6 @@ internal fun personaIcon(persona: Persona?): ImageVector = when (persona?.id) {
     else -> if (CustomPersonaLibrary.isCustom(persona.id)) OrbitIcons.Person else OrbitIcons.Sparkle
 }
 
-/** Icon for a persona starter card, by [com.hydrogen.ai.model.PersonaStarter.icon] key. */
-internal fun starterIcon(key: String): ImageVector = when (key) {
-    "quiz" -> OrbitIcons.Book
-    "math" -> OrbitIcons.Calculator
-    "calendar" -> OrbitIcons.Calendar
-    "code" -> OrbitIcons.Terminal
-    "bug" -> OrbitIcons.Terminal
-    "review" -> OrbitIcons.File
-    "edit" -> OrbitIcons.Edit
-    "email" -> OrbitIcons.Envelope
-    "shorten" -> OrbitIcons.Tune
-    "campaign" -> OrbitIcons.Speaker
-    "translate" -> OrbitIcons.Web
-    "language" -> OrbitIcons.Web
-    "spellcheck" -> OrbitIcons.Check
-    "habit" -> OrbitIcons.Refresh
-    "checklist" -> OrbitIcons.Checklist
-    "decide" -> OrbitIcons.Compare
-    "name" -> OrbitIcons.Person
-    "gift" -> OrbitIcons.Gift
-    "rocket" -> OrbitIcons.ArrowUpward
-    else -> OrbitIcons.Sparkle
-}
-
 /**
  * A scrollable row of assistant chips on the start screen: plain Orbit first, then each built-in
  * persona, then [custom] ones (made or imported) and, when [onCreate] is set, a "Create" chip at the end.

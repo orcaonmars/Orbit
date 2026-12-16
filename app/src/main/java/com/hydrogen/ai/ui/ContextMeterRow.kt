@@ -24,7 +24,6 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.hydrogen.ai.model.ContextUsage
 import com.hydrogen.ai.ui.theme.OrbitTheme
@@ -68,9 +67,7 @@ fun ContextMeterRow(usage: ContextUsage?, modifier: Modifier = Modifier) {
             Text(
                 text = usage?.label.orEmpty(),
                 style = MaterialTheme.typography.labelSmall,
-                color = if (level == ContextUsage.Level.OVER_LIMIT) tint else orbit.muted,
-                maxLines = 2,
-                overflow = TextOverflow.Ellipsis
+                color = if (level == ContextUsage.Level.OVER_LIMIT) tint else orbit.muted
             )
         }
     }

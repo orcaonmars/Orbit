@@ -21,7 +21,7 @@ class ComposerBarPolicyTest {
 
     @Test fun composerEnforcesAccessibleTouchTargetsAndProminentAction() {
         val src = source()
-        val composerStart = src.indexOf("private fun ComposerBar(")
+        val composerStart = src.indexOf("internal fun ComposerBar(")
         val stagedStart = src.indexOf("private fun StagedPhoto(")
         assertTrue(composerStart >= 0 && stagedStart > composerStart)
         val composerSection = src.substring(composerStart, stagedStart)
@@ -33,7 +33,7 @@ class ComposerBarPolicyTest {
 
     @Test fun composerPreservesInsetsDictationEditingAndLargeFontAdaptation() {
         val src = source()
-        val composerStart = src.indexOf("private fun ComposerBar(")
+        val composerStart = src.indexOf("internal fun ComposerBar(")
         val stagedStart = src.indexOf("private fun StagedPhoto(")
         val composerSection = src.substring(composerStart, stagedStart)
         assertTrue(composerSection.contains(".navigationBarsPadding()"))
@@ -41,7 +41,10 @@ class ComposerBarPolicyTest {
         assertTrue(composerSection.contains("WindowInsets.isImeVisible"))
         assertTrue(composerSection.contains("DictationToolbar("))
         assertTrue(composerSection.contains("onCancelEdit"))
-        assertTrue(composerSection.contains("maxLines = if (largeFont) 4 else 6"))
+        assertTrue(composerSection.contains("short && largeFont -> 1"))
+        assertTrue(composerSection.contains("largeFont -> 3"))
+        assertTrue(composerSection.contains("reverseScrolling = true"))
+        assertTrue(!src.contains("CapFontScale("))
         assertTrue(composerSection.contains("ContextMeterRow(usage = contextUsage)"))
         assertTrue(composerSection.contains("The model lives in the header pill only"))
     }

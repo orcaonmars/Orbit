@@ -1,5 +1,10 @@
 package com.hydrogen.ai.ui.voice
 
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.semantics.paneTitle
 import com.hydrogen.ai.ui.theme.OrbitIcons
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedContent
@@ -17,7 +22,6 @@ import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -37,7 +41,6 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -52,7 +55,6 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.hydrogen.ai.model.Dictation
 import com.hydrogen.ai.model.VoiceConversation
@@ -169,7 +171,7 @@ fun VoiceOrb(
     val dotColor = colors.accentFill
     // Room around the ring for the ripples.
     Canvas(modifier.size(OrbSize * 1.5f)) {
-        val ringRadius = OrbSize.toPx() / 2f
+        val ringRadius = size.minDimension / 3f
         val stroke = 2.dp.toPx()
         val dotRadius = 7.dp.toPx()
         if (ripple != null) {
@@ -222,63 +224,70 @@ fun VoiceChatScreen(
         modifier = modifier
             .fillMaxSize()
             .background(colors.bg)
-            // Swallow taps so nothing underneath reacts.
-            .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, onClick = {})
+            // Absorb taps outside the controls without exposing a phantom full-screen button.
+            .pointerInput(Unit) { detectTapGestures(onTap = {}) }
+            .semantics { paneTitle = "Voice chat" }
             .systemBarsPadding()
             .padding(horizontal = OrbitTheme.space.xxl),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
-        Text(
-            text = note,
-            color = colors.faint,
-            style = OrbitTheme.type.bodySmall,
-            textAlign = TextAlign.Center,
-            modifier = Modifier.padding(top = OrbitTheme.space.l)
-        )
-        Spacer(Modifier.weight(1f))
-        Box(
-            modifier = Modifier
-                .clip(CircleShape)
-                .clickable(role = Role.Button, onClickLabel = orbActionLabel(phase, muted, listening), onClick = onOrbTap)
-                .semantics { contentDescription = status },
-            contentAlignment = Alignment.Center
+        // Keep the mic and end-call controls in reach. Only the conversation scrolls.
+        Column(
+            modifier = Modifier.fillMaxWidth().weight(1f).verticalScroll(rememberScrollState()),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.Center
         ) {
-            VoiceOrb(phase = phase, listening = listening, level = level)
-        }
-        AnimatedContent(
-            targetState = status,
-            transitionSpec = { fadeIn(motion.enter()) togetherWith fadeOut(motion.tap()) },
-            label = "voice-status"
-        ) { text ->
             Text(
-                text = text,
-                color = colors.muted,
-                style = OrbitTheme.type.bodyMedium,
+                text = note,
+                color = colors.faint,
+                style = OrbitTheme.type.bodySmall,
                 textAlign = TextAlign.Center,
-                modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite }
+                modifier = Modifier.padding(top = OrbitTheme.space.l)
             )
+            Spacer(Modifier.height(OrbitTheme.space.m))
+            Box(
+                modifier = Modifier
+                    .clip(CircleShape)
+                    .clickable(enabled = phase != VoiceConversation.Phase.THINKING, role = Role.Button,
+                        onClickLabel = orbActionLabel(phase, muted, listening), onClick = onOrbTap)
+                    .semantics { contentDescription = status },
+                contentAlignment = Alignment.Center
+            ) {
+                VoiceOrb(phase = phase, listening = listening, level = level)
+            }
+            AnimatedContent(
+                targetState = status,
+                transitionSpec = { fadeIn(motion.enter()) togetherWith fadeOut(motion.tap()) },
+                label = "voice-status"
+            ) { text ->
+                Text(
+                    text = text,
+                    color = colors.muted,
+                    style = OrbitTheme.type.bodyMedium,
+                    textAlign = TextAlign.Center,
+                    modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite }
+                )
+            }
+            Spacer(Modifier.height(OrbitTheme.space.m))
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .heightIn(min = 72.dp),
+                contentAlignment = Alignment.BottomCenter
+            ) {
+                Text(
+                    text = caption.orEmpty(),
+                    color = colors.text,
+                    style = OrbitTheme.type.bodyLarge,
+                    textAlign = TextAlign.Center
+                )
+            }
         }
-        Spacer(Modifier.weight(1f))
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .heightIn(min = 72.dp),
-            contentAlignment = Alignment.BottomCenter
-        ) {
-            Text(
-                text = caption.orEmpty(),
-                color = colors.text,
-                style = OrbitTheme.type.bodyLarge,
-                maxLines = 3,
-                overflow = TextOverflow.Ellipsis,
-                textAlign = TextAlign.Center
-            )
-        }
-        Spacer(Modifier.height(OrbitTheme.space.xxxl))
+        Spacer(Modifier.height(OrbitTheme.space.s))
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = OrbitTheme.space.xxl, vertical = OrbitTheme.space.xxl),
+                .padding(horizontal = OrbitTheme.space.l, vertical = OrbitTheme.space.m),
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically
         ) {

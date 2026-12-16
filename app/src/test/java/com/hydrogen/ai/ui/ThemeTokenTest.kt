@@ -52,8 +52,8 @@ class ThemeTokenTest {
         assertTrue(OrbitIcons.ChevronLeft.autoMirror)
         assertTrue(!OrbitIcons.Play.autoMirror)
         assertTrue(!OrbitIcons.Check.autoMirror)
-        for (icon in listOf(OrbitIcons.Calculator, OrbitIcons.Calendar, OrbitIcons.Envelope,
-            OrbitIcons.Flag, OrbitIcons.Checklist, OrbitIcons.Book, OrbitIcons.Gift)) {
+        for (icon in listOf(OrbitIcons.Calendar, OrbitIcons.Envelope,
+            OrbitIcons.Flag, OrbitIcons.Checklist, OrbitIcons.Book)) {
             assertEquals(24.dp, icon.defaultWidth)
             assertEquals(24.dp, icon.defaultHeight)
         }

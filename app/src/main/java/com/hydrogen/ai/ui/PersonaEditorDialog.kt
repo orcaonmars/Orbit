@@ -1,5 +1,8 @@
 package com.hydrogen.ai.ui
 
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.LiveRegionMode
 import com.hydrogen.ai.ui.theme.OrbitIcons
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -39,7 +42,9 @@ fun PersonaEditorDialog(
     editing: Persona?,
     onDismiss: () -> Unit,
     onSave: (SharedPersona) -> String?,
-    onImportInstead: (() -> Unit)? = null
+    onImportInstead: (() -> Unit)? = null,
+    saving: Boolean = false,
+    saveError: String? = null
 ) {
     val initial = remember(editing) { editing?.let(PersonaEditor::fromPersona) ?: PersonaDraft() }
     var name by remember(editing) { mutableStateOf(initial.name) }
@@ -56,9 +61,9 @@ fun PersonaEditorDialog(
     val sentence = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences)
 
     AlertDialog(
-        onDismissRequest = onDismiss,
+        onDismissRequest = { if (!saving) onDismiss() },
         icon = { Icon(OrbitIcons.Person, contentDescription = null) },
-        title = { Text(if (editing == null) "Create an assistant" else "Edit ${editing.name}") },
+        title = { Text(if (editing == null) "Create an assistant" else "Edit assistant") },
         text = {
             Column(
                 verticalArrangement = Arrangement.spacedBy(OrbitTheme.space.s),
@@ -70,6 +75,7 @@ fun PersonaEditorDialog(
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
                 OutlinedTextField(
+                    enabled = !saving,
                     value = name,
                     onValueChange = { name = it.take(PersonaShareCodec.MAX_NAME); error = null },
                     label = { Text("Name") },
@@ -79,6 +85,7 @@ fun PersonaEditorDialog(
                     modifier = Modifier.fillMaxWidth()
                 )
                 OutlinedTextField(
+                    enabled = !saving,
                     value = instructions,
                     onValueChange = { instructions = it.take(PersonaShareCodec.MAX_INSTRUCTIONS); error = null },
                     label = { Text("Instructions") },
@@ -92,6 +99,7 @@ fun PersonaEditorDialog(
                     modifier = Modifier.fillMaxWidth()
                 )
                 OutlinedTextField(
+                    enabled = !saving,
                     value = tagline,
                     onValueChange = { tagline = it.take(PersonaShareCodec.MAX_TAGLINE); error = null },
                     label = { Text("Short description (optional)") },
@@ -101,6 +109,7 @@ fun PersonaEditorDialog(
                     modifier = Modifier.fillMaxWidth()
                 )
                 OutlinedTextField(
+                    enabled = !saving,
                     value = greeting,
                     onValueChange = { greeting = it.take(PersonaShareCodec.MAX_GREETING); error = null },
                     label = { Text("Greeting (optional)") },
@@ -115,6 +124,7 @@ fun PersonaEditorDialog(
                 )
                 starters.forEachIndexed { index, value ->
                     OutlinedTextField(
+                        enabled = !saving,
                         value = value,
                         onValueChange = { text ->
                             starters = starters.toMutableList().also {
@@ -128,24 +138,25 @@ fun PersonaEditorDialog(
                         modifier = Modifier.fillMaxWidth()
                     )
                 }
-                error?.let {
-                    Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
+                (error ?: saveError)?.let {
+                    Text(it, Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+                        color = OrbitTheme.colors.negative, style = OrbitTheme.type.bodyMedium)
                 }
                 if (onImportInstead != null) {
-                    TextButton(onClick = onImportInstead) { Text("Have a code? Import an assistant") }
+                    TextButton(onClick = onImportInstead, enabled = !saving) { Text("Have a code? Import an assistant") }
                 }
             }
         },
         confirmButton = {
             TextButton(
-                enabled = name.isNotBlank() && instructions.isNotBlank(),
+                enabled = !saving && name.isNotBlank() && instructions.isNotBlank(),
                 onClick = {
                     PersonaEditor.build(PersonaDraft(name, tagline, greeting, instructions, starters))
                         .onSuccess { shared -> error = onSave(shared) }
                         .onFailure { error = it.message ?: "Check the fields and try again." }
                 }
-            ) { Text(if (editing == null) "Create" else "Save") }
+            ) { Text(if (saving) "Saving…" else if (editing == null) "Create" else "Save") }
         },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } }
+        dismissButton = { TextButton(onClick = onDismiss, enabled = !saving) { Text("Cancel") } }
     )
 }
