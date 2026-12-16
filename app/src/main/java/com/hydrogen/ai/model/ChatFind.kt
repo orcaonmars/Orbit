@@ -5,17 +5,32 @@ object ChatFind {
     const val MAX_QUERY_LENGTH = 160
     private const val MAX_PREVIEW_LENGTH = 240
 
+    fun boundQuery(value: String): String {
+        if (value.length <= MAX_QUERY_LENGTH) return value
+        val end = if (value[MAX_QUERY_LENGTH - 1].isHighSurrogate()) MAX_QUERY_LENGTH - 1 else MAX_QUERY_LENGTH
+        return value.take(end)
+    }
+
     fun matches(messages: List<ChatMessage>, query: String): List<Int> {
         val cleanQuery = query.trim()
         if (cleanQuery.length > MAX_QUERY_LENGTH) return emptyList()
         val terms = cleanQuery.split(Regex("\\s+")).filter { it.isNotBlank() }
         if (terms.isEmpty()) return emptyList()
         return messages.mapIndexedNotNull { index, message ->
-            if (message.role == MessageRole.SYSTEM) return@mapIndexedNotNull null
-            val text = message.content + "\n" + message.attachments.joinToString("\n") { it.displayName }
-            index.takeIf { terms.all { ChatSearch.hasMatch(text, it) } }
+            val text = ConversationListTools.searchText(message)
+            if (text.isBlank()) return@mapIndexedNotNull null
+            index.takeIf {
+                terms.all { ChatSearch.hasMatch(text, it) } || ChatSearch.hasMatch(ChatSearch.plain(text), cleanQuery)
+            }
         }
     }
+
+    /** Start at the newest phrase from the drawer, not a later message that only shares scattered terms. */
+    fun drawerPosition(messages: List<ChatMessage>, matches: List<Int>, query: String): Int =
+        matches.indexOfLast { index ->
+            val message = messages.getOrNull(index) ?: return@indexOfLast false
+            ConversationListTools.messageMatches(ConversationListTools.searchText(message), query)
+        }.coerceAtLeast(0)
 
     /** Show the matching passage even when the message itself is taller than the screen. */
     fun preview(message: ChatMessage, query: String, maxChars: Int = 150): String {
@@ -24,9 +39,9 @@ object ChatFind {
         val terms = cleanQuery.split(Regex("\\s+")).filter { it.isNotBlank() }
         if (terms.isEmpty()) return ""
         val limit = maxChars.coerceAtMost(MAX_PREVIEW_LENGTH)
-        val text = (message.content + " " + message.attachments.joinToString(" ") { it.displayName })
-            .replace(Regex("\\s+"), " ").trim()
+        val raw = ConversationListTools.searchText(message).replace(Regex("\\s+"), " ").trim()
         val phrase = terms.joinToString(" ")
+        val text = if (terms.all { ChatSearch.hasMatch(raw, it) }) raw else ChatSearch.plain(raw)
         val position = ChatSearch.firstMatchIndex(text, phrase)
             ?: terms.mapNotNull { ChatSearch.firstMatchIndex(text, it) }.minOrNull()
             ?: return ""

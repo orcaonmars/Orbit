@@ -41,16 +41,21 @@ object ConversationMarkdownExporter {
      * Every chat in one readable Markdown file, newest first, separated by horizontal rules.
      * Chats with nothing exportable (new, empty chats) are left out. Same privacy rules as [export].
      */
-    fun exportAll(conversations: List<Conversation>): String {
-        val parts = conversations
-            .filter { conversation ->
-                !conversation.temporary && conversation.messages.any {
-                    isVisible(it) && (messageText(it).isNotBlank() || it.attachments.orEmpty().isNotEmpty())
-                }
-            }
-            .sortedByDescending { it.updatedAtEpochMs }
-            .map { export(it).trimEnd() }
-        return if (parts.isEmpty()) "" else parts.joinToString("\n\n---\n\n") + "\n"
+    fun exportAll(conversations: List<Conversation>): String = buildString { writeAll(conversations, this) }
+
+    /** Keep at most one formatted chat in memory when saving a large library to a document provider. */
+    internal fun writeAll(conversations: List<Conversation>, destination: Appendable) {
+        var first = true
+        for (chat in conversations.filterNot { it.temporary }.sortedByDescending { it.updatedAtEpochMs }) {
+            if (!hasContent(chat)) continue
+            if (!first) destination.append("\n---\n\n")
+            destination.append(export(chat).trimEnd()).append('\n')
+            first = false
+        }
+    }
+
+    internal fun hasContent(chat: Conversation): Boolean = chat.messages.any {
+        isVisible(it) && (it.attachments.orEmpty().isNotEmpty() || messageText(it).isNotBlank())
     }
 
     /** Text placed on the clipboard when a single message is copied (document tags left out). */
