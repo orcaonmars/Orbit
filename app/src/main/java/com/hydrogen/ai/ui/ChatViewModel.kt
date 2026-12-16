@@ -1546,17 +1546,22 @@ class ChatViewModel(
             // Navigation and typing continue during the write. Only remove this ID from the
             // live state: never pair a newer editor with the selection from before the save.
             val before = _uiState.getAndUpdate { live ->
-                val survivors = if (live.conversations === current.conversations) nextList else {
+                var survivors = if (live.conversations === current.conversations) nextList else {
                     val kept = live.conversations.filterNot { it.id == conversationId }
                     if (fallback == null) kept else listOf(fallback) + kept
+                }
+                val deletingOpen = live.activeConversationId == conversationId
+                // The other chats may have been archived during the write: open a new one rather than an archived one.
+                val next = if (!deletingOpen) null else {
+                    survivors.firstOrNull { !it.archived && !it.temporary }?.id
+                        ?: newBlankConversation(clock(), live.relayConfig).also { survivors = listOf(it) + survivors }.id
                 }
                 val updated = live.copy(
                     conversations = survivors,
                     parkedDrafts = live.parkedDrafts - conversationId,
                     isSending = if (cancellingActiveSend && activeSendTarget == null) false else live.isSending
                 )
-                if (live.activeConversationId != conversationId) return@getAndUpdate updated
-                val next = survivors.first { !it.archived }.id
+                if (next == null) return@getAndUpdate updated
                 updated.copy(
                     activeConversationId = null,
                     draftText = "",

@@ -188,6 +188,22 @@ class ConversationWriteOrderingTest {
         assertEquals(mapOf("c" to "Third"), drafts.load().mapValues { it.value.text })
     }
 
+    @Test fun archivingEveryOtherChatDuringTheDeleteOpensANewChat() = runTest(dispatcher) {
+        val model = start()
+        model.selectConversation("c")
+        holdDelete(model)
+        model.setArchived("a", true)
+        model.setArchived("b", true)
+        runCurrent()
+        release.complete(Unit)
+        advanceUntilIdle()
+
+        val state = model.uiState.value
+        val open = state.conversations.single { it.id == state.activeConversationId }
+        assertTrue(!open.archived && !open.temporary && open.id !in setOf("a", "b", "c"))
+        assertEquals(setOf("a", "b"), state.conversations.filter { it.archived }.map { it.id }.toSet())
+    }
+
     @Test fun twoQueuedDeletesDoNotBringBackTheFirstChat() = runTest(dispatcher) {
         val model = start()
         model.updateDraft("First")
