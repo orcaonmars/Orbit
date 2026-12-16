@@ -1,5 +1,6 @@
 package com.hydrogen.ai.ui.components
 
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -28,7 +29,8 @@ fun OrbitSectionHeader(
         style = MaterialTheme.typography.labelMedium,
         modifier = modifier
             .semantics { heading() }
-            .padding(top = OrbitTheme.space.xxl, bottom = OrbitTheme.space.s),
+            .padding(top = OrbitTheme.space.xxl, bottom = OrbitTheme.space.s)
+            .fillMaxWidth(),
     )
 }
 
