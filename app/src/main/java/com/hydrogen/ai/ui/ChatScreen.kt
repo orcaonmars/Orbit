@@ -16,7 +16,6 @@ import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
-import android.graphics.BitmapFactory
 import com.hydrogen.ai.ui.theme.LocalAppearanceController
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.core.content.FileProvider
@@ -194,8 +193,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
-import androidx.compose.ui.graphics.ImageBitmap
-import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
@@ -242,8 +239,6 @@ import com.hydrogen.ai.model.PersonaShareCodec
 import com.hydrogen.ai.model.SharedPersona
 import androidx.compose.foundation.lazy.itemsIndexed
 import com.hydrogen.ai.model.CompareModelsPolicy
-import com.hydrogen.ai.data.computeSampleSize
-import com.hydrogen.ai.data.resolveLocalAttachmentFile
 import com.hydrogen.ai.model.AttachmentManifestItem
 import com.hydrogen.ai.model.ChatMessage
 import com.hydrogen.ai.model.Conversation
@@ -4019,7 +4014,7 @@ internal fun MessageAttachments(message: ChatMessage) {
     if (photos.isEmpty()) return
     Column(verticalArrangement = Arrangement.spacedBy(OrbitTheme.space.xs)) {
         if (photos.size <= 3) {
-            photos.forEach { MessageAttachmentCard(it) }
+            photos.indices.forEach { MessageAttachmentCard(photos, it) }
         } else {
             // A message is one item in the chat list. Composing all its thumbnails here would keep
             // hundreds of decoded bitmaps alive until the entire message leaves the viewport.
@@ -4029,8 +4024,8 @@ internal fun MessageAttachments(message: ChatMessage) {
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(OrbitTheme.space.s)
             ) {
-                items(photos, contentType = { "photo" }) { attachment ->
-                    MessageAttachmentCard(attachment, Modifier.fillParentMaxWidth(0.9f))
+                itemsIndexed(photos, contentType = { _, _ -> "photo" }) { index, _ ->
+                    MessageAttachmentCard(photos, index, Modifier.fillParentMaxWidth(0.9f))
                 }
             }
         }
@@ -4038,40 +4033,49 @@ internal fun MessageAttachments(message: ChatMessage) {
 }
 
 @Composable
-private fun MessageAttachmentCard(attachment: AttachmentManifestItem, modifier: Modifier = Modifier) {
+private fun MessageAttachmentCard(
+    photos: List<AttachmentManifestItem>,
+    index: Int,
+    modifier: Modifier = Modifier
+) {
+    val attachment = photos[index]
+    val position = "Photo ${index + 1} of ${photos.size}"
     Surface(
         modifier = modifier,
         shape = OrbitTheme.shapes.m,
         color = MaterialTheme.colorScheme.surface,
         border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
     ) {
-        Row(
-            modifier = Modifier.padding(OrbitTheme.space.xs),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(OrbitTheme.space.s)
-        ) {
-            AttachmentThumbnail(
-                localUri = attachment.localUri,
-                contentDescription = attachment.displayName,
-                maxDimensionPx = 256,
-                modifier = Modifier.size(OrbitTheme.space.touch)
-            )
-            Column(
-                verticalArrangement = Arrangement.spacedBy(OrbitTheme.space.xxs),
-                modifier = Modifier.weight(1f, fill = false).padding(end = OrbitTheme.space.s)
+        PhotoTarget(photos, index) {
+            Row(
+                modifier = Modifier.padding(OrbitTheme.space.xs),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(OrbitTheme.space.s)
             ) {
-                Text(
-                    text = attachment.displayName,
-                    modifier = Modifier.fillMaxWidth(),
-                    style = OrbitTheme.type.labelLarge
+                AttachmentThumbnail(
+                    localUri = attachment.localUri,
+                    contentDescription = position,
+                    maxDimensionPx = 256,
+                    modifier = Modifier.size(OrbitTheme.space.touch)
                 )
-                Text(
-                    text = formatBytes(attachment.sizeBytes) +
-                        if (attachment.omittedFromRemote) ", kept on device" else "",
-                    modifier = Modifier.fillMaxWidth(),
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
+                Column(
+                    verticalArrangement = Arrangement.spacedBy(OrbitTheme.space.xxs),
+                    modifier = Modifier.weight(1f, fill = false).padding(end = OrbitTheme.space.s)
+                ) {
+                    Text(
+                        text = attachment.displayName,
+                        modifier = Modifier.fillMaxWidth(),
+                        style = OrbitTheme.type.labelLarge
+                    )
+                    Text(
+                        text = (if (photos.size > 1) "${index + 1} / ${photos.size} · " else "") +
+                            formatBytes(attachment.sizeBytes) +
+                            if (attachment.omittedFromRemote) ", kept on device" else "",
+                        modifier = Modifier.fillMaxWidth(),
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
             }
         }
     }
@@ -5165,9 +5169,6 @@ private fun StagedPhoto(item: AttachmentManifestItem, enabled: Boolean, onRemove
     }
 }
 
-/** Null state is loading. A completed preview without a bitmap is unavailable. */
-private data class AttachmentPreview(val bitmap: ImageBitmap?)
-
 @Composable
 internal fun AttachmentThumbnail(
     localUri: String,
@@ -5175,10 +5176,7 @@ internal fun AttachmentThumbnail(
     maxDimensionPx: Int,
     modifier: Modifier = Modifier
 ) {
-    var preview by remember(localUri, maxDimensionPx) { mutableStateOf<AttachmentPreview?>(null) }
-    LaunchedEffect(localUri, maxDimensionPx) {
-        preview = AttachmentPreview(decodeSampledAttachmentBitmap(localUri, maxDimensionPx))
-    }
+    val preview = rememberPhotoPreview(localUri, maxDimensionPx)
     val bitmap = preview?.bitmap
     val shape = OrbitTheme.shapes.thumb
     if (bitmap != null) {
@@ -5203,30 +5201,6 @@ internal fun AttachmentThumbnail(
                 modifier = Modifier.size(20.dp)
             )
         }
-    }
-}
-
-// Keep thumbnail decodes across the composer and the chat bounded even during a fast fling.
-private val thumbnailDispatcher = Dispatchers.IO.limitedParallelism(2)
-
-private suspend fun decodeSampledAttachmentBitmap(
-    localUri: String,
-    maxDimensionPx: Int
-): ImageBitmap? = withContext(thumbnailDispatcher) {
-    val file = resolveLocalAttachmentFile(localUri) ?: return@withContext null
-    try {
-        val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
-        BitmapFactory.decodeFile(file.absolutePath, bounds)
-        if (bounds.outWidth <= 0 || bounds.outHeight <= 0) return@withContext null
-        val decodeOpts = BitmapFactory.Options().apply {
-            inSampleSize = computeSampleSize(bounds.outWidth, bounds.outHeight, maxDimensionPx, maxDimensionPx)
-        }
-        BitmapFactory.decodeFile(file.absolutePath, decodeOpts)?.asImageBitmap()
-    } catch (_: OutOfMemoryError) {
-        // A missing preview must never take down the chat. Its original is still attached.
-        null
-    } catch (_: Exception) {
-        null
     }
 }
 

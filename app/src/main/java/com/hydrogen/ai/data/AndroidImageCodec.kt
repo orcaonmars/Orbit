@@ -100,7 +100,7 @@ internal object AndroidImageCodec {
         return out
     }
 
-    private fun orientationMatrix(orientation: Int): Matrix = Matrix().apply {
+    fun orientationMatrix(orientation: Int): Matrix = Matrix().apply {
         when (orientation) {
             ExifInterface.ORIENTATION_ROTATE_90 -> postRotate(90f)
             ExifInterface.ORIENTATION_ROTATE_180 -> postRotate(180f)
