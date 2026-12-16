@@ -16,6 +16,7 @@ import com.hydrogen.ai.companion.HttpCompanionClient
 import com.hydrogen.ai.companion.InMemoryCompanionSessionStore
 import com.hydrogen.ai.companion.WorkActionType
 import com.hydrogen.ai.BuildConfig
+import com.hydrogen.ai.data.AttachmentImportResult
 import com.hydrogen.ai.data.AppVersionStore
 import com.hydrogen.ai.data.CompositeRelayCredentialStore
 import com.hydrogen.ai.data.CredentialBinding
@@ -47,6 +48,7 @@ import com.hydrogen.ai.data.cleanBackupTokens
 import com.hydrogen.ai.model.OrbitInstructions
 import com.hydrogen.ai.model.Personal
 import com.hydrogen.ai.model.PersonalProfile
+import com.hydrogen.ai.model.SharedContent
 import com.hydrogen.ai.model.ShareIntentParser
 import com.hydrogen.ai.model.UserMemory
 import com.hydrogen.ai.model.AttachmentManifestItem
@@ -86,6 +88,8 @@ import com.hydrogen.ai.network.StreamDelta
 import com.hydrogen.ai.network.SecretRedactor
 import java.util.UUID
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.job
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.Job
@@ -163,6 +167,8 @@ class ChatViewModel(
 
     private val _uiState = MutableStateFlow(ChatUiState())
     val uiState: StateFlow<ChatUiState> = _uiState.asStateFlow()
+    private val photoImportLock = Mutex()
+    private val photoImports = mutableMapOf<Job, String>()
     private val draftSaveLock = Mutex()
     private var lastSavedDrafts: Map<String, StoredChatDraft>? = null
     private var draftsLoaded = false
@@ -482,6 +488,8 @@ class ChatViewModel(
         }
         cancelEditing()
         _uiState.update { it.copy(isDeletingLocalData = true) }
+        val imports = photoImports.keys.toList().asReversed()
+        imports.forEach { it.cancel() }
         invalidateCompanionConnection()
         val job = activeSendJob
         activeSendJob = null
@@ -494,6 +502,7 @@ class ChatViewModel(
             try {
                 // Wait for cancellation finalizers before writing a new, empty chat snapshot.
                 job?.join()
+                imports.forEach { it.join() }
                 val failures = mutableListOf<String>()
                 suspend fun attempt(label: String, block: suspend () -> Unit) {
                     try {
@@ -778,6 +787,95 @@ class ChatViewModel(
         _uiState.update { it.copy(draftText = text) }
     }
 
+    /** Accept the share before the first screen can rotate, but apply it only after restoring history. */
+    internal fun receiveShare(shared: SharedContent, read: suspend (Int) -> AttachmentImportResult) {
+        viewModelScope.launch(start = CoroutineStart.UNDISPATCHED) {
+            val state = uiState.first { !it.isLoading }
+            val target = state.activeConversationId ?: return@launch
+            if (state.isDeletingLocalData) return@launch
+            if (!shared.text.isNullOrBlank()) appendImportedText(target, shared.text)
+            if (shared.imageUris.isNotEmpty()) importPhotos(target, shared.imageUris.size, read)
+            val parts = buildList {
+                if (!shared.text.isNullOrBlank()) add("text added to the message box")
+                if (shared.imageUris.isNotEmpty()) add("adding photos to the draft")
+                if (shared.droppedItems > 0) add("${shared.droppedItems} unsupported item(s) skipped")
+            }
+            if (parts.isNotEmpty()) {
+                _uiState.update { it.copy(notice = it.notice ?: "Shared: " + parts.joinToString(", ") + ".") }
+            }
+        }
+    }
+
+    /**
+     * Receive the selection once, outside the Activity's lifetime. Keep only file references in
+     * the draft; if the process dies, a fresh screen restores completed copies without reusing
+     * an expired picker grant or sending a partial selection. Never retain an Activity in [read].
+     */
+    internal fun importPhotos(
+        targetId: String,
+        count: Int,
+        read: suspend (Int) -> AttachmentImportResult
+    ): Job = viewModelScope.launch(start = CoroutineStart.UNDISPATCHED) {
+        if (count <= 0 || _uiState.value.isDeletingLocalData) return@launch
+        val job = coroutineContext.job
+        photoImports[job] = targetId
+        publishPhotoImports()
+        try {
+            // A second selection queues behind the first, even when a provider is slow.
+            photoImportLock.withLock {
+                uiState.first { !it.isLoading }
+                var skipped = 0
+                var lastReason = ""
+                repeat(count) { index ->
+                    coroutineContext.ensureActive()
+                    if (_uiState.value.conversations.none { it.id == targetId }) return@withLock
+                    val imported = try {
+                        read(index)
+                    } catch (e: CancellationException) {
+                        throw e
+                    } catch (_: Exception) {
+                        AttachmentImportResult.Failure("Couldn’t open this photo. Choose it again or check file access.")
+                    }
+                    when (imported) {
+                        is AttachmentImportResult.Success -> {
+                            if (!job.isActive) {
+                                onDeleteLocalAttachment(imported.item.localUri)
+                                return@withLock
+                            }
+                            addStagedAttachment(imported.item, targetId)
+                        }
+                        is AttachmentImportResult.Failure -> {
+                            skipped++
+                            lastReason = imported.reason
+                        }
+                    }
+                }
+                coroutineContext.ensureActive()
+                if (skipped > 0) {
+                    val detail = if (skipped == 1) lastReason
+                        else "Couldn’t add $skipped photos. Check file access and available storage."
+                    if (_uiState.value.activeConversationId == targetId) reportAttachmentImportFailure(detail)
+                    else _uiState.update { it.copy(notice = "Some photos couldn’t be added to the original chat.") }
+                }
+            }
+        } finally {
+            photoImports.remove(job)
+            publishPhotoImports()
+        }
+    }
+
+    private fun publishPhotoImports() {
+        val pending = photoImports.filterKeys { it.isActive }.values.toSet()
+        _uiState.update { it.copy(importingPhotoChats = pending) }
+    }
+
+    private fun cancelPhotoImports(id: String?) {
+        // Cancel queued jobs before releasing the lock. A slow provider can finish closing
+        // in the background; Clear must release the composer immediately.
+        photoImports.filterValues { it == id }.keys.toList().asReversed().forEach { it.cancel() }
+        publishPhotoImports()
+    }
+
     /** The target is captured before opening a picker or starting asynchronous file I/O. */
     fun addStagedAttachment(item: AttachmentManifestItem, targetId: String? = _uiState.value.activeConversationId): Boolean {
         var accepted = false
@@ -861,6 +959,7 @@ class ChatViewModel(
     }
 
     fun clearStagedAttachments() {
+        cancelPhotoImports(_uiState.value.activeConversationId)
         val removedUris = mutableListOf<String>()
         _uiState.update { state ->
             if (state.stagedAttachments.isEmpty()) return@update state
@@ -958,7 +1057,7 @@ class ChatViewModel(
     fun startEditingMessage(messageId: String) {
         val state = _uiState.value
         val messages = state.activeConversation?.messages.orEmpty()
-        if (!EditResendPolicy.canEdit(messages, messageId, state.isSending)) return
+        if (state.importingPhotos || !EditResendPolicy.canEdit(messages, messageId, state.isSending)) return
         val message = messages.first { it.id == messageId }
         val original = state.draftBeforeEdit ?: ParkedChatDraft(state.draftText, state.stagedAttachments)
         // Preserve unrelated draft files before clearing the edit composer.
@@ -1039,6 +1138,7 @@ class ChatViewModel(
      */
     private fun discardTemporaryChat(keepId: String? = null) {
         val temp = _uiState.value.conversations.firstOrNull { it.temporary && it.id != keepId } ?: return
+        cancelPhotoImports(temp.id)
         val stoppingReply = activeSendTarget?.first == temp.id
         if (stoppingReply) {
             val job = activeSendJob
@@ -1331,6 +1431,7 @@ class ChatViewModel(
     }
 
     fun deleteConversation(conversationId: String) {
+        cancelPhotoImports(conversationId)
         val cancellingActiveSend = activeSendTarget?.first == conversationId
         val jobToCancel = if (cancellingActiveSend) activeSendJob else null
         if (cancellingActiveSend) {
@@ -2625,7 +2726,7 @@ class ChatViewModel(
 
     fun sendMessage() {
         val state = _uiState.value
-        if (state.isLoading || state.isSending || state.isDeletingLocalData) return
+        if (state.isLoading || state.isSending || state.isDeletingLocalData || state.importingPhotos) return
         val trimmedDraft = state.draftText.trim()
         val attachments = state.stagedAttachments
         if (trimmedDraft.isEmpty() && attachments.isEmpty()) return

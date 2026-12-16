@@ -42,7 +42,15 @@ Looking up an image name or type could block the main thread before copying bega
 
 **Evidence:** `AttachmentMetadataTest` uses a local provider that fails the name and type queries separately. It verifies that failed lookups create no files and that valid images are copied without a main-thread lookup.
 
-## 6. Medium · Keep-alive traffic could keep a reply open forever
+## 6. High · Rotation could interrupt a selection and Send could race it
+
+The picker copied files from a screen-scoped coroutine. Recreating the screen cancelled the remaining files; sending during import could leave a second draft with the rest.
+
+**Fixed.** Import one photo at a time in the chat’s retained state, bound to the original draft. Hand off shares even while saved chats load. Block partial sends. Clear, chat deletion and privacy reset cancel outstanding copies. Do not persist temporary access grants or restart a send after process loss.
+
+**Evidence:** `PhotoRotationTest` recreates an activity during a 500-photo selection. `ChatDraftPersistenceTest` starts a fresh model and file store after interruption, switches chats, and covers simultaneous picks, rejected files and privacy cleanup. `ChatLayoutTest` checks Send at twice normal type size.
+
+## 7. Medium · Keep-alive traffic could keep a reply open forever
 
 A read timeout only limits the gap between reads. Repeated heartbeats could leave the composer waiting indefinitely.
 
@@ -50,7 +58,7 @@ A read timeout only limits the gap between reads. Repeated heartbeats could leav
 
 **Evidence:** `OverloadRetryTest` simulates a never-finishing stream on every route with virtual time. It checks that cleanup drops expired callbacks, keeps the earlier partial answer, does not send twice and respects Stop before the deadline.
 
-## 7. Medium · An offline photo batch kept trying every part
+## 8. Medium · An offline photo batch kept trying every part
 
 An offline phone could spend the rest of a large selection making requests that could not connect. Stop could also arrive while a completed grid was returning to the main thread, leaving no owner to discard the file.
 
