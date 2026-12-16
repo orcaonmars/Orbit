@@ -1,61 +1,71 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- "Ask Orbit" home-screen widget (AskWidgetProvider). Only RemoteViews-safe views. -->
-<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+<!-- Only RemoteViews-safe views. The three actions are siblings, not nested accessibility targets. -->
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:tools="http://schemas.android.com/tools"
-    android:id="@+id/widget_ask_root"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:baselineAligned="false"
-    android:gravity="center_vertical"
-    android:orientation="horizontal"
-    android:padding="4dp"
+    android:paddingStart="@dimen/orbit_space_xs"
+    android:paddingEnd="@dimen/orbit_space_xs"
     tools:ignore="UselessParent">
 
     <LinearLayout
-        android:id="@+id/widget_ask_bar"
-        android:layout_width="0dp"
-        android:layout_height="52dp"
-        android:layout_weight="1"
+        android:layout_width="match_parent"
+        android:layout_height="@dimen/orbit_touch"
+        android:layout_gravity="center_vertical"
         android:background="@drawable/widget_pill_bg"
-        android:contentDescription="@string/widget_open_chat"
+        android:baselineAligned="false"
         android:gravity="center_vertical"
         android:orientation="horizontal"
-        android:paddingStart="8dp"
-        android:paddingEnd="6dp"
-        tools:ignore="NestedWeights">
+        android:paddingStart="0dp"
+        android:paddingEnd="@dimen/orbit_space_xs">
 
-        <ImageView
-            android:layout_width="36dp"
-            android:layout_height="36dp"
-            android:importantForAccessibility="no"
-            android:src="@mipmap/ic_launcher_round" />
-
-        <TextView
+        <LinearLayout
+            android:id="@+id/widget_ask_bar"
             android:layout_width="0dp"
-            android:layout_height="wrap_content"
-            android:layout_marginStart="10dp"
+            android:layout_height="match_parent"
             android:layout_weight="1"
-            android:ellipsize="end"
-            android:maxLines="1"
-            android:text="@string/widget_hint"
-            android:textColor="@color/widget_hint_text"
-            android:textSize="15sp" />
+            android:contentDescription="@string/widget_open_chat"
+            android:gravity="center_vertical"
+            android:orientation="horizontal"
+            android:paddingStart="@dimen/orbit_space_s"
+            android:paddingEnd="@dimen/orbit_space_xs"
+            tools:ignore="UseCompoundDrawables">
+            <!-- The mark stays visible when RemoteViews hides the hint at large text sizes. -->
+
+            <ImageView
+                android:layout_width="@dimen/orbit_widget_mark"
+                android:layout_height="@dimen/orbit_widget_mark"
+                android:importantForAccessibility="no"
+                android:src="@mipmap/ic_launcher_round" />
+
+            <!-- Invisible until the launcher supplies a width. The chat action keeps its spoken label. -->
+            <TextView
+                android:id="@+id/widget_ask_hint"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginStart="@dimen/orbit_space_s"
+                android:importantForAccessibility="no"
+                android:maxLines="1"
+                android:text="@string/widget_hint"
+                android:textColor="@color/widget_hint_text"
+                android:textSize="@dimen/orbit_body_medium"
+                android:visibility="invisible" />
+        </LinearLayout>
 
         <ImageView
             android:id="@+id/widget_ask_photo"
-            android:layout_width="40dp"
-            android:layout_height="40dp"
+            android:layout_width="@dimen/orbit_touch"
+            android:layout_height="@dimen/orbit_touch"
             android:contentDescription="@string/shortcut_photo_long"
-            android:padding="2dp"
+            android:padding="@dimen/orbit_space_s"
             android:src="@drawable/ic_shortcut_photo" />
 
         <ImageView
             android:id="@+id/widget_ask_voice"
-            android:layout_width="40dp"
-            android:layout_height="40dp"
-            android:layout_marginStart="4dp"
+            android:layout_width="@dimen/orbit_touch"
+            android:layout_height="@dimen/orbit_touch"
             android:contentDescription="@string/shortcut_voice_long"
-            android:padding="2dp"
+            android:padding="@dimen/orbit_space_s"
             android:src="@drawable/ic_shortcut_voice" />
     </LinearLayout>
-</LinearLayout>
+</FrameLayout>

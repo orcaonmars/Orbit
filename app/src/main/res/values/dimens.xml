@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- The launcher inflates RemoteViews outside Compose. WidgetLayoutTest checks these against the theme. -->
+    <dimen name="orbit_touch">48dp</dimen>
+    <dimen name="orbit_space_xs">4dp</dimen>
+    <dimen name="orbit_space_s">8dp</dimen>
+    <dimen name="orbit_body_medium">15sp</dimen>
+    <dimen name="orbit_widget_mark">36dp</dimen>
+    <dimen name="orbit_pill_radius">24dp</dimen>
+</resources>

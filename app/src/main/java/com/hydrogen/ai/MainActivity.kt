@@ -82,7 +82,9 @@ class MainActivity : ComponentActivity() {
         // Only on a fresh launch, so a rotation never re-applies the same share.
         if (savedInstanceState == null) {
             pendingShare = readShare(intent)
-            pendingQuickAction = QuickAction.fromIntentAction(intent?.action)
+            pendingQuickAction = QuickActionIntents.take(intent)
+        } else {
+            pendingQuickAction = QuickAction.entries.firstOrNull { it.name == savedInstanceState.getString(QUICK_ACTION) }
         }
 
         val alerts = DesktopAlertNotifications(applicationContext)
@@ -185,18 +187,20 @@ class MainActivity : ComponentActivity() {
     override fun onSaveInstanceState(outState: Bundle) {
         super.onSaveInstanceState(outState)
         pendingDesktopAlert?.let { outState.putString(DESKTOP_ALERT_TOKEN, it) }
+        pendingQuickAction?.let { outState.putString(QUICK_ACTION, it.name) }
     }
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         setIntent(intent)
         readShare(intent)?.let { pendingShare = it }
-        QuickAction.fromIntentAction(intent.action)?.let { pendingQuickAction = it }
+        QuickActionIntents.take(intent)?.let { pendingQuickAction = it }
         DesktopAlertNotifications(applicationContext).knownToken(intent)?.let { pendingDesktopAlert = it }
     }
 
     private companion object {
         const val DESKTOP_ALERT_TOKEN = "desktopAlertReview"
+        const val QUICK_ACTION = "pendingLauncherAction"
 
         // The same scrims enableEdgeToEdge() uses by default (only visible with 3-button navigation).
         val LightNavScrim = AndroidColor.argb(0xE6, 0xFF, 0xFF, 0xFF)

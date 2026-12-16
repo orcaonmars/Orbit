@@ -58,6 +58,8 @@ class QuickActionTest {
         val main = File("src/main/res/xml/shortcuts.xml").readText()
         val debug = File("src/debug/res/xml/shortcuts.xml").readText()
         val gradle = File("build.gradle.kts").readText()
+        val privateActivity = """android:targetClass="com.hydrogen.ai.ShortcutActivity" """
+        assertEquals(3, Regex(Regex.escape(privateActivity.trim())).findAll(main).count())
         val packages = Regex("android:targetPackage=\"([^\"]+)\"")
         assertEquals(List(3) { RELEASE_ID }, packages.findAll(main).map { it.groupValues[1] }.toList())
         assertEquals(List(3) { DEBUG_ID }, packages.findAll(debug).map { it.groupValues[1] }.toList())

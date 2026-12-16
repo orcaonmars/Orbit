@@ -13,6 +13,7 @@ Where Orbit for Android stands after the December 2026 integration work. Nothing
 - In short windows, Settings scrolls the title and search with the results so a row can still be tapped above the keyboard. First-run choices report their position, setup headings support screen-reader navigation, and saved providers and model selections expose one action each. In addition to `SetupAccessibilityTest`, check real keyboard resizing and TalkBack announcements on a phone.
 - Settings sheets now use the shared form fields and confirmation dialogs. Model discovery keeps successful empty catalogs distinct from failures, and cancellations do not replace newer results. The compact-window JVM tests exercise settings search, long provider labels, model retries, document progress and the project drawer. They check the effective text scale even in separate dialog windows.
 - Personal, memory, projects and diagnostics distinguish a missing file from an unreadable one. Retry reopens only the affected list or saves its latest edit; it never reloads an active conversation. Privacy counts wait for successful reads.
+- The launcher widget has separate chat, photo and voice targets at its 180 × 50 dp minimum. The Orbit mark and spoken label take the place of text that would clip. The widget, long-press shortcuts and Quick Settings tile reuse the running app without clearing its task. Photo and voice only prepare a draft. If a launcher cached an older shortcut that no longer opens, remove it and add it again.
 
 ## Organizing and sharing chats
 
