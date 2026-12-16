@@ -829,32 +829,12 @@ object OrbitIcons {
         }
     }
 
-    val Calculator: ImageVector by lazy {
-        line("OrbitCalculator") {
-            roundRect(5f, 3f, 19f, 21f, 2f)
-            moveTo(9f, 8f); lineTo(15f, 8f)
-            for (x in listOf(9f, 12f, 15f)) {
-                moveTo(x, 13f); lineTo(x, 13.1f); moveTo(x, 17f); lineTo(x, 17.1f)
-            }
-        }
-    }
-
     val Checklist: ImageVector by lazy {
         line("OrbitChecklist") {
             for (y in listOf(8f, 16f)) {
                 moveTo(3f, y); lineTo(5f, y + 2f); lineTo(9f, y - 2f)
                 moveTo(12f, y); lineTo(21f, y)
             }
-        }
-    }
-
-    val Gift: ImageVector by lazy {
-        line("OrbitGift") {
-            roundRect(3f, 8f, 21f, 12f, 1f)
-            moveTo(5f, 12f); lineTo(5f, 20f); lineTo(19f, 20f); lineTo(19f, 12f)
-            moveTo(12f, 20f); lineTo(12f, 8f)
-            curveTo(6f, 8f, 5f, 3f, 8.5f, 3f); quadTo(11f, 3f, 12f, 8f)
-            quadTo(13f, 3f, 15.5f, 3f); curveTo(19f, 3f, 18f, 8f, 12f, 8f)
         }
     }
 }

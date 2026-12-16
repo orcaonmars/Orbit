@@ -25,7 +25,6 @@ import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.semantics.heading
-import androidx.compose.ui.text.style.TextOverflow
 import com.hydrogen.ai.model.CodeExportSnapshot
 import com.hydrogen.ai.model.ReplyLayoutPolicy
 import androidx.compose.foundation.layout.Column
@@ -403,7 +402,7 @@ private fun CodeBlockView(block: MdBlock.CodeBlock) {
                 val label: @Composable (Modifier) -> Unit = { modifier ->
                     Text(codeLabel, style = MaterialTheme.typography.labelMedium,
                         fontFamily = OrbitFonts.Mono, color = orbit.muted,
-                        maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = modifier)
+                        modifier = modifier)
                 }
                 val actions: @Composable () -> Unit = {
                     CodeHeaderActions(copied, block.closed && block.code.isNotBlank(),

@@ -27,6 +27,3 @@ internal fun reasoningDetail(mode: ReasoningMode, cleanApisBudget: Boolean): Str
 internal fun normalizeReasoning(config: com.hydrogen.ai.model.RelayConfig): com.hydrogen.ai.model.RelayConfig =
     if (config.reasoningMode in reasoningOptions(config.route, config.effectiveBaseUrl, config.modelId, config.openRouterReasoningModels)) config
     else config.copy(reasoningMode = ReasoningMode.AUTO)
-
-internal fun reasoningAvailable(route: ProviderRoute, baseUrl: String, model: String): Boolean =
-    reasoningOptions(route, baseUrl, model).size > 1

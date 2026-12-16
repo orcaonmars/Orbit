@@ -1,5 +1,6 @@
 package com.hydrogen.ai.ui
 
+import androidx.compose.runtime.mutableFloatStateOf
 import android.content.Context
 import android.os.Handler
 import android.os.Looper
@@ -44,7 +45,7 @@ class MessageSpeaker(context: Context) {
     private var currentChunk = 0
     var paused by mutableStateOf(false)
         private set
-    var speed by mutableStateOf(1f)
+    var speed by mutableFloatStateOf(1f)
         private set
     private val playback = PlaybackGeneration()
 

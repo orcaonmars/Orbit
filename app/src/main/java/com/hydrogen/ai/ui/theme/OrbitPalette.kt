@@ -188,21 +188,13 @@ object OrbitPalettes {
             pureBlack -> Midnight
             else -> Night
         }
-        return if (dark) {
-            base.copy(
-                accent = accent.nightAccent,
-                accentFill = accent.nightFill,
-                onAccent = accent.nightOn,
-                accentSoft = accent.nightFill.copy(alpha = 0.14f)
-            )
-        } else {
-            base.copy(
-                accent = accent.paperAccent,
-                accentFill = accent.paperFill,
-                onAccent = accent.paperOn,
-                accentSoft = accent.paperFill.copy(alpha = 0.07f)
-            )
-        }
+        val fill = accent.fillFor(dark)
+        return base.copy(
+            accent = accent.textFor(dark),
+            accentFill = fill,
+            onAccent = accent.onFillFor(dark),
+            accentSoft = fill.copy(alpha = if (dark) 0.14f else 0.07f)
+        )
     }
 }
 

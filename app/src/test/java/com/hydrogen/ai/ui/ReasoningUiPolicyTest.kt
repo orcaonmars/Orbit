@@ -18,15 +18,15 @@ class ReasoningUiPolicyTest {
 
     @Test fun aLocalModelOnlyOffersAutomatic() {
         assertEquals(autoOnly, reasoningOptions(ProviderRoute.LOCAL_OFFLINE, "", "any-model"))
-        assertFalse(reasoningAvailable(ProviderRoute.LOCAL_OFFLINE, "", "any-model"))
+        assertFalse(reasoningOptions(ProviderRoute.LOCAL_OFFLINE, "", "any-model").size > 1)
     }
 
     @Test fun googleOffersThreeLevelsOnlyForKnownModels() {
         assertEquals(upToHigh, reasoningOptions(ProviderRoute.GOOGLE_AI_STUDIO_DIRECT, "", "gemini-4-hydrogen"))
         assertEquals(upToHigh, reasoningOptions(ProviderRoute.GOOGLE_AI_STUDIO_DIRECT, "", "models/gemini-3.8-flash"))
         assertEquals(autoOnly, reasoningOptions(ProviderRoute.GOOGLE_AI_STUDIO_DIRECT, "", "gemini-unknown"))
-        assertTrue(reasoningAvailable(ProviderRoute.GOOGLE_AI_STUDIO_DIRECT, "", "gemini-4-hydrogen"))
-        assertFalse(reasoningAvailable(ProviderRoute.GOOGLE_AI_STUDIO_DIRECT, "", "gemini-unknown"))
+        assertTrue(reasoningOptions(ProviderRoute.GOOGLE_AI_STUDIO_DIRECT, "", "gemini-4-hydrogen").size > 1)
+        assertFalse(reasoningOptions(ProviderRoute.GOOGLE_AI_STUDIO_DIRECT, "", "gemini-unknown").size > 1)
     }
 
     @Test fun automaticIsAlwaysFirst() {

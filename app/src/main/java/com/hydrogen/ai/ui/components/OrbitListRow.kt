@@ -80,17 +80,18 @@ fun OrbitListRow(
                 modifier = Modifier.weight(1f),
                 verticalArrangement = Arrangement.spacedBy(space.xxs)
             ) {
-                Text(title, style = MaterialTheme.typography.bodyLarge)
+                Text(title, Modifier.fillMaxWidth(), style = MaterialTheme.typography.bodyLarge)
                 if (subtitle != null) {
                     Text(
                         subtitle,
+                        modifier = Modifier.fillMaxWidth(),
                         style = MaterialTheme.typography.bodySmall,
                         color = palette.muted
                     )
                 }
                 // Keep auxiliary text with the title so long values cannot take all of its width.
                 if (trailingText != null) {
-                    Text(trailingText, style = MaterialTheme.typography.labelMedium, color = palette.muted)
+                    Text(trailingText, Modifier.fillMaxWidth(), style = MaterialTheme.typography.labelMedium, color = palette.muted)
                 }
             }
             if (showChevron) {

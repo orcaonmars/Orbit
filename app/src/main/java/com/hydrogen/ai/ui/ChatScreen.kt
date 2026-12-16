@@ -1,5 +1,13 @@
 package com.hydrogen.ai.ui
 
+import com.hydrogen.ai.ui.components.OrbitListRow
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.LiveRegionMode
+import com.hydrogen.ai.ui.components.OrbitEmptyState
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.ui.semantics.hideFromAccessibility
+import androidx.compose.ui.platform.LocalWindowInfo
 import com.hydrogen.ai.ui.theme.OrbitIcons
 import android.app.Activity
 import android.content.ActivityNotFoundException
@@ -29,7 +37,6 @@ import com.hydrogen.ai.model.ChatKeyboardAction
 import com.hydrogen.ai.model.ChatKeyboardShortcuts
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.platform.LocalView
-import androidx.compose.ui.platform.LocalConfiguration
 import com.hydrogen.ai.model.QuickAction
 import com.hydrogen.ai.model.Persona
 import com.hydrogen.ai.model.Personas
@@ -137,7 +144,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
@@ -190,8 +196,6 @@ import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.runtime.CompositionLocalProvider
-import androidx.compose.ui.unit.Density
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.customActions
@@ -208,7 +212,6 @@ import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
-import com.hydrogen.ai.ui.theme.OrbitFonts
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -793,8 +796,8 @@ fun ChatScreen(
     }
 
     // Tablets and open foldables: the chat list stays open beside the chat. Phones keep the slide-in drawer.
-    val configuration = LocalConfiguration.current
-    val twoPane = AdaptiveLayout.isTwoPane(configuration.screenWidthDp, configuration.screenHeightDp, configuration.fontScale)
+    val window = LocalWindowInfo.current.containerDpSize
+    val twoPane = AdaptiveLayout.isTwoPane(window.width.value.toInt(), window.height.value.toInt(), LocalDensity.current.fontScale)
     // A drawer left open before the screen grew would stay open (and catch Back) behind the fixed list.
     LaunchedEffect(twoPane) {
         if (twoPane && drawerState.isOpen) drawerState.snapTo(DrawerValue.Closed)
@@ -1603,7 +1606,7 @@ private fun ConversationDrawerContent(
                             )
                         }
                         if (query.isNotEmpty()) {
-                            IconButton(onClick = { query = "" }, modifier = Modifier.size(48.dp)) {
+                            IconButton(onClick = { query = "" }, modifier = Modifier.size(OrbitTheme.space.touch)) {
                                 Icon(OrbitIcons.Close, contentDescription = "Clear search", modifier = Modifier.size(18.dp))
                             }
                         }
@@ -1660,9 +1663,8 @@ private fun ConversationDrawerContent(
                     ) {
                         OrbitMark(size = OrbitTheme.space.huge)
                         Spacer(Modifier.height(OrbitTheme.space.m))
-                        Text("No chats yet", style = MaterialTheme.typography.titleSmall, color = OrbitTheme.colors.text)
-                        Spacer(Modifier.height(OrbitTheme.space.m))
-                        Button(onClick = onNewChat, shape = OrbitTheme.shapes.m) { Text("New chat") }
+                        OrbitEmptyState("No chats yet", "Your saved conversations will appear here.",
+                            actionLabel = "New chat", onAction = onNewChat)
                     }
                 }
             } else if (chats.isEmpty()) {
@@ -1670,7 +1672,7 @@ private fun ConversationDrawerContent(
                     Text(
                         text = when {
                             searching -> "No chats match \"${query.trim()}\"."
-                            inArchive -> "No archived chats."
+                            inArchive -> "No archived chats. Archive a chat from its options menu to keep it here."
                             openProject != null -> "Chats you start here use this project's instructions and files."
                             else -> "Your chats will show up here."
                         },
@@ -1766,7 +1768,7 @@ private fun DrawerSettingsFooter(name: String, onClick: () -> Unit, menu: List<D
                     modifier = Modifier.size(36.dp).clip(CircleShape).background(colors.accent.copy(alpha = 0.18f)),
                     contentAlignment = Alignment.Center
                 ) {
-                    if (initials.isNotEmpty()) {
+                    if (initials.isNotEmpty() && LocalDensity.current.fontScale <= LARGE_FONT_SCALE) {
                         Text(initials, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold,
                             color = colors.accent)
                     } else {
@@ -1774,7 +1776,7 @@ private fun DrawerSettingsFooter(name: String, onClick: () -> Unit, menu: List<D
                     }
                 }
                 Column(Modifier.weight(1f)) {
-                    Text(title, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                    Text(title, maxLines = 1, modifier = Modifier.horizontalScroll(rememberScrollState()),
                         style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold, color = colors.text)
                     Text(
                         stringResource(
@@ -1819,9 +1821,9 @@ private fun DrawerSubHeader(title: String, onBack: () -> Unit, actions: @Composa
             text = title,
             style = MaterialTheme.typography.titleMedium,
             maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
             modifier = Modifier
                 .weight(1f)
+                .horizontalScroll(rememberScrollState())
                 .semantics { heading() }
         )
         actions()
@@ -1849,9 +1851,7 @@ private fun DrawerActionButton(icon: ImageVector, label: String, onClick: () -> 
             Text(
                 text = label,
                 style = MaterialTheme.typography.bodyLarge,
-                fontWeight = FontWeight.Medium,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis
+                fontWeight = FontWeight.Medium
             )
         }
     }
@@ -1947,8 +1947,6 @@ private fun DrawerNavRow(
             Text(
                 text = label,
                 style = MaterialTheme.typography.bodyLarge,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.weight(1f)
             )
             if (trailing != null) {
@@ -2017,6 +2015,7 @@ private fun highlightRanges(text: String, ranges: List<IntRange>, style: SpanSty
 private fun DrawerConversationRow(
     conversation: Conversation,
     selected: Boolean,
+    modifier: Modifier = Modifier,
     preview: ConversationListTools.SearchPreview? = null,
     contextLabel: String? = null,
     onSelect: () -> Unit,
@@ -2024,8 +2023,7 @@ private fun DrawerConversationRow(
     onTogglePin: () -> Unit,
     onArchive: () -> Unit,
     onMove: () -> Unit,
-    onDelete: () -> Unit,
-    modifier: Modifier = Modifier
+    onDelete: () -> Unit
 ) {
     var menuOpen by remember { mutableStateOf(false) }
     // TalkBack reaches the common list actions straight from the row, without opening the menu.
@@ -2048,7 +2046,10 @@ private fun DrawerConversationRow(
                 onLongClick = { menuOpen = true },
                 onClick = onSelect
             )
-            .semantics { customActions = accessibilityActions }
+            .semantics {
+                this.selected = selected
+                customActions = accessibilityActions
+            }
     ) {
         Row(
             verticalAlignment = Alignment.CenterVertically,
@@ -2068,17 +2069,13 @@ private fun DrawerConversationRow(
                 Text(
                     text = highlightRanges(conversation.title, preview?.titleHighlights.orEmpty(), highlight),
                     style = MaterialTheme.typography.bodyLarge,
-                    fontWeight = if (selected) FontWeight.Medium else FontWeight.Normal,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
+                    fontWeight = if (selected) FontWeight.Medium else FontWeight.Normal
                 )
                 contextLabel?.let { label ->
                     Text(
                         text = label,
                         style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
                         modifier = Modifier.padding(top = OrbitTheme.space.xxs)
                     )
                 }
@@ -2087,8 +2084,6 @@ private fun DrawerConversationRow(
                         text = highlightRanges(snippet, preview.snippetHighlights, highlight),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        maxLines = 2,
-                        overflow = TextOverflow.Ellipsis,
                         modifier = Modifier.padding(top = OrbitTheme.space.xxs)
                     )
                 }
@@ -2112,7 +2107,7 @@ private fun DrawerConversationRow(
                 )
             }
             Box {
-                IconButton(onClick = { menuOpen = true }, modifier = Modifier.size(48.dp)) {
+                IconButton(onClick = { menuOpen = true }, modifier = Modifier.size(OrbitTheme.space.touch)) {
                     Icon(
                         OrbitIcons.MoreHorizontal,
                         contentDescription = "Chat options",
@@ -2268,7 +2263,6 @@ private fun ChatScaffold(
     onSetSystemPrompt: (conversationId: String, text: String) -> Unit = { _, _ -> },
     onEditMessage: (String) -> Unit = {},
     onCancelEdit: () -> Unit = {},
-    cleanApisBudget: Boolean = false,
     onReasoningMode: (com.hydrogen.ai.model.ReasoningMode) -> Unit = {},
     onWebSearch: (Boolean) -> Unit = {},
     onAskPcAction: (messageId: String, action: AskPcCardAction) -> Unit = { _, _ -> }
@@ -2286,7 +2280,9 @@ private fun ChatScaffold(
         )
     }
     Scaffold(
-        modifier = Modifier.onPreviewKeyEvent { event ->
+        modifier = Modifier.semantics {
+            if (voiceChatPhase != null) hideFromAccessibility()
+        }.onPreviewKeyEvent { event ->
             if (event.type != KeyEventType.KeyDown) {
                 false
             } else {
@@ -2321,13 +2317,14 @@ private fun ChatScaffold(
                     containerColor = MaterialTheme.colorScheme.background
                 ),
                 title = {
-                    // Model switcher, like ChatGPT/Claude: tap the model name to change provider or model.
-                    // Hidden until the saved settings load, so the built-in default name never flashes on start.
-                    if (!state.isLoading) CapFontScale(max = 1.5f) { Row(
+                    // Allow long names to scroll without shrinking the user's text or hiding the chevron.
+                    if (!state.isLoading) Row(
                         verticalAlignment = Alignment.CenterVertically,
                         modifier = Modifier
                             .clip(OrbitTheme.shapes.s)
-                            .clickable(onClickLabel = "Switch model", onClick = onSwitchModel)
+                            .clickable(enabled = !state.isSending, role = Role.Button,
+                                onClickLabel = "Switch model", onClick = onSwitchModel)
+                            .heightIn(min = OrbitTheme.space.touch)
                             .padding(horizontal = OrbitTheme.space.s, vertical = OrbitTheme.space.xs)
                     ) {
                         if (!state.readiness.configured ||
@@ -2350,8 +2347,8 @@ private fun ChatScaffold(
                             style = MaterialTheme.typography.bodyMedium,
                             fontWeight = FontWeight.SemiBold,
                             maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                            modifier = Modifier.widthIn(max = 180.dp)
+                            modifier = Modifier.weight(1f, fill = false)
+                                .horizontalScroll(rememberScrollState())
                         )
                         Spacer(Modifier.width(OrbitTheme.space.xxs))
                         Icon(
@@ -2360,7 +2357,7 @@ private fun ChatScaffold(
                             tint = OrbitTheme.colors.muted,
                             modifier = Modifier.size(18.dp)
                         )
-                    } }
+                    }
                 },
                 navigationIcon = {
                     if (onOpenDrawer != null) {
@@ -2453,8 +2450,8 @@ private fun ChatScaffold(
             )
         },
         bottomBar = {
-            // Voice chat draws its own full-screen view on top, so the composer stays put underneath.
-            Column {
+            // Let search use the keyboard without the composer crowding the matches off screen.
+            if (!findOpen) Column {
             if (voiceChatPhase == null) ReplyPlaybackBar(speaker)
             ComposerBar(
                 providerReady = state.readiness.configured,
@@ -2484,9 +2481,7 @@ private fun ChatScaffold(
                 onReasoningMode = onReasoningMode,
                 searchProvider = WebSearch.supportedBy(state.relayConfig),
                 webSearch = state.relayConfig.webSearchEnabled,
-                onWebSearch = onWebSearch,
-                modelLabel = ModelDisplayName.short(state.relayConfig.modelId),
-                onSwitchModel = onSwitchModel
+                onWebSearch = onWebSearch
             )
             }
         }
@@ -2550,7 +2545,7 @@ private fun ChatBodyContent(
         }
     }
     var findQuery by rememberSaveable(state.activeConversationId) { mutableStateOf("") }
-    var findPosition by rememberSaveable(state.activeConversationId) { mutableStateOf(0) }
+    var findPosition by rememberSaveable(state.activeConversationId) { mutableIntStateOf(0) }
     val findMatches = remember(shownMessages, findQuery, findOpen) {
         if (findOpen) com.hydrogen.ai.model.ChatFind.matches(shownMessages, findQuery) else emptyList()
     }
@@ -2584,81 +2579,80 @@ private fun ChatBodyContent(
     // Stop reading aloud when the user switches to another chat.
     LaunchedEffect(state.activeConversationId) { speaker.stop() }
     Column(modifier = modifier) {
-        if (findOpen) {
-            BackHandler { onCloseFind() }
-            val focus = remember { FocusRequester() }
-            LaunchedEffect(Unit) { focus.requestFocus() }
-            Surface(color = MaterialTheme.colorScheme.surface, modifier = Modifier.fillMaxWidth()) {
-                Column(Modifier.padding(horizontal = OrbitTheme.space.m, vertical = OrbitTheme.space.xs)) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        OutlinedTextField(
-                            value = findQuery,
-                            onValueChange = {
-                                findQuery = it.take(com.hydrogen.ai.model.ChatFind.MAX_QUERY_LENGTH)
-                                findPosition = 0
-                            },
-                            singleLine = true, label = { Text("Find in chat") },
-                            leadingIcon = { Icon(OrbitIcons.Search, contentDescription = null) },
-                            shape = OrbitTheme.shapes.l, modifier = Modifier.weight(1f).focusRequester(focus)
-                        )
-                        IconButton(onClick = onCloseFind) { Icon(OrbitIcons.Close, contentDescription = "Close search") }
-                    }
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text(when {
-                            findQuery.isBlank() -> "Search this conversation"
-                            findMatches.isEmpty() -> "No matching messages"
-                            else -> "Message "+(findPosition.coerceIn(0, findMatches.lastIndex)+1)+" of "+findMatches.size
-                        }, style = MaterialTheme.typography.labelMedium, modifier = Modifier.weight(1f))
-                        IconButton(onClick = { findPosition = com.hydrogen.ai.model.ChatFind.step(findPosition, -1, findMatches.size) },
-                            enabled = findMatches.isNotEmpty()) { Icon(OrbitIcons.ChevronUp, contentDescription = "Previous match") }
-                        IconButton(onClick = { findPosition = com.hydrogen.ai.model.ChatFind.step(findPosition, 1, findMatches.size) },
-                            enabled = findMatches.isNotEmpty()) { Icon(OrbitIcons.ChevronDown, contentDescription = "Next match") }
-                    }
-                    selectedMatch?.let { index ->
-                        val preview = com.hydrogen.ai.model.ChatFind.preview(shownMessages[index], findQuery)
-                        if (preview.isNotBlank()) {
-                            Text(preview, style = MaterialTheme.typography.bodySmall,
-                                maxLines = 3, overflow = TextOverflow.Ellipsis,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                modifier = Modifier.padding(bottom = OrbitTheme.space.xs))
+        ChatNotices {
+            if (findOpen) {
+                BackHandler { onCloseFind() }
+                val focus = remember { FocusRequester() }
+                LaunchedEffect(Unit) { focus.requestFocus() }
+                Surface(color = MaterialTheme.colorScheme.surface, modifier = Modifier.fillMaxWidth()) {
+                    Column(Modifier.padding(horizontal = OrbitTheme.space.m, vertical = OrbitTheme.space.xs)) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            OutlinedTextField(
+                                value = findQuery,
+                                onValueChange = {
+                                    findQuery = it.take(com.hydrogen.ai.model.ChatFind.MAX_QUERY_LENGTH)
+                                    findPosition = 0
+                                },
+                                singleLine = true, label = { Text("Find in chat") },
+                                shape = OrbitTheme.shapes.l, modifier = Modifier.weight(1f).focusRequester(focus)
+                            )
+                            IconButton(onClick = onCloseFind) { Icon(OrbitIcons.Close, contentDescription = "Close search") }
+                        }
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Text(when {
+                                findQuery.isBlank() -> "Search this conversation"
+                                findMatches.isEmpty() -> "No matching messages"
+                                else -> "Message ${findPosition.coerceIn(0, findMatches.lastIndex) + 1} of ${findMatches.size}"
+                            }, style = MaterialTheme.typography.labelMedium, modifier = Modifier.weight(1f)
+                                .semantics { liveRegion = LiveRegionMode.Polite })
+                            IconButton(onClick = { findPosition = com.hydrogen.ai.model.ChatFind.step(findPosition, -1, findMatches.size) },
+                                enabled = findMatches.isNotEmpty()) { Icon(OrbitIcons.ChevronUp, contentDescription = "Previous match") }
+                            IconButton(onClick = { findPosition = com.hydrogen.ai.model.ChatFind.step(findPosition, 1, findMatches.size) },
+                                enabled = findMatches.isNotEmpty()) { Icon(OrbitIcons.ChevronDown, contentDescription = "Next match") }
+                        }
+                        selectedMatch?.let { index ->
+                            val preview = com.hydrogen.ai.model.ChatFind.preview(shownMessages[index], findQuery)
+                            if (preview.isNotBlank()) {
+                                Text(preview, style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    modifier = Modifier.padding(bottom = OrbitTheme.space.xs))
+                            }
                         }
                     }
                 }
             }
-        }
-        AnimatedVisibility(
-            visible = state.isTemporaryChat,
-            enter = fadeIn(motion.enter()) + expandVertically(motion.enter()),
-            exit = fadeOut(motion.tap()) + shrinkVertically(motion.enter())
-        ) {
-            TemporaryChatBanner()
-        }
-        // An empty project chat names its project in the start screen's heading instead.
-        val project = state.activeProject
-        if (project != null && messages.isNotEmpty()) {
-            ProjectChatBanner(name = project.name, onClick = { onOpenProject(project.id) })
-        }
-        // On an empty chat the start screen already offers "Connect a model"; only nag mid-conversation,
-        // and not when the newest message's own error card already says the same thing with a Set up button.
-        val lastSaysNotConnected = messages.lastOrNull()?.let {
-            it.status == MessageStatus.FAILED && it.error?.category == ProviderErrorCategory.UNCONFIGURED
-        } == true
-        if (!state.readiness.configured && messages.isNotEmpty() && !lastSaysNotConnected) {
-            NoticeCard(
-                text = state.readiness.statusDetail,
-                actionLabel = "Set up",
-                onAction = onOpenSettings
-            )
-        }
-        if (state.preflightWarnings.isNotEmpty()) {
-            NoticeCard(text = state.preflightWarnings.joinToString("\n"))
+            AnimatedVisibility(
+                visible = state.isTemporaryChat,
+                enter = fadeIn(motion.enter()) + expandVertically(motion.enter()),
+                exit = fadeOut(motion.tap()) + shrinkVertically(motion.enter())
+            ) {
+                TemporaryChatBanner()
+            }
+            // An empty project chat names its project in the start screen's heading instead.
+            val project = state.activeProject
+            if (project != null && messages.isNotEmpty()) {
+                ProjectChatBanner(name = project.name, onClick = { onOpenProject(project.id) })
+            }
+            // On an empty chat the start screen already offers "Connect a model"; only nag mid-conversation,
+            // and not when the newest message's own error card already says the same thing with a Set up button.
+            val lastSaysNotConnected = messages.lastOrNull()?.let {
+                it.status == MessageStatus.FAILED && it.error?.category == ProviderErrorCategory.UNCONFIGURED
+            } == true
+            if (!state.readiness.configured && messages.isNotEmpty() && !lastSaysNotConnected) {
+                NoticeCard(
+                    text = state.readiness.statusDetail,
+                    actionLabel = "Set up",
+                    onAction = onOpenSettings
+                )
+            }
+            if (state.preflightWarnings.isNotEmpty()) {
+                NoticeCard(text = state.preflightWarnings.joinToString("\n"))
+            }
         }
 
         if (messages.isEmpty()) {
             EmptyChatPlaceholder(
-                modelId = state.relayConfig.modelId,
                 configured = state.readiness.configured,
-                workMode = state.readiness.workMode,
                 onOpenSettings = onOpenSettings,
                 onSetupProvider = onSetupProvider,
                 onOpenDesktop = onOpenDesktop,
@@ -2873,6 +2867,16 @@ private fun displayMessage(message: ChatMessage): ChatMessage {
 }
 
 /** Small rounded notice used for setup hints and preflight warnings instead of full-width coloured slabs. */
+/** Leave at least half of the available height to the conversation, even with a keyboard. */
+@Composable
+private fun ChatNotices(content: @Composable () -> Unit) {
+    BoxWithConstraints(Modifier.fillMaxWidth()) {
+        Column(Modifier.fillMaxWidth().heightIn(max = maxHeight / 2).verticalScroll(rememberScrollState())) {
+            content()
+        }
+    }
+}
+
 @Composable
 private fun NoticeCard(text: String, actionLabel: String? = null, onAction: () -> Unit = {}) {
     Surface(
@@ -2882,15 +2886,12 @@ private fun NoticeCard(text: String, actionLabel: String? = null, onAction: () -
             .fillMaxWidth()
             .padding(horizontal = OrbitTheme.space.m, vertical = OrbitTheme.space.xs)
     ) {
-        Row(
-            modifier = Modifier.padding(start = OrbitTheme.space.m, end = OrbitTheme.space.xs, top = OrbitTheme.space.s, bottom = OrbitTheme.space.s),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
+        Column(Modifier.padding(horizontal = OrbitTheme.space.m, vertical = OrbitTheme.space.s)) {
             Text(
                 text = text,
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.weight(1f)
+                modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite }
             )
             if (actionLabel != null) {
                 TextButton(onClick = onAction) { Text(actionLabel) }
@@ -2901,20 +2902,6 @@ private fun NoticeCard(text: String, actionLabel: String? = null, onAction: () -
 
 /** System font scale above which side-by-side layouts switch to stacked ones. */
 private const val LARGE_FONT_SCALE = 1.3f
-
-/**
- * Lays [content] out with the system font scale capped at [max]. Used for small supporting text and the model name in
- * the top bar, so a 2x system font enlarges the conversation but doesn't push these into ellipses or three-line footers.
- */
-@Composable
-private fun CapFontScale(max: Float, content: @Composable () -> Unit) {
-    val density = LocalDensity.current
-    if (density.fontScale <= max) {
-        content()
-    } else {
-        CompositionLocalProvider(LocalDensity provides Density(density.density, max)) { content() }
-    }
-}
 
 /** Messages never stretch wider than this (landscape, tablets, foldables): ~80 characters per line. */
 private val MESSAGE_COLUMN_MAX_WIDTH = 720.dp
@@ -2952,20 +2939,39 @@ private fun AttachSheet(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
+                .verticalScroll(rememberScrollState())
                 .padding(horizontal = OrbitTheme.space.xl)
                 .padding(bottom = OrbitTheme.space.xxl),
             verticalArrangement = Arrangement.spacedBy(OrbitTheme.space.m)
         ) {
-            Text("Add to your message", style = MaterialTheme.typography.titleLarge, color = orbit.text)
-            Row(horizontalArrangement = Arrangement.spacedBy(OrbitTheme.space.m)) {
-                onCamera?.let { AttachTile(OrbitIcons.Camera, "Camera", it, Modifier.weight(1f)) }
-                AttachTile(OrbitIcons.Image, "Photos", onPhotos, Modifier.weight(1f))
-                AttachTile(OrbitIcons.File, "Files", onFiles, Modifier.weight(1f))
-            }
+            Text("Add to your message", Modifier.semantics { heading() }, style = OrbitTheme.type.titleLarge, color = orbit.text)
+            AttachChoices(onCamera, onPhotos, onFiles)
             TextButton(onClick = onSavedPrompts, modifier = Modifier.fillMaxWidth()) {
                 Icon(OrbitIcons.Bookmark, contentDescription = null, modifier = Modifier.size(18.dp))
                 Spacer(Modifier.width(OrbitTheme.space.xs))
                 Text("Saved prompts", style = MaterialTheme.typography.labelLarge)
+            }
+        }
+    }
+}
+
+@Composable
+internal fun AttachChoices(onCamera: (() -> Unit)?, onPhotos: () -> Unit, onFiles: () -> Unit) {
+    val space = OrbitTheme.space
+    BoxWithConstraints(Modifier.fillMaxWidth()) {
+        val columns = if (onCamera == null) 2 else 3
+        val minTile = 84.dp * LocalDensity.current.fontScale
+        if (maxWidth < minTile * columns + space.m * (columns - 1)) {
+            Column(verticalArrangement = Arrangement.spacedBy(space.xs)) {
+                onCamera?.let { OrbitListRow("Camera", it, leadingIcon = OrbitIcons.Camera) }
+                OrbitListRow("Photos", onPhotos, leadingIcon = OrbitIcons.Image)
+                OrbitListRow("Files", onFiles, leadingIcon = OrbitIcons.File)
+            }
+        } else {
+            Row(horizontalArrangement = Arrangement.spacedBy(space.m)) {
+                onCamera?.let { AttachTile(OrbitIcons.Camera, "Camera", it, Modifier.weight(1f)) }
+                AttachTile(OrbitIcons.Image, "Photos", onPhotos, Modifier.weight(1f))
+                AttachTile(OrbitIcons.File, "Files", onFiles, Modifier.weight(1f))
             }
         }
     }
@@ -3014,7 +3020,7 @@ private fun OnboardingChoiceRows(
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .heightIn(min = 56.dp)
+                    .heightIn(min = OrbitTheme.space.row)
                     .clickable(role = Role.Button, onClick = choice.onClick)
                     .padding(horizontal = OrbitTheme.space.l, vertical = OrbitTheme.space.s),
                 verticalAlignment = Alignment.CenterVertically
@@ -3032,17 +3038,15 @@ private fun OnboardingChoiceRows(
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
                         text = choice.title,
+                        modifier = Modifier.fillMaxWidth(),
                         style = MaterialTheme.typography.titleSmall,
-                        color = orbit.text,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
+                        color = orbit.text
                     )
                     Text(
                         text = choice.detail,
+                        modifier = Modifier.fillMaxWidth(),
                         style = MaterialTheme.typography.bodySmall,
-                        color = orbit.muted,
-                        maxLines = 2,
-                        overflow = TextOverflow.Ellipsis
+                        color = orbit.muted
                     )
                 }
                 Icon(
@@ -3101,8 +3105,7 @@ internal object EmptyChatLayoutPolicy {
 
 /**
  * The tappable cards on the start screen (docs/ORBIT_DESIGN.md, "Empty state"): `surface` with a hairline,
- * radius 14, a small accent icon, a title and a quiet hint. [stacked] puts the icon above the text for the
- * two-per-row idea cards, so titles get the whole card width on narrow phones.
+ * an accent icon, a title and a quiet hint. At large type the icon moves above the text.
  */
 @Composable
 private fun StartCard(
@@ -3110,8 +3113,7 @@ private fun StartCard(
     title: String,
     detail: String,
     onClick: () -> Unit,
-    modifier: Modifier = Modifier,
-    stacked: Boolean = false
+    modifier: Modifier = Modifier
 ) {
     val orbit = OrbitTheme.colors
     val spacing = LocalOrbitSpacing.current
@@ -3125,17 +3127,6 @@ private fun StartCard(
         // One node for TalkBack: the title and detail read as a single button label.
         modifier = modifier.heightIn(min = spacing.touch).semantics(mergeDescendants = true) { role = Role.Button }
     ) {
-        val iconBadge: @Composable () -> Unit = {
-            Box(
-                modifier = Modifier
-                    .size(34.dp)
-                    .clip(shapes.m)
-                    .background(orbit.accent.copy(alpha = if (orbit.dark) 0.16f else 0.10f)),
-                contentAlignment = Alignment.Center
-            ) {
-                Icon(icon, contentDescription = null, tint = orbit.accent, modifier = Modifier.size(18.dp))
-            }
-        }
         val text: @Composable () -> Unit = {
             Column {
                 Text(
@@ -3151,9 +3142,9 @@ private fun StartCard(
                 )
             }
         }
-        if (stacked) {
+        if (LocalDensity.current.fontScale > LARGE_FONT_SCALE) {
             Column(modifier = Modifier.padding(spacing.l)) {
-                iconBadge()
+                BrandIconTile(icon)
                 Spacer(Modifier.height(spacing.m))
                 text()
             }
@@ -3162,7 +3153,7 @@ private fun StartCard(
                 modifier = Modifier.padding(horizontal = spacing.l, vertical = spacing.m),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                iconBadge()
+                BrandIconTile(icon)
                 Spacer(Modifier.width(spacing.m))
                 text()
             }
@@ -3172,10 +3163,8 @@ private fun StartCard(
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun EmptyChatPlaceholder(
-    modelId: String,
+internal fun EmptyChatPlaceholder(
     configured: Boolean,
-    workMode: VerificationState,
     onOpenSettings: () -> Unit,
     onSetupProvider: (ProviderPreset) -> Unit,
     onOpenDesktop: () -> Unit,
@@ -3198,30 +3187,58 @@ private fun EmptyChatPlaceholder(
     var showImport by remember { mutableStateOf(false) }
     var showEditor by remember { mutableStateOf(false) }
     var editingPersona by remember { mutableStateOf<Persona?>(null) }
-    LaunchedEffect(personaStore) {
-        customPersonas = withContext(Dispatchers.IO) { personaStore.load() }
+    var loadingAssistants by remember { mutableStateOf(true) }
+    var assistantLoadFailed by remember { mutableStateOf(false) }
+    var assistantAttempt by remember { mutableIntStateOf(0) }
+    var savingAssistant by remember { mutableStateOf(false) }
+    var assistantSaveError by remember { mutableStateOf<String?>(null) }
+    LaunchedEffect(personaStore, assistantAttempt) {
+        loadingAssistants = true
+        val loaded = withContext(Dispatchers.IO) { personaStore.load() }
+        assistantLoadFailed = loaded == null
+        if (loaded != null) customPersonas = loaded
+        loadingAssistants = false
     }
-    val updateCustomPersonas: (List<Persona>) -> Unit = { updated ->
-        customPersonas = updated
-        scope.launch(Dispatchers.IO) { runCatching { personaStore.save(updated) } }
+    fun updateCustomPersonas(updated: List<Persona>, onSaved: () -> Unit) {
+        if (loadingAssistants || assistantLoadFailed || savingAssistant) return
+        savingAssistant = true
+        assistantSaveError = null
+        scope.launch {
+            try {
+                val saved = withContext(Dispatchers.IO) {
+                    runCatching { personaStore.save(updated) }.isSuccess
+                }
+                if (saved) {
+                    customPersonas = updated
+                    onSaved()
+                } else {
+                    assistantSaveError = "Couldn’t save your assistants. Check your storage and try again."
+                }
+            } finally {
+                savingAssistant = false
+            }
+        }
     }
     val persona = Personas.matching(systemPrompt, customPersonas)
     var showAssistants by rememberSaveable { mutableStateOf(false) }
     val customInstructions = Personas.hasCustomInstructions(systemPrompt, customPersonas)
     if (showImport && onPickPersona != null) {
         ImportPersonaDialog(
-            onDismiss = { showImport = false },
+            onDismiss = { showImport = false; assistantSaveError = null },
+            saving = savingAssistant, saveError = assistantSaveError,
             onImport = { shared ->
                 val updated = CustomPersonaLibrary.add(
                     customPersonas, shared, CustomPersonaLibrary.ID_PREFIX + java.util.UUID.randomUUID()
                 )
-                if (updated !== customPersonas) updateCustomPersonas(updated)
-                val imported = Personas.matching(shared.instructions, updated)
-                showImport = false
-                if (imported != null) {
-                    onPickPersona(imported)
-                    Toast.makeText(context, "Imported ${imported.name}", Toast.LENGTH_SHORT).show()
+                val select = {
+                    showImport = false
+                    val imported = Personas.matching(shared.instructions, updated)
+                    if (imported != null) {
+                        onPickPersona(imported)
+                        Toast.makeText(context, "Imported ${imported.name}", Toast.LENGTH_SHORT).show()
+                    }
                 }
+                if (updated === customPersonas) select() else updateCustomPersonas(updated, select)
             }
         )
     }
@@ -3229,22 +3246,25 @@ private fun EmptyChatPlaceholder(
         val editing = editingPersona
         PersonaEditorDialog(
             editing = editing,
-            onDismiss = { showEditor = false },
-            onImportInstead = if (editing == null) ({ showEditor = false; showImport = true }) else null,
+            onDismiss = { showEditor = false; assistantSaveError = null },
+            saving = savingAssistant, saveError = assistantSaveError,
+            onImportInstead = if (editing == null) ({
+                showEditor = false; assistantSaveError = null; showImport = true
+            }) else null,
             onSave = { shared ->
                 val id = editing?.id ?: (CustomPersonaLibrary.ID_PREFIX + java.util.UUID.randomUUID())
                 val result = if (editing == null) CustomPersonaLibrary.create(customPersonas, shared, id)
                 else CustomPersonaLibrary.update(customPersonas, id, shared)
                 result.fold(
                     onSuccess = { updated ->
-                        updateCustomPersonas(updated)
-                        showEditor = false
-                        // Select it so this chat uses the new (or edited) instructions right away.
-                        updated.firstOrNull { it.id == id }?.let(onPickPersona)
-                        Toast.makeText(
-                            context, if (editing == null) "Created ${shared.name}" else "Saved ${shared.name}",
-                            Toast.LENGTH_SHORT
-                        ).show()
+                        updateCustomPersonas(updated) {
+                            showEditor = false
+                            updated.firstOrNull { it.id == id }?.let(onPickPersona)
+                            Toast.makeText(
+                                context, if (editing == null) "Created ${shared.name}" else "Saved ${shared.name}",
+                                Toast.LENGTH_SHORT
+                            ).show()
+                        }
                         null
                     },
                     onFailure = { it.message ?: "Couldn't save this assistant." }
@@ -3294,12 +3314,10 @@ private fun EmptyChatPlaceholder(
                     project != null -> project.name
                     else -> StartGreeting.greeting(now.hour, firstName)
                 },
-                style = if (!configured) {
-                    MaterialTheme.typography.headlineMedium.copy(fontFamily = OrbitFonts.Sans, fontWeight = FontWeight.Medium)
-                } else MaterialTheme.typography.displaySmall,
+                style = if (!configured) OrbitTheme.type.headlineMedium else OrbitTheme.type.displaySmall,
                 color = orbit.text,
                 textAlign = TextAlign.Center,
-                modifier = Modifier.semantics { heading() }
+                modifier = Modifier.fillMaxWidth().semantics { heading() }
             )
             Spacer(Modifier.height(spacing.s))
             Crossfade(
@@ -3352,6 +3370,16 @@ private fun EmptyChatPlaceholder(
                 }
             }
             if (configured) {
+                if (onPickPersona != null) {
+                    when {
+                        loadingAssistants -> if (showAssistants) NoticeCard("Loading assistants…")
+                        assistantLoadFailed -> NoticeCard(
+                            "Couldn’t open your saved assistants. Nothing was changed.", "Try again"
+                        ) { assistantAttempt++ }
+                        !showEditor && !showImport && savingAssistant -> NoticeCard("Saving assistants…")
+                        !showEditor && !showImport -> assistantSaveError?.let { NoticeCard(it) }
+                    }
+                }
                 // A persona never overwrites instructions the user wrote; those are edited in Chat instructions.
                 if (onPickPersona != null && !customInstructions) {
                     Spacer(Modifier.height(spacing.l))
@@ -3369,28 +3397,31 @@ private fun EmptyChatPlaceholder(
                             modifier = Modifier.size(16.dp)
                         )
                     }
-                    if (showAssistants) PersonaPicker(
+                    if (showAssistants && !loadingAssistants && !savingAssistant) PersonaPicker(
                         active = persona,
                         onPick = onPickPersona,
                         modifier = Modifier.bleedHorizontally(spacing.xl),
                         contentPadding = PaddingValues(horizontal = spacing.xl),
                         custom = customPersonas,
-                        onCreate = { editingPersona = null; showEditor = true }
+                        onCreate = if (assistantLoadFailed) null else ({
+                            assistantSaveError = null; editingPersona = null; showEditor = true
+                        })
                     )
-                    if (showAssistants && persona != null) {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
+                    if (showAssistants && !savingAssistant && persona != null) {
+                        FlowRow(horizontalArrangement = Arrangement.spacedBy(spacing.xs, Alignment.CenterHorizontally)) {
                             TextButton(onClick = { sharePersona(context, persona) }) {
                                 Icon(OrbitIcons.Share, contentDescription = null, modifier = Modifier.size(16.dp))
                                 Spacer(Modifier.width(OrbitTheme.space.xs))
                                 Text("Share ${persona.name}", style = MaterialTheme.typography.labelMedium)
                             }
                             if (CustomPersonaLibrary.isCustom(persona.id)) {
-                                TextButton(onClick = { editingPersona = persona; showEditor = true }) {
+                                TextButton(onClick = { assistantSaveError = null; editingPersona = persona; showEditor = true }) {
                                     Text("Edit", style = MaterialTheme.typography.labelMedium)
                                 }
                                 TextButton(onClick = {
-                                    updateCustomPersonas(CustomPersonaLibrary.remove(customPersonas, persona.id))
-                                    onPickPersona(null)
+                                    updateCustomPersonas(CustomPersonaLibrary.remove(customPersonas, persona.id)) {
+                                        onPickPersona(null)
+                                    }
                                 }) {
                                     Text("Remove", style = MaterialTheme.typography.labelMedium)
                                 }
@@ -3427,13 +3458,13 @@ private fun EmptyChatPlaceholder(
 }
 
 private fun startIdeaIcon(kind: StartIdea.Kind): ImageVector = when (kind) {
-    StartIdea.Kind.Plan -> OrbitIcons.Pin
-    StartIdea.Kind.Summarize -> OrbitIcons.File
+    StartIdea.Kind.Plan -> OrbitIcons.Calendar
+    StartIdea.Kind.Summarize -> OrbitIcons.Checklist
     StartIdea.Kind.Explain -> OrbitIcons.Info
     StartIdea.Kind.Write -> OrbitIcons.Edit
-    StartIdea.Kind.Reply -> OrbitIcons.NewChat
+    StartIdea.Kind.Reply -> OrbitIcons.Envelope
     StartIdea.Kind.Ideas -> OrbitIcons.Sparkle
-    StartIdea.Kind.Learn -> OrbitIcons.Bookmark
+    StartIdea.Kind.Learn -> OrbitIcons.Book
     StartIdea.Kind.Decide -> OrbitIcons.Compare
 }
 
@@ -3475,7 +3506,7 @@ private fun ImportPromptPackDialog(onDismiss: () -> Unit, onImport: (List<Prompt
         onDismissRequest = onDismiss,
         title = { Text("Import a prompt pack") },
         text = {
-            Column {
+            Column(Modifier.verticalScroll(rememberScrollState())) {
                 Text(
                     "Paste an Orbit prompt pack someone shared with you. Prompts are only text added to your " +
                         "Saved prompts; nothing is sent or run.",
@@ -3489,7 +3520,7 @@ private fun ImportPromptPackDialog(onDismiss: () -> Unit, onImport: (List<Prompt
                     placeholder = { Text("orbit-prompts:v1:…") },
                     isError = error != null,
                     supportingText = (error ?: preview?.let { "${it.size} ${if (it.size == 1) "prompt" else "prompts"}: " + it.joinToString { p -> p.title } })
-                        ?.let { { Text(it, maxLines = 3, overflow = TextOverflow.Ellipsis) } },
+                        ?.let { { Text(it, Modifier.semantics { liveRegion = LiveRegionMode.Polite }) } },
                     maxLines = 4,
                     modifier = Modifier.fillMaxWidth()
                 )
@@ -3511,15 +3542,20 @@ private fun ImportPromptPackDialog(onDismiss: () -> Unit, onImport: (List<Prompt
 
 /** Paste a persona code (or a whole message containing one); shows why a code cannot be read. */
 @Composable
-private fun ImportPersonaDialog(onDismiss: () -> Unit, onImport: (SharedPersona) -> Unit) {
+private fun ImportPersonaDialog(
+    onDismiss: () -> Unit,
+    saving: Boolean,
+    saveError: String?,
+    onImport: (SharedPersona) -> Unit
+) {
     var text by remember { mutableStateOf("") }
     var error by remember { mutableStateOf<String?>(null) }
     AlertDialog(
-        onDismissRequest = onDismiss,
+        onDismissRequest = { if (!saving) onDismiss() },
         icon = { Icon(OrbitIcons.Person, contentDescription = null) },
         title = { Text("Import a persona") },
         text = {
-            Column {
+            Column(Modifier.verticalScroll(rememberScrollState())) {
                 Text(
                     "Paste an Orbit persona code someone shared with you. It only sets this chat's " +
                         "instructions; it can't run anything.",
@@ -3529,10 +3565,13 @@ private fun ImportPersonaDialog(onDismiss: () -> Unit, onImport: (SharedPersona)
                 Spacer(Modifier.height(OrbitTheme.space.m))
                 OutlinedTextField(
                     value = text,
+                    enabled = !saving,
                     onValueChange = { text = it; error = null },
                     placeholder = { Text("orbit-persona:v1:…") },
-                    isError = error != null,
-                    supportingText = error?.let { { Text(it) } },
+                    isError = error != null || saveError != null,
+                    supportingText = (error ?: saveError)?.let { message ->
+                        { Text(message, Modifier.semantics { liveRegion = LiveRegionMode.Polite }) }
+                    },
                     maxLines = 4,
                     modifier = Modifier.fillMaxWidth()
                 )
@@ -3540,15 +3579,15 @@ private fun ImportPersonaDialog(onDismiss: () -> Unit, onImport: (SharedPersona)
         },
         confirmButton = {
             TextButton(
-                enabled = text.isNotBlank(),
+                enabled = !saving && text.isNotBlank(),
                 onClick = {
                     PersonaShareCodec.decode(text)
                         .onSuccess(onImport)
                         .onFailure { error = it.message ?: "This code can't be read." }
                 }
-            ) { Text("Import") }
+            ) { Text(if (saving) "Saving…" else "Import") }
         },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } }
+        dismissButton = { TextButton(onClick = onDismiss, enabled = !saving) { Text("Cancel") } }
     )
 }
 
@@ -3562,6 +3601,7 @@ private fun MessageItem(
     message: ChatMessage,
     isSending: Boolean,
     onRetry: () -> Unit,
+    modifier: Modifier = Modifier,
     versionsEnabled: Boolean = false,
     onShowVersion: (Int) -> Unit = {},
     canRegenerate: Boolean = false,
@@ -3584,8 +3624,7 @@ private fun MessageItem(
     /** Shown between an assistant reply and its action row (the "Ask your PC" card). */
     extra: (@Composable () -> Unit)? = null,
     /** While this reply's photos are read in parts before the answer: which part, and how far along. */
-    photoReading: PhotoReadingStatus? = null,
-    modifier: Modifier = Modifier
+    photoReading: PhotoReadingStatus? = null
 ) {
     if (message.role == MessageRole.USER) {
         val context = LocalContext.current
@@ -3745,7 +3784,7 @@ private fun MessageItem(
  * since a finished reply already announces its model as part of the message.
  */
 @Composable
-private fun ReplyHeader(name: String, working: Boolean, spokenState: String? = null, modifier: Modifier = Modifier) {
+private fun ReplyHeader(name: String, working: Boolean, modifier: Modifier = Modifier, spokenState: String? = null) {
     val orbit = OrbitTheme.colors
     Row(
         verticalAlignment = Alignment.CenterVertically,
@@ -3759,9 +3798,7 @@ private fun ReplyHeader(name: String, working: Boolean, spokenState: String? = n
             Text(
                 text = name,
                 style = MaterialTheme.typography.labelSmall,
-                color = orbit.faint,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis
+                color = orbit.faint
             )
         }
     }
@@ -3769,7 +3806,7 @@ private fun ReplyHeader(name: String, working: Boolean, spokenState: String? = n
 
 /**
  * "< 2 / 3 >" for a turn you edited or regenerated (docs/ORBIT_DESIGN.md, "Branches"). Nothing at all for the
- * usual single version. Arrows are 24 dp in 40 dp targets, the count 12 sp in the faint ink. The count speaks as
+ * usual single version. Arrows are 24 dp in 48 dp targets, the count 12 sp in the faint ink. The count speaks as
  * "Version 2 of 3"; the arrows stay their own stops so they work inside a reply that TalkBack reads as one.
  */
 @Composable
@@ -3788,7 +3825,7 @@ private fun VersionSwitcher(message: ChatMessage, enabled: Boolean, onShowVersio
                 onShowVersion(target)
             },
             enabled = active,
-            modifier = Modifier.size(48.dp)
+            modifier = Modifier.size(OrbitTheme.space.touch)
         ) {
             Icon(icon, contentDescription = label, tint = if (active) orbit.muted else orbit.faint.copy(alpha = 0.5f), modifier = Modifier.size(24.dp))
         }
@@ -3823,7 +3860,7 @@ private fun ThoughtLine(messageId: String, thinking: String, live: Boolean, thin
                 .clickable(role = Role.Button, onClickLabel = if (open) "Hide thinking" else "Show thinking") {
                     open = !open
                 }
-                .heightIn(min = 36.dp)
+                .heightIn(min = OrbitTheme.space.touch)
                 .padding(end = OrbitTheme.space.xs)
                 .semantics { stateDescription = if (open) "Shown" else "Hidden" }
         ) {
@@ -3881,18 +3918,15 @@ private fun MessageAttachments(message: ChatMessage) {
                         localUri = attachment.localUri,
                         contentDescription = attachment.displayName,
                         maxDimensionPx = 256,
-                        modifier = Modifier.size(48.dp)
+                        modifier = Modifier.size(OrbitTheme.space.touch)
                     )
                     Column(
                         verticalArrangement = Arrangement.spacedBy(OrbitTheme.space.xxs),
-                        modifier = Modifier.padding(end = OrbitTheme.space.s)
+                        modifier = Modifier.weight(1f, fill = false).padding(end = OrbitTheme.space.s)
                     ) {
                         Text(
                             text = attachment.displayName,
-                            style = MaterialTheme.typography.labelLarge,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                            modifier = Modifier.widthIn(max = 200.dp)
+                            style = OrbitTheme.type.labelLarge
                         )
                         Text(
                             text = formatBytes(attachment.sizeBytes) +
@@ -4248,7 +4282,7 @@ private fun MessageActions(
                 IconButton(
                     onClick = { perform(action) },
                     enabled = enabled(action),
-                    modifier = Modifier.size(48.dp)
+                    modifier = Modifier.size(OrbitTheme.space.touch)
                 ) {
                     Box(
                         contentAlignment = Alignment.Center,
@@ -4266,7 +4300,7 @@ private fun MessageActions(
             }
             if (plan.overflow.isNotEmpty()) {
                 Box {
-                    IconButton(onClick = { menuOpen = true }, modifier = Modifier.size(48.dp)) {
+                    IconButton(onClick = { menuOpen = true }, modifier = Modifier.size(OrbitTheme.space.touch)) {
                         Icon(
                             OrbitIcons.MoreHorizontal,
                             contentDescription = stringResource(R.string.reply_more_actions),
@@ -4328,7 +4362,7 @@ private fun MessageBody(message: ChatMessage) {
  */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun ComposerBar(
+internal fun ComposerBar(
     maxImagesPerRequest: Int,
     draftText: String,
     stagedAttachments: List<AttachmentManifestItem>,
@@ -4356,8 +4390,6 @@ private fun ComposerBar(
     onWebSearch: (Boolean) -> Unit = {},
     searchProvider: WebSearch? = null,
     webSearch: Boolean = false,
-    modelLabel: String = "",
-    onSwitchModel: () -> Unit = {},
     /** False until a provider works: the field is read-only and says where to start. */
     providerReady: Boolean = true
 ) {
@@ -4408,18 +4440,7 @@ private fun ComposerBar(
             }
         }
     }
-    Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .background(orbit.bg)
-            .navigationBarsPadding()
-            .imePadding()
-            // Wide screens: keep the composer lined up with the centred message column.
-            .wrapContentWidth(Alignment.CenterHorizontally)
-            .widthIn(max = MESSAGE_COLUMN_MAX_WIDTH + OrbitTheme.space.xxl)
-            .padding(start = space.m, end = space.m, top = space.xs, bottom = space.s),
-        verticalArrangement = Arrangement.spacedBy(OrbitTheme.space.s)
-    ) {
+    ComposerViewport { short, largeFont, compactControls ->
         ContextMeterRow(usage = contextUsage)
         if (stagedAttachments.isNotEmpty()) {
             // The tray (docs/ORBIT_DESIGN.md, Attachments): 56 dp photos with a remove button on the corner. The
@@ -4559,8 +4580,6 @@ private fun ComposerBar(
             animationSpec = motion.tap(),
             label = "composer-border"
         )
-        val configuration = LocalConfiguration.current
-        val largeFont = configuration.fontScale > LARGE_FONT_SCALE
         Column(
             modifier = Modifier
                 .fillMaxWidth()
@@ -4610,8 +4629,14 @@ private fun ComposerBar(
                     enabled = providerReady,
                     textStyle = fieldStyle,
                     cursorBrush = SolidColor(orbit.accent),
-                    maxLines = if (largeFont) 4 else 6,
+                    maxLines = when {
+                        short && largeFont -> 1
+                        short -> 2
+                        largeFont -> 3
+                        else -> 6
+                    },
                     modifier = fieldModifier
+                        .semantics { contentDescription = "Message" }
                         .focusRequester(composerFocus)
                         .onFocusChanged { composerFocused = it.isFocused },
                     decorationBox = { inner ->
@@ -4627,10 +4652,9 @@ private fun ComposerBar(
                     }
                 )
             }
-            val compactControls = configuration.screenWidthDp >= 360 && !largeFont
             val modelControls: @Composable RowScope.() -> Unit = {
-                    // The model lives in the header pill only; one place to read it, one place to change it.
-                    Spacer(Modifier.weight(1f))
+                // The model lives in the header pill only; one place to read it, one place to change it.
+                Spacer(Modifier.weight(1f))
                 if (reasoningChoices.size > 1 && !isSending) {
                     val effectiveMode = reasoningMode.takeIf { it in reasoningChoices } ?: com.hydrogen.ai.model.ReasoningMode.AUTO
                     Box {
@@ -4641,7 +4665,7 @@ private fun ComposerBar(
                                 .minimumInteractiveComponentSize()
                                 .semantics { contentDescription = "${if (cleanApisBudget) "Reply length limit" else "Reasoning effort"}: ${effectiveMode.label}" }
                         ) {
-                            if (!cleanApisBudget && !largeFont && configuration.screenWidthDp >= 380) {
+                            if (!cleanApisBudget && compactControls) {
                                 EffortOrbit(effectiveMode, Modifier.size(32.dp, 14.dp))
                                 Spacer(Modifier.width(OrbitTheme.space.xs))
                             }
@@ -4675,7 +4699,7 @@ private fun ComposerBar(
                     }
                 }
             }
-            if (!compactControls && dictation == null && !isSending && (modelLabel.isNotBlank() || reasoningChoices.size > 1)) {
+            if (!compactControls && dictation == null && !isSending && reasoningChoices.size > 1) {
                 Row(Modifier.fillMaxWidth().padding(horizontal = space.s), verticalAlignment = Alignment.CenterVertically) {
                     modelControls()
                 }
@@ -4732,11 +4756,11 @@ private fun ComposerBar(
                         provider = searchProvider,
                         enabled = webSearch,
                         paused = contextUsage?.webSearchPaused == true,
-                        iconOnly = largeFont || (compactControls && reasoningChoices.size > 1),
+                        iconOnly = largeFont || !compactControls || reasoningChoices.size > 1,
                         onChange = onWebSearch
                     )
                 }
-                if (compactControls && !isSending && (modelLabel.isNotBlank() || reasoningChoices.size > 1)) {
+                if (compactControls && !isSending && reasoningChoices.size > 1) {
                     modelControls()
                 } else {
                     Spacer(Modifier.weight(1f))
@@ -4802,24 +4826,46 @@ private fun ComposerBar(
                 }
             }
         }
-        // The reminder is for a glance at an empty screen; it steps aside while the keyboard is up.
-        if (!WindowInsets.isImeVisible) {
-            CapFontScale(max = LARGE_FONT_SCALE) {
-                Text(
-                    text = "Answers can be wrong. Double-check anything important.",
-                    style = OrbitTheme.type.bodySmall,
-                    color = orbit.faint,
-                    textAlign = TextAlign.Center,
-                    modifier = Modifier.fillMaxWidth()
-                )
-            }
+        // Keep actions in view instead of requiring a scroll past the reminder on short windows.
+        if (!short && !WindowInsets.isImeVisible) {
+            Text(
+                text = "Answers can be wrong. Double-check anything important.",
+                style = OrbitTheme.type.bodySmall,
+                color = orbit.faint,
+                textAlign = TextAlign.Center,
+                modifier = Modifier.fillMaxWidth()
+            )
         }
+    }
+}
+
+@Composable
+private fun ComposerViewport(content: @Composable (short: Boolean, largeFont: Boolean, compact: Boolean) -> Unit) {
+    val space = OrbitTheme.space
+    BoxWithConstraints(
+        Modifier.fillMaxWidth().background(OrbitTheme.colors.bg).navigationBarsPadding().imePadding(),
+        contentAlignment = Alignment.BottomCenter
+    ) {
+        // Keep the action row reachable with a keyboard and a full attachment tray. Reverse scrolling
+        // starts at the controls; earlier context remains reachable even on a short window.
+        val short = maxHeight < 380.dp
+        val largeFont = LocalDensity.current.fontScale > LARGE_FONT_SCALE
+        val compactControls = maxWidth >= 420.dp && !largeFont
+        Column(
+            modifier = Modifier
+                .widthIn(max = MESSAGE_COLUMN_MAX_WIDTH + space.xxl)
+                .fillMaxWidth()
+                .heightIn(max = maxHeight * 0.62f)
+                .verticalScroll(rememberScrollState(), reverseScrolling = true)
+                .padding(start = space.m, end = space.m, top = space.xs, bottom = space.s),
+            verticalArrangement = Arrangement.spacedBy(space.s)
+        ) { content(short, largeFont, compactControls) }
     }
 }
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun PromptLibraryDialog(
+internal fun PromptLibraryDialog(
     prompts: List<SavedPrompt>,
     canSaveDraft: Boolean,
     onInsert: (SavedPrompt) -> Unit,
@@ -4842,62 +4888,63 @@ private fun PromptLibraryDialog(
         onDismissRequest = onDismiss,
         title = { Text("Saved prompts") },
         text = {
-            Column(verticalArrangement = Arrangement.spacedBy(OrbitTheme.space.s)) {
-                Text(
-                    text = "Tap a prompt to insert it. Use {{topic}} for a blank you can fill in each time.",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-                if (busy) Text(stringResource(if (ready) R.string.saved_prompts_saving else R.string.saved_prompts_loading),
-                    style = MaterialTheme.typography.bodySmall)
-                error?.let { Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall) }
-                if ((!ready || error != null) && !busy) TextButton(onClick = onReload) { Text(stringResource(R.string.saved_prompts_retry)) }
-                if (prompts.isNotEmpty() || search.isNotBlank()) {
-                    OrbitSearchField(search, { search = it }, stringResource(R.string.saved_prompts_search),
-                        stringResource(R.string.saved_prompts_clear_search))
-                }
-                if (ready && filtered.isEmpty()) {
-                    Text(if (prompts.isEmpty()) "No saved prompts yet." else stringResource(R.string.saved_prompts_no_results),
-                        style = MaterialTheme.typography.bodyMedium)
-                }
-                val missingExamples = PromptTemplate.EXAMPLES.any { ex -> prompts.none { it.text.trim() == ex.trim() } }
-                if (ready && missingExamples) {
-                    TextButton(onClick = onAddExamples, enabled = editable) { Text("Add fill-in-the-blank templates") }
-                }
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(OrbitTheme.space.xs)) {
-                    TextButton(onClick = onShare, enabled = ready && prompts.isNotEmpty()) {
-                        Text(if (prompts.size > PromptPackCodec.MAX_PROMPTS) "Share first ${PromptPackCodec.MAX_PROMPTS}" else "Share all")
+            val listState = rememberLazyListState()
+            LaunchedEffect(filtered.firstOrNull()?.id, search) { listState.scrollToItem(0) }
+            LazyColumn(state = listState, verticalArrangement = Arrangement.spacedBy(OrbitTheme.space.s)) {
+                item {
+                    Column(verticalArrangement = Arrangement.spacedBy(OrbitTheme.space.s)) {
+                        if (ready && error == null) Text(
+                            text = "Tap a prompt to insert it. Use {{topic}} for a blank you can fill in each time.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                        if (busy) Text(stringResource(if (ready) R.string.saved_prompts_saving else R.string.saved_prompts_loading),
+                            modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+                            style = MaterialTheme.typography.bodySmall)
+                        error?.let { Text(it, Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+                            color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall) }
+                        if ((!ready || error != null) && !busy) TextButton(onClick = onReload) { Text(stringResource(R.string.saved_prompts_retry)) }
+                        if (prompts.isNotEmpty() || search.isNotBlank()) {
+                            OrbitSearchField(search, { search = it }, stringResource(R.string.saved_prompts_search),
+                                stringResource(R.string.saved_prompts_clear_search))
+                        }
+                        if (ready && !busy && error == null && filtered.isEmpty()) {
+                            Text(if (prompts.isEmpty()) "No saved prompts yet. Save a message or add a template below." else stringResource(R.string.saved_prompts_no_results),
+                                style = MaterialTheme.typography.bodyMedium)
+                        }
+                        val missingExamples = PromptTemplate.EXAMPLES.any { ex -> prompts.none { it.text.trim() == ex.trim() } }
+                        if (ready && missingExamples) {
+                            TextButton(onClick = onAddExamples, enabled = editable) { Text("Add fill-in-the-blank templates") }
+                        }
+                        FlowRow(horizontalArrangement = Arrangement.spacedBy(OrbitTheme.space.xs)) {
+                            TextButton(onClick = onShare, enabled = ready && prompts.isNotEmpty()) {
+                                Text(if (prompts.size > PromptPackCodec.MAX_PROMPTS) "Share first ${PromptPackCodec.MAX_PROMPTS}" else "Share all")
+                            }
+                            TextButton(onClick = onImport, enabled = editable) { Text("Import pack") }
+                        }
                     }
-                    TextButton(onClick = onImport, enabled = editable) { Text("Import pack") }
                 }
-                val listState = rememberLazyListState()
-                // A newly saved prompt goes to the top; keep it in view instead of keeping the old scroll anchor.
-                LaunchedEffect(filtered.firstOrNull()?.id, search) {
-                    if (filtered.isNotEmpty()) listState.scrollToItem(0)
-                }
-                LazyColumn(state = listState, modifier = Modifier.heightIn(max = 240.dp)) {
-                    items(filtered, key = { it.id }, contentType = { "prompt" }) { prompt ->
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            verticalAlignment = Alignment.CenterVertically
+                items(filtered, key = { it.id }, contentType = { "prompt" }) { prompt ->
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        TextButton(
+                            onClick = { onInsert(prompt) },
+                            enabled = ready,
+                            modifier = Modifier.weight(1f)
                         ) {
-                            TextButton(
-                                onClick = { onInsert(prompt) },
-                                enabled = ready,
-                                modifier = Modifier.weight(1f)
-                            ) {
-                                Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(OrbitTheme.space.xxs)) {
-                                    Text(prompt.title, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                                    Text(PromptLibrary.preview(prompt), maxLines = 2, overflow = TextOverflow.Ellipsis,
-                                        style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                                }
+                            Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(OrbitTheme.space.xxs)) {
+                                Text(prompt.title, style = OrbitTheme.type.titleSmall)
+                                Text(PromptLibrary.preview(prompt),
+                                    style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                             }
-                            IconButton(onClick = { deleteTarget = prompt }, enabled = editable) {
-                                Icon(
-                                    imageVector = OrbitIcons.Delete,
-                                    contentDescription = "Delete prompt ${prompt.title}"
-                                )
-                            }
+                        }
+                        IconButton(onClick = { deleteTarget = prompt }, enabled = editable) {
+                            Icon(
+                                imageVector = OrbitIcons.Delete,
+                                contentDescription = "Delete prompt ${prompt.title}"
+                            )
                         }
                     }
                 }
@@ -4923,15 +4970,6 @@ private fun PromptLibraryDialog(
     }
 }
 
-private fun readinessSummary(readiness: ProviderReadiness): String = when {
-    !readiness.configured -> "Setup Needed"
-    readiness.textGeneration == VerificationState.PASS -> "Verified Chat"
-    readiness.authenticated == VerificationState.FAIL -> "Auth Failed"
-    readiness.relayReachable == VerificationState.PASS -> "Relay Ready"
-    readiness.relayReachable == VerificationState.FAIL -> "Relay Unreachable"
-    else -> "Untested"
-}
-
 @Composable
 private fun readinessColor(readiness: ProviderReadiness) = when {
     readiness.textGeneration == VerificationState.PASS -> MaterialTheme.colorScheme.tertiary
@@ -4954,15 +4992,15 @@ private fun StagedPhoto(item: AttachmentManifestItem, enabled: Boolean, onRemove
             contentDescription = item.displayName,
             maxDimensionPx = 192,
             modifier = Modifier
-                .size(56.dp)
-                .border(1.dp, orbit.line, OrbitTheme.shapes.m)
+                .size(OrbitTheme.space.row)
+                .border(1.dp, orbit.line, OrbitTheme.shapes.thumb)
         )
         Box(
             contentAlignment = Alignment.Center,
             modifier = Modifier
                 .minimumInteractiveComponentSize()
                 .align(Alignment.TopEnd)
-                .offset(x = 8.dp, y = (-8).dp)
+                .offset(x = OrbitTheme.space.s, y = -OrbitTheme.space.s)
                 .size(22.dp)
                 .clip(CircleShape)
                 .background(orbit.surface)
@@ -4980,20 +5018,25 @@ private fun StagedPhoto(item: AttachmentManifestItem, enabled: Boolean, onRemove
     }
 }
 
+/** Null state is loading. A completed preview without a bitmap is unavailable. */
+private data class AttachmentPreview(val bitmap: ImageBitmap?)
+
 @Composable
-private fun AttachmentThumbnail(
+internal fun AttachmentThumbnail(
     localUri: String,
     contentDescription: String,
     maxDimensionPx: Int,
     modifier: Modifier = Modifier
 ) {
-    val bitmap by produceState<ImageBitmap?>(initialValue = null, localUri, maxDimensionPx) {
-        value = decodeSampledAttachmentBitmap(localUri, maxDimensionPx)
+    var preview by remember(localUri, maxDimensionPx) { mutableStateOf<AttachmentPreview?>(null) }
+    LaunchedEffect(localUri, maxDimensionPx) {
+        preview = AttachmentPreview(decodeSampledAttachmentBitmap(localUri, maxDimensionPx))
     }
-    val shape = OrbitTheme.shapes.m
+    val bitmap = preview?.bitmap
+    val shape = OrbitTheme.shapes.thumb
     if (bitmap != null) {
         Image(
-            bitmap = bitmap!!,
+            bitmap = bitmap,
             contentDescription = contentDescription,
             contentScale = ContentScale.Crop,
             modifier = modifier.clip(shape)
@@ -5006,9 +5049,10 @@ private fun AttachmentThumbnail(
             contentAlignment = Alignment.Center
         ) {
             Icon(
-                imageVector = OrbitIcons.Image,
-                contentDescription = contentDescription,
-                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                imageVector = if (preview == null) OrbitIcons.Image else OrbitIcons.EyeOff,
+                contentDescription = if (preview == null) "Loading preview for $contentDescription"
+                    else "Preview unavailable for $contentDescription",
+                tint = OrbitTheme.colors.muted,
                 modifier = Modifier.size(20.dp)
             )
         }
