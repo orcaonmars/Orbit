@@ -105,7 +105,7 @@ object PhotoReadingPlan {
             "in the order they were attached. $overview]"
         val sections = rounds.map { round ->
             val range = if (round.first == round.last) "Photo ${round.first}" else "Photos ${round.first} to ${round.last}"
-            val body = round.notes?.trim()?.let(::clip) ?: "These couldn't be read this time."
+            val body = round.notes?.let(::boundedNotes) ?: "These couldn't be read this time."
             "$range:\n$body"
         }
         return (listOf(lead) + sections + "[End of Orbit's photo notes]").joinToString("\n\n")
@@ -125,9 +125,14 @@ object PhotoReadingPlan {
         "This message has $total photos, more than the service can look at closely at once, so Orbit will read " +
             "them in $rounds parts before answering."
 
-    private fun clip(text: String): String =
-        if (text.length <= MAX_ROUND_NOTES_CHARS) text
-        else takeWhole(text, MAX_ROUND_NOTES_CHARS).trimEnd() + " [cut for length]"
+    /** Apply the limit before retaining notes in memory as well as when formatting a request. */
+    internal fun boundedNotes(text: String): String {
+        val notes = text.trim()
+        val marker = " [cut for length]"
+        if (notes.length <= MAX_ROUND_NOTES_CHARS ||
+            (notes.length <= MAX_ROUND_NOTES_CHARS + marker.length && notes.endsWith(marker))) return notes
+        return takeWhole(notes, MAX_ROUND_NOTES_CHARS).trimEnd() + marker
+    }
 
     /** At most [max] chars, never ending on the first half of an emoji's surrogate pair. */
     private fun takeWhole(text: String, max: Int): String =

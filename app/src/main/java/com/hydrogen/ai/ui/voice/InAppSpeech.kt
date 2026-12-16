@@ -258,7 +258,7 @@ class InAppSpeech(context: Context) {
         generation++
         main.postDelayed({
             if (id == session && active) {
-                if (finishing) complete(Dictation.transcript(committed, partial)) else listen()
+                if (finishing) finishWithoutFinal() else listen()
             }
         }, delayMs)
     }

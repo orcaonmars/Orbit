@@ -192,14 +192,16 @@ object UserMemory {
      * Preserve existing distinct IDs even if their text overlaps: loading must not silently
      * remove previously saved notes. Duplicate detection applies to new edits/additions.
      */
-    fun decode(text: String): List<MemoryItem> = runCatching {
+    fun decode(text: String): List<MemoryItem> = decodeOrNull(text).orEmpty()
+
+    internal fun decodeOrNull(text: String): List<MemoryItem>? = runCatching {
         val parsed = json.decodeFromString<List<MemoryItem>>(text)
             .filter { it.id.isNotBlank() && it.text.isNotBlank() }
             .distinctBy { it.id }
             .map { it.copy(text = clean(it.text)) }
             .filter { it.text.isNotEmpty() }
         trimToCap(parsed)
-    }.getOrDefault(emptyList())
+    }.getOrNull()
 
     /** Keeps [MAX_ITEMS]; drops the oldest unpinned notes first so pinned notes survive the cap. */
     private fun trimToCap(items: List<MemoryItem>, cap: Int = MAX_ITEMS): List<MemoryItem> {

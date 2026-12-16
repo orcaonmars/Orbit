@@ -2,6 +2,8 @@ package com.hydrogen.ai.network
 
 import com.hydrogen.ai.model.AttachmentManifestItem
 import com.hydrogen.ai.model.ImageSheetPlanner
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 
 /** Draws several photos into one numbered grid image. */
 interface ImageSheetComposer {
@@ -71,6 +73,7 @@ class DispatchImagePacker(private val composer: ImageSheetComposer?) {
         var next = firstPhotoNumber + plan.singles.size
         try {
             for (group in plan.sheets) {
+                currentCoroutineContext().ensureActive()
                 val sheet = composer?.compose(group, next)
                 if (sheet != null) {
                     sheets += sheet
@@ -80,6 +83,7 @@ class DispatchImagePacker(private val composer: ImageSheetComposer?) {
                 }
                 next += group.size
             }
+            currentCoroutineContext().ensureActive()
         } catch (t: Throwable) {
             discardAll(sheets)
             throw t

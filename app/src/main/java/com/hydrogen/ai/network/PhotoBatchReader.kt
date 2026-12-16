@@ -6,7 +6,11 @@ import com.hydrogen.ai.model.MessageRole
 import com.hydrogen.ai.model.PhotoReadingPlan
 import com.hydrogen.ai.model.ProviderError
 import com.hydrogen.ai.model.ProviderErrorCategory
+import java.security.MessageDigest
+import java.util.Base64
+import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.ensureActive
 
 /**
  * Reads a message's photos in rounds when there are more than one request can carry readably (see
@@ -68,31 +72,44 @@ class PhotoBatchReader(
 
         val ranges = PhotoReadingPlan.rounds(photos.size, cap, packer.canCombine)
         val results = ArrayList<PhotoReadingPlan.RoundNotes>(ranges.size)
+        val prompt = digest(listOf(cacheScope, current.content))
         var lastFailure: ChatDispatchResult.Failure? = null
+        var consecutiveNetworkFailures = 0
         for ((index, range) in ranges.withIndex()) {
+            currentCoroutineContext().ensureActive()
             val first = range.first + 1
             val last = range.last + 1
             onProgress(Progress(first, last, photos.size, index + 1, ranges.size))
             val batch = photos.subList(range.first, range.last + 1)
-            val key = cacheKey(cacheScope, current.content, first, photos.size, batch)
+            val key = cacheKey(prompt, first, photos.size, batch)
             val cached = synchronized(cache) { cache[key] }
             if (cached != null) {
+                consecutiveNetworkFailures = 0
                 results += PhotoReadingPlan.RoundNotes(first, last, cached)
                 continue
             }
             when (val result = readRound(request, current, batch, first, last, photos.size, cap, index, send)) {
                 is ChatDispatchResult.Success -> {
-                    val notes = result.assistantText.trim()
+                    consecutiveNetworkFailures = 0
+                    val notes = PhotoReadingPlan.boundedNotes(result.assistantText)
                     synchronized(cache) { cache[key] = notes }
                     results += PhotoReadingPlan.RoundNotes(first, last, notes)
                 }
                 is ChatDispatchResult.Failure -> {
-                    if (result.error.category in STOPPING) return Outcome.Failed(explain(result, first, last, photos.size))
+                    consecutiveNetworkFailures = if (result.error.category == ProviderErrorCategory.NETWORK_TIMEOUT)
+                        consecutiveNetworkFailures + 1 else 0
+                    // Don't spend the rest of a large batch retrying an offline service. Successful
+                    // parts stay cached so a manual retry can resume after the network recovers.
+                    if (result.error.category in STOPPING || result.error.sourceLayer in OFFLINE ||
+                        (consecutiveNetworkFailures >= 2 && index < ranges.lastIndex)) {
+                        return Outcome.Failed(explain(result, first, last, photos.size))
+                    }
                     lastFailure = result
                     results += PhotoReadingPlan.RoundNotes(first, last, null)
                 }
             }
         }
+        currentCoroutineContext().ensureActive()
         val missed = results.count { it.notes == null }
         if (missed == results.size) {
             val failure = lastFailure ?: return Outcome.NotNeeded
@@ -118,6 +135,7 @@ class PhotoBatchReader(
     ): ChatDispatchResult {
         var attempt = 0
         while (true) {
+            currentCoroutineContext().ensureActive()
             attempt++
             val message = ChatMessage(
                 id = "${current.id}-photos-$first",
@@ -139,13 +157,14 @@ class PhotoBatchReader(
             )
             val packed = packer.pack(roundRequest, cap, firstPhotoNumber = first)
             val result = try {
-                send(packed.request)
+                currentCoroutineContext().ensureActive()
+                send(packed.request).also { currentCoroutineContext().ensureActive() }
             } finally {
                 packer.discard(packed)
             }
             val passing = when (result) {
                 is ChatDispatchResult.Success -> result.assistantText.isBlank()
-                is ChatDispatchResult.Failure -> result.error.category in PASSING
+                is ChatDispatchResult.Failure -> result.error.category in PASSING && result.error.sourceLayer !in OFFLINE
             }
             if (!passing || attempt >= ATTEMPTS) {
                 return if (result is ChatDispatchResult.Success && result.assistantText.isBlank()) {
@@ -175,22 +194,39 @@ class PhotoBatchReader(
     }
 
     private fun cacheKey(
-        scope: String,
-        text: String,
+        prompt: String,
         first: Int,
         total: Int,
         batch: List<AttachmentManifestItem>
-    ): String = buildString {
-        append(scope).append('|').append(text.length).append(':').append(text.hashCode()).append('|')
-        append(first).append('/').append(total).append('|')
-        batch.joinTo(this, ",") { it.id + "@" + it.localUri.hashCode() }
+    ): String = digest(buildList {
+        add(prompt)
+        add("$first/$total")
+        for (photo in batch) {
+            add(photo.id)
+            add(photo.localUri)
+        }
+    })
+
+    // Neither the full question nor the file addresses belong in the cache keys. String.hashCode
+    // can be identical for different questions of the same length, which would reuse unrelated notes.
+    private fun digest(parts: List<String>): String {
+        val hash = MessageDigest.getInstance("SHA-256")
+        for (part in parts) {
+            val bytes = part.toByteArray(Charsets.UTF_8)
+            hash.update("${bytes.size}:".toByteArray(Charsets.US_ASCII))
+            hash.update(bytes)
+        }
+        return Base64.getEncoder().encodeToString(hash.digest())
     }
 
     companion object {
         private const val ATTEMPTS = 2
         private const val DEFAULT_WAIT_SECONDS = 2
         private const val MAX_WAIT_SECONDS = 30
-        private const val CACHED_ROUNDS = 64
+        // Up to 512 photos at one four-tile grid per part. Notes are clipped before caching.
+        private const val CACHED_ROUNDS = 128
+        private val OFFLINE = setOf(NetworkErrorClassifier.DNS, NetworkErrorClassifier.REFUSED,
+            NetworkErrorClassifier.TLS, NetworkErrorClassifier.UNREACHABLE)
 
         /** Problems that clear by themselves: worth one more try, and not a reason to give up on the other rounds. */
         private val PASSING = setOf(

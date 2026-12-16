@@ -5,7 +5,11 @@ import com.hydrogen.ai.model.ChatMessage
 import com.hydrogen.ai.model.MessageRole
 import com.hydrogen.ai.model.ProviderError
 import com.hydrogen.ai.model.ProviderErrorCategory
+import com.hydrogen.ai.model.PhotoReadingPlan
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -267,5 +271,109 @@ class PhotoBatchReaderTest {
         }
         assertEquals(2, calls)
         assertEquals(composer.made, composer.discarded.size)
+    }
+
+    @Test fun differentQuestionsAndFilesWithTheSameStringHashAreReadSeparately() = runTest {
+        val reader = PhotoBatchReader(DispatchImagePacker(null))
+        val service = FakeService()
+        val batch = listOf(image(1), image(2)).map { it.copy(localUri = "file:/Aa.jpg") }
+        val changed = batch.map { it.copy(localUri = "file:/BB.jpg") }
+        assertEquals("Aa".hashCode(), "BB".hashCode())
+        assertEquals(batch.first().localUri.hashCode(), changed.first().localUri.hashCode())
+        suspend fun read(prompt: String, photos: List<AttachmentManifestItem>) {
+            reader.prepare(request(listOf(user("u", prompt, photos))), 1, "same", service::send)
+        }
+        read("Aa", batch)
+        read("BB", batch)
+        read("BB", changed)
+        read("BB", changed)
+        assertEquals(6, service.sent.size)
+    }
+
+    @Test fun fiveHundredPhotosKeepOnlyOneRoundOfGridsLiveAndClipNotesBeforeReuse() = runTest {
+        val composer = FakeComposer()
+        val reader = PhotoBatchReader(DispatchImagePacker(composer))
+        val original = request(listOf(user("u", "Sort them", (1..500).map(::image))))
+        val oversized = "word ".repeat(10_000)
+        val limit = PhotoReadingPlan.MAX_ROUND_NOTES_CHARS
+        var calls = 0
+        val ready = reader.prepare(original, 4, "service", { part ->
+            calls++
+            assertTrue(part.attachments.size <= 4)
+            assertTrue(composer.made - composer.discarded.size <= 4)
+            ok(oversized)
+        }) as PhotoBatchReader.Outcome.Ready
+        assertEquals(32, calls)
+        assertEquals(32, ready.roundsRead)
+        assertEquals(0, ready.roundsMissed)
+        assertEquals(composer.made, composer.discarded.size)
+        val cached = reader.prepare(original, 4, "service", { error("Reread a cached part") })
+        assertEquals(ready, cached)
+        assertEquals(500, ready.request.attachments.size)
+        assertTrue(ready.request.messages.single().content.length < 32 * (limit + 100))
+        val clipped = PhotoReadingPlan.boundedNotes(oversized)
+        assertTrue(clipped.length <= limit + " [cut for length]".length)
+        assertTrue(clipped.endsWith("[cut for length]"))
+        assertEquals(clipped, PhotoReadingPlan.boundedNotes(clipped))
+    }
+
+    @Test fun cancellingANonSuspendingSendStopsBeforeTheNextRoundAndDropsItsGrids() = runTest {
+        val composer = FakeComposer()
+        val reader = PhotoBatchReader(DispatchImagePacker(composer))
+        val source = request(listOf(user("u", "Sort them", (1..500).map(::image))))
+        var calls = 0
+        val job = launch {
+            reader.prepare(source, 4, "service", {
+                calls++
+                currentCoroutineContext().cancel()
+                ok("late result")
+            })
+        }
+        job.join()
+        assertTrue(job.isCancelled)
+        assertEquals(1, calls)
+        assertEquals(composer.made, composer.discarded.size)
+    }
+
+    @Test fun aOneImageServiceCanResumeTheWholeFiveHundredPhotoSelection() = runTest {
+        val original = request(listOf(user("u", "Sort them", (1..500).map(::image))))
+        val reader = PhotoBatchReader(DispatchImagePacker(FakeComposer()))
+        val first = reader.prepare(original, 1, "service", { ok("Read") })
+        val resumed = reader.prepare(original, 1, "service", { error("Reread a completed part") })
+        assertEquals(first, resumed)
+        assertEquals(125, (resumed as PhotoBatchReader.Outcome.Ready).roundsRead)
+    }
+
+    @Test fun cancellationDuringPackingDiscardsTheOneGridAlreadyMade() = runTest {
+        val original = request(listOf(user("u", "Sort them", (1..500).map(::image))))
+        val record = FakeComposer()
+        val slow = object : ImageSheetComposer by record {
+            override suspend fun compose(items: List<AttachmentManifestItem>, firstNumber: Int): AttachmentManifestItem {
+                currentCoroutineContext().cancel()
+                return record.compose(items, firstNumber)
+            }
+        }
+        val reader = PhotoBatchReader(DispatchImagePacker(slow))
+        val job = launch { reader.prepare(original, 4, "service", { error("Sent after Stop") }) }
+        job.join()
+        assertTrue(job.isCancelled)
+        assertEquals(1, record.made)
+        assertEquals(listOf("sheet1"), record.discarded)
+    }
+
+    @Test fun offlineServiceDoesNotRunThroughHundredsOfPhotos() = runTest {
+        val source = request(listOf(user("u", "Sort them", (1..500).map(::image))))
+        for (layer in listOf(NetworkErrorClassifier.DNS, NetworkErrorClassifier.REFUSED,
+            NetworkErrorClassifier.UNREACHABLE, NetworkErrorClassifier.TLS, NetworkErrorClassifier.TIMEOUT)) {
+            var calls = 0
+            val reader = PhotoBatchReader(DispatchImagePacker(FakeComposer())) {}
+            val stopped = reader.prepare(source, 4, "service", {
+                calls++
+                ChatDispatchResult.Failure(ProviderError(ProviderErrorCategory.NETWORK_TIMEOUT,
+                    userMessage = "Check your connection.", sourceLayer = layer))
+            })
+            assertTrue(stopped is PhotoBatchReader.Outcome.Failed)
+            assertEquals(layer, if (layer == NetworkErrorClassifier.TIMEOUT) 4 else 1, calls)
+        }
     }
 }

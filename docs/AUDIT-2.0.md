@@ -18,10 +18,34 @@ A stopped reply with no text reused its local identity on Retry. If the first re
 
 **Evidence:** `ChatViewModelPersistenceAndRetryTest` holds the cancelled callback until the retry is in flight, emits late text and verifies that only the new result makes it to disk.
 
-## 3. Medium · Keep-alive traffic could keep a reply open forever
+## 3. High · Opening a sent batch decoded every thumbnail
+
+The chat scrolls by message, so a single 500-photo message created 500 preview jobs and held the resulting bitmaps together. The composer already loaded its previews lazily, but sent messages did not.
+
+**Fixed.** Messages with more than three photos now show a count and a horizontal list that composes only nearby cards. At most two previews decode at once. If memory is tight, the file name and original remain available without a preview.
+
+**Evidence:** `BatchPhotoLayoutTest` renders 500 attachments at 320 dp and twice normal text size. It checks that distant previews aren't composed, scrolls to the last and back, and verifies that one photo needs no additional scrolling.
+
+## 4. High · Large photo rounds retained extra data and could reuse the wrong notes
+
+Even a solid grid was treated as transparent. Each JPEG needed another full-size bitmap and the canvas held on to its pixels. The final request clipped long notes, but the cache and in-progress results still held the original response for every part. Two different questions or file addresses could also share the same short string hash.
+
+**Fixed.** Draw onto one opaque surface and detach the canvas before recycling its bitmap. Clip notes at 8,000 characters before retaining them. Keep at most 128 parts, enough for 500 photos even with only one four-photo grid per request. Match the question, service, model and ordered photo references using a length-prefixed digest.
+
+**Evidence:** `PhotoGridSurfaceTest` checks the opaque image and release of the canvas after encoding and cancellation. `PhotoBatchReaderTest` covers matching string hashes, oversize notes, up to four grids at once for a 500-photo message and reusing 125 completed parts.
+
+## 5. Medium · Keep-alive traffic could keep a reply open forever
 
 A read timeout only limits the gap between reads. Repeated heartbeats could leave the composer waiting indefinitely.
 
 **Fixed.** Each routed chat attempt has a ten-minute ceiling, separate from socket timeouts. An expired request explains how to retry. Pressing Stop still cancels immediately. Photo batches get a separate budget per part.
 
 **Evidence:** `OverloadRetryTest` simulates a never-finishing stream on every route with virtual time. It checks that cleanup drops expired callbacks, keeps the earlier partial answer, does not send twice and respects Stop before the deadline.
+
+## 6. Medium · An offline photo batch kept trying every part
+
+An offline phone could spend the rest of a large selection making requests that could not connect. Stop could also arrive while a completed grid was returning to the main thread, leaving no owner to discard the file.
+
+**Fixed.** Stop on name, connection or secure-connection errors, and after two consecutive parts time out. Preserve successful parts for retry. Check cancellation between tiles, grids and requests, and remove unclaimed files.
+
+**Evidence:** `PhotoBatchReaderTest` checks offline and repeated timeout request counts, including a non-suspending transport and a cancelled grid maker. `ImageEncodingRegressionTest` cancels the handoff after writing a real temporary file.

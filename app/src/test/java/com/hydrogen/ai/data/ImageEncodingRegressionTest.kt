@@ -3,6 +3,9 @@ package com.hydrogen.ai.data
 import java.io.File
 import java.io.IOException
 import java.net.URI
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.test.StandardTestDispatcher
+import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
@@ -87,5 +90,23 @@ class ImageEncodingRegressionTest {
         val writtenFile = File(URI.create(item.localUri))
         assertTrue(writtenFile.exists())
         assertArrayEquals(payload, writtenFile.readBytes())
+    }
+
+    @Test fun stopAsTheGridIsReturnedRemovesTheUnclaimedFile() = runTest {
+        val dir = tempDir.newFolder()
+        val io = StandardTestDispatcher(testScheduler)
+        val job = launch {
+            val request = this
+            composeOwnedGrid(io, { File(URI.create(it.localUri)).delete() }) {
+                val written = writeSheetAttachment(dir, "orbit_grid_", 1, 2, { byteArrayOf(1, 2) })
+                assertNotNull(written)
+                request.coroutineContext[kotlinx.coroutines.Job]!!.cancel()
+                written
+            }
+            error("A cancelled grid was delivered")
+        }
+        job.join()
+        assertTrue(job.isCancelled)
+        assertTrue(dir.listFiles().orEmpty().isEmpty())
     }
 }

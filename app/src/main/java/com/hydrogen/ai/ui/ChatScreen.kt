@@ -875,6 +875,7 @@ fun ChatScreen(
             onArchive = viewModel::setArchived,
             onMoveToProject = viewModel::moveToProject,
             onEditProject = { projectId -> projectSheet = projectId },
+            onRetryProjects = { viewModel.retryPanel(SavedPanel.PROJECTS) },
             onNewProject = { moveChatId ->
                 pendingMoveChat = moveChatId
                 projectSheet = ""
@@ -1076,10 +1077,15 @@ fun ChatScreen(
                 }
             }
         }
+        val unavailable = state.panelProblems.filterValues { it.read }
         PrivacySheet(
-            facts = details?.getOrNull()?.let { (count, paired) -> state.privacyFacts(count, paired) },
-            loadFailed = details?.isFailure == true,
-            onRetry = { privacyAttempt++ },
+            facts = details?.getOrNull()?.takeIf { unavailable.isEmpty() }
+                ?.let { (count, paired) -> state.privacyFacts(count, paired) },
+            loadFailed = details?.isFailure == true || unavailable.values.any { !it.busy },
+            onRetry = {
+                unavailable.keys.forEach(viewModel::retryPanel)
+                privacyAttempt++
+            },
             onDeleteAll = {
                 showPrivacy = false
                 settingsSession = false
@@ -1125,61 +1131,76 @@ fun ChatScreen(
         WhatsNewSheet(onDismiss = viewModel::dismissWhatsNew)
     }
     if (showPersonal) {
-        PersonalSheet(
-            profile = state.personal,
-            onSave = { profile ->
-                viewModel.savePersonal(profile)
-                showPersonal = false
-            },
-            onDismiss = { showPersonal = false }
-        )
-    }
-    projectSheet?.let { sheetId ->
-        val project = state.projects.firstOrNull { it.id == sheetId }
-        if (sheetId.isNotEmpty() && project == null) {
-            // Its project was deleted (or a restore replaced it): nothing left to edit.
-            LaunchedEffect(sheetId) { projectSheet = null }
-        } else {
-            ProjectSheet(
-                project = project,
-                chatCount = project?.let { p -> ConversationListTools.inProject(state.conversations, p.id).size } ?: 0,
-                importer = documentImporter,
-                onCreate = { name, instructions ->
-                    viewModel.createProject(name, instructions)?.let { id ->
-                        pendingMoveChat?.let { chatId -> viewModel.moveToProject(chatId, id) }
-                        pendingMoveChat = null
-                        // Stay open on the new project so files can be added, and show it in the chat list.
-                        projectSheet = id
-                        drawerView = DrawerView.project(id)
-                    }
+        SavedPanelHost(
+            SavedPanel.PERSONAL, state.panelProblems[SavedPanel.PERSONAL], viewModel::retryPanel,
+            onClose = { showPersonal = false }
+        ) {
+            PersonalSheet(
+                profile = state.personal,
+                onSave = { profile ->
+                    viewModel.savePersonal(profile)
+                    showPersonal = false
                 },
-                onSave = viewModel::updateProject,
-                onAddFile = viewModel::addProjectFile,
-                onRemoveFile = viewModel::removeProjectFile,
-                onDelete = { id ->
-                    viewModel.deleteProject(id)
-                    projectSheet = null
-                    if (DrawerView.projectId(drawerView) == id) drawerView = DrawerView.MAIN
-                },
-                onDismiss = {
-                    projectSheet = null
-                    pendingMoveChat = null
-                }
+                onDismiss = { showPersonal = false }
             )
         }
     }
+    projectSheet?.let { sheetId ->
+        SavedPanelHost(
+            SavedPanel.PROJECTS, state.panelProblems[SavedPanel.PROJECTS], viewModel::retryPanel,
+            onClose = { projectSheet = null; pendingMoveChat = null }
+        ) {
+            val project = state.projects.firstOrNull { it.id == sheetId }
+            if (sheetId.isNotEmpty() && project == null) {
+                // Its project was deleted (or a restore replaced it): nothing left to edit.
+                LaunchedEffect(sheetId) { projectSheet = null }
+            } else {
+                ProjectSheet(
+                    project = project,
+                    chatCount = project?.let { p -> ConversationListTools.inProject(state.conversations, p.id).size } ?: 0,
+                    importer = documentImporter,
+                    onCreate = { name, instructions ->
+                        viewModel.createProject(name, instructions)?.let { id ->
+                            pendingMoveChat?.let { chatId -> viewModel.moveToProject(chatId, id) }
+                            pendingMoveChat = null
+                            // Stay open on the new project so files can be added, and show it in the chat list.
+                            projectSheet = id
+                            drawerView = DrawerView.project(id)
+                        }
+                    },
+                    onSave = viewModel::updateProject,
+                    onAddFile = viewModel::addProjectFile,
+                    onRemoveFile = viewModel::removeProjectFile,
+                    onDelete = { id ->
+                        viewModel.deleteProject(id)
+                        projectSheet = null
+                        if (DrawerView.projectId(drawerView) == id) drawerView = DrawerView.MAIN
+                    },
+                    onDismiss = {
+                        projectSheet = null
+                        pendingMoveChat = null
+                    }
+                )
+            }
+        }
+    }
     if (showMemory) {
-        MemorySheet(
-            items = state.memoryItems,
-            enabled = state.memoryEnabled,
-            onSetEnabled = viewModel::setMemoryEnabled,
-            onAdd = viewModel::addMemory,
-            onUpdate = viewModel::updateMemory,
-            onRemove = viewModel::removeMemory,
-            onSetPinned = viewModel::setMemoryPinned,
-            onClearAll = viewModel::clearMemory,
-            onDismiss = { showMemory = false }
-        )
+        SavedPanelHost(
+            SavedPanel.MEMORY, state.panelProblems[SavedPanel.MEMORY], viewModel::retryPanel,
+            onClose = { showMemory = false }
+        ) {
+            MemorySheet(
+                items = state.memoryItems,
+                enabled = state.memoryEnabled,
+                onSetEnabled = viewModel::setMemoryEnabled,
+                onAdd = viewModel::addMemory,
+                onUpdate = viewModel::updateMemory,
+                onRemove = viewModel::removeMemory,
+                onSetPinned = viewModel::setMemoryPinned,
+                onClearAll = viewModel::clearMemory,
+                onDismiss = { showMemory = false }
+            )
+        }
     }
 
     /** Points the chat at a saved model; the key bound to that exact service is loaded by the view model. */
@@ -1311,11 +1332,16 @@ fun ChatScreen(
     }
 
     if (showDiagnostics) {
-        DiagnosticsSheet(
-            entries = state.errorLog,
-            onClear = viewModel::clearErrorLog,
-            onDismiss = { showDiagnostics = false; showSettings = true }
-        )
+        SavedPanelHost(
+            SavedPanel.DIAGNOSTICS, state.panelProblems[SavedPanel.DIAGNOSTICS], viewModel::retryPanel,
+            onClose = { showDiagnostics = false; showSettings = true }
+        ) {
+            DiagnosticsSheet(
+                entries = state.errorLog,
+                onClear = viewModel::clearErrorLog,
+                onDismiss = { showDiagnostics = false; showSettings = true }
+            )
+        }
     }
 
     if (DesktopEntry.enabled && showDesktop) {
@@ -1399,6 +1425,7 @@ internal fun ConversationDrawerContent(
     onMoveToProject: (String, String?) -> Unit,
     onEditProject: (String) -> Unit,
     onNewProject: (moveChatId: String?) -> Unit,
+    onRetryProjects: () -> Unit,
     onOpenSettings: () -> Unit,
     profileMenu: List<DrawerMenuAction> = emptyList()
 ) {
@@ -1696,7 +1723,18 @@ internal fun ConversationDrawerContent(
                     }
                 }
                 item(key = "project-new", contentType = "nav") {
-                    DrawerNavRow(
+                    val problem = state.panelProblems[SavedPanel.PROJECTS]
+                    if (problem != null) {
+                        val panel = SavedPanel.PROJECTS
+                        OrbitEmptyState(
+                            title = panel.status(problem),
+                            description = if (problem.read) "Your chats are still available."
+                                else "Check your phone’s storage.",
+                            modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+                            actionLabel = if (problem.busy) null else "Try again",
+                            onAction = onRetryProjects
+                        )
+                    } else DrawerNavRow(
                         icon = OrbitIcons.FolderAdd,
                         label = "New project",
                         onClick = { onNewProject(null) },
@@ -3950,42 +3988,64 @@ private fun ThoughtLine(messageId: String, thinking: String, live: Boolean, thin
 }
 
 @Composable
-private fun MessageAttachments(message: ChatMessage) {
-    if (message.attachments.isEmpty()) return
+internal fun MessageAttachments(message: ChatMessage) {
+    val photos = message.attachments
+    if (photos.isEmpty()) return
     Column(verticalArrangement = Arrangement.spacedBy(OrbitTheme.space.xs)) {
-        message.attachments.forEach { attachment ->
-            Surface(
-                shape = OrbitTheme.shapes.m,
-                color = MaterialTheme.colorScheme.surface,
-                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
+        if (photos.size <= 3) {
+            photos.forEach { MessageAttachmentCard(it) }
+        } else {
+            // A message is one item in the chat list. Composing all its thumbnails here would keep
+            // hundreds of decoded bitmaps alive until the entire message leaves the viewport.
+            Text("${photos.size} photos", modifier = Modifier.fillMaxWidth(),
+                style = OrbitTheme.type.labelLarge, color = OrbitTheme.colors.muted)
+            LazyRow(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(OrbitTheme.space.s)
             ) {
-                Row(
-                    modifier = Modifier.padding(OrbitTheme.space.xs),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(OrbitTheme.space.s)
-                ) {
-                    AttachmentThumbnail(
-                        localUri = attachment.localUri,
-                        contentDescription = attachment.displayName,
-                        maxDimensionPx = 256,
-                        modifier = Modifier.size(OrbitTheme.space.touch)
-                    )
-                    Column(
-                        verticalArrangement = Arrangement.spacedBy(OrbitTheme.space.xxs),
-                        modifier = Modifier.weight(1f, fill = false).padding(end = OrbitTheme.space.s)
-                    ) {
-                        Text(
-                            text = attachment.displayName,
-                            style = OrbitTheme.type.labelLarge
-                        )
-                        Text(
-                            text = formatBytes(attachment.sizeBytes) +
-                                if (attachment.omittedFromRemote) ", kept on device" else "",
-                            style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    }
+                items(photos, contentType = { "photo" }) { attachment ->
+                    MessageAttachmentCard(attachment, Modifier.fillParentMaxWidth(0.9f))
                 }
+            }
+        }
+    }
+}
+
+@Composable
+private fun MessageAttachmentCard(attachment: AttachmentManifestItem, modifier: Modifier = Modifier) {
+    Surface(
+        modifier = modifier,
+        shape = OrbitTheme.shapes.m,
+        color = MaterialTheme.colorScheme.surface,
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
+    ) {
+        Row(
+            modifier = Modifier.padding(OrbitTheme.space.xs),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(OrbitTheme.space.s)
+        ) {
+            AttachmentThumbnail(
+                localUri = attachment.localUri,
+                contentDescription = attachment.displayName,
+                maxDimensionPx = 256,
+                modifier = Modifier.size(OrbitTheme.space.touch)
+            )
+            Column(
+                verticalArrangement = Arrangement.spacedBy(OrbitTheme.space.xxs),
+                modifier = Modifier.weight(1f, fill = false).padding(end = OrbitTheme.space.s)
+            ) {
+                Text(
+                    text = attachment.displayName,
+                    modifier = Modifier.fillMaxWidth(),
+                    style = OrbitTheme.type.labelLarge
+                )
+                Text(
+                    text = formatBytes(attachment.sizeBytes) +
+                        if (attachment.omittedFromRemote) ", kept on device" else "",
+                    modifier = Modifier.fillMaxWidth(),
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
             }
         }
     }
@@ -5109,10 +5169,13 @@ internal fun AttachmentThumbnail(
     }
 }
 
+// Keep thumbnail decodes across the composer and the chat bounded even during a fast fling.
+private val thumbnailDispatcher = Dispatchers.IO.limitedParallelism(2)
+
 private suspend fun decodeSampledAttachmentBitmap(
     localUri: String,
     maxDimensionPx: Int
-): ImageBitmap? = withContext(Dispatchers.IO) {
+): ImageBitmap? = withContext(thumbnailDispatcher) {
     val file = resolveLocalAttachmentFile(localUri) ?: return@withContext null
     try {
         val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
@@ -5122,6 +5185,9 @@ private suspend fun decodeSampledAttachmentBitmap(
             inSampleSize = computeSampleSize(bounds.outWidth, bounds.outHeight, maxDimensionPx, maxDimensionPx)
         }
         BitmapFactory.decodeFile(file.absolutePath, decodeOpts)?.asImageBitmap()
+    } catch (_: OutOfMemoryError) {
+        // A missing preview must never take down the chat. Its original is still attached.
+        null
     } catch (_: Exception) {
         null
     }

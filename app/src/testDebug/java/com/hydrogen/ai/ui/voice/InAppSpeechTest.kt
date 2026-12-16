@@ -110,6 +110,28 @@ class InAppSpeechTest {
         assertTrue(results.isEmpty())
     }
 
+    @Test fun finishDuringABusyRetryDoesNotTurnPartialWordsIntoASentMessage() {
+        val engine = listen()
+        engine.triggerOnPartialResults(words("unconfirmed"))
+        engine.triggerOnError(SpeechRecognizer.ERROR_RECOGNIZER_BUSY)
+        speech.finish()
+        clock.idleFor(2, TimeUnit.SECONDS)
+        assertFalse(speech.active)
+        assertTrue(results.toString(), results.isEmpty())
+        assertEquals(listOf(Dictation.NO_SPEECH_MESSAGE), failures)
+    }
+
+    @Test fun finishDuringABusyRetryKeepsAnEditableDraftOnlyOnce() {
+        val engine = listen(InAppSpeech.Mode.DICTATION)
+        engine.triggerOnPartialResults(words("keep for review"))
+        engine.triggerOnError(SpeechRecognizer.ERROR_RECOGNIZER_BUSY)
+        speech.finish()
+        clock.idleFor(2, TimeUnit.SECONDS)
+        assertFalse(speech.active)
+        assertEquals(listOf("keep for review"), results)
+        assertTrue(failures.isEmpty())
+    }
+
     @Test fun cancelClearsPendingCompletionAndRejectsLatePermissionOrResults() {
         val engine = listen()
         engine.triggerOnPartialResults(words("discard"))
