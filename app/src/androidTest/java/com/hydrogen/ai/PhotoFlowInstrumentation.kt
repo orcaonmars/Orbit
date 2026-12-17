@@ -258,7 +258,7 @@ class PhotoFlowInstrumentation : Instrumentation() {
 
             // 3. Stop while the second part is out, then Retry.
             click(waitFor("Stop") { all -> all.firstOrNull { it.contentDescription?.toString() == "Stop response" } }, "Stop")
-            val retry = waitFor("Retry after stopping") { all -> all.firstOrNull { it.text?.toString() == "Retry" } }
+            val retry = waitFor("Retry after stopping") { all -> all.firstOrNull { it.text?.toString() == "Try again" } }
             check(screen().none { it.contentDescription?.toString()?.startsWith("Orbit is reading photos") == true }) {
                 "The reading label stayed after Stop"
             }
@@ -323,7 +323,7 @@ class PhotoFlowInstrumentation : Instrumentation() {
      */
     private fun stopDuringFirstPartAndLeave(fake: FakeProvider, firstPart: CountDownLatch) {
         click(waitFor("Stop") { all -> all.firstOrNull { it.contentDescription?.toString() == "Stop response" } }, "Stop")
-        waitFor("Retry after stopping") { all -> all.firstOrNull { it.text?.toString() == "Retry" } }
+        waitFor("Retry after stopping") { all -> all.firstOrNull { it.text?.toString() == "Try again" } }
         check(screen().none { it.contentDescription?.toString()?.startsWith("Orbit is reading photos") == true }) {
             "The reading label stayed after Stop"
         }
@@ -338,7 +338,7 @@ class PhotoFlowInstrumentation : Instrumentation() {
         check(fake.count(Kind.PART_2) == 0) { "The second part was read after Stop" }
         check(fake.count(Kind.ANSWER) == 0) { "The answer was asked for after Stop" }
         check(screen().none { it.said().contains(ANSWER_TEXT) }) { "An answer appeared after Stop" }
-        check(screen().any { it.text?.toString() == "Retry" }) { "Retry went away without a retry" }
+        check(screen().any { it.text?.toString() == "Try again" }) { "Retry went away without a retry" }
         capture("cancelled-later")
     }
 

@@ -24,7 +24,7 @@ internal fun reconcileInterruptedConversations(
                     status = MessageStatus.FAILED,
                     error = ProviderError(
                         category = ProviderErrorCategory.NETWORK_TIMEOUT,
-                        userMessage = "Orbit closed before this reply finished. Tap Retry to ask again.",
+                        userMessage = "Orbit closed before this reply finished. Tap Try again to resend it.",
                         technicalDetail = "Previous status was "+msg.status.name+"; partial response preserved without fabrication.",
                         sourceLayer = "local_lifecycle"
                     )

@@ -32,7 +32,7 @@ internal object SseStreamReader {
     const val FILTERED_MESSAGE =
         "The AI service's safety filter blocked this reply. Try rewording your message."
     const val EMPTY_REPLY_MESSAGE =
-        "The AI sent back an empty reply. Tap Retry, or try another model."
+        "The AI sent back an empty reply. Tap Try again, or pick another model."
 
     /** [take] that never ends on half of an emoji's surrogate pair, so a cut detail stays valid text. */
     private fun String.takeWhole(max: Int): String {
@@ -47,7 +47,7 @@ internal object SseStreamReader {
 
     fun emptyReplyMessage(serviceName: String?): String =
         if (serviceName == null) EMPTY_REPLY_MESSAGE
-        else "$serviceName sent back an empty reply. Tap Retry, or try another model."
+        else "$serviceName sent back an empty reply. Tap Try again, or pick another model."
 
     /** A provider error can arrive in the same frame as a tool call or other partial output. */
     private fun errorWithOutput(payload: String): Boolean {
@@ -119,7 +119,7 @@ internal object SseStreamReader {
                     ProviderError(
                         category = ProviderErrorCategory.UNKNOWN_PROTOCOL,
                         httpStatus = code,
-                        userMessage = if (interrupted) "The reply ended before an answer was ready. Tap Retry, or try another model."
+                        userMessage = if (interrupted) "The reply ended before an answer was ready. Tap Try again, or pick another model."
                             else emptyReplyMessage(serviceName),
                         technicalDetail = "stream ended without assistant text; finishReason=${streamed.metadata?.finishReason}",
                         sourceLayer = sourceLayer

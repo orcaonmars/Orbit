@@ -293,7 +293,7 @@ class HttpRelayMultimodalAndRetryTest {
             assertTrue("expected /v1/models fallback, got $catchAll", catchAll is RelayHealthResult.Reachable)
             val reachable = catchAll as RelayHealthResult.Reachable
             assertFalse(reachable.authenticated)
-            assertTrue(reachable.detail, reachable.detail.contains("/v1/models"))
+            assertTrue(reachable.detail, reachable.detail.contains("Server found with"))
             assertTrue(reachable.detail, reachable.detail.contains("'$localModel' is listed"))
 
             // 404 on /v1/gemini/status with no token at all: still truthful health, no fake token required.

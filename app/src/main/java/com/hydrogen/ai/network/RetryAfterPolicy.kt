@@ -37,6 +37,13 @@ object RetryAfterPolicy {
      * Decides what to do with [error] from the first attempt. [outputStarted] is true once anything from the reply
      * reached the screen; a retry then would show it twice, so the error is returned as it is.
      */
+    /** Shown in place of Thinking during the wait. Text only: no codes, and no promise beyond one more try. */
+    fun waitNotice(waitSeconds: Int): String = when {
+        waitSeconds <= 0 -> "The service is busy. Trying again."
+        waitSeconds == 1 -> "The service is busy. Trying again in 1 second."
+        else -> "The service is busy. Trying again in $waitSeconds seconds."
+    }
+
     fun decide(error: ProviderError, outputStarted: Boolean): Decision {
         if (outputStarted) return Decision.NoRetry
         val status = error.httpStatus ?: return Decision.NoRetry

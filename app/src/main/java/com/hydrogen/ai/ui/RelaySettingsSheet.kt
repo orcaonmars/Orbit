@@ -505,7 +505,7 @@ internal fun RelaySettingsSheet(
                 onWifi -> "Not sent over Wi-Fi. Use a server with no key, or connect over USB."
                 storedKeyLabel != null -> "Saved key ($storedKeyLabel). Leave blank to keep it."
                 preset.keyRequired && !customOnPc -> "Paste the API key from this provider. You only need to do this once."
-                else -> "Optional for servers on this PC."
+                else -> "Optional for a server on your computer."
             }
             val pastedKeyCount = if (onWifi) 0 else ProviderPresets.splitPastedKeys(tokenInput).size
             if (onWifi) Text(keyStatus, style = MaterialTheme.typography.bodySmall)

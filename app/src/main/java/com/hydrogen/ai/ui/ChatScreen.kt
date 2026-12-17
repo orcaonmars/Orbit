@@ -2283,7 +2283,8 @@ private fun DrawerConversationRow(
                 IconButton(onClick = { menuOpen = true }, modifier = Modifier.size(OrbitTheme.space.touch)) {
                     Icon(
                         OrbitIcons.MoreHorizontal,
-                        contentDescription = "Chat options",
+                        // Named for its chat, so a list of them doesn't read as the same button over and over.
+                        contentDescription = "Options for ${conversation.title}",
                         tint = MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier.size(18.dp)
                     )
@@ -2714,6 +2715,7 @@ private fun ChatScaffold(
             onOpenProject = onOpenProject,
             speaker = speaker,
             readingPhotoReplyId = photoReading?.replyId,
+            replyWait = state.replyWait?.takeIf { state.isSending },
             findOpen = findOpen || requestedFind != null,
             requestedFind = requestedFind,
             onFindHandled = { findOpen = true; onFindHandled() },
@@ -2741,6 +2743,7 @@ internal fun ChatBodyContent(
     onAskPcAction: (messageId: String, action: AskPcCardAction) -> Unit,
     onOpenProject: (String) -> Unit = {},
     readingPhotoReplyId: String? = null,
+    replyWait: ReplyWait? = null,
     findOpen: Boolean = false,
     requestedFind: String? = null,
     onFindHandled: () -> Unit = {},
@@ -2937,7 +2940,13 @@ internal fun ChatBodyContent(
                     val info = listState.layoutInfo
                     info.visibleItemsInfo.lastOrNull { it.index == lastIndex }?.size to info.viewportEndOffset
                 }.collectLatest { (height, _) ->
-                    if (height == null || !followingLatest || !listState.canScrollForward) return@collectLatest
+                    if (!followingLatest || !listState.canScrollForward) return@collectLatest
+                    if (height == null) {
+                        // Following, but the newest message is off screen: a rotation or a bigger font kept the old
+                        // first row in a shorter window. Go back to the end rather than strand the reader with no jump.
+                        listState.scrollToItem(lastIndex + 1)
+                        return@collectLatest
+                    }
                     val info = listState.layoutInfo
                     val reply = info.visibleItemsInfo.lastOrNull { it.index == lastIndex } ?: return@collectLatest
                     val remaining = ChatScrollPolicy.remaining(
@@ -3040,6 +3049,7 @@ internal fun ChatBodyContent(
                         keyPage = errorKeyPage,
                         ownServer = errorOwnServer,
                         readingPhotos = readingPhotoReplyId == message.id,
+                        waitLabel = replyWait?.takeIf { it.replyId == message.id }?.label,
                         replyPhotos = photos,
                         screenshotResult = preset != null,
                         extra = if (preset != null) {
@@ -3870,6 +3880,8 @@ private fun MessageItem(
     extra: (@Composable () -> Unit)? = null,
     /** While the composer reports this reply's read, do not also announce Thinking. */
     readingPhotos: Boolean = false,
+    /** Replaces Thinking while the reply waits out a busy service. */
+    waitLabel: String? = null,
     replyPhotos: AnswerPhotos? = null
 ) {
     if (message.role == MessageRole.USER) {
@@ -4016,7 +4028,7 @@ private fun MessageItem(
             MessageStatusContent(
                 message, isSending, onRetry, showBody = !screenshotResult, onOpenSettings = onOpenSettings,
                 serviceName = serviceName, keyPage = keyPage, ownServer = ownServer,
-                readingPhotos = readingPhotos, replyPhotos = replyPhotos
+                readingPhotos = readingPhotos, waitLabel = waitLabel, replyPhotos = replyPhotos
             )
             if (!screenshotResult && message.status == MessageStatus.COMPLETED && message.requestProfile?.webSearchEnabled == true) {
                 WebSearchSources(message.turnMetadata?.webSearch)
@@ -4235,6 +4247,7 @@ private fun MessageStatusContent(
     keyPage: String? = null,
     ownServer: Boolean = false,
     readingPhotos: Boolean = false,
+    waitLabel: String? = null,
     replyPhotos: AnswerPhotos? = null
 ) {
     val muted = MaterialTheme.colorScheme.onSurfaceVariant
@@ -4266,7 +4279,8 @@ private fun MessageStatusContent(
             // Before the first word: the orbit turning plus "Thinking". Once words arrive, the mark in the reply
             // header keeps turning instead, so the text isn't followed by a second spinner.
             if (!readingPhotos && message.content.isBlank() && (thinking == null || !showBody)) {
-                TypingIndicator(modifier = Modifier.padding(vertical = OrbitTheme.space.xs))
+                if (waitLabel != null) TypingIndicator(modifier = Modifier.padding(vertical = OrbitTheme.space.xs), label = waitLabel)
+                else TypingIndicator(modifier = Modifier.padding(vertical = OrbitTheme.space.xs))
             }
         }
         MessageStatus.CANCELLED -> {
@@ -4284,7 +4298,7 @@ private fun MessageStatusContent(
                     color = OrbitTheme.colors.faint
                 )
                 if (!message.hasSideEffectsInProgress) {
-                    TextButton(onClick = onRetry, enabled = !isSending) { Text("Retry") }
+                    TextButton(onClick = onRetry, enabled = !isSending) { Text("Try again") }
                 }
             }
         }

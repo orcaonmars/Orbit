@@ -76,15 +76,15 @@ object ErrorExplainer {
                 "Or switch to another service or a model on your PC. Orbit never switches to a paid service by itself."
             )
             ProviderErrorCategory.QUOTA_RATE_TPM_RPM_429 -> listOf(
-                waitStep(error.retryAfterSeconds, "Wait a minute, then tap Retry."),
+                waitStep(error.retryAfterSeconds, "Wait a minute, then tap Try again."),
                 "Shorter messages and fewer images use less of the limit."
             )
             ProviderErrorCategory.SERVER_5XX -> listOf(
-                waitStep(error.retryAfterSeconds, "Wait a moment, then tap Retry."),
+                waitStep(error.retryAfterSeconds, "Wait a moment, then tap Try again."),
                 "If it keeps failing, pick another model."
             )
             ProviderErrorCategory.NETWORK_TIMEOUT -> networkSteps(error.sourceLayer, ownServer)
-            ProviderErrorCategory.CANCELLED -> listOf("Tap Retry to send it again.")
+            ProviderErrorCategory.CANCELLED -> listOf("Tap Try again to send it again.")
             ProviderErrorCategory.UNKNOWN_PROTOCOL -> listOf(
                 "Check the server address in Models and providers.",
                 "Check the format: most services use OpenAI, Claude models use Anthropic.",
@@ -127,7 +127,7 @@ object ErrorExplainer {
                 "Or split the message into smaller parts."
             )
             ProviderErrorCategory.OVERLOADED -> listOf(
-                waitStep(error.retryAfterSeconds, "Wait a minute, then tap Retry."),
+                waitStep(error.retryAfterSeconds, "Wait a minute, then tap Try again."),
                 "Or pick another model for now."
             )
             ProviderErrorCategory.REGION_UNAVAILABLE -> listOf(
@@ -136,7 +136,7 @@ object ErrorExplainer {
             )
             ProviderErrorCategory.INTERRUPTED -> listOf(
                 "The part that arrived is kept, but it may stop mid-sentence.",
-                "Tap Retry for a full answer.",
+                "Tap Try again for a full answer.",
                 "If it keeps happening, check your connection or pick another model."
             )
         }
@@ -175,22 +175,22 @@ object ErrorExplainer {
             listOf(
                 "Make sure the server is running on your PC, with its local server turned on.",
                 "Check that this phone is on the same Wi-Fi and that the PC address is right.",
-                "Then tap Retry."
+                "Then tap Try again."
             )
         } else {
             listOf(
                 "Check the address in Models and providers.",
-                "Wait a moment, then tap Retry."
+                "Wait a moment, then tap Try again."
             )
         }
         NetworkErrorClassifier.TIMEOUT -> if (ownServer) {
             listOf(
-                "Big models can take a while to load on a PC. Wait for it to finish, then tap Retry.",
+                "Big models can take a while to load on a PC. Wait for it to finish, then tap Try again.",
                 "Or pick a smaller model."
             )
         } else {
             listOf(
-                "Tap Retry.",
+                "Tap Try again.",
                 "If it keeps timing out, try a smaller or faster model."
             )
         }
@@ -205,19 +205,19 @@ object ErrorExplainer {
         else -> if (ownServer) {
             listOf(
                 "Make sure the server on your PC is running.",
-                "Check that this phone can reach it, then tap Retry."
+                "Check that this phone can reach it, then tap Try again."
             )
         } else {
             listOf(
                 "Check your connection.",
-                "Then tap Retry."
+                "Then tap Try again."
             )
         }
     }
 
     private fun waitStep(retryAfterSeconds: Int?, fallback: String): String = when {
         retryAfterSeconds == null || retryAfterSeconds <= 0 -> fallback
-        else -> "Wait ${RetryAfterPolicy.describeWait(retryAfterSeconds)}, then tap Retry."
+        else -> "Wait ${RetryAfterPolicy.describeWait(retryAfterSeconds)}, then tap Try again."
     }
 
     /**

@@ -124,7 +124,7 @@ data class CompanionPollConfig(
 )
 
 /** Shown when sending fails inside the app itself; the exception text goes to technicalDetail, never the headline. */
-internal const val CLIENT_FAILURE_MESSAGE = "Something went wrong on this phone. Your message is saved; tap Retry."
+internal const val CLIENT_FAILURE_MESSAGE = "Something went wrong on this phone. Your message is saved; tap Try again."
 
 /** Failures where another key for the same service can help: limits, credits and a key that is turned down. */
 internal val KEY_RELAY_CATEGORIES = setOf(
@@ -3615,6 +3615,7 @@ class ChatViewModel(
                     )
                 }
             } finally {
+                _uiState.update { if (it.replyWait?.replyId == answer.id) it.copy(replyWait = null) else it }
                 if (activeSendTarget == (stagedConversation.id to answer.id)) {
                     activeSendJob = null
                     activeSendTarget = null
@@ -3628,6 +3629,13 @@ class ChatViewModel(
         assistantMessageId: String,
         delta: StreamDelta
     ) {
+        if (delta.notice != null) {
+            _uiState.update { it.copy(replyWait = ReplyWait(assistantMessageId, delta.notice)) }
+            return
+        }
+        if (_uiState.value.replyWait?.replyId == assistantMessageId) {
+            _uiState.update { if (it.replyWait?.replyId == assistantMessageId) it.copy(replyWait = null) else it }
+        }
         if (delta.textDelta.isEmpty() &&
             delta.thinkingDelta.isEmpty() &&
             delta.thoughtSignature.isNullOrBlank() &&

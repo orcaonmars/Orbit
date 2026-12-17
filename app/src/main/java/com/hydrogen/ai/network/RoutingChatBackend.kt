@@ -126,7 +126,7 @@ class RoutingChatBackend(
                     }
                 } ?: ChatDispatchResult.Failure(ProviderError(
                     category = ProviderErrorCategory.NETWORK_TIMEOUT,
-                    userMessage = "The service took too long to finish. Tap Retry or try a smaller model.",
+                    userMessage = "The service took too long to finish. Tap Try again or try a smaller model.",
                     sourceLayer = NetworkErrorClassifier.TIMEOUT
                 ))
             }

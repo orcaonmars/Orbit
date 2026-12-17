@@ -422,9 +422,9 @@ class HttpAnthropicMessagesBackend(
                         category = ProviderErrorCategory.INTERRUPTED,
                         httpStatus = code,
                         userMessage = if (text.isBlank() && thinking.isBlank())
-                            "The reply from ${service ?: "the service"} ended before an answer was ready. Tap Retry."
+                            "The reply from ${service ?: "the service"} ended before an answer was ready. Tap Try again."
                         else "The reply from ${service ?: "the service"} was cut off before it finished. " +
-                            "What arrived is kept above. Tap Retry for a full answer.",
+                            "What arrived is kept above. Tap Try again for a full answer.",
                         technicalDetail = detail,
                         sourceLayer = "provider"
                     )
@@ -435,7 +435,7 @@ class HttpAnthropicMessagesBackend(
                     stopReason == "refusal" ->
                         ProviderErrorCategory.CONTENT_FILTERED to SseStreamReader.filteredMessage(service)
                     stopReason == "max_tokens" -> ProviderErrorCategory.UNKNOWN_PROTOCOL to
-                        "The model spent its whole reply on thinking and wrote no answer. Tap Retry, or ask for something shorter."
+                        "The model spent its whole reply on thinking and wrote no answer. Tap Try again, or ask for something shorter."
                     else -> ProviderErrorCategory.UNKNOWN_PROTOCOL to SseStreamReader.emptyReplyMessage(service)
                 }
                 return ChatDispatchResult.Failure(
@@ -601,7 +601,7 @@ class HttpAnthropicMessagesBackend(
 
         internal fun oversizedResponseError(service: String?, detail: String) = ProviderError(
             category = ProviderErrorCategory.UNKNOWN_PROTOCOL,
-            userMessage = "${service ?: "The service"} sent a response that was too large for Orbit to read. Tap Retry, or ask for something shorter.",
+            userMessage = "${service ?: "The service"} sent a response that was too large for Orbit to read. Tap Try again, or ask for something shorter.",
             technicalDetail = detail,
             sourceLayer = "provider"
         )
@@ -614,7 +614,7 @@ class HttpAnthropicMessagesBackend(
                 val classified = RelayErrorClassifier.classifySseErrorPayload(body, ProviderRoute.ANTHROPIC_MESSAGES, service)
                     ?: ProviderError(
                         category = ProviderErrorCategory.UNKNOWN_PROTOCOL,
-                        userMessage = "${service ?: "The service"} returned an unreadable error. Tap Retry.",
+                        userMessage = "${service ?: "The service"} returned an unreadable error. Tap Try again.",
                         technicalDetail = SecretRedactor.redact(body.takeWhole(400)),
                         sourceLayer = "provider"
                     )
@@ -736,7 +736,7 @@ class HttpAnthropicMessagesBackend(
                         error = RelayErrorClassifier.classifySseErrorPayload(payload, ProviderRoute.ANTHROPIC_MESSAGES, service)
                             ?: ProviderError(
                                 category = ProviderErrorCategory.UNKNOWN_PROTOCOL,
-                                userMessage = "${service ?: "The service"} returned an unreadable error while streaming. Tap Retry.",
+                                userMessage = "${service ?: "The service"} returned an unreadable error while streaming. Tap Try again.",
                                 technicalDetail = SecretRedactor.redact(payload.takeWhole(400)),
                                 sourceLayer = "provider"
                             )

@@ -308,7 +308,7 @@ class WifiModelServerTest {
             health as RelayHealthResult.Reachable
             assertFalse("a key was never checked, so auth is not a PASS", health.authenticated)
             assertTrue(health.detail, health.detail.contains("'qwen3-8b' is listed"))
-            assertTrue(health.detail, health.detail.contains("no access key is sent"))
+            assertTrue(health.detail, health.detail.contains("No key is sent over plain Wi-Fi"))
 
             val list = runBlocking { backend().listModels(config, null) }
             assertEquals(listOf("gemma-3-4b", "qwen3-8b"), (list as ModelListResult.Success).modelIds)
