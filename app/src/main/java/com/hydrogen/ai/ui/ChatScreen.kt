@@ -2282,6 +2282,17 @@ private fun DrawerConversationRow(
                     )
                 }
                 OrbitMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
+                    val times = remember(menuOpen, conversation.createdAtEpochMs, conversation.updatedAtEpochMs) {
+                        com.hydrogen.ai.model.ChatTimes.lines(conversation, System.currentTimeMillis())
+                    }
+                    if (times.isNotEmpty()) {
+                        Column(Modifier.padding(horizontal = OrbitTheme.space.m, vertical = OrbitTheme.space.xs)) {
+                            times.forEach {
+                                Text(it, style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            }
+                        }
+                    }
                     if (!conversation.archived) {
                         OrbitMenuItem(
                             text = { Text(pinLabel) },
@@ -2601,7 +2612,7 @@ private fun ChatScaffold(
                             }
                             if (!conversation?.messages.isNullOrEmpty()) {
                                 OrbitMenuItem(
-                                    text = { Text("Chat spend", Modifier.fillMaxWidth()) },
+                                    text = { Text("Chat info", Modifier.fillMaxWidth()) },
                                     leadingIcon = { Icon(OrbitIcons.Info, contentDescription = null) },
                                     onClick = { menuOpen = false; spendOpen = true }
                                 )

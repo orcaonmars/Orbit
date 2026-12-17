@@ -30,6 +30,7 @@ import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import androidx.compose.ui.window.SecureFlagPolicy
 import com.hydrogen.ai.model.ChatSpend
+import com.hydrogen.ai.model.ChatTimes
 import com.hydrogen.ai.model.Conversation
 import com.hydrogen.ai.ui.theme.OrbitIcons
 import com.hydrogen.ai.ui.theme.OrbitTheme
@@ -42,6 +43,9 @@ private fun Long.shown() = BigDecimal.valueOf(this, 9).shown()
 internal fun ChatSpendDialog(chat: Conversation, onDismiss: () -> Unit) {
     // A snapshot, not a scan of the transcript for each incoming streaming chunk.
     val spend = remember(chat.id) { ChatSpend(chat.messages) }
+    val times = remember(chat.id, chat.createdAtEpochMs, chat.updatedAtEpochMs) {
+        ChatTimes.lines(chat, System.currentTimeMillis())
+    }
     val colors = OrbitTheme.colors
     val space = OrbitTheme.space
     val type = OrbitTheme.type
@@ -58,13 +62,19 @@ internal fun ChatSpendDialog(chat: Conversation, onDismiss: () -> Unit) {
             Column {
                 Row(Modifier.fillMaxWidth().padding(start = space.l, end = space.s, top = space.s),
                     verticalAlignment = Alignment.CenterVertically) {
-                    Text("Chat spend", Modifier.weight(1f).semantics { heading() }, style = type.titleMedium)
+                    Text("Chat info", Modifier.weight(1f).semantics { heading() }, style = type.titleMedium)
                     IconButton(onClick = onDismiss, modifier = Modifier.size(space.touch)) {
-                        Icon(OrbitIcons.Close, contentDescription = "Close chat spend")
+                        Icon(OrbitIcons.Close, contentDescription = "Close chat info")
                     }
                 }
                 LazyColumn(Modifier.weight(1f, fill = false).fillMaxWidth(),
                     contentPadding = PaddingValues(space.l), verticalArrangement = Arrangement.spacedBy(space.m)) {
+                    if (times.isNotEmpty()) item {
+                        Column(verticalArrangement = Arrangement.spacedBy(space.xs)) {
+                            times.forEach { Text(it, Modifier.fillMaxWidth(), style = type.bodyMedium) }
+                        }
+                    }
+                    item { Text("Spend", Modifier.fillMaxWidth().semantics { heading() }, style = type.labelLarge) }
                     if (spend.rows.isEmpty()) {
                         item { Text("No finished requests yet. Check again after a reply.", Modifier.fillMaxWidth(), style = type.bodyMedium) }
                     } else {
