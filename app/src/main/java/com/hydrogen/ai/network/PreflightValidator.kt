@@ -159,8 +159,14 @@ object PreflightValidator {
             keepFrom++
         }
         var drop = keepFrom
-        val dispatch = routeTrimmed.filter { message ->
-            if (message.role == MessageRole.SYSTEM || drop == 0) true else { drop--; false }
+        val dispatch = routeTrimmed.mapNotNull { message ->
+            if (message.role != MessageRole.SYSTEM && drop > 0) {
+                drop--
+                return@mapNotNull null
+            }
+            // Neither earlier versions nor local billing records are provider context.
+            if (message.spend.isEmpty() && message.otherVersions.isEmpty()) message
+            else message.copy(spend = emptyList(), otherVersions = emptyList(), versionIndex = 0)
         }
         val droppedCount = sendable.size - dispatch.size
         if (droppedCount > 0) {

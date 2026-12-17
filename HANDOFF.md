@@ -37,6 +37,22 @@ credits. Stream snapshots are not additive. An interrupted reply or malformed us
 must never turn into a zero charge. Only the built-in chat endpoint that needs the usage
 opt-in gets the extra stream option. No separate request is sent.
 
+**More options > Chat spend** is a read-only snapshot. Only finished requests on the
+visible path count. Comparisons and successful photo reads are separate; reusing local
+photo notes does not charge them again. Hidden versions and earlier interrupted attempts
+are not a billing ledger. Credits stay separate from estimated USD; unknown is not zero.
+Receipts never enter the next prompt, portable backup, imported chat or new branch.
+Temporary receipts live only as long as their chat.
+
+`ReplyPricing` uses provider counts and standard rates checked December 17, 2026:
+[direct chat](https://developers.openai.com/api/docs/pricing/),
+[Messages](https://platform.claude.com/docs/en/about-claude/pricing),
+[Gemini](https://aistudio.google.com/docs/pricing) and
+[gateway credits](https://openrouter.ai/docs/cookbook/administration/usage-accounting).
+Exact service and model only. Net cache savings subtract write premiums. Missing write
+lifetimes, unknown tiers or unsupported prices leave cost blank. Recheck Gemini 4 write
+pricing before enabling estimates on or after January 12, 2027.
+
 ## Android feature parity
 
 The [mobile comparison](docs/FEATURE-PARITY.md) records the reviewed source snapshot, official references and five ranked follow-ups. See [chat backup files](#chat-backup-files) for the first follow-up. Phone-only checks are separate from JVM and Compose results.

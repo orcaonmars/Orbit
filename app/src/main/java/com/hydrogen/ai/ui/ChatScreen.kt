@@ -2448,6 +2448,10 @@ private fun ChatScaffold(
             }
         }
     }
+    var spendOpen by remember(state.activeConversationId) { mutableStateOf(false) }
+    if (spendOpen && !state.isDeletingLocalData) {
+        state.activeConversation?.let { chat -> ChatSpendDialog(chat) { spendOpen = false } }
+    }
     var editingInstructionsFor by remember { mutableStateOf<Conversation?>(null) }
     editingInstructionsFor?.let { conversation ->
         ChatInstructionsDialog(
@@ -2593,6 +2597,13 @@ private fun ChatScaffold(
                                         menuOpen = false
                                         editingInstructionsFor = conversation
                                     }
+                                )
+                            }
+                            if (!conversation?.messages.isNullOrEmpty()) {
+                                OrbitMenuItem(
+                                    text = { Text("Chat spend", Modifier.fillMaxWidth()) },
+                                    leadingIcon = { Icon(OrbitIcons.Info, contentDescription = null) },
+                                    onClick = { menuOpen = false; spendOpen = true }
                                 )
                             }
                             if (shareable != null) {
