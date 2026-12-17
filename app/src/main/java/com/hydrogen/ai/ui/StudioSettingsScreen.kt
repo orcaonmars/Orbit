@@ -55,7 +55,7 @@ internal object StudioSettingsSearchKeywords {
     val APPEARANCE = listOf("theme", "dark", "light", "font", "text")
     val MODELS = listOf("provider", "providers", "api", "key", "openai", "anthropic", "claude", "gemini", "ollama", "local")
     val DESKTOP = listOf("pc", "pair", "qr", "computer", "fleet", "tasks", "review", "plan", "approvals",
-        "companion", "lan", "local", "browse", "files", "folders")
+        "companion", "lan", "local", "server", "address", "browse", "files", "folders")
     val PRIVACY = listOf("data", "delete", "clear", "security")
     val BACKUP = listOf("save", "archive", "zip")
     val RESTORE = listOf("import", "recover", "unarchive")

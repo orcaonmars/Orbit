@@ -105,6 +105,7 @@ internal fun DeskPairPanel(
                         OrbitButton("Connect to PC", { controller.connect() }, Modifier.fillMaxWidth(),
                             leadingIcon = OrbitIcons.Lock, size = OrbitButtonSize.L)
                     }
+                    DeskHint("To set up a local model, connect over your home Wi-Fi and open Projects.")
                     if (onOpenPcFiles != null) DeskFileLink(onOpenPcFiles)
                     DeskCard {
                         Text("PC fingerprint", style = OrbitTheme.type.labelLarge)

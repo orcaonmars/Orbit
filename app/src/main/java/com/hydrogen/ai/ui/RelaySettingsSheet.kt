@@ -37,6 +37,9 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.ModalBottomSheetProperties
+import androidx.compose.ui.window.SecureFlagPolicy
+import com.hydrogen.ai.desktop.DeskModelDraft
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
@@ -114,7 +117,7 @@ private const val MAX_MODEL_CHOICES = 8
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalFoundationApi::class)
 @Composable
-fun RelaySettingsSheet(
+internal fun RelaySettingsSheet(
     relayConfig: RelayConfig,
     hasToken: Boolean,
     maskedTokenLabel: String,
@@ -144,7 +147,9 @@ fun RelaySettingsSheet(
     /** Opens the sheet on this provider card (first-run setup); null keeps the saved provider. */
     initialPreset: ProviderPreset? = null,
     startWithCatalog: Boolean = false,
-    /** The PC's home Wi-Fi address (e.g. "192.168.1.20") from the Companion pairing; null hides the Wi-Fi choice. */
+    /** A deliberate choice from a live Desktop connection. Never written into SavedState. */
+    initialPcServer: DeskModelDraft? = null,
+    /** Private host for one-tap Wi-Fi choices. Never infer it from an unverified pairing draft. */
     pcWifiHost: String? = null,
     /** Masked backup keys for the saved service, in the order they are tried. */
     backupKeyLabels: List<String> = emptyList(),
@@ -163,12 +168,15 @@ fun RelaySettingsSheet(
             it.route == relayConfig.route && savedWithUrl == relayConfig.effectiveBaseUrl
         } ?: ProviderPresets.detect(relayConfig)
     }
-    var preset by remember(relayConfig) { mutableStateOf(savedPreset) }
-    var baseUrl by remember(relayConfig) { mutableStateOf(relayConfig.baseUrl) }
+    // Seed on the first frame, even when the previous connection used the same provider.
+    // Explicit saves below own subsequent recompositions; a server suggestion is not a verified model.
+    val seed = initialPcServer.takeIf { savedWith == null }
+    var preset by remember(relayConfig) { mutableStateOf(seed?.preset ?: savedPreset) }
+    var baseUrl by remember(relayConfig) { mutableStateOf(seed?.baseUrl ?: relayConfig.baseUrl) }
     // A blank model is stored as the relay placeholder; don't show that for LM Studio/Ollama/Custom.
     var modelId by remember(relayConfig) {
         mutableStateOf(
-            if (savedPreset.defaultModelId.isEmpty() &&
+            if (seed != null) "" else if (savedPreset.defaultModelId.isEmpty() &&
                 relayConfig.modelId.trim() == com.hydrogen.ai.model.HydrogenDefaults.PRIMARY_MODEL_ID
             ) "" else relayConfig.modelId
         )
@@ -179,8 +187,10 @@ fun RelaySettingsSheet(
     ) }
     var streamingEnabled by remember(relayConfig) { mutableStateOf(relayConfig.streamingEnabled) }
     var rememberKey by remember(relayConfig) { mutableStateOf(relayConfig.rememberTokenInKeystore || !relayConfig.isConfigured) }
-    var reasoningMode by remember(relayConfig) { mutableStateOf(relayConfig.reasoningMode) }
-    var openAiProtocol by remember(relayConfig) { mutableStateOf(relayConfig.openAiProtocol) }
+    var reasoningMode by remember(relayConfig) { mutableStateOf(if (seed != null) ReasoningMode.AUTO else relayConfig.reasoningMode) }
+    var openAiProtocol by remember(relayConfig) {
+        mutableStateOf(if (seed != null) OpenAiProtocol.CHAT_COMPLETIONS else relayConfig.openAiProtocol)
+    }
     var openRouterFreeOnly by rememberSaveable { mutableStateOf(savedPreset != ProviderPreset.OPENROUTER || ProviderPresets.isOpenRouterFreeModel(relayConfig.modelId)) }
     val effectiveUrl = if (preset.showsBaseUrl) ProviderPresets.normalizeBaseUrl(baseUrl) else preset.defaultBaseUrl
     val searchProvider = WebSearch.supportedBy(preset.route, effectiveUrl, modelId, openAiProtocol)
@@ -205,11 +215,12 @@ fun RelaySettingsSheet(
     var showBackups by remember(credentialDraftKey) { mutableStateOf(false) }
     var backupInput by remember(credentialDraftKey) { mutableStateOf("") }
     var browseRequest by remember { mutableIntStateOf(0) }
-    val storedKeyLabel = savedKeyFor(preset.route, effectiveUrl)
+    val onWifi = preset.showsBaseUrl && LocalServerPresets.isWifiServer(effectiveUrl)
+    val storedKeyLabel = if (onWifi) null else savedKeyFor(preset.route, effectiveUrl)
     var modelList by remember(preset, effectiveUrl, tokenInput) { mutableStateOf(ModelListUiState()) }
     LaunchedEffect(preset, effectiveUrl, tokenInput, browseRequest) {
         if (browseRequest == 0 || !modelList.isLoading) return@LaunchedEffect
-        modelList = onBrowseModels(preset.route, effectiveUrl, modelId, tokenInput.ifBlank { null })
+        modelList = onBrowseModels(preset.route, effectiveUrl, modelId, if (onWifi) null else tokenInput.ifBlank { null })
     }
     val uriHandler = LocalUriHandler.current
     val focusManager = LocalFocusManager.current
@@ -276,7 +287,7 @@ fun RelaySettingsSheet(
             preset.route,
             chosenUrl,
             modelId,
-            tokenInput.ifBlank { null },
+            if (LocalServerPresets.isWifiServer(chosenUrl)) null else tokenInput.ifBlank { null },
             contextTokens,
             imageLimit,
             streamingEnabled,
@@ -309,6 +320,8 @@ fun RelaySettingsSheet(
     ModalBottomSheet(
         modifier = Modifier.orbitLift(),
         onDismissRequest = onDismiss,
+        properties = ModalBottomSheetProperties(securePolicy =
+            if (initialPcServer != null) SecureFlagPolicy.SecureOn else SecureFlagPolicy.Inherit),
         sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
         containerColor = MaterialTheme.colorScheme.surface
     ) {
@@ -484,7 +497,6 @@ fun RelaySettingsSheet(
                     }
                 }
             }
-            val onWifi = preset.showsBaseUrl && LocalServerPresets.isWifiServer(ProviderPresets.normalizeBaseUrl(baseUrl))
             // A custom server on this PC (or the emulator's host) may run without a key, and chat works without one.
             val customOnPc = preset == ProviderPreset.CUSTOM &&
                 LocalServerPresets.isLocalServer(ProviderPresets.normalizeBaseUrl(baseUrl))
@@ -495,7 +507,8 @@ fun RelaySettingsSheet(
                 else -> "Optional for servers on this PC."
             }
             val pastedKeyCount = if (onWifi) 0 else ProviderPresets.splitPastedKeys(tokenInput).size
-            OutlinedTextField(
+            if (onWifi) Text(keyStatus, style = MaterialTheme.typography.bodySmall)
+            else OutlinedTextField(
                 value = tokenInput,
                 onValueChange = { tokenInput = it; validationError = null },
                 label = { Text(if (storedKeyLabel != null) "Replace API key (optional)" else preset.keyLabel) },
@@ -529,7 +542,7 @@ fun RelaySettingsSheet(
             if (!onWifi && (preset.keyRequired || storedKeyLabel != null || tokenInput.isNotBlank())) {
                 SwitchRow("Remember API key on this phone", rememberKey) { rememberKey = it }
             }
-            if (sameEndpoint && hasToken) {
+            if (sameEndpoint && hasToken && !onWifi) {
                 if (confirmDeleteCredential) {
                     Text(
                         if (backupKeyLabels.isEmpty()) "Remove this service's saved key? Other service keys are left alone."
@@ -998,7 +1011,7 @@ internal fun testVsActivateGuidance(
 
 /**
  * "USB" and "Wi-Fi" one-tap addresses for LM Studio / Ollama. The Wi-Fi one appears only once the phone knows the
- * PC's home Wi-Fi address from the Companion; on the emulator there is nothing to choose.
+ * PC's home Wi-Fi address from a pairing; on the emulator there is nothing to choose.
  */
 internal fun pcServerChoices(preset: ProviderPreset, pcWifiHost: String?): List<Pair<String, String>> {
     if (preset != ProviderPreset.LM_STUDIO && preset != ProviderPreset.OLLAMA) return emptyList()

@@ -224,6 +224,7 @@ import com.hydrogen.ai.data.LocalAttachmentStorage
 import com.hydrogen.ai.data.DeletionAttempts
 import com.hydrogen.ai.data.LocalDataCleanup
 import com.hydrogen.ai.desktop.DesktopEntry
+import com.hydrogen.ai.desktop.DeskModelDraft
 import com.hydrogen.ai.data.DocumentImporter
 import com.hydrogen.ai.data.DocumentImportResult
 import com.hydrogen.ai.data.PromptLibraryStore
@@ -342,6 +343,7 @@ fun ChatScreen(
     var browseProvidersOnOpen by remember { mutableStateOf(false) }
     var showCompanionSheet by remember(state.companion.canManagePcFiles) { mutableStateOf(false) }
     var showDesktop by rememberSaveable { mutableStateOf(false) }
+    var desktopModelDraft by remember(desktopAlertToken) { mutableStateOf<DeskModelDraft?>(null) }
     val context = LocalContext.current
     var showSwitcher by remember { mutableStateOf(false) }
     var renameConnection by remember { mutableStateOf<SavedConnection?>(null) }
@@ -1288,7 +1290,19 @@ fun ChatScreen(
         )
     }
 
-    if (showSettings) {
+    if (DesktopEntry.enabled && (showDesktop || desktopAlertToken != null)) {
+        key(desktopAlertToken) {
+            DesktopEntry.Panel(
+                alertToken = desktopAlertToken,
+                onOpenPcFiles = if (state.companion.canManagePcFiles && desktopAlertToken == null) {
+                    { showCompanionSheet = true }
+                } else null,
+                onModelDraft = if (desktopAlertToken == null) { { desktopModelDraft = it } } else null,
+                onClose = { desktopModelDraft = null; showDesktop = false; onDesktopAlertClosed() }
+            )
+        }
+    }
+    if (showSettings || desktopModelDraft != null) {
         RelaySettingsSheet(
             relayConfig = state.relayConfig,
             hasToken = state.hasToken,
@@ -1296,7 +1310,7 @@ fun ChatScreen(
             capabilities = state.capabilities,
             readiness = state.readiness,
             isCheckingHealth = state.isCheckingHealth,
-            onDismiss = { showSettings = false; browseProvidersOnOpen = false },
+            onDismiss = { desktopModelDraft = null; showSettings = false; browseProvidersOnOpen = false },
             onSave = { route, url, model, token, contextTokens, images, streaming, remember, search, effort, catalog, protocol ->
                 viewModel.saveRelaySettings(route, url, model, token, contextTokens, images, streaming, remember, search,
                     reasoningMode = effort, discoveredReasoningModels = catalog, openAiProtocol = protocol)
@@ -1304,21 +1318,25 @@ fun ChatScreen(
             onCheckHealth = viewModel::checkRelayHealth,
             onDeleteCredential = viewModel::deleteActiveProviderCredential,
             onOpenDiagnostics = {
+                desktopModelDraft = null
                 showSettings = false
                 showDiagnostics = true
             },
             onBrowseModels = viewModel::browseDraftModels,
             savedKeyFor = viewModel::savedDraftKeyLabel,
-            initialPreset = settingsPreset,
-            startWithCatalog = browseProvidersOnOpen,
-            // The PC's Wi-Fi address, learned from the Companion pairing (or the address typed for it).
-            pcWifiHost = (state.companion.session?.baseUrl ?: state.companion.config.baseUrl)
-                .let { com.hydrogen.ai.companion.CompanionUrlSafety.lanIpv4Host(it) },
+            initialPreset = desktopModelDraft?.preset ?: settingsPreset,
+            initialPcServer = desktopModelDraft,
+            startWithCatalog = browseProvidersOnOpen && desktopModelDraft == null,
+            // A typed or failed pairing address is not a saved file link.
+            pcWifiHost = desktopModelDraft?.host ?: state.companion.session?.baseUrl
+                ?.takeUnless { state.companion.health?.status.equals("unpaired", ignoreCase = true) }
+                ?.let { com.hydrogen.ai.companion.CompanionUrlSafety.lanIpv4Host(it) },
             backupKeyLabels = state.backupKeyLabels,
             onAddBackupKey = viewModel::addBackupKey,
             onRemoveBackupKey = viewModel::removeBackupKey,
             savedConnections = savedConnections,
             onSwitchSaved = { target ->
+                desktopModelDraft = null
                 showSettings = false
                 browseProvidersOnOpen = false
                 settingsPreset = null
@@ -1340,17 +1358,6 @@ fun ChatScreen(
         }
     }
 
-    if (DesktopEntry.enabled && (showDesktop || desktopAlertToken != null)) {
-        key(desktopAlertToken) {
-            DesktopEntry.Panel(
-                alertToken = desktopAlertToken,
-                onOpenPcFiles = if (state.companion.canManagePcFiles && desktopAlertToken == null) {
-                    { showCompanionSheet = true }
-                } else null,
-                onClose = { showDesktop = false; onDesktopAlertClosed() }
-            )
-        }
-    }
     if (showCompanionSheet && state.companion.canManagePcFiles) {
         DisposableEffect(viewModel) { onDispose { viewModel.cancelCompanionConnection() } }
         CompanionPairingSheet(

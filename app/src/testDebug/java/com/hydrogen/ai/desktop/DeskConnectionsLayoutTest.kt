@@ -1,11 +1,25 @@
 package com.hydrogen.ai.desktop
 
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.Modifier
+import com.hydrogen.ai.model.ProviderReadiness
+import com.hydrogen.ai.model.RelayConfig
+import com.hydrogen.ai.ui.ModelListUiState
+import com.hydrogen.ai.ui.RelaySettingsSheet
+import com.hydrogen.ai.ui.theme.OrbitTheme
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertHasClickAction
 import androidx.compose.ui.test.assertHeightIsAtLeast
 import androidx.compose.ui.test.assertIsDisplayed
@@ -57,6 +71,80 @@ class DeskConnectionsLayoutTest {
     private fun press(text: String) {
         compose.onNodeWithText(text, useUnmergedTree = true).performScrollTo().assertIsDisplayed().assertTextFits()
         compose.onNodeWithText(text).performScrollTo().assertHasClickAction().assertHeightIsAtLeast(48.dp).performClick()
+    }
+
+    @Test fun serverSelectionIsOnlyADraftAndDoesNotReuseSavedModelOrKey() {
+        val previous = RelayConfig(baseUrl = "http://127.0.0.1:11434", modelId = "previous-model")
+        val expected = "http://192.168.1.12:11434"
+        val chosen = mutableStateOf<DeskModelDraft?>(null)
+        var lookups = 0
+        var saves = 0
+        show(dark = false) {
+            val draft = chosen.value
+            if (draft == null) {
+                Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(OrbitTheme.space.l)) {
+                    DeskModelServers("192.168.1.12") { chosen.value = it }
+                }
+            } else {
+                RelaySettingsSheet(
+                    relayConfig = previous, hasToken = true, maskedTokenLabel = "",
+                    capabilities = previous.capabilities(), readiness = ProviderReadiness(configured = true),
+                    isCheckingHealth = false, onDismiss = {}, onCheckHealth = { error("Automatic check") },
+                    onSave = { route, url, model, token, _, _, _, _, webSearch, _, _, _ ->
+                        saves++
+                        assertEquals(draft.preset.route, route)
+                        assertEquals(expected, url)
+                        assertEquals("local-model", model)
+                        assertEquals(null, token)
+                        assertEquals(false, webSearch)
+                    },
+                    initialPreset = draft.preset, initialPcServer = draft, pcWifiHost = draft.host,
+                    savedKeyFor = { _, _ -> error("No saved key lookup") },
+                    onBrowseModels = { _, url, model, token ->
+                        lookups++
+                        assertEquals(expected, url)
+                        assertEquals("", model)
+                        assertEquals(null, token)
+                        ModelListUiState(baseUrl = url, modelIds = listOf("local-model"))
+                    }
+                )
+            }
+        }
+        compose.onNodeWithText(expected).assertDoesNotExist()
+        press("Local model server")
+        compose.onNodeWithText(expected).performScrollTo().assertIsDisplayed().assertTextFits()
+        press("Set up Ollama")
+        compose.onNodeWithText(expected).performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText("previous-model").assertDoesNotExist()
+        compose.onNodeWithText("Paste").assertDoesNotExist()
+        compose.onNodeWithText("Remove saved API key").assertDoesNotExist()
+        compose.runOnIdle { assertEquals(0, lookups); assertEquals(0, saves) }
+        compose.onNodeWithText("Find models").performScrollTo().performClick()
+        compose.onNodeWithText("local-model").performScrollTo().performClick()
+        compose.runOnIdle { assertEquals(1, lookups); assertEquals(0, saves) }
+        compose.onNodeWithText("Save and close").performScrollTo().performClick()
+        compose.runOnIdle { assertEquals(1, saves) }
+    }
+
+    @Test fun changingTheHostClosesThePreviousSuggestions() {
+        val host = mutableStateOf<String?>("192.168.1.12")
+        show(dark = true) {
+            Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
+                DeskModelServers(host.value) { error("Unexpected model choice") }
+            }
+        }
+        compose.onNodeWithText("Local model server")
+            .assert(SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, "Collapsed"))
+        press("Local model server")
+        compose.onNodeWithText("Hide server addresses")
+            .assert(SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, "Expanded"))
+        compose.onNodeWithText("Set up LM Studio").performScrollTo().assertIsDisplayed()
+        compose.runOnIdle { host.value = null }
+        compose.onNodeWithText("Set up LM Studio").assertDoesNotExist()
+        press("Local model server")
+        compose.onNodeWithText("Set up Ollama").assertDoesNotExist()
+        compose.onNodeWithText("Connect over your home Wi-Fi", substring = true)
+            .performScrollTo().assertIsDisplayed().assertTextFits()
     }
 
     @Test fun pairingAndProjectsOnlyOfferFilesForASavedFileLink() {

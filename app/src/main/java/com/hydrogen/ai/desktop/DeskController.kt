@@ -375,6 +375,12 @@ internal class DeskController(
         clearConnection()
     }
 
+    /** Only return the address of the authenticated, still-current foreground connection. */
+    fun connectedHost(snapshot: DeskInfo): String? {
+        if (info !== snapshot || busy || problem != null || vault.generation != pairingVersion) return null
+        return saved?.host
+    }
+
     fun changeDraft(text: String) {
         if (!busy && text.length <= DESK_PROMPT_LIMIT) draft = text
     }

@@ -35,7 +35,12 @@ import com.hydrogen.ai.ui.theme.OrbitTheme
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-internal fun DeskTasks(controller: DeskController, info: DeskInfo, onOpenPcFiles: (() -> Unit)? = null) {
+internal fun DeskTasks(
+    controller: DeskController,
+    info: DeskInfo,
+    onOpenPcFiles: (() -> Unit)? = null,
+    onModelDraft: ((DeskModelDraft) -> Unit)? = null
+) {
     val space = OrbitTheme.space
     var folder by remember(info.folders) { mutableStateOf(info.folders.singleOrNull()) }
     val list = rememberLazyListState()
@@ -73,6 +78,12 @@ internal fun DeskTasks(controller: DeskController, info: DeskInfo, onOpenPcFiles
             }
         }
         if (onOpenPcFiles != null) item { DeskFileLink(onOpenPcFiles) }
+        if (onModelDraft != null) item {
+            DeskModelServers(controller.connectedHost(info)) { draft ->
+                // A reconnect or revocation between display and tap invalidates the choice.
+                if (controller.connectedHost(info) == draft.host) onModelDraft(draft)
+            }
+        }
         item { DeskHeading("Recent tasks") }
         if (controller.tasks.isEmpty() && controller.problem == null) item {
             if (controller.busy) DeskLoading("Getting projects from your PC…")
