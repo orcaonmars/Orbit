@@ -4,89 +4,70 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="color-scheme" content="dark">
-  <meta name="description" content="Send hundreds of screenshots in one message, compare answers and find your chats on Android. Connect your own provider or a model on your PC.">
+  <meta name="description" content="An open-source Android app for asking about hundreds of screenshots at once, comparing models and connecting your own provider or a model on your PC.">
   <meta name="referrer" content="no-referrer">
   <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'self'; font-src 'self'; img-src 'self'; media-src 'self'; base-uri 'none'; form-action 'none'">
-  <title>Orbit · Open source for Android</title>
+  <title>Orbit, open source for Android</title>
   <link rel="icon" href="site/mark.svg" type="image/svg+xml">
   <link rel="stylesheet" href="site/android.css">
 </head>
 <body>
   <a class="skip" href="#main">Skip to content</a>
   <header>
-    <a class="brand" href="#main"><img alt="" src="site/mark.svg" width="32" height="32"> Orbit</a>
+    <a class="brand" href="#main"><img alt="" src="site/mark.svg" width="28" height="28"> Orbit</a>
     <nav aria-label="On this page">
       <a href="#demo">Demo</a>
-      <a href="#providers">Providers</a>
+      <a href="#models">Models</a>
       <a href="#download">Download</a>
     </nav>
   </header>
   <main id="main">
     <section class="hero" aria-labelledby="title">
-      <div>
-        <p class="label">Open source for Android</p>
-        <h1 id="title">200 screenshots.<br><span>One question.</span></h1>
-        <p>Which train tickets are cheapest? Send the whole stack in one message. Orbit reads it in batches and gives you a shortlist.</p>
-        <div class="actions">
-          <a class="primary" href="#download">Get Orbit for Android</a>
-          <a href="#providers">Choose a model</a>
-        </div>
+      <h1 id="title">200 screenshots, one question.</h1>
+      <p>Which train ticket is cheapest? Send the whole stack in one message. Orbit reads it in batches and tells you which photo each answer came from.</p>
+      <div class="actions">
+        <a class="primary" href="#download">Get Orbit for Android</a>
+        <a href="https://github.com/orcaonmars/Orbit">Source on GitHub</a>
       </div>
-      <figure id="demo">
-        <video controls playsinline muted preload="metadata" poster="brand/photo-fares.png"
-          width="1000" height="512" aria-label="Find the three cheapest fares, 10 seconds, no audio" aria-describedby="demo-caption demo-text">
-          <source src="site/photo-fares.mp4" type="video/mp4">
-          <a href="site/photo-fares.mp4">Download the demo video</a>
-        </video>
-        <figcaption id="demo-caption">10-second demo of the source build. Fictional fares, illustrated selection, simulated reply and shorter waits.</figcaption>
-        <details>
-          <summary>Read the demo</summary>
-          <p class="note" id="demo-text">Orbit reads 200 screenshots in five batches. Lyon is €17 (photo 37), Nice is €21 (photo 98) and Paris is €26 (photo 164). Tapping photo 37 opens the original Lyon fare. <a href="brand/photo-fares.png">View the still</a>.</p>
-        </details>
+    </section>
+
+    <figure id="demo" class="demo">
+      <video controls playsinline muted preload="metadata" poster="brand/photo-fares.png"
+        width="1000" height="512" aria-label="Finding the three cheapest of 200 fares, 10 seconds, no audio" aria-describedby="demo-caption">
+        <source src="site/photo-fares.mp4" type="video/mp4">
+        <a href="site/photo-fares.mp4">Download the demo video</a>
+      </video>
+      <figcaption id="demo-caption">Ten seconds of the source build. Lyon is €17 (photo 37), Nice €21 (photo 98), Paris €26 (photo 164). The fares are fictional, the reply is simulated and the waits are shortened.</figcaption>
+    </figure>
+
+    <section id="models" class="feature" aria-labelledby="models-title">
+      <h2 id="models-title">Ask another model, in the same chat.</h2>
+      <p>Use OpenAI, Anthropic, Google Gemini or OpenRouter with your own key, or Ollama and LM Studio on your PC. Compare up to four answers, and see the sources behind a web answer.</p>
+      <p class="note">Photo questions need a model that accepts images. A large batch takes several requests, and your provider may charge for each. <a href="https://github.com/orcaonmars/Orbit/blob/main/docs/PROVIDERS.md">Set up a provider</a>.</p>
+    </section>
+    <div class="phones">
+      <figure>
+        <a href="screenshots/showcase/compare.png"><img loading="lazy" alt="Two models answer the same request for a Yosemite photo book title" src="screenshots/showcase/compare.png" width="960" height="1740"></a>
+        <figcaption>Two answers to one question.</figcaption>
       </figure>
-    </section>
-    <section id="providers" aria-labelledby="providers-title">
-      <div>
-        <p class="label">Providers</p>
-        <h2 id="providers-title">Ask another model, in the same chat.</h2>
-        <p>Connect OpenAI, Anthropic, Google Gemini or OpenRouter with your own key. Prefer a model on your PC? Use Ollama or LM Studio.</p>
-        <p class="note">Choose a model that accepts images for photo questions. A large batch can take several requests. Your provider may charge for each one.</p>
-        <div class="actions">
-          <a href="https://github.com/orcaonmars/Orbit/blob/main/docs/PROVIDERS.md">Set up a provider</a>
-          <a href="https://github.com/orcaonmars/Orbit/blob/main/docs/OLLAMA.md">Connect Ollama</a>
-        </div>
+      <figure>
+        <a href="screenshots/field-notes/sources.png"><img loading="lazy" alt="An answer about Horsetail Fall with two numbered sources from nps.gov" src="screenshots/field-notes/sources.png" width="1440" height="2796"></a>
+        <figcaption>Numbered sources for a web answer.</figcaption>
+      </figure>
+    </div>
+
+    <section id="download" class="feature" aria-labelledby="download-title">
+      <h2 id="download-title">Get Orbit.</h2>
+      <p>Android 8.0 or later. Install the APK from the latest release, under <strong>Assets</strong>.</p>
+      <div class="actions">
+        <a class="primary" href="https://github.com/orcaonmars/Orbit/releases/latest">Download the APK</a>
+        <a href="https://github.com/orcaonmars/Orbit/blob/main/docs/BUILDING.md#build">Build from source</a>
       </div>
-      <div class="shots">
-        <figure>
-          <a class="screen" href="screenshots/showcase/compare.png">
-            <img loading="lazy" alt="Open the full comparison: two models suggest Light on Granite and Where Water Burns for a Yosemite photo book" src="screenshots/showcase/compare.png" width="960" height="1740">
-          </a>
-          <figcaption><strong>Compare</strong> See up to four answers to one question.</figcaption>
-        </figure>
-        <figure>
-          <a class="screen" href="screenshots/showcase/drawer.png">
-            <img loading="lazy" alt="Open the full chat drawer: project folders, search and three recent chats" src="screenshots/showcase/drawer.png" width="480" height="870">
-          </a>
-          <figcaption><strong>Find</strong> Search past chats or group them by project.</figcaption>
-        </figure>
-      </div>
-    </section>
-    <section id="download" aria-labelledby="download-title">
-      <img src="site/planet.svg" width="200" height="132" alt="">
-      <div>
-        <p class="label">Android 8.0 or later</p>
-        <h2 id="download-title">Get Orbit.</h2>
-        <p>For chat and photos, open <strong>Assets</strong> and install the APK from the latest release.</p>
-        <div class="actions">
-          <a class="primary" href="https://github.com/orcaonmars/Orbit/releases/latest">Download the APK</a>
-          <a href="https://github.com/orcaonmars/Orbit/blob/main/docs/BUILDING.md#build">Build from source</a>
-        </div>
-        <p class="note">To open photo numbers from a reply or steer Fleet on your PC, use the source build instead of the 1.1.0 APK. For Fleet, <a href="https://github.com/orcaonmars/Orbit/blob/main/docs/DESKTOP-PREVIEW.md#pair-a-pc">pair with Orbit Desktop</a>.</p>
-      </div>
+      <p class="note">Tapping photo numbers in a reply and steering tasks on your PC need the source build for now. To use your PC, <a href="https://github.com/orcaonmars/Orbit/blob/main/docs/DESKTOP-PREVIEW.md#pair-a-pc">pair with Orbit Desktop</a>.</p>
     </section>
   </main>
   <footer>
-    <a class="brand" href="https://github.com/orcaonmars/Orbit"><img alt="" src="site/mark.svg" width="24" height="24"> Orbit on GitHub</a>
+    <a class="brand" href="https://github.com/orcaonmars/Orbit"><img alt="" src="site/mark.svg" width="22" height="22"> Orbit</a>
     <nav aria-label="More about Orbit">
       <a href="https://github.com/orcaonmars/Orbit/blob/main/docs/FAQ.md">FAQ</a>
       <a href="https://github.com/orcaonmars/Orbit/blob/main/README.zh-CN.md" lang="zh-Hans">简体中文</a>
