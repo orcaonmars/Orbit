@@ -97,7 +97,7 @@ class ScrollPerformanceBudgetTest {
                     modifier = Modifier.fillMaxSize(), speaker = rememberMessageSpeaker(), state = state(),
                     onOpenSettings = {}, onSetupProvider = {}, onOpenDesktop = {}, onRetryMessage = {},
                     onShowVersion = { _, _ -> }, onCompare = {}, onBranch = {}, onLoadModels = {},
-                    onDraftChange = {}, onEditMessage = edit, onSetSystemPrompt = { _, _ -> },
+                    onDraftChange = {}, onFollowUp = {}, onEditMessage = edit, onSetSystemPrompt = { _, _ -> },
                     onAskPcAction = { _, _ -> }
                 )
             }

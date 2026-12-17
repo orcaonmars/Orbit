@@ -819,6 +819,12 @@ class ChatViewModel(
         _uiState.update { it.copy(draftText = text) }
     }
 
+    internal fun stageFollowUp(choice: FollowUp): Boolean {
+        val state = _uiState.value
+        val draft = choice.draftFor(state) ?: return false
+        return _uiState.compareAndSet(state, state.copy(draftText = draft))
+    }
+
     /** Accept the share before the first screen can rotate, but apply it only after restoring history. */
     internal fun receiveShare(shared: SharedContent, read: suspend (Int) -> AttachmentImportResult) {
         viewModelScope.launch(start = CoroutineStart.UNDISPATCHED) {

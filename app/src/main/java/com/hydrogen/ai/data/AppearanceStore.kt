@@ -14,7 +14,8 @@ class AppearanceStore(context: Context) {
             themeMode = values[KEY_MODE],
             accent = values[KEY_ACCENT],
             pureBlack = values[KEY_PURE_BLACK],
-            haptics = values[KEY_HAPTICS]
+            haptics = values[KEY_HAPTICS],
+            followUpQuestions = values[KEY_FOLLOW_UPS]
         )
     }
 
@@ -24,6 +25,7 @@ class AppearanceStore(context: Context) {
             putString(KEY_ACCENT, value.accent.name)
             putBoolean(KEY_PURE_BLACK, value.pureBlack)
             putBoolean(KEY_HAPTICS, value.haptics)
+            putBoolean(KEY_FOLLOW_UPS, value.followUpQuestions)
         }
     }
 
@@ -32,5 +34,6 @@ class AppearanceStore(context: Context) {
         const val KEY_ACCENT = "accent"
         const val KEY_PURE_BLACK = "pure_black"
         const val KEY_HAPTICS = "haptics"
+        const val KEY_FOLLOW_UPS = "follow_up_questions"
     }
 }

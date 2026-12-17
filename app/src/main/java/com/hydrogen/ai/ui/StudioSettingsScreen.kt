@@ -52,7 +52,7 @@ import com.hydrogen.ai.ui.theme.OrbitTheme
 internal object StudioSettingsSearchKeywords {
     val PERSONAL = listOf("profile", "instructions", "prompt", "name")
     val MEMORY = listOf("remember", "facts", "context")
-    val APPEARANCE = listOf("theme", "dark", "light", "font", "text")
+    val APPEARANCE = listOf("theme", "dark", "light", "font", "text", "follow-up questions", "followup", "suggestions", "chips")
     val MODELS = listOf("provider", "providers", "api", "key", "openai", "anthropic", "claude", "gemini", "ollama", "local")
     val DESKTOP = listOf("pc", "pair", "qr", "computer", "fleet", "tasks", "review", "plan", "approvals",
         "companion", "lan", "local", "server", "address", "browse", "files", "folders")

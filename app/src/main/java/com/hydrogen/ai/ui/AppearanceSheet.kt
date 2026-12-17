@@ -287,6 +287,33 @@ internal fun AppearancePanel(controller: AppearanceController, modifier: Modifie
             }
         }
 
+        Surface(
+            shape = shapes.l,
+            color = OrbitTheme.colors.surface,
+            border = BorderStroke(1.dp, OrbitTheme.colors.line),
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth().heightIn(min = space.touch)
+                    .toggleable(value = prefs.followUpQuestions, role = Role.Switch) {
+                        controller.onChange(prefs.copy(followUpQuestions = it))
+                    }
+                    .padding(horizontal = space.l, vertical = space.m),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(space.xxs)) {
+                    Text("Follow-up questions", style = MaterialTheme.typography.titleSmall)
+                    Text(
+                        "Show suggestions under replies. Pick one to draft it without sending.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = OrbitTheme.colors.muted
+                    )
+                }
+                Spacer(Modifier.width(space.m))
+                Switch(checked = prefs.followUpQuestions, onCheckedChange = null)
+            }
+        }
+
         Spacer(Modifier.height(space.s))
     }
 }

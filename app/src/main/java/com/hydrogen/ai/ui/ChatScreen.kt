@@ -185,6 +185,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -894,6 +895,9 @@ fun ChatScreen(
         )
     }
     val openDrawer: () -> Unit = { scope.launch { drawerState.open() } }
+    val followUpsOn by rememberUpdatedState(
+        appearanceController?.prefs?.followUpQuestions != false && !voiceChat && !dictating
+    )
     val chatPane: @Composable () -> Unit = {
         ChatScaffold(
             state = state,
@@ -922,6 +926,9 @@ fun ChatScreen(
                 showSettings = true
             },
             onDraftChange = viewModel::updateDraft,
+            onFollowUp = if (!followUpsOn) null else { choice ->
+                followUpsOn && !settingsSession && !showAppearance && viewModel.stageFollowUp(choice)
+            },
             onPickImages = pickImages,
             screenshotShelf = screenshotShelf,
             onTakePhoto = if (cameraAvailable) takePhoto else null,
@@ -2399,6 +2406,7 @@ private fun ChatScaffold(
     onSwitchModel: () -> Unit,
     onSetupProvider: (ProviderPreset) -> Unit,
     onDraftChange: (String) -> Unit,
+    onFollowUp: ((FollowUp) -> Boolean)?,
     screenshotShelf: ScreenshotShelf?,
     onPickImages: () -> Unit,
     onTakePhoto: (() -> Unit)?,
@@ -2659,6 +2667,12 @@ private fun ChatScaffold(
             // Hidden during voice chat: that loop sends what you say, not taps.
             onLoadModels = onLoadModels,
             onDraftChange = onDraftChange,
+            onFollowUp = if (onFollowUp == null || findOpen || requestedFind != null) null else { choice ->
+                if (!findOpen && onFollowUp(choice)) {
+                    // A pane change can detach the field. The draft still belongs to this chat.
+                    runCatching { composerFocus.requestFocus() }
+                }
+            },
             onEditMessage = onEditMessage,
             onSetSystemPrompt = onSetSystemPrompt,
             onAskPcAction = onAskPcAction,
@@ -2696,9 +2710,11 @@ internal fun ChatBodyContent(
     requestedFind: String? = null,
     onFindHandled: () -> Unit = {},
     onCloseFind: () -> Unit = {},
-    onTemporaryProfile: (String, Boolean) -> Unit = { _, _ -> }
+    onTemporaryProfile: (String, Boolean) -> Unit = { _, _ -> },
+    onFollowUp: ((FollowUp) -> Unit)? = null
 ) {
-    val messages = state.activeConversation?.messages.orEmpty()
+    val chat = state.activeConversation
+    val messages = chat?.messages.orEmpty()
     val incoming = rememberIncomingTurn(state.activeConversationId, messages, state.isSending)
     val motion = OrbitTheme.motion
     // What the screen, copy, share and read-aloud use: replies without their hidden ```orbit-pc block.
@@ -2940,6 +2956,11 @@ internal fun ChatBodyContent(
                         message = message,
                         isSending = state.isSending,
                         onRetry = { onRetryMessage(message.id) },
+                        followUps = if (onFollowUp == null || chat == null || chat.temporary ||
+                            message.role != MessageRole.ASSISTANT || message.status != MessageStatus.COMPLETED
+                        ) null else {
+                            { FollowUpChips(chat, index, state.canDraftFollowUp, onFollowUp) }
+                        },
                         // Flipping waits while a reply is on its way or a message is being edited.
                         versionsEnabled = !state.isSending && state.editingMessageId == null,
                         onShowVersion = { target ->
@@ -3000,7 +3021,7 @@ internal fun ChatBodyContent(
                     )
                     }
                 }
-                // Keep the conversation content-first, with a stable end anchor rather than suggestion chips.
+                // Suggestions belong to their reply. Keep the end anchor at the same list index.
                 item(key = "conversation-end") { Spacer(Modifier.height(1.dp)) }
             }
             // Qualified: the enclosing Column would otherwise pick ColumnScope.AnimatedVisibility.
@@ -3778,6 +3799,7 @@ private fun MessageItem(
     isSending: Boolean,
     onRetry: () -> Unit,
     modifier: Modifier = Modifier,
+    followUps: (@Composable () -> Unit)? = null,
     versionsEnabled: Boolean = false,
     onShowVersion: (Int) -> Unit = {},
     canRegenerate: Boolean = false,
@@ -3955,6 +3977,7 @@ private fun MessageItem(
             extra?.invoke()
             if (offerPdf) MakePdfOffer(PdfMarkdown.plainText(message.content))
             MessageActions(message, isSending, onRetry, canRegenerate, isSpeaking, onToggleSpeak, onCompare, onBranch, shareText)
+            followUps?.invoke()
         }
     }
 }

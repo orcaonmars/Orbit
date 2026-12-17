@@ -46,7 +46,9 @@ data class AppearancePrefs(
     /** Pure black backgrounds for OLED screens; only affects the dark theme. */
     val pureBlack: Boolean = false,
     /** Light taps on send, selection and errors. On by default; the switch turns every tap off. */
-    val haptics: Boolean = true
+    val haptics: Boolean = true,
+    /** Show local questions under completed replies. This is never a provider setting. */
+    val followUpQuestions: Boolean = true
 ) {
     fun isDark(systemDark: Boolean): Boolean = when (themeMode) {
         ThemeMode.SYSTEM -> systemDark
@@ -56,14 +58,21 @@ data class AppearancePrefs(
 
     companion object {
         /** Recover each malformed preference independently, preserving valid saved choices. */
-        internal fun parseStoredValues(themeMode: Any?, accent: Any?, pureBlack: Any?, haptics: Any? = null): AppearancePrefs =
-            parse(themeMode as? String, accent as? String, pureBlack as? Boolean ?: false, haptics as? Boolean ?: true)
+        internal fun parseStoredValues(
+            themeMode: Any?, accent: Any?, pureBlack: Any?, haptics: Any? = null, followUpQuestions: Any? = null
+        ): AppearancePrefs = parse(
+            themeMode as? String, accent as? String, pureBlack as? Boolean ?: false,
+            haptics as? Boolean ?: true, followUpQuestions as? Boolean ?: true
+        )
 
-        fun parse(themeMode: String?, accent: String?, pureBlack: Boolean, haptics: Boolean = true): AppearancePrefs = AppearancePrefs(
+        fun parse(
+            themeMode: String?, accent: String?, pureBlack: Boolean, haptics: Boolean = true, followUpQuestions: Boolean = true
+        ): AppearancePrefs = AppearancePrefs(
             themeMode = ThemeMode.values().firstOrNull { it.name == themeMode } ?: ThemeMode.SYSTEM,
             accent = AccentId.fromStored(accent) ?: AccentId.SUN,
             pureBlack = pureBlack,
-            haptics = haptics
+            haptics = haptics,
+            followUpQuestions = followUpQuestions
         )
     }
 }
