@@ -17,7 +17,6 @@ import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonArray
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.contentOrNull
-import kotlinx.serialization.json.intOrNull
 import kotlinx.serialization.json.put
 
 /**
@@ -228,14 +227,7 @@ internal object OpenAiResponsesProtocol {
         (response?.get("output") as? JsonArray).orEmpty().mapNotNull { it as? JsonObject }
 
     /** Token counts from a finished response. Null when the server sent no usage block. */
-    fun usageOf(response: JsonObject?): TokenUsage? {
-        val usage = response?.get("usage") as? JsonObject ?: return null
-        return TokenUsage(
-            inputTokens = intOf(usage["input_tokens"]),
-            outputTokens = intOf(usage["output_tokens"]),
-            reasoningTokens = intOf((usage["output_tokens_details"] as? JsonObject)?.get("reasoning_tokens"))
-        )
-    }
+    fun usageOf(response: JsonObject?): TokenUsage? = ReportedUsage.responses(response)
 
     /** What a stream or whole reply has produced so far. Mutated only by [apply]. */
     internal class Accumulator(webSearch: Boolean = false) {
@@ -441,7 +433,6 @@ internal object OpenAiResponsesProtocol {
     private fun stringOf(element: JsonElement?): String? =
         (element as? JsonPrimitive)?.takeIf { it.isString }?.contentOrNull
 
-    private fun intOf(element: JsonElement?): Int? = (element as? JsonPrimitive)?.intOrNull
 
     private const val FAILED_MESSAGE = "The AI service couldn't finish this reply. Tap Retry, or try another model."
 }

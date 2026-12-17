@@ -50,7 +50,14 @@ sealed interface RelayHealthResult {
 data class TokenUsage(
     val inputTokens: Int? = null,
     val outputTokens: Int? = null,
-    val reasoningTokens: Int? = null
+    val reasoningTokens: Int? = null,
+    val cachedInputTokens: Int? = null,
+    val cacheWriteTokens: Int? = null,
+    /** Null when the server didn't split cache writes by lifetime. */
+    val extendedWriteTokens: Int? = null,
+    /** Only meaningful at the exact gateway that documents this unit. */
+    val reportedNanoCredits: Long? = null,
+    val standardTier: Boolean = true
 )
 
 sealed interface ChatDispatchResult {
@@ -60,7 +67,7 @@ sealed interface ChatDispatchResult {
         val turnMetadata: GeminiTurnMetadata? = null,
         val usedVision: Boolean = false,
         val wasStreamed: Boolean = false,
-        /** Only the Responses API reports this today; Chat Completions replies leave it null. */
+        /** Last reported totals for this successful request, if available. */
         val usage: TokenUsage? = null
     ) : ChatDispatchResult
 

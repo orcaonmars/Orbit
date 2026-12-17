@@ -31,7 +31,8 @@ data class ParsedAssistantChunk(
     val isContentFiltered: Boolean = false,
     val isTruncated: Boolean = false,
     val toolCallFragments: List<ToolCallFragment> = emptyList(),
-    internal val nonTextOutput: Boolean = false
+    internal val nonTextOutput: Boolean = false,
+    val usage: TokenUsage? = null
 )
 
 object RelayResponseParser {
@@ -82,7 +83,7 @@ object RelayResponseParser {
     private fun parseOpenAiObject(root: JsonObject, isStreamDelta: Boolean): ParsedAssistantChunk? {
         val choices = root["choices"] as? JsonArray ?: return null
         val first = choices.firstOrNull() as? JsonObject
-            ?: return ParsedAssistantChunk(nonTextOutput = choices.isNotEmpty())
+            ?: return ParsedAssistantChunk(nonTextOutput = choices.isNotEmpty(), usage = ReportedUsage.completions(root))
         val finishReason = first["finish_reason"].stringValue()
         val container = if (isStreamDelta) {
             first["delta"] as? JsonObject ?: first["message"] as? JsonObject
@@ -123,6 +124,7 @@ object RelayResponseParser {
         }.orEmpty()
         return ParsedAssistantChunk(
             text = text,
+            usage = ReportedUsage.completions(root),
             thinkingText = reasoning,
             toolCalls = toolCalls,
             toolCallFragments = fragments,
@@ -153,7 +155,7 @@ object RelayResponseParser {
         }
         val candidates = root["candidates"] as? JsonArray ?: return null
         val first = candidates.firstOrNull() as? JsonObject
-            ?: return ParsedAssistantChunk(nonTextOutput = candidates.isNotEmpty())
+            ?: return ParsedAssistantChunk(nonTextOutput = candidates.isNotEmpty(), usage = ReportedUsage.generate(root))
         val finishReason = first["finishReason"].stringValue()
         val parts = (first["content"] as? JsonObject)?.get("parts") as? JsonArray
         val textParts = mutableListOf<String>()
@@ -181,6 +183,7 @@ object RelayResponseParser {
         }
         return ParsedAssistantChunk(
             text = if (textParts.size <= 1) textParts.firstOrNull().orEmpty() else textParts.joinToString("\n"),
+            usage = ReportedUsage.generate(root),
             thinkingText = thoughtParts.joinToString("\n"),
             thoughtSignature = latestSignature,
             toolCalls = toolCalls,

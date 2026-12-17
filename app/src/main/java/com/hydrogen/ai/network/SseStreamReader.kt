@@ -23,7 +23,8 @@ internal data class AccumulatedStreamResult(
     val metadata: GeminiTurnMetadata?,
     val isContentFiltered: Boolean,
     val streamError: ProviderError? = null,
-    val unsafeToRepeat: Boolean = false
+    val unsafeToRepeat: Boolean = false,
+    val usage: TokenUsage? = null
 )
 
 internal object SseStreamReader {
@@ -130,7 +131,8 @@ internal object SseStreamReader {
                 modelId = model,
                 turnMetadata = streamed.metadata,
                 usedVision = usedVision,
-                wasStreamed = true
+                wasStreamed = true,
+                usage = streamed.usage
             )
         }
         val body = openBody()?.bufferedReader(Charsets.UTF_8)?.use { it.readText() }.orEmpty()
@@ -180,7 +182,8 @@ internal object SseStreamReader {
                 parsed.thoughtSignature, parsed.thinkingText, parsed.toolCalls, parsed.finishReason, parsed.isTruncated
             ),
             usedVision = usedVision,
-            wasStreamed = false
+            wasStreamed = false,
+            usage = parsed.usage
         )
     }
 
@@ -199,6 +202,7 @@ internal object SseStreamReader {
         var finishReason: String? = null
         var isTruncated = false
         var receivedDone = false
+        var usage: TokenUsage? = null
         var isFiltered = false
         var streamError: ProviderError? = null
         var transportInterrupted = false
@@ -222,6 +226,8 @@ internal object SseStreamReader {
         suspend fun accept(chunk: ParsedAssistantChunk) {
             currentCoroutineContext().ensureActive()
             if (chunk.nonTextOutput) nonText = true
+            // Repeated events are cumulative. A later content frame invalidates an earlier count.
+            usage = chunk.usage
             receivedOutput = receivedOutput || chunk.text.isNotEmpty() || chunk.thinkingText.isNotEmpty() ||
                 chunk.toolCalls.isNotEmpty() || chunk.toolCallFragments.isNotEmpty()
             val part = splitter.feed(chunk.text)
@@ -375,6 +381,7 @@ internal object SseStreamReader {
             ),
             isContentFiltered = isFiltered,
             streamError = streamError,
+            usage = if (interrupted || streamError != null) null else usage,
             unsafeToRepeat = nonText || isFiltered || isTruncated || !finishReason.isNullOrBlank() ||
                 latestSignature != null || finalThinking.isNotEmpty() || pendingTools.isNotEmpty() || toolCalls.isNotEmpty()
         )

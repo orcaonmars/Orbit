@@ -403,7 +403,8 @@ class HttpAnthropicMessagesBackend(
         val unreadable: String? = null,
         /** The stream closed before the service said the reply was finished. */
         val interrupted: Boolean = false,
-        val unsafeToRepeat: Boolean = false
+        val unsafeToRepeat: Boolean = false,
+        val usage: TokenUsage? = null
     ) {
         fun toResult(code: Int, model: String, usedVision: Boolean, wasStreamed: Boolean, service: String?): ChatDispatchResult {
             if (error != null) return ChatDispatchResult.Failure(error, unsafeToRepeat)
@@ -459,7 +460,8 @@ class HttpAnthropicMessagesBackend(
                     isTruncated = stopReason == "max_tokens"
                 ),
                 usedVision = usedVision,
-                wasStreamed = wasStreamed
+                wasStreamed = wasStreamed,
+                usage = usage
             )
         }
     }
@@ -631,6 +633,7 @@ class HttpAnthropicMessagesBackend(
                 text = text.toString(),
                 thinking = thinking.toString(),
                 stopReason = root["stop_reason"].str(),
+                usage = ReportedUsage.messages(root["usage"] as? JsonObject),
                 unreadable = if (root["content"] == null) SecretRedactor.redact(body.takeWhole(400)) else null
             )
         }
@@ -654,6 +657,8 @@ class HttpAnthropicMessagesBackend(
             var stopReason: String? = null
             var error: ProviderError? = null
             var sawStop = false
+            var startCounts: JsonObject? = null
+            var usage: TokenUsage? = null
             var nonText = false
             var firstMalformed: String? = null
             val totalLimit = maxTotalChars.coerceAtLeast(0)
@@ -673,6 +678,8 @@ class HttpAnthropicMessagesBackend(
                 }
                 when (event["type"].str()) {
                     "content_block_start" -> {
+                        // Counts from before this content are no longer the final snapshot.
+                        usage = null
                         val block = event["content_block"] as? JsonObject
                         if (block?.get("type").str() != "text") nonText = true
                         if (block == null) return true
@@ -692,6 +699,7 @@ class HttpAnthropicMessagesBackend(
                         }
                     }
                     "content_block_delta" -> {
+                        usage = null
                         val delta = event["delta"] as? JsonObject
                         if (delta?.get("type").str() != "text_delta") nonText = true
                         if (delta == null) return true
@@ -715,6 +723,8 @@ class HttpAnthropicMessagesBackend(
                         }
                     }
                     "message_delta" -> {
+                        val counts = event["usage"] as? JsonObject
+                        usage = counts?.let { ReportedUsage.messages(JsonObject(startCounts.orEmpty() + it)) }
                         val reason = (event["delta"] as? JsonObject)?.get("stop_reason").str()
                         if (!reason.isNullOrBlank()) {
                             stopReason = reason
@@ -737,7 +747,10 @@ class HttpAnthropicMessagesBackend(
                         return false
                     }
                     "message_start" -> {
-                        val initial = (event["message"] as? JsonObject)?.get("content") as? JsonArray
+                        val message = event["message"] as? JsonObject
+                        startCounts = (message?.get("usage") as? JsonObject)?.let { JsonObject(it - "output_tokens") }
+                        usage = null
+                        val initial = message?.get("content") as? JsonArray
                         if (!initial.isNullOrEmpty()) nonText = true
                     }
                     "content_block_stop", "ping" -> Unit
@@ -787,6 +800,7 @@ class HttpAnthropicMessagesBackend(
                 error,
                 unreadable = if (text.isEmpty() && thinking.isEmpty() && error == null) firstMalformed else null,
                 interrupted = error == null && !sawStop && stopReason == null,
+                usage = usage,
                 unsafeToRepeat = nonText || firstMalformed != null || stopReason != null || thinking.isNotEmpty()
             )
         }

@@ -15,6 +15,13 @@ Keep the [English](README.md) and [Simplified Chinese](README.zh-CN.md) download
 `releases/latest`. The 1.1.0 APK supports chat and photos. Check the published APK for photo
 links and Fleet before changing the source-build instructions in either language.
 
+## Reply usage
+
+`ReportedUsageTest` checks final provider counts, cache reads and writes, and gateway
+credits. Stream snapshots are not additive. An interrupted reply or malformed usage block
+must never turn into a zero charge. Only the built-in chat endpoint that needs the usage
+opt-in gets the extra stream option. No separate request is sent.
+
 ## Android feature parity
 
 The [mobile comparison](docs/FEATURE-PARITY.md) records the reviewed source snapshot, official references and five ranked follow-ups. See [chat backup files](#chat-backup-files) for the first follow-up. Phone-only checks are separate from JVM and Compose results.
