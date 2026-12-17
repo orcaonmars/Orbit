@@ -73,6 +73,17 @@ a destination.
 
 ## Imported chat text
 
+Unzip the export, then open **Settings → Data controls → Import from ChatGPT**. Choose
+`conversations.json` or one numbered file in the system picker. Review the count and tap
+**Import** to save, or cancel without any copies. Nothing is sent during import. Continuing
+a saved chat later can share its history with the selected provider. The open draft stays put.
+If the history changes before confirmation, choose the file again to refresh the count.
+
+`ChatHistoryImportTest` covers a real store reopen, repeated imports, interruptions, delayed
+writes and draft isolation. `ChatHistoryPickerTest` covers the Settings action, cancelled or
+invalid picks and the review dialog at 320 dp / 200% text. On a phone check TalkBack,
+rotation in the system picker, and losing access to a delayed document.
+
 The [data export](https://help.openai.com/en/articles/9106926) can contain one conversation JSON
 file or several numbered files. The local reader uses the active path from `current_node` to the
 root of `mapping`. Without a pointer it accepts only a single, unbroken path. Cycles, broken links,

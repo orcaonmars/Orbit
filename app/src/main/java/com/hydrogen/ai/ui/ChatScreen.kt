@@ -808,6 +808,7 @@ fun ChatScreen(
     }
 
     val backupExporter = rememberBackupExporter(viewModel.backupExport)
+    val importHistory = rememberHistoryImporter(viewModel.historyImport)
 
     val chatDocuments = rememberChatDocuments(state.conversations)
 
@@ -1035,6 +1036,7 @@ fun ChatScreen(
             onDesktop = { showDesktop = true },
             onAbout = { showAbout = true },
             onBackup = backupExporter,
+            onImportHistory = importHistory,
             onRestore = {
                 try {
                     backupImporter.launch(arrayOf("application/json", "text/plain"))

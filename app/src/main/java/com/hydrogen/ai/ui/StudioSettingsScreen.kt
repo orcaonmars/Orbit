@@ -92,6 +92,7 @@ fun StudioSettingsScreen(
     onAbout: () -> Unit,
     onBackup: () -> Unit,
     onRestore: () -> Unit,
+    onImportHistory: (() -> Unit)? = null,
     onExportMarkdown: () -> Unit,
     onDismiss: () -> Unit
 ) {
@@ -119,7 +120,7 @@ fun StudioSettingsScreen(
                 stringResource(R.string.studio_settings_desktop_hint), OrbitIcons.Computer, onDesktop,
                 searchKeywords = StudioSettingsSearchKeywords.DESKTOP)
         ),
-        stringResource(R.string.studio_settings_data) to listOf(
+        stringResource(R.string.studio_settings_data) to listOfNotNull(
             SettingsDestination(stringResource(R.string.studio_settings_privacy),
                 stringResource(R.string.studio_settings_privacy_hint), OrbitIcons.Shield, onPrivacy,
                 searchKeywords = StudioSettingsSearchKeywords.PRIVACY),
@@ -129,6 +130,10 @@ fun StudioSettingsScreen(
             SettingsDestination(stringResource(R.string.studio_settings_restore),
                 stringResource(R.string.studio_settings_restore_hint), OrbitIcons.Unarchive, onRestore, launchesPicker = true,
                 searchKeywords = StudioSettingsSearchKeywords.RESTORE),
+            onImportHistory?.let {
+                SettingsDestination("Import from ChatGPT", "Choose conversations.json from your export. Text only.",
+                    OrbitIcons.Book, it, launchesPicker = true, searchKeywords = listOf("history", "transfer"))
+            },
             SettingsDestination(stringResource(R.string.studio_settings_export),
                 stringResource(R.string.studio_settings_export_hint), OrbitIcons.File, onExportMarkdown, launchesPicker = true,
                 searchKeywords = StudioSettingsSearchKeywords.EXPORT)

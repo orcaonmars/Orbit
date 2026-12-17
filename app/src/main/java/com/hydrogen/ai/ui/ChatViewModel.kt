@@ -92,6 +92,7 @@ import com.hydrogen.ai.network.SecretRedactor
 import java.io.InputStream
 import java.util.UUID
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.job
@@ -176,6 +177,8 @@ class ChatViewModel(
     private val photoImportLock = Mutex()
     private val photoImports = mutableMapOf<Job, String>()
     private val historySaveLock = Mutex()
+    private var savingHistory = 0
+    private var pendingImport: CompletableDeferred<List<Conversation>>? = null
     private val draftSaveLock = Mutex()
     private var lastSavedDrafts: Map<String, StoredChatDraft>? = null
     private var draftsLoaded = false
@@ -442,13 +445,19 @@ class ChatViewModel(
      * nor go unnoticed: the chats stay in memory and the person is told once.
      */
     private suspend fun persistConversations(conversations: List<Conversation>, fromInitialLoad: Boolean = false,
-        forPrivacyReset: Boolean = false): Boolean {
+        forPrivacyReset: Boolean = false, fromImport: Boolean = false): Boolean {
         // A pre-load UI snapshot does not contain the existing history and must never replace it.
         if (_uiState.value.isLoading && !fromInitialLoad) return false
+        savingHistory++
         return try {
-            if (forPrivacyReset) conversationStore.resetForPrivacy(conversations)
-            else conversationStore.saveConversations(conversations)
-            rememberDurableConversations(conversations)
+            // A write started during the import might have captured an older list. Include only
+            // the new, committed IDs in that snapshot, never a stale copy of any existing chat.
+            val incoming = if (fromImport) null else pendingImport?.await()
+            val snapshot = if (forPrivacyReset || incoming.isNullOrEmpty()) conversations
+                else ChatBackupCodec.merge(conversations, incoming).conversations
+            if (forPrivacyReset) conversationStore.resetForPrivacy(snapshot)
+            else conversationStore.saveConversations(snapshot)
+            rememberDurableConversations(snapshot)
             // Clear a pending send only after the history file contains it. This also completes crash recovery.
             if (_uiState.value.conversations === conversations) persistDrafts()
             true
@@ -457,6 +466,8 @@ class ChatViewModel(
         } catch (_: Exception) {
             _uiState.update { it.copy(notice = SAVE_FAILED_NOTICE) }
             false
+        } finally {
+            savingHistory--
         }
     }
 
@@ -501,6 +512,7 @@ class ChatViewModel(
             return
         }
         cancelEditing()
+        historyImport.cancel()
         _uiState.update { it.copy(isDeletingLocalData = true) }
         val imports = photoImports.keys.toList().asReversed()
         imports.forEach { it.cancel() }
@@ -1233,6 +1245,7 @@ class ChatViewModel(
         discardTemporaryChat()
         return viewModelScope.launch {
             _uiState.first { !it.isLoading }
+            pendingImport?.await()
             val current = _uiState.value
             val fresh = newBlankConversation(clock(), current.relayConfig).copy(projectId = projectId)
             val updated = listOf(fresh) + current.conversations
@@ -1257,6 +1270,7 @@ class ChatViewModel(
         if (_uiState.value.isSending || _uiState.value.isTemporaryChat) return
         cancelEditing()
         viewModelScope.launch {
+            pendingImport?.await()
             val current = _uiState.value
             val source = current.activeConversation ?: return@launch
             val branch = com.hydrogen.ai.model.ConversationBranch.branchAt(
@@ -1275,7 +1289,40 @@ class ChatViewModel(
     }
 
     private var restoringBackup = false
-    internal val backupExport = ChatBackupExport({ _uiState.value }, { restoringBackup }, clock)
+    internal val backupExport: ChatBackupExport =
+        ChatBackupExport({ _uiState.value }, { restoringBackup || historyImport.active }, clock)
+
+    internal val historyImport = ChatHistoryImport(viewModelScope, ::historyForImport, clock, ::saveImportedChats)
+
+    private fun historyForImport(): List<Conversation>? {
+        val state = _uiState.value
+        return if (savingHistory != 0 || restoringBackup || backupExport.active || state.isLoading ||
+            state.isDeletingLocalData || state.isSending) null else state.conversations
+    }
+
+    private suspend fun saveImportedChats(batch: ChatHistoryImport.Batch): Boolean = historySaveLock.withLock {
+        if (historyForImport() !== batch.before) return@withLock false
+        val barrier = CompletableDeferred<List<Conversation>>()
+        pendingImport = barrier
+        var saved = false
+        try {
+            if (!persistConversations(batch.merged, fromImport = true) || _uiState.value.isDeletingLocalData) {
+                return@withLock false
+            }
+            // No selection, editor or draft change. A later write can already be waiting on this save.
+            _uiState.update { live ->
+                val updated = if (live.conversations === batch.before) batch.merged
+                    else ChatBackupCodec.merge(live.conversations, batch.additions).conversations
+                live.copy(conversations = updated)
+            }
+            batch.additions.forEach { discardedDraftIds.remove(it.id) }
+            saved = true
+            true
+        } finally {
+            pendingImport = null
+            barrier.complete(if (saved) batch.additions else emptyList())
+        }
+    }
 
     /** Every saved chat as one readable Markdown file (newest first); empty when there is nothing to export. */
     fun exportAllMarkdown(): String =
@@ -1284,7 +1331,8 @@ class ChatViewModel(
     /** The picker has returned a document. Read, validate and merge against a fixed history off the UI thread. */
     internal fun importBackup(open: () -> InputStream?, onResult: (String) -> Unit): Job = viewModelScope.launch {
         val before = _uiState.value
-        if (restoringBackup || backupExport.active || before.isLoading || before.isDeletingLocalData || before.isSending) {
+        if (restoringBackup || backupExport.active || historyImport.active ||
+            before.isLoading || before.isDeletingLocalData || before.isSending) {
             onResult("Wait for your chats to finish updating, then restore again.")
             return@launch
         }
