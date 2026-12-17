@@ -105,7 +105,8 @@ class PhotoBatchReader(
                         consecutiveNetworkFailures + 1 else 0
                     // Don't spend the rest of a large batch retrying an offline service. Successful
                     // parts stay cached so a manual retry can resume after the network recovers.
-                    if (result.error.category in STOPPING || result.error.sourceLayer in OFFLINE ||
+                    if (result.unsafeToRepeat || (result.error.retryAfterSeconds ?: 0) > 0 ||
+                        result.error.category in STOPPING || result.error.sourceLayer in OFFLINE ||
                         (consecutiveNetworkFailures >= 2 && index < ranges.lastIndex)) {
                         return Outcome.Failed(explain(result, first, last, photos.size))
                     }
@@ -169,7 +170,9 @@ class PhotoBatchReader(
             }
             val passing = when (result) {
                 is ChatDispatchResult.Success -> result.assistantText.isBlank()
-                is ChatDispatchResult.Failure -> result.error.category in PASSING && result.error.sourceLayer !in OFFLINE
+                is ChatDispatchResult.Failure -> !result.unsafeToRepeat &&
+                    (result.error.retryAfterSeconds ?: 0) <= MAX_WAIT_SECONDS &&
+                    result.error.category in PASSING && result.error.sourceLayer !in OFFLINE
             }
             if (!passing || attempt >= ATTEMPTS) {
                 return if (result is ChatDispatchResult.Success && result.assistantText.isBlank()) {

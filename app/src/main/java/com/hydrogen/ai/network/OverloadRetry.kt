@@ -19,6 +19,7 @@ internal suspend fun sendWithOverloadRetry(
     }
     val first = send(tracked)
     val failure = first as? ChatDispatchResult.Failure ?: return first
+    if (failure.unsafeToRepeat) return first
     return when (val decision = RetryAfterPolicy.decide(failure.error, outputStarted)) {
         RetryAfterPolicy.Decision.NoRetry -> first
         is RetryAfterPolicy.Decision.WaitTooLong ->
@@ -27,7 +28,7 @@ internal suspend fun sendWithOverloadRetry(
             pause(decision.waitSeconds * 1_000L)
             when (val second = send(onStreamDelta)) {
                 is ChatDispatchResult.Failure ->
-                    ChatDispatchResult.Failure(RetryAfterPolicy.afterRetry(second.error, decision.waitSeconds))
+                    second.copy(error = RetryAfterPolicy.afterRetry(second.error, decision.waitSeconds))
                 else -> second
             }
         }
@@ -36,4 +37,4 @@ internal suspend fun sendWithOverloadRetry(
 
 /** Anything the person could see or that later turns depend on: text, thinking, tool calls or a thought signature. */
 private fun StreamDelta.carriesOutput(): Boolean =
-    textDelta.isNotEmpty() || thinkingDelta.isNotEmpty() || toolCalls.isNotEmpty() || thoughtSignature != null
+    textDelta.isNotEmpty() || thinkingDelta.isNotEmpty() || toolCalls.isNotEmpty() || thoughtSignature != null || finishReason != null

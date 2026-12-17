@@ -402,10 +402,11 @@ class HttpAnthropicMessagesBackend(
         val error: ProviderError? = null,
         val unreadable: String? = null,
         /** The stream closed before the service said the reply was finished. */
-        val interrupted: Boolean = false
+        val interrupted: Boolean = false,
+        val unsafeToRepeat: Boolean = false
     ) {
         fun toResult(code: Int, model: String, usedVision: Boolean, wasStreamed: Boolean, service: String?): ChatDispatchResult {
-            if (error != null) return ChatDispatchResult.Failure(error)
+            if (error != null) return ChatDispatchResult.Failure(error, unsafeToRepeat)
             if (interrupted && unreadable == null) {
                 // Never pass a cut-off reply off as complete. The chat keeps what arrived.
                 val detail = if (text.isNotBlank()) {
@@ -615,7 +616,7 @@ class HttpAnthropicMessagesBackend(
                         technicalDetail = SecretRedactor.redact(body.takeWhole(400)),
                         sourceLayer = "provider"
                     )
-                return ReplyOutcome("", "", null, error = classified)
+                return ReplyOutcome("", "", null, error = classified, unsafeToRepeat = root["content"] != null)
             }
             val text = StringBuilder()
             val thinking = StringBuilder()
@@ -653,6 +654,7 @@ class HttpAnthropicMessagesBackend(
             var stopReason: String? = null
             var error: ProviderError? = null
             var sawStop = false
+            var nonText = false
             var firstMalformed: String? = null
             val totalLimit = maxTotalChars.coerceAtLeast(0)
             val eventLimit = maxEventChars.coerceAtLeast(0)
@@ -671,7 +673,9 @@ class HttpAnthropicMessagesBackend(
                 }
                 when (event["type"].str()) {
                     "content_block_start" -> {
-                        val block = event["content_block"] as? JsonObject ?: return true
+                        val block = event["content_block"] as? JsonObject
+                        if (block?.get("type").str() != "text") nonText = true
+                        if (block == null) return true
                         val piece = when (block["type"].str()) {
                             "text" -> block["text"].str().orEmpty()
                             else -> ""
@@ -688,7 +692,9 @@ class HttpAnthropicMessagesBackend(
                         }
                     }
                     "content_block_delta" -> {
-                        val delta = event["delta"] as? JsonObject ?: return true
+                        val delta = event["delta"] as? JsonObject
+                        if (delta?.get("type").str() != "text_delta") nonText = true
+                        if (delta == null) return true
                         when (delta["type"].str()) {
                             "text_delta" -> delta["text"].str()?.takeIf { it.isNotEmpty() }?.let {
                                 if (text.length + thinking.length + it.length > totalLimit) {
@@ -716,6 +722,7 @@ class HttpAnthropicMessagesBackend(
                         }
                     }
                     "error" -> {
+                        if (event.keys.any { it in setOf("content_block", "content", "delta") }) nonText = true
                         error = RelayErrorClassifier.classifySseErrorPayload(payload, ProviderRoute.ANTHROPIC_MESSAGES, service)
                             ?: ProviderError(
                                 category = ProviderErrorCategory.UNKNOWN_PROTOCOL,
@@ -729,6 +736,12 @@ class HttpAnthropicMessagesBackend(
                         sawStop = true
                         return false
                     }
+                    "message_start" -> {
+                        val initial = (event["message"] as? JsonObject)?.get("content") as? JsonArray
+                        if (!initial.isNullOrEmpty()) nonText = true
+                    }
+                    "content_block_stop", "ping" -> Unit
+                    else -> nonText = true
                 }
                 return true
             }
@@ -771,7 +784,8 @@ class HttpAnthropicMessagesBackend(
                 stopReason,
                 error,
                 unreadable = if (text.isEmpty() && thinking.isEmpty() && error == null) firstMalformed else null,
-                interrupted = error == null && !sawStop && stopReason == null
+                interrupted = error == null && !sawStop && stopReason == null,
+                unsafeToRepeat = nonText || firstMalformed != null || stopReason != null || thinking.isNotEmpty()
             )
         }
 

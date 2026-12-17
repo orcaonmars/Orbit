@@ -30,7 +30,8 @@ data class ParsedAssistantChunk(
     val finishReason: String? = null,
     val isContentFiltered: Boolean = false,
     val isTruncated: Boolean = false,
-    val toolCallFragments: List<ToolCallFragment> = emptyList()
+    val toolCallFragments: List<ToolCallFragment> = emptyList(),
+    internal val nonTextOutput: Boolean = false
 )
 
 object RelayResponseParser {
@@ -80,7 +81,8 @@ object RelayResponseParser {
 
     private fun parseOpenAiObject(root: JsonObject, isStreamDelta: Boolean): ParsedAssistantChunk? {
         val choices = root["choices"] as? JsonArray ?: return null
-        val first = choices.firstOrNull() as? JsonObject ?: return ParsedAssistantChunk()
+        val first = choices.firstOrNull() as? JsonObject
+            ?: return ParsedAssistantChunk(nonTextOutput = choices.isNotEmpty())
         val finishReason = first["finish_reason"].stringValue()
         val container = if (isStreamDelta) {
             first["delta"] as? JsonObject ?: first["message"] as? JsonObject
@@ -124,6 +126,20 @@ object RelayResponseParser {
             thinkingText = reasoning,
             toolCalls = toolCalls,
             toolCallFragments = fragments,
+            nonTextOutput = !rawCalls.isNullOrEmpty() || choices.size > 1 ||
+                container?.any { (name, value) ->
+                    value != JsonNull && when (name) {
+                        "role" -> false
+                        "content" -> when (value) {
+                            is JsonPrimitive -> !value.isString
+                            is JsonArray -> value.any { part ->
+                                part !is JsonObject || part["type"].stringValue() !in setOf("text", "output_text")
+                            }
+                            else -> true
+                        }
+                        else -> true
+                    }
+                } == true,
             finishReason = finishReason,
             isContentFiltered = finishReason.equals("content_filter", ignoreCase = true),
             isTruncated = finishReason.equals("length", ignoreCase = true)
@@ -136,7 +152,8 @@ object RelayResponseParser {
             return ParsedAssistantChunk(finishReason = blockReason, isContentFiltered = true)
         }
         val candidates = root["candidates"] as? JsonArray ?: return null
-        val first = candidates.firstOrNull() as? JsonObject ?: return ParsedAssistantChunk()
+        val first = candidates.firstOrNull() as? JsonObject
+            ?: return ParsedAssistantChunk(nonTextOutput = candidates.isNotEmpty())
         val finishReason = first["finishReason"].stringValue()
         val parts = (first["content"] as? JsonObject)?.get("parts") as? JsonArray
         val textParts = mutableListOf<String>()
@@ -167,6 +184,9 @@ object RelayResponseParser {
             thinkingText = thoughtParts.joinToString("\n"),
             thoughtSignature = latestSignature,
             toolCalls = toolCalls,
+            nonTextOutput = candidates.size > 1 || parts?.any { item ->
+                (item as? JsonObject)?.keys?.any { it != "text" } != false
+            } == true,
             finishReason = finishReason,
             isContentFiltered = finishReason in setOf("SAFETY", "RECITATION", "PROHIBITED_CONTENT", "BLOCKLIST", "SPII"),
             isTruncated = finishReason == "MAX_TOKENS"

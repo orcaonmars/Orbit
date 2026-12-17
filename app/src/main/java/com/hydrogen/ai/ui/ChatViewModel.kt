@@ -3216,7 +3216,7 @@ class ChatViewModel(
                 technicalDetail = SecretRedactor.redact(received.error.technicalDetail, keys),
                 sourceLayer = SecretRedactor.redact(received.error.sourceLayer, keys)
             )) else received
-            val tryNext = result is ChatDispatchResult.Failure && !streamed &&
+            val tryNext = result is ChatDispatchResult.Failure && !streamed && !result.unsafeToRepeat &&
                 index < keys.lastIndex && result.error.category in KEY_RELAY_CATEGORIES
             if (tryNext) {
                 if (index == 0) {
