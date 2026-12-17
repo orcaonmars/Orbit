@@ -244,16 +244,19 @@ class ThemeContrastTest {
 
     /**
      * The reading ring (PhotoBatchUi.kt, PhotoReadingIndicator) draws its track in `outline` and its fill in
-     * `primary`, both on the chat background. Each must reach 3:1 (WCAG 1.4.11 non-text contrast) in every theme and
-     * accent. The measured ratios are printed as SYNTHETIC_PROGRESS_TRACK so the worklog can quote them.
+     * `primary`, on the raised composer. Each must reach 3:1 (WCAG 1.4.11 non-text contrast) in every theme and
+     * accent. The caption must also have text contrast there.
      */
     @Test
     fun photoReadingProgressTrackAndFillMeetNonTextThreeToOne() {
         val bad = mutableListOf<String>()
         for ((label, palette) in everyPalette) {
             val scheme = orbitColorScheme(palette)
-            val track = ContrastPolicy.contrastRatio(scheme.outline.toArgb(), scheme.background.toArgb())
-            val fill = ContrastPolicy.contrastRatio(scheme.primary.toArgb(), scheme.background.toArgb())
+            val raised = palette.raised.toArgb()
+            val track = ContrastPolicy.contrastRatio(scheme.outline.toArgb(), raised)
+            val fill = ContrastPolicy.contrastRatio(scheme.primary.toArgb(), raised)
+            val caption = ContrastPolicy.contrastRatio(palette.text.toArgb(), raised)
+            if (caption < 4.5) bad += "$label caption=$caption"
             println("SYNTHETIC_PROGRESS_TRACK $label track=${"%.2f".format(track)} fill=${"%.2f".format(fill)}")
             if (track < 3.0) bad += "$label track=$track"
             if (fill < 3.0) bad += "$label fill=$fill"
