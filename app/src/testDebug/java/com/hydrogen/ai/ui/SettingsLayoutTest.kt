@@ -73,7 +73,7 @@ class SettingsLayoutTest {
         compose.onNodeWithText("Orbit PC Companion").assertDoesNotExist()
         compose.runOnIdle { query.value = TextFieldValue("Orbit PC Companion") }
         fits("Orbit Desktop")
-        fits("Pair a PC, manage tasks and open saved file links")
+        fits("PC pairing, tasks, saved file links and local servers")
         compose.onNodeWithText("Orbit Desktop").performScrollTo().assertHasClickAction().performClick()
         compose.runOnIdle { assertEquals(1, opened) }
     }

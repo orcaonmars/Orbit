@@ -71,7 +71,12 @@ internal object DesktopEntry {
     fun isPaired(context: Context): Boolean = DeskVault(context).hasPairing()
 
     @Composable
-    fun Panel(onClose: () -> Unit, alertToken: String? = null, onOpenPcFiles: (() -> Unit)? = null) {
+    fun Panel(
+        onClose: () -> Unit,
+        alertToken: String? = null,
+        onOpenPcFiles: (() -> Unit)? = null,
+        onModelDraft: ((DeskModelDraft) -> Unit)? = null
+    ) {
         val context = LocalContext.current.applicationContext
         val scope = rememberCoroutineScope()
         val alert = remember(alertToken) { alertToken?.let(DesktopAlertNotifications(context)::lookup) }
@@ -151,7 +156,7 @@ internal object DesktopEntry {
                         when {
                             task != null -> DeskTaskPanel(controller, task)
                             info != null && controller.showingFleet -> DeskFleetPanel(controller)
-                            info != null -> DeskTasks(controller, info, onOpenPcFiles)
+                            info != null -> DeskTasks(controller, info, onOpenPcFiles, onModelDraft)
                             else -> DeskPairPanel(
                                 controller, active,
                                 onOpenPcFiles = onOpenPcFiles,

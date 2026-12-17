@@ -184,6 +184,15 @@ the phone stores it. After a successful switch, approvals, task previews and cha
 from the previous PC are discarded. No Desktop key or folder grant is reused. Check cancellation,
 a delayed reply and storage failure with `ChatViewModelCompanionTest`.
 
+### Local model addresses
+
+In Orbit Desktop → Projects, connect on your home network and open **Local model server**.
+Only a live, authenticated LAN pairing can suggest the usual LM Studio and Ollama addresses.
+The server is separate from the encrypted task connection. Review the address on the PC first:
+selecting it just opens an unsaved draft. No server lookup, credential transfer or connection test
+runs automatically. Wi-Fi chats use unencrypted HTTP without keys. Disconnecting or changing the
+pairing invalidates pending taps on the suggestions. Check real PC reachability separately.
+
 ## Requests for other lanes
 
 - Desktop protocol v1 shares project labels and task controls, not directory lists or text previews.

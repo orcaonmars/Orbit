@@ -100,6 +100,37 @@ class DeskControllerTest {
         }
     }
 
+    @Test fun modelAddressOnlyComesFromTheCurrentAuthenticatedConnection() = runBlocking {
+        withTimeout(12_000) {
+            DeskTestPeer().use { peer ->
+                val vault = TestStorage()
+                val controller = DeskController(this, vault)
+                val host = async(Dispatchers.IO) {
+                    peer.accept {
+                        read("tasks.list")
+                        reply("[]")
+                        expectClose()
+                    }
+                }
+                controller.load()
+                until { !controller.busy }
+                val unverified = DeskInfo("PC", "1", emptyList())
+                assertNull(controller.connectedHost(unverified))
+                controller.connect(peer.offer, peer.target.address)
+                assertNull(controller.connectedHost(unverified))
+                until { controller.info != null && !controller.busy }
+                val current = requireNotNull(controller.info)
+                assertEquals(peer.target.address.host, controller.connectedHost(current))
+                assertNull(controller.connectedHost(current.copy()))
+                vault.forget()
+                assertNull(controller.connectedHost(current))
+                controller.disconnect()
+                assertNull(controller.connectedHost(current))
+                host.await()
+            }
+        }
+    }
+
     @Test fun pairingIsNeverSavedWhenTheAuthenticatedHelloIsForAnotherPhone() = runBlocking {
         withTimeout(5000) {
             DeskTestPeer().use { peer ->
