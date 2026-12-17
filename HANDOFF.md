@@ -71,6 +71,22 @@ reports additions only after a successful history save. Check on a phone with lo
 document providers, including delayed reads, cancelling the picker, and rotating before picking
 a destination.
 
+## Imported chat text
+
+The [data export](https://help.openai.com/en/articles/9106926) can contain one conversation JSON
+file or several numbered files. The local reader uses the active path from `current_node` to the
+root of `mapping`. Without a pointer it accepts only a single, unbroken path. Cycles, broken links,
+ambiguous branches and chats without visible text are counted separately from duplicate chats.
+Local IDs are hashes of the source IDs, with ordered text as the fallback for a missing chat ID.
+A later copy does not overwrite earlier edits. This is a one-way import, not a sync.
+
+`ChatHistoryFileTest` uses synthetic exports. Only visible user and assistant text, titles,
+dates and archive status can come across. Attachment references, tool output, settings and
+hidden instructions do not. Recognizable credentials and email addresses are masked, but
+a transcript can still contain private information. The reader processes one chat at a time
+and rejects oversized input, including files over 128 MB, more than 5,000 chats, more than
+50,000 new messages or more than 10 million characters of retained message text.
+
 ## Merged
 
 | PR | What it did |
