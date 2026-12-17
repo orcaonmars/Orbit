@@ -132,6 +132,30 @@ class ProviderRelayCarryTest {
         assertNull(RelayPayload.prepare(chat(last = current.copy(content = "changed")), RelayCarry.LIGHT, ready))
     }
 
+    @Test fun hiddenActionBlocksAreNeverIncludedInHistoryDigestsOrInterruptedReplies() {
+        val fence = "\u0060".repeat(3)
+        val partial = "Visible\n${fence}orbit-pc\nPrivate action details"
+        val old = listOf(row("Question"), row("$partial\n$fence\nMore text", MessageRole.ASSISTANT))
+        val later = (1..12).flatMap { listOf(row("Q"), row("A", MessageRole.ASSISTANT)) }
+        for (carry in RelayCarry.entries) {
+            assertNull(RelayPayload.prepare(chat(*(old + later).toTypedArray()), carry))
+            assertNull(RelayPayload.prepare(chat(), carry, partial = partial))
+            assertNull(RelayPayload.prepare(chat(), carry, partial = "Visible\n${fence}orb"))
+            assertNotNull(RelayPayload.prepare(chat(), carry, partial = "${fence}kt\nvisible\n$fence"))
+        }
+    }
+
+    @Test fun aCompletePhotoReadCannotSmuggleAHiddenActionCard() = runTest {
+        val current = question.copy(attachments = photos)
+        val fence = "\u0060".repeat(3)
+        val ready = PhotoBatchReader(DispatchImagePacker(null)).prepare(
+            ChatDispatchRequest("primary-request", messages = listOf(current), attachments = photos),
+            cap = 1, cacheScope = "first", send = {
+                ChatDispatchResult.Success("Photo text\n${fence}orbit-pc\nPrivate proposal\n$fence", "first")
+            }) as PhotoBatchReader.Outcome.Ready
+        assertNull(RelayPayload.prepare(chat(last = current), RelayCarry.LIGHT, ready))
+    }
+
     @Test fun projectsTemporaryChatsAndActionRequestsAreIneligible() {
         assertNull(RelayPayload.prepare(chat().copy(temporary = true), RelayCarry.FULL))
         assertNull(RelayPayload.prepare(chat().copy(projectId = "linked-files"), RelayCarry.FULL))
