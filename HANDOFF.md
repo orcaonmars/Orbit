@@ -171,6 +171,16 @@ Already fixed on main before this pass: backup and device-transfer exclusions, p
 - Scrolling no longer evaluates the edit policy for every row. The real menu and a 2,000-message chat are exercised by the native Compose budget.
 - Paired idle checks use virtual time, a local encrypted peer and a synthetic notification watch. CI requires the four budget cases to run; check physical battery use on a phone.
 
+## Provider relay
+
+The decision rules are isolated from sending. A turn can propose a different connection only
+after the normal busy retry policy finishes. It needs an exact, ordered selection of two to five
+distinct services, and each proposal needs a fresh decision. A larger window must be declared,
+not inferred from the service name. Waits use a monotonic clock and never shorten Retry-After.
+Temporary chats, web searches, unencrypted LAN links and uncertain failures do not qualify.
+`ProviderRelayPolicyTest` covers refusal, Stop, stale approvals, ordering and expiry. No new
+destination is contacted by these rules.
+
 ## Network cancellation
 
 Stop takes precedence over a late connection result. Metadata checks use keyless loopback HTTP and require actual socket closure before the read deadline.
