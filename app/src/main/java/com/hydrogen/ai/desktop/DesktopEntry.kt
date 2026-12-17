@@ -113,7 +113,12 @@ internal object DesktopEntry {
         val close = { controller.disconnect(); onClose() }
         val task = controller.task
         val info = controller.info
-        val back: () -> Unit = if (task != null && !controller.busy) controller::backToTasks else close
+        val files = controller.filePage
+        val back: () -> Unit = when {
+            files != null -> ({ controller.closeFiles(files) })
+            task != null && !controller.busy -> controller::backToTasks
+            else -> close
+        }
         Dialog(
             onDismissRequest = back,
             properties = DialogProperties(
@@ -131,16 +136,16 @@ internal object DesktopEntry {
                         Modifier.widthIn(max = 720.dp).fillMaxWidth().padding(horizontal = space.xs, vertical = space.xs),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        if (task != null) {
-                            IconButton(onClick = controller::backToTasks, enabled = !controller.busy) {
-                                Icon(OrbitIcons.ArrowBack, "All desktop tasks")
+                        if (task != null || files != null) {
+                            IconButton(onClick = back, enabled = !controller.busy) {
+                                Icon(OrbitIcons.ArrowBack, if (files != null) "Return to projects" else "All desktop tasks")
                             }
                         } else {
                             Icon(OrbitIcons.Computer, null, Modifier.padding(space.m), tint = OrbitTheme.colors.accent)
                         }
                         Text("Orbit Desktop", Modifier.weight(1f).semantics { heading() },
                             style = OrbitTheme.type.titleMedium)
-                        if (info != null) IconButton(onClick = controller::refresh, enabled = !controller.busy) {
+                        if (info != null && files == null) IconButton(onClick = controller::refresh, enabled = !controller.busy) {
                             Icon(OrbitIcons.Refresh, "Refresh desktop")
                         }
                         IconButton(onClick = close) { Icon(OrbitIcons.Close, "Close desktop") }
@@ -148,15 +153,28 @@ internal object DesktopEntry {
                     // A refresh must not push the entire task or pairing form down.
                     androidx.compose.foundation.layout.Box(Modifier.widthIn(max = 720.dp).fillMaxWidth().height(space.xs)) {
                         if (controller.busy && info != null) {
-                            LinearProgressIndicator(Modifier.fillMaxWidth().semantics { contentDescription = "Updating tasks" })
+                            LinearProgressIndicator(Modifier.fillMaxWidth().semantics {
+                                contentDescription = if (files != null) "Checking files" else "Updating desktop"
+                            })
                         }
                     }
-                    val page = task?.summary?.id ?: if (info == null) "pair" else if (controller.showingFleet) "fleet" else "tasks"
+                    val page = when {
+                        task != null -> task.summary.id
+                        files != null -> "shared-files"
+                        info == null -> "pair"
+                        controller.showingFleet -> "fleet"
+                        else -> "tasks"
+                    }
                     Column(Modifier.widthIn(max = 720.dp).fillMaxWidth().weight(1f).orbitArrival(page)) {
                         when {
                             task != null -> DeskTaskPanel(controller, task)
                             info != null && controller.showingFleet -> DeskFleetPanel(controller)
-                            info != null -> DeskTasks(controller, info, onOpenPcFiles, onModelDraft)
+                            info != null && files != null -> DeskFilePanel(
+                                info.name, files, controller.busy, back, { controller.rootFolders(files) },
+                                controller::requestFile, controller::checkFile
+                            )
+                            info != null -> DeskTasks(controller, info, onOpenPcFiles, onModelDraft,
+                                offerFileReview = alertToken == null)
                             else -> DeskPairPanel(
                                 controller, active,
                                 onOpenPcFiles = onOpenPcFiles,

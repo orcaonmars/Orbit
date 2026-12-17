@@ -17,9 +17,17 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.test.assertIsFocused
+import androidx.compose.ui.test.performKeyInput
+import androidx.compose.ui.test.performSemanticsAction
+import androidx.compose.ui.test.pressKey
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assert
+import androidx.compose.ui.test.assertCountEquals
+import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.assertHasClickAction
 import androidx.compose.ui.test.assertHeightIsAtLeast
 import androidx.compose.ui.test.assertIsDisplayed
@@ -44,6 +52,11 @@ import com.hydrogen.ai.ui.atLargeType
 import com.hydrogen.ai.ui.theme.HydrogenAITheme
 import com.hydrogen.ai.ui.theme.LocalOrbitMotionTokens
 import com.hydrogen.ai.ui.theme.OrbitMotionTokens
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeout
 import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
@@ -71,6 +84,148 @@ class DeskConnectionsLayoutTest {
     private fun press(text: String) {
         compose.onNodeWithText(text, useUnmergedTree = true).performScrollTo().assertIsDisplayed().assertTextFits()
         compose.onNodeWithText(text).performScrollTo().assertHasClickAction().assertHeightIsAtLeast(48.dp).performClick()
+    }
+
+    @Test fun fileReviewWithoutAnEligibleShareExplainsHowToRefreshInsteadOfOfferingADeadAction() {
+        val folder = DeskFolder("f1", "Observatory", fleet = true)
+        val info = mutableStateOf(DeskInfo("Studio PC", "1", listOf(folder), fileReview = true))
+        val storage = object : DeskStorage {
+            override val generation = 0L
+            override fun load(): DeskPair? = null
+            override fun save(pair: DeskPair, expectedGeneration: Long) = error("Unexpected save")
+            override fun forget() = error("Unexpected removal")
+        }
+        show(dark = false) {
+            val scope = rememberCoroutineScope()
+            val controller = remember { DeskController(scope, storage) }
+            LaunchedEffect(controller) { controller.load() }
+            DeskTasks(controller, info.value, offerFileReview = true)
+        }
+        val hint = "Share a folder in Phone on your PC, then refresh. Older folders may need to be shared again."
+        compose.onNode(hasScrollToIndexAction()).performScrollToNode(hasText(hint))
+        compose.onNodeWithText(hint).assertTextFits()
+        compose.onNodeWithText("Browse shared files").assertDoesNotExist()
+        compose.runOnIdle { info.value = info.value.copy(folders = listOf(folder.copy(browse = true))) }
+        compose.onNode(hasScrollToIndexAction()).performScrollToNode(hasText("Browse shared files"))
+        compose.onNodeWithText("Browse shared files").assertHasClickAction().assertHeightIsAtLeast(48.dp)
+        compose.runOnIdle { info.value = info.value.copy(fileReview = false) }
+        compose.onNodeWithText("Browse shared files").assertDoesNotExist()
+    }
+
+    @OptIn(androidx.compose.ui.test.ExperimentalTestApi::class)
+    @Test fun approvedFilesOpenFromProjectsWithoutASecondPairingOrSendingTextToChat() = runBlocking {
+        withTimeout(30_000) {
+            DeskTestPeer().use { peer ->
+                val storage = object : DeskStorage {
+                    override val generation = 0L
+                    override fun load(): DeskPair? = null
+                    override fun save(pair: DeskPair, expectedGeneration: Long) = Unit
+                    override fun forget() = Unit
+                }
+                val controller = DeskController(this, storage)
+                val listRequests = java.util.concurrent.atomic.AtomicInteger()
+                val host = async(Dispatchers.IO) {
+                    peer.accept(fileReview = true) {
+                        answerHeartbeats = true
+                        read("tasks.list"); reply("[]")
+                        read("folders.list"); reply(REVIEW_ROOTS)
+                        read("folders.list"); reply(REVIEW_ROOTS)
+                        read("files.list")
+                        listRequests.incrementAndGet()
+                        reply(REVIEW_RECEIPT)
+                        read("files.poll"); reply("""{"state":"pending"}""")
+                        read("files.poll"); reply(REVIEW_LIST)
+                        read("folders.list"); reply(REVIEW_ROOTS)
+                        read("files.preview"); reply(REVIEW_RECEIPT)
+                        read("files.poll"); reply(REVIEW_TEXT)
+                        expectClose()
+                    }
+                }
+                suspend fun ready() {
+                    while (controller.busy) delay(10)
+                    assertEquals(null, controller.problem)
+                    compose.waitForIdle()
+                }
+                suspend fun tap(label: String) {
+                    compose.onNode(hasScrollToIndexAction()).performScrollToNode(hasText(label))
+                    press(label)
+                    ready()
+                }
+                try {
+                    controller.load()
+                    while (controller.busy) delay(10)
+                    controller.connect(peer.offer, peer.target.address)
+                    while (controller.busy) delay(10)
+                    lateinit var display: android.view.View
+                    show(dark = true) {
+                        display = androidx.compose.ui.platform.LocalView.current
+                        val info = controller.info ?: return@show
+                        val files = controller.filePage
+                        if (files == null) DeskTasks(controller, info,
+                            onOpenPcFiles = { error("No access to the separate link") }, offerFileReview = true)
+                        else DeskFilePanel(info.name, files, controller.busy, { controller.closeFiles(files) },
+                            { controller.rootFolders(files) }, controller::requestFile, controller::checkFile)
+                    }
+                    compose.onNode(hasScrollToIndexAction()).performScrollToNode(hasText("Open saved pairing"))
+                    compose.onNodeWithText("Open saved pairing", useUnmergedTree = true).assertTextFits()
+                    tap("Browse shared files")
+                    compose.onNodeWithText("Projects").assertDoesNotExist()
+                    compose.onNode(hasScrollToIndexAction()).performScrollToNode(hasText("Observatory"))
+                    val folder = compose.onNodeWithText("Observatory")
+                    // Switch the test host out of touch mode before exercising keyboard focus.
+                    compose.runOnIdle { display.rootView.requestFocusFromTouch() }
+                    folder.performSemanticsAction(SemanticsActions.RequestFocus).assertIsFocused()
+                    folder.performKeyInput { pressKey(Key.Enter) }
+                    ready()
+                    assertEquals(1, listRequests.get())
+                    compose.onNodeWithText("Read me.txt").assertDoesNotExist()
+                    tap("Check request")
+                    compose.onNodeWithText("Still waiting for your PC.").assertExists()
+                    tap("Check request")
+                    tap("Read me.txt")
+                    compose.onNodeWithText("Friday\n10:00").assertDoesNotExist()
+                    tap("Check request")
+                    compose.onNode(hasScrollToIndexAction()).performScrollToNode(hasText("Friday\n10:00"))
+                    compose.onNodeWithText("Friday\n10:00").assertIsDisplayed().assertTextFits()
+                    compose.onAllNodes(hasSetTextAction()).assertCountEquals(0)
+                    tap("Back to projects")
+                    compose.onNodeWithText("Friday\n10:00").assertDoesNotExist()
+                    assertEquals("", controller.draft)
+                    assertEquals(1, listRequests.get())
+                } finally {
+                    controller.disconnect()
+                }
+                host.await()
+            }
+        }
+    }
+
+    @Test fun longNamesEmptyListsAndDeniedReadsRemainLegibleInLightMode() {
+        val name = "Notebook".repeat(16)
+        val choice = DeskFileChoice(DeskFolder("root", "Notes", browse = true), name, REVIEW_FILE, false)
+        val page = mutableStateOf<DeskFilePage>(DeskFilePage.Options(null, emptyList(), false))
+        val closed = mutableStateOf(false)
+        show(dark = false) {
+            DeskFilePanel("Studio PC", page.value, false, { closed.value = true }, {},
+                { _, _ -> error("No automatic request") }, { error("No automatic check") })
+        }
+        compose.onNodeWithText("No folders are shared", substring = true).assertTextFits()
+        compose.runOnIdle { page.value = DeskFilePage.Options(DeskFileChoice(choice.root), listOf(choice), true) }
+        compose.onNode(hasScrollToIndexAction()).performScrollToNode(hasText("Request text preview"))
+        compose.onNodeWithText(name, useUnmergedTree = true).assertTextFits()
+        compose.runOnIdle { page.value = DeskFilePage.Problem("This request expired. Choose a folder again.") }
+        compose.onNodeWithText("This request expired.", substring = true).assertTextFits()
+        compose.onNode(hasScrollToIndexAction()).performScrollToNode(hasText("Back to projects"))
+        press("Back to projects")
+        compose.runOnIdle { assertEquals(true, closed.value) }
+    }
+
+    @Test fun aFullPreviewScrollsInBoundedBlocksWithoutSplittingCharacters() {
+        for (text in listOf("\n".repeat(16384), "\r".repeat(16384), "X".repeat(511) + "\uD83E\uDDED" + "x".repeat(8000))) {
+            val blocks = text.previewBlocks()
+            assertEquals(text, blocks.joinToString(""))
+            check(blocks.all { it.length <= 513 && !it.last().isHighSurrogate() })
+        }
     }
 
     @Test fun serverSelectionIsOnlyADraftAndDoesNotReuseSavedModelOrKey() {
