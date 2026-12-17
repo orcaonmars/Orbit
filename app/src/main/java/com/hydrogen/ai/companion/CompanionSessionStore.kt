@@ -17,6 +17,11 @@ interface CompanionSessionStore {
     fun loadSession(): CompanionSession?
     /** Commit the verified session and the address shown in the pairing UI together. */
     fun saveSession(session: CompanionSession)
+    /** Publish a replacement on the caller's dispatcher only after a successful save. */
+    suspend fun replaceSession(session: CompanionSession, publish: () -> Boolean): Boolean {
+        saveSession(session)
+        return publish()
+    }
     fun clearSession()
     suspend fun clearSessionForPrivacy() {
         clearSession()
@@ -156,22 +161,29 @@ class AndroidKeystoreCompanionSessionStore(context: Context) : CompanionSessionS
         }
     }
 
-    override fun saveSession(session: CompanionSession) {
-        val packedKey = encryptSessionKey(session.sessionKeyBytes)
-        prefs.edit {
-            putString(KEY_BASE_URL, session.baseUrl.trim().trimEnd('/'))
-            putString(KEY_DEVICE_NAME, session.deviceName)
-            putString(KEY_SESSION_URL, session.baseUrl.trim().trimEnd('/'))
-            putString(KEY_DEVICE_ID, session.deviceId)
-            putString(KEY_SESSION_DEVICE_NAME, session.deviceName)
-            putString(KEY_KEY_ID, session.keyId)
-            putString(KEY_TRANSPORT, session.encryptedTransport)
-            putLong(KEY_PAIRED_AT, session.pairedAtEpochSec)
-            putString(KEY_ENC_SESSION_KEY, packedKey)
-        }
+    private fun prepareSession(session: CompanionSession): PairingRecord {
+        val address = session.baseUrl.trim().trimEnd('/')
+        return PairingRecord(prefs, mapOf(
+            KEY_BASE_URL to address,
+            KEY_DEVICE_NAME to session.deviceName,
+            KEY_SESSION_URL to address,
+            KEY_DEVICE_ID to session.deviceId,
+            KEY_SESSION_DEVICE_NAME to session.deviceName,
+            KEY_KEY_ID to session.keyId,
+            KEY_TRANSPORT to session.encryptedTransport,
+            KEY_PAIRED_AT to session.pairedAtEpochSec,
+            KEY_ENC_SESSION_KEY to encryptSessionKey(session.sessionKeyBytes)
+        ))
     }
 
-    override fun clearSession() {
+    override fun saveSession(session: CompanionSession) = prepareSession(session).save()
+
+    override suspend fun replaceSession(session: CompanionSession, publish: () -> Boolean): Boolean =
+        writes.replace({ prepareSession(session) }, ::forgetSession, publish)
+
+    override fun clearSession() = writes.forget(::forgetSession)
+
+    private fun forgetSession() {
         prefs.edit {
             remove(KEY_SESSION_URL)
             remove(KEY_DEVICE_ID)
@@ -184,7 +196,7 @@ class AndroidKeystoreCompanionSessionStore(context: Context) : CompanionSessionS
         deleteSecretKey()
     }
 
-    override suspend fun clearSessionForPrivacy() = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+    override suspend fun clearSessionForPrivacy() = writes.erase {
         clearCompanionSessionForPrivacy(
             revokeKey = {
                 val keyStore = KeyStore.getInstance(ANDROID_KEYSTORE).apply { load(null) }
@@ -282,6 +294,7 @@ class AndroidKeystoreCompanionSessionStore(context: Context) : CompanionSessionS
     }
 
     companion object {
+        private val writes = PairingWrites()
         private const val ANDROID_KEYSTORE = "AndroidKeyStore"
         private const val KEY_ALIAS = "hydrogen_companion_session_aes_key"
         private const val PREFS_NAME = "hydrogen_companion_session"

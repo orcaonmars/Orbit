@@ -34,6 +34,7 @@ object AskPcCard {
                 actionLabel = if (companion.filePairingRejected) "Reconnect PC files" else "Open Orbit Desktop"
             )
         }
+        if (companion.isCheckingHealth) return AskPcCardModel("Checking file access…", showProgress = true)
         if (companion.health?.status.equals("unpaired", ignoreCase = true)) {
             return AskPcCardModel("Your PC no longer accepts this file pairing.",
                 action = AskPcCardAction.OPEN_COMPANION, actionLabel = "Reconnect PC files")
