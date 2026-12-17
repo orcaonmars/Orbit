@@ -272,7 +272,7 @@ Check real storage providers, rotation during file selection and TalkBack on a p
 
 A Fleet task started by **Plan a goal** on Orbit Desktop carries `plan: { id, number, total }`
 (desktop #213). The phone keeps a plan's tasks together in plan order and labels each
-"Goal plan · task 2 of 3". Pause, resume, guidance and answers work as for any task. Stop on a
+"Task 2 of 3 in a goal plan". Pause, resume, guidance and answers work as for any task. Stop on a
 running plan task reads **Stop plan**, because the PC stops the whole plan. A malformed `plan`
 is ignored, and the task is still shown. Combining the results into a goal branch and pushing
 stay on the PC. `DeskFleetPlanTest` covers parsing, order and the label.

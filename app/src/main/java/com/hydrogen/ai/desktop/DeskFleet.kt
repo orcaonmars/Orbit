@@ -401,7 +401,7 @@ internal fun FleetTaskHeading(item: FleetItem) {
     val space = OrbitTheme.space
     val turns = turnCount(item.turns, item.limit)
     DeskWatchBadge(item.watch)
-    item.plan?.let { Text("Goal plan · task ${it.number} of ${it.total}", style = OrbitTheme.type.labelMedium, color = colors.muted) }
+    item.plan?.let { Text("Task ${it.number} of ${it.total} in a goal plan", style = OrbitTheme.type.labelMedium, color = colors.muted) }
     DeskHeading(item.title.ifBlank { "Untitled task" })
     androidx.compose.animation.Crossfade(
         targetState = item.statusLabel, animationSpec = OrbitTheme.motion.enter(), label = "task-status"
