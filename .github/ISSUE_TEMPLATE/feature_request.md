@@ -1,15 +1,19 @@
 ---
 name: Feature request
-about: An idea for Orbit
+about: Describe one task Orbit could make easier
 labels: enhancement
 ---
 
-**What problem would this solve?**
-Describe what you're trying to do and where it gets in the way.
+This issue is public. Use an example without private messages, keys, pairing
+codes, server addresses or personal details.
 
-**What would you like?**
-A plain description of the change.
+**What are you trying to do?**
+Where do you get stuck today?
 
-**Alternatives you tried**
+**What would help?**
+Describe the smallest change that would solve it.
 
-**Anything else**
+**What have you tried instead?**
+
+**How could we tell it works?**
+Give a short example of what you would do and what you expect to see.

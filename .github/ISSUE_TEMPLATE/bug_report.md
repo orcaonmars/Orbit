@@ -1,30 +1,25 @@
 ---
 name: Bug report
-about: Something in Orbit doesn't work the way it should
+about: Tell us what broke and how to reproduce it
 labels: bug
 ---
 
-**What happened**
-A short description.
+This issue is public. Use a fictional example. Never include keys, pairing codes,
+QR images, private messages, file paths, server addresses or raw logs.
 
-**What you expected**
+**What happened, and what did you expect?**
 
 **Steps to reproduce**
 1.
 2.
 3.
 
-**Phone and version**
-- Android version:
-- Orbit version (Settings > About Orbit):
-- Phone model:
+**Setup**
+- Orbit version (Settings → About Orbit):
+- Installed from a release APK or built from source? If source, which commit?
+- Android version and phone model:
+- Service and model, if relevant (names only):
 
-**Service and model** (if it's a reply or a connection problem)
-- Service name (for example Groq, or LM Studio on my PC):
-- Model:
-
-**Details**
-If the error card has a Details or Copy details button, paste what it shows here.
-Remove your key first. Orbit never needs it to explain a bug.
-
-**Screenshot** (optional)
+**What did you try?**
+If there was an error, summarize it in your own words. Only attach screenshots
+that you have checked for identifying details.

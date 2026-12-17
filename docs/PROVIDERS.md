@@ -1,0 +1,46 @@
+# Connect a model on Android
+
+1. Open **Settings → Models and providers**. If a connection is open, tap
+   **All providers**. Choose the service that issued your key. Tap **See all
+   hosted services** if it isn’t in the first group.
+2. Check the destination shown on the card. Enter the key in its API key field,
+   never in a message, address or issue. The built-in online cards set the server
+   address for you. The **Get a key** link opens that service’s website.
+3. Choose a chat model from the list or enter its exact **Model ID**. For photos,
+   check that this model accepts images. Choose **Save and test connection**.
+4. Return to chat and send a short, non-sensitive question. A successful connection
+   check alone doesn’t mean the model can answer. The provider may charge for use.
+
+## Online services
+
+| Choose | Use | Pick a model |
+| --- | --- | --- |
+| OpenAI | [A project API key](https://platform.openai.com/api-keys) | Choose **Find models** and pick a chat model your project can use. Leave the default API format unless the model needs Responses. |
+| Anthropic | [A workspace key](https://platform.claude.com/settings/keys) | Select a model available to that workspace. The built-in card uses Messages. |
+| Google Gemini | [A Gemini key](https://aistudio.google.com/apikey) | Choose **Find models for this key** and select an available Gemini model. |
+| OpenRouter | [An OpenRouter key](https://openrouter.ai/settings/keys) | **Find free and available models** shows the public catalog. Keep **Free models only** on for free options; access and limits still apply. Use the full model ID, including the provider prefix. |
+| Groq | [A Groq key](https://console.groq.com/keys) | Choose **Find models** and select a chat model available to your organization. |
+| Mistral | [A Mistral key](https://console.mistral.ai/api-keys) | Choose a chat model listed for the workspace, not an embedding model. |
+| DeepSeek | [A DeepSeek key](https://platform.deepseek.com/api_keys) | Choose **Find models** or use the exact model ID from the service. |
+| xAI | [A console key](https://console.x.ai) | Select a Grok chat model enabled for your team. |
+
+## Your own server
+
+Choose **More: local servers and custom**. Use the server’s base address, not a
+web dashboard. Check it before entering a key.
+
+- **Ollama:** [Connect your phone to Ollama](OLLAMA.md) over USB or a trusted local network.
+- **LM Studio:** Load a model and start the [local server](https://lmstudio.ai/docs/developer/core/server).
+  Follow the [USB steps](OLLAMA.md#connect-over-usb) with port `1234` instead of
+  `11434`. Pick **LM Studio** and the loaded model.
+- **Self-hosted relay:** Use your relay’s HTTPS address, its relay key and a
+  model ID the operator exposes. Don’t paste a different provider’s key.
+- **Custom (OpenAI-compatible):** Use the service’s HTTPS base address, its key
+  and a chat model ID. The default is Chat Completions; **Advanced settings →
+  API format** also offers Responses when the service supports it.
+- **Custom (Anthropic-compatible):** Choose this card for a Messages endpoint.
+  Use its HTTPS API address, key and model ID, not a Chat Completions address.
+
+**Can’t connect?** Check the selected provider, key permissions and exact model ID.
+If the service has no model list, type the ID yourself. If it reports a limit,
+check your balance or wait for the reset. [More questions](FAQ.md)

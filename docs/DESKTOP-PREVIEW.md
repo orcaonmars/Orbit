@@ -4,19 +4,26 @@ Use [Orbit Desktop](https://github.com/orcaonmars/orbit-desktop) on Windows and 
 
 ## Pair a PC
 
-1. In **Phone** on the PC, turn on phone access. Share the project folders you want to use and enable Fleet access if you want to manage Fleet tasks.
-2. Use the same local network, or connect both devices to your own Tailscale network and enable Tailscale in **Phone**. Keep Orbit Desktop open. Don’t forward a port on your router.
-3. Choose **Show pairing code** on the PC. On Android, open the sidebar profile menu and choose **Orbit Desktop**. Use **Photograph QR code** with a camera app you trust or paste the pairing text and tap **Review code**. The code expires in five minutes. Keep it out of chats, screenshots and bug reports. Clear your clipboard if you pasted it.
-4. Compare the first three groups of the PC fingerprint on both screens. If they match, enter the last four characters from the PC. Select its local or Tailscale address and tap **Pair this phone**.
+1. In **Phone** on the PC, turn on **Let paired phones connect**. Keep Orbit Desktop open.
+2. Use the same trusted local network, or connect both devices to your own Tailscale network. For Tailscale, open **Network and task access** and turn on **Also accept phones on my Tailscale network**. Don’t forward a port on your router.
+3. Choose **Show pairing code** on the PC. On Android, open the sidebar profile menu and choose **Orbit Desktop**. Use **Photograph QR code** with a camera app you trust. Or choose **Copy as text** on the PC, transfer the code privately, paste it on the phone and tap **Review code**. The code works once and expires in five minutes. Keep it out of chats, screenshots and bug reports. Clear your clipboard if you pasted it.
+4. Compare the first three groups of the PC fingerprint on both screens. Cancel if they differ. If they match, enter the last four characters from the PC. Select its local or Tailscale address and tap **Pair this phone**.
 5. Check the phone fingerprint against the device list on your PC. Revoke any phone you don’t recognize.
+
+If a code expires, choose **Show pairing code** again. Pairing connects tasks,
+not a model server. **Local model server** can suggest the PC’s home Wi-Fi
+address, but you must check it and [set up Ollama](OLLAMA.md) separately.
+The encrypted pairing session does not protect plain HTTP model requests.
 
 ## Manage Fleet
 
-Open **Fleet** to check progress or start a text task using a model on the PC. Tap **Add guidance** to leave a note for the next turn. When a task asks a question, use **Send answer** to let it continue. You can pause, resume or stop a task here. Review Fleet file changes on the PC.
+On the PC, turn on **Phone → Network and task access → Allow fleet access**.
+On Android, open **Fleet** to check progress or start a text task. Starting a task can use the PC’s provider balance. Tap **Add guidance** to leave a note for the next turn. When a task asks a question, use **Send answer** to let it continue. You can pause, resume or stop a task here. Review Fleet file changes on the PC.
 
 ## Work on a shared project
 
-Choose a folder, describe the task, and choose **Create plan**. The PC makes the model call with its own provider
+On the PC, open **Phone → Folders your phone can use → Add a folder**. Share only the project you want to work on.
+On Android, choose that folder, describe the task and choose **Create plan**. The PC makes the model call with its own provider
 settings, which can incur charges there. The phone sends only the task text you type. It does not send your chats,
 memories, attachments or API settings.
 
