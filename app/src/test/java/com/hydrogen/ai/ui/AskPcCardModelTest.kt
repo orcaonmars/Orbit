@@ -33,10 +33,25 @@ class AskPcCardModelTest {
     )
 
     @Test
-    fun `unpaired phone is sent to setup, never to Send`() {
+    fun `unpaired phone cannot request files using a desktop task connection`() {
         val m = AskPcCard.model(CompanionUiState(), msg)
         assertEquals(AskPcCardAction.OPEN_COMPANION, m.action)
-        assertEquals("Set up Orbit PC Companion", m.actionLabel)
+        assertEquals("Open Orbit Desktop", m.actionLabel)
+        assertTrue(m.status.contains("don’t grant file access"))
+        assertFalse(CompanionUiState().canManagePcFiles)
+    }
+
+    @Test
+    fun rejectedFileLinksOfferRecoveryNotASendOrRun() {
+        val rejected = CompanionUiState(filePairingRejected = true)
+        assertTrue(rejected.canManagePcFiles)
+        assertFalse(rejected.isPaired)
+        val stale = sent("APPROVED").copy(health = CompanionHealthSnapshot(status = "unpaired"))
+        for (state in listOf(rejected, stale)) {
+            val model = AskPcCard.model(state, msg)
+            assertEquals(AskPcCardAction.OPEN_COMPANION, model.action)
+            assertEquals("Reconnect PC files", model.actionLabel)
+        }
     }
 
     @Test

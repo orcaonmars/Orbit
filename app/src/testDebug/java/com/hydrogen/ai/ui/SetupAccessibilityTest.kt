@@ -102,7 +102,7 @@ class SetupAccessibilityTest {
             Box(Modifier.height(204.dp)) {
                 StudioSettingsScreen(
                     query.value, { query.value = it }, onPersonal = {}, onMemory = {}, onModels = {},
-                    onAppearance = {}, onPrivacy = {}, onDesktop = {}, onCompanion = {},
+                    onAppearance = {}, onPrivacy = {}, onDesktop = {},
                     onAbout = { opened++ }, onBackup = {}, onRestore = {}, onExportMarkdown = {},
                     onDismiss = { closed++ }
                 )

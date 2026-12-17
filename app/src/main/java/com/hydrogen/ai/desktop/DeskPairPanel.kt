@@ -45,7 +45,9 @@ import com.hydrogen.ai.ui.theme.OrbitTheme
 import kotlinx.coroutines.delay
 
 @Composable
-internal fun DeskPairPanel(controller: DeskController, active: Boolean, alertHint: String? = null) {
+internal fun DeskPairPanel(
+    controller: DeskController, active: Boolean, alertHint: String? = null, onOpenPcFiles: (() -> Unit)? = null
+) {
     val context = LocalContext.current
     val saved = controller.saved
     val space = OrbitTheme.space
@@ -91,6 +93,9 @@ internal fun DeskPairPanel(controller: DeskController, active: Boolean, alertHin
     ) {
         alertHint?.let { DeskProblem(it) }
         controller.problem?.let { DeskProblem(it) }
+        if (onOpenPcFiles != null && !controller.busy && preview == null && saved == null) {
+            DeskFileLink(onOpenPcFiles)
+        }
         when {
             controller.connecting -> DeskConnectionProgress(controller.reconnecting, controller::disconnect)
             controller.busy -> DeskLoading("Checking for a saved pairing…")
@@ -100,6 +105,7 @@ internal fun DeskPairPanel(controller: DeskController, active: Boolean, alertHin
                         OrbitButton("Connect to PC", { controller.connect() }, Modifier.fillMaxWidth(),
                             leadingIcon = OrbitIcons.Lock, size = OrbitButtonSize.L)
                     }
+                    if (onOpenPcFiles != null) DeskFileLink(onOpenPcFiles)
                     DeskCard {
                         Text("PC fingerprint", style = OrbitTheme.type.labelLarge)
                         Text(saved.pcPrint, style = OrbitCodeStyle)
@@ -222,4 +228,15 @@ internal fun PairingStart(hasCamera: Boolean, camera: () -> Unit, pickImage: () 
     OrbitButton("Choose QR image", pickImage, Modifier.fillMaxWidth(), leadingIcon = OrbitIcons.Image,
         style = if (hasCamera) OrbitButtonStyle.Secondary else OrbitButtonStyle.Primary)
     DeskHint("Or paste the pairing code from your PC.")
+}
+
+/** An existing Companion link is a separate grant, even if both links point to the same computer. */
+@Composable
+internal fun DeskFileLink(open: () -> Unit) {
+    DeskCard {
+        DeskHeading("PC files")
+        DeskHint("Files use your separate Companion pairing. Your PC approves each read. Pairing Desktop won’t replace it.")
+        OrbitButton("Open PC files", open, Modifier.fillMaxWidth(), leadingIcon = OrbitIcons.Folder,
+            style = OrbitButtonStyle.Secondary, size = OrbitButtonSize.L)
+    }
 }

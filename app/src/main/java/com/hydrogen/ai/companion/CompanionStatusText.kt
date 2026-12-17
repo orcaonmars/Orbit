@@ -16,7 +16,7 @@ object CompanionStatusText {
      */
     fun unreachable(loopback: Boolean): String = if (loopback) {
         "Can't reach your PC. This address only works over USB. To connect over Wi-Fi, turn on Wi-Fi mode in the " +
-            "Orbit PC Companion and tap Change address."
+            "Orbit PC Companion and tap Replace file pairing."
     } else {
         "Can't reach your PC. Check that the Orbit PC Companion is running and the address is right, then tap Check connection."
     }
