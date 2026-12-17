@@ -181,6 +181,17 @@ not a process restart. **Add all** rechecks access and stages private draft copi
 Send stays separate. Check picker album names, revoking access and actual TalkBack on a phone;
 the JVM coverage uses a synthetic provider and a 320 dp window at 200% text.
 
+### Screenshot result formats
+
+The preset text is part of the editable question. Its table header determines the fields.
+Only the question can select a format. A malformed row or an out-of-range photo number
+rejects the entire structured result. Omitted photos are counted, not guessed. Receipt
+totals and currencies marked as inferred become “Not visible”. CSV cells are quoted and
+formula-like values are escaped. Timelines and draft notes use plain text.
+
+`ScreenshotResultsTest` checks 200 synthetic receipts, uncertain values, source numbering,
+size limits and exported text. The format layer itself neither sends photos nor writes files.
+
 ## Delayed chat saves
 
 - Deleting a chat changes the open editor only if that chat is still selected when storage
