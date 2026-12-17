@@ -220,6 +220,9 @@ Check real storage providers, rotation during file selection and TalkBack on a p
   delete leaves the original chat and files available.
 - `ConversationWriteOrderingTest` delays a real history write while the user switches chats,
   edits a draft or deletes another chat. It checks both the visible editor and a fresh reopen.
+- A new chat or branch opens before its save, never after a later selection. Chat edits and
+  imports share the deletion lock. A delayed reply saves the live list, so it cannot restore
+  a deleted chat. Stop and privacy reset cancel sends still waiting for that lock.
 
 ## Android performance
 

@@ -92,7 +92,6 @@ import com.hydrogen.ai.network.SecretRedactor
 import java.io.InputStream
 import java.util.UUID
 import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.job
@@ -178,7 +177,6 @@ class ChatViewModel(
     private val photoImports = mutableMapOf<Job, String>()
     private val historySaveLock = Mutex()
     private var savingHistory = 0
-    private var pendingImport: CompletableDeferred<List<Conversation>>? = null
     private val draftSaveLock = Mutex()
     private var lastSavedDrafts: Map<String, StoredChatDraft>? = null
     private var draftsLoaded = false
@@ -441,23 +439,19 @@ class ChatViewModel(
     }
 
     /**
-     * Every chat save goes through here. A failed write (full disk, locked file) must neither crash the app
+     * Except for initial load, callers hold historySaveLock through snapshot and publication.
+     * A failed write (full disk, locked file) must neither crash the app
      * nor go unnoticed: the chats stay in memory and the person is told once.
      */
     private suspend fun persistConversations(conversations: List<Conversation>, fromInitialLoad: Boolean = false,
-        forPrivacyReset: Boolean = false, fromImport: Boolean = false): Boolean {
+        forPrivacyReset: Boolean = false): Boolean {
         // A pre-load UI snapshot does not contain the existing history and must never replace it.
         if (_uiState.value.isLoading && !fromInitialLoad) return false
         savingHistory++
         return try {
-            // A write started during the import might have captured an older list. Include only
-            // the new, committed IDs in that snapshot, never a stale copy of any existing chat.
-            val incoming = if (fromImport) null else pendingImport?.await()
-            val snapshot = if (forPrivacyReset || incoming.isNullOrEmpty()) conversations
-                else ChatBackupCodec.merge(conversations, incoming).conversations
-            if (forPrivacyReset) conversationStore.resetForPrivacy(snapshot)
-            else conversationStore.saveConversations(snapshot)
-            rememberDurableConversations(snapshot)
+            if (forPrivacyReset) conversationStore.resetForPrivacy(conversations)
+            else conversationStore.saveConversations(conversations)
+            rememberDurableConversations(conversations)
             // Clear a pending send only after the history file contains it. This also completes crash recovery.
             if (_uiState.value.conversations === conversations) persistDrafts()
             true
@@ -468,6 +462,23 @@ class ChatViewModel(
             false
         } finally {
             savingHistory--
+        }
+    }
+
+    /** Changes already visible in the chat must snapshot after any pending delete has published. */
+    private suspend fun persistLiveHistory(): Boolean = historySaveLock.withLock {
+        if (_uiState.value.isDeletingLocalData) return@withLock false
+        persistConversations(_uiState.value.conversations)
+    }
+
+    private suspend fun checkpointSend(chatId: String, replyId: String) {
+        persistLiveHistory()
+        currentCoroutineContext().ensureActive()
+        val state = _uiState.value
+        val pending = state.conversations.firstOrNull { it.id == chatId }?.messages?.lastOrNull { it.id == replyId }
+        if (state.isDeletingLocalData || activeSendTarget != (chatId to replyId) ||
+            pending?.status != MessageStatus.DISPATCHED) {
+            throw CancellationException("The pending reply was removed.")
         }
     }
 
@@ -556,7 +567,7 @@ class ChatViewModel(
                         }.map { it.localUri }
                     ).distinct()
                 val fresh = listOf(newBlankConversation(clock(), freshConfig))
-                if (!persistConversations(fresh, forPrivacyReset = true)) {
+                if (!historySaveLock.withLock { persistConversations(fresh, forPrivacyReset = true) }) {
                     // The old chats are still on disk, so do not wipe the rest or claim they are gone.
                     // Keys and connection settings were already cleared above; show that in the screen.
                     _uiState.update {
@@ -1102,7 +1113,7 @@ class ChatViewModel(
                 if (conversation.id == active.id) conversation.copy(preferredConnection = preferred) else conversation
             })
         }
-        if (!active.temporary) viewModelScope.launch { persistConversations(_uiState.value.conversations) }
+        if (!active.temporary) viewModelScope.launch { persistLiveHistory() }
     }
 
     /** What the composer held before "Edit" filled it, restored if the edit is cancelled. */
@@ -1153,7 +1164,7 @@ class ChatViewModel(
         // Flipping between versions is reading, not a change, so the chat keeps its place in the list.
         val updatedList = upsertConversation(state.conversations, active.copy(messages = switched))
         _uiState.update { it.copy(conversations = updatedList) }
-        viewModelScope.launch { persistConversations(updatedList) }
+        viewModelScope.launch { persistLiveHistory() }
     }
 
     /** A delayed dialog must not grant access to the next chat or change a request already in flight. */
@@ -1249,21 +1260,28 @@ class ChatViewModel(
     private fun startConversation(projectId: String?): Job {
         cancelEditing()
         discardTemporaryChat()
-        return viewModelScope.launch {
-            _uiState.first { !it.isLoading }
-            pendingImport?.await()
-            val current = _uiState.value
-            val fresh = newBlankConversation(clock(), current.relayConfig).copy(projectId = projectId)
-            val updated = listOf(fresh) + current.conversations
-            persistConversations(updated)
-            _uiState.update {
-                it.withDraftSwappedTo(fresh.id).copy(
-                    conversations = updated,
-                    activeConversationId = fresh.id,
-                    preflightWarnings = emptyList()
-                )
+        val requestedId = _uiState.value.activeConversationId
+        val loading = _uiState.value.isLoading
+        return launchHistoryChange {
+            val current = _uiState.first { !it.isLoading }
+            if (current.isDeletingLocalData || (!loading && current.activeConversationId != requestedId)) {
+                return@launchHistoryChange
             }
+            if (projectId != null && current.projects.none { it.id == projectId }) return@launchHistoryChange
+            openNewChat(newBlankConversation(clock(), current.relayConfig).copy(projectId = projectId))
         }
+    }
+
+    /** Publish before suspending: a later selection or reply must never be replaced by this write. */
+    private suspend fun openNewChat(chat: Conversation) {
+        _uiState.update { state ->
+            state.withDraftSwappedTo(chat.id).copy(
+                conversations = listOf(chat) + state.conversations,
+                activeConversationId = chat.id,
+                preflightWarnings = emptyList()
+            )
+        }
+        persistConversations(_uiState.value.conversations)
     }
 
     /**
@@ -1275,22 +1293,16 @@ class ChatViewModel(
         // A branch would be a saved copy of a chat that promised not to be saved.
         if (_uiState.value.isSending || _uiState.value.isTemporaryChat) return
         cancelEditing()
-        viewModelScope.launch {
-            pendingImport?.await()
+        val requestedId = _uiState.value.activeConversationId
+        launchHistoryChange {
             val current = _uiState.value
-            val source = current.activeConversation ?: return@launch
+            if (current.isDeletingLocalData || current.isSending || current.isTemporaryChat ||
+                current.activeConversationId != requestedId) return@launchHistoryChange
+            val source = current.activeConversation ?: return@launchHistoryChange
             val branch = com.hydrogen.ai.model.ConversationBranch.branchAt(
                 source, messageId, UUID.randomUUID().toString(), clock()
-            ) { UUID.randomUUID().toString() } ?: return@launch
-            val updated = listOf(branch) + current.conversations
-            persistConversations(updated)
-            _uiState.update {
-                it.withDraftSwappedTo(branch.id).copy(
-                    conversations = updated,
-                    activeConversationId = branch.id,
-                    preflightWarnings = emptyList()
-                )
-            }
+            ) { UUID.randomUUID().toString() } ?: return@launchHistoryChange
+            openNewChat(branch)
         }
     }
 
@@ -1308,26 +1320,15 @@ class ChatViewModel(
 
     private suspend fun saveImportedChats(batch: ChatHistoryImport.Batch): Boolean = historySaveLock.withLock {
         if (historyForImport() !== batch.before) return@withLock false
-        val barrier = CompletableDeferred<List<Conversation>>()
-        pendingImport = barrier
-        var saved = false
-        try {
-            if (!persistConversations(batch.merged, fromImport = true) || _uiState.value.isDeletingLocalData) {
-                return@withLock false
-            }
-            // No selection, editor or draft change. A later write can already be waiting on this save.
-            _uiState.update { live ->
-                val updated = if (live.conversations === batch.before) batch.merged
-                    else ChatBackupCodec.merge(live.conversations, batch.additions).conversations
-                live.copy(conversations = updated)
-            }
-            batch.additions.forEach { discardedDraftIds.remove(it.id) }
-            saved = true
-            true
-        } finally {
-            pendingImport = null
-            barrier.complete(if (saved) batch.additions else emptyList())
+        if (!persistConversations(batch.merged) || _uiState.value.isDeletingLocalData) return@withLock false
+        // A new send can already be visible while its write waits behind the import.
+        _uiState.update { live ->
+            val updated = if (live.conversations === batch.before) batch.merged
+                else ChatBackupCodec.merge(live.conversations, batch.additions).conversations
+            live.copy(conversations = updated)
         }
+        batch.additions.forEach { discardedDraftIds.remove(it.id) }
+        true
     }
 
     /** Every saved chat as one readable Markdown file (newest first); empty when there is nothing to export. */
@@ -1378,15 +1379,17 @@ class ChatViewModel(
         } catch (_: OutOfMemoryError) {
             return "Not enough memory to restore. Close other apps and try again."
         }
-        if (!stillCurrent()) return changed
-        if (merged.added == 0) {
-            return if (merged.skipped == 0) "No saved chats in this file." else "These chats are already on this phone."
+        historySaveLock.withLock {
+            if (!stillCurrent()) return changed
+            if (merged.added == 0) {
+                return if (merged.skipped == 0) "No saved chats in this file." else "These chats are already on this phone."
+            }
+            if (!persistConversations(merged.conversations)) {
+                return "Couldn’t save the restored chats. Check your storage and try again."
+            }
+            if (!stillCurrent()) return changed
+            _uiState.update { it.copy(conversations = merged.conversations) }
         }
-        if (!persistConversations(merged.conversations)) {
-            return "Couldn’t save the restored chats. Check your storage and try again."
-        }
-        if (!stillCurrent()) return changed
-        _uiState.update { it.copy(conversations = merged.conversations) }
         val count = if (merged.added == 1) "1 chat" else "${merged.added} chats"
         return "Restored $count." + if (merged.skipped > 0) " ${merged.skipped} already on this phone." else ""
     }
@@ -1394,9 +1397,9 @@ class ChatViewModel(
     /** Renames a conversation locally; blank titles are ignored and list order is unchanged. */
     fun renameConversation(conversationId: String, newTitle: String) {
         val title = ConversationListTools.normalizeTitle(newTitle) ?: return
-        viewModelScope.launch {
+        launchHistoryChange {
             val current = _uiState.value
-            if (current.conversations.none { it.id == conversationId }) return@launch
+            if (current.conversations.none { it.id == conversationId }) return@launchHistoryChange
             val updated = current.conversations.map {
                 if (it.id == conversationId) it.copy(title = title) else it
             }
@@ -1414,9 +1417,9 @@ class ChatViewModel(
     /** Sets or clears (blank) a chat's instructions; they apply to the next send or retry. */
     fun setSystemPrompt(conversationId: String, text: String) {
         val prompt = SystemPromptPolicy.normalize(text)
-        viewModelScope.launch {
+        launchHistoryChange {
             val current = _uiState.value
-            if (current.conversations.none { it.id == conversationId }) return@launch
+            if (current.conversations.none { it.id == conversationId }) return@launchHistoryChange
             val updated = current.conversations.map {
                 if (it.id == conversationId) it.copy(systemPrompt = prompt) else it
             }
@@ -1433,9 +1436,9 @@ class ChatViewModel(
 
     /** Pins a chat to the top of the list, or unpins it. Order within each section is unchanged. */
     fun togglePinned(conversationId: String) {
-        viewModelScope.launch {
+        launchHistoryChange {
             val current = _uiState.value
-            if (current.conversations.none { it.id == conversationId }) return@launch
+            if (current.conversations.none { it.id == conversationId }) return@launchHistoryChange
             val flip: (Conversation) -> Conversation = {
                 if (it.id == conversationId) it.copy(pinned = !it.pinned) else it
             }
@@ -1456,18 +1459,20 @@ class ChatViewModel(
         val change: (Conversation) -> Conversation = {
             if (it.id == conversationId) it.copy(archived = archived, pinned = if (archived) false else it.pinned) else it
         }
-        val leavingActive = archived && _uiState.value.activeConversationId == conversationId
-        viewModelScope.launch {
-            if (!persistConversations(_uiState.value.conversations.map(change))) return@launch
-            if (leavingActive && _uiState.value.activeConversationId == conversationId) cancelEditing()
+        launchHistoryChange {
+            val current = _uiState.value
+            val live = current.conversations.firstOrNull { it.id == conversationId } ?: return@launchHistoryChange
+            if (live.temporary || live.archived == archived) return@launchHistoryChange
+            if (!persistConversations(current.conversations.map(change))) return@launchHistoryChange
+            if (archived && _uiState.value.activeConversationId == conversationId) cancelEditing()
             _uiState.update { state ->
                 state.copy(
                     conversations = state.conversations.map(change),
                     notice = if (archived) "Chat archived. Find it under Archived chats." else "Chat moved back to your list."
                 )
             }
-            if (leavingActive && _uiState.value.activeConversationId == conversationId) {
-                val project = target.projectId?.takeIf { id -> _uiState.value.projects.any { it.id == id } }
+            if (archived && _uiState.value.activeConversationId == conversationId) {
+                val project = live.projectId?.takeIf { id -> _uiState.value.projects.any { it.id == id } }
                 startConversation(project)
             }
         }
@@ -1560,7 +1565,7 @@ class ChatViewModel(
         val release: (Conversation) -> Conversation = { if (it.projectId == projectId) it.copy(projectId = null) else it }
         _uiState.update { state -> state.copy(projects = state.projects.filterNot { it.id == projectId }) }
         savePanel(SavedPanel.PROJECTS)
-        viewModelScope.launch {
+        launchHistoryChange {
             persistConversations(_uiState.value.conversations.map(release))
             _uiState.update { state -> state.copy(conversations = state.conversations.map(release)) }
         }
@@ -1573,8 +1578,11 @@ class ChatViewModel(
         if (target.temporary || target.projectId == projectId) return
         if (projectId != null && state.projects.none { it.id == projectId }) return
         val move: (Conversation) -> Conversation = { if (it.id == conversationId) it.copy(projectId = projectId) else it }
-        viewModelScope.launch {
-            if (!persistConversations(_uiState.value.conversations.map(move))) return@launch
+        launchHistoryChange {
+            val live = _uiState.value
+            if (live.conversations.none { it.id == conversationId && !it.temporary } ||
+                (projectId != null && live.projects.none { it.id == projectId })) return@launchHistoryChange
+            if (!persistConversations(_uiState.value.conversations.map(move))) return@launchHistoryChange
             val name = projectId?.let { id -> _uiState.value.projects.firstOrNull { it.id == id }?.name }
             _uiState.update { s ->
                 s.copy(
@@ -1587,7 +1595,9 @@ class ChatViewModel(
 
     /** Serialize snapshot creation through publication, not just the disk writes. */
     private fun launchHistoryChange(change: suspend () -> Unit) = viewModelScope.launch {
-        historySaveLock.withLock { change() }
+        historySaveLock.withLock {
+            if (!_uiState.value.isDeletingLocalData) change()
+        }
     }
 
     fun deleteConversation(conversationId: String) {
@@ -1633,7 +1643,9 @@ class ChatViewModel(
                 val updated = live.copy(
                     conversations = survivors,
                     parkedDrafts = live.parkedDrafts - conversationId,
-                    isSending = if (cancellingActiveSend && activeSendTarget == null) false else live.isSending
+                    // The user could have sent a message while the delete was saving. Its
+                    // checkpoint will reject the missing target; a different chat stays busy.
+                    isSending = live.isSending && activeSendTarget?.let { it.first != conversationId } == true
                 )
                 if (next == null) return@getAndUpdate updated
                 updated.copy(
@@ -3013,7 +3025,7 @@ class ChatViewModel(
                 )
             }
             viewModelScope.launch {
-                persistConversations(updatedList)
+                persistLiveHistory()
             }
             return
         }
@@ -3054,7 +3066,7 @@ class ChatViewModel(
         activeSendTarget = stagedConversation.id to pendingAssistant.id
         activeSendJob = viewModelScope.launch {
             try {
-                persistConversations(stagedList)
+                checkpointSend(stagedConversation.id, pendingAssistant.id)
                 val dispatchMessages = preflight.dispatchMessages
                 val result = sendWithKeyRelay(
                     request = ChatDispatchRequest(
@@ -3326,7 +3338,7 @@ class ChatViewModel(
             val updatedConversation = active.copy(updatedAtEpochMs = now, messages = blockedMessages)
             val updatedList = upsertConversation(state.conversations, updatedConversation)
             _uiState.update { it.copy(conversations = updatedList, preflightWarnings = preflight.warnings) }
-            viewModelScope.launch { persistConversations(updatedList) }
+            viewModelScope.launch { persistLiveHistory() }
             return
         }
 
@@ -3352,7 +3364,7 @@ class ChatViewModel(
         activeSendTarget = stagedConversation.id to retryingAssistant.id
         activeSendJob = viewModelScope.launch {
             try {
-                persistConversations(stagedList)
+                checkpointSend(stagedConversation.id, retryingAssistant.id)
                 val dispatchMessages = preflight.dispatchMessages
                 val result = sendWithKeyRelay(
                     request = ChatDispatchRequest(
@@ -3440,7 +3452,7 @@ class ChatViewModel(
         val stagedList = upsertConversation(state.conversations, stagedConversation)
         if (preflight.blockingError != null) {
             _uiState.update { it.copy(conversations = stagedList, preflightWarnings = preflight.warnings) }
-            viewModelScope.launch { persistConversations(stagedList) }
+            viewModelScope.launch { persistLiveHistory() }
             return
         }
         _uiState.update { it.copy(isSending = true, conversations = stagedList, preflightWarnings = preflight.warnings) }
@@ -3449,7 +3461,7 @@ class ChatViewModel(
         activeSendTarget = stagedConversation.id to answer.id
         activeSendJob = viewModelScope.launch {
             try {
-                persistConversations(stagedList)
+                checkpointSend(stagedConversation.id, answer.id)
                 val dispatchMessages = preflight.dispatchMessages
                 val result = sendWithKeyRelay(
                     request = ChatDispatchRequest(
@@ -3562,7 +3574,7 @@ class ChatViewModel(
         if (charsSinceCheckpoint > 0 && checkpointDue) {
             // Bound attempts too: a full disk must not trigger another write for every incoming token.
             streamCheckpoints[assistantMessageId] = StreamCheckpoint(now, previousContentLength)
-            if (persistConversations(_uiState.value.conversations)) {
+            if (persistLiveHistory()) {
                 streamCheckpoints[assistantMessageId] = StreamCheckpoint(now, contentLength)
             }
         }
@@ -3594,7 +3606,7 @@ class ChatViewModel(
                 ) else state.readiness
             )
         }
-        if (changed) persistConversations(_uiState.value.conversations)
+        if (changed) persistLiveHistory()
     }
 
     private suspend fun applyDispatchResult(
@@ -3696,7 +3708,7 @@ class ChatViewModel(
             )
         }
         val completed = completedConversation ?: return
-        persistConversations(_uiState.value.conversations)
+        persistLiveHistory()
         if (result is ChatDispatchResult.Failure) {
             recordError(
                 error = result.error,
