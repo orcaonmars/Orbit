@@ -178,6 +178,7 @@ import com.hydrogen.ai.model.VoiceConversation
 import com.hydrogen.ai.model.PromptTemplate
 import com.hydrogen.ai.model.ShareAnswer
 import com.hydrogen.ai.model.PdfMarkdown
+import com.hydrogen.ai.model.ScreenshotPreset
 import com.hydrogen.ai.model.ReplyPart
 import com.hydrogen.ai.companion.AskPcProposals
 import androidx.compose.runtime.getValue
@@ -931,6 +932,7 @@ fun ChatScreen(
             },
             onPickImages = pickImages,
             screenshotShelf = screenshotShelf,
+            onScreenshotPreset = viewModel::prepareScreenshotDraft,
             onTakePhoto = if (cameraAvailable) takePhoto else null,
             onPickFile = {
                 pendingFileChat = viewModel.uiState.value.activeConversationId
@@ -2408,6 +2410,7 @@ private fun ChatScaffold(
     onDraftChange: (String) -> Unit,
     onFollowUp: ((FollowUp) -> Boolean)?,
     screenshotShelf: ScreenshotShelf?,
+    onScreenshotPreset: (ChatUiState, ScreenshotPreset) -> Unit,
     onPickImages: () -> Unit,
     onTakePhoto: (() -> Unit)?,
     onPickFile: () -> Unit,
@@ -2629,6 +2632,9 @@ private fun ChatScaffold(
                 onDraftChange = onDraftChange,
                 onPickImages = onPickImages,
                 screenshotShelf = screenshotShelf,
+                onScreenshotPreset = if (dictation != null || voiceChatPhase != null) null else {
+                    { onScreenshotPreset(state, it) }
+                },
                 onTakePhoto = onTakePhoto,
                 onPickFile = onPickFile,
                 voiceAvailable = voiceAvailable,
@@ -2941,7 +2947,9 @@ internal fun ChatBodyContent(
                     val isLast = index == messages.lastIndex
                     // Parsed from the stored reply (the shown copy has the block removed), once it has finished.
                     val stored = messages[index]
-                    val askPc = if (stored.allowsPcProposal) {
+                    val photos = answerPhotos(chatId, shownMessages, index, includeUnfinishedPreset = true)
+                    val preset = photos?.preset
+                    val askPc = if (preset == null && stored.allowsPcProposal) {
                         remember(stored.content) { AskPcProposals.parse(stored.content) }
                     } else {
                         null
@@ -2989,7 +2997,7 @@ internal fun ChatBodyContent(
                             null
                         },
                         shareText = if (message.role == MessageRole.ASSISTANT) ShareAnswer.text(shownMessages, index) else null,
-                        offerPdf = PdfMarkdown.offersPdf(shownMessages, index),
+                        offerPdf = preset == null && PdfMarkdown.offersPdf(shownMessages, index),
                         // The edit policy scans the transcript. Only an open menu needs that check.
                         canEdit = {
                             !state.importingPhotos && EditResendPolicy.canEdit(messages, message.id, state.isSending)
@@ -3003,8 +3011,16 @@ internal fun ChatBodyContent(
                         keyPage = errorKeyPage,
                         ownServer = errorOwnServer,
                         readingPhotos = readingPhotoReplyId == message.id,
-                        replyPhotos = answerPhotos(chatId, shownMessages, index),
-                        extra = askPc?.let { proposal ->
+                        replyPhotos = photos,
+                        screenshotResult = preset != null,
+                        extra = if (preset != null) {
+                            {
+                                ScreenshotReply(
+                                    preset, message, photos, filtered = message.content != stored.content,
+                                    canSave = !state.isTemporaryChat && !state.isDeletingLocalData
+                                )
+                            }
+                        } else askPc?.let { proposal ->
                             {
                                 AskPcSuggestionCard(
                                     proposal = proposal,
@@ -3819,7 +3835,9 @@ private fun MessageItem(
     serviceName: String? = null,
     keyPage: String? = null,
     ownServer: Boolean = false,
-    /** Shown between an assistant reply and its action row (the "Ask your PC" card). */
+    /** Screenshot tables replace rich content, including proposed actions and document markup. */
+    screenshotResult: Boolean = false,
+    /** Shown between an assistant reply and its action row. */
     extra: (@Composable () -> Unit)? = null,
     /** While the composer reports this reply's read, do not also announce Thinking. */
     readingPhotos: Boolean = false,
@@ -3917,7 +3935,7 @@ private fun MessageItem(
         // A finished reply is one TalkBack stop: "Orbit, 2 minutes ago, 1 code block: …". Buttons inside
         // (copy, speak, links' own controls) stay separate stops. Failed and streaming messages keep
         // their own readable error / progress text instead.
-        val announceAsOne = message.content.isNotBlank() &&
+        val announceAsOne = !screenshotResult && message.content.isNotBlank() &&
             (message.status == MessageStatus.COMPLETED || message.status == MessageStatus.CANCELLED)
         Column(
             modifier = modifier
@@ -3967,11 +3985,11 @@ private fun MessageItem(
             }
             MessageAttachments(message)
             MessageStatusContent(
-                message, isSending, onRetry, showBody = true, onOpenSettings = onOpenSettings,
+                message, isSending, onRetry, showBody = !screenshotResult, onOpenSettings = onOpenSettings,
                 serviceName = serviceName, keyPage = keyPage, ownServer = ownServer,
                 readingPhotos = readingPhotos, replyPhotos = replyPhotos
             )
-            if (message.status == MessageStatus.COMPLETED && message.requestProfile?.webSearchEnabled == true) {
+            if (!screenshotResult && message.status == MessageStatus.COMPLETED && message.requestProfile?.webSearchEnabled == true) {
                 WebSearchSources(message.turnMetadata?.webSearch)
             }
             extra?.invoke()
@@ -4619,7 +4637,8 @@ internal fun ComposerBar(
     /** False until a provider works: the field is read-only and says where to start. */
     providerReady: Boolean = true,
     screenshotShelf: ScreenshotShelf? = null,
-    photoReading: PhotoReadingStatus? = null
+    photoReading: PhotoReadingStatus? = null,
+    onScreenshotPreset: ((ScreenshotPreset) -> Unit)? = null
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -4722,6 +4741,9 @@ internal fun ComposerBar(
                         Text("Clear all", style = MaterialTheme.typography.labelSmall)
                     }
                 }
+            }
+            if (!importingPhotos && !isSending && providerReady && maxImagesPerRequest > 0) {
+                onScreenshotPreset?.let { ScreenshotActions(draftText, it) }
             }
             if (overLimit && !importingPhotos) {
                 val plan = com.hydrogen.ai.model.ImageSheetPlanner.plan(stagedAttachments, maxImagesPerRequest)

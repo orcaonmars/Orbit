@@ -202,6 +202,17 @@ formula-like values are escaped. Timelines and draft notes use plain text.
 `ScreenshotResultsTest` checks 200 synthetic receipts, uncertain values, source numbering,
 size limits and exported text. The format layer itself neither sends photos nor writes files.
 
+With photos attached, **Receipts**, **Chat timeline** and **Notes** prepare the editable
+question without sending. Tap the selected option again to remove its instructions.
+Press Send, then review the result and tap a photo number to check the source.
+Interrupted, filtered or malformed tables stay plain text.
+Temporary chats can review but not save. Save CSV or Save text uses the system picker
+for a new, empty file and verifies the bytes before reporting success.
+
+`ScreenshotRepliesTest` covers 200 photos, 320 dp at 200% text, keyboard navigation,
+draft preservation, canceled and stale picks, and refusing a nonempty destination.
+Check real storage providers, rotation during file selection and TalkBack on a phone.
+
 ## Delayed chat saves
 
 - Deleting a chat changes the open editor only if that chat is still selected when storage
