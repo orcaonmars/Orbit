@@ -74,13 +74,13 @@ object RelayErrorClassifier {
             ?: statusForErrorType(codeValue?.contentOrNull)
             ?: statusForErrorType((errorObj?.get("type") as? JsonPrimitive)?.contentOrNull)
             ?: statusForErrorType((errorObj?.get("status") as? JsonPrimitive)?.contentOrNull)
-            ?: 500
+        // Unknown error events are not evidence that the service was down.
         return classifyHttpError(
-            statusCode = code,
+            statusCode = code ?: 500,
             responseBody = trimmed,
             route = route,
             serviceName = serviceName
-        )
+        ).let { if (code == null) it.copy(httpStatus = null) else it }
     }
 
     /** Anthropic-format error types carry no status inside a stream; these are the statuses they come with. */
@@ -92,7 +92,7 @@ object RelayErrorClassifier {
         "not_found_error", "model_not_found", "not_found" -> 404
         "request_too_large" -> 413
         "rate_limit_error", "rate_limit_exceeded", "resource_exhausted" -> 429
-        "api_error", "internal" -> 500
+        "api_error", "internal", "server_error" -> 500
         "provider_error" -> 502
         "unavailable" -> 503
         "overloaded_error" -> 529
@@ -159,7 +159,7 @@ object RelayErrorClassifier {
                     "zero balance alone doesn't cause this while allowance is left. Check usage on the " +
                     "${svc ?: "service"} dashboard, wait for the allowance to reset, or add balance there. Orbit " +
                     "never pays for anything." + quotedServerText(responseBody, svc),
-                LAYER_BILLING
+                LAYER_BILLING, retryAfterSeconds
             )
         }
 
@@ -171,7 +171,7 @@ object RelayErrorClassifier {
                 "Your account with this service is out of credits or has no billing set up. Add credits on its " +
                     "website, or pick another service. Orbit never pays for anything."
             }
-            return error(ProviderErrorCategory.OUT_OF_CREDITS, message, LAYER_BILLING)
+            return error(ProviderErrorCategory.OUT_OF_CREDITS, message, LAYER_BILLING, retryAfterSeconds)
         }
 
         if (statusCode == 402) {
@@ -226,7 +226,7 @@ object RelayErrorClassifier {
                 ProviderErrorCategory.CONTEXT_TOO_LONG,
                 "This chat is longer than the model can read at once. Start a new chat, remove large attachments, " +
                     "or pick a model that reads more.",
-                LAYER_CONTEXT
+                LAYER_CONTEXT, retryAfterSeconds
             )
         }
 
