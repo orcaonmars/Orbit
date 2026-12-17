@@ -1,6 +1,19 @@
-# Orbit
+![Orbit for Android. Your models. One chat.](docs/brand/orbit-banner.jpg)
 
-Start, watch and steer [Orbit Desktop](https://github.com/orcaonmars/orbit-desktop) tasks from your Android phone. Answer a Fleet question, approve a project edit or stop work from anywhere on your Tailscale network.
+**Send 200 screenshots in one message.** Ask Orbit for the three cheapest train fares. It [reads the screenshots in batches](docs/ENGINEERING.md) and keeps them numbered, so you can tap **photo 37** to check the €17 fare to Lyon.
+
+<picture>
+  <source media="(prefers-reduced-motion: reduce)" srcset="docs/brand/photo-fares.png">
+  <img width="100%" src="docs/brand/photo-fares.gif" alt="Orbit reads 200 train fares in five batches. The three cheapest are Lyon (€17), Nice (€21) and Paris (€26). Tapping photo 37 opens the Lyon fare.">
+</picture>
+
+*This 10-second demo uses fictional fares, an illustrated selection and a simulated reply. Waits are shortened.* [Still image](docs/brand/photo-fares.png)
+
+## Why Orbit
+
+- Compare up to four answers in one chat without retyping your question.
+- Find a conversation by a phrase you remember, or keep related chats in a project.
+- Steer [Orbit Desktop](https://github.com/orcaonmars/orbit-desktop) from your phone. Start a Fleet task, answer a question or stop a run.
 
 <p align="center">
   <a href="docs/screenshots/showcase/compare.png"><img width="32%" alt="Two titles for a Yosemite photo book: Light on Granite and Where Water Burns" src="docs/screenshots/showcase/compare.png"></a>
@@ -8,13 +21,7 @@ Start, watch and steer [Orbit Desktop](https://github.com/orcaonmars/orbit-deskt
   <a href="docs/screenshots/showcase/settings.png"><img width="32%" alt="Settings for appearance, memory and model connections" src="docs/screenshots/showcase/settings.png"></a>
 </p>
 
-## Why Orbit
-
-- **Steer Fleet mid-task.** Send “Keep the original filenames” and your PC picks up the note on its next turn.
-- **Compare models in one chat.** Choose **Ask another model** to compare up to four answers without retyping your question.
-- **Send hundreds of photos in one message.** Ask a vision model to pick a cover shot. Orbit keeps the photos numbered as it [reads them in batches](docs/ENGINEERING.md).
-
 ## Install on Android 8.0 or later
 
-- **Desktop tasks and Fleet:** [Build Orbit from `main`](docs/BUILDING.md#build), install `app-debug.apk` and [pair your PC](docs/DESKTOP-PREVIEW.md#pair-a-pc) over your local network or Tailscale.
-- **Chat and photos:** Open the [latest release](https://github.com/orcaonmars/Orbit/releases/latest), download the APK under **Assets** and install it. Choose a provider or a local server.
+- **Chat and photos:** Download the APK under **Assets** in the [latest release](https://github.com/orcaonmars/Orbit/releases/latest). Install it and connect a provider or local server that accepts images.
+- **Photo links and Fleet:** [Build from `main`](docs/BUILDING.md#build) and install `app-debug.apk`. For Fleet, [pair your PC](docs/DESKTOP-PREVIEW.md#pair-a-pc) over your local network or Tailscale.

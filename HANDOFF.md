@@ -2,6 +2,15 @@
 
 Where Orbit for Android stands after the December 2026 integration work. Nothing here has been tagged or published as a release.
 
+## README photo demo
+
+The [ten-second demo](docs/brand/photo-fares.gif) uses 200 fictional train-fare screenshots.
+The selection is illustrated and the reply is simulated. The composer, five batch labels,
+answer and photo viewer are crops of Orbit's Compose UI at #112, rendered with Robolectric
+on API 35. The fixture used a ten-image limit, ranked the fares locally and tapped **photo 37**
+to check that the €17 Lyon ticket opened. This is not a speed test or a live provider run.
+Keep the [still](docs/brand/photo-fares.png) available for reduced motion.
+
 ## Android feature parity
 
 The [mobile comparison](docs/FEATURE-PARITY.md) records the reviewed source snapshot, official references and five ranked follow-ups. See [chat backup files](#chat-backup-files) for the first follow-up. Phone-only checks are separate from JVM and Compose results.
