@@ -69,7 +69,7 @@ object RetryAfterPolicy {
         seconds <= 1 -> "about 1 second"
         seconds < 90 -> "about $seconds seconds"
         seconds < 90 * 60 -> "about ${(seconds + 59) / 60} minutes"
-        else -> "about ${(seconds + 3599) / 3600} hours"
+        else -> "about ${(seconds + 3599L) / 3600} hours"
     }
 
     /**
