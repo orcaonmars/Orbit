@@ -10,9 +10,12 @@ import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 
-internal data class DeskFolder(val id: String, val name: String, val fleet: Boolean = false)
+internal data class DeskFolder(
+    val id: String, val name: String, val fleet: Boolean = false, val browse: Boolean = false
+)
 internal data class DeskInfo(
-    val name: String, val version: String, val folders: List<DeskFolder>, val fleetReadPage: Boolean = false
+    val name: String, val version: String, val folders: List<DeskFolder>,
+    val fleetReadPage: Boolean = false, val fileReview: Boolean = false
 )
 internal data class DeskSummary(
     val id: String,
@@ -145,12 +148,14 @@ internal fun JsonElement.folders(): List<DeskFolder> {
     val rows = jsonArray.objects(1_000) {
         val raw = string("name")
         val label = raw.deviceLabel()
-        val eligible = get("fleet") == JsonPrimitive(true) && raw == label && raw.isNotBlank() &&
+        val eligible = raw == label && raw.isNotBlank() &&
             raw != "." && raw != ".." && !UNREVIEWABLE_FOLDER.containsMatchIn(raw)
-        DeskFolder(string("id").checkedId(), label, eligible)
+        DeskFolder(string("id").checkedId(), label,
+            fleet = eligible && get("fleet") == JsonPrimitive(true),
+            browse = eligible && get("browse") == JsonPrimitive(true))
     }.distinctIds { it.id }
     val counts = rows.groupingBy { it.labelKey() }.eachCount()
-    return rows.map { if (it.fleet && counts[it.labelKey()] != 1) it.copy(fleet = false) else it }
+    return rows.map { if (counts[it.labelKey()] != 1) it.copy(fleet = false, browse = false) else it }
 }
 
 internal fun JsonObject.info(expectedId: String): DeskInfo {
@@ -158,7 +163,8 @@ internal fun JsonObject.info(expectedId: String): DeskInfo {
     val desk = getValue("desk").jsonObject
     return DeskInfo(
         desk.string("name").deviceLabel(), desk.string("version").take(40), getValue("folders").folders(),
-        fleetReadPage = get("fleetReadPage") == JsonPrimitive(true)
+        fleetReadPage = get("fleetReadPage") == JsonPrimitive(true),
+        fileReview = get("fileReview") == JsonPrimitive(true)
     )
 }
 

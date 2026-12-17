@@ -207,12 +207,17 @@ selecting it just opens an unsaved draft. No server lookup, credential transfer 
 runs automatically. Wi-Fi chats use unencrypted HTTP without keys. Disconnecting or changing the
 pairing invalidates pending taps on the suggestions. Check real PC reachability separately.
 
+### Desktop file review protocol
+
+Only an encrypted hello with `fileReview: true` supports a review. An eligible folder also needs
+`browse: true` on a fresh, unambiguous entry in `folders.list`. Each listing or text preview
+requires its own one-minute PC decision. The phone uses opaque references, never a typed path,
+and accepts at most 50 entries or 16 KiB of plain text. `DeskFileReadsTest` covers the wire contract.
+
 ## Requests for other lanes
 
-- Desktop protocol v1 shares project labels and task controls, not directory lists or text previews.
-  Add an explicitly advertised, read-only file bridge limited to owner-shared folders, with separate
-  PC review for every request. Android can then switch a legacy link only after explicit consent and
-  successful pairing. Never convert or transfer a Companion credential or approval.
+- Older PCs share project labels and task controls, not file contents. Surface approved file reads
+  only inside a supported Desktop pairing. Never convert or transfer a Companion credential or approval.
 
 - Keep phone folder starts and any public-page request separate. Starting in a shared
   folder never grants web access or permission to apply an edit.

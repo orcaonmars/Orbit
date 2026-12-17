@@ -78,6 +78,8 @@ internal class DeskClient(
     private val pending = AtomicReference<CompletableDeferred<JsonObject>?>(null)
     private var nextId = 2L
     private var pageSupported = false
+    var fileReads: DeskFileReads? = null
+        private set
 
     private fun disconnected() = DeskFailure("The connection closed. Check the task on your PC before sending again.", network = true)
 
@@ -127,6 +129,7 @@ internal class DeskClient(
                 }
             } ?: throw DeskFailure("Your PC didn't answer. Check your network and phone access on the PC.", network = true)
             pageSupported = info.fleetReadPage
+            if (info.fileReview) fileReads = DeskFileReads(::request)
             val connected = checkNotNull(wire)
             coroutineScope {
                 launch {
@@ -148,6 +151,7 @@ internal class DeskClient(
                 onReady(info)
             }
         } finally {
+            fileReads = null
             close()
             wire?.close()
             wire = null

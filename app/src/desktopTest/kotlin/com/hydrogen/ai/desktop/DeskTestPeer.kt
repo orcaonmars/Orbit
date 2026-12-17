@@ -35,6 +35,7 @@ internal class DeskTestPeer : AutoCloseable {
         wrongId: Boolean = false,
         wrongHelloId: Boolean = false,
         fleetReadPage: Boolean = false,
+        fileReview: Boolean = false,
         scenario: DeskEndpoint.() -> Unit = {}
     ) {
         server.soTimeout = 20_000
@@ -81,7 +82,8 @@ internal class DeskTestPeer : AutoCloseable {
                     check(hello.number("protocol") == 1L && hello.number("id") == 1L)
                     val advertised = if (wrongHelloId) "unexpected" else phoneId
                     val page = if (fleetReadPage) ""","fleetReadPage":true""" else ""
-                    endpoint.reply("""{"protocol":1$page,"desk":{"name":"Studio PC","version":"0.2.3"},"device":{"id":"$advertised","name":"Orbit Android"},"folders":$TEST_FOLDERS}""")
+                    val files = if (fileReview) ""","fileReview":true""" else ""
+                    endpoint.reply("""{"protocol":1$page$files,"desk":{"name":"Studio PC","version":"0.2.3"},"device":{"id":"$advertised","name":"Orbit Android"},"folders":$TEST_FOLDERS}""")
                     if (!wrongHelloId) {
                         pairedId = phoneId
                         scenario(endpoint)
