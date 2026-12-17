@@ -87,11 +87,16 @@ internal class ScreenshotRequest(
 /** The latest actual message, not a rename, a pinned row or a newly opened blank chat. */
 internal fun ChatUiState.lastMessageTime(now: Long): Long? {
     val temporary = isTemporaryChat
-    return conversations.asSequence()
-        .filter { if (temporary) it.id == activeConversationId else !it.temporary }
-        .mapNotNull { chat ->
-            chat.messages.lastOrNull { it.role == MessageRole.USER && it.createdAtEpochMs in 1..now }?.createdAtEpochMs
-        }.maxOrNull()
+    // Restored timestamps can be out of order. Only scan on picker actions, never while typing.
+    var latest = 0L
+    for (chat in conversations) {
+        if (temporary && chat.id != activeConversationId || !temporary && chat.temporary) continue
+        for (message in chat.messages) {
+            val time = message.createdAtEpochMs
+            if (message.role == MessageRole.USER && time > latest && time <= now) latest = time
+        }
+    }
+    return latest.takeIf { it > 0 }
 }
 
 private val ChatUiState.screenshotTarget: String?
@@ -227,8 +232,8 @@ private fun ScreenshotStrip(
             Text(
                 when {
                     batch == null -> "Checking screenshots…"
-                    firstChat -> "Screenshots · Last 24 hours"
-                    else -> "Screenshots · Since your last message"
+                    firstChat -> "Screenshots from the last 24 hours"
+                    else -> "Screenshots since your last message"
                 },
                 style = OrbitTheme.type.labelLarge, color = colors.text,
                 modifier = Modifier.weight(1f).semantics { liveRegion = LiveRegionMode.Polite }

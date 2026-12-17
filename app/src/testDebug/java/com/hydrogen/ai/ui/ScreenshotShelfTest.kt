@@ -73,6 +73,8 @@ class ScreenshotShelfTest {
         assertEquals(8L, fresh.copy(conversations = fresh.conversations + newer).lastMessageTime(100))
         assertEquals(8L, fresh.copy(activeConversationId = temporary.id).lastMessageTime(100))
         assertNull(fresh.copy(conversations = listOf(blank, newer)).lastMessageTime(7))
+        val outOfOrder = chat.copy(messages = newer.messages + chat.messages)
+        assertEquals(8L, fresh.copy(conversations = listOf(blank, outOfOrder)).lastMessageTime(100))
     }
 
     @Test fun delayedDismissedRecreatedAndAlreadyUsedSelectionsCannotBeReplayed() {
@@ -191,7 +193,7 @@ class ScreenshotShelfTest {
             assertEquals(1, launches)
             assertTrue(model.uiState.value.stagedAttachments.isEmpty())
             assertTrue(File(app.filesDir, "hydrogen_attachments").listFiles().isNullOrEmpty())
-            compose.onNodeWithText("Screenshots · Since your last message").performScrollTo().assertTextFits()
+            compose.onNodeWithText("Screenshots since your last message").performScrollTo().assertTextFits()
             compose.onNodeWithContentDescription("Screenshot 1,", substring = true).performScrollTo().assertIsDisplayed()
             compose.onNodeWithText("Add all 2", useUnmergedTree = true).performScrollTo().assertTextFits()
             compose.onNodeWithText("Add all 2").assertHeightIsAtLeast(48.dp).performScrollTo().performClick()
