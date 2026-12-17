@@ -73,7 +73,7 @@ internal fun RelayHandoffDialog(prompt: RelayReviewPrompt, answer: (Boolean) -> 
                             if (prompt.photoCount > 0) add("${prompt.photoCount} photos as text notes, no images")
                             add("about ${prompt.estimatedTokens} tokens")
                         }
-                        Text(parts.joinToString(" · "), style = type.bodySmall, color = colors.muted)
+                        Text(parts.joinToString(", ", postfix = "."), style = type.bodySmall, color = colors.muted)
                     }
                     if (prompt.continuing) item {
                         Text("The reply so far stays. ${prompt.to} continues it.", style = type.bodySmall, color = colors.muted)
