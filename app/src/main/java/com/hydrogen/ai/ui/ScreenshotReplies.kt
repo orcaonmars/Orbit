@@ -186,7 +186,7 @@ private fun ResultCard(result: ScreenshotResults, source: AnswerPhotos, canSave:
                                 }
                             }
                             ScreenshotPreset.TIMELINE -> {
-                                Text("${row.fields[0]} · ${row.fields[1]}", Modifier.fillMaxWidth(), style = OrbitTheme.type.labelMedium, color = colors.muted)
+                                Text("${row.fields[0]}, ${row.fields[1]}", Modifier.fillMaxWidth(), style = OrbitTheme.type.labelMedium, color = colors.muted)
                                 Text(row.fields[2], Modifier.fillMaxWidth(), style = OrbitTheme.type.bodyLarge)
                             }
                             ScreenshotPreset.NOTES -> {

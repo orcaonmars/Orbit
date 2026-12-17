@@ -215,13 +215,14 @@ class ScreenshotRepliesTest {
     @Test fun longTimelineRendersOnlyVisibleRowsAndCanReachTheLastSourceAtLargeType() {
         val batch = (1..200).map { photos[0].copy(id = "p$it") }
         val timeline = "Photo|Time|Speaker|Message\n" + (1..200).joinToString("\n") {
-            "$it|09:45|Team|Message $it of the timeline"
+            "$it|09:45|Team $it|Message $it of the timeline"
         }
         compose.atLargeType {
             ScreenshotReply(ScreenshotPreset.TIMELINE, answer.copy(content = timeline),
                 source.copy(photos = batch), filtered = false, canSave = false)
         }
         waitFor("Review chat timeline").performClick()
+        compose.onNodeWithText("09:45, Team 1").performScrollTo().assertTextFits()
         compose.onNodeWithText("Message 1 of the timeline").performScrollTo().assertTextFits()
         compose.onNodeWithText("Message 200 of the timeline").assertDoesNotExist()
         compose.onNode(hasScrollToIndexAction()).performScrollToIndex(200)
