@@ -15,6 +15,7 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.relocation.BringIntoViewRequester
 import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.layout.Box
@@ -392,7 +393,7 @@ internal fun RelaySettingsSheet(
                     }
                 }
                 if (providerSearch.isBlank() && savedMatches.size > 6) {
-                    TextButton(onClick = { showAllSaved = !showAllSaved }) {
+                    TextButton(onClick = { showAllSaved = !showAllSaved }, contentPadding = CatalogLinkPadding) {
                         Text(if (showAllSaved) "Show fewer saved connections" else "Show all saved connections")
                     }
                 }
@@ -406,7 +407,7 @@ internal fun RelaySettingsSheet(
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
-                TextButton(onClick = { providerSearch = ""; choose(ProviderPreset.CUSTOM) }) {
+                TextButton(onClick = { providerSearch = ""; choose(ProviderPreset.CUSTOM) }, contentPadding = CatalogLinkPadding) {
                     Text("Choose Custom")
                 }
             }
@@ -433,13 +434,13 @@ internal fun RelaySettingsSheet(
                 }
                 if (group == PresetGroup.HOSTED && providerSearch.isBlank() &&
                     options.size > ProviderPresets.FEATURED_HOSTED.size) {
-                    TextButton(onClick = { showAllHosted = !showAllHosted }) {
+                    TextButton(onClick = { showAllHosted = !showAllHosted }, contentPadding = CatalogLinkPadding) {
                         Text(if (showAllHosted) "Show fewer services" else "See all hosted services")
                     }
                 }
             }
                 if (providerSearch.isBlank()) {
-                    TextButton(onClick = { showMoreProviders = !showMoreProviders }) {
+                    TextButton(onClick = { showMoreProviders = !showMoreProviders }, contentPadding = CatalogLinkPadding) {
                         Text(if (showMoreProviders) "Hide local servers and custom" else "More: local servers and custom")
                     }
                 }
@@ -452,11 +453,11 @@ internal fun RelaySettingsSheet(
                         openAiProtocol = com.hydrogen.ai.model.OpenAiProtocol.CHAT_COMPLETIONS
                         reasoningMode = ReasoningMode.AUTO
                         validationError = null
-                    }) { Text("Add a custom service") }
+                    }, contentPadding = CatalogLinkPadding) { Text("Add a custom service") }
                 }
             } else {
                 FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                    TextButton(onClick = { showCatalog = true; focusManager.clearFocus() }) {
+                    TextButton(onClick = { showCatalog = true; focusManager.clearFocus() }, contentPadding = CatalogLinkPadding) {
                         Text("All providers")
                     }
                     if (!preset.showsBaseUrl) Text(
@@ -1219,3 +1220,6 @@ private fun CapabilityRow(label: String, state: VerificationState) {
         )
     }
 }
+
+// Catalog links line up with the provider cards above them.
+private val CatalogLinkPadding = PaddingValues(horizontal = 0.dp)
