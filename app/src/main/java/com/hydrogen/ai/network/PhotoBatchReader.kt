@@ -41,7 +41,12 @@ class PhotoBatchReader(
         data object NotNeeded : Outcome
 
         /** Send [request]; it carries the notes. [roundsMissed] rounds couldn't be read. */
-        data class Ready(val request: ChatDispatchRequest, val roundsRead: Int, val roundsMissed: Int) : Outcome
+        data class Ready(
+            val request: ChatDispatchRequest,
+            val roundsRead: Int,
+            val roundsMissed: Int,
+            internal val notes: List<PhotoReadingPlan.RoundNotes> = emptyList()
+        ) : Outcome
 
         /** Reading stopped on a problem that sending again wouldn't fix. */
         data class Failed(val failure: ChatDispatchResult.Failure) : Outcome
@@ -118,7 +123,7 @@ class PhotoBatchReader(
         val block = PhotoReadingPlan.notesBlock(photos.size, results)
         val content = if (current.content.isBlank()) block else current.content + "\n\n" + block
         val messages = request.messages.toMutableList().also { it[currentIndex] = current.copy(content = content) }
-        return Outcome.Ready(request.copy(messages = messages), results.size - missed, missed)
+        return Outcome.Ready(request.copy(messages = messages), results.size - missed, missed, results.toList())
     }
 
     /** One round, tried a second time after a passing problem. An empty reply counts as a passing problem. */
