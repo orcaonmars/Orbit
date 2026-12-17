@@ -1,0 +1,128 @@
+package com.hydrogen.ai.ui
+
+import android.view.WindowManager
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.input.InputMode
+import androidx.compose.ui.input.InputModeManager
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.platform.LocalInputModeManager
+import androidx.compose.ui.platform.ViewRootForTest
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.test.*
+import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.viewModelScope
+import com.hydrogen.ai.data.ConversationStore
+import com.hydrogen.ai.data.InMemoryRelayCredentialStore
+import com.hydrogen.ai.data.RelayConfigStore
+import com.hydrogen.ai.model.*
+import com.hydrogen.ai.network.ChatBackend
+import com.hydrogen.ai.network.ChatDispatchRequest
+import com.hydrogen.ai.network.ChatDispatchResult
+import com.hydrogen.ai.network.StreamDelta
+import com.hydrogen.ai.ui.theme.LocalOrbitMotionTokens
+import com.hydrogen.ai.ui.theme.OrbitMotionTokens
+import java.util.concurrent.atomic.AtomicInteger
+import kotlinx.coroutines.cancel
+import org.junit.Assert.*
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
+import org.robolectric.shadows.ShadowDialog
+
+@RunWith(RobolectricTestRunner::class)
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+@Config(sdk = [35], qualifiers = "w320dp-h568dp-mdpi")
+class ChatSpendLayoutTest {
+    @get:Rule val compose = createComposeRule()
+
+    private val ask = ChatMessage("q", "turn", MessageRole.USER, "How far?", 1)
+    private val answer = ChatMessage("a", "turn", MessageRole.ASSISTANT, "One mile.", 2,
+        spend = listOf(
+            SpendReceipt("Google Gemini", photoRead = true, input = 10_000, output = 1_000_000_000,
+                cacheRead = 1000, cacheWrite = 2000, estimatedNanoUsd = 123_456_789L, estimatedSavingNanoUsd = -17L),
+            SpendReceipt("OpenRouter", reportedNanoCredits = 0L)
+        ))
+    private val chat = Conversation("chat", "Route", 1, 2, messages = listOf(ask, answer))
+
+    private fun verify(vararg labels: String) {
+        for (text in labels) {
+            compose.onNode(hasScrollToIndexAction() and hasAnyAncestor(isDialog())).performScrollToNode(hasText(text))
+            compose.onNodeWithText(text).assertIsDisplayed().assertTextFits()
+        }
+    }
+
+    @OptIn(ExperimentalTestApi::class)
+    @Test fun keyboardCanOpenReadAndCloseThePrivateReceiptWithoutSendingAnything() {
+        val sends = AtomicInteger()
+        val model = ChatViewModel(
+            object : ConversationStore {
+                override suspend fun loadConversations() = listOf(chat)
+                override suspend fun saveConversations(conversations: List<Conversation>) = Unit
+            },
+            object : RelayConfigStore {
+                override fun loadConfig() = RelayConfig(baseUrl = "http://127.0.0.1:11434", modelId = "local")
+                override fun saveConfig(config: RelayConfig) = Unit
+            },
+            InMemoryRelayCredentialStore(),
+            object : ChatBackend {
+                override suspend fun checkHealth(config: RelayConfig, bearerToken: String?) = error("Offline fixture")
+                override suspend fun sendChat(request: ChatDispatchRequest, config: RelayConfig, bearerToken: String?,
+                    onStreamDelta: suspend (StreamDelta) -> Unit): ChatDispatchResult {
+                    sends.incrementAndGet()
+                    return ChatDispatchResult.Success("Unexpected", "local")
+                }
+            }
+        )
+        lateinit var input: InputModeManager
+        try {
+            compose.atLargeType {
+                input = LocalInputModeManager.current
+                CompositionLocalProvider(LocalOrbitMotionTokens provides OrbitMotionTokens(reduced = true)) { ChatScreen(model) }
+            }
+            compose.waitForIdle()
+            if (model.uiState.value.whatsNew) compose.onNodeWithText(WhatsNew.DONE).performClick()
+            compose.runOnIdle { input.requestInputMode(InputMode.Keyboard) }
+            compose.onNodeWithContentDescription("More options").performSemanticsAction(SemanticsActions.RequestFocus)
+                .assertIsFocused().performKeyInput { pressKey(Key.Enter) }
+            compose.onNodeWithText("Chat spend", useUnmergedTree = true).performScrollTo().assertTextFits()
+            // The dropdown owns another window. Move it out of touch mode before keyboard navigation.
+            val menu = compose.onNodeWithText("Chat spend")
+            val popup = menu.fetchSemanticsNode().root as ViewRootForTest
+            compose.runOnIdle { popup.view.requestFocusFromTouch() }
+            menu.assertHeightIsAtLeast(48.dp)
+                .performSemanticsAction(SemanticsActions.RequestFocus).assertIsFocused().performKeyInput { pressKey(Key.Enter) }
+            compose.onNodeWithText("Chat spend").assertIsDisplayed().assertTextFits()
+            val window = compose.runOnIdle { ShadowDialog.getLatestDialog().window!! }
+            assertTrue(window.attributes.flags and WindowManager.LayoutParams.FLAG_SECURE != 0)
+            verify("Estimated token cost: US$0.123456789", "OpenRouter reported: 0 credits",
+                "Estimated extra cache cost: US$0.000000017", "Reads and writes priced for 1 of 2 requests.",
+                "Reply 1, OpenRouter", "Photo read 1 for reply 1, Google Gemini",
+                "Tokens: 10000 input, 1000000000 output, 1000 cached, 2000 written to cache")
+            compose.runOnIdle { window.decorView.requestFocusFromTouch() }
+            compose.onNodeWithContentDescription("Close chat spend").assertHeightIsAtLeast(48.dp).assertWidthIsAtLeast(48.dp)
+                .performSemanticsAction(SemanticsActions.RequestFocus).assertIsFocused().performKeyInput { pressKey(Key.Escape) }
+            compose.onNodeWithContentDescription("Close chat spend").assertDoesNotExist()
+            assertEquals(0, sends.get())
+        } finally {
+            model.viewModelScope.cancel()
+        }
+    }
+
+    @Test fun olderRepliesAndTemporaryChatsExplainMissingNumbers() {
+        compose.atLargeType {
+            ChatSpendDialog(chat.copy(temporary = true, messages = listOf(ask, answer.copy(spend = emptyList())))) {}
+        }
+        verify("No cost available", "Cache savings unavailable.", "Not saved after this temporary chat closes.",
+            "Reply 1, Provider not recorded", "Cost unavailable", "Tokens not reported")
+    }
+
+    @Test fun pendingRequestsDontLookFree() {
+        compose.atLargeType { ChatSpendDialog(chat.copy(messages = listOf(ask))) {} }
+        verify("No finished requests yet. Check again after a reply.")
+        compose.onNodeWithContentDescription("Close chat spend").assertHasClickAction().assertIsDisplayed()
+    }
+}

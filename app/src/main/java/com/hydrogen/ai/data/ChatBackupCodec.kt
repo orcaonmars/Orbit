@@ -120,6 +120,7 @@ object ChatBackupCodec {
             // A single outsized field must not become the serializer's new scratch buffer.
             if (message.content.length > MAX_IMPORT_BYTES) throw BackupBuffer.TooLarge()
             message.copy(
+                spend = emptyList(),
                 otherVersions = message.otherVersions.map { MessageBranch(portableMessages(it.messages, depth + 1)) },
                 attachments = message.attachments.map { attachment ->
                     attachment.copy(
@@ -220,6 +221,7 @@ object ChatBackupCodec {
                         if (search == null) metadata else metadata.copy(webSearch = search.copy(sources = search.safeSources()))
                     },
                     hasSideEffectsInProgress = false,
+                    spend = emptyList(),
                     status = when (message.status) {
                         MessageStatus.STAGED, MessageStatus.DISPATCHED, MessageStatus.STREAMING -> MessageStatus.CANCELLED
                         else -> message.status

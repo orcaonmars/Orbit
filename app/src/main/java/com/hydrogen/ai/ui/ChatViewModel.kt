@@ -51,6 +51,8 @@ import com.hydrogen.ai.model.OrbitInstructions
 import com.hydrogen.ai.model.Personal
 import com.hydrogen.ai.model.PersonalProfile
 import com.hydrogen.ai.model.ReplyRequestProfile
+import com.hydrogen.ai.model.SpendReceipt
+import com.hydrogen.ai.network.ReplyPricing
 import com.hydrogen.ai.model.SharedContent
 import com.hydrogen.ai.model.ShareIntentParser
 import com.hydrogen.ai.model.UserMemory
@@ -3162,13 +3164,22 @@ class ChatViewModel(
         val cap = com.hydrogen.ai.model.ImageLimits.batchCap(config)
         // Too many photos to send readably in one request: read them in parts first, each part its own request,
         // and send the answer request with every part's notes. The reply shows which part is being read.
-        val replyId = activeSendTarget?.second
+        currentCoroutineContext().ensureActive()
+        val target = activeSendTarget
+        val replyId = target?.second
         val reading = try {
             photoReader.prepare(
                 request = request,
                 cap = cap,
                 cacheScope = "${config.route}|${config.effectiveBaseUrl}|${config.modelId}",
-                send = { part -> sendWithKeyRotation(part, config.copy(webSearchEnabled = false)) {} },
+                send = { part ->
+                    val photoConfig = config.copy(webSearchEnabled = false)
+                    sendWithKeyRotation(part, photoConfig) {}.also { sent ->
+                        if (target != null && sent is ChatDispatchResult.Success) {
+                            recordPhotoRead(target, ReplyPricing.capture(photoConfig, sent, clock(), photoRead = true))
+                        }
+                    }
+                },
                 onProgress = { progress ->
                     if (replyId != null) {
                         _uiState.update {
@@ -3194,6 +3205,20 @@ class ChatViewModel(
             return sendWithKeyRotation(packed.request, config, onStreamDelta)
         } finally {
             imagePacker.discard(packed)
+        }
+    }
+
+    // Record each completed read before the next one can suspend. Stop keeps these notes for
+    // retry, and a cache hit does not run the callback a second time.
+    private fun recordPhotoRead(target: Pair<String, String>, receipt: SpendReceipt) {
+        _uiState.update { state ->
+            if (activeSendTarget !== target) return@update state
+            state.copy(conversations = state.conversations.map { chat ->
+                if (chat.id != target.first) chat else chat.copy(messages = chat.messages.map { message ->
+                    if (message.id == target.second && message.status == MessageStatus.DISPATCHED)
+                        message.copy(spend = message.spend + receipt) else message
+                })
+            })
         }
     }
 
@@ -3324,6 +3349,8 @@ class ChatViewModel(
             correlationId = if (regenerating || changedTarget) UUID.randomUUID().toString() else failedMessage.correlationId,
             modelId = targetConfig.modelId,
             requestProfile = profile,
+            // A new version has its own reads. Retrying in place keeps successful preparation.
+            spend = if (regenerating || preservePartial) emptyList() else failedMessage.spend.filter { it.photoRead },
             createdAtEpochMs = if (regenerating) now else failedMessage.createdAtEpochMs,
             status = MessageStatus.DISPATCHED,
             content = "",
@@ -3636,6 +3663,7 @@ class ChatViewModel(
                             status = MessageStatus.COMPLETED,
                             content = result.assistantText,
                             modelId = result.modelId,
+                            spend = msg.spend + ReplyPricing.capture(dispatchConfig, result, now),
                             turnMetadata = result.turnMetadata,
                             error = null,
                             // A reply that thought but wrote no words (only tool calls) thought until the end.

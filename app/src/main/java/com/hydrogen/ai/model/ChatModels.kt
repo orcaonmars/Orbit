@@ -274,7 +274,11 @@ data class ChatMessage(
     val otherVersions: List<MessageBranch> = emptyList(),
     /** Where this version sits among [otherVersions], from 0. */
     val versionIndex: Int = 0,
-    val requestProfile: ReplyRequestProfile? = null
+    val requestProfile: ReplyRequestProfile? = null,
+    /** Device-local receipts for this reply and its successful photo reads. */
+    @OptIn(kotlinx.serialization.ExperimentalSerializationApi::class)
+    @kotlinx.serialization.EncodeDefault(kotlinx.serialization.EncodeDefault.Mode.NEVER)
+    val spend: List<SpendReceipt> = emptyList()
 )
 
 @Serializable

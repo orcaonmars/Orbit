@@ -25,7 +25,7 @@ object ConversationBranch {
         // Only the versions on screen come along; the new chat starts with one version of every turn.
         val messages = MessageVersions.shownOnly(source.messages.take(index + 1))
             .filterNot { it.status in IN_FLIGHT }
-            .map { it.copy(id = newId(), correlationId = newId(), hasSideEffectsInProgress = false) }
+            .map { it.copy(id = newId(), correlationId = newId(), hasSideEffectsInProgress = false, spend = emptyList()) }
         if (messages.isEmpty()) return null
         return Conversation(
             id = newConversationId,
