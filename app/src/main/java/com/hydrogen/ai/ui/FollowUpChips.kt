@@ -1,0 +1,54 @@
+package com.hydrogen.ai.ui
+
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.IntrinsicSize
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.unit.dp
+import com.hydrogen.ai.model.Conversation
+import com.hydrogen.ai.ui.theme.OrbitTheme
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+internal fun FollowUpChips(chat: Conversation, index: Int, enabled: Boolean, onPick: (FollowUp) -> Unit) {
+    // Don't key on the whole chat: later streaming text doesn't change earlier suggestions.
+    val suggestions = remember(chat.id, index, chat.messages.getOrNull(index - 1), chat.messages[index]) {
+        FollowUp.forAnswer(chat, index)
+    }
+    if (suggestions.isEmpty()) return
+    val space = OrbitTheme.space
+    val shape = OrbitTheme.shapes.l
+    val colors = OrbitTheme.colors
+    FlowRow(
+        horizontalArrangement = Arrangement.spacedBy(space.xs),
+        verticalArrangement = Arrangement.spacedBy(space.xs)
+    ) {
+        suggestions.forEach { item ->
+            Box(
+                Modifier.clip(shape).border(1.dp, colors.line, shape)
+                    .clickable(enabled = enabled, role = Role.Button, onClickLabel = "Add to draft") { onPick(item) }
+                    .heightIn(min = space.touch)
+                    .padding(horizontal = space.m, vertical = space.s),
+                contentAlignment = Alignment.Center
+            ) {
+                // The flow can measure a larger paragraph before settling on the chip's width.
+                Text(item.question, modifier = Modifier.width(IntrinsicSize.Max), style = MaterialTheme.typography.labelMedium,
+                    color = if (enabled) colors.accent else colors.muted)
+            }
+        }
+    }
+}

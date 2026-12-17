@@ -168,6 +168,16 @@ Already fixed on main before this pass: backup and device-transfer exclusions, p
 - Very narrow screenshots respect the same 1,568-pixel edge as other photos. JPEG quality falls only if the encoded copy exceeds 1,500,000 bytes.
 - The composer, preflight and send now agree on one image budget. At a 192 MiB heap, at most eight encoded images go in a request. A smaller saved limit still wins.
 
+### Follow-up questions
+
+A finished answer offers two short questions picked on this phone. Tap one to fill an
+empty message box, edit it, then press Send yourself. An older answer gets a reply
+number, not a quote. Hide the questions in **Settings → Appearance**.
+
+Temporary chats, comparison replies, unfinished answers, PC actions and screenshot
+tables have no suggestions. The app makes no extra request. Check keyboard focus
+and TalkBack at large text sizes; `FollowUpLayoutTest` exercises the 320 dp layout.
+
 ### Recent screenshots
 
 Choose **+ → Recent screenshots**, then select screenshots in Android’s local picker.
