@@ -3,6 +3,7 @@ package com.hydrogen.ai.ui
 import android.content.Intent
 import android.graphics.Bitmap
 import android.os.Looper
+import androidx.activity.ComponentActivity
 import androidx.activity.compose.LocalActivityResultRegistryOwner
 import androidx.activity.result.ActivityResultRegistry
 import androidx.activity.result.ActivityResultRegistryOwner
@@ -11,14 +12,23 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.test.assertHeightIsAtLeast
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.hasAnyDescendant
+import androidx.compose.ui.test.hasContentDescription
+import androidx.compose.ui.test.hasScrollToIndexAction
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performScrollToIndex
 import androidx.compose.ui.unit.dp
 import androidx.core.app.ActivityOptionsCompat
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleOwner
+import androidx.lifecycle.LifecycleRegistry
+import androidx.lifecycle.ViewModelProvider
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.viewModelScope
 import com.hydrogen.ai.data.ConversationStore
 import com.hydrogen.ai.data.InMemoryRelayCredentialStore
@@ -128,9 +138,27 @@ class ScreenshotShelfTest {
         assertEquals(listOf(picked(3)), session.request?.choices)
     }
 
+    @Test fun actualRecreationKeepsTheSelectedItemsButNotAcrossDestruction() {
+        val host = Robolectric.buildActivity(ComponentActivity::class.java).setup()
+        fun session() = ViewModelProvider(host.get())[ScreenshotSession::class.java]
+        val before = session()
+        before.choose(state) {}
+        host.recreate()
+        session().receive(state, listOf(picked(4)))
+        assertEquals(before, session())
+        val offered = requireNotNull(session().request)
+        host.recreate()
+        assertEquals(offered, session().request)
+        assertEquals(listOf(picked(4)), session().request?.choices)
+        host.pause().stop().destroy()
+        val fresh = Robolectric.buildActivity(ComponentActivity::class.java).setup()
+        val next = ViewModelProvider(fresh.get())[ScreenshotSession::class.java]
+        assertFalse(next.consume(offered, state))
+        fresh.pause().stop().destroy()
+    }
+
     @Test fun composerOnlyStagesAfterAddAllAndPreservesTheDraftAtDoubleTextSize() {
         val app = RuntimeEnvironment.getApplication()
-        val provider = Robolectric.setupContentProvider(ShelfPictures::class.java, "orbit.test.shelf")
         val images = (2..4).associateWith { n ->
             val bitmap = Bitmap.createBitmap(8, n, Bitmap.Config.ARGB_8888)
             val bytes = ByteArrayOutputStream().also { bitmap.compress(Bitmap.CompressFormat.PNG, 100, it) }.toByteArray()
@@ -138,6 +166,69 @@ class ScreenshotShelfTest {
             shadowOf(app.contentResolver).registerInputStreamSupplier(picked(n)) { bytes.inputStream() }
             bytes
         }
+        withShelf(listOf(4, 2, 4, 3), 2) { model, _, _ ->
+            val main = shadowOf(Looper.getMainLooper())
+            compose.onNodeWithText("Add all 2").assertHeightIsAtLeast(48.dp).performScrollTo().performClick()
+            compose.waitUntil(10_000) { main.idle(); !model.uiState.value.importingPhotos }
+            compose.onNodeWithText("Add all 2").assertDoesNotExist()
+            val staged = model.uiState.value.stagedAttachments
+            assertEquals(2, staged.size)
+            staged.forEachIndexed { i, item ->
+                val file = File(URI(item.localUri))
+                assertEquals(File(app.filesDir, "hydrogen_attachments"), file.parentFile)
+                assertTrue(file.readBytes().contentEquals(images.getValue(i + 3)))
+            }
+        }
+    }
+
+    @Test fun aLargeShelfIsLazyAndCanBeDismissedWithoutCopying() {
+        val app = RuntimeEnvironment.getApplication()
+        withShelf((100..599).toList(), 500) { model, _, _ ->
+            compose.onNodeWithContentDescription("Screenshot 250,", substring = true).assertDoesNotExist()
+            compose.onNodeWithContentDescription("Screenshot 500,", substring = true).assertDoesNotExist()
+            compose.onNode(hasScrollToIndexAction() and hasAnyDescendant(hasContentDescription("Screenshot 1,", substring = true)))
+                .performScrollToIndex(499)
+            compose.onNodeWithContentDescription("Screenshot 500,", substring = true).assertIsDisplayed()
+            compose.onNodeWithContentDescription("Screenshot 1,", substring = true).assertDoesNotExist()
+            compose.onNodeWithContentDescription("Dismiss screenshots").performScrollTo().performClick()
+            compose.onNodeWithText("Add all 500").assertDoesNotExist()
+            assertTrue(model.uiState.value.stagedAttachments.isEmpty())
+            assertTrue(File(app.filesDir, "hydrogen_attachments").listFiles().isNullOrEmpty())
+        }
+    }
+
+    @Test fun pauseEvictsPreviewsAndResumeRechecksRevokedGrants() {
+        withShelf(listOf(100, 101, 102), 3) { model, provider, lifecycle ->
+            val main = shadowOf(Looper.getMainLooper())
+            val inspections = provider.reads.size
+            compose.runOnIdle { lifecycle.currentState = Lifecycle.State.STARTED }
+            compose.waitForIdle()
+            compose.onNodeWithText("Add all 3").assertDoesNotExist()
+            compose.onNodeWithContentDescription("Screenshot 1,", substring = true).assertDoesNotExist()
+            assertEquals(inspections, provider.reads.size)
+            compose.runOnIdle {
+                provider.denied = true
+                lifecycle.currentState = Lifecycle.State.RESUMED
+            }
+            compose.waitUntil(10_000) {
+                main.idle()
+                compose.onAllNodesWithText("Choose again").fetchSemanticsNodes().isNotEmpty()
+            }
+            compose.onNodeWithText("Add all 3").assertDoesNotExist()
+            compose.onNodeWithText("Some picks couldn’t be checked.", substring = true).performScrollTo().assertTextFits()
+            compose.onNodeWithText("Choose again").performScrollTo().assertIsDisplayed()
+            assertEquals(inspections + 3, provider.reads.size)
+            assertTrue(model.uiState.value.stagedAttachments.isEmpty())
+        }
+    }
+
+    private fun withShelf(
+        ids: List<Int>,
+        count: Int,
+        inspect: (ChatViewModel, ShelfPictures, LifecycleRegistry) -> Unit
+    ) {
+        val app = RuntimeEnvironment.getApplication()
+        val provider = Robolectric.setupContentProvider(ShelfPictures::class.java, "orbit.test.shelf")
         var launches = 0
         val picker = object : ActivityResultRegistryOwner {
             override val activityResultRegistry = object : ActivityResultRegistry() {
@@ -149,7 +240,7 @@ class ScreenshotShelfTest {
                     assertEquals("image/*", intent.type)
                     assertTrue(intent.getBooleanExtra(Intent.EXTRA_LOCAL_ONLY, false))
                     launches++
-                    dispatchResult(requestCode, listOf(4, 2, 4, 3).map(::picked))
+                    dispatchResult(requestCode, ids.map(::picked))
                 }
             }
         }
@@ -173,9 +264,16 @@ class ScreenshotShelfTest {
                 }
             }
         )
+        val owner = object : LifecycleOwner {
+            override val lifecycle = LifecycleRegistry(this)
+        }
+        owner.lifecycle.currentState = Lifecycle.State.RESUMED
         try {
             compose.atLargeType {
-                CompositionLocalProvider(LocalActivityResultRegistryOwner provides picker) { ChatScreen(model) }
+                CompositionLocalProvider(
+                    LocalActivityResultRegistryOwner provides picker,
+                    LocalLifecycleOwner provides owner
+                ) { ChatScreen(model) }
             }
             compose.waitForIdle()
             if (model.uiState.value.whatsNew) compose.onNodeWithText(WhatsNew.DONE).performClick()
@@ -188,27 +286,20 @@ class ScreenshotShelfTest {
             val main = shadowOf(Looper.getMainLooper())
             compose.waitUntil(10_000) {
                 main.idle()
-                compose.onAllNodesWithText("Add all 2").fetchSemanticsNodes().isNotEmpty()
+                compose.onAllNodesWithText("Add all $count").fetchSemanticsNodes().isNotEmpty()
             }
-            assertEquals(1, launches)
             assertTrue(model.uiState.value.stagedAttachments.isEmpty())
             assertTrue(File(app.filesDir, "hydrogen_attachments").listFiles().isNullOrEmpty())
             compose.onNodeWithText("Screenshots since your last message").performScrollTo().assertTextFits()
             compose.onNodeWithContentDescription("Screenshot 1,", substring = true).performScrollTo().assertIsDisplayed()
-            compose.onNodeWithText("Add all 2", useUnmergedTree = true).performScrollTo().assertTextFits()
-            compose.onNodeWithText("Add all 2").assertHeightIsAtLeast(48.dp).performScrollTo().performClick()
-            compose.waitUntil(10_000) { main.idle(); !model.uiState.value.importingPhotos }
-            compose.onNodeWithText("Add all 2").assertDoesNotExist()
-            val staged = model.uiState.value.stagedAttachments
-            assertEquals(2, staged.size)
-            staged.forEachIndexed { i, item ->
-                val file = File(URI(item.localUri))
-                assertEquals(File(app.filesDir, "hydrogen_attachments"), file.parentFile)
-                assertTrue(file.readBytes().contentEquals(images.getValue(i + 3)))
-            }
+            compose.onNodeWithText("Add all $count", useUnmergedTree = true).performScrollTo().assertTextFits()
+            compose.onNodeWithText("Add all $count").performScrollTo().assertHeightIsAtLeast(48.dp).assertIsDisplayed()
+            inspect(model, provider, owner.lifecycle)
+            assertEquals(1, launches)
             assertEquals("Stay in my draft", model.uiState.value.draftText)
             assertEquals(0, sent)
         } finally {
+            owner.lifecycle.currentState = Lifecycle.State.DESTROYED
             model.viewModelScope.cancel()
         }
     }
