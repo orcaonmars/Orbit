@@ -30,7 +30,8 @@ internal enum class RelayReason(val label: String, private val waitSeconds: Int)
                     503, 529 -> OUTAGE
                     else -> null
                 }
-                ProviderErrorCategory.SERVER_5XX -> OUTAGE.takeIf { status in setOf(500, 502, 503, 504) }
+                // An internal error or a gateway timeout can follow a successful upstream request.
+                ProviderErrorCategory.SERVER_5XX -> OUTAGE.takeIf { status == 503 }
                 ProviderErrorCategory.CONTEXT_TOO_LONG -> CONTEXT.takeIf { status in setOf(400, 413, 422) }
                 else -> null
             }
@@ -42,7 +43,11 @@ internal enum class RelayReason(val label: String, private val waitSeconds: Int)
 internal data class RelayTarget(val connection: ChatConnectionPreference, val windowTokens: Int? = null) {
     val service: String? = runCatching {
         val uri = URI(connection.baseUrl)
-        if (uri.port == 0 || uri.port > 65535) null else uri.host?.lowercase()?.trimEnd('.')
+        if (uri.port == 0 || uri.port > 65535) null else when (val host = uri.host?.lowercase()?.trimEnd('.')) {
+            // A second spelling must not create a fallback path to the same local service.
+            "127.0.0.1", "[::1]" -> "localhost"
+            else -> host
+        }
     }.getOrNull()
 
     fun config(): RelayConfig? {
@@ -53,7 +58,7 @@ internal data class RelayTarget(val connection: ChatConnectionPreference, val wi
 
     // An emulator's host alias can be a different machine on a phone's Wi-Fi.
     fun valid(): Boolean = !service.isNullOrEmpty() && !connection.webSearchEnabled &&
-        (connection.baseUrl.startsWith("https://", true) || service in setOf("127.0.0.1", "localhost", "[::1]")) &&
+        (connection.baseUrl.startsWith("https://", true) || service == "localhost") &&
         (windowTokens == null || windowTokens in 1..10_000_000) &&
         connection.applyTo(RelayConfig()) != null
 }

@@ -309,7 +309,11 @@ internal object OpenAiResponsesProtocol {
                     else -> Unit // comments (":"), id: and retry: carry nothing Orbit uses
                 }
             }
-            if (data.isNotEmpty()) dispatch()
+            if (data.isNotEmpty()) {
+                // Keep a last partial event for the user, never as permission to repeat a request.
+                acc.nonText = true
+                dispatch()
+            }
         }
     }
 

@@ -36,9 +36,7 @@ class ProviderRelayPolicyTest {
             error(400, "credit balance is too low") to RelayReason.CREDITS,
             error(503, "capacity") to RelayReason.OUTAGE,
             error(529) to RelayReason.OUTAGE,
-            error(500) to RelayReason.OUTAGE,
-            error(502) to RelayReason.OUTAGE,
-            error(504) to RelayReason.OUTAGE,
+            error(503) to RelayReason.OUTAGE,
             error(400, "context_length_exceeded") to RelayReason.CONTEXT,
             error(413, "context window") to RelayReason.CONTEXT,
             error(422, "maximum context length") to RelayReason.CONTEXT
@@ -50,7 +48,7 @@ class ProviderRelayPolicyTest {
         val uncertain = RelayErrorClassifier.classifySseErrorPayload("""{"error":{"message":"oops"}}""")!!
         assertNull(uncertain.httpStatus)
         assertEquals(RelayReason.OUTAGE, RelayReason.from(
-            RelayErrorClassifier.classifySseErrorPayload("""{"error":{"code":"server_error"}}""")!!
+            RelayErrorClassifier.classifySseErrorPayload("""{"error":{"status":"UNAVAILABLE"}}""")!!
         ))
         listOf(
             uncertain,
@@ -62,7 +60,11 @@ class ProviderRelayPolicyTest {
             error(429, "not available in your region"),
             error(503, "content_filter"),
             error(413, "request_too_large"),
+            error(500),
             error(501),
+            error(502),
+            error(504),
+            RelayErrorClassifier.classifySseErrorPayload("""{"error":{"code":"server_error"}}""")!!,
             error(404, "model_not_found"),
             ProviderError(ProviderErrorCategory.NETWORK_TIMEOUT, 503, "overloaded"),
             ProviderError(ProviderErrorCategory.CANCELLED, 429, "rate limit"),
@@ -96,6 +98,15 @@ class ProviderRelayPolicyTest {
         assertNull(create(listOf(first, alias)))
         assertNull(create(listOf(alias, first), selected = alias))
         assertNotNull(create(listOf(first, local)))
+    }
+
+    @Test fun localHostSpellingsCannotDuplicateAServiceOrForgetItsWait() {
+        val local = first.copy(connection = first.connection.copy(baseUrl = "http://127.0.0.1:11434"))
+        val alias = second.copy(connection = second.connection.copy(baseUrl = "https://localhost:1234"))
+        assertTrue(local.valid() && alias.valid())
+        assertNull(create(listOf(local, alias), selected = local))
+        cooldowns.record(local, RelayReason.RATE, error(429))
+        assertEquals(RelayReason.RATE, cooldowns.reason(alias))
     }
 
     @Test fun approvalIsForOneSpecificTurnAndCannotBeReusedOrAppliedAfterAnEdit() {
@@ -155,7 +166,7 @@ class ProviderRelayPolicyTest {
         assertTrue(turn.begin())
         val pending = turn.rejected(error(400, "context_length_exceeded"), false)!!
         assertEquals(third, turn.accept(pending, choices))
-        assertNull(turn.rejected(error(502), false))
+        assertNull(turn.rejected(error(503), false))
         val unknown = create(listOf(first.copy(windowTokens = null), second))!!
         assertTrue(unknown.begin())
         assertNull(unknown.rejected(error(400, "too many tokens"), false))
@@ -195,7 +206,7 @@ class ProviderRelayPolicyTest {
     @Test fun coolingDownWhileTheOfferIsOpenInvalidatesTheTapWithoutSubstitutingAnotherService() {
         val turn = create()!!
         assertTrue(turn.begin())
-        val offer = turn.rejected(error(502), false)!!
+        val offer = turn.rejected(error(503), false)!!
         cooldowns.record(second, RelayReason.RATE, error(429))
         assertNull(turn.accept(offer, order))
         assertNull(turn.proposal())
