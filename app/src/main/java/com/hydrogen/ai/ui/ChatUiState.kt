@@ -76,6 +76,9 @@ data class ParkedChatDraft(val text: String, val attachments: List<AttachmentMan
  */
 data class PhotoReadingStatus(val replyId: String, val label: String, val fraction: Float)
 
+/** A reply that is waiting before it tries again, with the line to show in place of Thinking. */
+data class ReplyWait(val replyId: String, val label: String)
+
 data class ChatUiState(
     val isLoading: Boolean = true,
     val isSending: Boolean = false,
@@ -116,6 +119,8 @@ data class ChatUiState(
     val isDeletingLocalData: Boolean = false,
     /** Set while a reply's photos are being read in parts; null otherwise. Never saved. */
     val photoReading: PhotoReadingStatus? = null,
+    /** Set while a reply waits out a busy service before one more try; null otherwise. Never saved. */
+    val replyWait: ReplyWait? = null,
     /** Picker work lives only for this screen's ViewModel, never in a saved state bundle. */
     val importingPhotoChats: Set<String> = emptySet(),
     /** A fresh opaque, in-memory opt-in for the current temporary chat. Never contains profile text. */

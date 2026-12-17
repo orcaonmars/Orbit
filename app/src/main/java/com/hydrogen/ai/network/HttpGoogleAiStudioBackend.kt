@@ -206,7 +206,7 @@ class HttpGoogleAiStudioBackend(
             return@withContext ChatDispatchResult.Failure(
                 ProviderError(
                     category = ProviderErrorCategory.UNCONFIGURED,
-                    userMessage = "Add your Google AI Studio API key in Set up, then tap Retry. Your message is saved.",
+                    userMessage = "Add your Google AI Studio API key in Set up, then tap Try again. Your message is saved.",
                     sourceLayer = "client"
                 )
             )

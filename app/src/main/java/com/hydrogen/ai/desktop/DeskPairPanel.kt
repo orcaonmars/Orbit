@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
@@ -37,6 +38,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import com.hydrogen.ai.ui.OrbitButtonShape
@@ -120,6 +124,7 @@ internal fun DeskPairPanel(
             preview != null -> {
                 var selected by remember(preview) { mutableStateOf(preview.addresses.firstOrNull { !it.tailnet }) }
                 var check by remember(preview) { mutableStateOf("") }
+                val keyboard = LocalSoftwareKeyboardController.current
                 DeskIntro(OrbitIcons.Shield, "Step 2 of 2: Verify", "Pair with ${preview.name}?",
                     "This phone can review and approve changes in shared folders.")
                 DeskCard {
@@ -130,6 +135,9 @@ internal fun DeskPairPanel(
                     OutlinedTextField(check, { value ->
                         if (value.length <= 4 && value.all { it in "0123456789abcdefABCDEF" }) check = value.uppercase()
                     }, Modifier.fillMaxWidth().semantics { contentDescription = "Last four characters" }, singleLine = true,
+                        keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Characters, imeAction = ImeAction.Done),
+                        // Keep focus here: with a hardware keyboard, clearing it let the same Enter press reach Close.
+                        keyboardActions = KeyboardActions(onDone = { keyboard?.hide() }),
                         shape = OrbitTheme.shapes.m,
                         isError = check.length == 4 && !preview.matchesFingerprint(check))
                     if (check.length == 4 && !preview.matchesFingerprint(check)) {
@@ -168,10 +176,13 @@ internal fun DeskPairPanel(
                             issue = null
                         } else issue = "That code is too long. Copy just the pairing code."
                     },
-                    modifier = Modifier.fillMaxWidth(),
+                    // A hidden code has no readable text, so name the field for TalkBack the way the fingerprint check is.
+                    modifier = Modifier.fillMaxWidth().semantics { contentDescription = "Pairing code" },
                     label = { Text("Pairing code") },
                     singleLine = true,
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
+                    // Enter reviews the code, so the keyboard never has to close to reach the button below it.
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password, imeAction = ImeAction.Go),
+                    keyboardActions = KeyboardActions(onGo = { if (input.isNotBlank()) review(input) }),
                     visualTransformation = PasswordVisualTransformation(),
                     shape = OrbitTheme.shapes.m
                 )

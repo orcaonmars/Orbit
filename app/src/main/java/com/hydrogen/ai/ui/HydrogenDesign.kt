@@ -14,7 +14,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -36,7 +38,15 @@ fun OrbitMark(size: Dp, modifier: Modifier = Modifier) {
 fun TypingIndicator(modifier: Modifier = Modifier, label: String = "Thinking") {
     Text(
         text = label,
-        modifier = modifier.clearAndSetSemantics { contentDescription = "Orbit is ${label.lowercase()}" },
+        // "Orbit is thinking" for the plain state; a full sentence, such as a wait before retrying, reads as is.
+        modifier = modifier.clearAndSetSemantics {
+            if (label.endsWith(".")) {
+                contentDescription = label
+                liveRegion = LiveRegionMode.Polite
+            } else {
+                contentDescription = "Orbit is ${label.lowercase()}"
+            }
+        },
         style = MaterialTheme.typography.bodyMedium,
         color = OrbitTheme.colors.muted
     )

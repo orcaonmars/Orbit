@@ -87,7 +87,7 @@ class HttpGeminiHydrogenRelayBackend(
                 if (unsupported && isLoopbackOrEmulatorHost(baseUrl)) {
                     // Guarded local-model fallback (e.g. LM Studio): the relay status route does not exist there, so
                     // probe the OpenAI-compatible model list instead of a fake relay/auth PASS or an opaque 404.
-                    probeLocalOpenAiModels(baseUrl, config.modelId.trim(), token, code)
+                    probeLocalOpenAiModels(baseUrl, config.modelId.trim(), token)
                 } else if (unsupported && remoteModelProbeAllowed(baseUrl, token)) {
                     // Third-party OpenAI-compatible API (the "Custom" provider) over https with the user's own key: the
                     // key already goes to this exact host on every chat, so checking /v1/models adds no new exposure.
@@ -473,8 +473,10 @@ class HttpGeminiHydrogenRelayBackend(
         return "error" in obj && "status" !in obj
     }
 
+    private fun modelCount(count: Int): String = if (count == 1) "1 model" else "$count models"
+
     /** Health only: proves an OpenAI-compatible model list is served. Never claims the bearer token was verified. */
-    private suspend fun probeLocalOpenAiModels(baseUrl: String, modelId: String, token: String, statusCode: Int): RelayHealthResult {
+    private suspend fun probeLocalOpenAiModels(baseUrl: String, modelId: String, token: String): RelayHealthResult {
         var conn: HttpURLConnection? = null
         try {
             val connection = (URL(ProviderPresets.openAiEndpoint(baseUrl, "models")).openConnection() as HttpURLConnection).apply {
@@ -531,8 +533,8 @@ class HttpGeminiHydrogenRelayBackend(
             }
             return RelayHealthResult.Reachable(
                 authenticated = false,
-                detail = "Local server found at /v1/models (${ids.size} model(s); $modelNote). " +
-                    "The key isn't checked here (status check: HTTP $statusCode). Send a message to test a reply."
+                detail = "Server found with ${modelCount(ids.size)}; $modelNote. The key isn't checked here. " +
+                    "Send a message to test a reply."
             )
         } finally {
             conn?.disconnect()
@@ -626,8 +628,8 @@ class HttpGeminiHydrogenRelayBackend(
             }
             return RelayHealthResult.Reachable(
                 authenticated = false,
-                detail = "OpenAI-compatible API reachable via /v1/models (${ids.size} model(s); $modelNote). " +
-                    "Key not rejected; it is confirmed by your first chat."
+                detail = "Connected. The service lists ${modelCount(ids.size)}; $modelNote. " +
+                    "Your key is confirmed by your first chat."
             )
         } finally {
             conn?.disconnect()
@@ -787,8 +789,8 @@ class HttpGeminiHydrogenRelayBackend(
                     }
                     return RelayHealthResult.Reachable(
                         authenticated = false,
-                        detail = "Model server on your Wi-Fi found at /v1/models (${ids.size} model(s); $modelNote). " +
-                            "On plain Wi-Fi no access key is sent. Send a message to test a reply."
+                        detail = "Model server found on your Wi-Fi with ${modelCount(ids.size)}; $modelNote. " +
+                            "No key is sent over plain Wi-Fi. Send a message to test a reply."
                     )
                 }
             }
@@ -880,7 +882,7 @@ class HttpGeminiHydrogenRelayBackend(
                 ProviderError(
                     category = ProviderErrorCategory.NETWORK_TIMEOUT,
                     userMessage = "Couldn't reach your AI server over Wi-Fi. Check that it's running with \"Serve on " +
-                        "Local Network\" on and that this phone is on the same Wi-Fi, then tap Retry. Your message is saved.",
+                        "Local Network\" on and that this phone is on the same Wi-Fi, then tap Try again. Your message is saved.",
                     technicalDetail = e.message ?: e::class.java.simpleName,
                     sourceLayer = "network"
                 )
@@ -964,7 +966,7 @@ class HttpGeminiHydrogenRelayBackend(
 
         /** Shown when an internet server is saved without its access token (servers on this PC or Wi-Fi skip it). */
         const val NEEDS_TOKEN_MESSAGE =
-            "This server needs an access token. Add it in Set up, then tap Retry. Your message is saved."
+            "This server needs an access token. Add it in Set up, then tap Try again. Your message is saved."
 
         /** A model server on the home Wi-Fi asked for a key (401/403); Orbit never sends one over plain http. */
         const val WIFI_KEY_REFUSED_MESSAGE =

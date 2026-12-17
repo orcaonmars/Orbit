@@ -50,8 +50,13 @@ object NetworkErrorClassifier {
                 } else {
                     "$who refused the connection. Check the address, or try again in a moment."
                 }
-            else ->
+            // Over USB the phone's own port forward accepts and then drops the connection when the PC's server is
+            // stopped, so it arrives here rather than as a refusal.
+            else -> if (ownServer) {
+                REFUSED to "Nothing answered at $who. Check that the server is running and that this phone can reach it."
+            } else {
                 OTHER to "Orbit couldn't reach $who. Check your connection, then try again."
+            }
         }
         val sentence = message.replaceFirstChar { if (it == 't' && message.startsWith("the server")) 'T' else it }
         return ProviderError(

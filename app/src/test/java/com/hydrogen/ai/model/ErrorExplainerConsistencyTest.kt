@@ -38,7 +38,7 @@ class ErrorExplainerConsistencyTest {
             checked++
             val steps = ErrorExplainer.steps(error, "OpenAI", null, false)
             for (step in steps) {
-                assertFalse("${error.category}: '$step' contradicts '${error.userMessage}'", step.contains("Retry", ignoreCase = true))
+                assertFalse("${error.category}: '$step' contradicts '${error.userMessage}'", step.contains("Retry", ignoreCase = true) || step.contains("Tap Try again", ignoreCase = true))
             }
         }
         assertTrue("no no-retry messages were exercised", checked > 0)
@@ -50,7 +50,7 @@ class ErrorExplainerConsistencyTest {
         assertTrue(says(error.userMessage, noRetryWording))
         val steps = ErrorExplainer.steps(error)
         assertTrue(steps.isNotEmpty())
-        assertTrue(steps.none { it.contains("Retry", ignoreCase = true) })
+        assertTrue(steps.none { it.contains("Retry", ignoreCase = true) || it.contains("Tap Try again", ignoreCase = true) })
     }
 
     @Test
@@ -62,7 +62,7 @@ class ErrorExplainerConsistencyTest {
         val steps = ErrorExplainer.steps(error)
         assertTrue(steps.isNotEmpty())
         assertTrue(steps.any { it.contains("reasoning", ignoreCase = true) && it.contains("Automatic") })
-        assertTrue(steps.none { it.contains("Tap Retry once", ignoreCase = true) })
+        assertTrue(steps.none { it.contains("Tap Try again once", ignoreCase = true) })
         assertTrue(steps.none { it.contains("attachments", ignoreCase = true) })
     }
 

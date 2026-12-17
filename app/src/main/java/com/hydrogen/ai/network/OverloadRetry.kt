@@ -25,6 +25,8 @@ internal suspend fun sendWithOverloadRetry(
         is RetryAfterPolicy.Decision.WaitTooLong ->
             ChatDispatchResult.Failure(RetryAfterPolicy.withWaitExplained(failure.error, decision.waitSeconds))
         is RetryAfterPolicy.Decision.Retry -> {
+            // Say why the reply is quiet, so a long wait doesn't read as a hang.
+            onStreamDelta(StreamDelta(notice = RetryAfterPolicy.waitNotice(decision.waitSeconds)))
             pause(decision.waitSeconds * 1_000L)
             when (val second = send(onStreamDelta)) {
                 is ChatDispatchResult.Failure ->

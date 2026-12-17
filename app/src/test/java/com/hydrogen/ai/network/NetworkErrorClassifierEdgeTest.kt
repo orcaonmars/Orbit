@@ -77,6 +77,14 @@ class NetworkErrorClassifierEdgeTest {
     }
 
     @Test
+    fun droppedConnectionToOwnServerOverUsbSaysNothingAnswered() {
+        // adb reverse accepts the socket, then drops it when the PC's server is stopped.
+        val dropped = NetworkErrorClassifier.classify(IOException("unexpected end of stream"), "http://127.0.0.1:1234/v1", null)
+        assertEquals(NetworkErrorClassifier.REFUSED, dropped.sourceLayer)
+        assertEquals("Nothing answered at 127.0.0.1. Check that the server is running and that this phone can reach it.", dropped.userMessage)
+    }
+
+    @Test
     fun refusedOwnLocalServerSaysNothingAnswered() {
         val local = NetworkErrorClassifier.classify(ConnectException("Connection refused"), "http://127.0.0.1:1234/v1", null)
         assertEquals(

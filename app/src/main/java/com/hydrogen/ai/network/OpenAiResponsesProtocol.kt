@@ -434,5 +434,5 @@ internal object OpenAiResponsesProtocol {
         (element as? JsonPrimitive)?.takeIf { it.isString }?.contentOrNull
 
 
-    private const val FAILED_MESSAGE = "The AI service couldn't finish this reply. Tap Retry, or try another model."
+    private const val FAILED_MESSAGE = "The AI service couldn't finish this reply. Tap Try again, or try another model."
 }

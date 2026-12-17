@@ -34,7 +34,9 @@ data class StreamDelta(
     val thinkingDelta: String = "",
     val thoughtSignature: String? = null,
     val toolCalls: List<ToolCallRecord> = emptyList(),
-    val finishReason: String? = null
+    val finishReason: String? = null,
+    /** A short status while nothing is streaming, such as a wait before retrying. Never part of the reply. */
+    val notice: String? = null
 )
 
 sealed interface RelayHealthResult {

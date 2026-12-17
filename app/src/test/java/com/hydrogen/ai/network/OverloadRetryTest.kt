@@ -54,13 +54,18 @@ class OverloadRetryTest {
             )
             val waits = mutableListOf<Long>()
             val shown = mutableListOf<String>()
+            val notices = mutableListOf<String>()
             val router = RoutingChatBackend(transport, transport, transport) { waits += it }
-            val result = router.sendChat(request, RelayConfig(route = route), "key") { shown += it.textDelta }
+            val result = router.sendChat(request, RelayConfig(route = route), "key") { delta ->
+                delta.notice?.let { notices += it } ?: run { shown += delta.textDelta }
+            }
 
             assertTrue(route.name, result is ChatDispatchResult.Success)
             assertEquals(route.name, 2, transport.sends)
             assertEquals(route.name, listOf(3_000L), waits)
             assertEquals(route.name, listOf("Hello"), shown)
+            // The quiet wait is explained in place of Thinking, never added to the reply.
+            assertEquals(route.name, listOf("The service is busy. Trying again in 3 seconds."), notices)
         }
     }
 
@@ -162,7 +167,7 @@ class OverloadRetryTest {
             assertEquals(1, transport.sends)
             val failure = result as ChatDispatchResult.Failure
             assertEquals(ProviderErrorCategory.NETWORK_TIMEOUT, failure.error.category)
-            assertTrue(failure.error.userMessage.contains("Retry"))
+            assertTrue(failure.error.userMessage.contains("Try again"))
         }
     }
 
