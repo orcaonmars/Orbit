@@ -62,7 +62,7 @@ class SettingsLayoutTest {
             CompositionLocalProvider(LocalOrbitMotionTokens provides OrbitMotionTokens(reduced = true)) {
                 StudioSettingsScreen(
                     query.value, { query.value = it }, onPersonal = {}, onMemory = {}, onModels = {},
-                    onAppearance = {}, onPrivacy = {}, onDesktop = { opened++ }, onCompanion = {},
+                    onAppearance = {}, onPrivacy = {}, onDesktop = { opened++ },
                     onAbout = {}, onBackup = {}, onRestore = {}, onExportMarkdown = {}, onDismiss = {}
                 )
             }
@@ -70,8 +70,10 @@ class SettingsLayoutTest {
         fits("No settings match that.")
         fits("Try a different word.")
         compose.onNodeWithContentDescription("Clear settings search").assertIsDisplayed().performClick()
+        compose.onNodeWithText("Orbit PC Companion").assertDoesNotExist()
+        compose.runOnIdle { query.value = TextFieldValue("Orbit PC Companion") }
         fits("Orbit Desktop")
-        fits("Pair with a PC, manage tasks and review changes")
+        fits("Pair a PC, manage tasks and open saved file links")
         compose.onNodeWithText("Orbit Desktop").performScrollTo().assertHasClickAction().performClick()
         compose.runOnIdle { assertEquals(1, opened) }
     }

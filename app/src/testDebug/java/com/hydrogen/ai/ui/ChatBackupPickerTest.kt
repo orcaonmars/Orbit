@@ -65,7 +65,7 @@ class ChatBackupPickerTest {
             CompositionLocalProvider(LocalActivityResultRegistryOwner provides picker) {
                 StudioSettingsScreen(
                     TextFieldValue("JSON"), {}, onPersonal = {}, onMemory = {}, onModels = {},
-                    onAppearance = null, onPrivacy = {}, onDesktop = {}, onCompanion = {},
+                    onAppearance = null, onPrivacy = {}, onDesktop = {},
                     onAbout = {}, onBackup = rememberBackupExporter(session), onRestore = {},
                     onExportMarkdown = {}, onDismiss = {}
                 )

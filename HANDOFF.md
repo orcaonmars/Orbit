@@ -17,7 +17,7 @@ The [mobile comparison](docs/FEATURE-PARITY.md) records the reviewed source snap
 - Night and the launch window follow [Orbit Desktop’s Observatory palette](https://github.com/orcaonmars/orbit-desktop/blob/main/docs/DESIGN.md). Keep the phone’s type scale, Paper, pure black and saved accents. Wallpaper colors must pass contrast on tinted rows too. `NightFieldContrastTest` checks the drawn edges of the form and both search inputs at 200% text size.
 - The theme now supplies the outline icon family, Markdown colors and code type, Material and custom corner shapes, spacing and tap targets. The launcher silhouette identifies Orbit; the moving orbit still indicates activity. Use the existing reduced-motion tokens.
 - Run `:app:testDebugUnitTest` and `:app:lintDebug`. The debug JVM tests include Compose rendered on a simulated 320 dp window at 200% font scale, and check text layout, accessibility semantics and clicks. This is not an on-device screen-reader pass. Gradle stages the API 35 runtime before the debug tests; keep its image version aligned with Robolectric when upgrading.
-- The Desktop panel now keeps long PC names, connection errors and navigation in the scrolling content. Fleet shows actual turn usage separately from status; the displayed count can exceed the limit after a follow-up. Pairing still requires fingerprint verification. Orbit PC Companion remains a separate read-only flow.
+- The Desktop panel now keeps long PC names, connection errors and navigation in the scrolling content. Fleet shows actual turn usage separately from status; the displayed count can exceed the limit after a follow-up. Pairing still requires fingerprint verification. Saved Companion file links now open from the same Orbit Desktop destination.
 - Chat keeps the system text scale. At compact sizes the composer scrolls from its action row, saved prompts use one scrollable list, and the attachment choices stack. An unreadable assistant library is distinct from an empty one; the editor only reports success after the write finishes.
 - New turns, the Send/Stop glyph, sheets and menus use Material 3 Expressive spatial spring values via public Compose springs. The pinned Material version keeps its motion scheme internal. `TurnMotionTest` covers 200% text, keyboard focus, reduced motion and one light tick per send or successful copy. Check actual haptic feel and the system vibration switch on a phone.
 - The voice panel keeps mute, end and the current action in reach as captions scroll. The middle button finishes a turn, interrupts playback or starts listening. On a phone, check TalkBack focus order at large text sizes and try reduced motion.
@@ -174,12 +174,22 @@ receipts and the large-type controls. Test lock-screen behavior on a real phone 
 
 ## Saved PC file pairings
 
+Settings and the drawer now have one Orbit Desktop entry. Existing Companion users can open
+**PC files** from pairing or Projects. This opens their original, separately approved read-only
+connection. New installs cannot create a second pairing; rejection of an existing file link offers
+a fresh code during that session. Forgetting Desktop does not silently remove a separate file grant.
+
 A replacement keeps the saved file link and address until the PC proves the new pairing and
 the phone stores it. After a successful switch, approvals, task previews and chat request buttons
 from the previous PC are discarded. No Desktop key or folder grant is reused. Check cancellation,
 a delayed reply and storage failure with `ChatViewModelCompanionTest`.
 
 ## Requests for other lanes
+
+- Desktop protocol v1 shares project labels and task controls, not directory lists or text previews.
+  Add an explicitly advertised, read-only file bridge limited to owner-shared folders, with separate
+  PC review for every request. Android can then switch a legacy link only after explicit consent and
+  successful pairing. Never convert or transfer a Companion credential or approval.
 
 - Keep phone folder starts and any public-page request separate. Starting in a shared
   folder never grants web access or permission to apply an edit.

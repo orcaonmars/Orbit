@@ -28,14 +28,22 @@ object AskPcCard {
                 status = if (sentId != null) {
                     "This phone is no longer paired with your PC."
                 } else {
-                    "Pair this phone with your PC to send this."
+                    "This request needs a saved file pairing. Desktop tasks don’t grant file access."
                 },
                 action = AskPcCardAction.OPEN_COMPANION,
-                actionLabel = "Set up Orbit PC Companion"
+                actionLabel = if (companion.filePairingRejected) "Reconnect PC files" else "Open Orbit Desktop"
             )
         }
+        if (companion.health?.status.equals("unpaired", ignoreCase = true)) {
+            return AskPcCardModel("Your PC no longer accepts this file pairing.",
+                action = AskPcCardAction.OPEN_COMPANION, actionLabel = "Reconnect PC files")
+        }
+        if (!companion.allowFileRequests) {
+            return AskPcCardModel("File access is off. Check shared folders on your PC.",
+                action = AskPcCardAction.OPEN_COMPANION, actionLabel = "Open PC files")
+        }
         if (send?.sending == true) return AskPcCardModel("Sending to your PC…", showProgress = true)
-        val busy = companion.isWorkBusy || companion.isRevoking
+        val busy = companion.isWorkBusy || companion.isRevoking || companion.isPairing
         if (sentId != null) return sentModel(companion, sentId, busy)
         send?.errorMessage?.let { error ->
             return AskPcCardModel(
@@ -44,13 +52,6 @@ object AskPcCard {
                 action = AskPcCardAction.SEND,
                 actionLabel = "Try again",
                 actionEnabled = !busy
-            )
-        }
-        if (companion.health?.workEnabled == false) {
-            return AskPcCardModel(
-                status = "No folders are shared yet. Share one in Orbit PC Companion on your PC.",
-                action = AskPcCardAction.OPEN_COMPANION,
-                actionLabel = "Open Orbit PC Companion"
             )
         }
         return AskPcCardModel(
@@ -71,7 +72,7 @@ object AskPcCard {
             ?: return AskPcCardModel(
                 status = "Sent to your PC. You can see its status in Orbit PC Companion.",
                 action = AskPcCardAction.OPEN_COMPANION,
-                actionLabel = "Open Orbit PC Companion"
+                actionLabel = "Open PC files"
             )
         return when (approval.status) {
             "PENDING" -> if (companion.isPollingApproval) {
@@ -116,7 +117,7 @@ object AskPcCard {
                 AskPcCardModel(
                     status = "Approved and used. You can see the result in Orbit PC Companion.",
                     action = AskPcCardAction.OPEN_COMPANION,
-                    actionLabel = "Open Orbit PC Companion"
+                    actionLabel = "Open PC files"
                 )
             }
         return when (task.status) {

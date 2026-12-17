@@ -28,6 +28,11 @@ import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.ModalBottomSheetProperties
+import androidx.compose.ui.window.SecureFlagPolicy
+import com.hydrogen.ai.ui.components.OrbitDialog
+import com.hydrogen.ai.ui.components.OrbitButton
+import com.hydrogen.ai.ui.components.OrbitButtonStyle
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
@@ -78,18 +83,22 @@ fun CompanionPairingSheet(
     onClearWorkState: () -> Unit = {},
     onInsertResultIntoDraft: () -> Unit = {}
 ) {
-    var baseUrl by remember(companionState.config) { mutableStateOf(companionState.config.baseUrl) }
-    var deviceName by remember(companionState.config) { mutableStateOf(companionState.config.deviceName) }
-    var pairingId by remember { mutableStateOf("") }
-    var pairingCode by remember { mutableStateOf("") }
-    var showEndpointSettings by remember { mutableStateOf(false) }
+    if (!companionState.canManagePcFiles) return
+    val savedLink = companionState.session
+    var replacing by remember(savedLink) { mutableStateOf(false) }
+    val editing = replacing || savedLink == null
+    var baseUrl by remember(savedLink, editing) { mutableStateOf(savedLink?.baseUrl ?: companionState.config.baseUrl) }
+    var deviceName by remember(savedLink, editing) { mutableStateOf(savedLink?.deviceName ?: companionState.config.deviceName) }
+    var pairingId by remember(savedLink, editing) { mutableStateOf("") }
+    var pairingCode by remember(savedLink, editing) { mutableStateOf("") }
+    var submitted by remember(savedLink, editing, baseUrl, pairingId, pairingCode) { mutableStateOf(false) }
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     val pairingBusy = companionState.isCheckingHealth || companionState.isPairing || companionState.isRevoking
     val busy = pairingBusy || companionState.isWorkBusy
     val baseUrlError = CompanionPairingSheetHelper.validateBaseUrl(baseUrl)
 
     LaunchedEffect(Unit) {
-        if (!busy && baseUrlError == null) {
+        if (savedLink != null && !busy && baseUrlError == null) {
             onCheckHealth(
                 CompanionPairingSheetHelper.normalizeBaseUrl(baseUrl),
                 CompanionPairingSheetHelper.normalizeDeviceName(deviceName)
@@ -97,18 +106,11 @@ fun CompanionPairingSheet(
         }
     }
 
-    LaunchedEffect(companionState.session) {
-        if (companionState.session != null) {
-            pairingId = ""
-            pairingCode = ""
-            showEndpointSettings = false
-        }
-    }
-
     ModalBottomSheet(
         modifier = Modifier.orbitLift(),
         onDismissRequest = onDismiss,
-        sheetState = sheetState
+        sheetState = sheetState,
+        properties = ModalBottomSheetProperties(securePolicy = SecureFlagPolicy.SecureOn)
     ) {
         Column(
             modifier = Modifier
@@ -117,17 +119,11 @@ fun CompanionPairingSheet(
                 .padding(horizontal = OrbitTheme.space.xl, vertical = OrbitTheme.space.m),
             verticalArrangement = Arrangement.spacedBy(OrbitTheme.space.s)
         ) {
-            Text("Orbit PC Companion", Modifier.semantics { heading() }, style = OrbitTheme.type.titleLarge)
-            Text("Read files from a Windows PC you trust.", style = OrbitTheme.type.bodyMedium,
-                color = OrbitTheme.colors.muted)
-            CompanionStatusCard(CompanionPairingSheetHelper.statusForAddress(companionState, baseUrl))
-            // FlowRow, not a weighted Row: at large font sizes the second button moves to its own line
-            // instead of squeezing "Check connection" until it breaks mid-word.
-            FlowRow(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(OrbitTheme.space.s),
-                verticalArrangement = Arrangement.spacedBy(OrbitTheme.space.xs)
-            ) {
+            Text("PC files", Modifier.fillMaxWidth().semantics { heading() }, style = OrbitTheme.type.titleLarge)
+            if (!editing) {
+                Text("Using your saved Companion pairing. Each read needs approval on that PC.",
+                    style = OrbitTheme.type.bodyMedium, color = OrbitTheme.colors.muted)
+                CompanionStatusCard(CompanionPairingSheetHelper.statusForAddress(companionState, baseUrl))
                 OutlinedButton(
                     shape = com.hydrogen.ai.ui.OrbitButtonShape,
                     onClick = {
@@ -140,21 +136,18 @@ fun CompanionPairingSheet(
                 ) {
                     Text(if (companionState.isCheckingHealth) "Checking…" else "Check connection")
                 }
-                TextButton(
-                    onClick = { showEndpointSettings = !showEndpointSettings },
-                    enabled = !busy
-                ) {
-                    Text(if (showEndpointSettings) "Hide address" else "Change address")
+                OrbitButton("Replace file pairing", { replacing = true }, Modifier.fillMaxWidth(),
+                    style = OrbitButtonStyle.Secondary, enabled = !busy)
+            } else {
+                if (savedLink != null) {
+                    DeskFileHint("Your saved file pairing stays until a new code works. Replacing it clears earlier file requests and previews, not your Desktop tasks.")
+                    OrbitButton("Keep current pairing", { replacing = false }, Modifier.fillMaxWidth(),
+                        style = OrbitButtonStyle.Secondary, enabled = !busy)
                 }
-            }
-            if (!showEndpointSettings && baseUrlError != null) {
-                Text(
-                    text = baseUrlError,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.error
-                )
-            }
-            if (showEndpointSettings) {
+                companionState.errorMessage?.takeIf { submitted || savedLink == null }?.let { error ->
+                    Text(error, Modifier.fillMaxWidth().semantics { liveRegion = LiveRegionMode.Polite },
+                        color = OrbitTheme.colors.negative, style = OrbitTheme.type.bodyMedium)
+                }
                 Text(
                     text = "On Wi-Fi, turn on Wi-Fi mode in Orbit PC Companion and enter the address it shows, " +
                         "like 192.168.1.20. The default address on this phone is ${CompanionDefaults.defaultUrl()}.",
@@ -185,7 +178,8 @@ fun CompanionPairingSheet(
             HorizontalDivider()
             CompanionPairingActions(
                 companionState = companionState,
-                pairingBusy = pairingBusy,
+                editing = editing,
+                pairingBusy = if (editing) busy else pairingBusy,
                 baseUrl = baseUrl,
                 pairingId = pairingId,
                 pairingCode = pairingCode,
@@ -211,6 +205,7 @@ fun CompanionPairingSheet(
                 },
                 onPair = {
                     val normalized = CompanionPairingInputParser.normalize(pairingId, pairingCode)
+                    submitted = true
                     onPair(
                         CompanionPairingSheetHelper.normalizeBaseUrl(baseUrl),
                         CompanionPairingSheetHelper.normalizeDeviceName(deviceName),
@@ -221,7 +216,7 @@ fun CompanionPairingSheet(
                 onRevoke = onRevoke,
                 onClearLocalSession = onClearLocalSession
             )
-            if (companionState.session != null) {
+            if (!editing && companionState.allowFileRequests) {
                 HorizontalDivider()
                 CompanionWorkSection(
                     companionState = companionState,
@@ -247,6 +242,13 @@ fun CompanionPairingSheet(
     }
 }
 
+private enum class FilePairRemoval { REVOKE, LOCAL }
+
+@Composable
+private fun DeskFileHint(text: String) {
+    Text(text, Modifier.fillMaxWidth(), color = OrbitTheme.colors.muted, style = OrbitTheme.type.bodySmall)
+}
+
 @Composable
 private fun CompanionStatusCard(companionState: CompanionUiState) {
     Surface(
@@ -268,7 +270,8 @@ private fun CompanionStatusCard(companionState: CompanionUiState) {
             ) {
                 Icon(if (paired) OrbitIcons.Lock else OrbitIcons.Computer, null,
                     tint = if (paired) OrbitTheme.colors.positive else OrbitTheme.colors.accent)
-                Text(CompanionStatusText.headline(paired), style = OrbitTheme.type.titleMedium)
+                Text(if (health?.status.equals("unpaired", ignoreCase = true)) "Reconnect PC files"
+                    else CompanionStatusText.headline(paired), style = OrbitTheme.type.titleMedium)
             }
             if (companionState.isCheckingHealth) {
                 Text("Checking your connection…", Modifier.semantics { liveRegion = LiveRegionMode.Polite },
@@ -328,6 +331,7 @@ private fun CompanionStatusCard(companionState: CompanionUiState) {
 @Composable
 private fun CompanionPairingActions(
     companionState: CompanionUiState,
+    editing: Boolean,
     pairingBusy: Boolean,
     baseUrl: String,
     pairingId: String,
@@ -338,7 +342,7 @@ private fun CompanionPairingActions(
     onRevoke: () -> Unit,
     onClearLocalSession: () -> Unit
 ) {
-    if (companionState.session == null) {
+    if (editing) {
         var revealCode by remember { mutableStateOf(false) }
         Text(
             text = "Pair with your PC",
@@ -374,8 +378,9 @@ private fun CompanionPairingActions(
             },
             modifier = Modifier.fillMaxWidth()
         )
-        Button(
-            shape = com.hydrogen.ai.ui.OrbitButtonShape,
+        // The recovery label is also used by the PC pairing checks.
+        OrbitButton(
+            text = if (companionState.isPairing) "Pairing…" else "Pair Orbit PC Companion",
             onClick = onPair,
             enabled = CompanionPairingSheetHelper.canSubmitPairing(
                 pairingBusy = pairingBusy,
@@ -384,35 +389,37 @@ private fun CompanionPairingActions(
                 pairingCode = pairingCode
             ),
             modifier = Modifier.fillMaxWidth()
-        ) {
-            // "Pair Orbit PC Companion" is matched by the Hydrogen-QA pairing scripts; keep it in step with them.
-            Text(if (companionState.isPairing) "Pairing…" else "Pair Orbit PC Companion")
-        }
-    } else {
-        Text(
-            text = "Nothing runs on your PC until you approve it there.",
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant
         )
-        FlowRow(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(OrbitTheme.space.s),
-            verticalArrangement = Arrangement.spacedBy(OrbitTheme.space.xs)
-        ) {
-            Button(
-                shape = com.hydrogen.ai.ui.OrbitButtonShape,
-                onClick = onRevoke,
-                enabled = !pairingBusy
-            ) {
-                Text(if (companionState.isRevoking) "Unpairing…" else "Unpair")
-            }
-            OutlinedButton(
-                shape = com.hydrogen.ai.ui.OrbitButtonShape,
-                onClick = onClearLocalSession,
-                enabled = !pairingBusy
-            ) {
-                Text("Remove from phone")
-            }
+    } else {
+        var removal by remember(companionState.session) { mutableStateOf<FilePairRemoval?>(null) }
+        removal?.let { choice ->
+            OrbitDialog(
+                visible = true,
+                title = if (choice == FilePairRemoval.REVOKE) "Unpair PC files?" else "Remove file pairing?",
+                message = if (choice == FilePairRemoval.REVOKE) {
+                    "This ends file access here and on the PC. Desktop tasks stay paired."
+                } else {
+                    "This phone will forget file access. Revoke it separately on the PC. Desktop tasks stay paired."
+                },
+                confirmLabel = if (choice == FilePairRemoval.REVOKE) "Unpair" else "Remove",
+                dismissLabel = "Cancel",
+                destructive = true,
+                onDismiss = { removal = null },
+                onConfirm = {
+                    removal = null
+                    if (choice == FilePairRemoval.REVOKE) onRevoke() else onClearLocalSession()
+                }
+            )
+        }
+        var showRemoval by remember(companionState.session) { mutableStateOf(false) }
+        OrbitButton(if (showRemoval) "Keep file access" else "End file access",
+            { showRemoval = !showRemoval }, Modifier.fillMaxWidth(), style = OrbitButtonStyle.Ghost, enabled = !pairingBusy)
+        if (showRemoval) {
+            OrbitButton(if (companionState.isRevoking) "Unpairing…" else "Unpair",
+                { removal = FilePairRemoval.REVOKE }, Modifier.fillMaxWidth(),
+                style = OrbitButtonStyle.Danger, enabled = !pairingBusy)
+            OrbitButton("Remove from phone", { removal = FilePairRemoval.LOCAL }, Modifier.fillMaxWidth(),
+                style = OrbitButtonStyle.Secondary, enabled = !pairingBusy)
         }
     }
 }
@@ -460,14 +467,6 @@ private fun CompanionWorkSection(
         style = MaterialTheme.typography.bodySmall,
         color = MaterialTheme.colorScheme.onSurfaceVariant
     )
-    if (companionState.health?.workEnabled == false) {
-        Text(
-            text = "Share a folder in Orbit PC Companion on your PC before asking for files.",
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.error
-        )
-    }
-
     if (companionState.activeApproval != null || companionState.activeTask != null) {
         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
             TextButton(

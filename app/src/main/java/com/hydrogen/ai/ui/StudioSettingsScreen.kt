@@ -54,8 +54,8 @@ internal object StudioSettingsSearchKeywords {
     val MEMORY = listOf("remember", "facts", "context")
     val APPEARANCE = listOf("theme", "dark", "light", "font", "text")
     val MODELS = listOf("provider", "providers", "api", "key", "openai", "anthropic", "claude", "gemini", "ollama", "local")
-    val DESKTOP = listOf("pc", "pair", "qr", "computer", "fleet", "tasks", "review", "plan", "approvals")
-    val COMPANION = listOf("pc", "desktop", "computer", "pair", "lan", "local")
+    val DESKTOP = listOf("pc", "pair", "qr", "computer", "fleet", "tasks", "review", "plan", "approvals",
+        "companion", "lan", "local", "browse", "files", "folders")
     val PRIVACY = listOf("data", "delete", "clear", "security")
     val BACKUP = listOf("save", "archive", "zip")
     val RESTORE = listOf("import", "recover", "unarchive")
@@ -89,7 +89,6 @@ fun StudioSettingsScreen(
     onAppearance: (() -> Unit)?,
     onPrivacy: () -> Unit,
     onDesktop: () -> Unit,
-    onCompanion: () -> Unit,
     onAbout: () -> Unit,
     onBackup: () -> Unit,
     onRestore: () -> Unit,
@@ -118,10 +117,7 @@ fun StudioSettingsScreen(
                 searchKeywords = StudioSettingsSearchKeywords.MODELS),
             SettingsDestination(stringResource(R.string.studio_settings_desktop),
                 stringResource(R.string.studio_settings_desktop_hint), OrbitIcons.Computer, onDesktop,
-                searchKeywords = StudioSettingsSearchKeywords.DESKTOP),
-            SettingsDestination(stringResource(R.string.studio_settings_companion),
-                stringResource(R.string.studio_settings_companion_hint), OrbitIcons.Folder, onCompanion,
-                searchKeywords = StudioSettingsSearchKeywords.COMPANION)
+                searchKeywords = StudioSettingsSearchKeywords.DESKTOP)
         ),
         stringResource(R.string.studio_settings_data) to listOf(
             SettingsDestination(stringResource(R.string.studio_settings_privacy),

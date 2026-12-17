@@ -171,6 +171,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberDrawerState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import com.hydrogen.ai.model.VoiceConversation
@@ -339,7 +340,7 @@ fun ChatScreen(
     var showDiagnostics by rememberSaveable { mutableStateOf(false) }
     var settingsPreset by remember { mutableStateOf<ProviderPreset?>(null) }
     var browseProvidersOnOpen by remember { mutableStateOf(false) }
-    var showCompanionSheet by rememberSaveable { mutableStateOf(false) }
+    var showCompanionSheet by remember(state.companion.canManagePcFiles) { mutableStateOf(false) }
     var showDesktop by rememberSaveable { mutableStateOf(false) }
     val context = LocalContext.current
     var showSwitcher by remember { mutableStateOf(false) }
@@ -883,7 +884,6 @@ fun ChatScreen(
                         closeThen { settingsPreset = null; showSettings = true }),
                     if (DesktopEntry.enabled) DrawerMenuAction("Orbit Desktop", OrbitIcons.Computer,
                         closeThen { showDesktop = true }) else null,
-                    DrawerMenuAction("Orbit PC Companion", OrbitIcons.Folder, closeThen { showCompanionSheet = true }),
                     DrawerMenuAction("Settings", OrbitIcons.Settings, closeThen { openSettingsHome() })
                 )
             }
@@ -948,7 +948,11 @@ fun ChatScreen(
             onAskPcAction = { messageId, action ->
                 // None of these approves anything: approval only ever happens on the PC.
                 when (action) {
-                    AskPcCardAction.OPEN_COMPANION -> showCompanionSheet = true
+                    AskPcCardAction.OPEN_COMPANION -> if (state.companion.canManagePcFiles) {
+                        showCompanionSheet = true
+                    } else {
+                        showDesktop = true
+                    }
                     AskPcCardAction.SEND -> viewModel.sendAskPcProposal(messageId)
                     AskPcCardAction.SEND_AGAIN -> viewModel.sendAskPcProposal(messageId, newRequest = true)
                     AskPcCardAction.CHECK_APPROVAL -> viewModel.startWaitingForCompanionApproval()
@@ -1025,7 +1029,6 @@ fun ChatScreen(
             onAppearance = if (appearanceController != null) ({ showAppearance = true }) else null,
             onPrivacy = { privacyFromAbout = false; showPrivacy = true },
             onDesktop = { showDesktop = true },
-            onCompanion = { showCompanionSheet = true },
             onAbout = { showAbout = true },
             onBackup = backupExporter,
             onRestore = {
@@ -1341,17 +1344,18 @@ fun ChatScreen(
         key(desktopAlertToken) {
             DesktopEntry.Panel(
                 alertToken = desktopAlertToken,
+                onOpenPcFiles = if (state.companion.canManagePcFiles && desktopAlertToken == null) {
+                    { showCompanionSheet = true }
+                } else null,
                 onClose = { showDesktop = false; onDesktopAlertClosed() }
             )
         }
     }
-    if (showCompanionSheet) {
+    if (showCompanionSheet && state.companion.canManagePcFiles) {
+        DisposableEffect(viewModel) { onDispose { viewModel.cancelCompanionConnection() } }
         CompanionPairingSheet(
             companionState = state.companion,
-            onDismiss = {
-                viewModel.cancelCompanionConnection()
-                showCompanionSheet = false
-            },
+            onDismiss = { showCompanionSheet = false },
             onCheckHealth = viewModel::checkCompanionHealth,
             onPair = viewModel::pairWithCompanion,
             onRevoke = viewModel::revokeCompanionPairing,
@@ -1370,6 +1374,7 @@ fun ChatScreen(
             onInsertResultIntoDraft = {
                 if (viewModel.insertCompanionResultIntoDraft()) {
                     showCompanionSheet = false
+                    showDesktop = false
                     settingsSession = false
                 }
             }
