@@ -1,0 +1,172 @@
+package com.hydrogen.ai.ui
+
+import com.hydrogen.ai.data.ConversationStore
+import com.hydrogen.ai.data.InMemoryRelayCredentialStore
+import com.hydrogen.ai.data.InMemoryRelayOrderStore
+import com.hydrogen.ai.data.RelayConfigStore
+import com.hydrogen.ai.data.RelayOrder
+import com.hydrogen.ai.model.ChatConnectionPreference
+import com.hydrogen.ai.model.Conversation
+import com.hydrogen.ai.model.MessageStatus
+import com.hydrogen.ai.model.ProviderError
+import com.hydrogen.ai.model.ProviderErrorCategory
+import com.hydrogen.ai.model.ProviderRoute
+import com.hydrogen.ai.model.RelayConfig
+import com.hydrogen.ai.network.ChatBackend
+import com.hydrogen.ai.network.ChatDispatchRequest
+import com.hydrogen.ai.network.ChatDispatchResult
+import com.hydrogen.ai.network.RelayHealthResult
+import com.hydrogen.ai.network.StreamDelta
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.test.StandardTestDispatcher
+import kotlinx.coroutines.test.advanceUntilIdle
+import kotlinx.coroutines.test.resetMain
+import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.test.setMain
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Before
+import org.junit.Test
+
+/** Backup services: a busy service offers the next one, and nothing goes there until the person says Send. */
+@OptIn(ExperimentalCoroutinesApi::class)
+class ProviderRelayFlowTest {
+    private val dispatcher = StandardTestDispatcher()
+
+    @Before fun setUp() { Dispatchers.setMain(dispatcher) }
+    @After fun tearDown() { Dispatchers.resetMain() }
+
+    private class Store : ConversationStore {
+        var saved: List<Conversation> = emptyList()
+        override suspend fun loadConversations() = saved
+        override suspend fun saveConversations(conversations: List<Conversation>) { saved = conversations }
+    }
+
+    private class Config(private var config: RelayConfig) : RelayConfigStore {
+        override fun loadConfig() = config
+        override fun saveConfig(config: RelayConfig) { this.config = config }
+    }
+
+    private data class Call(val host: String, val key: String?, val request: ChatDispatchRequest)
+
+    private class Backend : ChatBackend {
+        val calls = mutableListOf<Call>()
+        override suspend fun checkHealth(config: RelayConfig, bearerToken: String?) =
+            RelayHealthResult.Reachable(authenticated = true, detail = "ok")
+
+        override suspend fun sendChat(
+            request: ChatDispatchRequest, config: RelayConfig, bearerToken: String?,
+            onStreamDelta: suspend (StreamDelta) -> Unit
+        ): ChatDispatchResult {
+            val host = java.net.URI(config.effectiveBaseUrl).host
+            calls += Call(host, bearerToken, request)
+            if (host.contains("googleapis")) return ChatDispatchResult.Failure(ProviderError(
+                category = ProviderErrorCategory.QUOTA_DAILY_429, httpStatus = 429,
+                userMessage = "Daily quota reached.", sourceLayer = "upstream_google"))
+            onStreamDelta(StreamDelta(textDelta = "Answer from $host"))
+            return ChatDispatchResult.Success(assistantText = "Answer from $host", modelId = config.modelId, wasStreamed = true)
+        }
+    }
+
+    /** The handoff text is prepared on a background thread, outside the test scheduler. */
+    private fun kotlinx.coroutines.test.TestScope.settle(done: () -> Boolean) {
+        repeat(200) {
+            advanceUntilIdle()
+            if (done()) return
+            Thread.sleep(10)
+        }
+        advanceUntilIdle()
+    }
+
+    private val google = RelayConfig(route = ProviderRoute.GOOGLE_AI_STUDIO_DIRECT, modelId = "gemini-2.5-flash")
+    private val backup = ChatConnectionPreference(ProviderRoute.GEMINI_HYDROGEN_RELAY, "https://openrouter.ai/api/v1", "openai/gpt-5-mini")
+
+    private fun model(order: RelayOrder, backend: Backend): ChatViewModel {
+        val keys = InMemoryRelayCredentialStore().apply {
+            setToken(google, "google-key")
+            setToken(backup.applyTo(RelayConfig())!!, "router-key")
+        }
+        return ChatViewModel(Store(), Config(google), keys, backend,
+            relayOrderStore = InMemoryRelayOrderStore(order), elapsedMillis = { 0L }) { 5_000L }
+    }
+
+    @Test
+    fun aBusyServiceAsksFirstThenSendsTheChatToTheNextOneWithItsOwnKey() = runTest(dispatcher) {
+        val backend = Backend()
+        val vm = model(RelayOrder(enabled = true, backups = listOf(backup)), backend)
+        advanceUntilIdle()
+        vm.updateDraft("Plan my week")
+        vm.sendMessage()
+        settle { vm.uiState.value.relayReview != null }
+
+        val prompt = vm.uiState.value.relayReview
+        val last = vm.uiState.value.activeConversation?.messages?.lastOrNull()
+        assertNotNull("calls=${backend.calls.map { it.host }} status=${last?.status} error=${last?.error} text=${last?.content}", prompt)
+        prompt!!
+        assertEquals(1, backend.calls.size)
+        assertEquals("Daily quota reached", prompt.reason)
+        assertTrue(prompt.messages.any { it.second.contains("Plan my week") })
+
+        vm.answerRelayReview(true)
+        settle { vm.uiState.value.activeConversation?.messages?.lastOrNull()?.status == MessageStatus.COMPLETED }
+        assertEquals(listOf("generativelanguage.googleapis.com", "openrouter.ai"), backend.calls.map { it.host })
+        assertEquals("router-key", backend.calls[1].key)
+        assertTrue(backend.calls[1].request.attachments.isEmpty())
+        val reply = vm.uiState.value.activeConversation?.messages?.lastOrNull()
+        assertEquals(MessageStatus.COMPLETED, reply?.status)
+        assertEquals("Answer from openrouter.ai", reply?.content)
+        assertNull(vm.uiState.value.relayReview)
+        // The person's chosen model stays selected for the next message.
+        assertEquals(google.modelId, vm.uiState.value.relayConfig.modelId)
+    }
+
+    @Test
+    fun declineSendsNothingElsewhere() = runTest(dispatcher) {
+        val backend = Backend()
+        val vm = model(RelayOrder(enabled = true, backups = listOf(backup)), backend)
+        advanceUntilIdle()
+        vm.updateDraft("Plan my week")
+        vm.sendMessage()
+        settle { vm.uiState.value.relayReview != null }
+        vm.answerRelayReview(false)
+        settle { vm.uiState.value.activeConversation?.messages?.lastOrNull()?.status == MessageStatus.FAILED }
+        assertEquals(1, backend.calls.size)
+        assertEquals(MessageStatus.FAILED, vm.uiState.value.activeConversation?.messages?.lastOrNull()?.status)
+        assertNull(vm.uiState.value.relayReview)
+    }
+
+    @Test
+    fun turnedOffOrWithoutBackupsNoReviewAppears() = runTest(dispatcher) {
+        for (order in listOf(RelayOrder(enabled = false, backups = listOf(backup)), RelayOrder(enabled = true))) {
+            val backend = Backend()
+            val vm = model(order, backend)
+            advanceUntilIdle()
+            vm.updateDraft("Plan my week")
+            vm.sendMessage()
+            settle { vm.uiState.value.activeConversation?.messages?.lastOrNull()?.status == MessageStatus.FAILED }
+            assertNull(vm.uiState.value.relayReview)
+            assertEquals(1, backend.calls.size)
+        }
+    }
+
+    @Test
+    fun stopWhileReviewingClosesItAndSendsNothing() = runTest(dispatcher) {
+        val backend = Backend()
+        val vm = model(RelayOrder(enabled = true, backups = listOf(backup)), backend)
+        advanceUntilIdle()
+        vm.updateDraft("Plan my week")
+        vm.sendMessage()
+        settle { vm.uiState.value.relayReview != null }
+        assertNotNull(vm.uiState.value.relayReview)
+        vm.cancelActiveSend()
+        advanceUntilIdle()
+        vm.answerRelayReview(true)
+        advanceUntilIdle()
+        assertNull(vm.uiState.value.relayReview)
+        assertEquals(1, backend.calls.size)
+    }
+}

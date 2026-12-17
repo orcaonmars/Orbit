@@ -294,7 +294,14 @@ Long service waits stop the photo batch rather than restarting it before the wai
 before each text request. Stop, a changed plan or an uncertain send cannot start another
 attempt. An error without a closing event separator, or a generic 500, 502 or 504, cannot
 trigger a handoff. A visibly interrupted answer gets at most one non-streaming continuation. The
-controller is tested separately; it is not yet wired into chat or Settings.
+controller is tested separately.
+
+Settings > Backup services turns this on. It's off by default. Pick up to four saved HTTPS
+connections in order, plus Light, Balanced or Full history. It only applies to ordinary chat
+turns. When the chosen service is busy or out of quota, the chat asks "Continue with X?" and shows
+the exact text before anything is sent. "Not now" or Stop sends nothing. The next service uses its
+own saved key. A notice says which service answered, and the chosen model stays the same for the
+next message. `ProviderRelayFlowTest` drives this through the view model.
 
 ## Network cancellation
 

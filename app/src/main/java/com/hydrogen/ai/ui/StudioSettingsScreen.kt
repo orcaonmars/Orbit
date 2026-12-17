@@ -86,6 +86,7 @@ fun StudioSettingsScreen(
     onPersonal: () -> Unit,
     onMemory: () -> Unit,
     onModels: () -> Unit,
+    onBackups: (() -> Unit)? = null,
     onAppearance: (() -> Unit)?,
     onPrivacy: () -> Unit,
     onDesktop: () -> Unit,
@@ -112,10 +113,15 @@ fun StudioSettingsScreen(
     )
     val sections = listOf(
         stringResource(R.string.studio_settings_preferences) to preferences,
-        stringResource(R.string.studio_settings_connections) to listOf(
+        stringResource(R.string.studio_settings_connections) to listOfNotNull(
             SettingsDestination(stringResource(R.string.studio_settings_models),
                 stringResource(R.string.studio_settings_models_hint), OrbitIcons.Key, onModels,
                 searchKeywords = StudioSettingsSearchKeywords.MODELS),
+            onBackups?.let {
+                SettingsDestination(stringResource(R.string.studio_settings_backups),
+                    stringResource(R.string.studio_settings_backups_hint), OrbitIcons.Refresh, it,
+                    searchKeywords = listOf("fallback", "relay", "switch", "busy", "quota", "rate limit"))
+            },
             SettingsDestination(stringResource(R.string.studio_settings_desktop),
                 stringResource(R.string.studio_settings_desktop_hint), OrbitIcons.Computer, onDesktop,
                 searchKeywords = StudioSettingsSearchKeywords.DESKTOP)

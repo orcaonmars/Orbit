@@ -119,7 +119,10 @@ data class ChatUiState(
     /** Picker work lives only for this screen's ViewModel, never in a saved state bundle. */
     val importingPhotoChats: Set<String> = emptySet(),
     /** A fresh opaque, in-memory opt-in for the current temporary chat. Never contains profile text. */
-    internal val temporaryProfileGrant: String? = null
+    internal val temporaryProfileGrant: String? = null,
+    /** A provider handoff waiting for the person to read what would be sent. */
+    val relayReview: RelayReviewPrompt? = null,
+    val relayOrder: com.hydrogen.ai.data.RelayOrder = com.hydrogen.ai.data.RelayOrder()
 ) {
     val importingPhotos: Boolean
         get() = activeConversationId in importingPhotoChats
@@ -155,3 +158,20 @@ data class ChatUiState(
         desktopPaired = desktopPaired
     )
 }
+
+
+/** What a handoff to another service would send, shown before anything leaves for it. */
+data class RelayReviewPrompt(
+    val chatId: String,
+    val from: String,
+    val to: String,
+    val toModel: String,
+    val reason: String,
+    val carry: String,
+    val previousTurns: Int,
+    val estimatedTokens: Long,
+    val summarized: Boolean,
+    val photoCount: Int,
+    val continuing: Boolean,
+    val messages: List<Pair<com.hydrogen.ai.model.MessageRole, String>>
+)
