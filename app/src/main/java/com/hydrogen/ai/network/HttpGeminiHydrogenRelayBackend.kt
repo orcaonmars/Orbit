@@ -255,7 +255,8 @@ class HttpGeminiHydrogenRelayBackend(
             }
             val live: HttpURLConnection = conn
             withCancellableConnection(live) {
-                live.outputStream.use { it.write(payloadBuild.body!!.toString().toByteArray(Charsets.UTF_8)) }
+                val payload = withStreamUsage(payloadBuild.body!!, baseUrl, useStream)
+                live.outputStream.use { it.write(payload.toString().toByteArray(Charsets.UTF_8)) }
                 val code = live.responseCode
                 if (code !in 200..299) {
                     val body = readStream(live, true)
@@ -361,6 +362,12 @@ class HttpGeminiHydrogenRelayBackend(
         val usedVision: Boolean = false,
         val error: ProviderError? = null
     )
+
+    /** Only the official chat endpoint needs this opt-in. Do not change requests to compatible servers. */
+    internal fun withStreamUsage(body: JsonObject, baseUrl: String, stream: Boolean): JsonObject {
+        if (!stream || ProviderPresets.hostedPresetFor(baseUrl) != com.hydrogen.ai.model.ProviderPreset.OPENAI) return body
+        return JsonObject(body + ("stream_options" to buildJsonObject { put("include_usage", true) }))
+    }
 
     internal suspend fun buildPayload(
         model: String,
