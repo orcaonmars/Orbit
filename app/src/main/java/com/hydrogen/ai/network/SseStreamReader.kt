@@ -310,7 +310,8 @@ internal object SseStreamReader {
                         accept(chunk)
                     } else {
                         streamError = RelayErrorClassifier.classifySseErrorPayload(payload, route, serviceName)
-                        if (streamError != null && errorWithOutput(payload)) nonText = true
+                        // Surface a final error at EOF, but only a framed event is safe to retry.
+                        if (streamError != null) nonText = true
                     }
                 }
             }

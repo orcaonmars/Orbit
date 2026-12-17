@@ -763,6 +763,8 @@ class HttpAnthropicMessagesBackend(
                             val payload = dataLines.joinToString("\n")
                             dataLines.clear()
                             eventChars = 0
+                            // A blank line, not an early EOF, commits a complete stream event.
+                            if (line == null) nonText = true
                             if (!handle(payload)) break
                         }
                         if (line == null) break

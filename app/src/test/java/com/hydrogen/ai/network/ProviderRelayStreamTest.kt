@@ -109,6 +109,28 @@ class ProviderRelayStreamTest {
         assertTrue((json as ChatDispatchResult.Failure).unsafeToRepeat)
     }
 
+    @Test fun anUnterminatedLastErrorCanBeDisplayedButDoesNotAuthorizeAnotherRequest() = runTest {
+        for (ending in listOf("", "\n", "\n\n")) {
+            fun input(data: String) = "data: $data$ending".byteInputStream()
+            val chat = SseStreamReader.handleSuccessBody(
+                200, "text/event-stream", { input(busy) }, true, "m", false, "fixture", {}
+            )
+            val responses = OpenAiResponsesProtocol.Accumulator()
+            OpenAiResponsesProtocol.readEventStream(
+                input("""{"type":"error","code":"overloaded_error"}"""), null, responses
+            ) {}
+            val messages = HttpAnthropicMessagesBackend.readEventStream(
+                input("""{"type":"error","error":{"type":"overloaded_error"}}"""), null
+            ) {}
+            for (result in listOf(chat, OpenAiResponsesProtocol.finish(responses, "m", false, true, null),
+                messages.toResult(200, "m", false, true, null))) {
+                val failure = result as ChatDispatchResult.Failure
+                assertEquals(RelayReason.OUTAGE, RelayReason.from(failure.error))
+                assertEquals(ending != "\n\n", failure.unsafeToRepeat)
+            }
+        }
+    }
+
     @Test fun aSecondAttemptAndRedactionPreserveTheNoRepeatFlag() = runTest {
         var sends = 0
         val backend = object : ChatBackend {

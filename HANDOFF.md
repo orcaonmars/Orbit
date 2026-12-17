@@ -228,6 +228,12 @@ incomplete tool arguments, hidden blocks, refusals and malformed frames. The no-
 decision survives error cleanup and the ordinary retry and photo-reading paths.
 Long service waits stop the photo batch rather than restarting it before the wait expires.
 
+`ProviderRelayDispatch` requires a new review per connection and rechecks the live plan
+before each text request. Stop, a changed plan or an uncertain send cannot start another
+attempt. An error without a closing event separator, or a generic 500, 502 or 504, cannot
+trigger a handoff. A visibly interrupted answer gets at most one non-streaming continuation. The
+controller is tested separately; it is not yet wired into chat or Settings.
+
 ## Network cancellation
 
 Stop takes precedence over a late connection result. Metadata checks use keyless loopback HTTP and require actual socket closure before the read deadline.
