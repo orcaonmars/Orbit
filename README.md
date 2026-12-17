@@ -1,11 +1,12 @@
 ![Orbit for Android. Your models. One chat.](docs/brand/orbit-banner.jpg)
 
-**Send 200 screenshots in one message.** Ask Orbit for the three cheapest train fares. It [reads the screenshots in batches](docs/ENGINEERING.md) and keeps them numbered, so you can tap **photo 37** to check the €17 fare to Lyon.
+**[Download](https://github.com/orcaonmars/Orbit/releases/latest)** · [简体中文](README.zh-CN.md)
 
-<picture>
-  <source media="(prefers-reduced-motion: reduce)" srcset="docs/brand/photo-fares.png">
-  <img width="100%" src="docs/brand/photo-fares.gif" alt="Orbit reads 200 train fares in five batches. The three cheapest are Lyon (€17), Nice (€21) and Paris (€26). Tapping photo 37 opens the Lyon fare.">
-</picture>
+**Send 200 screenshots in one message.** Ask Orbit for the three cheapest train fares. It [reads in batches](docs/ENGINEERING.md#streaming-keep-what-arrived) and points you to **photo 37** for the €17 fare to Lyon.
+
+Use OpenAI, Anthropic, Gemini or OpenRouter. For local models, connect to Ollama on your PC.
+
+<picture><source media="(prefers-reduced-motion: reduce)" srcset="docs/brand/photo-fares.png"><img width="100%" src="docs/brand/photo-fares.gif" alt="Orbit reads 200 train fares in five batches. The three cheapest are Lyon (€17), Nice (€21) and Paris (€26). Tapping photo 37 opens the Lyon fare."></picture>
 
 *This 10-second demo uses fictional fares, an illustrated selection and a simulated reply. Waits are shortened.* [Still image](docs/brand/photo-fares.png)
 
@@ -23,5 +24,5 @@
 
 ## Install on Android 8.0 or later
 
-- **Chat and photos:** Download the APK under **Assets** in the [latest release](https://github.com/orcaonmars/Orbit/releases/latest). Install it and connect a provider or local server that accepts images.
+- **Chat and photos:** Install the APK under **Assets** in the [latest release](https://github.com/orcaonmars/Orbit/releases/latest). For photos, pick a model that accepts images.
 - **Photo links and Fleet:** [Build from `main`](docs/BUILDING.md#build) and install `app-debug.apk`. For Fleet, [pair your PC](docs/DESKTOP-PREVIEW.md#pair-a-pc) over your local network or Tailscale.

@@ -11,6 +11,10 @@ on API 35. The fixture used a ten-image limit, ranked the fares locally and tapp
 to check that the €17 Lyon ticket opened. This is not a speed test or a live provider run.
 Keep the [still](docs/brand/photo-fares.png) available for reduced motion.
 
+Keep the [English](README.md) and [Simplified Chinese](README.zh-CN.md) download links on
+`releases/latest`. The 1.1.0 APK supports chat and photos. Check the published APK for photo
+links and Fleet before changing the source-build instructions in either language.
+
 ## Android feature parity
 
 The [mobile comparison](docs/FEATURE-PARITY.md) records the reviewed source snapshot, official references and five ranked follow-ups. See [chat backup files](#chat-backup-files) for the first follow-up. Phone-only checks are separate from JVM and Compose results.
