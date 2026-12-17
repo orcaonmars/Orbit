@@ -88,14 +88,14 @@ class ChatSpendLayoutTest {
             compose.runOnIdle { input.requestInputMode(InputMode.Keyboard) }
             compose.onNodeWithContentDescription("More options").performSemanticsAction(SemanticsActions.RequestFocus)
                 .assertIsFocused().performKeyInput { pressKey(Key.Enter) }
-            compose.onNodeWithText("Chat spend", useUnmergedTree = true).performScrollTo().assertTextFits()
+            compose.onNodeWithText("Chat info", useUnmergedTree = true).performScrollTo().assertTextFits()
             // The dropdown owns another window. Move it out of touch mode before keyboard navigation.
-            val menu = compose.onNodeWithText("Chat spend")
+            val menu = compose.onNodeWithText("Chat info")
             val popup = menu.fetchSemanticsNode().root as ViewRootForTest
             compose.runOnIdle { popup.view.requestFocusFromTouch() }
             menu.assertHeightIsAtLeast(48.dp)
                 .performSemanticsAction(SemanticsActions.RequestFocus).assertIsFocused().performKeyInput { pressKey(Key.Enter) }
-            compose.onNodeWithText("Chat spend").assertIsDisplayed().assertTextFits()
+            compose.onNodeWithText("Chat info").assertIsDisplayed().assertTextFits()
             val window = compose.runOnIdle { ShadowDialog.getLatestDialog().window!! }
             assertTrue(window.attributes.flags and WindowManager.LayoutParams.FLAG_SECURE != 0)
             verify("Estimated token cost: US$0.123456789", "OpenRouter reported: 0 credits",
@@ -103,9 +103,9 @@ class ChatSpendLayoutTest {
                 "Reply 1, OpenRouter", "Photo read 1 for reply 1, Google Gemini",
                 "Tokens: 10000 input, 1000000000 output, 1000 cached, 2000 written to cache")
             compose.runOnIdle { window.decorView.requestFocusFromTouch() }
-            compose.onNodeWithContentDescription("Close chat spend").assertHeightIsAtLeast(48.dp).assertWidthIsAtLeast(48.dp)
+            compose.onNodeWithContentDescription("Close chat info").assertHeightIsAtLeast(48.dp).assertWidthIsAtLeast(48.dp)
                 .performSemanticsAction(SemanticsActions.RequestFocus).assertIsFocused().performKeyInput { pressKey(Key.Escape) }
-            compose.onNodeWithContentDescription("Close chat spend").assertDoesNotExist()
+            compose.onNodeWithContentDescription("Close chat info").assertDoesNotExist()
             assertEquals(0, sends.get())
         } finally {
             model.viewModelScope.cancel()
@@ -123,6 +123,6 @@ class ChatSpendLayoutTest {
     @Test fun pendingRequestsDontLookFree() {
         compose.atLargeType { ChatSpendDialog(chat.copy(messages = listOf(ask))) {} }
         verify("No finished requests yet. Check again after a reply.")
-        compose.onNodeWithContentDescription("Close chat spend").assertHasClickAction().assertIsDisplayed()
+        compose.onNodeWithContentDescription("Close chat info").assertHasClickAction().assertIsDisplayed()
     }
 }
