@@ -165,6 +165,13 @@ Temporary chats, web searches, unencrypted LAN links and uncertain failures do n
 `ProviderRelayPolicyTest` covers refusal, Stop, stale approvals, ordering and expiry. No new
 destination is contacted by these rules.
 
+`ProviderRelayCarryTest` checks the text for a proposed handoff. Light keeps four complete
+turns and Balanced keeps ten, with a short on-device digest of older quotes. Full keeps all
+complete turns. All three include the new question and chat instructions, not saved profile
+details, memory, other versions or hidden reasoning. Earlier replies can still mention private
+facts. A photo question requires matching notes from every part; no image is included. Token
+counts are estimates, not a bill. A payload that needs further trimming fails the budget check.
+
 ## Network cancellation
 
 Stop takes precedence over a late connection result. Metadata checks use keyless loopback HTTP and require actual socket closure before the read deadline.
