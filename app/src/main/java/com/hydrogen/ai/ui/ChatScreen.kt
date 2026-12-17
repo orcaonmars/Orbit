@@ -345,6 +345,7 @@ fun ChatScreen(
     var browseProvidersOnOpen by remember { mutableStateOf(false) }
     var showCompanionSheet by remember(state.companion.canManagePcFiles) { mutableStateOf(false) }
     var showDesktop by rememberSaveable { mutableStateOf(false) }
+    var showBackups by rememberSaveable { mutableStateOf(false) }
     var desktopModelDraft by remember(desktopAlertToken) { mutableStateOf<DeskModelDraft?>(null) }
     val context = LocalContext.current
     var showSwitcher by remember { mutableStateOf(false) }
@@ -1032,6 +1033,7 @@ fun ChatScreen(
             dismissButton = { TextButton(onClick = { showMicNeeded = false }) { Text("Not now") } }
         )
     }
+    state.relayReview?.let { prompt -> RelayHandoffDialog(prompt) { viewModel.answerRelayReview(it) } }
     // Settings stays drawn under its child sheets (they are composed after it, so they stack on top), so a sheet
     // opened from Settings sits over Settings rather than over the chat, and closing it lands back there.
     if (settingsSession && !state.whatsNew) {
@@ -1040,6 +1042,7 @@ fun ChatScreen(
             onPersonal = { showPersonal = true },
             onMemory = { showMemory = true },
             onModels = { settingsPreset = null; showSettings = true },
+            onBackups = { showBackups = true },
             onAppearance = if (appearanceController != null) ({ showAppearance = true }) else null,
             onPrivacy = { privacyFromAbout = false; showPrivacy = true },
             onDesktop = { showDesktop = true },
@@ -1059,6 +1062,10 @@ fun ChatScreen(
     }
     if (showAppearance && appearanceController != null) {
         AppearanceSheet(controller = appearanceController, onDismiss = { showAppearance = false })
+    }
+    if (showBackups) {
+        RelayOrderDialog(order = state.relayOrder, connections = savedConnections,
+            save = viewModel::setRelayOrder, close = { showBackups = false })
     }
     if (showAbout) {
         AboutSheet(

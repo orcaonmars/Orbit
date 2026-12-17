@@ -54,6 +54,8 @@
     <string name="studio_settings_connections">Connections</string>
     <string name="studio_settings_models">Models and providers</string>
     <string name="studio_settings_models_hint">Add a service, paste its key, pick a model</string>
+    <string name="studio_settings_backups">Backup services</string>
+    <string name="studio_settings_backups_hint">Ask to switch when a service is busy or out of quota</string>
     <string name="studio_settings_desktop">Orbit Desktop</string>
     <string name="studio_settings_desktop_hint">PC pairing, tasks, saved file links and local servers</string>
     <string name="studio_settings_information">Information</string>

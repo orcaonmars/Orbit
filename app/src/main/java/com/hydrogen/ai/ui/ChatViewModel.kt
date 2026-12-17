@@ -161,9 +161,19 @@ class ChatViewModel(
     /** Draws photos beyond the service's image limit into numbered grids; null sends only what fits. */
     imageSheetComposer: com.hydrogen.ai.network.ImageSheetComposer? = null,
     private val draftStore: ChatDraftStore = InMemoryChatDraftStore(),
+    private val relayOrderStore: com.hydrogen.ai.data.RelayOrderStore = com.hydrogen.ai.data.InMemoryRelayOrderStore(),
+    /** Monotonic time for service waits; wall-clock changes must not end a wait early. */
+    elapsedMillis: () -> Long = { android.os.SystemClock.elapsedRealtime() },
     // Keep the clock last: tests pass it as a trailing lambda.
     private val clock: () -> Long = { System.currentTimeMillis() }
 ) : ViewModel() {
+
+    private val relayDispatch = com.hydrogen.ai.network.ProviderRelayDispatch(com.hydrogen.ai.network.RelayCooldowns(elapsedMillis))
+    private var relayOrder: com.hydrogen.ai.data.RelayOrder = runCatching { relayOrderStore.load() }
+        .getOrDefault(com.hydrogen.ai.data.RelayOrder())
+    // The dispatcher compares plans by identity, so one plan lives until the order, carry or model changes.
+    private var relayPlanCache: Pair<Any, com.hydrogen.ai.network.RelayPlan>? = null
+    private var relayAnswer: kotlinx.coroutines.CompletableDeferred<Boolean>? = null
 
     private val imagePacker = com.hydrogen.ai.network.DispatchImagePacker(imageSheetComposer)
 
@@ -173,7 +183,7 @@ class ChatViewModel(
     /** Every save goes through this wrapper, so a temporary chat never reaches storage. */
     private val conversationStore: ConversationStore = SavedChatsOnly(conversationStore)
 
-    private val _uiState = MutableStateFlow(ChatUiState())
+    private val _uiState = MutableStateFlow(ChatUiState(relayOrder = relayOrder))
     val uiState: StateFlow<ChatUiState> = _uiState.asStateFlow()
     private val photoImportLock = Mutex()
     private val photoImports = mutableMapOf<Job, String>()
@@ -642,6 +652,65 @@ class ChatViewModel(
     fun clearErrorLog() {
         _uiState.update { it.copy(errorLog = emptyList()) }
         savePanel(SavedPanel.DIAGNOSTICS)
+    }
+
+    /** Saves the person's backup order. Any edit replaces the plan, so a review shown for the old order can't be used. */
+    fun setRelayOrder(order: com.hydrogen.ai.data.RelayOrder) {
+        val cleaned = order.copy(backups = order.backups.distinct().take(com.hydrogen.ai.data.RelayOrder.MAX_BACKUPS))
+        relayOrder = cleaned
+        relayPlanCache = null
+        runCatching { relayOrderStore.save(cleaned) }
+        _uiState.update { it.copy(relayOrder = cleaned) }
+    }
+
+    /** The current model first, then the saved backups on other services. Null keeps the ordinary single-service path. */
+    private fun relayPlanFor(selected: RelayConfig): com.hydrogen.ai.network.RelayPlan? {
+        val order = relayOrder
+        if (!order.enabled || order.backups.isEmpty()) return null
+        val first = ChatConnectionPreference.capture(selected) ?: return null
+        val carry = runCatching { com.hydrogen.ai.network.RelayCarry.valueOf(order.carry) }
+            .getOrDefault(com.hydrogen.ai.network.RelayCarry.BALANCED)
+        val key = Triple(first, order.backups, carry)
+        relayPlanCache?.let { (cached, plan) -> if (cached == key) return plan }
+        val primary = com.hydrogen.ai.network.RelayTarget(first)
+        val targets = (listOf(primary) + order.backups.filter { it != first }.map { com.hydrogen.ai.network.RelayTarget(it) })
+            .filter { it.valid() }.distinctBy { it.service }.take(com.hydrogen.ai.network.ProviderRelayTurn.MAX_SERVICES)
+        if (targets.size < 2 || targets.first() != primary) return null
+        return com.hydrogen.ai.network.RelayPlan(targets, carry).also { relayPlanCache = key to it }
+    }
+
+    /** Shows exactly what would go to the next service and waits for the person. Stop or leaving cancels it. */
+    private suspend fun reviewHandoff(chatId: String, preview: com.hydrogen.ai.network.RelayPreview): Boolean {
+        val from = preview.offer.from.config()
+        val to = preview.offer.to.config() ?: return false
+        val answer = kotlinx.coroutines.CompletableDeferred<Boolean>()
+        relayAnswer?.cancel()
+        relayAnswer = answer
+        val prompt = RelayReviewPrompt(
+            chatId = chatId,
+            from = from?.let { currentServiceName(it) } ?: preview.offer.from.service.orEmpty(),
+            to = currentServiceName(to) ?: preview.offer.to.service.orEmpty(),
+            toModel = to.modelId,
+            reason = preview.offer.reason.label,
+            carry = preview.carry.label,
+            previousTurns = preview.payload.previousTurns,
+            estimatedTokens = preview.payload.estimatedTokens,
+            summarized = preview.payload.hasDigest,
+            photoCount = preview.payload.photoCount,
+            continuing = preview.payload.continuing,
+            messages = preview.payload.messages.map { it.role to it.content }
+        )
+        _uiState.update { it.copy(relayReview = prompt) }
+        return try {
+            answer.await()
+        } finally {
+            if (relayAnswer === answer) relayAnswer = null
+            _uiState.update { if (it.relayReview === prompt) it.copy(relayReview = null) else it }
+        }
+    }
+
+    fun answerRelayReview(approved: Boolean) {
+        relayAnswer?.complete(approved)
     }
 
     /** The hosted service the current connection talks to ("Anthropic"), or null for your own server. */
@@ -3070,28 +3139,42 @@ class ChatViewModel(
             try {
                 checkpointSend(stagedConversation.id, pendingAssistant.id)
                 val dispatchMessages = preflight.dispatchMessages
-                val result = sendWithKeyRelay(
-                    request = ChatDispatchRequest(
-                        correlationId = correlationId,
-                        modelId = state.relayConfig.modelId,
-                        messages = dispatchMessages,
-                        attachments = preflight.includedImages,
-                        omittedAttachmentIds = preflight.omittedAttachmentIds,
-                        stream = state.relayConfig.streamingEnabled
-                    ),
-                    config = turnConfig,
-                    onStreamDelta = { delta ->
-                        applyStreamDelta(
-                            conversationId = stagedConversation.id,
-                            assistantMessageId = pendingAssistant.id,
-                            delta = delta
-                        )
-                    }
+                val request = ChatDispatchRequest(
+                    correlationId = correlationId,
+                    modelId = state.relayConfig.modelId,
+                    messages = dispatchMessages,
+                    attachments = preflight.includedImages,
+                    omittedAttachmentIds = preflight.omittedAttachmentIds,
+                    stream = state.relayConfig.streamingEnabled
                 )
+                val forward: suspend (StreamDelta) -> Unit = { delta ->
+                    applyStreamDelta(
+                        conversationId = stagedConversation.id,
+                        assistantMessageId = pendingAssistant.id,
+                        delta = delta
+                    )
+                }
+                // With backup services turned on, a busy or exhausted service can offer the next one after a review.
+                val relayed = relayDispatch.send(
+                    selected = turnConfig,
+                    // The handoff carries the history up to this question, not the empty reply placeholder.
+                    chat = stagedConversation.copy(messages = markedHistoryWithUser),
+                    currentPlan = { relayPlanFor(turnConfig) },
+                    primary = { notes, receive -> sendWithKeyRelay(request, turnConfig, receive, notes) },
+                    review = { preview -> reviewHandoff(stagedConversation.id, preview) },
+                    alternate = { _, next, nextConfig, receive -> sendWithKeyRotation(next, nextConfig, receive) },
+                    onDelta = forward
+                )
+                val result = relayed?.result ?: sendWithKeyRelay(request, turnConfig, forward)
+                val answeredBy = relayed?.config?.takeIf { it != turnConfig }
+                if (answeredBy != null) {
+                    _uiState.update { it.copy(notice = "${currentServiceName(answeredBy) ?: "Another service"} " +
+                        "answered this message. Your chosen model is unchanged for the next one.") }
+                }
                 applyDispatchResult(
                     conversationId = stagedConversation.id,
                     assistantMessageId = pendingAssistant.id,
-                    dispatchConfig = state.relayConfig,
+                    dispatchConfig = answeredBy ?: state.relayConfig,
                     result = result,
                     hadAttachments = attachments.isNotEmpty()
                 )
@@ -3159,7 +3242,8 @@ class ChatViewModel(
     private suspend fun sendWithKeyRelay(
         request: ChatDispatchRequest,
         config: RelayConfig,
-        onStreamDelta: suspend (StreamDelta) -> Unit
+        onStreamDelta: suspend (StreamDelta) -> Unit,
+        onPhotoNotes: (com.hydrogen.ai.network.PhotoBatchReader.Outcome.Ready) -> Unit = {}
     ): ChatDispatchResult {
         val cap = com.hydrogen.ai.model.ImageLimits.batchCap(config)
         // Too many photos to send readably in one request: read them in parts first, each part its own request,
@@ -3196,7 +3280,7 @@ class ChatViewModel(
         val toSend = when (reading) {
             is com.hydrogen.ai.network.PhotoBatchReader.Outcome.NotNeeded -> request
             is com.hydrogen.ai.network.PhotoBatchReader.Outcome.Failed -> return reading.failure
-            is com.hydrogen.ai.network.PhotoBatchReader.Outcome.Ready -> reading.request
+            is com.hydrogen.ai.network.PhotoBatchReader.Outcome.Ready -> reading.also(onPhotoNotes).request
         }
         val notesCoverAll = reading is com.hydrogen.ai.network.PhotoBatchReader.Outcome.Ready && reading.roundsMissed == 0
         // Photos beyond the service's limit go into numbered grids for this request only.
@@ -3988,6 +4072,7 @@ class ChatViewModel(
         private val errorLogStore: ErrorLogStore = InMemoryErrorLogStore(),
         private val imageSheetComposer: com.hydrogen.ai.network.ImageSheetComposer? = null,
         private val draftStore: ChatDraftStore = InMemoryChatDraftStore(),
+        private val relayOrderStore: com.hydrogen.ai.data.RelayOrderStore = com.hydrogen.ai.data.InMemoryRelayOrderStore(),
         private val clock: () -> Long = { System.currentTimeMillis() }
     ) : ViewModelProvider.Factory {
         @Suppress("UNCHECKED_CAST")
@@ -4009,7 +4094,8 @@ class ChatViewModel(
                     appVersionStore = appVersionStore,
                     errorLogStore = errorLogStore,
                     imageSheetComposer = imageSheetComposer,
-                    draftStore = draftStore
+                    draftStore = draftStore,
+                    relayOrderStore = relayOrderStore
                 ) as T
             }
             throw IllegalArgumentException("Unknown ViewModel class: ${modelClass.name}")
