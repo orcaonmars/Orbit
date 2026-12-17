@@ -2423,6 +2423,15 @@ private fun ChatScaffold(
     onAskPcAction: (messageId: String, action: AskPcCardAction) -> Unit = { _, _ -> }
 ) {
     var findOpen by rememberSaveable(state.activeConversationId) { mutableStateOf(false) }
+    val photoReading = if (!state.isSending) null else state.photoReading?.takeIf { reading ->
+        val messages = state.activeConversation?.messages.orEmpty()
+        remember(messages, reading.replyId) {
+            messages.asReversed().any {
+                it.id == reading.replyId && it.role == MessageRole.ASSISTANT &&
+                    (it.status == MessageStatus.DISPATCHED || it.status == MessageStatus.STREAMING)
+            }
+        }
+    }
     var editingInstructionsFor by remember { mutableStateOf<Conversation?>(null) }
     editingInstructionsFor?.let { conversation ->
         ChatInstructionsDialog(
@@ -2590,8 +2599,8 @@ private fun ChatScaffold(
             )
         },
         bottomBar = {
-            // Let search use the keyboard without the composer crowding the matches off screen.
-            if (!findOpen) Column {
+            // Search normally has the room to itself. Keep the live photo controls reachable during a read.
+            if (!findOpen || photoReading != null) Column {
             if (voiceChatPhase == null) ReplyPlaybackBar(speaker)
             ComposerBar(
                 providerReady = state.readiness.configured,
@@ -2603,6 +2612,7 @@ private fun ChatScaffold(
                 stagedAttachments = state.stagedAttachments,
                 importingPhotos = state.importingPhotos,
                 isSending = state.isSending,
+                photoReading = photoReading,
                 onDraftChange = onDraftChange,
                 onPickImages = onPickImages,
                 onTakePhoto = onTakePhoto,
@@ -2648,6 +2658,7 @@ private fun ChatScaffold(
             onAskPcAction = onAskPcAction,
             onOpenProject = onOpenProject,
             speaker = speaker,
+            readingPhotoReplyId = photoReading?.replyId,
             findOpen = findOpen || requestedFind != null,
             requestedFind = requestedFind,
             onFindHandled = { findOpen = true; onFindHandled() },
@@ -2674,6 +2685,7 @@ internal fun ChatBodyContent(
     onSetSystemPrompt: (conversationId: String, text: String) -> Unit,
     onAskPcAction: (messageId: String, action: AskPcCardAction) -> Unit,
     onOpenProject: (String) -> Unit = {},
+    readingPhotoReplyId: String? = null,
     findOpen: Boolean = false,
     requestedFind: String? = null,
     onFindHandled: () -> Unit = {},
@@ -2963,7 +2975,7 @@ internal fun ChatBodyContent(
                         serviceName = errorService,
                         keyPage = errorKeyPage,
                         ownServer = errorOwnServer,
-                        photoReading = state.photoReading?.takeIf { it.replyId == message.id },
+                        readingPhotos = readingPhotoReplyId == message.id,
                         replyPhotos = answerPhotos(chatId, shownMessages, index),
                         extra = askPc?.let { proposal ->
                             {
@@ -3776,8 +3788,8 @@ private fun MessageItem(
     ownServer: Boolean = false,
     /** Shown between an assistant reply and its action row (the "Ask your PC" card). */
     extra: (@Composable () -> Unit)? = null,
-    /** While this reply's photos are read in parts before the answer: which part, and how far along. */
-    photoReading: PhotoReadingStatus? = null,
+    /** While the composer reports this reply's read, do not also announce Thinking. */
+    readingPhotos: Boolean = false,
     replyPhotos: AnswerPhotos? = null
 ) {
     if (message.role == MessageRole.USER) {
@@ -3905,7 +3917,7 @@ private fun MessageItem(
                         ModelDisplayName.friendly(message.modelId),
                         message.requestProfile?.providerLabel?.takeIf { it.isNotBlank() }
                     ).joinToString(", "),
-                    working = working,
+                    working = working && !readingPhotos,
                     // While words are arriving the spinning mark is the only sign of life, so it speaks for itself.
                     // Before the first word, the "Thinking" line below says it instead.
                     spokenState = if (working && message.content.isNotBlank()) "Still writing" else null,
@@ -3924,7 +3936,7 @@ private fun MessageItem(
             MessageStatusContent(
                 message, isSending, onRetry, showBody = true, onOpenSettings = onOpenSettings,
                 serviceName = serviceName, keyPage = keyPage, ownServer = ownServer,
-                photoReading = photoReading, replyPhotos = replyPhotos
+                readingPhotos = readingPhotos, replyPhotos = replyPhotos
             )
             if (message.status == MessageStatus.COMPLETED && message.requestProfile?.webSearchEnabled == true) {
                 WebSearchSources(message.turnMetadata?.webSearch)
@@ -4141,7 +4153,7 @@ private fun MessageStatusContent(
     serviceName: String? = null,
     keyPage: String? = null,
     ownServer: Boolean = false,
-    photoReading: PhotoReadingStatus? = null,
+    readingPhotos: Boolean = false,
     replyPhotos: AnswerPhotos? = null
 ) {
     val muted = MaterialTheme.colorScheme.onSurfaceVariant
@@ -4172,12 +4184,8 @@ private fun MessageStatusContent(
             }
             // Before the first word: the orbit turning plus "Thinking". Once words arrive, the mark in the reply
             // header keeps turning instead, so the text isn't followed by a second spinner.
-            if (message.content.isBlank() && (thinking == null || !showBody)) {
-                if (photoReading != null) {
-                    PhotoReadingIndicator(photoReading, modifier = Modifier.padding(vertical = OrbitTheme.space.xs))
-                } else {
-                    TypingIndicator(modifier = Modifier.padding(vertical = OrbitTheme.space.xs))
-                }
+            if (!readingPhotos && message.content.isBlank() && (thinking == null || !showBody)) {
+                TypingIndicator(modifier = Modifier.padding(vertical = OrbitTheme.space.xs))
             }
         }
         MessageStatus.CANCELLED -> {
@@ -4575,7 +4583,8 @@ internal fun ComposerBar(
     searchProvider: WebSearch? = null,
     webSearch: Boolean = false,
     /** False until a provider works: the field is read-only and says where to start. */
-    providerReady: Boolean = true
+    providerReady: Boolean = true,
+    photoReading: PhotoReadingStatus? = null
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -4624,7 +4633,7 @@ internal fun ComposerBar(
             }
         }
     }
-    ComposerViewport { short, largeFont, compactControls ->
+    ComposerViewport(photoReading?.replyId) { short, largeFont, compactControls ->
         ContextMeterRow(usage = contextUsage)
         if (stagedAttachments.isNotEmpty() || importingPhotos) {
             // The preview and the remove action have separate targets in the photo tray.
@@ -4911,7 +4920,7 @@ internal fun ComposerBar(
                 }
             }
             Spacer(Modifier.height(OrbitTheme.space.xs))
-            if (dictation != null) {
+            if (dictation != null && photoReading == null) {
                 DictationToolbar(
                     speech = dictation,
                     onCancel = dictation::cancel,
@@ -4924,7 +4933,7 @@ internal fun ComposerBar(
                     .padding(horizontal = OrbitTheme.space.xs),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Box {
+                if (photoReading == null) Box {
                     Box(
                         modifier = Modifier
                             .minimumInteractiveComponentSize()
@@ -4966,7 +4975,11 @@ internal fun ComposerBar(
                         onChange = onWebSearch
                     )
                 }
-                if (compactControls && !isSending && reasoningChoices.size > 1) {
+                if (photoReading != null) {
+                    // Unlike the reply row, this stays visible when notices or the keyboard take space.
+                    PhotoReadingIndicator(photoReading, Modifier.weight(1f))
+                    Spacer(Modifier.width(space.s))
+                } else if (compactControls && !isSending && reasoningChoices.size > 1) {
                     modelControls()
                 } else {
                     Spacer(Modifier.weight(1f))
@@ -5020,7 +5033,7 @@ internal fun ComposerBar(
             }
         }
         // Keep actions in view instead of requiring a scroll past the reminder on short windows.
-        if (!short && !WindowInsets.isImeVisible) {
+        if (photoReading == null && !short && !WindowInsets.isImeVisible) {
             Text(
                 text = "Answers can be wrong. Double-check anything important.",
                 style = OrbitTheme.type.bodySmall,
@@ -5033,7 +5046,10 @@ internal fun ComposerBar(
 }
 
 @Composable
-private fun ComposerViewport(content: @Composable (short: Boolean, largeFont: Boolean, compact: Boolean) -> Unit) {
+private fun ComposerViewport(
+    readingReplyId: String?,
+    content: @Composable (short: Boolean, largeFont: Boolean, compact: Boolean) -> Unit
+) {
     val space = OrbitTheme.space
     BoxWithConstraints(
         Modifier.fillMaxWidth().background(OrbitTheme.colors.bg).navigationBarsPadding().imePadding(),
@@ -5044,12 +5060,17 @@ private fun ComposerViewport(content: @Composable (short: Boolean, largeFont: Bo
         val short = maxHeight < 380.dp
         val largeFont = LocalDensity.current.fontScale > LARGE_FONT_SCALE
         val compactControls = maxWidth >= 420.dp && !largeFont
+        val scroll = rememberScrollState()
+        LaunchedEffect(readingReplyId) {
+            if (readingReplyId != null) scroll.scrollTo(0)
+        }
         Column(
             modifier = Modifier
                 .widthIn(max = MESSAGE_COLUMN_MAX_WIDTH + space.xxl)
                 .fillMaxWidth()
-                .heightIn(max = maxHeight * 0.62f)
-                .verticalScroll(rememberScrollState(), reverseScrolling = true)
+                // At large type the live action row can be taller than the usual composer budget.
+                .heightIn(max = if (readingReplyId == null) maxHeight * 0.62f else maxHeight)
+                .verticalScroll(scroll, reverseScrolling = true)
                 .padding(start = space.m, end = space.m, top = space.xs, bottom = space.s),
             verticalArrangement = Arrangement.spacedBy(space.s)
         ) { content(short, largeFont, compactControls) }
