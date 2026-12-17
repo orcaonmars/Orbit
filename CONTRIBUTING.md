@@ -1,43 +1,43 @@
-# Contributing to Orbit
+# Contributing to Orbit for Android
 
-Thanks for looking. Orbit is a small app, and the most useful help is a focused fix with a test. Reliability and clear error messages come before new features.
+Start with a [good first issue](docs/GOOD-FIRST-ISSUES.md). Check the existing
+conversation before you begin. For a bigger change, open a
+[feature request](https://github.com/orcaonmars/Orbit/issues/new/choose) first
+and describe the problem in a sentence or two.
 
-## Start here
+## Run it locally
 
-1. Look at [good first issues](docs/GOOD-FIRST-ISSUES.md) or the open issues.
-2. For a bigger change, open an issue first and say what problem it solves.
-3. Keep one change per pull request.
+1. Fork Orbit and create a branch from the latest `main`.
+2. Set up [JDK 21 and the Android SDK](docs/BUILDING.md#toolchain). From the
+   repository root, run:
 
-## Build and test
+   ```sh
+   bash gradlew :app:testDebugUnitTest :app:lintDebug :app:assembleDebug
+   ```
 
-Follow [docs/BUILDING.md](docs/BUILDING.md). Before you open a pull request, run:
+   On Windows use `.\gradlew.bat` instead of `bash gradlew`.
+   [Build and test details](docs/BUILDING.md) include the expected optional skips.
+3. To run one class while editing, use
+   `bash gradlew :app:testDebugUnitTest --tests '*StudioMemorySearchTest'`.
+   These JVM tests need no phone, model account or live keys.
 
-```sh
-./gradlew :app:testDebugUnitTest :app:lintDebug :app:assembleDebug
-```
+## Make one focused change
 
-If you change layout, text on screen, keyboard, storage or sign-in, also check it on an emulator at 320 dp. Use test data and fake keys only.
+- Match the surrounding Kotlin and Compose code. Reuse theme tokens, existing
+  dependencies and [Orbit’s writing style](docs/VOICE.md).
+- Show the problem in a test before fixing it. For layout, exercise a 320 dp
+  window with 200% text, keyboard focus, high contrast and reduced motion.
+  Distinguish simulated checks from device checks.
+- Use synthetic data. Never include credentials, private chats, pairing codes,
+  personal paths or identifying screenshots in a patch, issue or log.
+- Don’t add tracking or send data to a service the person didn’t select.
+- For the [landing page source](docs/index.html), check local assets and links with
+  `python3 scripts/check-pages.py`. Check narrow and wide layouts and the
+  video controls. Use only approved sample media.
 
-## Code and copy
+## Open a pull request
 
-- Follow the Kotlin and Compose style already in the code.
-- Don't add a dependency when the current libraries can do the job.
-- Words in the app follow [docs/VOICE.md](docs/VOICE.md): short, plain, no hype.
-- Every bug fix comes with a test that fails before the fix.
-- If you change a string that a test checks, change the test in the same commit.
-
-## Pull requests
-
-- Describe what changed and why, in plain words.
-- Say how you checked it (which tests, which screen).
-- Keep commit messages short and in the present tense.
-
-## Not accepted
-
-- Keys, keystores, or anything with real personal data.
-- Telemetry or analytics.
-- Changes that send chats or photos anywhere other than the model the user picked.
-
-## Questions
-
-Open a discussion or an issue. Please don't send private details about your key or your chats.
+Link the issue, explain the change and list the checks you actually ran.
+For a screen change, show before and after with demo data. Keep each pull
+request small and let Android verification finish. No signing or release step
+is needed.

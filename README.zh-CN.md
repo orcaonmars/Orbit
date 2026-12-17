@@ -1,6 +1,6 @@
 ![Android 版 Orbit。多个模型，一个对话。](docs/brand/orbit-banner.jpg)
 
-**[下载](https://github.com/orcaonmars/Orbit/releases/latest)** · [English](README.md)
+**[下载](https://github.com/orcaonmars/Orbit/releases/latest)** · [连接指南（英文）](docs/PROVIDERS.md) · [常见问题（英文）](docs/FAQ.md) · [English](README.md)
 
 **一条消息发 200 张截图。** 问 Orbit 哪三张火车票最便宜。它会[分批读图](docs/ENGINEERING.md#streaming-keep-what-arrived)，并在答案里标明出处：去里昂，17 欧元，见第 37 张。
 

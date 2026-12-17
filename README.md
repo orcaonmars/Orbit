@@ -1,6 +1,6 @@
 ![Orbit for Android. Your models. One chat.](docs/brand/orbit-banner.jpg)
 
-**[Download](https://github.com/orcaonmars/Orbit/releases/latest)** · [简体中文](README.zh-CN.md)
+**[Download](https://github.com/orcaonmars/Orbit/releases/latest)** · [Setup](docs/PROVIDERS.md) · [FAQ](docs/FAQ.md) · [简体中文](README.zh-CN.md)
 
 **Send 200 screenshots in one message.** Ask Orbit for the three cheapest train fares. It [reads in batches](docs/ENGINEERING.md#streaming-keep-what-arrived) and points you to **photo 37** for the €17 fare to Lyon.
 

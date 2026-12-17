@@ -1,0 +1,39 @@
+# Orbit for Android: FAQ
+
+**Where do I download Orbit?**
+
+On Android 8.0 or newer, install the APK under **Assets** in the
+[latest GitHub release](https://github.com/orcaonmars/Orbit/releases/latest).
+Use the APK, not the source ZIP. Check the release notes for its SHA-256.
+
+**Do I need an account or subscription?**
+
+There’s no Orbit account. [Hosted services](PROVIDERS.md) need their own API key
+and may charge for requests. A chat subscription isn’t an API key. For a model
+on your own computer, [connect Ollama](OLLAMA.md).
+
+**How do I ask about lots of screenshots?**
+
+Pick a model that accepts images. Attach screenshots in one message and ask for
+photo numbers. Orbit can use several requests for a large batch. Try a few first
+to check readability and cost. Check important figures against the originals.
+
+**Why can’t I tap a photo number or find Fleet?**
+
+The 1.1.0 APK supports chat and photos. The demo’s photo links and the desktop
+connection need a [build from the current source](BUILDING.md#build). For Fleet,
+[pair your own Windows PC](DESKTOP-PREVIEW.md#pair-a-pc) and keep it reachable.
+
+**What stays on the phone?**
+
+Saved chats live on this device. Sending a message shares the question, relevant
+history and any included photos or context with the selected service. Temporary
+chats stay out of saved history and backups; the service can still retain requests.
+[How Orbit protects your data](SECURITY.md)
+
+**The connection test passed. Why did my message fail?**
+
+The check can verify a key or model list without generating a reply. Try a short
+text message. If that works, check image support, model access and request limits.
+For help, [report a bug](https://github.com/orcaonmars/Orbit/issues/new/choose)
+without sharing keys, pairing codes or private messages.
