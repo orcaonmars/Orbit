@@ -16,9 +16,14 @@ import com.hydrogen.ai.ui.theme.OrbitTheme
 @Composable
 internal fun Modifier.orbitArrival(page: Any? = Unit): Modifier {
     val motion = OrbitTheme.motion
-    if (motion.reduced) return this
-    var arrived by remember(page) { mutableStateOf(false) }
+    // A page opened or interrupted with motion off is already fully visible.
+    // Keep that decision across preference changes; only a new page may arrive.
+    var arrived by remember(page) { mutableStateOf(motion.reduced) }
     if (arrived) return this
+    if (motion.reduced) {
+        SideEffect { arrived = true }
+        return this
+    }
     val opacity = remember(page) { Animatable(.72f) }
     LaunchedEffect(page) {
         opacity.animateTo(1f, motion.enter())
