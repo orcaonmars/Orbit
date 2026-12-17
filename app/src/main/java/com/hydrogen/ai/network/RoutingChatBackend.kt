@@ -131,7 +131,7 @@ class RoutingChatBackend(
                 ))
             }
         }
-        return if (result is ChatDispatchResult.Failure) ChatDispatchResult.Failure(result.error.hiding(bearerToken)) else result
+        return if (result is ChatDispatchResult.Failure) result.copy(error = result.error.hiding(bearerToken)) else result
     }
 
     private fun ProviderError.hiding(key: String?): ProviderError {

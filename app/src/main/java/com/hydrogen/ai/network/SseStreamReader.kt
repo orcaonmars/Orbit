@@ -15,12 +15,15 @@ import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonNull
 
 internal data class AccumulatedStreamResult(
     val text: String,
     val metadata: GeminiTurnMetadata?,
     val isContentFiltered: Boolean,
-    val streamError: ProviderError? = null
+    val streamError: ProviderError? = null,
+    val unsafeToRepeat: Boolean = false
 )
 
 internal object SseStreamReader {
@@ -44,6 +47,15 @@ internal object SseStreamReader {
     fun emptyReplyMessage(serviceName: String?): String =
         if (serviceName == null) EMPTY_REPLY_MESSAGE
         else "$serviceName sent back an empty reply. Tap Retry, or try another model."
+
+    /** A provider error can arrive in the same frame as a tool call or other partial output. */
+    private fun errorWithOutput(payload: String): Boolean {
+        val root = Json.parseToJsonElement(payload) as? JsonObject ?: return true
+        return listOf("choices", "candidates", "content", "output", "delta", "tool_calls", "promptFeedback").any {
+            val field = root[it]
+            field != null && field != JsonNull && (field !is JsonArray || field.isNotEmpty())
+        }
+    }
 
     suspend fun handleSuccessResponse(
         conn: HttpURLConnection,
@@ -87,7 +99,7 @@ internal object SseStreamReader {
         if (useStream && type.contains("text/event-stream")) {
             val streamed = readSseStream(openBody() ?: ByteArrayInputStream(ByteArray(0)), onStreamDelta, route, onRawEvent, serviceName)
             if (streamed.streamError != null) {
-                return ChatDispatchResult.Failure(streamed.streamError)
+                return ChatDispatchResult.Failure(streamed.streamError, streamed.unsafeToRepeat)
             }
             if (streamed.isContentFiltered && streamed.text.isBlank()) {
                 return ChatDispatchResult.Failure(
@@ -125,7 +137,7 @@ internal object SseStreamReader {
         onRawEvent?.invoke(body)
         // Some gateways return a JSON error envelope with HTTP 200.
         RelayErrorClassifier.classifySseErrorPayload(body, route, serviceName)?.let {
-            return ChatDispatchResult.Failure(it)
+            return ChatDispatchResult.Failure(it, errorWithOutput(body))
         }
         val parsed = RelayResponseParser.parseCompleteResponse(body)?.let { whole ->
             // Inline <think> blocks from local reasoning models go to the thought line, not the answer.
@@ -193,6 +205,7 @@ internal object SseStreamReader {
         var transportError: IOException? = null
         var closeError: IOException? = null
         var receivedOutput = false
+        var nonText = false
         val toolCalls = mutableListOf<ToolCallRecord>()
         // Index is stable across OpenAI delta events even when subsequent events omit the id and name.
         data class PendingTool(var id: String? = null, val name: StringBuilder = StringBuilder(),
@@ -208,6 +221,7 @@ internal object SseStreamReader {
 
         suspend fun accept(chunk: ParsedAssistantChunk) {
             currentCoroutineContext().ensureActive()
+            if (chunk.nonTextOutput) nonText = true
             receivedOutput = receivedOutput || chunk.text.isNotEmpty() || chunk.thinkingText.isNotEmpty() ||
                 chunk.toolCalls.isNotEmpty() || chunk.toolCallFragments.isNotEmpty()
             val part = splitter.feed(chunk.text)
@@ -273,9 +287,12 @@ internal object SseStreamReader {
                         } else {
                             val err = RelayErrorClassifier.classifySseErrorPayload(payload, route, serviceName)
                             if (err != null) {
+                                if (errorWithOutput(payload)) nonText = true
                                 streamError = err
                                 break
                             }
+                            // A malformed or unknown frame cannot prove that only text was produced.
+                            nonText = true
                         }
                     }
                 } else if (line.startsWith("data:")) {
@@ -293,6 +310,7 @@ internal object SseStreamReader {
                         accept(chunk)
                     } else {
                         streamError = RelayErrorClassifier.classifySseErrorPayload(payload, route, serviceName)
+                        if (streamError != null && errorWithOutput(payload)) nonText = true
                     }
                 }
             }
@@ -355,7 +373,9 @@ internal object SseStreamReader {
                 isTruncated = isTruncated || interrupted
             ),
             isContentFiltered = isFiltered,
-            streamError = streamError
+            streamError = streamError,
+            unsafeToRepeat = nonText || isFiltered || isTruncated || !finishReason.isNullOrBlank() ||
+                latestSignature != null || finalThinking.isNotEmpty() || pendingTools.isNotEmpty() || toolCalls.isNotEmpty()
         )
     }
 }

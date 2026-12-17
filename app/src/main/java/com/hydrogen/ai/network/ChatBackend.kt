@@ -64,7 +64,10 @@ sealed interface ChatDispatchResult {
         val usage: TokenUsage? = null
     ) : ChatDispatchResult
 
-    data class Failure(val error: ProviderError) : ChatDispatchResult
+    /** A failed stream can have started a tool or hidden work without an emitted text delta. */
+    data class Failure(val error: ProviderError, internal val unsafeToRepeat: Boolean) : ChatDispatchResult {
+        constructor(error: ProviderError) : this(error, false)
+    }
 }
 
 sealed interface ModelListResult {

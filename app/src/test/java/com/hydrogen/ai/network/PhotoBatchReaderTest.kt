@@ -148,12 +148,14 @@ class PhotoBatchReaderTest {
         assertEquals(4, service.sent.map { it.correlationId }.toSet().size)
     }
 
-    @Test fun aLongRequestedWaitIsCappedAtThirtySeconds() = runTest {
+    @Test fun aLongRequestedWaitStopsAllPartsRatherThanRetryingTooEarly() = runTest {
         val waits = mutableListOf<Long>()
         val service = FakeService(mutableListOf(failure(ProviderErrorCategory.QUOTA_RATE_TPM_RPM_429, retryAfter = 600)))
-        PhotoBatchReader(DispatchImagePacker(FakeComposer())) { waits += it }
-            .prepare(request(listOf(user("u", "", (1..40).map(::image)))), 8, "s", service::send)
-        assertEquals(listOf(30_000L), waits)
+        val stopped = PhotoBatchReader(DispatchImagePacker(FakeComposer())) { waits += it }
+            .prepare(request(listOf(user("u", "", (1..80).map(::image)))), 8, "s", service::send)
+        assertTrue(waits.isEmpty())
+        assertEquals(1, service.sent.size)
+        assertEquals(600, (stopped as PhotoBatchReader.Outcome.Failed).failure.error.retryAfterSeconds)
     }
 
     @Test fun aPartThatStillFailsIsLeftOutAndTheRestGoAhead() = runTest {

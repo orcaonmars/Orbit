@@ -212,6 +212,11 @@ details, memory, other versions or hidden reasoning. Earlier replies can still m
 facts. A photo question requires matching notes from every part; no image is included. Token
 counts are estimates, not a bill. A payload that needs further trimming fails the budget check.
 
+A stream can start a tool without producing visible text. `ProviderRelayStreamTest` covers
+incomplete tool arguments, hidden blocks, refusals and malformed frames. The no-repeat
+decision survives error cleanup and the ordinary retry and photo-reading paths.
+Long service waits stop the photo batch rather than restarting it before the wait expires.
+
 ## Network cancellation
 
 Stop takes precedence over a late connection result. Metadata checks use keyless loopback HTTP and require actual socket closure before the read deadline.

@@ -111,13 +111,27 @@ internal object OpenAiResponsesProtocol {
      * when the JSON has none. Unknown events (created, in_progress, output_item.*, content_part.*) are ignored.
      */
     internal fun parseEvent(
-        payload: String, eventName: String?, serviceName: String?, citations: ResponseCitations? = null
+        payload: String, eventName: String?, serviceName: String?, citations: ResponseCitations? = null,
+        markNonText: () -> Unit = {}
     ): ResponsesEvent {
         val trimmed = payload.trim()
         if (trimmed.isEmpty() || trimmed == "[DONE]") return ResponsesEvent.Ignored
         val obj = runCatching { json.parseToJsonElement(trimmed) as? JsonObject }.getOrNull()
-            ?: return ResponsesEvent.Ignored
+            ?: return ResponsesEvent.Ignored.also { markNonText() }
         val type = stringOf(obj["type"]) ?: eventName.orEmpty()
+        // A tool start need not produce a user-visible delta. Keep the event ignored by the UI,
+        // but close the retry gate even when the stream fails before the tool is complete.
+        val plain = when (type) {
+            "response.output_text.delta", "response.output_text.done", "response.created", "response.in_progress",
+            "response.completed" -> true
+            "response.output_item.added", "response.output_item.done" ->
+                stringOf((obj["item"] as? JsonObject)?.get("type")) == "message"
+            "response.content_part.added", "response.content_part.done" ->
+                stringOf((obj["part"] as? JsonObject)?.get("type")) == "output_text"
+            "response.failed", "error" -> !mixedFailure(obj)
+            else -> false
+        }
+        if (!plain) markNonText()
         citations?.observe(type, obj)
         return when (type) {
             "response.output_text.delta", "response.refusal.delta" ->
@@ -137,6 +151,18 @@ internal object OpenAiResponsesProtocol {
             "error" -> ResponsesEvent.Failed(errorFrom(obj, serviceName, FAILED_MESSAGE))
             else -> ResponsesEvent.Ignored
         }
+    }
+
+    // An error and an output item may share an envelope. A malformed non-null output isn't proof of no work.
+    private fun mixedFailure(root: JsonObject): Boolean {
+        fun hasOutput(obj: JsonObject?): Boolean = when (val output = obj?.get("output")) {
+            null, JsonNull -> false
+            is JsonArray -> output.isNotEmpty()
+            else -> true
+        }
+        val response = root["response"]
+        return hasOutput(root) || hasOutput(root["error"] as? JsonObject) ||
+            (response != null && response != JsonNull && (response !is JsonObject || hasOutput(response)))
     }
 
     /** Maps an error object (or an "error" event) through the same classifier chat uses. Never null. */
@@ -218,6 +244,7 @@ internal object OpenAiResponsesProtocol {
         val thinking = StringBuilder()
         var finished: ResponsesEvent.Finished? = null
         var error: ProviderError? = null
+        var nonText = false
 
         fun accept(event: ResponsesEvent) {
             when (event) {
@@ -252,7 +279,7 @@ internal object OpenAiResponsesProtocol {
                 }
                 val payload = data.joinToString("\n")
                 data.clear()
-                val event = parseEvent(payload, eventName, serviceName, acc.citations)
+                val event = parseEvent(payload, eventName, serviceName, acc.citations) { acc.nonText = true }
                 eventName = null
                 return when (event) {
                     is ResponsesEvent.Text -> {
@@ -294,7 +321,7 @@ internal object OpenAiResponsesProtocol {
         streamed: Boolean,
         serviceName: String?
     ): ChatDispatchResult {
-        acc.error?.let { return ChatDispatchResult.Failure(it) }
+        acc.error?.let { return ChatDispatchResult.Failure(it, acc.nonText || acc.thinking.isNotEmpty()) }
         val finished = acc.finished
         val response = finished?.response
         val text = acc.text.toString().ifEmpty { outputText(response) }
@@ -356,11 +383,11 @@ internal object OpenAiResponsesProtocol {
             ?: return emptyReply(serviceName, SecretRedactor.redact(body.takeWhole(400)).ifBlank { "(empty reply)" })
         val error = root["error"]
         if (error != null && error != JsonNull) {
-            return ChatDispatchResult.Failure(errorFrom(error, serviceName, FAILED_MESSAGE))
+            return ChatDispatchResult.Failure(errorFrom(error, serviceName, FAILED_MESSAGE), mixedFailure(root))
         }
         val status = stringOf(root["status"])
         if (status == "failed") {
-            return ChatDispatchResult.Failure(errorFrom(root["error"], serviceName, FAILED_MESSAGE))
+            return ChatDispatchResult.Failure(errorFrom(root["error"], serviceName, FAILED_MESSAGE), mixedFailure(root))
         }
         if (status == "queued" || status == "in_progress" || status == "cancelled") {
             return emptyReply(serviceName, "status=$status; response did not complete")
