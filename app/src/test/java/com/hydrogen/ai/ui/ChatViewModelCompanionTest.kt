@@ -19,7 +19,9 @@ import com.hydrogen.ai.companion.WorkTaskResult
 import com.hydrogen.ai.data.ConversationStore
 import com.hydrogen.ai.data.InMemoryRelayCredentialStore
 import com.hydrogen.ai.data.RelayConfigStore
+import com.hydrogen.ai.model.ChatMessage
 import com.hydrogen.ai.model.Conversation
+import com.hydrogen.ai.model.MessageRole
 import com.hydrogen.ai.model.ProviderRoute
 import com.hydrogen.ai.model.RelayConfig
 import com.hydrogen.ai.model.VerificationState
@@ -114,9 +116,10 @@ class ChatViewModelCompanionTest {
             maxApprovalPollAttempts = 5,
             workTaskPollIntervalMs = 10L,
             maxWorkTaskPollAttempts = 10
-        )
+        ),
+        conversations: List<Conversation> = emptyList()
     ): ChatViewModel = ChatViewModel(
-        conversationStore = FakeConversationStore(),
+        conversationStore = FakeConversationStore().apply { saved = conversations },
         configStore = FakeConfigStore(RelayConfig(route = ProviderRoute.GOOGLE_AI_STUDIO_DIRECT)),
         credentialStore = InMemoryRelayCredentialStore(),
         backend = unusedBackend,
@@ -303,7 +306,7 @@ class ChatViewModelCompanionTest {
         val sessionStore = InMemoryCompanionSessionStore().apply { saveSession(testSession()) }
         val client = object : StubCompanionClient() {
             override suspend fun checkHealth(baseUrl: String) =
-                CompanionResult.Success(CompanionHealthSnapshot(workEnabled = true, allowlistRootCount = 1))
+                CompanionResult.Success(CompanionHealthSnapshot(status = "paired", workEnabled = true, allowlistRootCount = 1))
 
             override suspend fun requestApproval(
                 session: CompanionSession,
@@ -793,6 +796,68 @@ class ChatViewModelCompanionTest {
             assertEquals(0, statusPolls)
             assertEquals(VerificationState.UNAVAILABLE, vm.uiState.value.readiness.workMode)
         }
+    }
+
+    @Test
+    fun savedFileActionsRecheckPcAvailabilityAtTapTime() = runTest(testDispatcher) {
+        val session = testSession()
+        val store = InMemoryCompanionSessionStore().apply { saveSession(session) }
+        var health = CompanionHealthSnapshot(status = "paired", workEnabled = true)
+        val calls = mutableListOf<String>()
+        val client = object : StubCompanionClient() {
+            override suspend fun checkHealth(baseUrl: String) = CompanionResult.Success(health)
+            override suspend fun requestApproval(
+                session: CompanionSession, actionType: WorkActionType, targetPath: String,
+                summary: String, idempotencyKey: String
+            ): CompanionResult<CompanionApproval> {
+                calls.add("files")
+                return CompanionResult.Failure("offline", "No receipt")
+            }
+            override suspend fun proposeApproval(
+                session: CompanionSession, actionType: WorkActionType, targetPath: String,
+                summary: String, idempotencyKey: String, reason: String?
+            ): CompanionResult<CompanionApproval> {
+                calls.add("chat")
+                return CompanionResult.Failure("offline", "No receipt")
+            }
+        }
+        val message = ChatMessage("m", "turn", MessageRole.ASSISTANT,
+            "```orbit-pc\naction: list\npath: C:\\Docs\n```", 1L)
+        val chat = Conversation("c", "Files", 1L, 1L, messages = listOf(message))
+        val vm = createViewModel(client, store, conversations = listOf(chat))
+        advanceUntilIdle()
+        vm.selectConversation(chat.id)
+        vm.checkCompanionHealth(session.baseUrl, session.deviceName)
+        advanceUntilIdle()
+        val openFolder = { vm.requestCompanionApproval(WorkActionType.LIST_DIRECTORY, "Docs", "List") }
+        val askPc = { vm.sendAskPcProposal(message.id) }
+
+        for (updated in listOf(
+            CompanionHealthSnapshot(status = "paired", workEnabled = false),
+            CompanionHealthSnapshot(status = "unpaired", workEnabled = true)
+        )) {
+            health = updated
+            vm.checkCompanionHealth(session.baseUrl, session.deviceName)
+            openFolder()
+            askPc()
+            advanceUntilIdle()
+            assertFalse(vm.uiState.value.companion.allowFileRequests)
+            openFolder()
+            askPc()
+            advanceUntilIdle()
+            assertTrue(calls.isEmpty())
+            assertTrue(vm.uiState.value.companion.askPcSends.isEmpty())
+        }
+
+        health = CompanionHealthSnapshot(status = "paired", workEnabled = true)
+        vm.checkCompanionHealth(session.baseUrl, session.deviceName)
+        advanceUntilIdle()
+        assertTrue(calls.isEmpty()) // No delayed replay when access returns.
+        openFolder()
+        advanceUntilIdle()
+        askPc()
+        advanceUntilIdle()
+        assertEquals(listOf("files", "chat"), calls)
     }
 
     @Test

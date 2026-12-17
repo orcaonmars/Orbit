@@ -2227,6 +2227,7 @@ class ChatViewModel(
     ) {
         val current = _uiState.value.companion
         val session = current.session ?: return
+        if (!current.allowFileRequests || current.isCheckingHealth) return
         if (current.isPairing || current.isRevoking || current.isRequestingApproval || current.isRunningWorkTask) return
         val cleanPath = targetPath.trim()
         if (cleanPath.isEmpty()) {
@@ -2313,6 +2314,7 @@ class ChatViewModel(
         val state = _uiState.value
         val current = state.companion
         val session = current.session ?: return
+        if (!current.allowFileRequests || current.isCheckingHealth) return
         if (current.isPairing || current.isRevoking || current.isRequestingApproval || current.isRunningWorkTask) return
         val previous = current.askPcSends[messageId]
         if (previous?.sending == true) return
