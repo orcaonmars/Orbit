@@ -268,6 +268,15 @@ Check real storage providers, rotation during file selection and TalkBack on a p
 - Scrolling no longer evaluates the edit policy for every row. The real menu and a 2,000-message chat are exercised by the native Compose budget.
 - Paired idle checks use virtual time, a local encrypted peer and a synthetic notification watch. CI requires the four budget cases to run; check physical battery use on a phone.
 
+## Goal plans from the PC
+
+A Fleet task started by **Plan a goal** on Orbit Desktop carries `plan: { id, number, total }`
+(desktop #213). The phone keeps a plan's tasks together in plan order and labels each
+"Task 2 of 3 in a goal plan". Pause, resume, guidance and answers work as for any task. Stop on a
+running plan task reads **Stop plan**, because the PC stops the whole plan. A malformed `plan`
+is ignored, and the task is still shown. Combining the results into a goal branch and pushing
+stay on the PC. `DeskFleetPlanTest` covers parsing, order and the label.
+
 ## Provider relay
 
 The decision rules are isolated from sending. A turn can propose a different connection only
