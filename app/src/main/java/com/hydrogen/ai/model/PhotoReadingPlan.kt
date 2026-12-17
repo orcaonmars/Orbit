@@ -115,10 +115,17 @@ object PhotoReadingPlan {
     fun progressLabel(first: Int, last: Int, total: Int): String =
         if (first == last) "Reading photo $first of $total" else "Reading photos $first to $last of $total"
 
-    /** The line under the photo tray before sending, when the photos will be read in rounds. */
-    fun trayText(total: Int, cap: Int, rounds: Int): String =
-        "$total photos. Each request fits up to $cap, so Orbit will read them in $rounds parts first, " +
-            "then answer. That's $rounds extra requests."
+    /** Describe capacity, not a fixed batch size: uneven rounds can mix grids and single photos. */
+    fun trayText(total: Int, cap: Int, rounds: Int): String {
+        if (rounds < 2 || cap <= 0) return ""
+        val capacity = if (total > rounds.toLong() * cap) {
+            val grids = if (cap == 1) "1 grid" else "$cap grids"
+            "$grids of up to $READABLE_TILES photos"
+        } else {
+            if (cap == 1) "1 photo" else "$cap photos"
+        }
+        return "$total photos in $rounds rounds. Each round fits $capacity. That's $rounds extra requests."
+    }
 
     /** The warning shown with the message once it's sent. */
     fun sendNote(total: Int, rounds: Int): String =
