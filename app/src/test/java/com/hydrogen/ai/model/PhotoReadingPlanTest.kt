@@ -78,8 +78,7 @@ class PhotoReadingPlanTest {
         assertEquals("Reading photos 21 to 40 of 60", PhotoReadingPlan.progressLabel(21, 40, 60))
         assertEquals("Reading photo 7 of 7", PhotoReadingPlan.progressLabel(7, 7, 7))
         assertEquals(
-            "40 photos. Each request fits up to 8, so Orbit will read them in 2 parts first, then answer. " +
-                "That's 2 extra requests.",
+            "40 photos in 2 rounds. Each round fits 8 grids of up to 4 photos. That's 2 extra requests.",
             PhotoReadingPlan.trayText(40, 8, 2)
         )
         listOf(
@@ -90,6 +89,25 @@ class PhotoReadingPlanTest {
         ).forEach { text ->
             assertFalse(text, text.contains("!") || text.contains("—") || text.contains("–") || text.contains("·"))
         }
+    }
+
+    @Test fun trayDistinguishesPhotoNumbersFromGridCapacityAndExtraRequests() {
+        fun label(total: Int, cap: Int, combine: Boolean = true): String =
+            PhotoReadingPlan.trayText(total, cap, PhotoReadingPlan.rounds(total, cap, combine).size)
+
+        assertEquals("200 photos in 5 rounds. Each round fits 10 grids of up to 4 photos. That's 5 extra requests.",
+            label(200, 10))
+        assertEquals("214 photos in 6 rounds. Each round fits 10 grids of up to 4 photos. That's 6 extra requests.",
+            label(214, 10))
+        assertEquals("5 photos in 2 rounds. Each round fits 1 grid of up to 4 photos. That's 2 extra requests.",
+            label(5, 1))
+        assertEquals("11 photos in 2 rounds. Each round fits 10 photos. That's 2 extra requests.",
+            label(11, 10, combine = false))
+        assertEquals("2 photos in 2 rounds. Each round fits 1 photo. That's 2 extra requests.",
+            label(2, 1, combine = false))
+        assertEquals("", label(40, 10))
+        assertEquals("", label(1, 10))
+        assertEquals("", label(2, 0))
     }
 
     @Test fun notesAreCountedOnlyWhenPhotosAreReadInParts() {

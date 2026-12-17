@@ -72,10 +72,10 @@ class DraftPhotoInspectorTest {
     }
 
     @Composable
-    private fun Draft() {
+    private fun Draft(cap: Int = 8) {
         Box(Modifier.fillMaxWidth().height(320.dp)) {
             ComposerBar(
-                maxImagesPerRequest = 8, draftText = "Choose one", stagedAttachments = draft.value,
+                maxImagesPerRequest = cap, draftText = "Choose one", stagedAttachments = draft.value,
                 isSending = sending.value, onDraftChange = {}, onPickImages = {}, onTakePhoto = null,
                 onPickFile = {}, voiceAvailable = false, onVoiceInput = {},
                 composerFocus = remember { FocusRequester() },
@@ -119,6 +119,16 @@ class DraftPhotoInspectorTest {
         }
         compose.onNodeWithContentDescription("Remove photo 1 of 499, receipt.png").performScrollTo().performClick()
         compose.runOnIdle { assertEquals(listOf(photos[236].id, photos.first().id), removed) }
+    }
+
+    @Test fun trayExplainsFiveReadingRoundsAtLargeTypeOnlyWhenNeeded() {
+        draft.value = photos.take(200)
+        compose.atLargeType { Draft(cap = 10) }
+        val summary = "200 photos in 5 rounds. Each round fits 10 grids of up to 4 photos. That's 5 extra requests."
+        compose.onNodeWithText(summary).performScrollTo().assertIsDisplayed().assertTextFits()
+        compose.runOnIdle { draft.value = photos.take(1) }
+        compose.onNodeWithText("extra requests", substring = true).assertDoesNotExist()
+        compose.onNodeWithContentDescription("Remove receipt.png").performScrollTo().assertIsDisplayed()
     }
 
     @Test fun stackStaysCompactAndReviewUsesTheDisplayedBatch() {
