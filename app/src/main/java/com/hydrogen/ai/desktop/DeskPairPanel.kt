@@ -233,11 +233,12 @@ internal fun PairingStart(hasCamera: Boolean, camera: () -> Unit, pickImage: () 
 
 /** An existing Companion link is a separate grant, even if both links point to the same computer. */
 @Composable
-internal fun DeskFileLink(open: () -> Unit) {
+internal fun DeskFileLink(open: () -> Unit, hasDesktopFiles: Boolean = false) {
     DeskCard {
-        DeskHeading("PC files")
-        DeskHint("Files use your separate Companion pairing. Your PC approves each read. Pairing Desktop won’t replace it.")
-        OrbitButton("Open PC files", open, Modifier.fillMaxWidth(), leadingIcon = OrbitIcons.Folder,
+        DeskHeading(if (hasDesktopFiles) "Previous file pairing" else "PC files")
+        DeskHint("Your saved Companion link stays separate. That PC still approves each read.")
+        OrbitButton(if (hasDesktopFiles) "Open saved pairing" else "Open PC files", open,
+            Modifier.fillMaxWidth(), leadingIcon = OrbitIcons.Folder,
             style = OrbitButtonStyle.Secondary, size = OrbitButtonSize.L)
     }
 }

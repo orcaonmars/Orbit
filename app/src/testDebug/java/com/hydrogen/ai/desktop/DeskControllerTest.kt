@@ -100,6 +100,116 @@ class DeskControllerTest {
         }
     }
 
+    @Test fun fileRequestsBindToOneScreenAndLeaveNoPreviewOnBackOrDisconnect() = runBlocking {
+        withTimeout(15_000) {
+            DeskTestPeer().use { peer ->
+                val controller = DeskController(this, TestStorage())
+                val host = async(Dispatchers.IO) {
+                    peer.accept(fileReview = true) {
+                        read("tasks.list"); reply("[]")
+                        read("folders.list"); reply(REVIEW_ROOTS)
+                        read("folders.list"); reply(REVIEW_ROOTS)
+                        read("files.list"); reply(REVIEW_RECEIPT)
+                        read("files.poll"); reply(REVIEW_LIST)
+                        read("folders.list"); reply(REVIEW_ROOTS)
+                        read("files.preview"); reply(REVIEW_RECEIPT)
+                        read("files.poll"); reply(REVIEW_TEXT)
+                        read("folders.list"); reply(REVIEW_ROOTS)
+                        read("folders.list"); reply(REVIEW_ROOTS)
+                        read("files.list"); reply(REVIEW_RECEIPT)
+                        read("files.cancel"); reply()
+                        expectClose()
+                    }
+                }
+                controller.load()
+                until { !controller.busy }
+                controller.connect(peer.offer, peer.target.address)
+                until { controller.info != null && !controller.busy }
+                val current = checkNotNull(controller.info)
+                controller.openFiles(current.copy())
+                assertFalse(controller.busy)
+                controller.openFiles(current)
+                until { !controller.busy }
+                val roots = controller.filePage as DeskFilePage.Options
+                val selected = roots.choices.single()
+                controller.requestFile(roots, DeskFileChoice(selected.root))
+                assertFalse(controller.busy)
+                repeat(2) { controller.requestFile(roots, selected) }
+                until { !controller.busy }
+                val waiting = controller.filePage as DeskFilePage.Waiting
+                controller.refresh()
+                controller.showFleet(true)
+                controller.requestFile(roots, selected)
+                assertFalse(controller.busy)
+                controller.checkFile(waiting)
+                until { !controller.busy }
+                val list = controller.filePage as DeskFilePage.Options
+                controller.requestFile(list, list.choices.last())
+                until { !controller.busy }
+                controller.checkFile(waiting)
+                assertFalse(controller.busy)
+                controller.checkFile(controller.filePage as DeskFilePage.Waiting)
+                until { !controller.busy }
+                val preview = controller.filePage as DeskFilePage.Preview
+                assertEquals("Friday\n10:00", preview.text)
+                controller.closeFiles(preview)
+                assertNull(controller.filePage)
+                controller.openFiles(current)
+                until { !controller.busy }
+                val latest = controller.filePage as DeskFilePage.Options
+                controller.requestFile(latest, latest.choices.single())
+                until { !controller.busy }
+                controller.closeFiles(controller.filePage as DeskFilePage.Waiting)
+                until { !controller.busy }
+                assertNull(controller.filePage)
+                assertNull(controller.problem)
+                controller.disconnect()
+                host.await()
+            }
+        }
+    }
+
+    @Test fun losingAFileReceiptNeverReplaysItOrOpensFilesOnAnOlderPc() = runBlocking {
+        withTimeout(12_000) {
+            DeskTestPeer().use { peer ->
+                val controller = DeskController(this, TestStorage()) { }
+                val host = async(Dispatchers.IO) {
+                    peer.accept(fileReview = true) {
+                        read("tasks.list"); reply("[]")
+                        read("folders.list"); reply(REVIEW_ROOTS)
+                        read("folders.list"); reply(REVIEW_ROOTS)
+                        read("files.list"); reply(REVIEW_RECEIPT)
+                        read("files.poll")
+                    }
+                    peer.accept(pairing = false) {
+                        read("tasks.list"); reply("[]")
+                        expectClose()
+                    }
+                }
+                controller.load()
+                until { !controller.busy }
+                controller.connect(peer.offer, peer.target.address)
+                until { !controller.busy && controller.info != null }
+                val old = checkNotNull(controller.info)
+                controller.openFiles(old)
+                until { !controller.busy }
+                val roots = controller.filePage as DeskFilePage.Options
+                controller.requestFile(roots, roots.choices.single())
+                until { !controller.busy }
+                val waiting = controller.filePage as DeskFilePage.Waiting
+                controller.checkFile(waiting)
+                until { !controller.busy && controller.info?.fileReview == false }
+                assertNull(controller.filePage)
+                controller.checkFile(waiting)
+                controller.openFiles(old)
+                controller.openFiles(checkNotNull(controller.info))
+                assertFalse(controller.busy)
+                controller.disconnect()
+                host.await()
+            }
+        }
+    }
+
     @Test fun modelAddressOnlyComesFromTheCurrentAuthenticatedConnection() = runBlocking {
         withTimeout(12_000) {
             DeskTestPeer().use { peer ->

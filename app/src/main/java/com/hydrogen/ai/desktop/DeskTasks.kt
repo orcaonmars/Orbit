@@ -30,6 +30,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import com.hydrogen.ai.ui.OrbitButtonShape
+import com.hydrogen.ai.ui.components.OrbitButton
 import com.hydrogen.ai.ui.orbitArrival
 import com.hydrogen.ai.ui.theme.OrbitTheme
 
@@ -39,7 +40,8 @@ internal fun DeskTasks(
     controller: DeskController,
     info: DeskInfo,
     onOpenPcFiles: (() -> Unit)? = null,
-    onModelDraft: ((DeskModelDraft) -> Unit)? = null
+    onModelDraft: ((DeskModelDraft) -> Unit)? = null,
+    offerFileReview: Boolean = false
 ) {
     val space = OrbitTheme.space
     var folder by remember(info.folders) { mutableStateOf(info.folders.singleOrNull()) }
@@ -77,7 +79,21 @@ internal fun DeskTasks(
                 }
             }
         }
-        if (onOpenPcFiles != null) item { DeskFileLink(onOpenPcFiles) }
+        if (offerFileReview && info.fileReview && controller.fileViewAllowed) item {
+            DeskCard {
+                DeskHeading("Shared files")
+                if (info.folders.any { it.browse }) {
+                    DeskHint("Ask this PC for a folder list or a text preview. Each request needs approval there.")
+                    OrbitButton("Browse shared files", { controller.openFiles(info) },
+                        Modifier.fillMaxWidth(), enabled = !controller.busy, leadingIcon = OrbitIcons.Folder)
+                } else {
+                    DeskHint("Share a folder in Phone on your PC, then refresh. Older folders may need to be shared again.")
+                }
+            }
+        }
+        if (onOpenPcFiles != null) item {
+            DeskFileLink(onOpenPcFiles, hasDesktopFiles = offerFileReview && info.fileReview)
+        }
         if (onModelDraft != null) item {
             DeskModelServers(controller.connectedHost(info)) { draft ->
                 // A reconnect or revocation between display and tap invalidates the choice.

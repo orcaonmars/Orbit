@@ -81,6 +81,9 @@ internal class DeskController(
         private set
     var showingFleet by mutableStateOf(false)
         private set
+    val fileViewAllowed = initialAlert == null
+    var filePage by mutableStateOf<DeskFilePage?>(null)
+        private set
     var task by mutableStateOf<DeskTask?>(null)
         private set
     var problem by mutableStateOf<String?>(null)
@@ -351,6 +354,7 @@ internal class DeskController(
         operations = null
         info = null
         task = null
+        filePage = null
         tasks = emptyList()
         showingFleet = false
         fleetPageReview = null
@@ -385,12 +389,68 @@ internal class DeskController(
         if (!busy && text.length <= DESK_PROMPT_LIMIT) draft = text
     }
 
-    private fun submit(operation: Operation) {
-        if (busy || info == null) return
+    private fun submit(forFiles: Boolean = false, operation: Operation) {
+        if (busy || info == null || (!forFiles && filePage != null)) return
         val channel = operations ?: return
         busy = true
         problem = null
         if (!channel.trySend(operation).isSuccess) busy = false
+    }
+
+    /** The secure display owns all file data. It cannot outlive this authenticated connection. */
+    private fun fileOperation(
+        expected: DeskFilePage?,
+        read: suspend DeskFileReads.() -> DeskFilePage?
+    ) {
+        if (filePage !== expected || info?.fileReview != true || !fileViewAllowed || task != null || showingFleet) return
+        val current = generation
+        submit(forFiles = true) {
+            val reads = fileReads ?: throw DeskFailure(STALE_PAIR)
+            if (current != generation || vault.generation != pairingVersion) throw DeskFailure(STALE_PAIR)
+            val result = try {
+                reads.read()
+            } catch (refusal: DeskRefusal) {
+                val message = when (refusal.code) {
+                    "denied" -> "Your PC didn’t share that item. Check that Orbit is open and the folder is still shared."
+                    "not-found" -> "This request expired or sharing changed. Choose a folder again."
+                    "busy", "rate-limited" -> "Your PC is busy. Wait a few seconds and try again."
+                    "unsupported" -> "Update Orbit Desktop to review files."
+                    "" -> refusal.reason
+                    else -> "Your PC couldn’t return that item. Try a fresh request."
+                }
+                DeskFilePage.Problem(message)
+            }
+            if (current != generation || vault.generation != pairingVersion) throw DeskFailure(STALE_PAIR)
+            if (filePage === expected) filePage = result
+        }
+    }
+
+    fun openFiles(snapshot: DeskInfo) {
+        if (info === snapshot && snapshot.folders.any { it.browse }) fileOperation(null) { roots() }
+    }
+
+    fun rootFolders(page: DeskFilePage) {
+        if (page !is DeskFilePage.Waiting) fileOperation(page) { roots() }
+    }
+
+    fun requestFile(page: DeskFilePage.Options, choice: DeskFileChoice) {
+        if (page.choices.none { it === choice }) return
+        fileOperation(page) { ask(choice) { vault.generation == pairingVersion && filePage === page } }
+    }
+
+    fun checkFile(page: DeskFilePage.Waiting) = fileOperation(page) { check(page) }
+
+    fun closeFiles(page: DeskFilePage) {
+        if (filePage !== page) return
+        if (busy) {
+            // Leaving during an in-flight message closes the socket. Never reconnect to replay it.
+            disconnect()
+        } else if (page is DeskFilePage.Waiting) {
+            fileOperation(page) {
+                try { cancel(page) } catch (_: DeskRefusal) { /* Already expired or no longer shared. */ }
+                null
+            }
+        } else filePage = null
     }
 
     fun showFleet(open: Boolean) {

@@ -215,10 +215,17 @@ Only an encrypted hello with `fileReview: true` supports a review. An eligible f
 requires its own one-minute PC decision. The phone uses opaque references, never a typed path,
 and accepts at most 50 entries or 16 KiB of plain text. `DeskFileReadsTest` covers the wire contract.
 
-## Requests for other lanes
+In Settings → Orbit Desktop, connect to the PC and open Projects → **Browse shared files**.
+Select a folder, choose **Share once** on the PC and tap **Check request** on the phone.
+Every subfolder and every preview requires another decision. Cancel or leave to discard it;
+reconnection does not replay requests. Nothing enters chat or storage. Older PCs without the
+capability still support tasks, and a saved Companion link is offered separately.
 
-- Older PCs share project labels and task controls, not file contents. Surface approved file reads
-  only inside a supported Desktop pairing. Never convert or transfer a Companion credential or approval.
+Owner check: on a real phone, try an empty share, a nested file and a denied preview; then
+turn off folder sharing during a request. Confirm the previous file link still needs its own approval.
+The local checks use an encrypted loopback peer and 320 dp, 200% Compose layouts only.
+
+## Requests for other lanes
 
 - Keep phone folder starts and any public-page request separate. Starting in a shared
   folder never grants web access or permission to apply an edit.

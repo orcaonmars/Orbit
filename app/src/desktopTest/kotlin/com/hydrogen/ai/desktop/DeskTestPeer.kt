@@ -83,7 +83,8 @@ internal class DeskTestPeer : AutoCloseable {
                     val advertised = if (wrongHelloId) "unexpected" else phoneId
                     val page = if (fleetReadPage) ""","fleetReadPage":true""" else ""
                     val files = if (fileReview) ""","fileReview":true""" else ""
-                    endpoint.reply("""{"protocol":1$page$files,"desk":{"name":"Studio PC","version":"0.2.3"},"device":{"id":"$advertised","name":"Orbit Android"},"folders":$TEST_FOLDERS}""")
+                    val folders = if (fileReview) """[{"id":"f1","name":"Observatory","browse":true}]""" else TEST_FOLDERS
+                    endpoint.reply("""{"protocol":1$page$files,"desk":{"name":"Studio PC","version":"0.2.3"},"device":{"id":"$advertised","name":"Orbit Android"},"folders":$folders}""")
                     if (!wrongHelloId) {
                         pairedId = phoneId
                         scenario(endpoint)
