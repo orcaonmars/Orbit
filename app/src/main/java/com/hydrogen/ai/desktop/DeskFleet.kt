@@ -43,6 +43,7 @@ import androidx.compose.ui.unit.dp
 import com.hydrogen.ai.ui.OrbitButtonShape
 import com.hydrogen.ai.ui.theme.OrbitTheme
 import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
@@ -69,6 +70,9 @@ private val labels = mapOf(
 /** A draft belongs to one question, not to every future question from the same task. */
 internal data class FleetPrompt(val task: String, val question: String, val revision: String)
 
+/** A task's place in a goal plan started on the PC. Only the plan id and order come to the phone. */
+internal data class FleetPlanRef(val id: String, val number: Int, val total: Int)
+
 internal data class FleetItem(
     val id: String, val title: String, val status: String, val turns: Long, val limit: Long, val note: String,
     /** Time left in the task's budget, in words, from Orbit Desktop. Empty when the task has none or the PC is older. */
@@ -78,7 +82,8 @@ internal data class FleetItem(
     /** Orbit Desktop's continuity health ("healthy", "stalled" and so on). Empty when the PC is older. */
     val health: String = "",
     val updated: Long? = null,
-    val questionRevision: String? = null
+    val questionRevision: String? = null,
+    val plan: FleetPlanRef? = null
 ) {
     /** The continuity word Orbit Desktop shows for this task: Watching, Restarted, Needs you, Paused or Done. */
     val watch get() = DeskWatch.fleet(status, health)
@@ -99,6 +104,11 @@ internal data class FleetItem(
         "needs-attention" -> listOf("stop")
         else -> emptyList()
     }
+
+    /** On the PC, stopping any running task in a goal plan stops the whole plan. */
+    fun actionLabel(action: String) =
+        if (action == "stop" && plan != null && status != "stopped" && status != "done") "Stop plan"
+        else action.replaceFirstChar { it.uppercase() }
 
     /** Guidance is for a task still at work. Questions have their own answer field. */
     val steerable get() = status in setOf("running", "queued", "waiting-key", "paused")
@@ -123,6 +133,24 @@ internal fun turnCount(turns: Long, limit: Long): String = when {
     turns > limit -> "$turns turns, limit $limit"
     else -> "$turns of $limit ${if (limit == 1L) "turn" else "turns"}"
 }
+
+/** Plan tasks sit together in plan order, where the plan's first task appeared. Other tasks keep their place. */
+internal fun List<FleetItem>.planOrdered(): List<FleetItem> {
+    val groups = filter { it.plan != null }.groupBy { it.plan!!.id }.mapValues { (_, rows) -> rows.sortedBy { it.plan!!.number } }
+    val placed = mutableSetOf<String>()
+    return flatMap { item ->
+        val plan = item.plan ?: return@flatMap listOf(item)
+        if (placed.add(plan.id)) groups.getValue(plan.id) else emptyList()
+    }
+}
+
+private fun JsonObject.planRef(): FleetPlanRef? = runCatching {
+    val id = (get("id") as JsonPrimitive).also { require(it.isString) }.content
+    val number = (get("number") as JsonPrimitive).content.toInt()
+    val total = (get("total") as JsonPrimitive).content.toInt()
+    require(QUESTION_REVISION.matches(id) && total in 2..6 && number in 1..total)
+    FleetPlanRef(id, number, total)
+}.getOrNull()
 
 internal fun JsonElement.fleetItems(): List<FleetItem> {
     val rows = jsonArray
@@ -150,7 +178,9 @@ internal fun JsonElement.fleetItems(): List<FleetItem> {
             }?.content
             val health = (get("health") as? JsonPrimitive)?.takeIf { it.isString }?.content?.take(32).orEmpty()
             val updated = if ("updated" in this) number("updated") else null
-            FleetItem(id, string("title").deviceLabel(), status, turns, limit, note, budget, question, health, updated, revision)
+            // Optional: only tasks from a goal plan, and only from newer desktops.
+            val plan = (get("plan") as? JsonObject)?.planRef()
+            FleetItem(id, string("title").deviceLabel(), status, turns, limit, note, budget, question, health, updated, revision, plan)
         }
     }
 }
@@ -208,8 +238,8 @@ internal fun DeskFleetPanel(controller: DeskController) {
     val ready = !controller.busy
     val list = rememberLazyListState()
     val alertTask = controller.fleetItems.firstOrNull { it.id == controller.alertFocus }
-    val ordered = if (alertTask == null) controller.fleetItems
-        else listOf(alertTask) + controller.fleetItems.filterNot { it.id == alertTask.id }
+    val ordered = if (alertTask == null) controller.fleetItems.planOrdered()
+        else listOf(alertTask) + controller.fleetItems.filterNot { it.id == alertTask.id }.planOrdered()
     LaunchedEffect(controller.problem) { if (controller.problem != null) list.scrollToItem(0) }
     LaunchedEffect(alertTask?.id) { if (alertTask != null) list.scrollToItem(3) }
     LazyColumn(state = list, contentPadding = PaddingValues(space.l), verticalArrangement = Arrangement.spacedBy(space.m)) {
@@ -371,6 +401,7 @@ internal fun FleetTaskHeading(item: FleetItem) {
     val space = OrbitTheme.space
     val turns = turnCount(item.turns, item.limit)
     DeskWatchBadge(item.watch)
+    item.plan?.let { Text("Goal plan · task ${it.number} of ${it.total}", style = OrbitTheme.type.labelMedium, color = colors.muted) }
     DeskHeading(item.title.ifBlank { "Untitled task" })
     androidx.compose.animation.Crossfade(
         targetState = item.statusLabel, animationSpec = OrbitTheme.motion.enter(), label = "task-status"
@@ -404,7 +435,7 @@ internal fun FleetControls(
                 enabled = ready, style = OrbitButtonStyle.Tonal, leadingIcon = OrbitIcons.Edit)
         }
         item.actions.forEach { action ->
-            val label = action.replaceFirstChar { it.uppercase() }
+            val label = item.actionLabel(action)
             val icon = when (action) {
                 "pause" -> OrbitIcons.Pause
                 "resume" -> OrbitIcons.Play
