@@ -45,6 +45,12 @@ internal data class RelayTarget(val connection: ChatConnectionPreference, val wi
         if (uri.port == 0 || uri.port > 65535) null else uri.host?.lowercase()?.trimEnd('.')
     }.getOrNull()
 
+    fun config(): RelayConfig? {
+        if (!valid()) return null
+        val target = connection.applyTo(RelayConfig()) ?: return null
+        return target.copy(maxContextTokensBudget = windowTokens ?: target.maxContextTokensBudget)
+    }
+
     // An emulator's host alias can be a different machine on a phone's Wi-Fi.
     fun valid(): Boolean = !service.isNullOrEmpty() && !connection.webSearchEnabled &&
         (connection.baseUrl.startsWith("https://", true) || service in setOf("127.0.0.1", "localhost", "[::1]")) &&
