@@ -24,9 +24,11 @@ internal enum class ScreenshotPreset(
         columns.joinToString(" | ") + "\nUse the original photo number. Separate fields with | on one line. " +
         "Use ? for missing information and prefix inferred text with ~."
 
+    fun removeFrom(draft: String): String =
+        if (draft.startsWith(prompt)) draft.removePrefix(prompt).removePrefix("\n\n") else draft
+
     fun insertInto(draft: String): String {
-        val current = fromQuestion(draft)
-        val ownWords = if (current == null) draft else draft.removePrefix(current.prompt).removePrefix("\n\n")
+        val ownWords = fromQuestion(draft)?.removeFrom(draft) ?: draft
         return if (ownWords.isEmpty()) prompt else "$prompt\n\n$ownWords"
     }
 

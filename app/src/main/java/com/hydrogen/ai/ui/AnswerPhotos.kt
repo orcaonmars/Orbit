@@ -16,26 +16,31 @@ import com.hydrogen.ai.model.CompareModelsPolicy
 import com.hydrogen.ai.model.MdSpan
 import com.hydrogen.ai.model.MessageRole
 import com.hydrogen.ai.model.MessageStatus
+import com.hydrogen.ai.model.ScreenshotPreset
 
 /** Local identity, never a file name, an address from the answer, or the chat's newest batch. */
 internal data class AnswerPhotos(
     val chatId: String,
     val questionId: String,
     val answerId: String,
-    val photos: List<AttachmentManifestItem>
+    val photos: List<AttachmentManifestItem>,
+    val preset: ScreenshotPreset? = null
 )
 
 /**
  * Use the visible turn. Regeneration and comparison requests can have different correlation IDs
  * from the question. Never jump over a newer question, system message, or unrelated reply.
  */
-internal fun answerPhotos(chatId: String?, messages: List<ChatMessage>, index: Int): AnswerPhotos? {
+internal fun answerPhotos(
+    chatId: String?, messages: List<ChatMessage>, index: Int, includeUnfinishedPreset: Boolean = false
+): AnswerPhotos? {
     if (chatId.isNullOrBlank()) return null
     val answer = messages.getOrNull(index) ?: return null
+    if (!includeUnfinishedPreset && answer.status != MessageStatus.COMPLETED) return null
     var reply = answer
     var position = index
     while (true) {
-        if (reply.role != MessageRole.ASSISTANT || reply.status != MessageStatus.COMPLETED) return null
+        if (reply.role != MessageRole.ASSISTANT || (position != index && reply.status != MessageStatus.COMPLETED)) return null
         if (!reply.comparison) break
         if (index - position + 1 >= CompareModelsPolicy.MAX_ANSWERS) return null
         reply = messages.getOrNull(--position) ?: return null
@@ -43,8 +48,11 @@ internal fun answerPhotos(chatId: String?, messages: List<ChatMessage>, index: I
     val question = messages.getOrNull(position - 1) ?: return null
     if (question.role != MessageRole.USER || question.status != MessageStatus.COMPLETED ||
         question.attachments.isEmpty()) return null
+    val preset = ScreenshotPreset.fromQuestion(question.content)
+    // Unfinished tables must be rendered as inert text. Never activate their links.
+    if (answer.status != MessageStatus.COMPLETED && preset == null) return null
     // Retain every position, including unavailable copies and photos omitted from a later request.
-    return AnswerPhotos(chatId, question.id, answer.id, question.attachments)
+    return AnswerPhotos(chatId, question.id, answer.id, question.attachments, preset)
 }
 
 internal class PhotoLinks(val count: Int, val open: (Int) -> Unit)
