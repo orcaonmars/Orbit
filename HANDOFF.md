@@ -141,6 +141,19 @@ Already fixed on main before this pass: backup and device-transfer exclusions, p
 - Very narrow screenshots respect the same 1,568-pixel edge as other photos. JPEG quality falls only if the encoded copy exceeds 1,500,000 bytes.
 - The composer, preflight and send now agree on one image budget. At a 192 MiB heap, at most eight encoded images go in a request. A smaller saved limit still wins.
 
+### Recent screenshots
+
+Choose **+ → Recent screenshots**, then select screenshots in Android’s local picker.
+Only selected images with a capture time after the most recent user message appear,
+oldest first. A first chat uses the past 24 hours. Temporary chats use their own cutoff.
+The picker can hide names and album details, so review the strip before **Add all**.
+Use **Photos** directly if the picker omits capture dates or doesn’t recognize a name.
+
+No gallery permission or background scan. The selection lives in memory across rotation,
+not a process restart. **Add all** rechecks access and stages private draft copies only.
+Send stays separate. Check picker album names, revoking access and actual TalkBack on a phone;
+the JVM coverage uses a synthetic provider and a 320 dp window at 200% text.
+
 ## Delayed chat saves
 
 - Deleting a chat changes the open editor only if that chat is still selected when storage
