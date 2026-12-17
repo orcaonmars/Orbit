@@ -422,6 +422,7 @@ fun ChatScreen(
             }
         }
     }
+    val screenshotShelf = rememberScreenshotShelf(viewModel, state, attachmentStorage)
     var pendingImageChat by rememberSaveable { mutableStateOf<String?>(null) }
     val imagePicker = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.GetMultipleContents()
@@ -921,6 +922,7 @@ fun ChatScreen(
             },
             onDraftChange = viewModel::updateDraft,
             onPickImages = pickImages,
+            screenshotShelf = screenshotShelf,
             onTakePhoto = if (cameraAvailable) takePhoto else null,
             onPickFile = {
                 pendingFileChat = viewModel.uiState.value.activeConversationId
@@ -2395,6 +2397,7 @@ private fun ChatScaffold(
     onSwitchModel: () -> Unit,
     onSetupProvider: (ProviderPreset) -> Unit,
     onDraftChange: (String) -> Unit,
+    screenshotShelf: ScreenshotShelf?,
     onPickImages: () -> Unit,
     onTakePhoto: (() -> Unit)?,
     onPickFile: () -> Unit,
@@ -2615,6 +2618,7 @@ private fun ChatScaffold(
                 photoReading = photoReading,
                 onDraftChange = onDraftChange,
                 onPickImages = onPickImages,
+                screenshotShelf = screenshotShelf,
                 onTakePhoto = onTakePhoto,
                 onPickFile = onPickFile,
                 voiceAvailable = voiceAvailable,
@@ -3099,6 +3103,7 @@ private fun AttachSheet(
     onCamera: (() -> Unit)?,
     onPhotos: () -> Unit,
     onFiles: () -> Unit,
+    onScreenshots: (() -> Unit)?,
     onSavedPrompts: () -> Unit
 ) {
     val orbit = OrbitTheme.colors
@@ -3119,6 +3124,10 @@ private fun AttachSheet(
         ) {
             Text("Add to your message", Modifier.semantics { heading() }, style = OrbitTheme.type.titleLarge, color = orbit.text)
             AttachChoices(onCamera, onPhotos, onFiles)
+            if (onScreenshots != null) {
+                OrbitListRow("Recent screenshots", onScreenshots, leadingIcon = OrbitIcons.Phone,
+                    subtitle = "Choose screenshots in Albums. Only your recent picks appear for review.")
+            }
             TextButton(onClick = onSavedPrompts, modifier = Modifier.fillMaxWidth()) {
                 Icon(OrbitIcons.Bookmark, contentDescription = null, modifier = Modifier.size(18.dp))
                 Spacer(Modifier.width(OrbitTheme.space.xs))
@@ -4584,6 +4593,7 @@ internal fun ComposerBar(
     webSearch: Boolean = false,
     /** False until a provider works: the field is read-only and says where to start. */
     providerReady: Boolean = true,
+    screenshotShelf: ScreenshotShelf? = null,
     photoReading: PhotoReadingStatus? = null
 ) {
     val context = LocalContext.current
@@ -4635,6 +4645,7 @@ internal fun ComposerBar(
     }
     ComposerViewport(photoReading?.replyId) { short, largeFont, compactControls ->
         ContextMeterRow(usage = contextUsage)
+        screenshotShelf?.strip?.invoke()
         if (stagedAttachments.isNotEmpty() || importingPhotos) {
             // The preview and the remove action have separate targets in the photo tray.
             val overLimit = stagedAttachments.size > maxImagesPerRequest
@@ -4961,6 +4972,7 @@ internal fun ComposerBar(
                             onDismiss = { showAttachMenu = false },
                             onCamera = onTakePhoto?.let { take -> { showAttachMenu = false; take() } },
                             onPhotos = { showAttachMenu = false; onPickImages() },
+                            onScreenshots = screenshotShelf?.let { shelf -> { showAttachMenu = false; shelf.choose() } },
                             onFiles = { showAttachMenu = false; onPickFile() },
                             onSavedPrompts = { showAttachMenu = false; showPrompts = true }
                         )
