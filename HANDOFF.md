@@ -194,6 +194,10 @@ the phone stores it. After a successful switch, approvals, task previews and cha
 from the previous PC are discarded. No Desktop key or folder grant is reused. Check cancellation,
 a delayed reply and storage failure with `ChatViewModelCompanionTest`.
 
+File and chat approval requests recheck the latest PC status at tap time. If availability is
+being checked or the PC reports files disabled or unpaired, old taps do nothing. A fresh tap
+is required after recovery; the PC still decides each request.
+
 ### Local model addresses
 
 In Orbit Desktop → Projects, connect on your home network and open **Local model server**.
