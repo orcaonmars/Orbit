@@ -1,7 +1,6 @@
 package com.hydrogen.ai.network
 
 import com.hydrogen.ai.model.ChatConnectionPreference
-import com.hydrogen.ai.model.LocalServerPresets
 import com.hydrogen.ai.model.ProviderError
 import com.hydrogen.ai.model.ProviderErrorCategory
 import com.hydrogen.ai.model.RelayConfig
@@ -46,8 +45,9 @@ internal data class RelayTarget(val connection: ChatConnectionPreference, val wi
         if (uri.port == 0 || uri.port > 65535) null else uri.host?.lowercase()?.trimEnd('.')
     }.getOrNull()
 
+    // An emulator's host alias can be a different machine on a phone's Wi-Fi.
     fun valid(): Boolean = !service.isNullOrEmpty() && !connection.webSearchEnabled &&
-        (connection.baseUrl.startsWith("https://", true) || LocalServerPresets.isLocalServer(connection.baseUrl)) &&
+        (connection.baseUrl.startsWith("https://", true) || service in setOf("127.0.0.1", "localhost", "[::1]")) &&
         (windowTokens == null || windowTokens in 1..10_000_000) &&
         connection.applyTo(RelayConfig()) != null
 }

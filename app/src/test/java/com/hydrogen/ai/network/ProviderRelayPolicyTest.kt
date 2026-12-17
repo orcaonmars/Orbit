@@ -90,6 +90,14 @@ class ProviderRelayPolicyTest {
         assertNull(create(listOf(first) + (2..6).map { target("entry$it") }))
     }
 
+    @Test fun cleartextIsLimitedToThisDeviceEvenForTheEmulatorHostAlias() {
+        val alias = second.copy(connection = second.connection.copy(baseUrl = "http://10.0.2.2:11434"))
+        val local = second.copy(connection = second.connection.copy(baseUrl = "http://127.0.0.1:11434"))
+        assertNull(create(listOf(first, alias)))
+        assertNull(create(listOf(alias, first), selected = alias))
+        assertNotNull(create(listOf(first, local)))
+    }
+
     @Test fun approvalIsForOneSpecificTurnAndCannotBeReusedOrAppliedAfterAnEdit() {
         val a = create()!!
         val b = create()!!
