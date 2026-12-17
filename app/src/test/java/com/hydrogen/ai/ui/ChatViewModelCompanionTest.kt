@@ -801,10 +801,21 @@ class ChatViewModelCompanionTest {
     @Test
     fun savedFileActionsRecheckPcAvailabilityAtTapTime() = runTest(testDispatcher) {
         val session = testSession()
-        val store = InMemoryCompanionSessionStore().apply { saveSession(session) }
+        val backing = InMemoryCompanionSessionStore().apply { saveSession(session) }
+        val store = object : com.hydrogen.ai.companion.CompanionSessionStore by backing {
+            override suspend fun replaceSession(session: CompanionSession, publish: () -> Boolean): Boolean =
+                throw java.io.IOException("Unconfirmed save")
+        }
         var health = CompanionHealthSnapshot(status = "paired", workEnabled = true)
+        var attempt = 0
         val calls = mutableListOf<String>()
         val client = object : StubCompanionClient() {
+            override suspend fun pairDevice(baseUrl: String, deviceName: String, pairingId: String, pairingCode: String) =
+                when (++attempt % 3) {
+                    1 -> CompanionResult.Failure("expired", "Choose a new code.")
+                    2 -> awaitCancellation()
+                    else -> CompanionResult.Success(testSession(baseUrl))
+                }
             override suspend fun checkHealth(baseUrl: String) = CompanionResult.Success(health)
             override suspend fun requestApproval(
                 session: CompanionSession, actionType: WorkActionType, targetPath: String,
@@ -847,7 +858,23 @@ class ChatViewModelCompanionTest {
             advanceUntilIdle()
             assertTrue(calls.isEmpty())
             assertTrue(vm.uiState.value.companion.askPcSends.isEmpty())
+
+            repeat(3) { index ->
+                vm.pairWithCompanion("http://127.0.0.1:18813", "Phone", "test-id", "123456")
+                runCurrent()
+                if (index == 1) vm.cancelCompanionConnection()
+                advanceUntilIdle()
+                assertFalse(vm.uiState.value.companion.isPairing)
+                assertEquals(updated, vm.uiState.value.companion.health)
+                assertEquals(session, vm.uiState.value.companion.session)
+                assertFalse(vm.uiState.value.companion.allowFileRequests)
+                openFolder()
+                askPc()
+                advanceUntilIdle()
+                assertTrue(calls.isEmpty())
+            }
         }
+        assertEquals(6, attempt)
 
         health = CompanionHealthSnapshot(status = "paired", workEnabled = true)
         vm.checkCompanionHealth(session.baseUrl, session.deviceName)
@@ -1554,10 +1581,12 @@ class ChatViewModelCompanionTest {
         val next = "http://127.0.0.1:18813"
         val backing = InMemoryCompanionSessionStore().apply { saveSession(testSession(old)) }
         var failWrite = true
+        val receipt = kotlinx.coroutines.CompletableDeferred<Unit>()
         val store = object : com.hydrogen.ai.companion.CompanionSessionStore by backing {
-            override fun saveSession(session: CompanionSession) {
+            override suspend fun replaceSession(session: CompanionSession, publish: () -> Boolean): Boolean {
                 if (failWrite) throw java.io.IOException("keystore unavailable")
-                backing.saveSession(session)
+                receipt.await()
+                return backing.replaceSession(session, publish)
             }
         }
         var attempts = 0
@@ -1594,6 +1623,14 @@ class ChatViewModelCompanionTest {
         }
         failWrite = false
         vm.pairWithCompanion(next, "Phone", "test-id", "123456")
+        runCurrent()
+        val waiting = vm.uiState.value.companion
+        assertTrue(waiting.isPairing)
+        assertNull(waiting.statusMessage)
+        assertEquals("old", waiting.activeApproval?.approvalId)
+        assertEquals(old, waiting.config.baseUrl)
+        assertTrue(first.sessionKeyBytes.any { it != 0.toByte() })
+        receipt.complete(Unit)
         advanceUntilIdle()
         val replaced = vm.uiState.value.companion
         assertEquals(next, store.loadConfig().baseUrl)
@@ -1646,7 +1683,8 @@ class ChatViewModelCompanionTest {
     @Test fun failingSessionSaveReportsUnpairedWithoutCrashing() = runTest(testDispatcher) {
         val backing = InMemoryCompanionSessionStore()
         val store = object : com.hydrogen.ai.companion.CompanionSessionStore by backing {
-            override fun saveSession(session: CompanionSession) { throw java.io.IOException("keystore unavailable") }
+            override suspend fun replaceSession(session: CompanionSession, publish: () -> Boolean): Boolean =
+                throw java.io.IOException("keystore unavailable")
         }
         val returned = testSession()
         val client = object : StubCompanionClient() {

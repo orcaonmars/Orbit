@@ -10,6 +10,7 @@ import com.hydrogen.ai.companion.CompanionDefaults
 import com.hydrogen.ai.companion.CompanionPairingInputParser
 import com.hydrogen.ai.companion.CompanionPathHelper
 import com.hydrogen.ai.companion.CompanionResult
+import com.hydrogen.ai.companion.CompanionSession
 import com.hydrogen.ai.companion.CompanionSessionStore
 import com.hydrogen.ai.companion.CompanionUrlSafety
 import com.hydrogen.ai.companion.HttpCompanionClient
@@ -1919,11 +1920,15 @@ class ChatViewModel(
     }
 
     private fun beginCompanionConnection(config: CompanionConfig, pairing: Boolean) {
-        // A previous check says nothing about the new address or whether the PC is still online.
+        // Drop old capabilities, not a refusal on the saved link. A failed or cancelled
+        // replacement is not evidence that the previous PC has turned file access back on.
         _uiState.update {
-            val connecting = it.companion.copy(
+            val prior = it.companion
+            val connecting = prior.copy(
                 config = config,
-                health = null,
+                health = prior.health?.takeIf {
+                    prior.isPaired && !prior.allowFileRequests && (pairing || config.baseUrl == prior.session?.baseUrl)
+                },
                 isCheckingHealth = !pairing,
                 isPairing = pairing,
                 statusMessage = null,
@@ -1966,34 +1971,27 @@ class ChatViewModel(
             when (result) {
                 is CompanionResult.Success -> {
                     val session = result.value
-                    try {
-                        companionSessionStore.saveSession(session)
+                    val accepted = try {
+                        companionSessionStore.replaceSession(session) {
+                            if (!companionOperationCurrent(epoch)) return@replaceSession false
+                            publishFilePairing(current, session)
+                            true
+                        }
                     } catch (cancelled: CancellationException) {
                         session.sessionKeyBytes.fill(0)
                         throw cancelled
                     } catch (_: Exception) {
-                        session.sessionKeyBytes.fill(0)
-                        _uiState.update { it.copy(companion = it.companion.copy(
-                            isPairing = false,
-                            errorMessage = "Couldn't save the PC pairing. Try pairing again."
-                        )) }
-                        return@launch
+                        if (companionOperationCurrent(epoch)) {
+                            _uiState.update { it.copy(companion = it.companion.copy(
+                                isPairing = false,
+                                errorMessage = "Couldn't save the PC pairing. Try pairing again."
+                            )) }
+                        }
+                        false
                     }
-                    // An approval, file result or chat button from the previous PC cannot follow the new link.
-                    // Closing during the optional health check keeps the newly committed session.
-                    cancelCompanionPollingJobs()
-                    current.session?.sessionKeyBytes?.takeUnless { it === session.sessionKeyBytes }?.fill(0)
-                    _uiState.update {
-                        val updatedCompanion = CompanionUiState(
-                            config = normalizeCompanionConfig(session.baseUrl, session.deviceName),
-                            isCheckingHealth = true,
-                            session = session,
-                            statusMessage = "PC files paired."
-                        )
-                        it.copy(
-                            companion = updatedCompanion,
-                            readiness = it.readiness.copy(workMode = computeWorkMode(updatedCompanion))
-                        )
+                    if (!accepted) {
+                        session.sessionKeyBytes.fill(0)
+                        return@launch
                     }
                     val refreshedHealth = (companionClient.checkHealth(normalizedConfig.baseUrl) as? CompanionResult.Success)?.value
                     if (!companionOperationCurrent(epoch)) return@launch
@@ -2013,6 +2011,25 @@ class ChatViewModel(
                     }
                 }
             }
+        }
+    }
+
+    private fun publishFilePairing(current: CompanionUiState, session: CompanionSession) {
+        // An approval, file result or chat button from the previous PC cannot follow the new link.
+        // Closing during the optional health check keeps the newly committed session.
+        cancelCompanionPollingJobs()
+        current.session?.sessionKeyBytes?.takeUnless { it === session.sessionKeyBytes }?.fill(0)
+        _uiState.update {
+            val updatedCompanion = CompanionUiState(
+                config = normalizeCompanionConfig(session.baseUrl, session.deviceName),
+                isCheckingHealth = true,
+                session = session,
+                statusMessage = "PC files paired."
+            )
+            it.copy(
+                companion = updatedCompanion,
+                readiness = it.readiness.copy(workMode = computeWorkMode(updatedCompanion))
+            )
         }
     }
 

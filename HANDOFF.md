@@ -191,13 +191,14 @@ connection. New installs cannot create a second pairing; rejection of an existin
 a fresh code during that session. Forgetting Desktop does not silently remove a separate file grant.
 
 A replacement keeps the saved file link and address until the PC proves the new pairing and
-the phone stores it. After a successful switch, approvals, task previews and chat request buttons
-from the previous PC are discarded. No Desktop key or folder grant is reused. Check cancellation,
-a delayed reply and storage failure with `ChatViewModelCompanionTest`.
+the phone confirms the encrypted record on disk. A failed write or cancelled replacement restores
+the previous settings. Only a confirmed switch discards the old PC’s approvals, task previews and
+chat request buttons. No Desktop key or folder grant is reused. `PairingWritesTest` and
+`ChatViewModelCompanionTest` cover false receipts, cancellation, removal and delayed replies.
 
 File and chat approval requests recheck the latest PC status at tap time. If availability is
-being checked or the PC reports files disabled or unpaired, old taps do nothing. A fresh tap
-is required after recovery; the PC still decides each request.
+being checked or the PC reports files disabled or unpaired, old taps do nothing. A failed
+replacement cannot turn access back on. Recovery needs a fresh tap and a new PC decision.
 
 ### Local model addresses
 

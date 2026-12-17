@@ -68,6 +68,14 @@ class AskPcCardModelTest {
         assertEquals(AskPcCardAction.OPEN_COMPANION, m.action)
     }
 
+    @Test fun checkingFilesTemporarilyHidesSendAndUseApproval() {
+        for (state in listOf(paired, sent("PENDING"), sent("APPROVED"))) {
+            val card = AskPcCard.model(state.copy(isCheckingHealth = true), msg)
+            assertTrue(card.showProgress)
+            assertNull(card.action)
+        }
+    }
+
     @Test
     fun `send is disabled while another request is busy`() {
         val m = AskPcCard.model(paired.copy(isRunningWorkTask = true), msg)
