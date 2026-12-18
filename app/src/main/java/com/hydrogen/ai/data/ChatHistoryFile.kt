@@ -16,6 +16,8 @@ import java.security.MessageDigest
 internal object ChatHistoryFile {
     class Preview(val chats: List<Conversation>, val duplicates: Int, val skipped: Int)
     class TooLarge : IOException()
+    /** The file ended inside an open array, object or string: the right kind of file, but cut short. */
+    class CutShort(cause: Throwable) : IOException(cause)
 
     private const val MAX_BYTES = 128_000_000
     private const val MAX_CHATS = 5_000
@@ -31,13 +33,32 @@ internal object ChatHistoryFile {
 
     /** Stream one mapping at a time. The caller owns the stream and runs this on an I/O dispatcher. */
     fun read(input: InputStream, existing: List<Conversation>, now: Long, checkActive: () -> Unit = {}): Preview {
-        val reader = JsonReader(InputStreamReader(Limited(input, checkActive), Charsets.UTF_8.newDecoder()))
+        val limited = Limited(input, checkActive)
+        return try {
+            read(JsonReader(InputStreamReader(limited, Charsets.UTF_8.newDecoder())), existing, now, checkActive)
+        } catch (error: IOException) {
+            if (error !is TooLarge && limited.cutShort) throw CutShort(error)
+            throw error
+        }
+    }
+
+    private fun read(reader: JsonReader, existing: List<Conversation>, now: Long, checkActive: () -> Unit): Preview {
         val seen = existing.mapTo(hashSetOf()) { it.id }
         val chats = mutableListOf<Conversation>()
         var skipped = 0
         var duplicates = 0
         var messages = 0
         var chars = 0
+        if (reader.peek() == JsonToken.BEGIN_OBJECT) {
+            // One chat from Orbit Desktop's "Export as JSON". Same text filters and limits as a ChatGPT export.
+            val chat = reader.desktopChat(now, checkActive)
+            require(reader.peek() == JsonToken.END_DOCUMENT)
+            return when {
+                chat == null -> Preview(emptyList(), 0, 1)
+                !seen.add(chat.id) -> Preview(emptyList(), 1, 0)
+                else -> Preview(listOf(chat), 0, 0)
+            }
+        }
         reader.beginArray()
         while (reader.hasNext()) {
             checkActive()
@@ -123,6 +144,69 @@ internal object ChatHistoryFile {
         val label = ConversationListTools.normalizeTitle(safeText(title.orEmpty())) ?: "Imported chat"
         return Conversation(chatId, label, start, maxOf(start, updated ?: messages.last().createdAtEpochMs),
             modelId = "ChatGPT", messages = messages, archived = archived)
+    }
+
+    /** Orbit Desktop's export: {format: "orbit-chat-export", version: 1, title, updated (ms), messages: [{role, text}]}. */
+    private fun JsonReader.desktopChat(now: Long, checkActive: () -> Unit): Conversation? {
+        var format: String? = null
+        var version: Int? = null
+        var title: String? = null
+        var updated: Long? = null
+        val turns = mutableListOf<Turn>()
+        var chars = 0
+        fields { name ->
+            when (name) {
+                "format" -> format = string()
+                "version" -> version = if (peek() == JsonToken.NUMBER) nextInt() else { skipValue(); null }
+                "title" -> title = string()?.also { limit(it.length <= 4096) }
+                "updated" -> updated = if (peek() == JsonToken.NUMBER) nextLong().takeIf { it in 0..now } else { skipValue(); null }
+                "messages" -> {
+                    require(peek() == JsonToken.BEGIN_ARRAY)
+                    beginArray()
+                    while (hasNext()) {
+                        checkActive()
+                        limit(turns.size < MAX_NODES)
+                        var role: MessageRole? = null
+                        var text = ""
+                        fields { key ->
+                            when (key) {
+                                "role" -> role = when (string()) {
+                                    "user" -> MessageRole.USER
+                                    "assistant" -> MessageRole.ASSISTANT
+                                    else -> null
+                                }
+                                "text" -> text = string().orEmpty().also { limit(it.length <= 256_000) }
+                                else -> skipValue()
+                            }
+                        }
+                        val turnRole = role
+                        if (turnRole != null && text.isNotBlank()) {
+                            chars += text.length
+                            limit(chars <= MAX_CHAT_TEXT)
+                            turns += Turn(turnRole, text, null)
+                        }
+                    }
+                    endArray()
+                }
+                else -> skipValue()
+            }
+        }
+        require(format == "orbit-chat-export" && version == 1)
+        if (turns.isEmpty()) return null
+        // The export carries no ID, so the same file imported twice is recognised by its title and ordered turns.
+        val digest = MessageDigest.getInstance("SHA-256")
+        digest.update("${title.orEmpty()}\u0000".toByteArray())
+        for (turn in turns) digest.update("${turn.role}:${turn.text.length}:${turn.text}".toByteArray())
+        val chatId = opaque("desktop", digest.digest().toHexString())
+        val time = updated ?: now
+        var question: String? = null
+        val messages = turns.mapIndexed { index, turn ->
+            val messageId = opaque(chatId, index.toString())
+            if (turn.role == MessageRole.USER) question = messageId
+            ChatMessage(messageId, question ?: messageId, turn.role, safeText(turn.text), time, modelId = "Orbit Desktop")
+        }
+        val label = ConversationListTools.normalizeTitle(safeText(title.orEmpty())) ?: "Imported chat"
+        return Conversation(chatId, label, time, time, modelId = "Orbit Desktop", messages = messages)
     }
 
     private fun JsonReader.node(now: Long): Node {
@@ -243,6 +327,8 @@ internal object ChatHistoryFile {
         private var quoted = false
         private var escaped = false
         private var length = 0
+        private var ended = false
+        val cutShort get() = ended && (depth > 0 || quoted)
 
         override fun read(): Int {
             val buffer = ByteArray(1)
@@ -254,7 +340,7 @@ internal object ChatHistoryFile {
             if (count == 0) return 0
             val n = source.read(buffer, offset, minOf(count, remaining + 1))
             if (n == 0) throw IOException()
-            if (n < 0) return n
+            if (n < 0) { ended = true; return n }
             remaining -= n
             limit(remaining >= 0)
             for (i in offset until offset + n) {

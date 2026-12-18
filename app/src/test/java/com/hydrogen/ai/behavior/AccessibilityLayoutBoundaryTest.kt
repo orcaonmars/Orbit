@@ -149,7 +149,7 @@ class AccessibilityLayoutBoundaryTest {
     @Test
     fun headerForEmptyContentAtExtremeAgeAndAttachmentCountStaysOrdered() {
         assertEquals(
-            "Instructions, error, 20833 days ago, 2147483647 attachments",
+            "Instructions, error, ${MessageA11y.longDate(0L)}, 2147483647 attachments",
             MessageA11y.header(
                 MessageRole.SYSTEM,
                 "",

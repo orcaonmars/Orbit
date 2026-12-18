@@ -58,9 +58,16 @@ object MessageA11y {
             minutes < 60 -> if (minutes == 1L) "1 minute ago" else "$minutes minutes ago"
             hours < 24 -> if (hours == 1L) "1 hour ago" else "$hours hours ago"
             days < 2 -> "yesterday"
-            else -> "$days days ago"
+            days < 7 -> "$days days ago"
+            // "376 days ago" makes a listener do the arithmetic; past a week, say the date.
+            else -> longDate(createdAtMs)
         }
     }
+
+    fun longDate(epochMs: Long): String =
+        java.time.format.DateTimeFormatter.ofLocalizedDate(java.time.format.FormatStyle.LONG)
+            .withLocale(java.util.Locale.getDefault())
+            .format(java.time.Instant.ofEpochMilli(epochMs).atZone(java.time.ZoneId.systemDefault()))
 
     /** "Orbit, 2 minutes ago, 1 code block, 2 attachments" — everything except the message text. */
     fun header(

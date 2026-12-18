@@ -88,7 +88,7 @@ class ChatHistoryPickerTest {
     }
 
     private fun choose() {
-        compose.onNodeWithText("Import from ChatGPT").performScrollTo().assertHasClickAction().performClick()
+        compose.onNodeWithText("Import chats").performScrollTo().assertHasClickAction().performClick()
         compose.waitUntil(10_000) {
             shadowOf(Looper.getMainLooper()).idle()
             session.stage.value !is ChatHistoryImport.Stage.Reading
@@ -98,13 +98,13 @@ class ChatHistoryPickerTest {
 
     @Test fun thePickerPreviewsCountsAtLargeTypeAndRequiresAnExplicitImport() {
         setup()
-        compose.onNodeWithText("Import from ChatGPT", useUnmergedTree = true).performScrollTo().assertTextFits()
+        compose.onNodeWithText("Import chats", useUnmergedTree = true).performScrollTo().assertTextFits()
         compose.onNodeWithText("Choose conversations.json", substring = true, useUnmergedTree = true)
             .performScrollTo().assertTextFits()
         assertEquals(0, reads)
         choose()
         compose.onNodeWithText("Import 1 chat?").assertIsDisplayed().assertTextFits()
-        compose.onNodeWithText("repeated: 1", substring = true).assertIsDisplayed().assertTextFits()
+        compose.onNodeWithText("1 chat is already here and was left out.", substring = true).assertIsDisplayed().assertTextFits()
         compose.onNodeWithText(".\n\nNothing is sent", substring = true).assertExists()
         compose.onNodeWithText("Private text", substring = true).assertDoesNotExist()
         compose.onNodeWithText("Cancel").assertIsDisplayed().assertHeightIsAtLeast(48.dp).performClick()

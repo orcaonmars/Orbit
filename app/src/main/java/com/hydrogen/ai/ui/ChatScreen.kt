@@ -840,6 +840,7 @@ fun ChatScreen(
     val chatList: @Composable () -> Unit = {
         ConversationDrawerContent(
             state = state,
+            onImportHistory = importHistory,
             permanent = twoPane,
             view = drawerView,
             backEnabled = !twoPane && drawerState.isOpen,
@@ -1459,6 +1460,8 @@ internal fun ConversationDrawerContent(
     onOpenSettings: () -> Unit,
     onSelectMatch: (String, String) -> Unit = { id, _ -> onSelect(id) },
     onExportProject: (String) -> Unit = {},
+    /** Offered from the empty list, so someone moving from ChatGPT finds it without digging into Settings. */
+    onImportHistory: (() -> Unit)? = null,
     profileMenu: List<DrawerMenuAction> = emptyList()
 ) {
     // Saveable: rotating, unfolding or a light/dark switch recreates the screen and would otherwise clear the search.
@@ -1829,6 +1832,9 @@ internal fun ConversationDrawerContent(
                             if (filed) "Search above to find a saved chat." else "Your saved conversations will appear here.",
                             actionLabel = "New chat", onAction = onNewChat
                         )
+                        if (!filed && onImportHistory != null) {
+                            TextButton(onClick = onImportHistory) { Text("Import chats from ChatGPT or Orbit Desktop") }
+                        }
                     }
                 }
             } else if (chats.isEmpty() && !searching) {

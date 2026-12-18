@@ -137,7 +137,7 @@ fun StudioSettingsScreen(
                 stringResource(R.string.studio_settings_restore_hint), OrbitIcons.Unarchive, onRestore, launchesPicker = true,
                 searchKeywords = StudioSettingsSearchKeywords.RESTORE),
             onImportHistory?.let {
-                SettingsDestination("Import from ChatGPT", "Choose conversations.json from your export. Text only.",
+                SettingsDestination("Import chats", "Choose conversations.json from a ChatGPT export, or a chat that Orbit Desktop exported as JSON. Text only.",
                     OrbitIcons.Book, it, launchesPicker = true, searchKeywords = listOf("history", "transfer"))
             },
             SettingsDestination(stringResource(R.string.studio_settings_export),
