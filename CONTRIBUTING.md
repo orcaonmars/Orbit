@@ -41,3 +41,6 @@ Link the issue, explain the change and list the checks you actually ran.
 For a screen change, show before and after with demo data. Keep each pull
 request small and let Android verification finish. No signing or release step
 is needed.
+
+A new blank issue can start with `Bug:`, `Feature:` or `Question:` to pick a label.
+The forms already label their reports. Unmarked titles are left for a maintainer.
