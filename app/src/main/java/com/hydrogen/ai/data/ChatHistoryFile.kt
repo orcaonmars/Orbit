@@ -55,7 +55,8 @@ internal object ChatHistoryFile {
             throw error
         } catch (error: RuntimeException) {
             // A code that decodes is the right kind of thing; if its contents don't parse, it was cut or changed.
-            if (code != null) throw DamagedCode()
+            // Cancellation is a RuntimeException too, and must stay one.
+            if (code != null && error !is kotlin.coroutines.cancellation.CancellationException) throw DamagedCode()
             throw error
         }
     }

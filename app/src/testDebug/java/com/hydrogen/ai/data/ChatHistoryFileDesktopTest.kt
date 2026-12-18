@@ -82,4 +82,12 @@ class ChatHistoryFileDesktopTest {
         assertThrows(ChatHistoryFile.NewerCode::class.java) { read("orbit-chat:v2:abc") }
         assertThrows(ChatHistoryFile.NewerCode::class.java) { read(code(backup.replace("\"version\":1", "\"version\":2"))) }
     }
+
+    @Test fun cancellingWhileReadingACodeStaysACancellation() {
+        assertThrows(kotlin.coroutines.cancellation.CancellationException::class.java) {
+            ChatHistoryFile.read(code(backup).byteInputStream(), emptyList(), 1_766_000_000_000L) {
+                throw kotlin.coroutines.cancellation.CancellationException()
+            }
+        }
+    }
 }
