@@ -5,6 +5,7 @@ import com.southernstorm.noise.protocol.HandshakeState
 import java.io.ByteArrayOutputStream
 import java.io.DataInputStream
 import java.io.DataOutputStream
+import java.io.EOFException
 import java.io.InputStream
 import java.io.OutputStream
 import kotlinx.serialization.json.JsonObject
@@ -18,6 +19,14 @@ private const val FRAME = 65_535
 private const val TAG = 16
 private const val PART = FRAME - TAG - 1
 internal const val DESK_MESSAGE_LIMIT = 4 * 1024 * 1024
+
+/**
+ * The PC took the connection, read the handshake and hung up without a reply. It does that when it no longer
+ * knows its own key (Orbit Desktop reinstalled or reset) or has paused this phone after failed tries. Retrying
+ * can't help and each try counts as another failure on the PC, so this is not a network loss.
+ */
+internal const val DESK_TURNED_AWAY = "Your PC closed the connection without accepting this phone. " +
+    "If Orbit Desktop was reinstalled or reset, forget this PC and pair again. After several failed tries, wait 10 minutes."
 
 internal class DeskFrames(input: InputStream, output: OutputStream) {
     private val reader = DataInputStream(input)
@@ -109,7 +118,11 @@ internal class DeskWire(private val frames: DeskFrames, private val ciphers: Cip
                 }.toString().encodeToByteArray()
                 val out = ByteArray(payload.size + 96)
                 frames.write(out, state.writeMessage(out, 0, payload, 0, payload.size))
-                val response = frames.read()
+                val response = try {
+                    frames.read()
+                } catch (_: EOFException) {
+                    throw DeskFailure(DESK_TURNED_AWAY)
+                }
                 require(response.size in 48..8192)
                 val clear = ByteArray(response.size)
                 val size = state.readMessage(response, 0, response.size, clear, 0)
