@@ -1,0 +1,18 @@
+# Get started
+
+1. Install the APK from [GitHub Releases](https://github.com/orcaonmars/Orbit/releases/latest), or [build current source](BUILDING.md#build) for the latest features.
+2. [Choose a provider](PROVIDERS.md). Use its own API key, or connect a downloaded local model. Never paste credentials into a chat.
+3. Send a short non-sensitive question. For images, choose a vision model and try a small batch before sending hundreds.
+4. To steer tasks, [pair Orbit Desktop](DESKTOP-PREVIEW.md#pair-a-pc).
+
+## Offline chat
+
+Download a model into LM Studio or Ollama first. Local inference can run without internet; model downloads, hosted providers, web search and remote connections cannot. Keep hosted provider relay and web search off when working offline. Android uses the model on a reachable computer, not on the phone itself.
+
+## Obtainium
+
+Install [Obtainium](https://obtainium.imranr.dev/), choose **Add app**, paste `https://github.com/orcaonmars/Orbit`, and confirm GitHub as the source. Select the APK offered by the release. Updates follow published releases, not commits on main. See [Obtainium’s guide](https://wiki.obtainium.imranr.dev/ui_overview/). Keep the same signing certificate; don’t uninstall to bypass a signature mismatch without a backup.
+
+## IzzyOnDroid
+
+An Orbit listing is not verified. Do not expect an install button there today. In an F-Droid-compatible client, follow [IzzyOnDroid’s official repository instructions](https://izzyondroid.org/) and search for Orbit only after a listing is confirmed. Check that its source is `orcaonmars/Orbit` and its package is `com.hydrogen.ai`; if absent, use GitHub Releases or Obtainium. No store submission is part of this change.
