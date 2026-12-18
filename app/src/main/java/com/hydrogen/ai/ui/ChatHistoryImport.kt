@@ -94,8 +94,10 @@ internal class ChatHistoryImport(
                 if (progress.value !== reading) return@launch
                 if (snapshot() !== before) return@launch notice(CHANGED)
                 val details = buildString {
-                    if (result.duplicates > 0) append(" Already saved or repeated: ${result.duplicates}.")
-                    if (result.skipped > 0) append(" Skipped without a clear text history: ${result.skipped}.")
+                    if (result.duplicates == 1) append(" 1 chat is already here and was left out.")
+                    if (result.duplicates > 1) append(" ${result.duplicates} chats are already here and were left out.")
+                    if (result.skipped == 1) append(" 1 item had no readable messages and was skipped.")
+                    if (result.skipped > 1) append(" ${result.skipped} items had no readable messages and were skipped.")
                 }
                 if (merged.added == 0) return@launch notice("No new chats to import.$details")
                 pending = Batch(before, result.chats, merged.conversations)
@@ -105,9 +107,16 @@ internal class ChatHistoryImport(
                 throw cancelled
             } catch (_: ChatHistoryFile.TooLarge) {
                 if (progress.value === reading) notice("This export is too large. Choose a smaller conversation file.")
+            } catch (_: ChatHistoryFile.CutShort) {
+                // The right kind of file, cut short: saying "choose conversations.json" would send them in a circle.
+                if (progress.value === reading) notice(
+                    "This file stops partway through, so it may not have finished downloading. Download the export " +
+                        "again, unzip it and choose conversations.json."
+                )
             } catch (_: Exception) {
                 if (progress.value === reading) notice(
-                    "Couldn’t read this file. Unzip the export and choose conversations.json or a numbered JSON file."
+                    "Orbit can’t import this file. Choose conversations.json from an unzipped ChatGPT export " +
+                        "(or one of its numbered parts), or a chat that Orbit Desktop exported as JSON."
                 )
             } catch (_: OutOfMemoryError) {
                 if (progress.value === reading) notice("Not enough memory. Try a smaller conversation file.")

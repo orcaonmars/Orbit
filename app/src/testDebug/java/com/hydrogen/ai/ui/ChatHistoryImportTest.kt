@@ -102,8 +102,8 @@ class ChatHistoryImportTest {
         session.cancel()
         val next = session.preview("[$EXPORT_CHAT,$EXPORT_CHAT,{}]") as Stage.Review
         assertEquals(1, next.count)
-        assertTrue(next.details.contains("repeated: 1"))
-        assertTrue(next.details.contains("Skipped"))
+        assertTrue(next.details.contains("1 chat is already here and was left out."))
+        assertTrue(next.details.contains("1 item had no readable messages and was skipped."))
         session.confirm(old)
         advanceUntilIdle()
         assertEquals(0, writes)

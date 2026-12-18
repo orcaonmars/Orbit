@@ -27,6 +27,8 @@ class AccessibilityLayoutContractTest {
         assertEquals("yesterday", MessageA11y.relativeTime(ago(86_400), now))
         assertEquals("yesterday", MessageA11y.relativeTime(ago(172_799), now))
         assertEquals("2 days ago", MessageA11y.relativeTime(ago(172_800), now))
+        assertEquals("6 days ago", MessageA11y.relativeTime(ago(7 * 86_400 - 1), now))
+        assertEquals(MessageA11y.longDate(now - 7 * 86_400_000L), MessageA11y.relativeTime(ago(7 * 86_400), now))
     }
 
     @Test

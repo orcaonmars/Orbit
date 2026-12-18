@@ -23,6 +23,11 @@ class AnthropicMetadataCancellationTest {
         val worker = thread(isDaemon = true) {
             try {
                 server.accept().use { socket ->
+                    // Stop listening once the one expected request is in. If the cancel lands before the client
+                    // has read the status line, the JDK's HttpURLConnection retries a GET on a fresh connection;
+                    // left in the backlog, that retry blocked until the 15 s read timeout and the test flaked.
+                    // Refused, it fails at once, which is what a closed server does.
+                    server.close()
                     peer.set(socket); socket.soTimeout = 20000
                     val input = socket.getInputStream(); val header = StringBuilder()
                     while (!header.endsWith("\r\n\r\n")) {
