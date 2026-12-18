@@ -10,9 +10,8 @@ After deployment, verify the demo, screenshots and release link on the public pa
 Set the verified Pages address as the website in the repository’s **About** panel.
 No release, tag or separate web build is needed.
 
-Run `python3 scripts/check-pages.py`. Keep the [ten-second clip](docs/site/photo-fares.mp4)
-in sync with the Android GIF below. Preserve manual playback, the still, transcript
-and both font licenses. When the next APK ships, recheck photo links and pairing
+Run `python3 scripts/check-pages.py`. The page shows real app captures only: no video,
+glow or gradients, and one peach button (the APK download). Keep both font licenses. When the next APK ships, recheck photo links and pairing
 before changing the site, both READMEs, [FAQ](docs/FAQ.md) or [pairing guide](docs/DESKTOP-PREVIEW.md).
 See [provider setup](docs/PROVIDERS.md), [Ollama](docs/OLLAMA.md) and
 [starter issues](docs/GOOD-FIRST-ISSUES.md).
