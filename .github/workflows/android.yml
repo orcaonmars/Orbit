@@ -22,6 +22,9 @@ jobs:
         with:
           persist-credentials: false
 
+      - name: Check install configuration and issue labels
+        run: python .github/scripts/check_discovery.py
+
       - name: Set up JDK 21
         uses: actions/setup-java@c5195efecf7bdfc987ee8bae7a71cb8b11521c00 # v4.7.1
         with:

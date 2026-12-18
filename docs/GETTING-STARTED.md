@@ -11,8 +11,10 @@ Download a model into LM Studio or Ollama first. Local inference can run without
 
 ## Obtainium
 
-Install [Obtainium](https://obtainium.imranr.dev/), choose **Add app**, paste `https://github.com/orcaonmars/Orbit`, and confirm GitHub as the source. Select the APK offered by the release. Updates follow published releases, not commits on main. See [Obtainium’s guide](https://wiki.obtainium.imranr.dev/ui_overview/). Keep the same signing certificate; don’t uninstall to bypass a signature mismatch without a backup.
+[Add Orbit to Obtainium](https://apps.obtainium.imranr.dev/redirect?r=obtainium://app/%7B%22id%22%3A%22io.github.orcaonmars.orbit%22%2C%22url%22%3A%22https%3A%2F%2Fgithub.com%2Forcaonmars%2FOrbit%22%2C%22author%22%3A%22Orcaonmars%22%2C%22name%22%3A%22Orbit%22%7D). The [source config](../packaging/obtainium.json) tracks official GitHub releases, not CI builds.
+
+To set it up by hand, install [Obtainium](https://obtainium.imranr.dev/), choose **Add app**, paste `https://github.com/orcaonmars/Orbit`, and confirm GitHub as the source. Select the APK offered by the release. Updates follow published releases, not commits on main. See [Obtainium’s guide](https://wiki.obtainium.imranr.dev/ui_overview/). Keep the same signing certificate; don’t uninstall to bypass a signature mismatch without a backup.
 
 ## IzzyOnDroid
 
-An Orbit listing is not verified. Do not expect an install button there today. In an F-Droid-compatible client, follow [IzzyOnDroid’s official repository instructions](https://izzyondroid.org/) and search for Orbit only after a listing is confirmed. Check that its source is `orcaonmars/Orbit` and its package is `com.hydrogen.ai`; if absent, use GitHub Releases or Obtainium. No store submission is part of this change.
+An Orbit listing is not verified. Do not expect an install button there today. In an F-Droid-compatible client, follow [IzzyOnDroid’s official repository instructions](https://izzyondroid.org/) and search for Orbit only after a listing is confirmed. Check that its source is `orcaonmars/Orbit` and its package is `io.github.orcaonmars.orbit`; if absent, use GitHub Releases or Obtainium. No store submission is part of this change.
