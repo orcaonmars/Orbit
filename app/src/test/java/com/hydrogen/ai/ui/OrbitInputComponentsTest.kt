@@ -63,7 +63,7 @@ class OrbitInputComponentsTest {
 
     @Test fun disabledStateUsesExplicitColorsAndSuppressesSelectedSurface() {
         val source = source(component)
-        assertTrue(source.contains("disabledBorderColor = Color.Transparent"))
+        assertTrue(source.contains("disabledBorderColor = colors.line.copy(alpha = 0.5f)"))
         assertTrue(source.contains("disabledContainerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f)"))
         assertTrue(source.contains("disabledTextColor = colors.muted"))
         assertTrue(source.contains("disabledLabelColor = colors.muted.copy(alpha = 0.5f)"))

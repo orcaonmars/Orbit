@@ -1676,6 +1676,8 @@ internal fun ConversationDrawerContent(
                 Surface(
                     shape = OrbitTheme.shapes.m,
                     color = MaterialTheme.colorScheme.surfaceVariant,
+                    // The same filled, outlined field as OrbitSearchField.
+                    border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
                     modifier = Modifier
                         .fillMaxWidth()
                         .padding(horizontal = OrbitTheme.space.m, vertical = OrbitTheme.space.xs)

@@ -33,7 +33,7 @@ Android validation is pending exact-head hosted JVM/lint/build CI; no local Andr
 
 A refinement pass, not a redesign; the rules are now written down in [DESIGN.md](DESIGN.md), matched to Orbit Desktop.
 
-- One search field style. Every `OrbitSearchField` is filled like the drawer's search, with no resting outline and a placeholder in place of a floating label. The label stays the field's accessible name.
+- One search field style. Every search field, the drawer's included, is filled and outlined, with a placeholder in place of a floating label. The outline keeps the 3:1 edge inputs need; the label stays the field's accessible name.
 - One symbol per idea. Memory had the star, which marks favourites elsewhere, and Personalization had the edit pencil. They now use a new notebook icon and the person icon, in the profile menu and in Settings.
 - Copy. The empty chat no longer says "What's on your mind?". A new assistant's default greeting is "Hi, I'm Chef. What are we working on?", matching the desktop; assistants saved with the older greeting still count as using the default.
 - The last "Orbit PC Companion" wording left the app in #161; that link is now called PC file sharing, and existing pairings keep working.
