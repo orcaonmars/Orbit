@@ -45,6 +45,11 @@ internal object SseStreamReader {
         if (serviceName == null) FILTERED_MESSAGE
         else "$serviceName's safety filter blocked this reply. Try rewording your message."
 
+    /** A body that isn't a model reply at all, such as a proxy or sign-in page, isn't an empty reply. */
+    fun unreadableReplyMessage(serviceName: String?): String =
+        "${serviceName ?: "The server"} sent back something that isn't a reply, such as a web page. " +
+            "Check the server address, then tap Try again."
+
     fun emptyReplyMessage(serviceName: String?): String =
         if (serviceName == null) EMPTY_REPLY_MESSAGE
         else "$serviceName sent back an empty reply. Tap Try again, or pick another model."
@@ -169,7 +174,8 @@ internal object SseStreamReader {
                 ProviderError(
                     category = ProviderErrorCategory.UNKNOWN_PROTOCOL,
                     httpStatus = code,
-                    userMessage = emptyReplyMessage(serviceName),
+                    userMessage = if (body.isNotBlank() && runCatching { Json.parseToJsonElement(body) }.isFailure) unreadableReplyMessage(serviceName)
+                        else emptyReplyMessage(serviceName),
                     technicalDetail = SecretRedactor.redact(body.takeWhole(400)).ifBlank { "(empty reply)" },
                     sourceLayer = sourceLayer
                 )

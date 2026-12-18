@@ -22,6 +22,15 @@ object NetworkErrorClassifier {
     const val TLS = "network_tls"
     const val UNREACHABLE = "network_unreachable"
     const val OTHER = "network"
+    const val OFFLINE = "network_offline"
+    const val OFFLINE_MESSAGE = "This phone is offline. Connect to Wi-Fi or mobile data, then try again."
+
+    /**
+     * Whether the phone has no usable network at all. Set once by the app from Android's connectivity service; tests
+     * and other hosts keep the default. A loopback address (a USB tunnel to the PC) still works offline, so it is
+     * never reported this way.
+     */
+    @Volatile var deviceOffline: () -> Boolean = { false }
 
     /**
      * [serviceName] is the hosted service ("OpenAI"), or null for the user's own server, which is then named by its
@@ -31,7 +40,9 @@ object NetworkErrorClassifier {
         val host = hostOf(baseUrl)
         val who = serviceName ?: host.ifEmpty { "the server" }
         val ownServer = serviceName == null && LocalServerPresets.isPrivateServer(baseUrl)
-        val (layer, message) = when (e) {
+        val loopback = host == "localhost" || host == "::1" || host == "[::1]" || host.startsWith("127.")
+        val offline = !loopback && runCatching { deviceOffline() }.getOrDefault(false)
+        val (layer, message) = if (offline) OFFLINE to OFFLINE_MESSAGE else when (e) {
             is UnknownHostException ->
                 DNS to if (serviceName != null) {
                     "Orbit couldn't look up $who. Check that this phone is online, then try again."
