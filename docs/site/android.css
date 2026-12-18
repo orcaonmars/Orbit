@@ -61,7 +61,7 @@ footer { margin-top: clamp(4rem, 10vw, 8rem); border-top: 1px solid var(--line);
 .hero { padding-block: clamp(4rem, 12vw, 9rem) clamp(3rem, 7vw, 5rem); }
 .feature { padding-block: clamp(5rem, 12vw, 9rem) clamp(2rem, 4vw, 3rem); }
 video, .phones img { border: 1px solid var(--line); border-radius: .75rem; }
-.phones img { border-radius: 1.5rem; aspect-ratio: 960 / 1740; width: 100%; object-fit: cover; object-position: top; }
+.phones img { border-radius: 1.5rem; aspect-ratio: 1080 / 2400; width: 100%; object-fit: cover; object-position: top; }
 .demo video { width: 100%; }
 .phones a { display: block; }
 .phones a:hover img { border-color: #4a4d52; }

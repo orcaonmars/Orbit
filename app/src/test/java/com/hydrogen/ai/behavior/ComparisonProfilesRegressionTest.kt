@@ -125,6 +125,13 @@ class ComparisonProfilesRegressionTest {
     }
 
     @Test
+    fun aServerOnThisPcOrNetworkIsLabelledLikeTheSpendReceipt() {
+        assertEquals("Local server", ReplyRequestProfile.from(RelayConfig(baseUrl = "http://10.0.2.2:1234", modelId = "gemma")).providerLabel)
+        assertEquals("Local server", ReplyRequestProfile.from(RelayConfig(baseUrl = "http://192.168.1.20:1234", modelId = "gemma")).providerLabel)
+        assertEquals("Custom provider", ReplyRequestProfile.from(RelayConfig(baseUrl = "https://a.example", modelId = "gemma")).providerLabel)
+    }
+
+    @Test
     fun paddedSavedModelRestoresToTheTrimmedRetryTarget() {
         val padded = RelayConfig(baseUrl = "https://a.example", modelId = " llama3 ")
         val saved = ChatConnectionPreference.capture(padded)

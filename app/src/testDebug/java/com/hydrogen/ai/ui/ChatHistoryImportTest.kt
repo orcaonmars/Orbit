@@ -112,7 +112,7 @@ class ChatHistoryImportTest {
         session.confirm(next)
         session.confirm(next)
         advanceUntilIdle()
-        assertEquals("Imported 1 chat.", (session.stage.value as Stage.Notice).text)
+        assertEquals("Imported \u201cOld notes\u201d.", (session.stage.value as Stage.Notice).text)
         assertEquals(local, model.uiState.value.activeConversation)
         assertEquals("Keep", model.uiState.value.draftText)
         assertEquals(1, writes)

@@ -68,7 +68,8 @@ private data class SettingsDestination(
     val subtitle: String? = null,
     val icon: ImageVector? = null,
     val open: () -> Unit,
-    val launchesPicker: Boolean = false,
+    /** Opens a picker or a dialog right here instead of another page, so the row has no chevron. */
+    val actsHere: Boolean = false,
     val searchKeywords: List<String> = emptyList()
 )
 
@@ -94,6 +95,7 @@ fun StudioSettingsScreen(
     onBackup: () -> Unit,
     onRestore: () -> Unit,
     onImportHistory: (() -> Unit)? = null,
+    onPasteChatCode: (() -> Unit)? = null,
     onExportMarkdown: () -> Unit,
     onDismiss: () -> Unit
 ) {
@@ -131,17 +133,21 @@ fun StudioSettingsScreen(
                 stringResource(R.string.studio_settings_privacy_hint), OrbitIcons.Shield, onPrivacy,
                 searchKeywords = StudioSettingsSearchKeywords.PRIVACY),
             SettingsDestination(stringResource(R.string.studio_settings_backup),
-                stringResource(R.string.studio_settings_backup_hint), OrbitIcons.Archive, onBackup, launchesPicker = true,
+                stringResource(R.string.studio_settings_backup_hint), OrbitIcons.Archive, onBackup, actsHere = true,
                 searchKeywords = StudioSettingsSearchKeywords.BACKUP),
             SettingsDestination(stringResource(R.string.studio_settings_restore),
-                stringResource(R.string.studio_settings_restore_hint), OrbitIcons.Unarchive, onRestore, launchesPicker = true,
+                stringResource(R.string.studio_settings_restore_hint), OrbitIcons.Unarchive, onRestore, actsHere = true,
                 searchKeywords = StudioSettingsSearchKeywords.RESTORE),
             onImportHistory?.let {
                 SettingsDestination("Import chats", "Choose conversations.json from a ChatGPT export, or a chat that Orbit Desktop exported as JSON. Text only.",
-                    OrbitIcons.Book, it, launchesPicker = true, searchKeywords = listOf("history", "transfer"))
+                    OrbitIcons.Book, it, actsHere = true, searchKeywords = listOf("history", "transfer"))
+            },
+            onPasteChatCode?.let {
+                SettingsDestination("Paste a share code", "Add a chat copied from Orbit Desktop. Text only.",
+                    OrbitIcons.Copy, it, actsHere = true, searchKeywords = listOf("history", "transfer", "desktop", "import"))
             },
             SettingsDestination(stringResource(R.string.studio_settings_export),
-                stringResource(R.string.studio_settings_export_hint), OrbitIcons.File, onExportMarkdown, launchesPicker = true,
+                stringResource(R.string.studio_settings_export_hint), OrbitIcons.File, onExportMarkdown, actsHere = true,
                 searchKeywords = StudioSettingsSearchKeywords.EXPORT)
         ),
         stringResource(R.string.studio_settings_information) to listOf(
@@ -205,7 +211,7 @@ fun StudioSettingsScreen(
                                 rows.forEachIndexed { index, destination ->
                                     if (index > 0) OrbitDivider(Modifier.padding(horizontal = space.l))
                                     OrbitListRow(destination.title, destination.open,
-                                        subtitle = destination.subtitle, leadingIcon = destination.icon, showChevron = !destination.launchesPicker)
+                                        subtitle = destination.subtitle, leadingIcon = destination.icon, showChevron = !destination.actsHere)
                                 }
                             }
                         }

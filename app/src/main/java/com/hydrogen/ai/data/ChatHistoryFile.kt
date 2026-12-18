@@ -7,10 +7,12 @@ import com.hydrogen.ai.model.Conversation
 import com.hydrogen.ai.model.ConversationListTools
 import com.hydrogen.ai.model.MessageRole
 import com.hydrogen.ai.network.SecretRedactor
+import java.io.BufferedInputStream
 import java.io.IOException
 import java.io.InputStream
 import java.io.InputStreamReader
 import java.security.MessageDigest
+import java.util.Base64
 
 /** A foreign archive is not an Orbit backup. Only explicitly selected text fields enter a new chat. */
 internal object ChatHistoryFile {
@@ -18,6 +20,14 @@ internal object ChatHistoryFile {
     class TooLarge : IOException()
     /** The file ended inside an open array, object or string: the right kind of file, but cut short. */
     class CutShort(cause: Throwable) : IOException(cause)
+    /** A share code from Orbit Desktop that is incomplete or changed. */
+    class DamagedCode : IOException()
+    /** A share code from a newer Orbit Desktop than this phone can read. */
+    class NewerCode : IOException()
+
+    /** Orbit Desktop's "Copy share code": this prefix, then an Orbit chat backup as base64url JSON. */
+    const val CODE_PREFIX = "orbit-chat:v1:"
+    private const val MAX_CODE = 27_000_000
 
     private const val MAX_BYTES = 128_000_000
     private const val MAX_CHATS = 5_000
@@ -33,12 +43,54 @@ internal object ChatHistoryFile {
 
     /** Stream one mapping at a time. The caller owns the stream and runs this on an I/O dispatcher. */
     fun read(input: InputStream, existing: List<Conversation>, now: Long, checkActive: () -> Unit = {}): Preview {
-        val limited = Limited(input, checkActive)
+        val stream = BufferedInputStream(input)
+        val code = shareCode(stream)
+        val limited = Limited(code?.inputStream() ?: stream, checkActive)
         return try {
             read(JsonReader(InputStreamReader(limited, Charsets.UTF_8.newDecoder())), existing, now, checkActive)
         } catch (error: IOException) {
-            if (error !is TooLarge && limited.cutShort) throw CutShort(error)
+            if (error is TooLarge || error is NewerCode) throw error
+            if (code != null) throw DamagedCode()
+            if (limited.cutShort) throw CutShort(error)
             throw error
+        } catch (error: RuntimeException) {
+            // A code that decodes is the right kind of thing; if its contents don't parse, it was cut or changed.
+            // Cancellation is a RuntimeException too, and must stay one.
+            if (code != null && error !is kotlin.coroutines.cancellation.CancellationException) throw DamagedCode()
+            throw error
+        }
+    }
+
+    /** The JSON inside a pasted or saved share code, or null when the text isn't one. */
+    private fun shareCode(stream: BufferedInputStream): ByteArray? {
+        stream.mark(64)
+        val head = ByteArray(64)
+        var size = 0
+        while (size < head.size) {
+            val n = stream.read(head, size, head.size - size)
+            if (n < 0) break
+            size += n
+        }
+        stream.reset()
+        val start = String(head, 0, size, Charsets.UTF_8).removePrefix("\uFEFF").trimStart()
+        if (start.startsWith("orbit-chat:v") && !start.startsWith(CODE_PREFIX)) throw NewerCode()
+        if (!start.startsWith(CODE_PREFIX)) return null
+        val text = StringBuilder()
+        val reader = InputStreamReader(stream, Charsets.UTF_8)
+        val buffer = CharArray(8192)
+        while (true) {
+            val n = reader.read(buffer)
+            if (n < 0) break
+            text.append(buffer, 0, n)
+            limit(text.length <= MAX_CODE)
+        }
+        val token = text.toString().removePrefix("\uFEFF").trim().removePrefix(CODE_PREFIX)
+            .takeWhile { !it.isWhitespace() }.trimEnd('=')
+        if (token.isEmpty() || !token.all { it.isLetterOrDigit() && it.code < 128 || it == '-' || it == '_' }) throw DamagedCode()
+        return try {
+            Base64.getUrlDecoder().decode(token)
+        } catch (_: IllegalArgumentException) {
+            throw DamagedCode()
         }
     }
 
@@ -49,21 +101,7 @@ internal object ChatHistoryFile {
         var duplicates = 0
         var messages = 0
         var chars = 0
-        if (reader.peek() == JsonToken.BEGIN_OBJECT) {
-            // One chat from Orbit Desktop's "Export as JSON". Same text filters and limits as a ChatGPT export.
-            val chat = reader.desktopChat(now, checkActive)
-            require(reader.peek() == JsonToken.END_DOCUMENT)
-            return when {
-                chat == null -> Preview(emptyList(), 0, 1)
-                !seen.add(chat.id) -> Preview(emptyList(), 1, 0)
-                else -> Preview(listOf(chat), 0, 0)
-            }
-        }
-        reader.beginArray()
-        while (reader.hasNext()) {
-            checkActive()
-            limit(chats.size + skipped + duplicates < MAX_CHATS)
-            val chat = reader.chat(now, checkActive)
+        fun add(chat: Conversation?) {
             when {
                 chat == null -> skipped++
                 !seen.add(chat.id) -> duplicates++
@@ -75,7 +113,18 @@ internal object ChatHistoryFile {
                 }
             }
         }
-        reader.endArray()
+        if (reader.peek() == JsonToken.BEGIN_OBJECT) {
+            // Orbit Desktop: one chat from "Export as JSON", or the chats in a share code. Same filters and limits.
+            reader.desktopChats(now, checkActive).forEach(::add)
+        } else {
+            reader.beginArray()
+            while (reader.hasNext()) {
+                checkActive()
+                limit(chats.size + skipped + duplicates < MAX_CHATS)
+                add(reader.chat(now, checkActive))
+            }
+            reader.endArray()
+        }
         require(reader.peek() == JsonToken.END_DOCUMENT)
         return Preview(chats, duplicates, skipped)
     }
@@ -146,58 +195,106 @@ internal object ChatHistoryFile {
             modelId = "ChatGPT", messages = messages, archived = archived)
     }
 
-    /** Orbit Desktop's export: {format: "orbit-chat-export", version: 1, title, updated (ms), messages: [{role, text}]}. */
-    private fun JsonReader.desktopChat(now: Long, checkActive: () -> Unit): Conversation? {
+    /**
+     * Orbit Desktop's "Export as JSON": {format: "orbit-chat-export", version: 1, title, updated (ms), messages: [{role, text}]},
+     * or the backup inside its share code: {format: "hydrogen-chat-backup", version: 1,
+     * conversations: [{id, title, updatedAtEpochMs, messages: [{role, content, status}]}]}. A null entry had nothing readable.
+     */
+    private fun JsonReader.desktopChats(now: Long, checkActive: () -> Unit): List<Conversation?> {
         var format: String? = null
         var version: Int? = null
         var title: String? = null
         var updated: Long? = null
-        val turns = mutableListOf<Turn>()
-        var chars = 0
+        var turns: List<Turn> = emptyList()
+        val backup = mutableListOf<Conversation?>()
         fields { name ->
             when (name) {
                 "format" -> format = string()
                 "version" -> version = if (peek() == JsonToken.NUMBER) nextInt() else { skipValue(); null }
                 "title" -> title = string()?.also { limit(it.length <= 4096) }
-                "updated" -> updated = if (peek() == JsonToken.NUMBER) nextLong().takeIf { it in 0..now } else { skipValue(); null }
-                "messages" -> {
+                "updated" -> updated = epochMs(now)
+                "messages" -> turns = turns(checkActive)
+                "conversations" -> {
                     require(peek() == JsonToken.BEGIN_ARRAY)
                     beginArray()
                     while (hasNext()) {
                         checkActive()
-                        limit(turns.size < MAX_NODES)
-                        var role: MessageRole? = null
-                        var text = ""
+                        limit(backup.size < MAX_CHATS)
+                        var id: String? = null
+                        var chatTitle: String? = null
+                        var chatUpdated: Long? = null
+                        var chatTurns: List<Turn> = emptyList()
                         fields { key ->
                             when (key) {
-                                "role" -> role = when (string()) {
-                                    "user" -> MessageRole.USER
-                                    "assistant" -> MessageRole.ASSISTANT
-                                    else -> null
-                                }
-                                "text" -> text = string().orEmpty().also { limit(it.length <= 256_000) }
+                                "id" -> id = identifier()
+                                "title" -> chatTitle = string()?.also { limit(it.length <= 4096) }
+                                "updatedAtEpochMs" -> chatUpdated = epochMs(now)
+                                "messages" -> chatTurns = turns(checkActive)
                                 else -> skipValue()
                             }
                         }
-                        val turnRole = role
-                        if (turnRole != null && text.isNotBlank()) {
-                            chars += text.length
-                            limit(chars <= MAX_CHAT_TEXT)
-                            turns += Turn(turnRole, text, null)
-                        }
+                        val key = id
+                        backup += if (key == null) null else desktopConversation(opaque("orbit-chat", key), chatTitle, chatUpdated, chatTurns, now)
                     }
                     endArray()
                 }
                 else -> skipValue()
             }
         }
-        require(format == "orbit-chat-export" && version == 1)
+        return when {
+            format == "orbit-chat-export" && version == 1 -> {
+                // The export carries no ID, so the same file imported twice is recognised by its title and ordered turns.
+                val digest = MessageDigest.getInstance("SHA-256")
+                digest.update("${title.orEmpty()}\u0000".toByteArray())
+                for (turn in turns) digest.update("${turn.role}:${turn.text.length}:${turn.text}".toByteArray())
+                listOf(desktopConversation(opaque("desktop", digest.digest().toHexString()), title, updated, turns, now))
+            }
+            format == "hydrogen-chat-backup" && (version ?: 1) == 1 -> backup
+            format == "hydrogen-chat-backup" && (version ?: 1) > 1 -> throw NewerCode()
+            else -> throw IllegalArgumentException()
+        }
+    }
+
+    private fun JsonReader.epochMs(now: Long): Long? =
+        if (peek() == JsonToken.NUMBER) nextLong().takeIf { it in 0..now } else { skipValue(); null }
+
+    /** User and assistant turns with text. Failed replies are left out; a stopped reply keeps what arrived. */
+    private fun JsonReader.turns(checkActive: () -> Unit): List<Turn> {
+        val turns = mutableListOf<Turn>()
+        var chars = 0
+        require(peek() == JsonToken.BEGIN_ARRAY)
+        beginArray()
+        while (hasNext()) {
+            checkActive()
+            limit(turns.size < MAX_NODES)
+            var role: MessageRole? = null
+            var text = ""
+            var failed = false
+            fields { key ->
+                when (key) {
+                    "role" -> role = when (string()?.lowercase()) {
+                        "user" -> MessageRole.USER
+                        "assistant" -> MessageRole.ASSISTANT
+                        else -> null
+                    }
+                    "text", "content" -> text = string().orEmpty().also { limit(it.length <= 256_000) }
+                    "status" -> failed = string() == "FAILED"
+                    else -> skipValue()
+                }
+            }
+            val turnRole = role
+            if (turnRole != null && !failed && text.isNotBlank()) {
+                chars += text.length
+                limit(chars <= MAX_CHAT_TEXT)
+                turns += Turn(turnRole, text, null)
+            }
+        }
+        endArray()
+        return turns
+    }
+
+    private fun desktopConversation(chatId: String, title: String?, updated: Long?, turns: List<Turn>, now: Long): Conversation? {
         if (turns.isEmpty()) return null
-        // The export carries no ID, so the same file imported twice is recognised by its title and ordered turns.
-        val digest = MessageDigest.getInstance("SHA-256")
-        digest.update("${title.orEmpty()}\u0000".toByteArray())
-        for (turn in turns) digest.update("${turn.role}:${turn.text.length}:${turn.text}".toByteArray())
-        val chatId = opaque("desktop", digest.digest().toHexString())
         val time = updated ?: now
         var question: String? = null
         val messages = turns.mapIndexed { index, turn ->

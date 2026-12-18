@@ -2,7 +2,7 @@
 
 **78 seconds · portrait · shot list and narration**
 
-Use a demo profile, 40 cleared landscape photos and a vision connection that accepts eight images per request and supports four photos per grid. Prepare two text models on the same service. Keep credentials, notifications and personal albums off screen. Cut out waiting time, leaving the progress labels intact. The title examples are from the [sample conversation](screenshots/showcase/compare.png); match the narration to the takes you keep.
+Use a demo profile, 40 cleared landscape photos and a vision connection that accepts eight images per request and supports four photos per grid. Prepare two text models on the same service. Keep credentials, notifications and personal albums off screen. Cut out waiting time, leaving the progress labels intact. Match the narration to the takes you keep.
 
 | Time | Picture | Voiceover |
 | --- | --- | --- |
