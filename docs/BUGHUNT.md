@@ -16,6 +16,17 @@ only. The matching desktop log is in the orbit-desktop repository at `docs/BUGHU
 Regression tests: `BugHuntNetworkWordingTest` (1, 2), `PhotoBatchReaderTest.offlineServiceDoesNotRunThroughHundredsOfPhotos` (3),
 `DeskWireTest.aPcThatHangsUpDuringTheHandshakeTurnsThePhoneAwayInsteadOfLookingOffline` (4).
 
+## Code-review issues
+
+Issues filed from a code review, each checked against the code, fixed with a regression test and closed by the pull request.
+
+| Issue | Bug | Severity | Regression test |
+|-------|-----|----------|-----------------|
+| #166 | Cancelling a photo import while the source stalled mid-read kept the stream and the partial copy open until the read returned. | Medium | `AttachmentCancellationTest.cancellingDuringABlockedReadClosesTheSourceAndKeepsOtherAttachments` |
+| #167 | A failed send in a temporary chat said "Your message is saved", but temporary chats are never saved. | Low | `TemporaryFailureWordingTest` |
+| #165 | An imported desktop chat showed its last update (or the import time) as the day it started. | Low | `ChatHistoryFileDesktopTest.aKnownLastUpdateIsLastActivityAndTheStartStaysUnknown` |
+| #168 | The dialog's callback tests read its source text instead of pressing its buttons. | Low (test gap) | `OrbitDialogBehaviorTest` |
+
 ## Noted, not changed
 
 | Item | Severity | Why it stays |

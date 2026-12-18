@@ -295,6 +295,8 @@ internal object ChatHistoryFile {
 
     private fun desktopConversation(chatId: String, title: String?, updated: Long?, turns: List<Turn>, now: Long): Conversation? {
         if (turns.isEmpty()) return null
+        // Desktop exports carry only the last update, never the start (#165): the start stays unknown (0), which chat
+        // info leaves out. Without an update time the import time is used for ordering, never shown as a start.
         val time = updated ?: now
         var question: String? = null
         val messages = turns.mapIndexed { index, turn ->
@@ -303,7 +305,7 @@ internal object ChatHistoryFile {
             ChatMessage(messageId, question ?: messageId, turn.role, safeText(turn.text), time, modelId = "Orbit Desktop")
         }
         val label = ConversationListTools.normalizeTitle(safeText(title.orEmpty())) ?: "Imported chat"
-        return Conversation(chatId, label, time, time, modelId = "Orbit Desktop", messages = messages)
+        return Conversation(chatId, label, 0L, time, modelId = "Orbit Desktop", messages = messages)
     }
 
     private fun JsonReader.node(now: Long): Node {

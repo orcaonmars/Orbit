@@ -9,25 +9,13 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-/** Static and JVM contract guards for the reusable OrbitDialog, in addition to the Kotlin compile gate. */
+/** Static and JVM contract guards for the reusable OrbitDialog. Its callbacks are pressed for real in OrbitDialogBehaviorTest. */
 class OrbitDialogTest {
     private val component = Paths.get("src/main/java/com/hydrogen/ai/ui/components/OrbitDialog.kt")
     private fun source(path: java.nio.file.Path): String = String(Files.readAllBytes(path), Charsets.UTF_8)
 
     private val accent = Color(0xFF9A520A)
     private val negative = Color(0xFFB3261E)
-
-    @Test fun dialogIsGatedByVisibleAndInvokesRealCallbacks() {
-        val src = source(component)
-        assertTrue(src.contains("visible: Boolean"))
-        assertTrue(src.contains("if (!visible) return"))
-        assertTrue(src.contains("onConfirm: () -> Unit"))
-        assertTrue(src.contains("onDismiss: () -> Unit"))
-        assertTrue(src.contains("TextButton(onClick = onConfirm)"))
-        assertTrue(src.contains("TextButton(onClick = onDismiss)"))
-        assertTrue(src.contains("onDismissRequest?.invoke()"))
-        assertTrue(src.contains("if (dismissLabel != null)"))
-    }
 
     @Test fun destructiveConfirmUsesNegativeColorAndOrdinaryConfirmUsesAccent() {
         assertEquals(negative, dialogConfirmColor(destructive = true, accent = accent, negative = negative))
@@ -71,19 +59,5 @@ class OrbitDialogTest {
         assertTrue(src.contains("import androidx.compose.foundation.rememberScrollState"))
         assertTrue(src.contains("import androidx.compose.foundation.verticalScroll"))
         assertTrue(src.contains("Modifier.verticalScroll(rememberScrollState())"))
-    }
-
-    @Test fun dismissRequestRunsOptionalHookThenDismissExactlyOnce() {
-        val src = source(component)
-        val start = src.indexOf("onDismissRequest = {")
-        assertTrue("AlertDialog onDismissRequest lambda not found", start >= 0)
-        val end = src.indexOf("confirmButton =", start)
-        assertTrue("confirmButton slot should follow onDismissRequest", end > start)
-        val block = src.substring(start, end)
-        val hook = block.indexOf("onDismissRequest?.invoke()")
-        val dismiss = block.indexOf("onDismiss()")
-        assertTrue("scrim/back must run the optional hook", hook >= 0)
-        assertTrue("scrim/back must call onDismiss after the hook", dismiss > hook)
-        assertEquals(1, block.split("onDismiss()").size - 1)
     }
 }

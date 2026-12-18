@@ -3025,6 +3025,7 @@ internal fun ChatBodyContent(
                     MessageItem(
                         message = message,
                         isSending = state.isSending,
+                        temporaryChat = state.isTemporaryChat || chat?.temporary == true,
                         onRetry = { onRetryMessage(message.id) },
                         followUps = if (onFollowUp == null || chat == null || chat.temporary ||
                             message.role != MessageRole.ASSISTANT || message.status != MessageStatus.COMPLETED
@@ -3909,6 +3910,8 @@ private fun MessageItem(
     serviceName: String? = null,
     keyPage: String? = null,
     ownServer: Boolean = false,
+    /** A temporary chat is never saved, so its failure card must not say the message is (#167). */
+    temporaryChat: Boolean = false,
     /** Screenshot tables replace rich content, including proposed actions and document markup. */
     screenshotResult: Boolean = false,
     /** Shown between an assistant reply and its action row. */
@@ -4004,7 +4007,7 @@ private fun MessageItem(
                 )
             }
             if (message.status == MessageStatus.FAILED || message.status == MessageStatus.CANCELLED) {
-                MessageStatusContent(message, isSending, onRetry, showBody = false, onOpenSettings = onOpenSettings, serviceName = serviceName, keyPage = keyPage, ownServer = ownServer)
+                MessageStatusContent(message, isSending, onRetry, showBody = false, onOpenSettings = onOpenSettings, serviceName = serviceName, keyPage = keyPage, ownServer = ownServer, temporaryChat = temporaryChat)
             }
         }
     } else {
@@ -4063,7 +4066,8 @@ private fun MessageItem(
             MessageStatusContent(
                 message, isSending, onRetry, showBody = !screenshotResult, onOpenSettings = onOpenSettings,
                 serviceName = serviceName, keyPage = keyPage, ownServer = ownServer,
-                readingPhotos = readingPhotos, waitLabel = waitLabel, replyPhotos = replyPhotos
+                readingPhotos = readingPhotos, waitLabel = waitLabel, replyPhotos = replyPhotos,
+                temporaryChat = temporaryChat
             )
             if (!screenshotResult && message.status == MessageStatus.COMPLETED && message.requestProfile?.webSearchEnabled == true) {
                 WebSearchSources(message.turnMetadata?.webSearch)
@@ -4286,7 +4290,8 @@ private fun MessageStatusContent(
     ownServer: Boolean = false,
     readingPhotos: Boolean = false,
     waitLabel: String? = null,
-    replyPhotos: AnswerPhotos? = null
+    replyPhotos: AnswerPhotos? = null,
+    temporaryChat: Boolean = false
 ) {
     val muted = MaterialTheme.colorScheme.onSurfaceVariant
     val haptics = LocalHapticFeedback.current
@@ -4348,8 +4353,10 @@ private fun MessageStatusContent(
             val onError = MaterialTheme.colorScheme.onErrorContainer
             // One card per failure: an icon, one plain sentence and one filled fix button. HTTP codes, server
             // bodies and steps sit behind "Details".
-            val sentence = err?.userMessage?.takeIf { it.isNotBlank() }
-                ?: "Something went wrong. Your message is saved."
+            val sentence = temporaryFailureWording(
+                err?.userMessage?.takeIf { it.isNotBlank() } ?: "Something went wrong. Your message is saved.",
+                temporaryChat
+            )
             val detail = listOfNotNull(
                 err?.httpStatus?.let { "HTTP $it" },
                 err?.technicalDetail?.takeIf { it.isNotBlank() }
@@ -4487,7 +4494,7 @@ private fun MessageStatusContent(
                     }
                     if (meta.isTruncated) {
                         add(when (meta.finishReason) {
-                            "stream_interrupted" -> "Connection ended early. Partial reply saved."
+                            "stream_interrupted" -> temporaryFailureWording("Connection ended early. Partial reply saved.", temporaryChat)
                             "tool_call_incomplete" -> "An incomplete tool request was discarded."
                             else -> "Reply reached its output limit"
                         })

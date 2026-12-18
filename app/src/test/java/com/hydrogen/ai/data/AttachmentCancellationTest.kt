@@ -68,6 +68,45 @@ class AttachmentCancellationTest {
         }
     }
 
+    /** #166: cancel while the provider's next read is still blocked. The read must be ended, not waited out. */
+    @Test fun cancellingDuringABlockedReadClosesTheSourceAndKeepsOtherAttachments() = runBlocking {
+        val dir = folder.newFolder("attachments")
+        val store = LocalAttachmentStorage(dir)
+        val kept = (store.importFromStream("kept.png", "image/png") { ByteArrayInputStream(byteArrayOf(5, 6, 7)) }
+            as AttachmentImportResult.Success).item
+        val waiting = CountDownLatch(1)
+        val closed = CountDownLatch(1)
+        val stalled = object : java.io.InputStream() {
+            var reads = 0
+            override fun read(): Int = throw UnsupportedOperationException()
+            override fun read(b: ByteArray, off: Int, len: Int): Int {
+                if (++reads == 1) { b[off] = 1; return 1 }
+                waiting.countDown()
+                // A stalled provider: this read only ends when the stream is closed (bounded for the test).
+                closed.await(10, TimeUnit.SECONDS)
+                throw java.io.IOException("Stream closed")
+            }
+            override fun close() { closed.countDown() }
+        }
+        val work = async(Dispatchers.IO) { store.importFromStream("stalled.png", "image/png") { stalled } }
+        try {
+            assertTrue(waiting.await(10, TimeUnit.SECONDS))
+            val started = System.nanoTime()
+            work.cancel()
+            work.join()
+            val waitedMs = TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - started)
+            assertTrue(work.isCancelled)
+            assertEquals("Cancelling closed the stalled source", 0L, closed.count)
+            assertTrue("Cancel waited ${waitedMs} ms for a stalled read", waitedMs < 5_000)
+            assertEquals(listOf(File(java.net.URI(kept.localUri)).name), dir.listFiles()!!.map { it.name })
+            assertArrayEquals(byteArrayOf(5, 6, 7), File(java.net.URI(kept.localUri)).readBytes())
+        } finally {
+            closed.countDown()
+            work.cancel()
+            work.join()
+        }
+    }
+
     private class QueuedUiDispatcher : CoroutineDispatcher() {
         val queue = LinkedBlockingQueue<Runnable>()
         override fun dispatch(context: CoroutineContext, block: Runnable) { queue.add(block) }

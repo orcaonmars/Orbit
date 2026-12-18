@@ -11,8 +11,11 @@ import java.util.UUID
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 sealed interface AttachmentImportResult {
@@ -133,7 +136,18 @@ class LocalAttachmentStorage(
                     "Couldn't open '$displayName'."
                 )
             var totalBytes = 0L
-            stream.use { input ->
+            // A provider can block in read() for as long as it likes, and a blocked read never checks for
+            // cancellation. Closing the stream from another thread is what ends it, so cancel can't wait it out.
+            // Start it now: queued, it could sit behind this very thread while the read blocks, and a watcher
+            // cancelled before it starts never closes anything.
+            val closeOnCancel = launch(start = CoroutineStart.UNDISPATCHED) {
+                try {
+                    awaitCancellation()
+                } finally {
+                    runCatching { stream.close() }
+                }
+            }
+            try { stream.use { input ->
                 tempFile.outputStream().use { output ->
                     val buffer = ByteArray(8192)
                     while (true) {
@@ -150,6 +164,8 @@ class LocalAttachmentStorage(
                         output.write(buffer, 0, read)
                     }
                 }
+            } } finally {
+                closeOnCancel.cancel()
             }
             coroutineContext.ensureActive()
             if (totalBytes <= 0L) {
@@ -176,6 +192,8 @@ class LocalAttachmentStorage(
         } catch (_: IllegalArgumentException) {
             AttachmentImportResult.Failure("This file is too large to attach, or it can't be read.")
         } catch (_: Exception) {
+            // A read ended by closing the stream on cancel is a cancellation, not a failed file.
+            coroutineContext.ensureActive()
             AttachmentImportResult.Failure("Could not import '$displayName'. Check file access and available storage.")
         } finally {
             if (!committed) {

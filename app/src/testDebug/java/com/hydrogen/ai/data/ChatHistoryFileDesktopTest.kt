@@ -37,6 +37,24 @@ class ChatHistoryFileDesktopTest {
         assertEquals(1_765_000_000_000L, chat.updatedAtEpochMs)
     }
 
+    /** #165: the desktop exports its last update, not when the chat started. */
+    @Test fun aKnownLastUpdateIsLastActivityAndTheStartStaysUnknown() {
+        val chat = read(export).chats.single()
+        assertEquals(0L, chat.createdAtEpochMs)
+        assertEquals(1_765_000_000_000L, chat.updatedAtEpochMs)
+        val lines = com.hydrogen.ai.model.ChatTimes.lines(chat, now, java.time.ZoneOffset.UTC)
+        assertTrue(lines.toString(), lines.single().startsWith("Last continued "))
+        val shared = read(code(backup)).chats.single()
+        assertEquals(0L, shared.createdAtEpochMs)
+        assertEquals(1_765_000_000_000L, shared.updatedAtEpochMs)
+    }
+
+    @Test fun aMissingTimeIsNeverRecordedAsTheStart() {
+        val chat = read(export.replace("\"updated\":1765000000000,", "")).chats.single()
+        assertEquals(0L, chat.createdAtEpochMs)
+        assertTrue(com.hydrogen.ai.model.ChatTimes.lines(chat, now, java.time.ZoneOffset.UTC).none { it.startsWith("Started") })
+    }
+
     @Test fun theSameFileTwiceIsADuplicate() {
         val first = read(export).chats
         val again = read(export, first)
