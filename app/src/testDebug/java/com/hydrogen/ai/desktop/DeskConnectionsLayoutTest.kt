@@ -166,8 +166,8 @@ class DeskConnectionsLayoutTest {
                         else DeskFilePanel(info.name, files, controller.busy, { controller.closeFiles(files) },
                             { controller.rootFolders(files) }, controller::requestFile, controller::checkFile)
                     }
-                    compose.onNode(hasScrollToIndexAction()).performScrollToNode(hasText("Open saved pairing"))
-                    compose.onNodeWithText("Open saved pairing", useUnmergedTree = true).assertTextFits()
+                    compose.onNode(hasScrollToIndexAction()).performScrollToNode(hasText("Open PC files"))
+                    compose.onNodeWithText("Open PC files", useUnmergedTree = true).assertTextFits()
                     tap("Browse shared files")
                     compose.onNodeWithText("Projects").assertDoesNotExist()
                     compose.onNode(hasScrollToIndexAction()).performScrollToNode(hasText("Observatory"))
