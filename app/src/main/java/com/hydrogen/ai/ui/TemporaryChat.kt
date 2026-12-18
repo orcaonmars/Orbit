@@ -58,7 +58,18 @@ internal object TemporaryChatCopy {
     const val EXCLUDE = "Turn off"
     const val MENU_START = "Temporary chat"
     const val MENU_END = "End temporary chat"
+    const val KEPT = "Your message stays in this chat until you leave it"
+    const val PARTIAL_KEPT = "Partial reply kept in this chat"
 }
+
+/**
+ * #167: a temporary chat is never saved, so its failure card can't promise that the message is. Normal chats keep
+ * the saved wording.
+ */
+internal fun temporaryFailureWording(sentence: String, temporary: Boolean): String =
+    if (!temporary) sentence
+    else sentence.replace("Your message is saved", TemporaryChatCopy.KEPT)
+        .replace("Partial reply saved", TemporaryChatCopy.PARTIAL_KEPT)
 
 /**
  * The temporary chat mark: Orbit's ring and dot, with the ring broken into dashes, an orbit that leaves no trace.
