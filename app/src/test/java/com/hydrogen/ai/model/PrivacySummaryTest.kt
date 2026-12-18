@@ -125,13 +125,13 @@ class PrivacySummaryTest {
         assertTrue(desktopOnly.first().startsWith("Orbit Desktop is paired"))
         assertTrue(desktopOnly.any { it.contains("approved there") })
         assertFalse(desktopOnly.any { it.contains("No PC is paired") })
-        assertFalse(desktopOnly.any { it.contains("PC Companion") })
+        assertFalse(desktopOnly.any { it.contains("paired for file sharing") })
 
         // Both links saved: each one is named, and the approval line appears once.
         val both = lines(facts(paired = true).copy(desktopPaired = true), "Your PC")
         assertEquals(3, both.size)
         assertTrue(both.any { it.startsWith("Orbit Desktop is paired") })
-        assertTrue(both.any { it.contains("PC Companion") })
+        assertTrue(both.any { it.contains("paired for file sharing") })
         assertEquals(1, both.count { it.contains("approved there") })
 
         // Neither link saved: the original "not paired" line only.

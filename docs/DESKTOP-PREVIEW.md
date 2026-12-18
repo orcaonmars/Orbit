@@ -1,6 +1,6 @@
 # Pair Orbit with Orbit Desktop
 
-Use [Orbit Desktop](https://github.com/orcaonmars/orbit-desktop) on Windows and [build Orbit from the current Android source](BUILDING.md#build) for phone control. The 1.1.0 release APK is for chat and photos. **Orbit PC Companion** is the older, separate Python tool.
+Use [Orbit Desktop](https://github.com/orcaonmars/orbit-desktop) on Windows and [build Orbit from the current Android source](BUILDING.md#build) for phone control. The 1.1.0 release APK is for chat and photos. **Orbit PC Companion** is the older, separate Python tool. The app no longer offers it to new users; an existing pairing with it still works and appears as **PC file sharing**.
 
 ## Pair a PC
 

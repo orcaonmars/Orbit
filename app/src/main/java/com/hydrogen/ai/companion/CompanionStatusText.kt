@@ -1,7 +1,7 @@
 package com.hydrogen.ai.companion
 
 /**
- * Plain-language wording for the Orbit PC Companion status card, kept pure so it can be unit-tested.
+ * Plain-language wording for the PC file sharing status card, kept pure so it can be unit-tested.
  *
  * The raw health and session fields stay available through [technicalLines], which the sheet shows under
  * "Technical details" for support. Nothing here ever includes key material.
@@ -16,9 +16,9 @@ object CompanionStatusText {
      */
     fun unreachable(loopback: Boolean): String = if (loopback) {
         "Can't reach your PC. This address only works over USB. To connect over Wi-Fi, turn on Wi-Fi mode in the " +
-            "Orbit PC Companion and tap Replace file pairing."
+            "PC file sharing and tap Replace file pairing."
     } else {
-        "Can't reach your PC. Check that the Orbit PC Companion is running and the address is right, then tap Check connection."
+        "Can't reach your PC. Check that PC file sharing is running and the address is right, then tap Check connection."
     }
 
     /**
@@ -36,9 +36,9 @@ object CompanionStatusText {
             if (health.workEnabled) {
                 "Orbit can ask to look inside ${count(health.allowlistRootCount, "shared folder")}, read-only."
             } else if (health.allowlistRootCount > 0) {
-                "PC work is off. Check Orbit PC Companion on your PC."
+                "PC work is off. Check PC file sharing on your PC."
             } else {
-                "No folders are shared yet. Share one in Orbit PC Companion on your PC."
+                "No folders are shared yet. Share one in PC file sharing on your PC."
             }
         )
     }
@@ -54,28 +54,28 @@ object CompanionStatusText {
     /** A warning when a reachable PC does not report encryption and per-request approval; null otherwise. */
     fun safetyWarning(health: CompanionHealthSnapshot?): String? =
         if (health != null && !isProtected(health)) {
-            "This PC doesn't report encryption and per-request approval. Only pair with your own Orbit PC Companion."
+            "This PC doesn't report encryption and per-request approval. Only pair with your own PC."
         } else {
             null
         }
 
     /**
      * One plain sentence for a Work request's approval state. Every state that did not run says so, and none
-     * suggests the phone can approve: approval only ever happens in Orbit PC Companion on the PC.
+     * suggests the phone can approve: approval only ever happens in PC file sharing on the PC.
      */
     fun approvalLine(status: String, waiting: Boolean): String {
         val normalized = status.trim().uppercase()
         return when (normalized) {
             "PENDING" -> if (waiting) {
-                "Waiting for explicit approval on your PC… Open Orbit PC Companion to approve or deny; nothing runs yet."
+                "Waiting for explicit approval on your PC… Open PC file sharing to approve or deny; nothing runs yet."
             } else {
-                "Waiting for explicit approval on your PC. Nothing runs until you approve it in Orbit PC Companion."
+                "Waiting for explicit approval on your PC. Nothing runs until you approve it in PC file sharing."
             }
             "APPROVED" -> "Approved on your PC. Run it when you're ready."
             "CONSUMED" -> "Approved and used. The task below has the result."
             "DENIED" -> "Denied on your PC. Nothing ran. You can request it again above."
             "EXPIRED" -> "Request expired before you approved it on your PC. Nothing ran. You can request it again above."
-            "DISCONNECTED" -> "Disconnected from your PC. Nothing ran. Reconnect in Orbit PC Companion and tap Check connection."
+            "DISCONNECTED" -> "Disconnected from your PC. Nothing ran. Reconnect in PC file sharing and tap Check connection."
             "REVOKED" -> "Withdrawn on your PC. Nothing ran. You can request it again above."
             "" -> "Status on your PC is unavailable. Tap Check connection."
             else -> "Status on your PC: ${normalized.lowercase()}."

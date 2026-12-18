@@ -65,7 +65,7 @@ object AskPcProposals {
 
     /** Told to the model only while a PC is paired (see [hintEnabled]). */
     val SYSTEM_HINT: String = """
-        Orbit PC Companion: the user's Windows PC is paired with this phone and shares some folders. If reading one file or listing one folder on that PC would clearly help, you may suggest it by ending your reply with exactly one block:
+        PC file sharing: the user's Windows PC is paired with this phone and shares some folders. If reading one file or listing one folder on that PC would clearly help, you may suggest it by ending your reply with exactly one block:
         ```orbit-pc
         action: preview
         path: C:\full\absolute\path\file.txt
@@ -108,7 +108,7 @@ object AskPcProposals {
         "too_many_pending_approvals" -> "5 requests are already waiting on your PC. Approve or deny those first."
         "assistant_action_not_allowed" -> "Your PC only lets AI suggestions preview a file or list a folder."
         "approvals_paused" -> "Your PC has paused new requests. Resume them from the Orbit icon in the Windows tray."
-        "network_error" -> "Couldn't reach your PC. Check that Orbit PC Companion is running, then try again."
+        "network_error" -> "Couldn't reach your PC. Check that PC file sharing is running, then try again."
         else -> failure.userMessage
     }
 

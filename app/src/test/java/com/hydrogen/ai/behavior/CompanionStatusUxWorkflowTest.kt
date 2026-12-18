@@ -90,7 +90,7 @@ class CompanionStatusUxWorkflowTest {
     fun unreachableLanPcThenReachableUnpairedPcShowsPairingPromptAndSafetyNote() {
         val unreachable = CompanionStatusText.unreachable(loopback = false)
         assertEquals(
-            "Can't reach your PC. Check that the Orbit PC Companion is running and the address is right, then tap Check connection.",
+            "Can't reach your PC. Check that PC file sharing is running and the address is right, then tap Check connection.",
             unreachable
         )
 
@@ -119,7 +119,7 @@ class CompanionStatusUxWorkflowTest {
 
         assertNull(CompanionStatusText.safetyNote(unsafe))
         assertEquals(
-            "This PC doesn't report encryption and per-request approval. Only pair with your own Orbit PC Companion.",
+            "This PC doesn't report encryption and per-request approval. Only pair with your own PC.",
             CompanionStatusText.safetyWarning(unsafe)
         )
         val lines = CompanionStatusText.technicalLines(session = null, health = unsafe)
@@ -175,7 +175,7 @@ class CompanionStatusUxWorkflowTest {
             following = ChatScrollPolicy.afterUserScroll(following, towardHistory = false, atEnd = true)
             assertNull(CompanionStatusText.safetyNote(loose))
             assertEquals(
-                "This PC doesn't report encryption and per-request approval. Only pair with your own Orbit PC Companion.",
+                "This PC doesn't report encryption and per-request approval. Only pair with your own PC.",
                 CompanionStatusText.safetyWarning(loose)
             )
             assertEquals(
@@ -192,7 +192,7 @@ class CompanionStatusUxWorkflowTest {
 
         assertEquals(
             "Can't reach your PC. This address only works over USB. To connect over Wi-Fi, turn on Wi-Fi mode in the " +
-                "Orbit PC Companion and tap Replace file pairing.",
+                "PC file sharing and tap Replace file pairing.",
             CompanionStatusText.unreachable(loopback = true)
         )
         assertNull(CompanionStatusText.safetyNote(null))

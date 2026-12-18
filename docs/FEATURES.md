@@ -9,4 +9,4 @@ Large batches are not unlimited: file sizes, memory, model support, context and 
 | Screenshot results | Choose receipts, a chat timeline or notes; review before saving CSV or text. | [Getting started](GETTING-STARTED.md), source-build UI; dedicated capture pending |
 | Compare answers | Ask up to four models in the same conversation. | [Comparison screen](screenshots/showcase/compare.png) |
 
-The latest published APK and current source build differ. Follow [installation](GETTING-STARTED.md); phone steering, newer photo navigation and result UI require current source. Fleet planning and Snip to Ask run in the companion Windows app, not directly on Android.
+The latest published APK and current source build differ. Follow [installation](GETTING-STARTED.md); phone steering, newer photo navigation and result UI require current source. Fleet planning and Snip to Ask run in Orbit Desktop on Windows, not directly on Android.

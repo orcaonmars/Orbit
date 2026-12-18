@@ -57,7 +57,7 @@ class StudioSettingsScreenTest {
         assertFalse(SettingsSearch.matches("privacy", "Connections", "Models", *modelKeywords))
 
         val desktopKeywords = StudioSettingsSearchKeywords.DESKTOP.toTypedArray()
-        for (word in listOf("fleet", "qr", "approvals", "tasks", "pair", "Orbit PC Companion", "browse files", "PC folders", "local server address")) {
+        for (word in listOf("fleet", "qr", "approvals", "tasks", "pair", "PC file sharing", "browse files", "PC folders", "local server address")) {
             assertTrue(SettingsSearch.matches(word, "Orbit Desktop", *desktopKeywords))
         }
         val exportKeywords = StudioSettingsSearchKeywords.EXPORT.toTypedArray()

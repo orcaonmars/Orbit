@@ -15,7 +15,7 @@ data class AskPcCardModel(
     val actionEnabled: Boolean = true
 )
 
-/** Pure state for the card, derived from the Orbit PC Companion state so it can be unit-tested. */
+/** Pure state for the card, derived from the PC file sharing state so it can be unit-tested. */
 object AskPcCard {
 
     const val TITLE = "Orbit suggests asking your PC"
@@ -68,10 +68,10 @@ object AskPcCard {
     }
 
     private fun sentModel(companion: CompanionUiState, approvalId: String, busy: Boolean): AskPcCardModel {
-        // Another request (from the Orbit PC Companion sheet or another card) replaced this one as the active request.
+        // Another request (from the PC file sharing sheet or another card) replaced this one as the active request.
         val approval = companion.activeApproval?.takeIf { it.approvalId == approvalId }
             ?: return AskPcCardModel(
-                status = "Sent to your PC. You can see its status in Orbit PC Companion.",
+                status = "Sent to your PC. You can see its status in PC file sharing.",
                 action = AskPcCardAction.OPEN_COMPANION,
                 actionLabel = "Open PC files"
             )
@@ -116,7 +116,7 @@ object AskPcCard {
                 AskPcCardModel("Starting on your PC…", showProgress = true)
             } else {
                 AskPcCardModel(
-                    status = "Approved and used. You can see the result in Orbit PC Companion.",
+                    status = "Approved and used. You can see the result in PC file sharing.",
                     action = AskPcCardAction.OPEN_COMPANION,
                     actionLabel = "Open PC files"
                 )

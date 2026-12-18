@@ -2204,7 +2204,7 @@ class ChatViewModel(
                             activeApprovalTargetPath = "",
                             pendingWorkOffsetBytes = null,
                             activeTask = null,
-                            statusMessage = "Companion pairing revoked.",
+                            statusMessage = "File pairing removed.",
                             errorMessage = null
                         )
                         it.copy(
@@ -2224,7 +2224,7 @@ class ChatViewModel(
                                 activeApprovalTargetPath = "",
                                 pendingWorkOffsetBytes = null,
                                 activeTask = null,
-                                statusMessage = "Companion already unpaired; local session cleared.",
+                                statusMessage = "Already unpaired on your PC; cleared on this phone.",
                                 errorMessage = null
                             )
                             it.copy(
@@ -2271,7 +2271,7 @@ class ChatViewModel(
                 activeApprovalTargetPath = "",
                 pendingWorkOffsetBytes = null,
                 activeTask = null,
-                statusMessage = "Local companion session cleared.",
+                statusMessage = "File pairing cleared on this phone.",
                 errorMessage = null
             )
             it.copy(
@@ -2434,7 +2434,7 @@ class ChatViewModel(
                                 activeApprovalTargetPath = cleanPath,
                                 activeApprovalAction = actionType,
                                 activeTask = null,
-                                statusMessage = "Approval ${approval.approvalId} requested. Approve it in Orbit PC Companion on your PC.",
+                                statusMessage = "Approval ${approval.approvalId} requested. Approve it in PC file sharing on your PC.",
                                 errorMessage = null
                             )
                         )

@@ -16,7 +16,7 @@ import org.junit.Assume.assumeTrue
 import org.junit.Test
 
 /**
- * The real phone client against the real Orbit PC Companion code (docs/WIFI_MODE_SPEC.md).
+ * The real phone client against the real PC file sharing code (docs/WIFI_MODE_SPEC.md).
  *
  * Skipped unless ORBIT_INTEROP_PYTHON, ORBIT_INTEROP_HARNESS and ORBIT_INTEROP_AGENT_DIR are set. The harness
  * (Hydrogen-QA/orbit_interop_companion.py) runs a throwaway Companion on 127.0.0.1 with an ephemeral port and

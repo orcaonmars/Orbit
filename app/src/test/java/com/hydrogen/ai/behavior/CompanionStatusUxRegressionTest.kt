@@ -47,7 +47,7 @@ class CompanionStatusUxRegressionTest {
 
     private val note = "Encrypted end to end. Every request needs your approval on the PC."
     private val warning =
-        "This PC doesn't report encryption and per-request approval. Only pair with your own Orbit PC Companion."
+        "This PC doesn't report encryption and per-request approval. Only pair with your own PC."
 
     @Test
     fun pcWithoutPairingOrFolderAllowlistCapabilityKeepsSafetyNoteWhileTechnicalDetailsListThemTurnedOff() {
