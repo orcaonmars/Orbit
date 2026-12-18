@@ -352,7 +352,7 @@ class ChatViewModelCompanionTest {
         assertNull(vm.uiState.value.companion.session)
         assertNull(sessionStore.loadSession())
         assertEquals(VerificationState.UNAVAILABLE, vm.uiState.value.readiness.workMode)
-        assertEquals("File pairing removed.", vm.uiState.value.companion.statusMessage)
+        assertEquals("PC files removed from this phone.", vm.uiState.value.companion.statusMessage)
     }
 
     @Test
@@ -792,7 +792,7 @@ class ChatViewModelCompanionTest {
             assertFalse(companion.isRequestingApproval)
             assertFalse(companion.isPollingApproval)
             assertFalse(companion.isWorkBusy)
-            assertEquals("File pairing removed.", companion.statusMessage)
+            assertEquals("PC files removed from this phone.", companion.statusMessage)
             assertEquals(0, statusPolls)
             assertEquals(VerificationState.UNAVAILABLE, vm.uiState.value.readiness.workMode)
         }
@@ -985,7 +985,7 @@ class ChatViewModelCompanionTest {
         assertNull(sessionStoreReplay.loadSession())
         assertFalse(vmReplay.uiState.value.companion.isPollingApproval)
         assertEquals(VerificationState.UNAVAILABLE, vmReplay.uiState.value.readiness.workMode)
-        assertTrue(vmReplay.uiState.value.companion.errorMessage?.contains("revoked", ignoreCase = true) == true)
+        assertTrue(vmReplay.uiState.value.companion.errorMessage?.contains("stopped accepting file requests", ignoreCase = true) == true)
 
         vmReplay.clearLocalCompanionSession()
         assertFalse(vmReplay.uiState.value.companion.canManagePcFiles)
@@ -1435,7 +1435,7 @@ class ChatViewModelCompanionTest {
         // The stale snapshot must not re-render PC file content on the revoked device.
         assertNull(companion.activeTask)
         assertFalse(companion.isRunningWorkTask)
-        assertEquals("File pairing removed.", companion.statusMessage)
+        assertEquals("PC files removed from this phone.", companion.statusMessage)
         assertEquals(2, statusCalls.size)
     }
     @Test fun removingLocalPairingCancelsTheRequest() = runTest(testDispatcher) {

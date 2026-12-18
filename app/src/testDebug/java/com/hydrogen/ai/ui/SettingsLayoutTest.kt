@@ -73,7 +73,7 @@ class SettingsLayoutTest {
         compose.onNodeWithText("PC file sharing").assertDoesNotExist()
         compose.runOnIdle { query.value = TextFieldValue("PC file sharing") }
         fits("Orbit Desktop")
-        fits("PC pairing, tasks, saved file links and local servers")
+        fits("PC pairing, tasks, PC files and local servers")
         compose.onNodeWithText("Orbit Desktop").performScrollTo().assertHasClickAction().performClick()
         compose.runOnIdle { assertEquals(1, opened) }
     }

@@ -2029,7 +2029,7 @@ class ChatViewModel(
                                 "Connection checked."
                             },
                             errorMessage = if (staleLocalSession) {
-                                "This phone is unpaired on your PC. Choose Replace file pairing to use a new code."
+                                "This phone is unpaired on your PC. Choose Pair again to use a new code."
                             } else {
                                 null
                             }
@@ -2204,7 +2204,7 @@ class ChatViewModel(
                             activeApprovalTargetPath = "",
                             pendingWorkOffsetBytes = null,
                             activeTask = null,
-                            statusMessage = "File pairing removed.",
+                            statusMessage = "PC files removed from this phone.",
                             errorMessage = null
                         )
                         it.copy(
@@ -2271,7 +2271,7 @@ class ChatViewModel(
                 activeApprovalTargetPath = "",
                 pendingWorkOffsetBytes = null,
                 activeTask = null,
-                statusMessage = "File pairing cleared on this phone.",
+                statusMessage = "PC files cleared on this phone.",
                 errorMessage = null
             )
             it.copy(
@@ -2434,7 +2434,7 @@ class ChatViewModel(
                                 activeApprovalTargetPath = cleanPath,
                                 activeApprovalAction = actionType,
                                 activeTask = null,
-                                statusMessage = "Approval ${approval.approvalId} requested. Approve it in PC file sharing on your PC.",
+                                statusMessage = "Approval ${approval.approvalId} requested. Approve it on your PC.",
                                 errorMessage = null
                             )
                         )
@@ -2958,7 +2958,7 @@ class ChatViewModel(
                     pendingWorkOffsetBytes = null,
                     activeTask = null,
                     statusMessage = null,
-                    errorMessage = "Your PC rejected or revoked this file pairing (${failure.code}). Use a new code from that PC to reconnect."
+                    errorMessage = "Your PC stopped accepting file requests from this phone (${failure.code}). Use a new code from that PC to reconnect."
                 )
                 state.copy(
                     companion = cleared,

@@ -121,7 +121,7 @@ fun CompanionPairingSheet(
         ) {
             Text("PC files", Modifier.fillMaxWidth().semantics { heading() }, style = OrbitTheme.type.titleLarge)
             if (!editing) {
-                Text("Using your saved file pairing. Each read needs approval on that PC.",
+                Text("Your PC approves each read.",
                     style = OrbitTheme.type.bodyMedium, color = OrbitTheme.colors.muted)
                 CompanionStatusCard(CompanionPairingSheetHelper.statusForAddress(companionState, baseUrl))
                 OutlinedButton(
@@ -136,11 +136,11 @@ fun CompanionPairingSheet(
                 ) {
                     Text(if (companionState.isCheckingHealth) "Checking…" else "Check connection")
                 }
-                OrbitButton("Replace file pairing", { replacing = true }, Modifier.fillMaxWidth(),
+                OrbitButton("Pair again", { replacing = true }, Modifier.fillMaxWidth(),
                     style = OrbitButtonStyle.Secondary, enabled = !busy)
             } else {
                 if (savedLink != null) {
-                    DeskFileHint("Your saved file pairing stays until a new code works. Replacing it clears earlier file requests and previews, not your Desktop tasks.")
+                    DeskFileHint("The current link stays until a new code works. Pairing again clears earlier file requests and previews, not your Desktop tasks.")
                     OrbitButton("Keep current pairing", { replacing = false }, Modifier.fillMaxWidth(),
                         style = OrbitButtonStyle.Secondary, enabled = !busy)
                 }
@@ -149,7 +149,7 @@ fun CompanionPairingSheet(
                         color = OrbitTheme.colors.negative, style = OrbitTheme.type.bodyMedium)
                 }
                 Text(
-                    text = "On Wi-Fi, turn on Wi-Fi mode in PC file sharing and enter the address it shows, " +
+                    text = "On Wi-Fi, turn on Wi-Fi mode on your PC and enter the address it shows, " +
                         "like 192.168.1.20. The default address on this phone is ${CompanionDefaults.defaultUrl()}.",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
@@ -157,7 +157,7 @@ fun CompanionPairingSheet(
                 OutlinedTextField(
                     value = baseUrl,
                     onValueChange = { baseUrl = it },
-                    label = { Text("PC file sharing address") },
+                    label = { Text("PC address") },
                     placeholder = { Text(CompanionDefaults.defaultUrl()) },
                     isError = baseUrlError != null,
                     supportingText = baseUrlError?.let { err -> { Text(err) } },
@@ -350,7 +350,7 @@ private fun CompanionPairingActions(
             fontWeight = FontWeight.SemiBold
         )
         Text(
-            text = "On your PC, open PC file sharing and click Generate pairing code. Type the pairing ID and " +
+            text = "On your PC, open file sharing and click Generate pairing code. Type the pairing ID and " +
                 "code it shows. Each code works once and expires quickly.",
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant
@@ -380,7 +380,7 @@ private fun CompanionPairingActions(
         )
         // The recovery label is also used by the PC pairing checks.
         OrbitButton(
-            text = if (companionState.isPairing) "Pairing…" else "Pair PC file sharing",
+            text = if (companionState.isPairing) "Pairing…" else "Pair PC files",
             onClick = onPair,
             enabled = CompanionPairingSheetHelper.canSubmitPairing(
                 pairingBusy = pairingBusy,
@@ -395,7 +395,7 @@ private fun CompanionPairingActions(
         removal?.let { choice ->
             OrbitDialog(
                 visible = true,
-                title = if (choice == FilePairRemoval.REVOKE) "Unpair PC files?" else "Remove file pairing?",
+                title = if (choice == FilePairRemoval.REVOKE) "Unpair PC files?" else "Remove PC files from this phone?",
                 message = if (choice == FilePairRemoval.REVOKE) {
                     "This ends file access here and on the PC. Desktop tasks stay paired."
                 } else {
@@ -462,7 +462,7 @@ private fun CompanionWorkSection(
         fontWeight = FontWeight.SemiBold
     )
     Text(
-        text = "List a shared folder or preview a text file, read-only. Orbit only sees folders you shared in PC file sharing, " +
+        text = "List a shared folder or preview a text file, read-only. Orbit only sees folders you shared on your PC, " +
             "and you approve each request on your PC.",
         style = MaterialTheme.typography.bodySmall,
         color = MaterialTheme.colorScheme.onSurfaceVariant
@@ -960,7 +960,7 @@ internal object CompanionPairingSheetHelper {
     fun validateBaseUrl(rawUrl: String): String? {
         val input = rawUrl.trim()
         if (input.isEmpty()) {
-            return "Enter an PC file sharing address."
+            return "Enter your PC's address."
         }
         if (input.any { it.isWhitespace() }) {
             return "Address cannot contain spaces."
