@@ -9,7 +9,9 @@ import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertThrows
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class DeskWireTest {
@@ -40,6 +42,22 @@ class DeskWireTest {
         phone.destroy()
         desk.destroy()
         return pairs
+    }
+
+    /** Bug hunt: a PC that hangs up on a saved pairing (reinstalled, reset) was reported as offline and retried. */
+    @Test fun aPcThatHangsUpDuringTheHandshakeTurnsThePhoneAwayInsteadOfLookingOffline() {
+        val deskKey = ByteArray(32).also { HandshakeState(DESK_NOISE, HandshakeState.RESPONDER).run {
+            localKeyPair.generateKeyPair(); localKeyPair.getPublicKey(it, 0); destroy() } }
+        val target = DeskTarget("Demo PC", deskKey, DeskAddress.parse("192.168.1.20")!!, 18_990)
+        val sent = ByteArrayOutputStream()
+        val failure = DeskIdentity.create().use { identity ->
+            assertThrows(DeskFailure::class.java) {
+                DeskWire.authenticate(DeskFrames(ByteArrayInputStream(ByteArray(0)), sent), target, identity, null)
+            }
+        }
+        assertEquals(DESK_TURNED_AWAY, failure.description)
+        assertFalse("Retrying only adds failures on the PC", failure.network)
+        assertTrue("The handshake was sent before the PC hung up", sent.size() > 0)
     }
 
     @Test fun framesAreLengthPrefixedBigEndian() {
