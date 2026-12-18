@@ -34,6 +34,12 @@ import kotlinx.serialization.json.buildJsonArray
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
 
+/** Keep a USB-forwarded local connection off the system's network proxy, including chat and model checks. */
+internal fun providerConnection(endpoint: URL): HttpURLConnection =
+    (if (HttpGeminiHydrogenRelayBackend.isLoopbackOrEmulatorHost(endpoint.toString())) {
+        endpoint.openConnection(java.net.Proxy.NO_PROXY)
+    } else endpoint.openConnection()) as HttpURLConnection
+
 class HttpGeminiHydrogenRelayBackend(
     private val imageLoader: ImagePayloadLoader? = null,
     private val connectTimeoutMs: Int = 8_000,
@@ -69,7 +75,7 @@ class HttpGeminiHydrogenRelayBackend(
             }
             var conn: HttpURLConnection? = null
             try {
-                val connection = (URL("$baseUrl/v1/gemini/status").openConnection() as HttpURLConnection).apply {
+                val connection = providerConnection(URL("$baseUrl/v1/gemini/status")).apply {
                     instanceFollowRedirects = false
                     requestMethod = "GET"
                     connectTimeout = connectTimeoutMs
@@ -241,7 +247,7 @@ class HttpGeminiHydrogenRelayBackend(
         }
         var conn: HttpURLConnection? = null
         return try {
-            conn = (URL(ProviderPresets.openAiEndpoint(baseUrl, "chat/completions")).openConnection() as HttpURLConnection).apply {
+            conn = providerConnection(URL(ProviderPresets.openAiEndpoint(baseUrl, "chat/completions"))).apply {
                 instanceFollowRedirects = false
                 requestMethod = "POST"
                 doOutput = true
@@ -314,7 +320,7 @@ class HttpGeminiHydrogenRelayBackend(
         var conn: HttpURLConnection? = null
         return try {
             val endpoint = ProviderPresets.openAiEndpoint(ProviderPresets.normalizeBaseUrl(baseUrl), OpenAiResponsesProtocol.PATH)
-            val connection = (URL(endpoint).openConnection() as HttpURLConnection).apply {
+            val connection = providerConnection(URL(endpoint)).apply {
                 instanceFollowRedirects = false
                 requestMethod = "POST"
                 doOutput = true
@@ -479,7 +485,7 @@ class HttpGeminiHydrogenRelayBackend(
     private suspend fun probeLocalOpenAiModels(baseUrl: String, modelId: String, token: String): RelayHealthResult {
         var conn: HttpURLConnection? = null
         try {
-            val connection = (URL(ProviderPresets.openAiEndpoint(baseUrl, "models")).openConnection() as HttpURLConnection).apply {
+            val connection = providerConnection(URL(ProviderPresets.openAiEndpoint(baseUrl, "models"))).apply {
                 instanceFollowRedirects = false
                 requestMethod = "GET"
                 connectTimeout = connectTimeoutMs
@@ -550,7 +556,7 @@ class HttpGeminiHydrogenRelayBackend(
         ))
         var conn: HttpURLConnection? = null
         try {
-            val connection = (URL("https://openrouter.ai/api/v1/key").openConnection() as HttpURLConnection).apply {
+            val connection = providerConnection(URL("https://openrouter.ai/api/v1/key")).apply {
                 instanceFollowRedirects = false
                 requestMethod = "GET"
                 connectTimeout = connectTimeoutMs
@@ -589,7 +595,7 @@ class HttpGeminiHydrogenRelayBackend(
     private suspend fun probeRemoteOpenAiModels(baseUrl: String, modelId: String, token: String): RelayHealthResult {
         var conn: HttpURLConnection? = null
         try {
-            val connection = (URL(ProviderPresets.openAiEndpoint(baseUrl, "models")).openConnection() as HttpURLConnection).apply {
+            val connection = providerConnection(URL(ProviderPresets.openAiEndpoint(baseUrl, "models"))).apply {
                 instanceFollowRedirects = false
                 requestMethod = "GET"
                 connectTimeout = connectTimeoutMs
@@ -660,7 +666,7 @@ class HttpGeminiHydrogenRelayBackend(
             }
             var conn: HttpURLConnection? = null
             try {
-                val connection = (URL(ProviderPresets.openAiEndpoint(baseUrl, "models")).openConnection() as HttpURLConnection).apply {
+                val connection = providerConnection(URL(ProviderPresets.openAiEndpoint(baseUrl, "models"))).apply {
                     instanceFollowRedirects = false
                     requestMethod = "GET"
                     connectTimeout = connectTimeoutMs
