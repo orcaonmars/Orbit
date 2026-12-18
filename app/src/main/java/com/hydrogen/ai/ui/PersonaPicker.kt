@@ -127,13 +127,13 @@ private fun PersonaChip(
             if (role == Role.RadioButton) it.selectable(selected = selected, role = role, onClick = onClick)
             else it.clickable(role = role, onClick = onClick)
         }
-    // Selected: accent-soft with an accent edge (docs/ORBIT_DESIGN.md, "Selected chips"). Not selected: quiet.
+    // Selected: a raised neutral fill with a text-colored edge. Not selected: quiet. The accent stays on primary actions.
     Row(
         verticalAlignment = Alignment.CenterVertically,
         modifier = if (selected) {
             base
-                .background(orbit.accentSoft)
-                .border(BorderStroke(1.dp, orbit.accent.copy(alpha = 0.55f)), shape)
+                .background(orbit.surface2)
+                .border(BorderStroke(1.dp, orbit.muted), shape)
         } else {
             base
                 .background(orbit.surface)

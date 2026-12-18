@@ -115,6 +115,7 @@ import com.hydrogen.ai.model.EditResendPolicy
 import java.time.ZoneId
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.BasicTextField
@@ -248,6 +249,7 @@ import com.hydrogen.ai.model.allowsPcProposal
 import com.hydrogen.ai.model.ConversationMarkdownExporter
 import com.hydrogen.ai.model.SystemPromptPolicy
 import com.hydrogen.ai.model.MessageRole
+import com.hydrogen.ai.model.RecentChats
 import com.hydrogen.ai.model.RegeneratePolicy
 import com.hydrogen.ai.model.MessageStatus
 import com.hydrogen.ai.model.PromptLibrary
@@ -920,6 +922,7 @@ fun ChatScreen(
             onTemporaryChat = { on -> if (on) viewModel.startTemporaryChat() else viewModel.leaveTemporaryChat() },
             onOpenSettingsHome = openSettingsHome,
             onOpenProject = { projectSheet = it },
+            onOpenChat = { id -> viewModel.selectConversation(id) },
             onOpenDesktop = { showDesktop = true },
             onOpenSettings = {
                 settingsPreset = null
@@ -1947,14 +1950,14 @@ private fun DrawerSettingsFooter(name: String, onClick: () -> Unit, menu: List<D
                 horizontalArrangement = Arrangement.spacedBy(space.m)
             ) {
                 Box(
-                    modifier = Modifier.size(36.dp).clip(CircleShape).background(colors.accent.copy(alpha = 0.18f)),
+                    modifier = Modifier.size(36.dp).clip(CircleShape).background(colors.surface2),
                     contentAlignment = Alignment.Center
                 ) {
                     if (initials.isNotEmpty() && LocalDensity.current.fontScale <= LARGE_FONT_SCALE) {
                         Text(initials, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold,
-                            color = colors.accent)
+                            color = colors.text)
                     } else {
-                        Icon(OrbitIcons.Person, contentDescription = null, tint = colors.accent, modifier = Modifier.size(18.dp))
+                        Icon(OrbitIcons.Person, contentDescription = null, tint = colors.muted, modifier = Modifier.size(18.dp))
                     }
                 }
                 Column(Modifier.weight(1f)) {
@@ -2219,7 +2222,7 @@ private fun DrawerConversationRow(
     }
     Surface(
         shape = OrbitTheme.shapes.m,
-        color = if (selected) OrbitTheme.colors.accentSoft else Color.Transparent,
+        color = if (selected) OrbitTheme.colors.surface2 else Color.Transparent,
         modifier = modifier
             .fillMaxWidth()
             .clip(OrbitTheme.shapes.m)
@@ -2433,6 +2436,7 @@ private fun ChatScaffold(
     onOpenSettingsHome: () -> Unit,
     /** Opens the project sheet for a project id (from the pill above a project chat). */
     onOpenProject: (String) -> Unit = {},
+    onOpenChat: ((String) -> Unit)? = null,
     onOpenDesktop: () -> Unit,
     onOpenSettings: () -> Unit,
     onSwitchModel: () -> Unit,
@@ -2730,7 +2734,9 @@ private fun ChatScaffold(
             findOpen = findOpen || requestedFind != null,
             requestedFind = requestedFind,
             onFindHandled = { findOpen = true; onFindHandled() },
-            onCloseFind = { findOpen = false }
+            onCloseFind = { findOpen = false },
+            onOpenChat = onOpenChat,
+            onPickImages = onPickImages
         )
     }
 }
@@ -2760,7 +2766,9 @@ internal fun ChatBodyContent(
     onFindHandled: () -> Unit = {},
     onCloseFind: () -> Unit = {},
     onTemporaryProfile: (String, Boolean) -> Unit = { _, _ -> },
-    onFollowUp: ((FollowUp) -> Unit)? = null
+    onFollowUp: ((FollowUp) -> Unit)? = null,
+    onOpenChat: ((String) -> Unit)? = null,
+    onPickImages: (() -> Unit)? = null
 ) {
     val chat = state.activeConversation
     val messages = chat?.messages.orEmpty()
@@ -2902,7 +2910,12 @@ internal fun ChatBodyContent(
                 firstName = Personal.greetingName(state.personal),
                 onPickPersona = state.activeConversationId?.let { id ->
                     { persona: Persona? -> onSetSystemPrompt(id, persona?.instructions.orEmpty()) }
-                }
+                },
+                recentChats = remember(state.conversations, state.activeConversationId) {
+                    RecentChats.pick(state.conversations, state.activeConversationId)
+                },
+                onOpenChat = onOpenChat,
+                onPickImages = onPickImages
             )
         } else {
             val chatId = state.activeConversationId
@@ -3357,10 +3370,11 @@ internal object EmptyChatLayoutPolicy {
         val heroSizeDp = when {
             !configured && (maxHeightDp < 580f || largeFont) -> 88
             !configured -> 144
-            compactHeight && largeFont -> 120
-            compactHeight -> 144
-            largeFont -> 160
-            else -> 196
+            // Once a model is set up the planet is a small mark, not a hero: the screen is for starting work.
+            compactHeight && largeFont -> 56
+            compactHeight -> 64
+            largeFont -> 72
+            else -> 96
         }
         val topSpacerDp = when {
             compactHeight || largeFont -> 4
@@ -3378,60 +3392,77 @@ internal object EmptyChatLayoutPolicy {
 
 }
 
-/**
- * The tappable cards on the start screen (docs/ORBIT_DESIGN.md, "Empty state"): `surface` with a hairline,
- * an accent icon, a title and a quiet hint. At large type the icon moves above the text.
- */
+/** A flat row on the start screen: a quiet icon, a title, and a detail below or a short note at the end. */
 @Composable
-private fun StartCard(
+private fun EmptyRow(
     icon: ImageVector,
     title: String,
-    detail: String,
     onClick: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    detail: String? = null,
+    trailing: String? = null
 ) {
     val orbit = OrbitTheme.colors
     val spacing = LocalOrbitSpacing.current
-    val shapes = LocalOrbitShapeTokens.current
-    Surface(
-        onClick = onClick,
-        shape = shapes.l,
-        color = orbit.surface,
-        contentColor = orbit.text,
-        border = BorderStroke(1.dp, orbit.line),
-        // One node for TalkBack: the title and detail read as a single button label.
-        modifier = modifier.heightIn(min = spacing.touch).semantics(mergeDescendants = true) { role = Role.Button }
+    Row(
+        modifier = modifier
+            .fillMaxWidth()
+            .heightIn(min = spacing.touch)
+            .clip(LocalOrbitShapeTokens.current.m)
+            .clickable(onClick = onClick, role = Role.Button)
+            .semantics(mergeDescendants = true) {}
+            .padding(horizontal = spacing.s, vertical = spacing.s),
+        verticalAlignment = Alignment.CenterVertically
     ) {
-        val text: @Composable () -> Unit = {
-            Column {
-                Text(
-                    text = title,
-                    style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Medium),
-                    color = orbit.text
-                )
-                Spacer(Modifier.height(spacing.xxs))
-                Text(
-                    text = detail,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = orbit.muted
-                )
-            }
+        Icon(icon, contentDescription = null, tint = orbit.muted, modifier = Modifier.size(20.dp))
+        Spacer(Modifier.width(spacing.m))
+        Column(Modifier.weight(1f)) {
+            Text(title, style = MaterialTheme.typography.bodyMedium, color = orbit.text, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            if (detail != null) Text(detail, style = MaterialTheme.typography.bodySmall, color = orbit.muted)
         }
-        if (LocalDensity.current.fontScale > LARGE_FONT_SCALE) {
-            Column(modifier = Modifier.padding(spacing.l)) {
-                BrandIconTile(icon)
-                Spacer(Modifier.height(spacing.m))
-                text()
+        if (trailing != null) {
+            Spacer(Modifier.width(spacing.s))
+            Text(trailing, style = MaterialTheme.typography.bodySmall, color = orbit.faint, maxLines = 1)
+        }
+    }
+}
+
+/** The start screen's photo row: a dashed outline that says a whole stack of screenshots is fine. */
+@Composable
+private fun PhotoDropRow(onPickImages: () -> Unit) {
+    val orbit = OrbitTheme.colors
+    val spacing = LocalOrbitSpacing.current
+    val corner = 16.dp
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .heightIn(min = spacing.touch)
+            .clip(LocalOrbitShapeTokens.current.l)
+            .drawBehind {
+                drawRoundRect(
+                    color = orbit.line,
+                    cornerRadius = androidx.compose.ui.geometry.CornerRadius(corner.toPx()),
+                    style = androidx.compose.ui.graphics.drawscope.Stroke(
+                        width = 1.dp.toPx(),
+                        pathEffect = androidx.compose.ui.graphics.PathEffect.dashPathEffect(floatArrayOf(6.dp.toPx(), 4.dp.toPx()))
+                    )
+                )
             }
-        } else {
-            Row(
-                modifier = Modifier.padding(horizontal = spacing.l, vertical = spacing.m),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                BrandIconTile(icon)
-                Spacer(Modifier.width(spacing.m))
-                text()
-            }
+            .clickable(onClick = onPickImages, role = Role.Button)
+            .semantics(mergeDescendants = true) {}
+            .padding(spacing.l),
+        verticalAlignment = Alignment.Top
+    ) {
+        Icon(OrbitIcons.Image, contentDescription = null, tint = orbit.muted, modifier = Modifier.size(20.dp))
+        Spacer(Modifier.width(spacing.m))
+        Column(Modifier.weight(1f)) {
+            Text("Add a stack of screenshots", style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Medium), color = orbit.text)
+            Spacer(Modifier.height(spacing.xxs))
+            Text(
+                "Two hundred is fine. Orbit reads them in batches and says which photo each answer came from.",
+                style = MaterialTheme.typography.bodySmall,
+                color = orbit.muted
+            )
         }
     }
 }
@@ -3452,7 +3483,11 @@ internal fun EmptyChatPlaceholder(
     /** From Settings → Personal, only in a configured, ordinary chat. */
     firstName: String? = null,
     onPickPersona: ((Persona?) -> Unit)? = null,
-    localHour: Int = rememberLocalHour()
+    localHour: Int = rememberLocalHour(),
+    /** Saved chats to pick up again; the empty chat lists the newest three. */
+    recentChats: List<Conversation> = emptyList(),
+    onOpenChat: ((String) -> Unit)? = null,
+    onPickImages: (() -> Unit)? = null
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -3606,29 +3641,27 @@ internal fun EmptyChatPlaceholder(
             }
             Spacer(Modifier.height(if (!configured && shortScreen) spacing.l else spacing.xxl))
             if (layout.showPromptCards) {
-                // Three quiet starting points, a fresh set for each new chat. A tap fills the composer; nothing is sent.
-                val ideaSeed = rememberSaveable { kotlin.random.Random.nextLong() }
-                val ideas = remember(ideaSeed) { StartIdeas.pick(ideaSeed) }
-                Column(
-                    verticalArrangement = Arrangement.spacedBy(spacing.m),
-                    modifier = Modifier
-                        .widthIn(max = 420.dp)
-                        .fillMaxWidth()
-                ) {
-                    Text(
-                        text = "Start with a prompt",
-                        style = MaterialTheme.typography.labelMedium,
-                        color = orbit.faint,
-                        modifier = Modifier.padding(start = spacing.xs)
-                    )
-                    ideas.forEach { idea ->
-                        StartCard(
-                            icon = startIdeaIcon(idea.kind),
-                            title = idea.title,
-                            detail = idea.detail,
-                            onClick = { onUsePrompt(idea.draft) },
-                            modifier = Modifier.fillMaxWidth()
+                // What only Orbit does, instead of generic prompt cards: a whole stack of screenshots in one message,
+                // the chats you were in, and the PC. Nothing here sends anything.
+                Column(modifier = Modifier.widthIn(max = 420.dp).fillMaxWidth()) {
+                    if (onPickImages != null) PhotoDropRow(onPickImages)
+                    if (recentChats.isNotEmpty() && onOpenChat != null) {
+                        Spacer(Modifier.height(spacing.xl))
+                        Text(
+                            text = "Pick up where you left off",
+                            style = MaterialTheme.typography.labelMedium,
+                            color = orbit.faint,
+                            modifier = Modifier.padding(start = spacing.s, bottom = spacing.xs).semantics { heading() }
                         )
+                        val now = remember { System.currentTimeMillis() }
+                        recentChats.forEach { chat ->
+                            EmptyRow(
+                                icon = OrbitIcons.NewChat,
+                                title = chat.title.ifBlank { "Untitled chat" },
+                                trailing = RecentChats.whenLabel(chat.updatedAtEpochMs, now),
+                                onClick = { onOpenChat(chat.id) }
+                            )
+                        }
                     }
                 }
             }
@@ -3705,31 +3738,20 @@ internal fun EmptyChatPlaceholder(
                     modifier = Modifier.widthIn(max = 420.dp).fillMaxWidth()
                 )
             } else if (!temporary) {
+                val paired by produceState(false) { value = withContext(Dispatchers.IO) { runCatching { DesktopEntry.isPaired(context) }.getOrDefault(false) } }
                 Spacer(Modifier.height(spacing.m))
-                TextButton(onClick = onOpenDesktop) {
-                    Icon(OrbitIcons.Computer, contentDescription = null, tint = orbit.muted, modifier = Modifier.size(16.dp))
-                    Spacer(Modifier.width(OrbitTheme.space.xs))
-                    Text(
-                        text = "Connect to Orbit Desktop",
-                        style = MaterialTheme.typography.labelMedium,
-                        color = orbit.muted
-                    )
-                }
+                EmptyRow(
+                    icon = OrbitIcons.Computer,
+                    title = if (paired) "Orbit Desktop" else "Pair Orbit Desktop",
+                    detail = if (paired) "Paired. Continue a chat or check a task from your PC." else "Scan the code in Orbit Desktop on your PC",
+                    onClick = onOpenDesktop,
+                    modifier = Modifier.widthIn(max = 420.dp)
+                )
             }
         }
     }
 }
 
-private fun startIdeaIcon(kind: StartIdea.Kind): ImageVector = when (kind) {
-    StartIdea.Kind.Plan -> OrbitIcons.Calendar
-    StartIdea.Kind.Summarize -> OrbitIcons.Checklist
-    StartIdea.Kind.Explain -> OrbitIcons.Info
-    StartIdea.Kind.Write -> OrbitIcons.Edit
-    StartIdea.Kind.Reply -> OrbitIcons.Envelope
-    StartIdea.Kind.Ideas -> OrbitIcons.Sparkle
-    StartIdea.Kind.Learn -> OrbitIcons.Book
-    StartIdea.Kind.Decide -> OrbitIcons.Compare
-}
 
 /** Opens the share sheet with a one-line persona code anyone can paste into Hydrogen's Import. */
 private fun sharePersona(context: Context, persona: Persona) {

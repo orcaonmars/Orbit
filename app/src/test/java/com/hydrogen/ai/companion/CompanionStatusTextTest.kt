@@ -78,7 +78,7 @@ class CompanionStatusTextTest {
             CompanionStatusText.summary(true, health("paired", roots = 3))[1]
         )
         assertEquals(
-            "No folders are shared yet. Share one in PC file sharing on your PC.",
+            "No folders are shared yet. Share one on your PC.",
             CompanionStatusText.summary(true, health("paired", roots = 0))[1]
         )
     }
@@ -87,7 +87,7 @@ class CompanionStatusTextTest {
     fun sharedFoldersAreNotReportedMissingWhenPcWorkIsOff() {
         val snapshot = health("paired", roots = 3).copy(workEnabled = false)
         assertEquals(
-            listOf("Connected to your PC.", "PC work is off. Check PC file sharing on your PC."),
+            listOf("Connected to your PC.", "File sharing is off on your PC. Turn it on there."),
             CompanionStatusText.summary(paired = true, health = snapshot)
         )
     }
@@ -173,7 +173,7 @@ class CompanionStatusTextTest {
         val pendingWaiting = CompanionStatusText.approvalLine("PENDING", waiting = true)
         assertTrue(pendingWaiting.startsWith("Waiting for explicit"))
         assertTrue(pendingWaiting.contains("nothing runs yet"))
-        assertTrue(pendingWaiting.contains("PC file sharing"))
+        assertTrue(pendingWaiting.contains("Approve or deny it there"))
 
         val disconnected = CompanionStatusText.approvalLine("DISCONNECTED", waiting = false)
         assertTrue(disconnected.contains("Disconnected from your PC."))

@@ -348,7 +348,7 @@ class DeskConnectionsLayoutTest {
         compose.onNodeWithText("Pairing ID").performScrollTo().performTextInput("test-id")
         compose.onNodeWithText("Pairing code").performScrollTo().performTextInput("123456")
         compose.runOnIdle { assertEquals(0, attempts) }
-        press("Pair PC file sharing")
+        press("Pair PC files")
         compose.runOnIdle { assertEquals(1, attempts) }
     }
 
@@ -370,8 +370,8 @@ class DeskConnectionsLayoutTest {
         compose.runOnIdle { state.value = state.value.copy(
             health = CompanionHealthSnapshot(status = "paired", workEnabled = false)) }
         compose.onNodeWithText("Look at files on your PC").assertDoesNotExist()
-        press("Replace file pairing")
-        compose.onNodeWithText("Pair PC file sharing").performScrollTo().assertIsNotEnabled()
+        press("Pair again")
+        compose.onNodeWithText("Pair PC files").performScrollTo().assertIsNotEnabled()
         compose.onNodeWithText("Look at files on your PC").assertDoesNotExist()
         press("Keep current pairing")
         compose.onNodeWithText("Remove from phone").assertDoesNotExist()

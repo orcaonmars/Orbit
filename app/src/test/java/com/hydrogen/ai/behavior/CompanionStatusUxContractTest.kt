@@ -84,7 +84,7 @@ class CompanionStatusUxContractTest {
         val pairedNoFolders = snapshot(status = "paired", workEnabled = false, roots = 0, pairedPhones = 1)
         assertEquals("Paired with your PC", CompanionStatusText.headline(paired = true))
         assertEquals(
-            listOf("Connected to your PC.", "No folders are shared yet. Share one in PC file sharing on your PC."),
+            listOf("Connected to your PC.", "No folders are shared yet. Share one on your PC."),
             CompanionStatusText.summary(true, pairedNoFolders)
         )
     }
@@ -197,13 +197,13 @@ class CompanionStatusUxContractTest {
     @Test
     fun unreachableWordingDependsOnWhetherTheAddressIsLoopback() {
         assertEquals(
-            "Can't reach your PC. This address only works over USB. To connect over Wi-Fi, turn on Wi-Fi mode in the " +
-                "PC file sharing and tap Replace file pairing.",
+            "Can't reach your PC. This address only works over USB. To connect over Wi-Fi, turn on Wi-Fi mode on your PC " +
+                "and tap Pair again.",
             CompanionStatusText.unreachable(loopback = true)
         )
         val lan = CompanionStatusText.unreachable(loopback = false)
         assertEquals(
-            "Can't reach your PC. Check that PC file sharing is running and the address is right, then tap Check connection.",
+            "Can't reach your PC. Check that your PC is sharing files and the address is right, then tap Check connection.",
             lan
         )
         assertFalse(lan.contains("Wi-Fi mode"))

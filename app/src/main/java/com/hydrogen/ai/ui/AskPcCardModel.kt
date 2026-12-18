@@ -28,7 +28,7 @@ object AskPcCard {
                 status = if (sentId != null) {
                     "This phone is no longer paired with your PC."
                 } else {
-                    "This request needs a saved file pairing. Desktop tasks don’t grant file access."
+                    "This request needs PC files, under Orbit Desktop. Desktop tasks don’t grant file access."
                 },
                 action = AskPcCardAction.OPEN_COMPANION,
                 actionLabel = if (companion.filePairingRejected) "Reconnect PC files" else "Open Orbit Desktop"
@@ -36,7 +36,7 @@ object AskPcCard {
         }
         if (companion.isCheckingHealth) return AskPcCardModel("Checking file access…", showProgress = true)
         if (companion.health?.status.equals("unpaired", ignoreCase = true)) {
-            return AskPcCardModel("Your PC no longer accepts this file pairing.",
+            return AskPcCardModel("Your PC no longer accepts file requests from this phone.",
                 action = AskPcCardAction.OPEN_COMPANION, actionLabel = "Reconnect PC files")
         }
         if (!companion.allowFileRequests) {
@@ -71,7 +71,7 @@ object AskPcCard {
         // Another request (from the PC file sharing sheet or another card) replaced this one as the active request.
         val approval = companion.activeApproval?.takeIf { it.approvalId == approvalId }
             ?: return AskPcCardModel(
-                status = "Sent to your PC. You can see its status in PC file sharing.",
+                status = "Sent to your PC. You can see its status in PC files.",
                 action = AskPcCardAction.OPEN_COMPANION,
                 actionLabel = "Open PC files"
             )
@@ -116,7 +116,7 @@ object AskPcCard {
                 AskPcCardModel("Starting on your PC…", showProgress = true)
             } else {
                 AskPcCardModel(
-                    status = "Approved and used. You can see the result in PC file sharing.",
+                    status = "Approved and used. You can see the result in PC files.",
                     action = AskPcCardAction.OPEN_COMPANION,
                     actionLabel = "Open PC files"
                 )

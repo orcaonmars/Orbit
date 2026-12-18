@@ -251,7 +251,7 @@ class HttpCompanionClient(
                 return@executeHttp CompanionResult.Failure(
                     proofFailure,
                     if (proofFailure == "pc_proof_missing") {
-                        "Update PC file sharing and pair again with a new code. Nothing was saved."
+                        "Update file sharing on your PC and pair again with a new code. Nothing was saved."
                     } else {
                         "This PC couldn't prove it showed you that code. Nothing was saved. " +
                             "Check the address and pair again with a new code."
@@ -525,7 +525,7 @@ class HttpCompanionClient(
             return CompanionResult.Failure(
                 code = "network_error",
                 userMessage = if (lanHost == null) CompanionStatusText.unreachable(loopback = true)
-                else "Can't reach your PC at $lanHost. Check that Wi-Fi mode is on in PC file sharing, " +
+                else "Can't reach your PC at $lanHost. Check that Wi-Fi mode is on for file sharing on your PC, " +
                     "that both are on the same Wi-Fi, and that Windows allowed Private networks."
             )
         } catch (e: Exception) {

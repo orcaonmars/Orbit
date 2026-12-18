@@ -160,7 +160,7 @@ class AskPcCardModelTest {
         assertNull(CompanionPairingSheetHelper.validateBaseUrl("  https://pc.local:18812/  "))
         assertNull(CompanionPairingSheetHelper.validateBaseUrl("http://[::1]:18812"))
 
-        assertEquals("Enter an PC file sharing address.", CompanionPairingSheetHelper.validateBaseUrl("   "))
+        assertEquals("Enter your PC's address.", CompanionPairingSheetHelper.validateBaseUrl("   "))
         assertEquals("Address cannot contain spaces.", CompanionPairingSheetHelper.validateBaseUrl("http://192.168.1.5 :18812"))
         assertEquals("Address must start with http:// or https://.", CompanionPairingSheetHelper.validateBaseUrl("ftp://192.168.1.5:18812"))
         assertEquals("Address must include a host or IP address.", CompanionPairingSheetHelper.validateBaseUrl("http://"))
