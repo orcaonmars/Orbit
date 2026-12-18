@@ -366,7 +366,8 @@ class PhotoBatchReaderTest {
     @Test fun offlineServiceDoesNotRunThroughHundredsOfPhotos() = runTest {
         val source = request(listOf(user("u", "Sort them", (1..500).map(::image))))
         for (layer in listOf(NetworkErrorClassifier.DNS, NetworkErrorClassifier.REFUSED,
-            NetworkErrorClassifier.UNREACHABLE, NetworkErrorClassifier.TLS, NetworkErrorClassifier.TIMEOUT)) {
+            NetworkErrorClassifier.UNREACHABLE, NetworkErrorClassifier.TLS, NetworkErrorClassifier.OFFLINE,
+            NetworkErrorClassifier.TIMEOUT)) {
             var calls = 0
             val reader = PhotoBatchReader(DispatchImagePacker(FakeComposer())) {}
             val stopped = reader.prepare(source, 4, "service", {

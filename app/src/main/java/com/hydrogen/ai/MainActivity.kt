@@ -77,6 +77,13 @@ class MainActivity : ComponentActivity() {
                 .withEndAction { screen.remove() }.start()
         }
         enableEdgeToEdge()
+        // Connection errors say "this phone is offline" instead of blaming the server when there is no network.
+        val connectivity = applicationContext.getSystemService(android.net.ConnectivityManager::class.java)
+        com.hydrogen.ai.network.NetworkErrorClassifier.deviceOffline = {
+            val capabilities = connectivity?.getNetworkCapabilities(connectivity.activeNetwork)
+            connectivity != null &&
+                capabilities?.hasCapability(android.net.NetworkCapabilities.NET_CAPABILITY_INTERNET) != true
+        }
         // The emulator reaches the PC as 10.0.2.2; a real phone uses loopback through a USB adb reverse tunnel.
         LocalServerPresets.pcHost = if (isEmulator()) LocalServerPresets.EMULATOR_HOST else LocalServerPresets.DEVICE_HOST
         // Only on a fresh launch, so a rotation never re-applies the same share.
