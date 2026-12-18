@@ -660,7 +660,9 @@ class HttpGeminiHydrogenRelayBackend(
             }
             var conn: HttpURLConnection? = null
             try {
-                val connection = (URL(ProviderPresets.openAiEndpoint(baseUrl, "models")).openConnection() as HttpURLConnection).apply {
+                val endpoint = URL(ProviderPresets.openAiEndpoint(baseUrl, "models"))
+                val direct = if (isLoopbackOrEmulatorHost(baseUrl)) endpoint.openConnection(java.net.Proxy.NO_PROXY) else endpoint.openConnection()
+                val connection = (direct as HttpURLConnection).apply {
                     instanceFollowRedirects = false
                     requestMethod = "GET"
                     connectTimeout = connectTimeoutMs

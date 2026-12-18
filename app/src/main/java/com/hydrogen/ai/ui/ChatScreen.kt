@@ -3449,6 +3449,10 @@ internal fun EmptyChatPlaceholder(
     onPickPersona: ((Persona?) -> Unit)? = null,
     localHour: Int = rememberLocalHour()
 ) {
+    var localSetup by remember { mutableStateOf<ProviderPreset?>(null) }
+    LaunchedEffect(configured, temporary) {
+        localSetup = if (!configured && !temporary) com.hydrogen.ai.network.FirstRunLocalModels.detect() else null
+    }
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val personaStore = remember(context) {
@@ -3694,6 +3698,11 @@ internal fun EmptyChatPlaceholder(
                         add(OnboardingChoice("Google Gemini", "Use a Google AI Studio key", OrbitIcons.Sparkle) {
                             onSetupProvider(ProviderPreset.GOOGLE_GEMINI)
                         })
+                        localSetup?.let { preset ->
+                            add(OnboardingChoice(preset.title, "A local server has a model ready", OrbitIcons.Computer) {
+                                onSetupProvider(preset)
+                            })
+                        }
                         add(OnboardingChoice("More providers", "OpenAI, Anthropic, local models and more", OrbitIcons.Cloud, onOpenSettings))
                         if (!temporary) add(OnboardingChoice("Orbit Desktop", "Pair a PC to review plans and changes", OrbitIcons.Computer, onOpenDesktop))
                     },
