@@ -234,7 +234,7 @@ class PhotoBatchReader(
         // Up to 512 photos at one four-tile grid per part. Notes are clipped before caching.
         private const val CACHED_ROUNDS = 128
         private val OFFLINE = setOf(NetworkErrorClassifier.DNS, NetworkErrorClassifier.REFUSED,
-            NetworkErrorClassifier.TLS, NetworkErrorClassifier.UNREACHABLE)
+            NetworkErrorClassifier.TLS, NetworkErrorClassifier.UNREACHABLE, NetworkErrorClassifier.OFFLINE)
 
         /** Problems that clear by themselves: worth one more try, and not a reason to give up on the other rounds. */
         private val PASSING = setOf(
