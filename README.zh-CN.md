@@ -19,8 +19,8 @@
 ## 为什么选 Orbit
 
 - 只问一次，就能在同一个对话里比较最多四个模型的回答。
-- **截图整理：** 审核后可把收据保存为 CSV，把聊天截图整理成时间线，或把笔记保存为文字。[功能说明（英文）](docs/FEATURES.md)。
-- 用手机操控 [Orbit Desktop](https://github.com/orcaonmars/orbit-desktop)，启动 Fleet 任务、回答任务中的问题或随时叫停。
+- **当前源码版：** 截图整理： 审核后可把收据保存为 CSV，把聊天截图整理成时间线，或把笔记保存为文字。[功能说明（英文）](docs/FEATURES.md)。
+- **当前源码版：** 用手机操控 [Orbit Desktop](https://github.com/orcaonmars/orbit-desktop)，启动 Fleet 任务、回答任务中的问题或随时叫停。
 
 <p align="center">
   <a href="docs/screenshots/showcase/compare.png"><img width="32%" alt="对比两个模型为优胜美地摄影集拟的书名" src="docs/screenshots/showcase/compare.png"></a>
@@ -30,11 +30,11 @@
 
 ## 安装（Android 8.0 及以上）
 
+- 通过 Obtainium 管理更新，或查看 IzzyOnDroid 上架状态：[安装指南（英文）](docs/GETTING-STARTED.md#obtainium)。
+
 - **聊天和读图：** 在[最新版](https://github.com/orcaonmars/Orbit/releases/latest)的 **Assets** 下找到并安装 APK。发照片时，选择支持图片的模型。
 - **照片链接和 Fleet：** [从 `main` 分支构建](docs/BUILDING.md#build)并安装 `app-debug.apk`。使用 Fleet 前，请通过局域网或 Tailscale [配对电脑](docs/DESKTOP-PREVIEW.md#pair-a-pc)。
 
 [使用文档（英文）](docs/README.md) · [功能说明（英文）](docs/FEATURES.md) · [参与贡献](CONTRIBUTING.md) · [安全说明](SECURITY.md)
 
 [![Star history](https://api.star-history.com/svg?repos=orcaonmars/Orbit&type=Date)](https://star-history.com/#orcaonmars/Orbit&Date)
-
-通过 Obtainium 管理更新，或查看 IzzyOnDroid 上架状态：[安装指南（英文）](docs/GETTING-STARTED.md#obtainium)。

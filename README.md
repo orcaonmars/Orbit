@@ -19,8 +19,8 @@
 ## Why Orbit
 
 - Compare up to four answers in one chat without retyping your question.
-- **Screenshot results:** review receipts as CSV, chat timelines or notes. [Feature guide](docs/FEATURES.md).
-- Steer [Orbit Desktop](https://github.com/orcaonmars/orbit-desktop) from your phone. Start a Fleet task, answer a question or stop a run.
+- **Current source build:** screenshot results: review receipts as CSV, chat timelines or notes. [Feature guide](docs/FEATURES.md).
+- **Current source build:** steer [Orbit Desktop](https://github.com/orcaonmars/orbit-desktop) from your phone. Start a Fleet task, answer a question or stop a run.
 
 <p align="center">
   <a href="docs/screenshots/showcase/compare.png"><img width="32%" alt="Two titles for a Yosemite photo book: Light on Granite and Where Water Burns" src="docs/screenshots/showcase/compare.png"></a>
