@@ -1,0 +1,12 @@
+# What Orbit does
+
+Large batches are not unlimited: file sizes, memory, model support, context and provider limits still apply. Hosted requests may cost money. Screenshots below are real app UI with fictional content, not a live provider benchmark.
+
+| Standout | Use it | Evidence |
+| --- | --- | --- |
+| Hundreds of screenshots | Attach a batch to a vision model and inspect its numbered sources. | [Photo demo and disclosure](../README.md) |
+| Phone steering | Start, watch, answer and stop a reachable paired PC task; review edits on the PC. | [Pairing walkthrough](DESKTOP-PREVIEW.md), [illustrative desktop Fleet UI](https://github.com/orcaonmars/orbit-desktop/blob/main/docs/screenshots/showcase/fleet.png) |
+| Screenshot results | Choose receipts, a chat timeline or notes; review before saving CSV or text. | [Getting started](GETTING-STARTED.md), source-build UI; dedicated capture pending |
+| Compare answers | Ask up to four models in the same conversation. | [Comparison screen](screenshots/showcase/compare.png) |
+
+The latest published APK and current source build differ. Follow [installation](GETTING-STARTED.md); phone steering, newer photo navigation and result UI require current source. Fleet planning and Snip to Ask run in the companion Windows app, not directly on Android.
