@@ -104,6 +104,8 @@ fun CompareModelsDialog(
                         // One radio-button node per row (the row handles the tap), not a row plus a nested button.
                         Row(
                             verticalAlignment = Alignment.CenterVertically,
+                            // A bare radio button has no padding of its own, so the name would touch the circle.
+                            horizontalArrangement = Arrangement.spacedBy(OrbitTheme.space.m),
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .clip(OrbitTheme.shapes.m)

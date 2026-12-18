@@ -44,7 +44,12 @@ data class ReplyRequestProfile(
             val fingerprint = MessageDigest.getInstance("SHA-256")
                 .digest(canonicalEndpoint(endpoint).toByteArray(Charsets.UTF_8)).joinToString("") { "%02x".format(it) }
             val provider = ProviderPresets.serviceNameFor(config.route, endpoint)
-                ?: if (config.route == ProviderRoute.LOCAL_OFFLINE) "Offline" else "Custom provider"
+                ?: when {
+                    config.route == ProviderRoute.LOCAL_OFFLINE -> "Offline"
+                    // Matches the spend receipt and the model picker, which call this a local server.
+                    LocalServerPresets.isPrivateServer(endpoint) -> "Local server"
+                    else -> "Custom provider"
+                }
             return ReplyRequestProfile(config.route, fingerprint, config.modelId, provider,
                 config.reasoningMode, ReasoningPolicy.cleanApisBudget(endpoint, config.reasoningMode),
                 openAiProtocol = config.openAiProtocol,

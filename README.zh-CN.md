@@ -19,13 +19,15 @@
 ## 为什么选 Orbit
 
 - 只问一次，就能在同一个对话里比较最多四个模型的回答。
-- **当前源码版：** 截图整理： 审核后可把收据保存为 CSV，把聊天截图整理成时间线，或把笔记保存为文字。[功能说明（英文）](docs/FEATURES.md)。
-- **当前源码版：** 用手机操控 [Orbit Desktop](https://github.com/orcaonmars/orbit-desktop)，启动 Fleet 任务、回答任务中的问题或随时叫停。
+- **当前源码版：**
+  - 截图整理：审核后可把收据保存为 CSV，把聊天截图整理成时间线，或把笔记保存为文字。[功能说明（英文）](docs/FEATURES.md)。
+  - 从 ChatGPT 或 Orbit Desktop 搬来对话：导入文件，或粘贴分享码。
+  - 用手机操控 [Orbit Desktop](https://github.com/orcaonmars/orbit-desktop)，启动 Fleet 任务、回答任务中的问题或随时叫停。
 
 <p align="center">
-  <a href="docs/screenshots/showcase/compare.png"><img width="32%" alt="对比两个模型为优胜美地摄影集拟的书名" src="docs/screenshots/showcase/compare.png"></a>
-  <a href="docs/screenshots/showcase/drawer.png"><img width="32%" alt="侧边栏中的项目、三条最近对话和搜索框" src="docs/screenshots/showcase/drawer.png"></a>
-  <a href="docs/screenshots/showcase/settings.png"><img width="32%" alt="外观、记忆和模型连接设置" src="docs/screenshots/showcase/settings.png"></a>
+  <a href="docs/screenshots/showcase/chat.png"><img width="32%" alt="夜景拍摄建议：镜头、快门、ISO 和对焦，这是两个版本中的第二个" src="docs/screenshots/showcase/chat.png"></a>
+  <a href="docs/screenshots/showcase/compare.png"><img width="32%" alt="两个模型为山脊摄影系列拟的标题：Ridge After Dark 和 Stars Over Stone" src="docs/screenshots/showcase/compare.png"></a>
+  <a href="docs/screenshots/showcase/import.png"><img width="32%" alt="导入从 Orbit Desktop 粘贴的分享码对话" src="docs/screenshots/showcase/import.png"></a>
 </p>
 
 ## 安装（Android 8.0 及以上）
@@ -37,4 +39,3 @@
 
 [使用文档（英文）](docs/README.md) · [功能说明（英文）](docs/FEATURES.md) · [参与贡献](CONTRIBUTING.md) · [安全说明](SECURITY.md)
 
-[![Star history](https://api.star-history.com/svg?repos=orcaonmars/Orbit&type=Date)](https://star-history.com/#orcaonmars/Orbit&Date)

@@ -51,7 +51,7 @@ internal class ChatHistoryImport(
 
     sealed interface Stage {
         class Reading : Stage
-        class Review(val count: Int, val details: String) : Stage
+        class Review(val count: Int, val details: String, val title: String? = null) : Stage
         data object Saving : Stage
         class Notice(val text: String) : Stage
     }
@@ -72,6 +72,19 @@ internal class ChatHistoryImport(
             picking = null
             notice("Couldn’t open your files. Try again.")
         }
+    }
+
+    /** A share code copied in Orbit Desktop, read from the clipboard. Only the code itself is read, never the rest. */
+    fun pasted(text: String?) {
+        if (active) return
+        val start = text?.indexOf("orbit-chat:") ?: -1
+        if (text == null || start < 0) return notice(
+            "There’s no share code to paste. In Orbit Desktop, open the chat’s menu, choose Copy share code, " +
+                "then send it to this phone and copy it here."
+        )
+        picking = snapshot() ?: return notice("Finish the current reply or backup, then try again.")
+        val code = text.substring(start)
+        selected { code.byteInputStream() }
     }
 
     /** No outstanding request after process death means no authority to open a returned document. */
@@ -101,12 +114,20 @@ internal class ChatHistoryImport(
                 }
                 if (merged.added == 0) return@launch notice("No new chats to import.$details")
                 pending = Batch(before, result.chats, merged.conversations)
-                progress.value = Stage.Review(merged.added, details)
+                // One chat, such as a pasted share code, is named so you can tell it is the one you meant.
+                val only = result.chats.singleOrNull()?.title?.takeIf { merged.added == 1 && it.length <= 48 }
+                progress.value = Stage.Review(merged.added, details, only)
             } catch (cancelled: CancellationException) {
                 if (progress.value === reading) progress.value = null
                 throw cancelled
             } catch (_: ChatHistoryFile.TooLarge) {
                 if (progress.value === reading) notice("This export is too large. Choose a smaller conversation file.")
+            } catch (_: ChatHistoryFile.DamagedCode) {
+                if (progress.value === reading) notice(
+                    "This share code is incomplete. In Orbit Desktop, choose Copy share code again and copy all of it."
+                )
+            } catch (_: ChatHistoryFile.NewerCode) {
+                if (progress.value === reading) notice("This share code is from a newer Orbit. Update Orbit on this phone, then try again.")
             } catch (_: ChatHistoryFile.CutShort) {
                 // The right kind of file, cut short: saying "choose conversations.json" would send them in a circle.
                 if (progress.value === reading) notice(
@@ -141,7 +162,7 @@ internal class ChatHistoryImport(
             } catch (_: OutOfMemoryError) {
                 false
             }
-            if (saved) notice("Imported ${countLabel(review.count)}.")
+            if (saved) notice("Imported ${review.label}.")
             else notice("Couldn’t save the import. Check your chats and available storage, then try again.")
         }
     }
@@ -165,6 +186,7 @@ internal class ChatHistoryImport(
 }
 
 private fun countLabel(count: Int) = if (count == 1) "1 chat" else "$count chats"
+private val ChatHistoryImport.Stage.Review.label get() = title?.let { "\u201c$it\u201d" } ?: countLabel(count)
 
 private object LocalConversationFile : ActivityResultContracts.OpenDocument() {
     override fun createIntent(context: Context, input: Array<String>): Intent =
@@ -195,7 +217,7 @@ private fun ImportDialog(
     cancel: () -> Unit
 ) {
     val title = when (stage) {
-        is ChatHistoryImport.Stage.Review -> "Import ${countLabel(stage.count)}?"
+        is ChatHistoryImport.Stage.Review -> "Import ${stage.label}?"
         is ChatHistoryImport.Stage.Notice -> "Chat import"
         is ChatHistoryImport.Stage.Reading -> "Checking chats"
         ChatHistoryImport.Stage.Saving -> "Saving chats…"

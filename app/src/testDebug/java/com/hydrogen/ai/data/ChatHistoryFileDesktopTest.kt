@@ -55,4 +55,31 @@ class ChatHistoryFileDesktopTest {
         assertThrows(Exception::class.java) { read("<html>Download failed</html>") }
         assertTrue(runCatching { read("<html>Download failed</html>") }.exceptionOrNull() !is ChatHistoryFile.CutShort)
     }
+
+    /** Built the way Orbit Desktop's Copy share code builds it. */
+    private fun code(json: String) = ChatHistoryFile.CODE_PREFIX +
+        java.util.Base64.getUrlEncoder().withoutPadding().encodeToString(json.toByteArray())
+
+    private val backup = """
+        {"format":"hydrogen-chat-backup","version":1,"conversations":[{"id":"c1","title":"Trip budget","updatedAtEpochMs":1765000000000,
+         "messages":[{"role":"user","content":"Plan a weekend in Lyon","status":"DONE"},
+                     {"role":"assistant","content":"Here is a two-day plan.\n\n[file: map.png]","status":"DONE"},
+                     {"role":"assistant","content":"The service is busy.","status":"FAILED"}]}]}
+    """.trimIndent()
+
+    @Test fun aShareCodeReadsLikeTheFileAndLeavesFailedRepliesOut() {
+        val chat = read("  " + code(backup) + "\n").chats.single()
+        assertEquals("Trip budget", chat.title)
+        assertEquals(listOf("Plan a weekend in Lyon", "Here is a two-day plan.\n\n[file: map.png]"), chat.messages.map { it.content })
+        assertEquals(1, read(code(backup), listOf(chat)).duplicates)
+    }
+
+    @Test fun aDamagedOrNewerCodeSaysSo() {
+        val whole = code(backup)
+        assertThrows(ChatHistoryFile.DamagedCode::class.java) { read(whole.take(whole.length / 2)) }
+        assertThrows(ChatHistoryFile.DamagedCode::class.java) { read(whole + "*") }
+        assertThrows(ChatHistoryFile.DamagedCode::class.java) { read(ChatHistoryFile.CODE_PREFIX) }
+        assertThrows(ChatHistoryFile.NewerCode::class.java) { read("orbit-chat:v2:abc") }
+        assertThrows(ChatHistoryFile.NewerCode::class.java) { read(code(backup.replace("\"version\":1", "\"version\":2"))) }
+    }
 }

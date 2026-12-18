@@ -19,13 +19,15 @@
 ## Why Orbit
 
 - Compare up to four answers in one chat without retyping your question.
-- **Current source build:** screenshot results: review receipts as CSV, chat timelines or notes. [Feature guide](docs/FEATURES.md).
-- **Current source build:** steer [Orbit Desktop](https://github.com/orcaonmars/orbit-desktop) from your phone. Start a Fleet task, answer a question or stop a run.
+- **In the current source build:**
+  - Screenshot results: review receipts as CSV, chat timelines or notes. [Feature guide](docs/FEATURES.md).
+  - Bring chats over from ChatGPT or Orbit Desktop: import a file or paste a share code.
+  - Steer [Orbit Desktop](https://github.com/orcaonmars/orbit-desktop) from your phone. Start a Fleet task, answer a question or stop a run.
 
 <p align="center">
-  <a href="docs/screenshots/showcase/compare.png"><img width="32%" alt="Two titles for a Yosemite photo book: Light on Granite and Where Water Burns" src="docs/screenshots/showcase/compare.png"></a>
-  <a href="docs/screenshots/showcase/drawer.png"><img width="32%" alt="Chat drawer with projects, three recent chats and a search box" src="docs/screenshots/showcase/drawer.png"></a>
-  <a href="docs/screenshots/showcase/settings.png"><img width="32%" alt="Settings for appearance, memory and model connections" src="docs/screenshots/showcase/settings.png"></a>
+  <a href="docs/screenshots/showcase/chat.png"><img width="32%" alt="A night-photography answer with lens, shutter, ISO and focus settings, the second of two versions" src="docs/screenshots/showcase/chat.png"></a>
+  <a href="docs/screenshots/showcase/compare.png"><img width="32%" alt="Two models title a ridge photo series: Ridge After Dark and Stars Over Stone" src="docs/screenshots/showcase/compare.png"></a>
+  <a href="docs/screenshots/showcase/import.png"><img width="32%" alt="Import Packing list for the ridge? A chat pasted from Orbit Desktop as a share code" src="docs/screenshots/showcase/import.png"></a>
 </p>
 
 ## Download · Android 8.0 or later
@@ -36,4 +38,3 @@
 
 [Documentation](docs/README.md) · [Feature guide](docs/FEATURES.md) · [Contribute](CONTRIBUTING.md) · [Security](SECURITY.md)
 
-[![Star history](https://api.star-history.com/svg?repos=orcaonmars/Orbit&type=Date)](https://star-history.com/#orcaonmars/Orbit&Date)

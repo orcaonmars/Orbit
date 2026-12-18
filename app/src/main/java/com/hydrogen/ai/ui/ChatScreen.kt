@@ -812,6 +812,8 @@ fun ChatScreen(
 
     val backupExporter = rememberBackupExporter(viewModel.backupExport)
     val importHistory = rememberHistoryImporter(viewModel.historyImport)
+    val clipboard = androidx.compose.ui.platform.LocalClipboardManager.current
+    val pasteChatCode = { viewModel.historyImport.pasted(clipboard.getText()?.text) }
 
     val chatDocuments = rememberChatDocuments(state.conversations)
 
@@ -1050,6 +1052,7 @@ fun ChatScreen(
             onAbout = { showAbout = true },
             onBackup = backupExporter,
             onImportHistory = importHistory,
+            onPasteChatCode = pasteChatCode,
             onRestore = {
                 try {
                     backupImporter.launch(arrayOf("application/json", "text/plain"))
@@ -4067,7 +4070,10 @@ private fun ReplyHeader(name: String, working: Boolean, modifier: Modifier = Mod
             Text(
                 text = name,
                 style = MaterialTheme.typography.labelSmall,
-                color = orbit.faint
+                color = orbit.faint,
+                // One line: on a narrow phone a long model and service name would otherwise wrap beside the version arrows.
+                maxLines = 1,
+                overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis
             )
         }
     }
