@@ -352,7 +352,7 @@ class ChatViewModelCompanionTest {
         assertNull(vm.uiState.value.companion.session)
         assertNull(sessionStore.loadSession())
         assertEquals(VerificationState.UNAVAILABLE, vm.uiState.value.readiness.workMode)
-        assertEquals("Companion pairing revoked.", vm.uiState.value.companion.statusMessage)
+        assertEquals("File pairing removed.", vm.uiState.value.companion.statusMessage)
     }
 
     @Test
@@ -792,7 +792,7 @@ class ChatViewModelCompanionTest {
             assertFalse(companion.isRequestingApproval)
             assertFalse(companion.isPollingApproval)
             assertFalse(companion.isWorkBusy)
-            assertEquals("Companion pairing revoked.", companion.statusMessage)
+            assertEquals("File pairing removed.", companion.statusMessage)
             assertEquals(0, statusPolls)
             assertEquals(VerificationState.UNAVAILABLE, vm.uiState.value.readiness.workMode)
         }
@@ -1435,7 +1435,7 @@ class ChatViewModelCompanionTest {
         // The stale snapshot must not re-render PC file content on the revoked device.
         assertNull(companion.activeTask)
         assertFalse(companion.isRunningWorkTask)
-        assertEquals("Companion pairing revoked.", companion.statusMessage)
+        assertEquals("File pairing removed.", companion.statusMessage)
         assertEquals(2, statusCalls.size)
     }
     @Test fun removingLocalPairingCancelsTheRequest() = runTest(testDispatcher) {

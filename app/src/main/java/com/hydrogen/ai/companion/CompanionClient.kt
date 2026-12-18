@@ -89,8 +89,8 @@ object CompanionUrlSafety {
 
     fun validate(rawUrl: String): String? {
         val trimmed = rawUrl.trim().trimEnd('/')
-        if (trimmed.isEmpty()) return "Enter your PC Companion address."
-        val uri = runCatching { URI(trimmed) }.getOrNull() ?: return "That PC Companion address isn't valid."
+        if (trimmed.isEmpty()) return "Enter your PC's address."
+        val uri = runCatching { URI(trimmed) }.getOrNull() ?: return "That PC address isn't valid."
         val scheme = uri.scheme?.lowercase() ?: return "Start the address with http:// or https://."
         val host = uri.host?.lowercase()?.trim('[', ']') ?: return "The address needs a PC name or IP address."
         return when {
@@ -170,7 +170,7 @@ class HttpCompanionClient(
     }
 
     init {
-        require(maxResponseBytes in 1..DEFAULT_MAX_RESPONSE_BYTES) { "Invalid companion response limit." }
+        require(maxResponseBytes in 1..DEFAULT_MAX_RESPONSE_BYTES) { "Invalid response limit." }
     }
 
     private val json = Json {
@@ -229,7 +229,7 @@ class HttpCompanionClient(
             if (!parsed.paired || parsed.serverPublicKeyB64.isBlank()) {
                 return@executeHttp CompanionResult.Failure(
                     "invalid_pairing_response",
-                    "Companion returned an incomplete pairing response."
+                    "Your PC returned an incomplete pairing response."
                 )
             }
             // The PC must prove it knows the code, over exactly the keys we exchanged, before anything is saved.
@@ -251,7 +251,7 @@ class HttpCompanionClient(
                 return@executeHttp CompanionResult.Failure(
                     proofFailure,
                     if (proofFailure == "pc_proof_missing") {
-                        "Update Orbit PC Companion and pair again with a new code. Nothing was saved."
+                        "Update PC file sharing and pair again with a new code. Nothing was saved."
                     } else {
                         "This PC couldn't prove it showed you that code. Nothing was saved. " +
                             "Check the address and pair again with a new code."
@@ -261,14 +261,14 @@ class HttpCompanionClient(
             val serverPub = runCatching { CompanionCrypto.decodeB64(parsed.serverPublicKeyB64) }.getOrNull()
                 ?: return@executeHttp CompanionResult.Failure(
                     "invalid_server_key",
-                    "Companion returned a malformed server public key."
+                    "Your PC returned a malformed public key."
                 )
             val sharedSecret = runCatching {
                 CompanionCrypto.computeSharedSecret(keyPair.privateKey, serverPub)
             }.getOrElse {
                 return@executeHttp CompanionResult.Failure(
                     "key_agreement_failed",
-                    "Failed X25519 key agreement with companion."
+                    "Failed X25519 key agreement with your PC."
                 )
             }
             val sessionKey = CompanionCrypto.deriveSessionKey(sharedSecret, cleanId, cleanCode)
@@ -474,7 +474,7 @@ class HttpCompanionClient(
             }.getOrElse {
                 return@executeHttp CompanionResult.Failure(
                     "invalid_encrypted_response",
-                    "Companion returned a malformed encrypted envelope."
+                    "Your PC returned a malformed encrypted envelope."
                 )
             }
             val respAad = CompanionCrypto.buildResponseAad("POST", path, session.deviceId, ts, nonce)
@@ -483,7 +483,7 @@ class HttpCompanionClient(
             }.getOrElse {
                 return@executeHttp CompanionResult.Failure(
                     "response_decryption_failed",
-                    "Failed to authenticate encrypted response from companion."
+                    "Failed to authenticate the encrypted response from your PC."
                 )
             }
             val decoded = runCatching {
@@ -491,7 +491,7 @@ class HttpCompanionClient(
             }.getOrElse { err ->
                 return@executeHttp CompanionResult.Failure(
                     "invalid_payload",
-                    "Unable to parse companion response: ${err.message ?: "malformed JSON"}"
+                    "Unable to read your PC's response: ${err.message ?: "malformed JSON"}"
                 )
             }
             CompanionResult.Success(decoded)
@@ -518,14 +518,14 @@ class HttpCompanionClient(
         } catch (e: ResponseTooLargeException) {
             return CompanionResult.Failure(
                 code = "response_too_large",
-                userMessage = "Companion response exceeded the ${e.maxBytes}-byte safety limit.",
+                userMessage = "Your PC's response exceeded the ${e.maxBytes}-byte safety limit.",
                 httpStatus = e.httpStatus
             )
         } catch (e: LanConnectException) {
             return CompanionResult.Failure(
                 code = "network_error",
                 userMessage = if (lanHost == null) CompanionStatusText.unreachable(loopback = true)
-                else "Can't reach your PC at $lanHost. Check that Wi-Fi mode is on in the Orbit PC Companion, " +
+                else "Can't reach your PC at $lanHost. Check that Wi-Fi mode is on in PC file sharing, " +
                     "that both are on the same Wi-Fi, and that Windows allowed Private networks."
             )
         } catch (e: Exception) {
@@ -539,7 +539,7 @@ class HttpCompanionClient(
             runCatching { onSuccess(statusCode, responseText) }.getOrElse { err ->
                 CompanionResult.Failure(
                     code = "invalid_response",
-                    userMessage = "Unexpected companion response: ${err.message ?: "parse error"}",
+                    userMessage = "Unexpected response from your PC: ${err.message ?: "parse error"}",
                     httpStatus = statusCode
                 )
             }
@@ -549,7 +549,7 @@ class HttpCompanionClient(
             }.getOrNull()
             val code = parsedErr?.code?.takeIf { it.isNotBlank() } ?: "http_$statusCode"
             val message = parsedErr?.error?.takeIf { it.isNotBlank() }
-                ?: "Companion returned HTTP $statusCode."
+                ?: "Your PC returned HTTP $statusCode."
             CompanionResult.Failure(code = code, userMessage = message, httpStatus = statusCode)
         }
     }
@@ -659,4 +659,4 @@ class HttpCompanionClient(
 
 
 internal class ResponseTooLargeException(val httpStatus: Int, val maxBytes: Int) :
-    IOException("Companion response exceeded $maxBytes bytes (HTTP $httpStatus).")
+    IOException("Your PC's response exceeded $maxBytes bytes (HTTP $httpStatus).")

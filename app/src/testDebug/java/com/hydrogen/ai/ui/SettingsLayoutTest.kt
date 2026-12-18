@@ -70,8 +70,8 @@ class SettingsLayoutTest {
         fits("No settings match that.")
         fits("Try a different word.")
         compose.onNodeWithContentDescription("Clear settings search").assertIsDisplayed().performClick()
-        compose.onNodeWithText("Orbit PC Companion").assertDoesNotExist()
-        compose.runOnIdle { query.value = TextFieldValue("Orbit PC Companion") }
+        compose.onNodeWithText("PC file sharing").assertDoesNotExist()
+        compose.runOnIdle { query.value = TextFieldValue("PC file sharing") }
         fits("Orbit Desktop")
         fits("PC pairing, tasks, saved file links and local servers")
         compose.onNodeWithText("Orbit Desktop").performScrollTo().assertHasClickAction().performClick()

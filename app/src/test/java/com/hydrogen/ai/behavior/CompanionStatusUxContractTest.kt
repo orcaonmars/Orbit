@@ -12,7 +12,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /**
- * Contract checks for the Orbit PC Companion status card wording and the chat scroll-follow policy.
+ * Contract checks for the PC file sharing status card wording and the chat scroll-follow policy.
  * Pure functions only, synthetic data only.
  */
 class CompanionStatusUxContractTest {
@@ -52,7 +52,7 @@ class CompanionStatusUxContractTest {
 
     private val safeNote = "Encrypted end to end. Every request needs your approval on the PC."
     private val unsafeWarning =
-        "This PC doesn't report encryption and per-request approval. Only pair with your own Orbit PC Companion."
+        "This PC doesn't report encryption and per-request approval. Only pair with your own PC."
 
     @Test
     fun pairedCardMovesFromUncheckedToConnectedWithTwoSharedFolders() {
@@ -84,7 +84,7 @@ class CompanionStatusUxContractTest {
         val pairedNoFolders = snapshot(status = "paired", workEnabled = false, roots = 0, pairedPhones = 1)
         assertEquals("Paired with your PC", CompanionStatusText.headline(paired = true))
         assertEquals(
-            listOf("Connected to your PC.", "No folders are shared yet. Share one in Orbit PC Companion on your PC."),
+            listOf("Connected to your PC.", "No folders are shared yet. Share one in PC file sharing on your PC."),
             CompanionStatusText.summary(true, pairedNoFolders)
         )
     }
@@ -198,12 +198,12 @@ class CompanionStatusUxContractTest {
     fun unreachableWordingDependsOnWhetherTheAddressIsLoopback() {
         assertEquals(
             "Can't reach your PC. This address only works over USB. To connect over Wi-Fi, turn on Wi-Fi mode in the " +
-                "Orbit PC Companion and tap Replace file pairing.",
+                "PC file sharing and tap Replace file pairing.",
             CompanionStatusText.unreachable(loopback = true)
         )
         val lan = CompanionStatusText.unreachable(loopback = false)
         assertEquals(
-            "Can't reach your PC. Check that the Orbit PC Companion is running and the address is right, then tap Check connection.",
+            "Can't reach your PC. Check that PC file sharing is running and the address is right, then tap Check connection.",
             lan
         )
         assertFalse(lan.contains("Wi-Fi mode"))

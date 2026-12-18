@@ -13,7 +13,7 @@ Only tasks in folders shared by the desktop are available for task review. On th
 or file change needs a complete, unchanged preview. Risky commands require a second confirmation.
 Fleet guidance and replies do not approve actions. You can revoke a phone from the PC.
 
-## Pairing with Orbit PC Companion
+## PC file sharing (Orbit PC Companion)
 
 Use a current version of Orbit PC Companion. Both USB and Wi-Fi pairing verify that the PC knows
 the code without sending the code itself. Subsequent requests use authenticated encryption.

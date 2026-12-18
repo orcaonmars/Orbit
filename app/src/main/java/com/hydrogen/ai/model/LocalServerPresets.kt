@@ -49,7 +49,7 @@ object LocalServerPresets {
     fun isPrivateServer(baseUrl: String): Boolean = isLocalServer(baseUrl) || isWifiServer(baseUrl)
 
     /**
-     * The same servers at the PC's Wi-Fi address, which the phone learned when it paired with the Orbit PC Companion over
+     * The same servers at the PC's Wi-Fi address, which the phone learned when it paired for PC file sharing over
      * Wi-Fi (e.g. "192.168.1.20"). Empty when there is no such address.
      */
     fun wifiPresets(pcWifiHost: String?): List<LocalServerPreset> {

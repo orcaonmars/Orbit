@@ -121,7 +121,7 @@ fun CompanionPairingSheet(
         ) {
             Text("PC files", Modifier.fillMaxWidth().semantics { heading() }, style = OrbitTheme.type.titleLarge)
             if (!editing) {
-                Text("Using your saved Companion pairing. Each read needs approval on that PC.",
+                Text("Using your saved file pairing. Each read needs approval on that PC.",
                     style = OrbitTheme.type.bodyMedium, color = OrbitTheme.colors.muted)
                 CompanionStatusCard(CompanionPairingSheetHelper.statusForAddress(companionState, baseUrl))
                 OutlinedButton(
@@ -149,7 +149,7 @@ fun CompanionPairingSheet(
                         color = OrbitTheme.colors.negative, style = OrbitTheme.type.bodyMedium)
                 }
                 Text(
-                    text = "On Wi-Fi, turn on Wi-Fi mode in Orbit PC Companion and enter the address it shows, " +
+                    text = "On Wi-Fi, turn on Wi-Fi mode in PC file sharing and enter the address it shows, " +
                         "like 192.168.1.20. The default address on this phone is ${CompanionDefaults.defaultUrl()}.",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
@@ -157,7 +157,7 @@ fun CompanionPairingSheet(
                 OutlinedTextField(
                     value = baseUrl,
                     onValueChange = { baseUrl = it },
-                    label = { Text("Orbit PC Companion address") },
+                    label = { Text("PC file sharing address") },
                     placeholder = { Text(CompanionDefaults.defaultUrl()) },
                     isError = baseUrlError != null,
                     supportingText = baseUrlError?.let { err -> { Text(err) } },
@@ -350,7 +350,7 @@ private fun CompanionPairingActions(
             fontWeight = FontWeight.SemiBold
         )
         Text(
-            text = "On your PC, open Orbit PC Companion and click Generate pairing code. Type the pairing ID and " +
+            text = "On your PC, open PC file sharing and click Generate pairing code. Type the pairing ID and " +
                 "code it shows. Each code works once and expires quickly.",
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant
@@ -380,7 +380,7 @@ private fun CompanionPairingActions(
         )
         // The recovery label is also used by the PC pairing checks.
         OrbitButton(
-            text = if (companionState.isPairing) "Pairing…" else "Pair Orbit PC Companion",
+            text = if (companionState.isPairing) "Pairing…" else "Pair PC file sharing",
             onClick = onPair,
             enabled = CompanionPairingSheetHelper.canSubmitPairing(
                 pairingBusy = pairingBusy,
@@ -462,7 +462,7 @@ private fun CompanionWorkSection(
         fontWeight = FontWeight.SemiBold
     )
     Text(
-        text = "List a shared folder or preview a text file, read-only. Orbit only sees folders you shared in Orbit PC Companion, " +
+        text = "List a shared folder or preview a text file, read-only. Orbit only sees folders you shared in PC file sharing, " +
             "and you approve each request on your PC.",
         style = MaterialTheme.typography.bodySmall,
         color = MaterialTheme.colorScheme.onSurfaceVariant
@@ -663,7 +663,7 @@ private fun CompanionApprovalCard(
                     else -> MaterialTheme.colorScheme.onSurfaceVariant
                 }
             )
-            // The ID matches the request shown in Orbit PC Companion on the PC.
+            // The ID matches the request shown in PC file sharing on the PC.
             Text(
                 text = "Request ${approval.approvalId}, ${approval.status}",
                 style = MaterialTheme.typography.labelSmall,
@@ -960,7 +960,7 @@ internal object CompanionPairingSheetHelper {
     fun validateBaseUrl(rawUrl: String): String? {
         val input = rawUrl.trim()
         if (input.isEmpty()) {
-            return "Enter an Orbit PC Companion address."
+            return "Enter an PC file sharing address."
         }
         if (input.any { it.isWhitespace() }) {
             return "Address cannot contain spaces."

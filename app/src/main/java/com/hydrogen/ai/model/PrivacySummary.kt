@@ -158,7 +158,7 @@ object PrivacySummary {
                 add("Orbit Desktop is paired. Orbit contacts it only while you have it open, over an encrypted session.")
             }
             if (companionPaired) {
-                add("Your PC is paired with the PC Companion. Orbit contacts it only when you ask, over an encrypted session.")
+                add("Your PC is paired for file sharing. Orbit contacts it only when you ask, over an encrypted session.")
             }
             add("Nothing happens on the PC until it's approved there.")
         }

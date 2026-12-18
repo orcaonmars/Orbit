@@ -247,7 +247,7 @@ internal fun PairingStart(hasCamera: Boolean, camera: () -> Unit, pickImage: () 
 internal fun DeskFileLink(open: () -> Unit, hasDesktopFiles: Boolean = false) {
     DeskCard {
         DeskHeading(if (hasDesktopFiles) "Previous file pairing" else "PC files")
-        DeskHint("Your saved Companion link stays separate. That PC still approves each read.")
+        DeskHint("Your saved file pairing stays separate. That PC still approves each read.")
         OrbitButton(if (hasDesktopFiles) "Open saved pairing" else "Open PC files", open,
             Modifier.fillMaxWidth(), leadingIcon = OrbitIcons.Folder,
             style = OrbitButtonStyle.Secondary, size = OrbitButtonSize.L)
