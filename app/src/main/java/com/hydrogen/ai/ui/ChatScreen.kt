@@ -3395,7 +3395,7 @@ internal object EmptyChatLayoutPolicy {
 /** A flat row on the start screen: a quiet icon, a title, and a detail below or a short note at the end. */
 @Composable
 private fun EmptyRow(
-    icon: ImageVector,
+    icon: ImageVector?,
     title: String,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
@@ -3414,8 +3414,10 @@ private fun EmptyRow(
             .padding(horizontal = spacing.s, vertical = spacing.s),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        Icon(icon, contentDescription = null, tint = orbit.muted, modifier = Modifier.size(20.dp))
-        Spacer(Modifier.width(spacing.m))
+        if (icon != null) {
+            Icon(icon, contentDescription = null, tint = orbit.muted, modifier = Modifier.size(20.dp))
+            Spacer(Modifier.width(spacing.m))
+        }
         Column(Modifier.weight(1f)) {
             Text(title, style = MaterialTheme.typography.bodyMedium, color = orbit.text, maxLines = 1, overflow = TextOverflow.Ellipsis)
             if (detail != null) Text(detail, style = MaterialTheme.typography.bodySmall, color = orbit.muted)
@@ -3656,7 +3658,7 @@ internal fun EmptyChatPlaceholder(
                         val now = remember { System.currentTimeMillis() }
                         recentChats.forEach { chat ->
                             EmptyRow(
-                                icon = OrbitIcons.NewChat,
+                                icon = null,
                                 title = chat.title.ifBlank { "Untitled chat" },
                                 trailing = RecentChats.whenLabel(chat.updatedAtEpochMs, now),
                                 onClick = { onOpenChat(chat.id) }

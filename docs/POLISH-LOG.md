@@ -38,3 +38,12 @@ A refinement pass, not a redesign; the rules are now written down in [DESIGN.md]
 - Copy. The empty chat no longer says "What's on your mind?". A new assistant's default greeting is "Hi, I'm Chef. What are we working on?", matching the desktop; assistants saved with the older greeting still count as using the default.
 - The last "Orbit PC Companion" wording left the app in #161; that link is now called PC file sharing, and existing pairings keep working.
 - Before and after images: [design-review](design-review/README.md).
+
+## Design pass 2, December 18
+
+The first refinement was too light; this pass removes the parts that read as a template.
+
+- Empty chat. The four generic prompt cards are gone. The start screen now offers what only Orbit has: a row for adding a whole stack of screenshots, the last three chats to pick up, and Orbit Desktop. The planet is half the size and the greeting a size smaller.
+- Peach is for the one primary action. The open chat in the drawer, the profile avatar, the selected assistant and icon tiles are neutral now.
+- One PC entry. Reading files on the PC is part of Orbit Desktop, called PC files. Messages no longer talk about "PC file sharing" or "file pairing" as if it were a second PC.
+- Before and after images: [design-review](design-review/README.md#pass-2).
