@@ -57,7 +57,7 @@
     <string name="studio_settings_backups">Backup services</string>
     <string name="studio_settings_backups_hint">Ask to switch when a service is busy or out of quota</string>
     <string name="studio_settings_desktop">Orbit Desktop</string>
-    <string name="studio_settings_desktop_hint">PC pairing, tasks, saved file links and local servers</string>
+    <string name="studio_settings_desktop_hint">PC pairing, tasks, PC files and local servers</string>
     <string name="studio_settings_information">Information</string>
     <string name="studio_settings_privacy">Privacy and data</string>
     <string name="studio_settings_about">About Orbit</string>

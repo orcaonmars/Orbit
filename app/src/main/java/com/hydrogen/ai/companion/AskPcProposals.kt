@@ -108,7 +108,7 @@ object AskPcProposals {
         "too_many_pending_approvals" -> "5 requests are already waiting on your PC. Approve or deny those first."
         "assistant_action_not_allowed" -> "Your PC only lets AI suggestions preview a file or list a folder."
         "approvals_paused" -> "Your PC has paused new requests. Resume them from the Orbit icon in the Windows tray."
-        "network_error" -> "Couldn't reach your PC. Check that PC file sharing is running, then try again."
+        "network_error" -> "Couldn't reach your PC. Check that your PC is on and sharing files, then try again."
         else -> failure.userMessage
     }
 

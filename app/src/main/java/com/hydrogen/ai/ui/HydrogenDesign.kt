@@ -52,14 +52,14 @@ fun TypingIndicator(modifier: Modifier = Modifier, label: String = "Thinking") {
     )
 }
 
-/** Small rounded-square icon tile in the accent, used on starter and onboarding cards. */
+/** Small rounded-square icon tile on onboarding cards. Neutral: the accent is kept for the one primary action. */
 @Composable
-fun BrandIconTile(icon: ImageVector, modifier: Modifier = Modifier, tint: Color = OrbitTheme.colors.accent) {
+fun BrandIconTile(icon: ImageVector, modifier: Modifier = Modifier, tint: Color = OrbitTheme.colors.muted) {
     Box(
         modifier = modifier
             .size(32.dp)
             .clip(OrbitTheme.shapes.s)
-            .background(OrbitTheme.colors.accentSoft),
+            .background(OrbitTheme.colors.surface2),
         contentAlignment = Alignment.Center
     ) {
         Icon(icon, contentDescription = null, tint = tint, modifier = Modifier.size(18.dp))

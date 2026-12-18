@@ -90,7 +90,7 @@ class CompanionStatusUxWorkflowTest {
     fun unreachableLanPcThenReachableUnpairedPcShowsPairingPromptAndSafetyNote() {
         val unreachable = CompanionStatusText.unreachable(loopback = false)
         assertEquals(
-            "Can't reach your PC. Check that PC file sharing is running and the address is right, then tap Check connection.",
+            "Can't reach your PC. Check that your PC is sharing files and the address is right, then tap Check connection.",
             unreachable
         )
 
@@ -191,8 +191,8 @@ class CompanionStatusUxWorkflowTest {
         val following = ChatScrollPolicy.afterUserScroll(true, towardHistory = true, atEnd = false)
 
         assertEquals(
-            "Can't reach your PC. This address only works over USB. To connect over Wi-Fi, turn on Wi-Fi mode in the " +
-                "PC file sharing and tap Replace file pairing.",
+            "Can't reach your PC. This address only works over USB. To connect over Wi-Fi, turn on Wi-Fi mode on your PC " +
+                "and tap Pair again.",
             CompanionStatusText.unreachable(loopback = true)
         )
         assertNull(CompanionStatusText.safetyNote(null))

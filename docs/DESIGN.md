@@ -28,7 +28,7 @@ Three weights only: 400, 500, 600. No letter spacing except the 0.1 sp on `label
 
 ## Colour and elevation
 
-One accent per theme; the default is Sun, the warm gold. The accent marks the one thing to do on a screen, the selection and the focus. It is never a background for a whole card. Surfaces step up by lightness (`bg`, `surface`, `surface2`, `raised`), not by shadow. Only sheets, menus and dialogs float.
+One accent per theme; the default is Sun, the warm gold. The accent marks the single primary action on a screen (send, save), links, progress and focus. Selection, new chat, avatars and secondary buttons stay neutral: a step up in surface and full-strength text. The accent is never a background for a whole card. Surfaces step up by lightness (`bg`, `surface`, `surface2`, `raised`), not by shadow. Only sheets, menus and dialogs float.
 
 ## Icons
 
@@ -40,12 +40,17 @@ One accent per theme; the default is Sun, the warm gold. The accent marks the on
 
 ## Copy
 
-- Say what happens, in plain words. "Pair PC file sharing", not "Connect your companion experience".
+- Say what happens, in plain words. "Pair Orbit Desktop", not "Connect your companion experience".
 - Buttons are verbs: Save, Import, Try again. Not "OK" when a verb fits.
 - Errors say what went wrong and what is safe: "Your message is saved; tap Try again."
 - No filler: no "seamless", "powerful", "magic", "Oops", "Let's get started", no exclamation marks.
 - No middle dots or arrows in app strings; `CopyRulesSourceTest` checks this.
 - Examples use demo data only.
+
+## Screens
+
+- Empty chat: a small planet, a quiet greeting, then only what Orbit has. A dashed row for adding a stack of screenshots, up to three recent chats to pick up, and the Orbit Desktop row (pair, or continue from the PC). No generic prompt cards.
+- Orbit Desktop is the phone's one PC entry. Reading files on the PC is a part of it, called PC files, not a second pairing.
 
 ## Review
 

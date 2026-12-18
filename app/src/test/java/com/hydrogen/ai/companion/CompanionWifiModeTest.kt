@@ -402,7 +402,7 @@ class CompanionWifiModeTest {
 
             val missing = client.pairDevice(base, "Pixel", "pair_1", "111111-11111111")
             assertEquals("pc_proof_missing", (missing as CompanionResult.Failure).code)
-            assertTrue(missing.userMessage.startsWith("Update PC file sharing"))
+            assertTrue(missing.userMessage.startsWith("Update file sharing on your PC"))
 
             mode = "wrongCode"
             val wrong = client.pairDevice(base, "Pixel", "pair_1", "111111-11111111")
@@ -436,7 +436,7 @@ class CompanionWifiModeTest {
             includeProof = false
             val missing = client.pairDevice(base, "Pixel", "pair_1", code) as CompanionResult.Failure
             assertEquals("pc_proof_missing", missing.code)
-            assertTrue(missing.userMessage.contains("Update PC file sharing"))
+            assertTrue(missing.userMessage.contains("Update file sharing on your PC"))
         }
     }
 
