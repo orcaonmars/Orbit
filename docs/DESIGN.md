@@ -1,0 +1,52 @@
+# Orbit design system
+
+Orbit on Android and [Orbit Desktop](https://github.com/orcaonmars/orbit-desktop/blob/main/docs/DESIGN.md) share one look: Geist for the interface, Instrument Serif for the few large headings, the planet mark, a dark theme first and one warm gold accent. This page records the rules the Android code already follows, so new screens match. The values live in `ui/theme`; use the tokens, not raw numbers.
+
+We aim for the restraint of tools like Linear, Raycast, Arc and Things 3: few sizes, quiet surfaces, one accent, and copy that says what happens.
+
+## Type
+
+| Role | Style | Size / line |
+| --- | --- | --- |
+| Greeting and page titles | `displaySmall`, `headlineMedium`, `headlineSmall`, `titleLarge` in Instrument Serif | 34, 28, 24, 20 sp |
+| Section titles | `titleMedium` (600), `titleSmall` (500) | 18/24, 16/22 |
+| Reply text | `bodyLarge` | 16/26 |
+| Interface text | `bodyMedium`, `labelLarge` (500) | 15/21 |
+| Secondary | `labelMedium` (500) | 13/17 |
+| Meta and captions | `bodySmall`, `labelSmall` (500) | 12/17, 12/16 |
+| Code | `OrbitCodeStyle`, Geist Mono | 13.5/20 |
+
+Three weights only: 400, 500, 600. No letter spacing except the 0.1 sp on `labelSmall`. Serif is for a heading a person reads once, never for a control.
+
+## Space
+
+`OrbitTheme.space`: 2, 4, 6, 8, 12, 16, 20, 24, 32, 48 dp. Screen edges are 16 dp; rows inside a card are 12 dp apart; a card's padding is 16 dp. 2 and 6 dp are for nudges inside a control. Tap targets are at least 48 dp (`touch`), list rows 56 dp (`row`).
+
+## Shape
+
+`OrbitTheme.shapes`: 6 dp for small details, 8 and 10 dp for controls, 16 dp for cards, 20 dp for panels and the drawer, 28 dp for sheet tops, pill for chips. These match the desktop's 6, 10, 16 and 20 px. Your own message bubble keeps one sharp 6 dp corner so it reads as yours. Photo thumbnails use 14 dp.
+
+## Colour and elevation
+
+One accent per theme; the default is Sun, the warm gold. The accent marks the one thing to do on a screen, the selection and the focus. It is never a background for a whole card. Surfaces step up by lightness (`bg`, `surface`, `surface2`, `raised`), not by shadow. Only sheets, menus and dialogs float.
+
+## Icons
+
+`OrbitIcons`: one original outline family on a 24 dp grid with 1.75 dp rounded strokes. Every icon in the app comes from it; there is no Material icon set. One symbol per idea, the same everywhere (copy is always `Copy`, a disclosure is always a chevron). Draw a new icon in the same style rather than borrowing one.
+
+## Motion
+
+`OrbitTheme.motion`: 100 ms for taps, 150 ms for things that enter, 200 ms for panels, with one easing curve. Springs only for things the finger moves. Reduced motion turns all of it into an instant change.
+
+## Copy
+
+- Say what happens, in plain words. "Pair PC file sharing", not "Connect your companion experience".
+- Buttons are verbs: Save, Import, Try again. Not "OK" when a verb fits.
+- Errors say what went wrong and what is safe: "Your message is saved; tap Try again."
+- No filler: no "seamless", "powerful", "magic", "Oops", "Let's get started", no exclamation marks.
+- No middle dots or arrows in app strings; `CopyRulesSourceTest` checks this.
+- Examples use demo data only.
+
+## Review
+
+Screenshots for design review are taken on a headless emulator at 1080 × 2400, 420 dpi, night mode, with the demo status bar. Before and after pairs go in [design-review](design-review/).

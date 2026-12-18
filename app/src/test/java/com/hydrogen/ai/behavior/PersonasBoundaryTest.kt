@@ -76,7 +76,7 @@ class PersonasBoundaryTest {
     fun whitespaceOnlyTaglineAndGreetingFallBackToDefaults() {
         val built = PersonaEditor.build(chef.copy(tagline = "  \t", greeting = "\n ")).getOrThrow()
         assertEquals(PersonaEditor.DEFAULT_TAGLINE, built.tagline)
-        assertEquals("Hi, I'm Chef. How can I help?", built.greeting)
+        assertEquals("Hi, I'm Chef. What are we working on?", built.greeting)
     }
 
     @Test
@@ -84,7 +84,7 @@ class PersonasBoundaryTest {
         assertEquals("", PersonaEditor.defaultGreeting(""))
         assertEquals("", PersonaEditor.defaultGreeting("  \n\t"))
         assertEquals(
-            "Hi, I'm Caf\u00E9 \u2615. How can I help?",
+            "Hi, I'm Caf\u00E9 \u2615. What are we working on?",
             PersonaEditor.defaultGreeting("  Caf\u00E9 \u2615 ")
         )
     }

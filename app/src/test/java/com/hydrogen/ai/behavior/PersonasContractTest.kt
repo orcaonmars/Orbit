@@ -160,7 +160,7 @@ class PersonasContractTest {
     @Test
     fun clearingTheGreetingWhileRenamingRegeneratesTheDefault() {
         val library = libraryOf(chefDraft to "custom-1")
-        assertEquals("Hi, I'm Chef. How can I help?", library.single().greeting)
+        assertEquals("Hi, I'm Chef. What are we working on?", library.single().greeting)
 
         val reopened = PersonaEditor.fromPersona(library.single())
         val edited = built(reopened.copy(name = "Baker", greeting = ""))
@@ -168,7 +168,7 @@ class PersonasContractTest {
 
         assertEquals("custom-1", updated.single().id)
         assertEquals("Baker", updated.single().name)
-        assertEquals("Hi, I'm Baker. How can I help?", updated.single().greeting)
+        assertEquals("Hi, I'm Baker. What are we working on?", updated.single().greeting)
         assertEquals(PersonaEditor.DEFAULT_TAGLINE, updated.single().tagline)
     }
 

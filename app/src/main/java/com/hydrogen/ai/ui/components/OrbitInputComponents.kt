@@ -16,6 +16,8 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.input.TextFieldValue
@@ -74,10 +76,12 @@ fun OrbitSearchField(
     OutlinedTextField(
         value = value,
         onValueChange = onValueChange,
-        modifier = modifier.fillMaxWidth(),
+        // A placeholder, not a floating label: a label would cut a notch into the filled field. The
+        // label stays the field's accessible name.
+        modifier = modifier.fillMaxWidth().semantics { contentDescription = label },
         enabled = enabled,
         singleLine = true,
-        label = { Text(label) },
+        placeholder = { Text(label, color = colors.muted) },
         shape = OrbitTheme.shapes.m,
         leadingIcon = {
             Icon(
@@ -97,9 +101,13 @@ fun OrbitSearchField(
             }
         },
         colors = OutlinedTextFieldDefaults.colors(
+            // Filled like the drawer's search: no resting outline, the accent only while typing.
             focusedBorderColor = colors.accent,
-            unfocusedBorderColor = MaterialTheme.colorScheme.outline,
-            disabledBorderColor = colors.line.copy(alpha = 0.5f),
+            unfocusedBorderColor = Color.Transparent,
+            disabledBorderColor = Color.Transparent,
+            focusedContainerColor = MaterialTheme.colorScheme.surfaceVariant,
+            unfocusedContainerColor = MaterialTheme.colorScheme.surfaceVariant,
+            disabledContainerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f),
             focusedTextColor = colors.text,
             unfocusedTextColor = colors.text,
             disabledTextColor = colors.muted,
@@ -125,10 +133,12 @@ fun OrbitSearchField(
     OutlinedTextField(
         value = value,
         onValueChange = onValueChange,
-        modifier = modifier.fillMaxWidth(),
+        // A placeholder, not a floating label: a label would cut a notch into the filled field. The
+        // label stays the field's accessible name.
+        modifier = modifier.fillMaxWidth().semantics { contentDescription = label },
         enabled = enabled,
         singleLine = true,
-        label = { Text(label) },
+        placeholder = { Text(label, color = colors.muted) },
         shape = OrbitTheme.shapes.m,
         leadingIcon = {
             Icon(
@@ -148,9 +158,13 @@ fun OrbitSearchField(
             }
         },
         colors = OutlinedTextFieldDefaults.colors(
+            // Filled like the drawer's search: no resting outline, the accent only while typing.
             focusedBorderColor = colors.accent,
-            unfocusedBorderColor = MaterialTheme.colorScheme.outline,
-            disabledBorderColor = colors.line.copy(alpha = 0.5f),
+            unfocusedBorderColor = Color.Transparent,
+            disabledBorderColor = Color.Transparent,
+            focusedContainerColor = MaterialTheme.colorScheme.surfaceVariant,
+            unfocusedContainerColor = MaterialTheme.colorScheme.surfaceVariant,
+            disabledContainerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f),
             focusedTextColor = colors.text,
             unfocusedTextColor = colors.text,
             disabledTextColor = colors.muted,

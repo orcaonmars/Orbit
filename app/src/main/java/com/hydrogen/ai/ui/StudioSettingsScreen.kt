@@ -104,10 +104,10 @@ fun StudioSettingsScreen(
     val settingsTitle = stringResource(R.string.studio_settings)
     val preferences = listOfNotNull(
         SettingsDestination(stringResource(R.string.studio_settings_personal),
-            stringResource(R.string.studio_settings_personal_hint), OrbitIcons.Edit, onPersonal,
+            stringResource(R.string.studio_settings_personal_hint), OrbitIcons.Person, onPersonal,
             searchKeywords = StudioSettingsSearchKeywords.PERSONAL),
         SettingsDestination(stringResource(R.string.studio_settings_memory),
-            stringResource(R.string.studio_settings_memory_hint), OrbitIcons.StarOutline, onMemory,
+            stringResource(R.string.studio_settings_memory_hint), OrbitIcons.Memory, onMemory,
             searchKeywords = StudioSettingsSearchKeywords.MEMORY),
         if (onAppearance != null) SettingsDestination(stringResource(R.string.studio_settings_appearance),
             stringResource(R.string.studio_settings_appearance_hint), OrbitIcons.Contrast, onAppearance,

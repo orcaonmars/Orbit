@@ -10,7 +10,6 @@ object StartGreeting {
     val SUBLINES: List<String> = listOf(
         "What are we working on?",
         "Where should we start?",
-        "What's on your mind?",
         "Ask me anything, or add a photo."
     )
 
