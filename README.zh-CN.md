@@ -36,3 +36,5 @@
 [使用文档（英文）](docs/README.md) · [功能说明（英文）](docs/FEATURES.md) · [参与贡献](CONTRIBUTING.md) · [安全说明](SECURITY.md)
 
 [![Star history](https://api.star-history.com/svg?repos=orcaonmars/Orbit&type=Date)](https://star-history.com/#orcaonmars/Orbit&Date)
+
+通过 Obtainium 管理更新，或查看 IzzyOnDroid 上架状态：[安装指南（英文）](docs/GETTING-STARTED.md#obtainium)。

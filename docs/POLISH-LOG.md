@@ -9,7 +9,7 @@ Each row is scored out of 5: 0 absent; 1 named; 2 linked; 3 explained with verif
 | Area | Before | After draft | Evidence / remaining verification |
 | --- | ---: | ---: | --- |
 | Providers and offline | 2 | 4 | Every preset/compatible route named; offline prerequisites and USB/LAN distinction explicit. |
-| Feature proof | 2 | 3 | Demo/comparison/Fleet assets preserved. New Snip/result captures are still needed; no unlimited claim. |
+| Feature proof | 2 | 3 | Demo/comparison/Fleet assets preserved. New phone-task/result captures are still needed; no unlimited claim. |
 | Documentation | 3 | 4 | Index, getting started, troubleshooting join provider, pairing and FAQ guides. |
 | Second language | 3 | 4 | Natural Simplified Chinese README now carries provider/offline updates and top switch. |
 | Install | 3 | 4 | Release vs current source is explicit. Obtainium instructions and conditional IzzyOnDroid instructions; no unverified listing claimed. |
@@ -27,4 +27,4 @@ Each row is scored out of 5: 0 absent; 1 named; 2 linked; 3 explained with verif
 
 ### Verification
 
-Desktop local validation: 2,547 passed, 42 optional/platform skips, lint and build passed. Exact-head hosted CI and final independent review remain required. Phone/desktop candidate visual captures remain blocked: provided Chromium launcher has no binary; development renderer download returned HTTP 403 and was stopped; Linux Electron exited before producing a frame under managed socket restrictions. Existing approved screenshots are preserved. This is not a completed visual sign-off.
+Android validation is pending exact-head hosted JVM/lint/build CI; no local Android result is claimed. Exact-head hosted CI and final independent review remain required. Phone/desktop candidate visual captures remain blocked: provided Chromium launcher has no binary; development renderer download returned HTTP 403 and was stopped; Linux Electron exited before producing a frame under managed socket restrictions. Existing approved screenshots are preserved. This is not a completed visual sign-off.
