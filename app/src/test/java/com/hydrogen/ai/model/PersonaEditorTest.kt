@@ -1,6 +1,7 @@
 package com.hydrogen.ai.model
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -32,7 +33,7 @@ class PersonaEditorTest {
         val built = PersonaEditor.build(chef).getOrThrow()
         assertEquals("Chef", built.name)
         assertEquals(PersonaEditor.DEFAULT_TAGLINE, built.tagline)
-        assertEquals("Hi, I'm Chef. How can I help?", built.greeting)
+        assertEquals("Hi, I'm Chef. What are we working on?", built.greeting)
         assertTrue(built.starters.isEmpty())
     }
 
@@ -121,5 +122,12 @@ class PersonaEditorTest {
         assertTrue(CustomPersonaLibrary.update(listOf(a, b), "custom-a", edited.copy(name = "CHEF")).isSuccess)
         assertTrue(CustomPersonaLibrary.update(listOf(a, b), "custom-a", edited.copy(name = "baker")).isFailure)
         assertTrue(CustomPersonaLibrary.update(listOf(a, b), "custom-zzz", edited).isFailure)
+    }
+
+    @Test
+    fun theOlderBuiltInGreetingStillCountsAsTheDefault() {
+        assertTrue(PersonaEditor.isDefaultGreeting("Chef", "Hi, I'm Chef. How can I help?"))
+        assertTrue(PersonaEditor.isDefaultGreeting("Chef", "Hi, I'm Chef. What are we working on?"))
+        assertFalse(PersonaEditor.isDefaultGreeting("Chef", "Bonjour, chef here."))
     }
 }

@@ -885,8 +885,8 @@ fun ChatScreen(
                     { if (!twoPane) scope.launch { drawerState.close() }; open() }
                 }
                 listOfNotNull(
-                    DrawerMenuAction("Personalization", OrbitIcons.Edit, closeThen { showPersonal = true }),
-                    DrawerMenuAction("Memory", OrbitIcons.StarOutline, closeThen { showMemory = true }),
+                    DrawerMenuAction("Personalization", OrbitIcons.Person, closeThen { showPersonal = true }),
+                    DrawerMenuAction("Memory", OrbitIcons.Memory, closeThen { showMemory = true }),
                     appearanceController?.let {
                         DrawerMenuAction("Appearance", OrbitIcons.Contrast, closeThen { showAppearance = true })
                     },
@@ -1676,6 +1676,8 @@ internal fun ConversationDrawerContent(
                 Surface(
                     shape = OrbitTheme.shapes.m,
                     color = MaterialTheme.colorScheme.surfaceVariant,
+                    // The same filled, outlined field as OrbitSearchField.
+                    border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
                     modifier = Modifier
                         .fillMaxWidth()
                         .padding(horizontal = OrbitTheme.space.m, vertical = OrbitTheme.space.xs)

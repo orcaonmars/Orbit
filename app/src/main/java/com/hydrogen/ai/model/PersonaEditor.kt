@@ -55,7 +55,11 @@ object PersonaEditor {
         )
     }
 
-    fun defaultGreeting(name: String): String = if (name.isBlank()) "" else "Hi, I'm ${name.trim()}. How can I help?"
+    fun defaultGreeting(name: String): String = if (name.isBlank()) "" else "Hi, I'm ${name.trim()}. What are we working on?"
+
+    /** True for the greeting Orbit wrote itself, including the wording older versions saved. */
+    fun isDefaultGreeting(name: String, greeting: String): Boolean =
+        greeting == defaultGreeting(name) || (name.isNotBlank() && greeting == "Hi, I'm ${name.trim()}. How can I help?")
 
     /**
      * Card title (whole words, at most [PersonaShareCodec.MAX_STARTER_TITLE] characters) and hint (the rest

@@ -702,6 +702,16 @@ object OrbitIcons {
         }
     }
 
+    /** Memory: a notebook with a spine and two ruled lines. */
+    val Memory: ImageVector by lazy {
+        line("OrbitMemory") {
+            roundRect(6f, 3f, 18f, 21f, 2f)
+            moveTo(9.5f, 3f); lineTo(9.5f, 21f)
+            moveTo(12.5f, 8.5f); lineTo(15f, 8.5f)
+            moveTo(12.5f, 12f); lineTo(15f, 12f)
+        }
+    }
+
     val Bookmark: ImageVector by lazy {
         line("OrbitBookmark") {
             moveTo(7f, 4f); lineTo(17f, 4f); lineTo(17f, 20f); lineTo(12f, 16.5f); lineTo(7f, 20f); close()

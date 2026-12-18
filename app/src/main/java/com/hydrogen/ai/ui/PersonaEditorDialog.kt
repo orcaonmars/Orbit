@@ -52,7 +52,7 @@ fun PersonaEditorDialog(
     var instructions by remember(editing) { mutableStateOf(initial.instructions) }
     // An automatic greeting stays automatic, so renaming the assistant renames its greeting too.
     var greeting by remember(editing) {
-        mutableStateOf(initial.greeting.takeIf { it != PersonaEditor.defaultGreeting(initial.name) }.orEmpty())
+        mutableStateOf(initial.greeting.takeIf { !PersonaEditor.isDefaultGreeting(initial.name, it) }.orEmpty())
     }
     var starters by remember(editing) {
         mutableStateOf(List(PersonaShareCodec.MAX_STARTERS) { initial.starterPrompts.getOrElse(it) { "" } })

@@ -28,3 +28,13 @@ Each row is scored out of 5: 0 absent; 1 named; 2 linked; 3 explained with verif
 ### Verification
 
 Android validation is pending exact-head hosted JVM/lint/build CI; no local Android result is claimed. Exact-head hosted CI and final independent review remain required. Phone/desktop candidate visual captures remain blocked: provided Chromium launcher has no binary; development renderer download returned HTTP 403 and was stopped; Linux Electron exited before producing a frame under managed socket restrictions. Existing approved screenshots are preserved. This is not a completed visual sign-off.
+
+## Design refinement, December 18
+
+A refinement pass, not a redesign; the rules are now written down in [DESIGN.md](DESIGN.md), matched to Orbit Desktop.
+
+- One search field style. Every search field, the drawer's included, is filled and outlined, with a placeholder in place of a floating label. The outline keeps the 3:1 edge inputs need; the label stays the field's accessible name.
+- One symbol per idea. Memory had the star, which marks favourites elsewhere, and Personalization had the edit pencil. They now use a new notebook icon and the person icon, in the profile menu and in Settings.
+- Copy. The empty chat no longer says "What's on your mind?". A new assistant's default greeting is "Hi, I'm Chef. What are we working on?", matching the desktop; assistants saved with the older greeting still count as using the default.
+- The last "Orbit PC Companion" wording left the app in #161; that link is now called PC file sharing, and existing pairings keep working.
+- Before and after images: [design-review](design-review/README.md).
