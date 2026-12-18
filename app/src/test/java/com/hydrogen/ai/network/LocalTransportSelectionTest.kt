@@ -10,7 +10,7 @@ import org.junit.Test
 
 class LocalTransportSelectionTest {
     @Test fun localCatalogsAndChatsNeverUseTheSystemProxy() {
-        for (host in listOf("127.0.0.1:11434", "127.0.0.1:1234", "10.0.2.2:1234", "models.example")) {
+        for (host in listOf("127.0.0.1:11434", "127.0.0.1:1234", "[::1]:1234", "localhost:1234", "10.0.2.2:1234", "192.168.1.20:1234", "models.example")) {
             for (path in listOf("models", "chat/completions", "responses")) {
                 var direct: Boolean? = null
                 val handler = object : URLStreamHandler() {
@@ -27,7 +27,7 @@ class LocalTransportSelectionTest {
                     }
                 }
                 providerConnection(URL(null, "http://$host/v1/$path", handler))
-                assertEquals(!host.startsWith("models."), direct)
+                assertEquals(host.startsWith("127.") || host.startsWith("[::1]") || host.startsWith("localhost:"), direct)
             }
         }
     }

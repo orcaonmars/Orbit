@@ -36,7 +36,7 @@ import kotlinx.serialization.json.put
 
 /** Keep a USB-forwarded local connection off the system's network proxy, including chat and model checks. */
 internal fun providerConnection(endpoint: URL): HttpURLConnection =
-    (if (HttpGeminiHydrogenRelayBackend.isLoopbackOrEmulatorHost(endpoint.toString())) {
+    (if (endpoint.host.lowercase().trim('[', ']') in setOf("127.0.0.1", "::1", "localhost")) {
         endpoint.openConnection(java.net.Proxy.NO_PROXY)
     } else endpoint.openConnection()) as HttpURLConnection
 
