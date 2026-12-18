@@ -46,4 +46,5 @@ The first refinement was too light; this pass removes the parts that read as a t
 - Empty chat. The four generic prompt cards are gone. The start screen now offers what only Orbit has: a row for adding a whole stack of screenshots, the last three chats to pick up, and Orbit Desktop. The planet is half the size and the greeting a size smaller.
 - Peach is for the one primary action. The open chat in the drawer, the profile avatar, the selected assistant and icon tiles are neutral now.
 - One PC entry. Reading files on the PC is part of Orbit Desktop, called PC files. Messages no longer talk about "PC file sharing" or "file pairing" as if it were a second PC.
+- Site: checked against Linear and Raycast. The promo clip (glowing gradient, two-tone slogans) is replaced by three real phone screens, the new empty chat first (`showcase/start.png`); headings are short sans statements; the "Make it yours." filler is folded into providers; one peach button. The README keeps the fare GIF. The README's chat, compare and import shots show screens this pass didn't change, so they stay.
 - Before and after images: [design-review](design-review/README.md#pass-2).

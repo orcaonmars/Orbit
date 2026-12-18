@@ -1,9 +1,6 @@
 """Offline checks for the Android project page. Run from any directory with Python 3.9+."""
 
-import json
 import re
-import shutil
-import subprocess
 from html.parser import HTMLParser
 from pathlib import Path
 from urllib.parse import unquote, urlsplit
@@ -37,7 +34,7 @@ class Page(HTMLParser):
         self.links = []
         self.screens = set()
         self.videos = []
-        self.descriptions = []
+        self.primaries = 0
 
     def handle_starttag(self, tag, attrs):
         a = dict(attrs)
@@ -57,23 +54,20 @@ class Page(HTMLParser):
             if a["src"].startswith("screenshots/"):
                 check(a["alt"].strip(), a["src"])
                 self.screens.add(a["src"])
-        if tag == "video":
-            check("controls" in a and "autoplay" not in a and "loop" not in a, "manual playback")
-            check(a.get("poster") and a.get("aria-label") and a.get("aria-describedby"), "video text")
-            self.descriptions.extend(a["aria-describedby"].split())
-        if tag == "source" and a.get("type") == "video/mp4":
-            self.videos.append(a["src"])
+        if tag in ("video", "audio"):
+            self.videos.append(tag)
+        if "primary" in a.get("class", "").split():
+            self.primaries += 1
 
 
 page = Page()
 page.feed((DOCS / "index.html").read_text(encoding="utf-8"))
 page.close()
 check((DOCS / ".nojekyll").exists(), "plain static hosting")
-check(len(page.videos) == 1 and page.descriptions, "one described MP4")
-check(len(page.screens) >= 2 and page.screens.issubset(page.links), "full-size screenshots")
+check(not page.videos, "real screens, not a promo clip")
+check(page.primaries == 1, "one primary action")
+check(len(page.screens) >= 3 and page.screens.issubset(page.links), "full-size screenshots")
 check(GITHUB + "/releases/latest" in page.links, "latest release")
-for item in page.descriptions:
-    check(item in page.ids, item)
 for link in page.links:
     url = urlsplit(link)
     if url.scheme:
@@ -87,6 +81,7 @@ for link in page.links:
 
 css = (DOCS / "site/android.css").read_text(encoding="utf-8")
 check("@import" not in css, "self-contained CSS")
+check(not re.search(r"gradient|box-shadow|text-shadow|blur\(", css), "no glow or gradients")
 for asset in re.findall(r"""url\(\s*['"]?([^'")]+)""", css):
     local(DOCS / "site", asset, DOCS)
 app = ROOT / "app/src/main"
@@ -118,14 +113,4 @@ for file in (ROOT / "CONTRIBUTING.md", DOCS / "FAQ.md", DOCS / "PROVIDERS.md", D
         elif not link.startswith("https://"):
             local(file.parent, link, ROOT)
 
-if shutil.which("ffprobe"):
-    probe = subprocess.check_output([
-        "ffprobe", "-v", "error", "-show_entries", "stream=codec_type,duration",
-        "-of", "json", str(DOCS / page.videos[0]),
-    ])
-    streams = json.loads(probe)["streams"]
-    check(len(streams) == 1 and streams[0]["codec_type"] == "video", "silent video")
-    check(abs(float(streams[0]["duration"]) - 10) < 0.05, "ten-second clip")
-else:
-    print("Install ffprobe to check the video duration and audio tracks.")
 print("Android page and local links verified.")

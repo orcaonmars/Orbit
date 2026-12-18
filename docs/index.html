@@ -6,7 +6,7 @@
   <meta name="color-scheme" content="dark">
   <meta name="description" content="An open-source Android app for asking about hundreds of screenshots at once, comparing models and connecting your own provider or a model on your PC.">
   <meta name="referrer" content="no-referrer">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'self'; font-src 'self'; img-src 'self'; media-src 'self'; base-uri 'none'; form-action 'none'">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'self'; font-src 'self'; img-src 'self'; base-uri 'none'; form-action 'none'">
   <title>Orbit, open source for Android</title>
   <link rel="icon" href="site/mark.svg" type="image/svg+xml">
   <link rel="stylesheet" href="site/android.css">
@@ -16,55 +16,67 @@
   <header>
     <a class="brand" href="#main"><img alt="" src="site/mark.svg" width="28" height="28"> Orbit</a>
     <nav aria-label="On this page">
-      <a href="#demo">Demo</a>
+      <a href="#photos">Photos</a>
       <a href="#models">Models</a>
       <a href="#download">Download</a>
     </nav>
   </header>
   <main id="main">
     <section class="hero" aria-labelledby="title">
-      <h1 id="title">200 screenshots, one question.</h1>
-      <p>Which train ticket is cheapest? Send the whole stack in one message. Orbit reads it in batches and tells you which photo each answer came from.</p>
+      <h1 id="title">Orbit for Android</h1>
+      <p class="lead">Ask about two hundred screenshots in one message, with your own provider or a model on your PC. Open source.</p>
+      <p>Which train ticket is cheapest? Send the whole stack. Orbit reads it in batches and tells you which photo each answer came from.</p>
       <div class="actions">
-        <a class="primary" href="#download">Get Orbit for Android</a>
+        <a class="primary" href="https://github.com/orcaonmars/Orbit/releases/latest">Download the APK</a>
         <a href="https://github.com/orcaonmars/Orbit">Source on GitHub</a>
       </div>
     </section>
 
-    <figure id="demo" class="demo">
-      <video controls playsinline muted preload="metadata" poster="brand/photo-fares.png"
-        width="1000" height="512" aria-label="Finding the three cheapest of 200 fares, 10 seconds, no audio" aria-describedby="demo-caption">
-        <source src="site/photo-fares.mp4" type="video/mp4">
-        <a href="site/photo-fares.mp4">Download the demo video</a>
-      </video>
-      <figcaption id="demo-caption">Ten seconds of the source build. Lyon is €17 (photo 37), Nice €21 (photo 98), Paris €26 (photo 164). The fares are fictional, the reply is simulated and the waits are shortened.</figcaption>
-    </figure>
-
-    <section id="models" class="feature" aria-labelledby="models-title">
-      <h2 id="models-title">Ask another model, in the same chat.</h2>
-      <p>Works with OpenAI, Anthropic, Google Gemini, OpenRouter, Groq, Mistral, DeepSeek, xAI, LM Studio, Ollama, self-hosted relay and OpenAI/Anthropic-compatible servers. <a href="https://github.com/orcaonmars/Orbit/blob/main/docs/PROVIDERS.md">Set up a connection</a>.</p>
-      <p class="note">Photo questions need a model that accepts images. A large batch takes several requests, and your provider may charge for each. <a href="https://github.com/orcaonmars/Orbit/blob/main/docs/PROVIDERS.md">Set up a provider</a>.</p>
-    </section>
-    <div class="phones">
+    <div class="phones" id="screens">
+      <figure>
+        <a href="screenshots/showcase/start.png"><img alt="A new chat: a row for adding a stack of screenshots, three recent chats with their times, and Pair Orbit Desktop" src="screenshots/showcase/start.png" width="1080" height="2400" fetchpriority="high"></a>
+        <figcaption>A new chat starts with your stack and your recent chats.</figcaption>
+      </figure>
       <figure>
         <a href="screenshots/showcase/compare.png"><img loading="lazy" alt="Two models answer the same request for a ridge photo series title" src="screenshots/showcase/compare.png" width="1080" height="2400"></a>
-        <figcaption>Two answers to one question.</figcaption>
+        <figcaption>Two models, one question.</figcaption>
       </figure>
       <figure>
         <a href="screenshots/showcase/chat.png"><img loading="lazy" alt="A chat pasted from Orbit Desktop, continued on the phone: camera settings for a night shoot, the second of two versions" src="screenshots/showcase/chat.png" width="1080" height="2400"></a>
-        <figcaption>A chat from your PC, continued on the phone.</figcaption>
+        <figcaption>A chat from your PC, continued here.</figcaption>
       </figure>
     </div>
 
-    <section class="feature" aria-labelledby="guides-title"><h2 id="guides-title">Make it yours.</h2><p>Downloaded models in LM Studio or Ollama run offline on your PC. Use local chat with web search and hosted relay off; Android connects over USB or your trusted local network.</p><p><a href="https://github.com/orcaonmars/Orbit/blob/main/docs/README.md">Getting started, every provider, pairing and troubleshooting</a></p></section>
+    <section id="photos" class="feature" aria-labelledby="photos-title">
+      <h2 id="photos-title">Two hundred screenshots in one message</h2>
+      <p>Pick them all at once. Orbit sends them in batches your model can take and keeps each photo's number, so you can tap photo 37 and check the €17 fare yourself.</p>
+      <dl class="facts">
+        <div><dt>Per message</dt><dd>200 images</dd></div>
+        <div><dt>Per request</dt><dd>Set by your model</dd></div>
+        <div><dt>Answers</dt><dd>Point to their photo</dd></div>
+      </dl>
+      <p class="note">Photo questions need a model that accepts images. A large batch takes several requests, and your provider may charge for each.</p>
+    </section>
+
+    <section id="models" class="feature" aria-labelledby="models-title">
+      <h2 id="models-title">Any provider, or a model on your PC</h2>
+      <p>OpenAI, Anthropic, Google Gemini, OpenRouter, Groq, Mistral, DeepSeek, xAI, LM Studio, Ollama, a self-hosted relay and OpenAI or Anthropic-compatible servers. Ask a second model in the same chat to compare. Models in LM Studio or Ollama run offline on your PC, over USB or your local network. <a href="https://github.com/orcaonmars/Orbit/blob/main/docs/PROVIDERS.md">Set up a provider</a>.</p>
+    </section>
+
+    <section id="desktop" class="feature" aria-labelledby="desktop-title">
+      <h2 id="desktop-title">One link to your PC</h2>
+      <p>Pair once with <a href="https://github.com/orcaonmars/orbit-desktop">Orbit Desktop</a>. Continue a chat from the PC, check on its tasks, and read files from folders it shares; the PC approves each read. <a href="https://github.com/orcaonmars/Orbit/blob/main/docs/DESKTOP-PREVIEW.md#pair-a-pc">Pair a PC</a>.</p>
+    </section>
+
     <section id="download" class="feature" aria-labelledby="download-title">
-      <h2 id="download-title">Get Orbit.</h2>
+      <h2 id="download-title">Download</h2>
       <p>Android 8.0 or later. Install the APK from the latest release, under <strong>Assets</strong>.</p>
       <div class="actions">
-        <a class="primary" href="https://github.com/orcaonmars/Orbit/releases/latest">Download the APK</a>
+        <a class="button" href="https://github.com/orcaonmars/Orbit/releases/latest">Latest release</a>
         <a href="https://github.com/orcaonmars/Orbit/blob/main/docs/BUILDING.md#build">Build from source</a>
+        <a href="https://github.com/orcaonmars/Orbit/blob/main/docs/README.md">Guides and troubleshooting</a>
       </div>
-      <p class="note">Tapping photo numbers in a reply and steering tasks on your PC need the source build for now. To use your PC, <a href="https://github.com/orcaonmars/Orbit/blob/main/docs/DESKTOP-PREVIEW.md#pair-a-pc">pair with Orbit Desktop</a>.</p>
+      <p class="note">Tapping photo numbers in a reply and steering tasks on your PC need the source build for now.</p>
     </section>
   </main>
   <footer>
