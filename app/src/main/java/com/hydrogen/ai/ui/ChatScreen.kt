@@ -1013,11 +1013,23 @@ fun ChatScreen(
             PermanentNavigationDrawer(drawerContent = chatList) { chatPane() }
         } else {
             // The closed drawer stays composed off screen. Keep Tab and Shift+Tab out of it until it opens.
+            val modalOnTop = drawerState.isOpen || drawerState.targetValue == DrawerValue.Open
+            val drawerEntry = remember { FocusRequester() }
+            val inputMode = androidx.compose.ui.platform.LocalInputModeManager.current
+            LaunchedEffect(drawerState.isOpen) {
+                if (drawerState.isOpen && inputMode.inputMode == androidx.compose.ui.input.InputMode.Keyboard) {
+                    drawerEntry.requestFocus()
+                }
+            }
             ModalNavigationDrawer(drawerState = drawerState, drawerContent = {
-                Box(Modifier.focusProperties {
+                Box(Modifier.focusRequester(drawerEntry).focusProperties {
                     onEnter = { if (drawerState.isClosed && drawerState.targetValue == DrawerValue.Closed) cancelFocusChange() }
                 }.focusGroup()) { chatList() }
-            }) { chatPane() }
+            }) {
+                Box(Modifier.focusProperties {
+                    onEnter = { if (modalOnTop) cancelFocusChange() }
+                }.focusGroup().semantics { if (modalOnTop) hideFromAccessibility() }) { chatPane() }
+            }
         }
         AnimatedVisibility(
             visible = voiceChatPhase != null,

@@ -69,7 +69,9 @@ class DrawerKeyboardFocusTest {
     @Test fun closedDrawerFocusPassTwo() = verifyClosedDrawerFocus()
     @Test fun closedDrawerFocusPassThree() = verifyClosedDrawerFocus()
 
-    private data class Stop(val focused: String, val searchFocused: Boolean, val searchDisplayed: Boolean)
+    @Test fun openModalDrawerDoesNotTabIntoTheCoveredChat() = verifyClosedDrawerFocus(checkOpen = true)
+
+    private data class Stop(val ids: Set<Int>, val focused: String, val searchFocused: Boolean, val searchDisplayed: Boolean)
 
     private fun stops(count: Int, reverse: Boolean = false): List<Stop> = (0..count).map { step ->
         if (step > 0) compose.onRoot().performKeyInput {
@@ -83,13 +85,13 @@ class DrawerKeyboardFocusTest {
                 ?: node.config.getOrNull(SemanticsProperties.Text)?.joinToString()
                 ?: "node-${node.id}"
         }
-        Stop(description, compose.onAllNodes(search and isFocused()).fetchSemanticsNodes().isNotEmpty(), searchField.isDisplayed())
+        Stop(focused.map { it.id }.toSet(), description, compose.onAllNodes(search and isFocused()).fetchSemanticsNodes().isNotEmpty(), searchField.isDisplayed())
     }
 
     private fun distinctFocusStops(stops: List<Stop>): Int =
         stops.map { it.focused }.filter { it.isNotBlank() }.distinct().size
 
-    private fun verifyClosedDrawerFocus() {
+    private fun verifyClosedDrawerFocus(checkOpen: Boolean = false) {
         lateinit var model: ChatViewModel
         lateinit var inputMode: InputModeManager
         var widthDp = 0f
@@ -136,6 +138,18 @@ class DrawerKeyboardFocusTest {
 
                 opener.performSemanticsAction(SemanticsActions.RequestFocus).assertIsFocused().performKeyInput { pressKey(Key.Enter) }
                 compose.waitUntil("Drawer search is on screen", 10_000) { searchField.isDisplayed() }
+                if (checkOpen) {
+                    // #182 covered the reverse direction: a closed drawer attracting focus.
+                    // Start here from a real keyboard activation, without manually focusing the drawer first.
+                    val coveredIds = (closed + reversed).flatMap { it.ids }.toSet()
+                    val forward = stops(16).drop(1)
+                    val backward = stops(16, reverse = true).drop(1)
+                    val leaked = (forward + backward).filter { step -> step.ids.any { it in coveredIds } }
+                    assertTrue("Focus escaped behind the open drawer: $leaked", leaked.isEmpty())
+                    assertTrue("Tab must move between visible controls: $forward", distinctFocusStops(forward) >= 3)
+                    assertTrue("Shift+Tab must move between visible controls: $backward", distinctFocusStops(backward) >= 3)
+                    assertTrue("The visible drawer must receive focus: $forward", forward.any { it.searchFocused })
+                }
                 compose.onNode(hasContentDescription("New chat") and hasClickAction())
                     .assertIsDisplayed().performSemanticsAction(SemanticsActions.RequestFocus).assertIsFocused()
                 val opened = stops(8)
