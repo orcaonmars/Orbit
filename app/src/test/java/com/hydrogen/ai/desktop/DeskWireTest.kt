@@ -60,6 +60,23 @@ class DeskWireTest {
         assertTrue("The handshake was sent before the PC hung up", sent.size() > 0)
     }
 
+    /** #172: a reply that starts and then stops is a dropped network, not a PC that turned the phone away. */
+    @Test fun aReplyCutOffPartwayIsANetworkDropNotATurnAway() {
+        val deskKey = ByteArray(32).also { HandshakeState(DESK_NOISE, HandshakeState.RESPONDER).run {
+            localKeyPair.generateKeyPair(); localKeyPair.getPublicKey(it, 0); destroy() } }
+        val target = DeskTarget("Demo PC", deskKey, DeskAddress.parse("192.168.1.20")!!, 18_990)
+        // One length byte, a whole length with half a body, and a whole length with no body.
+        for (partial in listOf(byteArrayOf(0), byteArrayOf(0, 64) + ByteArray(20), byteArrayOf(0, 64))) {
+            val error = DeskIdentity.create().use { identity ->
+                runCatching {
+                    DeskWire.authenticate(DeskFrames(ByteArrayInputStream(partial), ByteArrayOutputStream()), target, identity, null)
+                }.exceptionOrNull()
+            }
+            assertTrue("${partial.size} bytes: $error", error is java.io.EOFException)
+            assertFalse(error is DeskFailure)
+        }
+    }
+
     @Test fun framesAreLengthPrefixedBigEndian() {
         val out = ByteArrayOutputStream()
         writer(out).write(byteArrayOf(7, 8, 9))

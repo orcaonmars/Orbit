@@ -343,6 +343,40 @@ class DeskControllerTest {
         }
     }
 
+    /** #172: a saved pairing whose handshake reply is cut off retries; a PC that hangs up first still asks to pair again. */
+    @Test fun aCutOffHandshakeReplyRetriesButAPcThatHangsUpTurnsThePhoneAway() = runBlocking {
+        withTimeout(12_000) {
+            for (reset in listOf(false, true)) DeskTestPeer().use { peer ->
+                val waits = mutableListOf<Long>()
+                val controller = DeskController(this, TestStorage()) { waits.add(it) }
+                val host = async(Dispatchers.IO) {
+                    peer.accept { read("tasks.list") }
+                    if (reset) peer.accept(pairing = false, hangUp = true)
+                    else {
+                        peer.accept(pairing = false, cutReply = true)
+                        repeat(2) { peer.accept(pairing = false) { read("tasks.list") } }
+                    }
+                }
+                controller.load()
+                until { !controller.busy }
+                controller.connect(peer.offer, peer.target.address)
+                host.await()
+                until { !controller.busy }
+                // Every drop uses one of the limited reconnect waits. The cut-off reply must use one too, not end in a re-pair.
+                if (reset) {
+                    assertEquals(listOf(2_000L), waits)
+                    assertEquals(DESK_TURNED_AWAY, controller.problem)
+                } else {
+                    assertEquals(listOf(2_000L, 6_000L, 18_000L), waits)
+                    assertTrue(controller.problem!!.contains("Wake it"))
+                    assertFalse(controller.problem!!.contains("pair again"))
+                }
+                assertFalse(controller.reconnecting)
+                controller.disconnect()
+            }
+        }
+    }
+
     @Test fun leavingThePanelOrForgettingAPairingStopsPendingReconnects() = runBlocking {
         withTimeout(12_000) {
             for (forget in listOf(false, true)) DeskTestPeer().use { peer ->
