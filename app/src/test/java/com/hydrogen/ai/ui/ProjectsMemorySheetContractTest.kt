@@ -16,7 +16,7 @@ class ProjectsMemorySheetContractTest {
         Charsets.UTF_8
     )
 
-    private val english = Files.readString(Paths.get("src/main/res/values/strings.xml"))
+    private val english = String(Files.readAllBytes(Paths.get("src/main/res/values/strings.xml")), Charsets.UTF_8)
 
     private fun usesCopy(source: String, key: String, original: String) {
         assertTrue("Missing resource call for $key", source.contains("R.string.$key"))
