@@ -5,6 +5,7 @@ import android.app.Application
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
+import android.graphics.BitmapFactory
 import android.content.Intent
 import android.content.pm.ResolveInfo
 import android.content.pm.ServiceInfo
@@ -12,6 +13,9 @@ import android.net.Uri
 import android.os.Bundle
 import android.speech.RecognitionService
 import android.speech.SpeechRecognizer
+import android.util.Xml
+import java.io.File
+import org.xmlpull.v1.XmlPullParser
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.ui.test.*
@@ -31,6 +35,7 @@ import com.hydrogen.ai.network.ModelListResult
 import com.hydrogen.ai.network.RelayHealthResult
 import com.hydrogen.ai.network.StreamDelta
 import com.hydrogen.ai.ui.theme.HydrogenAITheme
+import java.net.URI
 import java.util.Base64
 import java.util.concurrent.CopyOnWriteArrayList
 import kotlinx.coroutines.cancel
@@ -147,7 +152,7 @@ abstract class OrbitUserFlows {
     }
 
     @Test fun aSharedBatchOpensForReviewWithoutSending() {
-        val png = Base64.getDecoder().decode("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMB/ajL7RsAAAAASUVORK5CYII=")
+        val png = Base64.getDecoder().decode("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAAEElEQVR4AQEFAPr/AP/MAP8HZALLHq9xLwAAAABJRU5ErkJggg==")
         val images = (1..51).map { n ->
             Uri.parse("content://museum-fixtures/room-$n.png").also { uri ->
                 shadowOf(app.contentResolver).registerInputStreamSupplier(uri) { png.inputStream() }
@@ -157,7 +162,21 @@ abstract class OrbitUserFlows {
         shown(hasContentDescription("Review 51 photos"))
         compose.onNodeWithContentDescription("Review 51 photos").performClick()
         shown(hasText("Photo 1 of 51"))
-        assertEquals((1..51).map { "room-$it.png" }, model.uiState.value.stagedAttachments.map { it.displayName })
+        val photos = model.uiState.value.stagedAttachments
+        assertEquals((1..51).map { "room-$it.png" }, photos.map { it.displayName })
+        assertEquals(51, photos.map { it.id }.toSet().size)
+        val testImages = File(app.filesDir, "hydrogen_attachments").canonicalFile.toPath()
+        for (photo in photos) {
+            assertEquals("image/png", photo.mimeType)
+            assertEquals(png.size.toLong(), photo.sizeBytes)
+            val staged = File(URI(photo.localUri)).canonicalFile
+            assertTrue(staged.toPath().startsWith(testImages))
+            assertArrayEquals(png, staged.readBytes())
+        }
+        val firstImage = requireNotNull(BitmapFactory.decodeFile(File(URI(photos.first().localUri)).path))
+        assertEquals(1, firstImage.width)
+        assertEquals(1, firstImage.height)
+        firstImage.recycle()
         assertTrue(calls.isEmpty())
     }
 
@@ -197,16 +216,41 @@ abstract class OrbitUserFlows {
         shown(hasText("Keep talking"))
         assertEquals("Painted sundial", model.uiState.value.draftText)
         tap("Keep talking")
-        compose.waitUntil(10_000) { ShadowSpeechRecognizer.getLatestSpeechRecognizer() !== first }
+        shown(hasContentDescription("Stop and keep the text"))
+        compose.waitUntil(10_000) { ShadowSpeechRecognizer.getLatestSpeechRecognizer()?.let { it !== first } == true }
+        val second = requireNotNull(ShadowSpeechRecognizer.getLatestSpeechRecognizer())
         compose.onNodeWithText("Keep talking").assertDoesNotExist()
+        val continuation = Bundle().apply {
+            putStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION, arrayListOf("near the fountain"))
+        }
+        compose.runOnIdle { shadowOf(second).triggerOnPartialResults(continuation) }
+        compose.onNodeWithContentDescription("Stop and keep the text").performClick()
+        compose.runOnIdle { shadowOf(second).triggerOnResults(continuation) }
+        shown(hasText("Painted sundial near the fountain"))
+        assertEquals("Painted sundial near the fountain", model.uiState.value.draftText)
         assertTrue(calls.isEmpty())
     }
 
     @Test fun aColdStartLoadsTheSavedProvider() {
         launch()
         addProvider()
+        // apply() changes the in-process cache before disk. A no-op synchronous commit waits
+        // for the outstanding write, but cannot populate a value the settings screen never wrote.
+        val name = "hydrogen_relay_config"
+        assertTrue(app.getSharedPreferences(name, Context.MODE_PRIVATE).edit().commit())
+        val prefsFile = File(File(app.applicationInfo.dataDir, "shared_prefs"), "$name.xml")
+        val persisted = prefsFile.inputStream().use { input ->
+            val xml = Xml.newPullParser().apply { setInput(input, "UTF-8") }
+            var modelId: String? = null
+            while (xml.next() != XmlPullParser.END_DOCUMENT) {
+                if (xml.eventType == XmlPullParser.START_TAG && xml.name == "string" &&
+                    xml.getAttributeValue(null, "name") == "model_id") modelId = xml.nextText()
+            }
+            modelId
+        }
+        assertEquals("museum-demo", persisted)
         close()
-        launch() // New Activity, screen, view model, credentials and file/config store instances.
+        launch() // New Activity, screen and stores in the same Robolectric process; no process-death claim.
         shown(hasSetTextAction())
         compose.onNodeWithText("Welcome to Orbit").assertDoesNotExist()
         compose.onNode(hasSetTextAction()).performTextInput(QUESTION)
