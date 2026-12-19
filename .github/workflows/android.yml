@@ -62,6 +62,10 @@ jobs:
             -I .github/scripts/package_trace.gradle --no-build-cache --max-workers=2 --continue --console=plain \
             :app:testDebugUnitTest :app:lintDebug :app:assembleDebug :app:assembleRelease
 
+      - name: Verify all three offline UI-flow passes
+        if: always()
+        run: python3 .github/scripts/check_user_flows.py app/build/test-results/testDebugUnitTest
+
       - name: Check debug packaging diagnostics
         if: always()
         shell: bash
