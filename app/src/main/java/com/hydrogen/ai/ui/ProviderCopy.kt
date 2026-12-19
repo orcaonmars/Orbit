@@ -10,9 +10,11 @@ import java.util.Locale
 /** Render only known Orbit messages. Raw provider responses and diagnostic payloads remain opaque. */
 internal class ProviderCopy(context: Context, private val resources: Resources) {
     private val simplifiedChinese by lazy {
-        val locale = resources.configuration.locales[0]
-        locale?.language == "zh" &&
-            (locale.script == "Hans" || (locale.script != "Hant" && locale.country !in setOf("TW", "HK", "MO"))) &&
+        val locales = resources.configuration.locales
+        val supported = (0 until locales.size()).asSequence().map(locales::get)
+            .firstOrNull { it.language == "en" || it.language == "zh" }
+        supported?.language == "zh" &&
+            (supported.script == "Hans" || (supported.script != "Hant" && supported.country !in setOf("TW", "HK", "MO"))) &&
             resources.getString(R.string.ui_thinking) != english.getString(R.string.ui_thinking)
     }
     private val english by lazy {
@@ -44,6 +46,15 @@ internal class ProviderCopy(context: Context, private val resources: Resources) 
         }
     }
 
+    fun restoreResult(original: String): String {
+        if (!simplifiedChinese) return original
+        val summary = restoreSummary.matchEntire(original) ?: return message(original)
+        val added = summary.groupValues[1].toIntOrNull() ?: return original
+        val skipped = summary.groupValues[2].toIntOrNull()
+        return resources.getString(R.string.locale_restored_chats, added) +
+            if (skipped == null) "" else resources.getString(R.string.locale_already_on_this_phone, skipped)
+    }
+
     fun title(category: ProviderErrorCategory): String = resources.getString(when (category) {
         ProviderErrorCategory.UNCONFIGURED -> R.string.ui_not_connected_yet
         ProviderErrorCategory.PREFLIGHT_BLOCKED -> R.string.ui_can_t_send_this
@@ -71,7 +82,29 @@ internal class ProviderCopy(context: Context, private val resources: Resources) 
     })
 
     private companion object {
+        val restoreSummary = Regex("""Restored (\d+) chats?\.(?: (\d+) already on this phone\.)?""")
         val fixed = intArrayOf(
+            R.string.locale_add_your_anthropic_compatible_api_key_to_start,
+            R.string.locale_add_your_google_ai_studio_api_key_to,
+            R.string.locale_orbit_isn_t_connected_to_a_model_yet,
+            R.string.locale_server_address_saved_add_its_access_token_to,
+            R.string.locale_wait_for_your_chats_to_finish_updating_then,
+            R.string.locale_couldn_t_read_the_backup_choose_a_different,
+            R.string.locale_your_chats_changed_check_your_history_before_restoring,
+            R.string.locale_not_enough_memory_to_restore_close_other_apps,
+            R.string.locale_no_saved_chats_in_this_file,
+            R.string.locale_these_chats_are_already_on_this_phone,
+            R.string.locale_couldn_t_save_the_restored_chats_check_your,
+            R.string.locale_the_file_is_too_large_to_import,
+            R.string.locale_import_failed_could_not_read_the_file,
+            R.string.locale_the_file_is_empty,
+            R.string.locale_this_file_isn_t_a_readable_orbit_chat,
+            R.string.locale_this_file_isn_t_an_orbit_chat_backup,
+            R.string.locale_this_backup_is_from_a_newer_version_of,
+            R.string.locale_orbit_can_t_read_this_backup_version,
+            R.string.locale_some_message_versions_in_this_backup_are_damaged,
+            R.string.locale_some_message_versions_in_this_backup_are_nested,
+            R.string.locale_connection_ended_early,
             R.string.ui_pick_a_model_in_models_and_providers_first,
             R.string.ui_there_s_nothing_to_send_yet_type_a_message,
             R.string.ui_enter_the_service_s_address_starting_with_https_in,
@@ -93,6 +126,13 @@ internal class ProviderCopy(context: Context, private val resources: Resources) 
             R.string.ui_switch_back_to_the_service_used_for_this_comparison,
         )
         val shaped = intArrayOf(
+            R.string.locale_set_to_the_anthropic_format_connection_hasn_t,
+            R.string.locale_set_to_with_google_ai_studio_the_connection,
+            R.string.locale_set_to_on_your_own_computer_the_connection,
+            R.string.locale_set_to_the_connection_hasn_t_been_tested,
+            R.string.locale_saved_to_memory,
+            R.string.locale_saved_to_memory_turn_memory_on_to_use,
+            R.string.locale_already_in_memory,
             R.string.ui_orbit_couldn_t_look_up_check_that_this_phone,
             R.string.ui_orbit_couldn_t_find_check_that_this_phone_is,
             R.string.ui_took_too_long_to_answer_try_again_or_pick,

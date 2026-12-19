@@ -250,7 +250,7 @@ internal fun DeskNavigation(controller: DeskController) {
                 }
             }
         }
-        controller.problem?.let { DeskProblem(it, if (controller.busy) null else controller::refresh) }
+        controller.problem?.let { DeskProblem(deskProblemCopy(uiResources, it), if (controller.busy) null else controller::refresh) }
     }
 }
 

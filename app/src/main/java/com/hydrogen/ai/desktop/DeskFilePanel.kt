@@ -118,7 +118,7 @@ internal fun DeskFilePanel(
                     Text(display, Modifier.fillMaxWidth(), style = OrbitCodeStyle)
                 }
             }
-            is DeskFilePage.Problem -> item { DeskProblem(page.message) }
+            is DeskFilePage.Problem -> item { DeskProblem(deskProblemCopy(uiResources, page.message)) }
         }
         if (page !is DeskFilePage.Waiting) item {
             val padding = if (page is DeskFilePage.Preview) Modifier.padding(top = space.m) else Modifier

@@ -1,6 +1,7 @@
 package com.hydrogen.ai.ui
 
 import androidx.compose.ui.platform.LocalResources
+import androidx.compose.ui.platform.LocalContext
 
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.ui.semantics.heading
@@ -1202,18 +1203,21 @@ private fun ModelChoiceList(ids: List<String>, selectedId: String, onPick: (Stri
 
 /** One-line connection summary at the top of the sheet: coloured dot + plain words, details on failure. */
 @Composable
-private fun ConnectionStatusRow(readiness: ProviderReadiness, isCurrent: Boolean) {
+internal fun ConnectionStatusRow(readiness: ProviderReadiness, isCurrent: Boolean) {
+    val uiResources = LocalResources.current
+    val context = LocalContext.current
+    val copy = remember(context, uiResources.configuration) { ProviderCopy(context, uiResources) }
     val failed = readiness.relayReachable == VerificationState.FAIL ||
         readiness.authenticated == VerificationState.FAIL ||
         readiness.textGeneration == VerificationState.FAIL
     val verified = readiness.relayReachable == VerificationState.PASS && !failed
     val (color, label) = when {
-        !isCurrent -> MaterialTheme.colorScheme.onSurfaceVariant to "Connection changed. Save or test to apply."
-        !readiness.configured -> OrbitTheme.colors.warning to "Not set up yet"
-        failed -> MaterialTheme.colorScheme.error to "Connection problem"
-        verified && readiness.authenticated == VerificationState.PASS -> MaterialTheme.colorScheme.tertiary to "Key accepted"
-        verified -> MaterialTheme.colorScheme.tertiary to "Server reachable"
-        else -> MaterialTheme.colorScheme.onSurfaceVariant to "Saved, not tested yet"
+        !isCurrent -> MaterialTheme.colorScheme.onSurfaceVariant to uiResources.getString(R.string.locale_connection_changed_save_or_test_to_apply)
+        !readiness.configured -> OrbitTheme.colors.warning to uiResources.getString(R.string.locale_not_set_up_yet)
+        failed -> MaterialTheme.colorScheme.error to uiResources.getString(R.string.locale_connection_problem)
+        verified && readiness.authenticated == VerificationState.PASS -> MaterialTheme.colorScheme.tertiary to uiResources.getString(R.string.ui_key_accepted)
+        verified -> MaterialTheme.colorScheme.tertiary to uiResources.getString(R.string.ui_server_reachable)
+        else -> MaterialTheme.colorScheme.onSurfaceVariant to uiResources.getString(R.string.locale_saved_not_tested_yet)
     }
     Surface(
         shape = OrbitTheme.shapes.m,
@@ -1234,7 +1238,7 @@ private fun ConnectionStatusRow(readiness: ProviderReadiness, isCurrent: Boolean
             }
             if (isCurrent && (failed || !readiness.configured) && readiness.statusDetail.isNotBlank()) {
                 Text(
-                    text = readiness.statusDetail,
+                    text = copy.message(readiness.statusDetail),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.padding(top = OrbitTheme.space.xs)

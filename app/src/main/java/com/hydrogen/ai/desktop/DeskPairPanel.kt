@@ -100,7 +100,7 @@ internal fun DeskPairPanel(
         verticalArrangement = Arrangement.spacedBy(space.l)
     ) {
         alertHint?.let { DeskProblem(it) }
-        controller.problem?.let { DeskProblem(it) }
+        controller.problem?.let { DeskProblem(deskProblemCopy(uiResources, it)) }
         if (onOpenPcFiles != null && !controller.busy && preview == null && saved == null) {
             DeskFileLink(onOpenPcFiles)
         }

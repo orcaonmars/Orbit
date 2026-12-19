@@ -26,6 +26,21 @@ enum class SavedPanel(private val label: String) {
 
     val openError get() = "Couldn’t open $label."
     val saveError get() = "Couldn’t save changes to $label."
+    internal fun statusResource(issue: PanelProblem): Int {
+        val (unreadable, reading, notSaved) = when (this) {
+            MEMORY -> Triple(R.string.locale_couldn_t_open_your_notes, R.string.locale_opening_your_notes, R.string.locale_couldn_t_save_changes_to_your_notes)
+            PERSONAL -> Triple(R.string.locale_couldn_t_open_your_profile, R.string.locale_opening_your_profile, R.string.locale_couldn_t_save_changes_to_your_profile)
+            PROJECTS -> Triple(R.string.locale_couldn_t_open_your_projects, R.string.locale_opening_your_projects, R.string.locale_couldn_t_save_changes_to_your_projects)
+            DIAGNOSTICS -> Triple(R.string.locale_couldn_t_open_connection_reports, R.string.locale_opening_connection_reports, R.string.locale_couldn_t_save_changes_to_connection_reports)
+        }
+        return when (issue) {
+            PanelProblem.UNREADABLE -> unreadable
+            PanelProblem.READING -> reading
+            PanelProblem.NOT_SAVED -> notSaved
+            PanelProblem.SAVING -> R.string.locale_saving_changes
+        }
+    }
+
     fun status(issue: PanelProblem) = when (issue) {
         PanelProblem.UNREADABLE -> openError
         PanelProblem.READING -> "Opening $label…"
@@ -55,7 +70,7 @@ internal fun SavedPanelHost(
     val uiResources = LocalResources.current
     if (issue?.read != true) content()
     if (issue == null) return
-    val title = panel.status(issue)
+    val title = uiResources.getString(panel.statusResource(issue))
     AlertDialog(
         onDismissRequest = onClose,
         shape = OrbitTheme.shapes.xl,

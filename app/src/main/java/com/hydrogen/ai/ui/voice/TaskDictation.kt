@@ -144,12 +144,8 @@ private fun TaskDictationDialog(
                     speech.active -> uiResources.getString(R.string.ui_listening)
                     tooLong -> uiResources.getString(R.string.ui_this_won_t_fit_try_a_shorter_message)
                     draft != null -> uiResources.getString(R.string.ui_check_your_words_nothing_has_been_sent)
-                    else -> when (error) {
-                        Dictation.NO_SPEECH_MESSAGE -> uiResources.getString(R.string.ui_didn_t_catch_that_try_again)
-                        Dictation.MIC_PERMISSION_MESSAGE -> uiResources.getString(R.string.ui_orbit_needs_the_microphone_to_hear_you)
-                        Dictation.UNAVAILABLE_MESSAGE -> uiResources.getString(R.string.ui_this_phone_has_no_speech_service_orbit_can_use)
-                        else -> error ?: uiResources.getString(R.string.ui_waiting_for_microphone_permission)
-                    }
+                    else -> error?.let { speechNotice(uiResources, it) }
+                        ?: uiResources.getString(R.string.ui_waiting_for_microphone_permission)
                 }
                 Text(status, Modifier.fillMaxWidth().semantics { liveRegion = LiveRegionMode.Polite })
                 if (speech.active) DictationWaveform(speech.levels)

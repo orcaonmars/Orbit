@@ -843,7 +843,7 @@ fun ChatScreen(
                 Toast.makeText(app, uiResources.getString(R.string.ui_choose_an_orbit_backup_from_your_files), Toast.LENGTH_LONG).show()
             } else {
                 viewModel.importBackup({ app.contentResolver.openInputStream(uri) }) { message ->
-                    Toast.makeText(app, message, Toast.LENGTH_LONG).show()
+                    Toast.makeText(app, appNoticeCopy.restoreResult(message), Toast.LENGTH_LONG).show()
                 }
             }
         }
@@ -2836,6 +2836,8 @@ internal fun ChatBodyContent(
     onPickImages: (() -> Unit)? = null
 ) {
     val uiResources = LocalResources.current
+    val readinessContext = LocalContext.current
+    val readinessCopy = remember(readinessContext, uiResources.configuration) { ProviderCopy(readinessContext, uiResources) }
     val chat = state.activeConversation
     val messages = chat?.messages.orEmpty()
     val incoming = rememberIncomingTurn(state.activeConversationId, messages, state.isSending)
@@ -2953,7 +2955,7 @@ internal fun ChatBodyContent(
             } == true
             if (!state.readiness.configured && messages.isNotEmpty() && !lastSaysNotConnected) {
                 NoticeCard(
-                    text = state.readiness.statusDetail,
+                    text = readinessCopy.message(state.readiness.statusDetail),
                     actionLabel = uiResources.getString(R.string.ui_set_up),
                     onAction = onOpenSettings
                 )
@@ -4594,15 +4596,17 @@ private fun MessageStatusContent(
                 MessageBody(message, replyPhotos)
             }
             if (showBody && meta != null && (meta.toolCalls.isNotEmpty() || meta.isTruncated)) {
+                val noteContext = LocalContext.current
+                val noteCopy = remember(noteContext, uiResources.configuration) { ProviderCopy(noteContext, uiResources) }
                 val metaNotes = buildList {
                     if (meta.toolCalls.isNotEmpty()) {
-                        add("Tools requested: ${meta.toolCalls.joinToString(", ") { it.name }}")
+                        add(uiResources.getString(R.string.locale_tools_requested, meta.toolCalls.joinToString(", ") { it.name }))
                     }
                     if (meta.isTruncated) {
                         add(when (meta.finishReason) {
-                            "stream_interrupted" -> temporaryFailureWording("Connection ended early. Partial reply saved.", temporaryChat)
-                            "tool_call_incomplete" -> "An incomplete tool request was discarded."
-                            else -> "Reply reached its output limit"
+                            "stream_interrupted" -> noteCopy.message("Connection ended early. Partial reply saved.", temporaryChat)
+                            "tool_call_incomplete" -> uiResources.getString(R.string.locale_an_incomplete_tool_request_was_discarded)
+                            else -> uiResources.getString(R.string.locale_reply_reached_its_output_limit)
                         })
                     }
                 }.joinToString(", ")

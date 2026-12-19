@@ -114,11 +114,11 @@ fun DocumentCard(document: ReplyPart.Document, streaming: Boolean, showTextToggl
     }
 
     val subtitle = when {
-        writing -> "Writing the document…"
-        state is DocumentState.Failed -> if (showTextToggle) "Couldn’t make the PDF. Tap Show text to read it here."
-            else "Couldn’t make the PDF. Your reply is still above."
-        ready != null -> "PDF, ${ready.pages} ${if (ready.pages == 1) "page" else "pages"}"
-        else -> "Making the PDF…"
+        writing -> uiResources.getString(R.string.locale_writing_the_document)
+        state is DocumentState.Failed -> if (showTextToggle) uiResources.getString(R.string.locale_couldn_t_make_the_pdf_tap_show_text)
+            else uiResources.getString(R.string.locale_couldn_t_make_the_pdf_your_reply_is)
+        ready != null -> uiResources.getQuantityString(R.plurals.locale_pdf_pages, ready.pages, ready.pages)
+        else -> uiResources.getString(R.string.locale_making_the_pdf)
     }
 
     Surface(

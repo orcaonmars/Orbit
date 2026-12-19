@@ -12,7 +12,11 @@ import androidx.compose.ui.test.performScrollToNode
 import com.hydrogen.ai.companion.CompanionCapabilities
 import com.hydrogen.ai.companion.CompanionHealthSnapshot
 import com.hydrogen.ai.companion.CompanionStatusText
+import com.hydrogen.ai.R
 import com.hydrogen.ai.desktop.DeskFilePage
+import com.hydrogen.ai.desktop.deskProblemCopy
+import com.hydrogen.ai.model.ProviderReadiness
+import com.hydrogen.ai.model.VerificationState
 import com.hydrogen.ai.desktop.DeskFilePanel
 import com.hydrogen.ai.desktop.DeskFileChoice
 import com.hydrogen.ai.desktop.DeskFolder
@@ -114,6 +118,31 @@ class ChineseSettingsLayoutTest {
         val app = RuntimeEnvironment.getApplication()
         val message = "This phone is offline. Connect to Wi-Fi or mobile data, then try again. Your message is saved."
         assertEquals(message, ProviderCopy(app, app.resources).message(message))
+    }
+
+    @Test fun connectionReadinessAndTheLocalFailureWrapAtDoubleTextSize() {
+        val readiness = ProviderReadiness(configured = true, authenticated = VerificationState.FAIL,
+            statusDetail = "Add your Anthropic-compatible API key to start chatting.")
+        compose.atLargeType { ConnectionStatusRow(readiness, isCurrent = true) }
+        compose.onNodeWithText("连接出现问题", useUnmergedTree = true).assertIsDisplayed().assertTextFits()
+        compose.onNodeWithText("添加兼容 Anthropic 的 API 密钥后即可开始对话。", useUnmergedTree = true)
+            .assertIsDisplayed().assertTextFits()
+    }
+
+    @Test fun pairingAndRestoreCopyKeepOpaqueDataAndCorrectCounts() {
+        val app = RuntimeEnvironment.getApplication()
+        val failure = "This request expired or sharing changed. Choose a folder again."
+        val opaque = "An external diagnostic stays exact"
+        assertEquals("请求已过期，或共享设置已更改。请重新选择文件夹。", deskProblemCopy(app.resources, failure))
+        assertEquals(opaque, deskProblemCopy(app.resources, opaque))
+        val copy = ProviderCopy(app, app.resources)
+        assertEquals("已恢复 1 个对话。另有 2 个对话已在此手机上。", copy.restoreResult("Restored 1 chat. 2 already on this phone."))
+        assertEquals("文件过大，无法导入。", copy.restoreResult("The file is too large to import."))
+        assertEquals("已设为 Example:model。尚未测试连接。",
+            copy.message("Set to Example:model. The connection hasn't been tested yet."))
+        assertEquals("记忆中已有：Demo note", copy.message("Already in memory: Demo note"))
+        assertEquals("PDF，共 6 页", app.resources.getQuantityString(R.plurals.locale_pdf_pages, 6, 6))
+        assertEquals("无法打开笔记。", app.resources.getString(SavedPanel.MEMORY.statusResource(PanelProblem.UNREADABLE)))
     }
 
     @Test fun localizedPairingNeverPromisesProtectionWhenTheComputerDoesNotReportIt() {

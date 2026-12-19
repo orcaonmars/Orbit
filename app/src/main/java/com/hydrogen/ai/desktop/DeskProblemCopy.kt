@@ -1,0 +1,41 @@
+package com.hydrogen.ai.desktop
+
+import android.content.res.Resources
+import com.hydrogen.ai.R
+
+/** Render only known local notices. Unknown diagnostics and all remote task content stay unchanged. */
+internal fun deskProblemCopy(resources: Resources, original: String): String {
+    val note = "Your last action may have reached the PC. Check the task before sending again."
+    if (original == note) return resources.getString(R.string.locale_your_last_action_may_have_reached_the_pc)
+    val needsCheck = original.endsWith(" $note")
+    val reason = if (needsCheck) original.removeSuffix(" $note") else original
+    val id = when (reason) {
+        "Couldn't open the saved pairing. Forget it and pair again." -> R.string.locale_couldn_t_open_the_saved_pairing_forget_it
+        "Couldn't remove this pairing. Remove this phone on your PC instead." -> R.string.locale_couldn_t_remove_this_pairing_remove_this_phone
+        "Couldn't verify this connection. Check the pairing on your PC." -> R.string.locale_couldn_t_verify_this_connection_check_the_pairing
+        "This pairing changed. Reopen Orbit Desktop on your phone to check it." -> R.string.locale_this_pairing_changed_reopen_orbit_desktop_on_your
+        "Can't reach your PC. Wake it, open Orbit Desktop and check Wi-Fi or Tailscale." -> R.string.locale_can_t_reach_your_pc_wake_it_open
+        "This alert is from a different pairing. Open the task list to check your PC." -> R.string.locale_this_alert_is_from_a_different_pairing_open
+        "Couldn't save this pairing. Remove this phone on your PC, then pair again." -> R.string.locale_couldn_t_save_this_pairing_remove_this_phone
+        "That desktop task is no longer in Fleet." -> R.string.locale_that_desktop_task_is_no_longer_in_fleet
+        "That desktop task is no longer shared with this phone." -> R.string.locale_that_desktop_task_is_no_longer_shared_with
+        "Disconnected. Check the task on your PC before sending again." -> R.string.locale_disconnected_check_the_task_on_your_pc_before
+        "Your PC didn’t share that item. Check that Orbit is open and the folder is still shared." -> R.string.locale_your_pc_didn_t_share_that_item_check
+        "This request expired or sharing changed. Choose a folder again." -> R.string.locale_this_request_expired_or_sharing_changed_choose_a
+        "Your PC is busy. Wait a few seconds and try again." -> R.string.locale_your_pc_is_busy_wait_a_few_seconds
+        "Update Orbit Desktop to review files." -> R.string.locale_update_orbit_desktop_to_review_files
+        "Your PC couldn’t return that item. Try a fresh request." -> R.string.locale_your_pc_couldn_t_return_that_item_try
+        "This file response couldn’t be verified. Request a fresh list on your PC." -> R.string.locale_this_file_response_couldn_t_be_verified_request
+        "This folder is no longer shared for browsing. Check sharing on your PC." -> R.string.locale_this_folder_is_no_longer_shared_for_browsing
+        "This folder changed. Check sharing on your PC and choose a folder again." -> R.string.locale_this_folder_changed_check_sharing_on_your_pc
+        "This task changed. Review its latest status." -> R.string.locale_this_task_changed_review_its_latest_status
+        "This task can’t take guidance right now. Check its status." -> R.string.locale_this_task_can_t_take_guidance_right_now
+        "This question changed. Review the latest task before answering." -> R.string.locale_this_question_changed_review_the_latest_task_before
+        "The plan changed. Review the latest version." -> R.string.locale_the_plan_changed_review_the_latest_version
+        "This step changed. Review the latest version on the PC." -> R.string.locale_this_step_changed_review_the_latest_version_on
+        "Task updates fell behind. Reconnect for the latest version." -> R.string.locale_task_updates_fell_behind_reconnect_for_the_latest
+        else -> null
+    }
+    val localized = id?.let { resources.getString(it) } ?: reason
+    return if (needsCheck) "$localized ${resources.getString(R.string.locale_your_last_action_may_have_reached_the_pc)}" else localized
+}
