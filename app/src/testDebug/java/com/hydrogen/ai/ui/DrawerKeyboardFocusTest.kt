@@ -42,7 +42,6 @@ import com.hydrogen.ai.network.StreamDelta
 import com.hydrogen.ai.ui.theme.HydrogenAITheme
 import kotlinx.coroutines.cancel
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -148,13 +147,9 @@ class DrawerKeyboardFocusTest {
                 assertTrue("The drawer reopened without activation", stops(3).none { it.searchDisplayed })
                 assertEquals(0, backendCalls.get())
 
-                // Known failure: https://github.com/orcaonmars/Orbit/issues/182
-                // Accept only real input focus on the hidden search. Other assertions above always run normally.
-                val hiddenSearch = reversed.firstOrNull { it.searchFocused && !it.searchDisplayed }
-                assertNotNull(
-                    "Known failure #182 unexpectedly passed: Shift+Tab no longer focuses hidden Search chats. Remove the marker.",
-                    hiddenSearch
-                )
+                // Guard for https://github.com/orcaonmars/Orbit/issues/182: the closed drawer's search never takes focus.
+                assertTrue("Tab must not focus the hidden Search chats: $closed", closed.none { it.searchFocused })
+                assertTrue("Shift+Tab must not focus the hidden Search chats: $reversed", reversed.none { it.searchFocused })
             } finally {
                 model.viewModelScope.cancel()
             }
