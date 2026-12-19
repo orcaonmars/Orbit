@@ -69,7 +69,7 @@ jobs:
       - name: Verify Wrapper bootstrap
         shell: bash
         run: |
-          echo '381dff8aa434499aa93bc25572b049c8c586a67faff2c02f375e4f23e17e49de  gradle/wrapper/gradle-wrapper.jar' | sha256sum --check --strict
+          echo '497c8c2a7e5031f6aa847f88104aa80a93532ec32ee17bdb8d1d2f67a194a9c7  gradle/wrapper/gradle-wrapper.jar' | sha256sum --check --strict
 
       - name: Install Android SDK packages
         shell: bash

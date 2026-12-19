@@ -7,9 +7,9 @@ Run the commands below from the repository root.
 | Item | Version |
 | --- | --- |
 | JDK | 21 (a full JDK with `javac` and `jlink`) |
-| Gradle | 9.1.0, selected by the included Wrapper |
-| Android Gradle Plugin | 9.0.1 |
-| Kotlin | 2.3.20 |
+| Gradle | 9.6.0, selected by the included Wrapper |
+| Android Gradle Plugin | 9.5.3 |
+| Kotlin | 2.4.21 |
 | Compile and target SDK | Android 15 (API 35) |
 | Build Tools | 36.0.0 |
 | Minimum Android version | Android 8.0 (API 26) |
