@@ -22,7 +22,9 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.core.content.FileProvider
 import androidx.core.net.toUri
 import androidx.compose.animation.animateColorAsState
+import androidx.compose.foundation.focusGroup
 import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.input.key.Key
@@ -1010,7 +1012,12 @@ fun ChatScreen(
         if (twoPane) {
             PermanentNavigationDrawer(drawerContent = chatList) { chatPane() }
         } else {
-            ModalNavigationDrawer(drawerState = drawerState, drawerContent = chatList) { chatPane() }
+            // The closed drawer stays composed off screen. Keep Tab and Shift+Tab out of it until it opens.
+            ModalNavigationDrawer(drawerState = drawerState, drawerContent = {
+                Box(Modifier.focusProperties {
+                    onEnter = { if (drawerState.isClosed && drawerState.targetValue == DrawerValue.Closed) cancelFocusChange() }
+                }.focusGroup()) { chatList() }
+            }) { chatPane() }
         }
         AnimatedVisibility(
             visible = voiceChatPhase != null,
