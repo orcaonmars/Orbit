@@ -412,7 +412,7 @@ fun ChatScreen(
             else runCatching { connectionStore.update(requireReadable = true) { SavedConnections.remember(it, current) } }.getOrNull()
         }
         if (loaded != null) savedConnections = loaded else {
-            connectionIssue = if (current == null) "Couldn’t open saved models. Try loading them again."
+            connectionIssue = if (current == null) uiResources.getString(R.string.locale_couldn_t_open_saved_models_try_loading_them)
                 else "Couldn’t remember this model. Check your phone’s storage."
             if (current != null) savedConnections = SavedConnections.remember(savedConnections, current)
         }
@@ -427,7 +427,7 @@ fun ChatScreen(
                 runCatching { connectionStore.update(requireReadable = true, transform = transform) }.getOrNull()
             }
             if (updated == null) {
-                connectionIssue = "Couldn’t update saved models. Check your storage and try again."
+                connectionIssue = uiResources.getString(R.string.locale_couldn_t_update_saved_models_check_your_storage)
             } else {
                 connectionIssue = null
                 savedConnections = updated
@@ -533,7 +533,7 @@ fun ChatScreen(
             manualTurn.cancel()
             if (speech.mode == InAppSpeech.Mode.TURN) speech.cancel()
             speaker.stop()
-            reason?.let { Toast.makeText(context, it, Toast.LENGTH_SHORT).show() }
+            reason?.let { Toast.makeText(context, appNoticeCopy.message(it), Toast.LENGTH_SHORT).show() }
         }
     }
     // "Camera": the phone's camera app saves into one temporary cache file that we hand it through
@@ -3598,7 +3598,7 @@ internal fun EmptyChatPlaceholder(
                     customPersonas = updated
                     onSaved()
                 } else {
-                    assistantSaveError = "Couldn’t save your assistants. Check your storage and try again."
+                    assistantSaveError = uiResources.getString(R.string.locale_couldn_t_save_your_assistants_check_your_storage)
                 }
             } finally {
                 savingAssistant = false

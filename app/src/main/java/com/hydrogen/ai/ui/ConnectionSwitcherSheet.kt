@@ -284,7 +284,7 @@ fun ConnectionSwitcherSheet(
         val name = displayName(target)
         DeleteDialog(
             title = if (inUse && replacement == null) uiResources.getString(R.string.ui_can_t_delete_this_model) else uiResources.getString(R.string.ui_delete, name),
-            body = deleteModelText(name, inUse, replacement?.let(::displayName)),
+            body = deleteModelText(uiResources, name, inUse, replacement?.let(::displayName)),
             canDelete = !inUse || replacement != null,
             onConfirm = {
                 deletingModel = null
@@ -300,7 +300,7 @@ fun ConnectionSwitcherSheet(
         val name = providerName(server, isLocalConnection(models.first()), multipleLocalServers, uiResources)
         DeleteDialog(
             title = if (inUse && replacement == null) uiResources.getString(R.string.ui_can_t_delete_this_provider) else uiResources.getString(R.string.ui_delete, name),
-            body = deleteProviderText(name, models.size, inUse, replacement?.let(::displayName)),
+            body = deleteProviderText(uiResources, name, models.size, inUse, replacement?.let(::displayName)),
             canDelete = !inUse || replacement != null,
             onConfirm = {
                 deletingProvider = null
@@ -330,26 +330,19 @@ internal fun SwitcherStatus(loading: Boolean, problem: String?, empty: Boolean, 
 private fun displayName(connection: SavedConnection): String =
     connection.label.ifBlank { ModelDisplayName.friendly(connection.modelId) }
 
-/** What deleting one model does, in words. Plain text so tests can read it. */
-internal fun deleteModelText(name: String, inUse: Boolean, replacement: String?): String = when {
-    inUse && replacement == null ->
-        "$name is the only saved model, and Orbit needs one to chat with. Add another model first, then delete this one."
-    inUse ->
-        "$name is in use, so Orbit will switch to $replacement first. Your chats and the saved key stay. You can add " +
-            "it again from Models and providers."
-    else ->
-        "$name leaves this list. Your chats and the saved key stay. You can add it again from Models and providers."
+/** Keep model and provider names unchanged while localizing the removal disclosure. */
+internal fun deleteModelText(resources: Resources, name: String, inUse: Boolean, replacement: String?): String = when {
+    inUse && replacement == null -> resources.getString(R.string.locale_is_the_only_saved_model_and_orbit_needs, name)
+    inUse -> resources.getString(R.string.locale_is_in_use_so_orbit_will_switch_to, name, replacement)
+    else -> resources.getString(R.string.locale_leaves_this_list_your_chats_and_the_saved, name)
 }
 
-/** What deleting a whole provider does, in words. */
-internal fun deleteProviderText(name: String, count: Int, inUse: Boolean, replacement: String?): String {
-    if (inUse && replacement == null) {
-        return "Every saved model is on $name, and Orbit needs one to chat with. Add a model from another provider " +
-            "first, then delete this one."
-    }
-    val models = if (count == 1) "its saved model" else "its $count saved models"
-    val switch = if (inUse) " Orbit will switch to $replacement first." else ""
-    return "This removes $models and any API key saved for $name on this phone. Your chats stay.$switch"
+internal fun deleteProviderText(resources: Resources, name: String, count: Int, inUse: Boolean, replacement: String?): String = when {
+    inUse && replacement == null -> resources.getString(R.string.locale_every_saved_model_is_on_and_orbit_needs, name)
+    count == 1 && inUse -> resources.getString(R.string.locale_this_removes_its_saved_model_and_any_api_1bb4c5a, name, replacement)
+    count == 1 -> resources.getString(R.string.locale_this_removes_its_saved_model_and_any_api, name)
+    inUse -> resources.getString(R.string.locale_this_removes_its_saved_models_and_any_api_266dce1, count, name, replacement)
+    else -> resources.getString(R.string.locale_this_removes_its_saved_models_and_any_api, count, name)
 }
 
 /** The provider in use comes first; the rest keep most recent first. */

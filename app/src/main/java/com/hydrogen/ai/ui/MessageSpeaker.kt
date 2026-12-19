@@ -2,6 +2,8 @@ package com.hydrogen.ai.ui
 
 import androidx.compose.runtime.mutableFloatStateOf
 import android.content.Context
+import androidx.annotation.StringRes
+import com.hydrogen.ai.R
 import android.os.Handler
 import android.os.Looper
 import android.speech.tts.TextToSpeech
@@ -135,7 +137,7 @@ class MessageSpeaker(context: Context) {
         ready = false
     }
 
-    private fun engineFailed(reason: String = "Read aloud needs a text-to-speech engine on this phone.") {
+    private fun engineFailed(@StringRes reason: Int = R.string.locale_read_aloud_needs_a_text_to_speech_engine) {
         val id = speakingId
         shutdown()
         if (id != null) {
@@ -201,11 +203,11 @@ class MessageSpeaker(context: Context) {
         if (voice == null || voice.isNetworkConnectionRequired ||
             voice.features?.contains(TextToSpeech.Engine.KEY_FEATURE_NOT_INSTALLED) == true
         ) {
-            engineFailed("Install an offline voice in your phone's speech settings.")
+            engineFailed(R.string.locale_install_an_offline_voice_in_your_phone_s)
             return
         }
         if (!focus.acquire(::stop)) {
-            engineFailed("Another app is using audio. Try again when it's finished.")
+            engineFailed(R.string.locale_another_app_is_using_audio_try_again_when)
             return
         }
         caption = VoiceConversation.captionAt(currentChunks.first(), 0)

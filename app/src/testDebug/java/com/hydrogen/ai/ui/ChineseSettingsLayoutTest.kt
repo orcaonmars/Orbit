@@ -161,6 +161,19 @@ class ChineseSettingsLayoutTest {
             app.resources.getQuantityString(R.plurals.locale_prompt_pack_preview, 2, 2, "Demo name, Another title"))
     }
 
+    @Test fun deletionAndRelayDisclosuresRetainTheNamesAndActualChoices() {
+        val resources = RuntimeEnvironment.getApplication().resources
+        assertEquals("Demo-A 是唯一已保存的模型。Orbit 需要一个模型才能对话，请先添加另一个模型，再删除此模型。",
+            deleteModelText(resources, "Demo-A", inUse = true, replacement = null))
+        assertEquals("此操作将移除 3 个已保存的模型，以及此手机上为 Demo server 保存的 API 密钥。对话会保留，Orbit 将先切换到 Demo-B。",
+            deleteProviderText(resources, "Demo server", 3, inUse = true, replacement = "Demo-B"))
+        assertEquals(listOf(
+            "LIGHT" to "精简：发送最近 4 轮对话，以及更早内容的简要摘要",
+            "BALANCED" to "均衡：发送最近 10 轮对话，以及更早内容的简要摘要",
+            "FULL" to "完整：发送全部对话",
+        ), relayCarryChoices(resources))
+    }
+
     @Test fun localizedPairingNeverPromisesProtectionWhenTheComputerDoesNotReportIt() {
         val resources = RuntimeEnvironment.getApplication().resources
         val health = CompanionHealthSnapshot(status = "paired", workEnabled = true, approvalRequired = true,

@@ -1534,4 +1534,30 @@
     <plurals name="locale_model_catalog_count">
         <item quantity="other">有 %1$d 个可用模型。</item>
     </plurals>
+    <string name="locale_another_app_is_using_audio_try_again_when">其他应用正在使用音频，请等它结束后再试。</string>
+    <string name="locale_balanced_the_last_10_turns_with_short_notes">均衡：发送最近 10 轮对话，以及更早内容的简要摘要</string>
+    <string name="locale_couldn_t_open_saved_models_try_loading_them">无法打开已保存的模型，请重新加载。</string>
+    <string name="locale_couldn_t_read_the_reply_aloud_so_voice">无法朗读回复，语音对话已结束。</string>
+    <string name="locale_couldn_t_save_your_assistants_check_your_storage">无法保存助手。请检查存储空间后重试。</string>
+    <string name="locale_couldn_t_send_that_so_voice_chat_ended">无法发送消息，语音对话已结束。</string>
+    <string name="locale_couldn_t_update_saved_models_check_your_storage">无法更新已保存的模型。请检查存储空间后重试。</string>
+    <string name="locale_every_saved_model_is_on_and_orbit_needs">所有已保存的模型都来自 %1$s。Orbit 需要一个模型才能对话，请先添加其他服务商的模型，再删除此服务商。</string>
+    <string name="locale_full_every_turn">完整：发送全部对话</string>
+    <string name="locale_install_an_offline_voice_in_your_phone_s">请在手机的语音设置中安装离线语音。</string>
+    <string name="locale_is_in_use_so_orbit_will_switch_to">%1$s 正在使用。Orbit 将先切换到 %2$s。对话和已保存的密钥会保留，可在「模型和服务商」中重新添加。</string>
+    <string name="locale_is_the_only_saved_model_and_orbit_needs">%1$s 是唯一已保存的模型。Orbit 需要一个模型才能对话，请先添加另一个模型，再删除此模型。</string>
+    <string name="locale_leaves_this_list_your_chats_and_the_saved">%1$s 将从列表中移除。对话和已保存的密钥会保留，可在「模型和服务商」中重新添加。</string>
+    <string name="locale_light_the_last_4_turns_with_short_notes">精简：发送最近 4 轮对话，以及更早内容的简要摘要</string>
+    <string name="locale_no_reply_came_back">没有收到回复。</string>
+    <string name="locale_orbit_isn_t_connected_to_an_ai_yet">Orbit 尚未连接模型。</string>
+    <string name="locale_read_aloud_needs_a_text_to_speech_engine">朗读需要手机上安装文字转语音引擎。</string>
+    <string name="locale_stopped_anything_already_written_is_kept">已停止。已写出的内容会保留。</string>
+    <string name="locale_the_chat_changed_check_your_draft_before_sending">对话已切换。发送前请检查草稿。</string>
+    <string name="locale_the_reply_failed_so_voice_chat_stopped">回复失败，语音对话已停止。</string>
+    <string name="locale_the_reply_had_nothing_to_read_aloud">回复没有可朗读的内容。</string>
+    <string name="locale_this_removes_its_saved_model_and_any_api">此操作将移除已保存的模型，以及此手机上为 %1$s 保存的 API 密钥。对话会保留。</string>
+    <string name="locale_this_removes_its_saved_model_and_any_api_1bb4c5a">此操作将移除已保存的模型，以及此手机上为 %1$s 保存的 API 密钥。对话会保留，Orbit 将先切换到 %2$s。</string>
+    <string name="locale_this_removes_its_saved_models_and_any_api">此操作将移除 %1$d 个已保存的模型，以及此手机上为 %2$s 保存的 API 密钥。对话会保留。</string>
+    <string name="locale_this_removes_its_saved_models_and_any_api_266dce1">此操作将移除 %1$d 个已保存的模型，以及此手机上为 %2$s 保存的 API 密钥。对话会保留，Orbit 将先切换到 %3$s。</string>
+    <string name="locale_voice_chat_stopped">语音对话已停止。</string>
 </resources>

@@ -208,11 +208,7 @@ internal fun RelayOrderDialog(
                     item { Text(uiResources.getString(R.string.ui_how_much_of_the_chat_to_send), Modifier.padding(top = space.s).semantics { heading() }, style = type.labelLarge) }
                     item {
                         Column(Modifier.selectableGroup()) {
-                            listOf(
-                                "LIGHT" to "Light: the last 4 turns, with short notes on older ones",
-                                "BALANCED" to "Balanced: the last 10 turns, with short notes on older ones",
-                                "FULL" to "Full: every turn"
-                            ).forEach { (value, label) ->
+                            relayCarryChoices(uiResources).forEach { (value, label) ->
                                 Row(Modifier.fillMaxWidth().selectable(selected = order.carry == value, role = Role.RadioButton,
                                     onClick = { save(order.copy(carry = value)) }).padding(vertical = space.xs),
                                     verticalAlignment = Alignment.CenterVertically) {
@@ -227,3 +223,9 @@ internal fun RelayOrderDialog(
         }
     }
 }
+
+internal fun relayCarryChoices(resources: android.content.res.Resources): List<Pair<String, String>> = listOf(
+    RelayCarry.LIGHT.name to resources.getString(R.string.locale_light_the_last_4_turns_with_short_notes),
+    RelayCarry.BALANCED.name to resources.getString(R.string.locale_balanced_the_last_10_turns_with_short_notes),
+    RelayCarry.FULL.name to resources.getString(R.string.locale_full_every_turn),
+)

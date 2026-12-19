@@ -84,6 +84,19 @@ internal class ProviderCopy(context: Context, private val resources: Resources) 
     private companion object {
         val restoreSummary = Regex("""Restored (\d+) chats?\.(?: (\d+) already on this phone\.)?""")
         val fixed = intArrayOf(
+            R.string.locale_the_chat_changed_check_your_draft_before_sending,
+            R.string.locale_couldn_t_send_that_so_voice_chat_ended,
+            R.string.locale_couldn_t_read_the_reply_aloud_so_voice,
+            R.string.locale_no_reply_came_back,
+            R.string.locale_the_reply_failed_so_voice_chat_stopped,
+            R.string.locale_voice_chat_stopped,
+            R.string.locale_the_reply_had_nothing_to_read_aloud,
+            R.string.locale_couldn_t_save_changes_to_your_notes,
+            R.string.locale_couldn_t_save_changes_to_your_profile,
+            R.string.locale_couldn_t_save_changes_to_your_projects,
+            R.string.locale_couldn_t_save_changes_to_connection_reports,
+            R.string.locale_orbit_isn_t_connected_to_an_ai_yet,
+            R.string.locale_stopped_anything_already_written_is_kept,
             R.string.locale_couldn_t_load_models_check_your_connection_and,
             R.string.locale_this_service_didn_t_list_any_models_you,
             R.string.locale_this_code_can_t_be_read,

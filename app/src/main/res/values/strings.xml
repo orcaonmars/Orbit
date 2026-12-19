@@ -1544,4 +1544,30 @@
         <item quantity="one">%1$d model available.</item>
         <item quantity="other">%1$d models available.</item>
     </plurals>
+    <string name="locale_another_app_is_using_audio_try_again_when">Another app is using audio. Try again when it\'s finished.</string>
+    <string name="locale_balanced_the_last_10_turns_with_short_notes">Balanced: the last 10 turns, with short notes on older ones</string>
+    <string name="locale_couldn_t_open_saved_models_try_loading_them">Couldn’t open saved models. Try loading them again.</string>
+    <string name="locale_couldn_t_read_the_reply_aloud_so_voice">Couldn\'t read the reply aloud, so voice chat ended.</string>
+    <string name="locale_couldn_t_save_your_assistants_check_your_storage">Couldn’t save your assistants. Check your storage and try again.</string>
+    <string name="locale_couldn_t_send_that_so_voice_chat_ended">Couldn\'t send that, so voice chat ended.</string>
+    <string name="locale_couldn_t_update_saved_models_check_your_storage">Couldn’t update saved models. Check your storage and try again.</string>
+    <string name="locale_every_saved_model_is_on_and_orbit_needs">Every saved model is on %1$s, and Orbit needs one to chat with. Add a model from another provider first, then delete this one.</string>
+    <string name="locale_full_every_turn">Full: every turn</string>
+    <string name="locale_install_an_offline_voice_in_your_phone_s">Install an offline voice in your phone\'s speech settings.</string>
+    <string name="locale_is_in_use_so_orbit_will_switch_to">%1$s is in use, so Orbit will switch to %2$s first. Your chats and the saved key stay. You can add it again from Models and providers.</string>
+    <string name="locale_is_the_only_saved_model_and_orbit_needs">%1$s is the only saved model, and Orbit needs one to chat with. Add another model first, then delete this one.</string>
+    <string name="locale_leaves_this_list_your_chats_and_the_saved">%1$s leaves this list. Your chats and the saved key stay. You can add it again from Models and providers.</string>
+    <string name="locale_light_the_last_4_turns_with_short_notes">Light: the last 4 turns, with short notes on older ones</string>
+    <string name="locale_no_reply_came_back">No reply came back.</string>
+    <string name="locale_orbit_isn_t_connected_to_an_ai_yet">Orbit isn\'t connected to an AI yet.</string>
+    <string name="locale_read_aloud_needs_a_text_to_speech_engine">Read aloud needs a text-to-speech engine on this phone.</string>
+    <string name="locale_stopped_anything_already_written_is_kept">Stopped. Anything already written is kept.</string>
+    <string name="locale_the_chat_changed_check_your_draft_before_sending">The chat changed. Check your draft before sending.</string>
+    <string name="locale_the_reply_failed_so_voice_chat_stopped">The reply failed, so voice chat stopped.</string>
+    <string name="locale_the_reply_had_nothing_to_read_aloud">The reply had nothing to read aloud.</string>
+    <string name="locale_this_removes_its_saved_model_and_any_api">This removes its saved model and any API key saved for %1$s on this phone. Your chats stay.</string>
+    <string name="locale_this_removes_its_saved_model_and_any_api_1bb4c5a">This removes its saved model and any API key saved for %1$s on this phone. Your chats stay. Orbit will switch to %2$s first.</string>
+    <string name="locale_this_removes_its_saved_models_and_any_api">This removes its %1$d saved models and any API key saved for %2$s on this phone. Your chats stay.</string>
+    <string name="locale_this_removes_its_saved_models_and_any_api_266dce1">This removes its %1$d saved models and any API key saved for %2$s on this phone. Your chats stay. Orbit will switch to %3$s first.</string>
+    <string name="locale_voice_chat_stopped">Voice chat stopped.</string>
 </resources>
