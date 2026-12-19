@@ -72,9 +72,45 @@ internal class ProviderCopy(context: Context, private val resources: Resources) 
         }
     }
 
+    private fun localNotice(body: String): String? {
+        busyWait.matchEntire(body)?.groupValues?.get(1)?.toIntOrNull()?.let {
+            return resources.getString(R.string.locale_the_service_is_busy_trying_again_in_seconds, it)
+        }
+        backupCount.matchEntire(body)?.groupValues?.get(1)?.toIntOrNull()?.let {
+            return resources.getString(R.string.locale_saved_the_first_key_as_your_main_key, it)
+        }
+        for ((pattern, wording) in backupChange) {
+            val match = pattern.matchEntire(body) ?: continue
+            val number = match.groupValues[2].toIntOrNull() ?: continue
+            return resources.getString(wording, serviceName(match.groupValues[1]), number)
+        }
+        if (body.startsWith(deletionPrefix) && body.endsWith(deletionSuffix)) {
+            val names = body.removePrefix(deletionPrefix).removeSuffix(deletionSuffix)
+            // One established category itself contains commas. Match it as one unit.
+            val combined = "saved connections, prompts, personas or cached files"
+            val parts = if (names.endsWith(combined)) {
+                names.removeSuffix(combined).removeSuffix(", ").split(", ").filter(String::isNotEmpty) + combined
+            } else names.split(", ")
+            val translated = parts.map { label -> resources.getString(privacyCategories[label] ?: return null) }
+            return resources.getString(R.string.locale_some_local_data_couldn_t_be_deleted_retry, translated.joinToString("、"))
+        }
+        if (body.startsWith("Shared: ") && body.endsWith('.')) {
+            val parts = body.removePrefix("Shared: ").removeSuffix(".").split(", ")
+            val translated = parts.map { part ->
+                shareCategories[part]?.let { resources.getString(it) }
+                    ?: omittedShare.matchEntire(part)?.groupValues?.get(1)?.toIntOrNull()?.let {
+                        resources.getString(R.string.locale_unsupported_item_s_skipped, it)
+                    } ?: return null
+            }
+            return resources.getString(R.string.locale_shared, translated.joinToString("，"))
+        }
+        return null
+    }
+
     private fun explainKnown(body: String): String? {
         if (body.length > 2_048) return null
         known(body)?.let { return it }
+        localNotice(body)?.let { return it }
         if (body.endsWith(waitMinute)) {
             known(body.removeSuffix(waitMinute))?.let { return it + resources.getString(R.string.locale_wait_a_minute_then_try_again) }
         }
@@ -185,7 +221,42 @@ internal class ProviderCopy(context: Context, private val resources: Resources) 
             R.string.locale_too_many_requests_to_in_a_short_time,
             R.string.locale_is_limiting_requests_right_now_it_has_not,
         )
+        private val busyWait = Regex("""The service is busy\. Trying again in (\d+) seconds?\.""")
+        private val backupCount = Regex("""Saved the first key as your main key and kept the others as backup keys \((\d+) now\)\. Orbit switches to the next one if a key hits a limit\.""")
+        private val backupChange = listOf(
+            Regex("""Your main key for ([^\r\n]{1,256}) was briefly rate-limited, so Orbit used backup key (\d+) for this message\. Your main key was kept\.""") to R.string.locale_your_main_key_for_was_briefly_rate_limited,
+            Regex("""Your main key for ([^\r\n]{1,256}) hit a limit or stopped working, so Orbit used backup key (\d+)\. It is now your main key\.""") to R.string.locale_your_main_key_for_hit_a_limit_or,
+        )
+        private const val deletionPrefix = "Some local data couldn't be deleted: "
+        private const val deletionSuffix = ". Retry in Privacy and data."
+        private val privacyCategories = mapOf(
+            "PC pairing" to R.string.locale_pc_pairing,
+            "API keys" to R.string.locale_api_keys,
+            "connection settings" to R.string.locale_connection_settings,
+            "unsent drafts" to R.string.locale_unsent_drafts,
+            "recovery copies" to R.string.locale_recovery_copies,
+            "memory" to R.string.locale_memory,
+            "personal profile" to R.string.locale_personal_profile,
+            "projects" to R.string.locale_projects,
+            "error log" to R.string.locale_error_log,
+            "attachments" to R.string.locale_attachments,
+            "saved connections, prompts, personas or cached files" to R.string.locale_saved_connections_prompts_personas_or_cached_files,
+        )
+        private val omittedShare = Regex("""(\d+) unsupported item\(s\) skipped""")
+        private val shareCategories = mapOf(
+            "text added to your draft" to R.string.locale_text_added_to_your_draft,
+            "text added to the message box" to R.string.locale_text_added_to_the_message_box,
+            "adding photos to the draft" to R.string.locale_adding_photos_to_the_draft,
+        )
         val fixed = intArrayOf(
+            R.string.locale_another_service_answered_this_message_your_chosen_model,
+            R.string.locale_chat_archived_find_it_under_archived_chats,
+            R.string.locale_chat_moved_back_to_your_list,
+            R.string.locale_removed_from_the_project,
+            R.string.locale_all_local_data_deleted,
+            R.string.locale_couldn_t_delete_your_chats_because_they_couldn,
+            R.string.locale_couldn_t_delete_your_chats_or_clear_all,
+            R.string.locale_the_service_is_busy_trying_again,
             R.string.locale_the_ai_service_s_safety_filter_blocked_this,
             R.string.locale_the_provider_behind_this_model_is_rate_limited,
             R.string.locale_the_provider_behind_this_model_is_rate_limited_032548c,
@@ -269,6 +340,8 @@ internal class ProviderCopy(context: Context, private val resources: Resources) 
             R.string.ui_switch_back_to_the_service_used_for_this_comparison,
         )
         val shaped = intArrayOf(
+            R.string.locale_moved_to,
+            R.string.locale_answered_this_message_your_chosen_model_is_unchanged,
             R.string.locale_cannot_open,
             R.string.locale_looks_like_a_binary_file_not_text,
             R.string.locale_is_empty,

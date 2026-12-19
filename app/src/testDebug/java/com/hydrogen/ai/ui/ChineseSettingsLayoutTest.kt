@@ -203,6 +203,21 @@ class ChineseSettingsLayoutTest {
         assertEquals(unrelated, copy.message(unrelated))
     }
 
+    @Test fun AndroidFeedbackKeepsCountsPrivacyAndOpaqueNames() {
+        val app = RuntimeEnvironment.getApplication()
+        val copy = ProviderCopy(app, app.resources)
+        assertEquals("服务正忙，将在 22 秒后重试。", copy.message(RetryAfterPolicy.waitNotice(22)))
+        assertEquals("第 3 张，共 12 张，4 KB，仅保留在此设备", attachmentCardDetail(app.resources, 3, 12, "4 KB", local = true))
+        assertEquals("第 3 张，共 12 张，4 KB", attachmentCardDetail(app.resources, 3, 12, "4 KB", local = false))
+        assertEquals("已移至 Demo project。", copy.message("Moved to Demo project."))
+        assertEquals("分享内容：文字已添加到草稿，正在将照片添加到草稿，已跳过 2 项不支持的内容。",
+            copy.message("Shared: text added to your draft, adding photos to the draft, 2 unsupported item(s) skipped."))
+        assertEquals("部分本机数据无法删除：API 密钥、未发送的草稿、已保存的连接、提示词、助手或缓存文件。请在「隐私和数据」中重试。",
+            copy.message("Some local data couldn't be deleted: API keys, unsent drafts, saved connections, prompts, personas or cached files. Retry in Privacy and data."))
+        assertEquals("Demo service 的主密钥暂时受限，因此这条消息使用了备用密钥 3。主密钥保持不变。",
+            copy.message("Your main key for Demo service was briefly rate-limited, so Orbit used backup key 3 for this message. Your main key was kept."))
+    }
+
     @Test fun localizedPairingNeverPromisesProtectionWhenTheComputerDoesNotReportIt() {
         val resources = RuntimeEnvironment.getApplication().resources
         val health = CompanionHealthSnapshot(status = "paired", workEnabled = true, approvalRequired = true,

@@ -3142,7 +3142,7 @@ internal fun ChatBodyContent(
                         keyPage = errorKeyPage,
                         ownServer = errorOwnServer,
                         readingPhotos = readingPhotoReplyId == message.id,
-                        waitLabel = replyWait?.takeIf { it.replyId == message.id }?.label,
+                        waitLabel = replyWait?.takeIf { it.replyId == message.id }?.label?.let { readinessCopy.message(it) },
                         replyPhotos = photos,
                         screenshotResult = preset != null,
                         extra = if (preset != null) {
@@ -4339,6 +4339,13 @@ internal fun MessageAttachments(message: ChatMessage) {
     }
 }
 
+internal fun attachmentCardDetail(resources: android.content.res.Resources, position: Int, total: Int, size: String, local: Boolean): String =
+    when {
+        total > 1 -> resources.getString(if (local) R.string.locale_of_kept_on_device else R.string.locale_of, position, total, size)
+        local -> resources.getString(R.string.locale_kept_on_device, size)
+        else -> size
+    }
+
 @Composable
 private fun MessageAttachmentCard(
     photos: List<AttachmentManifestItem>,
@@ -4346,7 +4353,8 @@ private fun MessageAttachmentCard(
     modifier: Modifier = Modifier
 ) {
     val attachment = photos[index]
-    val position = "Photo ${index + 1} of ${photos.size}"
+    val uiResources = LocalResources.current
+    val position = uiResources.getString(R.string.ui_photo_of, index + 1, photos.size)
     Surface(
         modifier = modifier,
         shape = OrbitTheme.shapes.m,
@@ -4375,9 +4383,7 @@ private fun MessageAttachmentCard(
                         style = OrbitTheme.type.labelLarge
                     )
                     Text(
-                        text = (if (photos.size > 1) "${index + 1} of ${photos.size}, " else "") +
-                            formatBytes(attachment.sizeBytes) +
-                            if (attachment.omittedFromRemote) ", kept on device" else "",
+                        text = attachmentCardDetail(uiResources, index + 1, photos.size, formatBytes(attachment.sizeBytes), attachment.omittedFromRemote),
                         modifier = Modifier.fillMaxWidth(),
                         style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
