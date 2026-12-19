@@ -254,9 +254,9 @@ private fun ScreenshotStrip(
                             key(shot) { ScreenshotTile(shot, index + 1) }
                         }
                     }
-                    OrbitButton("Add all ${shots.size}", { add(shots) }, style = OrbitButtonStyle.Tonal)
+                    OrbitButton(uiResources.getString(R.string.ui_add_all, shots.size), { add(shots) }, style = OrbitButtonStyle.Tonal)
                 } else {
-                    OrbitButton("Choose again", choose, style = OrbitButtonStyle.Tonal)
+                    OrbitButton(uiResources.getString(R.string.ui_choose_again), choose, style = OrbitButtonStyle.Tonal)
                 }
             }
         }

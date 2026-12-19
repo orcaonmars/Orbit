@@ -215,7 +215,7 @@ private fun SearchControlsPreview() {
             value = "Example",
             onValueChange = {},
             label = uiResources.getString(R.string.ui_search_chats),
-            clearDescription = "Clear search"
+            clearDescription = uiResources.getString(R.string.ui_clear_search)
         )
         OrbitIconButton(
             icon = OrbitIcons.Close,

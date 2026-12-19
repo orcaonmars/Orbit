@@ -140,12 +140,12 @@ fun CompanionPairingSheet(
                 ) {
                     Text(if (companionState.isCheckingHealth) uiResources.getString(R.string.ui_checking) else uiResources.getString(R.string.ui_check_connection))
                 }
-                OrbitButton("Pair again", { replacing = true }, Modifier.fillMaxWidth(),
+                OrbitButton(uiResources.getString(R.string.ui_pair_again), { replacing = true }, Modifier.fillMaxWidth(),
                     style = OrbitButtonStyle.Secondary, enabled = !busy)
             } else {
                 if (savedLink != null) {
-                    DeskFileHint("The current link stays until a new code works. Pairing again clears earlier file requests and previews, not your Desktop tasks.")
-                    OrbitButton("Keep current pairing", { replacing = false }, Modifier.fillMaxWidth(),
+                    DeskFileHint(uiResources.getString(R.string.ui_the_current_link_stays_until_a_new_code_works))
+                    OrbitButton(uiResources.getString(R.string.ui_keep_current_pairing), { replacing = false }, Modifier.fillMaxWidth(),
                         style = OrbitButtonStyle.Secondary, enabled = !busy)
                 }
                 companionState.errorMessage?.takeIf { submitted || savedLink == null }?.let { error ->
@@ -386,7 +386,7 @@ private fun CompanionPairingActions(
         )
         // The recovery label is also used by the PC pairing checks.
         OrbitButton(
-            text = if (companionState.isPairing) "Pairing…" else "Pair PC files",
+            text = if (companionState.isPairing) uiResources.getString(R.string.ui_pairing) else uiResources.getString(R.string.ui_pair_pc_files),
             onClick = onPair,
             enabled = CompanionPairingSheetHelper.canSubmitPairing(
                 pairingBusy = pairingBusy,
@@ -407,8 +407,8 @@ private fun CompanionPairingActions(
                 } else {
                     "This phone will forget file access. Revoke it separately on the PC. Desktop tasks stay paired."
                 },
-                confirmLabel = if (choice == FilePairRemoval.REVOKE) "Unpair" else "Remove",
-                dismissLabel = "Cancel",
+                confirmLabel = if (choice == FilePairRemoval.REVOKE) uiResources.getString(R.string.ui_unpair) else uiResources.getString(R.string.ui_remove),
+                dismissLabel = uiResources.getString(R.string.saved_prompts_cancel),
                 destructive = true,
                 onDismiss = { removal = null },
                 onConfirm = {
@@ -418,13 +418,13 @@ private fun CompanionPairingActions(
             )
         }
         var showRemoval by remember(companionState.session) { mutableStateOf(false) }
-        OrbitButton(if (showRemoval) "Keep file access" else "End file access",
+        OrbitButton(if (showRemoval) uiResources.getString(R.string.ui_keep_file_access) else uiResources.getString(R.string.ui_end_file_access),
             { showRemoval = !showRemoval }, Modifier.fillMaxWidth(), style = OrbitButtonStyle.Ghost, enabled = !pairingBusy)
         if (showRemoval) {
-            OrbitButton(if (companionState.isRevoking) "Unpairing…" else "Unpair",
+            OrbitButton(if (companionState.isRevoking) uiResources.getString(R.string.ui_unpairing) else uiResources.getString(R.string.ui_unpair),
                 { removal = FilePairRemoval.REVOKE }, Modifier.fillMaxWidth(),
                 style = OrbitButtonStyle.Danger, enabled = !pairingBusy)
-            OrbitButton("Remove from phone", { removal = FilePairRemoval.LOCAL }, Modifier.fillMaxWidth(),
+            OrbitButton(uiResources.getString(R.string.ui_remove_from_phone), { removal = FilePairRemoval.LOCAL }, Modifier.fillMaxWidth(),
                 style = OrbitButtonStyle.Secondary, enabled = !pairingBusy)
         }
     }

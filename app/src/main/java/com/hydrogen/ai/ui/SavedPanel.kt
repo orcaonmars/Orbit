@@ -77,8 +77,8 @@ internal fun SavedPanelHost(
             }
         },
         confirmButton = {
-            if (!issue.busy) OrbitButton("Try again", onClick = { onRetry(panel) })
+            if (!issue.busy) OrbitButton(uiResources.getString(R.string.reply_try_again), onClick = { onRetry(panel) })
         },
-        dismissButton = { OrbitButton("Close", onClick = onClose, style = OrbitButtonStyle.Ghost) }
+        dismissButton = { OrbitButton(uiResources.getString(R.string.ui_close), onClick = onClose, style = OrbitButtonStyle.Ghost) }
     )
 }

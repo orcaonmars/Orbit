@@ -1,5 +1,8 @@
 package com.hydrogen.ai.ui
 
+import androidx.compose.ui.platform.LocalResources
+import com.hydrogen.ai.R
+
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -30,6 +33,7 @@ import kotlinx.coroutines.withContext
 /** Lives only inside the exact visible review. A changed reply or a recreated picker cannot authorize a save. */
 @Composable
 internal fun ScreenshotSaveButton(result: ScreenshotResults) {
+    val uiResources = LocalResources.current
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val csv = result.preset == ScreenshotPreset.RECEIPTS
@@ -68,7 +72,7 @@ internal fun ScreenshotSaveButton(result: ScreenshotResults) {
         }
     }
     notice?.let { Text(it, Modifier.fillMaxWidth().semantics { liveRegion = LiveRegionMode.Polite }, style = OrbitTheme.type.bodySmall) }
-    OrbitButton(if (saving) "Saving…" else if (csv) "Save CSV" else "Save text", {
+    OrbitButton(if (saving) uiResources.getString(R.string.ui_saving) else if (csv) uiResources.getString(R.string.ui_save_csv) else uiResources.getString(R.string.ui_save_text), {
         if (!picking && !saving) {
             picking = true
             notice = null

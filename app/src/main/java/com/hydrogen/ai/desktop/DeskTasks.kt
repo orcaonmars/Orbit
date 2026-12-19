@@ -60,12 +60,12 @@ internal fun DeskTasks(
         item {
             if (info.folders.isEmpty()) {
                 DeskCard {
-                    DeskHeading("Share a folder first")
-                    DeskHint("Choose a project in Phone on your PC, then refresh this list.")
+                    DeskHeading(uiResources.getString(R.string.ui_share_a_folder_first))
+                    DeskHint(uiResources.getString(R.string.ui_choose_a_project_in_phone_on_your_pc_then))
                 }
             } else {
-                DeskHeading("Start a plan")
-                DeskHint("Pick a shared folder. Your PC will propose a plan before making changes.")
+                DeskHeading(uiResources.getString(R.string.ui_start_a_plan))
+                DeskHint(uiResources.getString(R.string.ui_pick_a_shared_folder_your_pc_will_propose_a))
                 if (info.folders.size <= 8) {
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(space.s)) {
                         info.folders.forEach { item ->
@@ -85,13 +85,13 @@ internal fun DeskTasks(
         }
         if (offerFileReview && info.fileReview && controller.fileViewAllowed) item {
             DeskCard {
-                DeskHeading("Shared files")
+                DeskHeading(uiResources.getString(R.string.ui_shared_files))
                 if (info.folders.any { it.browse }) {
-                    DeskHint("Ask this PC for a folder list or a text preview. Each request needs approval there.")
-                    OrbitButton("Browse shared files", { controller.openFiles(info) },
+                    DeskHint(uiResources.getString(R.string.ui_ask_this_pc_for_a_folder_list_or_a))
+                    OrbitButton(uiResources.getString(R.string.ui_browse_shared_files), { controller.openFiles(info) },
                         Modifier.fillMaxWidth(), enabled = !controller.busy, leadingIcon = OrbitIcons.Folder)
                 } else {
-                    DeskHint("Share a folder in Phone on your PC, then refresh. Older folders may need to be shared again.")
+                    DeskHint(uiResources.getString(R.string.ui_share_a_folder_in_phone_on_your_pc_then))
                 }
             }
         }
@@ -104,10 +104,10 @@ internal fun DeskTasks(
                 if (controller.connectedHost(info) == draft.host) onModelDraft(draft)
             }
         }
-        item { DeskHeading("Recent tasks") }
+        item { DeskHeading(uiResources.getString(R.string.ui_recent_tasks)) }
         if (controller.tasks.isEmpty() && controller.problem == null) item {
-            if (controller.busy) DeskLoading("Getting projects from your PC…")
-            else DeskHint("Tasks in shared folders will appear here after you start a plan.")
+            if (controller.busy) DeskLoading(uiResources.getString(R.string.ui_getting_projects_from_your_pc))
+            else DeskHint(uiResources.getString(R.string.ui_tasks_in_shared_folders_will_appear_here_after_you))
         }
         items(controller.tasks, key = { it.id }) { item ->
             Surface(
@@ -127,7 +127,7 @@ internal fun DeskTasks(
             }
         }
         item {
-            DeskHint("Tasks keep running on your PC after you disconnect.")
+            DeskHint(uiResources.getString(R.string.ui_tasks_keep_running_on_your_pc_after_you_disconnect))
             TextButton(onClick = controller::disconnect) { Text(uiResources.getString(R.string.ui_disconnect_from_pc)) }
         }
     }
@@ -222,28 +222,28 @@ internal fun DeskTaskPanel(controller: DeskController, task: DeskTask) {
                 }
             }
         }
-        if (task.summary.pending > pending.size) item { DeskHint("Open this task on the PC to review earlier steps.") }
+        if (task.summary.pending > pending.size) item { DeskHint(uiResources.getString(R.string.ui_open_this_task_on_the_pc_to_review_earlier)) }
         if (task.summary.pending == 0 && task.steps.isEmpty() && task.messages.isEmpty() &&
             task.todos.isEmpty() && task.output.isBlank() && task.error == null && !task.thinking
         ) item {
             DeskCard {
                 when (task.summary.state) {
                     "working" -> {
-                        DeskHeading("Running on your PC")
-                        DeskHint("You can leave this screen. Replies and steps to review will appear here.")
+                        DeskHeading(uiResources.getString(R.string.ui_running_on_your_pc))
+                        DeskHint(uiResources.getString(R.string.ui_you_can_leave_this_screen_replies_and_steps_to))
                     }
-                    "waiting" -> DeskHint("Check Orbit Desktop for the next step.")
-                    "finished" -> DeskHint("The task finished without a message. Check the shared folder on your PC or send a follow-up.")
-                    else -> DeskHint("Send a message to start work in this folder.")
+                    "waiting" -> DeskHint(uiResources.getString(R.string.ui_check_orbit_desktop_for_the_next_step))
+                    "finished" -> DeskHint(uiResources.getString(R.string.ui_the_task_finished_without_a_message_check_the_shared))
+                    else -> DeskHint(uiResources.getString(R.string.ui_send_a_message_to_start_work_in_this_folder))
                 }
             }
         }
-        if (task.todos.isNotEmpty()) item { DeskHeading("Progress") }
+        if (task.todos.isNotEmpty()) item { DeskHeading(uiResources.getString(R.string.ui_progress)) }
         items(task.todos) { todo ->
             Text("${todo.state.replace('_', ' ')}  /  ${todo.text}", style = OrbitTheme.type.bodyMedium)
         }
         if (task.output.isNotBlank()) item {
-            DeskHeading("Live output")
+            DeskHeading(uiResources.getString(R.string.ui_live_output))
             Text(task.output, style = OrbitCodeStyle)
         }
         items(task.messages, key = { "message-" + it.id }) { item ->
@@ -256,7 +256,7 @@ internal fun DeskTaskPanel(controller: DeskController, task: DeskTask) {
                 Text(item.text, style = OrbitTheme.type.bodyLarge)
             }
         }
-        if (task.thinking) item { DeskLoading("Working on your PC…") }
+        if (task.thinking) item { DeskLoading(uiResources.getString(R.string.ui_working_on_your_pc)) }
         items(task.steps.filterNot { it.pending }.asReversed(), key = { "step-" + it.id }) { step ->
             var expanded by remember { mutableStateOf(false) }
             DeskCard {
@@ -266,9 +266,9 @@ internal fun DeskTaskPanel(controller: DeskController, task: DeskTask) {
                     TextButton({ expanded = !expanded }) { Text(if (expanded) uiResources.getString(R.string.ui_hide_details) else uiResources.getString(R.string.ui_view_details)) }
                     if (expanded) {
                         step.diff?.let { DeskCode(it, diff = true) }
-                        if (step.diffTruncated) DeskHint("The PC shortened this preview.")
+                        if (step.diffTruncated) DeskHint(uiResources.getString(R.string.ui_the_pc_shortened_this_preview))
                         step.output?.let { DeskCode(it) }
-                        step.exitCode?.let { DeskHint("Exit code $it") }
+                        step.exitCode?.let { DeskHint(uiResources.getString(R.string.ui_exit_code, it)) }
                     }
                 }
             }

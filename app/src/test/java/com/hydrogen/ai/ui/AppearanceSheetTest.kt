@@ -127,7 +127,7 @@ class AppearanceSheetTest {
         assertTrue(previewBlock.contains("OrbitTheme.space"))
         assertTrue(previewBlock.contains("OrbitTheme.shapes"))
         assertTrue(previewBlock.contains("clearAndSetSemantics"))
-        assertTrue(previewBlock.contains("contentDescription = \"Live chat preview\""))
+        assertTrue(previewBlock.contains("contentDescription = uiResources.getString(R.string.ui_live_chat_preview)"))
         assertFalse(previewBlock.contains("RoundedCornerShape(14.dp)"))
         assertFalse(previewBlock.contains("RoundedCornerShape(28.dp)"))
     }

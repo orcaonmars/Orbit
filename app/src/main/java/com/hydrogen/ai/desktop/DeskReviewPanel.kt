@@ -97,7 +97,7 @@ internal fun DeskReviewPanel(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     IconButton(onClick = dismiss) { Icon(OrbitIcons.ArrowBack, uiResources.getString(R.string.ui_return_to_task)) }
-                    DeskHeading("Review step")
+                    DeskHeading(uiResources.getString(R.string.ui_review_step))
                 }
                 LazyColumn(
                     Modifier.widthIn(max = 720.dp).fillMaxWidth(), contentPadding = PaddingValues(space.l),

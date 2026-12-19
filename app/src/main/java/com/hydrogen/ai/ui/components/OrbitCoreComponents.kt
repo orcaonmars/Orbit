@@ -144,12 +144,12 @@ fun OrbitEmptyState(title: String, description: String, modifier: Modifier = Mod
     val uiResources = LocalResources.current
     Column(Modifier.background(OrbitTheme.colors.bg).padding(OrbitTheme.space.l),
         verticalArrangement = Arrangement.spacedBy(OrbitTheme.space.m)) {
-        OrbitButton("Continue", onClick = {})
-        OrbitButton("Try again", onClick = {}, style = OrbitButtonStyle.Secondary,
+        OrbitButton(uiResources.getString(R.string.ui_continue), onClick = {})
+        OrbitButton(uiResources.getString(R.string.reply_try_again), onClick = {}, style = OrbitButtonStyle.Secondary,
             size = OrbitButtonSize.L)
-        OrbitButton("Loading", onClick = {}, loading = true)
+        OrbitButton(uiResources.getString(R.string.ui_loading), onClick = {}, loading = true)
         OrbitDivider()
-        OrbitEmptyState("Nothing here yet", "Saved items will appear here.",
+        OrbitEmptyState(uiResources.getString(R.string.ui_nothing_here_yet), uiResources.getString(R.string.ui_saved_items_will_appear_here),
             actionLabel = uiResources.getString(R.string.ui_refresh), onAction = {})
     }
 }

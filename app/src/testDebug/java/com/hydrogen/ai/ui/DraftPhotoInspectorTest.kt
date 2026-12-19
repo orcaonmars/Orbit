@@ -192,20 +192,20 @@ class DraftPhotoInspectorTest {
     }
 
     @Test fun readingRingReportsActualProgressAndResetsForAnotherReply() {
-        val part = mutableStateOf(PhotoReadingStatus("reply", "Reading photos 81 to 120 of 214", 2f / 6))
+        val part = mutableStateOf(PhotoReadingStatus("reply", 81, 120, 214, 2f / 6))
         compose.atLargeType {
             CompositionLocalProvider(LocalOrbitMotionTokens provides OrbitMotionTokens(reduced = true)) {
                 PhotoReadingIndicator(part.value)
             }
         }
-        val ring = compose.onNodeWithContentDescription(PHOTO_READING_PROGRESS_LABEL)
+        val ring = compose.onNodeWithContentDescription("Photo reading progress")
         fun progress() = ring.fetchSemanticsNode().config[SemanticsProperties.ProgressBarRangeInfo].current
         compose.onNodeWithText("Reading 81 to 120 of 214").assertIsDisplayed().assertTextFits()
         compose.onNodeWithContentDescription("Orbit is reading photos 81 to 120 of 214").assertIsDisplayed()
         assertEquals(2f / 6, progress(), 0.001f)
-        compose.runOnIdle { part.value = PhotoReadingStatus("next", "Reading photos 1 to 20 of 40", 0f) }
+        compose.runOnIdle { part.value = PhotoReadingStatus("next", 1, 20, 40, 0f) }
         assertEquals(0f, progress(), 0f)
-        compose.runOnIdle { part.value = PhotoReadingStatus("next", "Reading photos 21 to 40 of 40", .5f) }
+        compose.runOnIdle { part.value = PhotoReadingStatus("next", 21, 40, 40, .5f) }
         assertEquals(.5f, progress(), 0f)
         compose.onNodeWithText("Reading 21 to 40 of 40").assertTextFits()
     }

@@ -41,22 +41,22 @@ internal fun DeskModelServers(host: String?, onChoose: (DeskModelDraft) -> Unit)
     val uiResources = LocalResources.current
     var expanded by remember(host) { mutableStateOf(false) }
     DeskCard {
-        OrbitButton(if (expanded) "Hide server addresses" else "Local model server",
+        OrbitButton(if (expanded) uiResources.getString(R.string.ui_hide_server_addresses) else uiResources.getString(R.string.ui_local_model_server),
             { expanded = !expanded }, Modifier.fillMaxWidth().semantics {
                 stateDescription = if (expanded) uiResources.getString(R.string.ui_expanded) else uiResources.getString(R.string.ui_collapsed)
             }, style = OrbitButtonStyle.Secondary)
         if (expanded) {
             val choices = remember(host) { DeskModelDraft.choices(host) }
             if (choices.isEmpty()) {
-                DeskHint("Connect over your home Wi-Fi to use this PC’s address. You can also enter a server in Models.")
+                DeskHint(uiResources.getString(R.string.ui_connect_over_your_home_wi_fi_to_use_this))
             } else {
-                DeskHint("Check the address on your PC. These are common ports, not verified servers. Wi-Fi chats are unencrypted. No key is sent.")
+                DeskHint(uiResources.getString(R.string.ui_check_the_address_on_your_pc_these_are_common))
                 choices.forEach { draft ->
                     Text(draft.baseUrl, Modifier.fillMaxWidth(), style = OrbitCodeStyle)
-                    OrbitButton("Set up ${draft.preset.title}", { onChoose(draft) }, Modifier.fillMaxWidth(),
+                    OrbitButton(uiResources.getString(R.string.ui_set_up_23253d2, draft.preset.title), { onChoose(draft) }, Modifier.fillMaxWidth(),
                         style = OrbitButtonStyle.Tonal)
                 }
-                DeskHint("Choosing a server opens a draft. Nothing is saved or contacted yet.")
+                DeskHint(uiResources.getString(R.string.ui_choosing_a_server_opens_a_draft_nothing_is_saved))
             }
         }
     }

@@ -144,8 +144,8 @@ fun DiagnosticsSheet(
         visible = confirmClear,
         title = uiResources.getString(R.string.ui_clear_diagnostic_history),
         message = uiResources.getString(R.string.ui_this_deletes_saved_error_reports_from_this_device_your),
-        confirmLabel = "Clear history",
-        dismissLabel = "Cancel",
+        confirmLabel = uiResources.getString(R.string.ui_clear_history),
+        dismissLabel = uiResources.getString(R.string.saved_prompts_cancel),
         destructive = true,
         onConfirm = { confirmClear = false; onClear() },
         onDismiss = { confirmClear = false }

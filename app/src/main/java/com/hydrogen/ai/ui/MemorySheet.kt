@@ -297,8 +297,8 @@ fun MemorySheet(
         visible = confirmClear,
         title = uiResources.getString(R.string.ui_forget_all_notes, items.size),
         message = uiResources.getString(R.string.ui_this_deletes_every_memory_note_from_this_phone_it),
-        confirmLabel = "Forget everything",
-        dismissLabel = "Cancel",
+        confirmLabel = uiResources.getString(R.string.ui_forget_everything),
+        dismissLabel = uiResources.getString(R.string.saved_prompts_cancel),
         destructive = true,
         onConfirm = {
             confirmClear = false
@@ -314,8 +314,8 @@ fun MemorySheet(
             visible = true,
             title = uiResources.getString(R.string.ui_delete_this_note),
             message = uiResources.getString(R.string.ui_remove_from_saved_memory_on_this_phone, item.text),
-            confirmLabel = "Delete",
-            dismissLabel = "Cancel",
+            confirmLabel = uiResources.getString(R.string.saved_prompts_delete),
+            dismissLabel = uiResources.getString(R.string.saved_prompts_cancel),
             destructive = true,
             onConfirm = {
                 if (editingId == item.id) editingId = null

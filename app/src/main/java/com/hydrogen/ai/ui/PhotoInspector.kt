@@ -137,7 +137,7 @@ internal fun PhotoInspector(
                             IconButton(modifier = Modifier.size(space.touch), onClick = { selected = (index - 1).coerceAtLeast(0) }, enabled = index > 0) {
                                 Icon(OrbitIcons.ChevronLeft, uiResources.getString(R.string.ui_previous_photo))
                             }
-                            OrbitButton("Go to…", { jumping = true }, style = OrbitButtonStyle.Tonal)
+                            OrbitButton(uiResources.getString(R.string.ui_go_to), { jumping = true }, style = OrbitButtonStyle.Tonal)
                             IconButton(modifier = Modifier.size(space.touch), onClick = { selected = (index + 1).coerceAtMost(photos.lastIndex) },
                                 enabled = index < photos.lastIndex) {
                                 Icon(OrbitIcons.ChevronRight, uiResources.getString(R.string.ui_next_photo))
@@ -179,7 +179,7 @@ internal fun PhotoFrame(
                 }
             }
             if (onRemove != null) {
-                OrbitButton("Remove from draft", onRemove, Modifier.fillMaxWidth(),
+                OrbitButton(uiResources.getString(R.string.ui_remove_from_draft), onRemove, Modifier.fillMaxWidth(),
                     style = OrbitButtonStyle.Danger)
             }
             Text(photo.displayName, Modifier.fillMaxWidth().padding(vertical = space.s),
@@ -212,7 +212,7 @@ private fun PhotoNumberEntry(count: Int, onGo: (Int) -> Unit) {
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number, imeAction = ImeAction.Go),
             keyboardActions = KeyboardActions(onGo = { go() })
         )
-        OrbitButton("View photo", go, Modifier.fillMaxWidth(), enabled = number != null)
+        OrbitButton(uiResources.getString(R.string.ui_view_photo), go, Modifier.fillMaxWidth(), enabled = number != null)
     }
     LaunchedEffect(Unit) { focus.requestFocus() }
 }

@@ -322,7 +322,7 @@ internal fun SwitcherStatus(loading: Boolean, problem: String?, empty: Boolean, 
             Text(problem, status, style = OrbitTheme.type.bodyMedium, color = OrbitTheme.colors.negative)
             TextButton(onClick = onRetry) { Text(uiResources.getString(R.string.ui_reload_saved_models)) }
         }
-        empty -> OrbitEmptyState("No saved models", "Connect a service to start. You can switch between saved models here.")
+        empty -> OrbitEmptyState(uiResources.getString(R.string.ui_no_saved_models), uiResources.getString(R.string.ui_connect_a_service_to_start_you_can_switch_between))
     }
 }
 
@@ -396,7 +396,7 @@ private fun ProviderMenu(name: String, onDelete: () -> Unit) {
                 modifier = Modifier.size(20.dp))
         }
         OrbitMenu(expanded = open, onDismissRequest = { open = false }) {
-            DeleteMenuItem("Delete provider", "Delete $name") { open = false; onDelete() }
+            DeleteMenuItem(uiResources.getString(R.string.ui_delete_provider), uiResources.getString(R.string.ui_delete_6f9c757, name)) { open = false; onDelete() }
         }
     }
 }
@@ -649,7 +649,7 @@ internal fun ModelRow(
                     },
                     onClick = { menuOpen = false; onRename() }
                 )
-                DeleteMenuItem("Delete", "Delete $title") { menuOpen = false; onRemove() }
+                DeleteMenuItem(uiResources.getString(R.string.saved_prompts_delete), uiResources.getString(R.string.ui_delete_6f9c757, title)) { menuOpen = false; onRemove() }
             }
         }
     }

@@ -196,11 +196,11 @@ internal fun TemporaryChatBanner(
                     "chat, including comparisons and retries. Web search leaves them out. Your provider may keep messages."
             },
             confirmLabel = when {
-                infoOnly -> "OK"
+                infoOnly -> uiResources.getString(R.string.ui_ok)
                 included -> TemporaryChatCopy.EXCLUDE
                 else -> TemporaryChatCopy.ALLOW
             },
-            dismissLabel = if (infoOnly) null else "Cancel",
+            dismissLabel = if (infoOnly) null else uiResources.getString(R.string.saved_prompts_cancel),
             onDismiss = { reviewing = false },
             onConfirm = {
                 reviewing = false

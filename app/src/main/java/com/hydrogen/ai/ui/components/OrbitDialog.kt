@@ -150,8 +150,8 @@ private fun DialogPreview(destructive: Boolean) {
             },
             onConfirm = {},
             onDismiss = {},
-            confirmLabel = if (destructive) "Delete" else "Move",
-            dismissLabel = "Cancel",
+            confirmLabel = if (destructive) uiResources.getString(R.string.saved_prompts_delete) else uiResources.getString(R.string.ui_move),
+            dismissLabel = uiResources.getString(R.string.saved_prompts_cancel),
             destructive = destructive
         )
     }

@@ -153,7 +153,7 @@ private fun ResultCard(result: ScreenshotResults, source: AnswerPhotos, canSave:
         Column(Modifier.padding(space.m), verticalArrangement = Arrangement.spacedBy(space.s)) {
             Text(label, Modifier.fillMaxWidth().semantics { heading() }, style = OrbitTheme.type.titleMedium)
             if (missing != null) Text(missing, Modifier.fillMaxWidth(), style = OrbitTheme.type.bodySmall, color = colors.muted)
-            OrbitButton("Review ${preset.label.lowercase()}", { opener.requestFocus(); open = true },
+            OrbitButton(uiResources.getString(R.string.ui_review, preset.label.lowercase()), { opener.requestFocus(); open = true },
                 Modifier.focusRequester(opener), style = OrbitButtonStyle.Tonal)
         }
     }

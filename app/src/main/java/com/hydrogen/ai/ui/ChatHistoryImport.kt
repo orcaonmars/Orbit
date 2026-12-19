@@ -1,5 +1,8 @@
 package com.hydrogen.ai.ui
 
+import androidx.compose.ui.platform.LocalResources
+import com.hydrogen.ai.R
+
 import android.content.Context
 import android.content.Intent
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -216,6 +219,7 @@ private fun ImportDialog(
     confirm: (ChatHistoryImport.Stage.Review) -> Unit,
     cancel: () -> Unit
 ) {
+    val uiResources = LocalResources.current
     val title = when (stage) {
         is ChatHistoryImport.Stage.Review -> "Import ${stage.label}?"
         is ChatHistoryImport.Stage.Notice -> "Chat import"
@@ -242,7 +246,7 @@ private fun ImportDialog(
                     if (body.isNotEmpty()) Text(body, Modifier.fillMaxWidth(), color = colors.muted)
                 }
                 if (stage is ChatHistoryImport.Stage.Review) {
-                    OrbitButton("Import", { confirm(stage) }, Modifier.fillMaxWidth())
+                    OrbitButton(uiResources.getString(R.string.ui_import), { confirm(stage) }, Modifier.fillMaxWidth())
                 }
                 if (stage !== ChatHistoryImport.Stage.Saving) {
                     val label = if (stage is ChatHistoryImport.Stage.Notice) "OK" else "Cancel"

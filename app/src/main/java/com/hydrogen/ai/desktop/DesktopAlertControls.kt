@@ -86,7 +86,7 @@ internal fun DesktopAlertCard(
 ) {
     val uiResources = LocalResources.current
     DeskCard {
-        DeskHeading("Desktop task alerts")
+        DeskHeading(uiResources.getString(R.string.ui_desktop_task_alerts))
         Text(
             when {
                 settingsFailed -> uiResources.getString(R.string.ui_open_android_settings_and_allow_orbit_notifications_then_come)
@@ -105,10 +105,10 @@ internal fun DesktopAlertCard(
             modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite }
         )
         when {
-            status.active -> OrbitButton("Stop watching", onClick = onStop, style = OrbitButtonStyle.Secondary)
-            allowed -> OrbitButton("Watch for an hour", onClick = onStart, style = OrbitButtonStyle.Secondary)
-            mayAsk -> OrbitButton("Allow notifications", onClick = onAllow, style = OrbitButtonStyle.Secondary)
-            else -> OrbitButton("Open notification settings", onClick = onSettings, style = OrbitButtonStyle.Secondary)
+            status.active -> OrbitButton(uiResources.getString(R.string.ui_stop_watching), onClick = onStop, style = OrbitButtonStyle.Secondary)
+            allowed -> OrbitButton(uiResources.getString(R.string.ui_watch_for_an_hour), onClick = onStart, style = OrbitButtonStyle.Secondary)
+            mayAsk -> OrbitButton(uiResources.getString(R.string.ui_allow_notifications), onClick = onAllow, style = OrbitButtonStyle.Secondary)
+            else -> OrbitButton(uiResources.getString(R.string.ui_open_notification_settings), onClick = onSettings, style = OrbitButtonStyle.Secondary)
         }
     }
 }

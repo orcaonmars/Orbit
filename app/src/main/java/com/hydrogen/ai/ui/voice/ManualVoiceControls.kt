@@ -46,8 +46,8 @@ internal fun VoiceModeDialog(note: String, onSelect: (manual: Boolean) -> Unit, 
                 Modifier.fillMaxWidth().verticalScroll(rememberScrollState()),
                 verticalArrangement = Arrangement.spacedBy(OrbitTheme.space.m)
             ) {
-                VoiceChoice("Push to talk", "Hold and release to send, or tap the center button to start and finish.") { onSelect(true) }
-                VoiceChoice("Hands-free", "Listen now and after each reply. Pausing sends your turn.") { onSelect(false) }
+                VoiceChoice(uiResources.getString(R.string.ui_push_to_talk_03fc694), uiResources.getString(R.string.ui_hold_and_release_to_send_or_tap_the_center)) { onSelect(true) }
+                VoiceChoice(uiResources.getString(R.string.ui_hands_free_1209697), uiResources.getString(R.string.ui_listen_now_and_after_each_reply_pausing_sends_your)) { onSelect(false) }
                 Text(note, Modifier.fillMaxWidth(), color = colors.muted, style = OrbitTheme.type.bodySmall)
             }
         },

@@ -1,5 +1,7 @@
 package com.hydrogen.ai.ui
 
+import com.hydrogen.ai.model.ConnectionProblem
+
 import com.hydrogen.ai.model.OpenAiProtocol
 import com.hydrogen.ai.model.ProviderPreset
 import com.hydrogen.ai.model.ProviderReadiness
@@ -128,17 +130,17 @@ class OrbitConnectionIconsTest {
         // Row actions live in one overflow menu per row (two-level switcher redesign).
         assertTrue(sheet.contains("OrbitIcons.MoreHorizontal"))
         assertTrue(sheet.contains("onClick = { menuOpen = false; onRename() }"))
-        assertTrue(sheet.contains("DeleteMenuItem(\"Delete\", \"Delete \$title\") { menuOpen = false; onRemove() }"))
-        assertTrue(sheet.contains("DeleteMenuItem(\"Delete provider\", \"Delete \$name\") { open = false; onDelete() }"))
+        assertTrue(sheet.contains("DeleteMenuItem(uiResources.getString(R.string.saved_prompts_delete), uiResources.getString(R.string.ui_delete_6f9c757, title)) { menuOpen = false; onRemove() }"))
+        assertTrue(sheet.contains("DeleteMenuItem(uiResources.getString(R.string.ui_delete_provider), uiResources.getString(R.string.ui_delete_6f9c757, name)) { open = false; onDelete() }"))
         assertTrue(sheet.contains("onClick = { menuOpen = false; onPin() }"))
         assertTrue(sheet.contains("OrbitIcons.ArrowBack"))
         assertTrue(sheet.contains("onOpenSettings"))
         assertTrue(sheet.contains("onDismiss()"))
-        assertTrue(sheet.contains("contentDescription = \"In use\""))
-        assertTrue(sheet.contains("contentDescription = \"Rename \$title\""))
+        assertTrue(sheet.contains("contentDescription = uiResources.getString(R.string.switcher_in_use)"))
+        assertTrue(sheet.contains("contentDescription = uiResources.getString(R.string.ui_rename_9b09e0, title)"))
         assertTrue(sheet.contains("contentDescription = description"))
-        assertTrue(sheet.contains("contentDescription = \"Uses a key\""))
-        assertTrue(sheet.contains("contentDescription = if (local) \"On your network\" else \"Remote server\""))
+        assertTrue(sheet.contains("contentDescription = uiResources.getString(R.string.ui_uses_a_key)"))
+        assertTrue(sheet.contains("contentDescription = if (local) uiResources.getString(R.string.ui_on_your_network) else uiResources.getString(R.string.ui_remote_server)"))
         assertTrue(sheet.contains("role = Role.RadioButton"))
         assertTrue(sheet.contains("role = Role.Button"))
     }
@@ -148,15 +150,15 @@ class OrbitConnectionIconsTest {
         assertEquals(ConnectionFieldStates(), connectionFieldStates(null))
         assertEquals(
             ConnectionFieldStates(keyHasError = true),
-            connectionFieldStates("Paste an API key for OpenAI first.")
+            connectionFieldStates(ConnectionProblem.MISSING_KEY)
         )
         assertEquals(
             ConnectionFieldStates(urlHasError = true),
-            connectionFieldStates("Enter a valid https:// server URL.")
+            connectionFieldStates(ConnectionProblem.INVALID_URL)
         )
         assertEquals(
             ConnectionFieldStates(modelHasError = true),
-            connectionFieldStates("Choose openrouter/free or a model ending in :free, or turn off Free models only.")
+            connectionFieldStates(ConnectionProblem.FREE_ONLY)
         )
     }
 

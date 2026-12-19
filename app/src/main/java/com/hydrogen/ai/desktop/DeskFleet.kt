@@ -257,7 +257,7 @@ internal fun DeskFleetPanel(controller: DeskController) {
         item(key = "task-alerts") { DesktopAlertControls() }
         if (creating) item(key = "new-task") {
             DeskCard {
-                DeskHeading(if (review == null) "New text task" else "New folder task")
+                DeskHeading(if (review == null) uiResources.getString(R.string.ui_new_text_task) else uiResources.getString(R.string.ui_new_folder_task))
                 DeskHint(newTaskHint(provider))
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(space.s)) {
                     fleetProviders.forEach { (id, label) ->
@@ -285,7 +285,7 @@ internal fun DeskFleetPanel(controller: DeskController) {
         items(ordered, key = { "task-${it.id}" }, contentType = { "task" }) { item ->
             val fromAlert = item.id == alertTask?.id
             DeskCard(highlight = fromAlert || item.watch.tone == WatchTone.Attention) {
-                if (fromAlert) DeskHint("Opened from your task alert")
+                if (fromAlert) DeskHint(uiResources.getString(R.string.ui_opened_from_your_task_alert))
                 FleetTaskHeading(item)
                 if (item.note.isNotBlank() && item.status !in setOf("done", "stopped", "paused") && !item.answerable) DeskHint(item.note)
                 if (sentTo == item.id && steering != item.id) {
@@ -357,7 +357,7 @@ internal fun FleetAnswerReview(
         val answer = answers[prompt].orEmpty()
         DeskDraftField(session, DeskDraft.Answer, prompt, answer, ready) { answers[prompt] = it }
         OrbitButton(
-            "Send answer", { send(answer) { answers.remove(prompt) } },
+            uiResources.getString(R.string.ui_send_answer_1873707), { send(answer) { answers.remove(prompt) } },
             Modifier.fillMaxWidth().semantics { contentDescription = uiResources.getString(R.string.ui_send_answer, item.title) },
             enabled = ready && answer.isNotBlank()
         )
@@ -380,19 +380,20 @@ internal fun fleetOverview(items: List<FleetItem>): String {
 internal fun FleetOverview(
     items: List<FleetItem>, creating: Boolean, busy: Boolean, problem: String?, toggleCreate: () -> Unit
 ) {
+    val uiResources = LocalResources.current
     when {
-        busy && items.isEmpty() && !creating -> DeskLoading("Getting tasks from your PC…")
+        busy && items.isEmpty() && !creating -> DeskLoading(uiResources.getString(R.string.ui_getting_tasks_from_your_pc))
         problem != null && items.isEmpty() && !creating -> Unit // DeskNavigation already shows the error and retry.
         else -> {
             val empty = items.isEmpty()
             DeskIntro(
                 OrbitIcons.Waveform, "Fleet",
-                if (empty) "No tasks yet" else fleetOverview(items),
-                if (empty) "Start with text, or choose a folder shared by your PC."
-                else if (problem != null) "Refresh for the latest progress. Review file changes on your PC."
-                else "Progress updates while you’re here. Review file changes on your PC."
+                if (empty) uiResources.getString(R.string.ui_no_tasks_yet) else fleetOverview(items),
+                if (empty) uiResources.getString(R.string.ui_start_with_text_or_choose_a_folder_shared_by)
+                else if (problem != null) uiResources.getString(R.string.ui_refresh_for_the_latest_progress_review_file_changes_on)
+                else uiResources.getString(R.string.ui_progress_updates_while_you_re_here_review_file_changes)
             ) {
-                OrbitButton(if (creating) "Cancel" else "New task", toggleCreate,
+                OrbitButton(if (creating) uiResources.getString(R.string.saved_prompts_cancel) else uiResources.getString(R.string.ui_new_task), toggleCreate,
                     style = if (creating) OrbitButtonStyle.Secondary else OrbitButtonStyle.Primary,
                     leadingIcon = if (creating) OrbitIcons.Close else OrbitIcons.Add, enabled = !busy)
             }
@@ -438,7 +439,7 @@ internal fun FleetControls(
     val gap = Arrangement.spacedBy(OrbitTheme.space.s)
     FlowRow(horizontalArrangement = gap, verticalArrangement = gap) {
         if (item.steerable && !steering) {
-            OrbitButton("Add guidance", onGuide, Modifier.semantics { contentDescription = uiResources.getString(R.string.ui_add_guidance, item.title) },
+            OrbitButton(uiResources.getString(R.string.ui_add_guidance_1d7f823), onGuide, Modifier.semantics { contentDescription = uiResources.getString(R.string.ui_add_guidance, item.title) },
                 enabled = ready, style = OrbitButtonStyle.Tonal, leadingIcon = OrbitIcons.Edit)
         }
         item.actions.forEach { action ->

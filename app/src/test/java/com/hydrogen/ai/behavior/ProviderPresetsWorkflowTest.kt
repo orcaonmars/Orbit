@@ -110,7 +110,7 @@ class ProviderPresetsWorkflowTest {
         relayHostedCards.forEach { card ->
             val message = ProviderPresets.validate(card, "", card.defaultModelId)
             if (card.defaultModelId.isBlank()) {
-                assertEquals(card.name, "Pick a model (tap Find models) or type its name.", message)
+                assertEquals(card.name, com.hydrogen.ai.model.ConnectionProblem.PICK_MODEL, message)
             } else {
                 assertNull(card.name, message)
             }

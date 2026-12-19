@@ -96,20 +96,21 @@ internal fun PhotoReadingIndicator(status: PhotoReadingStatus, modifier: Modifie
                 strokeWidth = space.xs,
                 strokeCap = StrokeCap.Round,
                 modifier = Modifier.size(space.xxxl + space.s)
-                    .semantics { contentDescription = PHOTO_READING_PROGRESS_LABEL }
+                    .semantics { contentDescription = uiResources.getString(R.string.ui_photo_reading_progress) }
             )
             Icon(OrbitIcons.Image, null, Modifier.size(space.xl), tint = OrbitTheme.colors.text)
         }
         Text(
-            text = status.label.replaceFirst("Reading photos ", "Reading "),
+            text = if (status.first == status.last) uiResources.getString(R.string.ui_reading_photo_1_d_of_2_d, status.first, status.total)
+            else uiResources.getString(R.string.ui_reading_1_d_to_2_d_of_3_d, status.first, status.last, status.total),
             style = OrbitTheme.type.bodyMedium,
             color = OrbitTheme.colors.text,
             modifier = Modifier.weight(1f).semantics {
-                contentDescription = uiResources.getString(R.string.ui_orbit_is, status.label.lowercase())
+                contentDescription = if (status.first == status.last)
+                    uiResources.getString(R.string.ui_orbit_is_reading_photo_1_d_of_2_d, status.first, status.total)
+                else uiResources.getString(R.string.ui_orbit_is_reading_photos_1_d_to_2_d, status.first, status.last, status.total)
                 liveRegion = LiveRegionMode.Polite
             }
         )
     }
 }
-
-internal const val PHOTO_READING_PROGRESS_LABEL = "Photo reading progress"

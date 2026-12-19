@@ -82,6 +82,8 @@ import com.hydrogen.ai.model.ProviderCapabilities
 import com.hydrogen.ai.model.ProviderCatalog
 import com.hydrogen.ai.model.PresetGroup
 import com.hydrogen.ai.model.ProviderPreset
+import com.hydrogen.ai.model.ConnectionProblem
+import com.hydrogen.ai.model.ConnectionInput
 import com.hydrogen.ai.model.ProviderPresets
 import com.hydrogen.ai.model.ProviderReadiness
 import com.hydrogen.ai.model.ProviderRoute
@@ -207,7 +209,7 @@ internal fun RelaySettingsSheet(
     // A sheet can stay composed while a saved connection replaces relayConfig. Keep unsaved keys
     // in memory only, and discard them whenever their destination changes, including URL edits.
     var tokenInput by remember(credentialDraftKey) { mutableStateOf("") }
-    var validationError by remember(credentialDraftKey) { mutableStateOf<String?>(null) }
+    var validationError by remember(credentialDraftKey) { mutableStateOf<ConnectionProblem?>(null) }
     var showAdvanced by remember { mutableStateOf(false) }
     var providerSearch by rememberSaveable { mutableStateOf("") }
     var modelSearch by rememberSaveable(preset) { mutableStateOf("") }
@@ -257,7 +259,7 @@ internal fun RelaySettingsSheet(
         if (preset == ProviderPreset.OPENROUTER && openRouterFreeOnly &&
             modelId.isNotBlank() && !ProviderPresets.isOpenRouterFreeModel(modelId)
         ) {
-            validationError = "Choose openrouter/free or a model ending in :free, or turn off Free models only."
+            validationError = ConnectionProblem.FREE_ONLY
             return false
         }
         ProviderPresets.validate(preset, baseUrl, modelId, requireModel)?.let {
@@ -269,7 +271,7 @@ internal fun RelaySettingsSheet(
             !LocalServerPresets.isWifiServer(targetUrl)
         if (needsKey && ProviderPresets.splitPastedKeys(tokenInput).isEmpty() &&
             savedKeyFor(preset.route, targetUrl) == null) {
-            validationError = "Paste an API key for ${preset.title} first."
+            validationError = ConnectionProblem.MISSING_KEY
             return false
         }
         val contextTokens = maxContextText.toIntOrNull()
@@ -278,8 +280,7 @@ internal fun RelaySettingsSheet(
         if (contextTokens == null || contextTokens <= 0 || imageLimit == null || imageLimit < 0 ||
             imageLimit > com.hydrogen.ai.model.ImageLimits.MAX_SETTING
         ) {
-            validationError = "Advanced: enter a positive number for context tokens, and 0 to " +
-                "${com.hydrogen.ai.model.ImageLimits.MAX_SETTING} for max images."
+            validationError = ConnectionProblem.NUMERIC_LIMIT
             showAdvanced = true
             return false
         }
@@ -363,11 +364,11 @@ internal fun RelaySettingsSheet(
                 value = providerSearch,
                 onValueChange = { providerSearch = it },
                 label = uiResources.getString(R.string.ui_find_a_provider),
-                clearDescription = "Clear provider search"
+                clearDescription = uiResources.getString(R.string.ui_clear_provider_search)
             )
             val savedMatches = searchConnections(SavedConnections.favoritesFirst(savedConnections), providerSearch)
             if (savedMatches.isNotEmpty()) {
-                SectionLabel("Saved connections")
+                SectionLabel(uiResources.getString(R.string.ui_saved_connections))
                 val visibleSaved = if (showAllSaved || providerSearch.isNotBlank()) savedMatches else savedMatches.take(6)
                 visibleSaved.forEach { target ->
                     OutlinedButton(
@@ -472,7 +473,7 @@ internal fun RelaySettingsSheet(
                 }
 
 
-            SectionLabel(if (preset.showsBaseUrl) "1. Server address" else "1. API key")
+            SectionLabel(if (preset.showsBaseUrl) uiResources.getString(R.string.ui_1_server_address) else uiResources.getString(R.string.ui_1_api_key))
             if (preset.showsBaseUrl) {
                 OutlinedTextField(
                     value = baseUrl,
@@ -544,7 +545,7 @@ internal fun RelaySettingsSheet(
                 ) { Text(uiResources.getString(R.string.ui_get_a_key_from, preset.title)) }
             }
             if (!onWifi && (preset.keyRequired || storedKeyLabel != null || tokenInput.isNotBlank())) {
-                SwitchRow("Remember API key on this phone", rememberKey) { rememberKey = it }
+                SwitchRow(uiResources.getString(R.string.ui_remember_api_key_on_this_phone), rememberKey) { rememberKey = it }
             }
             if (sameEndpoint && hasToken && !onWifi) {
                 if (confirmDeleteCredential) {
@@ -626,7 +627,7 @@ internal fun RelaySettingsSheet(
                 }
             }
 
-            SectionLabel("2. Choose a model")
+            SectionLabel(uiResources.getString(R.string.ui_2_choose_a_model))
             if (preset == ProviderPreset.OPENROUTER) {
                 FilterChip(
                     selected = openRouterFreeOnly,
@@ -680,7 +681,7 @@ internal fun RelaySettingsSheet(
                         val needsKey = preset.keyRequired && !LocalServerPresets.isLocalServer(effectiveUrl) &&
                             !LocalServerPresets.isWifiServer(effectiveUrl) && preset != ProviderPreset.OPENROUTER
                         validationError = problem ?: if (needsKey && storedKeyLabel == null &&
-                            ProviderPresets.splitPastedKeys(tokenInput).isEmpty()) "Paste your API key first." else null
+                            ProviderPresets.splitPastedKeys(tokenInput).isEmpty()) ConnectionProblem.KEY_FIRST else null
                         if (validationError == null) {
                             focusManager.clearFocus()
                             modelList = ModelListUiState(isLoading = true, baseUrl = effectiveUrl)
@@ -771,11 +772,23 @@ internal fun RelaySettingsSheet(
                 }
             }
 
-            validationError?.let {
-                Text(text = it, modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+            validationError?.let { problem ->
+                val text = when (problem) {
+                    ConnectionProblem.ENTER_URL -> uiResources.getString(R.string.ui_enter_the_server_url)
+                    ConnectionProblem.URL_SCHEME -> uiResources.getString(R.string.ui_the_url_must_start_with_https_or_http_for)
+                    ConnectionProblem.HTTPS_REQUIRED -> uiResources.getString(R.string.ui_use_https_for_servers_that_are_not_on_this)
+                    ConnectionProblem.INVALID_URL -> uiResources.getString(R.string.ui_enter_a_valid_server_url)
+                    ConnectionProblem.MODEL_NAME -> uiResources.getString(R.string.ui_enter_a_model_name)
+                    ConnectionProblem.PICK_MODEL -> uiResources.getString(R.string.ui_pick_a_model_tap_find_models_or_type_its)
+                    ConnectionProblem.FREE_ONLY -> uiResources.getString(R.string.ui_choose_openrouter_free_or_a_model_ending_in_free)
+                    ConnectionProblem.MISSING_KEY -> uiResources.getString(R.string.ui_paste_an_api_key_for_first, preset.title)
+                    ConnectionProblem.NUMERIC_LIMIT -> uiResources.getString(R.string.ui_advanced_enter_a_positive_number_for_context_tokens_and, com.hydrogen.ai.model.ImageLimits.MAX_SETTING)
+                    ConnectionProblem.KEY_FIRST -> uiResources.getString(R.string.ui_paste_your_api_key_first)
+                }
+                Text(text = text, modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
                     style = OrbitTheme.type.bodySmall, color = OrbitTheme.colors.negative)
             }
-            SectionLabel("3. Save and test")
+            SectionLabel(uiResources.getString(R.string.ui_3_save_and_test))
             Text(
                 text = testVsActivateGuidance(currentConnection, isCheckingHealth),
                 modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
@@ -837,7 +850,7 @@ internal fun RelaySettingsSheet(
             }
             if (searchProvider != null) {
                 Column {
-                    SwitchRow("Search the web", webSearch) { webSearch = it }
+                    SwitchRow(uiResources.getString(R.string.ui_search_the_web), webSearch) { webSearch = it }
                     Text(searchDisclosure(searchProvider), style = MaterialTheme.typography.bodySmall,
                         color = OrbitTheme.colors.muted)
                 }
@@ -901,19 +914,19 @@ internal fun RelaySettingsSheet(
                     shape = OrbitTheme.shapes.m,
                     modifier = Modifier.fillMaxWidth()
                 )
-                SwitchRow("Stream responses", streamingEnabled) { streamingEnabled = it }
+                SwitchRow(uiResources.getString(R.string.ui_stream_responses), streamingEnabled) { streamingEnabled = it }
 
                 HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
                 if (checked != null) {
                     Text(uiResources.getString(R.string.ui_connection_checks), style = MaterialTheme.typography.titleSmall)
-                    CapabilityRow("Server reachable", checked.relayReachable)
-                    CapabilityRow("Key accepted", checked.authenticated)
-                    CapabilityRow("Text generation", checked.textGeneration)
-                    CapabilityRow("Streaming", checked.streaming)
-                    CapabilityRow("Images and files", checked.vision)
-                    CapabilityRow("Tools", checked.tools)
+                    CapabilityRow(uiResources.getString(R.string.ui_server_reachable), checked.relayReachable)
+                    CapabilityRow(uiResources.getString(R.string.ui_key_accepted), checked.authenticated)
+                    CapabilityRow(uiResources.getString(R.string.ui_text_generation), checked.textGeneration)
+                    CapabilityRow(uiResources.getString(R.string.ui_streaming), checked.streaming)
+                    CapabilityRow(uiResources.getString(R.string.ui_images_and_files), checked.vision)
+                    CapabilityRow(uiResources.getString(R.string.ui_tools), checked.tools)
                     if (checked.workMode != VerificationState.UNAVAILABLE) {
-                        CapabilityRow("PC Work mode", checked.workMode)
+                        CapabilityRow(uiResources.getString(R.string.ui_pc_work_mode), checked.workMode)
                     }
                     Text(
                         text = capabilities.sharedQuotaNote,
@@ -940,17 +953,12 @@ internal data class ConnectionFieldStates(
     val modelHasError: Boolean = false
 )
 
-internal fun connectionFieldStates(validationError: String?): ConnectionFieldStates {
-    val msg = validationError?.lowercase(java.util.Locale.ROOT) ?: return ConnectionFieldStates()
-    val keyError = "api key" in msg || "key" in msg
-    val modelError = "model" in msg
-    val urlError = "url" in msg || "address" in msg || "http" in msg || "server" in msg
-    return ConnectionFieldStates(
-        urlHasError = urlError && !keyError,
-        keyHasError = keyError,
-        modelHasError = modelError && !keyError
+internal fun connectionFieldStates(validationError: ConnectionProblem?): ConnectionFieldStates =
+    ConnectionFieldStates(
+        urlHasError = validationError?.field == ConnectionInput.URL,
+        keyHasError = validationError?.field == ConnectionInput.KEY,
+        modelHasError = validationError?.field == ConnectionInput.MODEL
     )
-}
 
 internal fun modelDiscoveryGuidance(
     preset: ProviderPreset,

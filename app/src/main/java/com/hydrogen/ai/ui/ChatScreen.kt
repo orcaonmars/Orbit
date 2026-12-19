@@ -890,16 +890,16 @@ fun ChatScreen(
                     { if (!twoPane) scope.launch { drawerState.close() }; open() }
                 }
                 listOfNotNull(
-                    DrawerMenuAction("Personalization", OrbitIcons.Person, closeThen { showPersonal = true }),
-                    DrawerMenuAction("Memory", OrbitIcons.Memory, closeThen { showMemory = true }),
+                    DrawerMenuAction(uiResources.getString(R.string.studio_settings_personal), OrbitIcons.Person, closeThen { showPersonal = true }),
+                    DrawerMenuAction(uiResources.getString(R.string.studio_settings_memory), OrbitIcons.Memory, closeThen { showMemory = true }),
                     appearanceController?.let {
-                        DrawerMenuAction("Appearance", OrbitIcons.Contrast, closeThen { showAppearance = true })
+                        DrawerMenuAction(uiResources.getString(R.string.studio_settings_appearance), OrbitIcons.Contrast, closeThen { showAppearance = true })
                     },
-                    DrawerMenuAction("Models and providers", OrbitIcons.Key,
+                    DrawerMenuAction(uiResources.getString(R.string.studio_settings_models), OrbitIcons.Key,
                         closeThen { settingsPreset = null; showSettings = true }),
-                    if (DesktopEntry.enabled) DrawerMenuAction("Orbit Desktop", OrbitIcons.Computer,
+                    if (DesktopEntry.enabled) DrawerMenuAction(uiResources.getString(R.string.studio_settings_desktop), OrbitIcons.Computer,
                         closeThen { showDesktop = true }) else null,
-                    DrawerMenuAction("Settings", OrbitIcons.Settings, closeThen { openSettingsHome() })
+                    DrawerMenuAction(uiResources.getString(R.string.studio_settings), OrbitIcons.Settings, closeThen { openSettingsHome() })
                 )
             }
         )
@@ -1769,7 +1769,7 @@ internal fun ConversationDrawerContent(
             }
             if (showProjects) {
                 item(key = "section-projects", contentType = "header") {
-                    DrawerSectionTitle("Projects", Modifier.animateItem(fadeInSpec = null, placementSpec = drawerMotion.enter(), fadeOutSpec = null))
+                    DrawerSectionTitle(uiResources.getString(R.string.ui_projects), Modifier.animateItem(fadeInSpec = null, placementSpec = drawerMotion.enter(), fadeOutSpec = null))
                 }
                 items(shownProjects, key = { "project-${it.id}" }, contentType = { "nav" }) { project ->
                     val count = projectChatCounts[project.id] ?: 0
@@ -1816,7 +1816,7 @@ internal fun ConversationDrawerContent(
                     val status = Modifier.semantics { liveRegion = LiveRegionMode.Polite }
                     when {
                         search?.failed == true -> OrbitEmptyState(
-                            "Couldn’t search your chats", "Try again or change your search.", status,
+                            uiResources.getString(R.string.ui_couldn_t_search_your_chats), uiResources.getString(R.string.ui_try_again_or_change_your_search), status,
                             actionLabel = uiResources.getString(R.string.reply_try_again), onAction = { searchAttempt++ }
                         )
                         results == null -> Text(
@@ -1825,7 +1825,7 @@ internal fun ConversationDrawerContent(
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                         else -> OrbitEmptyState(
-                            "No matches", "Try a chat title, project, message or attachment name.", status,
+                            uiResources.getString(R.string.ui_no_matches), uiResources.getString(R.string.ui_try_a_chat_title_project_message_or_attachment_name), status,
                             actionLabel = uiResources.getString(R.string.ui_show_all_chats), onAction = { query = "" }
                         )
                     }
@@ -1840,8 +1840,8 @@ internal fun ConversationDrawerContent(
                         Spacer(Modifier.height(OrbitTheme.space.m))
                         val filed = archivedCount > 0 || projectChatCounts.isNotEmpty()
                         OrbitEmptyState(
-                            if (filed) "Your chats are filed" else "No chats yet",
-                            if (filed) "Search above to find a saved chat." else "Your saved conversations will appear here.",
+                            if (filed) uiResources.getString(R.string.ui_your_chats_are_filed) else uiResources.getString(R.string.ui_no_chats_yet),
+                            if (filed) uiResources.getString(R.string.ui_search_above_to_find_a_saved_chat) else uiResources.getString(R.string.ui_your_saved_conversations_will_appear_here),
                             actionLabel = uiResources.getString(R.string.shortcut_new_chat_short), onAction = onNewChat
                         )
                         if (!filed && onImportHistory != null) {
@@ -2221,11 +2221,11 @@ private fun DrawerConversationRow(
     val uiResources = LocalResources.current
     var menuOpen by remember { mutableStateOf(false) }
     // TalkBack reaches the common list actions straight from the row, without opening the menu.
-    val pinLabel = if (conversation.pinned) "Unpin" else "Pin"
-    val archiveLabel = if (conversation.archived) "Unarchive" else "Archive"
+    val pinLabel = if (conversation.pinned) uiResources.getString(R.string.ui_unpin) else uiResources.getString(R.string.ui_pin)
+    val archiveLabel = if (conversation.archived) uiResources.getString(R.string.ui_unarchive) else uiResources.getString(R.string.ui_archive)
     val accessibilityActions = buildList {
         if (!conversation.archived) add(CustomAccessibilityAction(pinLabel) { onTogglePin(); true })
-        add(CustomAccessibilityAction("Move to project") { onMove(); true })
+        add(CustomAccessibilityAction(uiResources.getString(R.string.ui_move_to_project)) { onMove(); true })
         add(CustomAccessibilityAction(archiveLabel) { onArchive(); true })
     }
     Surface(
@@ -2236,8 +2236,8 @@ private fun DrawerConversationRow(
             .clip(OrbitTheme.shapes.m)
             // Long-press opens the same menu as the options button, as in other chat apps.
             .combinedClickable(
-                onClickLabel = "Open chat",
-                onLongClickLabel = "Chat options",
+                onClickLabel = uiResources.getString(R.string.ui_open_chat),
+                onLongClickLabel = uiResources.getString(R.string.ui_chat_options),
                 onLongClick = { menuOpen = true },
                 onClick = onSelect
             )
@@ -3240,7 +3240,7 @@ private fun AttachSheet(
             Text(uiResources.getString(R.string.ui_add_to_your_message), Modifier.semantics { heading() }, style = OrbitTheme.type.titleLarge, color = orbit.text)
             AttachChoices(onCamera, onPhotos, onFiles)
             if (onScreenshots != null) {
-                OrbitListRow("Recent screenshots", onScreenshots, leadingIcon = OrbitIcons.Phone,
+                OrbitListRow(uiResources.getString(R.string.ui_recent_screenshots), onScreenshots, leadingIcon = OrbitIcons.Phone,
                     subtitle = uiResources.getString(R.string.ui_choose_screenshots_in_albums_only_your_recent_picks_appear))
             }
             TextButton(onClick = onSavedPrompts, modifier = Modifier.fillMaxWidth()) {
@@ -3254,21 +3254,22 @@ private fun AttachSheet(
 
 @Composable
 internal fun AttachChoices(onCamera: (() -> Unit)?, onPhotos: () -> Unit, onFiles: () -> Unit) {
+    val uiResources = LocalResources.current
     val space = OrbitTheme.space
     BoxWithConstraints(Modifier.fillMaxWidth()) {
         val columns = if (onCamera == null) 2 else 3
         val minTile = 84.dp * LocalDensity.current.fontScale
         if (maxWidth < minTile * columns + space.m * (columns - 1)) {
             Column(verticalArrangement = Arrangement.spacedBy(space.xs)) {
-                onCamera?.let { OrbitListRow("Camera", it, leadingIcon = OrbitIcons.Camera) }
-                OrbitListRow("Photos", onPhotos, leadingIcon = OrbitIcons.Image)
-                OrbitListRow("Files", onFiles, leadingIcon = OrbitIcons.File)
+                onCamera?.let { OrbitListRow(uiResources.getString(R.string.ui_camera), it, leadingIcon = OrbitIcons.Camera) }
+                OrbitListRow(uiResources.getString(R.string.ui_photos_5e3147a), onPhotos, leadingIcon = OrbitIcons.Image)
+                OrbitListRow(uiResources.getString(R.string.ui_files), onFiles, leadingIcon = OrbitIcons.File)
             }
         } else {
             Row(horizontalArrangement = Arrangement.spacedBy(space.m)) {
-                onCamera?.let { AttachTile(OrbitIcons.Camera, "Camera", it, Modifier.weight(1f)) }
-                AttachTile(OrbitIcons.Image, "Photos", onPhotos, Modifier.weight(1f))
-                AttachTile(OrbitIcons.File, "Files", onFiles, Modifier.weight(1f))
+                onCamera?.let { AttachTile(OrbitIcons.Camera, uiResources.getString(R.string.ui_camera), it, Modifier.weight(1f)) }
+                AttachTile(OrbitIcons.Image, uiResources.getString(R.string.ui_photos_5e3147a), onPhotos, Modifier.weight(1f))
+                AttachTile(OrbitIcons.File, uiResources.getString(R.string.ui_files), onFiles, Modifier.weight(1f))
             }
         }
     }
@@ -3685,11 +3686,11 @@ internal fun EmptyChatPlaceholder(
             if (configured) {
                 if (onPickPersona != null) {
                     when {
-                        loadingAssistants -> if (showAssistants) NoticeCard("Loading assistants…")
+                        loadingAssistants -> if (showAssistants) NoticeCard(uiResources.getString(R.string.ui_loading_assistants))
                         assistantLoadFailed -> NoticeCard(
-                            "Couldn’t open your saved assistants. Nothing was changed.", "Try again"
+                            uiResources.getString(R.string.ui_couldn_t_open_your_saved_assistants_nothing_was_changed), uiResources.getString(R.string.reply_try_again)
                         ) { assistantAttempt++ }
-                        !showEditor && !showImport && savingAssistant -> NoticeCard("Saving assistants…")
+                        !showEditor && !showImport && savingAssistant -> NoticeCard(uiResources.getString(R.string.ui_saving_assistants))
                         !showEditor && !showImport -> assistantSaveError?.let { NoticeCard(it) }
                     }
                 }
@@ -3760,7 +3761,7 @@ internal fun EmptyChatPlaceholder(
                 EmptyRow(
                     icon = OrbitIcons.Computer,
                     title = if (paired) uiResources.getString(R.string.studio_settings_desktop) else uiResources.getString(R.string.ui_pair_orbit_desktop),
-                    detail = if (paired) "Paired. Continue a chat or check a task from your PC." else "Scan the code in Orbit Desktop on your PC",
+                    detail = if (paired) uiResources.getString(R.string.ui_paired_continue_a_chat_or_check_a_task_from) else uiResources.getString(R.string.ui_scan_the_code_in_orbit_desktop_on_your_pc),
                     onClick = onOpenDesktop,
                     modifier = Modifier.widthIn(max = 420.dp)
                 )
@@ -4154,14 +4155,14 @@ private fun VersionSwitcher(message: ChatMessage, enabled: Boolean, onShowVersio
         }
     }
     Row(verticalAlignment = Alignment.CenterVertically) {
-        Arrow(position - 1, OrbitIcons.ChevronLeft, "Previous version")
+        Arrow(position - 1, OrbitIcons.ChevronLeft, uiResources.getString(R.string.ui_previous_version))
         Text(
             text = "${position + 1} / $count",
             style = OrbitTheme.type.labelSmall,
             color = orbit.faint,
             modifier = Modifier.semantics { contentDescription = uiResources.getString(R.string.ui_version_of, position + 1, count) }
         )
-        Arrow(position + 1, OrbitIcons.ChevronRight, "Next version")
+        Arrow(position + 1, OrbitIcons.ChevronRight, uiResources.getString(R.string.ui_next_version))
     }
 }
 
