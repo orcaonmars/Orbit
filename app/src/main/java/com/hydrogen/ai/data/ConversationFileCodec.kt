@@ -54,9 +54,11 @@ object ConversationFileCodec {
         val normalized = raw.removePrefix("\uFEFF")
         if (normalized.isBlank()) return Decoded(emptyList(), null)
         val root = guard { json.parseToJsonElement(normalized) } as? JsonObject
+        // A newer version need not store conversations in an array. Recognize the
+        // version before interpreting its contents so an ordinary save cannot replace it.
+        val newerSchema = (root?.get("schemaVersion") as? JsonPrimitive)?.intOrNull?.takeIf { it > SCHEMA_VERSION }
         val items = root?.get("conversations") as? JsonArray
-            ?: return Decoded(emptyList(), ChatsLoadProblem(unreadable = true))
-        val newerSchema = (root["schemaVersion"] as? JsonPrimitive)?.intOrNull?.takeIf { it > SCHEMA_VERSION }
+            ?: return Decoded(emptyList(), ChatsLoadProblem(unreadable = true, newerSchemaVersion = newerSchema))
 
         val kept = mutableListOf<Conversation>()
         var skippedChats = 0
