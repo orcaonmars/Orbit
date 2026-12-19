@@ -1,0 +1,8 @@
+{
+  "A": { "file": "a-draft", "width": 288, "height": 224, "seconds": 3 },
+  "B": { "file": "b-reading", "width": 248, "height": 56, "seconds": 2.5 },
+  "C": { "file": "c-answer", "width": 256, "height": 160, "seconds": 3 },
+  "D": { "file": "d-viewer", "width": 224, "height": 288, "seconds": 3 },
+  "E": { "file": "e-phone", "width": 288, "height": 240, "seconds": 3.5 },
+  "F": { "file": "f-pc", "width": 288, "height": 208, "seconds": 3.5 }
+}

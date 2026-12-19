@@ -1,0 +1,40 @@
+{
+  "name": "orbit-photo-37",
+  "version": "1.0.0",
+  "private": true,
+  "author": "Orcaonmars",
+  "description": "Launch film, demo fares and gallery for Orbit",
+  "license": "MIT",
+  "engines": {
+    "node": ">=22.13"
+  },
+  "scripts": {
+    "assets": "node scripts/assets.mjs",
+    "dev": "npm run assets && remotion studio",
+    "lint": "tsc && eslint src",
+    "review": "node scripts/review.mjs",
+    "render": "node scripts/render.mjs",
+    "fares": "node scripts/render.mjs --fares"
+  },
+  "dependencies": {
+    "@remotion/bundler": "4.0.550",
+    "@remotion/cli": "4.0.550",
+    "@remotion/fonts": "4.0.550",
+    "@remotion/media": "4.0.550",
+    "@remotion/renderer": "4.0.550",
+    "react": "19.3.1",
+    "react-dom": "19.3.1",
+    "remotion": "4.0.550"
+  },
+  "devDependencies": {
+    "@remotion/eslint-config-flat": "4.0.550",
+    "@types/react": "19.3.0",
+    "@types/web": "0.0.166",
+    "eslint": "10.15.0",
+    "prettier": "3.8.1",
+    "typescript": "5.9.3"
+  },
+  "overrides": {
+    "semver@7.5.3": "7.8.6"
+  }
+}
