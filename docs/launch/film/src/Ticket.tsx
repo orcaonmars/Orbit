@@ -1,49 +1,13 @@
 import { memo, useId } from "react";
 import { AbsoluteFill, useCurrentFrame } from "remotion";
 import { at, between, digits, ink, title } from "./design";
+import { Lyon } from "./Lyon";
+import { edition, Scene } from "./Posters";
 import { fares, type City, type Fare } from "./fares";
 
 // Original railway prints for the fictional attachments. Draw at double the
 // logical size of a ticket so the bridge rail and skyline survive a close-up.
 const { text: paper, muted: sky, faint: stone, line: shade, surface2: roof, bg, code } = ink;
-
-function Lyon() {
-  return (
-    <>
-      <path
-        fill={stone}
-        d="M0 100L22 103 67 92 100 106 129 101 155 108 186 98 207 96 230 87 242 92 289 74 320 61V216H0Z"
-      />
-      <path fill={shade} d="M0 73Q52 76 117 114T220 136L320 100V189H0Z" />
-      {/* Fourvière towers, terraces and chimneys */}
-      <g fill={shade}>
-        <path d="M18 81V45H21L24 34 27 45H30V56H34L42 49H63L69 56H75V45H78L81 34 84 45H87V92Z" />
-        <path d="M26 76V40H30L32 33 34 40H37V66H67V40H70L72 33 74 40H77V83Z" />
-        <path d="M100 103V79H108V82H117V90H122V81H126V92H136L142 96V111Z" />
-        <path d="M0 69H20V93H0ZM91 78H94V88H91ZM150 132V99H163V114H175V128H192V145Z" />
-      </g>
-      <path
-        fill={stone}
-        d="M22 53H25V65H22ZM79 53H82V65H79ZM40 65H43V73H40ZM49 65H52V73H49ZM58 65H61V73H58Z"
-      />
-      <path fill={roof} d="M0 95L55 101 77 112H103L146 137 218 145 259 109 320 91V167H0Z" />
-      <path
-        fill={bg}
-        d="M0 111H12V101L22 94 32 101V116H40V110H58V132H64V118L76 109 89 118V131H94V120H104V112H108V120H119V135H131V140H145V130H158V155H0Z"
-      />
-      <path
-        fill={bg}
-        d="M217 148V132H235V125L246 117 257 125V137H264V107H270V97H274V107H287V130H291V107H299V100H309V92H320V149Z"
-      />
-      <path
-        stroke={sky}
-        strokeWidth="3"
-        strokeDasharray="3 6"
-        d="M18 110h12M18 118h12M44 117h14M69 125h18M69 132h18M99 128h19M99 136h19M241 132h16M270 114h15M270 124h15M297 117h18"
-      />
-    </>
-  );
-}
 
 function Paris() {
   return (
@@ -116,7 +80,7 @@ function Viaduct({ nose }: { nose: number }) {
           <path
             key={x}
             transform={"translate(" + x + " 0)"}
-            d="M0 181H80V241H71V229H67V222A27 27 0 0 0 13 222V229H9V241H0Z"
+            d="M-1 181H81V241H71V229H67V222A27 27 0 0 0 13 222V229H9V241H-1Z"
           />
         ))}
         <path d="M0 177H320V185H0Z" />
@@ -137,7 +101,7 @@ function Viaduct({ nose }: { nose: number }) {
         <path fill={code} d="M0 156H209Q226 156 237 162L263 174H0Z" />
         <path fill={paper} d="M0 152H210Q224 152 236 159L261 173H0Z" />
         <path fill={code} d="M218 156H229L242 164H232ZM65 152H68V173H65ZM136 152H139V173H136Z" />
-        <path stroke={bg} strokeWidth="5" strokeDasharray="7 3" d="M4 161H61M74 161H131M144 161H210" />
+        <path stroke={bg} strokeWidth="5" strokeDasharray="7 3" d="M4 161H61M74 161H131M144 161H211" />
         <path stroke={shade} strokeWidth="2" d="M0 168H246" />
       </g>
       <path
@@ -154,15 +118,32 @@ function Viaduct({ nose }: { nose: number }) {
 
 export const Print = memo(function Print({
   city,
+  version = 0,
   edge = "Mid",
   nose = 261,
 }: {
   city: City;
+  version?: number;
   edge?: "Min" | "Mid" | "Max";
   nose?: number;
 }) {
   const id = useId();
-  const sunX = city === "Lyon" ? 208 : city === "Paris" ? 124 : 146;
+  if (city === "Lyon" && version === 0) {
+    return (
+      <svg
+        aria-hidden="true"
+        width="100%"
+        height="100%"
+        viewBox="146.66667 0 666.66666 600"
+        preserveAspectRatio={`x${edge}YMid slice`}
+        style={{ display: "block" }}
+      >
+        <Lyon nose={716 + ((nose - 261) * 600) / 288} />
+      </svg>
+    );
+  }
+  const dark = version === 1;
+  const sunX = dark ? (city === "Paris" ? 92 : 210) : city === "Paris" ? 124 : 163;
   return (
     <svg
       aria-hidden="true"
@@ -177,9 +158,9 @@ export const Print = memo(function Print({
           <path stroke={bg} d="M0 0H6" />
         </pattern>
       </defs>
-      <path fill={sky} d="M0 0H320V288H0Z" />
+      <path fill={dark ? roof : sky} d="M0 0H320V288H0Z" />
       <path fill={"url(#" + id + ")"} opacity=".35" d="M0 0H320V136H0Z" />
-      <circle cx={sunX} cy="80" r="56" fill={city === "Lyon" ? ink.sun : paper} />
+      <circle cx={sunX} cy={dark ? 59 : 80} r={dark ? 28 : 56} fill={paper} />
       <path
         fill="none"
         stroke={paper}
@@ -192,7 +173,13 @@ export const Print = memo(function Print({
         stroke={bg}
         strokeWidth="2"
       />
-      {city === "Lyon" ? <Lyon /> : city === "Paris" ? <Paris /> : <Nice />}
+      {version >= 2 || city === "Lyon" ? (
+        <Scene city={city} version={version} />
+      ) : city === "Paris" ? (
+        <Paris />
+      ) : (
+        <Nice />
+      )}
       <Viaduct nose={nose} />
     </svg>
   );
@@ -224,7 +211,7 @@ export function Ticket({
       }}
     >
       <div style={{ height: 144 }}>
-        <Print city={fare.city} nose={nose} />
+        <Print city={fare.city} version={edition(fare)} nose={nose} />
       </div>
       {reveal > 0 ? (
         <div style={{ opacity: reveal }}>

@@ -1,5 +1,6 @@
 import { Composition, Still } from "remotion";
-import { Film, GallerySet, GallerySource, Loop, Vertical } from "./Composition";
+import { Film, FollowUp, GallerySet, Loop, Vertical } from "./Composition";
+import { GallerySource } from "./Photos";
 import { Pair } from "./Steering";
 import { DemoFares } from "./Ticket";
 
@@ -31,6 +32,15 @@ export const RemotionRoot = () => (
       height={640}
       fps={20}
       durationInFrames={200}
+    />
+    <Composition
+      id="FollowUp"
+      component={FollowUp}
+      defaultProps={{ takes: [] }}
+      width={1920}
+      height={1080}
+      fps={60}
+      durationInFrames={660}
     />
     <Still id="Set" component={GallerySet} width={1270} height={760} />
     <Still id="Source" component={GallerySource} width={1270} height={760} />

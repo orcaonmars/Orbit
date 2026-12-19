@@ -99,5 +99,23 @@ function check(stage: HTMLDivElement, frame: number, palette: string[]) {
       lines.push({ rect, text });
     }
   }
-  if (!lines.some((line) => line.text === "Orbit")) fail("Missing Orbit mark");
+  if (stage.querySelector("[data-destination]") && !lines.some((line) => line.text === "Orbit"))
+    fail("Missing Orbit mark");
+  // Remotion can draw a take to a canvas. Test the explicit recording
+  // selection and its actual placement independently of the decoder.
+  const take = stage.querySelector("[data-slot][data-recording]");
+  if (take) {
+    const box = take.getBoundingClientRect();
+    if (
+      box.width <= 0 ||
+      box.height <= 0 ||
+      box.left < bounds.left ||
+      box.top < bounds.top ||
+      box.right > bounds.right ||
+      box.bottom > bounds.bottom
+    )
+      fail("Recording outside the frame");
+  }
+  if (!lines.length && !take && !stage.querySelector("[data-panorama], [data-aperture=closing]"))
+    fail("Empty shot");
 }

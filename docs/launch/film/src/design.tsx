@@ -59,7 +59,8 @@ export const move = (t: number, start: number, ms: 100 | 150 | 200) =>
     easing: ease,
   });
 
-// One logical layout per aspect ratio. Only the whole composition is scaled for export.
+// Logical camera aperture for each aspect ratio. Close-ups scale a complete unit
+// of typography or interface without changing the product's internal type scale.
 export const useStage = () => {
   const { width, height, fps } = useVideoConfig();
   const portrait = width < height;
@@ -145,4 +146,97 @@ export function Icon({ name, size = 24 }: { name: keyof typeof symbols; size?: n
       <path d={symbols[name]} />
     </svg>
   );
+}
+
+export const unit = (x: number) => Math.min(1, Math.max(0, x));
+export const mix = (from: number, to: number, k: number) => from + (to - from) * k;
+// Editorial camera motion has longer travel than an interaction in the app.
+export const travel = (x: number) => unit(x) ** 2 * (3 - 2 * unit(x));
+export const lens = (
+  cx: number,
+  cy: number,
+  width: number,
+  height: number,
+  scale: number,
+): CSSProperties => ({
+  ...at(cx - (width * scale) / 2, cy - (height * scale) / 2),
+  width,
+  height,
+  scale,
+  transformOrigin: "top left",
+});
+
+export function Caption({
+  children,
+  x,
+  y,
+  scale = 1,
+  size = 44,
+}: {
+  children: ReactNode;
+  x: number;
+  y: number;
+  scale?: number;
+  size?: 20 | 24 | 28 | 32 | 34 | 44;
+}) {
+  return (
+    <div
+      data-copy=""
+      style={{
+        ...at(x, y),
+        ...title(size),
+        textAlign: "center",
+        transform: "translate(-50%,-50%) scale(" + scale + ")",
+      }}
+    >
+      {children}
+    </div>
+  );
+}
+
+export function Note({
+  children,
+  x,
+  y,
+  color = ink.muted,
+  scale = 1,
+}: {
+  children: ReactNode;
+  x: number;
+  y: number;
+  color?: string;
+  scale?: number;
+}) {
+  return (
+    <div
+      data-copy=""
+      style={{
+        ...at(x, y),
+        fontWeight: 500,
+        fontSize: 13,
+        lineHeight: "17px",
+        color,
+        textAlign: "center",
+        transform: "translate(-50%,-50%) scale(" + scale + ")",
+      }}
+    >
+      {children}
+    </div>
+  );
+}
+
+// The camera lands on the centre of the Sun circle in docs/site/mark.svg.
+// 24 units across, centre (18.2, 5.8), radius 3.25. The lockup is 104 wide.
+export function useMark() {
+  const { portrait, w, h } = useStage();
+  const cx = portrait ? 168 : w / 2;
+  const cy = portrait ? 288 : h / 2;
+  const y = cy - (portrait ? 52 : 40);
+  const k = portrait ? 1.95 : 2.6;
+  const dot = {
+    x: cx + (-52 + (18.2 * 32) / 24) * k,
+    y: y + (-16 + (5.8 * 32) / 24) * k,
+    r: ((3.25 * 32) / 24) * k,
+  };
+  return { cx, cy, k, y, dot };
 }

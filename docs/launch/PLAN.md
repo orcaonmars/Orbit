@@ -1,6 +1,6 @@
 # Photo 37
 
-**200 screenshots. One message.** Open on the fares. Ask which 3 cost the least. Tap the number next to Lyon and see the €17 fare in the original. Carry one detail from that ticket into a running task on a paired PC. Send the arrival time, 14:00, from Android.
+**200 screenshots. One message.** Which 3 train fares cost the least? Follow one photo from a pile of 200 into an Android message, through the link in the answer and out into the landscape printed on the ticket.
 
 Prelaunch production brief for Orcaonmars, 19 December 2026.
 
@@ -22,17 +22,33 @@ For the moving examples I measured the source files and stepped through the pict
 | [Rork Max on X](https://x.com/rork/status/2024570781330792896), 19 Feb 2026. [8.6M post views](https://doomers.ai/launches/rork). | 3 working phone examples under the name and claim before the first cut, with quick percussion. | 60 s. Build, install, publish. The build section runs through 10 labeled examples across 5 device types in about 29 s. Short text sits next to the example. Install and publish slow down for clicks. | Give each important action 2.5 to 3.5 s. Let one installation address hold still. |
 | Google Gemini [Canvas to print Short](https://www.youtube.com/shorts/NDeWfqN_RI8), 16 Sep 2026, over 3M views. [Tasks rollout Short](https://www.youtube.com/shorts/CSuKCvzs40U), 2 Dec 2026, over 20M views. | In the first, a model changes shape and becomes a physical vase by the 2 s preview. The second starts on an array of app icons. | The 24 s piece follows one object through design, export and printing. The 12 s piece contracts the array into the app. Both rely on a clear visual change. Music unverified. | Build the portrait cut vertically. Frame one carries the idea, in line with [YouTube's creator interview](https://blog.youtube/creator-and-artist-stories/youtube-shorts-deep-dive/). |
 
-## What changed after the first cut
+## Second edit, 19 December
 
-I matched the [MacBook Air](https://www.youtube.com/watch?v=URwVV5tTJIA) and [MacBook Pro](https://www.youtube.com/watch?v=GriXfu4tL30) spots on [Apple's channel](https://www.youtube.com/@Apple) to the [campaign films](https://shots.net/news/view/apple-composes-a-powerful-performance) and inspected the pictures and sound together. I also checked the product films on Apple's [MacBook Air](https://www.apple.com/macbook-air/) and [MacBook Neo](https://www.apple.com/macbook-neo/) pages. The timings below refer to those particular edits. I checked the first seconds, transitions, pauses and endings against the first Orbit export.
+I watched the exported wide and vertical films with sound, stepped through the decoded README loop, then compared them with the research above. The best moment was an ordinary tap on a price's source. The weakest was the opening. Three prints stood in for 200 and the first one gave away Lyon and €17. Every shot had the same corner logo, footnote and lesson heading. The chat often occupied less than half the width. On a phone, a viewer had to hunt for the point of each cut. In portrait the six equal 2.5 s beats left little room for a surprise. The loop repeated the instructions at the smallest viewing size.
 
-| Film | What I saw and heard | What to change here |
+The plucked pattern, chirp and five regular batch sounds gave the controls the same emphasis as the discovery. Just as the ticket finally filled the picture, the 24 s edit spent 7 s teaching a different feature. It left no time to enjoy the destination. Keep the question, the fare fixtures and the link. Save the paired task for its own film.
+
+### What to borrow from the craft
+
+I checked picture and sound together on [Apple's channel](https://www.youtube.com/@Apple), matching [Tabs](https://www.youtube.com/watch?v=URwVV5tTJIA) and [Best Performance Yet](https://www.youtube.com/watch?v=GriXfu4tL30) with the [campaign cuts](https://shots.net/news/view/apple-composes-a-powerful-performance). I also studied the edits on the product pages below. Times are approximate and specific to these versions. No reference footage, artwork, dialogue or music enters this project.
+
+| Film | A choice worth studying | Application |
 | --- | --- | --- |
-| Tabs, 50 s campaign cut | The laptop is already there. A spoken count leads into the rush of windows around 5 s. Around 10 s the product name lands inside the work. By 34 s a document takes over the copy. The desk returns for the ending. The 45 s product-page version gets there sooner. | Keep Orbit's claim readable on frame zero. Make the attachment fan become the actual tray. Let the 200 photos fill the width of the film for the reads. Give the 3 surviving prints a single moving train. |
-| Best Performance Yet, 100 s | A cursor sets the pulse before we see the writer. Keystrokes become musical phrases. At about 59 s the busy score cuts to small room sounds, making the next movement easy to spot. The lid closes on a final low note. [The creative team's account](https://www.jakealex.com/performance) describes using the product as an instrument. | In the first cut soft chords repeated under most shots. Replace them with a rhythm made for the tickets. Let the paper, keys, reading steps and send taps play different parts. Pull the band away at the source check. |
-| MacBook Neo, 222 s | In the opening, a turn of the computer reveals the new finish. The hands, objects and narration carry the cut. Around 207–216 s the closed lid, packaging and name bring the action back to the object. | The first Orbit edit kept putting a caption on the left and an example on the right. Break that pattern. Cut into the perforation on the actual fare, then pass 14:00 from the left side of the frame to the right. Give the URL an uninterrupted final hold. |
+| Tabs, 50 s | The laptop is already in the shot. A spoken count turns into an overhead view of the hands around 3 s. A look over the shoulder takes us into the window rush at 5 s. By 10 s the name belongs inside the work. | Start with the problem big enough to see. Make the camera move from the scale of the pile to the scale of a single attachment. |
+| [MacBook Air](https://www.apple.com/macbook-air/), 45 s page cut | Between 27 and 40 s the fingers, notes, blank document, face, selected words and room take turns filling the frame. Type becomes the subject. | Give the actual question and linked words their own close-ups. Remove explanatory headlines when the interface already says it. |
+| Best Performance Yet, 100 s | The cursor establishes a beat. At 53 s the hands are playing the keys. The score peaks around 58 s and drops to the sound of the room around 60 s. The [creative team](https://www.jakealex.com/performance) describes turning the computer into an instrument. | Leave a genuine pause at the touch that opens the source. Carry the sound of a rail joint into the next scene before the picture changes. |
+| [MacBook Neo](https://www.apple.com/macbook-neo/), 222 s | In the first 5 s a turn reveals the next finish. At about 7 s the product rests. A hand can motivate a cut without a line of copy. | Let the tap change the shot size. Give people time to read the price and the photo number. |
+| [iPhone Air](https://www.apple.com/iphone-air/), about 145 s | A move along the edge sustains one idea for the first 8 s. A fingertip around 9 s changes our sense of scale. The spare sound leaves that reveal room. | Make the journey out of one still print worth waiting for. Hold one view long enough to feel the speed of the train against the distant skyline. |
 
-The reference material stays outside the project. The motifs are Orbit's own. The rail line belongs to the illustrated tickets. It never appears as a product control.
+### Three treatments
+
+| Treatment | First impression | Product proof and ending |
+| --- | --- | --- |
+| One continuous take | A camera dives through a stack of 200 prints, stops at the composer and retraces the path to one print. Strong spatial memory. | A long continuous move puts type in motion during the read and makes it hard to cut in real takes. It ends with the stack we started with. |
+| The price hunt | A departure board counts down fares in huge type. A split flap stops on €17. Fast and audible even on a small screen. | The extra numbers compete with photo 37 and could imply a fare search tool. It spends the revelation on the board. |
+| **A window to Lyon** | The tickets frame the count, then gather into the message. The rhythm of passing windows becomes the rhythm of five reads. | Cut to a quiet answer and one link. The verified still becomes a view across the river. Only after leaving the viewer does the train move. An ordinary photo number has a destination. |
+
+Choose the third. The viewer can feel the amount of work, watch Orbit handle it and still check the price. Use the compression of the first treatment in the opening. Reserve the departure-board idea for a different subject.
 
 ## Why the photo count comes first
 
@@ -49,25 +65,25 @@ Model choice matters at setup. Mention Ollama and LM Studio in accompanying text
 
 ## Picture and sound
 
-The same Lyon train ticket appears in the selection, the answer check and the arrival-time story. Its three destinations use original illustrations drawn in Orbit's neutrals. Keep the README fare example and reduced-motion fallback. Drop the old logo-first delay, full-screen copper wash and tiny full-device views. Show the useful part of a screen at reading size. The artwork belongs to the fictional attachments.
+One set of 200 fictional fares supplies the attachments, the three lowest prices and the printable originals. Keep the selection wide and the product close. Cut from an illustrated crowd into the app. Give each change of size a reason, from the upload count to the ring to the underlined source. Use the full frame for the train after the check. The printed skyline, river, viaduct and passing cars are original illustration. Keep the source image still inside the viewer.
 
 Follow the [Android design](../DESIGN.md), [voice](../VOICE.md) and [Desktop design](https://github.com/orcaonmars/orbit-desktop/blob/99fe07bdb19dcee2cd0792ed2d0b95d348692345/docs/DESIGN.md). Use Night surfaces, warm white and muted type, the supplied mark, Sun for actions, links, progress and focus. Use the bundled Instrument Serif for large headings and Geist at 400, 500 or 600 for the rest. Scale the entire layout to the export. Use the product curve and 100, 150 and 200 ms gestures. No glow, gradients, extra badges or moving wallpaper.
 
-Every demo is labeled. Use short on-screen sentences that work on mute. The original [instrumental score](SOUND.md) uses a rail rhythm, one sound per batch and a held ending. No voiceover or borrowed samples. Keep the unscored GIF at 10 seconds so both existing README descriptions remain accurate.
+Label the illustrated demo, shortened waits and simulated answer. Make each edit work muted. In place of the old synthesized tune use Kimiko Ishizaka's performance of Bach's fifth Goldberg variation. The two hands pass the phrase back and forth like the near and far tracks. Follow the player's timing and preserve the final resonance. Use two real passing trains for the wide and portrait shots. [Sound and rights](SOUND.md) covers the three CC0 recordings, cuts and original effects.
 
 ## Edit
 
-| Widescreen | Portrait | Picture |
+| Wide | Portrait | Picture |
 | --- | --- | --- |
-| 0–2.5 s | 0–2.5 s | Open on the count and the ticket stack. |
-| 2.5–5.5 s | 2.5–5 s | Show the Android draft and send one question. |
-| 5.5–8 s | 5–7.5 s | Show 5 reading ranges in order. Shorten waits. |
-| 8–11 s | 7.5–10 s | Hold the ranked answer. Tap photo 37. |
-| 11–13 s | 10–12.5 s | Check Lyon, €17, arrival 14:00. |
-| 13–14 s | | Cut close to the time on the ticket. |
-| 14–17.5 s | | Send a note to the running Lyon task from Android. |
-| 17.5–21 s | | See the same note waiting for the next step on Windows. |
-| 21–24 s | 12.5–15 s | Hold the open-source destination. |
+| 0–2.7 s | 0–1.85 s | Begin inside the fares. Hold the name and 200 screenshots. In wide, cut to one message. |
+| 2.7–5.7 s | 1.85–4.15 s | Show one Android message. Cut close to the completed question in wide. Send. |
+| 5.7–8.2 s | 4.15–6.15 s | Read 5 batches of 40. Shorten waits. |
+| 8.2–11.8 s | 6.15–8.8 s | Read the three prices. Tap photo 37. |
+| 11.8–15.1 s | 8.8–10.85 s | Hold on the source long enough to check Lyon and €17. |
+| 15.1–21.2 s | 10.85–12.85 s | Leave the product. Enter the landscape on the fare. Close on the sun where the Orbit mark will appear. |
+| 21.2–24 s | 12.85–15 s | Let the last piano note ring over the mark and repository. |
+
+**14:00**, 11 s, is the Windows follow-up. Open on the printed arrival time for 1.5 s. Spend 3.5 s entering the note in Android and 3.5 s watching it arrive in the paired PC's queue. Keep the station clock running across the cut. Give the project address 2.5 s. The **10 s README** stays with the actual question, five batches, three prices and source. No extra scene after the check. Preserve both README descriptions and the still alternative.
 
 ## Delivery and order
 
@@ -76,6 +92,7 @@ Every demo is labeled. Use short on-screen sentences that work on mute. The orig
 3. **Show HN.** Link the runnable repository in line with the [submission guide](https://news.ycombinator.com/showhn.html). Point to the demo data generator and explain how the image budget works.
 4. **Product Hunt.** Show [the set](media/01-set.png), [the source](media/02-source.png) and [the paired task](media/03-task.png) in order at 1270 × 760. Pair the gallery with the wide film.
 5. **Shorts.** Use [the 15 s cut](media/photo-37-vertical.mp4), 1080 × 1920, 60 fps. One question, one answer and one check. Keep type out of the right and bottom interface areas.
+6. **Follow-up.** Use [14:00](media/14-00.mp4), 1920 × 1080, 60 fps, for a separate post about steering an existing task on Windows.
 
 All files are for review. No scheduled or live posts. The older files in this directory belong to earlier concepts. Use the linked assets above for Photo 37. [Recording notes](RECORDING.md) map the six replaceable takes and the 200 fictional inputs to the [Remotion project](film/). [Review notes](REVIEW.md) cover the exported frames, sound, metadata and loop.
 
@@ -97,7 +114,7 @@ These drafts assume current source and the illustrated cut. Keep the disclosure 
 >
 > In this example I have 200 train fares. The Android app fits 4 photos in each numbered grid, sends up to 10 grids at a time, then asks for an answer. That costs 5 extra requests. The reply links back to individual photos so I can check the price.
 >
-> The fares and reply are fictional. I shortened the waits. The second half shows a separate task already running on a paired Windows PC. I send the arrival time from Android.
+> The fares and reply are fictional. I shortened the waits.
 >
 > Orbit is open source. It works with hosted services or a local server like Ollama or LM Studio. Photo support, cost and capacity depend on the model, connection and device. Which photo would you check first?
 
@@ -120,3 +137,9 @@ Link the [repository](https://github.com/orcaonmars/Orbit). In the first comment
 > Which 3 of these 200 train fares cost the least?
 >
 > A sample Orbit chat on Android. In this setup, 5 batches of 40 come before the answer. The fares and reply are simulated. Waiting time is shortened. A compatible model is required. See the source at github.com/orcaonmars/Orbit.
+
+**Follow-up**
+
+> The train gets in at 14:00. I sent the time from my Android phone to a task already running on my paired Windows PC. Fleet uses the note on the next turn.
+>
+> Illustrated Orbit demo. The trip and task are fictional.

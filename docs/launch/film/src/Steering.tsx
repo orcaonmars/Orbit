@@ -1,8 +1,26 @@
-import { Interactive } from "remotion";
-import { at, Brand, center, digits, Icon, ink, move, row, Stage, title, useStage } from "./design";
-import { guidance, task } from "./fares";
-import { Frame } from "./Opening";
+import {
+  at,
+  Brand,
+  Caption,
+  center,
+  digits,
+  Icon,
+  ink,
+  lens,
+  mix,
+  move,
+  Note,
+  row,
+  Stage,
+  travel,
+  unit,
+  useMark,
+  useStage,
+} from "./design";
+import { guidance, lowest, task } from "./fares";
 import { Slot, useShot } from "./Slot";
+import { Station } from "./Posters";
+import { Ticket } from "./Ticket";
 
 const taskTitle = { fontSize: 18, lineHeight: "24px", fontWeight: 600 };
 const detail = { fontSize: 13, lineHeight: "17px", fontWeight: 500 };
@@ -152,102 +170,101 @@ function Windows({ fixed = false }: { fixed?: boolean }) {
   );
 }
 
-export function Phone() {
+export function Arrival() {
+  const { t, length } = useShot();
+  const push = travel(t / length);
+  const zoom = mix(3.42, 3.84, push);
   return (
-    <Frame>
-      <Interactive.Div data-copy="" name="Send guidance" style={at(344, 96)}>
-        <div style={title(44)}>
-          Guide a task
-          <br />
-          on a paired PC
-        </div>
-        <div style={{ color: ink.muted, marginTop: 16 }}>
-          Send your arrival time
-          <br />
-          from Android.
-        </div>
-      </Interactive.Div>
-      <div style={{ ...at(40, 68), scale: 0.94, transformOrigin: "top left" }}>
-        <Slot id="E">
-          <Android />
-        </Slot>
+    <Stage>
+      <div style={{ ...lens(320, 180 + zoom * (116 - 188), 160, 232, zoom), clipPath: "inset(144px 0 0 0)" }}>
+        <Ticket fare={lowest[0]} punch={unit((t - 0.6) / 0.15)} />
       </div>
-    </Frame>
+    </Stage>
   );
 }
 
-export function PairedPC() {
+// Keep the task title and turn count on the same side of the cut. The
+// clock keeps running through the cut, outside either replaceable take.
+export function Guidance({ windows = false }: { windows?: boolean }) {
+  const { t, length } = useShot();
+  const elapsed = t + (windows ? length : 0);
   return (
-    <Frame>
-      <Interactive.Div data-copy="" name="The next turn" style={at(40, 112)}>
-        <div style={title(44)}>On Windows</div>
-        <div style={{ color: ink.muted, marginTop: 16 }}>
-          Fleet reads your note
-          <br />
-          on the next turn.
+    <Stage>
+      <Station seconds={elapsed} />
+      <Caption x={436} y={48} size={34}>
+        {windows ? "On your paired PC" : "Send the time from Android"}
+      </Caption>
+      {windows ? (
+        <div style={lens(436, 195, 288, 208, 1.1)}>
+          <Slot id="F">
+            <Windows />
+          </Slot>
         </div>
-      </Interactive.Div>
-      <div style={at(316, 76)}>
-        <Slot id="F">
-          <Windows />
-        </Slot>
-      </div>
-    </Frame>
+      ) : (
+        <div style={lens(436, 195, 288, 240, 1)}>
+          <Slot id="E">
+            <Android />
+          </Slot>
+        </div>
+      )}
+      <Note x={436} y={336} scale={1.12}>
+        {windows
+          ? "Fleet uses the note on the next turn."
+          : "Illustrated demo. A task is running on Windows."}
+      </Note>
+    </Stage>
   );
 }
 
 export function Pair() {
   return (
-    <Frame>
-      <div data-copy="" style={{ ...at(40, 76), ...title(28) }}>
-        From Android
+    <Stage>
+      <div style={at(32, 24)}>
+        <Brand />
       </div>
-      <div data-copy="" style={{ ...at(332, 76), ...title(28) }}>
-        To your paired PC
-      </div>
-      <div style={{ ...at(40, 120), scale: 0.8, transformOrigin: "top left" }}>
+      <Caption x={317.5} y={86} size={34}>
+        Guide a task on your paired PC
+      </Caption>
+      <div style={lens(168, 233, 288, 240, 0.92)}>
         <Android fixed />
       </div>
-      <div style={{ ...at(332, 120), scale: 0.92, transformOrigin: "top left" }}>
+      <div style={lens(467, 233, 288, 208, 0.96)}>
         <Windows fixed />
       </div>
-    </Frame>
+      <Note x={168} y={360}>
+        Android
+      </Note>
+      <Note x={467} y={360}>
+        Windows
+      </Note>
+      <div style={{ ...at(504, 27), fontSize: 13, fontWeight: 500, color: ink.muted }}>Illustrated demo</div>
+    </Stage>
   );
 }
 
 export function Destination() {
-  const { portrait, w, h } = useStage();
+  const { portrait } = useStage();
+  const { cx, cy, y, k } = useMark();
   return (
     <Stage>
+      <div data-destination="" style={{ ...lens(cx, y, 104, 32, k) }}>
+        <Brand large />
+      </div>
       <div
         style={{
-          ...at(0, 0),
-          ...center,
-          width: portrait ? w - 16 : w,
-          height: portrait ? h - 48 : h,
-          flexDirection: "column",
+          ...at(cx, cy + 32),
+          transform: "translate(-50%,-50%)",
+          textAlign: "center",
+          fontWeight: 400,
+          fontSize: 16,
+          lineHeight: "26px",
         }}
       >
-        <div style={{ scale: portrait ? 1.5 : 2, marginBottom: portrait ? 32 : 40 }}>
-          <Brand large />
-        </div>
-        <div data-copy="" style={{ ...title(portrait ? 28 : 32), textAlign: "center" }}>
-          {portrait ? "Open source for Android" : "Open source for Android and Windows"}
-        </div>
-        <Interactive.Div
-          data-copy=""
-          name="Source address"
-          style={{
-            fontSize: portrait ? 16 : 18,
-            fontWeight: 500,
-            lineHeight: portrait ? "22px" : "24px",
-            marginTop: 16,
-            color: ink.sun,
-          }}
-        >
-          github.com/orcaonmars/Orbit
-        </Interactive.Div>
+        {portrait ? "Open source for Android" : "Open source for Android and Windows"}
       </div>
+      <Note x={cx} y={cy + 62} color={ink.sun} scale={portrait ? 1.12 : 1.25}>
+        github.com/orcaonmars/Orbit
+      </Note>
     </Stage>
   );
 }

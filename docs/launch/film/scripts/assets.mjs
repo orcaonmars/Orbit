@@ -1,5 +1,5 @@
 import { copyFileSync, mkdirSync } from "node:fs";
-import { score } from "./score.mjs";
+import { followUp, score } from "./score.mjs";
 
 // Copy Orbit's own two fonts, their licenses and the site mark without conversion.
 mkdirSync("public/fonts", { recursive: true });
@@ -14,3 +14,4 @@ for (const file of [
 }
 score(false);
 score(true);
+followUp();

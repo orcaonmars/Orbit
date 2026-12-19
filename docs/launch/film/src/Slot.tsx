@@ -28,7 +28,11 @@ export function Slot({ id, children }: { id: Id; children: ReactNode }) {
   const { length } = useShot();
   const { file, width, height, seconds } = takes[id];
   return (
-    <div data-slot={id} style={{ position: "relative", width, height }}>
+    <div
+      data-slot={id}
+      data-recording={selected ? id : undefined}
+      style={{ position: "relative", width, height }}
+    >
       {selected ? (
         <Video
           name={id + " recording"}

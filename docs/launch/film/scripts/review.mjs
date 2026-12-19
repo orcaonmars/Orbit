@@ -168,7 +168,7 @@ for (const output of outputs) {
   console.log(JSON.stringify(report));
 }
 
-// No repository output until all seven reviews pass and the operator asks.
+// No repository output until all eight reviews pass and the operator asks.
 if (values.deliver)
   for (const output of outputs) {
     mkdirSync(dirname(output.path), { recursive: true });
