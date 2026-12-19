@@ -3650,7 +3650,7 @@ internal fun EmptyChatPlaceholder(
                     temporary -> uiResources.getString(R.string.ui_orbit_won_t_save_this_chat_or_use_memory)
                     shown != null -> shown.greeting
                     customInstructions -> uiResources.getString(R.string.ui_your_own_chat_instructions_are_on)
-                    project != null -> ProjectCopy.startLine(project)
+                    project != null -> ProjectStartLine.from(project).text(uiResources)
                     else -> startLine
                 }
                 if (subline.isNotEmpty()) Text(
@@ -3680,7 +3680,14 @@ internal fun EmptyChatPlaceholder(
                             EmptyRow(
                                 icon = null,
                                 title = chat.title.ifBlank { uiResources.getString(R.string.ui_untitled_chat) },
-                                trailing = RecentChats.whenLabel(chat.updatedAtEpochMs, now),
+                                trailing = RecentChats.whenLabel(chat.updatedAtEpochMs, now) { age, value ->
+                                    when (age) {
+                                        RecentChats.Age.JUST_NOW -> uiResources.getString(R.string.ui_just_now)
+                                        RecentChats.Age.MINUTES -> uiResources.getString(R.string.ui_1_d_min_ago, value)
+                                        RecentChats.Age.HOURS -> uiResources.getString(R.string.ui_1_d_h_ago, value)
+                                        RecentChats.Age.YESTERDAY -> uiResources.getString(R.string.ui_yesterday)
+                                    }
+                                },
                                 onClick = { onOpenChat(chat.id) }
                             )
                         }

@@ -952,4 +952,30 @@
     <string name="ui_tap_a_model_below_to_select_it_or_type">在下方点选模型，或输入完整的模型 ID。</string>
     <string name="ui_this_chat_needs_a_larger_context_window">这次对话需要更大的上下文窗口</string>
     <string name="ui_waiting_for_microphone_permission">正在等待麦克风权限…</string>
+
+    <string name="ui_add_files">添加文件</string>
+    <string name="ui_add_instructions_or_files_to_this_project_to_shape">为项目添加指令或文件，让项目内的对话有据可依。</string>
+    <string name="ui_add_notes_specs_or_reference_files_orbit_reads_their">可以添加笔记、规格说明或参考资料。Orbit 支持读取文本、代码、PDF 和 Word 文件中的文字。</string>
+    <string name="ui_chats_in_a_project_share_its_instructions_and_files">项目内的对话共用项目指令和文件。它们保存在这台手机上，只有在项目内对话时才会发给模型。</string>
+    <string name="ui_create_project">创建项目</string>
+    <string name="ui_delete_project">删除项目</string>
+    <string name="ui_enter_a_project_name">请输入项目名称。</string>
+    <string name="ui_files_1_d_2_d">文件（%1$d / %2$d）</string>
+    <string name="ui_how_orbit_should_help_here_for_example_i_m">写下希望 Orbit 怎样协助你。例如：我打算四月去日本旅行，请用欧元列出费用。</string>
+    <string name="ui_no_file_picker_is_available_on_this_phone">这台手机没有可用的文件选择器。</string>
+    <string name="ui_orbit_uses_this_project_s_1_d_files">Orbit 会使用此项目的 %1$d 个文件。</string>
+    <string name="ui_orbit_uses_this_project_s_1_file">Orbit 会使用此项目的 1 个文件。</string>
+    <string name="ui_orbit_uses_this_project_s_instructions">Orbit 会使用此项目的指令。</string>
+    <string name="ui_orbit_uses_this_project_s_instructions_and_1_d">Orbit 会使用此项目的指令和 %1$d 个文件。</string>
+    <string name="ui_orbit_uses_this_project_s_instructions_and_1_file">Orbit 会使用此项目的指令和 1 个文件。</string>
+    <string name="ui_pair_your_phone_with_a_pc_using_a_qr">扫描二维码即可将手机与电脑配对。连接前，请核对两块屏幕上显示的指纹是否一致。</string>
+    <string name="ui_project_open_project">项目 %1$s。打开项目</string>
+    <string name="ui_reading_selected_files">正在读取所选文件…</string>
+    <string name="ui_review_on_the_go">在手机上审阅</string>
+    <string name="ui_start_a_plan_in_a_shared_folder_read_the">从手机在共享文件夹中启动计划，查看代码改动并批准或拒绝。</string>
+    <string name="ui_start_a_text_task_check_progress_or_pause_a">启动纯文本任务，查看进度或暂停运行。服务密钥仍保存在电脑上。</string>
+    <string name="ui_start_chatting">开始对话</string>
+    <string name="ui_task_fleet">任务组</string>
+    <string name="ui_what_s_new_in_orbit_1_2">Orbit 1.2 更新内容</string>
+    <string name="ui_your_chats_notes_and_settings_stay_as_they_were">你的对话、笔记和设置都原样保留。</string>
 </resources>

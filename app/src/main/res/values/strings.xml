@@ -958,4 +958,30 @@
     <string name="ui_tap_a_model_below_to_select_it_or_type">Tap a model below to select it, or type an exact model ID.</string>
     <string name="ui_this_chat_needs_a_larger_context_window">This chat needs a larger context window</string>
     <string name="ui_waiting_for_microphone_permission">Waiting for microphone permission…</string>
+
+    <string name="ui_add_files">Add files</string>
+    <string name="ui_add_instructions_or_files_to_this_project_to_shape">Add instructions or files to this project to shape its chats.</string>
+    <string name="ui_add_notes_specs_or_reference_files_orbit_reads_their">Add notes, specs or reference files. Orbit reads their text: text and code files, PDFs and Word files.</string>
+    <string name="ui_chats_in_a_project_share_its_instructions_and_files">Chats in a project share its instructions and files. They stay on this phone and go to the model only with this project\'s chats.</string>
+    <string name="ui_create_project">Create project</string>
+    <string name="ui_delete_project">Delete project</string>
+    <string name="ui_enter_a_project_name">Enter a project name.</string>
+    <string name="ui_files_1_d_2_d">Files (%1$d / %2$d)</string>
+    <string name="ui_how_orbit_should_help_here_for_example_i_m">How Orbit should help here. For example: I\'m planning a trip to Japan in April. Keep costs in euros.</string>
+    <string name="ui_no_file_picker_is_available_on_this_phone">No file picker is available on this phone.</string>
+    <string name="ui_orbit_uses_this_project_s_1_d_files">Orbit uses this project\'s %1$d files.</string>
+    <string name="ui_orbit_uses_this_project_s_1_file">Orbit uses this project\'s 1 file.</string>
+    <string name="ui_orbit_uses_this_project_s_instructions">Orbit uses this project\'s instructions.</string>
+    <string name="ui_orbit_uses_this_project_s_instructions_and_1_d">Orbit uses this project\'s instructions and %1$d files.</string>
+    <string name="ui_orbit_uses_this_project_s_instructions_and_1_file">Orbit uses this project\'s instructions and 1 file.</string>
+    <string name="ui_pair_your_phone_with_a_pc_using_a_qr">Pair your phone with a PC using a QR code. Compare the fingerprint on both screens before connecting.</string>
+    <string name="ui_project_open_project">Project %1$s. Open project</string>
+    <string name="ui_reading_selected_files">Reading selected files…</string>
+    <string name="ui_review_on_the_go">Review on the go</string>
+    <string name="ui_start_a_plan_in_a_shared_folder_read_the">Start a plan in a shared folder, read the diff and approve or reject changes from your phone.</string>
+    <string name="ui_start_a_text_task_check_progress_or_pause_a">Start a text task, check progress or pause a run. Your provider keys stay on the PC.</string>
+    <string name="ui_start_chatting">Start chatting</string>
+    <string name="ui_task_fleet">Task fleet</string>
+    <string name="ui_what_s_new_in_orbit_1_2">What\'s new in Orbit 1.2</string>
+    <string name="ui_your_chats_notes_and_settings_stay_as_they_were">Your chats, notes and settings stay as they were.</string>
 </resources>
