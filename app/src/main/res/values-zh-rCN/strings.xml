@@ -978,4 +978,66 @@
     <string name="ui_task_fleet">任务组</string>
     <string name="ui_what_s_new_in_orbit_1_2">Orbit 1.2 更新内容</string>
     <string name="ui_your_chats_notes_and_settings_stay_as_they_were">你的对话、笔记和设置都原样保留。</string>
+
+    <string name="ui_a_desktop_task_finished">桌面任务已完成</string>
+    <string name="ui_a_desktop_task_has_a_question">桌面任务需要你的回答</string>
+    <string name="ui_desktop_task_updates">桌面任务动态</string>
+    <string name="ui_open_orbit_to_review_on_your_phone">打开手机上的 Orbit 查看详情。</string>
+    <string name="ui_orbit_checks_your_paired_pc_for_up_to_an">Orbit 会检查已配对的电脑，最长持续一小时。</string>
+    <string name="ui_orbit_is_replying">Orbit 正在回复</string>
+    <string name="ui_questions_and_completed_tasks_from_the_pc_you_paired">已配对电脑上的任务提问和完成提醒。</string>
+    <string name="ui_replies_in_progress">正在接收回复</string>
+    <string name="ui_shown_while_orbit_is_watching_your_paired_pc">Orbit 正在跟踪已配对的电脑时显示。</string>
+    <string name="ui_use_for_next_request">用于下一次请求</string>
+    <string name="ui_watching_desktop_tasks">正在跟踪桌面任务</string>
+    <string name="ui_watching_your_desktop_tasks">正在跟踪你的桌面任务</string>
+    <string name="ui_your_reply_keeps_arriving_while_you_use_other_apps">使用其他应用时，Orbit 仍会继续接收回复。</string>
+
+    <string name="ui_orbit_is_thinking">Orbit 正在思考</string>
+    <string name="ui_paired_pc">已配对的电脑</string>
+    <string name="ui_send_to_pc">发送到电脑</string>
+    <string name="ui_this_ends_file_access_here_and_on_the_pc">这会同时取消手机和电脑端的文件访问权限。桌面任务仍保持配对。</string>
+    <string name="ui_this_phone_will_forget_file_access_revoke_it_separately">这台手机会忘记文件访问权限。还需在电脑上单独撤销。桌面任务仍保持配对。</string>
+    <string name="ui_you_ve_reached_the_end_of_the_file">已到文件末尾。</string>
+
+    <string name="ui_approved_and_used_you_can_see_the_result_in">已批准并执行。你可以在「电脑文件」中查看结果。</string>
+    <string name="ui_approved_on_your_pc">已在电脑上批准。</string>
+    <string name="ui_cancelled">已取消。</string>
+    <string name="ui_check_again">重新查询</string>
+    <string name="ui_checking_file_access">正在检查文件访问权限…</string>
+    <string name="ui_denied_on_your_pc">已在电脑上拒绝。</string>
+    <string name="ui_done_add_the_result_to_your_message_to_talk">已完成。将结果加入消息，即可继续讨论。</string>
+    <string name="ui_done_but_there_s_no_plain_text_to_add">已完成，但没有可加入对话的纯文本。</string>
+    <string name="ui_file_access_is_off_check_shared_folders_on_your">文件访问已关闭。请在电脑上检查共享文件夹。</string>
+    <string name="ui_it_didn_t_finish_on_your_pc">未能在电脑上完成：%1$s</string>
+    <string name="ui_it_didn_t_finish_on_your_pc_fe6718c">未能在电脑上完成。</string>
+    <string name="ui_it_wasn_t_approved_in_time">未在有效期内批准。</string>
+    <string name="ui_list_a_folder">列出文件夹</string>
+    <string name="ui_nothing_is_sent_until_you_tap_send_then_you">点「发送」之前不会传出任何内容。发送后，还需要你在电脑上批准。</string>
+    <string name="ui_open_orbit_desktop">打开 Orbit Desktop</string>
+    <string name="ui_orbit_suggests_asking_your_pc">Orbit 建议向你的电脑发出请求</string>
+    <string name="ui_preview_a_file">预览文件</string>
+    <string name="ui_run_on_pc">在电脑上运行</string>
+    <string name="ui_running_on_your_pc_b996ae9">正在你的电脑上运行…</string>
+    <string name="ui_send_again">重新发送</string>
+    <string name="ui_sending_to_your_pc">正在发往你的电脑…</string>
+    <string name="ui_sent_to_your_pc_you_can_see_its_status">已发送到电脑。你可以在「电脑文件」中查看状态。</string>
+    <string name="ui_starting_on_your_pc">正在你的电脑上启动…</string>
+    <string name="ui_status_on_your_pc">电脑端状态：%1$s。</string>
+    <string name="ui_still_running_on_your_pc">仍在你的电脑上运行。</string>
+    <string name="ui_still_waiting_for_approval_on_your_pc">仍在等待电脑端批准。</string>
+    <string name="ui_this_phone_is_no_longer_paired_with_your_pc">这台手机已不再与你的电脑配对。</string>
+    <string name="ui_this_request_needs_pc_files_under_orbit_desktop_desktop">此请求需要「Orbit Desktop」中的电脑文件权限。配对桌面任务并不会授予文件访问权限。</string>
+    <string name="ui_this_request_was_withdrawn_on_your_pc">此请求已在电脑上撤回。</string>
+    <string name="ui_waiting_for_you_to_approve_it_on_your_pc">等待你在电脑上批准…</string>
+    <string name="ui_your_pc_is_busy_with_another_request_try_again">你的电脑正在处理另一项请求。请稍后重试。</string>
+    <string name="ui_your_pc_no_longer_accepts_file_requests_from_this">你的电脑不再接受这台手机发出的文件请求。</string>
+
+    <string name="ui_check_your_words_nothing_has_been_sent">请核对识别出的文字。还没有发送任何内容。</string>
+    <string name="ui_didn_t_catch_that_try_again">没听清，请再试一次。</string>
+    <string name="ui_orbit_needs_the_microphone_to_hear_you">Orbit 需要麦克风权限才能听到你说话。</string>
+    <string name="ui_speech_is_turned_into_text_on_this_phone">语音会在这台手机上转换成文字。</string>
+    <string name="ui_this_phone_has_no_speech_service_orbit_can_use">这台手机上没有 Orbit 可用的语音识别服务。</string>
+    <string name="ui_this_won_t_fit_try_a_shorter_message">文字太长了，请缩短一些。</string>
+    <string name="ui_your_phone_s_speech_service_turns_speech_into_text">手机的语音服务会将语音转换为文字。Orbit 不会保留音频。</string>
 </resources>

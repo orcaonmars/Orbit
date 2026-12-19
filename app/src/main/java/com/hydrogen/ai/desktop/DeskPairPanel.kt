@@ -109,7 +109,7 @@ internal fun DeskPairPanel(
             controller.busy -> DeskLoading(uiResources.getString(R.string.ui_checking_for_a_saved_pairing))
             saved != null || controller.unreadable -> {
                 if (saved != null) {
-                    DeskIntro(OrbitIcons.Computer, "Paired PC", saved.name, saved.host) {
+                    DeskIntro(OrbitIcons.Computer, uiResources.getString(R.string.ui_paired_pc), saved.name, saved.host) {
                         OrbitButton(uiResources.getString(R.string.ui_connect_to_pc), { controller.connect() }, Modifier.fillMaxWidth(),
                             leadingIcon = OrbitIcons.Lock, size = OrbitButtonSize.L)
                     }

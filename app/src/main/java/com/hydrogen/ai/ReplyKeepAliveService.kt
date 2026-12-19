@@ -46,7 +46,7 @@ class ReplyKeepAliveService : Service() {
         val manager = getSystemService(NotificationManager::class.java)
         // minSdk is 26, so notification channels always exist.
         manager?.createNotificationChannel(
-            NotificationChannel(CHANNEL_ID, "Replies in progress", NotificationManager.IMPORTANCE_LOW)
+            NotificationChannel(CHANNEL_ID, getString(R.string.ui_replies_in_progress), NotificationManager.IMPORTANCE_LOW)
         )
         val open = PendingIntent.getActivity(
             this, 0,
@@ -55,8 +55,8 @@ class ReplyKeepAliveService : Service() {
         )
         return Notification.Builder(this, CHANNEL_ID)
             .setSmallIcon(R.drawable.ic_stat_reply)
-            .setContentTitle("Orbit is replying")
-            .setContentText("Your reply keeps arriving while you use other apps.")
+            .setContentTitle(getString(R.string.ui_orbit_is_replying))
+            .setContentText(getString(R.string.ui_your_reply_keeps_arriving_while_you_use_other_apps))
             .setContentIntent(open)
             .setOngoing(true)
             .build()

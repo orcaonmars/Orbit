@@ -140,18 +140,24 @@ private fun TaskDictationDialog(
                 verticalArrangement = Arrangement.spacedBy(OrbitTheme.space.s)
             ) {
                 val status = when {
-                    speech.finishing -> "Finishing…"
-                    speech.active -> "Listening"
-                    tooLong -> "This won't fit. Try a shorter message."
-                    draft != null -> "Check your words. Nothing has been sent."
-                    else -> error ?: uiResources.getString(R.string.ui_waiting_for_microphone_permission)
+                    speech.finishing -> uiResources.getString(R.string.ui_finishing)
+                    speech.active -> uiResources.getString(R.string.ui_listening)
+                    tooLong -> uiResources.getString(R.string.ui_this_won_t_fit_try_a_shorter_message)
+                    draft != null -> uiResources.getString(R.string.ui_check_your_words_nothing_has_been_sent)
+                    else -> when (error) {
+                        Dictation.NO_SPEECH_MESSAGE -> uiResources.getString(R.string.ui_didn_t_catch_that_try_again)
+                        Dictation.MIC_PERMISSION_MESSAGE -> uiResources.getString(R.string.ui_orbit_needs_the_microphone_to_hear_you)
+                        Dictation.UNAVAILABLE_MESSAGE -> uiResources.getString(R.string.ui_this_phone_has_no_speech_service_orbit_can_use)
+                        else -> error ?: uiResources.getString(R.string.ui_waiting_for_microphone_permission)
+                    }
                 }
                 Text(status, Modifier.fillMaxWidth().semantics { liveRegion = LiveRegionMode.Polite })
                 if (speech.active) DictationWaveform(speech.levels)
                 val text = words ?: Dictation.transcript(speech.committed, speech.partial)
                 if (text != null) Text(text, Modifier.fillMaxWidth(), style = OrbitTheme.type.bodyLarge)
                 if (speech.active) Text(
-                    if (speech.usesOnDevice) Dictation.ON_DEVICE_NOTE else Dictation.SERVICE_NOTE,
+                    if (speech.usesOnDevice) uiResources.getString(R.string.ui_speech_is_turned_into_text_on_this_phone)
+                    else uiResources.getString(R.string.ui_your_phone_s_speech_service_turns_speech_into_text),
                     modifier = Modifier.fillMaxWidth(),
                     color = OrbitTheme.colors.muted,
                     style = OrbitTheme.type.bodySmall

@@ -36,8 +36,8 @@ class AskPcCardModelTest {
     fun `unpaired phone cannot request files using a desktop task connection`() {
         val m = AskPcCard.model(CompanionUiState(), msg)
         assertEquals(AskPcCardAction.OPEN_COMPANION, m.action)
-        assertEquals("Open Orbit Desktop", m.actionLabel)
-        assertTrue(m.status.contains("don’t grant file access"))
+        assertEquals(com.hydrogen.ai.R.string.ui_open_orbit_desktop, m.actionLabel)
+        assertEquals(PcCardText.Resource(com.hydrogen.ai.R.string.ui_this_request_needs_pc_files_under_orbit_desktop_desktop), m.status)
         assertFalse(CompanionUiState().canManagePcFiles)
     }
 
@@ -50,7 +50,7 @@ class AskPcCardModelTest {
         for (state in listOf(rejected, stale)) {
             val model = AskPcCard.model(state, msg)
             assertEquals(AskPcCardAction.OPEN_COMPANION, model.action)
-            assertEquals("Reconnect PC files", model.actionLabel)
+            assertEquals(com.hydrogen.ai.R.string.ui_reconnect_pc_files, model.actionLabel)
         }
     }
 
@@ -58,7 +58,7 @@ class AskPcCardModelTest {
     fun `paired with unknown health offers Send`() {
         val m = AskPcCard.model(paired, msg)
         assertEquals(AskPcCardAction.SEND, m.action)
-        assertEquals("Send to PC", m.actionLabel)
+        assertEquals(com.hydrogen.ai.R.string.ui_send_to_pc, m.actionLabel)
         assertTrue(m.actionEnabled)
     }
 
@@ -107,10 +107,10 @@ class AskPcCardModelTest {
     @Test
     fun `an error offers a retry`() {
         val m = AskPcCard.model(paired.copy(askPcSends = mapOf(msg to AskPcSend(errorMessage = "Busy"))), msg)
-        assertEquals("Busy", m.status)
+        assertEquals(PcCardText.Raw("Busy"), m.status)
         assertTrue(m.isError)
         assertEquals(AskPcCardAction.SEND, m.action)
-        assertEquals("Try again", m.actionLabel)
+        assertEquals(com.hydrogen.ai.R.string.reply_try_again, m.actionLabel)
     }
 
     @Test
@@ -144,13 +144,13 @@ class AskPcCardModelTest {
         val failed = consumed.copy(activeTask = WorkTask(taskId = "t", approvalId = "apr_1", status = "FAILED", error = "File not found"))
         val f = AskPcCard.model(failed, msg)
         assertTrue(f.isError)
-        assertEquals("It didn't finish on your PC: File not found", f.status)
+        assertEquals(PcCardText.Resource(com.hydrogen.ai.R.string.ui_it_didn_t_finish_on_your_pc, "File not found"), f.status)
     }
 
     @Test
     fun `unpairing after sending says so`() {
         val m = AskPcCard.model(sent("PENDING").copy(session = null), msg)
-        assertEquals("This phone is no longer paired with your PC.", m.status)
+        assertEquals(PcCardText.Resource(com.hydrogen.ai.R.string.ui_this_phone_is_no_longer_paired_with_your_pc), m.status)
         assertEquals(AskPcCardAction.OPEN_COMPANION, m.action)
     }
 

@@ -984,4 +984,66 @@
     <string name="ui_task_fleet">Task fleet</string>
     <string name="ui_what_s_new_in_orbit_1_2">What\'s new in Orbit 1.2</string>
     <string name="ui_your_chats_notes_and_settings_stay_as_they_were">Your chats, notes and settings stay as they were.</string>
+
+    <string name="ui_a_desktop_task_finished">A desktop task finished</string>
+    <string name="ui_a_desktop_task_has_a_question">A desktop task has a question</string>
+    <string name="ui_desktop_task_updates">Desktop task updates</string>
+    <string name="ui_open_orbit_to_review_on_your_phone">Open Orbit to review on your phone.</string>
+    <string name="ui_orbit_checks_your_paired_pc_for_up_to_an">Orbit checks your paired PC for up to an hour.</string>
+    <string name="ui_orbit_is_replying">Orbit is replying</string>
+    <string name="ui_questions_and_completed_tasks_from_the_pc_you_paired">Questions and completed tasks from the PC you paired.</string>
+    <string name="ui_replies_in_progress">Replies in progress</string>
+    <string name="ui_shown_while_orbit_is_watching_your_paired_pc">Shown while Orbit is watching your paired PC.</string>
+    <string name="ui_use_for_next_request">Use for next request</string>
+    <string name="ui_watching_desktop_tasks">Watching desktop tasks</string>
+    <string name="ui_watching_your_desktop_tasks">Watching your desktop tasks</string>
+    <string name="ui_your_reply_keeps_arriving_while_you_use_other_apps">Your reply keeps arriving while you use other apps.</string>
+
+    <string name="ui_orbit_is_thinking">Orbit is thinking</string>
+    <string name="ui_paired_pc">Paired PC</string>
+    <string name="ui_send_to_pc">Send to PC</string>
+    <string name="ui_this_ends_file_access_here_and_on_the_pc">This ends file access here and on the PC. Desktop tasks stay paired.</string>
+    <string name="ui_this_phone_will_forget_file_access_revoke_it_separately">This phone will forget file access. Revoke it separately on the PC. Desktop tasks stay paired.</string>
+    <string name="ui_you_ve_reached_the_end_of_the_file">You’ve reached the end of the file.</string>
+
+    <string name="ui_approved_and_used_you_can_see_the_result_in">Approved and used. You can see the result in PC files.</string>
+    <string name="ui_approved_on_your_pc">Approved on your PC.</string>
+    <string name="ui_cancelled">Cancelled.</string>
+    <string name="ui_check_again">Check again</string>
+    <string name="ui_checking_file_access">Checking file access…</string>
+    <string name="ui_denied_on_your_pc">Denied on your PC.</string>
+    <string name="ui_done_add_the_result_to_your_message_to_talk">Done. Add the result to your message to talk about it.</string>
+    <string name="ui_done_but_there_s_no_plain_text_to_add">Done, but there\'s no plain text to add to the chat.</string>
+    <string name="ui_file_access_is_off_check_shared_folders_on_your">File access is off. Check shared folders on your PC.</string>
+    <string name="ui_it_didn_t_finish_on_your_pc">It didn\'t finish on your PC: %1$s</string>
+    <string name="ui_it_didn_t_finish_on_your_pc_fe6718c">It didn\'t finish on your PC.</string>
+    <string name="ui_it_wasn_t_approved_in_time">It wasn\'t approved in time.</string>
+    <string name="ui_list_a_folder">List a folder</string>
+    <string name="ui_nothing_is_sent_until_you_tap_send_then_you">Nothing is sent until you tap Send. Then you approve it on your PC.</string>
+    <string name="ui_open_orbit_desktop">Open Orbit Desktop</string>
+    <string name="ui_orbit_suggests_asking_your_pc">Orbit suggests asking your PC</string>
+    <string name="ui_preview_a_file">Preview a file</string>
+    <string name="ui_run_on_pc">Run on PC</string>
+    <string name="ui_running_on_your_pc_b996ae9">Running on your PC…</string>
+    <string name="ui_send_again">Send again</string>
+    <string name="ui_sending_to_your_pc">Sending to your PC…</string>
+    <string name="ui_sent_to_your_pc_you_can_see_its_status">Sent to your PC. You can see its status in PC files.</string>
+    <string name="ui_starting_on_your_pc">Starting on your PC…</string>
+    <string name="ui_status_on_your_pc">Status on your PC: %1$s.</string>
+    <string name="ui_still_running_on_your_pc">Still running on your PC.</string>
+    <string name="ui_still_waiting_for_approval_on_your_pc">Still waiting for approval on your PC.</string>
+    <string name="ui_this_phone_is_no_longer_paired_with_your_pc">This phone is no longer paired with your PC.</string>
+    <string name="ui_this_request_needs_pc_files_under_orbit_desktop_desktop">This request needs PC files, under Orbit Desktop. Desktop tasks don’t grant file access.</string>
+    <string name="ui_this_request_was_withdrawn_on_your_pc">This request was withdrawn on your PC.</string>
+    <string name="ui_waiting_for_you_to_approve_it_on_your_pc">Waiting for you to approve it on your PC…</string>
+    <string name="ui_your_pc_is_busy_with_another_request_try_again">Your PC is busy with another request. Try again in a moment.</string>
+    <string name="ui_your_pc_no_longer_accepts_file_requests_from_this">Your PC no longer accepts file requests from this phone.</string>
+
+    <string name="ui_check_your_words_nothing_has_been_sent">Check your words. Nothing has been sent.</string>
+    <string name="ui_didn_t_catch_that_try_again">Didn\'t catch that. Try again.</string>
+    <string name="ui_orbit_needs_the_microphone_to_hear_you">Orbit needs the microphone to hear you.</string>
+    <string name="ui_speech_is_turned_into_text_on_this_phone">Speech is turned into text on this phone.</string>
+    <string name="ui_this_phone_has_no_speech_service_orbit_can_use">This phone has no speech service Orbit can use.</string>
+    <string name="ui_this_won_t_fit_try_a_shorter_message">This won\'t fit. Try a shorter message.</string>
+    <string name="ui_your_phone_s_speech_service_turns_speech_into_text">Your phone\'s speech service turns speech into text. Orbit doesn\'t keep the audio.</string>
 </resources>

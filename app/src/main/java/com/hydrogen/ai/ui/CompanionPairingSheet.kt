@@ -401,9 +401,9 @@ private fun CompanionPairingActions(
                 visible = true,
                 title = if (choice == FilePairRemoval.REVOKE) uiResources.getString(R.string.ui_unpair_pc_files) else uiResources.getString(R.string.ui_remove_pc_files_from_this_phone),
                 message = if (choice == FilePairRemoval.REVOKE) {
-                    "This ends file access here and on the PC. Desktop tasks stay paired."
+                    uiResources.getString(R.string.ui_this_ends_file_access_here_and_on_the_pc)
                 } else {
-                    "This phone will forget file access. Revoke it separately on the PC. Desktop tasks stay paired."
+                    uiResources.getString(R.string.ui_this_phone_will_forget_file_access_revoke_it_separately)
                 },
                 confirmLabel = if (choice == FilePairRemoval.REVOKE) uiResources.getString(R.string.ui_unpair) else uiResources.getString(R.string.ui_remove),
                 dismissLabel = uiResources.getString(R.string.saved_prompts_cancel),
@@ -872,7 +872,7 @@ private fun WorkTaskResultPreview(
                             Modifier
                                 .fillMaxWidth()
                                 .heightIn(min = OrbitTheme.space.touch)
-                                .clickable(role = Role.Button, onClickLabel = "Use for next request") {
+                                .clickable(role = Role.Button, onClickLabel = uiResources.getString(R.string.ui_use_for_next_request)) {
                                     onStageWorkTarget(nextAction, nextPath, null)
                                 }
                                 .padding(vertical = OrbitTheme.space.xs)
@@ -927,7 +927,7 @@ private fun WorkTaskResultPreview(
                     )
                 } else {
                     Text(
-                        text = result.previewText.orEmpty().ifEmpty { if (startOffset > 0) "You’ve reached the end of the file." else "This file is empty." },
+                        text = result.previewText.orEmpty().ifEmpty { if (startOffset > 0) uiResources.getString(R.string.ui_you_ve_reached_the_end_of_the_file) else uiResources.getString(R.string.ui_this_file_is_empty) },
                         style = MaterialTheme.typography.bodySmall,
                         fontFamily = OrbitFonts.Mono,
                         modifier = Modifier

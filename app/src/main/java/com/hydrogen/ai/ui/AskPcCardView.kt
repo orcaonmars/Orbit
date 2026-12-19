@@ -1,5 +1,8 @@
 package com.hydrogen.ai.ui
 
+import androidx.compose.ui.platform.LocalResources
+import com.hydrogen.ai.companion.WorkActionType
+import com.hydrogen.ai.R
 import com.hydrogen.ai.ui.theme.OrbitIcons
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
@@ -42,6 +45,7 @@ internal fun AskPcSuggestionCard(
     onAction: (AskPcCardAction) -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val uiResources = LocalResources.current
     val muted = MaterialTheme.colorScheme.onSurfaceVariant
     Surface(
         shape = OrbitTheme.shapes.l,
@@ -66,12 +70,15 @@ internal fun AskPcSuggestionCard(
                     modifier = Modifier.size(18.dp)
                 )
                 Text(
-                    text = AskPcCard.TITLE,
+                    text = uiResources.getString(AskPcCard.title),
                     style = MaterialTheme.typography.titleSmall,
                     modifier = Modifier.semantics { heading() }
                 )
             }
-            Text(text = proposal.actionLabel, style = MaterialTheme.typography.labelLarge, color = muted)
+            Text(text = uiResources.getString(when (proposal.actionType) {
+                WorkActionType.READ_FILE_PREVIEW -> R.string.ui_preview_a_file
+                WorkActionType.LIST_DIRECTORY -> R.string.ui_list_a_folder
+            }), style = MaterialTheme.typography.labelLarge, color = muted)
             // The exact path that will be sent, so nothing about the request is hidden from the user.
             SelectionContainer {
                 Text(
@@ -100,13 +107,13 @@ internal fun AskPcSuggestionCard(
                     )
                 }
                 Text(
-                    text = model.status,
+                    text = model.status.text(uiResources),
                     style = MaterialTheme.typography.bodySmall,
                     color = if (model.isError) MaterialTheme.colorScheme.error else muted
                 )
             }
             val action = model.action
-            val label = model.actionLabel
+            val label = model.actionLabel?.let { uiResources.getString(it) }
             if (action != null && label != null) {
                 when (action) {
                     AskPcCardAction.SEND, AskPcCardAction.SEND_AGAIN, AskPcCardAction.RUN, AskPcCardAction.ADD_RESULT ->

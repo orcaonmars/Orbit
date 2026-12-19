@@ -969,11 +969,6 @@ internal data class ConnectionGuidance(val label: Int, val service: ProviderPres
         else resources.getString(label, service.displayTitle(resources))
 }
 
-internal data class ConnectionGuidance(val label: Int, val service: ProviderPreset? = null) {
-    fun text(resources: Resources): String = if (service == null) resources.getString(label)
-        else resources.getString(label, service.displayTitle(resources))
-}
-
 internal fun modelDiscoveryGuidance(
     preset: ProviderPreset,
     effectiveUrl: String,

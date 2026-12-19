@@ -105,12 +105,12 @@ class DesktopAlertService : Service() {
         val open = PendingIntent.getActivity(this, DESKTOP_WATCH_ID, launch, PendingIntent.FLAG_IMMUTABLE)
         return Notification.Builder(this, DESKTOP_WATCH_CHANNEL)
             .setSmallIcon(R.drawable.ic_stat_reply)
-            .setContentTitle("Watching your desktop tasks")
-            .setContentText("Orbit checks your paired PC for up to an hour.")
+            .setContentTitle(getString(R.string.ui_watching_your_desktop_tasks))
+            .setContentText(getString(R.string.ui_orbit_checks_your_paired_pc_for_up_to_an))
             .setContentIntent(open)
             .setVisibility(Notification.VISIBILITY_PRIVATE)
             .setOngoing(true)
-            .addAction(Notification.Action.Builder(null, "Stop watching", stop).build())
+            .addAction(Notification.Action.Builder(null, getString(R.string.ui_stop_watching), stop).build())
             .build()
     }
 

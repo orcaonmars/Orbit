@@ -138,7 +138,7 @@ private fun DeskFolderPicker(folders: List<DeskFolder>, selected: DeskFolder?, e
     val uiResources = LocalResources.current
     var picking by remember { mutableStateOf(false) }
     OutlinedButton(onClick = { picking = true }, enabled = enabled, shape = OrbitButtonShape) {
-        Text(selected?.name ?: "Select a folder")
+        Text(selected?.name ?: uiResources.getString(R.string.ui_select_a_folder))
     }
     if (picking) AlertDialog(
         onDismissRequest = { picking = false }, title = { Text(uiResources.getString(R.string.ui_select_a_folder)) },
@@ -274,7 +274,7 @@ internal fun DeskTaskPanel(controller: DeskController, task: DeskTask) {
             }
         }
         if (pending.isEmpty() && task.summary.state != "working" && task.summary.pending == 0) item {
-            DeskPrompt(controller, DeskDraft.FollowUp, task.summary.id, "Send to PC", controller::followUp)
+            DeskPrompt(controller, DeskDraft.FollowUp, task.summary.id, uiResources.getString(R.string.ui_send_to_pc), controller::followUp)
         }
     }
     val selected = review
