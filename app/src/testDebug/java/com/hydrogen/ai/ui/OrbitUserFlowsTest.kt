@@ -129,6 +129,9 @@ abstract class OrbitUserFlows {
         }
         compose.onNode(target).performClick()
     }
+    // Drawer search is also an editable field, even when outside the viewport.
+    private val messageBox = hasContentDescription("Message") and hasSetTextAction()
+
     private fun addProvider() {
         shown(hasText("Welcome to Orbit"))
         tap("More providers")
@@ -144,7 +147,7 @@ abstract class OrbitUserFlows {
     @Test fun aFirstLaunchCanAddAKeylessProvider() {
         launch()
         addProvider()
-        shown(hasSetTextAction())
+        shown(messageBox)
         compose.onNodeWithText("Welcome to Orbit").assertDoesNotExist()
         assertTrue(calls.isEmpty())
     }
@@ -152,7 +155,7 @@ abstract class OrbitUserFlows {
     @Test fun aSentMessageAppearsWithItsProvidersReply() {
         launch()
         addProvider()
-        compose.onNode(hasSetTextAction()).performTextInput(QUESTION)
+        compose.onNode(messageBox).assertIsDisplayed().performTextInput(QUESTION)
         compose.onNodeWithContentDescription("Send message").performClick()
         shown(hasText(REPLY))
         compose.onNodeWithText(REPLY).assertIsDisplayed()
@@ -260,9 +263,9 @@ abstract class OrbitUserFlows {
         assertEquals("museum-demo", persisted)
         close()
         launch() // New Activity, screen and stores in the same Robolectric process; no process-death claim.
-        shown(hasSetTextAction())
+        shown(messageBox)
         compose.onNodeWithText("Welcome to Orbit").assertDoesNotExist()
-        compose.onNode(hasSetTextAction()).performTextInput(QUESTION)
+        compose.onNode(messageBox).assertIsDisplayed().performTextInput(QUESTION)
         compose.onNodeWithContentDescription("Send message").performClick()
         shown(hasText(REPLY))
         assertEquals("museum-demo", calls.single().modelId)
