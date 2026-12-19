@@ -1,5 +1,5 @@
 [versions]
-androidGradlePlugin = "9.0.1"
+androidGradlePlugin = "9.5.3"
 androidxActivity = "1.10.1"
 androidxComposeBom = "2026.03.01"
 androidxCore = "1.15.0"
@@ -11,7 +11,7 @@ junit = "4.13.2"
 robolectric = "4.18"
 # SDK 35, the pre-instrumented image selected by Robolectric 4.18.
 robolectricApi35 = "15-robolectric-14663667-2-i7"
-kotlin = "2.3.20"
+kotlin = "2.4.21"
 kotlinxSerializationJson = "1.8.0"
 noise = "0.1.1"
 zxing = "3.5.3"
