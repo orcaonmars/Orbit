@@ -20,6 +20,8 @@ import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.platform.LocalResources
+import com.hydrogen.ai.R
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
@@ -36,6 +38,7 @@ import com.hydrogen.ai.ui.theme.OrbitTheme
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun WhatsNewSheet(onDismiss: () -> Unit) {
+    val uiResources = LocalResources.current
     ModalBottomSheet(
         modifier = Modifier.orbitLift(),
         onDismissRequest = onDismiss,
@@ -50,33 +53,43 @@ fun WhatsNewSheet(onDismiss: () -> Unit) {
                     .verticalScroll(rememberScrollState())
             ) {
                 Text(
-                    WhatsNew.TITLE,
+                    uiResources.getString(R.string.ui_what_s_new_in_orbit_1_2),
                     style = MaterialTheme.typography.titleLarge,
                     color = OrbitTheme.colors.text,
                     modifier = Modifier.semantics { heading() }
                 )
                 Spacer(Modifier.height(OrbitTheme.space.xs))
-                Text(WhatsNew.SUBTITLE, style = MaterialTheme.typography.bodyMedium, color = OrbitTheme.colors.muted)
+                Text(uiResources.getString(R.string.ui_your_chats_notes_and_settings_stay_as_they_were), style = MaterialTheme.typography.bodyMedium, color = OrbitTheme.colors.muted)
                 Spacer(Modifier.height(OrbitTheme.space.xl))
                 Column(verticalArrangement = Arrangement.spacedBy(OrbitTheme.space.l)) {
-                    WhatsNew.ITEMS.forEach { item -> WhatsNewRow(item) }
+                    WhatsNew.ITEMS.forEach { item ->
+                        val copy = when (item.topic) {
+                            WhatsNew.Topic.DESKTOP -> R.string.studio_settings_desktop to R.string.ui_pair_your_phone_with_a_pc_using_a_qr
+                            WhatsNew.Topic.REVIEW -> R.string.ui_review_on_the_go to R.string.ui_start_a_plan_in_a_shared_folder_read_the
+                            WhatsNew.Topic.FLEET -> R.string.ui_task_fleet to R.string.ui_start_a_text_task_check_progress_or_pause_a
+                        }
+                        WhatsNewRow(
+                            title = uiResources.getString(copy.first),
+                            body = uiResources.getString(copy.second)
+                        )
+                    }
                 }
                 Spacer(Modifier.height(OrbitTheme.space.l))
             }
             Button(shape = com.hydrogen.ai.ui.OrbitButtonShape, onClick = onDismiss, modifier = Modifier.fillMaxWidth()) {
-                Text(WhatsNew.DONE)
+                Text(uiResources.getString(R.string.ui_start_chatting))
             }
         }
     }
 }
 
 @Composable
-private fun WhatsNewRow(item: WhatsNew.Item) {
+private fun WhatsNewRow(title: String, body: String) {
     // One node per row for TalkBack: "A new look. Night, Paper and ..." instead of two stops.
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .clearAndSetSemantics { contentDescription = "${item.title}. ${item.body}" },
+            .clearAndSetSemantics { contentDescription = "${title}. ${body}" },
         horizontalArrangement = Arrangement.spacedBy(OrbitTheme.space.m)
     ) {
         Box(
@@ -86,8 +99,8 @@ private fun WhatsNewRow(item: WhatsNew.Item) {
                 .background(OrbitTheme.colors.accent, CircleShape)
         )
         Column(verticalArrangement = Arrangement.spacedBy(OrbitTheme.space.xxs)) {
-            Text(item.title, style = MaterialTheme.typography.titleSmall, color = OrbitTheme.colors.text)
-            Text(item.body, style = MaterialTheme.typography.bodyMedium, color = OrbitTheme.colors.muted)
+            Text(title, style = MaterialTheme.typography.titleSmall, color = OrbitTheme.colors.text)
+            Text(body, style = MaterialTheme.typography.bodyMedium, color = OrbitTheme.colors.muted)
         }
     }
 }

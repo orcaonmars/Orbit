@@ -1,5 +1,8 @@
 package com.hydrogen.ai.ui
 
+import androidx.compose.ui.platform.LocalResources
+import com.hydrogen.ai.R
+
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
@@ -116,12 +119,13 @@ fun TemporaryChatGlyph(
 /** Top bar switch on an empty chat: on starts a temporary chat, off goes back to where you were. */
 @Composable
 fun TemporaryChatToggle(on: Boolean, onChange: (Boolean) -> Unit) {
+    val uiResources = LocalResources.current
     IconToggleButton(
         checked = on,
         onCheckedChange = onChange,
         modifier = Modifier.semantics {
-            contentDescription = TemporaryChatCopy.TITLE
-            stateDescription = if (on) "On" else "Off"
+            contentDescription = uiResources.getString(R.string.ui_temporary_chat)
+            stateDescription = if (on) uiResources.getString(R.string.ui_on) else uiResources.getString(R.string.ui_off)
         }
     ) {
         TemporaryChatGlyph(on = on)
@@ -135,6 +139,7 @@ internal fun TemporaryChatBanner(
     onChange: (String, Boolean) -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val uiResources = LocalResources.current
     val chatId = state.activeConversation?.takeIf { it.temporary }?.id ?: return
     val orbit = OrbitTheme.colors
     val shape = OrbitTheme.shapes.l
@@ -145,10 +150,10 @@ internal fun TemporaryChatBanner(
     val canChange = hasProfile && !state.isSending && !state.isDeletingLocalData && !state.isLoading
     var reviewing by remember(chatId, state.personal, included, web, canChange) { mutableStateOf(false) }
     val label = when {
-        !hasProfile -> TemporaryChatCopy.BANNER
-        included && web -> TemporaryChatCopy.PROFILE_PAUSED
-        included -> TemporaryChatCopy.PROFILE_ON
-        else -> TemporaryChatCopy.PROFILE_OFF
+        !hasProfile -> uiResources.getString(R.string.ui_temporary_chat_no_saved_history_or_memory)
+        included && web -> uiResources.getString(R.string.ui_temporary_chat_profile_paused)
+        included -> uiResources.getString(R.string.ui_temporary_chat_profile_on)
+        else -> uiResources.getString(R.string.ui_temporary_chat_profile_off)
     }
     Box(modifier.fillMaxWidth().padding(horizontal = space.l, vertical = space.xs), contentAlignment = Alignment.Center) {
         Row(
@@ -159,7 +164,7 @@ internal fun TemporaryChatBanner(
                 .background(MaterialTheme.colorScheme.surface)
                 .border(1.dp, if (included && !web) orbit.accent else orbit.line, shape)
                 .then(if (hasProfile) Modifier.heightIn(min = space.touch).clickable(
-                    enabled = canChange, role = Role.Button, onClickLabel = "Review profile use"
+                    enabled = canChange, role = Role.Button, onClickLabel = uiResources.getString(R.string.ui_review_profile_use)
                 ) { reviewing = true } else Modifier.semantics(mergeDescendants = true) {})
                 .padding(horizontal = space.m, vertical = space.xs)
         ) {
@@ -178,24 +183,22 @@ internal fun TemporaryChatBanner(
         OrbitDialog(
             visible = true,
             title = when {
-                infoOnly -> "Profile off"
-                included -> "Turn off your profile?"
-                else -> "Send your saved profile?"
+                infoOnly -> uiResources.getString(R.string.ui_profile_off)
+                included -> uiResources.getString(R.string.ui_turn_off_your_profile)
+                else -> uiResources.getString(R.string.ui_send_your_saved_profile)
             },
             message = when {
-                infoOnly -> "Web search is on. Orbit leaves out your saved profile, even for comparisons and photos."
-                included -> (if (web) "Web search already pauses your profile. " else "") +
-                    "Orbit will stop adding it to requests in this chat. Earlier replies can still contain details. " +
-                    "Start a new temporary chat for a clean history."
-                else -> "Orbit will send your saved name, details and reply preferences to the models you use in this " +
-                    "chat, including comparisons and retries. Web search leaves them out. Your provider may keep messages."
+                infoOnly -> uiResources.getString(R.string.ui_web_search_is_on_orbit_leaves_out_your_saved)
+                included -> if (web) uiResources.getString(R.string.ui_web_search_already_pauses_your_profile_orbit_will_stop)
+                    else uiResources.getString(R.string.ui_orbit_will_stop_adding_it_to_requests_in_this)
+                else -> uiResources.getString(R.string.ui_orbit_will_send_your_saved_name_details_and_reply)
             },
             confirmLabel = when {
-                infoOnly -> "OK"
-                included -> TemporaryChatCopy.EXCLUDE
-                else -> TemporaryChatCopy.ALLOW
+                infoOnly -> uiResources.getString(R.string.ui_ok)
+                included -> uiResources.getString(R.string.ui_turn_off)
+                else -> uiResources.getString(R.string.ui_use_profile)
             },
-            dismissLabel = if (infoOnly) null else "Cancel",
+            dismissLabel = if (infoOnly) null else uiResources.getString(R.string.saved_prompts_cancel),
             onDismiss = { reviewing = false },
             onConfirm = {
                 reviewing = false

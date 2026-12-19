@@ -1,5 +1,8 @@
 package com.hydrogen.ai.desktop
 
+import androidx.compose.ui.platform.LocalResources
+import com.hydrogen.ai.R
+
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -41,6 +44,7 @@ internal fun DeskFilePanel(
     onChoose: (DeskFilePage.Options, DeskFileChoice) -> Unit,
     onCheck: (DeskFilePage.Waiting) -> Unit
 ) {
+    val uiResources = LocalResources.current
     val space = OrbitTheme.space
     val scroll = rememberLazyListState()
     LaunchedEffect(page) { scroll.scrollToItem(0) }
@@ -50,9 +54,9 @@ internal fun DeskFilePanel(
         verticalArrangement = if (page is DeskFilePage.Preview) Arrangement.Top else Arrangement.spacedBy(space.m)
     ) {
         item {
-            DeskHeading("Shared files")
+            DeskHeading(uiResources.getString(R.string.ui_shared_files))
             DeskHint(pc)
-            if (busy) DeskLoading("Checking with your PC…")
+            if (busy) DeskLoading(uiResources.getString(R.string.ui_checking_with_your_pc))
         }
         when (page) {
             is DeskFilePage.Options -> {
@@ -60,11 +64,11 @@ internal fun DeskFilePanel(
                     if (page.parent != null) DeskHeading(page.parent.name)
                     when {
                         page.parent == null && page.choices.isEmpty() ->
-                            DeskHint("No folders are shared for browsing. Choose a folder in Phone on your PC.")
-                        page.choices.isEmpty() -> DeskHint("There are no items to show here.")
-                        else -> DeskHint("Keep Orbit open on your PC. Each folder and text preview needs approval there.")
+                            DeskHint(uiResources.getString(R.string.ui_no_folders_are_shared_for_browsing_choose_a_folder))
+                        page.choices.isEmpty() -> DeskHint(uiResources.getString(R.string.ui_there_are_no_items_to_show_here))
+                        else -> DeskHint(uiResources.getString(R.string.ui_keep_orbit_open_on_your_pc_each_folder_and))
                     }
-                    if (page.limited) DeskHint("Only part of this folder is shown.")
+                    if (page.limited) DeskHint(uiResources.getString(R.string.ui_only_part_of_this_folder_is_shown))
                 }
                 items(page.choices) { choice ->
                     Surface(
@@ -80,7 +84,7 @@ internal fun DeskFilePanel(
                                 tint = OrbitTheme.colors.accent)
                             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(space.xs)) {
                                 Text(choice.name, Modifier.fillMaxWidth(), style = OrbitTheme.type.titleMedium)
-                                DeskHint(if (choice.directory) "Request folder list" else "Request text preview")
+                                DeskHint(if (choice.directory) uiResources.getString(R.string.ui_request_folder_list) else uiResources.getString(R.string.ui_request_text_preview))
                             }
                         }
                     }
@@ -91,12 +95,12 @@ internal fun DeskFilePanel(
                 DeskCard {
                     DeskHeading(page.choice.name)
                     Text(
-                        if (checked && !busy) "Still waiting for your PC." else "Approve on your PC",
+                        if (checked && !busy) uiResources.getString(R.string.ui_still_waiting_for_your_pc) else uiResources.getString(R.string.ui_approve_on_your_pc),
                         Modifier.semantics { liveRegion = LiveRegionMode.Polite }, style = OrbitTheme.type.bodyMedium
                     )
-                    DeskHint("Choose Share once in Orbit Desktop, then check here. The request lasts one minute.")
-                    OrbitButton("Check request", { checked = true; onCheck(page) }, Modifier.fillMaxWidth(), enabled = !busy)
-                    OrbitButton("Cancel request", onClose, Modifier.fillMaxWidth(),
+                    DeskHint(uiResources.getString(R.string.ui_choose_share_once_in_orbit_desktop_then_check_here))
+                    OrbitButton(uiResources.getString(R.string.ui_check_request), { checked = true; onCheck(page) }, Modifier.fillMaxWidth(), enabled = !busy)
+                    OrbitButton(uiResources.getString(R.string.ui_cancel_request), onClose, Modifier.fillMaxWidth(),
                         style = OrbitButtonStyle.Secondary, enabled = !busy)
                 }
             }
@@ -104,8 +108,8 @@ internal fun DeskFilePanel(
                 item {
                     Column(Modifier.padding(vertical = space.m), verticalArrangement = Arrangement.spacedBy(space.xs)) {
                         DeskHeading(page.choice.name)
-                        DeskHint("Read-only preview. This text stays out of chats.")
-                        if (page.text.isEmpty()) DeskHint("This file is empty.")
+                        DeskHint(uiResources.getString(R.string.ui_read_only_preview_this_text_stays_out_of_chats))
+                        if (page.text.isEmpty()) DeskHint(uiResources.getString(R.string.ui_this_file_is_empty))
                     }
                 }
                 itemsIndexed(blocks) { index, block ->
@@ -114,15 +118,15 @@ internal fun DeskFilePanel(
                     Text(display, Modifier.fillMaxWidth(), style = OrbitCodeStyle)
                 }
             }
-            is DeskFilePage.Problem -> item { DeskProblem(page.message) }
+            is DeskFilePage.Problem -> item { DeskProblem(deskProblemCopy(uiResources, page.message)) }
         }
         if (page !is DeskFilePage.Waiting) item {
             val padding = if (page is DeskFilePage.Preview) Modifier.padding(top = space.m) else Modifier
             Column(padding, verticalArrangement = Arrangement.spacedBy(space.s)) {
                 val atRoot = page is DeskFilePage.Options && page.parent == null
-                OrbitButton(if (atRoot) "Refresh folders" else "Shared folders", onFolders,
+                OrbitButton(if (atRoot) uiResources.getString(R.string.ui_refresh_folders) else uiResources.getString(R.string.ui_shared_folders), onFolders,
                     Modifier.fillMaxWidth(), style = OrbitButtonStyle.Secondary, enabled = !busy)
-                OrbitButton("Back to projects", onClose, Modifier.fillMaxWidth(),
+                OrbitButton(uiResources.getString(R.string.ui_back_to_projects), onClose, Modifier.fillMaxWidth(),
                     style = OrbitButtonStyle.Tonal, enabled = !busy)
             }
         }

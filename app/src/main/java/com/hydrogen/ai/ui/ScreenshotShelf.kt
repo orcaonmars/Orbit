@@ -1,5 +1,8 @@
 package com.hydrogen.ai.ui
 
+import androidx.compose.ui.platform.LocalResources
+import com.hydrogen.ai.R
+
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
@@ -215,6 +218,7 @@ private fun ScreenshotStrip(
     choose: () -> Unit,
     add: (List<SelectedScreenshot>) -> Unit
 ) {
+    val uiResources = LocalResources.current
     val colors = OrbitTheme.colors
     val space = OrbitTheme.space
     val shots = batch?.shots.orEmpty()
@@ -231,14 +235,14 @@ private fun ScreenshotStrip(
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(
                 when {
-                    batch == null -> "Checking screenshots…"
-                    firstChat -> "Screenshots from the last 24 hours"
-                    else -> "Screenshots since your last message"
+                    batch == null -> uiResources.getString(R.string.ui_checking_screenshots)
+                    firstChat -> uiResources.getString(R.string.ui_screenshots_from_the_last_24_hours)
+                    else -> uiResources.getString(R.string.ui_screenshots_since_your_last_message)
                 },
                 style = OrbitTheme.type.labelLarge, color = colors.text,
                 modifier = Modifier.weight(1f).semantics { liveRegion = LiveRegionMode.Polite }
             )
-            IconButton(dismiss, Modifier.size(space.touch)) { Icon(OrbitIcons.Close, "Dismiss screenshots", tint = colors.muted) }
+            IconButton(dismiss, Modifier.size(space.touch)) { Icon(OrbitIcons.Close, uiResources.getString(R.string.ui_dismiss_screenshots), tint = colors.muted) }
         }
         batch?.notice?.let { Text(it, color = colors.muted, style = OrbitTheme.type.bodySmall) }
         if (batch != null) {
@@ -250,9 +254,9 @@ private fun ScreenshotStrip(
                             key(shot) { ScreenshotTile(shot, index + 1) }
                         }
                     }
-                    OrbitButton("Add all ${shots.size}", { add(shots) }, style = OrbitButtonStyle.Tonal)
+                    OrbitButton(uiResources.getString(R.string.ui_add_all, shots.size), { add(shots) }, style = OrbitButtonStyle.Tonal)
                 } else {
-                    OrbitButton("Choose again", choose, style = OrbitButtonStyle.Tonal)
+                    OrbitButton(uiResources.getString(R.string.ui_choose_again), choose, style = OrbitButtonStyle.Tonal)
                 }
             }
         }
@@ -263,6 +267,7 @@ private val previewReads = Dispatchers.IO.limitedParallelism(2)
 
 @Composable
 private fun ScreenshotTile(shot: SelectedScreenshot, number: Int) {
+    val uiResources = LocalResources.current
     val context = LocalContext.current
     val time = remember(shot) { DateFormat.getTimeFormat(context).format(Date(shot.takenAt)) }
     val preview by produceState<ImageBitmap?>(null, shot) {
@@ -282,7 +287,7 @@ private fun ScreenshotTile(shot: SelectedScreenshot, number: Int) {
     }
     Box(
         Modifier.size(40.dp, 56.dp).clip(OrbitTheme.shapes.s).background(OrbitTheme.colors.surface2)
-            .semantics { contentDescription = "Screenshot $number, $time" },
+            .semantics { contentDescription = uiResources.getString(R.string.ui_screenshot, number, time) },
         contentAlignment = Alignment.Center
     ) {
         val bitmap = preview

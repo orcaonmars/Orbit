@@ -1,5 +1,8 @@
 package com.hydrogen.ai.ui.voice
 
+import androidx.compose.ui.platform.LocalResources
+import com.hydrogen.ai.R
+
 import android.Manifest
 import android.content.Intent
 import android.content.pm.PackageManager
@@ -52,13 +55,14 @@ internal fun TaskDictation(
     enabled: Boolean,
     onValueChange: (String) -> Unit
 ) {
+    val uiResources = LocalResources.current
     var open by remember(target, field, value, limit, enabled) { mutableStateOf(false) }
     IconButton(
         onClick = { open = true },
         modifier = Modifier.size(OrbitTheme.space.touch),
         enabled = enabled && value.length < limit
     ) {
-        Icon(OrbitIcons.Mic, contentDescription = "Dictate $field")
+        Icon(OrbitIcons.Mic, contentDescription = uiResources.getString(R.string.ui_dictate_52520b, field))
     }
     if (open) {
         TaskDictationDialog(
@@ -69,14 +73,15 @@ internal fun TaskDictation(
     }
 }
 
-private enum class DraftAction(val label: String) {
-    FINISH("Finish"), SETTINGS("Settings"), RETRY("Try again"), ADD("Add to draft")
+private enum class DraftAction(val label: Int) {
+    FINISH(R.string.ui_finish), SETTINGS(R.string.studio_settings), RETRY(R.string.reply_try_again), ADD(R.string.ui_add_to_draft)
 }
 
 @Composable
 private fun TaskDictationDialog(
     field: String, value: String, limit: Int, dismiss: () -> Unit, add: (String) -> Unit
 ) {
+    val uiResources = LocalResources.current
     val context = LocalContext.current
     val speech = rememberInAppSpeech()
     var error by remember { mutableStateOf<String?>(null) }
@@ -128,25 +133,27 @@ private fun TaskDictationDialog(
     AlertDialog(
         properties = DialogProperties(securePolicy = SecureFlagPolicy.SecureOn),
         onDismissRequest = ::close,
-        title = { Text("Dictate $field", style = OrbitTheme.type.titleMedium) },
+        title = { Text(uiResources.getString(R.string.ui_dictate_52520b, field), style = OrbitTheme.type.titleMedium) },
         text = {
             Column(
                 Modifier.fillMaxWidth().verticalScroll(rememberScrollState()),
                 verticalArrangement = Arrangement.spacedBy(OrbitTheme.space.s)
             ) {
                 val status = when {
-                    speech.finishing -> "Finishing…"
-                    speech.active -> "Listening"
-                    tooLong -> "This won't fit. Try a shorter message."
-                    draft != null -> "Check your words. Nothing has been sent."
-                    else -> error ?: "Waiting for microphone permission…"
+                    speech.finishing -> uiResources.getString(R.string.ui_finishing)
+                    speech.active -> uiResources.getString(R.string.ui_listening)
+                    tooLong -> uiResources.getString(R.string.ui_this_won_t_fit_try_a_shorter_message)
+                    draft != null -> uiResources.getString(R.string.ui_check_your_words_nothing_has_been_sent)
+                    else -> error?.let { speechNotice(uiResources, it) }
+                        ?: uiResources.getString(R.string.ui_waiting_for_microphone_permission)
                 }
                 Text(status, Modifier.fillMaxWidth().semantics { liveRegion = LiveRegionMode.Polite })
                 if (speech.active) DictationWaveform(speech.levels)
                 val text = words ?: Dictation.transcript(speech.committed, speech.partial)
                 if (text != null) Text(text, Modifier.fillMaxWidth(), style = OrbitTheme.type.bodyLarge)
                 if (speech.active) Text(
-                    if (speech.usesOnDevice) Dictation.ON_DEVICE_NOTE else Dictation.SERVICE_NOTE,
+                    if (speech.usesOnDevice) uiResources.getString(R.string.ui_speech_is_turned_into_text_on_this_phone)
+                    else uiResources.getString(R.string.ui_your_phone_s_speech_service_turns_speech_into_text),
                     modifier = Modifier.fillMaxWidth(),
                     color = OrbitTheme.colors.muted,
                     style = OrbitTheme.type.bodySmall
@@ -163,14 +170,14 @@ private fun TaskDictationDialog(
                                 Uri.fromParts("package", context.packageName, null)))
                             close()
                         } catch (_: RuntimeException) {
-                            error = "Couldn't open settings. Allow microphone access in your phone's settings."
+                            error = uiResources.getString(R.string.ui_couldn_t_open_settings_allow_microphone_access_in_your)
                         }
                     }
                     DraftAction.ADD -> if (draft != null && !tooLong) add(draft)
                     DraftAction.RETRY -> record()
                 }
-            }, enabled = !speech.finishing) { Text(action.label) }
+            }, enabled = !speech.finishing) { Text(uiResources.getString(action.label)) }
         },
-        dismissButton = { TextButton(onClick = ::close) { Text("Cancel") } }
+        dismissButton = { TextButton(onClick = ::close) { Text(uiResources.getString(R.string.saved_prompts_cancel)) } }
     )
 }

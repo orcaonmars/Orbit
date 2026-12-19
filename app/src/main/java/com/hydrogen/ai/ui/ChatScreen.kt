@@ -1,5 +1,8 @@
 package com.hydrogen.ai.ui
 
+import android.content.res.Resources
+import androidx.compose.ui.platform.LocalResources
+
 import com.hydrogen.ai.ui.components.OrbitListRow
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.liveRegion
@@ -78,7 +81,6 @@ import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.unit.sp
 import com.hydrogen.ai.model.Dictation
-import com.hydrogen.ai.model.StartGreeting
 import com.hydrogen.ai.model.StartIdea
 import com.hydrogen.ai.model.StartIdeas
 import com.hydrogen.ai.model.Personal
@@ -89,6 +91,8 @@ import com.hydrogen.ai.ui.theme.OrbitTheme
 import com.hydrogen.ai.ui.theme.lightTick
 import com.hydrogen.ai.ui.voice.DictationNotice
 import com.hydrogen.ai.ui.voice.DictationNoticeRow
+import com.hydrogen.ai.ui.voice.speechNotice
+import com.hydrogen.ai.ui.voice.speechPrivacy
 import com.hydrogen.ai.ui.voice.DictationToolbar
 import com.hydrogen.ai.ui.voice.InAppSpeech
 import com.hydrogen.ai.ui.voice.ManualVoiceTurn
@@ -291,6 +295,7 @@ fun ChatScreen(
     desktopAlertToken: String? = null,
     onDesktopAlertClosed: () -> Unit = {}
 ) {
+    val uiResources = LocalResources.current
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val app = LocalContext.current.applicationContext
     val attachmentStorage = remember(app) { LocalAttachmentStorage(File(app.filesDir, "hydrogen_attachments")) }
@@ -307,7 +312,7 @@ fun ChatScreen(
             OrbitIndicator(
                 spinning = true,
                 size = 44.dp,
-                modifier = Modifier.semantics { contentDescription = "Loading your chats" }
+                modifier = Modifier.semantics { contentDescription = uiResources.getString(R.string.ui_loading_your_chats) }
             )
         }
         // Quick actions stay unconsumed until the saved history is available.
@@ -382,9 +387,10 @@ fun ChatScreen(
     // A chat waiting to go into the project being created from "Move to project".
     var pendingMoveChat by remember { mutableStateOf<String?>(null) }
     // One-off notices from the ViewModel (e.g. "Saved to memory: …"), shown once.
+    val appNoticeCopy = remember(context, uiResources.configuration) { ProviderCopy(context, uiResources) }
     LaunchedEffect(state.notice) {
         state.notice?.let {
-            Toast.makeText(context, it, Toast.LENGTH_SHORT).show()
+            Toast.makeText(context, appNoticeCopy.message(it), Toast.LENGTH_SHORT).show()
             viewModel.clearNotice()
         }
     }
@@ -406,7 +412,7 @@ fun ChatScreen(
             else runCatching { connectionStore.update(requireReadable = true) { SavedConnections.remember(it, current) } }.getOrNull()
         }
         if (loaded != null) savedConnections = loaded else {
-            connectionIssue = if (current == null) "Couldn’t open saved models. Try loading them again."
+            connectionIssue = if (current == null) uiResources.getString(R.string.locale_couldn_t_open_saved_models_try_loading_them)
                 else "Couldn’t remember this model. Check your phone’s storage."
             if (current != null) savedConnections = SavedConnections.remember(savedConnections, current)
         }
@@ -421,7 +427,7 @@ fun ChatScreen(
                 runCatching { connectionStore.update(requireReadable = true, transform = transform) }.getOrNull()
             }
             if (updated == null) {
-                connectionIssue = "Couldn’t update saved models. Check your storage and try again."
+                connectionIssue = uiResources.getString(R.string.locale_couldn_t_update_saved_models_check_your_storage)
             } else {
                 connectionIssue = null
                 savedConnections = updated
@@ -527,7 +533,7 @@ fun ChatScreen(
             manualTurn.cancel()
             if (speech.mode == InAppSpeech.Mode.TURN) speech.cancel()
             speaker.stop()
-            reason?.let { Toast.makeText(context, it, Toast.LENGTH_SHORT).show() }
+            reason?.let { Toast.makeText(context, appNoticeCopy.message(it), Toast.LENGTH_SHORT).show() }
         }
     }
     // "Camera": the phone's camera app saves into one temporary cache file that we hand it through
@@ -577,7 +583,7 @@ fun ChatScreen(
             pendingCameraPath = null
             pendingCameraChat = null
             file.delete()
-            Toast.makeText(context, "No camera app found.", Toast.LENGTH_SHORT).show()
+            Toast.makeText(context, uiResources.getString(R.string.ui_no_camera_app_found), Toast.LENGTH_SHORT).show()
         }
     }
     fun receiveTurn(heard: String) {
@@ -627,10 +633,10 @@ fun ChatScreen(
                 else if (voiceChat && !voiceMuted && !manualVoice && speech.inForeground) {
                     // Two quiet turns in a row leave the mic off.
                     voiceQuietTurns++
-                    if (voiceQuietTurns < 2) listenTurn() else voiceCaption = Dictation.NO_SPEECH_MESSAGE
+                    if (voiceQuietTurns < 2) listenTurn() else voiceCaption = speechNotice(uiResources, Dictation.NO_SPEECH_MESSAGE)
                 }
             },
-            onFailure = { message -> if (voiceChat) voiceCaption = message }
+            onFailure = { message -> if (voiceChat) voiceCaption = speechNotice(uiResources, message) }
         )
     }
     val startVoiceChat: () -> Unit = {
@@ -642,7 +648,7 @@ fun ChatScreen(
     }
     if (chooseVoiceMode) {
         VoiceModeDialog(
-            note = if (speech.usesOnDevice) Dictation.ON_DEVICE_NOTE else Dictation.SERVICE_NOTE,
+            note = speechPrivacy(uiResources, speech.usesOnDevice),
             onDismiss = { chooseVoiceMode = false },
             onSelect = { manual ->
                 if (chooseVoiceMode) {
@@ -779,7 +785,7 @@ fun ChatScreen(
                 val chosen = uris.take(6)
                 val notices = mutableListOf<String>()
                 if (uris.size > chosen.size) {
-                    notices += "Only the first 6 documents were imported. Select the rest separately."
+                    notices += uiResources.getString(R.string.locale_only_the_first_6_documents_were_imported_select)
                 }
                 var importedCount = 0
                 for (uri in chosen) {
@@ -789,30 +795,30 @@ fun ChatScreen(
                     when (val result = documentImporter.import(context, uri, remainingImages.coerceAtLeast(1))) {
                         is DocumentImportResult.Text -> {
                             if (viewModel.appendImportedText(targetId, result.draftText)) importedCount++
-                            else notices += "The original chat no longer exists. Document not added."
-                            if (result.truncated) notices += "${result.displayName}: only the beginning was added."
+                            else notices += uiResources.getString(R.string.locale_the_original_chat_no_longer_exists_document_not)
+                            if (result.truncated) notices += uiResources.getString(R.string.locale_only_the_beginning_was_added, result.displayName)
                         }
                         is DocumentImportResult.Images -> {
                             if (remainingImages <= 0) {
                                 result.items.forEach { attachmentStorage.deleteIfOwned(it.localUri) }
-                                notices += "PDF image limit reached. No pages attached."
+                                notices += uiResources.getString(R.string.locale_pdf_image_limit_reached_no_pages_attached)
                             } else {
                                 val accepted = result.items.take(remainingImages).count { viewModel.addStagedAttachment(it, targetId) }
                                 result.items.drop(remainingImages).forEach { attachmentStorage.deleteIfOwned(it.localUri) }
-                                if (accepted > 0) importedCount++ else notices += "The original chat no longer exists. Pages not added."
+                                if (accepted > 0) importedCount++ else notices += uiResources.getString(R.string.locale_the_original_chat_no_longer_exists_pages_not)
                                 if (result.totalPages > result.items.size || result.items.size > remainingImages) {
-                                    notices += "Some PDF pages were omitted. Check the attachment tray."
+                                    notices += uiResources.getString(R.string.locale_some_pdf_pages_were_omitted_check_the_attachment)
                                 }
                             }
                         }
                         is DocumentImportResult.Failure -> {
                             viewModel.reportAttachmentImportFailure(result.reason)
-                            notices += "A selected document could not be imported."
+                            notices += uiResources.getString(R.string.locale_a_selected_document_could_not_be_imported)
                         }
                     }
                 }
                 if (importedCount > 0) {
-                    notices.add(0, "$importedCount document(s) added to the draft. Review before Send.")
+                    notices.add(0, uiResources.getString(R.string.locale_document_s_added_to_the_draft_review_before, importedCount))
                 }
                 if (notices.isNotEmpty()) {
                     Toast.makeText(context, notices.take(3).joinToString("\n"), Toast.LENGTH_LONG).show()
@@ -834,10 +840,10 @@ fun ChatScreen(
         if (uri != null) {
             val app = context.applicationContext
             if (!isExternalDocument(uri, app.packageName)) {
-                Toast.makeText(app, "Choose an Orbit backup from your files.", Toast.LENGTH_LONG).show()
+                Toast.makeText(app, uiResources.getString(R.string.ui_choose_an_orbit_backup_from_your_files), Toast.LENGTH_LONG).show()
             } else {
                 viewModel.importBackup({ app.contentResolver.openInputStream(uri) }) { message ->
-                    Toast.makeText(app, message, Toast.LENGTH_LONG).show()
+                    Toast.makeText(app, appNoticeCopy.restoreResult(message), Toast.LENGTH_LONG).show()
                 }
             }
         }
@@ -896,16 +902,16 @@ fun ChatScreen(
                     { if (!twoPane) scope.launch { drawerState.close() }; open() }
                 }
                 listOfNotNull(
-                    DrawerMenuAction("Personalization", OrbitIcons.Person, closeThen { showPersonal = true }),
-                    DrawerMenuAction("Memory", OrbitIcons.Memory, closeThen { showMemory = true }),
+                    DrawerMenuAction(uiResources.getString(R.string.studio_settings_personal), OrbitIcons.Person, closeThen { showPersonal = true }),
+                    DrawerMenuAction(uiResources.getString(R.string.studio_settings_memory), OrbitIcons.Memory, closeThen { showMemory = true }),
                     appearanceController?.let {
-                        DrawerMenuAction("Appearance", OrbitIcons.Contrast, closeThen { showAppearance = true })
+                        DrawerMenuAction(uiResources.getString(R.string.studio_settings_appearance), OrbitIcons.Contrast, closeThen { showAppearance = true })
                     },
-                    DrawerMenuAction("Models and providers", OrbitIcons.Key,
+                    DrawerMenuAction(uiResources.getString(R.string.studio_settings_models), OrbitIcons.Key,
                         closeThen { settingsPreset = null; showSettings = true }),
-                    if (DesktopEntry.enabled) DrawerMenuAction("Orbit Desktop", OrbitIcons.Computer,
+                    if (DesktopEntry.enabled) DrawerMenuAction(uiResources.getString(R.string.studio_settings_desktop), OrbitIcons.Computer,
                         closeThen { showDesktop = true }) else null,
-                    DrawerMenuAction("Settings", OrbitIcons.Settings, closeThen { openSettingsHome() })
+                    DrawerMenuAction(uiResources.getString(R.string.studio_settings), OrbitIcons.Settings, closeThen { openSettingsHome() })
                 )
             }
         )
@@ -959,7 +965,7 @@ fun ChatScreen(
             dictation = if (dictating) speech else null,
             dictationNotice = dictationNote?.let { (message, canResume) ->
                 DictationNotice(
-                    message = message,
+                    message = speechNotice(uiResources, message),
                     onKeepTalking = if (canResume && !dictating) startDictation else null,
                     onDismiss = { dictationNote = null }
                 )
@@ -1020,7 +1026,7 @@ fun ChatScreen(
                 onHold = { startManualTurn(held = true) },
                 caption = if (voiceListening) Dictation.transcript(speech.committed, speech.partial) ?: voiceCaption
                     else manualTurn.preview ?: voiceCaption,
-                note = if (speech.usesOnDevice) Dictation.ON_DEVICE_NOTE else Dictation.SERVICE_NOTE,
+                note = speechPrivacy(uiResources, speech.usesOnDevice),
                 onOrbTap = onVoiceOrbTap,
                 onToggleMute = toggleVoiceMute,
                 onEnd = { endVoiceChat(null) }
@@ -1030,11 +1036,11 @@ fun ChatScreen(
     if (showMicNeeded) {
         AlertDialog(
             onDismissRequest = { showMicNeeded = false },
-            title = { Text("Microphone is off") },
+            title = { Text(uiResources.getString(R.string.ui_microphone_is_off)) },
             text = {
                 Text(
-                    Dictation.MIC_PERMISSION_MESSAGE + " " +
-                        (if (speech.usesOnDevice) Dictation.ON_DEVICE_NOTE else Dictation.SERVICE_NOTE)
+                    uiResources.getString(R.string.dictation_permission_and_privacy, speechNotice(uiResources, Dictation.MIC_PERMISSION_MESSAGE),
+                        speechPrivacy(uiResources, speech.usesOnDevice))
                 )
             },
             confirmButton = {
@@ -1048,11 +1054,11 @@ fun ChatScreen(
                             )
                         )
                     } catch (_: ActivityNotFoundException) {
-                        Toast.makeText(context, "Couldn't open Settings.", Toast.LENGTH_SHORT).show()
+                        Toast.makeText(context, uiResources.getString(R.string.ui_couldn_t_open_settings), Toast.LENGTH_SHORT).show()
                     }
-                }) { Text("Open settings") }
+                }) { Text(uiResources.getString(R.string.ui_open_settings)) }
             },
-            dismissButton = { TextButton(onClick = { showMicNeeded = false }) { Text("Not now") } }
+            dismissButton = { TextButton(onClick = { showMicNeeded = false }) { Text(uiResources.getString(R.string.ui_not_now)) } }
         )
     }
     state.relayReview?.let { prompt -> RelayHandoffDialog(prompt) { viewModel.answerRelayReview(it) } }
@@ -1076,7 +1082,7 @@ fun ChatScreen(
                 try {
                     backupImporter.launch(arrayOf("application/json", "text/plain"))
                 } catch (_: RuntimeException) {
-                    Toast.makeText(context, "Couldn’t open the file picker. Try again.", Toast.LENGTH_LONG).show()
+                    Toast.makeText(context, uiResources.getString(R.string.ui_couldn_t_open_the_file_picker_try_again), Toast.LENGTH_LONG).show()
                 }
             },
             onExportMarkdown = { chatDocuments.export(ChatExport.history(state.conversations)) },
@@ -1153,12 +1159,12 @@ fun ChatScreen(
     if (state.isDeletingLocalData) {
         AlertDialog(
             onDismissRequest = {},
-            title = { Text("Deleting local data") },
+            title = { Text(uiResources.getString(R.string.ui_deleting_local_data)) },
             text = {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     CircularProgressIndicator(modifier = Modifier.size(24.dp), strokeWidth = 2.dp)
                     Spacer(Modifier.width(OrbitTheme.space.l))
-                    Text("Clearing Orbit's private storage. Keep the app open until it finishes.")
+                    Text(uiResources.getString(R.string.ui_clearing_orbit_s_private_storage_keep_the_app_open))
                 }
             },
             confirmButton = {},
@@ -1264,7 +1270,7 @@ fun ChatScreen(
         if (target.needsKey && !viewModel.uiState.value.hasToken) {
             settingsPreset = null
             showSettings = true
-            Toast.makeText(context, "Enter the API key for this server.", Toast.LENGTH_LONG).show()
+            Toast.makeText(context, uiResources.getString(R.string.ui_enter_the_api_key_for_this_server), Toast.LENGTH_LONG).show()
         }
     }
 
@@ -1287,7 +1293,7 @@ fun ChatScreen(
                 // The view model refuses to clear the key of the service in use, so this only runs after the switch.
                 viewModel.deleteProviderCredential(server.route, server.baseUrl)
                 updateConnections({ SavedConnections.removeServer(it, server) }) {
-                    Toast.makeText(context, "Provider deleted.", Toast.LENGTH_SHORT).show()
+                    Toast.makeText(context, uiResources.getString(R.string.ui_provider_deleted), Toast.LENGTH_SHORT).show()
                 }
             },
             onPin = { target ->
@@ -1310,12 +1316,12 @@ fun ChatScreen(
     renameConnection?.let { target ->
         AlertDialog(
             onDismissRequest = { renameConnection = null },
-            title = { Text("Name this connection") },
+            title = { Text(uiResources.getString(R.string.ui_name_this_connection)) },
             text = {
                 OutlinedTextField(
                     value = renameConnectionLabel,
                     onValueChange = { renameConnectionLabel = it.take(SavedConnections.MAX_LABEL) },
-                    label = { Text("Nickname (optional)") },
+                    label = { Text(uiResources.getString(R.string.ui_nickname_optional)) },
                     placeholder = { Text(ModelDisplayName.of(target.modelId)) },
                     singleLine = true
                 )
@@ -1325,10 +1331,10 @@ fun ChatScreen(
                     val label = renameConnectionLabel
                     updateConnections({ SavedConnections.rename(it, target, label) })
                     renameConnection = null
-                }) { Text("Save name") }
+                }) { Text(uiResources.getString(R.string.ui_save_name)) }
             },
             dismissButton = {
-                TextButton(onClick = { renameConnection = null }) { Text("Cancel") }
+                TextButton(onClick = { renameConnection = null }) { Text(uiResources.getString(R.string.saved_prompts_cancel)) }
             }
         )
     }
@@ -1451,14 +1457,56 @@ private const val DRAWER_PROJECTS_SHOWN = 5
 private fun groupForDrawer(chats: List<Conversation>): List<Pair<String, List<Conversation>>> =
     ConversationListTools.drawerSections(chats, System.currentTimeMillis(), ZoneId.systemDefault())
 
-/** Where a search result lives when that is not the main list: its project, the archive, or both. */
-private fun searchContextLabel(conversation: Conversation, projectNames: Map<String, String>): String? =
-    ConversationListTools.searchLocationLabel(conversation, projectNames)
+/** Translate display labels without changing timeline groups, the underlying project name, or search matches. */
+private fun drawerGroupTitle(resources: Resources, title: String): String = when (title) {
+    "Pinned" -> resources.getString(R.string.ui_pinned)
+    "Today" -> resources.getString(R.string.ui_today)
+    "Yesterday" -> resources.getString(R.string.ui_yesterday)
+    "Previous 7 days" -> resources.getString(R.string.ui_previous_7_days)
+    "Previous 30 days" -> resources.getString(R.string.ui_previous_30_days)
+    "Older" -> resources.getString(R.string.ui_older)
+    else -> {
+        val locale = resources.configuration.locales[0]
+        if (locale?.language == "zh")
+            java.time.Month.values().firstOrNull { it.getDisplayName(java.time.format.TextStyle.FULL, java.util.Locale.ENGLISH) == title }
+                ?.getDisplayName(java.time.format.TextStyle.FULL, locale) ?: title
+        else title
+    }
+}
 
-private fun fileCountLabel(count: Int): String = when (count) {
-    0 -> "No files"
-    1 -> "1 file"
-    else -> "$count files"
+private fun searchContextLabel(conversation: Conversation, projectNames: Map<String, String>, resources: Resources): String? {
+    val project = conversation.projectId?.let { projectNames[it] }
+    return when {
+        project != null && conversation.archived -> resources.getString(R.string.ui_archived, project)
+        project != null -> project
+        conversation.archived -> resources.getString(R.string.ui_archived_bdb8650)
+        else -> null
+    }
+}
+
+/** What was asked of the model beyond the defaults, in the phone's language; null when nothing was. */
+internal fun requestNote(resources: Resources, profile: com.hydrogen.ai.model.ReplyRequestProfile?): String? = when {
+    profile == null -> null
+    profile.completionBudget != null -> resources.getString(R.string.reply_note_limit, profile.completionBudget)
+    profile.reasoningMode != com.hydrogen.ai.model.ReasoningMode.AUTO ->
+        resources.getString(R.string.reply_note_effort, reasoningLabel(resources, profile.reasoningMode).lowercase(resources.configuration.locales[0]))
+    else -> null
+}
+
+internal fun personaDisplayName(resources: Resources, id: String, name: String): String = when (id) {
+    "tutor" -> resources.getString(R.string.ui_tutor)
+    "coder" -> resources.getString(R.string.ui_coder)
+    "writer" -> resources.getString(R.string.ui_writer)
+    "translator" -> resources.getString(R.string.ui_translator)
+    "coach" -> resources.getString(R.string.ui_coach)
+    "brainstorm" -> resources.getString(R.string.ui_brainstorm)
+    else -> name
+}
+
+private fun fileCountLabel(count: Int, resources: Resources): String = when (count) {
+    0 -> resources.getString(R.string.ui_no_files)
+    1 -> resources.getString(R.string.ui_1_file)
+    else -> resources.getString(R.string.ui_1_d_files, count)
 }
 
 @Composable
@@ -1486,6 +1534,7 @@ internal fun ConversationDrawerContent(
     onImportHistory: (() -> Unit)? = null,
     profileMenu: List<DrawerMenuAction> = emptyList()
 ) {
+    val uiResources = LocalResources.current
     // Saveable: rotating, unfolding or a light/dark switch recreates the screen and would otherwise clear the search.
     var query by rememberSaveable { mutableStateOf("") }
     var showAllProjects by rememberSaveable { mutableStateOf(false) }
@@ -1557,13 +1606,13 @@ internal fun ConversationDrawerContent(
     renameTarget?.let { target ->
         AlertDialog(
             onDismissRequest = { renameTarget = null },
-            title = { Text("Rename conversation") },
+            title = { Text(uiResources.getString(R.string.ui_rename_conversation)) },
             text = {
                 OutlinedTextField(
                     value = renameText,
                     onValueChange = { renameText = it.take(ConversationListTools.MAX_TITLE_LENGTH) },
                     singleLine = true,
-                    label = { Text("Title") }
+                    label = { Text(uiResources.getString(R.string.ui_title)) }
                 )
             },
             confirmButton = {
@@ -1573,10 +1622,10 @@ internal fun ConversationDrawerContent(
                         renameTarget = null
                     },
                     enabled = ConversationListTools.normalizeTitle(renameText) != null
-                ) { Text("Save") }
+                ) { Text(uiResources.getString(R.string.reply_code_save)) }
             },
             dismissButton = {
-                TextButton(onClick = { renameTarget = null }) { Text("Cancel") }
+                TextButton(onClick = { renameTarget = null }) { Text(uiResources.getString(R.string.saved_prompts_cancel)) }
             }
         )
     }
@@ -1584,19 +1633,19 @@ internal fun ConversationDrawerContent(
     deleteTarget?.let { target ->
         AlertDialog(
             onDismissRequest = { deleteTarget = null },
-            title = { Text("Delete conversation?") },
+            title = { Text(uiResources.getString(R.string.ui_delete_conversation)) },
             text = {
-                Text("\"${target.title}\" and its ${target.messages.size} messages will be removed from this device.",
+                Text(uiResources.getString(R.string.ui_and_its_messages_will_be_removed_from_this_device, target.title, target.messages.size),
                     modifier = Modifier.verticalScroll(rememberScrollState()))
             },
             confirmButton = {
                 TextButton(onClick = {
                     onDelete(target.id)
                     deleteTarget = null
-                }) { Text("Delete", color = MaterialTheme.colorScheme.error) }
+                }) { Text(uiResources.getString(R.string.saved_prompts_delete), color = MaterialTheme.colorScheme.error) }
             },
             dismissButton = {
-                TextButton(onClick = { deleteTarget = null }) { Text("Cancel") }
+                TextButton(onClick = { deleteTarget = null }) { Text(uiResources.getString(R.string.saved_prompts_cancel)) }
             }
         )
     }
@@ -1614,13 +1663,13 @@ internal fun ConversationDrawerContent(
         val current = target.projectId?.takeIf { it in projectIds }
         AlertDialog(
             onDismissRequest = { moveTarget = null },
-            title = { Text("Move to project") },
+            title = { Text(uiResources.getString(R.string.ui_move_to_project)) },
             text = {
                 Column(modifier = Modifier.verticalScroll(rememberScrollState())) {
                     if (current != null) {
                         DrawerNavRow(
                             icon = OrbitIcons.FolderOff,
-                            label = "No project",
+                            label = uiResources.getString(R.string.ui_no_project),
                             onClick = {
                                 onMoveToProject(target.id, null)
                                 moveTarget = null
@@ -1640,7 +1689,7 @@ internal fun ConversationDrawerContent(
                     }
                     DrawerNavRow(
                         icon = OrbitIcons.FolderAdd,
-                        label = "New project",
+                        label = uiResources.getString(R.string.ui_new_project),
                         onClick = {
                             moveTarget = null
                             onNewProject(target.id)
@@ -1649,7 +1698,7 @@ internal fun ConversationDrawerContent(
                 }
             },
             confirmButton = {
-                TextButton(onClick = { moveTarget = null }) { Text("Cancel") }
+                TextButton(onClick = { moveTarget = null }) { Text(uiResources.getString(R.string.saved_prompts_cancel)) }
             }
         )
     }
@@ -1665,12 +1714,12 @@ internal fun ConversationDrawerContent(
             openProject != null -> {
                 DrawerSubHeader(title = openProject.name, onBack = { onViewChange(DrawerView.MAIN) }) {
                     IconButton(onClick = { onEditProject(openProject.id) }) {
-                        Icon(OrbitIcons.Edit, contentDescription = "Edit project")
+                        Icon(OrbitIcons.Edit, contentDescription = uiResources.getString(R.string.ui_edit_project))
                     }
                 }
             }
             inArchive -> {
-                DrawerSubHeader(title = "Archived chats", onBack = { onViewChange(DrawerView.MAIN) })
+                DrawerSubHeader(title = uiResources.getString(R.string.ui_archived_chats), onBack = { onViewChange(DrawerView.MAIN) })
             }
             else -> {
                 Row(
@@ -1682,12 +1731,12 @@ internal fun ConversationDrawerContent(
                     OrbitMark(size = OrbitTheme.space.xxl)
                     Spacer(Modifier.width(OrbitTheme.space.s))
                     Text(
-                        text = "Orbit",
+                        text = uiResources.getString(R.string.app_name),
                         style = MaterialTheme.typography.titleSmall,
                         modifier = Modifier.weight(1f)
                     )
                     IconButton(onClick = onNewChat) {
-                        Icon(OrbitIcons.NewChat, contentDescription = "New chat")
+                        Icon(OrbitIcons.NewChat, contentDescription = uiResources.getString(R.string.shortcut_new_chat_short))
                     }
                 }
                 // The pencil in the header is the one New chat control here, as in other chat apps; a second
@@ -1719,7 +1768,7 @@ internal fun ConversationDrawerContent(
                         ) {
                             if (query.isEmpty()) {
                                 Text(
-                                    "Search chats and projects",
+                                    uiResources.getString(R.string.ui_search_chats_and_projects),
                                     style = MaterialTheme.typography.bodyLarge,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
@@ -1730,12 +1779,12 @@ internal fun ConversationDrawerContent(
                                 singleLine = true,
                                 textStyle = MaterialTheme.typography.bodyLarge.copy(color = MaterialTheme.colorScheme.onSurface),
                                 cursorBrush = SolidColor(MaterialTheme.colorScheme.onSurface),
-                                modifier = Modifier.fillMaxWidth().semantics { contentDescription = "Search chats" }
+                                modifier = Modifier.fillMaxWidth().semantics { contentDescription = uiResources.getString(R.string.ui_search_chats) }
                             )
                         }
                         if (query.isNotEmpty()) {
                             IconButton(onClick = { query = "" }, modifier = Modifier.size(OrbitTheme.space.touch)) {
-                                Icon(OrbitIcons.Close, contentDescription = "Clear search", modifier = Modifier.size(18.dp))
+                                Icon(OrbitIcons.Close, contentDescription = uiResources.getString(R.string.ui_clear_search), modifier = Modifier.size(18.dp))
                             }
                         }
                     }
@@ -1756,13 +1805,13 @@ internal fun ConversationDrawerContent(
                 item(key = "project-introduction", contentType = "introduction") {
                     DrawerActionButton(
                         icon = OrbitIcons.Add,
-                        label = "New chat in this project",
+                        label = uiResources.getString(R.string.ui_new_chat_in_this_project),
                         onClick = { onNewChatInProject(openProject.id) }
                     )
                     if (chats.isNotEmpty()) {
                         DrawerNavRow(
                             icon = OrbitIcons.File,
-                            label = "Export project chats",
+                            label = uiResources.getString(R.string.ui_export_project_chats),
                             trailing = chats.size.toString(),
                             onClick = { onExportProject(openProject.id) }
                         )
@@ -1772,7 +1821,7 @@ internal fun ConversationDrawerContent(
             } else if (inArchive) {
                 item(key = "archive-introduction", contentType = "introduction") {
                     Text(
-                        text = "Archived chats stay on this phone. Sending a message moves a chat back to your list.",
+                        text = uiResources.getString(R.string.ui_archived_chats_stay_on_this_phone_sending_a_message),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier.padding(horizontal = OrbitTheme.space.xxl, vertical = OrbitTheme.space.xs)
@@ -1781,7 +1830,7 @@ internal fun ConversationDrawerContent(
             }
             if (showProjects) {
                 item(key = "section-projects", contentType = "header") {
-                    DrawerSectionTitle("Projects", Modifier.animateItem(fadeInSpec = null, placementSpec = drawerMotion.enter(), fadeOutSpec = null))
+                    DrawerSectionTitle(uiResources.getString(R.string.ui_projects), Modifier.animateItem(fadeInSpec = null, placementSpec = drawerMotion.enter(), fadeOutSpec = null))
                 }
                 items(shownProjects, key = { "project-${it.id}" }, contentType = { "nav" }) { project ->
                     val count = projectChatCounts[project.id] ?: 0
@@ -1797,7 +1846,7 @@ internal fun ConversationDrawerContent(
                     item(key = "projects-more", contentType = "nav") {
                         DrawerNavRow(
                             icon = OrbitIcons.ChevronDown,
-                            label = "Show all ${projects.size} projects",
+                            label = uiResources.getString(R.string.ui_show_all_projects, projects.size),
                             onClick = { showAllProjects = true },
                             modifier = Modifier.animateItem(fadeInSpec = null, placementSpec = drawerMotion.enter(), fadeOutSpec = null)
                         )
@@ -1809,15 +1858,15 @@ internal fun ConversationDrawerContent(
                         val panel = SavedPanel.PROJECTS
                         OrbitEmptyState(
                             title = panel.status(problem),
-                            description = if (problem.read) "Your chats are still available."
-                                else "Check your phone’s storage.",
+                            description = if (problem.read) uiResources.getString(R.string.ui_your_chats_are_still_available)
+                                else uiResources.getString(R.string.ui_check_your_phone_s_storage),
                             modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
-                            actionLabel = if (problem.busy) null else "Try again",
+                            actionLabel = if (problem.busy) null else uiResources.getString(R.string.reply_try_again),
                             onAction = onRetryProjects
                         )
                     } else DrawerNavRow(
                         icon = OrbitIcons.FolderAdd,
-                        label = "New project",
+                        label = uiResources.getString(R.string.ui_new_project),
                         onClick = { onNewProject(null) },
                         modifier = Modifier.animateItem(fadeInSpec = null, placementSpec = drawerMotion.enter(), fadeOutSpec = null)
                     )
@@ -1828,17 +1877,17 @@ internal fun ConversationDrawerContent(
                     val status = Modifier.semantics { liveRegion = LiveRegionMode.Polite }
                     when {
                         search?.failed == true -> OrbitEmptyState(
-                            "Couldn’t search your chats", "Try again or change your search.", status,
-                            actionLabel = "Try again", onAction = { searchAttempt++ }
+                            uiResources.getString(R.string.ui_couldn_t_search_your_chats), uiResources.getString(R.string.ui_try_again_or_change_your_search), status,
+                            actionLabel = uiResources.getString(R.string.reply_try_again), onAction = { searchAttempt++ }
                         )
                         results == null -> Text(
-                            "Searching chats…", modifier = status.padding(OrbitTheme.space.m),
+                            uiResources.getString(R.string.ui_searching_chats), modifier = status.padding(OrbitTheme.space.m),
                             style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                         else -> OrbitEmptyState(
-                            "No matches", "Try a chat title, project, message or attachment name.", status,
-                            actionLabel = "Show all chats", onAction = { query = "" }
+                            uiResources.getString(R.string.ui_no_matches), uiResources.getString(R.string.ui_try_a_chat_title_project_message_or_attachment_name), status,
+                            actionLabel = uiResources.getString(R.string.ui_show_all_chats), onAction = { query = "" }
                         )
                     }
                 }
@@ -1852,12 +1901,12 @@ internal fun ConversationDrawerContent(
                         Spacer(Modifier.height(OrbitTheme.space.m))
                         val filed = archivedCount > 0 || projectChatCounts.isNotEmpty()
                         OrbitEmptyState(
-                            if (filed) "Your chats are filed" else "No chats yet",
-                            if (filed) "Search above to find a saved chat." else "Your saved conversations will appear here.",
-                            actionLabel = "New chat", onAction = onNewChat
+                            if (filed) uiResources.getString(R.string.ui_your_chats_are_filed) else uiResources.getString(R.string.ui_no_chats_yet),
+                            if (filed) uiResources.getString(R.string.ui_search_above_to_find_a_saved_chat) else uiResources.getString(R.string.ui_your_saved_conversations_will_appear_here),
+                            actionLabel = uiResources.getString(R.string.shortcut_new_chat_short), onAction = onNewChat
                         )
                         if (!filed && onImportHistory != null) {
-                            TextButton(onClick = onImportHistory) { Text("Import chats from ChatGPT or Orbit Desktop") }
+                            TextButton(onClick = onImportHistory) { Text(uiResources.getString(R.string.ui_import_chats_from_chatgpt_or_orbit_desktop)) }
                         }
                     }
                 }
@@ -1865,9 +1914,9 @@ internal fun ConversationDrawerContent(
                 item(key = "empty", contentType = "empty") {
                     Text(
                         text = when {
-                            inArchive -> "No archived chats. Archive a chat from its options menu to keep it here."
-                            openProject != null -> "Chats you start here use this project's instructions and files."
-                            else -> "Your chats will show up here."
+                            inArchive -> uiResources.getString(R.string.ui_no_archived_chats_archive_a_chat_from_its_options)
+                            openProject != null -> uiResources.getString(R.string.ui_chats_you_start_here_use_this_project_s_instructions)
+                            else -> uiResources.getString(R.string.ui_your_chats_will_show_up_here)
                         },
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -1878,7 +1927,7 @@ internal fun ConversationDrawerContent(
             sections.forEach { (title, sectionChats) ->
                 if (title.isNotEmpty()) {
                     item(key = "section-$title", contentType = "header") {
-                        DrawerSectionTitle(title, Modifier.animateItem(fadeInSpec = null, placementSpec = drawerMotion.enter(), fadeOutSpec = null))
+                        DrawerSectionTitle(drawerGroupTitle(uiResources, title), Modifier.animateItem(fadeInSpec = null, placementSpec = drawerMotion.enter(), fadeOutSpec = null))
                     }
                 }
                 items(sectionChats, key = { it.id }, contentType = { "chat" }) { conversation ->
@@ -1887,7 +1936,7 @@ internal fun ConversationDrawerContent(
                         selected = conversation.id == state.activeConversationId,
                         preview = previews[conversation.id],
                         contextLabel = when {
-                            searching -> searchContextLabel(conversation, projectNames)
+                            searching -> searchContextLabel(conversation, projectNames, uiResources)
                             inArchive -> conversation.projectId?.let { projectNames[it] }
                             else -> null
                         },
@@ -1917,7 +1966,7 @@ internal fun ConversationDrawerContent(
                 item(key = "archived-link", contentType = "nav") {
                     DrawerNavRow(
                         icon = OrbitIcons.Archive,
-                        label = "Archived chats",
+                        label = uiResources.getString(R.string.ui_archived_chats),
                         trailing = archivedCount.toString(),
                         onClick = { onViewChange(DrawerView.ARCHIVED) },
                         modifier = Modifier
@@ -2009,6 +2058,7 @@ private fun DrawerSettingsFooter(name: String, onClick: () -> Unit, menu: List<D
 /** Back arrow and title for the archive and project lists, with optional actions on the right. */
 @Composable
 private fun DrawerSubHeader(title: String, onBack: () -> Unit, actions: @Composable RowScope.() -> Unit = {}) {
+    val uiResources = LocalResources.current
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -2016,7 +2066,7 @@ private fun DrawerSubHeader(title: String, onBack: () -> Unit, actions: @Composa
         verticalAlignment = Alignment.CenterVertically
     ) {
         IconButton(onClick = onBack) {
-            Icon(OrbitIcons.ArrowBack, contentDescription = "Back to all chats")
+            Icon(OrbitIcons.ArrowBack, contentDescription = uiResources.getString(R.string.ui_back_to_all_chats))
         }
         Text(
             text = title,
@@ -2061,6 +2111,7 @@ private fun DrawerActionButton(icon: ImageVector, label: String, onClick: () -> 
 /** A project's instructions (first lines) and file count; tapping opens the project to edit. */
 @Composable
 private fun ProjectSummaryCard(project: Project, onClick: () -> Unit) {
+    val uiResources = LocalResources.current
     Surface(
         onClick = onClick,
         shape = OrbitTheme.shapes.m,
@@ -2071,7 +2122,7 @@ private fun ProjectSummaryCard(project: Project, onClick: () -> Unit) {
     ) {
         Column(modifier = Modifier.padding(horizontal = OrbitTheme.space.m, vertical = OrbitTheme.space.m)) {
             Text(
-                text = "Instructions",
+                text = uiResources.getString(R.string.ui_instructions),
                 style = MaterialTheme.typography.labelMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
@@ -2097,7 +2148,7 @@ private fun ProjectSummaryCard(project: Project, onClick: () -> Unit) {
                 )
                 Spacer(Modifier.width(OrbitTheme.space.xs))
                 Text(
-                    text = fileCountLabel(project.files.size),
+                    text = fileCountLabel(project.files.size, uiResources),
                     style = MaterialTheme.typography.labelMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -2129,6 +2180,7 @@ private fun DrawerNavRow(
     trailing: String? = null,
     selected: Boolean = false
 ) {
+    val uiResources = LocalResources.current
     Surface(
         onClick = onClick,
         shape = OrbitTheme.shapes.s,
@@ -2162,7 +2214,7 @@ private fun DrawerNavRow(
             if (selected) {
                 Icon(
                     OrbitIcons.Check,
-                    contentDescription = "Current project",
+                    contentDescription = uiResources.getString(R.string.ui_current_project),
                     tint = MaterialTheme.colorScheme.primary,
                     modifier = Modifier
                         .padding(start = OrbitTheme.space.s)
@@ -2227,13 +2279,14 @@ private fun DrawerConversationRow(
     onMove: () -> Unit,
     onDelete: () -> Unit
 ) {
+    val uiResources = LocalResources.current
     var menuOpen by remember { mutableStateOf(false) }
     // TalkBack reaches the common list actions straight from the row, without opening the menu.
-    val pinLabel = if (conversation.pinned) "Unpin" else "Pin"
-    val archiveLabel = if (conversation.archived) "Unarchive" else "Archive"
+    val pinLabel = if (conversation.pinned) uiResources.getString(R.string.ui_unpin) else uiResources.getString(R.string.ui_pin)
+    val archiveLabel = if (conversation.archived) uiResources.getString(R.string.ui_unarchive) else uiResources.getString(R.string.ui_archive)
     val accessibilityActions = buildList {
         if (!conversation.archived) add(CustomAccessibilityAction(pinLabel) { onTogglePin(); true })
-        add(CustomAccessibilityAction("Move to project") { onMove(); true })
+        add(CustomAccessibilityAction(uiResources.getString(R.string.ui_move_to_project)) { onMove(); true })
         add(CustomAccessibilityAction(archiveLabel) { onArchive(); true })
     }
     Surface(
@@ -2244,8 +2297,8 @@ private fun DrawerConversationRow(
             .clip(OrbitTheme.shapes.m)
             // Long-press opens the same menu as the options button, as in other chat apps.
             .combinedClickable(
-                onClickLabel = "Open chat",
-                onLongClickLabel = "Chat options",
+                onClickLabel = uiResources.getString(R.string.ui_open_chat),
+                onLongClickLabel = uiResources.getString(R.string.ui_chat_options),
                 onLongClick = { menuOpen = true },
                 onClick = onSelect
             )
@@ -2292,7 +2345,7 @@ private fun DrawerConversationRow(
                 }
                 if (preview != null && preview.matchingMessages > 1) {
                     Text(
-                        text = "${preview.matchingMessages} matching messages",
+                        text = uiResources.getString(R.string.ui_matching_messages, preview.matchingMessages),
                         style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier.padding(top = OrbitTheme.space.xxs)
@@ -2302,7 +2355,7 @@ private fun DrawerConversationRow(
             if (conversation.pinned) {
                 Icon(
                     OrbitIcons.Pin,
-                    contentDescription = "Pinned",
+                    contentDescription = uiResources.getString(R.string.ui_pinned),
                     tint = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier
                         .padding(start = OrbitTheme.space.xs)
@@ -2314,14 +2367,15 @@ private fun DrawerConversationRow(
                     Icon(
                         OrbitIcons.MoreHorizontal,
                         // Named for its chat, so a list of them doesn't read as the same button over and over.
-                        contentDescription = "Options for ${conversation.title}",
+                        contentDescription = uiResources.getString(R.string.ui_options_for, conversation.title),
                         tint = MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier.size(18.dp)
                     )
                 }
                 OrbitMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
-                    val times = remember(menuOpen, conversation.createdAtEpochMs, conversation.updatedAtEpochMs) {
-                        com.hydrogen.ai.model.ChatTimes.lines(conversation, System.currentTimeMillis())
+                    val timeResources = LocalResources.current
+                    val times = remember(menuOpen, conversation.createdAtEpochMs, conversation.updatedAtEpochMs, timeResources) {
+                        com.hydrogen.ai.model.ChatTimes.lines(conversation, System.currentTimeMillis(), words = chatTimeWords(timeResources))
                     }
                     if (times.isNotEmpty()) {
                         Column(Modifier.padding(horizontal = OrbitTheme.space.m, vertical = OrbitTheme.space.xs)) {
@@ -2347,7 +2401,7 @@ private fun DrawerConversationRow(
                         )
                     }
                     OrbitMenuItem(
-                        text = { Text("Rename") },
+                        text = { Text(uiResources.getString(R.string.ui_rename)) },
                         leadingIcon = { Icon(OrbitIcons.Edit, contentDescription = null) },
                         onClick = {
                             menuOpen = false
@@ -2355,7 +2409,7 @@ private fun DrawerConversationRow(
                         }
                     )
                     OrbitMenuItem(
-                        text = { Text("Move to project") },
+                        text = { Text(uiResources.getString(R.string.ui_move_to_project)) },
                         leadingIcon = { Icon(OrbitIcons.Folder, contentDescription = null) },
                         onClick = {
                             menuOpen = false
@@ -2376,7 +2430,7 @@ private fun DrawerConversationRow(
                         }
                     )
                     OrbitMenuItem(
-                        text = { Text("Delete", color = MaterialTheme.colorScheme.error) },
+                        text = { Text(uiResources.getString(R.string.saved_prompts_delete), color = MaterialTheme.colorScheme.error) },
                         leadingIcon = {
                             Icon(OrbitIcons.Delete, contentDescription = null, tint = MaterialTheme.colorScheme.error)
                         },
@@ -2397,21 +2451,22 @@ private fun ChatInstructionsDialog(
     onDismiss: () -> Unit,
     onSave: (String) -> Unit
 ) {
+    val uiResources = LocalResources.current
     var text by remember(initialText) { mutableStateOf(initialText) }
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("Chat instructions") },
+        title = { Text(uiResources.getString(R.string.ui_chat_instructions)) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(OrbitTheme.space.s)) {
                 Text(
-                    text = "Sent as a system prompt with every message in this chat only. Leave blank for none.",
+                    text = uiResources.getString(R.string.ui_sent_as_a_system_prompt_with_every_message_in),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
                 OutlinedTextField(
                     value = text,
                     onValueChange = { text = it.take(SystemPromptPolicy.MAX_LENGTH) },
-                    placeholder = { Text("e.g. You are a concise coding assistant. Answer in English.") },
+                    placeholder = { Text(uiResources.getString(R.string.ui_e_g_you_are_a_concise_coding_assistant_answer)) },
                     minLines = 3,
                     maxLines = 8,
                     modifier = Modifier.fillMaxWidth()
@@ -2423,13 +2478,13 @@ private fun ChatInstructionsDialog(
                 )
             }
         },
-        confirmButton = { TextButton(onClick = { onSave(text) }) { Text("Save") } },
+        confirmButton = { TextButton(onClick = { onSave(text) }) { Text(uiResources.getString(R.string.reply_code_save)) } },
         dismissButton = {
             Row {
                 if (initialText.isNotBlank()) {
-                    TextButton(onClick = { onSave("") }) { Text("Clear") }
+                    TextButton(onClick = { onSave("") }) { Text(uiResources.getString(R.string.ui_clear)) }
                 }
-                TextButton(onClick = onDismiss) { Text("Cancel") }
+                TextButton(onClick = onDismiss) { Text(uiResources.getString(R.string.saved_prompts_cancel)) }
             }
         }
     )
@@ -2490,6 +2545,7 @@ private fun ChatScaffold(
     onWebSearch: (Boolean) -> Unit = {},
     onAskPcAction: (messageId: String, action: AskPcCardAction) -> Unit = { _, _ -> }
 ) {
+    val uiResources = LocalResources.current
     var findOpen by rememberSaveable(state.activeConversationId) { mutableStateOf(false) }
     val photoReading = if (!state.isSending) null else state.photoReading?.takeIf { reading ->
         val messages = state.activeConversation?.messages.orEmpty()
@@ -2559,7 +2615,7 @@ private fun ChatScaffold(
                         modifier = Modifier
                             .clip(OrbitTheme.shapes.s)
                             .clickable(enabled = !state.isSending, role = Role.Button,
-                                onClickLabel = "Switch model", onClick = onSwitchModel)
+                                onClickLabel = uiResources.getString(R.string.ui_switch_model), onClick = onSwitchModel)
                             .heightIn(min = OrbitTheme.space.touch)
                             .padding(horizontal = OrbitTheme.space.s, vertical = OrbitTheme.space.xs)
                     ) {
@@ -2579,7 +2635,7 @@ private fun ChatScaffold(
                             // ORBIT_DESIGN "Header": the model name in 15 at weight 600, then a muted chevron.
                             // Before a provider works, the default id is an internal placeholder, so the pill asks instead.
                             text = if (state.readiness.configured) ModelDisplayName.friendly(state.relayConfig.modelId)
-                            else ModelDisplayName.PLACEHOLDER,
+                            else LocalResources.current.getString(R.string.top_bar_choose_model),
                             style = MaterialTheme.typography.bodyMedium,
                             fontWeight = FontWeight.SemiBold,
                             maxLines = 1,
@@ -2598,7 +2654,7 @@ private fun ChatScaffold(
                 navigationIcon = {
                     if (onOpenDrawer != null) {
                         IconButton(onClick = onOpenDrawer) {
-                            Icon(OrbitIcons.Menu, contentDescription = "Open conversations")
+                            Icon(OrbitIcons.Menu, contentDescription = uiResources.getString(R.string.ui_open_conversations))
                         }
                     }
                 },
@@ -2609,13 +2665,13 @@ private fun ChatScaffold(
                         TemporaryChatToggle(on = state.isTemporaryChat, onChange = onTemporaryChat)
                     } else {
                         IconButton(onClick = onNewChat) {
-                            Icon(OrbitIcons.NewChat, contentDescription = "New chat")
+                            Icon(OrbitIcons.NewChat, contentDescription = uiResources.getString(R.string.shortcut_new_chat_short))
                         }
                     }
                     var menuOpen by remember { mutableStateOf(false) }
                     Box {
                         IconButton(onClick = { menuOpen = true }) {
-                            Icon(OrbitIcons.MoreHorizontal, contentDescription = "More options")
+                            Icon(OrbitIcons.MoreHorizontal, contentDescription = uiResources.getString(R.string.ui_more_options))
                         }
                         val conversation = state.activeConversation
                         val shareable = if (menuOpen) conversation?.takeIf(ConversationMarkdownExporter::hasContent) else null
@@ -2625,8 +2681,8 @@ private fun ChatScaffold(
                                 OrbitMenuItem(
                                     text = {
                                         Text(
-                                            if (state.isTemporaryChat) TemporaryChatCopy.MENU_END
-                                            else TemporaryChatCopy.MENU_START
+                                            if (state.isTemporaryChat) uiResources.getString(R.string.ui_end_temporary_chat)
+                                            else uiResources.getString(R.string.ui_temporary_chat)
                                         )
                                     },
                                     leadingIcon = { TemporaryChatGlyph(on = state.isTemporaryChat, size = 20.dp) },
@@ -2640,8 +2696,8 @@ private fun ChatScaffold(
                                 OrbitMenuItem(
                                     text = {
                                         Text(
-                                            if (conversation.systemPrompt.isNotBlank()) "Chat instructions (on)"
-                                            else "Chat instructions"
+                                            if (conversation.systemPrompt.isNotBlank()) uiResources.getString(R.string.ui_chat_instructions_on)
+                                            else uiResources.getString(R.string.ui_chat_instructions)
                                         )
                                     },
                                     leadingIcon = { Icon(OrbitIcons.Edit, contentDescription = null) },
@@ -2653,21 +2709,21 @@ private fun ChatScaffold(
                             }
                             if (!conversation?.messages.isNullOrEmpty()) {
                                 OrbitMenuItem(
-                                    text = { Text("Chat info", Modifier.fillMaxWidth()) },
+                                    text = { Text(uiResources.getString(R.string.ui_chat_info), Modifier.fillMaxWidth()) },
                                     leadingIcon = { Icon(OrbitIcons.Info, contentDescription = null) },
                                     onClick = { menuOpen = false; spendOpen = true }
                                 )
                             }
                             if (shareable != null) {
                                 OrbitMenuItem(
-                                    text = { Text("Find in conversation") },
+                                    text = { Text(uiResources.getString(R.string.ui_find_in_conversation)) },
                                     leadingIcon = { Icon(OrbitIcons.Search, contentDescription = null) },
                                     onClick = { menuOpen = false; findOpen = true }
                                 )
                                 ChatDocumentMenuItems(shareable, chatDocuments) { menuOpen = false }
                             }
                             OrbitMenuItem(
-                                text = { Text("Settings") },
+                                text = { Text(uiResources.getString(R.string.studio_settings)) },
                                 leadingIcon = { Icon(OrbitIcons.Tune, contentDescription = null) },
                                 onClick = { menuOpen = false; onOpenSettingsHome() }
                             )
@@ -2789,6 +2845,9 @@ internal fun ChatBodyContent(
     onOpenChat: ((String) -> Unit)? = null,
     onPickImages: (() -> Unit)? = null
 ) {
+    val uiResources = LocalResources.current
+    val readinessContext = LocalContext.current
+    val readinessCopy = remember(readinessContext, uiResources.configuration) { ProviderCopy(readinessContext, uiResources) }
     val chat = state.activeConversation
     val messages = chat?.messages.orEmpty()
     val incoming = rememberIncomingTurn(state.activeConversationId, messages, state.isSending)
@@ -2859,22 +2918,22 @@ internal fun ChatBodyContent(
                                     findQuery = com.hydrogen.ai.model.ChatFind.boundQuery(it)
                                     findPosition = 0
                                 },
-                                singleLine = true, label = { Text("Find in chat") },
+                                singleLine = true, label = { Text(uiResources.getString(R.string.ui_find_in_chat)) },
                                 shape = OrbitTheme.shapes.l, modifier = Modifier.weight(1f).focusRequester(focus)
                             )
-                            IconButton(onClick = onCloseFind) { Icon(OrbitIcons.Close, contentDescription = "Close search") }
+                            IconButton(onClick = onCloseFind) { Icon(OrbitIcons.Close, contentDescription = uiResources.getString(R.string.ui_close_search)) }
                         }
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Text(when {
-                                findQuery.isBlank() -> "Search this conversation"
-                                findMatches.isEmpty() -> "No matching messages"
-                                else -> "Message ${findPosition.coerceIn(0, findMatches.lastIndex) + 1} of ${findMatches.size}"
+                                findQuery.isBlank() -> uiResources.getString(R.string.ui_search_this_conversation)
+                                findMatches.isEmpty() -> uiResources.getString(R.string.ui_no_matching_messages)
+                                else -> uiResources.getString(R.string.ui_message_of, findPosition.coerceIn(0, findMatches.lastIndex) + 1, findMatches.size)
                             }, style = MaterialTheme.typography.labelMedium, modifier = Modifier.weight(1f)
                                 .semantics { liveRegion = LiveRegionMode.Polite })
                             IconButton(onClick = { findPosition = com.hydrogen.ai.model.ChatFind.step(findPosition, -1, findMatches.size) },
-                                enabled = findMatches.isNotEmpty()) { Icon(OrbitIcons.ChevronUp, contentDescription = "Previous match") }
+                                enabled = findMatches.isNotEmpty()) { Icon(OrbitIcons.ChevronUp, contentDescription = uiResources.getString(R.string.ui_previous_match)) }
                             IconButton(onClick = { findPosition = com.hydrogen.ai.model.ChatFind.step(findPosition, 1, findMatches.size) },
-                                enabled = findMatches.isNotEmpty()) { Icon(OrbitIcons.ChevronDown, contentDescription = "Next match") }
+                                enabled = findMatches.isNotEmpty()) { Icon(OrbitIcons.ChevronDown, contentDescription = uiResources.getString(R.string.ui_next_match)) }
                         }
                         selectedMatch?.let { index ->
                             val preview = com.hydrogen.ai.model.ChatFind.preview(shownMessages[index], findQuery)
@@ -2906,13 +2965,13 @@ internal fun ChatBodyContent(
             } == true
             if (!state.readiness.configured && messages.isNotEmpty() && !lastSaysNotConnected) {
                 NoticeCard(
-                    text = state.readiness.statusDetail,
-                    actionLabel = "Set up",
+                    text = readinessCopy.message(state.readiness.statusDetail),
+                    actionLabel = uiResources.getString(R.string.ui_set_up),
                     onAction = onOpenSettings
                 )
             }
             if (state.preflightWarnings.isNotEmpty()) {
-                NoticeCard(text = state.preflightWarnings.joinToString("\n"))
+                NoticeCard(text = state.preflightWarnings.joinToString("\n") { readinessCopy.message(it) })
             }
         }
 
@@ -3093,7 +3152,7 @@ internal fun ChatBodyContent(
                         keyPage = errorKeyPage,
                         ownServer = errorOwnServer,
                         readingPhotos = readingPhotoReplyId == message.id,
-                        waitLabel = replyWait?.takeIf { it.replyId == message.id }?.label,
+                        waitLabel = replyWait?.takeIf { it.replyId == message.id }?.label?.let { readinessCopy.message(it) },
                         replyPhotos = photos,
                         screenshotResult = preset != null,
                         extra = if (preset != null) {
@@ -3228,6 +3287,7 @@ private fun AttachSheet(
     onScreenshots: (() -> Unit)?,
     onSavedPrompts: () -> Unit
 ) {
+    val uiResources = LocalResources.current
     val orbit = OrbitTheme.colors
     val shapes = LocalOrbitShapeTokens.current
     ModalBottomSheet(
@@ -3244,16 +3304,16 @@ private fun AttachSheet(
                 .padding(bottom = OrbitTheme.space.xxl),
             verticalArrangement = Arrangement.spacedBy(OrbitTheme.space.m)
         ) {
-            Text("Add to your message", Modifier.semantics { heading() }, style = OrbitTheme.type.titleLarge, color = orbit.text)
+            Text(uiResources.getString(R.string.ui_add_to_your_message), Modifier.semantics { heading() }, style = OrbitTheme.type.titleLarge, color = orbit.text)
             AttachChoices(onCamera, onPhotos, onFiles)
             if (onScreenshots != null) {
-                OrbitListRow("Recent screenshots", onScreenshots, leadingIcon = OrbitIcons.Phone,
-                    subtitle = "Choose screenshots in Albums. Only your recent picks appear for review.")
+                OrbitListRow(uiResources.getString(R.string.ui_recent_screenshots), onScreenshots, leadingIcon = OrbitIcons.Phone,
+                    subtitle = uiResources.getString(R.string.ui_choose_screenshots_in_albums_only_your_recent_picks_appear))
             }
             TextButton(onClick = onSavedPrompts, modifier = Modifier.fillMaxWidth()) {
                 Icon(OrbitIcons.Bookmark, contentDescription = null, modifier = Modifier.size(18.dp))
                 Spacer(Modifier.width(OrbitTheme.space.xs))
-                Text("Saved prompts", style = MaterialTheme.typography.labelLarge)
+                Text(uiResources.getString(R.string.ui_saved_prompts), style = MaterialTheme.typography.labelLarge)
             }
         }
     }
@@ -3261,21 +3321,22 @@ private fun AttachSheet(
 
 @Composable
 internal fun AttachChoices(onCamera: (() -> Unit)?, onPhotos: () -> Unit, onFiles: () -> Unit) {
+    val uiResources = LocalResources.current
     val space = OrbitTheme.space
     BoxWithConstraints(Modifier.fillMaxWidth()) {
         val columns = if (onCamera == null) 2 else 3
         val minTile = 84.dp * LocalDensity.current.fontScale
         if (maxWidth < minTile * columns + space.m * (columns - 1)) {
             Column(verticalArrangement = Arrangement.spacedBy(space.xs)) {
-                onCamera?.let { OrbitListRow("Camera", it, leadingIcon = OrbitIcons.Camera) }
-                OrbitListRow("Photos", onPhotos, leadingIcon = OrbitIcons.Image)
-                OrbitListRow("Files", onFiles, leadingIcon = OrbitIcons.File)
+                onCamera?.let { OrbitListRow(uiResources.getString(R.string.ui_camera), it, leadingIcon = OrbitIcons.Camera) }
+                OrbitListRow(uiResources.getString(R.string.ui_photos_5e3147a), onPhotos, leadingIcon = OrbitIcons.Image)
+                OrbitListRow(uiResources.getString(R.string.ui_files), onFiles, leadingIcon = OrbitIcons.File)
             }
         } else {
             Row(horizontalArrangement = Arrangement.spacedBy(space.m)) {
-                onCamera?.let { AttachTile(OrbitIcons.Camera, "Camera", it, Modifier.weight(1f)) }
-                AttachTile(OrbitIcons.Image, "Photos", onPhotos, Modifier.weight(1f))
-                AttachTile(OrbitIcons.File, "Files", onFiles, Modifier.weight(1f))
+                onCamera?.let { AttachTile(OrbitIcons.Camera, uiResources.getString(R.string.ui_camera), it, Modifier.weight(1f)) }
+                AttachTile(OrbitIcons.Image, uiResources.getString(R.string.ui_photos_5e3147a), onPhotos, Modifier.weight(1f))
+                AttachTile(OrbitIcons.File, uiResources.getString(R.string.ui_files), onFiles, Modifier.weight(1f))
             }
         }
     }
@@ -3452,6 +3513,7 @@ private fun EmptyRow(
 /** The start screen's photo row: a dashed outline that says a whole stack of screenshots is fine. */
 @Composable
 private fun PhotoDropRow(onPickImages: () -> Unit) {
+    val uiResources = LocalResources.current
     val orbit = OrbitTheme.colors
     val spacing = LocalOrbitSpacing.current
     val corner = 16.dp
@@ -3478,10 +3540,10 @@ private fun PhotoDropRow(onPickImages: () -> Unit) {
         Icon(OrbitIcons.Image, contentDescription = null, tint = orbit.muted, modifier = Modifier.size(20.dp))
         Spacer(Modifier.width(spacing.m))
         Column(Modifier.weight(1f)) {
-            Text("Add a stack of screenshots", style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Medium), color = orbit.text)
+            Text(uiResources.getString(R.string.ui_add_a_stack_of_screenshots), style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Medium), color = orbit.text)
             Spacer(Modifier.height(spacing.xxs))
             Text(
-                "Two hundred is fine. Orbit reads them in batches and says which photo each answer came from.",
+                uiResources.getString(R.string.ui_two_hundred_is_fine_orbit_reads_them_in_batches),
                 style = MaterialTheme.typography.bodySmall,
                 color = orbit.muted
             )
@@ -3511,6 +3573,7 @@ internal fun EmptyChatPlaceholder(
     onOpenChat: ((String) -> Unit)? = null,
     onPickImages: (() -> Unit)? = null
 ) {
+    val uiResources = LocalResources.current
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val personaStore = remember(context) {
@@ -3545,7 +3608,7 @@ internal fun EmptyChatPlaceholder(
                     customPersonas = updated
                     onSaved()
                 } else {
-                    assistantSaveError = "Couldn’t save your assistants. Check your storage and try again."
+                    assistantSaveError = uiResources.getString(R.string.locale_couldn_t_save_your_assistants_check_your_storage)
                 }
             } finally {
                 savingAssistant = false
@@ -3568,7 +3631,7 @@ internal fun EmptyChatPlaceholder(
                     val imported = Personas.matching(shared.instructions, updated)
                     if (imported != null) {
                         onPickPersona(imported)
-                        Toast.makeText(context, "Imported ${imported.name}", Toast.LENGTH_SHORT).show()
+                        Toast.makeText(context, uiResources.getString(R.string.ui_imported, imported.name), Toast.LENGTH_SHORT).show()
                     }
                 }
                 if (updated === customPersonas) select() else updateCustomPersonas(updated, select)
@@ -3594,13 +3657,13 @@ internal fun EmptyChatPlaceholder(
                             showEditor = false
                             updated.firstOrNull { it.id == id }?.let(onPickPersona)
                             Toast.makeText(
-                                context, if (editing == null) "Created ${shared.name}" else "Saved ${shared.name}",
+                                context, if (editing == null) uiResources.getString(R.string.ui_created, shared.name) else uiResources.getString(R.string.ui_saved, shared.name),
                                 Toast.LENGTH_SHORT
                             ).show()
                         }
                         null
                     },
-                    onFailure = { it.message ?: "Couldn't save this assistant." }
+                    onFailure = { it.message ?: uiResources.getString(R.string.ui_couldn_t_save_this_assistant) }
                 )
             }
         )
@@ -3627,8 +3690,8 @@ internal fun EmptyChatPlaceholder(
         ) {
             if (layout.topSpacerDp > 0) Spacer(Modifier.height(layout.topSpacerDp.dp))
             val contextTitle = when {
-                !configured -> "Welcome to Orbit"
-                temporary -> TemporaryChatCopy.TITLE
+                !configured -> uiResources.getString(R.string.ui_welcome_to_orbit)
+                temporary -> uiResources.getString(R.string.ui_temporary_chat)
                 else -> project?.name
             }
             EmptyChatGreeting(
@@ -3638,7 +3701,12 @@ internal fun EmptyChatPlaceholder(
                 heroSize = layout.heroSizeDp.dp
             )
             // One of the short questions under the greeting, picked once per new chat.
-            val startLine = rememberSaveable { StartGreeting.SUBLINES.random() }
+            val startLineIndex = rememberSaveable { kotlin.random.Random.nextInt(3) }
+            val startLine = uiResources.getString(when (startLineIndex) {
+                0 -> R.string.ui_what_are_we_working_on
+                1 -> R.string.ui_where_should_we_start
+                else -> R.string.ui_ask_me_anything_or_add_a_photo
+            })
             Spacer(Modifier.height(spacing.s))
             Crossfade(
                 targetState = if (configured) persona else null,
@@ -3646,11 +3714,19 @@ internal fun EmptyChatPlaceholder(
                 label = "start-subline"
             ) { shown ->
                 val subline = when {
-                    !configured -> if (temporary) "Choose a model for this temporary chat." else "Choose a model or pair your PC."
-                    temporary -> TemporaryChatCopy.START_LINE
-                    shown != null -> shown.greeting
-                    customInstructions -> "Your own chat instructions are on."
-                    project != null -> ProjectCopy.startLine(project)
+                    !configured -> if (temporary) uiResources.getString(R.string.ui_choose_a_model_for_this_temporary_chat) else uiResources.getString(R.string.ui_choose_a_model_or_pair_your_pc)
+                    temporary -> uiResources.getString(R.string.ui_orbit_won_t_save_this_chat_or_use_memory)
+                    shown != null -> when (shown.id) {
+                        "tutor" -> uiResources.getString(R.string.ui_what_do_you_want_to_learn)
+                        "coder" -> uiResources.getString(R.string.ui_what_are_we_building)
+                        "writer" -> uiResources.getString(R.string.ui_what_are_we_writing)
+                        "translator" -> uiResources.getString(R.string.ui_what_should_i_translate)
+                        "coach" -> uiResources.getString(R.string.ui_what_s_the_goal)
+                        "brainstorm" -> uiResources.getString(R.string.ui_what_should_we_brainstorm)
+                        else -> shown.greeting
+                    }
+                    customInstructions -> uiResources.getString(R.string.ui_your_own_chat_instructions_are_on)
+                    project != null -> ProjectStartLine.from(project).text(uiResources)
                     else -> startLine
                 }
                 if (subline.isNotEmpty()) Text(
@@ -3670,7 +3746,7 @@ internal fun EmptyChatPlaceholder(
                     if (recentChats.isNotEmpty() && onOpenChat != null) {
                         Spacer(Modifier.height(spacing.xl))
                         Text(
-                            text = "Pick up where you left off",
+                            text = uiResources.getString(R.string.ui_pick_up_where_you_left_off),
                             style = MaterialTheme.typography.labelMedium,
                             color = orbit.faint,
                             modifier = Modifier.padding(start = spacing.s, bottom = spacing.xs).semantics { heading() }
@@ -3679,8 +3755,15 @@ internal fun EmptyChatPlaceholder(
                         recentChats.forEach { chat ->
                             EmptyRow(
                                 icon = null,
-                                title = chat.title.ifBlank { "Untitled chat" },
-                                trailing = RecentChats.whenLabel(chat.updatedAtEpochMs, now),
+                                title = chat.title.ifBlank { uiResources.getString(R.string.ui_untitled_chat) },
+                                trailing = RecentChats.whenLabel(chat.updatedAtEpochMs, now) { age, value ->
+                                    when (age) {
+                                        RecentChats.Age.JUST_NOW -> uiResources.getString(R.string.ui_just_now)
+                                        RecentChats.Age.MINUTES -> uiResources.getString(R.string.ui_1_d_min_ago, value)
+                                        RecentChats.Age.HOURS -> uiResources.getString(R.string.ui_1_d_h_ago, value)
+                                        RecentChats.Age.YESTERDAY -> uiResources.getString(R.string.ui_yesterday)
+                                    }
+                                },
                                 onClick = { onOpenChat(chat.id) }
                             )
                         }
@@ -3690,11 +3773,11 @@ internal fun EmptyChatPlaceholder(
             if (configured) {
                 if (onPickPersona != null) {
                     when {
-                        loadingAssistants -> if (showAssistants) NoticeCard("Loading assistants…")
+                        loadingAssistants -> if (showAssistants) NoticeCard(uiResources.getString(R.string.ui_loading_assistants))
                         assistantLoadFailed -> NoticeCard(
-                            "Couldn’t open your saved assistants. Nothing was changed.", "Try again"
+                            uiResources.getString(R.string.ui_couldn_t_open_your_saved_assistants_nothing_was_changed), uiResources.getString(R.string.reply_try_again)
                         ) { assistantAttempt++ }
-                        !showEditor && !showImport && savingAssistant -> NoticeCard("Saving assistants…")
+                        !showEditor && !showImport && savingAssistant -> NoticeCard(uiResources.getString(R.string.ui_saving_assistants))
                         !showEditor && !showImport -> assistantSaveError?.let { NoticeCard(it) }
                     }
                 }
@@ -3706,7 +3789,7 @@ internal fun EmptyChatPlaceholder(
                         colors = androidx.compose.material3.ButtonDefaults.textButtonColors(contentColor = orbit.muted)
                     ) {
                         Text(
-                            persona?.let { "Assistant: " + it.name } ?: "Choose an assistant",
+                            persona?.let { uiResources.getString(R.string.ui_assistant_dd4e519, personaDisplayName(uiResources, it.id, it.name)) } ?: uiResources.getString(R.string.ui_choose_an_assistant),
                             style = MaterialTheme.typography.labelLarge
                         )
                         Icon(
@@ -3730,18 +3813,18 @@ internal fun EmptyChatPlaceholder(
                             TextButton(onClick = { sharePersona(context, persona) }) {
                                 Icon(OrbitIcons.Share, contentDescription = null, modifier = Modifier.size(16.dp))
                                 Spacer(Modifier.width(OrbitTheme.space.xs))
-                                Text("Share ${persona.name}", style = MaterialTheme.typography.labelMedium)
+                                Text(uiResources.getString(R.string.ui_share, persona.name), style = MaterialTheme.typography.labelMedium)
                             }
                             if (CustomPersonaLibrary.isCustom(persona.id)) {
                                 TextButton(onClick = { assistantSaveError = null; editingPersona = persona; showEditor = true }) {
-                                    Text("Edit", style = MaterialTheme.typography.labelMedium)
+                                    Text(uiResources.getString(R.string.ui_edit), style = MaterialTheme.typography.labelMedium)
                                 }
                                 TextButton(onClick = {
                                     updateCustomPersonas(CustomPersonaLibrary.remove(customPersonas, persona.id)) {
                                         onPickPersona(null)
                                     }
                                 }) {
-                                    Text("Remove", style = MaterialTheme.typography.labelMedium)
+                                    Text(uiResources.getString(R.string.ui_remove), style = MaterialTheme.typography.labelMedium)
                                 }
                             }
                         }
@@ -3751,11 +3834,11 @@ internal fun EmptyChatPlaceholder(
             if (!configured) {
                 OnboardingChoiceRows(
                     choices = buildList {
-                        add(OnboardingChoice("Google Gemini", "Use a Google AI Studio key", OrbitIcons.Sparkle) {
+                        add(OnboardingChoice("Google Gemini", uiResources.getString(R.string.ui_use_a_google_ai_studio_key), OrbitIcons.Sparkle) {
                             onSetupProvider(ProviderPreset.GOOGLE_GEMINI)
                         })
-                        add(OnboardingChoice("More providers", "OpenAI, Anthropic, local models and more", OrbitIcons.Cloud, onOpenSettings))
-                        if (!temporary) add(OnboardingChoice("Orbit Desktop", "Pair a PC to review plans and changes", OrbitIcons.Computer, onOpenDesktop))
+                        add(OnboardingChoice(uiResources.getString(R.string.ui_more_providers), uiResources.getString(R.string.ui_openai_anthropic_local_models_and_more), OrbitIcons.Cloud, onOpenSettings))
+                        if (!temporary) add(OnboardingChoice("Orbit Desktop", uiResources.getString(R.string.ui_pair_a_pc_to_review_plans_and_changes), OrbitIcons.Computer, onOpenDesktop))
                     },
                     modifier = Modifier.widthIn(max = 420.dp).fillMaxWidth()
                 )
@@ -3764,8 +3847,8 @@ internal fun EmptyChatPlaceholder(
                 Spacer(Modifier.height(spacing.m))
                 EmptyRow(
                     icon = OrbitIcons.Computer,
-                    title = if (paired) "Orbit Desktop" else "Pair Orbit Desktop",
-                    detail = if (paired) "Paired. Continue a chat or check a task from your PC." else "Scan the code in Orbit Desktop on your PC",
+                    title = if (paired) uiResources.getString(R.string.studio_settings_desktop) else uiResources.getString(R.string.ui_pair_orbit_desktop),
+                    detail = if (paired) uiResources.getString(R.string.ui_paired_continue_a_chat_or_check_a_task_from) else uiResources.getString(R.string.ui_scan_the_code_in_orbit_desktop_on_your_pc),
                     onClick = onOpenDesktop,
                     modifier = Modifier.widthIn(max = 420.dp)
                 )
@@ -3806,17 +3889,19 @@ private fun sharePromptPack(context: Context, prompts: List<SavedPrompt>) {
 /** Paste a prompt-pack code (or a whole message containing one); shows why a code cannot be read. */
 @Composable
 private fun ImportPromptPackDialog(onDismiss: () -> Unit, onImport: (List<PromptPackCodec.SharedPrompt>) -> Unit) {
+    val uiResources = LocalResources.current
     var text by remember { mutableStateOf("") }
     var error by remember { mutableStateOf<String?>(null) }
+    val context = LocalContext.current
+    val copy = remember(context, uiResources.configuration) { ProviderCopy(context, uiResources) }
     val preview = remember(text) { PromptPackCodec.decode(text).getOrNull() }
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("Import a prompt pack") },
+        title = { Text(uiResources.getString(R.string.ui_import_a_prompt_pack)) },
         text = {
             Column(Modifier.verticalScroll(rememberScrollState())) {
                 Text(
-                    "Paste an Orbit prompt pack someone shared with you. Prompts are only text added to your " +
-                        "Saved prompts; nothing is sent or run.",
+                    uiResources.getString(R.string.locale_paste_an_orbit_prompt_pack_someone_shared_with),
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -3826,7 +3911,9 @@ private fun ImportPromptPackDialog(onDismiss: () -> Unit, onImport: (List<Prompt
                     onValueChange = { text = it; error = null },
                     placeholder = { Text("orbit-prompts:v1:…") },
                     isError = error != null,
-                    supportingText = (error ?: preview?.let { "${it.size} ${if (it.size == 1) "prompt" else "prompts"}: " + it.joinToString { p -> p.title } })
+                    supportingText = (error?.let { copy.message(it) } ?: preview?.let {
+                        uiResources.getQuantityString(R.plurals.locale_prompt_pack_preview, it.size, it.size, it.joinToString { p -> p.title })
+                    })
                         ?.let { { Text(it, Modifier.semantics { liveRegion = LiveRegionMode.Polite }) } },
                     maxLines = 4,
                     modifier = Modifier.fillMaxWidth()
@@ -3841,9 +3928,9 @@ private fun ImportPromptPackDialog(onDismiss: () -> Unit, onImport: (List<Prompt
                         .onSuccess(onImport)
                         .onFailure { error = it.message ?: "This code can't be read." }
                 }
-            ) { Text("Import") }
+            ) { Text(uiResources.getString(R.string.ui_import)) }
         },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } }
+        dismissButton = { TextButton(onClick = onDismiss) { Text(uiResources.getString(R.string.saved_prompts_cancel)) } }
     )
 }
 
@@ -3855,17 +3942,19 @@ private fun ImportPersonaDialog(
     saveError: String?,
     onImport: (SharedPersona) -> Unit
 ) {
+    val uiResources = LocalResources.current
+    val context = LocalContext.current
+    val copy = remember(context, uiResources.configuration) { ProviderCopy(context, uiResources) }
     var text by remember { mutableStateOf("") }
     var error by remember { mutableStateOf<String?>(null) }
     AlertDialog(
         onDismissRequest = { if (!saving) onDismiss() },
         icon = { Icon(OrbitIcons.Person, contentDescription = null) },
-        title = { Text("Import a persona") },
+        title = { Text(uiResources.getString(R.string.ui_import_a_persona)) },
         text = {
             Column(Modifier.verticalScroll(rememberScrollState())) {
                 Text(
-                    "Paste an Orbit persona code someone shared with you. It only sets this chat's " +
-                        "instructions; it can't run anything.",
+                    uiResources.getString(R.string.locale_paste_an_orbit_persona_code_someone_shared_with),
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -3877,7 +3966,7 @@ private fun ImportPersonaDialog(
                     placeholder = { Text("orbit-persona:v1:…") },
                     isError = error != null || saveError != null,
                     supportingText = (error ?: saveError)?.let { message ->
-                        { Text(message, Modifier.semantics { liveRegion = LiveRegionMode.Polite }) }
+                        { Text(copy.message(message), Modifier.semantics { liveRegion = LiveRegionMode.Polite }) }
                     },
                     maxLines = 4,
                     modifier = Modifier.fillMaxWidth()
@@ -3892,9 +3981,9 @@ private fun ImportPersonaDialog(
                         .onSuccess(onImport)
                         .onFailure { error = it.message ?: "This code can't be read." }
                 }
-            ) { Text(if (saving) "Saving…" else "Import") }
+            ) { Text(if (saving) uiResources.getString(R.string.ui_saving) else uiResources.getString(R.string.ui_import)) }
         },
-        dismissButton = { TextButton(onClick = onDismiss, enabled = !saving) { Text("Cancel") } }
+        dismissButton = { TextButton(onClick = onDismiss, enabled = !saving) { Text(uiResources.getString(R.string.saved_prompts_cancel)) } }
     )
 }
 
@@ -3941,6 +4030,7 @@ private fun MessageItem(
     waitLabel: String? = null,
     replyPhotos: AnswerPhotos? = null
 ) {
+    val uiResources = LocalResources.current
     if (message.role == MessageRole.USER) {
         val context = LocalContext.current
         val haptics = LocalHapticFeedback.current
@@ -3965,8 +4055,8 @@ private fun MessageItem(
                             .clip(LocalOrbitShapeTokens.current.bubble)
                             .background(orbit.bubble)
                             .combinedClickable(
-                                onClickLabel = "Message options",
-                                onLongClickLabel = "Message options",
+                                onClickLabel = uiResources.getString(R.string.ui_message_options),
+                                onLongClickLabel = uiResources.getString(R.string.ui_message_options),
                                 onClick = { menuOpen = true },
                                 onLongClick = {
                                     haptics.performHapticFeedback(HapticFeedbackType.LongPress)
@@ -3994,7 +4084,7 @@ private fun MessageItem(
                     }
                     OrbitMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
                         OrbitMenuItem(
-                            text = { Text("Copy") },
+                            text = { Text(uiResources.getString(R.string.reply_code_copy)) },
                             leadingIcon = { Icon(OrbitIcons.Copy, contentDescription = null) },
                             onClick = {
                                 menuOpen = false
@@ -4006,7 +4096,7 @@ private fun MessageItem(
                         )
                         if (canEdit()) {
                             OrbitMenuItem(
-                                text = { Text("Edit and resend") },
+                                text = { Text(uiResources.getString(R.string.ui_edit_and_resend)) },
                                 leadingIcon = { Icon(OrbitIcons.Edit, contentDescription = null) },
                                 onClick = {
                                     menuOpen = false
@@ -4020,7 +4110,7 @@ private fun MessageItem(
             VersionSwitcher(message, versionsEnabled, onShowVersion)
             if (isBeingEdited) {
                 Text(
-                    text = "Editing below",
+                    text = uiResources.getString(R.string.ui_editing_below),
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.tertiary
                 )
@@ -4069,14 +4159,14 @@ private fun MessageItem(
                     working = working && !readingPhotos,
                     // While words are arriving the spinning mark is the only sign of life, so it speaks for itself.
                     // Before the first word, the "Thinking" line below says it instead.
-                    spokenState = if (working && message.content.isNotBlank()) "Still writing" else null,
+                    spokenState = if (working && message.content.isNotBlank()) LocalResources.current.getString(R.string.reply_still_writing) else null,
                     modifier = Modifier.weight(1f)
                 )
                 // A regenerated reply's versions sit at the end of its header line: the action row under the
                 // newest reply is already full on a phone.
                 VersionSwitcher(message, versionsEnabled, onShowVersion)
             }
-            message.requestProfile?.requestNote()?.let { note ->
+            requestNote(LocalResources.current, message.requestProfile)?.let { note ->
                 // Lines up with the model name, past the 22 dp mark and its 8 dp gap.
                 Text(note, style = MaterialTheme.typography.labelSmall,
                     color = OrbitTheme.colors.faint, modifier = Modifier.padding(start = OrbitTheme.space.xxxl))
@@ -4135,6 +4225,7 @@ private fun ReplyHeader(name: String, working: Boolean, modifier: Modifier = Mod
  */
 @Composable
 private fun VersionSwitcher(message: ChatMessage, enabled: Boolean, onShowVersion: (Int) -> Unit) {
+    val uiResources = LocalResources.current
     val count = MessageVersions.count(message)
     if (count < 2) return
     val position = MessageVersions.position(message)
@@ -4155,14 +4246,14 @@ private fun VersionSwitcher(message: ChatMessage, enabled: Boolean, onShowVersio
         }
     }
     Row(verticalAlignment = Alignment.CenterVertically) {
-        Arrow(position - 1, OrbitIcons.ChevronLeft, "Previous version")
+        Arrow(position - 1, OrbitIcons.ChevronLeft, uiResources.getString(R.string.ui_previous_version))
         Text(
             text = "${position + 1} / $count",
             style = OrbitTheme.type.labelSmall,
             color = orbit.faint,
-            modifier = Modifier.semantics { contentDescription = "Version ${position + 1} of $count" }
+            modifier = Modifier.semantics { contentDescription = uiResources.getString(R.string.ui_version_of, position + 1, count) }
         )
-        Arrow(position + 1, OrbitIcons.ChevronRight, "Next version")
+        Arrow(position + 1, OrbitIcons.ChevronRight, uiResources.getString(R.string.ui_next_version))
     }
 }
 
@@ -4173,20 +4264,30 @@ private fun VersionSwitcher(message: ChatMessage, enabled: Boolean, onShowVersio
  */
 @Composable
 private fun ThoughtLine(messageId: String, thinking: String, live: Boolean, thinkingMs: Long?) {
+    val uiResources = LocalResources.current
     val orbit = OrbitTheme.colors
     var open by rememberSaveable(messageId) { mutableStateOf(false) }
-    val label = com.hydrogen.ai.model.ThoughtLineText.label(live = live, thinkingMs = thinkingMs)
+    val label = when {
+        live -> uiResources.getString(R.string.ui_thinking)
+        thinkingMs == null -> uiResources.getString(R.string.ui_show_thinking)
+        thinkingMs < 2_000 -> uiResources.getString(R.string.ui_thought_for_a_moment)
+        thinkingMs < 99_500 -> uiResources.getString(R.string.ui_thought_for_1_d_seconds, (thinkingMs + 500) / 1_000)
+        else -> {
+            val minutes = thinkingMs / 60_000 + (thinkingMs % 60_000 + 30_000) / 60_000
+            if (minutes == 1L) uiResources.getString(R.string.ui_thought_for_1_minute) else uiResources.getString(R.string.ui_thought_for_1_d_minutes, minutes)
+        }
+    }
     Column(verticalArrangement = Arrangement.spacedBy(OrbitTheme.space.xs)) {
         Row(
             verticalAlignment = Alignment.CenterVertically,
             modifier = Modifier
                 .clip(OrbitTheme.shapes.s)
-                .clickable(role = Role.Button, onClickLabel = if (open) "Hide thinking" else "Show thinking") {
+                .clickable(role = Role.Button, onClickLabel = if (open) uiResources.getString(R.string.ui_hide_thinking) else uiResources.getString(R.string.ui_show_thinking)) {
                     open = !open
                 }
                 .heightIn(min = OrbitTheme.space.touch)
                 .padding(end = OrbitTheme.space.xs)
-                .semantics { stateDescription = if (open) "Shown" else "Hidden" }
+                .semantics { stateDescription = if (open) uiResources.getString(R.string.ui_shown) else uiResources.getString(R.string.ui_hidden) }
         ) {
             OrbitIndicator(spinning = false, size = 14.dp, ringColor = orbit.muted, dotColor = orbit.accent)
             Spacer(Modifier.width(OrbitTheme.space.s))
@@ -4225,6 +4326,7 @@ private fun ThoughtLine(messageId: String, thinking: String, live: Boolean, thin
 
 @Composable
 internal fun MessageAttachments(message: ChatMessage) {
+    val uiResources = LocalResources.current
     val photos = message.attachments
     if (photos.isEmpty()) return
     Column(verticalArrangement = Arrangement.spacedBy(OrbitTheme.space.xs)) {
@@ -4233,7 +4335,7 @@ internal fun MessageAttachments(message: ChatMessage) {
         } else {
             // A message is one item in the chat list. Composing all its thumbnails here would keep
             // hundreds of decoded bitmaps alive until the entire message leaves the viewport.
-            Text("${photos.size} photos", modifier = Modifier.fillMaxWidth(),
+            Text(uiResources.getString(R.string.ui_photos, photos.size), modifier = Modifier.fillMaxWidth(),
                 style = OrbitTheme.type.labelLarge, color = OrbitTheme.colors.muted)
             LazyRow(
                 modifier = Modifier.fillMaxWidth(),
@@ -4247,6 +4349,13 @@ internal fun MessageAttachments(message: ChatMessage) {
     }
 }
 
+internal fun attachmentCardDetail(resources: android.content.res.Resources, position: Int, total: Int, size: String, local: Boolean): String =
+    when {
+        total > 1 -> resources.getString(if (local) R.string.locale_of_kept_on_device else R.string.locale_of, position, total, size)
+        local -> resources.getString(R.string.locale_kept_on_device, size)
+        else -> size
+    }
+
 @Composable
 private fun MessageAttachmentCard(
     photos: List<AttachmentManifestItem>,
@@ -4254,7 +4363,8 @@ private fun MessageAttachmentCard(
     modifier: Modifier = Modifier
 ) {
     val attachment = photos[index]
-    val position = "Photo ${index + 1} of ${photos.size}"
+    val uiResources = LocalResources.current
+    val position = uiResources.getString(R.string.ui_photo_of, index + 1, photos.size)
     Surface(
         modifier = modifier,
         shape = OrbitTheme.shapes.m,
@@ -4283,9 +4393,7 @@ private fun MessageAttachmentCard(
                         style = OrbitTheme.type.labelLarge
                     )
                     Text(
-                        text = (if (photos.size > 1) "${index + 1} of ${photos.size}, " else "") +
-                            formatBytes(attachment.sizeBytes) +
-                            if (attachment.omittedFromRemote) ", kept on device" else "",
+                        text = attachmentCardDetail(uiResources, index + 1, photos.size, formatBytes(attachment.sizeBytes), attachment.omittedFromRemote),
                         modifier = Modifier.fillMaxWidth(),
                         style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
@@ -4312,6 +4420,7 @@ private fun MessageStatusContent(
     replyPhotos: AnswerPhotos? = null,
     temporaryChat: Boolean = false
 ) {
+    val uiResources = LocalResources.current
     val muted = MaterialTheme.colorScheme.onSurfaceVariant
     val haptics = LocalHapticFeedback.current
     // Only a live failure gets error feedback. Streamed words must not double the send tick.
@@ -4355,12 +4464,12 @@ private fun MessageStatusContent(
             }
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(
-                    text = "Stopped",
+                    text = uiResources.getString(R.string.ui_stopped),
                     style = MaterialTheme.typography.labelMedium,
                     color = OrbitTheme.colors.faint
                 )
                 if (!message.hasSideEffectsInProgress) {
-                    TextButton(onClick = onRetry, enabled = !isSending) { Text("Try again") }
+                    TextButton(onClick = onRetry, enabled = !isSending) { Text(uiResources.getString(R.string.reply_try_again)) }
                 }
             }
         }
@@ -4372,17 +4481,17 @@ private fun MessageStatusContent(
             val onError = MaterialTheme.colorScheme.onErrorContainer
             // One card per failure: an icon, one plain sentence and one filled fix button. HTTP codes, server
             // bodies and steps sit behind "Details".
-            val sentence = temporaryFailureWording(
-                err?.userMessage?.takeIf { it.isNotBlank() } ?: "Something went wrong. Your message is saved.",
-                temporaryChat
-            )
+            val errorContext = LocalContext.current
+            val errorCopy = remember(errorContext, uiResources.configuration) { ProviderCopy(errorContext, uiResources) }
+            val sentence = err?.userMessage?.takeIf { it.isNotBlank() }?.let { errorCopy.message(it, temporaryChat) }
+                ?: if (temporaryChat) uiResources.getString(R.string.ui_something_went_wrong_your_message_stays_in_this_chat) else uiResources.getString(R.string.ui_something_went_wrong_your_message_is_saved)
             val detail = listOfNotNull(
                 err?.httpStatus?.let { "HTTP $it" },
                 err?.technicalDetail?.takeIf { it.isNotBlank() }
             ).joinToString(", ")
             var showDetail by remember(message.id) { mutableStateOf(false) }
-            val steps = remember(err, serviceName, keyPage, ownServer) {
-                err?.let { com.hydrogen.ai.model.ErrorExplainer.steps(it, serviceName, keyPage, ownServer) }.orEmpty()
+            val steps = remember(err, serviceName, keyPage, ownServer, uiResources.configuration) {
+                err?.let { com.hydrogen.ai.model.ErrorExplainer.steps(it, serviceName, keyPage, ownServer, uiResources) }.orEmpty()
             }
             val needsSetup = err != null && (
                 err.category == ProviderErrorCategory.UNCONFIGURED ||
@@ -4430,9 +4539,9 @@ private fun MessageStatusContent(
                         verticalArrangement = Arrangement.Top
                     ) {
                         val fixLabel = when {
-                            keyProblem -> "Check your key"
-                            needsSetup -> "Set up"
-                            !message.hasSideEffectsInProgress -> "Try again"
+                            keyProblem -> uiResources.getString(R.string.ui_check_your_key)
+                            needsSetup -> uiResources.getString(R.string.ui_set_up)
+                            !message.hasSideEffectsInProgress -> uiResources.getString(R.string.reply_try_again)
                             else -> null
                         }
                         if (fixLabel != null) {
@@ -4452,10 +4561,10 @@ private fun MessageStatusContent(
                                 onClick = { showDetail = !showDetail },
                                 colors = errorActionColors,
                                 modifier = Modifier.semantics {
-                                    stateDescription = if (showDetail) "Shown" else "Hidden"
+                                    stateDescription = if (showDetail) uiResources.getString(R.string.ui_shown) else uiResources.getString(R.string.ui_hidden)
                                 }
                             ) {
-                                Text(if (showDetail) "Hide details" else "Details", color = onError)
+                                Text(if (showDetail) uiResources.getString(R.string.ui_hide_details) else uiResources.getString(R.string.ui_details), color = onError)
                             }
                         }
                     }
@@ -4490,7 +4599,7 @@ private fun MessageStatusContent(
                                     Toast.makeText(cardContext, label, Toast.LENGTH_SHORT).show()
                                 }
                             }, colors = errorActionColors) {
-                                Text("Copy details", color = onError.copy(alpha = 0.85f))
+                                Text(uiResources.getString(R.string.ui_copy_details), color = onError.copy(alpha = 0.85f))
                             }
                         }
                     }
@@ -4507,15 +4616,17 @@ private fun MessageStatusContent(
                 MessageBody(message, replyPhotos)
             }
             if (showBody && meta != null && (meta.toolCalls.isNotEmpty() || meta.isTruncated)) {
+                val noteContext = LocalContext.current
+                val noteCopy = remember(noteContext, uiResources.configuration) { ProviderCopy(noteContext, uiResources) }
                 val metaNotes = buildList {
                     if (meta.toolCalls.isNotEmpty()) {
-                        add("Tools requested: ${meta.toolCalls.joinToString(", ") { it.name }}")
+                        add(uiResources.getString(R.string.locale_tools_requested, meta.toolCalls.joinToString(", ") { it.name }))
                     }
                     if (meta.isTruncated) {
                         add(when (meta.finishReason) {
-                            "stream_interrupted" -> temporaryFailureWording("Connection ended early. Partial reply saved.", temporaryChat)
-                            "tool_call_incomplete" -> "An incomplete tool request was discarded."
-                            else -> "Reply reached its output limit"
+                            "stream_interrupted" -> noteCopy.message("Connection ended early. Partial reply saved.", temporaryChat)
+                            "tool_call_incomplete" -> uiResources.getString(R.string.locale_an_incomplete_tool_request_was_discarded)
+                            else -> uiResources.getString(R.string.locale_reply_reached_its_output_limit)
                         })
                     }
                 }.joinToString(", ")
@@ -4748,6 +4859,7 @@ internal fun ComposerBar(
     photoReading: PhotoReadingStatus? = null,
     onScreenshotPreset: ((ScreenshotPreset) -> Unit)? = null
 ) {
+    val uiResources = LocalResources.current
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val haptics = LocalHapticFeedback.current
@@ -4804,7 +4916,7 @@ internal fun ComposerBar(
             Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 if (importingPhotos) {
                     Text(
-                        text = if (stagedAttachments.isEmpty()) "Adding photos…" else "Adding photos: ${stagedAttachments.size}",
+                        text = if (stagedAttachments.isEmpty()) uiResources.getString(R.string.ui_adding_photos_137e59) else uiResources.getString(R.string.ui_adding_photos, stagedAttachments.size),
                         style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier.weight(1f).padding(horizontal = OrbitTheme.space.xs)
@@ -4833,8 +4945,8 @@ internal fun ComposerBar(
                     }
                     if (stagedAttachments.size > 1) {
                         IconButton(onClick = { expanded = !expanded }, modifier = Modifier.size(space.touch)) {
-                            if (expanded) Icon(OrbitIcons.ChevronUp, "Stack photos")
-                            else Icon(OrbitIcons.ChevronDown, "Show individual photos")
+                            if (expanded) Icon(OrbitIcons.ChevronUp, uiResources.getString(R.string.ui_stack_photos))
+                            else Icon(OrbitIcons.ChevronDown, uiResources.getString(R.string.ui_show_individual_photos))
                         }
                     }
                 }
@@ -4846,7 +4958,7 @@ internal fun ComposerBar(
                         contentPadding = PaddingValues(horizontal = OrbitTheme.space.s, vertical = 0.dp),
                         modifier = Modifier.minimumInteractiveComponentSize()
                     ) {
-                        Text("Clear all", style = MaterialTheme.typography.labelSmall)
+                        Text(uiResources.getString(R.string.ui_clear_all), style = MaterialTheme.typography.labelSmall)
                     }
                 }
             }
@@ -4941,7 +5053,7 @@ internal fun ComposerBar(
                 )
                 Spacer(Modifier.width(space.s))
                 Text(
-                    text = "Editing message. You can switch back to this version later.",
+                    text = uiResources.getString(R.string.ui_editing_message_you_can_switch_back_to_this_version),
                     style = MaterialTheme.typography.labelMedium,
                     color = orbit.text,
                     modifier = Modifier.weight(1f)
@@ -4951,7 +5063,7 @@ internal fun ComposerBar(
                     shape = OrbitButtonShape,
                     modifier = Modifier.minimumInteractiveComponentSize()
                 ) {
-                    Text("Cancel", color = orbit.accent)
+                    Text(uiResources.getString(R.string.saved_prompts_cancel), color = orbit.accent)
                 }
             }
         }
@@ -4998,7 +5110,7 @@ internal fun ComposerBar(
                         .verticalScroll(scroll)
                 ) {
                     if (heard.isEmpty()) {
-                        Text("Listening", style = fieldStyle.copy(color = orbit.faint))
+                        Text(uiResources.getString(R.string.ui_listening), style = fieldStyle.copy(color = orbit.faint))
                     } else {
                         Text(heard, style = fieldStyle)
                     }
@@ -5017,14 +5129,14 @@ internal fun ComposerBar(
                         else -> 6
                     },
                     modifier = fieldModifier
-                        .semantics { contentDescription = "Message" }
+                        .semantics { contentDescription = uiResources.getString(R.string.ui_message) }
                         .focusRequester(composerFocus)
                         .onFocusChanged { composerFocused = it.isFocused },
                     decorationBox = { inner ->
                         Box {
                             if (draftText.isEmpty()) {
                                 Text(
-                                    text = if (providerReady) "Ask anything" else "Pick a service to start",
+                                    text = if (providerReady) uiResources.getString(R.string.ui_ask_anything) else uiResources.getString(R.string.ui_pick_a_service_to_start),
                                     style = fieldStyle.copy(color = orbit.faint)
                                 )
                             }
@@ -5038,38 +5150,39 @@ internal fun ComposerBar(
                 Spacer(Modifier.weight(1f))
                 if (reasoningChoices.size > 1 && !isSending) {
                     val effectiveMode = reasoningMode.takeIf { it in reasoningChoices } ?: com.hydrogen.ai.model.ReasoningMode.AUTO
+                    val effortName = reasoningLabel(uiResources, effectiveMode)
                     Box {
                         TextButton(onClick = { showReasoningMenu = true },
                             shape = OrbitButtonShape,
                             contentPadding = PaddingValues(horizontal = OrbitTheme.space.s, vertical = 0.dp),
                             modifier = Modifier
                                 .minimumInteractiveComponentSize()
-                                .semantics { contentDescription = "${if (cleanApisBudget) "Reply length limit" else "Reasoning effort"}: ${effectiveMode.label}" }
+                                .semantics { contentDescription = uiResources.getString(if (cleanApisBudget) R.string.locale_reply_length_limit else R.string.locale_reasoning_effort, effortName) }
                         ) {
                             if (!cleanApisBudget && compactControls) {
                                 EffortOrbit(effectiveMode, Modifier.size(32.dp, 14.dp))
                                 Spacer(Modifier.width(OrbitTheme.space.xs))
                             }
-                            Text(if (cleanApisBudget) "Length: ${effectiveMode.label}" else "Think: ${effectiveMode.label}", color = orbit.text, style = MaterialTheme.typography.labelMedium)
+                            Text(if (cleanApisBudget) uiResources.getString(R.string.ui_length, effortName) else uiResources.getString(R.string.ui_think, effortName), color = orbit.text, style = MaterialTheme.typography.labelMedium)
                             Icon(OrbitIcons.ChevronDown, contentDescription = null, tint = orbit.muted,
                                 modifier = Modifier.size(16.dp))
                         }
                         OrbitMenu(expanded = showReasoningMenu, onDismissRequest = { showReasoningMenu = false }) {
-                            Text(if (cleanApisBudget) "Reply length" else "Reasoning effort",
+                            Text(if (cleanApisBudget) uiResources.getString(R.string.ui_reply_length) else uiResources.getString(R.string.ui_reasoning_effort),
                                 style = MaterialTheme.typography.titleSmall, color = orbit.text,
                                 modifier = Modifier.padding(horizontal = OrbitTheme.space.l, vertical = OrbitTheme.space.s))
-                            if (cleanApisBudget) Text("This service sets a length limit, not a thinking level.",
+                            if (cleanApisBudget) Text(uiResources.getString(R.string.ui_this_service_sets_a_length_limit_not_a_thinking),
                                 style = MaterialTheme.typography.labelSmall, color = orbit.muted,
                                 modifier = Modifier.padding(horizontal = OrbitTheme.space.l, vertical = OrbitTheme.space.xs))
                             com.hydrogen.ai.model.ReasoningMode.entries.forEach { mode ->
                                 val supported = mode in reasoningChoices
                                 OrbitMenuItem(
                                     enabled = supported,
-                                    trailingIcon = if (mode == effectiveMode) { { Icon(OrbitIcons.Check, contentDescription = "Selected") } } else null,
+                                    trailingIcon = if (mode == effectiveMode) { { Icon(OrbitIcons.Check, contentDescription = uiResources.getString(R.string.ui_selected)) } } else null,
                                     text = {
                                         Column(verticalArrangement = Arrangement.spacedBy(OrbitTheme.space.xxs)) {
-                                            Text(mode.label)
-                                            Text(if (supported) reasoningDetail(mode, cleanApisBudget) else "Not supported by this model",
+                                            Text(reasoningLabel(uiResources, mode))
+                                            Text(if (supported) localizedReasoningDetail(uiResources, mode, cleanApisBudget) else uiResources.getString(R.string.ui_not_supported_by_this_model),
                                                 style = MaterialTheme.typography.labelSmall, color = orbit.muted)
                                         }
                                     },
@@ -5114,9 +5227,9 @@ internal fun ComposerBar(
                             .clickable(
                                 enabled = !isSending,
                                 role = Role.Button,
-                                onClickLabel = "Open the attach menu"
+                                onClickLabel = uiResources.getString(R.string.ui_open_the_attach_menu)
                             ) { showAttachMenu = true }
-                            .semantics { contentDescription = "Add photos and files" },
+                            .semantics { contentDescription = uiResources.getString(R.string.ui_add_photos_and_files) },
                         contentAlignment = Alignment.Center
                     ) {
                         Icon(
@@ -5166,7 +5279,7 @@ internal fun ComposerBar(
                         keyboardController?.hide()
                         onVoiceInput()
                     }) {
-                        Icon(OrbitIcons.Mic, contentDescription = "Dictate", tint = orbit.muted)
+                        Icon(OrbitIcons.Mic, contentDescription = uiResources.getString(R.string.ui_dictate), tint = orbit.muted)
                     }
                 }
                 val voice = !isSending && !importingPhotos && onStartVoiceChat != null &&
@@ -5178,10 +5291,10 @@ internal fun ComposerBar(
                 SunButton(
                     icon = if (voice) OrbitIcons.Waveform else OrbitIcons.ArrowUpward,
                     contentDescription = when {
-                        isSending -> "Stop response"
-                        voice -> "Start voice chat"
-                        isEditing -> "Send edited message"
-                        else -> "Send message"
+                        isSending -> uiResources.getString(R.string.ui_stop_response)
+                        voice -> uiResources.getString(R.string.ui_start_voice_chat)
+                        isEditing -> uiResources.getString(R.string.ui_send_edited_message)
+                        else -> uiResources.getString(R.string.ui_send_message)
                     },
                     stopping = isSending,
                     enabled = isSending || voice ||
@@ -5206,7 +5319,7 @@ internal fun ComposerBar(
         // Keep actions in view instead of requiring a scroll past the reminder on short windows.
         if (photoReading == null && !short && !WindowInsets.isImeVisible) {
             Text(
-                text = "Answers can be wrong. Double-check anything important.",
+                text = uiResources.getString(R.string.ui_answers_can_be_wrong_double_check_anything_important),
                 style = OrbitTheme.type.bodySmall,
                 color = orbit.faint,
                 textAlign = TextAlign.Center,
@@ -5265,13 +5378,14 @@ internal fun PromptLibraryDialog(
     error: String? = null,
     onReload: () -> Unit = {}
 ) {
+    val uiResources = LocalResources.current
     var search by rememberSaveable { mutableStateOf("") }
     var deleteTarget by remember { mutableStateOf<SavedPrompt?>(null) }
     val filtered = remember(prompts, search) { PromptLibrary.search(prompts, search) }
     val editable = ready && !busy
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("Saved prompts") },
+        title = { Text(uiResources.getString(R.string.ui_saved_prompts)) },
         text = {
             val listState = rememberLazyListState()
             LaunchedEffect(filtered.firstOrNull()?.id, search) { listState.scrollToItem(0) }
@@ -5279,7 +5393,7 @@ internal fun PromptLibraryDialog(
                 item {
                     Column(verticalArrangement = Arrangement.spacedBy(OrbitTheme.space.s)) {
                         if (ready && error == null) Text(
-                            text = "Tap a prompt to insert it. Use {{topic}} for a blank you can fill in each time.",
+                            text = uiResources.getString(R.string.ui_tap_a_prompt_to_insert_it_use_topic_for),
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
@@ -5294,18 +5408,18 @@ internal fun PromptLibraryDialog(
                                 stringResource(R.string.saved_prompts_clear_search))
                         }
                         if (ready && !busy && error == null && filtered.isEmpty()) {
-                            Text(if (prompts.isEmpty()) "No saved prompts yet. Save a message or add a template below." else stringResource(R.string.saved_prompts_no_results),
+                            Text(if (prompts.isEmpty()) uiResources.getString(R.string.ui_no_saved_prompts_yet_save_a_message_or_add) else stringResource(R.string.saved_prompts_no_results),
                                 style = MaterialTheme.typography.bodyMedium)
                         }
                         val missingExamples = PromptTemplate.EXAMPLES.any { ex -> prompts.none { it.text.trim() == ex.trim() } }
                         if (ready && missingExamples) {
-                            TextButton(onClick = onAddExamples, enabled = editable) { Text("Add fill-in-the-blank templates") }
+                            TextButton(onClick = onAddExamples, enabled = editable) { Text(uiResources.getString(R.string.ui_add_fill_in_the_blank_templates)) }
                         }
                         FlowRow(horizontalArrangement = Arrangement.spacedBy(OrbitTheme.space.xs)) {
                             TextButton(onClick = onShare, enabled = ready && prompts.isNotEmpty()) {
-                                Text(if (prompts.size > PromptPackCodec.MAX_PROMPTS) "Share first ${PromptPackCodec.MAX_PROMPTS}" else "Share all")
+                                Text(if (prompts.size > PromptPackCodec.MAX_PROMPTS) uiResources.getString(R.string.ui_share_first, PromptPackCodec.MAX_PROMPTS) else uiResources.getString(R.string.ui_share_all))
                             }
-                            TextButton(onClick = onImport, enabled = editable) { Text("Import pack") }
+                            TextButton(onClick = onImport, enabled = editable) { Text(uiResources.getString(R.string.ui_import_pack)) }
                         }
                     }
                 }
@@ -5328,7 +5442,7 @@ internal fun PromptLibraryDialog(
                         IconButton(onClick = { deleteTarget = prompt }, enabled = editable) {
                             Icon(
                                 imageVector = OrbitIcons.Delete,
-                                contentDescription = "Delete prompt ${prompt.title}"
+                                contentDescription = uiResources.getString(R.string.ui_delete_prompt, prompt.title)
                             )
                         }
                     }
@@ -5337,11 +5451,11 @@ internal fun PromptLibraryDialog(
         },
         confirmButton = {
             TextButton(onClick = onSaveDraft, enabled = editable && canSaveDraft) {
-                Text("Save current message")
+                Text(uiResources.getString(R.string.ui_save_current_message))
             }
         },
         dismissButton = {
-            TextButton(onClick = onDismiss) { Text("Close") }
+            TextButton(onClick = onDismiss) { Text(uiResources.getString(R.string.ui_close)) }
         }
     )
     deleteTarget?.let { target ->
@@ -5366,6 +5480,7 @@ private fun readinessColor(readiness: ProviderReadiness) = when {
 
 @Composable
 private fun StagedPhoto(photos: List<AttachmentManifestItem>, index: Int, removal: DraftPhotoRemoval?) {
+    val uiResources = LocalResources.current
     val item = photos[index]
     val number = index + 1
     val remove = removal?.action(item)
@@ -5386,7 +5501,7 @@ private fun StagedPhoto(photos: List<AttachmentManifestItem>, index: Int, remova
             }
         }
         IconButton(modifier = Modifier.size(space.touch), onClick = { remove?.invoke() }, enabled = remove != null) {
-            Icon(OrbitIcons.Close, "Remove $label", Modifier.size(space.xl))
+            Icon(OrbitIcons.Close, uiResources.getString(R.string.ui_remove_46a5cb, label), Modifier.size(space.xl))
         }
     }
 }
@@ -5398,6 +5513,7 @@ internal fun AttachmentThumbnail(
     maxDimensionPx: Int,
     modifier: Modifier = Modifier
 ) {
+    val uiResources = LocalResources.current
     val preview = rememberPhotoPreview(localUri, maxDimensionPx)
     val bitmap = preview?.bitmap
     val shape = OrbitTheme.shapes.thumb
@@ -5417,8 +5533,8 @@ internal fun AttachmentThumbnail(
         ) {
             Icon(
                 imageVector = if (preview == null) OrbitIcons.Image else OrbitIcons.EyeOff,
-                contentDescription = if (preview == null) "Loading preview for $contentDescription"
-                    else "Preview unavailable for $contentDescription",
+                contentDescription = if (preview == null) uiResources.getString(R.string.ui_loading_preview_for, contentDescription)
+                    else uiResources.getString(R.string.ui_preview_unavailable_for, contentDescription),
                 tint = OrbitTheme.colors.muted,
                 modifier = Modifier.size(20.dp)
             )

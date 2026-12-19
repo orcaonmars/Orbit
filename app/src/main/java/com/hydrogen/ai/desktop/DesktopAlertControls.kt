@@ -1,5 +1,8 @@
 package com.hydrogen.ai.desktop
 
+import androidx.compose.ui.platform.LocalResources
+import com.hydrogen.ai.R
+
 import android.Manifest
 import android.content.Intent
 import android.content.pm.PackageManager
@@ -81,30 +84,31 @@ internal fun DesktopAlertCard(
     onAllow: () -> Unit,
     onSettings: () -> Unit
 ) {
+    val uiResources = LocalResources.current
     DeskCard {
-        DeskHeading("Desktop task alerts")
+        DeskHeading(uiResources.getString(R.string.ui_desktop_task_alerts))
         Text(
             when {
-                settingsFailed -> "Open Android Settings and allow Orbit notifications, then come back here."
-                !allowed -> "Allow Orbit notifications to get desktop task alerts."
-                status == DesktopAlertStatus.STARTING -> "Connecting to your paired PC…"
-                status == DesktopAlertStatus.WATCHING -> "Watching for questions and finished tasks."
-                status == DesktopAlertStatus.RECONNECTING -> "The PC went offline. Orbit will try to reconnect."
-                status == DesktopAlertStatus.ENDED -> "The watch ended. Start another when you need it."
-                status == DesktopAlertStatus.PAIR_CHANGED -> "Pair your PC again before starting a watch."
-                status == DesktopAlertStatus.OFFLINE -> "The PC didn’t come back online. Check the connection and try again."
-                status == DesktopAlertStatus.NOT_AVAILABLE -> "Couldn’t watch the PC. Check that Fleet access is enabled on your desktop."
-                else -> "Watch this PC for an hour, even while you use other apps. Task details stay inside Orbit."
+                settingsFailed -> uiResources.getString(R.string.ui_open_android_settings_and_allow_orbit_notifications_then_come)
+                !allowed -> uiResources.getString(R.string.ui_allow_orbit_notifications_to_get_desktop_task_alerts)
+                status == DesktopAlertStatus.STARTING -> uiResources.getString(R.string.ui_connecting_to_your_paired_pc)
+                status == DesktopAlertStatus.WATCHING -> uiResources.getString(R.string.ui_watching_for_questions_and_finished_tasks)
+                status == DesktopAlertStatus.RECONNECTING -> uiResources.getString(R.string.ui_the_pc_went_offline_orbit_will_try_to_reconnect)
+                status == DesktopAlertStatus.ENDED -> uiResources.getString(R.string.ui_the_watch_ended_start_another_when_you_need_it)
+                status == DesktopAlertStatus.PAIR_CHANGED -> uiResources.getString(R.string.ui_pair_your_pc_again_before_starting_a_watch)
+                status == DesktopAlertStatus.OFFLINE -> uiResources.getString(R.string.ui_the_pc_didn_t_come_back_online_check_the)
+                status == DesktopAlertStatus.NOT_AVAILABLE -> uiResources.getString(R.string.ui_couldn_t_watch_the_pc_check_that_fleet_access)
+                else -> uiResources.getString(R.string.ui_watch_this_pc_for_an_hour_even_while_you)
             },
             style = OrbitTheme.type.bodyMedium,
             color = OrbitTheme.colors.muted,
             modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite }
         )
         when {
-            status.active -> OrbitButton("Stop watching", onClick = onStop, style = OrbitButtonStyle.Secondary)
-            allowed -> OrbitButton("Watch for an hour", onClick = onStart, style = OrbitButtonStyle.Secondary)
-            mayAsk -> OrbitButton("Allow notifications", onClick = onAllow, style = OrbitButtonStyle.Secondary)
-            else -> OrbitButton("Open notification settings", onClick = onSettings, style = OrbitButtonStyle.Secondary)
+            status.active -> OrbitButton(uiResources.getString(R.string.ui_stop_watching), onClick = onStop, style = OrbitButtonStyle.Secondary)
+            allowed -> OrbitButton(uiResources.getString(R.string.ui_watch_for_an_hour), onClick = onStart, style = OrbitButtonStyle.Secondary)
+            mayAsk -> OrbitButton(uiResources.getString(R.string.ui_allow_notifications), onClick = onAllow, style = OrbitButtonStyle.Secondary)
+            else -> OrbitButton(uiResources.getString(R.string.ui_open_notification_settings), onClick = onSettings, style = OrbitButtonStyle.Secondary)
         }
     }
 }

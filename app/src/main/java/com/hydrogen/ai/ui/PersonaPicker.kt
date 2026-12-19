@@ -30,6 +30,8 @@ import androidx.compose.ui.layout.layout
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.platform.LocalResources
+import com.hydrogen.ai.R
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -77,6 +79,7 @@ fun PersonaPicker(
     onCreate: (() -> Unit)? = null
 ) {
     val haptics = LocalHapticFeedback.current
+    val uiResources = LocalResources.current
     Row(
         horizontalArrangement = Arrangement.spacedBy(OrbitTheme.space.s),
         modifier = modifier
@@ -86,7 +89,7 @@ fun PersonaPicker(
     ) {
         (listOf<Persona?>(null) + Personas.all + custom).forEach { persona ->
             PersonaChip(
-                label = persona?.name ?: "Orbit",
+                label = persona?.let { personaDisplayName(uiResources, it.id, it.name) } ?: "Orbit",
                 icon = personaIcon(persona),
                 selected = active?.id == persona?.id,
                 onClick = {
@@ -99,7 +102,7 @@ fun PersonaPicker(
         }
         if (onCreate != null) {
             PersonaChip(
-                label = "Create",
+                label = uiResources.getString(R.string.ui_create),
                 icon = OrbitIcons.Add,
                 selected = false,
                 onClick = onCreate,

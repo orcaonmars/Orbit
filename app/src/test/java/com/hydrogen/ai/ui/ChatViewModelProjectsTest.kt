@@ -552,20 +552,38 @@ class ChatViewModelProjectsTest {
     fun startLineSaysWhatTheChatWillUse() {
         val file = com.hydrogen.ai.model.ProjectFile(id = "f", name = "a.txt", text = "x")
         val base = Project(id = "p", name = "Trip")
-        assertEquals("Orbit uses this project's instructions and 1 file.", ProjectCopy.startLine(base.copy(instructions = "Euros.", files = listOf(file))))
-        assertEquals("Orbit uses this project's instructions.", ProjectCopy.startLine(base.copy(instructions = "Euros.")))
-        assertEquals("Orbit uses this project's 2 files.", ProjectCopy.startLine(base.copy(files = listOf(file, file.copy(id = "g")))))
-        assertEquals("Add instructions or files to this project to shape its chats.", ProjectCopy.startLine(base))
+        val withInstructions = base.copy(instructions = "Euros.")
+        val files = listOf(file, file.copy(id = "g"))
+        assertEquals(ProjectStartLine(com.hydrogen.ai.R.string.ui_orbit_uses_this_project_s_instructions_and_1_file),
+            ProjectStartLine.from(withInstructions.copy(files = listOf(file))))
+        assertEquals(ProjectStartLine(com.hydrogen.ai.R.string.ui_orbit_uses_this_project_s_instructions_and_1_d, 2),
+            ProjectStartLine.from(withInstructions.copy(files = files)))
+        assertEquals(ProjectStartLine(com.hydrogen.ai.R.string.ui_orbit_uses_this_project_s_instructions),
+            ProjectStartLine.from(withInstructions))
+        assertEquals(ProjectStartLine(com.hydrogen.ai.R.string.ui_orbit_uses_this_project_s_1_file),
+            ProjectStartLine.from(base.copy(files = listOf(file))))
+        assertEquals(ProjectStartLine(com.hydrogen.ai.R.string.ui_orbit_uses_this_project_s_1_d_files, 2),
+            ProjectStartLine.from(base.copy(files = files)))
+        assertEquals(ProjectStartLine(com.hydrogen.ai.R.string.ui_add_instructions_or_files_to_this_project_to_shape),
+            ProjectStartLine.from(base))
     }
 
     @Test
     fun projectCopyHasNoDashesOrExclamationMarks() {
-        val copy = listOf(
-            ProjectCopy.NEW_TITLE, ProjectCopy.EXPLAINER, ProjectCopy.NAME, ProjectCopy.INSTRUCTIONS,
-            ProjectCopy.INSTRUCTIONS_HINT, ProjectCopy.FILES, ProjectCopy.ADD_FILES, ProjectCopy.FILES_EMPTY,
-            ProjectCopy.CREATE, ProjectCopy.DONE, ProjectCopy.DELETE,
-            ProjectCopy.startLine(Project(id = "p", name = "Trip")), ProjectCopy.bannerDescription("Trip")
+        val names = setOf(
+            "ui_new_project", "ui_chats_in_a_project_share_its_instructions_and_files", "ui_name",
+            "ui_instructions", "ui_how_orbit_should_help_here_for_example_i_m",
+            "ui_files", "ui_add_files", "ui_add_notes_specs_or_reference_files_orbit_reads_their",
+            "ui_create_project", "studio_settings_done", "ui_delete_project",
+            "ui_add_instructions_or_files_to_this_project_to_shape", "ui_project_open_project"
         )
+        val parser = javax.xml.parsers.DocumentBuilderFactory.newInstance().apply {
+            setFeature("http://apache.org/xml/features/disallow-doctype-decl", true)
+        }.newDocumentBuilder()
+        val strings = parser.parse(java.io.File("src/main/res/values/strings.xml")).getElementsByTagName("string")
+        val byName = (0 until strings.length).map { strings.item(it) as org.w3c.dom.Element }
+            .associate { it.getAttribute("name") to it.textContent }
+        val copy = names.map { byName.getValue(it) }
         copy.forEach { text ->
             assertNotNull(text)
             assertFalse(text, text.contains("—"))

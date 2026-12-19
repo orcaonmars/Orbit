@@ -1,5 +1,7 @@
 package com.hydrogen.ai.ui
 
+import com.hydrogen.ai.R
+
 import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -102,13 +104,34 @@ internal class ChatBackupExport(
     }
 }
 
+private fun backupNotice(resources: android.content.res.Resources, result: String): String {
+    val label = when (result) {
+        "Couldn’t open the file picker. Try again." -> R.string.ui_couldn_t_open_the_file_picker_try_again
+        "Finish the current backup or restore first." -> R.string.ui_finish_the_current_backup_or_restore_first
+        "Wait for your chats to finish updating." -> R.string.ui_wait_for_your_chats_to_finish_updating
+        "Wait for the reply to finish or tap Stop before backing up." -> R.string.ui_wait_for_the_reply_to_finish_or_tap_stop
+        "Backup expired. Start a new backup." -> R.string.ui_backup_expired_start_a_new_backup
+        "Chats backed up." -> R.string.ui_chats_backed_up
+        "Couldn’t verify this backup. Try saving to another location." -> R.string.ui_couldn_t_verify_this_backup_try_saving_to_another
+        "Couldn’t save and verify this backup. Try another location." -> R.string.ui_couldn_t_save_and_verify_this_backup_try_another
+        "Your chats changed. Start a new backup." -> R.string.ui_your_chats_changed_start_a_new_backup
+        "Choose a different backup location." -> R.string.ui_choose_a_different_backup_location
+        "No saved messages to back up yet." -> R.string.ui_no_saved_messages_to_back_up_yet
+        "Orbit couldn’t verify this backup. Save individual chats as Markdown." -> R.string.ui_orbit_couldn_t_verify_this_backup_save_individual_chats
+        "Backup exceeds 20 MB. Save chats as Markdown for reading instead." -> R.string.ui_backup_exceeds_20_mb_save_chats_as_markdown_for
+        "Not enough memory for a backup. Close other apps and try again." -> R.string.ui_not_enough_memory_for_a_backup_close_other_apps
+        else -> return result
+    }
+    return resources.getString(label)
+}
+
 @Composable
 internal fun rememberBackupExporter(session: ChatBackupExport): () -> Unit {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     // Picker launches and toast delivery need the platform queue, not a custom Compose frame dispatcher.
     val main = remember(context) { ContextCompat.getMainExecutor(context).asCoroutineDispatcher() }
-    fun notify(text: String) = Toast.makeText(context.applicationContext, text, Toast.LENGTH_LONG).show()
+    fun notify(text: String) = Toast.makeText(context.applicationContext, backupNotice(context.resources, text), Toast.LENGTH_LONG).show()
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { uri ->
         when {
             uri == null -> session.cancel()

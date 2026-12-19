@@ -1,5 +1,7 @@
 package com.hydrogen.ai.ui
 
+
+
 import com.hydrogen.ai.ui.components.OrbitTextField
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.LiveRegionMode
@@ -84,37 +86,25 @@ import java.text.NumberFormat
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.CancellationException
 
-/** Copy for the project sheet, kept together so it reads as one voice. */
-internal object ProjectCopy {
-    const val NEW_TITLE = "New project"
-    const val EXPLAINER =
-        "Chats in a project share its instructions and files. They stay on this phone and go to the model only with this project's chats."
-    const val NAME = "Name"
-    const val INSTRUCTIONS = "Instructions"
-    const val INSTRUCTIONS_HINT = "How Orbit should help here. For example: I'm planning a trip to Japan in April. Keep costs in euros."
-    const val FILES = "Files"
-    const val ADD_FILES = "Add files"
-    const val FILES_EMPTY = "Add notes, specs or reference files. Orbit reads their text: text and code files, PDFs and Word files."
-    const val READING_FILES = "Reading selected files…"
-    const val PICKER_UNAVAILABLE = "No file picker is available on this phone."
-    const val NAME_ERROR = "Enter a project name."
-    const val CREATE = "Create project"
-    const val DONE = "Done"
-    const val DELETE = "Delete project"
+/** Decides which part of the project context a new chat will use. */
+internal data class ProjectStartLine(val label: Int, val files: Int? = null) {
+    fun text(resources: android.content.res.Resources): String =
+        if (files == null) resources.getString(label) else resources.getString(label, files)
 
-    /** Under the project's name on a new chat's start screen: what this chat will use. */
-    fun startLine(project: Project): String {
-        val files = project.files.size
-        val fileText = if (files == 1) "1 file" else "$files files"
-        return when {
-            project.instructions.isNotBlank() && files > 0 -> "Orbit uses this project's instructions and $fileText."
-            project.instructions.isNotBlank() -> "Orbit uses this project's instructions."
-            files > 0 -> "Orbit uses this project's $fileText."
-            else -> "Add instructions or files to this project to shape its chats."
+    companion object {
+        fun from(project: Project): ProjectStartLine {
+            val files = project.files.size
+            val instructions = project.instructions.isNotBlank()
+            return when {
+                instructions && files == 1 -> ProjectStartLine(R.string.ui_orbit_uses_this_project_s_instructions_and_1_file)
+                instructions && files > 1 -> ProjectStartLine(R.string.ui_orbit_uses_this_project_s_instructions_and_1_d, files)
+                instructions -> ProjectStartLine(R.string.ui_orbit_uses_this_project_s_instructions)
+                files == 1 -> ProjectStartLine(R.string.ui_orbit_uses_this_project_s_1_file)
+                files > 1 -> ProjectStartLine(R.string.ui_orbit_uses_this_project_s_1_d_files, files)
+                else -> ProjectStartLine(R.string.ui_add_instructions_or_files_to_this_project_to_shape)
+            }
         }
     }
-
-    fun bannerDescription(name: String) = "Project $name. Open project"
 }
 
 /**
@@ -123,6 +113,7 @@ internal object ProjectCopy {
  */
 @Composable
 fun ProjectChatBanner(name: String, onClick: () -> Unit, modifier: Modifier = Modifier) {
+    val uiResources = LocalResources.current
     val orbit = OrbitTheme.colors
     Box(modifier.fillMaxWidth().padding(horizontal = OrbitTheme.space.l, vertical = OrbitTheme.space.xs), contentAlignment = Alignment.Center) {
         Surface(
@@ -131,7 +122,7 @@ fun ProjectChatBanner(name: String, onClick: () -> Unit, modifier: Modifier = Mo
             color = MaterialTheme.colorScheme.surface,
             border = BorderStroke(1.dp, orbit.line),
             modifier = Modifier.heightIn(min = OrbitTheme.space.touch).semantics(mergeDescendants = true) {
-                contentDescription = ProjectCopy.bannerDescription(name)
+                contentDescription = uiResources.getString(R.string.ui_project_open_project, name)
             }
         ) {
             Row(
@@ -174,6 +165,7 @@ fun ProjectSheet(
     onDelete: (projectId: String) -> Unit,
     onDismiss: () -> Unit
 ) {
+    val uiResources = LocalResources.current
     val context = LocalContext.current
     val emptyFileProblem = stringResource(R.string.project_file_empty)
     val resources = LocalResources.current
@@ -271,14 +263,13 @@ fun ProjectSheet(
     if (confirmDelete && project != null) {
         AlertDialog(
             onDismissRequest = { confirmDelete = false },
-            title = { Text("Delete this project?") },
+            title = { Text(uiResources.getString(R.string.ui_delete_this_project)) },
             text = {
                 Text(
                     if (chatCount > 0) {
-                        "Its ${chatCount} chat${if (chatCount == 1) "" else "s"} move back to your chat list. " +
-                            "Its instructions and files are deleted from this phone."
+                        uiResources.getQuantityString(R.plurals.locale_project_delete_disclosure, chatCount, chatCount)
                     } else {
-                        "Its instructions and files are deleted from this phone."
+                        uiResources.getString(R.string.locale_its_instructions_and_files_are_deleted_from_this)
                     }
                 )
             },
@@ -286,9 +277,9 @@ fun ProjectSheet(
                 TextButton(onClick = {
                     confirmDelete = false
                     onDelete(project.id)
-                }) { Text("Delete", color = MaterialTheme.colorScheme.error) }
+                }) { Text(uiResources.getString(R.string.saved_prompts_delete), color = MaterialTheme.colorScheme.error) }
             },
-            dismissButton = { TextButton(onClick = { confirmDelete = false }) { Text("Cancel") } }
+            dismissButton = { TextButton(onClick = { confirmDelete = false }) { Text(uiResources.getString(R.string.saved_prompts_cancel)) } }
         )
     }
 
@@ -318,12 +309,12 @@ fun ProjectSheet(
             verticalArrangement = Arrangement.spacedBy(OrbitTheme.space.m)
         ) {
             Text(
-                project?.name ?: ProjectCopy.NEW_TITLE,
+                project?.name ?: uiResources.getString(R.string.ui_new_project),
                 style = MaterialTheme.typography.titleLarge,
                 modifier = Modifier.semantics { heading() }
             )
             Text(
-                ProjectCopy.EXPLAINER,
+                uiResources.getString(R.string.ui_chats_in_a_project_share_its_instructions_and_files),
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
@@ -331,9 +322,9 @@ fun ProjectSheet(
             OrbitTextField(
                 value = name,
                 onValueChange = { name = it.replace('\n', ' ').take(Projects.MAX_NAME) },
-                label = ProjectCopy.NAME,
+                label = uiResources.getString(R.string.ui_name),
                 isError = showNameError,
-                supportingText = ProjectCopy.NAME_ERROR.takeIf { showNameError },
+                supportingText = uiResources.getString(R.string.ui_enter_a_project_name).takeIf { showNameError },
                 keyboardOptions = KeyboardOptions(
                     capitalization = KeyboardCapitalization.Sentences,
                     imeAction = ImeAction.Next
@@ -343,8 +334,8 @@ fun ProjectSheet(
             OutlinedTextField(
                 value = instructions,
                 onValueChange = { instructions = it.take(Projects.MAX_INSTRUCTIONS) },
-                label = { Text(ProjectCopy.INSTRUCTIONS) },
-                placeholder = { Text(ProjectCopy.INSTRUCTIONS_HINT) },
+                label = { Text(uiResources.getString(R.string.ui_instructions)) },
+                placeholder = { Text(uiResources.getString(R.string.ui_how_orbit_should_help_here_for_example_i_m)) },
                 minLines = 3,
                 maxLines = 10,
                 supportingText = {
@@ -369,7 +360,7 @@ fun ProjectSheet(
                                 picker.launch(arrayOf("*/*"))
                             } catch (_: ActivityNotFoundException) {
                                 pickerTargetId = null
-                                importError = ProjectCopy.PICKER_UNAVAILABLE
+                                importError = uiResources.getString(R.string.ui_no_file_picker_is_available_on_this_phone)
                             }
                         }
                     },
@@ -385,13 +376,13 @@ fun ProjectSheet(
             ) {
                 if (project != null) {
                     TextButton(onClick = { confirmDelete = true }, enabled = !reading) {
-                        Text(ProjectCopy.DELETE, color = MaterialTheme.colorScheme.error)
+                        Text(uiResources.getString(R.string.ui_delete_project), color = MaterialTheme.colorScheme.error)
                     }
                 }
                 if (project == null) {
-                    Button(shape = com.hydrogen.ai.ui.OrbitButtonShape, onClick = { onCreate(name, instructions) }, enabled = nameOk) { Text(ProjectCopy.CREATE) }
+                    Button(shape = com.hydrogen.ai.ui.OrbitButtonShape, onClick = { onCreate(name, instructions) }, enabled = nameOk) { Text(uiResources.getString(R.string.ui_create_project)) }
                 } else {
-                    Button(shape = com.hydrogen.ai.ui.OrbitButtonShape, onClick = saveAndClose, enabled = nameOk && !reading) { Text(ProjectCopy.DONE) }
+                    Button(shape = com.hydrogen.ai.ui.OrbitButtonShape, onClick = saveAndClose, enabled = nameOk && !reading) { Text(uiResources.getString(R.string.studio_settings_done)) }
                 }
             }
         }
@@ -408,13 +399,14 @@ private fun ProjectFilesSection(
     onMove: (String, ProjectFileMove) -> Unit,
     onRemove: (String) -> Unit
 ) {
+    val uiResources = LocalResources.current
     val numbers = remember { NumberFormat.getIntegerInstance() }
     val orbit = OrbitTheme.colors
     FlowRow(
         horizontalArrangement = Arrangement.SpaceBetween,
         modifier = Modifier.fillMaxWidth()
     ) {
-        OrbitSectionHeader(label = "${ProjectCopy.FILES} (${project.files.size} / ${Projects.MAX_FILES})")
+        OrbitSectionHeader(label = uiResources.getString(R.string.ui_files_1_d_2_d, project.files.size, Projects.MAX_FILES))
         if (!reading) {
             TextButton(
                 onClick = onAdd,
@@ -423,7 +415,7 @@ private fun ProjectFilesSection(
             ) {
                 Icon(OrbitIcons.Add, contentDescription = null, modifier = Modifier.size(18.dp))
                 Spacer(Modifier.size(OrbitTheme.space.xs))
-                Text(ProjectCopy.ADD_FILES)
+                Text(uiResources.getString(R.string.ui_add_files))
             }
         }
     }
@@ -441,7 +433,7 @@ private fun ProjectFilesSection(
                 CircularProgressIndicator(strokeWidth = 2.dp, modifier = Modifier.size(16.dp))
                 Spacer(Modifier.width(OrbitTheme.space.s))
                 Text(
-                    ProjectCopy.READING_FILES,
+                    uiResources.getString(R.string.ui_reading_selected_files),
                     modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
@@ -468,7 +460,7 @@ private fun ProjectFilesSection(
                 IconButton(onClick = onDismissError) {
                     Icon(
                         OrbitIcons.Close,
-                        contentDescription = "Dismiss import error",
+                        contentDescription = uiResources.getString(R.string.ui_dismiss_import_error),
                         tint = MaterialTheme.colorScheme.onErrorContainer,
                         modifier = Modifier.size(18.dp)
                     )
@@ -485,7 +477,7 @@ private fun ProjectFilesSection(
             modifier = Modifier.fillMaxWidth()
         ) {
             Text(
-                ProjectCopy.FILES_EMPTY,
+                uiResources.getString(R.string.ui_add_notes_specs_or_reference_files_orbit_reads_their),
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.padding(OrbitTheme.space.l)
@@ -503,8 +495,8 @@ private fun ProjectFilesSection(
         ProjectFilePreview(preview, numbers, onDismiss = { previewId = null })
     }
     Text(
-        if (entries.size > 1) "Move important files up. Web searches skip project files."
-        else "Web searches skip project files.",
+        if (entries.size > 1) uiResources.getString(R.string.ui_move_important_files_up_web_searches_skip_project_files)
+        else uiResources.getString(R.string.ui_web_searches_skip_project_files),
         style = MaterialTheme.typography.bodySmall,
         color = MaterialTheme.colorScheme.onSurfaceVariant
     )
@@ -562,6 +554,7 @@ private fun ProjectFileRow(
     onMove: (ProjectFileMove) -> Unit,
     onRemove: () -> Unit
 ) {
+    val uiResources = LocalResources.current
     val name = entry.file.name
     val position = "${index + 1} of $count"
     val controls = remember { BringIntoViewRequester() }
@@ -578,7 +571,7 @@ private fun ProjectFileRow(
             Row(
                 Modifier.fillMaxWidth().heightIn(min = OrbitTheme.space.row)
                     .clickable(role = Role.Button, onClickLabel = stringResource(R.string.project_open_file), onClick = onOpen)
-                    .semantics { stateDescription = "File $position" }
+                    .semantics { stateDescription = uiResources.getString(R.string.ui_file, position) }
                     .padding(OrbitTheme.space.m),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(OrbitTheme.space.s)
@@ -612,14 +605,14 @@ private fun ProjectFileRow(
                 val target = Modifier.size(OrbitTheme.space.touch)
                 if (count > 1) {
                     IconButton({ onMove(ProjectFileMove.UP) }, target, enabled = !reading && index > 0) {
-                        Icon(OrbitIcons.ChevronUp, "Move $name up, file $position")
+                        Icon(OrbitIcons.ChevronUp, uiResources.getString(R.string.ui_move_up_file, name, position))
                     }
                     IconButton({ onMove(ProjectFileMove.DOWN) }, target, enabled = !reading && index < count - 1) {
-                        Icon(OrbitIcons.ChevronDown, "Move $name down, file $position")
+                        Icon(OrbitIcons.ChevronDown, uiResources.getString(R.string.ui_move_down_file, name, position))
                     }
                 }
                 IconButton(onClick = onRemove, modifier = target, enabled = !reading) {
-                    Icon(OrbitIcons.Close, "Remove $name, file $position", modifier = Modifier.size(18.dp))
+                    Icon(OrbitIcons.Close, uiResources.getString(R.string.ui_remove_file, name, position), modifier = Modifier.size(18.dp))
                 }
             }
         }
@@ -628,6 +621,7 @@ private fun ProjectFileRow(
 
 @Composable
 private fun ProjectFilePreview(preview: ProjectFileContext, numbers: NumberFormat, onDismiss: () -> Unit) {
+    val uiResources = LocalResources.current
     // Bound each paragraph layout even for 60,000 lines at large font sizes.
     val included = remember(preview) { projectPreviewChunks(preview.includedText) }
     val excluded = remember(preview) { projectPreviewChunks(preview.file.text.drop(preview.sentChars)) }
@@ -648,16 +642,16 @@ private fun ProjectFilePreview(preview: ProjectFileContext, numbers: NumberForma
                     }
                 }
                 if (included.isNotEmpty()) {
-                    item { OrbitSectionHeader(label = "Included without web search") }
+                    item { OrbitSectionHeader(label = uiResources.getString(R.string.ui_included_without_web_search)) }
                     items(included) { text -> SelectionContainer { Text(text, Modifier.fillMaxWidth()) } }
                 }
                 if (preview.partial || preview.omitted) {
-                    item { OrbitSectionHeader(label = "Text left out") }
+                    item { OrbitSectionHeader(label = uiResources.getString(R.string.ui_text_left_out)) }
                     items(excluded) { text -> SelectionContainer { Text(text, Modifier.fillMaxWidth()) } }
                 }
             }
         },
-        confirmButton = { TextButton(onClick = onDismiss) { Text(ProjectCopy.DONE) } }
+        confirmButton = { TextButton(onClick = onDismiss) { Text(uiResources.getString(R.string.studio_settings_done)) } }
     )
 }
 

@@ -1,5 +1,8 @@
 package com.hydrogen.ai.ui.components
 
+import androidx.compose.ui.platform.LocalResources
+import com.hydrogen.ai.R
+
 import com.hydrogen.ai.ui.theme.OrbitIcons
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -128,9 +131,10 @@ private fun OrbitListRowLargeTextPreview() {
 
 @Composable
 private fun RowPreview() {
+    val uiResources = LocalResources.current
     OrbitListRow(
-        title = "Local AI",
-        subtitle = "Model available on this computer",
+        title = uiResources.getString(R.string.ui_local_ai),
+        subtitle = uiResources.getString(R.string.ui_model_available_on_this_computer),
         leadingIcon = OrbitIcons.Check,
         trailingText = "Ready",
         onClick = {},

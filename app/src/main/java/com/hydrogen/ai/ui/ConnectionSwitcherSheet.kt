@@ -1,5 +1,8 @@
 package com.hydrogen.ai.ui
 
+import android.content.res.Resources
+import androidx.compose.ui.platform.LocalResources
+
 import com.hydrogen.ai.ui.components.OrbitEmptyState
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.LiveRegionMode
@@ -95,6 +98,7 @@ fun ConnectionSwitcherSheet(
     onOpenSettings: () -> Unit,
     onDismiss: () -> Unit
 ) {
+    val uiResources = LocalResources.current
     val haptics = LocalHapticFeedback.current
     val orbit = OrbitTheme.colors
     val motion = OrbitTheme.motion
@@ -143,7 +147,7 @@ fun ConnectionSwitcherSheet(
                     }
                 }
                 Text(
-                    chosen?.let { providerName(it.first, isLocalConnection(it.second.first()), multipleLocalServers) }
+                    chosen?.let { providerName(it.first, isLocalConnection(it.second.first()), multipleLocalServers, uiResources) }
                         ?: stringResource(R.string.switcher_title),
                     style = MaterialTheme.typography.titleLarge,
                     modifier = Modifier
@@ -153,7 +157,7 @@ fun ConnectionSwitcherSheet(
                 )
                 if (chosen != null) {
                     ProviderMenu(
-                        name = providerName(chosen.first, isLocalConnection(chosen.second.first()), multipleLocalServers),
+                        name = providerName(chosen.first, isLocalConnection(chosen.second.first()), multipleLocalServers, uiResources),
                         onDelete = { deletingProvider = chosen }
                     )
                 }
@@ -184,7 +188,7 @@ fun ConnectionSwitcherSheet(
                         connection = connection,
                         selected = selected,
                         caption = if (withServer) {
-                            serverOf[connection.key]?.let { providerName(it, isLocalConnection(connection), multipleLocalServers) }
+                            serverOf[connection.key]?.let { providerName(it, isLocalConnection(connection), multipleLocalServers, uiResources) }
                         } else null,
                         onClick = {
                             haptics.performHapticFeedback(HapticFeedbackType.SegmentTick)
@@ -217,7 +221,7 @@ fun ConnectionSwitcherSheet(
                             val found = models.filter { it in matches }
                             if (found.isNotEmpty()) {
                                 val local = isLocalConnection(found.first())
-                                ServerLabel(providerName(name, local, multipleLocalServers), local)
+                                ServerLabel(providerName(name, local, multipleLocalServers, uiResources), local)
                                 showModels(found, false)
                             }
                         }
@@ -279,8 +283,8 @@ fun ConnectionSwitcherSheet(
         val replacement = if (inUse) SavedConnections.replacementFor(connections, listOf(target)) else null
         val name = displayName(target)
         DeleteDialog(
-            title = if (inUse && replacement == null) "Can't delete this model" else "Delete $name?",
-            body = deleteModelText(name, inUse, replacement?.let(::displayName)),
+            title = if (inUse && replacement == null) uiResources.getString(R.string.ui_can_t_delete_this_model) else uiResources.getString(R.string.ui_delete, name),
+            body = deleteModelText(uiResources, name, inUse, replacement?.let(::displayName)),
             canDelete = !inUse || replacement != null,
             onConfirm = {
                 deletingModel = null
@@ -293,10 +297,10 @@ fun ConnectionSwitcherSheet(
     deletingProvider?.let { (server, models) ->
         val inUse = models.any { SavedConnections.isCurrent(it, current) }
         val replacement = if (inUse) SavedConnections.replacementFor(connections, models) else null
-        val name = providerName(server, isLocalConnection(models.first()), multipleLocalServers)
+        val name = providerName(server, isLocalConnection(models.first()), multipleLocalServers, uiResources)
         DeleteDialog(
-            title = if (inUse && replacement == null) "Can't delete this provider" else "Delete $name?",
-            body = deleteProviderText(name, models.size, inUse, replacement?.let(::displayName)),
+            title = if (inUse && replacement == null) uiResources.getString(R.string.ui_can_t_delete_this_provider) else uiResources.getString(R.string.ui_delete, name),
+            body = deleteProviderText(uiResources, name, models.size, inUse, replacement?.let(::displayName)),
             canDelete = !inUse || replacement != null,
             onConfirm = {
                 deletingProvider = null
@@ -310,41 +314,35 @@ fun ConnectionSwitcherSheet(
 
 @Composable
 internal fun SwitcherStatus(loading: Boolean, problem: String?, empty: Boolean, onRetry: () -> Unit) {
+    val uiResources = LocalResources.current
     val status = Modifier.fillMaxWidth().semantics { liveRegion = LiveRegionMode.Polite }
     when {
-        loading -> Text("Opening saved models…", status, style = OrbitTheme.type.bodyMedium,
+        loading -> Text(uiResources.getString(R.string.ui_opening_saved_models), status, style = OrbitTheme.type.bodyMedium,
             color = OrbitTheme.colors.muted)
         problem != null -> {
             Text(problem, status, style = OrbitTheme.type.bodyMedium, color = OrbitTheme.colors.negative)
-            TextButton(onClick = onRetry) { Text("Reload saved models") }
+            TextButton(onClick = onRetry) { Text(uiResources.getString(R.string.ui_reload_saved_models)) }
         }
-        empty -> OrbitEmptyState("No saved models", "Connect a service to start. You can switch between saved models here.")
+        empty -> OrbitEmptyState(uiResources.getString(R.string.ui_no_saved_models), uiResources.getString(R.string.ui_connect_a_service_to_start_you_can_switch_between))
     }
 }
 
 private fun displayName(connection: SavedConnection): String =
     connection.label.ifBlank { ModelDisplayName.friendly(connection.modelId) }
 
-/** What deleting one model does, in words. Plain text so tests can read it. */
-internal fun deleteModelText(name: String, inUse: Boolean, replacement: String?): String = when {
-    inUse && replacement == null ->
-        "$name is the only saved model, and Orbit needs one to chat with. Add another model first, then delete this one."
-    inUse ->
-        "$name is in use, so Orbit will switch to $replacement first. Your chats and the saved key stay. You can add " +
-            "it again from Models and providers."
-    else ->
-        "$name leaves this list. Your chats and the saved key stay. You can add it again from Models and providers."
+/** Keep model and provider names unchanged while localizing the removal disclosure. */
+internal fun deleteModelText(resources: Resources, name: String, inUse: Boolean, replacement: String?): String = when {
+    inUse && replacement == null -> resources.getString(R.string.locale_is_the_only_saved_model_and_orbit_needs, name)
+    inUse -> resources.getString(R.string.locale_is_in_use_so_orbit_will_switch_to, name, replacement)
+    else -> resources.getString(R.string.locale_leaves_this_list_your_chats_and_the_saved, name)
 }
 
-/** What deleting a whole provider does, in words. */
-internal fun deleteProviderText(name: String, count: Int, inUse: Boolean, replacement: String?): String {
-    if (inUse && replacement == null) {
-        return "Every saved model is on $name, and Orbit needs one to chat with. Add a model from another provider " +
-            "first, then delete this one."
-    }
-    val models = if (count == 1) "its saved model" else "its $count saved models"
-    val switch = if (inUse) " Orbit will switch to $replacement first." else ""
-    return "This removes $models and any API key saved for $name on this phone. Your chats stay.$switch"
+internal fun deleteProviderText(resources: Resources, name: String, count: Int, inUse: Boolean, replacement: String?): String = when {
+    inUse && replacement == null -> resources.getString(R.string.locale_every_saved_model_is_on_and_orbit_needs, name)
+    count == 1 && inUse -> resources.getString(R.string.locale_this_removes_its_saved_model_and_any_api_1bb4c5a, name, replacement)
+    count == 1 -> resources.getString(R.string.locale_this_removes_its_saved_model_and_any_api, name)
+    inUse -> resources.getString(R.string.locale_this_removes_its_saved_models_and_any_api_266dce1, count, name, replacement)
+    else -> resources.getString(R.string.locale_this_removes_its_saved_models_and_any_api, count, name)
 }
 
 /** The provider in use comes first; the rest keep most recent first. */
@@ -364,33 +362,35 @@ private fun DeleteDialog(
     onConfirm: () -> Unit,
     onDismiss: () -> Unit
 ) {
+    val uiResources = LocalResources.current
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(title) },
         text = { Text(body) },
         confirmButton = {
             if (canDelete) {
-                TextButton(onClick = onConfirm) { Text("Delete", color = MaterialTheme.colorScheme.error) }
+                TextButton(onClick = onConfirm) { Text(uiResources.getString(R.string.saved_prompts_delete), color = MaterialTheme.colorScheme.error) }
             } else {
-                TextButton(onClick = onDismiss) { Text("OK") }
+                TextButton(onClick = onDismiss) { Text(uiResources.getString(R.string.ui_ok)) }
             }
         },
         dismissButton = if (canDelete) {
-            { TextButton(onClick = onDismiss) { Text("Cancel") } }
+            { TextButton(onClick = onDismiss) { Text(uiResources.getString(R.string.saved_prompts_cancel)) } }
         } else null
     )
 }
 
 @Composable
 private fun ProviderMenu(name: String, onDelete: () -> Unit) {
+    val uiResources = LocalResources.current
     var open by remember { mutableStateOf(false) }
     Box {
         IconButton(modifier = Modifier.size(OrbitTheme.space.touch), onClick = { open = true }) {
-            Icon(OrbitIcons.MoreHorizontal, contentDescription = "Options for $name", tint = OrbitTheme.colors.muted,
+            Icon(OrbitIcons.MoreHorizontal, contentDescription = uiResources.getString(R.string.ui_options_for, name), tint = OrbitTheme.colors.muted,
                 modifier = Modifier.size(20.dp))
         }
         OrbitMenu(expanded = open, onDismissRequest = { open = false }) {
-            DeleteMenuItem("Delete provider", "Delete $name") { open = false; onDelete() }
+            DeleteMenuItem(uiResources.getString(R.string.ui_delete_provider), uiResources.getString(R.string.ui_delete_6f9c757, name)) { open = false; onDelete() }
         }
     }
 }
@@ -411,13 +411,19 @@ private fun DeleteMenuItem(label: String, description: String, onClick: () -> Un
  * A single private address reads as "Local server", not as an IP the owner has to decode. When multiple local
  * servers are saved, each keeps its distinct server label so rows and menus don't collide.
  */
-internal fun providerName(server: String, local: Boolean, multipleLocal: Boolean = false): String =
-    if (local && !multipleLocal) "Local server" else server
+internal fun providerName(server: String, local: Boolean, multipleLocal: Boolean = false, resources: Resources? = null): String {
+    if (local && !multipleLocal) return resources?.getString(R.string.ui_local_server) ?: "Local server"
+    if (resources == null) return server
+    val web = server.endsWith(", web search")
+    val name = server.removeSuffix(", web search")
+    val label = when {
+        name == "Server" -> resources.getString(R.string.ui_server)
+        name.startsWith("Relay, ") -> resources.getString(R.string.ui_relay, name.removePrefix("Relay, "))
+        else -> name
+    }
+    return if (web) resources.getString(R.string.ui_web_search, label) else label
+}
 
-/**
- * Saved connections grouped by the server they run on. Servers keep the order of their most recently used model and
- * models keep their order inside a server, so the list still reads most recent first.
- */
 internal fun searchConnections(connections: List<SavedConnection>, query: String): List<SavedConnection> {
     return connections.filter { connection ->
         ModelCatalogSearch.matches(
@@ -478,6 +484,7 @@ private fun SectionLabel(text: String) {
 
 @Composable
 private fun ServerLabel(server: String, local: Boolean) {
+    val uiResources = LocalResources.current
     val orbit = OrbitTheme.colors
     Row(
         verticalAlignment = Alignment.CenterVertically,
@@ -488,7 +495,7 @@ private fun ServerLabel(server: String, local: Boolean) {
     ) {
         Icon(
             if (local) OrbitIcons.Computer else OrbitIcons.Cloud,
-            contentDescription = if (local) "On your network" else "Remote server",
+            contentDescription = if (local) uiResources.getString(R.string.ui_on_your_network) else uiResources.getString(R.string.ui_remote_server),
             tint = orbit.faint,
             modifier = Modifier.size(14.dp)
         )
@@ -512,8 +519,9 @@ private fun ProviderRow(
     onClick: () -> Unit,
     onDelete: () -> Unit
 ) {
+    val uiResources = LocalResources.current
     val orbit = OrbitTheme.colors
-    val title = providerName(server, local, multipleLocal)
+    val title = providerName(server, local, multipleLocal, uiResources)
     Row(
         verticalAlignment = Alignment.CenterVertically,
         modifier = Modifier
@@ -532,7 +540,7 @@ private fun ProviderRow(
         ) {
             Icon(
                 if (local) OrbitIcons.Computer else OrbitIcons.Cloud,
-                contentDescription = if (local) "On your network" else "Remote server",
+                contentDescription = if (local) uiResources.getString(R.string.ui_on_your_network) else uiResources.getString(R.string.ui_remote_server),
                 tint = orbit.muted,
                 modifier = Modifier.size(18.dp)
             )
@@ -566,6 +574,7 @@ internal fun ModelRow(
     onRename: () -> Unit,
     onPin: () -> Unit
 ) {
+    val uiResources = LocalResources.current
     val orbit = OrbitTheme.colors
     val name = ModelDisplayName.friendly(connection.modelId)
     val title = displayName(connection)
@@ -594,12 +603,12 @@ internal fun ModelRow(
                 )
                 if (connection.pinned) {
                     Spacer(Modifier.width(OrbitTheme.space.xs))
-                    Icon(OrbitIcons.StarFilled, contentDescription = "Favorite", tint = orbit.faint,
+                    Icon(OrbitIcons.StarFilled, contentDescription = uiResources.getString(R.string.ui_favorite), tint = orbit.faint,
                         modifier = Modifier.size(12.dp))
                 }
                 if (connection.needsKey) {
                     Spacer(Modifier.width(OrbitTheme.space.xs))
-                    Icon(OrbitIcons.Key, contentDescription = "Uses a key", tint = orbit.faint,
+                    Icon(OrbitIcons.Key, contentDescription = uiResources.getString(R.string.ui_uses_a_key), tint = orbit.faint,
                         modifier = Modifier.size(12.dp))
                 }
             }
@@ -613,17 +622,17 @@ internal fun ModelRow(
             }
         }
         if (selected) {
-            Icon(OrbitIcons.Check, contentDescription = "In use", tint = orbit.accent,
+            Icon(OrbitIcons.Check, contentDescription = uiResources.getString(R.string.switcher_in_use), tint = orbit.accent,
                 modifier = Modifier.size(18.dp))
         }
         Box {
             IconButton(modifier = Modifier.size(OrbitTheme.space.touch), onClick = { menuOpen = true }) {
-                Icon(OrbitIcons.MoreHorizontal, contentDescription = "Options for $title", tint = orbit.muted,
+                Icon(OrbitIcons.MoreHorizontal, contentDescription = uiResources.getString(R.string.ui_options_for, title), tint = orbit.muted,
                     modifier = Modifier.size(20.dp))
             }
             OrbitMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
                 OrbitMenuItem(
-                    text = { Text(if (connection.pinned) "Remove from favorites" else "Add to favorites") },
+                    text = { Text(if (connection.pinned) uiResources.getString(R.string.ui_remove_from_favorites) else uiResources.getString(R.string.ui_add_to_favorites)) },
                     leadingIcon = {
                         Icon(
                             if (connection.pinned) OrbitIcons.StarFilled else OrbitIcons.StarOutline,
@@ -634,13 +643,13 @@ internal fun ModelRow(
                     onClick = { menuOpen = false; onPin() }
                 )
                 OrbitMenuItem(
-                    text = { Text("Rename") },
+                    text = { Text(uiResources.getString(R.string.ui_rename)) },
                     leadingIcon = {
-                        Icon(OrbitIcons.Edit, contentDescription = "Rename $title", modifier = Modifier.size(18.dp))
+                        Icon(OrbitIcons.Edit, contentDescription = uiResources.getString(R.string.ui_rename_9b09e0, title), modifier = Modifier.size(18.dp))
                     },
                     onClick = { menuOpen = false; onRename() }
                 )
-                DeleteMenuItem("Delete", "Delete $title") { menuOpen = false; onRemove() }
+                DeleteMenuItem(uiResources.getString(R.string.saved_prompts_delete), uiResources.getString(R.string.ui_delete_6f9c757, title)) { menuOpen = false; onRemove() }
             }
         }
     }

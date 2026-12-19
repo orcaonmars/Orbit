@@ -37,6 +37,17 @@ class ChatSpendTest {
         assertTrue(ChatSpend(listOf(ask, legacy.copy(status = MessageStatus.STREAMING))).rows.isEmpty())
     }
 
+    @Test fun chineseLabelsKeepTheSameRowsAndNumbers() {
+        val labels = ChatSpend.Labels("第 %2\$d 条回复的第 %1\$d 次读图", "对比回复 %1\$d", "回复 %1\$d", "未记录服务商",
+            java.util.Locale.SIMPLIFIED_CHINESE)
+        val compare = hidden.copy(id = "compare", comparison = true)
+        val legacy = reply.copy(id = "legacy", spend = emptyList())
+        val spend = ChatSpend(chat.messages + listOf(compare, legacy), labels)
+        assertEquals(listOf("回复 3", "对比回复 2", "回复 1", "第 1 条回复的第 1 次读图"), spend.rows.map { it.label })
+        assertEquals("未记录服务商", spend.rows.first().receipt.service)
+        assertEquals(3, spend.priced)
+    }
+
     @Test fun earlierRepliesUseOnlyFixedNamesNeverUntrustedLabels() {
         val old = ReplyRequestProfile.from(RelayConfig(route = ProviderRoute.GOOGLE_AI_STUDIO_DIRECT))
         fun label(profile: ReplyRequestProfile) =

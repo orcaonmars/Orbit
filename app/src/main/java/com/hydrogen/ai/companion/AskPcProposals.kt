@@ -102,15 +102,20 @@ object AskPcProposals {
         return listOf(systemMessage) + messages
     }
 
-    /** Calm wording for the companion's proposal errors (PROTOCOL.md); other errors keep the companion's text. */
-    fun failureMessage(failure: CompanionResult.Failure): String = when (failure.code) {
-        "too_many_pending_assistant_proposals" -> "3 suggestions are already waiting on your PC. Approve or deny those first."
-        "too_many_pending_approvals" -> "5 requests are already waiting on your PC. Approve or deny those first."
-        "assistant_action_not_allowed" -> "Your PC only lets AI suggestions preview a file or list a folder."
-        "approvals_paused" -> "Your PC has paused new requests. Resume them from the Orbit icon in the Windows tray."
-        "network_error" -> "Couldn't reach your PC. Check that your PC is on and sharing files, then try again."
-        else -> failure.userMessage
+    internal enum class Refusal(val code: String, val english: String) {
+        SUGGESTIONS_FULL("too_many_pending_assistant_proposals", "3 suggestions are already waiting on your PC. Approve or deny those first."),
+        REQUESTS_FULL("too_many_pending_approvals", "5 requests are already waiting on your PC. Approve or deny those first."),
+        ACTION_NOT_ALLOWED("assistant_action_not_allowed", "Your PC only lets AI suggestions preview a file or list a folder."),
+        PAUSED("approvals_paused", "Your PC has paused new requests. Resume them from the Orbit icon in the Windows tray."),
+        OFFLINE("network_error", "Couldn't reach your PC. Check that your PC is on and sharing files, then try again."),
     }
+
+    /** Calm wording for the companion's proposal errors (PROTOCOL.md); other errors keep the companion's text. */
+    fun failureMessage(failure: CompanionResult.Failure): String =
+        Refusal.entries.firstOrNull { it.code == failure.code }?.english ?: failure.userMessage
+
+    /** Only these fixed client-authored messages receive a friendly local label. */
+    internal fun ownedRefusal(text: String): Refusal? = Refusal.entries.firstOrNull { it.english == text }
 
     /** The first valid proposal in [content], or null. */
     fun parse(content: String): AskPcProposal? {

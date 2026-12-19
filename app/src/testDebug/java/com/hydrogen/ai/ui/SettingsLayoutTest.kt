@@ -38,6 +38,8 @@ import com.hydrogen.ai.ui.theme.LocalOrbitMotionTokens
 import com.hydrogen.ai.ui.theme.OrbitMotionTokens
 import com.hydrogen.ai.ui.theme.OrbitTheme
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -50,6 +52,28 @@ import org.robolectric.annotation.GraphicsMode
 @Config(sdk = [35], qualifiers = "w320dp-h568dp-mdpi")
 class SettingsLayoutTest {
     @get:Rule val compose = createComposeRule()
+
+    @Test fun deleteTextSaysWhatHappensAndFollowsTheCopyRules() {
+        val resources = org.robolectric.RuntimeEnvironment.getApplication().resources
+        val texts = listOf(
+            deleteModelText(resources, "Gemma 3", inUse = false, replacement = null),
+            deleteModelText(resources, "Gemma 3", inUse = true, replacement = "Qwen 2.5"),
+            deleteModelText(resources, "Gemma 3", inUse = true, replacement = null),
+            deleteProviderText(resources, "LM Studio, 10.0.2.2", count = 1, inUse = false, replacement = null),
+            deleteProviderText(resources, "LM Studio, 10.0.2.2", count = 3, inUse = true, replacement = "Gemini 2.5 Flash"),
+            deleteProviderText(resources, "LM Studio, 10.0.2.2", count = 3, inUse = true, replacement = null)
+        )
+        assertTrue(texts[0], texts[0].contains("chats and the saved key stay"))
+        assertTrue(texts[1], texts[1].contains("switch to Qwen 2.5 first"))
+        assertTrue(texts[2], texts[2].contains("Add another model first"))
+        assertTrue(texts[3], texts[3].contains("its saved model and any API key saved for LM Studio, 10.0.2.2"))
+        assertTrue(texts[4], texts[4].contains("its 3 saved models") && texts[4].endsWith("switch to Gemini 2.5 Flash first."))
+        assertTrue(texts[5], texts[5].contains("Add a model from another provider first"))
+        for (t in texts) {
+            assertFalse(t, t.contains('—') || t.contains('–') || t.contains('!') || t.contains('·') || t.contains('&'))
+        }
+    }
+
 
     private fun fits(text: String) {
         compose.onNodeWithText(text, useUnmergedTree = true).performScrollTo().assertIsDisplayed().assertTextFits()
@@ -146,7 +170,7 @@ class SettingsLayoutTest {
             }
         }
         fits(name)
-        compose.onNodeWithContentDescription(ProjectCopy.bannerDescription(name))
+        compose.onNodeWithContentDescription("Project $name. Open project")
             .assertHasClickAction().assertHeightIsAtLeast(48.dp).performClick()
         compose.runOnIdle { assertEquals(1, opened) }
     }

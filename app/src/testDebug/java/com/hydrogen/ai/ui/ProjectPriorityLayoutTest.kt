@@ -89,7 +89,7 @@ class ProjectPriorityLayoutTest {
     @Test fun emptyAndSingleFileProjectsHaveNoDeadReorderActions() {
         project.value = project.value.copy(files = emptyList())
         open()
-        compose.onNodeWithText(ProjectCopy.FILES_EMPTY).performScrollTo().assertTextFits()
+        compose.onNodeWithText("Add notes, specs or reference files. Orbit reads their text: text and code files, PDFs and Word files.").performScrollTo().assertTextFits()
         compose.runOnIdle { project.value = project.value.copy(files = listOf(files.last().copy(name = "a".repeat(116) + ".txt"))) }
         compose.onNodeWithText(project.value.files.single().name, useUnmergedTree = true).performScrollTo().assertTextFits()
         compose.onNodeWithContentDescription("Move ", substring = true).assertDoesNotExist()

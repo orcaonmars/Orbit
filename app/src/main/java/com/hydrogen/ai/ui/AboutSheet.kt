@@ -1,5 +1,7 @@
 package com.hydrogen.ai.ui
 
+
+
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.material3.TextButton
 import androidx.compose.ui.semantics.liveRegion
@@ -160,6 +162,7 @@ fun AboutSheet(
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun LicensesSheet(onDismiss: () -> Unit, onBack: () -> Unit) {
+    val uiResources = LocalResources.current
     val orbit = OrbitTheme.colors
     val resources = LocalResources.current
     // Read off the main thread: the full license text is a raw resource.
@@ -189,7 +192,7 @@ fun LicensesSheet(onDismiss: () -> Unit, onBack: () -> Unit) {
         ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 IconButton(onClick = onBack, modifier = Modifier.padding(end = OrbitTheme.space.xs)) {
-                    Icon(OrbitIcons.ArrowBack, contentDescription = "${AboutOrbit.BACK} to About Orbit")
+                    Icon(OrbitIcons.ArrowBack, contentDescription = uiResources.getString(R.string.ui_to_about_orbit, AboutOrbit.BACK))
                 }
                 Text(
                     AboutOrbit.LICENSES,
@@ -257,13 +260,13 @@ fun LicensesSheet(onDismiss: () -> Unit, onBack: () -> Unit) {
 
             val paragraphs = licenseText
             if (paragraphs == null) {
-                Text("Opening the license…", Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+                Text(uiResources.getString(R.string.ui_opening_the_license), Modifier.semantics { liveRegion = LiveRegionMode.Polite },
                     style = OrbitTheme.type.bodyMedium, color = orbit.muted)
             } else if (paragraphs.isEmpty()) {
-                Text("Couldn’t open the license on this phone.",
+                Text(uiResources.getString(R.string.ui_couldn_t_open_the_license_on_this_phone),
                     Modifier.semantics { liveRegion = LiveRegionMode.Polite },
                     style = OrbitTheme.type.bodyMedium, color = orbit.negative)
-                TextButton(onClick = { licenseAttempt++ }) { Text("Try again") }
+                TextButton(onClick = { licenseAttempt++ }) { Text(uiResources.getString(R.string.reply_try_again)) }
             } else {
                 AboutCard {
                     Row(
@@ -271,7 +274,7 @@ fun LicensesSheet(onDismiss: () -> Unit, onBack: () -> Unit) {
                             .fillMaxWidth()
                             .heightIn(min = OrbitTheme.space.row)
                             .clickable(role = Role.Button) { showLicense = !showLicense }
-                            .semantics { stateDescription = if (showLicense) "Shown" else "Hidden" }
+                            .semantics { stateDescription = if (showLicense) uiResources.getString(R.string.ui_shown) else uiResources.getString(R.string.ui_hidden) }
                             .padding(horizontal = OrbitTheme.space.l),
                         verticalAlignment = Alignment.CenterVertically
                     ) {

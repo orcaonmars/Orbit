@@ -1,5 +1,7 @@
 package com.hydrogen.ai.ui
 
+import androidx.compose.ui.platform.LocalResources
+
 import androidx.compose.ui.res.painterResource
 import com.hydrogen.ai.R
 import androidx.compose.foundation.background
@@ -35,16 +37,20 @@ fun OrbitMark(size: Dp, modifier: Modifier = Modifier) {
 
 /** The adjacent reply header already supplies the activity mark. Keep its description still. */
 @Composable
-fun TypingIndicator(modifier: Modifier = Modifier, label: String = "Thinking") {
+fun TypingIndicator(modifier: Modifier = Modifier, label: String? = null) {
+    val uiResources = LocalResources.current
+    val status = label ?: uiResources.getString(R.string.ui_thinking)
     Text(
-        text = label,
+        text = status,
         // "Orbit is thinking" for the plain state; a full sentence, such as a wait before retrying, reads as is.
         modifier = modifier.clearAndSetSemantics {
-            if (label.endsWith(".")) {
+            if (label == null) {
+                contentDescription = uiResources.getString(R.string.ui_orbit_is_thinking)
+            } else if (label.endsWith(".") || label.endsWith("。")) {
                 contentDescription = label
                 liveRegion = LiveRegionMode.Polite
             } else {
-                contentDescription = "Orbit is ${label.lowercase()}"
+                contentDescription = uiResources.getString(R.string.ui_orbit_is, status.lowercase())
             }
         },
         style = MaterialTheme.typography.bodyMedium,

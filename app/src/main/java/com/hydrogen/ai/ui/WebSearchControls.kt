@@ -1,5 +1,8 @@
 package com.hydrogen.ai.ui
 
+import androidx.compose.ui.platform.LocalResources
+import com.hydrogen.ai.R
+
 import com.hydrogen.ai.ui.theme.OrbitIcons
 import android.widget.Toast
 import androidx.compose.foundation.ExperimentalFoundationApi
@@ -42,15 +45,14 @@ import com.hydrogen.ai.model.WebSearch
 import com.hydrogen.ai.model.WebSearchResult
 import com.hydrogen.ai.ui.theme.OrbitTheme
 
-internal fun searchDisclosure(search: WebSearch): String =
-    "${search.provider} can use this chat’s text, including pasted files, to decide what to search for. " +
-        "Searches may cost extra. Orbit leaves out saved memory, your profile, custom instructions " +
-        "and project files. Search pauses in chats with images."
+internal fun searchDisclosure(search: WebSearch, resources: android.content.res.Resources): String =
+    resources.getString(R.string.locale_can_use_this_chat_s_text_including_pasted, search.provider)
 
 @Composable
 internal fun WebSearchButton(
     provider: WebSearch, enabled: Boolean, paused: Boolean, iconOnly: Boolean, onChange: (Boolean) -> Unit
 ) {
+    val uiResources = LocalResources.current
     val orbit = OrbitTheme.colors
     val space = OrbitTheme.space
     var confirm by remember(provider, enabled) { mutableStateOf(false) }
@@ -66,11 +68,11 @@ internal fun WebSearchButton(
             .clip(OrbitTheme.shapes.pill)
             .clickable(role = Role.Button) { if (enabled && !paused) onChange(false) else confirm = true }
             .semantics {
-                contentDescription = "Web search with ${provider.provider}"
+                contentDescription = uiResources.getString(R.string.ui_web_search_with, provider.provider)
                 stateDescription = when {
-                    paused -> "Paused in chats with images"
-                    enabled -> "On"
-                    else -> "Off"
+                    paused -> uiResources.getString(R.string.ui_paused_in_chats_with_images)
+                    enabled -> uiResources.getString(R.string.ui_on)
+                    else -> uiResources.getString(R.string.ui_off)
                 }
             },
         verticalAlignment = Alignment.CenterVertically,
@@ -84,26 +86,26 @@ internal fun WebSearchButton(
             verticalAlignment = Alignment.CenterVertically
         ) {
             Icon(OrbitIcons.Web, null, tint = tint, modifier = Modifier.size(space.xl))
-            if (!iconOnly) Text(if (paused) "Paused" else "Web", style = MaterialTheme.typography.labelMedium, color = tint)
+            if (!iconOnly) Text(if (paused) uiResources.getString(R.string.ui_paused) else uiResources.getString(R.string.ui_web), style = MaterialTheme.typography.labelMedium, color = tint)
         }
     }
     if (confirm) {
         AlertDialog(
             onDismissRequest = { confirm = false },
-            title = { Text(if (paused) "Web search paused" else "Let ${provider.provider} search the web?") },
+            title = { Text(if (paused) uiResources.getString(R.string.ui_web_search_paused) else uiResources.getString(R.string.ui_let_search_the_web, provider.provider)) },
             text = {
                 Text(
-                    if (paused) "This chat has images. Start a new text chat to search, or turn off Web for this connection."
-                    else searchDisclosure(provider) + "\n\nThis choice is saved for this connection. Tap the globe to turn it off.",
+                    if (paused) uiResources.getString(R.string.ui_this_chat_has_images_start_a_new_text_chat)
+                    else searchDisclosure(provider, uiResources) + "\n\n" + uiResources.getString(R.string.locale_this_choice_is_saved_for_this_connection_tap),
                     modifier = Modifier.verticalScroll(rememberScrollState())
                 )
             },
             confirmButton = {
                 TextButton(onClick = { confirm = false; onChange(!enabled) }) {
-                    Text(if (enabled) "Turn off" else "Allow search")
+                    Text(if (enabled) uiResources.getString(R.string.ui_turn_off) else uiResources.getString(R.string.ui_allow_search))
                 }
             },
-            dismissButton = { TextButton(onClick = { confirm = false }) { Text("Cancel") } }
+            dismissButton = { TextButton(onClick = { confirm = false }) { Text(uiResources.getString(R.string.saved_prompts_cancel)) } }
         )
     }
 }
@@ -112,6 +114,7 @@ internal fun WebSearchButton(
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 internal fun WebSearchSources(result: WebSearchResult?) {
+    val uiResources = LocalResources.current
     val colors = OrbitTheme.colors
     val space = OrbitTheme.space
     val sources = remember(result) { result?.safeSources().orEmpty() }
@@ -121,9 +124,9 @@ internal fun WebSearchSources(result: WebSearchResult?) {
     if (result?.failed == true || sources.isEmpty()) {
         Text(
             when {
-                result?.failed == true -> "Web search didn’t finish. Check the answer before relying on it."
-                result == null -> "No web search used"
-                else -> "Web search found no sources"
+                result?.failed == true -> uiResources.getString(R.string.ui_web_search_didn_t_finish_check_the_answer_before)
+                result == null -> uiResources.getString(R.string.ui_no_web_search_used)
+                else -> uiResources.getString(R.string.ui_web_search_found_no_sources)
             },
             color = if (result == null) colors.muted else colors.warning,
             style = MaterialTheme.typography.bodySmall
@@ -144,14 +147,14 @@ internal fun WebSearchSources(result: WebSearchResult?) {
         Row(
             Modifier.fillMaxWidth().heightIn(min = space.touch)
                 .clickable(role = Role.Button) { expanded = !expanded }
-                .semantics { stateDescription = if (expanded) "Expanded" else "Collapsed" }
+                .semantics { stateDescription = if (expanded) uiResources.getString(R.string.ui_expanded) else uiResources.getString(R.string.ui_collapsed) }
                 .padding(horizontal = space.m, vertical = space.s),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(space.s)
         ) {
             Icon(OrbitIcons.Web, null, tint = colors.accent, modifier = Modifier.size(space.xl))
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(space.xxs)) {
-                Text(if (sources.size == 1) "1 source" else "${sources.size} sources",
+                Text(if (sources.size == 1) uiResources.getString(R.string.ui_1_source) else uiResources.getString(R.string.ui_sources, sources.size),
                     style = OrbitTheme.type.labelLarge, color = colors.text)
                 if (!expanded) Text(
                     sources.map { it.domain }.distinct().joinToString(", "),
@@ -163,11 +166,11 @@ internal fun WebSearchSources(result: WebSearchResult?) {
         if (expanded) sources.forEachIndexed { index, source ->
             Column(
                 modifier = Modifier.fillMaxWidth().heightIn(min = space.touch)
-                    .clickable(role = Role.Button, onClickLabel = "Open ${source.domain} in browser") {
+                    .clickable(role = Role.Button, onClickLabel = uiResources.getString(R.string.ui_open_in_browser, source.domain)) {
                         try {
                             handler.openUri(source.url)
                         } catch (_: IllegalArgumentException) {
-                            Toast.makeText(context, "No browser could open this source.", Toast.LENGTH_SHORT).show()
+                            Toast.makeText(context, uiResources.getString(R.string.ui_no_browser_could_open_this_source), Toast.LENGTH_SHORT).show()
                         }
                     }
                     .padding(horizontal = space.m, vertical = space.s),

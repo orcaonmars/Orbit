@@ -1,5 +1,9 @@
 package com.hydrogen.ai.ui
 
+import androidx.compose.ui.platform.LocalResources
+import com.hydrogen.ai.R
+import android.content.res.Resources
+
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -36,15 +40,34 @@ import com.hydrogen.ai.ui.theme.OrbitIcons
 import com.hydrogen.ai.ui.theme.OrbitTheme
 import java.math.BigDecimal
 
+/** Chat Info's time lines in the phone's language. */
+internal fun chatTimeWords(resources: Resources) = ChatTimes.Words(
+    today = resources.getString(R.string.chat_time_today),
+    yesterday = resources.getString(R.string.chat_time_yesterday),
+    started = resources.getString(R.string.chat_time_started),
+    lastContinued = resources.getString(R.string.chat_time_last_continued),
+    fullPattern = resources.getString(R.string.chat_time_full_pattern),
+    locale = resources.configuration.locales[0]
+)
+
+private fun chatSpendLabels(resources: Resources) = ChatSpend.Labels(
+    photoRead = resources.getString(R.string.chat_spend_photo_read),
+    comparison = resources.getString(R.string.chat_spend_comparison),
+    reply = resources.getString(R.string.chat_spend_reply),
+    providerNotRecorded = resources.getString(R.string.chat_spend_provider_not_recorded),
+    locale = resources.configuration.locales[0]
+)
+
 private fun BigDecimal.shown() = stripTrailingZeros().toPlainString()
 private fun Long.shown() = BigDecimal.valueOf(this, 9).shown()
 
 @Composable
 internal fun ChatSpendDialog(chat: Conversation, onDismiss: () -> Unit) {
+    val uiResources = LocalResources.current
     // A snapshot, not a scan of the transcript for each incoming streaming chunk.
-    val spend = remember(chat.id) { ChatSpend(chat.messages) }
-    val times = remember(chat.id, chat.createdAtEpochMs, chat.updatedAtEpochMs) {
-        ChatTimes.lines(chat, System.currentTimeMillis())
+    val spend = remember(chat.id, uiResources) { ChatSpend(chat.messages, chatSpendLabels(uiResources)) }
+    val times = remember(chat.id, chat.createdAtEpochMs, chat.updatedAtEpochMs, uiResources) {
+        ChatTimes.lines(chat, System.currentTimeMillis(), words = chatTimeWords(uiResources))
     }
     val colors = OrbitTheme.colors
     val space = OrbitTheme.space
@@ -62,9 +85,9 @@ internal fun ChatSpendDialog(chat: Conversation, onDismiss: () -> Unit) {
             Column {
                 Row(Modifier.fillMaxWidth().padding(start = space.l, end = space.s, top = space.s),
                     verticalAlignment = Alignment.CenterVertically) {
-                    Text("Chat info", Modifier.weight(1f).semantics { heading() }, style = type.titleMedium)
+                    Text(uiResources.getString(R.string.ui_chat_info), Modifier.weight(1f).semantics { heading() }, style = type.titleMedium)
                     IconButton(onClick = onDismiss, modifier = Modifier.size(space.touch)) {
-                        Icon(OrbitIcons.Close, contentDescription = "Close chat info")
+                        Icon(OrbitIcons.Close, contentDescription = uiResources.getString(R.string.ui_close_chat_info))
                     }
                 }
                 LazyColumn(Modifier.weight(1f, fill = false).fillMaxWidth(),
@@ -74,50 +97,48 @@ internal fun ChatSpendDialog(chat: Conversation, onDismiss: () -> Unit) {
                             times.forEach { Text(it, Modifier.fillMaxWidth(), style = type.bodyMedium) }
                         }
                     }
-                    item { Text("Spend", Modifier.fillMaxWidth().semantics { heading() }, style = type.labelLarge) }
+                    item { Text(uiResources.getString(R.string.ui_spend), Modifier.fillMaxWidth().semantics { heading() }, style = type.labelLarge) }
                     if (spend.rows.isEmpty()) {
-                        item { Text("No finished requests yet. Check again after a reply.", Modifier.fillMaxWidth(), style = type.bodyMedium) }
+                        item { Text(uiResources.getString(R.string.ui_no_finished_requests_yet_check_again_after_a_reply), Modifier.fillMaxWidth(), style = type.bodyMedium) }
                     } else {
                         item {
                             Column(verticalArrangement = Arrangement.spacedBy(space.s)) {
                                 spend.estimated?.let {
-                                    Text("Estimated token cost: US$${it.shown()}", Modifier.fillMaxWidth(), style = type.titleSmall)
+                                    Text(uiResources.getString(R.string.ui_estimated_token_cost_us, it.shown()), Modifier.fillMaxWidth(), style = type.titleSmall)
                                 }
                                 spend.reported?.let {
-                                    Text("OpenRouter reported: ${it.shown()} credits", Modifier.fillMaxWidth(), style = type.titleSmall)
+                                    Text(uiResources.getString(R.string.ui_openrouter_reported_credits, it.shown()), Modifier.fillMaxWidth(), style = type.titleSmall)
                                 }
-                                if (spend.priced == 0) Text("No cost available", Modifier.fillMaxWidth(), style = type.titleSmall)
-                                Text("Cost available for ${spend.priced} of ${spend.rows.size} requests.",
+                                if (spend.priced == 0) Text(uiResources.getString(R.string.ui_no_cost_available), Modifier.fillMaxWidth(), style = type.titleSmall)
+                                Text(uiResources.getString(R.string.ui_cost_available_for_of_requests, spend.priced, spend.rows.size),
                                     Modifier.fillMaxWidth(), style = type.bodyMedium, color = colors.muted)
                                 val difference = spend.cacheDifference
                                 if (difference == null) {
-                                    Text("Cache savings unavailable.", Modifier.fillMaxWidth(), style = type.bodyMedium)
+                                    Text(uiResources.getString(R.string.ui_cache_savings_unavailable), Modifier.fillMaxWidth(), style = type.bodyMedium)
                                 } else {
-                                    val label = if (difference.signum() < 0) "Estimated extra cache cost" else "Estimated net cache savings"
-                                    Text("$label: US$${difference.abs().shown()}", Modifier.fillMaxWidth(), style = type.bodyMedium)
-                                    Text("Reads and writes priced for ${spend.savingsKnown} of ${spend.rows.size} requests.",
+                                    val label = if (difference.signum() < 0) R.string.ui_estimated_extra_cache_cost_us else R.string.ui_estimated_net_cache_savings_us
+                                    Text(uiResources.getString(label, difference.abs().shown()), Modifier.fillMaxWidth(), style = type.bodyMedium)
+                                    Text(uiResources.getString(R.string.ui_reads_and_writes_priced_for_of_requests, spend.savingsKnown, spend.rows.size),
                                         Modifier.fillMaxWidth(), style = type.bodySmall, color = colors.muted)
                                 }
-                                Text("This is a snapshot of the visible chat, not a bill. Unknown costs aren’t zero. " +
-                                    "Stopped attempts, earlier versions and the first part of an interrupted reply can cost extra.",
+                                Text(uiResources.getString(R.string.ui_this_is_a_snapshot_of_the_visible_chat_not),
                                     Modifier.fillMaxWidth(), style = type.bodySmall, color = colors.muted)
-                                if (spend.estimated != null) Text("Estimates use standard paid rates. Unreported cache reads get no discount. " +
-                                    "Free tiers, discounts and other fees can change your bill.",
+                                if (spend.estimated != null) Text(uiResources.getString(R.string.ui_estimates_use_standard_paid_rates_unreported_cache_reads_get),
                                     Modifier.fillMaxWidth(), style = type.bodySmall, color = colors.muted)
-                                if (chat.temporary) Text("Not saved after this temporary chat closes.", Modifier.fillMaxWidth(), style = type.bodySmall)
+                                if (chat.temporary) Text(uiResources.getString(R.string.ui_not_saved_after_this_temporary_chat_closes), Modifier.fillMaxWidth(), style = type.bodySmall)
                             }
                         }
-                        item { Text("Newest first", Modifier.fillMaxWidth().semantics { heading() }, style = type.labelLarge) }
+                        item { Text(uiResources.getString(R.string.ui_newest_first), Modifier.fillMaxWidth().semantics { heading() }, style = type.labelLarge) }
                         items(spend.rows) { row ->
                             val receipt = row.receipt
                             Surface(color = colors.surface2, contentColor = colors.text, shape = OrbitTheme.shapes.m) {
                                 Column(Modifier.fillMaxWidth().padding(space.m),
                                     verticalArrangement = Arrangement.spacedBy(space.xs)) {
-                                    Text("${row.label}, ${receipt.service}", Modifier.fillMaxWidth(), style = type.titleSmall)
+                                    Text(uiResources.getString(R.string.ui_, row.label, receipt.service), Modifier.fillMaxWidth(), style = type.titleSmall)
                                     val cost = when {
-                                        receipt.reportedNanoCredits != null -> "${receipt.reportedNanoCredits.shown()} credits reported"
-                                        receipt.estimatedNanoUsd != null -> "Estimated US$${receipt.estimatedNanoUsd.shown()}"
-                                        else -> "Cost unavailable"
+                                        receipt.reportedNanoCredits != null -> uiResources.getString(R.string.ui_credits_reported, receipt.reportedNanoCredits.shown())
+                                        receipt.estimatedNanoUsd != null -> uiResources.getString(R.string.ui_estimated_us, receipt.estimatedNanoUsd.shown())
+                                        else -> uiResources.getString(R.string.ui_cost_unavailable)
                                     }
                                     Text(cost, Modifier.fillMaxWidth(), style = type.bodyMedium)
                                     val details = listOfNotNull(
@@ -126,7 +147,7 @@ internal fun ChatSpendDialog(chat: Conversation, onDismiss: () -> Unit) {
                                         receipt.cacheRead?.let { "$it cached" },
                                         receipt.cacheWrite?.let { "$it written to cache" }
                                     )
-                                    Text(if (details.isEmpty()) "Tokens not reported" else "Tokens: " + details.joinToString(),
+                                    Text(if (details.isEmpty()) uiResources.getString(R.string.ui_tokens_not_reported) else "Tokens: " + details.joinToString(),
                                         Modifier.fillMaxWidth(), style = type.bodySmall, color = colors.muted)
                                 }
                             }

@@ -276,7 +276,7 @@ class ScreenshotRepliesTest {
         compose.onNodeWithText("This reply didn’t form", substring = true).performScrollTo().assertIsDisplayed()
         compose.onNodeWithText(receipt).assertExists()
         compose.onNodeWithText("Review receipts").assertDoesNotExist()
-        compose.onNodeWithText(AskPcCard.TITLE).assertDoesNotExist()
+        compose.onNodeWithText("Orbit suggests asking your PC").assertDoesNotExist()
         compose.onNodeWithText("Read the table.", substring = true).assertDoesNotExist()
     }
 

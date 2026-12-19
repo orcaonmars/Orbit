@@ -11,7 +11,10 @@ import com.hydrogen.ai.model.ThemeMode
 import com.hydrogen.ai.ui.ReplyAction
 import com.hydrogen.ai.ui.ReplyActionLayout
 import com.hydrogen.ai.ui.ReplyActionPlan
+import com.hydrogen.ai.R
 import com.hydrogen.ai.ui.previewStateLabel
+import com.hydrogen.ai.ui.accentLabel
+import com.hydrogen.ai.ui.themeLabel
 import com.hydrogen.ai.ui.themeDescription
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -163,21 +166,21 @@ class AccessibilityLayoutWorkflowTest {
         assertEquals(AppearancePrefs(ThemeMode.DARK, AccentId.TIDE, true), legacyDark)
         assertTrue(legacyDark.isDark(systemDark = false))
         assertEquals(
-            "Dark, pure black",
+            R.string.appearance_preview_dark_black,
             previewStateLabel(legacyDark.themeMode, systemDark = false, pureBlack = legacyDark.pureBlack)
         )
-        assertEquals("Always dark", themeDescription(legacyDark.themeMode))
+        assertEquals(R.string.appearance_theme_dark_note, themeDescription(legacyDark.themeMode))
 
         // Corrupted stored types recover independently and keep the valid theme.
         val corrupted = AppearancePrefs.parseStoredValues("SYSTEM", 42, "yes")
         assertEquals(AppearancePrefs(ThemeMode.SYSTEM, AccentId.SUN, false), corrupted)
-        assertEquals("System, dark", previewStateLabel(corrupted.themeMode, systemDark = true, pureBlack = corrupted.pureBlack))
-        assertEquals("System, light", previewStateLabel(corrupted.themeMode, systemDark = false, pureBlack = corrupted.pureBlack))
+        assertEquals(R.string.appearance_preview_system_dark, previewStateLabel(corrupted.themeMode, systemDark = true, pureBlack = corrupted.pureBlack))
+        assertEquals(R.string.appearance_preview_system_light, previewStateLabel(corrupted.themeMode, systemDark = false, pureBlack = corrupted.pureBlack))
 
         // Light ignores both the phone and pure black in what it says.
         val light = AppearancePrefs.parse("LIGHT", "GLACIER", true)
         assertFalse(light.isDark(systemDark = true))
-        assertEquals("Light", previewStateLabel(light.themeMode, systemDark = true, pureBlack = light.pureBlack))
+        assertEquals(R.string.appearance_theme_light, previewStateLabel(light.themeMode, systemDark = true, pureBlack = light.pureBlack))
     }
 
     @Test
@@ -192,7 +195,9 @@ class AccessibilityLayoutWorkflowTest {
             assertTrue(stored, mapped.label in accentLabels)
         }
 
-        val themeLabels = ThemeMode.values().map { it.label }
+        val accentNames = AccentId.values().map { accentLabel(it) }
+        assertEquals(accentNames.size, accentNames.toSet().size)
+        val themeLabels = ThemeMode.values().map { themeLabel(it) }
         val descriptions = ThemeMode.values().map { themeDescription(it) }
         assertEquals(themeLabels.size, themeLabels.toSet().size)
         assertEquals(descriptions.size, descriptions.toSet().size)

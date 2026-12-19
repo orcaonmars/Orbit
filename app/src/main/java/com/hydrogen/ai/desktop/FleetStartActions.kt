@@ -1,5 +1,8 @@
 package com.hydrogen.ai.desktop
 
+import androidx.compose.ui.platform.LocalResources
+import com.hydrogen.ai.R
+
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -38,6 +41,7 @@ internal fun FleetStartActions(
     review: FleetFolderReview?, ready: Boolean, complete: Boolean,
     loadFolders: () -> Unit, useText: () -> Unit, startText: () -> Unit, startShared: (DeskFolder) -> Unit
 ) {
+    val uiResources = LocalResources.current
     val wide = Modifier.fillMaxWidth()
     val space = OrbitTheme.space
     val focus = LocalFocusManager.current
@@ -60,25 +64,25 @@ internal fun FleetStartActions(
         }
     }
     if (review == null) {
-        OrbitButton("Use a PC folder", showFolders, wide, style = OrbitButtonStyle.Secondary, enabled = ready)
-        OrbitButton("Start task", startText, wide, enabled = ready && complete)
+        OrbitButton(uiResources.getString(R.string.ui_use_a_pc_folder), showFolders, wide, style = OrbitButtonStyle.Secondary, enabled = ready)
+        OrbitButton(uiResources.getString(R.string.ui_start_task), startText, wide, enabled = ready && complete)
         return
     }
 
     val folder = review.selected
-    DeskHeading("Shared folder")
+    DeskHeading(uiResources.getString(R.string.ui_shared_folder))
     when {
-        !ready && folder == null -> DeskLoading("Checking your PC…")
+        !ready && folder == null -> DeskLoading(uiResources.getString(R.string.ui_checking_your_pc))
         folder != null -> {
             Text(folder.name, wide.semantics { liveRegion = LiveRegionMode.Polite }, style = OrbitTheme.type.bodyLarge)
-            DeskHint("Review any file changes on your PC.")
-            OrbitButton("Change folder", showFolders, wide, style = OrbitButtonStyle.Secondary, enabled = ready)
+            DeskHint(uiResources.getString(R.string.ui_review_any_file_changes_on_your_pc))
+            OrbitButton(uiResources.getString(R.string.ui_change_folder), showFolders, wide, style = OrbitButtonStyle.Secondary, enabled = ready)
         }
         else -> {
             if (review.choices.isEmpty()) {
-                DeskHint("No folders available for Fleet. Update Orbit Desktop and share a folder again on your PC.")
+                DeskHint(uiResources.getString(R.string.ui_no_folders_available_for_fleet_update_orbit_desktop_and))
             } else {
-                DeskHint("Choose one folder. You’ll see its name again before starting.")
+                DeskHint(uiResources.getString(R.string.ui_choose_one_folder_you_ll_see_its_name_again))
                 LazyColumn(
                     wide.heightIn(max = space.touch * 5).bringIntoViewRequester(picker),
                     verticalArrangement = Arrangement.spacedBy(space.xs)
@@ -87,21 +91,21 @@ internal fun FleetStartActions(
                         Text(
                             choice.name,
                             wide.clip(OrbitTheme.shapes.m).background(OrbitTheme.colors.surface2)
-                                .clickable(role = Role.Button, onClickLabel = "Choose folder") { review.choose(choice) }
+                                .clickable(role = Role.Button, onClickLabel = uiResources.getString(R.string.ui_choose_folder)) { review.choose(choice) }
                                 .heightIn(min = space.touch).padding(space.m),
                             color = OrbitTheme.colors.text, style = OrbitTheme.type.bodyLarge
                         )
                     }
                 }
             }
-            OrbitButton("Refresh folders", showFolders, wide, style = OrbitButtonStyle.Secondary, enabled = ready)
+            OrbitButton(uiResources.getString(R.string.ui_refresh_folders), showFolders, wide, style = OrbitButtonStyle.Secondary, enabled = ready)
         }
     }
-    OrbitButton("Use text only", useText, wide, style = OrbitButtonStyle.Secondary, enabled = ready)
+    OrbitButton(uiResources.getString(R.string.ui_use_text_only), useText, wide, style = OrbitButtonStyle.Secondary, enabled = ready)
     if (folder != null) {
         OrbitButton(
-            "Start task", { startShared(folder) },
-            wide.semantics { contentDescription = "Start task in " + folder.name }, enabled = ready && complete
+            uiResources.getString(R.string.ui_start_task), { startShared(folder) },
+            wide.semantics { contentDescription = uiResources.getString(R.string.ui_start_task_in, folder.name) }, enabled = ready && complete
         )
     }
 }

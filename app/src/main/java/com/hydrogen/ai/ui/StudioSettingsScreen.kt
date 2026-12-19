@@ -1,5 +1,7 @@
 package com.hydrogen.ai.ui
 
+import androidx.compose.ui.platform.LocalResources
+
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.LiveRegionMode
 import com.hydrogen.ai.ui.theme.OrbitIcons
@@ -99,6 +101,7 @@ fun StudioSettingsScreen(
     onExportMarkdown: () -> Unit,
     onDismiss: () -> Unit
 ) {
+    val uiResources = LocalResources.current
     val space = OrbitTheme.space
     val colors = OrbitTheme.colors
     val settingsTitle = stringResource(R.string.studio_settings)
@@ -139,11 +142,11 @@ fun StudioSettingsScreen(
                 stringResource(R.string.studio_settings_restore_hint), OrbitIcons.Unarchive, onRestore, actsHere = true,
                 searchKeywords = StudioSettingsSearchKeywords.RESTORE),
             onImportHistory?.let {
-                SettingsDestination("Import chats", "Choose conversations.json from a ChatGPT export, or a chat that Orbit Desktop exported as JSON. Text only.",
+                SettingsDestination(uiResources.getString(R.string.ui_import_chats), uiResources.getString(R.string.ui_choose_conversations_json_from_a_chatgpt_export_or_a),
                     OrbitIcons.Book, it, actsHere = true, searchKeywords = listOf("history", "transfer"))
             },
             onPasteChatCode?.let {
-                SettingsDestination("Paste a share code", "Add a chat copied from Orbit Desktop. Text only.",
+                SettingsDestination(uiResources.getString(R.string.ui_paste_a_share_code), uiResources.getString(R.string.ui_add_a_chat_copied_from_orbit_desktop_text_only),
                     OrbitIcons.Copy, it, actsHere = true, searchKeywords = listOf("history", "transfer", "desktop", "import"))
             },
             SettingsDestination(stringResource(R.string.studio_settings_export),
