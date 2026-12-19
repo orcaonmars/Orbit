@@ -101,7 +101,7 @@ class ChineseSettingsLayoutTest {
         val item = FleetItem("demo", "", "paused", 1L, 20L, "")
         compose.atLargeType { FleetTaskHeading(item) }
         compose.onNodeWithText("未命名任务", useUnmergedTree = true).assertIsDisplayed().assertTextFits()
-        compose.onNodeWithText("已暂停", useUnmergedTree = true).assertIsDisplayed()
+        compose.onNodeWithText("已暂停").assertIsDisplayed()
         compose.onNodeWithContentDescription("状态：已暂停。任务已暂停。选择「继续」可接着运行。")
             .assertIsDisplayed()
     }
@@ -157,6 +157,8 @@ class ChineseSettingsLayoutTest {
         assertEquals("Opaque service diagnostic", result.copy(failed = true, message = "Opaque service diagnostic")
             .localizedMessage(app.resources, copy))
         assertEquals("无法打开「Report.docx」。", copy.message("Cannot open 'Report.docx'."))
+        assertEquals("项目中的 2 个对话会移回对话列表。项目的指令和文件会从此手机中删除。",
+            app.resources.getQuantityString(R.plurals.locale_project_delete_disclosure, 2, 2))
         assertEquals("配对码已过期。请在电脑上显示新的配对码。",
             deskProblemCopy(app.resources, "This code expired. Show a new code on your computer."))
         assertEquals("2 条提示词：Demo name, Another title",
@@ -232,6 +234,7 @@ class ChineseSettingsLayoutTest {
         reveal("在电脑上批准")
         reveal("查询请求状态")
         compose.onNodeWithText("查询请求状态").performClick()
+        reveal("仍在等待电脑响应。")
         compose.runOnIdle { assertEquals(1, checked) }
     }
 }

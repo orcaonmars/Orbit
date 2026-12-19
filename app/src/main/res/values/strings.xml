@@ -1608,4 +1608,9 @@
     <string name="locale_your_account_with_this_service_is_out_of">Your account with this service is out of credits or has no billing set up. Add credits on its website, or pick another service. Orbit never pays for anything.</string>
     <string name="locale_your_key_doesn_t_have_permission_to_chat">Your %1$s key doesn\'t have permission to chat. Make a key with the inference scope on the %1$s website and paste it in Models and providers.</string>
     <string name="locale_your_server_didn_t_accept_the_key_check">Your server didn\'t accept the key. Check it in Models and providers.</string>
+    <string name="locale_its_instructions_and_files_are_deleted_from_this">Its instructions and files are deleted from this phone.</string>
+    <plurals name="locale_project_delete_disclosure">
+        <item quantity="one">Its %1$d chat move back to your chat list. Its instructions and files are deleted from this phone.</item>
+        <item quantity="other">Its %1$d chats move back to your chat list. Its instructions and files are deleted from this phone.</item>
+    </plurals>
 </resources>

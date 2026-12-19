@@ -267,10 +267,9 @@ fun ProjectSheet(
             text = {
                 Text(
                     if (chatCount > 0) {
-                        "Its ${chatCount} chat${if (chatCount == 1) "" else "s"} move back to your chat list. " +
-                            "Its instructions and files are deleted from this phone."
+                        uiResources.getQuantityString(R.plurals.locale_project_delete_disclosure, chatCount, chatCount)
                     } else {
-                        "Its instructions and files are deleted from this phone."
+                        uiResources.getString(R.string.locale_its_instructions_and_files_are_deleted_from_this)
                     }
                 )
             },

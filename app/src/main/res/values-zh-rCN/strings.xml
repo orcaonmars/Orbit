@@ -1598,4 +1598,8 @@
     <string name="locale_your_account_with_this_service_is_out_of">此服务账号的余额已用完，或尚未设置付费。请在服务商网站充值，或选择其他服务。Orbit 不会替你付款。</string>
     <string name="locale_your_key_doesn_t_have_permission_to_chat">你的 %1$s 密钥没有对话权限。请在 %1$s 网站创建具有推理权限的密钥，再粘贴到「模型和服务商」。</string>
     <string name="locale_your_server_didn_t_accept_the_key_check">服务器未接受此密钥。请在「模型和服务商」中检查密钥。</string>
+    <string name="locale_its_instructions_and_files_are_deleted_from_this">项目的指令和文件会从此手机中删除。</string>
+    <plurals name="locale_project_delete_disclosure">
+        <item quantity="other">项目中的 %1$d 个对话会移回对话列表。项目的指令和文件会从此手机中删除。</item>
+    </plurals>
 </resources>

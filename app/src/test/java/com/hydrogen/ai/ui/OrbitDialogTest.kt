@@ -51,7 +51,10 @@ class OrbitDialogTest {
         val src = source(component)
         assertTrue(src.contains("@Preview(name = \"Destructive dialog\""))
         assertTrue(src.contains("DialogPreview(destructive = true)"))
-        assertTrue(src.contains("confirmLabel = if (destructive) \"Delete\" else \"Move\""))
+        assertTrue(src.contains("confirmLabel = if (destructive) uiResources.getString(R.string.saved_prompts_delete) else uiResources.getString(R.string.ui_move)"))
+        val english = source(Paths.get("src/main/res/values/strings.xml"))
+        assertTrue(english.contains("<string name=\"saved_prompts_delete\">Delete</string>"))
+        assertTrue(english.contains("<string name=\"ui_move\">Move</string>"))
     }
 
     @Test fun dialogMessageIsVerticallyScrollable() {
