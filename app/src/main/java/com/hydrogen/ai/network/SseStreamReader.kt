@@ -50,6 +50,13 @@ internal object SseStreamReader {
         "${serviceName ?: "The server"} sent back something that isn't a reply, such as a web page. " +
             "Check the server address, then tap Try again."
 
+    /**
+     * Only a JSON object or array can be a model's response. The parser also accepts a bare word, so a short status
+     * page such as `<html>Offline</html>` would otherwise count as JSON and be called an empty reply (#173).
+     */
+    private fun isResponseObject(body: String): Boolean =
+        runCatching { Json.parseToJsonElement(body) }.getOrNull().let { it is JsonObject || it is JsonArray }
+
     fun emptyReplyMessage(serviceName: String?): String =
         if (serviceName == null) EMPTY_REPLY_MESSAGE
         else "$serviceName sent back an empty reply. Tap Try again, or pick another model."
@@ -174,7 +181,7 @@ internal object SseStreamReader {
                 ProviderError(
                     category = ProviderErrorCategory.UNKNOWN_PROTOCOL,
                     httpStatus = code,
-                    userMessage = if (body.isNotBlank() && runCatching { Json.parseToJsonElement(body) }.isFailure) unreadableReplyMessage(serviceName)
+                    userMessage = if (body.isNotBlank() && !isResponseObject(body)) unreadableReplyMessage(serviceName)
                         else emptyReplyMessage(serviceName),
                     technicalDetail = SecretRedactor.redact(body.takeWhole(400)).ifBlank { "(empty reply)" },
                     sourceLayer = sourceLayer
