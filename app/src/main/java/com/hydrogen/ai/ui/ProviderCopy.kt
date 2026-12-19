@@ -30,15 +30,88 @@ internal class ProviderCopy(context: Context, private val resources: Resources) 
         }
     }
 
+    private val serviceTemplates by lazy {
+        serviceCopy.map { id ->
+            val wording = english.getString(id)
+            val groupBySlot = mutableMapOf<Int, Int>()
+            val regex = buildString {
+                var end = 0
+                for (slot in slotPattern.findAll(wording)) {
+                    append(Regex.escape(wording.substring(end, slot.range.first)))
+                    val index = slot.groupValues[1].toInt()
+                    val existing = groupBySlot[index]
+                    if (existing != null) append('\\').append(existing)
+                    else {
+                        groupBySlot[index] = groupBySlot.size + 1
+                        append("([^\\r\\n]{1,256}?)")
+                    }
+                    end = slot.range.last + 1
+                }
+                append(Regex.escape(wording.substring(end)))
+            }
+            Triple(id, Regex(regex), groupBySlot.toSortedMap().values.toList())
+        }
+    }
+
+    private fun serviceName(name: String): String = when (name.lowercase(Locale.ROOT)) {
+        "the service", "this service", "service" -> resources.getString(R.string.ui_the_service)
+        "the server" -> resources.getString(R.string.locale_the_server)
+        "the ai server" -> resources.getString(R.string.locale_the_ai_server)
+        else -> name
+    }
+
+    private fun known(body: String): String? {
+        literal[body]?.let { return resources.getString(it) }
+        templates.firstNotNullOfOrNull { (id, regex) ->
+            regex?.matchEntire(body)?.let { match -> resources.getString(id, match.groupValues[1]) }
+        }?.let { return it }
+        return serviceTemplates.firstNotNullOfOrNull { (id, regex, slots) ->
+            regex.matchEntire(body)?.let { match ->
+                resources.getString(id, *slots.map { serviceName(match.groupValues[it]) }.toTypedArray())
+            }
+        }
+    }
+
+    private fun explainKnown(body: String): String? {
+        if (body.length > 2_048) return null
+        known(body)?.let { return it }
+        if (body.endsWith(waitMinute)) {
+            known(body.removeSuffix(waitMinute))?.let { return it + resources.getString(R.string.locale_wait_a_minute_then_try_again) }
+        }
+        retrySentence.find(body)?.let { wait ->
+            val seconds = wait.groupValues[1].toIntOrNull()
+            if (seconds != null) known(body.substring(0, wait.range.first))?.let { prior ->
+                return prior + resources.getString(R.string.locale_try_again_in_seconds, seconds)
+            }
+        }
+        addedWait.find(body)?.let { wait ->
+            val number = wait.groupValues[1].toLongOrNull() ?: return@let
+            val amount = when (wait.groupValues[2]) {
+                "hour", "hours" -> resources.getString(R.string.ui_about_1_d_hours, number)
+                "minute", "minutes" -> resources.getString(R.string.ui_about_1_d_minutes, number)
+                else -> resources.getString(R.string.ui_about_1_d_seconds, number)
+            }
+            // A wait can also follow the provider's exact quotation. Keep it unmodified.
+            explainKnown(body.substring(0, wait.range.first))?.let { prior ->
+                return prior + resources.getString(R.string.locale_the_server_asked_orbit_to_wait_before_trying, amount)
+            }
+        }
+        for (period in sentenceEnd.findAll(body)) {
+            val end = period.range.first + 1
+            val quote = reportedQuote.matchEntire(body.substring(end)) ?: continue
+            val lead = known(body.substring(0, end)) ?: continue
+            return lead + resources.getString(R.string.locale_says, serviceName(quote.groupValues[1]), quote.groupValues[2])
+        }
+        return null
+    }
+
     fun message(original: String, temporary: Boolean = false): String {
         if (!simplifiedChinese) return temporaryFailureWording(original, temporary)
         val saved = english.getString(R.string.ui_your_message_is_saved)
         val savedReply = english.getString(R.string.ui_partial_reply_saved)
         val tail = listOf(saved, savedReply).firstOrNull { original.endsWith(" " + it) }
         val body = if (tail == null) original else original.removeSuffix(" " + tail)
-        val text = literal[body]?.let { resources.getString(it) } ?: templates.firstNotNullOfOrNull { (id, regex) ->
-            regex?.matchEntire(body)?.let { match -> resources.getString(id, match.groupValues[1]) }
-        } ?: return temporaryFailureWording(original, temporary)
+        val text = explainKnown(body) ?: return temporaryFailureWording(original, temporary)
         return when (tail) {
             saved -> text + resources.getString(if (temporary) R.string.ui_your_message_stays_in_this_chat_until_you_leave else R.string.ui_your_message_is_saved)
             savedReply -> text + resources.getString(if (temporary) R.string.ui_partial_reply_kept_in_this_chat else R.string.ui_partial_reply_saved)
@@ -83,7 +156,47 @@ internal class ProviderCopy(context: Context, private val resources: Resources) 
 
     private companion object {
         val restoreSummary = Regex("""Restored (\d+) chats?\.(?: (\d+) already on this phone\.)?""")
+        private const val waitMinute = " Wait a minute, then try again."
+        private val slotPattern = Regex("""%(\d+)[$]s""")
+        private val retrySentence = Regex(""" Try again in (\d+) seconds?\.$""")
+        private val addedWait = Regex(""" The server asked Orbit to wait about (\d+) (seconds?|minutes?|hours?) before trying again\.$""")
+        private val sentenceEnd = Regex("""\. """)
+        private val reportedQuote = Regex(""" ([^\r\n]{1,256}?) says: "([\s\S]{1,200})""" + '"')
+        private val serviceCopy = intArrayOf(
+            R.string.locale_couldn_t_verify_the_billing_or_payment_method,
+            R.string.locale_reports_that_your_plan_allowance_and_your_balance,
+            R.string.locale_your_account_is_out_of_credits_or_has,
+            R.string.locale_returned_a_payment_required_response_but_it_didn,
+            R.string.locale_gives_this_model_no_free_quota_on_your,
+            R.string.locale_isn_t_available_in_your_country_or_region,
+            R.string.locale_has_no_provider_for_this_model_that_your,
+            R.string.locale_doesn_t_have_this_model_or_your_key,
+            R.string.locale_this_message_is_too_large_for_attach_fewer,
+            R.string.locale_is_busy_right_now_try_again_in_a,
+            R.string.locale_didn_t_accept_your_api_key_check_or,
+            R.string.locale_couldn_t_handle_this_request_so_retrying_it,
+            R.string.locale_requires_a_verified_account_for_this_model_verify,
+            R.string.locale_doesn_t_allow_orbit_to_connect_to_this,
+            R.string.locale_your_key_doesn_t_have_permission_to_chat,
+            R.string.locale_refused_access_to_this_model_or_feature_check,
+            R.string.locale_the_model_provider_behind_failed_on_this_request,
+            R.string.locale_had_a_temporary_problem_try_again_in_a,
+            R.string.locale_sent_a_reply_orbit_didn_t_expect_try,
+            R.string.locale_too_many_requests_to_in_a_short_time,
+            R.string.locale_is_limiting_requests_right_now_it_has_not,
+        )
         val fixed = intArrayOf(
+            R.string.locale_the_ai_service_s_safety_filter_blocked_this,
+            R.string.locale_the_provider_behind_this_model_is_rate_limited,
+            R.string.locale_the_provider_behind_this_model_is_rate_limited_032548c,
+            R.string.locale_this_chat_is_longer_than_the_model_can,
+            R.string.locale_the_model_or_provider_rejected_this_reasoning_setting,
+            R.string.locale_your_server_didn_t_accept_the_key_check,
+            R.string.locale_orbit_couldn_t_find_a_chat_service_at,
+            R.string.locale_the_server_sent_a_reply_orbit_didn_t,
+            R.string.locale_the_service_reports_a_daily_quota_limit_for,
+            R.string.locale_too_many_requests_in_a_short_time,
+            R.string.locale_your_account_with_this_service_is_out_of,
             R.string.locale_the_chat_changed_check_your_draft_before_sending,
             R.string.locale_couldn_t_send_that_so_voice_chat_ended,
             R.string.locale_couldn_t_read_the_reply_aloud_so_voice,

@@ -25,6 +25,8 @@ import com.hydrogen.ai.desktop.FleetTaskHeading
 import com.hydrogen.ai.model.MessageRole
 import com.hydrogen.ai.model.VoiceConversation
 import com.hydrogen.ai.network.RelayCarry
+import com.hydrogen.ai.network.RelayErrorClassifier
+import com.hydrogen.ai.network.RetryAfterPolicy
 import com.hydrogen.ai.network.RelayReason
 import com.hydrogen.ai.ui.voice.VoiceChatScreen
 import androidx.compose.ui.test.performScrollTo
@@ -172,6 +174,31 @@ class ChineseSettingsLayoutTest {
             "BALANCED" to "均衡：发送最近 10 轮对话，以及更早内容的简要摘要",
             "FULL" to "完整：发送全部对话",
         ), relayCarryChoices(resources))
+    }
+
+    @Test fun realProviderErrorsLocalizeWithoutRewritingTheServiceOrRawDiagnostic() {
+        val app = RuntimeEnvironment.getApplication()
+        val copy = ProviderCopy(app, app.resources)
+        fun classified(code: Int, body: String, wait: String? = null) =
+            RelayErrorClassifier.classifyHttpError(code, body, retryAfterHeader = wait, serviceName = "Demo service")
+        val auth = classified(401, """{"error":"opaque auth diagnostic"}""")
+        assertEquals("Demo service 未接受你的 API 密钥。请在「模型和服务商」中检查或更换密钥。", copy.message(auth.userMessage))
+        assertEquals("opaque auth diagnostic", auth.technicalDetail)
+        val rate = classified(429, """{"error":"Too many requests per minute"}""", "30")
+        assertEquals("短时间内向 Demo service 发出的请求太多。请在 30 秒后重试。", copy.message(rate.userMessage))
+        val unknown = classified(429, "{}")
+        assertEquals("Demo service 目前正在限制请求次数，但未确认你的额度是否已用完。请等一分钟后重试。",
+            copy.message(unknown.userMessage))
+        val region = classified(403, """{"error":"unsupported_country"}""")
+        assertEquals("Demo service 在你所在的国家或地区不可用。请选择其他服务。", copy.message(region.userMessage))
+        val unavailable = RetryAfterPolicy.withWaitExplained(classified(503, "{}"), 130)
+        assertEquals("Demo service 暂时出现故障，请稍后重试。服务器要求 Orbit 等待约 3 分钟后再重试。",
+            copy.message(unavailable.userMessage))
+        val billing = classified(402, """{"error":{"message":"Billing verification failed. Demo provider detail"}}""")
+        assertEquals("Demo service 无法验证此账号的账单或付款方式，因此请求在到达模型前就被拒绝了。额度并未用完，但验证通过前也无法使用免费额度。请在 Demo service 网站检查付款方式。Demo service 返回的消息：“Billing verification failed. Demo provider detail”",
+            copy.message(billing.userMessage))
+        val unrelated = "A provider diagnostic should not be translated even if it mentions Try again in 5 seconds."
+        assertEquals(unrelated, copy.message(unrelated))
     }
 
     @Test fun localizedPairingNeverPromisesProtectionWhenTheComputerDoesNotReportIt() {
