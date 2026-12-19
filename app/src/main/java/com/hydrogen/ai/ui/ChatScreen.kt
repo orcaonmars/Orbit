@@ -1484,7 +1484,16 @@ private fun searchContextLabel(conversation: Conversation, projectNames: Map<Str
     }
 }
 
-private fun personaDisplayName(resources: Resources, id: String, name: String): String = when (id) {
+/** What was asked of the model beyond the defaults, in the phone's language; null when nothing was. */
+internal fun requestNote(resources: Resources, profile: com.hydrogen.ai.model.ReplyRequestProfile?): String? = when {
+    profile == null -> null
+    profile.completionBudget != null -> resources.getString(R.string.reply_note_limit, profile.completionBudget)
+    profile.reasoningMode != com.hydrogen.ai.model.ReasoningMode.AUTO ->
+        resources.getString(R.string.reply_note_effort, reasoningLabel(resources, profile.reasoningMode).lowercase(resources.configuration.locales[0]))
+    else -> null
+}
+
+internal fun personaDisplayName(resources: Resources, id: String, name: String): String = when (id) {
     "tutor" -> resources.getString(R.string.ui_tutor)
     "coder" -> resources.getString(R.string.ui_coder)
     "writer" -> resources.getString(R.string.ui_writer)
@@ -2364,8 +2373,9 @@ private fun DrawerConversationRow(
                     )
                 }
                 OrbitMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
-                    val times = remember(menuOpen, conversation.createdAtEpochMs, conversation.updatedAtEpochMs) {
-                        com.hydrogen.ai.model.ChatTimes.lines(conversation, System.currentTimeMillis())
+                    val timeResources = LocalResources.current
+                    val times = remember(menuOpen, conversation.createdAtEpochMs, conversation.updatedAtEpochMs, timeResources) {
+                        com.hydrogen.ai.model.ChatTimes.lines(conversation, System.currentTimeMillis(), words = chatTimeWords(timeResources))
                     }
                     if (times.isNotEmpty()) {
                         Column(Modifier.padding(horizontal = OrbitTheme.space.m, vertical = OrbitTheme.space.xs)) {
@@ -4149,14 +4159,14 @@ private fun MessageItem(
                     working = working && !readingPhotos,
                     // While words are arriving the spinning mark is the only sign of life, so it speaks for itself.
                     // Before the first word, the "Thinking" line below says it instead.
-                    spokenState = if (working && message.content.isNotBlank()) "Still writing" else null,
+                    spokenState = if (working && message.content.isNotBlank()) LocalResources.current.getString(R.string.reply_still_writing) else null,
                     modifier = Modifier.weight(1f)
                 )
                 // A regenerated reply's versions sit at the end of its header line: the action row under the
                 // newest reply is already full on a phone.
                 VersionSwitcher(message, versionsEnabled, onShowVersion)
             }
-            message.requestProfile?.requestNote()?.let { note ->
+            requestNote(LocalResources.current, message.requestProfile)?.let { note ->
                 // Lines up with the model name, past the 22 dp mark and its 8 dp gap.
                 Text(note, style = MaterialTheme.typography.labelSmall,
                     color = OrbitTheme.colors.faint, modifier = Modifier.padding(start = OrbitTheme.space.xxxl))

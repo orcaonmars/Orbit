@@ -2,6 +2,7 @@ package com.hydrogen.ai.ui
 
 import androidx.compose.ui.platform.LocalResources
 import com.hydrogen.ai.R
+import androidx.annotation.StringRes
 
 import androidx.compose.ui.platform.LocalWindowInfo
 import com.hydrogen.ai.ui.theme.OrbitIcons
@@ -144,7 +145,7 @@ internal fun AppearancePanel(controller: AppearanceController, modifier: Modifie
                     color = OrbitTheme.colors.muted
                 )
                 Text(
-                    previewStateLabel(prefs.themeMode, systemDark, prefs.pureBlack),
+                    uiResources.getString(previewStateLabel(prefs.themeMode, systemDark, prefs.pureBlack)),
                     style = MaterialTheme.typography.labelSmall,
                     color = OrbitTheme.colors.muted
                 )
@@ -153,7 +154,7 @@ internal fun AppearancePanel(controller: AppearanceController, modifier: Modifie
         }
 
         Column {
-            OrbitSectionHeader("Theme")
+            OrbitSectionHeader(uiResources.getString(R.string.appearance_theme))
             ThemeChooser(
                 prefs = prefs,
                 systemDark = systemDark,
@@ -165,7 +166,7 @@ internal fun AppearancePanel(controller: AppearanceController, modifier: Modifie
         }
 
         Column {
-            OrbitSectionHeader("Accent")
+            OrbitSectionHeader(uiResources.getString(R.string.appearance_accent))
             Surface(
                 shape = shapes.l,
                 color = OrbitTheme.colors.surface,
@@ -195,7 +196,7 @@ internal fun AppearancePanel(controller: AppearanceController, modifier: Modifie
                         AccentId.values().filter { it != AccentId.WALLPAPER || Build.VERSION.SDK_INT >= 31 }.forEach { id ->
                             val accent = resolveAccent(accentContext, id)
                             AccentSwatch(
-                                label = id.label,
+                                label = uiResources.getString(accentLabel(id)),
                                 fill = accent.fillFor(themeDark),
                                 onFill = accent.onFillFor(themeDark),
                                 selected = id == prefs.accent,
@@ -211,7 +212,7 @@ internal fun AppearancePanel(controller: AppearanceController, modifier: Modifie
         }
 
         Column {
-            OrbitSectionHeader("Display")
+            OrbitSectionHeader(uiResources.getString(R.string.appearance_display))
             Surface(
                 shape = shapes.l,
                 color = OrbitTheme.colors.surface,
@@ -337,22 +338,43 @@ internal fun themePaletteFor(
     return OrbitPalettes.of(dark = dark, pureBlack = pureBlack, accent = OrbitAccents.of(accent))
 }
 
+/** The name of each theme choice. */
+@StringRes
+internal fun themeLabel(mode: ThemeMode): Int = when (mode) {
+    ThemeMode.SYSTEM -> R.string.appearance_theme_system
+    ThemeMode.LIGHT -> R.string.appearance_theme_light
+    ThemeMode.DARK -> R.string.appearance_theme_dark
+}
+
+/** The name and accessible label of each accent swatch. */
+@StringRes
+internal fun accentLabel(id: AccentId): Int = when (id) {
+    AccentId.WALLPAPER -> R.string.appearance_accent_wallpaper
+    AccentId.SUN -> R.string.appearance_accent_sun
+    AccentId.TIDE -> R.string.appearance_accent_tide
+    AccentId.NEBULA -> R.string.appearance_accent_nebula
+    AccentId.EMBER -> R.string.appearance_accent_ember
+    AccentId.GLACIER -> R.string.appearance_accent_glacier
+}
+
 /** Short, quiet copy under each theme choice. */
-internal fun themeDescription(mode: ThemeMode): String = when (mode) {
-    ThemeMode.SYSTEM -> "Follows your phone"
-    ThemeMode.LIGHT -> "Always light"
-    ThemeMode.DARK -> "Always dark"
+@StringRes
+internal fun themeDescription(mode: ThemeMode): Int = when (mode) {
+    ThemeMode.SYSTEM -> R.string.appearance_theme_system_note
+    ThemeMode.LIGHT -> R.string.appearance_theme_light_note
+    ThemeMode.DARK -> R.string.appearance_theme_dark_note
 }
 
 /** A truthful one-line summary of what the preview is showing right now. */
-internal fun previewStateLabel(mode: ThemeMode, systemDark: Boolean, pureBlack: Boolean): String = when (mode) {
+@StringRes
+internal fun previewStateLabel(mode: ThemeMode, systemDark: Boolean, pureBlack: Boolean): Int = when (mode) {
     ThemeMode.SYSTEM -> when {
-        !systemDark -> "System, light"
-        pureBlack -> "System, dark, pure black"
-        else -> "System, dark"
+        !systemDark -> R.string.appearance_preview_system_light
+        pureBlack -> R.string.appearance_preview_system_black
+        else -> R.string.appearance_preview_system_dark
     }
-    ThemeMode.LIGHT -> "Light"
-    ThemeMode.DARK -> if (pureBlack) "Dark, pure black" else "Dark"
+    ThemeMode.LIGHT -> R.string.appearance_theme_light
+    ThemeMode.DARK -> if (pureBlack) R.string.appearance_preview_dark_black else R.string.appearance_theme_dark
 }
 
 /**
@@ -463,12 +485,12 @@ private fun ThemeChoiceCard(
                     .height(space.huge)
             )
             Text(
-                mode.label,
+                LocalResources.current.getString(themeLabel(mode)),
                 style = MaterialTheme.typography.labelLarge,
                 color = if (selected) orbit.text else orbit.muted
             )
             Text(
-                themeDescription(mode),
+                LocalResources.current.getString(themeDescription(mode)),
                 style = MaterialTheme.typography.bodySmall,
                 color = orbit.muted
             )
@@ -602,9 +624,9 @@ private fun AppearancePreview() {
                 Spacer(Modifier.width(space.s))
                 Text(
                     buildAnnotatedString {
-                        append("A place where gravity is so strong that not even light gets out. ")
+                        append(LocalResources.current.getString(R.string.appearance_sample_reply) + " ")
                         withStyle(SpanStyle(color = orbit.accent, fontWeight = FontWeight.Medium)) {
-                            append("Read more")
+                            append(LocalResources.current.getString(R.string.appearance_sample_more))
                         }
                     },
                     style = MaterialTheme.typography.bodyMedium,

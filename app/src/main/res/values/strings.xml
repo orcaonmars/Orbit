@@ -1736,4 +1736,37 @@
         <item quantity="one">%1$d minute</item>
         <item quantity="other">%1$d minutes</item>
     </plurals>
+    <string name="appearance_theme">Theme</string>
+    <string name="appearance_accent">Accent</string>
+    <string name="appearance_display">Display</string>
+    <string name="appearance_theme_system">System</string>
+    <string name="appearance_theme_light">Light</string>
+    <string name="appearance_theme_dark">Dark</string>
+    <string name="appearance_theme_system_note">Follows your phone</string>
+    <string name="appearance_theme_light_note">Always light</string>
+    <string name="appearance_theme_dark_note">Always dark</string>
+    <string name="appearance_preview_system_light">System, light</string>
+    <string name="appearance_preview_system_dark">System, dark</string>
+    <string name="appearance_preview_system_black">System, dark, pure black</string>
+    <string name="appearance_preview_dark_black">Dark, pure black</string>
+    <string name="appearance_accent_wallpaper">Wallpaper</string>
+    <string name="appearance_accent_sun">Sun</string>
+    <string name="appearance_accent_tide">Tide</string>
+    <string name="appearance_accent_nebula">Nebula</string>
+    <string name="appearance_accent_ember">Ember</string>
+    <string name="appearance_accent_glacier">Glacier</string>
+    <string name="appearance_sample_reply">A place where gravity is so strong that not even light gets out.</string>
+    <string name="appearance_sample_more">Read more</string>
+    <string name="chat_time_today">Today %1$s</string>
+    <string name="chat_time_yesterday">Yesterday %1$s</string>
+    <string name="chat_time_full_pattern">d MMM yyyy, HH:mm</string>
+    <string name="chat_time_started">Started %1$s</string>
+    <string name="chat_time_last_continued">Last continued %1$s</string>
+    <string name="chat_spend_photo_read">Photo read %1$d for reply %2$d</string>
+    <string name="chat_spend_comparison">Comparison %1$d</string>
+    <string name="chat_spend_reply">Reply %1$d</string>
+    <string name="chat_spend_provider_not_recorded">Provider not recorded</string>
+    <string name="reply_still_writing">Still writing</string>
+    <string name="reply_note_limit">Asked for a reply limit of %1$d tokens</string>
+    <string name="reply_note_effort">Asked for %1$s effort</string>
 </resources>

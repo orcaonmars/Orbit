@@ -2,6 +2,7 @@ package com.hydrogen.ai.ui
 
 import androidx.compose.ui.platform.LocalResources
 import com.hydrogen.ai.R
+import android.content.res.Resources
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -39,6 +40,24 @@ import com.hydrogen.ai.ui.theme.OrbitIcons
 import com.hydrogen.ai.ui.theme.OrbitTheme
 import java.math.BigDecimal
 
+/** Chat Info's time lines in the phone's language. */
+internal fun chatTimeWords(resources: Resources) = ChatTimes.Words(
+    today = resources.getString(R.string.chat_time_today),
+    yesterday = resources.getString(R.string.chat_time_yesterday),
+    started = resources.getString(R.string.chat_time_started),
+    lastContinued = resources.getString(R.string.chat_time_last_continued),
+    fullPattern = resources.getString(R.string.chat_time_full_pattern),
+    locale = resources.configuration.locales[0]
+)
+
+private fun chatSpendLabels(resources: Resources) = ChatSpend.Labels(
+    photoRead = resources.getString(R.string.chat_spend_photo_read),
+    comparison = resources.getString(R.string.chat_spend_comparison),
+    reply = resources.getString(R.string.chat_spend_reply),
+    providerNotRecorded = resources.getString(R.string.chat_spend_provider_not_recorded),
+    locale = resources.configuration.locales[0]
+)
+
 private fun BigDecimal.shown() = stripTrailingZeros().toPlainString()
 private fun Long.shown() = BigDecimal.valueOf(this, 9).shown()
 
@@ -46,9 +65,9 @@ private fun Long.shown() = BigDecimal.valueOf(this, 9).shown()
 internal fun ChatSpendDialog(chat: Conversation, onDismiss: () -> Unit) {
     val uiResources = LocalResources.current
     // A snapshot, not a scan of the transcript for each incoming streaming chunk.
-    val spend = remember(chat.id) { ChatSpend(chat.messages) }
-    val times = remember(chat.id, chat.createdAtEpochMs, chat.updatedAtEpochMs) {
-        ChatTimes.lines(chat, System.currentTimeMillis())
+    val spend = remember(chat.id, uiResources) { ChatSpend(chat.messages, chatSpendLabels(uiResources)) }
+    val times = remember(chat.id, chat.createdAtEpochMs, chat.updatedAtEpochMs, uiResources) {
+        ChatTimes.lines(chat, System.currentTimeMillis(), words = chatTimeWords(uiResources))
     }
     val colors = OrbitTheme.colors
     val space = OrbitTheme.space

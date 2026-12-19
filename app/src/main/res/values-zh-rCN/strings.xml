@@ -1719,4 +1719,37 @@
     <plurals name="locale_recording_minutes">
         <item quantity="other">%1$d 分钟</item>
     </plurals>
+    <string name="appearance_theme">主题</string>
+    <string name="appearance_accent">强调色</string>
+    <string name="appearance_display">显示</string>
+    <string name="appearance_theme_system">跟随系统</string>
+    <string name="appearance_theme_light">浅色</string>
+    <string name="appearance_theme_dark">深色</string>
+    <string name="appearance_theme_system_note">与手机设置一致</string>
+    <string name="appearance_theme_light_note">始终使用浅色</string>
+    <string name="appearance_theme_dark_note">始终使用深色</string>
+    <string name="appearance_preview_system_light">跟随系统，浅色</string>
+    <string name="appearance_preview_system_dark">跟随系统，深色</string>
+    <string name="appearance_preview_system_black">跟随系统，深色，纯黑</string>
+    <string name="appearance_preview_dark_black">深色，纯黑</string>
+    <string name="appearance_accent_wallpaper">壁纸</string>
+    <string name="appearance_accent_sun">暖阳</string>
+    <string name="appearance_accent_tide">潮汐</string>
+    <string name="appearance_accent_nebula">星云</string>
+    <string name="appearance_accent_ember">余烬</string>
+    <string name="appearance_accent_glacier">冰川</string>
+    <string name="appearance_sample_reply">黑洞是引力极强的地方，连光都无法逃脱。</string>
+    <string name="appearance_sample_more">了解更多</string>
+    <string name="chat_time_today">今天 %1$s</string>
+    <string name="chat_time_yesterday">昨天 %1$s</string>
+    <string name="chat_time_full_pattern">yyyy年M月d日 HH:mm</string>
+    <string name="chat_time_started">开始于 %1$s</string>
+    <string name="chat_time_last_continued">上次继续于 %1$s</string>
+    <string name="chat_spend_photo_read">第 %2$d 条回复的第 %1$d 次读图</string>
+    <string name="chat_spend_comparison">对比回复 %1$d</string>
+    <string name="chat_spend_reply">回复 %1$d</string>
+    <string name="chat_spend_provider_not_recorded">未记录服务商</string>
+    <string name="reply_still_writing">仍在生成</string>
+    <string name="reply_note_limit">已请求将回复上限设为 %1$d 个 token</string>
+    <string name="reply_note_effort">已请求%1$s推理强度</string>
 </resources>
