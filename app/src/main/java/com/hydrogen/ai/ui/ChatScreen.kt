@@ -918,6 +918,7 @@ fun ChatScreen(
             }
         )
     }
+    val drawerOpenerFocus = remember { FocusRequester() }
     val openDrawer: () -> Unit = { scope.launch { drawerState.open() } }
     val followUpsOn by rememberUpdatedState(
         appearanceController?.prefs?.followUpQuestions != false && !voiceChat && !dictating
@@ -927,6 +928,7 @@ fun ChatScreen(
             state = state,
             contextUsage = remember(state) { viewModel.contextUsage() },
             onOpenDrawer = if (twoPane) null else openDrawer,
+            drawerOpenerFocus = drawerOpenerFocus,
             chatDocuments = chatDocuments,
             requestedFind = requestedFind?.takeIf { it.first == state.activeConversationId }?.second,
             onFindHandled = { requestedFind = null },
@@ -1016,13 +1018,22 @@ fun ChatScreen(
             val modalOnTop = drawerState.isOpen || drawerState.targetValue == DrawerValue.Open
             val drawerEntry = remember { FocusRequester() }
             val inputMode = androidx.compose.ui.platform.LocalInputModeManager.current
+            var hadOpenDrawer by remember { mutableStateOf(false) }
+            var drawerHasFocus by remember { mutableStateOf(false) }
             LaunchedEffect(drawerState.isOpen) {
-                if (drawerState.isOpen && inputMode.inputMode == androidx.compose.ui.input.InputMode.Keyboard) {
-                    drawerEntry.requestFocus()
+                val keyboard = inputMode.inputMode == androidx.compose.ui.input.InputMode.Keyboard
+                if (drawerState.isOpen) {
+                    hadOpenDrawer = true
+                    if (keyboard) drawerEntry.requestFocus()
+                } else {
+                    // A dismissal by Back leaves focus on the offscreen drawer. Don't steal it from
+                    // a dialog opened by a drawer action, or focus the menu on a fresh launch.
+                    if (hadOpenDrawer && keyboard && drawerHasFocus) drawerOpenerFocus.requestFocus()
+                    hadOpenDrawer = false
                 }
             }
             ModalNavigationDrawer(drawerState = drawerState, drawerContent = {
-                Box(Modifier.focusRequester(drawerEntry).focusProperties {
+                Box(Modifier.focusRequester(drawerEntry).onFocusChanged { drawerHasFocus = it.hasFocus }.focusProperties {
                     onEnter = { if (drawerState.isClosed && drawerState.targetValue == DrawerValue.Closed) cancelFocusChange() }
                 }.focusGroup()) { chatList() }
             }) {
@@ -2516,6 +2527,7 @@ private fun ChatScaffold(
     contextUsage: com.hydrogen.ai.model.ContextUsage,
     /** Null when the chat list is already on screen beside the chat (two-pane), so there is no menu button. */
     onOpenDrawer: (() -> Unit)?,
+    drawerOpenerFocus: FocusRequester,
     chatDocuments: ChatDocuments,
     requestedFind: String?,
     onFindHandled: () -> Unit,
@@ -2672,7 +2684,7 @@ private fun ChatScaffold(
                 },
                 navigationIcon = {
                     if (onOpenDrawer != null) {
-                        IconButton(onClick = onOpenDrawer) {
+                        IconButton(onClick = onOpenDrawer, modifier = Modifier.focusRequester(drawerOpenerFocus)) {
                             Icon(OrbitIcons.Menu, contentDescription = uiResources.getString(R.string.ui_open_conversations))
                         }
                     }

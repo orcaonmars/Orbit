@@ -157,6 +157,13 @@ class DrawerKeyboardFocusTest {
 
                 host.onActivity { it.onBackPressedDispatcher.onBackPressed() }
                 compose.waitUntil("Back closed the drawer", 10_000) { !searchField.isDisplayed() }
+                if (checkOpen) {
+                    opener.assertIsFocused()
+                    val chatIds = (closed + reversed).flatMap { it.ids }.toSet()
+                    val postClose = stops(14)
+                    assertTrue("Back left focus in the closed drawer: $postClose",
+                        postClose.all { step -> step.ids.all { it in chatIds } })
+                }
                 opener.assertIsDisplayed().performSemanticsAction(SemanticsActions.RequestFocus).assertIsFocused()
                 assertTrue("The drawer reopened without activation", stops(3).none { it.searchDisplayed })
                 assertEquals(0, backendCalls.get())
