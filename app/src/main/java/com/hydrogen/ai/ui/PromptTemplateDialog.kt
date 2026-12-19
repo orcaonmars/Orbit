@@ -1,5 +1,8 @@
 package com.hydrogen.ai.ui
 
+import androidx.compose.ui.platform.LocalResources
+import com.hydrogen.ai.R
+
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.heading
 import com.hydrogen.ai.ui.components.OrbitTextField
@@ -26,6 +29,7 @@ fun PromptTemplateDialog(
     onDismiss: () -> Unit,
     onUse: (String) -> Unit
 ) {
+    val uiResources = LocalResources.current
     val variables = remember(prompt.text) { PromptTemplate.variables(prompt.text) }
     val values = remember(prompt.id) { mutableStateMapOf<String, String>() }
     val complete = variables.all { values[it].orEmpty().isNotBlank() }
@@ -42,7 +46,7 @@ fun PromptTemplateDialog(
                     style = OrbitTheme.type.titleMedium
                 )
                 Text(
-                    "Fill in the blanks for this prompt.",
+                    uiResources.getString(R.string.ui_fill_in_the_blanks_for_this_prompt),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -60,8 +64,8 @@ fun PromptTemplateDialog(
             TextButton(
                 enabled = complete,
                 onClick = { onUse(PromptTemplate.fill(prompt.text, values.mapValues { it.value.trim() })) }
-            ) { Text("Use prompt") }
+            ) { Text(uiResources.getString(R.string.ui_use_prompt)) }
         },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } }
+        dismissButton = { TextButton(onClick = onDismiss) { Text(uiResources.getString(R.string.saved_prompts_cancel)) } }
     )
 }

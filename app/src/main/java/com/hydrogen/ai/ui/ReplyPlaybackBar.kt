@@ -1,5 +1,7 @@
 package com.hydrogen.ai.ui
 
+import androidx.compose.ui.platform.LocalResources
+
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.ui.semantics.contentDescription
@@ -19,6 +21,7 @@ import com.hydrogen.ai.ui.theme.OrbitTheme
 
 @Composable
 internal fun ReplyPlaybackBar(speaker: MessageSpeaker) {
+    val uiResources = LocalResources.current
     if (speaker.speakingId == null) return
     val colors = OrbitTheme.colors
     val space = OrbitTheme.space
@@ -46,7 +49,7 @@ internal fun ReplyPlaybackBar(speaker: MessageSpeaker) {
             }
             Box {
                 TextButton(onClick = { showRates = true }, modifier = Modifier.semantics {
-                    contentDescription = "Playback speed: ${speedLabel(speaker.speed)}"
+                    contentDescription = uiResources.getString(R.string.ui_playback_speed, speedLabel(speaker.speed))
                 }) { Text(speedLabel(speaker.speed)) }
                 OrbitMenu(expanded = showRates, onDismissRequest = { showRates = false }) {
                     ReplyPlaybackPolicy.speeds.forEach { rate ->

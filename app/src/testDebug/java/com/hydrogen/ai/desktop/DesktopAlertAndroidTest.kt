@@ -95,6 +95,19 @@ class DesktopAlertAndroidTest {
         assertNull(store.knownToken(redirect))
     }
 
+    @Config(qualifiers = "zh-rCN-w320dp-h568dp-mdpi")
+    @Test fun notificationAndChannelNamesFollowThePhoneLanguageWithoutExposingTaskDetails() {
+        val store = setupAlerts()
+        post(store)
+        val notice = posted()
+        assertEquals("桌面任务需要你的回答", notice.extras.getCharSequence(Notification.EXTRA_TITLE))
+        assertEquals("打开手机上的 Orbit 查看详情。", notice.extras.getCharSequence(Notification.EXTRA_TEXT))
+        assertEquals("桌面任务动态", notifications.getNotificationChannel(DESKTOP_ALERT_CHANNEL).name)
+        assertEquals("正在跟踪桌面任务", notifications.getNotificationChannel(DESKTOP_WATCH_CHANNEL).name)
+        assertEquals(Notification.VISIBILITY_PRIVATE, notice.visibility)
+        assertTrue(notice.contentIntent.isImmutable)
+    }
+
     @Test fun completionReplacesTheSameTaskAndForgetInvalidatesTheOldLink() {
         val store = setupAlerts()
         post(store)

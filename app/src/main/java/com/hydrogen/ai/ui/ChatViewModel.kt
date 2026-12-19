@@ -3267,7 +3267,7 @@ class ChatViewModel(
                 onProgress = { progress ->
                     if (replyId != null) {
                         _uiState.update {
-                            it.copy(photoReading = PhotoReadingStatus(replyId, progress.label, progress.fraction))
+                            it.copy(photoReading = PhotoReadingStatus(replyId, progress.first, progress.last, progress.total, progress.fraction))
                         }
                     }
                 }

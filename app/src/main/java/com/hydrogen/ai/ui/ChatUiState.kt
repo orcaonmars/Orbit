@@ -74,7 +74,7 @@ data class ParkedChatDraft(val text: String, val attachments: List<AttachmentMan
  * A message with more photos than one request can carry readably is read in parts before the answer. While that
  * happens, the reply [replyId] shows [label] ("Reading photos 21 to 40 of 60") and how far along it is, 0 to 1.
  */
-data class PhotoReadingStatus(val replyId: String, val label: String, val fraction: Float)
+data class PhotoReadingStatus(val replyId: String, val first: Int, val last: Int, val total: Int, val fraction: Float)
 
 /** A reply that is waiting before it tries again, with the line to show in place of Thinking. */
 data class ReplyWait(val replyId: String, val label: String)

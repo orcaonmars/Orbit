@@ -1,5 +1,7 @@
 package com.hydrogen.ai.ui
 
+import android.content.res.Resources
+import com.hydrogen.ai.R
 import com.hydrogen.ai.companion.AskPcProposals
 import com.hydrogen.ai.model.ChatMessage
 import com.hydrogen.ai.model.Conversation
@@ -17,7 +19,8 @@ internal class FollowUp private constructor(
     private val index: Int,
     private val prompt: ChatMessage,
     private val answer: ChatMessage,
-    val question: String
+    val question: String,
+    private val resources: Resources? = null
 ) {
     /** A retained press from another chat, version or draft must not affect the current one. */
     fun draftFor(state: ChatUiState): String? {
@@ -31,13 +34,14 @@ internal class FollowUp private constructor(
             val item = messages[it]
             item.role == MessageRole.ASSISTANT && item.status == MessageStatus.COMPLETED && !item.comparison
         }
-        return if (later == 0) question else "Looking back ${later + 1} replies: $question"
+        return if (later == 0) question else resources?.getString(R.string.ui_looking_back_1_d_replies, later + 1, question)
+            ?: "Looking back ${later + 1} replies: $question"
     }
 
     companion object {
         private val travel = Regex("""\b(?:itinerar(?:y|ies)|trips?|flights?)\b""")
 
-        fun forAnswer(chat: Conversation, index: Int): List<FollowUp> {
+        fun forAnswer(chat: Conversation, index: Int, resources: Resources? = null): List<FollowUp> {
             if (chat.temporary) return emptyList()
             val answer = chat.messages.getOrNull(index) ?: return emptyList()
             val prompt = chat.messages.getOrNull(index - 1) ?: return emptyList()
@@ -55,24 +59,27 @@ internal class FollowUp private constructor(
             val sample = answer.content.take(1_024)
             if (sample.isBlank()) return emptyList()
             val cue = (prompt.content.take(160) + "\n" + sample).lowercase()
+            fun question(id: Int, english: String) = english to (resources?.getString(id) ?: english)
             val questions = when {
-                prompt.attachments.isNotEmpty() -> listOf("What stands out?", "What’s hard to read?")
-                "```" in sample -> listOf("How do I test it?", "What could break?")
+                prompt.attachments.isNotEmpty() -> listOf(question(R.string.ui_what_stands_out, "What stands out?"), question(R.string.ui_what_s_hard_to_read, "What’s hard to read?"))
+                "```" in sample -> listOf(question(R.string.ui_how_do_i_test_it, "How do I test it?"), question(R.string.ui_what_could_break, "What could break?"))
                 "compare" in cue || " vs " in cue || " | " in sample ->
-                    listOf("Which would you pick?", "What’s the trade-off?")
+                    listOf(question(R.string.ui_which_would_you_pick, "Which would you pick?"), question(R.string.ui_what_s_the_trade_off, "What’s the trade-off?"))
                 "translate" in cue || "rewrite" in cue || "rephrase" in cue ->
-                    listOf("Can it be shorter?", "What sounds more natural?")
+                    listOf(question(R.string.ui_can_it_be_shorter, "Can it be shorter?"), question(R.string.ui_what_sounds_more_natural, "What sounds more natural?"))
                 travel.containsMatchIn(cue) ->
-                    listOf("What should I book?", "Where can I save?")
+                    listOf(question(R.string.ui_what_should_i_book, "What should I book?"), question(R.string.ui_where_can_i_save, "Where can I save?"))
                 "step 1" in cue || sample.startsWith("1. ") || "\n1. " in sample ->
-                    listOf("What do I need first?", "What can I skip?")
+                    listOf(question(R.string.ui_what_do_i_need_first, "What do I need first?"), question(R.string.ui_what_can_i_skip, "What can I skip?"))
                 "equation" in cue || " = " in sample ->
-                    listOf("How can I check it?", "Can I try another?")
-                else -> listOf("What’s an example?", "Why does that matter?")
+                    listOf(question(R.string.ui_how_can_i_check_it, "How can I check it?"), question(R.string.ui_can_i_try_another, "Can I try another?"))
+                else -> listOf(question(R.string.ui_what_s_an_example, "What’s an example?"), question(R.string.ui_why_does_that_matter, "Why does that matter?"))
             }
-            return questions.map {
-                val text = if (prompt.content.endsWith(it)) "What am I missing?" else it
-                FollowUp(chat.id, index, prompt, answer, text)
+            return questions.map { (english, localized) ->
+                val text = if (prompt.content.endsWith(english) || prompt.content.endsWith(localized))
+                    question(R.string.ui_what_am_i_missing, "What am I missing?").second
+                else localized
+                FollowUp(chat.id, index, prompt, answer, text, resources)
             }
         }
     }

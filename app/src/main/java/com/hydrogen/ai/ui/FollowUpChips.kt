@@ -1,5 +1,7 @@
 package com.hydrogen.ai.ui
 
+import com.hydrogen.ai.R
+
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -18,6 +20,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.unit.dp
 import com.hydrogen.ai.model.Conversation
 import com.hydrogen.ai.ui.theme.OrbitTheme
@@ -25,9 +28,10 @@ import com.hydrogen.ai.ui.theme.OrbitTheme
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 internal fun FollowUpChips(chat: Conversation, index: Int, enabled: Boolean, onPick: (FollowUp) -> Unit) {
+    val uiResources = LocalResources.current
     // Don't key on the whole chat: later streaming text doesn't change earlier suggestions.
-    val suggestions = remember(chat.id, index, chat.messages.getOrNull(index - 1), chat.messages[index]) {
-        FollowUp.forAnswer(chat, index)
+    val suggestions = remember(chat.id, index, chat.messages.getOrNull(index - 1), chat.messages[index], uiResources.configuration) {
+        FollowUp.forAnswer(chat, index, uiResources)
     }
     if (suggestions.isEmpty()) return
     val space = OrbitTheme.space
@@ -40,7 +44,7 @@ internal fun FollowUpChips(chat: Conversation, index: Int, enabled: Boolean, onP
         suggestions.forEach { item ->
             Box(
                 Modifier.clip(shape).border(1.dp, colors.line, shape)
-                    .clickable(enabled = enabled, role = Role.Button, onClickLabel = "Add to draft") { onPick(item) }
+                    .clickable(enabled = enabled, role = Role.Button, onClickLabel = uiResources.getString(R.string.ui_add_to_draft)) { onPick(item) }
                     .heightIn(min = space.touch)
                     .padding(horizontal = space.m, vertical = space.s),
                 contentAlignment = Alignment.Center

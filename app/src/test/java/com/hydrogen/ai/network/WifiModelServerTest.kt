@@ -455,9 +455,9 @@ class WifiModelServerTest {
             assertEquals("Wi-Fi" to "http://192.168.1.20:11434", pcServerChoices(ProviderPreset.OLLAMA, "192.168.1.20")[1])
             assertTrue(pcServerChoices(ProviderPreset.LM_STUDIO, null).isEmpty())
             assertTrue(pcServerChoices(ProviderPreset.CUSTOM, "192.168.1.20").isEmpty())
-            assertTrue(urlHint(ProviderPreset.LM_STUDIO, "http://192.168.1.20:1234").contains("Serve on Local Network"))
-            assertTrue(urlHint(ProviderPreset.OLLAMA, "http://192.168.1.20:11434").contains("OLLAMA_HOST"))
-            assertTrue(urlHint(ProviderPreset.LM_STUDIO, "http://127.0.0.1:1234").contains("adb reverse"))
+            assertEquals(com.hydrogen.ai.R.string.ui_your_pc_over_wi_fi_turn_on_serve_on, urlHint(ProviderPreset.LM_STUDIO, "http://192.168.1.20:1234")?.label)
+            assertEquals(com.hydrogen.ai.R.string.ui_your_pc_over_wi_fi_ollama_must_listen_on, urlHint(ProviderPreset.OLLAMA, "http://192.168.1.20:11434")?.label)
+            assertEquals(com.hydrogen.ai.R.string.ui_your_pc_over_usb_run_adb_reverse_tcp_tcp, urlHint(ProviderPreset.LM_STUDIO, "http://127.0.0.1:1234")?.label)
 
             LocalServerPresets.pcHost = LocalServerPresets.EMULATOR_HOST
             assertTrue("the emulator reaches the PC at 10.0.2.2 already", pcServerChoices(ProviderPreset.LM_STUDIO, "192.168.1.20").isEmpty())

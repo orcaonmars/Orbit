@@ -29,4 +29,19 @@ class ChatTimesTest {
         assertEquals(listOf("Last continued Today 20:30"), ChatTimes.lines(0, at(2026, 12, 16, 20, 30), now, zone))
         assertEquals(emptyList<String>(), ChatTimes.lines(0, 0, now, zone))
     }
+
+    @Test
+    fun simplifiedChineseWordsKeepTheSameTimesAndRules() {
+        val words = ChatTimes.Words(
+            today = "今天 %1\$s", yesterday = "昨天 %1\$s", started = "开始于 %1\$s", lastContinued = "上次继续于 %1\$s",
+            fullPattern = "yyyy年M月d日 HH:mm", locale = java.util.Locale.SIMPLIFIED_CHINESE
+        )
+        assertEquals("昨天 23:59", ChatTimes.time(at(2026, 12, 15, 23, 59), now, zone, words))
+        assertEquals("周日 08:00", ChatTimes.time(at(2026, 12, 13, 8, 0), now, zone, words))
+        assertEquals("2026年3月3日 09:05", ChatTimes.time(at(2026, 3, 3, 9, 5), now, zone, words))
+        assertEquals(
+            listOf("开始于 今天 19:30", "上次继续于 今天 20:30"),
+            ChatTimes.lines(at(2026, 12, 16, 19, 30), at(2026, 12, 16, 20, 30), now, zone, words)
+        )
+    }
 }

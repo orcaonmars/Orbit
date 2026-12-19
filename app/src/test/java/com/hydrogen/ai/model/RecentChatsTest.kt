@@ -28,4 +28,20 @@ class RecentChatsTest {
         assertEquals("3 h ago", RecentChats.whenLabel(now - 3 * 3_600_000, now))
         assertEquals("Yesterday", RecentChats.whenLabel(now - 30 * 3_600_000, now))
     }
+
+    @Test
+    fun localizedTimestampGetsTheExactAgeAndCount() {
+        val now = 100_000_000L
+        val calls = mutableListOf<Pair<RecentChats.Age, Long>>()
+        fun label(minutesAgo: Long) = RecentChats.whenLabel(now - minutesAgo * 60_000, now) { age, amount ->
+            calls += age to amount
+            "test translation"
+        }
+        listOf(0L, 12L, 91L, 24L * 60).forEach { assertEquals("test translation", label(it)) }
+        assertEquals(
+            listOf(RecentChats.Age.JUST_NOW to 0L, RecentChats.Age.MINUTES to 12L,
+                RecentChats.Age.HOURS to 2L, RecentChats.Age.YESTERDAY to 0L),
+            calls
+        )
+    }
 }

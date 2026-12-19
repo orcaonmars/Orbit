@@ -194,6 +194,21 @@ enum class ProviderPreset(
     val hostLabel: String get() = runCatching { java.net.URI(defaultBaseUrl).host }.getOrNull().orEmpty()
 }
 
+internal enum class ConnectionInput { URL, MODEL, KEY, NONE }
+
+internal enum class ConnectionProblem(val field: ConnectionInput) {
+    ENTER_URL(ConnectionInput.URL),
+    URL_SCHEME(ConnectionInput.URL),
+    HTTPS_REQUIRED(ConnectionInput.URL),
+    INVALID_URL(ConnectionInput.URL),
+    MODEL_NAME(ConnectionInput.MODEL),
+    PICK_MODEL(ConnectionInput.MODEL),
+    FREE_ONLY(ConnectionInput.MODEL),
+    MISSING_KEY(ConnectionInput.KEY),
+    NUMERIC_LIMIT(ConnectionInput.NONE),
+    KEY_FIRST(ConnectionInput.KEY)
+}
+
 object ProviderPresets {
     /** The free router and :free variants don't need prepaid OpenRouter credits. */
     fun isOpenRouterFreeModel(modelId: String): Boolean {
@@ -424,24 +439,24 @@ object ProviderPresets {
     }
 
     /** Null when the draft can be saved, otherwise a short reason shown under the form. */
-    fun validate(preset: ProviderPreset, baseUrl: String, modelId: String, requireModel: Boolean = true): String? {
+    internal fun validate(preset: ProviderPreset, baseUrl: String, modelId: String, requireModel: Boolean = true): ConnectionProblem? {
         if (preset.showsBaseUrl) {
             val url = normalizeBaseUrl(baseUrl)
-            if (url.isEmpty()) return "Enter the server URL."
+            if (url.isEmpty()) return ConnectionProblem.ENTER_URL
             val lower = url.lowercase()
             if (!lower.startsWith("http://") && !lower.startsWith("https://")) {
-                return "The URL must start with https:// (or http:// for a server on this PC or your home Wi-Fi)."
+                return ConnectionProblem.URL_SCHEME
             }
             if (lower.startsWith("http://") && !LocalServerPresets.isPrivateServer(url)) {
-                return "Use https:// for servers that are not on this PC or your home Wi-Fi."
+                return ConnectionProblem.HTTPS_REQUIRED
             }
             val parsed = runCatching { java.net.URI(url) }.getOrNull()
             if (parsed == null || !hasValidServerAuthority(parsed)) {
-                return "Enter a valid server URL."
+                return ConnectionProblem.INVALID_URL
             }
         }
         if (requireModel && modelId.isBlank()) {
-            return if (preset == ProviderPreset.GOOGLE_GEMINI) "Enter a model name." else "Pick a model (tap Find models) or type its name."
+            return if (preset == ProviderPreset.GOOGLE_GEMINI) ConnectionProblem.MODEL_NAME else ConnectionProblem.PICK_MODEL
         }
         return null
     }

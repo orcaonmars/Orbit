@@ -1,5 +1,8 @@
 package com.hydrogen.ai.ui.components
 
+import androidx.compose.ui.platform.LocalResources
+import com.hydrogen.ai.R
+
 import com.hydrogen.ai.ui.theme.OrbitIcons
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -202,6 +205,7 @@ private fun LargeTextSearchPreview() {
 
 @Composable
 private fun SearchControlsPreview() {
+    val uiResources = LocalResources.current
     val colors = OrbitTheme.colors
     Column(
         modifier = Modifier.background(colors.bg).padding(OrbitTheme.space.l),
@@ -210,12 +214,12 @@ private fun SearchControlsPreview() {
         OrbitSearchField(
             value = "Example",
             onValueChange = {},
-            label = "Search chats",
-            clearDescription = "Clear search"
+            label = uiResources.getString(R.string.ui_search_chats),
+            clearDescription = uiResources.getString(R.string.ui_clear_search)
         )
         OrbitIconButton(
             icon = OrbitIcons.Close,
-            contentDescription = "Close",
+            contentDescription = uiResources.getString(R.string.ui_close),
             onClick = {},
             selected = true
         )

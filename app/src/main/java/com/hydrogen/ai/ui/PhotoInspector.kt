@@ -1,5 +1,8 @@
 package com.hydrogen.ai.ui
 
+import androidx.compose.ui.platform.LocalResources
+import com.hydrogen.ai.R
+
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -71,11 +74,12 @@ internal fun PhotoTarget(
     removal: DraftPhotoRemoval? = null,
     content: @Composable () -> Unit
 ) {
+    val uiResources = LocalResources.current
     var open by remember(photos, index) { mutableStateOf(false) }
     val anchor = remember { FocusRequester() }
     Box(modifier.focusRequester(anchor).clickable(
         role = Role.Button,
-        onClickLabel = "View photo ${index + 1} of ${photos.size}"
+        onClickLabel = uiResources.getString(R.string.ui_view_photo_1_d_of_2_d, index + 1, photos.size)
     ) {
         // Keyboard focus remains on the opener in the original window when Back closes the dialog.
         anchor.requestFocus()
@@ -91,6 +95,7 @@ internal fun PhotoInspector(
     removal: DraftPhotoRemoval?,
     onClose: () -> Unit
 ) {
+    val uiResources = LocalResources.current
     var selected by remember { mutableIntStateOf(start) }
     // Handlers belong to the rendered frame, even when two taps arrive before the next composition.
     val index = selected
@@ -103,14 +108,14 @@ internal fun PhotoInspector(
         val space = OrbitTheme.space
         val colors = OrbitTheme.colors
         Surface(color = colors.bg, contentColor = colors.text, modifier = Modifier.fillMaxSize()) {
-            Column(Modifier.safeDrawingPadding().padding(space.m).semantics { paneTitle = "Photo preview" }) {
+            Column(Modifier.safeDrawingPadding().padding(space.m).semantics { paneTitle = uiResources.getString(R.string.ui_photo_preview) }) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     IconButton(modifier = Modifier.size(space.touch), onClick = back) {
-                        if (jumping) Icon(OrbitIcons.ArrowBack, "Back to photo")
-                        else Icon(OrbitIcons.Close, "Close preview")
+                        if (jumping) Icon(OrbitIcons.ArrowBack, uiResources.getString(R.string.ui_back_to_photo))
+                        else Icon(OrbitIcons.Close, uiResources.getString(R.string.ui_close_preview))
                     }
                     Text(
-                        if (jumping) "Go to photo" else "Photo ${index + 1} of ${photos.size}",
+                        if (jumping) uiResources.getString(R.string.ui_go_to_photo) else uiResources.getString(R.string.ui_photo_of, index + 1, photos.size),
                         Modifier.weight(1f).semantics { heading(); liveRegion = LiveRegionMode.Polite },
                         style = OrbitTheme.type.titleMedium
                     )
@@ -131,12 +136,12 @@ internal fun PhotoInspector(
                         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.SpaceBetween) {
                             IconButton(modifier = Modifier.size(space.touch), onClick = { selected = (index - 1).coerceAtLeast(0) }, enabled = index > 0) {
-                                Icon(OrbitIcons.ChevronLeft, "Previous photo")
+                                Icon(OrbitIcons.ChevronLeft, uiResources.getString(R.string.ui_previous_photo))
                             }
-                            OrbitButton("Go to…", { jumping = true }, style = OrbitButtonStyle.Tonal)
+                            OrbitButton(uiResources.getString(R.string.ui_go_to), { jumping = true }, style = OrbitButtonStyle.Tonal)
                             IconButton(modifier = Modifier.size(space.touch), onClick = { selected = (index + 1).coerceAtMost(photos.lastIndex) },
                                 enabled = index < photos.lastIndex) {
-                                Icon(OrbitIcons.ChevronRight, "Next photo")
+                                Icon(OrbitIcons.ChevronRight, uiResources.getString(R.string.ui_next_photo))
                             }
                         }
                     }
@@ -153,6 +158,7 @@ internal fun PhotoFrame(
     modifier: Modifier,
     onRemove: (() -> Unit)? = null
 ) {
+    val uiResources = LocalResources.current
     val space = OrbitTheme.space
     val preview = rememberPhotoPreview(photo.localUri, PHOTO_PREVIEW_EDGE)
     val bitmap = preview?.bitmap
@@ -167,14 +173,14 @@ internal fun PhotoFrame(
             } else {
                 Box(Modifier.fillMaxWidth().heightIn(min = height), contentAlignment = Alignment.Center) {
                     Text(
-                        if (preview == null) "Loading photo…" else "This photo isn’t available on this phone.",
+                        if (preview == null) uiResources.getString(R.string.ui_loading_photo) else uiResources.getString(R.string.ui_this_photo_isn_t_available_on_this_phone),
                         Modifier.fillMaxWidth().semantics { liveRegion = LiveRegionMode.Polite },
                         style = OrbitTheme.type.bodyMedium, textAlign = TextAlign.Center
                     )
                 }
             }
             if (onRemove != null) {
-                OrbitButton("Remove from draft", onRemove, Modifier.fillMaxWidth(),
+                OrbitButton(uiResources.getString(R.string.ui_remove_from_draft), onRemove, Modifier.fillMaxWidth(),
                     style = OrbitButtonStyle.Danger)
             }
             Text(photo.displayName, Modifier.fillMaxWidth().padding(vertical = space.s),
@@ -185,6 +191,7 @@ internal fun PhotoFrame(
 
 @Composable
 private fun PhotoNumberEntry(count: Int, onGo: (Int) -> Unit) {
+    val uiResources = LocalResources.current
     var input by remember { mutableStateOf("") }
     val number = input.takeIf { it.length <= 10 && it.all(Char::isDigit) }
         ?.toIntOrNull()?.takeIf { it in 1..count }
@@ -198,15 +205,15 @@ private fun PhotoNumberEntry(count: Int, onGo: (Int) -> Unit) {
             value = input,
             onValueChange = { input = it.take(11) },
             modifier = Modifier.fillMaxWidth().focusRequester(focus),
-            label = { Text("Number") },
-            supportingText = { Text("Choose 1 to $count.") },
+            label = { Text(uiResources.getString(R.string.ui_number)) },
+            supportingText = { Text(uiResources.getString(R.string.ui_choose_1_to, count)) },
             isError = input.isNotEmpty() && number == null,
             singleLine = true,
             shape = OrbitTheme.shapes.m,
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number, imeAction = ImeAction.Go),
             keyboardActions = KeyboardActions(onGo = { go() })
         )
-        OrbitButton("View photo", go, Modifier.fillMaxWidth(), enabled = number != null)
+        OrbitButton(uiResources.getString(R.string.ui_view_photo), go, Modifier.fillMaxWidth(), enabled = number != null)
     }
     LaunchedEffect(Unit) { focus.requestFocus() }
 }

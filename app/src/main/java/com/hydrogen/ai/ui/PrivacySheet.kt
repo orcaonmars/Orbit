@@ -1,5 +1,8 @@
 package com.hydrogen.ai.ui
 
+import androidx.compose.ui.platform.LocalResources
+import com.hydrogen.ai.R
+
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.foundation.layout.Arrangement
@@ -50,6 +53,7 @@ fun PrivacySheet(
     onDeleteAll: () -> Unit,
     onDismiss: () -> Unit
 ) {
+    val uiResources = LocalResources.current
     var confirming by remember { mutableStateOf(false) }
     var typed by remember { mutableStateOf("") }
 
@@ -67,16 +71,16 @@ fun PrivacySheet(
                 .padding(bottom = OrbitTheme.space.xxl),
             verticalArrangement = Arrangement.spacedBy(OrbitTheme.space.m)
         ) {
-            Text("Privacy and data", style = MaterialTheme.typography.titleLarge, modifier = Modifier.semantics { heading() })
+            Text(uiResources.getString(R.string.studio_settings_privacy), style = MaterialTheme.typography.titleLarge, modifier = Modifier.semantics { heading() })
 
             if (facts == null) {
                 Text(
-                    if (loadFailed) "Couldn’t check what’s saved on this phone." else "Checking what’s saved on this phone…",
+                    if (loadFailed) uiResources.getString(R.string.ui_couldn_t_check_what_s_saved_on_this_phone) else uiResources.getString(R.string.ui_checking_what_s_saved_on_this_phone),
                     modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
                     color = if (loadFailed) OrbitTheme.colors.negative else OrbitTheme.colors.muted,
                     style = OrbitTheme.type.bodyMedium
                 )
-                if (loadFailed) TextButton(onClick = onRetry) { Text("Try again") }
+                if (loadFailed) TextButton(onClick = onRetry) { Text(uiResources.getString(R.string.reply_try_again)) }
             } else PrivacySummary.sections(facts).forEach { section ->
                 Surface(
                     shape = OrbitTheme.shapes.m,
@@ -97,7 +101,7 @@ fun PrivacySheet(
             }
 
             Text(
-                "Delete all local data",
+                uiResources.getString(R.string.ui_delete_all_local_data),
                 style = MaterialTheme.typography.titleSmall,
                 modifier = Modifier.padding(top = OrbitTheme.space.s).semantics { heading() }
             )
@@ -113,7 +117,7 @@ fun PrivacySheet(
                 onClick = { typed = ""; confirming = true },
                 colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.error),
                 modifier = Modifier.fillMaxWidth()
-            ) { Text("Delete all local data") }
+            ) { Text(uiResources.getString(R.string.ui_delete_all_local_data)) }
         }
     }
 
@@ -129,17 +133,17 @@ fun PrivacySheet(
                     verticalArrangement = Arrangement.spacedBy(OrbitTheme.space.s)
                 ) {
                     Text(
-                        "Delete everything on this phone?",
+                        uiResources.getString(R.string.ui_delete_everything_on_this_phone),
                         style = MaterialTheme.typography.headlineSmall,
                         color = MaterialTheme.colorScheme.onSurface,
                         modifier = Modifier.padding(bottom = OrbitTheme.space.s).semantics { heading() }
                     )
-                    Text("This can't be undone. Export any chats you want to keep first. Type $DELETE_ALL_CONFIRM_WORD to confirm.")
+                    Text(uiResources.getString(R.string.ui_this_can_t_be_undone_export_any_chats_you, DELETE_ALL_CONFIRM_WORD))
                     OutlinedTextField(
                         value = typed,
                         onValueChange = { typed = it.take(20) },
                         singleLine = true,
-                        label = { Text("Type $DELETE_ALL_CONFIRM_WORD") },
+                        label = { Text(uiResources.getString(R.string.ui_type, DELETE_ALL_CONFIRM_WORD)) },
                         // Done closes the keyboard, so the buttons it covered come back into view.
                         keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Characters, imeAction = ImeAction.Done),
                         modifier = Modifier.fillMaxWidth()
@@ -153,9 +157,9 @@ fun PrivacySheet(
                         confirming = false
                         onDeleteAll()
                     }
-                ) { Text("Delete everything", color = if (matches) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant) }
+                ) { Text(uiResources.getString(R.string.ui_delete_everything), color = if (matches) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant) }
             },
-            dismissButton = { TextButton(onClick = { confirming = false }) { Text("Cancel") } }
+            dismissButton = { TextButton(onClick = { confirming = false }) { Text(uiResources.getString(R.string.saved_prompts_cancel)) } }
         )
     }
 }

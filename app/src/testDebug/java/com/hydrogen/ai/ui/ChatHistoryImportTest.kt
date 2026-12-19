@@ -102,8 +102,8 @@ class ChatHistoryImportTest {
         session.cancel()
         val next = session.preview("[$EXPORT_CHAT,$EXPORT_CHAT,{}]") as Stage.Review
         assertEquals(1, next.count)
-        assertTrue(next.details.contains("1 chat is already here and was left out."))
-        assertTrue(next.details.contains("1 item had no readable messages and was skipped."))
+        assertTrue(next.details.text(org.robolectric.RuntimeEnvironment.getApplication().resources).contains("1 chat is already here and was left out."))
+        assertTrue(next.details.text(org.robolectric.RuntimeEnvironment.getApplication().resources).contains("1 item had no readable messages and was skipped."))
         session.confirm(old)
         advanceUntilIdle()
         assertEquals(0, writes)
@@ -112,7 +112,7 @@ class ChatHistoryImportTest {
         session.confirm(next)
         session.confirm(next)
         advanceUntilIdle()
-        assertEquals("Imported \u201cOld notes\u201d.", (session.stage.value as Stage.Notice).text)
+        assertEquals("Imported \u201cOld notes\u201d.", (session.stage.value as Stage.Notice).text(org.robolectric.RuntimeEnvironment.getApplication().resources))
         assertEquals(local, model.uiState.value.activeConversation)
         assertEquals("Keep", model.uiState.value.draftText)
         assertEquals(1, writes)
@@ -122,7 +122,7 @@ class ChatHistoryImportTest {
         assertTrue(model.uiState.value.memoryItems.isEmpty())
         model.viewModelScope.cancel()
         val reopened = open(fresh = false)
-        assertTrue((reopened.historyImport.preview() as Stage.Notice).text.startsWith("No new chats"))
+        assertTrue((reopened.historyImport.preview() as Stage.Notice).text(org.robolectric.RuntimeEnvironment.getApplication().resources).startsWith("No new chats"))
         assertEquals(stored, reopened.uiState.value.conversations)
         assertEquals(1, writes)
     }
@@ -135,14 +135,14 @@ class ChatHistoryImportTest {
         session.selected { error("Duplicate result") }
         assertFalse(session.active)
         session.choose { throw SecurityException("private") }
-        assertFalse((session.stage.value as Stage.Notice).text.contains("private"))
+        assertFalse((session.stage.value as Stage.Notice).text(org.robolectric.RuntimeEnvironment.getApplication().resources).contains("private"))
         for (file in listOf("not json", "[$EXPORT_CHAT", """{"conversations":[]}""", "[]")) {
             assertTrue(session.preview(file) is Stage.Notice)
         }
         session.choose {}
         session.selected { throw SecurityException("private") }
         val error = session.stage.first { it is Stage.Notice } as Stage.Notice
-        assertFalse(error.text.contains("private"))
+        assertFalse(error.text(org.robolectric.RuntimeEnvironment.getApplication().resources).contains("private"))
         assertEquals(0, writes)
         assertEquals(listOf(local), history.loadConversations())
     }
@@ -179,12 +179,12 @@ class ChatHistoryImportTest {
         model.renameConversation(local.id, "Changed")
         advanceUntilIdle()
         session.confirm(old)
-        assertTrue((session.stage.value as Stage.Notice).text.contains("changed"))
+        assertTrue((session.stage.value as Stage.Notice).text(org.robolectric.RuntimeEnvironment.getApplication().resources).contains("changed"))
         assertEquals(1, writes)
         fail = true
         session.confirm(session.preview() as Stage.Review)
         advanceUntilIdle()
-        val message = (session.stage.value as Stage.Notice).text
+        val message = (session.stage.value as Stage.Notice).text(org.robolectric.RuntimeEnvironment.getApplication().resources)
         assertTrue(message.contains("Couldn’t save") && !message.contains("private"))
         assertEquals("Changed", history.loadConversations().single().title)
         assertEquals(history.loadConversations(), model.uiState.value.conversations)
@@ -215,7 +215,7 @@ class ChatHistoryImportTest {
         val session = ChatHistoryImport(this, { emptyList() }, { 1L }) { throw IOException("private error") }
         session.confirm(session.preview() as Stage.Review)
         advanceUntilIdle()
-        val text = (session.stage.value as Stage.Notice).text
+        val text = (session.stage.value as Stage.Notice).text(org.robolectric.RuntimeEnvironment.getApplication().resources)
         assertTrue(text.contains("Couldn’t save") && !text.contains("private"))
         assertFalse(session.active)
         session.cancel()

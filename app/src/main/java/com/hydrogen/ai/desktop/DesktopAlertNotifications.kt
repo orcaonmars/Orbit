@@ -60,10 +60,10 @@ internal class DesktopAlertNotifications(
 
     fun ensureChannels() {
         manager.createNotificationChannels(listOf(
-            NotificationChannel(DESKTOP_ALERT_CHANNEL, "Desktop task updates", NotificationManager.IMPORTANCE_DEFAULT)
-                .apply { description = "Questions and completed tasks from the PC you paired." },
-            NotificationChannel(DESKTOP_WATCH_CHANNEL, "Watching desktop tasks", NotificationManager.IMPORTANCE_LOW)
-                .apply { description = "Shown while Orbit is watching your paired PC." }
+            NotificationChannel(DESKTOP_ALERT_CHANNEL, context.getString(R.string.ui_desktop_task_updates), NotificationManager.IMPORTANCE_DEFAULT)
+                .apply { description = context.getString(R.string.ui_questions_and_completed_tasks_from_the_pc_you_paired) },
+            NotificationChannel(DESKTOP_WATCH_CHANNEL, context.getString(R.string.ui_watching_desktop_tasks), NotificationManager.IMPORTANCE_LOW)
+                .apply { description = context.getString(R.string.ui_shown_while_orbit_is_watching_your_paired_pc) }
         ))
     }
 
@@ -128,8 +128,8 @@ internal class DesktopAlertNotifications(
         val open = PendingIntent.getActivity(context, 0, review, PendingIntent.FLAG_IMMUTABLE)
         return Notification.Builder(context, DESKTOP_ALERT_CHANNEL)
             .setSmallIcon(R.drawable.ic_stat_reply)
-            .setContentTitle(if (kind == AlertKind.QUESTION) "A desktop task has a question" else "A desktop task finished")
-            .setContentText("Open Orbit to review on your phone.")
+            .setContentTitle(if (kind == AlertKind.QUESTION) context.getString(R.string.ui_a_desktop_task_has_a_question) else context.getString(R.string.ui_a_desktop_task_finished))
+            .setContentText(context.getString(R.string.ui_open_orbit_to_review_on_your_phone))
             .setVisibility(Notification.VISIBILITY_PRIVATE)
             .setAutoCancel(true)
             .setOnlyAlertOnce(true)

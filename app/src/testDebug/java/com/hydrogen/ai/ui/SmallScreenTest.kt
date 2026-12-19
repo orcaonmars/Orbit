@@ -3,6 +3,8 @@ package com.hydrogen.ai.ui
 import org.robolectric.annotation.GraphicsMode
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.width
+import androidx.compose.material3.Text
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
@@ -22,6 +24,7 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.text.TextLayoutResult
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import com.hydrogen.ai.ui.components.OrbitButton
@@ -55,12 +58,24 @@ internal fun SemanticsNodeInteraction.assertTextFits() {
     assertTrue("No measured text", results.isNotEmpty())
     results.forEach { result ->
         assertEquals("Expected twice the default text size", 2f, result.layoutInput.density.fontScale, 0f)
-        assertFalse(
-            "Clipped ${result.layoutInput.text}: ${result.size}, paragraph ${result.multiParagraph.width} x " +
-                "${result.multiParagraph.height}, ${result.lineCount} lines, ${result.layoutInput.constraints}",
-            result.hasVisualOverflow
-        )
-        for (line in 0 until result.lineCount) assertFalse("Ellipsized line", result.isLineEllipsized(line))
+        val measured = result.size
+        // Intrinsically sized rows can reuse a paragraph with a wider max constraint. Check
+        // the visual line extents instead of treating all empty space as clipped text.
+        assertFalse("Clipped height for ${result.layoutInput.text}", result.didOverflowHeight)
+        assertTrue("No visible lines", result.lineCount > 0)
+        for (line in 0 until result.lineCount) {
+            assertFalse("Ellipsized line $line of ${result.layoutInput.text}", result.isLineEllipsized(line))
+            val left = result.getLineLeft(line)
+            val right = result.getLineRight(line)
+            val top = result.getLineTop(line)
+            val bottom = result.getLineBottom(line)
+            val tolerance = 1f
+            assertTrue("Clipped line $line ($left..$right, $top..$bottom) in ${result.layoutInput.text}, node $measured",
+                left >= -tolerance && right <= measured.width + tolerance &&
+                    top >= -tolerance && bottom <= measured.height + tolerance)
+        }
+        assertEquals("Trailing text is not visible", result.layoutInput.text.length,
+            result.getLineEnd(result.lineCount - 1, visibleEnd = false))
     }
 }
 
@@ -69,6 +84,17 @@ internal fun SemanticsNodeInteraction.assertTextFits() {
 @Config(sdk = [35], qualifiers = "w320dp-h568dp-mdpi")
 class SmallScreenTest {
     @get:Rule val compose = createComposeRule()
+
+    @Test fun aVisibleNodeWithTruncatedGlyphsStillFails() {
+        val text = "这是一条显示不完整的审核提示，需要滚动阅读。"
+        compose.atLargeType {
+            Text(text, Modifier.width(90.dp), maxLines = 1, overflow = TextOverflow.Ellipsis)
+        }
+        val node = compose.onNodeWithText(text, useUnmergedTree = true).assertIsDisplayed()
+        val failure = runCatching { node.assertTextFits() }.exceptionOrNull()
+        assertTrue("An ellipsized text node must be rejected even when its semantics are readable.",
+            failure is AssertionError && listOf("Ellipsized", "Clipped", "Trailing text").any { failure.message.orEmpty().contains(it) })
+    }
 
     @Test fun longRowAndButtonWrapAndStillExposeTheirActions() {
         var opened = 0

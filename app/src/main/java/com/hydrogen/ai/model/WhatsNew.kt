@@ -7,16 +7,17 @@ package com.hydrogen.ai.model
  * would show these notes again.
  */
 object WhatsNew {
-    data class Item(val title: String, val body: String)
+    enum class Topic { DESKTOP, REVIEW, FLEET }
+    data class Item(val topic: Topic, val title: String, val body: String)
 
     const val TITLE = "What's new in Orbit 1.2"
     const val SUBTITLE = "Your chats, notes and settings stay as they were."
     const val DONE = "Start chatting"
 
     val ITEMS: List<Item> = listOf(
-        Item("Orbit Desktop", "Pair your phone with a PC using a QR code. Compare the fingerprint on both screens before connecting."),
-        Item("Review on the go", "Start a plan in a shared folder, read the diff and approve or reject changes from your phone."),
-        Item("Task fleet", "Start a text task, check progress or pause a run. Your provider keys stay on the PC.")
+        Item(Topic.DESKTOP, "Orbit Desktop", "Pair your phone with a PC using a QR code. Compare the fingerprint on both screens before connecting."),
+        Item(Topic.REVIEW, "Review on the go", "Start a plan in a shared folder, read the diff and approve or reject changes from your phone."),
+        Item(Topic.FLEET, "Task fleet", "Start a text task, check progress or pause a run. Your provider keys stay on the PC.")
     )
 
     /**

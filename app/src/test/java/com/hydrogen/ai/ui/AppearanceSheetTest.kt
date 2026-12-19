@@ -1,5 +1,6 @@
 package com.hydrogen.ai.ui
 
+import com.hydrogen.ai.R
 import com.hydrogen.ai.model.AccentId
 import com.hydrogen.ai.model.ThemeMode
 import com.hydrogen.ai.ui.theme.OrbitAccents
@@ -31,9 +32,9 @@ class AppearanceSheetTest {
 
     @Test
     fun themeIsAVisualRadioGroupAndSectionsAreHeadings() {
-        assertTrue(source.contains("OrbitSectionHeader(\"Theme\")"))
-        assertTrue(source.contains("OrbitSectionHeader(\"Accent\")"))
-        assertTrue(source.contains("OrbitSectionHeader(\"Display\")"))
+        assertTrue(source.contains("OrbitSectionHeader(uiResources.getString(R.string.appearance_theme))"))
+        assertTrue(source.contains("OrbitSectionHeader(uiResources.getString(R.string.appearance_accent))"))
+        assertTrue(source.contains("OrbitSectionHeader(uiResources.getString(R.string.appearance_display))"))
         assertTrue(source.contains("Modifier.semantics { heading() }"))
         assertTrue(source.contains("selectableGroup()"))
         assertTrue(source.contains("role = Role.RadioButton"))
@@ -98,15 +99,14 @@ class AppearanceSheetTest {
 
     @Test
     fun chooserCopyIsPresentAndPreviewStateIsTruthful() {
-        ThemeMode.values().forEach { assertTrue(themeDescription(it).isNotBlank()) }
-        ThemeMode.values().forEach { assertFalse(themeDescription(it).contains("!")) }
+        assertEquals(ThemeMode.values().size, ThemeMode.values().map { themeDescription(it) }.toSet().size)
 
-        assertEquals("System, dark", previewStateLabel(ThemeMode.SYSTEM, systemDark = true, pureBlack = false))
-        assertEquals("System, dark, pure black", previewStateLabel(ThemeMode.SYSTEM, systemDark = true, pureBlack = true))
-        assertEquals("System, light", previewStateLabel(ThemeMode.SYSTEM, systemDark = false, pureBlack = true))
-        assertEquals("Light", previewStateLabel(ThemeMode.LIGHT, systemDark = true, pureBlack = true))
-        assertEquals("Dark", previewStateLabel(ThemeMode.DARK, systemDark = false, pureBlack = false))
-        assertEquals("Dark, pure black", previewStateLabel(ThemeMode.DARK, systemDark = false, pureBlack = true))
+        assertEquals(R.string.appearance_preview_system_dark, previewStateLabel(ThemeMode.SYSTEM, systemDark = true, pureBlack = false))
+        assertEquals(R.string.appearance_preview_system_black, previewStateLabel(ThemeMode.SYSTEM, systemDark = true, pureBlack = true))
+        assertEquals(R.string.appearance_preview_system_light, previewStateLabel(ThemeMode.SYSTEM, systemDark = false, pureBlack = true))
+        assertEquals(R.string.appearance_theme_light, previewStateLabel(ThemeMode.LIGHT, systemDark = true, pureBlack = true))
+        assertEquals(R.string.appearance_theme_dark, previewStateLabel(ThemeMode.DARK, systemDark = false, pureBlack = false))
+        assertEquals(R.string.appearance_preview_dark_black, previewStateLabel(ThemeMode.DARK, systemDark = false, pureBlack = true))
     }
 
     @Test
@@ -127,7 +127,7 @@ class AppearanceSheetTest {
         assertTrue(previewBlock.contains("OrbitTheme.space"))
         assertTrue(previewBlock.contains("OrbitTheme.shapes"))
         assertTrue(previewBlock.contains("clearAndSetSemantics"))
-        assertTrue(previewBlock.contains("contentDescription = \"Live chat preview\""))
+        assertTrue(previewBlock.contains("contentDescription = uiResources.getString(R.string.ui_live_chat_preview)"))
         assertFalse(previewBlock.contains("RoundedCornerShape(14.dp)"))
         assertFalse(previewBlock.contains("RoundedCornerShape(28.dp)"))
     }

@@ -1,0 +1,296 @@
+package com.hydrogen.ai.ui
+
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.hasScrollToIndexAction
+import androidx.compose.ui.test.performScrollToNode
+import com.hydrogen.ai.companion.CompanionCapabilities
+import com.hydrogen.ai.companion.CompanionHealthSnapshot
+import com.hydrogen.ai.companion.CompanionStatusText
+import com.hydrogen.ai.R
+import com.hydrogen.ai.data.ChatsLoadProblem
+import com.hydrogen.ai.desktop.DeskFilePage
+import com.hydrogen.ai.desktop.deskProblemCopy
+import com.hydrogen.ai.model.ProviderReadiness
+import com.hydrogen.ai.model.VerificationState
+import com.hydrogen.ai.desktop.DeskFilePanel
+import com.hydrogen.ai.desktop.DeskFileChoice
+import com.hydrogen.ai.desktop.DeskFolder
+import com.hydrogen.ai.desktop.FleetItem
+import com.hydrogen.ai.desktop.FleetTaskHeading
+import com.hydrogen.ai.model.MessageRole
+import com.hydrogen.ai.model.Personal
+import com.hydrogen.ai.model.ReasoningMode
+import com.hydrogen.ai.model.ScreenshotPreset
+import com.hydrogen.ai.ui.voice.localizedRecordingLabel
+import com.hydrogen.ai.model.VoiceConversation
+import com.hydrogen.ai.network.RelayCarry
+import com.hydrogen.ai.network.RelayErrorClassifier
+import com.hydrogen.ai.network.RetryAfterPolicy
+import com.hydrogen.ai.network.RelayReason
+import com.hydrogen.ai.ui.voice.VoiceChatScreen
+import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.text.input.TextFieldValue
+import androidx.compose.ui.unit.dp
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.RuntimeEnvironment
+import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
+
+@RunWith(RobolectricTestRunner::class)
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+@Config(sdk = [35], qualifiers = "zh-rCN-w320dp-h568dp-mdpi")
+class ChineseSettingsLayoutTest {
+    @get:Rule val compose = createComposeRule()
+
+    @Test fun phoneLocaleSelectsChineseAndSearchRemainsUsableAtDoubleTextSize() {
+        var opened = 0
+        var imported = 0
+        var pasted = 0
+        val query = mutableStateOf(TextFieldValue("nothing-matches"))
+        compose.atLargeType {
+            StudioSettingsScreen(query.value, { query.value = it },
+                onPersonal = {}, onMemory = {}, onModels = {}, onAppearance = {}, onPrivacy = {},
+                onDesktop = { opened++ }, onAbout = {}, onBackup = {}, onRestore = {},
+                onExportMarkdown = {}, onDismiss = {}, onImportHistory = { imported++ }, onPasteChatCode = { pasted++ })
+        }
+        compose.onNodeWithText("没有匹配的设置。", useUnmergedTree = true).performScrollTo().assertIsDisplayed().assertTextFits()
+        compose.onNodeWithContentDescription("清除设置搜索内容").performClick()
+        compose.onNodeWithText("Orbit Desktop").performScrollTo().performClick()
+        compose.runOnIdle { query.value = TextFieldValue("导入") }
+        compose.onNodeWithText("导入对话", useUnmergedTree = true).performScrollTo().assertTextFits()
+        compose.onNodeWithText("导入对话").performScrollTo().performClick()
+        compose.runOnIdle { query.value = TextFieldValue("分享") }
+        compose.onNodeWithText("粘贴分享码", useUnmergedTree = true).performScrollTo().assertTextFits()
+        compose.onNodeWithText("粘贴分享码").performScrollTo().performClick()
+        compose.runOnIdle { assertEquals(1, opened); assertEquals(1, imported); assertEquals(1, pasted) }
+    }
+    @Test fun morningGreetingKeepsTheNameAtDoubleTextSize() {
+        compose.atLargeType { EmptyChatGreeting(8, "Demo", null, 100.dp) }
+        compose.onNodeWithText("早上好，Demo", useUnmergedTree = true).assertIsDisplayed().assertTextFits()
+    }
+
+    @Test fun voiceStatusAndScreenReaderActionRespectThePhoneLanguage() {
+        var interrupted = 0
+        compose.atLargeType {
+            VoiceChatScreen(VoiceConversation.Phase.SPEAKING, false, 0f, false, null, "",
+                onOrbTap = { interrupted++ }, onToggleMute = {}, onEnd = {})
+        }
+        compose.onNodeWithText("正在朗读。点按可打断。", useUnmergedTree = true).assertIsDisplayed().assertTextFits()
+        compose.onNodeWithContentDescription("打断朗读并说话").assertIsDisplayed().performClick()
+        compose.runOnIdle { assertEquals(1, interrupted) }
+    }
+
+    @Test fun handoffDisclosureKeepsTheReasonAndRequiresAnExplicitAnswer() {
+        val decisions = mutableListOf<Boolean>()
+        val prompt = RelayReviewPrompt("demo", "Demo A", "Demo B", "demo-model", RelayReason.RATE.label,
+            RelayCarry.LIGHT.label, 3, 120, false, 5, false, listOf(MessageRole.USER to "Opaque original text"))
+        compose.atLargeType { RelayHandoffDialog(prompt) { decisions += it } }
+        val expected = "Demo A：请求次数已达上限。Orbit 可以改用 Demo B（demo-model），只传递这次对话的文字。你点「发送」后才会传过去。"
+        compose.onNode(hasScrollToIndexAction()).performScrollToNode(hasText(expected))
+        compose.onNodeWithText(expected, useUnmergedTree = true).assertIsDisplayed().assertTextFits()
+        compose.runOnIdle { assertEquals(emptyList<Boolean>(), decisions) }
+    }
+
+    @Test fun fleetStageShowsAChineseTaskAndWatchStatusAtDoubleTextSize() {
+        val item = FleetItem("demo", "", "paused", 1L, 20L, "")
+        compose.atLargeType { FleetTaskHeading(item) }
+        compose.onNodeWithText("未命名任务", useUnmergedTree = true).assertIsDisplayed().assertTextFits()
+        compose.onNodeWithText("已暂停").assertIsDisplayed()
+        compose.onNodeWithContentDescription("状态：已暂停。任务已暂停。选择「继续」可接着运行。")
+            .assertIsDisplayed()
+    }
+
+    @Test fun localizedOfflineMessageDoesNotPromiseToSaveATemporaryChatOrAlterProviderText() {
+        val app = RuntimeEnvironment.getApplication()
+        val copy = ProviderCopy(app, app.resources)
+        val appMessage = "This phone is offline. Connect to Wi-Fi or mobile data, then try again. Your message is saved."
+        assertEquals("手机未联网。请连接 Wi-Fi 或移动数据后重试。离开此次临时对话前，消息只保留在这里。",
+            copy.message(appMessage, temporary = true))
+        assertEquals("Vendor diagnostic text stays exact", copy.message("Vendor diagnostic text stays exact"))
+    }
+
+    @Config(qualifiers = "zh-rTW-w320dp-h568dp-mdpi")
+    @Test fun traditionalChineseUsesTheEnglishFallbackWithoutJoiningSentences() {
+        val app = RuntimeEnvironment.getApplication()
+        val message = "This phone is offline. Connect to Wi-Fi or mobile data, then try again. Your message is saved."
+        assertEquals(message, ProviderCopy(app, app.resources).message(message))
+    }
+
+    @Test fun connectionReadinessAndTheLocalFailureWrapAtDoubleTextSize() {
+        val readiness = ProviderReadiness(configured = true, authenticated = VerificationState.FAIL,
+            statusDetail = "Add your Anthropic-compatible API key to start chatting.")
+        compose.atLargeType { ConnectionStatusRow(readiness, isCurrent = true) }
+        compose.onNodeWithText("连接出现问题", useUnmergedTree = true).assertIsDisplayed().assertTextFits()
+        compose.onNodeWithText("添加兼容 Anthropic 的 API 密钥后即可开始对话。", useUnmergedTree = true)
+            .assertIsDisplayed().assertTextFits()
+    }
+
+    @Test fun pairingAndRestoreCopyKeepOpaqueDataAndCorrectCounts() {
+        val app = RuntimeEnvironment.getApplication()
+        val failure = "This request expired or sharing changed. Choose a folder again."
+        val opaque = "An external diagnostic stays exact"
+        assertEquals("请求已过期，或共享设置已更改。请重新选择文件夹。", deskProblemCopy(app.resources, failure))
+        assertEquals(opaque, deskProblemCopy(app.resources, opaque))
+        val copy = ProviderCopy(app, app.resources)
+        assertEquals("已恢复 1 个对话。另有 2 个对话已在此手机上。", copy.restoreResult("Restored 1 chat. 2 already on this phone."))
+        assertEquals("文件过大，无法导入。", copy.restoreResult("The file is too large to import."))
+        assertEquals("已设为 Example:model。尚未测试连接。",
+            copy.message("Set to Example:model. The connection hasn't been tested yet."))
+        assertEquals("记忆中已有：Demo note", copy.message("Already in memory: Demo note"))
+        assertEquals("PDF，共 6 页", app.resources.getQuantityString(R.plurals.locale_pdf_pages, 6, 6))
+        assertEquals("无法打开笔记。", app.resources.getString(SavedPanel.MEMORY.statusResource(PanelProblem.UNREADABLE)))
+    }
+
+    @Test fun modelCatalogAndImportCopyPreserveIdsAndUserText() {
+        val app = RuntimeEnvironment.getApplication()
+        val copy = ProviderCopy(app, app.resources)
+        val models = listOf("Demo-A", "Demo-B")
+        val result = ModelListUiState(modelIds = models, message = "2 models available.")
+        assertEquals("有 2 个可用模型。", result.localizedMessage(app.resources, copy))
+        assertEquals(models, result.modelIds)
+        assertEquals("Opaque service diagnostic", result.copy(failed = true, message = "Opaque service diagnostic")
+            .localizedMessage(app.resources, copy))
+        assertEquals("无法打开「Report.docx」。", copy.message("Cannot open 'Report.docx'."))
+        assertEquals("项目中的 2 个对话会移回对话列表。项目的指令和文件会从此手机中删除。",
+            app.resources.getQuantityString(R.plurals.locale_project_delete_disclosure, 2, 2))
+        assertEquals("配对码已过期。请在电脑上显示新的配对码。",
+            deskProblemCopy(app.resources, "This code expired. Show a new code on your computer."))
+        assertEquals("2 条提示词：Demo name, Another title",
+            app.resources.getQuantityString(R.plurals.locale_prompt_pack_preview, 2, 2, "Demo name, Another title"))
+    }
+
+    @Test fun deletionAndRelayDisclosuresRetainTheNamesAndActualChoices() {
+        val resources = RuntimeEnvironment.getApplication().resources
+        assertEquals("Demo-A 是唯一已保存的模型。Orbit 需要一个模型才能对话，请先添加另一个模型，再删除此模型。",
+            deleteModelText(resources, "Demo-A", inUse = true, replacement = null))
+        assertEquals("此操作将移除 3 个已保存的模型，以及此手机上为 Demo server 保存的 API 密钥。对话会保留，Orbit 将先切换到 Demo-B。",
+            deleteProviderText(resources, "Demo server", 3, inUse = true, replacement = "Demo-B"))
+        assertEquals(listOf(
+            "LIGHT" to "精简：发送最近 4 轮对话，以及更早内容的简要摘要",
+            "BALANCED" to "均衡：发送最近 10 轮对话，以及更早内容的简要摘要",
+            "FULL" to "完整：发送全部对话",
+        ), relayCarryChoices(resources))
+    }
+
+    @Test fun realProviderErrorsLocalizeWithoutRewritingTheServiceOrRawDiagnostic() {
+        val app = RuntimeEnvironment.getApplication()
+        val copy = ProviderCopy(app, app.resources)
+        fun classified(code: Int, body: String, wait: String? = null) =
+            RelayErrorClassifier.classifyHttpError(code, body, retryAfterHeader = wait, serviceName = "Demo service")
+        val auth = classified(401, """{"error":"opaque auth diagnostic"}""")
+        assertEquals("Demo service 未接受你的 API 密钥。请在「模型和服务商」中检查或更换密钥。", copy.message(auth.userMessage))
+        assertEquals("opaque auth diagnostic", auth.technicalDetail)
+        val rate = classified(429, """{"error":"Too many requests per minute"}""", "30")
+        assertEquals("短时间内向 Demo service 发出的请求太多。请在 30 秒后重试。", copy.message(rate.userMessage))
+        val unknown = classified(429, "{}")
+        assertEquals("Demo service 目前正在限制请求次数，但未确认你的额度是否已用完。请等一分钟后重试。",
+            copy.message(unknown.userMessage))
+        val region = classified(403, """{"error":"unsupported_country"}""")
+        assertEquals("Demo service 在你所在的国家或地区不可用。请选择其他服务。", copy.message(region.userMessage))
+        val unavailable = RetryAfterPolicy.withWaitExplained(classified(503, "{}"), 130)
+        assertEquals("Demo service 暂时出现故障，请稍后重试。服务器要求 Orbit 等待约 3 分钟后再重试。",
+            copy.message(unavailable.userMessage))
+        val billing = classified(402, """{"error":{"message":"Billing verification failed. Demo provider detail"}}""")
+        assertEquals("Demo service 无法验证此账号的账单或付款方式，因此请求在到达模型前就被拒绝了。额度并未用完，但验证通过前也无法使用免费额度。请在 Demo service 网站检查付款方式。Demo service 返回的消息：“Billing verification failed. Demo provider detail”",
+            copy.message(billing.userMessage))
+        val unrelated = "A provider diagnostic should not be translated even if it mentions Try again in 5 seconds."
+        assertEquals(unrelated, copy.message(unrelated))
+    }
+
+    @Test fun AndroidFeedbackKeepsCountsPrivacyAndOpaqueNames() {
+        val app = RuntimeEnvironment.getApplication()
+        val copy = ProviderCopy(app, app.resources)
+        assertEquals("服务正忙，将在 22 秒后重试。", copy.message(RetryAfterPolicy.waitNotice(22)))
+        assertEquals("第 3 张，共 12 张，4 KB，仅保留在此设备", attachmentCardDetail(app.resources, 3, 12, "4 KB", local = true))
+        assertEquals("第 3 张，共 12 张，4 KB", attachmentCardDetail(app.resources, 3, 12, "4 KB", local = false))
+        assertEquals("已移至 Demo project。", copy.message("Moved to Demo project."))
+        assertEquals("分享内容：文字已添加到草稿，正在将照片添加到草稿，已跳过 2 项不支持的内容。",
+            copy.message("Shared: text added to your draft, adding photos to the draft, 2 unsupported item(s) skipped."))
+        assertEquals("部分本机数据无法删除：API 密钥、未发送的草稿、已保存的连接、提示词、助手或缓存文件。请在「隐私和数据」中重试。",
+            copy.message("Some local data couldn't be deleted: API keys, unsent drafts, saved connections, prompts, personas or cached files. Retry in Privacy and data."))
+        assertEquals("Demo service 的主密钥暂时受限，因此这条消息使用了备用密钥 3。主密钥保持不变。",
+            copy.message("Your main key for Demo service was briefly rate-limited, so Orbit used backup key 3 for this message. Your main key was kept."))
+    }
+
+    @Test fun actualRecoveryAndRetriedClassifierExplainWhatWasKept() {
+        val app = RuntimeEnvironment.getApplication()
+        val copy = ProviderCopy(app, app.resources)
+        val auth = RelayErrorClassifier.classifyHttpError(401, "demo diagnostic", serviceName = "Demo")
+        assertEquals("Demo 未接受你的 API 密钥。请在「模型和服务商」中检查或更换密钥。Orbit 还尝试了 2 个备用密钥。",
+            copy.message(auth.userMessage + " Orbit also tried your 2 backup keys."))
+        assertEquals("Unknown text. Orbit also tried your 1 backup key.",
+            copy.message("Unknown text. Orbit also tried your 1 backup key."))
+        assertEquals("对话文件过大，无法读取。原文件未更改，但暂时无法保存新的更改。",
+            copy.message(ChatsLoadProblem(recoveryLimited = true).notice))
+        assertEquals("有 2 个已保存的对话和 1 条消息无法读取，未予载入。副本保留在此手机上。",
+            copy.message(ChatsLoadProblem(skippedChats = 2, skippedMessages = 1).notice))
+        assertEquals("有 1 条消息无法读取，未予载入。副本保留在此手机上。",
+            copy.message(ChatsLoadProblem(skippedMessages = 1).notice))
+    }
+
+    @Test fun screenshotPresetLabelFitsAndStillSelectsTheSameProtocolAtDoubleTextSize() {
+        var chosen: ScreenshotPreset? = null
+        compose.atLargeType { ScreenshotActions("") { chosen = it } }
+        compose.onNodeWithText("收据", useUnmergedTree = true).assertIsDisplayed().assertTextFits()
+        compose.onNodeWithText("收据").performClick()
+        compose.runOnIdle { assertEquals(ScreenshotPreset.RECEIPTS, chosen) }
+    }
+
+    @Test fun localizedPersonalAndReasoningLabelsDoNotChangeStoredInstructionsOrReceiptColumns() {
+        val resources = RuntimeEnvironment.getApplication().resources
+        val chip = Personal.STYLE_CHIPS.first { it.label == "Short" }
+        assertEquals("简短", personalChipLabel(resources, chip))
+        assertEquals("Demo custom text Keep answers short unless I ask for more.", Personal.toggleChip("Demo custom text", chip))
+        assertEquals("自动", reasoningLabel(resources, ReasoningMode.AUTO))
+        assertEquals("每条回复最多 2048 个词元", localizedReasoningDetail(resources, ReasoningMode.LOW, cleanApisBudget = true))
+        assertEquals("2 张收据", screenshotResultCount(resources, ScreenshotPreset.RECEIPTS, 2))
+        assertEquals(listOf("Photo", "Merchant", "Date", "Total", "Currency"), ScreenshotPreset.RECEIPTS.columns)
+        assertEquals("正在录音，1 分钟 5 秒", localizedRecordingLabel(resources, 65_000))
+    }
+
+    @Test fun localizedPairingNeverPromisesProtectionWhenTheComputerDoesNotReportIt() {
+        val resources = RuntimeEnvironment.getApplication().resources
+        val health = CompanionHealthSnapshot(status = "paired", workEnabled = true, approvalRequired = true,
+            allowlistRootCount = 3, capabilities = CompanionCapabilities(encryptedTransport = true, explicitApprovals = true))
+        assertEquals("连接使用端到端加密。每次请求都要在电脑上批准。", CompanionStatusText.safetyNote(health, resources))
+        assertEquals(listOf("已连接到电脑。", "Orbit 可申请只读查看 3 个共享文件夹。"),
+            CompanionStatusText.summary(true, health, resources))
+        val noApproval = health.copy(approvalRequired = false)
+        assertNull(CompanionStatusText.safetyNote(noApproval, resources))
+        assertEquals("这台电脑没有报告加密和逐次审批功能。只与自己的电脑配对。", CompanionStatusText.safetyWarning(noApproval, resources))
+    }
+
+    @Test fun photoRangeAndAnnouncementKeepTheCountAndFit() {
+        compose.atLargeType { PhotoReadingIndicator(PhotoReadingStatus("sample", 81, 120, 214, .4f)) }
+        compose.onNodeWithText("正在读取第 81 至 120 张，共 214 张", useUnmergedTree = true).assertIsDisplayed().assertTextFits()
+        compose.onNodeWithContentDescription("Orbit 正在读取第 81 至 120 张照片，共 214 张").assertIsDisplayed()
+    }
+
+    @Test fun pcApprovalExplainsWhoMustActWithoutChangingTheSharedName() {
+        var checked = 0
+        val name = "Folder from PC"
+        val page = DeskFilePage.Waiting(DeskFileChoice(DeskFolder("folder", name)), "sample-ticket")
+        compose.atLargeType { DeskFilePanel("Demo PC", page, false, {}, {}, { _, _ -> }, { checked++ }) }
+        fun reveal(text: String) {
+            compose.onNode(hasScrollToIndexAction()).performScrollToNode(hasText(text))
+            compose.onNodeWithText(text, useUnmergedTree = true).assertIsDisplayed().assertTextFits()
+        }
+        reveal(name)
+        reveal("在电脑上批准")
+        reveal("查询请求状态")
+        compose.onNodeWithText("查询请求状态").performClick()
+        reveal("仍在等待电脑响应。")
+        compose.runOnIdle { assertEquals(1, checked) }
+    }
+}

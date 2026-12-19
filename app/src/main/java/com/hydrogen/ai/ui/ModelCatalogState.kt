@@ -1,5 +1,7 @@
 package com.hydrogen.ai.ui
 
+import android.content.res.Resources
+import com.hydrogen.ai.R
 import com.hydrogen.ai.network.ModelListResult
 import kotlinx.coroutines.CancellationException
 
@@ -29,4 +31,14 @@ internal suspend fun loadCatalog(url: String, request: suspend () -> ModelListRe
             }
         )
     }
+}
+
+/** Keep provider text opaque; take successful counts from the list already shown. */
+internal fun ModelListUiState.localizedMessage(resources: Resources, copy: ProviderCopy): String? {
+    val original = message ?: return null
+    val count = modelIds.size
+    if (!failed && count > 0 && original == if (count == 1) "1 model available." else "$count models available.") {
+        return resources.getQuantityString(R.plurals.locale_model_catalog_count, count, count)
+    }
+    return copy.message(original)
 }

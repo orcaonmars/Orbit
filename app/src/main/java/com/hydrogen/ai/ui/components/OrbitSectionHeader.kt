@@ -1,5 +1,8 @@
 package com.hydrogen.ai.ui.components
 
+import androidx.compose.ui.platform.LocalResources
+import com.hydrogen.ai.R
+
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.MaterialTheme
@@ -37,23 +40,26 @@ fun OrbitSectionHeader(
 @Preview(name = "Orbit section: Paper", showBackground = true)
 @Composable
 private fun OrbitSectionHeaderPaperPreview() {
+    val uiResources = LocalResources.current
     CompositionLocalProvider(LocalOrbitPalette provides OrbitPalettes.Paper) {
-        OrbitSectionHeader(label = "Recent conversations")
+        OrbitSectionHeader(label = uiResources.getString(R.string.ui_recent_conversations))
     }
 }
 
 @Preview(name = "Orbit section: Night", showBackground = true)
 @Composable
 private fun OrbitSectionHeaderNightPreview() {
+    val uiResources = LocalResources.current
     CompositionLocalProvider(LocalOrbitPalette provides OrbitPalettes.Night) {
-        OrbitSectionHeader(label = "Recent conversations")
+        OrbitSectionHeader(label = uiResources.getString(R.string.ui_recent_conversations))
     }
 }
 
 @Preview(name = "Orbit section: large text", showBackground = true, fontScale = 1.5f)
 @Composable
 private fun OrbitSectionHeaderLargeTextPreview() {
+    val uiResources = LocalResources.current
     CompositionLocalProvider(LocalOrbitPalette provides OrbitPalettes.Paper) {
-        OrbitSectionHeader(label = "Recent conversations")
+        OrbitSectionHeader(label = uiResources.getString(R.string.ui_recent_conversations))
     }
 }

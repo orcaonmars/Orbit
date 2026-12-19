@@ -1,5 +1,7 @@
 package com.hydrogen.ai.ui
 
+import com.hydrogen.ai.model.ConnectionProblem
+
 import com.hydrogen.ai.model.OpenAiProtocol
 import com.hydrogen.ai.model.ProviderPreset
 import com.hydrogen.ai.model.ProviderReadiness
@@ -128,17 +130,17 @@ class OrbitConnectionIconsTest {
         // Row actions live in one overflow menu per row (two-level switcher redesign).
         assertTrue(sheet.contains("OrbitIcons.MoreHorizontal"))
         assertTrue(sheet.contains("onClick = { menuOpen = false; onRename() }"))
-        assertTrue(sheet.contains("DeleteMenuItem(\"Delete\", \"Delete \$title\") { menuOpen = false; onRemove() }"))
-        assertTrue(sheet.contains("DeleteMenuItem(\"Delete provider\", \"Delete \$name\") { open = false; onDelete() }"))
+        assertTrue(sheet.contains("DeleteMenuItem(uiResources.getString(R.string.saved_prompts_delete), uiResources.getString(R.string.ui_delete_6f9c757, title)) { menuOpen = false; onRemove() }"))
+        assertTrue(sheet.contains("DeleteMenuItem(uiResources.getString(R.string.ui_delete_provider), uiResources.getString(R.string.ui_delete_6f9c757, name)) { open = false; onDelete() }"))
         assertTrue(sheet.contains("onClick = { menuOpen = false; onPin() }"))
         assertTrue(sheet.contains("OrbitIcons.ArrowBack"))
         assertTrue(sheet.contains("onOpenSettings"))
         assertTrue(sheet.contains("onDismiss()"))
-        assertTrue(sheet.contains("contentDescription = \"In use\""))
-        assertTrue(sheet.contains("contentDescription = \"Rename \$title\""))
+        assertTrue(sheet.contains("contentDescription = uiResources.getString(R.string.switcher_in_use)"))
+        assertTrue(sheet.contains("contentDescription = uiResources.getString(R.string.ui_rename_9b09e0, title)"))
         assertTrue(sheet.contains("contentDescription = description"))
-        assertTrue(sheet.contains("contentDescription = \"Uses a key\""))
-        assertTrue(sheet.contains("contentDescription = if (local) \"On your network\" else \"Remote server\""))
+        assertTrue(sheet.contains("contentDescription = uiResources.getString(R.string.ui_uses_a_key)"))
+        assertTrue(sheet.contains("contentDescription = if (local) uiResources.getString(R.string.ui_on_your_network) else uiResources.getString(R.string.ui_remote_server)"))
         assertTrue(sheet.contains("role = Role.RadioButton"))
         assertTrue(sheet.contains("role = Role.Button"))
     }
@@ -148,30 +150,30 @@ class OrbitConnectionIconsTest {
         assertEquals(ConnectionFieldStates(), connectionFieldStates(null))
         assertEquals(
             ConnectionFieldStates(keyHasError = true),
-            connectionFieldStates("Paste an API key for OpenAI first.")
+            connectionFieldStates(ConnectionProblem.MISSING_KEY)
         )
         assertEquals(
             ConnectionFieldStates(urlHasError = true),
-            connectionFieldStates("Enter a valid https:// server URL.")
+            connectionFieldStates(ConnectionProblem.INVALID_URL)
         )
         assertEquals(
             ConnectionFieldStates(modelHasError = true),
-            connectionFieldStates("Choose openrouter/free or a model ending in :free, or turn off Free models only.")
+            connectionFieldStates(ConnectionProblem.FREE_ONLY)
         )
     }
 
     @Test
     fun modelDiscoveryGuidanceCoversPrerequisitesAndResults() {
         assertEquals(
-            "Checking available models from this server…",
+            ConnectionGuidance(com.hydrogen.ai.R.string.ui_checking_available_models_from_this_server),
             modelDiscoveryGuidance(ProviderPreset.OPENAI, "https://api.openai.com/v1", true, true, false, 0, "")
         )
         assertEquals(
-            "Enter a server URL above to discover available models.",
+            ConnectionGuidance(com.hydrogen.ai.R.string.ui_enter_a_server_url_above_to_discover_available_models),
             modelDiscoveryGuidance(ProviderPreset.CUSTOM, "", false, false, false, 0, "")
         )
         assertEquals(
-            "Add your API key above to discover models for OpenAI.",
+            ConnectionGuidance(com.hydrogen.ai.R.string.ui_add_your_api_key_above_to_discover_models_for, ProviderPreset.OPENAI),
             modelDiscoveryGuidance(ProviderPreset.OPENAI, "https://api.openai.com/v1", false, false, false, 0, "")
         )
         assertEquals(
@@ -179,11 +181,11 @@ class OrbitConnectionIconsTest {
             modelDiscoveryGuidance(ProviderPreset.OPENROUTER, "https://openrouter.ai/api/v1", false, false, false, 0, "openrouter/free")
         )
         assertEquals(
-            "Tap a model below to select it, or type an exact model ID.",
+            ConnectionGuidance(com.hydrogen.ai.R.string.ui_tap_a_model_below_to_select_it_or_type),
             modelDiscoveryGuidance(ProviderPreset.OPENAI, "https://api.openai.com/v1", true, false, true, 5, "")
         )
         assertEquals(
-            "No models were returned. You can still enter a model ID manually.",
+            ConnectionGuidance(com.hydrogen.ai.R.string.ui_no_models_were_returned_you_can_still_enter_a),
             modelDiscoveryGuidance(ProviderPreset.CUSTOM, "https://api.example.com/v1", true, false, true, 0, "")
         )
     }
@@ -200,11 +202,10 @@ class OrbitConnectionIconsTest {
 
     @Test
     fun testVsActivateGuidanceDistinguishesActions() {
-        assertTrue(testVsActivateGuidance(isCurrentConnection = false, isCheckingHealth = true).contains("Testing"))
-        assertTrue(testVsActivateGuidance(isCurrentConnection = true, isCheckingHealth = false).contains("already active"))
-        val unsaved = testVsActivateGuidance(isCurrentConnection = false, isCheckingHealth = false)
-        assertTrue(unsaved.contains("Save and test"))
-        assertTrue(unsaved.contains("Save and close"))
+        assertEquals(com.hydrogen.ai.R.string.ui_testing_this_connection_now_wait_for_the_result_before, testVsActivateGuidance(false, true))
+        assertEquals(com.hydrogen.ai.R.string.ui_this_provider_is_already_active_test_it_again_or, testVsActivateGuidance(true, false))
+        assertEquals(com.hydrogen.ai.R.string.ui_save_and_test_checks_the_connection_now_save_and, testVsActivateGuidance(false, false))
+
     }
 
     @Test

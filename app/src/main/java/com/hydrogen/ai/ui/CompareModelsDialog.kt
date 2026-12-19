@@ -1,5 +1,9 @@
 package com.hydrogen.ai.ui
 
+import androidx.compose.ui.platform.LocalResources
+import androidx.compose.ui.platform.LocalContext
+import com.hydrogen.ai.R
+
 import androidx.compose.ui.semantics.heading
 import com.hydrogen.ai.ui.components.OrbitTextField
 import androidx.compose.ui.semantics.semantics
@@ -50,6 +54,10 @@ fun CompareModelsDialog(
     onDismiss: () -> Unit,
     onAsk: (String) -> Unit
 ) {
+    val uiResources = LocalResources.current
+    val context = LocalContext.current
+    val copy = remember(context, uiResources.configuration) { ProviderCopy(context, uiResources) }
+    val catalogMessage = modelList.localizedMessage(uiResources, copy)
     LaunchedEffect(Unit) {
         if (modelList.modelIds.isEmpty() && !modelList.isLoading && modelList.message == null) onLoadModels()
     }
@@ -70,7 +78,7 @@ fun CompareModelsDialog(
                 Row(verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(OrbitTheme.space.s)) {
                     Icon(OrbitIcons.Compare, contentDescription = null, tint = OrbitTheme.colors.accent)
-                    Text("Ask another model", Modifier.weight(1f).semantics { heading() },
+                    Text(uiResources.getString(R.string.reply_compare), Modifier.weight(1f).semantics { heading() },
                         style = OrbitTheme.type.titleMedium, color = OrbitTheme.colors.text)
                 }
                 Text(
@@ -85,17 +93,17 @@ fun CompareModelsDialog(
                         horizontalArrangement = Arrangement.spacedBy(OrbitTheme.space.s)
                     ) {
                         CircularProgressIndicator(modifier = Modifier.size(18.dp), strokeWidth = 2.dp)
-                        Text("Loading models…", Modifier.weight(1f).semantics { liveRegion = LiveRegionMode.Polite },
+                        Text(uiResources.getString(R.string.ui_loading_models), Modifier.weight(1f).semantics { liveRegion = LiveRegionMode.Polite },
                             style = OrbitTheme.type.bodyMedium)
                     }
                     modelList.failed -> {
-                        Text(modelList.message.orEmpty(), Modifier.fillMaxWidth().semantics { liveRegion = LiveRegionMode.Polite },
+                        Text(catalogMessage.orEmpty(), Modifier.fillMaxWidth().semantics { liveRegion = LiveRegionMode.Polite },
                             color = OrbitTheme.colors.negative, style = OrbitTheme.type.bodyMedium)
-                        TextButton(onClick = onLoadModels) { Text("Try again") }
+                        TextButton(onClick = onLoadModels) { Text(uiResources.getString(R.string.reply_try_again)) }
                     }
                     choices.isEmpty() && (modelList.message != null || modelList.modelIds.isNotEmpty()) -> Text(
-                        if (modelList.modelIds.isEmpty()) modelList.message.orEmpty()
-                        else "Every listed model has answered. Type another model name below.",
+                        if (modelList.modelIds.isEmpty()) catalogMessage.orEmpty()
+                        else uiResources.getString(R.string.ui_every_listed_model_has_answered_type_another_model_name),
                         modifier = Modifier.fillMaxWidth().semantics { liveRegion = LiveRegionMode.Polite },
                         style = OrbitTheme.type.bodyMedium, color = OrbitTheme.colors.muted
                     )
@@ -130,7 +138,7 @@ fun CompareModelsDialog(
                 OrbitTextField(
                     value = typed,
                     onValueChange = { typed = it.take(200) },
-                    label = "Model name"
+                    label = uiResources.getString(R.string.ui_model_name)
                 )
             }
         },
@@ -138,8 +146,8 @@ fun CompareModelsDialog(
             TextButton(
                 enabled = pick != null,
                 onClick = { pick?.let(onAsk) }
-            ) { Text("Ask") }
+            ) { Text(uiResources.getString(R.string.ui_ask)) }
         },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } }
+        dismissButton = { TextButton(onClick = onDismiss) { Text(uiResources.getString(R.string.saved_prompts_cancel)) } }
     )
 }
