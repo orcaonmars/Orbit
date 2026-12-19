@@ -7,6 +7,8 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.produceState
+import androidx.compose.ui.platform.LocalResources
+import com.hydrogen.ai.R
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.heading
@@ -44,6 +46,7 @@ internal fun millisUntilNextMinute(now: LocalTime): Long =
 /** The same planet on every empty chat. Only the caption changes with the kind of chat. */
 @Composable
 internal fun EmptyChatGreeting(hour: Int, name: String?, contextTitle: String?, heroSize: Dp) {
+    val resources = LocalResources.current
     val colors = OrbitTheme.colors
     val space = OrbitTheme.space
     val type = OrbitTheme.type
@@ -61,7 +64,15 @@ internal fun EmptyChatGreeting(hour: Int, name: String?, contextTitle: String?, 
         Spacer(Modifier.height(space.xs))
     }
     Text(
-        text = StartGreeting.greeting(hour, name),
+        text = StartGreeting.greeting(hour, name) { period, firstName ->
+            val base = resources.getString(when (period) {
+                StartGreeting.Period.MORNING -> R.string.ui_good_morning
+                StartGreeting.Period.AFTERNOON -> R.string.ui_good_afternoon
+                StartGreeting.Period.EVENING -> R.string.ui_good_evening
+                StartGreeting.Period.LATE -> R.string.ui_still_up
+            })
+            if (firstName == null) base else resources.getString(R.string.ui_, base, firstName)
+        },
         style = if (heroSize <= 120.dp) type.headlineSmall else type.displaySmall,
         color = colors.text,
         textAlign = TextAlign.Center,

@@ -43,6 +43,8 @@ import com.hydrogen.ai.model.ChatConnectionPreference
 import com.hydrogen.ai.model.MessageRole
 import com.hydrogen.ai.model.ProviderPresets
 import com.hydrogen.ai.model.SavedConnection
+import com.hydrogen.ai.network.RelayCarry
+import com.hydrogen.ai.network.RelayReason
 import com.hydrogen.ai.ui.theme.OrbitIcons
 import com.hydrogen.ai.ui.theme.OrbitTheme
 
@@ -50,6 +52,22 @@ import com.hydrogen.ai.ui.theme.OrbitTheme
 @Composable
 internal fun RelayHandoffDialog(prompt: RelayReviewPrompt, answer: (Boolean) -> Unit) {
     val uiResources = LocalResources.current
+    // The prompt holds Orbit’s existing typed-state labels. Only match these fixed
+    // values; preserve any unknown display value verbatim.
+    val transferReason = when (prompt.reason) {
+        RelayReason.RATE.label -> uiResources.getString(R.string.ui_request_limit_reached)
+        RelayReason.QUOTA.label -> uiResources.getString(R.string.ui_daily_quota_reached)
+        RelayReason.CREDITS.label -> uiResources.getString(R.string.ui_out_of_credits)
+        RelayReason.OUTAGE.label -> uiResources.getString(R.string.ui_service_unavailable)
+        RelayReason.CONTEXT.label -> uiResources.getString(R.string.ui_this_chat_needs_a_larger_context_window)
+        else -> prompt.reason
+    }
+    val transferCarry = when (prompt.carry) {
+        RelayCarry.LIGHT.label -> uiResources.getString(R.string.ui_light)
+        RelayCarry.BALANCED.label -> uiResources.getString(R.string.ui_balanced)
+        RelayCarry.FULL.label -> uiResources.getString(R.string.ui_full)
+        else -> prompt.carry
+    }
     val colors = OrbitTheme.colors
     val space = OrbitTheme.space
     val type = OrbitTheme.type
@@ -66,25 +84,23 @@ internal fun RelayHandoffDialog(prompt: RelayReviewPrompt, answer: (Boolean) -> 
                     contentPadding = androidx.compose.foundation.layout.PaddingValues(space.l),
                     verticalArrangement = Arrangement.spacedBy(space.s)) {
                     item {
-                        Text("${prompt.from}: ${prompt.reason}. Orbit can send this chat as text to ${prompt.to} " +
-                            "(${prompt.toModel}) instead. Nothing goes there unless you choose Send.", style = type.bodyMedium)
+                        Text(uiResources.getString(R.string.ui_orbit_can_send_this_chat_as_text_to_instead, prompt.from, transferReason, prompt.to, prompt.toModel), style = type.bodyMedium)
                     }
                     item {
                         val parts = buildList {
-                            add("${prompt.carry} handoff")
-                            add(if (prompt.previousTurns == 1) "1 earlier turn" else "${prompt.previousTurns} earlier turns")
-                            if (prompt.summarized) add("older turns shortened on this phone")
-                            if (prompt.photoCount > 0) add("${prompt.photoCount} photos as text notes, no images")
-                            add("about ${prompt.estimatedTokens} tokens")
+                            add(uiResources.getString(R.string.ui_handoff, transferCarry))
+                            add(if (prompt.previousTurns == 1) uiResources.getString(R.string.ui_1_earlier_turn) else uiResources.getString(R.string.ui_1_d_earlier_turns, prompt.previousTurns))
+                            if (prompt.summarized) add(uiResources.getString(R.string.ui_older_turns_shortened_on_this_phone))
+                            if (prompt.photoCount > 0) add(uiResources.getString(R.string.ui_1_d_photos_as_text_notes_no_images, prompt.photoCount))
+                            add(uiResources.getString(R.string.ui_about_1_d_tokens, prompt.estimatedTokens))
                         }
-                        Text(parts.joinToString(", ", postfix = "."), style = type.bodySmall, color = colors.muted)
+                        Text(parts.joinToString(uiResources.getString(R.string.ui_join_comma), postfix = uiResources.getString(R.string.ui_sentence_period)), style = type.bodySmall, color = colors.muted)
                     }
                     if (prompt.continuing) item {
                         Text(uiResources.getString(R.string.ui_the_reply_so_far_stays_continues_it, prompt.to), style = type.bodySmall, color = colors.muted)
                     }
                     item {
-                        Text("Your profile, memory, project files, hidden reasoning and other versions are not included. " +
-                            "Earlier replies can still mention private details.", style = type.bodySmall, color = colors.muted)
+                        Text(uiResources.getString(R.string.ui_your_profile_memory_project_files_hidden_reasoning_and_other), style = type.bodySmall, color = colors.muted)
                     }
                     item {
                         TextButton(onClick = { showText = !showText }) {
@@ -155,9 +171,7 @@ internal fun RelayOrderDialog(
                         }
                     }
                     item {
-                        Text("When your model hits a limit, runs out of credit or is down, Orbit asks before sending the " +
-                            "chat as text to the next service below. Each service uses its own saved key. Temporary chats, " +
-                            "project chats and web searches never switch.", style = type.bodySmall, color = colors.muted)
+                        Text(uiResources.getString(R.string.ui_when_your_model_hits_a_limit_runs_out_of), style = type.bodySmall, color = colors.muted)
                     }
                     item { Text(uiResources.getString(R.string.ui_order), Modifier.semantics { heading() }, style = type.labelLarge) }
                     if (choices.isEmpty()) item {

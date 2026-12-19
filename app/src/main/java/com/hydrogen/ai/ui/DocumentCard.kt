@@ -248,7 +248,7 @@ private fun openPdf(context: Context, file: File) {
         .setDataAndType(pdfUri(context, file), "application/pdf")
         .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
     runCatching { context.startActivity(view) }.onFailure {
-        Toast.makeText(context, "No app here opens PDFs. Use Share or Save instead.", Toast.LENGTH_LONG).show()
+        Toast.makeText(context, context.getString(R.string.ui_no_app_here_opens_pdfs_use_share_or_save), Toast.LENGTH_LONG).show()
     }
 }
 
@@ -259,7 +259,7 @@ private fun sharePdf(context: Context, file: File) {
         .putExtra(Intent.EXTRA_STREAM, uri)
         .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
     send.clipData = ClipData.newRawUri(file.name, uri)
-    runCatching { context.startActivity(Intent.createChooser(send, "Share PDF")) }.onFailure {
-        Toast.makeText(context, "No app can share this PDF", Toast.LENGTH_SHORT).show()
+    runCatching { context.startActivity(Intent.createChooser(send, context.getString(R.string.ui_share_pdf))) }.onFailure {
+        Toast.makeText(context, context.getString(R.string.ui_no_app_can_share_this_pdf), Toast.LENGTH_SHORT).show()
     }
 }

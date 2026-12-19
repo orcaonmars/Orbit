@@ -91,7 +91,7 @@ internal fun FleetStartActions(
                         Text(
                             choice.name,
                             wide.clip(OrbitTheme.shapes.m).background(OrbitTheme.colors.surface2)
-                                .clickable(role = Role.Button, onClickLabel = "Choose folder") { review.choose(choice) }
+                                .clickable(role = Role.Button, onClickLabel = uiResources.getString(R.string.ui_choose_folder)) { review.choose(choice) }
                                 .heightIn(min = space.touch).padding(space.m),
                             color = OrbitTheme.colors.text, style = OrbitTheme.type.bodyLarge
                         )
@@ -105,7 +105,7 @@ internal fun FleetStartActions(
     if (folder != null) {
         OrbitButton(
             uiResources.getString(R.string.ui_start_task), { startShared(folder) },
-            wide.semantics { contentDescription = "Start task in " + folder.name }, enabled = ready && complete
+            wide.semantics { contentDescription = uiResources.getString(R.string.ui_start_task_in, folder.name) }, enabled = ready && complete
         )
     }
 }

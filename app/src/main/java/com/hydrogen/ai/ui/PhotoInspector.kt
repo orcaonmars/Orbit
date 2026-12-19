@@ -74,11 +74,12 @@ internal fun PhotoTarget(
     removal: DraftPhotoRemoval? = null,
     content: @Composable () -> Unit
 ) {
+    val uiResources = LocalResources.current
     var open by remember(photos, index) { mutableStateOf(false) }
     val anchor = remember { FocusRequester() }
     Box(modifier.focusRequester(anchor).clickable(
         role = Role.Button,
-        onClickLabel = "View photo ${index + 1} of ${photos.size}"
+        onClickLabel = uiResources.getString(R.string.ui_view_photo_1_d_of_2_d, index + 1, photos.size)
     ) {
         // Keyboard focus remains on the opener in the original window when Back closes the dialog.
         anchor.requestFocus()

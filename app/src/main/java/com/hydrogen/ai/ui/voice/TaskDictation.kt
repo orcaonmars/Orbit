@@ -73,8 +73,8 @@ internal fun TaskDictation(
     }
 }
 
-private enum class DraftAction(val label: String) {
-    FINISH("Finish"), SETTINGS("Settings"), RETRY("Try again"), ADD("Add to draft")
+private enum class DraftAction(val label: Int) {
+    FINISH(R.string.ui_finish), SETTINGS(R.string.studio_settings), RETRY(R.string.reply_try_again), ADD(R.string.ui_add_to_draft)
 }
 
 @Composable
@@ -144,7 +144,7 @@ private fun TaskDictationDialog(
                     speech.active -> "Listening"
                     tooLong -> "This won't fit. Try a shorter message."
                     draft != null -> "Check your words. Nothing has been sent."
-                    else -> error ?: "Waiting for microphone permission…"
+                    else -> error ?: uiResources.getString(R.string.ui_waiting_for_microphone_permission)
                 }
                 Text(status, Modifier.fillMaxWidth().semantics { liveRegion = LiveRegionMode.Polite })
                 if (speech.active) DictationWaveform(speech.levels)
@@ -168,13 +168,13 @@ private fun TaskDictationDialog(
                                 Uri.fromParts("package", context.packageName, null)))
                             close()
                         } catch (_: RuntimeException) {
-                            error = "Couldn't open settings. Allow microphone access in your phone's settings."
+                            error = uiResources.getString(R.string.ui_couldn_t_open_settings_allow_microphone_access_in_your)
                         }
                     }
                     DraftAction.ADD -> if (draft != null && !tooLong) add(draft)
                     DraftAction.RETRY -> record()
                 }
-            }, enabled = !speech.finishing) { Text(action.label) }
+            }, enabled = !speech.finishing) { Text(uiResources.getString(action.label)) }
         },
         dismissButton = { TextButton(onClick = ::close) { Text(uiResources.getString(R.string.saved_prompts_cancel)) } }
     )

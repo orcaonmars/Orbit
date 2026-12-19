@@ -153,8 +153,7 @@ fun CompanionPairingSheet(
                         color = OrbitTheme.colors.negative, style = OrbitTheme.type.bodyMedium)
                 }
                 Text(
-                    text = "On Wi-Fi, turn on Wi-Fi mode on your PC and enter the address it shows, " +
-                        "like 192.168.1.20. The default address on this phone is ${CompanionDefaults.defaultUrl()}.",
+                    text = uiResources.getString(R.string.ui_on_wi_fi_turn_on_wi_fi_mode_on, CompanionDefaults.defaultUrl()),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -356,8 +355,7 @@ private fun CompanionPairingActions(
             fontWeight = FontWeight.SemiBold
         )
         Text(
-            text = "On your PC, open file sharing and click Generate pairing code. Type the pairing ID and " +
-                "code it shows. Each code works once and expires quickly.",
+            text = uiResources.getString(R.string.ui_on_your_pc_open_file_sharing_and_click_generate),
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant
         )
@@ -469,8 +467,7 @@ private fun CompanionWorkSection(
         fontWeight = FontWeight.SemiBold
     )
     Text(
-        text = "List a shared folder or preview a text file, read-only. Orbit only sees folders you shared on your PC, " +
-            "and you approve each request on your PC.",
+        text = uiResources.getString(R.string.ui_list_a_shared_folder_or_preview_a_text_file),
         style = MaterialTheme.typography.bodySmall,
         color = MaterialTheme.colorScheme.onSurfaceVariant
     )

@@ -235,14 +235,22 @@ internal fun VoiceChatScreen(
     BackHandler(onBack = onEnd)
     val motion = OrbitTheme.motion
     val status = when {
-        manual == null -> VoiceConversation.status(phase, muted, listening)
-        phase == VoiceConversation.Phase.SPEAKING -> "Speaking. Tap to stop."
-        phase == VoiceConversation.Phase.THINKING -> "Thinking. Mic off."
-        muted -> "Mic muted"
-        manual.finishing -> "Finishing…"
-        manual.preview != null -> "Mic off. Ready to send."
-        listening -> "Listening"
-        else -> "Push to talk. Mic off."
+        manual == null -> uiResources.getString(when (phase) {
+            VoiceConversation.Phase.SPEAKING -> R.string.ui_speaking_tap_to_interrupt
+            VoiceConversation.Phase.THINKING -> R.string.ui_thinking
+            VoiceConversation.Phase.LISTENING -> when {
+                muted -> R.string.ui_mic_off
+                listening -> R.string.ui_listening
+                else -> R.string.ui_tap_to_talk
+            }
+        })
+        phase == VoiceConversation.Phase.SPEAKING -> uiResources.getString(R.string.ui_speaking_tap_to_stop)
+        phase == VoiceConversation.Phase.THINKING -> uiResources.getString(R.string.ui_thinking_mic_off)
+        muted -> uiResources.getString(R.string.ui_mic_muted)
+        manual.finishing -> uiResources.getString(R.string.ui_finishing)
+        manual.preview != null -> uiResources.getString(R.string.ui_mic_off_ready_to_send)
+        listening -> uiResources.getString(R.string.ui_listening)
+        else -> uiResources.getString(R.string.ui_push_to_talk_mic_off)
     }
     Column(
         modifier = modifier
@@ -339,11 +347,11 @@ internal fun VoiceChatScreen(
                 Icon(if (muted) OrbitIcons.MicOff else OrbitIcons.Mic, contentDescription = null, tint = colors.text)
             }
             val action = when {
-                manual == null -> orbActionLabel(phase, muted, listening)
-                phase == VoiceConversation.Phase.SPEAKING -> "Stop reading"
+                manual == null -> orbActionLabel(phase, muted, listening)?.let { uiResources.getString(it) }
+                phase == VoiceConversation.Phase.SPEAKING -> uiResources.getString(R.string.reply_stop_reading)
                 phase == VoiceConversation.Phase.THINKING || muted || manual.held || manual.finishing -> null
-                manual.active -> "Finish and send"
-                else -> "Start talking"
+                manual.active -> uiResources.getString(R.string.ui_finish_and_send)
+                else -> uiResources.getString(R.string.ui_start_talking)
             }
             if (action != null) {
                 VoiceRoundButton(
@@ -370,13 +378,13 @@ internal fun VoiceChatScreen(
     }
 }
 
-private fun orbActionLabel(phase: VoiceConversation.Phase, muted: Boolean, listening: Boolean): String? = when (phase) {
-    VoiceConversation.Phase.SPEAKING -> if (muted) "Stop reading" else "Interrupt and talk"
+private fun orbActionLabel(phase: VoiceConversation.Phase, muted: Boolean, listening: Boolean): Int? = when (phase) {
+    VoiceConversation.Phase.SPEAKING -> if (muted) R.string.reply_stop_reading else R.string.ui_interrupt_and_talk
     VoiceConversation.Phase.THINKING -> null
     VoiceConversation.Phase.LISTENING -> when {
-        listening -> "Done talking"
-        muted -> "Turn mic on and talk"
-        else -> "Talk"
+        listening -> R.string.ui_done_talking
+        muted -> R.string.ui_turn_mic_on_and_talk
+        else -> R.string.ui_talk
     }
 }
 

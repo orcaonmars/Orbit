@@ -136,7 +136,7 @@ fun MemorySheet(
                     if (onAdd(newText)) {
                         newText = ""
                     } else {
-                        addError = "That note could not be added. Check for duplicates."
+                        addError = uiResources.getString(R.string.ui_that_note_could_not_be_added_check_for_duplicates)
                     }
                 }
             }
@@ -249,7 +249,7 @@ fun MemorySheet(
                                             editingId = null
                                             editError = null
                                         } else {
-                                            editError = "Another note already says that."
+                                            editError = uiResources.getString(R.string.ui_another_note_already_says_that)
                                         }
                                     }
                                 ) { Text(uiResources.getString(R.string.reply_code_save)) }

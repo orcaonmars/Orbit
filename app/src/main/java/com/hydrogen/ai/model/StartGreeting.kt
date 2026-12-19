@@ -14,20 +14,29 @@ object StartGreeting {
     )
 
     /** "Good morning" and friends by local hour. Adds ", name" when a first name is known, except late at night. */
-    fun greeting(hour: Int, firstName: String? = null): String {
+    enum class Period { MORNING, AFTERNOON, EVENING, LATE }
+    fun greeting(hour: Int, firstName: String? = null, format: (Period, String?) -> String = { period, name ->
+        val base = when (period) {
+            Period.MORNING -> "Good morning"
+            Period.AFTERNOON -> "Good afternoon"
+            Period.EVENING -> "Good evening"
+            Period.LATE -> "Still up?"
+        }
+        if (name == null) base else "$base, $name"
+    }): String {
         val h = Math.floorMod(hour, 24)
         val base = when (h) {
-            in 5..11 -> "Good morning"
-            in 12..17 -> "Good afternoon"
-            in 18..22 -> "Good evening"
-            else -> return "Still up?"
+            in 5..11 -> Period.MORNING
+            in 12..17 -> Period.AFTERNOON
+            in 18..22 -> Period.EVENING
+            else -> return format(Period.LATE, null)
         }
         val name = firstName?.trim()?.takeIf { it.isNotEmpty() }?.let { trimmed ->
             val count = minOf(MAX_NAME_LENGTH, Character.codePointCount(trimmed, 0, trimmed.length))
             val end = Character.offsetByCodePoints(trimmed, 0, count)
             trimmed.substring(0, end)
         }
-        return if (name == null) base else "$base, $name"
+        return format(base, name)
     }
 
     /**

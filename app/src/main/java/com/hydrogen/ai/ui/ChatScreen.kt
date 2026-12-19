@@ -80,7 +80,6 @@ import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.unit.sp
 import com.hydrogen.ai.model.Dictation
-import com.hydrogen.ai.model.StartGreeting
 import com.hydrogen.ai.model.StartIdea
 import com.hydrogen.ai.model.StartIdeas
 import com.hydrogen.ai.model.Personal
@@ -2551,7 +2550,7 @@ private fun ChatScaffold(
                         modifier = Modifier
                             .clip(OrbitTheme.shapes.s)
                             .clickable(enabled = !state.isSending, role = Role.Button,
-                                onClickLabel = "Switch model", onClick = onSwitchModel)
+                                onClickLabel = uiResources.getString(R.string.ui_switch_model), onClick = onSwitchModel)
                             .heightIn(min = OrbitTheme.space.touch)
                             .padding(horizontal = OrbitTheme.space.s, vertical = OrbitTheme.space.xs)
                     ) {
@@ -2617,8 +2616,8 @@ private fun ChatScaffold(
                                 OrbitMenuItem(
                                     text = {
                                         Text(
-                                            if (state.isTemporaryChat) TemporaryChatCopy.MENU_END
-                                            else TemporaryChatCopy.MENU_START
+                                            if (state.isTemporaryChat) uiResources.getString(R.string.ui_end_temporary_chat)
+                                            else uiResources.getString(R.string.ui_temporary_chat)
                                         )
                                     },
                                     leadingIcon = { TemporaryChatGlyph(on = state.isTemporaryChat, size = 20.dp) },
@@ -3596,7 +3595,7 @@ internal fun EmptyChatPlaceholder(
                         }
                         null
                     },
-                    onFailure = { it.message ?: "Couldn't save this assistant." }
+                    onFailure = { it.message ?: uiResources.getString(R.string.ui_couldn_t_save_this_assistant) }
                 )
             }
         )
@@ -3623,8 +3622,8 @@ internal fun EmptyChatPlaceholder(
         ) {
             if (layout.topSpacerDp > 0) Spacer(Modifier.height(layout.topSpacerDp.dp))
             val contextTitle = when {
-                !configured -> "Welcome to Orbit"
-                temporary -> TemporaryChatCopy.TITLE
+                !configured -> uiResources.getString(R.string.ui_welcome_to_orbit)
+                temporary -> uiResources.getString(R.string.ui_temporary_chat)
                 else -> project?.name
             }
             EmptyChatGreeting(
@@ -3634,7 +3633,12 @@ internal fun EmptyChatPlaceholder(
                 heroSize = layout.heroSizeDp.dp
             )
             // One of the short questions under the greeting, picked once per new chat.
-            val startLine = rememberSaveable { StartGreeting.SUBLINES.random() }
+            val startLineIndex = rememberSaveable { kotlin.random.Random.nextInt(3) }
+            val startLine = uiResources.getString(when (startLineIndex) {
+                0 -> R.string.ui_what_are_we_working_on
+                1 -> R.string.ui_where_should_we_start
+                else -> R.string.ui_ask_me_anything_or_add_a_photo
+            })
             Spacer(Modifier.height(spacing.s))
             Crossfade(
                 targetState = if (configured) persona else null,
@@ -3642,10 +3646,10 @@ internal fun EmptyChatPlaceholder(
                 label = "start-subline"
             ) { shown ->
                 val subline = when {
-                    !configured -> if (temporary) "Choose a model for this temporary chat." else "Choose a model or pair your PC."
-                    temporary -> TemporaryChatCopy.START_LINE
+                    !configured -> if (temporary) uiResources.getString(R.string.ui_choose_a_model_for_this_temporary_chat) else uiResources.getString(R.string.ui_choose_a_model_or_pair_your_pc)
+                    temporary -> uiResources.getString(R.string.ui_orbit_won_t_save_this_chat_or_use_memory)
                     shown != null -> shown.greeting
-                    customInstructions -> "Your own chat instructions are on."
+                    customInstructions -> uiResources.getString(R.string.ui_your_own_chat_instructions_are_on)
                     project != null -> ProjectCopy.startLine(project)
                     else -> startLine
                 }
@@ -3675,7 +3679,7 @@ internal fun EmptyChatPlaceholder(
                         recentChats.forEach { chat ->
                             EmptyRow(
                                 icon = null,
-                                title = chat.title.ifBlank { "Untitled chat" },
+                                title = chat.title.ifBlank { uiResources.getString(R.string.ui_untitled_chat) },
                                 trailing = RecentChats.whenLabel(chat.updatedAtEpochMs, now),
                                 onClick = { onOpenChat(chat.id) }
                             )
@@ -3964,8 +3968,8 @@ private fun MessageItem(
                             .clip(LocalOrbitShapeTokens.current.bubble)
                             .background(orbit.bubble)
                             .combinedClickable(
-                                onClickLabel = "Message options",
-                                onLongClickLabel = "Message options",
+                                onClickLabel = uiResources.getString(R.string.ui_message_options),
+                                onLongClickLabel = uiResources.getString(R.string.ui_message_options),
                                 onClick = { menuOpen = true },
                                 onLongClick = {
                                     haptics.performHapticFeedback(HapticFeedbackType.LongPress)
@@ -4375,10 +4379,8 @@ private fun MessageStatusContent(
             val onError = MaterialTheme.colorScheme.onErrorContainer
             // One card per failure: an icon, one plain sentence and one filled fix button. HTTP codes, server
             // bodies and steps sit behind "Details".
-            val sentence = temporaryFailureWording(
-                err?.userMessage?.takeIf { it.isNotBlank() } ?: "Something went wrong. Your message is saved.",
-                temporaryChat
-            )
+            val sentence = err?.userMessage?.takeIf { it.isNotBlank() }?.let { temporaryFailureWording(it, temporaryChat) }
+                ?: if (temporaryChat) uiResources.getString(R.string.ui_something_went_wrong_your_message_stays_in_this_chat) else uiResources.getString(R.string.ui_something_went_wrong_your_message_is_saved)
             val detail = listOfNotNull(
                 err?.httpStatus?.let { "HTTP $it" },
                 err?.technicalDetail?.takeIf { it.isNotBlank() }
@@ -4433,9 +4435,9 @@ private fun MessageStatusContent(
                         verticalArrangement = Arrangement.Top
                     ) {
                         val fixLabel = when {
-                            keyProblem -> "Check your key"
-                            needsSetup -> "Set up"
-                            !message.hasSideEffectsInProgress -> "Try again"
+                            keyProblem -> uiResources.getString(R.string.ui_check_your_key)
+                            needsSetup -> uiResources.getString(R.string.ui_set_up)
+                            !message.hasSideEffectsInProgress -> uiResources.getString(R.string.reply_try_again)
                             else -> null
                         }
                         if (fixLabel != null) {
@@ -5113,7 +5115,7 @@ internal fun ComposerBar(
                             .clickable(
                                 enabled = !isSending,
                                 role = Role.Button,
-                                onClickLabel = "Open the attach menu"
+                                onClickLabel = uiResources.getString(R.string.ui_open_the_attach_menu)
                             ) { showAttachMenu = true }
                             .semantics { contentDescription = uiResources.getString(R.string.ui_add_photos_and_files) },
                         contentAlignment = Alignment.Center

@@ -13,8 +13,14 @@ import com.hydrogen.ai.desktop.DeskFilePage
 import com.hydrogen.ai.desktop.DeskFilePanel
 import com.hydrogen.ai.desktop.DeskFileChoice
 import com.hydrogen.ai.desktop.DeskFolder
+import com.hydrogen.ai.model.MessageRole
+import com.hydrogen.ai.model.VoiceConversation
+import com.hydrogen.ai.network.RelayCarry
+import com.hydrogen.ai.network.RelayReason
+import com.hydrogen.ai.ui.voice.VoiceChatScreen
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.text.input.TextFieldValue
+import androidx.compose.ui.unit.dp
 import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
@@ -51,6 +57,33 @@ class ChineseSettingsLayoutTest {
         compose.onNodeWithText("粘贴分享码").performScrollTo().performClick()
         compose.runOnIdle { assertEquals(1, opened); assertEquals(1, imported); assertEquals(1, pasted) }
     }
+    @Test fun morningGreetingKeepsTheNameAtDoubleTextSize() {
+        compose.atLargeType { EmptyChatGreeting(8, "Demo", null, 100.dp) }
+        compose.onNodeWithText("早上好，Demo", useUnmergedTree = true).assertIsDisplayed().assertTextFits()
+    }
+
+    @Test fun voiceStatusAndScreenReaderActionRespectThePhoneLanguage() {
+        var interrupted = 0
+        compose.atLargeType {
+            VoiceChatScreen(VoiceConversation.Phase.SPEAKING, false, 0f, false, null, "",
+                onOrbTap = { interrupted++ }, onToggleMute = {}, onEnd = {})
+        }
+        compose.onNodeWithText("正在朗读。点按可打断。", useUnmergedTree = true).assertIsDisplayed().assertTextFits()
+        compose.onNodeWithContentDescription("打断朗读并说话").assertIsDisplayed().performClick()
+        compose.runOnIdle { assertEquals(1, interrupted) }
+    }
+
+    @Test fun handoffDisclosureKeepsTheReasonAndRequiresAnExplicitAnswer() {
+        val decisions = mutableListOf<Boolean>()
+        val prompt = RelayReviewPrompt("demo", "Demo A", "Demo B", "demo-model", RelayReason.RATE.label,
+            RelayCarry.LIGHT.label, 3, 120, false, 5, false, listOf(MessageRole.USER to "Opaque original text"))
+        compose.atLargeType { RelayHandoffDialog(prompt) { decisions += it } }
+        val expected = "Demo A：请求次数已达上限。Orbit 可以改用 Demo B（demo-model），只传递这次对话的文字。你点「发送」后才会传过去。"
+        compose.onNode(hasScrollToIndexAction()).performScrollToNode(hasText(expected))
+        compose.onNodeWithText(expected, useUnmergedTree = true).assertIsDisplayed().assertTextFits()
+        compose.runOnIdle { assertEquals(emptyList<Boolean>(), decisions) }
+    }
+
     @Test fun photoRangeAndAnnouncementKeepTheCountAndFit() {
         compose.atLargeType { PhotoReadingIndicator(PhotoReadingStatus("sample", 81, 120, 214, .4f)) }
         compose.onNodeWithText("正在读取第 81 至 120 张，共 214 张", useUnmergedTree = true).assertIsDisplayed().assertTextFits()

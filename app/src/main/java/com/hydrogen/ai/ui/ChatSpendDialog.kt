@@ -97,16 +97,14 @@ internal fun ChatSpendDialog(chat: Conversation, onDismiss: () -> Unit) {
                                 if (difference == null) {
                                     Text(uiResources.getString(R.string.ui_cache_savings_unavailable), Modifier.fillMaxWidth(), style = type.bodyMedium)
                                 } else {
-                                    val label = if (difference.signum() < 0) "Estimated extra cache cost" else "Estimated net cache savings"
-                                    Text("$label: US$${difference.abs().shown()}", Modifier.fillMaxWidth(), style = type.bodyMedium)
+                                    val label = if (difference.signum() < 0) R.string.ui_estimated_extra_cache_cost_us else R.string.ui_estimated_net_cache_savings_us
+                                    Text(uiResources.getString(label, difference.abs().shown()), Modifier.fillMaxWidth(), style = type.bodyMedium)
                                     Text(uiResources.getString(R.string.ui_reads_and_writes_priced_for_of_requests, spend.savingsKnown, spend.rows.size),
                                         Modifier.fillMaxWidth(), style = type.bodySmall, color = colors.muted)
                                 }
-                                Text("This is a snapshot of the visible chat, not a bill. Unknown costs aren’t zero. " +
-                                    "Stopped attempts, earlier versions and the first part of an interrupted reply can cost extra.",
+                                Text(uiResources.getString(R.string.ui_this_is_a_snapshot_of_the_visible_chat_not),
                                     Modifier.fillMaxWidth(), style = type.bodySmall, color = colors.muted)
-                                if (spend.estimated != null) Text("Estimates use standard paid rates. Unreported cache reads get no discount. " +
-                                    "Free tiers, discounts and other fees can change your bill.",
+                                if (spend.estimated != null) Text(uiResources.getString(R.string.ui_estimates_use_standard_paid_rates_unreported_cache_reads_get),
                                     Modifier.fillMaxWidth(), style = type.bodySmall, color = colors.muted)
                                 if (chat.temporary) Text(uiResources.getString(R.string.ui_not_saved_after_this_temporary_chat_closes), Modifier.fillMaxWidth(), style = type.bodySmall)
                             }
@@ -117,11 +115,11 @@ internal fun ChatSpendDialog(chat: Conversation, onDismiss: () -> Unit) {
                             Surface(color = colors.surface2, contentColor = colors.text, shape = OrbitTheme.shapes.m) {
                                 Column(Modifier.fillMaxWidth().padding(space.m),
                                     verticalArrangement = Arrangement.spacedBy(space.xs)) {
-                                    Text("${row.label}, ${receipt.service}", Modifier.fillMaxWidth(), style = type.titleSmall)
+                                    Text(uiResources.getString(R.string.ui_, row.label, receipt.service), Modifier.fillMaxWidth(), style = type.titleSmall)
                                     val cost = when {
-                                        receipt.reportedNanoCredits != null -> "${receipt.reportedNanoCredits.shown()} credits reported"
-                                        receipt.estimatedNanoUsd != null -> "Estimated US$${receipt.estimatedNanoUsd.shown()}"
-                                        else -> "Cost unavailable"
+                                        receipt.reportedNanoCredits != null -> uiResources.getString(R.string.ui_credits_reported, receipt.reportedNanoCredits.shown())
+                                        receipt.estimatedNanoUsd != null -> uiResources.getString(R.string.ui_estimated_us, receipt.estimatedNanoUsd.shown())
+                                        else -> uiResources.getString(R.string.ui_cost_unavailable)
                                     }
                                     Text(cost, Modifier.fillMaxWidth(), style = type.bodyMedium)
                                     val details = listOfNotNull(

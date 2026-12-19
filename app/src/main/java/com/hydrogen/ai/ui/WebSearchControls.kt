@@ -168,7 +168,7 @@ internal fun WebSearchSources(result: WebSearchResult?) {
         if (expanded) sources.forEachIndexed { index, source ->
             Column(
                 modifier = Modifier.fillMaxWidth().heightIn(min = space.touch)
-                    .clickable(role = Role.Button, onClickLabel = "Open ${source.domain} in browser") {
+                    .clickable(role = Role.Button, onClickLabel = uiResources.getString(R.string.ui_open_in_browser, source.domain)) {
                         try {
                             handler.openUri(source.url)
                         } catch (_: IllegalArgumentException) {
