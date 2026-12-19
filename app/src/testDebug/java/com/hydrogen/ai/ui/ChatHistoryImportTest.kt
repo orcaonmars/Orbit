@@ -142,7 +142,7 @@ class ChatHistoryImportTest {
         session.choose {}
         session.selected { throw SecurityException("private") }
         val error = session.stage.first { it is Stage.Notice } as Stage.Notice
-        assertFalse(error.text.contains("private"))
+        assertFalse(error.text(org.robolectric.RuntimeEnvironment.getApplication().resources).contains("private"))
         assertEquals(0, writes)
         assertEquals(listOf(local), history.loadConversations())
     }

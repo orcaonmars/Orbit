@@ -10,6 +10,16 @@ internal fun deskProblemCopy(resources: Resources, original: String): String {
     val needsCheck = original.endsWith(" $note")
     val reason = if (needsCheck) original.removeSuffix(" $note") else original
     val id = when (reason) {
+        "Choose an image of just the QR code, up to 16 MB." -> R.string.locale_choose_an_image_of_just_the_qr_code
+        "Paste the code from your PC instead." -> R.string.locale_paste_the_code_from_your_pc_instead
+        "Couldn't read the QR code. Fill the photo with the whole square or paste the code." -> R.string.locale_couldn_t_read_the_qr_code_fill_the
+        "Camera unavailable. Copy the code as text from your PC." -> R.string.locale_camera_unavailable_copy_the_code_as_text_from
+        "That code is too long. Copy just the pairing code." -> R.string.locale_that_code_is_too_long_copy_just_the
+        "This code expired. Show a new code on your computer." -> R.string.locale_this_code_expired_show_a_new_code_on
+        "Check the time on both devices and show a new code." -> R.string.locale_check_the_time_on_both_devices_and_show
+        "Show a new pairing code on your PC and scan it again." -> R.string.locale_show_a_new_pairing_code_on_your_pc
+        "No local address found. Connect the PC to your network and show a new code." -> R.string.locale_no_local_address_found_connect_the_pc_to
+        "That code could not be read. Use the full pairing code from Orbit Desktop." -> R.string.locale_that_code_could_not_be_read_use_the
         "Couldn't open the saved pairing. Forget it and pair again." -> R.string.locale_couldn_t_open_the_saved_pairing_forget_it
         "Couldn't remove this pairing. Remove this phone on your PC instead." -> R.string.locale_couldn_t_remove_this_pairing_remove_this_phone
         "Couldn't verify this connection. Check the pairing on your PC." -> R.string.locale_couldn_t_verify_this_connection_check_the_pairing

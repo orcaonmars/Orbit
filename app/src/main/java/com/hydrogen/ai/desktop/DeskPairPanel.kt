@@ -190,7 +190,7 @@ internal fun DeskPairPanel(
                     visualTransformation = PasswordVisualTransformation(),
                     shape = OrbitTheme.shapes.m
                 )
-                issue?.let { DeskProblem(it) }
+                issue?.let { DeskProblem(deskProblemCopy(uiResources, it)) }
                 Button({ review(input) }, Modifier.fillMaxWidth(), enabled = input.isNotBlank(), shape = OrbitButtonShape) {
                     Text(uiResources.getString(R.string.ui_review_code))
                 }

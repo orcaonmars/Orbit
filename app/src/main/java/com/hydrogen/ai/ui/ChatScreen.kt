@@ -785,7 +785,7 @@ fun ChatScreen(
                 val chosen = uris.take(6)
                 val notices = mutableListOf<String>()
                 if (uris.size > chosen.size) {
-                    notices += "Only the first 6 documents were imported. Select the rest separately."
+                    notices += uiResources.getString(R.string.locale_only_the_first_6_documents_were_imported_select)
                 }
                 var importedCount = 0
                 for (uri in chosen) {
@@ -795,30 +795,30 @@ fun ChatScreen(
                     when (val result = documentImporter.import(context, uri, remainingImages.coerceAtLeast(1))) {
                         is DocumentImportResult.Text -> {
                             if (viewModel.appendImportedText(targetId, result.draftText)) importedCount++
-                            else notices += "The original chat no longer exists. Document not added."
-                            if (result.truncated) notices += "${result.displayName}: only the beginning was added."
+                            else notices += uiResources.getString(R.string.locale_the_original_chat_no_longer_exists_document_not)
+                            if (result.truncated) notices += uiResources.getString(R.string.locale_only_the_beginning_was_added, result.displayName)
                         }
                         is DocumentImportResult.Images -> {
                             if (remainingImages <= 0) {
                                 result.items.forEach { attachmentStorage.deleteIfOwned(it.localUri) }
-                                notices += "PDF image limit reached. No pages attached."
+                                notices += uiResources.getString(R.string.locale_pdf_image_limit_reached_no_pages_attached)
                             } else {
                                 val accepted = result.items.take(remainingImages).count { viewModel.addStagedAttachment(it, targetId) }
                                 result.items.drop(remainingImages).forEach { attachmentStorage.deleteIfOwned(it.localUri) }
-                                if (accepted > 0) importedCount++ else notices += "The original chat no longer exists. Pages not added."
+                                if (accepted > 0) importedCount++ else notices += uiResources.getString(R.string.locale_the_original_chat_no_longer_exists_pages_not)
                                 if (result.totalPages > result.items.size || result.items.size > remainingImages) {
-                                    notices += "Some PDF pages were omitted. Check the attachment tray."
+                                    notices += uiResources.getString(R.string.locale_some_pdf_pages_were_omitted_check_the_attachment)
                                 }
                             }
                         }
                         is DocumentImportResult.Failure -> {
                             viewModel.reportAttachmentImportFailure(result.reason)
-                            notices += "A selected document could not be imported."
+                            notices += uiResources.getString(R.string.locale_a_selected_document_could_not_be_imported)
                         }
                     }
                 }
                 if (importedCount > 0) {
-                    notices.add(0, "$importedCount document(s) added to the draft. Review before Send.")
+                    notices.add(0, uiResources.getString(R.string.locale_document_s_added_to_the_draft_review_before, importedCount))
                 }
                 if (notices.isNotEmpty()) {
                     Toast.makeText(context, notices.take(3).joinToString("\n"), Toast.LENGTH_LONG).show()
@@ -2961,7 +2961,7 @@ internal fun ChatBodyContent(
                 )
             }
             if (state.preflightWarnings.isNotEmpty()) {
-                NoticeCard(text = state.preflightWarnings.joinToString("\n"))
+                NoticeCard(text = state.preflightWarnings.joinToString("\n") { readinessCopy.message(it) })
             }
         }
 
@@ -3882,6 +3882,8 @@ private fun ImportPromptPackDialog(onDismiss: () -> Unit, onImport: (List<Prompt
     val uiResources = LocalResources.current
     var text by remember { mutableStateOf("") }
     var error by remember { mutableStateOf<String?>(null) }
+    val context = LocalContext.current
+    val copy = remember(context, uiResources.configuration) { ProviderCopy(context, uiResources) }
     val preview = remember(text) { PromptPackCodec.decode(text).getOrNull() }
     AlertDialog(
         onDismissRequest = onDismiss,
@@ -3889,8 +3891,7 @@ private fun ImportPromptPackDialog(onDismiss: () -> Unit, onImport: (List<Prompt
         text = {
             Column(Modifier.verticalScroll(rememberScrollState())) {
                 Text(
-                    "Paste an Orbit prompt pack someone shared with you. Prompts are only text added to your " +
-                        "Saved prompts; nothing is sent or run.",
+                    uiResources.getString(R.string.locale_paste_an_orbit_prompt_pack_someone_shared_with),
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -3900,7 +3901,9 @@ private fun ImportPromptPackDialog(onDismiss: () -> Unit, onImport: (List<Prompt
                     onValueChange = { text = it; error = null },
                     placeholder = { Text("orbit-prompts:v1:…") },
                     isError = error != null,
-                    supportingText = (error ?: preview?.let { "${it.size} ${if (it.size == 1) "prompt" else "prompts"}: " + it.joinToString { p -> p.title } })
+                    supportingText = (error?.let { copy.message(it) } ?: preview?.let {
+                        uiResources.getQuantityString(R.plurals.locale_prompt_pack_preview, it.size, it.size, it.joinToString { p -> p.title })
+                    })
                         ?.let { { Text(it, Modifier.semantics { liveRegion = LiveRegionMode.Polite }) } },
                     maxLines = 4,
                     modifier = Modifier.fillMaxWidth()
@@ -3930,6 +3933,8 @@ private fun ImportPersonaDialog(
     onImport: (SharedPersona) -> Unit
 ) {
     val uiResources = LocalResources.current
+    val context = LocalContext.current
+    val copy = remember(context, uiResources.configuration) { ProviderCopy(context, uiResources) }
     var text by remember { mutableStateOf("") }
     var error by remember { mutableStateOf<String?>(null) }
     AlertDialog(
@@ -3939,8 +3944,7 @@ private fun ImportPersonaDialog(
         text = {
             Column(Modifier.verticalScroll(rememberScrollState())) {
                 Text(
-                    "Paste an Orbit persona code someone shared with you. It only sets this chat's " +
-                        "instructions; it can't run anything.",
+                    uiResources.getString(R.string.locale_paste_an_orbit_persona_code_someone_shared_with),
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -3952,7 +3956,7 @@ private fun ImportPersonaDialog(
                     placeholder = { Text("orbit-persona:v1:…") },
                     isError = error != null || saveError != null,
                     supportingText = (error ?: saveError)?.let { message ->
-                        { Text(message, Modifier.semantics { liveRegion = LiveRegionMode.Polite }) }
+                        { Text(copy.message(message), Modifier.semantics { liveRegion = LiveRegionMode.Polite }) }
                     },
                     maxLines = 4,
                     modifier = Modifier.fillMaxWidth()

@@ -226,6 +226,8 @@ internal fun RelaySettingsSheet(
     val onWifi = preset.showsBaseUrl && LocalServerPresets.isWifiServer(effectiveUrl)
     val storedKeyLabel = if (onWifi) null else savedKeyFor(preset.route, effectiveUrl)
     var modelList by remember(preset, effectiveUrl, tokenInput) { mutableStateOf(ModelListUiState()) }
+    val catalogContext = LocalContext.current
+    val catalogCopy = remember(catalogContext, uiResources.configuration) { ProviderCopy(catalogContext, uiResources) }
     LaunchedEffect(preset, effectiveUrl, tokenInput, browseRequest) {
         if (browseRequest == 0 || !modelList.isLoading) return@LaunchedEffect
         modelList = onBrowseModels(preset.route, effectiveUrl, modelId, if (onWifi) null else tokenInput.ifBlank { null })
@@ -726,7 +728,7 @@ internal fun RelaySettingsSheet(
                     )
                 }
                 if (listedForThisUrl) {
-                    modelList.message?.let { message ->
+                    modelList.localizedMessage(uiResources, catalogCopy)?.let { message ->
                         Text(
                             text = if (preset == ProviderPreset.OPENROUTER && modelList.modelIds.isNotEmpty()) uiResources.getString(R.string.ui_public_catalog_actual_access_depends_on_your_key_and, message) else message,
                             style = MaterialTheme.typography.bodySmall,

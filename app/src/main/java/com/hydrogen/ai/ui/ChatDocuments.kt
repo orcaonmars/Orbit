@@ -121,6 +121,7 @@ internal fun rememberChatDocuments(
     session: ChatExportSession = viewModel()
 ): ChatDocuments {
     val context = LocalContext.current
+    val uiResources = LocalResources.current
     val scope = rememberCoroutineScope()
     // Use the platform queue for system UI, even when the composition uses a custom frame dispatcher.
     val main = remember(context) { ContextCompat.getMainExecutor(context).asCoroutineDispatcher() }
@@ -144,7 +145,7 @@ internal fun rememberChatDocuments(
                     false
                 }
             }
-            notify(if (saved) context.getString(R.string.ui_saved_as_markdown) else context.getString(R.string.ui_couldn_t_save_this_file_try_exporting_again))
+            notify(if (saved) uiResources.getString(R.string.ui_saved_as_markdown) else uiResources.getString(R.string.ui_couldn_t_save_this_file_try_exporting_again))
         }
     }
     return ChatDocuments(
@@ -152,24 +153,24 @@ internal fun rememberChatDocuments(
             scope.launch {
                 try {
                     val send = withContext(Dispatchers.IO) { ChatShare.prepare(context, chat) }
-                    if (send == null) notify(context.getString(R.string.ui_try_copying_a_shorter_part_of_this_chat))
-                    else withContext(main) { context.startActivity(Intent.createChooser(send, context.getString(R.string.ui_share_chat))) }
+                    if (send == null) notify(uiResources.getString(R.string.ui_try_copying_a_shorter_part_of_this_chat))
+                    else withContext(main) { context.startActivity(Intent.createChooser(send, uiResources.getString(R.string.ui_share_chat))) }
                 } catch (e: CancellationException) {
                     throw e
                 } catch (_: Exception) {
-                    notify(context.getString(R.string.ui_couldn_t_open_sharing_try_copying_the_message_instead))
+                    notify(uiResources.getString(R.string.ui_couldn_t_open_sharing_try_copying_the_message_instead))
                 }
             }
         },
         export = { request ->
             when {
-                request.isEmpty -> notify(context.getString(R.string.ui_no_saved_messages_to_export_yet))
-                !session.begin(request) -> notify(context.getString(R.string.ui_finish_saving_the_current_file_first))
+                request.isEmpty -> notify(uiResources.getString(R.string.ui_no_saved_messages_to_export_yet))
+                !session.begin(request) -> notify(uiResources.getString(R.string.ui_finish_saving_the_current_file_first))
                 else -> try {
                     picker.launch(request.fileName)
                 } catch (_: RuntimeException) {
                     session.consume()
-                    notify(context.getString(R.string.ui_couldn_t_open_the_file_picker_try_again))
+                    notify(uiResources.getString(R.string.ui_couldn_t_open_the_file_picker_try_again))
                 }
             }
         }

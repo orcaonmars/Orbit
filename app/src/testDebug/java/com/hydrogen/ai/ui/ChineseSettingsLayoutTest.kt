@@ -145,6 +145,22 @@ class ChineseSettingsLayoutTest {
         assertEquals("无法打开笔记。", app.resources.getString(SavedPanel.MEMORY.statusResource(PanelProblem.UNREADABLE)))
     }
 
+    @Test fun modelCatalogAndImportCopyPreserveIdsAndUserText() {
+        val app = RuntimeEnvironment.getApplication()
+        val copy = ProviderCopy(app, app.resources)
+        val models = listOf("Demo-A", "Demo-B")
+        val result = ModelListUiState(modelIds = models, message = "2 models available.")
+        assertEquals("有 2 个可用模型。", result.localizedMessage(app.resources, copy))
+        assertEquals(models, result.modelIds)
+        assertEquals("Opaque service diagnostic", result.copy(failed = true, message = "Opaque service diagnostic")
+            .localizedMessage(app.resources, copy))
+        assertEquals("无法打开「Report.docx」。", copy.message("Cannot open 'Report.docx'."))
+        assertEquals("配对码已过期。请在电脑上显示新的配对码。",
+            deskProblemCopy(app.resources, "This code expired. Show a new code on your computer."))
+        assertEquals("2 条提示词：Demo name, Another title",
+            app.resources.getQuantityString(R.plurals.locale_prompt_pack_preview, 2, 2, "Demo name, Another title"))
+    }
+
     @Test fun localizedPairingNeverPromisesProtectionWhenTheComputerDoesNotReportIt() {
         val resources = RuntimeEnvironment.getApplication().resources
         val health = CompanionHealthSnapshot(status = "paired", workEnabled = true, approvalRequired = true,

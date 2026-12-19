@@ -84,6 +84,23 @@ internal class ProviderCopy(context: Context, private val resources: Resources) 
     private companion object {
         val restoreSummary = Regex("""Restored (\d+) chats?\.(?: (\d+) already on this phone\.)?""")
         val fixed = intArrayOf(
+            R.string.locale_couldn_t_load_models_check_your_connection_and,
+            R.string.locale_this_service_didn_t_list_any_models_you,
+            R.string.locale_this_code_can_t_be_read,
+            R.string.locale_the_persona_code_is_empty,
+            R.string.locale_the_persona_code_is_too_long,
+            R.string.locale_the_persona_code_is_damaged,
+            R.string.locale_the_persona_needs_a_name,
+            R.string.locale_the_persona_needs_instructions,
+            R.string.locale_every_starter_needs_a_title,
+            R.string.locale_every_starter_needs_a_prompt,
+            R.string.locale_two_starters_have_the_same_title,
+            R.string.locale_the_prompt_pack_is_empty,
+            R.string.locale_the_prompt_pack_is_too_long,
+            R.string.locale_the_prompt_pack_is_damaged,
+            R.string.locale_the_prompt_pack_has_no_prompts,
+            R.string.locale_every_prompt_in_the_pack_needs_text,
+            R.string.locale_orbit_was_not_given_access_to_that_file,
             R.string.locale_add_your_anthropic_compatible_api_key_to_start,
             R.string.locale_add_your_google_ai_studio_api_key_to,
             R.string.locale_orbit_isn_t_connected_to_a_model_yet,
@@ -126,6 +143,13 @@ internal class ProviderCopy(context: Context, private val resources: Resources) 
             R.string.ui_switch_back_to_the_service_used_for_this_comparison,
         )
         val shaped = intArrayOf(
+            R.string.locale_cannot_open,
+            R.string.locale_looks_like_a_binary_file_not_text,
+            R.string.locale_is_empty,
+            R.string.locale_is_too_big_attach_a_word_file_under,
+            R.string.locale_has_no_pages,
+            R.string.locale_is_password_protected_and_cannot_be_opened,
+            R.string.locale_is_not_a_readable_pdf,
             R.string.locale_set_to_the_anthropic_format_connection_hasn_t,
             R.string.locale_set_to_with_google_ai_studio_the_connection,
             R.string.locale_set_to_on_your_own_computer_the_connection,

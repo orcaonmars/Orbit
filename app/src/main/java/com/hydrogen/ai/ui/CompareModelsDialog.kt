@@ -1,6 +1,7 @@
 package com.hydrogen.ai.ui
 
 import androidx.compose.ui.platform.LocalResources
+import androidx.compose.ui.platform.LocalContext
 import com.hydrogen.ai.R
 
 import androidx.compose.ui.semantics.heading
@@ -54,6 +55,9 @@ fun CompareModelsDialog(
     onAsk: (String) -> Unit
 ) {
     val uiResources = LocalResources.current
+    val context = LocalContext.current
+    val copy = remember(context, uiResources.configuration) { ProviderCopy(context, uiResources) }
+    val catalogMessage = modelList.localizedMessage(uiResources, copy)
     LaunchedEffect(Unit) {
         if (modelList.modelIds.isEmpty() && !modelList.isLoading && modelList.message == null) onLoadModels()
     }
@@ -93,12 +97,12 @@ fun CompareModelsDialog(
                             style = OrbitTheme.type.bodyMedium)
                     }
                     modelList.failed -> {
-                        Text(modelList.message.orEmpty(), Modifier.fillMaxWidth().semantics { liveRegion = LiveRegionMode.Polite },
+                        Text(catalogMessage.orEmpty(), Modifier.fillMaxWidth().semantics { liveRegion = LiveRegionMode.Polite },
                             color = OrbitTheme.colors.negative, style = OrbitTheme.type.bodyMedium)
                         TextButton(onClick = onLoadModels) { Text(uiResources.getString(R.string.reply_try_again)) }
                     }
                     choices.isEmpty() && (modelList.message != null || modelList.modelIds.isNotEmpty()) -> Text(
-                        if (modelList.modelIds.isEmpty()) modelList.message.orEmpty()
+                        if (modelList.modelIds.isEmpty()) catalogMessage.orEmpty()
                         else uiResources.getString(R.string.ui_every_listed_model_has_answered_type_another_model_name),
                         modifier = Modifier.fillMaxWidth().semantics { liveRegion = LiveRegionMode.Polite },
                         style = OrbitTheme.type.bodyMedium, color = OrbitTheme.colors.muted
