@@ -151,9 +151,11 @@ class LivePhotoReadingLayoutTest {
             compose.mainClock.advanceTimeBy(2_000)
             val status = requireNotNull(model.uiState.value.photoReading)
             // At a 10-image request cap the reader is still on the first 40 photos.
-            assertEquals("Reading photos 1 to 40 of 200", status.label)
+            assertEquals(1, status.first)
+            assertEquals(40, status.last)
+            assertEquals(200, status.total)
             val caption = compose.onNodeWithText("Reading 1 to 40 of 200", useUnmergedTree = true)
-            val ring = compose.onNodeWithContentDescription(PHOTO_READING_PROGRESS_LABEL, useUnmergedTree = true)
+            val ring = compose.onNodeWithContentDescription("Photo reading progress", useUnmergedTree = true)
             val stop = compose.onNodeWithContentDescription("Stop response")
             fun assertVisibleProgress(): Float {
                 caption.assertIsDisplayed().assertTextFits()

@@ -664,7 +664,7 @@
     <string name="ui_desktop_task_alerts">Desktop task alerts</string>
     <string name="ui_display">Display</string>
     <string name="ui_end_file_access">End file access</string>
-    <string name="ui_exit_code">Exit code %1$s</string>
+    <string name="ui_exit_code">Exit code %1$d</string>
     <string name="ui_files">Files</string>
     <string name="ui_follow_tasks_send_guidance_and_review_changes_without_leaving">Follow tasks, send guidance and review changes without leaving your phone.</string>
     <string name="ui_getting_projects_from_your_pc">Getting projects from your PC…</string>

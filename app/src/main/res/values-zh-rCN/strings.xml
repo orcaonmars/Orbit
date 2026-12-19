@@ -658,7 +658,7 @@
     <string name="ui_desktop_task_alerts">电脑任务通知</string>
     <string name="ui_display">显示</string>
     <string name="ui_end_file_access">结束文件访问</string>
-    <string name="ui_exit_code">退出码 %1$s</string>
+    <string name="ui_exit_code">退出码 %1$d</string>
     <string name="ui_files">文件</string>
     <string name="ui_follow_tasks_send_guidance_and_review_changes_without_leaving">直接在手机上跟进任务、补充指引和审核更改。</string>
     <string name="ui_getting_projects_from_your_pc">正在从电脑获取项目…</string>
