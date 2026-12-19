@@ -14,7 +14,8 @@ import org.junit.Test
 
 class VoiceInputBoundaryTest {
 
-    private val max = VoiceInputPolicy.MAX_TRANSCRIPT_CHARS
+    /** A whole dictation's cap. One recognizer stretch has its own, lower cap with the same boundary rules. */
+    private val max = Dictation.MAX_TRANSCRIPT_CHARS
     private val grinning = "\uD83D\uDE00"
 
     private fun msg(
@@ -74,12 +75,13 @@ class VoiceInputBoundaryTest {
             "a".repeat(max - 1) + grinning,
             "a".repeat(max - 2) + grinning + "b"
         )
+        // Both caps cut the same way: whole code points only, after trimming.
         inputs.forEach { input ->
-            assertEquals(
-                "length ${input.length}",
-                Dictation.transcript(input, ""),
-                VoiceInputPolicy.bestTranscript(listOf(input))
-            )
+            assertEquals("length ${input.length}", codePointCap(input, max), Dictation.transcript(input, ""))
+        }
+        val piece = VoiceInputPolicy.MAX_TRANSCRIPT_CHARS
+        listOf("a".repeat(piece + 3), "a".repeat(piece - 1) + grinning, " x ").forEach { input ->
+            assertEquals("length ${input.length}", codePointCap(input, piece), VoiceInputPolicy.bestTranscript(listOf(input)))
         }
     }
 
@@ -165,7 +167,7 @@ class VoiceInputBoundaryTest {
         assertTrue(Dictation.shouldAutoStop(capNow, start, capNow))
 
         fun firstStop(lastSpeech: Long?): Long =
-            (0L..10_000L).first { Dictation.shouldAutoStop(start + it, start, lastSpeech) }
+            (0L..200_000L).first { Dictation.shouldAutoStop(start + it, start, lastSpeech) }
         assertEquals(Dictation.FIRST_WORD_WAIT_MS, firstStop(null))
         assertEquals(Dictation.SILENCE_STOP_MS, firstStop(start))
         assertEquals(Dictation.SILENCE_STOP_MS + 500L, firstStop(start + 500L))
@@ -236,5 +238,13 @@ class VoiceInputBoundaryTest {
             VoiceConversation.Next.End("Voice chat stopped."),
             VoiceConversation.afterSend(cancelled, isSending = false, sentAfterCount = 2)
         )
+    }
+
+    private fun codePointCap(input: String, cap: Int): String? {
+        val text = input.trim()
+        if (text.isEmpty()) return null
+        if (text.length <= cap) return text
+        val end = if (text[cap - 1].isHighSurrogate()) cap - 1 else cap
+        return text.substring(0, end).takeIf { it.isNotEmpty() }
     }
 }

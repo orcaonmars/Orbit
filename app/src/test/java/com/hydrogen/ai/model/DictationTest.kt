@@ -12,7 +12,7 @@ class DictationTest {
     fun levelsStayBetweenTheQuietBarAndFull() {
         assertEquals(Dictation.MIN_LEVEL, Dictation.normalize(-10f), 0.0001f)
         assertEquals(Dictation.MIN_LEVEL, Dictation.normalize(-2f), 0.0001f)
-        assertEquals(1f, Dictation.normalize(10f), 0.0001f)
+        assertEquals(1f, Dictation.normalize(12f), 0.0001f)
         assertEquals(1f, Dictation.normalize(40f), 0.0001f)
         assertEquals(Dictation.MIN_LEVEL, Dictation.normalize(Float.NaN), 0.0001f)
         val mid = Dictation.normalize(4f)
@@ -65,15 +65,28 @@ class DictationTest {
     }
 
     @Test
-    fun stopsAfterThreeQuietSecondsOnceYouHaveSpoken() {
-        assertFalse(Dictation.shouldAutoStop(nowMs = 5_000, startedMs = 0, lastSpeechMs = 2_500))
-        assertTrue(Dictation.shouldAutoStop(nowMs = 5_500, startedMs = 0, lastSpeechMs = 2_500))
+    fun ordinaryPausesNeverEndADictationOnlyAForgottenMicDoes() {
+        // A thinking pause of half a minute keeps listening; two quiet minutes stop it.
+        assertFalse(Dictation.shouldAutoStop(nowMs = 600_000, startedMs = 0, lastSpeechMs = 570_000))
+        assertFalse(Dictation.shouldAutoStop(nowMs = 600_000, startedMs = 0, lastSpeechMs = 600_000 - 119_999))
+        assertTrue(Dictation.shouldAutoStop(nowMs = 600_000, startedMs = 0, lastSpeechMs = 600_000 - 120_000))
+    }
+
+    @Test
+    fun aHalfHourTalkFitsInOneDictation() {
+        val halfHour = 30 * 60_000L
+        assertFalse(Dictation.shouldAutoStop(nowMs = halfHour, startedMs = 0, lastSpeechMs = halfHour - 1_000))
+        assertTrue(Dictation.MAX_DICTATION_MS > halfHour)
+        // About 180 words a minute for half an hour, at six characters a word.
+        assertTrue(Dictation.MAX_TRANSCRIPT_CHARS >= 30 * 180 * 6)
+        val long = "a".repeat(Dictation.MAX_TRANSCRIPT_CHARS - 10)
+        assertEquals(long + " more", Dictation.transcript(long, "more"))
     }
 
     @Test
     fun givesMoreTimeBeforeTheFirstWordAndHasAHardCap() {
-        assertFalse(Dictation.shouldAutoStop(nowMs = 5_000, startedMs = 0, lastSpeechMs = null))
-        assertTrue(Dictation.shouldAutoStop(nowMs = 6_000, startedMs = 0, lastSpeechMs = null))
+        assertFalse(Dictation.shouldAutoStop(nowMs = 19_000, startedMs = 0, lastSpeechMs = null))
+        assertTrue(Dictation.shouldAutoStop(nowMs = 20_000, startedMs = 0, lastSpeechMs = null))
         assertTrue(
             Dictation.shouldAutoStop(
                 nowMs = Dictation.MAX_DICTATION_MS, startedMs = 0, lastSpeechMs = Dictation.MAX_DICTATION_MS - 10
@@ -86,8 +99,8 @@ class DictationTest {
         assertEquals("hello there friend", Dictation.transcript(" hello there ", "friend "))
         assertEquals("hello", Dictation.transcript("hello", "  "))
         assertNull(Dictation.transcript("", " "))
-        val long = "a".repeat(VoiceInputPolicy.MAX_TRANSCRIPT_CHARS + 50)
-        assertEquals(VoiceInputPolicy.MAX_TRANSCRIPT_CHARS, Dictation.transcript(long, "")!!.length)
+        val long = "a".repeat(Dictation.MAX_TRANSCRIPT_CHARS + 50)
+        assertEquals(Dictation.MAX_TRANSCRIPT_CHARS, Dictation.transcript(long, "")!!.length)
         assertEquals("a b", Dictation.join(null, " a", "", "b "))
     }
 
@@ -147,8 +160,9 @@ class DictationTest {
         assertFalse(Dictation.shouldAutoStop(nowMs = 1_000, startedMs = 1_000, lastSpeechMs = 1_000))
 
         assertFalse(Dictation.shouldAutoStop(nowMs = 4_000, startedMs = 1_000, lastSpeechMs = 9_000))
-        assertTrue(Dictation.shouldAutoStop(nowMs = 4_000, startedMs = 1_000, lastSpeechMs = 0))
-        assertFalse(Dictation.shouldAutoStop(nowMs = 3_999, startedMs = 1_000, lastSpeechMs = 0))
+        // A last-speech time before the start counts from the start.
+        assertTrue(Dictation.shouldAutoStop(nowMs = 121_000, startedMs = 1_000, lastSpeechMs = 0))
+        assertFalse(Dictation.shouldAutoStop(nowMs = 120_999, startedMs = 1_000, lastSpeechMs = 0))
 
         assertFalse(Dictation.shouldAutoStop(nowMs = Dictation.FIRST_WORD_WAIT_MS - 1, startedMs = 0, lastSpeechMs = null))
         assertTrue(Dictation.shouldAutoStop(nowMs = Dictation.FIRST_WORD_WAIT_MS, startedMs = 0, lastSpeechMs = null))
@@ -194,11 +208,67 @@ class DictationTest {
     fun transcriptHandlesBlankCommittedAndDoesNotSplitSurrogatePairs() {
         assertEquals("partial words", Dictation.transcript("   ", "partial words"))
 
-        val max = VoiceInputPolicy.MAX_TRANSCRIPT_CHARS
+        val max = Dictation.MAX_TRANSCRIPT_CHARS
         val prefix = "a".repeat(max - 1)
         val withEmoji = "$prefix😀"
         val capped = Dictation.transcript(withEmoji, "")!!
         assertEquals(max - 1, capped.length)
         assertFalse(capped.last().isHighSurrogate())
+    }
+
+    @Test
+    fun loudAndQuietSpeechLookClearlyDifferent() {
+        val quiet = Dictation.normalize(3f)
+        val loud = Dictation.normalize(10f)
+        assertTrue("quiet $quiet, loud $loud", loud > 2.5f * quiet)
+        assertTrue(Dictation.normalize(-1f) < Dictation.MIN_LEVEL + 0.05f)
+    }
+
+    @Test
+    fun steadySpeechDrawsVariedBarsNotAFlatRow() {
+        val meter = Dictation.LevelMeter()
+        val bars = List(60) { meter.next(Dictation.normalize(9f)) }.takeLast(Dictation.BAR_COUNT)
+        val mean = bars.average()
+        val spread = kotlin.math.sqrt(bars.sumOf { (it - mean) * (it - mean) } / bars.size)
+        assertTrue("spread $spread", spread > 0.1)
+        // Neighbours differ visibly in most places.
+        val differing = bars.zipWithNext().count { (a, b) -> kotlin.math.abs(a - b) > 0.05f }
+        assertTrue("differing $differing", differing > bars.size / 2)
+        assertTrue(bars.all { it in Dictation.MIN_LEVEL..1f })
+        assertTrue(bars.max() > 0.85f)
+    }
+
+    @Test
+    fun barsRiseQuicklyFallGentlyAndRestAtTheQuietLevel() {
+        val meter = Dictation.LevelMeter()
+        repeat(10) { meter.next(Dictation.MIN_LEVEL) }
+        val rising = List(2) { meter.next(1f) }
+        assertTrue("rising $rising", rising.last() > 0.4f)
+        val falling = List(2) { meter.next(Dictation.MIN_LEVEL) }
+        assertTrue("falling $falling", falling.first() > Dictation.MIN_LEVEL + 0.05f)
+        repeat(30) { meter.next(Dictation.MIN_LEVEL) }
+        assertEquals(Dictation.MIN_LEVEL, meter.next(Dictation.MIN_LEVEL), 0.01f)
+        assertEquals(Dictation.MIN_LEVEL, meter.next(Float.NaN), 0.01f)
+    }
+
+    @Test
+    fun aQuietSpeakerStillMovesTheBarsButARoomHumDoesNot() {
+        val soft = Dictation.LevelMeter()
+        val softBars = List(60) { soft.next(Dictation.normalize(5f)) }.takeLast(Dictation.BAR_COUNT)
+        assertTrue(softBars.max() > 0.6f)
+        val hum = Dictation.LevelMeter()
+        val humBars = List(60) { hum.next(Dictation.normalize(0f)) }.takeLast(Dictation.BAR_COUNT)
+        assertTrue(humBars.max() < 0.3f)
+    }
+
+    @Test
+    fun onlyALostConnectionFromThePhoneServiceSwitchesToOnDeviceAndOnlyOnce() {
+        assertTrue(Dictation.shouldSwitchToOnDevice(Dictation.Error.NETWORK, onDevice = false, onDeviceAvailable = true, alreadySwitched = false))
+        assertTrue(Dictation.shouldSwitchToOnDevice(Dictation.Error.NETWORK_TIMEOUT, false, true, false))
+        assertTrue(Dictation.shouldSwitchToOnDevice(Dictation.Error.SERVER_DISCONNECTED, false, true, false))
+        assertFalse(Dictation.shouldSwitchToOnDevice(Dictation.Error.NETWORK, onDevice = true, onDeviceAvailable = true, alreadySwitched = false))
+        assertFalse(Dictation.shouldSwitchToOnDevice(Dictation.Error.NETWORK, false, onDeviceAvailable = false, alreadySwitched = false))
+        assertFalse(Dictation.shouldSwitchToOnDevice(Dictation.Error.NETWORK, false, true, alreadySwitched = true))
+        assertFalse(Dictation.shouldSwitchToOnDevice(Dictation.Error.AUDIO, false, true, false))
     }
 }

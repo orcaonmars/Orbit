@@ -37,22 +37,23 @@ class SpeechPlaybackWorkflowTest {
 
     @Test
     fun dictationAndRecognizerCapsAgreeOnSupplementaryBoundary() {
-        val max = VoiceInputPolicy.MAX_TRANSCRIPT_CHARS
-        val pairStraddlesCap = "a".repeat(max - 1) + extB0
-        val pairFitsCap = "a".repeat(max - 2) + extB0 + "b"
-        val bmpCjkOverCap = "字".repeat(max + 1)
-
-        for (input in listOf(pairStraddlesCap, pairFitsCap, bmpCjkOverCap)) {
-            val dictated = Dictation.transcript(input, "")
-            val recognized = VoiceInputPolicy.bestTranscript(listOf(input))
-            assertEquals(recognized, dictated)
-            assertFalse(hasLoneSurrogate(dictated!!))
-            assertTrue(dictated.length <= max)
+        // A whole dictation and one recognizer stretch have different caps, cut by the same rule.
+        for ((max, cap) in listOf<Pair<Int, (String) -> String?>>(
+            Dictation.MAX_TRANSCRIPT_CHARS to { Dictation.transcript(it, "") },
+            VoiceInputPolicy.MAX_TRANSCRIPT_CHARS to { VoiceInputPolicy.bestTranscript(listOf(it)) }
+        )) {
+            val pairStraddlesCap = "a".repeat(max - 1) + extB0
+            val pairFitsCap = "a".repeat(max - 2) + extB0 + "b"
+            val bmpCjkOverCap = "字".repeat(max + 1)
+            for (input in listOf(pairStraddlesCap, pairFitsCap, bmpCjkOverCap)) {
+                val kept = cap(input)!!
+                assertFalse(hasLoneSurrogate(kept))
+                assertTrue(kept.length <= max)
+            }
+            assertEquals("a".repeat(max - 1), cap(pairStraddlesCap))
+            assertTrue(cap(pairFitsCap)!!.endsWith(extB0))
+            assertEquals("字".repeat(max), cap(bmpCjkOverCap))
         }
-
-        assertEquals("a".repeat(max - 1), Dictation.transcript(pairStraddlesCap, ""))
-        assertTrue(Dictation.transcript(pairFitsCap, "")!!.endsWith(extB0))
-        assertEquals("字".repeat(max), Dictation.transcript(bmpCjkOverCap, ""))
     }
 
     @Test

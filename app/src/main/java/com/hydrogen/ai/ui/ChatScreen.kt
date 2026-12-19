@@ -87,6 +87,8 @@ import com.hydrogen.ai.ui.theme.LocalOrbitShapeTokens
 import com.hydrogen.ai.ui.theme.LocalOrbitSpacing
 import com.hydrogen.ai.ui.theme.OrbitTheme
 import com.hydrogen.ai.ui.theme.lightTick
+import com.hydrogen.ai.ui.voice.DictationNotice
+import com.hydrogen.ai.ui.voice.DictationNoticeRow
 import com.hydrogen.ai.ui.voice.DictationToolbar
 import com.hydrogen.ai.ui.voice.InAppSpeech
 import com.hydrogen.ai.ui.voice.ManualVoiceTurn
@@ -476,11 +478,15 @@ fun ChatScreen(
             }
         }
     }
-    // Dictation: words appear in the message box as you talk; the check (or 3 s of quiet) keeps them unsent.
+    // Dictation: words appear in the message box as you talk; the check keeps them unsent. If it stops early, the
+    // words heard so far are still kept, and a note above the composer offers to keep talking.
+    var dictationNote by remember { mutableStateOf<Pair<String, Boolean>?>(null) }
     val startDictation: () -> Unit = {
         if (voiceAvailable) withMic {
             val target = viewModel.uiState.value.activeConversationId
             speaker.stop()
+            dictationNote = null
+            val sameChat = { viewModel.uiState.value.activeConversationId == target }
             speech.start(
                 InAppSpeech.Mode.DICTATION,
                 onResult = { heard ->
@@ -489,13 +495,16 @@ fun ChatScreen(
                     if (heard != null) {
                         viewModel.updateDraft(VoiceInputPolicy.mergeIntoDraft(current.draftText, heard))
                     } else {
-                        Toast.makeText(context, Dictation.NO_SPEECH_MESSAGE, Toast.LENGTH_SHORT).show()
+                        dictationNote = Dictation.NO_SPEECH_MESSAGE to true
                     }
                 },
-                onFailure = { message -> Toast.makeText(context, message, Toast.LENGTH_LONG).show() }
+                onFailure = { message -> if (sameChat()) dictationNote = message to true },
+                onInterrupted = { message -> if (sameChat()) dictationNote = message to true },
+                onNotice = { message -> if (sameChat()) dictationNote = message to false }
             )
         }
     }
+    androidx.compose.runtime.LaunchedEffect(state.activeConversationId) { dictationNote = null }
     // Only hands-free sessions restart the microphone after playback.
     val manualTurn = remember(speech) { ManualVoiceTurn(context, speech) }
     androidx.compose.runtime.DisposableEffect(manualTurn) { onDispose { manualTurn.cancel() } }
@@ -948,6 +957,13 @@ fun ChatScreen(
             voiceAvailable = voiceAvailable,
             onVoiceInput = startDictation,
             dictation = if (dictating) speech else null,
+            dictationNotice = dictationNote?.let { (message, canResume) ->
+                DictationNotice(
+                    message = message,
+                    onKeepTalking = if (canResume && !dictating) startDictation else null,
+                    onDismiss = { dictationNote = null }
+                )
+            },
             speaker = speaker,
             voiceChatPhase = voiceChatPhase,
             onStartVoiceChat = if (voiceAvailable) startVoiceChat else null,
@@ -2452,6 +2468,8 @@ private fun ChatScaffold(
     onVoiceInput: () -> Unit,
     /** The recognizer while a dictation is running, else null. */
     dictation: InAppSpeech?,
+    /** Why the last dictation stopped early, or a change while it runs; null when there is nothing to say. */
+    dictationNotice: DictationNotice? = null,
     speaker: MessageSpeaker,
     voiceChatPhase: VoiceConversation.Phase?,
     onStartVoiceChat: (() -> Unit)?,
@@ -2667,6 +2685,7 @@ private fun ChatScaffold(
                 providerReady = state.readiness.configured,
                 onStartVoiceChat = onStartVoiceChat,
                 dictation = dictation,
+                dictationNotice = dictationNotice,
                 contextUsage = contextUsage,
                 maxImagesPerRequest = com.hydrogen.ai.model.ImageLimits.batchCap(state.relayConfig),
                 draftText = state.draftText,
@@ -4715,6 +4734,7 @@ internal fun ComposerBar(
     contextUsage: ContextUsage? = null,
     onStartVoiceChat: (() -> Unit)? = null,
     dictation: InAppSpeech? = null,
+    dictationNotice: DictationNotice? = null,
     reasoningMode: com.hydrogen.ai.model.ReasoningMode = com.hydrogen.ai.model.ReasoningMode.AUTO,
     reasoningChoices: List<com.hydrogen.ai.model.ReasoningMode> = emptyList(),
     cleanApisBudget: Boolean = false,
@@ -5066,6 +5086,10 @@ internal fun ComposerBar(
                 }
             }
             Spacer(Modifier.height(OrbitTheme.space.xs))
+            if (dictationNotice != null && photoReading == null) {
+                DictationNoticeRow(dictationNotice, Modifier.padding(horizontal = OrbitTheme.space.xs))
+                Spacer(Modifier.height(OrbitTheme.space.xs))
+            }
             if (dictation != null && photoReading == null) {
                 DictationToolbar(
                     speech = dictation,

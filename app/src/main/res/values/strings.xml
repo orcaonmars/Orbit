@@ -126,4 +126,11 @@
         <item quantity="one">%1$d model</item>
         <item quantity="other">%1$d models</item>
     </plurals>
+    <!-- Dictation that stops early. The words heard so far are always kept in the message box. -->
+    <string name="dictation_words_kept">%1$s Your words so far are in the message box.</string>
+    <string name="dictation_connection_lost">Lost the connection to your phone\'s speech service.</string>
+    <string name="dictation_offline_switched">No connection, so Orbit switched to on-device speech. Keep talking.</string>
+    <string name="dictation_left_app">Dictation stopped when you left Orbit.</string>
+    <string name="dictation_keep_talking">Keep talking</string>
+    <string name="dictation_dismiss_notice">Dismiss</string>
 </resources>
