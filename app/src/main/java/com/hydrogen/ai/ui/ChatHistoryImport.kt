@@ -4,6 +4,7 @@ import androidx.compose.ui.platform.LocalResources
 import com.hydrogen.ai.R
 
 import android.content.Context
+import android.content.res.Resources
 import android.content.Intent
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -54,9 +55,33 @@ internal class ChatHistoryImport(
 
     sealed interface Stage {
         class Reading : Stage
-        class Review(val count: Int, val details: String, val title: String? = null) : Stage
+        class Review(val count: Int, val details: Details, val title: String? = null) : Stage {
+            fun label(resources: Resources): String = title?.let { resources.getString(R.string.ui__4971fb4, it) }
+                ?: if (count == 1) resources.getString(R.string.ui_1_chat) else resources.getString(R.string.ui_1_d_chats, count)
+        }
         data object Saving : Stage
-        class Notice(val text: String) : Stage
+        class Notice(val label: Int, val details: Details? = null, val imported: Review? = null) : Stage {
+            fun text(resources: Resources): String = when {
+                details != null -> resources.getString(label, details.text(resources))
+                imported != null -> resources.getString(label, imported.label(resources))
+                else -> resources.getString(label)
+            }
+        }
+    }
+
+    internal data class Details(val duplicates: Int, val skipped: Int) {
+        fun text(resources: Resources): String = buildString {
+            if (duplicates > 0) {
+                append(' ')
+                append(if (duplicates == 1) resources.getString(R.string.ui_1_chat_is_already_here_and_was_left_out)
+                    else resources.getString(R.string.ui_1_d_chats_are_already_here_and_were_left, duplicates))
+            }
+            if (skipped > 0) {
+                append(' ')
+                append(if (skipped == 1) resources.getString(R.string.ui_1_item_had_no_readable_messages_and_was_skipped)
+                    else resources.getString(R.string.ui_1_d_items_had_no_readable_messages_and_were, skipped))
+            }
+        }
     }
 
     private val progress = MutableStateFlow<Stage?>(null)
@@ -68,12 +93,12 @@ internal class ChatHistoryImport(
 
     fun choose(launch: () -> Unit) {
         if (active) return
-        picking = snapshot() ?: return notice("Finish the current reply or backup, then try again.")
+        picking = snapshot() ?: return notice(R.string.ui_finish_the_current_reply_or_backup_then_try_again)
         try {
             launch()
         } catch (_: RuntimeException) {
             picking = null
-            notice("Couldn’t open your files. Try again.")
+            notice(R.string.ui_couldn_t_open_your_files_try_again)
         }
     }
 
@@ -82,10 +107,9 @@ internal class ChatHistoryImport(
         if (active) return
         val start = text?.indexOf("orbit-chat:") ?: -1
         if (text == null || start < 0) return notice(
-            "There’s no share code to paste. In Orbit Desktop, open the chat’s menu, choose Copy share code, " +
-                "then send it to this phone and copy it here."
+            R.string.ui_there_s_no_share_code_to_paste_in_orbit
         )
-        picking = snapshot() ?: return notice("Finish the current reply or backup, then try again.")
+        picking = snapshot() ?: return notice(R.string.ui_finish_the_current_reply_or_backup_then_try_again)
         val code = text.substring(start)
         selected { code.byteInputStream() }
     }
@@ -109,13 +133,8 @@ internal class ChatHistoryImport(
                 }
                 if (progress.value !== reading) return@launch
                 if (snapshot() !== before) return@launch notice(CHANGED)
-                val details = buildString {
-                    if (result.duplicates == 1) append(" 1 chat is already here and was left out.")
-                    if (result.duplicates > 1) append(" ${result.duplicates} chats are already here and were left out.")
-                    if (result.skipped == 1) append(" 1 item had no readable messages and was skipped.")
-                    if (result.skipped > 1) append(" ${result.skipped} items had no readable messages and were skipped.")
-                }
-                if (merged.added == 0) return@launch notice("No new chats to import.$details")
+                val details = Details(result.duplicates, result.skipped)
+                if (merged.added == 0) return@launch notice(R.string.ui_no_new_chats_to_import, details = details)
                 pending = Batch(before, result.chats, merged.conversations)
                 // One chat, such as a pasted share code, is named so you can tell it is the one you meant.
                 val only = result.chats.singleOrNull()?.title?.takeIf { merged.added == 1 && it.length <= 48 }
@@ -124,26 +143,24 @@ internal class ChatHistoryImport(
                 if (progress.value === reading) progress.value = null
                 throw cancelled
             } catch (_: ChatHistoryFile.TooLarge) {
-                if (progress.value === reading) notice("This export is too large. Choose a smaller conversation file.")
+                if (progress.value === reading) notice(R.string.ui_this_export_is_too_large_choose_a_smaller_conversation)
             } catch (_: ChatHistoryFile.DamagedCode) {
                 if (progress.value === reading) notice(
-                    "This share code is incomplete. In Orbit Desktop, choose Copy share code again and copy all of it."
+                    R.string.ui_this_share_code_is_incomplete_in_orbit_desktop_choose
                 )
             } catch (_: ChatHistoryFile.NewerCode) {
-                if (progress.value === reading) notice("This share code is from a newer Orbit. Update Orbit on this phone, then try again.")
+                if (progress.value === reading) notice(R.string.ui_this_share_code_is_from_a_newer_orbit_update)
             } catch (_: ChatHistoryFile.CutShort) {
                 // The right kind of file, cut short: saying "choose conversations.json" would send them in a circle.
                 if (progress.value === reading) notice(
-                    "This file stops partway through, so it may not have finished downloading. Download the export " +
-                        "again, unzip it and choose conversations.json."
+                    R.string.ui_this_file_stops_partway_through_so_it_may_not
                 )
             } catch (_: Exception) {
                 if (progress.value === reading) notice(
-                    "Orbit can’t import this file. Choose conversations.json from an unzipped ChatGPT export " +
-                        "(or one of its numbered parts), or a chat that Orbit Desktop exported as JSON."
+                    R.string.ui_orbit_can_t_import_this_file_choose_conversations_json
                 )
             } catch (_: OutOfMemoryError) {
-                if (progress.value === reading) notice("Not enough memory. Try a smaller conversation file.")
+                if (progress.value === reading) notice(R.string.ui_not_enough_memory_try_a_smaller_conversation_file)
             }
         }
     }
@@ -165,8 +182,8 @@ internal class ChatHistoryImport(
             } catch (_: OutOfMemoryError) {
                 false
             }
-            if (saved) notice("Imported ${review.label}.")
-            else notice("Couldn’t save the import. Check your chats and available storage, then try again.")
+            if (saved) notice(R.string.ui_imported_fa35cd5, imported = review)
+            else notice(R.string.ui_couldn_t_save_the_import_check_your_chats_and)
         }
     }
 
@@ -179,17 +196,14 @@ internal class ChatHistoryImport(
         reader = null
     }
 
-    private fun notice(message: String) {
-        progress.value = Stage.Notice(message)
+    private fun notice(label: Int, details: Details? = null, imported: Stage.Review? = null) {
+        progress.value = Stage.Notice(label, details, imported)
     }
 
     private companion object {
-        const val CHANGED = "Your chats changed. Choose the file again to review the latest count."
+        val CHANGED = R.string.ui_your_chats_changed_choose_the_file_again_to_review
     }
 }
-
-private fun countLabel(count: Int) = if (count == 1) "1 chat" else "$count chats"
-private val ChatHistoryImport.Stage.Review.label get() = title?.let { "\u201c$it\u201d" } ?: countLabel(count)
 
 private object LocalConversationFile : ActivityResultContracts.OpenDocument() {
     override fun createIntent(context: Context, input: Array<String>): Intent =
@@ -221,17 +235,15 @@ private fun ImportDialog(
 ) {
     val uiResources = LocalResources.current
     val title = when (stage) {
-        is ChatHistoryImport.Stage.Review -> "Import ${stage.label}?"
-        is ChatHistoryImport.Stage.Notice -> "Chat import"
-        is ChatHistoryImport.Stage.Reading -> "Checking chats"
-        ChatHistoryImport.Stage.Saving -> "Saving chats…"
+        is ChatHistoryImport.Stage.Review -> uiResources.getString(R.string.ui_import_71572e5, stage.label(uiResources))
+        is ChatHistoryImport.Stage.Notice -> uiResources.getString(R.string.ui_chat_import)
+        is ChatHistoryImport.Stage.Reading -> uiResources.getString(R.string.ui_checking_chats)
+        ChatHistoryImport.Stage.Saving -> uiResources.getString(R.string.ui_saving_chats)
     }
     val body = when (stage) {
-        is ChatHistoryImport.Stage.Review -> "Only the visible text is added. No files or alternate replies. " +
-            "Existing chats stay as they are.${stage.details}\n\n" +
-            "Nothing is sent now. Continuing a chat can share earlier messages with your chosen provider."
-        is ChatHistoryImport.Stage.Notice -> stage.text
-        is ChatHistoryImport.Stage.Reading -> "Reading the selected file…"
+        is ChatHistoryImport.Stage.Review -> uiResources.getString(R.string.ui_only_the_visible_text_is_added_no_files_or, stage.details.text(uiResources))
+        is ChatHistoryImport.Stage.Notice -> stage.text(uiResources)
+        is ChatHistoryImport.Stage.Reading -> uiResources.getString(R.string.ui_reading_the_selected_file)
         ChatHistoryImport.Stage.Saving -> ""
     }
     val space = OrbitTheme.space
@@ -249,7 +261,7 @@ private fun ImportDialog(
                     OrbitButton(uiResources.getString(R.string.ui_import), { confirm(stage) }, Modifier.fillMaxWidth())
                 }
                 if (stage !== ChatHistoryImport.Stage.Saving) {
-                    val label = if (stage is ChatHistoryImport.Stage.Notice) "OK" else "Cancel"
+                    val label = if (stage is ChatHistoryImport.Stage.Notice) uiResources.getString(R.string.ui_ok) else uiResources.getString(R.string.saved_prompts_cancel)
                     OrbitButton(label, cancel, Modifier.fillMaxWidth(), style = OrbitButtonStyle.Ghost)
                 }
             }

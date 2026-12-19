@@ -13,6 +13,8 @@ import com.hydrogen.ai.desktop.DeskFilePage
 import com.hydrogen.ai.desktop.DeskFilePanel
 import com.hydrogen.ai.desktop.DeskFileChoice
 import com.hydrogen.ai.desktop.DeskFolder
+import com.hydrogen.ai.desktop.FleetItem
+import com.hydrogen.ai.desktop.FleetTaskHeading
 import com.hydrogen.ai.model.MessageRole
 import com.hydrogen.ai.model.VoiceConversation
 import com.hydrogen.ai.network.RelayCarry
@@ -26,6 +28,7 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 
@@ -82,6 +85,24 @@ class ChineseSettingsLayoutTest {
         compose.onNode(hasScrollToIndexAction()).performScrollToNode(hasText(expected))
         compose.onNodeWithText(expected, useUnmergedTree = true).assertIsDisplayed().assertTextFits()
         compose.runOnIdle { assertEquals(emptyList<Boolean>(), decisions) }
+    }
+
+    @Test fun fleetStageShowsAChineseTaskAndWatchStatusAtDoubleTextSize() {
+        val item = FleetItem("demo", "", "paused", 1L, 20L, "")
+        compose.atLargeType { FleetTaskHeading(item) }
+        compose.onNodeWithText("未命名任务", useUnmergedTree = true).assertIsDisplayed().assertTextFits()
+        compose.onNodeWithText("已暂停", useUnmergedTree = true).assertIsDisplayed()
+        compose.onNodeWithContentDescription("状态：已暂停。任务已暂停。选择「继续」可接着运行。")
+            .assertIsDisplayed()
+    }
+
+    @Test fun localizedOfflineMessageDoesNotPromiseToSaveATemporaryChatOrAlterProviderText() {
+        val app = RuntimeEnvironment.getApplication()
+        val copy = ProviderCopy(app, app.resources)
+        val appMessage = "This phone is offline. Connect to Wi-Fi or mobile data, then try again. Your message is saved."
+        assertEquals("手机未联网。请连接 Wi-Fi 或移动数据后重试。离开此次临时对话前，消息只保留在这里。",
+            copy.message(appMessage, temporary = true))
+        assertEquals("Vendor diagnostic text stays exact", copy.message("Vendor diagnostic text stays exact"))
     }
 
     @Test fun photoRangeAndAnnouncementKeepTheCountAndFit() {

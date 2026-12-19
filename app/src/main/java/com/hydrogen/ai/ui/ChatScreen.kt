@@ -382,9 +382,10 @@ fun ChatScreen(
     // A chat waiting to go into the project being created from "Move to project".
     var pendingMoveChat by remember { mutableStateOf<String?>(null) }
     // One-off notices from the ViewModel (e.g. "Saved to memory: …"), shown once.
+    val appNoticeCopy = remember(context, uiResources.configuration) { ProviderCopy(context, uiResources) }
     LaunchedEffect(state.notice) {
         state.notice?.let {
-            Toast.makeText(context, it, Toast.LENGTH_SHORT).show()
+            Toast.makeText(context, appNoticeCopy.message(it), Toast.LENGTH_SHORT).show()
             viewModel.clearNotice()
         }
     }
@@ -3648,7 +3649,15 @@ internal fun EmptyChatPlaceholder(
                 val subline = when {
                     !configured -> if (temporary) uiResources.getString(R.string.ui_choose_a_model_for_this_temporary_chat) else uiResources.getString(R.string.ui_choose_a_model_or_pair_your_pc)
                     temporary -> uiResources.getString(R.string.ui_orbit_won_t_save_this_chat_or_use_memory)
-                    shown != null -> shown.greeting
+                    shown != null -> when (shown.id) {
+                        "tutor" -> uiResources.getString(R.string.ui_what_do_you_want_to_learn)
+                        "coder" -> uiResources.getString(R.string.ui_what_are_we_building)
+                        "writer" -> uiResources.getString(R.string.ui_what_are_we_writing)
+                        "translator" -> uiResources.getString(R.string.ui_what_should_i_translate)
+                        "coach" -> uiResources.getString(R.string.ui_what_s_the_goal)
+                        "brainstorm" -> uiResources.getString(R.string.ui_what_should_we_brainstorm)
+                        else -> shown.greeting
+                    }
                     customInstructions -> uiResources.getString(R.string.ui_your_own_chat_instructions_are_on)
                     project != null -> ProjectStartLine.from(project).text(uiResources)
                     else -> startLine
@@ -3713,7 +3722,7 @@ internal fun EmptyChatPlaceholder(
                         colors = androidx.compose.material3.ButtonDefaults.textButtonColors(contentColor = orbit.muted)
                     ) {
                         Text(
-                            persona?.let { "Assistant: " + it.name } ?: "Choose an assistant",
+                            persona?.let { uiResources.getString(R.string.ui_assistant_dd4e519, it.name) } ?: uiResources.getString(R.string.ui_choose_an_assistant),
                             style = MaterialTheme.typography.labelLarge
                         )
                         Icon(
@@ -3758,11 +3767,11 @@ internal fun EmptyChatPlaceholder(
             if (!configured) {
                 OnboardingChoiceRows(
                     choices = buildList {
-                        add(OnboardingChoice("Google Gemini", "Use a Google AI Studio key", OrbitIcons.Sparkle) {
+                        add(OnboardingChoice("Google Gemini", uiResources.getString(R.string.ui_use_a_google_ai_studio_key), OrbitIcons.Sparkle) {
                             onSetupProvider(ProviderPreset.GOOGLE_GEMINI)
                         })
-                        add(OnboardingChoice("More providers", "OpenAI, Anthropic, local models and more", OrbitIcons.Cloud, onOpenSettings))
-                        if (!temporary) add(OnboardingChoice("Orbit Desktop", "Pair a PC to review plans and changes", OrbitIcons.Computer, onOpenDesktop))
+                        add(OnboardingChoice(uiResources.getString(R.string.ui_more_providers), uiResources.getString(R.string.ui_openai_anthropic_local_models_and_more), OrbitIcons.Cloud, onOpenSettings))
+                        if (!temporary) add(OnboardingChoice("Orbit Desktop", uiResources.getString(R.string.ui_pair_a_pc_to_review_plans_and_changes), OrbitIcons.Computer, onOpenDesktop))
                     },
                     modifier = Modifier.widthIn(max = 420.dp).fillMaxWidth()
                 )
@@ -4187,13 +4196,22 @@ private fun ThoughtLine(messageId: String, thinking: String, live: Boolean, thin
     val uiResources = LocalResources.current
     val orbit = OrbitTheme.colors
     var open by rememberSaveable(messageId) { mutableStateOf(false) }
-    val label = com.hydrogen.ai.model.ThoughtLineText.label(live = live, thinkingMs = thinkingMs)
+    val label = when {
+        live -> uiResources.getString(R.string.ui_thinking)
+        thinkingMs == null -> uiResources.getString(R.string.ui_show_thinking)
+        thinkingMs < 2_000 -> uiResources.getString(R.string.ui_thought_for_a_moment)
+        thinkingMs < 99_500 -> uiResources.getString(R.string.ui_thought_for_1_d_seconds, (thinkingMs + 500) / 1_000)
+        else -> {
+            val minutes = thinkingMs / 60_000 + (thinkingMs % 60_000 + 30_000) / 60_000
+            if (minutes == 1L) uiResources.getString(R.string.ui_thought_for_1_minute) else uiResources.getString(R.string.ui_thought_for_1_d_minutes, minutes)
+        }
+    }
     Column(verticalArrangement = Arrangement.spacedBy(OrbitTheme.space.xs)) {
         Row(
             verticalAlignment = Alignment.CenterVertically,
             modifier = Modifier
                 .clip(OrbitTheme.shapes.s)
-                .clickable(role = Role.Button, onClickLabel = if (open) "Hide thinking" else "Show thinking") {
+                .clickable(role = Role.Button, onClickLabel = if (open) uiResources.getString(R.string.ui_hide_thinking) else uiResources.getString(R.string.ui_show_thinking)) {
                     open = !open
                 }
                 .heightIn(min = OrbitTheme.space.touch)
@@ -4386,15 +4404,17 @@ private fun MessageStatusContent(
             val onError = MaterialTheme.colorScheme.onErrorContainer
             // One card per failure: an icon, one plain sentence and one filled fix button. HTTP codes, server
             // bodies and steps sit behind "Details".
-            val sentence = err?.userMessage?.takeIf { it.isNotBlank() }?.let { temporaryFailureWording(it, temporaryChat) }
+            val errorContext = LocalContext.current
+            val errorCopy = remember(errorContext, uiResources.configuration) { ProviderCopy(errorContext, uiResources) }
+            val sentence = err?.userMessage?.takeIf { it.isNotBlank() }?.let { errorCopy.message(it, temporaryChat) }
                 ?: if (temporaryChat) uiResources.getString(R.string.ui_something_went_wrong_your_message_stays_in_this_chat) else uiResources.getString(R.string.ui_something_went_wrong_your_message_is_saved)
             val detail = listOfNotNull(
                 err?.httpStatus?.let { "HTTP $it" },
                 err?.technicalDetail?.takeIf { it.isNotBlank() }
             ).joinToString(", ")
             var showDetail by remember(message.id) { mutableStateOf(false) }
-            val steps = remember(err, serviceName, keyPage, ownServer) {
-                err?.let { com.hydrogen.ai.model.ErrorExplainer.steps(it, serviceName, keyPage, ownServer) }.orEmpty()
+            val steps = remember(err, serviceName, keyPage, ownServer, uiResources.configuration) {
+                err?.let { com.hydrogen.ai.model.ErrorExplainer.steps(it, serviceName, keyPage, ownServer, uiResources) }.orEmpty()
             }
             val needsSetup = err != null && (
                 err.category == ProviderErrorCategory.UNCONFIGURED ||

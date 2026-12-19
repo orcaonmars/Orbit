@@ -49,6 +49,8 @@ fun DiagnosticsSheet(
     onDismiss: () -> Unit
 ) {
     val uiResources = LocalResources.current
+    val copyContext = LocalContext.current
+    val errorCopy = remember(copyContext, uiResources.configuration) { ProviderCopy(copyContext, uiResources) }
     val context = LocalContext.current
     val haptics = LocalHapticFeedback.current
     var copyProblem by remember { mutableStateOf(false) }
@@ -103,19 +105,20 @@ fun DiagnosticsSheet(
                         modifier = Modifier.fillMaxWidth()
                     ) {
                         Column(Modifier.padding(OrbitTheme.space.m), verticalArrangement = Arrangement.spacedBy(OrbitTheme.space.xs)) {
-                            Text(entry.title, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
+                            Text(errorCopy.title(entry.category), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
                             Text(
-                                "${entry.service ?: entry.serverHost.ifBlank { "Local service" }}, " +
-                                    ErrorExplainer.formatTime(entry.atEpochMs),
+                                uiResources.getString(R.string.ui_,
+                                    entry.service ?: entry.serverHost.ifBlank { uiResources.getString(R.string.ui_local_service) },
+                                    ErrorExplainer.formatTime(entry.atEpochMs)),
                                 style = MaterialTheme.typography.labelSmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
-                            Text(entry.message, style = MaterialTheme.typography.bodyMedium)
+                            Text(errorCopy.message(entry.message), style = MaterialTheme.typography.bodyMedium)
                             TextButton(onClick = { expandedId = if (expanded) null else entry.id }) {
                                 Text(if (expanded) uiResources.getString(R.string.ui_hide_details) else uiResources.getString(R.string.ui_show_fixes_and_details))
                             }
                             if (expanded) {
-                                ErrorExplainer.steps(entry).forEachIndexed { index, step ->
+                                ErrorExplainer.steps(entry, resources = uiResources).forEachIndexed { index, step ->
                                     Text("${index + 1}. $step", style = MaterialTheme.typography.bodySmall)
                                 }
                                 if (entry.detail.isNotBlank()) {

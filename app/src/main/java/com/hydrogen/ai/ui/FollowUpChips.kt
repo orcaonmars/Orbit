@@ -30,8 +30,8 @@ import com.hydrogen.ai.ui.theme.OrbitTheme
 internal fun FollowUpChips(chat: Conversation, index: Int, enabled: Boolean, onPick: (FollowUp) -> Unit) {
     val uiResources = LocalResources.current
     // Don't key on the whole chat: later streaming text doesn't change earlier suggestions.
-    val suggestions = remember(chat.id, index, chat.messages.getOrNull(index - 1), chat.messages[index]) {
-        FollowUp.forAnswer(chat, index)
+    val suggestions = remember(chat.id, index, chat.messages.getOrNull(index - 1), chat.messages[index], uiResources.configuration) {
+        FollowUp.forAnswer(chat, index, uiResources)
     }
     if (suggestions.isEmpty()) return
     val space = OrbitTheme.space

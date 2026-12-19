@@ -32,6 +32,13 @@ class AskPcCardModelTest {
         askPcSends = mapOf(msg to AskPcSend(approvalId = "apr_1"))
     )
 
+    @Test fun knownClientRefusalsHaveResourceCopyAndPeerDiagnosticsStayOpaque() {
+        assertEquals(PcCardText.Resource(com.hydrogen.ai.R.string.ui_couldn_t_reach_your_pc_check_that_your_pc),
+            pcErrorCopy(com.hydrogen.ai.companion.AskPcProposals.Refusal.OFFLINE.english))
+        assertEquals(PcCardText.Raw("Other computer's diagnostic"),
+            pcErrorCopy("Other computer's diagnostic"))
+    }
+
     @Test
     fun `unpaired phone cannot request files using a desktop task connection`() {
         val m = AskPcCard.model(CompanionUiState(), msg)

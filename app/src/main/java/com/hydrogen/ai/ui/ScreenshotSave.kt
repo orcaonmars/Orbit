@@ -47,7 +47,7 @@ internal fun ScreenshotSaveButton(result: ScreenshotResults) {
         if (uri == null) return@rememberLauncherForActivityResult
         if (!isExternalDocument(uri, context.packageName) ||
             !ShareIntentParser.isAcceptableStream(uri.toString(), context.packageName)) {
-            notice = "Choose another location."
+            notice = uiResources.getString(R.string.ui_choose_another_location)
             return@rememberLauncherForActivityResult
         }
         saving = true
@@ -68,7 +68,7 @@ internal fun ScreenshotSaveButton(result: ScreenshotResults) {
             } finally {
                 saving = false
             }
-            notice = if (verified) "File saved." else "Couldn’t verify the file. Try another location."
+            notice = if (verified) uiResources.getString(R.string.ui_file_saved) else uiResources.getString(R.string.ui_couldn_t_verify_the_file_try_another_location)
         }
     }
     notice?.let { Text(it, Modifier.fillMaxWidth().semantics { liveRegion = LiveRegionMode.Polite }, style = OrbitTheme.type.bodySmall) }
@@ -80,7 +80,7 @@ internal fun ScreenshotSaveButton(result: ScreenshotResults) {
                 picker.launch(result.preset.fileName)
             } catch (_: RuntimeException) {
                 picking = false
-                notice = "Couldn’t open the file picker."
+                notice = uiResources.getString(R.string.ui_couldn_t_open_the_file_picker)
             }
         }
     }, Modifier.fillMaxWidth(), enabled = !picking && !saving)

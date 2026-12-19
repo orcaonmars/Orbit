@@ -146,7 +146,7 @@ class SettingsLayoutTest {
             }
         }
         fits(name)
-        compose.onNodeWithContentDescription(ProjectCopy.bannerDescription(name))
+        compose.onNodeWithContentDescription("Project $name. Open project")
             .assertHasClickAction().assertHeightIsAtLeast(48.dp).performClick()
         compose.runOnIdle { assertEquals(1, opened) }
     }

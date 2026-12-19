@@ -155,6 +155,7 @@ private fun DeskFolderPicker(folders: List<DeskFolder>, selected: DeskFolder?, e
 
 @Composable
 private fun DeskStatus(summary: DeskSummary, detailed: Boolean = false) {
+    val uiResources = LocalResources.current
     val watch = DeskWatch.task(summary.state, summary.pending)
     Column(
         Modifier.orbitArrival(watch.label),
@@ -166,7 +167,7 @@ private fun DeskStatus(summary: DeskSummary, detailed: Boolean = false) {
             style = OrbitTheme.type.bodySmall, color = OrbitTheme.colors.muted
         )
     }
-    if (detailed) DeskHint(watch.detail)
+    if (detailed) DeskHint(watch.localizedDetail(uiResources))
 }
 
 @Composable

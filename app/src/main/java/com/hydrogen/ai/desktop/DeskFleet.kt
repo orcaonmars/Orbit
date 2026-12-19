@@ -110,8 +110,10 @@ internal data class FleetItem(
 
     /** On the PC, stopping any running task in a goal plan stops the whole plan. */
     fun actionLabel(action: String) =
-        if (action == "stop" && plan != null && status != "stopped" && status != "done") "Stop plan"
+        if (stopsPlan(action)) "Stop plan"
         else action.replaceFirstChar { it.uppercase() }
+
+    fun stopsPlan(action: String) = action == "stop" && plan != null && status != "stopped" && status != "done"
 
     /** Guidance is for a task still at work. Questions have their own answer field. */
     val steerable get() = status in setOf("running", "queued", "waiting-key", "paused")
@@ -191,6 +193,9 @@ internal fun JsonElement.fleetItems(): List<FleetItem> {
 /** The continuity word with a matching icon and colour. Screen readers hear the word and its meaning. */
 @Composable
 internal fun DeskWatchBadge(watch: WatchView, modifier: Modifier = Modifier) {
+    val uiResources = LocalResources.current
+    val label = uiResources.getString(watch.label.labelRes)
+    val detail = watch.localizedDetail(uiResources)
     val colors = OrbitTheme.colors
     val tint = when (watch.tone) {
         WatchTone.Active -> colors.accent
@@ -206,14 +211,14 @@ internal fun DeskWatchBadge(watch: WatchView, modifier: Modifier = Modifier) {
         WatchLabel.Off -> OrbitIcons.EyeOff
     }
     Row(
-        modifier.clearAndSetSemantics { contentDescription = watch.accessibleLabel }
+        modifier.clearAndSetSemantics { contentDescription = uiResources.getString(R.string.ui_status, label, detail) }
             .background(tint.copy(alpha = 0.09f), OrbitTheme.shapes.m)
             .padding(horizontal = OrbitTheme.space.s, vertical = OrbitTheme.space.xs),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(OrbitTheme.space.xs)
     ) {
         Icon(icon, null, Modifier.size(16.dp), tint = tint)
-        Text(watch.label.text, style = OrbitTheme.type.labelLarge, color = tint)
+        Text(label, style = OrbitTheme.type.labelLarge, color = tint)
     }
 }
 
@@ -258,10 +263,16 @@ internal fun DeskFleetPanel(controller: DeskController) {
         if (creating) item(key = "new-task") {
             DeskCard {
                 DeskHeading(if (review == null) uiResources.getString(R.string.ui_new_text_task) else uiResources.getString(R.string.ui_new_folder_task))
-                DeskHint(newTaskHint(provider))
+                DeskHint(if (provider in localFleetProviders)
+                    uiResources.getString(R.string.ui_runs_on_on_your_pc_no_api_key_is, fleetProviders.getValue(provider))
+                    else uiResources.getString(R.string.ui_uses_an_api_key_saved_on_your_pc_your))
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(space.s)) {
                     fleetProviders.forEach { (id, label) ->
-                        FilterChip(provider == id, { provider = id }, { Text(label) }, enabled = ready,
+                        FilterChip(provider == id, { provider = id }, { Text(when (id) {
+                            "any" -> uiResources.getString(R.string.ui_any)
+                            "custom" -> uiResources.getString(R.string.ui_custom)
+                            else -> label
+                        }) }, enabled = ready,
                             modifier = Modifier.heightIn(min = space.touch))
                     }
                 }
@@ -406,12 +417,25 @@ internal fun FleetTaskHeading(item: FleetItem) {
     val uiResources = LocalResources.current
     val colors = OrbitTheme.colors
     val space = OrbitTheme.space
-    val turns = turnCount(item.turns, item.limit)
+    val turns = uiResources.getString(when {
+        item.turns > item.limit -> R.string.ui_1_d_turns_limit_2_d
+        item.limit == 1L -> R.string.ui_1_d_of_2_d_turn
+        else -> R.string.ui_1_d_of_2_d_turns
+    }, item.turns, item.limit)
     DeskWatchBadge(item.watch)
     item.plan?.let { Text(uiResources.getString(R.string.ui_task_of_in_a_goal_plan, it.number, it.total), style = OrbitTheme.type.labelMedium, color = colors.muted) }
-    DeskHeading(item.title.ifBlank { "Untitled task" })
+    DeskHeading(item.title.ifBlank { uiResources.getString(R.string.ui_untitled_task) })
     androidx.compose.animation.Crossfade(
-        targetState = item.statusLabel, animationSpec = OrbitTheme.motion.enter(), label = "task-status"
+        targetState = uiResources.getString(if (item.prompt != null) R.string.ui_waiting_for_your_answer else when (item.status) {
+            "running" -> R.string.ui_running_f4ccae2
+            "queued" -> R.string.ui_queued
+            "paused" -> R.string.ui_paused
+            "stopped" -> R.string.ui_stopped
+            "needs-attention" -> R.string.ui_review_on_pc
+            "waiting-key" -> R.string.ui_waiting_for_an_api_key
+            "done" -> R.string.ui_complete
+            else -> R.string.ui_off
+        }), animationSpec = OrbitTheme.motion.enter(), label = "task-status"
     ) { status ->
         Text(status, style = OrbitTheme.type.bodyMedium, color = colors.text)
     }
@@ -424,7 +448,7 @@ internal fun FleetTaskHeading(item: FleetItem) {
         Box(Modifier.fillMaxWidth().height(space.xs).background(colors.line, OrbitTheme.shapes.pill)) {
             Box(Modifier.fillMaxWidth(used).height(space.xs).background(colors.accent, OrbitTheme.shapes.pill))
         }
-        Text(if (item.budget.isBlank()) turns else "$turns, ${item.budget}",
+        Text(if (item.budget.isBlank()) turns else uiResources.getString(R.string.ui_, turns, item.budget),
             style = OrbitTheme.type.labelMedium, color = colors.muted)
     }
 }
@@ -443,13 +467,17 @@ internal fun FleetControls(
                 enabled = ready, style = OrbitButtonStyle.Tonal, leadingIcon = OrbitIcons.Edit)
         }
         item.actions.forEach { action ->
-            val label = item.actionLabel(action)
+            val label = uiResources.getString(when (action) {
+                "pause" -> R.string.ui_pause
+                "resume" -> R.string.ui_resume
+                else -> if (item.stopsPlan(action)) R.string.ui_stop_plan else R.string.ui_stop
+            })
             val icon = when (action) {
                 "pause" -> OrbitIcons.Pause
                 "resume" -> OrbitIcons.Play
                 else -> OrbitIcons.Stop
             }
-            OrbitButton(label, { onAction(action) }, Modifier.semantics { contentDescription = "$label: ${item.title}" },
+            OrbitButton(label, { onAction(action) }, Modifier.semantics { contentDescription = uiResources.getString(R.string.ui__13326ca, label, item.title) },
                 enabled = ready, leadingIcon = icon,
                 style = if (action == "stop") OrbitButtonStyle.Danger else OrbitButtonStyle.Secondary)
         }

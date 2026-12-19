@@ -3,6 +3,7 @@ package com.hydrogen.ai.ui
 import android.content.res.Resources
 import com.hydrogen.ai.R
 import com.hydrogen.ai.companion.CompanionPathHelper
+import com.hydrogen.ai.companion.AskPcProposals
 
 /** The one button an "Ask your PC" card can show. None of them approves anything: that only happens on the PC. */
 enum class AskPcCardAction { OPEN_COMPANION, SEND, SEND_AGAIN, CHECK_APPROVAL, RUN, CHECK_TASK, ADD_RESULT }
@@ -19,6 +20,15 @@ internal sealed interface PcCardText {
     data class Raw(val value: String) : PcCardText {
         override fun text(resources: Resources): String = value
     }
+}
+
+internal fun pcErrorCopy(text: String): PcCardText = when (AskPcProposals.ownedRefusal(text)) {
+    AskPcProposals.Refusal.SUGGESTIONS_FULL -> PcCardText.Resource(R.string.ui_3_suggestions_are_already_waiting_on_your_pc_approve)
+    AskPcProposals.Refusal.REQUESTS_FULL -> PcCardText.Resource(R.string.ui_5_requests_are_already_waiting_on_your_pc_approve)
+    AskPcProposals.Refusal.ACTION_NOT_ALLOWED -> PcCardText.Resource(R.string.ui_your_pc_only_lets_ai_suggestions_preview_a_file)
+    AskPcProposals.Refusal.PAUSED -> PcCardText.Resource(R.string.ui_your_pc_has_paused_new_requests_resume_them_from)
+    AskPcProposals.Refusal.OFFLINE -> PcCardText.Resource(R.string.ui_couldn_t_reach_your_pc_check_that_your_pc)
+    null -> PcCardText.Raw(text)
 }
 
 /** What the "Ask your PC" card under one assistant reply says and offers. */
@@ -64,7 +74,7 @@ internal object AskPcCard {
         if (sentId != null) return sentModel(companion, sentId, busy)
         send?.errorMessage?.let { error ->
             return AskPcCardModel(
-                status = PcCardText.Raw(error),
+                status = pcErrorCopy(error),
                 isError = true,
                 action = AskPcCardAction.SEND,
                 actionLabel = R.string.reply_try_again,

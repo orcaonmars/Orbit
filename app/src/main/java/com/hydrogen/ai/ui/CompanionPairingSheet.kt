@@ -149,7 +149,7 @@ fun CompanionPairingSheet(
                         style = OrbitButtonStyle.Secondary, enabled = !busy)
                 }
                 companionState.errorMessage?.takeIf { submitted || savedLink == null }?.let { error ->
-                    Text(error, Modifier.fillMaxWidth().semantics { liveRegion = LiveRegionMode.Polite },
+                    Text(pcErrorCopy(error).text(uiResources), Modifier.fillMaxWidth().semantics { liveRegion = LiveRegionMode.Polite },
                         color = OrbitTheme.colors.negative, style = OrbitTheme.type.bodyMedium)
                 }
                 Text(

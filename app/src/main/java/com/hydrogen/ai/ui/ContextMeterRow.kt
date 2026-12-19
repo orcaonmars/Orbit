@@ -17,6 +17,8 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.ui.platform.LocalResources
+import com.hydrogen.ai.R
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
@@ -36,6 +38,7 @@ import com.hydrogen.ai.ui.theme.OrbitTheme
  */
 @Composable
 fun ContextMeterRow(usage: ContextUsage?, modifier: Modifier = Modifier) {
+    val uiResources = LocalResources.current
     val motion = OrbitTheme.motion
     val level = usage?.level ?: ContextUsage.Level.HIDDEN
     AnimatedVisibility(
@@ -65,7 +68,14 @@ fun ContextMeterRow(usage: ContextUsage?, modifier: Modifier = Modifier) {
             ContextRing(progress = progress, track = orbit.line, fill = tint)
             Spacer(Modifier.width(OrbitTheme.space.s))
             Text(
-                text = usage?.label.orEmpty(),
+                text = when (level) {
+                    ContextUsage.Level.HIDDEN -> ""
+                    ContextUsage.Level.OVER_LIMIT -> uiResources.getString(R.string.ui_current_prompt_or_instructions_may_be_too_large_for)
+                    ContextUsage.Level.TRIMMED -> if (usage?.droppedMessages == 1) uiResources.getString(R.string.ui_long_chat_the_oldest_message_isn_t_sent_to)
+                        else uiResources.getString(R.string.ui_long_chat_the_oldest_1_d_messages_aren_t, usage?.droppedMessages ?: 0)
+                    ContextUsage.Level.NEAR -> uiResources.getString(R.string.ui_this_chat_is_1_d_full_older_messages_may, usage?.percent ?: 0)
+                    ContextUsage.Level.NOTICE -> uiResources.getString(R.string.ui_this_chat_is_1_d_full, usage?.percent ?: 0)
+                },
                 style = MaterialTheme.typography.labelSmall,
                 color = if (level == ContextUsage.Level.OVER_LIMIT) tint else orbit.muted
             )
