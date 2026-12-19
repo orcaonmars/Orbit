@@ -45,10 +45,8 @@ import com.hydrogen.ai.model.WebSearch
 import com.hydrogen.ai.model.WebSearchResult
 import com.hydrogen.ai.ui.theme.OrbitTheme
 
-internal fun searchDisclosure(search: WebSearch): String =
-    "${search.provider} can use this chat’s text, including pasted files, to decide what to search for. " +
-        "Searches may cost extra. Orbit leaves out saved memory, your profile, custom instructions " +
-        "and project files. Search pauses in chats with images."
+internal fun searchDisclosure(search: WebSearch, resources: android.content.res.Resources): String =
+    resources.getString(R.string.locale_can_use_this_chat_s_text_including_pasted, search.provider)
 
 @Composable
 internal fun WebSearchButton(
@@ -98,7 +96,7 @@ internal fun WebSearchButton(
             text = {
                 Text(
                     if (paused) uiResources.getString(R.string.ui_this_chat_has_images_start_a_new_text_chat)
-                    else searchDisclosure(provider) + "\n\nThis choice is saved for this connection. Tap the globe to turn it off.",
+                    else searchDisclosure(provider, uiResources) + "\n\n" + uiResources.getString(R.string.locale_this_choice_is_saved_for_this_connection_tap),
                     modifier = Modifier.verticalScroll(rememberScrollState())
                 )
             },

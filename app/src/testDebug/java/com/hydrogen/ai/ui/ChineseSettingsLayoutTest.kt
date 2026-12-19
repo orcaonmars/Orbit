@@ -24,6 +24,10 @@ import com.hydrogen.ai.desktop.DeskFolder
 import com.hydrogen.ai.desktop.FleetItem
 import com.hydrogen.ai.desktop.FleetTaskHeading
 import com.hydrogen.ai.model.MessageRole
+import com.hydrogen.ai.model.Personal
+import com.hydrogen.ai.model.ReasoningMode
+import com.hydrogen.ai.model.ScreenshotPreset
+import com.hydrogen.ai.ui.voice.localizedRecordingLabel
 import com.hydrogen.ai.model.VoiceConversation
 import com.hydrogen.ai.network.RelayCarry
 import com.hydrogen.ai.network.RelayErrorClassifier
@@ -233,6 +237,26 @@ class ChineseSettingsLayoutTest {
             copy.message(ChatsLoadProblem(skippedChats = 2, skippedMessages = 1).notice))
         assertEquals("有 1 条消息无法读取，未予载入。副本保留在此手机上。",
             copy.message(ChatsLoadProblem(skippedMessages = 1).notice))
+    }
+
+    @Test fun screenshotPresetLabelFitsAndStillSelectsTheSameProtocolAtDoubleTextSize() {
+        var chosen: ScreenshotPreset? = null
+        compose.atLargeType { ScreenshotActions("") { chosen = it } }
+        compose.onNodeWithText("收据", useUnmergedTree = true).assertIsDisplayed().assertTextFits()
+        compose.onNodeWithText("收据").performClick()
+        compose.runOnIdle { assertEquals(ScreenshotPreset.RECEIPTS, chosen) }
+    }
+
+    @Test fun localizedPersonalAndReasoningLabelsDoNotChangeStoredInstructionsOrReceiptColumns() {
+        val resources = RuntimeEnvironment.getApplication().resources
+        val chip = Personal.STYLE_CHIPS.first { it.label == "Short" }
+        assertEquals("简短", personalChipLabel(resources, chip))
+        assertEquals("Demo custom text Keep answers short unless I ask for more.", Personal.toggleChip("Demo custom text", chip))
+        assertEquals("自动", reasoningLabel(resources, ReasoningMode.AUTO))
+        assertEquals("每条回复最多 2048 个词元", localizedReasoningDetail(resources, ReasoningMode.LOW, cleanApisBudget = true))
+        assertEquals("2 张收据", screenshotResultCount(resources, ScreenshotPreset.RECEIPTS, 2))
+        assertEquals(listOf("Photo", "Merchant", "Date", "Total", "Currency"), ScreenshotPreset.RECEIPTS.columns)
+        assertEquals("正在录音，1 分钟 5 秒", localizedRecordingLabel(resources, 65_000))
     }
 
     @Test fun localizedPairingNeverPromisesProtectionWhenTheComputerDoesNotReportIt() {

@@ -29,6 +29,8 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalResources
+import com.hydrogen.ai.R
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.ImeAction
@@ -37,19 +39,6 @@ import androidx.compose.ui.unit.dp
 import com.hydrogen.ai.model.Personal
 import com.hydrogen.ai.model.PersonalProfile
 import com.hydrogen.ai.ui.theme.OrbitTheme
-
-/** Copy for the Personal sheet, kept together so it reads as one voice. */
-internal object PersonalCopy {
-    const val TITLE = "Personalization"
-    const val EXPLAINER =
-        "Orbit saves your profile on this phone and sends it to the model in saved chats. " +
-            "In temporary chats, it’s off unless you turn it on. Web search always leaves it out."
-    const val ABOUT_HINT = "Your work, what you're learning, anything that helps"
-    const val STYLE_HINT = "Or write your own"
-    const val QUICK_PICKS = "Quick picks"
-    const val CLEAR = "Clear all"
-    const val SAVE = "Save"
-}
 
 /**
  * Settings → Personal: what Orbit calls you, what it should know about you and how it should reply. Nothing is
@@ -62,6 +51,7 @@ fun PersonalSheet(
     onSave: (PersonalProfile) -> Unit,
     onDismiss: () -> Unit
 ) {
+    val uiResources = LocalResources.current
     // The sheet's open flag survives rotation and process restore (rememberSaveable in ChatScreen), so the
     // unsaved draft must too; with plain remember the reopened sheet silently reset to the saved profile.
     // Still nothing is saved to the profile until Save.
@@ -88,12 +78,12 @@ fun PersonalSheet(
             verticalArrangement = Arrangement.spacedBy(OrbitTheme.space.m)
         ) {
             Text(
-                PersonalCopy.TITLE,
+                uiResources.getString(R.string.studio_settings_personal),
                 style = MaterialTheme.typography.titleLarge,
                 modifier = Modifier.semantics { heading() }
             )
             Text(
-                PersonalCopy.EXPLAINER,
+                uiResources.getString(R.string.locale_orbit_saves_your_profile_on_this_phone_and),
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
@@ -102,7 +92,7 @@ fun PersonalSheet(
                 value = name,
                 // One line, and no more than the limit: a pasted newline becomes a space.
                 onValueChange = { name = it.replace('\n', ' ').take(Personal.MAX_NAME) },
-                label = Personal.NAME_LABEL,
+                label = uiResources.getString(R.string.locale_what_should_orbit_call_you),
                 singleLine = true,
                 keyboardOptions = KeyboardOptions(
                     capitalization = KeyboardCapitalization.Words,
@@ -114,8 +104,8 @@ fun PersonalSheet(
             OutlinedTextField(
                 value = about,
                 onValueChange = { about = it.take(Personal.MAX_FIELD) },
-                label = { Text(Personal.ABOUT_LABEL) },
-                placeholder = { Text(PersonalCopy.ABOUT_HINT) },
+                label = { Text(uiResources.getString(R.string.locale_what_should_orbit_know_about_you)) },
+                placeholder = { Text(uiResources.getString(R.string.locale_your_work_what_you_re_learning_anything_that)) },
                 minLines = 3,
                 maxLines = 8,
                 supportingText = { FieldCount(about.length) },
@@ -124,12 +114,12 @@ fun PersonalSheet(
             )
 
             Text(
-                Personal.STYLE_LABEL,
+                uiResources.getString(R.string.locale_how_should_orbit_reply),
                 style = MaterialTheme.typography.titleSmall,
                 modifier = Modifier.padding(top = OrbitTheme.space.xs)
             )
             Text(
-                PersonalCopy.QUICK_PICKS,
+                uiResources.getString(R.string.locale_quick_picks),
                 style = MaterialTheme.typography.labelMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
@@ -146,7 +136,7 @@ fun PersonalSheet(
                     FilterChip(
                         selected = selected,
                         onClick = { style = Personal.toggleChip(style, chip) },
-                        label = { Text(chip.label) },
+                        label = { Text(personalChipLabel(uiResources, chip)) },
                         leadingIcon = if (selected) {
                             {
                                 Icon(
@@ -173,7 +163,7 @@ fun PersonalSheet(
             OutlinedTextField(
                 value = style,
                 onValueChange = { style = it.take(Personal.MAX_FIELD) },
-                placeholder = { Text(PersonalCopy.STYLE_HINT) },
+                placeholder = { Text(uiResources.getString(R.string.locale_or_write_your_own)) },
                 minLines = 3,
                 maxLines = 8,
                 supportingText = { FieldCount(style.length) },
@@ -193,12 +183,12 @@ fun PersonalSheet(
                         style = ""
                     },
                     enabled = anything
-                ) { Text(PersonalCopy.CLEAR) }
+                ) { Text(uiResources.getString(R.string.ui_clear_all)) }
                 Button(
                     shape = com.hydrogen.ai.ui.OrbitButtonShape,
                     onClick = { onSave(Personal.clean(draft)) },
                     enabled = changed
-                ) { Text(PersonalCopy.SAVE) }
+                ) { Text(uiResources.getString(R.string.reply_code_save)) }
             }
         }
     }
@@ -208,3 +198,16 @@ fun PersonalSheet(
 private fun FieldCount(length: Int) {
     Text("$length / ${Personal.MAX_FIELD}")
 }
+
+/** Labels only. The chip's saved instructions and the user's own text are never translated. */
+internal fun personalChipLabel(resources: android.content.res.Resources, chip: Personal.StyleChip): String =
+    when (chip.label) {
+        "Short" -> resources.getString(R.string.locale_short)
+        "Detailed" -> resources.getString(R.string.locale_detailed)
+        "Casual" -> resources.getString(R.string.locale_casual)
+        "Professional" -> resources.getString(R.string.locale_professional)
+        "Direct" -> resources.getString(R.string.locale_direct)
+        "Examples" -> resources.getString(R.string.locale_examples)
+        "No emojis" -> resources.getString(R.string.locale_no_emojis)
+        else -> chip.label
+    }

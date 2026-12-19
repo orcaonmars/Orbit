@@ -119,7 +119,7 @@ fun DictationToolbar(speech: InAppSpeech, onCancel: () -> Unit, onDone: () -> Un
         Box(
             modifier = Modifier
                 .weight(1f)
-                .semantics { contentDescription = Dictation.recordingLabel(speech.elapsedMs) },
+                .semantics { contentDescription = localizedRecordingLabel(uiResources, speech.elapsedMs) },
             contentAlignment = Alignment.Center
         ) {
             DictationWaveform(speech.levels)
@@ -406,4 +406,15 @@ private fun VoiceRoundButton(
     ) {
         content()
     }
+}
+
+internal fun localizedRecordingLabel(resources: android.content.res.Resources, elapsed: Long): String {
+    val seconds = (elapsed.coerceAtLeast(0L) / 1_000L).toInt()
+    val minutes = seconds / 60
+    val remaining = seconds % 60
+    val sec = resources.getQuantityString(R.plurals.locale_recording_seconds, remaining, remaining)
+    if (minutes == 0) return resources.getString(R.string.locale_recording, sec)
+    val min = resources.getQuantityString(R.plurals.locale_recording_minutes, minutes, minutes)
+    return if (remaining == 0) resources.getString(R.string.locale_recording, min)
+    else resources.getString(R.string.locale_recording_897d7ce, min, sec)
 }

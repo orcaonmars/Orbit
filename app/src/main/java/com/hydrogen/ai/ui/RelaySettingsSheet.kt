@@ -846,10 +846,9 @@ internal fun RelaySettingsSheet(
                 }
                 Text(
                     if (openAiProtocol == com.hydrogen.ai.model.OpenAiProtocol.RESPONSES) {
-                        "Sends chats to /v1/responses. Use this only if the service documents that endpoint. " +
-                            "Model lists still come from /v1/models."
+                        uiResources.getString(R.string.locale_sends_chats_to_v1_responses_use_this_only)
                     } else {
-                        "Sends chats to /v1/chat/completions. This is the default and works with most services."
+                        uiResources.getString(R.string.locale_sends_chats_to_v1_chat_completions_this_is)
                     },
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
@@ -858,7 +857,7 @@ internal fun RelaySettingsSheet(
             if (searchProvider != null) {
                 Column {
                     SwitchRow(uiResources.getString(R.string.ui_search_the_web), webSearch) { webSearch = it }
-                    Text(searchDisclosure(searchProvider), style = MaterialTheme.typography.bodySmall,
+                    Text(searchDisclosure(searchProvider, uiResources), style = MaterialTheme.typography.bodySmall,
                         color = OrbitTheme.colors.muted)
                 }
             } else if (preset == ProviderPreset.OPENAI || preset.route == ProviderRoute.GOOGLE_AI_STUDIO_DIRECT) {
@@ -890,7 +889,10 @@ internal fun RelaySettingsSheet(
                         selected = effectiveMode == mode,
                         enabled = mode in availableModes,
                         onClick = { reasoningMode = mode },
-                        label = { Text(if (budget == null) mode.label else "${mode.label}: $budget") },
+                        label = {
+                            val name = reasoningLabel(uiResources, mode)
+                            Text(if (budget == null) name else uiResources.getString(R.string.locale_, name, budget))
+                        },
                         modifier = Modifier.heightIn(min = OrbitTheme.space.touch)
                     )
                 }

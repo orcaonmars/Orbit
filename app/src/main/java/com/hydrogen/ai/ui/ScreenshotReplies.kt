@@ -63,11 +63,12 @@ internal fun ChatViewModel.prepareScreenshotDraft(shown: ChatUiState, preset: Sc
 
 @Composable
 internal fun ScreenshotActions(draft: String, onPick: (ScreenshotPreset) -> Unit) {
+    val uiResources = LocalResources.current
     val choice = ScreenshotPreset.fromQuestion(draft)
     Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(OrbitTheme.space.s)) {
         for (preset in ScreenshotPreset.entries) {
             val current = preset == choice
-            OrbitButton(preset.label, { onPick(preset) }, Modifier.semantics { selected = current },
+            OrbitButton(screenshotPresetLabel(uiResources, preset), { onPick(preset) }, Modifier.semantics { selected = current },
                 style = if (current) OrbitButtonStyle.Primary else OrbitButtonStyle.Tonal)
         }
     }
@@ -139,21 +140,16 @@ private fun ResultCard(result: ScreenshotResults, source: AnswerPhotos, canSave:
     var open by remember { mutableStateOf(false) }
     val opener = remember { FocusRequester() }
     val count = result.rows.size
-    val label = when (preset) {
-        ScreenshotPreset.RECEIPTS -> if (count == 1) "1 receipt" else "$count receipts"
-        ScreenshotPreset.TIMELINE -> if (count == 1) "1 message" else "$count messages"
-        ScreenshotPreset.NOTES -> if (count == 1) "1 paragraph" else "$count paragraphs"
-    }
-    val missing = when (result.missingPhotos) {
-        0 -> null
-        1 -> "1 photo isn’t listed."
-        else -> "${result.missingPhotos} photos aren’t listed."
+    val label = screenshotResultCount(uiResources, preset, count)
+    val title = screenshotPresetLabel(uiResources, preset)
+    val missing = result.missingPhotos.takeIf { it > 0 }?.let {
+        uiResources.getQuantityString(R.plurals.locale_screenshot_missing, it, it)
     }
     Surface(Modifier.fillMaxWidth(), shape = OrbitTheme.shapes.l, color = colors.surface2, contentColor = colors.text) {
         Column(Modifier.padding(space.m), verticalArrangement = Arrangement.spacedBy(space.s)) {
             Text(label, Modifier.fillMaxWidth().semantics { heading() }, style = OrbitTheme.type.titleMedium)
             if (missing != null) Text(missing, Modifier.fillMaxWidth(), style = OrbitTheme.type.bodySmall, color = colors.muted)
-            OrbitButton(uiResources.getString(R.string.ui_review, preset.label.lowercase()), { opener.requestFocus(); open = true },
+            OrbitButton(uiResources.getString(R.string.ui_review, title.lowercase()), { opener.requestFocus(); open = true },
                 Modifier.focusRequester(opener), style = OrbitButtonStyle.Tonal)
         }
     }
@@ -161,16 +157,16 @@ private fun ResultCard(result: ScreenshotResults, source: AnswerPhotos, canSave:
     Dialog(onDismissRequest = { open = false },
         properties = DialogProperties(usePlatformDefaultWidth = false, securePolicy = SecureFlagPolicy.SecureOn)) {
         Surface(Modifier.fillMaxSize(), color = colors.bg, contentColor = colors.text) {
-            Column(Modifier.safeDrawingPadding().padding(space.m).semantics { paneTitle = preset.label }) {
+            Column(Modifier.safeDrawingPadding().padding(space.m).semantics { paneTitle = title }) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     IconButton({ open = false }, modifier = Modifier.size(space.touch)) {
                         Icon(OrbitIcons.Close, uiResources.getString(R.string.ui_close_results))
                     }
-                    Text(preset.label, Modifier.weight(1f).semantics { heading() }, style = OrbitTheme.type.titleMedium)
+                    Text(title, Modifier.weight(1f).semantics { heading() }, style = OrbitTheme.type.titleMedium)
                 }
                 LazyColumn(Modifier.fillMaxWidth().weight(1f), verticalArrangement = Arrangement.spacedBy(space.m)) {
                     item {
-                        Text(listOfNotNull(missing, "Check the details against the original photos.").joinToString(" "),
+                        Text(listOfNotNull(missing, uiResources.getString(R.string.locale_check_the_details_against_the_original_photos)).joinToString(" "),
                             Modifier.fillMaxWidth(), style = OrbitTheme.type.bodySmall, color = colors.muted)
                     }
                     items(result.rows) { row ->
@@ -186,7 +182,7 @@ private fun ResultCard(result: ScreenshotResults, source: AnswerPhotos, canSave:
                             ScreenshotPreset.RECEIPTS -> row.fields.forEachIndexed { i, field ->
                                 Row(Modifier.fillMaxWidth().semantics(mergeDescendants = true) {},
                                     horizontalArrangement = Arrangement.spacedBy(space.s)) {
-                                    Text(preset.columns[i + 1], Modifier.weight(1f),
+                                    Text(receiptColumnLabel(uiResources, preset.columns[i + 1]), Modifier.weight(1f),
                                         style = OrbitTheme.type.bodySmall, color = colors.muted)
                                     Text(field, Modifier.weight(1.4f), style = OrbitTheme.type.bodyMedium)
                                 }
@@ -206,4 +202,27 @@ private fun ResultCard(result: ScreenshotResults, source: AnswerPhotos, canSave:
             }
         }
     }
+}
+
+internal fun screenshotPresetLabel(resources: android.content.res.Resources, preset: ScreenshotPreset): String =
+    resources.getString(when (preset) {
+        ScreenshotPreset.RECEIPTS -> R.string.locale_receipts
+        ScreenshotPreset.TIMELINE -> R.string.locale_chat_timeline
+        ScreenshotPreset.NOTES -> R.string.locale_notes
+    })
+
+internal fun screenshotResultCount(resources: android.content.res.Resources, preset: ScreenshotPreset, count: Int): String =
+    resources.getQuantityString(when (preset) {
+        ScreenshotPreset.RECEIPTS -> R.plurals.locale_screenshot_receipts
+        ScreenshotPreset.TIMELINE -> R.plurals.locale_screenshot_messages
+        ScreenshotPreset.NOTES -> R.plurals.locale_screenshot_paragraphs
+    }, count, count)
+
+private fun receiptColumnLabel(resources: android.content.res.Resources, identifier: String): String = when (identifier) {
+    "Photo" -> resources.getString(R.string.locale_photo)
+    "Merchant" -> resources.getString(R.string.locale_merchant)
+    "Date" -> resources.getString(R.string.locale_date)
+    "Total" -> resources.getString(R.string.locale_total)
+    "Currency" -> resources.getString(R.string.locale_currency)
+    else -> identifier
 }

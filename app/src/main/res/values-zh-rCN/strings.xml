@@ -1655,4 +1655,68 @@
     <string name="locale_your_unsent_draft_file_is_too_large_to">未发送的草稿文件过大，无法读取。原文件未更改，但暂时无法保存新草稿。</string>
     <string name="locale_your_unsent_drafts_came_from_a_newer_orbit">未发送的草稿来自较新版本的 Orbit。请更新 Orbit 后再保存草稿。原文件未更改。</string>
     <string name="locale_your_unsent_drafts_couldn_t_be_restored_a">无法恢复未发送的草稿。草稿副本保留在此手机上。</string>
+    <string name="locale_">%1$s：%2$d</string>
+    <string name="locale_auto">自动</string>
+    <string name="locale_balanced_speed_and_depth">平衡回答速度和分析深度</string>
+    <string name="locale_can_use_this_chat_s_text_including_pasted">%1$s 可以使用此对话的文字（包括粘贴的文件）来决定搜索内容。搜索可能产生额外费用。Orbit 不会发送已保存的记忆、个人资料、自定义指令或项目文件。在包含图片的对话中，搜索会暂停。</string>
+    <string name="locale_casual">轻松</string>
+    <string name="locale_chat_timeline">聊天时间线</string>
+    <string name="locale_check_the_details_against_the_original_photos">请对照原始照片核对这些内容。</string>
+    <string name="locale_currency">币种</string>
+    <string name="locale_date">日期</string>
+    <string name="locale_detailed">详细</string>
+    <string name="locale_direct">直截了当</string>
+    <string name="locale_examples">举例</string>
+    <string name="locale_extended_analysis_and_planning">适合更深入的分析和规划</string>
+    <string name="locale_extra_high">很高</string>
+    <string name="locale_fast_answers_and_simple_tasks">适合快速回答和简单任务</string>
+    <string name="locale_hard_problems_and_coding">适合复杂问题和编程</string>
+    <string name="locale_high">高</string>
+    <string name="locale_how_should_orbit_reply">你希望 Orbit 怎么回复？</string>
+    <string name="locale_low">低</string>
+    <string name="locale_maximum_supported_effort_slowest">使用支持的最高推理强度，耗时最长</string>
+    <string name="locale_medium">中</string>
+    <string name="locale_merchant">商家</string>
+    <string name="locale_no_emojis">不用表情符号</string>
+    <string name="locale_notes">笔记</string>
+    <string name="locale_or_write_your_own">也可以自己写</string>
+    <string name="locale_orbit_saves_your_profile_on_this_phone_and">Orbit 将个人资料保存在这台手机上，并在已保存的对话中将其发送给模型。临时对话默认不使用，除非你主动开启。网页搜索始终不会发送这些资料。</string>
+    <string name="locale_photo">照片</string>
+    <string name="locale_professional">专业</string>
+    <string name="locale_provider_default_8_192_tokens">服务商默认设置（8,192 个词元）</string>
+    <string name="locale_quick_picks">快捷选项</string>
+    <string name="locale_reasoning_effort">推理强度：%1$s</string>
+    <string name="locale_receipts">收据</string>
+    <string name="locale_recording">正在录音，%1$s</string>
+    <string name="locale_recording_897d7ce">正在录音，%1$s %2$s</string>
+    <string name="locale_reply_length_limit">回复长度上限：%1$s</string>
+    <string name="locale_sends_chats_to_v1_chat_completions_this_is">对话会发送到 /v1/chat/completions。这是默认格式，适用于大多数服务。</string>
+    <string name="locale_sends_chats_to_v1_responses_use_this_only">对话会发送到 /v1/responses。仅在服务文档明确支持该端点时使用。模型列表仍从 /v1/models 获取。</string>
+    <string name="locale_short">简短</string>
+    <string name="locale_this_choice_is_saved_for_this_connection_tap">此选择会保存在当前连接上。点按地球图标可关闭搜索。</string>
+    <string name="locale_total">总额</string>
+    <string name="locale_ultra">最高</string>
+    <string name="locale_up_to_tokens_per_reply">每条回复最多 %1$d 个词元</string>
+    <string name="locale_use_the_model_s_default">使用模型的默认设置</string>
+    <string name="locale_what_should_orbit_call_you">Orbit 应该怎么称呼你？</string>
+    <string name="locale_what_should_orbit_know_about_you">你希望 Orbit 了解哪些关于你的信息？</string>
+    <string name="locale_your_work_what_you_re_learning_anything_that">你的工作、正在学的东西，或其他有帮助的信息</string>
+    <plurals name="locale_screenshot_receipts">
+        <item quantity="other">%1$d 张收据</item>
+    </plurals>
+    <plurals name="locale_screenshot_messages">
+        <item quantity="other">%1$d 条消息</item>
+    </plurals>
+    <plurals name="locale_screenshot_paragraphs">
+        <item quantity="other">%1$d 个段落</item>
+    </plurals>
+    <plurals name="locale_screenshot_missing">
+        <item quantity="other">有 %1$d 张照片未列出。</item>
+    </plurals>
+    <plurals name="locale_recording_seconds">
+        <item quantity="other">%1$d 秒</item>
+    </plurals>
+    <plurals name="locale_recording_minutes">
+        <item quantity="other">%1$d 分钟</item>
+    </plurals>
 </resources>

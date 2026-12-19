@@ -5140,19 +5140,20 @@ internal fun ComposerBar(
                 Spacer(Modifier.weight(1f))
                 if (reasoningChoices.size > 1 && !isSending) {
                     val effectiveMode = reasoningMode.takeIf { it in reasoningChoices } ?: com.hydrogen.ai.model.ReasoningMode.AUTO
+                    val effortName = reasoningLabel(uiResources, effectiveMode)
                     Box {
                         TextButton(onClick = { showReasoningMenu = true },
                             shape = OrbitButtonShape,
                             contentPadding = PaddingValues(horizontal = OrbitTheme.space.s, vertical = 0.dp),
                             modifier = Modifier
                                 .minimumInteractiveComponentSize()
-                                .semantics { contentDescription = "${if (cleanApisBudget) "Reply length limit" else "Reasoning effort"}: ${effectiveMode.label}" }
+                                .semantics { contentDescription = uiResources.getString(if (cleanApisBudget) R.string.locale_reply_length_limit else R.string.locale_reasoning_effort, effortName) }
                         ) {
                             if (!cleanApisBudget && compactControls) {
                                 EffortOrbit(effectiveMode, Modifier.size(32.dp, 14.dp))
                                 Spacer(Modifier.width(OrbitTheme.space.xs))
                             }
-                            Text(if (cleanApisBudget) uiResources.getString(R.string.ui_length, effectiveMode.label) else uiResources.getString(R.string.ui_think, effectiveMode.label), color = orbit.text, style = MaterialTheme.typography.labelMedium)
+                            Text(if (cleanApisBudget) uiResources.getString(R.string.ui_length, effortName) else uiResources.getString(R.string.ui_think, effortName), color = orbit.text, style = MaterialTheme.typography.labelMedium)
                             Icon(OrbitIcons.ChevronDown, contentDescription = null, tint = orbit.muted,
                                 modifier = Modifier.size(16.dp))
                         }
@@ -5170,8 +5171,8 @@ internal fun ComposerBar(
                                     trailingIcon = if (mode == effectiveMode) { { Icon(OrbitIcons.Check, contentDescription = uiResources.getString(R.string.ui_selected)) } } else null,
                                     text = {
                                         Column(verticalArrangement = Arrangement.spacedBy(OrbitTheme.space.xxs)) {
-                                            Text(mode.label)
-                                            Text(if (supported) reasoningDetail(mode, cleanApisBudget) else uiResources.getString(R.string.ui_not_supported_by_this_model),
+                                            Text(reasoningLabel(uiResources, mode))
+                                            Text(if (supported) localizedReasoningDetail(uiResources, mode, cleanApisBudget) else uiResources.getString(R.string.ui_not_supported_by_this_model),
                                                 style = MaterialTheme.typography.labelSmall, color = orbit.muted)
                                         }
                                     },
