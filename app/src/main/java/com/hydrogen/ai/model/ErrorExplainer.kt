@@ -27,8 +27,8 @@ object ErrorExplainer {
         resources: Resources? = null
     ): List<String> {
         val svc = serviceName ?: wording(resources, R.string.ui_the_service, "the service")
-        val site = serviceName?.let { wording(resources, R.string.ui_the_website, "the %1$s website", it) } ?: wording(resources, R.string.ui_the_service_s_website, "the service's website")
-        val keyStep = keyPage?.let { wording(resources, R.string.ui_you_can_make_a_new_key_at, "You can make a new key at %1$s.", hostOf(it)) }
+        val site = serviceName?.let { wording(resources, R.string.ui_the_website, "the %1\$s website", it) } ?: wording(resources, R.string.ui_the_service_s_website, "the service's website")
+        val keyStep = keyPage?.let { wording(resources, R.string.ui_you_can_make_a_new_key_at, "You can make a new key at %1\$s.", hostOf(it)) }
         return when (error.category) {
             ProviderErrorCategory.UNCONFIGURED -> listOf(
                 wording(resources, R.string.ui_open_models_and_providers, "Open Models and providers."),
@@ -62,7 +62,7 @@ object ErrorExplainer {
             )
             ProviderErrorCategory.UNAUTHORIZED_UPSTREAM_401 -> listOfNotNull(
                 wording(resources, R.string.ui_open_models_and_providers_and_paste_your_key_again, "Open Models and providers and paste your key again, with nothing before or after it."),
-                wording(resources, R.string.ui_check_that_the_key_is_for_and_that_it, "Check that the key is for %1$s and that it hasn't been deleted.", svc),
+                wording(resources, R.string.ui_check_that_the_key_is_for_and_that_it, "Check that the key is for %1\$s and that it hasn't been deleted.", svc),
                 keyStep
             )
             ProviderErrorCategory.FORBIDDEN_403 -> listOfNotNull(
@@ -94,20 +94,20 @@ object ErrorExplainer {
                 wording(resources, R.string.ui_if_it_keeps_happening_tap_copy_details_and_keep, "If it keeps happening, tap Copy details and keep it for help.")
             )
             ProviderErrorCategory.OUT_OF_CREDITS -> listOf(
-                wording(resources, R.string.ui_add_credits_or_turn_on_billing_on, "Add credits or turn on billing on %1$s.", site),
+                wording(resources, R.string.ui_add_credits_or_turn_on_billing_on, "Add credits or turn on billing on %1\$s.", site),
                 wording(resources, R.string.ui_or_pick_a_service_with_a_free_tier_or, "Or pick a service with a free tier, or a model on your PC."),
                 wording(resources, R.string.ui_orbit_never_pays_for_anything_and_never_switches_services, "Orbit never pays for anything and never switches services by itself.")
             )
             ProviderErrorCategory.PAYMENT_REQUIRED_402 -> listOf(
-                wording(resources, R.string.ui_check_the_plan_balance_and_billing_status_on, "Check the plan, balance and billing status on %1$s.", site),
+                wording(resources, R.string.ui_check_the_plan_balance_and_billing_status_on, "Check the plan, balance and billing status on %1\$s.", site),
                 wording(resources, R.string.ui_if_you_have_credits_check_that_your_plan_includes, "If you have credits, check that your plan includes this model."),
-                wording(resources, R.string.ui_if_the_account_looks_fine_there_contact_support_with, "If the account looks fine there, contact %1$s support with the error details.", svc),
+                wording(resources, R.string.ui_if_the_account_looks_fine_there_contact_support_with, "If the account looks fine there, contact %1\$s support with the error details.", svc),
                 wording(resources, R.string.ui_orbit_never_pays_for_anything_or_changes_plans_by, "Orbit never pays for anything or changes plans by itself.")
             )
             ProviderErrorCategory.BILLING_NOT_VERIFIED -> listOf(
-                wording(resources, R.string.ui_open_and_check_the_payment_method_or_account_verification, "Open %1$s and check the payment method or account verification on its billing page.", site),
+                wording(resources, R.string.ui_open_and_check_the_payment_method_or_account_verification, "Open %1\$s and check the payment method or account verification on its billing page.", site),
                 wording(resources, R.string.ui_a_free_allowance_won_t_work_until_that_check, "A free allowance won't work until that check passes."),
-                wording(resources, R.string.ui_if_the_account_looks_fine_there_contact_support_and, "If the account looks fine there, contact %1$s support and include the text under Details.", svc),
+                wording(resources, R.string.ui_if_the_account_looks_fine_there_contact_support_and, "If the account looks fine there, contact %1\$s support and include the text under Details.", svc),
                 wording(resources, R.string.ui_orbit_never_pays_for_anything_and_never_switches_services, "Orbit never pays for anything and never switches services by itself.")
             )
             ProviderErrorCategory.MODEL_NOT_FOUND -> if (ownServer) {
@@ -221,7 +221,7 @@ object ErrorExplainer {
 
     private fun waitStep(retryAfterSeconds: Int?, resources: Resources?, fallback: String): String = when {
         retryAfterSeconds == null || retryAfterSeconds <= 0 -> fallback
-        else -> wording(resources, R.string.ui_wait_then_tap_try_again, "Wait %1$s, then tap Try again.",
+        else -> wording(resources, R.string.ui_wait_then_tap_try_again, "Wait %1\$s, then tap Try again.",
             if (resources == null) RetryAfterPolicy.describeWait(retryAfterSeconds) else when {
                 retryAfterSeconds <= 1 -> resources.getString(R.string.ui_about_1_second)
                 retryAfterSeconds < 90 -> resources.getString(R.string.ui_about_1_d_seconds, retryAfterSeconds)

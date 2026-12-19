@@ -1,5 +1,6 @@
 package com.hydrogen.ai.ui
 
+import android.content.res.Resources
 import androidx.compose.ui.platform.LocalResources
 
 import com.hydrogen.ai.ui.components.OrbitListRow
@@ -90,6 +91,8 @@ import com.hydrogen.ai.ui.theme.OrbitTheme
 import com.hydrogen.ai.ui.theme.lightTick
 import com.hydrogen.ai.ui.voice.DictationNotice
 import com.hydrogen.ai.ui.voice.DictationNoticeRow
+import com.hydrogen.ai.ui.voice.speechNotice
+import com.hydrogen.ai.ui.voice.speechPrivacy
 import com.hydrogen.ai.ui.voice.DictationToolbar
 import com.hydrogen.ai.ui.voice.InAppSpeech
 import com.hydrogen.ai.ui.voice.ManualVoiceTurn
@@ -630,10 +633,10 @@ fun ChatScreen(
                 else if (voiceChat && !voiceMuted && !manualVoice && speech.inForeground) {
                     // Two quiet turns in a row leave the mic off.
                     voiceQuietTurns++
-                    if (voiceQuietTurns < 2) listenTurn() else voiceCaption = Dictation.NO_SPEECH_MESSAGE
+                    if (voiceQuietTurns < 2) listenTurn() else voiceCaption = speechNotice(uiResources, Dictation.NO_SPEECH_MESSAGE)
                 }
             },
-            onFailure = { message -> if (voiceChat) voiceCaption = message }
+            onFailure = { message -> if (voiceChat) voiceCaption = speechNotice(uiResources, message) }
         )
     }
     val startVoiceChat: () -> Unit = {
@@ -645,7 +648,7 @@ fun ChatScreen(
     }
     if (chooseVoiceMode) {
         VoiceModeDialog(
-            note = if (speech.usesOnDevice) Dictation.ON_DEVICE_NOTE else Dictation.SERVICE_NOTE,
+            note = speechPrivacy(uiResources, speech.usesOnDevice),
             onDismiss = { chooseVoiceMode = false },
             onSelect = { manual ->
                 if (chooseVoiceMode) {
@@ -962,7 +965,7 @@ fun ChatScreen(
             dictation = if (dictating) speech else null,
             dictationNotice = dictationNote?.let { (message, canResume) ->
                 DictationNotice(
-                    message = message,
+                    message = speechNotice(uiResources, message),
                     onKeepTalking = if (canResume && !dictating) startDictation else null,
                     onDismiss = { dictationNote = null }
                 )
@@ -1023,7 +1026,7 @@ fun ChatScreen(
                 onHold = { startManualTurn(held = true) },
                 caption = if (voiceListening) Dictation.transcript(speech.committed, speech.partial) ?: voiceCaption
                     else manualTurn.preview ?: voiceCaption,
-                note = if (speech.usesOnDevice) Dictation.ON_DEVICE_NOTE else Dictation.SERVICE_NOTE,
+                note = speechPrivacy(uiResources, speech.usesOnDevice),
                 onOrbTap = onVoiceOrbTap,
                 onToggleMute = toggleVoiceMute,
                 onEnd = { endVoiceChat(null) }
@@ -1036,8 +1039,8 @@ fun ChatScreen(
             title = { Text(uiResources.getString(R.string.ui_microphone_is_off)) },
             text = {
                 Text(
-                    Dictation.MIC_PERMISSION_MESSAGE + " " +
-                        (if (speech.usesOnDevice) Dictation.ON_DEVICE_NOTE else Dictation.SERVICE_NOTE)
+                    uiResources.getString(R.string.dictation_permission_and_privacy, speechNotice(uiResources, Dictation.MIC_PERMISSION_MESSAGE),
+                        speechPrivacy(uiResources, speech.usesOnDevice))
                 )
             },
             confirmButton = {
@@ -1454,14 +1457,47 @@ private const val DRAWER_PROJECTS_SHOWN = 5
 private fun groupForDrawer(chats: List<Conversation>): List<Pair<String, List<Conversation>>> =
     ConversationListTools.drawerSections(chats, System.currentTimeMillis(), ZoneId.systemDefault())
 
-/** Where a search result lives when that is not the main list: its project, the archive, or both. */
-private fun searchContextLabel(conversation: Conversation, projectNames: Map<String, String>): String? =
-    ConversationListTools.searchLocationLabel(conversation, projectNames)
+/** Translate display labels without changing timeline groups, the underlying project name, or search matches. */
+private fun drawerGroupTitle(resources: Resources, title: String): String = when (title) {
+    "Pinned" -> resources.getString(R.string.ui_pinned)
+    "Today" -> resources.getString(R.string.ui_today)
+    "Yesterday" -> resources.getString(R.string.ui_yesterday)
+    "Previous 7 days" -> resources.getString(R.string.ui_previous_7_days)
+    "Previous 30 days" -> resources.getString(R.string.ui_previous_30_days)
+    "Older" -> resources.getString(R.string.ui_older)
+    else -> {
+        val locale = resources.configuration.locales[0]
+        if (locale?.language == "zh")
+            java.time.Month.values().firstOrNull { it.getDisplayName(java.time.format.TextStyle.FULL, java.util.Locale.ENGLISH) == title }
+                ?.getDisplayName(java.time.format.TextStyle.FULL, locale) ?: title
+        else title
+    }
+}
 
-private fun fileCountLabel(count: Int): String = when (count) {
-    0 -> "No files"
-    1 -> "1 file"
-    else -> "$count files"
+private fun searchContextLabel(conversation: Conversation, projectNames: Map<String, String>, resources: Resources): String? {
+    val project = conversation.projectId?.let { projectNames[it] }
+    return when {
+        project != null && conversation.archived -> resources.getString(R.string.ui_archived, project)
+        project != null -> project
+        conversation.archived -> resources.getString(R.string.ui_archived_bdb8650)
+        else -> null
+    }
+}
+
+private fun personaDisplayName(resources: Resources, id: String, name: String): String = when (id) {
+    "tutor" -> resources.getString(R.string.ui_tutor)
+    "coder" -> resources.getString(R.string.ui_coder)
+    "writer" -> resources.getString(R.string.ui_writer)
+    "translator" -> resources.getString(R.string.ui_translator)
+    "coach" -> resources.getString(R.string.ui_coach)
+    "brainstorm" -> resources.getString(R.string.ui_brainstorm)
+    else -> name
+}
+
+private fun fileCountLabel(count: Int, resources: Resources): String = when (count) {
+    0 -> resources.getString(R.string.ui_no_files)
+    1 -> resources.getString(R.string.ui_1_file)
+    else -> resources.getString(R.string.ui_1_d_files, count)
 }
 
 @Composable
@@ -1882,7 +1918,7 @@ internal fun ConversationDrawerContent(
             sections.forEach { (title, sectionChats) ->
                 if (title.isNotEmpty()) {
                     item(key = "section-$title", contentType = "header") {
-                        DrawerSectionTitle(title, Modifier.animateItem(fadeInSpec = null, placementSpec = drawerMotion.enter(), fadeOutSpec = null))
+                        DrawerSectionTitle(drawerGroupTitle(uiResources, title), Modifier.animateItem(fadeInSpec = null, placementSpec = drawerMotion.enter(), fadeOutSpec = null))
                     }
                 }
                 items(sectionChats, key = { it.id }, contentType = { "chat" }) { conversation ->
@@ -1891,7 +1927,7 @@ internal fun ConversationDrawerContent(
                         selected = conversation.id == state.activeConversationId,
                         preview = previews[conversation.id],
                         contextLabel = when {
-                            searching -> searchContextLabel(conversation, projectNames)
+                            searching -> searchContextLabel(conversation, projectNames, uiResources)
                             inArchive -> conversation.projectId?.let { projectNames[it] }
                             else -> null
                         },
@@ -2103,7 +2139,7 @@ private fun ProjectSummaryCard(project: Project, onClick: () -> Unit) {
                 )
                 Spacer(Modifier.width(OrbitTheme.space.xs))
                 Text(
-                    text = fileCountLabel(project.files.size),
+                    text = fileCountLabel(project.files.size, uiResources),
                     style = MaterialTheme.typography.labelMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -3741,7 +3777,7 @@ internal fun EmptyChatPlaceholder(
                         colors = androidx.compose.material3.ButtonDefaults.textButtonColors(contentColor = orbit.muted)
                     ) {
                         Text(
-                            persona?.let { uiResources.getString(R.string.ui_assistant_dd4e519, it.name) } ?: uiResources.getString(R.string.ui_choose_an_assistant),
+                            persona?.let { uiResources.getString(R.string.ui_assistant_dd4e519, personaDisplayName(uiResources, it.id, it.name)) } ?: uiResources.getString(R.string.ui_choose_an_assistant),
                             style = MaterialTheme.typography.labelLarge
                         )
                         Icon(

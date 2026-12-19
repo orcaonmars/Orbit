@@ -1,5 +1,6 @@
 package com.hydrogen.ai.ui
 
+import android.content.res.Resources
 import androidx.compose.ui.platform.LocalResources
 import com.hydrogen.ai.R
 
@@ -275,34 +276,34 @@ private fun CompanionStatusCard(companionState: CompanionUiState) {
                 Icon(if (paired) OrbitIcons.Lock else OrbitIcons.Computer, null,
                     tint = if (paired) OrbitTheme.colors.positive else OrbitTheme.colors.accent)
                 Text(if (health?.status.equals("unpaired", ignoreCase = true)) uiResources.getString(R.string.ui_reconnect_pc_files)
-                    else CompanionStatusText.headline(paired), style = OrbitTheme.type.titleMedium)
+                    else CompanionStatusText.headline(paired, uiResources), style = OrbitTheme.type.titleMedium)
             }
             if (companionState.isCheckingHealth) {
                 Text(uiResources.getString(R.string.ui_checking_your_connection), Modifier.semantics { liveRegion = LiveRegionMode.Polite },
                     style = OrbitTheme.type.bodySmall, color = OrbitTheme.colors.muted)
             }
             if (health != null || (!companionState.isCheckingHealth && companionState.errorMessage == null)) {
-                CompanionStatusText.summary(paired, health).forEach { line ->
+                CompanionStatusText.summary(paired, health, uiResources).forEach { line ->
                     Text(line, style = MaterialTheme.typography.bodyMedium)
                 }
             }
-            CompanionStatusText.safetyNote(health)?.let { note ->
+            CompanionStatusText.safetyNote(health, uiResources)?.let { note ->
                 Text(note, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
-            CompanionStatusText.safetyWarning(health)?.let { warning ->
+            CompanionStatusText.safetyWarning(health, uiResources)?.let { warning ->
                 Text(warning, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
             }
             companionState.statusMessage?.let { msg ->
-                Text(msg, Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+                Text(companionNotice(uiResources, msg, companionState), Modifier.semantics { liveRegion = LiveRegionMode.Polite },
                     style = OrbitTheme.type.bodySmall, color = OrbitTheme.colors.accent)
             }
             companionState.errorMessage?.let { err ->
-                Text(err, Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+                Text(companionNotice(uiResources, err, companionState), Modifier.semantics { liveRegion = LiveRegionMode.Polite },
                     style = OrbitTheme.type.bodySmall, color = OrbitTheme.colors.negative)
             }
             CompanionPairingSheetHelper.connectionStatusHint(companionState)?.let { hint ->
                 Text(
-                    text = hint,
+                    text = companionNotice(uiResources, hint, companionState),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -660,7 +661,7 @@ private fun CompanionApprovalCard(
                 )
             }
             Text(
-                text = CompanionStatusText.approvalLine(approval.status, waiting = isPollingApproval),
+                text = CompanionStatusText.approvalLine(approval.status, waiting = isPollingApproval, resources = uiResources),
                 style = MaterialTheme.typography.bodySmall,
                 color = when (approval.status) {
                     "APPROVED" -> MaterialTheme.colorScheme.primary
@@ -744,7 +745,7 @@ private fun CompanionWorkTaskCard(
             verticalArrangement = Arrangement.spacedBy(OrbitTheme.space.xs)
         ) {
             Text(
-                text = CompanionStatusText.taskLine(task.status, task.progressPercent),
+                text = CompanionStatusText.taskLine(task.status, task.progressPercent, uiResources),
                 style = MaterialTheme.typography.labelLarge,
                 fontWeight = FontWeight.SemiBold,
                 color = when (task.status) {
@@ -959,6 +960,45 @@ private fun WorkTaskResultPreview(
                 }
             }
         }
+    }
+}
+
+/** Maps only the phone's own messages. Keep genuine remote diagnostics and identifiers unchanged. */
+private fun companionNotice(resources: Resources, text: String, state: CompanionUiState): String {
+    val fixed = when (text) {
+        "Checking connection to your PC…" -> R.string.locale_checking_connection_to_your_pc
+        "Completing encrypted pairing with your PC…" -> R.string.locale_completing_encrypted_pairing_with_your_pc
+        "Unpairing from your PC…" -> R.string.locale_unpairing_from_your_pc
+        "Couldn't save the PC pairing. Try pairing again." -> R.string.locale_couldn_t_save_the_pc_pairing_try_pairing
+        "PC files paired." -> R.string.locale_pc_files_paired
+        "PC files removed from this phone." -> R.string.locale_pc_files_removed_from_this_phone
+        "Already unpaired on your PC; cleared on this phone." -> R.string.locale_already_unpaired_on_your_pc_cleared_on_this
+        "PC files cleared on this phone." -> R.string.locale_pc_files_cleared_on_this_phone
+        "Cleared active PC Work approval/result." -> R.string.locale_cleared_active_pc_work_approval_result
+        "Only completed directory listings or UTF-8 text previews can be inserted into chat." -> R.string.locale_only_completed_directory_listings_or_utf_8_text
+        "Inserted PC Work result into chat draft." -> R.string.locale_inserted_pc_work_result_into_chat_draft
+        "Target path on Windows PC is required." -> R.string.locale_target_path_on_windows_pc_is_required
+        "Sent to your PC. Approve or deny it there." -> R.string.locale_sent_to_your_pc_approve_or_deny_it
+        "Target path is missing for approved request." -> R.string.locale_target_path_is_missing_for_approved_request
+        "Can't reach your PC. This address only works over USB. To connect over Wi-Fi, turn on Wi-Fi mode on your PC and tap Pair again." -> R.string.locale_can_t_reach_your_pc_this_address_only
+        "Can't reach your PC. Check that your PC is sharing files and the address is right, then tap Check connection." -> R.string.locale_can_t_reach_your_pc_check_that_your
+        else -> null
+    }
+    if (fixed != null) return resources.getString(fixed)
+    val approval = state.activeApproval
+    val task = state.activeTask
+    return when {
+        approval != null && text == "Approval ${approval.approvalId} requested. Approve it on your PC." ->
+            resources.getString(R.string.locale_approval_requested_approve_it_on_your_pc, approval.approvalId)
+        approval != null && text == "Waiting for explicit Windows owner approval (${approval.approvalId})..." ->
+            resources.getString(R.string.locale_waiting_for_explicit_windows_owner_approval, approval.approvalId)
+        approval != null && text == "Approval ${approval.approvalId} is still PENDING. Tap Wait or Check Once to continue checking." ->
+            resources.getString(R.string.locale_approval_is_still_pending_tap_wait_or_check, approval.approvalId)
+        approval != null && text == "Explicit Windows owner approval is required (current state: ${approval.status})." ->
+            resources.getString(R.string.locale_explicit_windows_owner_approval_is_required_current_state, approval.status)
+        task != null && text == "Work task ${task.taskId}: ${task.status} (${task.progressPercent}%)." ->
+            resources.getString(R.string.locale_work_task, task.taskId, task.status, task.progressPercent)
+        else -> pcErrorCopy(text).text(resources)
     }
 }
 

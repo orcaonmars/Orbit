@@ -9,6 +9,9 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.hasScrollToIndexAction
 import androidx.compose.ui.test.performScrollToNode
+import com.hydrogen.ai.companion.CompanionCapabilities
+import com.hydrogen.ai.companion.CompanionHealthSnapshot
+import com.hydrogen.ai.companion.CompanionStatusText
 import com.hydrogen.ai.desktop.DeskFilePage
 import com.hydrogen.ai.desktop.DeskFilePanel
 import com.hydrogen.ai.desktop.DeskFileChoice
@@ -24,6 +27,7 @@ import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.unit.dp
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -103,6 +107,25 @@ class ChineseSettingsLayoutTest {
         assertEquals("手机未联网。请连接 Wi-Fi 或移动数据后重试。离开此次临时对话前，消息只保留在这里。",
             copy.message(appMessage, temporary = true))
         assertEquals("Vendor diagnostic text stays exact", copy.message("Vendor diagnostic text stays exact"))
+    }
+
+    @Config(qualifiers = "zh-rTW-w320dp-h568dp-mdpi")
+    @Test fun traditionalChineseUsesTheEnglishFallbackWithoutJoiningSentences() {
+        val app = RuntimeEnvironment.getApplication()
+        val message = "This phone is offline. Connect to Wi-Fi or mobile data, then try again. Your message is saved."
+        assertEquals(message, ProviderCopy(app, app.resources).message(message))
+    }
+
+    @Test fun localizedPairingNeverPromisesProtectionWhenTheComputerDoesNotReportIt() {
+        val resources = RuntimeEnvironment.getApplication().resources
+        val health = CompanionHealthSnapshot(status = "paired", workEnabled = true, approvalRequired = true,
+            allowlistRootCount = 3, capabilities = CompanionCapabilities(encryptedTransport = true, explicitApprovals = true))
+        assertEquals("连接使用端到端加密。每次请求都要在电脑上批准。", CompanionStatusText.safetyNote(health, resources))
+        assertEquals(listOf("已连接到电脑。", "Orbit 可申请只读查看 3 个共享文件夹。"),
+            CompanionStatusText.summary(true, health, resources))
+        val noApproval = health.copy(approvalRequired = false)
+        assertNull(CompanionStatusText.safetyNote(noApproval, resources))
+        assertEquals("这台电脑没有报告加密和逐次审批功能。只与自己的电脑配对。", CompanionStatusText.safetyWarning(noApproval, resources))
     }
 
     @Test fun photoRangeAndAnnouncementKeepTheCountAndFit() {

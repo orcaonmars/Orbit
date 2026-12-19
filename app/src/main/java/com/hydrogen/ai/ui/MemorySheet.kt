@@ -1,5 +1,6 @@
 package com.hydrogen.ai.ui
 
+import android.content.res.Resources
 import androidx.compose.ui.platform.LocalResources
 
 import androidx.compose.ui.semantics.contentDescription
@@ -121,7 +122,7 @@ fun MemorySheet(
                     Column(modifier = Modifier.weight(1f)) {
                         Text(uiResources.getString(R.string.ui_use_memory_in_chats), style = MaterialTheme.typography.bodyLarge)
                         Text(
-                            memoryStatusSummary(items.size, pinnedCount, enabled),
+                            memoryStatusSummary(items.size, pinnedCount, enabled, uiResources),
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
@@ -170,7 +171,7 @@ fun MemorySheet(
             )
 
             OrbitSectionHeader(
-                label = memorySectionLabel(items.size, visible.size, query)
+                label = memorySectionLabel(items.size, visible.size, query, uiResources)
             )
             if (items.isEmpty()) {
                 Surface(
@@ -338,7 +339,14 @@ internal fun visibleMemoryItems(
         .sortedByDescending { it.pinned }
 }
 
-internal fun memoryStatusSummary(itemCount: Int, pinnedCount: Int, enabled: Boolean): String {
+internal fun memoryStatusSummary(itemCount: Int, pinnedCount: Int, enabled: Boolean, resources: Resources? = null): String {
+    if (resources != null) {
+        if (itemCount == 0) return if (enabled) resources.getString(R.string.ui_on_no_notes_saved_yet) else resources.getString(R.string.ui_off_paused_and_no_notes_saved)
+        val notes = if (itemCount == 1) resources.getString(R.string.ui_1_note) else resources.getString(R.string.ui_1_d_notes, itemCount)
+        val pinned = if (pinnedCount > 0) resources.getString(R.string.ui_1_d_pinned, pinnedCount) else ""
+        return if (enabled) resources.getString(R.string.ui_on_added_to_every_chat, notes, pinned)
+            else resources.getString(R.string.ui_off_kept_on_device_not_sent, notes, pinned)
+    }
     val state = if (enabled) "On" else "Off"
     if (itemCount == 0) {
         return if (enabled) "$state: no notes saved yet." else "$state: paused and no notes saved."
@@ -352,9 +360,9 @@ internal fun memoryStatusSummary(itemCount: Int, pinnedCount: Int, enabled: Bool
     }
 }
 
-internal fun memorySectionLabel(totalCount: Int, visibleCount: Int, query: String): String =
+internal fun memorySectionLabel(totalCount: Int, visibleCount: Int, query: String, resources: Resources? = null): String =
     if (query.isNotBlank()) {
-        "Matching notes ($visibleCount of $totalCount)"
+        resources?.getString(R.string.ui_matching_notes_1_d_of_2_d, visibleCount, totalCount) ?: "Matching notes ($visibleCount of $totalCount)"
     } else {
-        "Saved notes ($totalCount of ${UserMemory.MAX_ITEMS})"
+        resources?.getString(R.string.ui_saved_notes_1_d_of_2_d, totalCount, UserMemory.MAX_ITEMS) ?: "Saved notes ($totalCount of ${UserMemory.MAX_ITEMS})"
     }

@@ -1,5 +1,6 @@
 package com.hydrogen.ai.ui
 
+import android.content.res.Resources
 import androidx.compose.ui.platform.LocalResources
 
 import com.hydrogen.ai.ui.components.OrbitEmptyState
@@ -146,7 +147,7 @@ fun ConnectionSwitcherSheet(
                     }
                 }
                 Text(
-                    chosen?.let { providerName(it.first, isLocalConnection(it.second.first()), multipleLocalServers) }
+                    chosen?.let { providerName(it.first, isLocalConnection(it.second.first()), multipleLocalServers, uiResources) }
                         ?: stringResource(R.string.switcher_title),
                     style = MaterialTheme.typography.titleLarge,
                     modifier = Modifier
@@ -156,7 +157,7 @@ fun ConnectionSwitcherSheet(
                 )
                 if (chosen != null) {
                     ProviderMenu(
-                        name = providerName(chosen.first, isLocalConnection(chosen.second.first()), multipleLocalServers),
+                        name = providerName(chosen.first, isLocalConnection(chosen.second.first()), multipleLocalServers, uiResources),
                         onDelete = { deletingProvider = chosen }
                     )
                 }
@@ -187,7 +188,7 @@ fun ConnectionSwitcherSheet(
                         connection = connection,
                         selected = selected,
                         caption = if (withServer) {
-                            serverOf[connection.key]?.let { providerName(it, isLocalConnection(connection), multipleLocalServers) }
+                            serverOf[connection.key]?.let { providerName(it, isLocalConnection(connection), multipleLocalServers, uiResources) }
                         } else null,
                         onClick = {
                             haptics.performHapticFeedback(HapticFeedbackType.SegmentTick)
@@ -220,7 +221,7 @@ fun ConnectionSwitcherSheet(
                             val found = models.filter { it in matches }
                             if (found.isNotEmpty()) {
                                 val local = isLocalConnection(found.first())
-                                ServerLabel(providerName(name, local, multipleLocalServers), local)
+                                ServerLabel(providerName(name, local, multipleLocalServers, uiResources), local)
                                 showModels(found, false)
                             }
                         }
@@ -296,7 +297,7 @@ fun ConnectionSwitcherSheet(
     deletingProvider?.let { (server, models) ->
         val inUse = models.any { SavedConnections.isCurrent(it, current) }
         val replacement = if (inUse) SavedConnections.replacementFor(connections, models) else null
-        val name = providerName(server, isLocalConnection(models.first()), multipleLocalServers)
+        val name = providerName(server, isLocalConnection(models.first()), multipleLocalServers, uiResources)
         DeleteDialog(
             title = if (inUse && replacement == null) uiResources.getString(R.string.ui_can_t_delete_this_provider) else uiResources.getString(R.string.ui_delete, name),
             body = deleteProviderText(name, models.size, inUse, replacement?.let(::displayName)),
@@ -417,13 +418,19 @@ private fun DeleteMenuItem(label: String, description: String, onClick: () -> Un
  * A single private address reads as "Local server", not as an IP the owner has to decode. When multiple local
  * servers are saved, each keeps its distinct server label so rows and menus don't collide.
  */
-internal fun providerName(server: String, local: Boolean, multipleLocal: Boolean = false): String =
-    if (local && !multipleLocal) "Local server" else server
+internal fun providerName(server: String, local: Boolean, multipleLocal: Boolean = false, resources: Resources? = null): String {
+    if (local && !multipleLocal) return resources?.getString(R.string.ui_local_server) ?: "Local server"
+    if (resources == null) return server
+    val web = server.endsWith(", web search")
+    val name = server.removeSuffix(", web search")
+    val label = when {
+        name == "Server" -> resources.getString(R.string.ui_server)
+        name.startsWith("Relay, ") -> resources.getString(R.string.ui_relay, name.removePrefix("Relay, "))
+        else -> name
+    }
+    return if (web) resources.getString(R.string.ui_web_search, label) else label
+}
 
-/**
- * Saved connections grouped by the server they run on. Servers keep the order of their most recently used model and
- * models keep their order inside a server, so the list still reads most recent first.
- */
 internal fun searchConnections(connections: List<SavedConnection>, query: String): List<SavedConnection> {
     return connections.filter { connection ->
         ModelCatalogSearch.matches(
@@ -521,7 +528,7 @@ private fun ProviderRow(
 ) {
     val uiResources = LocalResources.current
     val orbit = OrbitTheme.colors
-    val title = providerName(server, local, multipleLocal)
+    val title = providerName(server, local, multipleLocal, uiResources)
     Row(
         verticalAlignment = Alignment.CenterVertically,
         modifier = Modifier

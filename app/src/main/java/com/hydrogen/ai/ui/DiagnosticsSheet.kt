@@ -105,7 +105,7 @@ fun DiagnosticsSheet(
                         modifier = Modifier.fillMaxWidth()
                     ) {
                         Column(Modifier.padding(OrbitTheme.space.m), verticalArrangement = Arrangement.spacedBy(OrbitTheme.space.xs)) {
-                            Text(errorCopy.title(entry.category), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
+                            Text(if (entry.title == entry.category.title) errorCopy.title(entry.category) else entry.title, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
                             Text(
                                 uiResources.getString(R.string.ui_,
                                     entry.service ?: entry.serverHost.ifBlank { uiResources.getString(R.string.ui_local_service) },

@@ -9,7 +9,12 @@ import java.util.Locale
 
 /** Render only known Orbit messages. Raw provider responses and diagnostic payloads remain opaque. */
 internal class ProviderCopy(context: Context, private val resources: Resources) {
-    private val simplifiedChinese = resources.configuration.locales[0]?.language == "zh"
+    private val simplifiedChinese by lazy {
+        val locale = resources.configuration.locales[0]
+        locale?.language == "zh" &&
+            (locale.script == "Hans" || (locale.script != "Hant" && locale.country !in setOf("TW", "HK", "MO"))) &&
+            resources.getString(R.string.ui_thinking) != english.getString(R.string.ui_thinking)
+    }
     private val english by lazy {
         context.createConfigurationContext(Configuration(resources.configuration).apply {
             setLocale(Locale.US)
@@ -18,7 +23,7 @@ internal class ProviderCopy(context: Context, private val resources: Resources) 
     private val literal by lazy { fixed.associateBy { english.getString(it) } }
     private val templates by lazy {
         shaped.map { id ->
-            val parts = english.getString(id).split("%1$s")
+            val parts = english.getString(id).split("%1\$s")
             id to if (parts.size == 2) Regex(Regex.escape(parts[0]) + "([^\\r\\n]{1,256})" + Regex.escape(parts[1])) else null
         }
     }

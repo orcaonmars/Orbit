@@ -1,5 +1,9 @@
 package com.hydrogen.ai.companion
 
+import android.content.res.Resources
+import com.hydrogen.ai.R
+import java.util.Locale
+
 /**
  * Plain-language wording for the PC file sharing status card, kept pure so it can be unit-tested.
  *
@@ -8,7 +12,7 @@ package com.hydrogen.ai.companion
  */
 object CompanionStatusText {
 
-    fun headline(paired: Boolean): String = if (paired) "Paired with your PC" else "Not paired yet"
+    fun headline(paired: Boolean, resources: Resources? = null): String = if (paired) copy(resources, R.string.locale_paired_with_your_pc, "Paired with your PC") else copy(resources, R.string.locale_not_paired_yet, "Not paired yet")
 
     /**
      * Shown when the PC can't be reached at all, instead of the raw socket error. A loopback address only reaches the
@@ -25,36 +29,37 @@ object CompanionStatusText {
      * Short sentences about the connection. Empty before the first check of an unpaired phone, and when the PC
      * no longer knows a paired phone (the error message explains that case).
      */
-    fun summary(paired: Boolean, health: CompanionHealthSnapshot?): List<String> {
+    fun summary(paired: Boolean, health: CompanionHealthSnapshot?, resources: Resources? = null): List<String> {
         if (health == null) {
-            return if (paired) listOf("Not checked yet. Tap Check connection.") else emptyList()
+            return if (paired) listOf(copy(resources, R.string.locale_not_checked_yet_tap_check_connection, "Not checked yet. Tap Check connection.")) else emptyList()
         }
-        if (!paired) return listOf("Your PC is reachable. Pair it below to connect.")
+        if (!paired) return listOf(copy(resources, R.string.locale_your_pc_is_reachable_pair_it_below_to, "Your PC is reachable. Pair it below to connect."))
         if (!health.status.equals("paired", ignoreCase = true)) return emptyList()
         return listOf(
-            "Connected to your PC.",
+            copy(resources, R.string.locale_connected_to_your_pc, "Connected to your PC."),
             if (health.workEnabled) {
-                "Orbit can ask to look inside ${count(health.allowlistRootCount, "shared folder")}, read-only."
+                if (health.allowlistRootCount == 1) copy(resources, R.string.locale_orbit_can_ask_to_look_inside_1_shared, "Orbit can ask to look inside 1 shared folder, read-only.")
+                else copy(resources, R.string.locale_orbit_can_ask_to_look_inside_shared_folders, "Orbit can ask to look inside %1\$d shared folders, read-only.", health.allowlistRootCount)
             } else if (health.allowlistRootCount > 0) {
-                "File sharing is off on your PC. Turn it on there."
+                copy(resources, R.string.locale_file_sharing_is_off_on_your_pc_turn, "File sharing is off on your PC. Turn it on there.")
             } else {
-                "No folders are shared yet. Share one on your PC."
+                copy(resources, R.string.locale_no_folders_are_shared_yet_share_one_on, "No folders are shared yet. Share one on your PC.")
             }
         )
     }
 
     /** What the PC promises, or null when it does not report the protections Orbit relies on (see [safetyWarning]). */
-    fun safetyNote(health: CompanionHealthSnapshot?): String? =
+    fun safetyNote(health: CompanionHealthSnapshot?, resources: Resources? = null): String? =
         if (health != null && isProtected(health)) {
-            "Encrypted end to end. Every request needs your approval on the PC."
+            copy(resources, R.string.locale_encrypted_end_to_end_every_request_needs_your, "Encrypted end to end. Every request needs your approval on the PC.")
         } else {
             null
         }
 
     /** A warning when a reachable PC does not report encryption and per-request approval; null otherwise. */
-    fun safetyWarning(health: CompanionHealthSnapshot?): String? =
+    fun safetyWarning(health: CompanionHealthSnapshot?, resources: Resources? = null): String? =
         if (health != null && !isProtected(health)) {
-            "This PC doesn't report encryption and per-request approval. Only pair with your own PC."
+            copy(resources, R.string.locale_this_pc_doesn_t_report_encryption_and_per, "This PC doesn't report encryption and per-request approval. Only pair with your own PC.")
         } else {
             null
         }
@@ -63,39 +68,39 @@ object CompanionStatusText {
      * One plain sentence for a Work request's approval state. Every state that did not run says so, and none
      * suggests the phone can approve: approval only ever happens in PC file sharing on the PC.
      */
-    fun approvalLine(status: String, waiting: Boolean): String {
+    fun approvalLine(status: String, waiting: Boolean, resources: Resources? = null): String {
         val normalized = status.trim().uppercase()
         return when (normalized) {
             "PENDING" -> if (waiting) {
-                "Waiting for explicit approval on your PC… Approve or deny it there; nothing runs yet."
+                copy(resources, R.string.locale_waiting_for_explicit_approval_on_your_pc_approve, "Waiting for explicit approval on your PC… Approve or deny it there; nothing runs yet.")
             } else {
-                "Waiting for explicit approval on your PC. Nothing runs until you approve it there."
+                copy(resources, R.string.locale_waiting_for_explicit_approval_on_your_pc_nothing, "Waiting for explicit approval on your PC. Nothing runs until you approve it there.")
             }
-            "APPROVED" -> "Approved on your PC. Run it when you're ready."
-            "CONSUMED" -> "Approved and used. The task below has the result."
-            "DENIED" -> "Denied on your PC. Nothing ran. You can request it again above."
-            "EXPIRED" -> "Request expired before you approved it on your PC. Nothing ran. You can request it again above."
-            "DISCONNECTED" -> "Disconnected from your PC. Nothing ran. Reconnect on your PC and tap Check connection."
-            "REVOKED" -> "Withdrawn on your PC. Nothing ran. You can request it again above."
-            "" -> "Status on your PC is unavailable. Tap Check connection."
-            else -> "Status on your PC: ${normalized.lowercase()}."
+            "APPROVED" -> copy(resources, R.string.locale_approved_on_your_pc_run_it_when_you, "Approved on your PC. Run it when you're ready.")
+            "CONSUMED" -> copy(resources, R.string.locale_approved_and_used_the_task_below_has_the, "Approved and used. The task below has the result.")
+            "DENIED" -> copy(resources, R.string.locale_denied_on_your_pc_nothing_ran_you_can, "Denied on your PC. Nothing ran. You can request it again above.")
+            "EXPIRED" -> copy(resources, R.string.locale_request_expired_before_you_approved_it_on_your, "Request expired before you approved it on your PC. Nothing ran. You can request it again above.")
+            "DISCONNECTED" -> copy(resources, R.string.locale_disconnected_from_your_pc_nothing_ran_reconnect_on, "Disconnected from your PC. Nothing ran. Reconnect on your PC and tap Check connection.")
+            "REVOKED" -> copy(resources, R.string.locale_withdrawn_on_your_pc_nothing_ran_you_can, "Withdrawn on your PC. Nothing ran. You can request it again above.")
+            "" -> copy(resources, R.string.locale_status_on_your_pc_is_unavailable_tap_check, "Status on your PC is unavailable. Tap Check connection.")
+            else -> copy(resources, R.string.ui_status_on_your_pc, "Status on your PC: %1\$s.", normalized.lowercase())
         }
     }
 
     /** Short plain status for a Work task, e.g. "Running on your PC (40%)". */
-    fun taskLine(status: String, progressPercent: Int): String {
+    fun taskLine(status: String, progressPercent: Int, resources: Resources? = null): String {
         val normalized = status.trim().uppercase()
         return when (normalized) {
-            "PENDING" -> "Pending on your PC"
-            "QUEUED" -> "Queued on your PC"
-            "RUNNING" -> "Running on your PC (${progressPercent.coerceIn(0, 100)}%)"
-            "COMPLETED" -> "Done"
-            "DENIED" -> "Denied on your PC. Nothing ran."
-            "EXPIRED" -> "Expired before finishing"
-            "DISCONNECTED" -> "Disconnected from your PC. Tap Check connection."
-            "FAILED" -> "Didn't finish"
-            "CANCELLED" -> "Cancelled"
-            "" -> "Status unavailable"
+            "PENDING" -> copy(resources, R.string.locale_pending_on_your_pc, "Pending on your PC")
+            "QUEUED" -> copy(resources, R.string.locale_queued_on_your_pc, "Queued on your PC")
+            "RUNNING" -> copy(resources, R.string.locale_running_on_your_pc, "Running on your PC (%1\$d%%)", progressPercent.coerceIn(0, 100))
+            "COMPLETED" -> copy(resources, R.string.studio_settings_done, "Done")
+            "DENIED" -> copy(resources, R.string.locale_denied_on_your_pc_nothing_ran, "Denied on your PC. Nothing ran.")
+            "EXPIRED" -> copy(resources, R.string.locale_expired_before_finishing, "Expired before finishing")
+            "DISCONNECTED" -> copy(resources, R.string.locale_disconnected_from_your_pc_tap_check_connection, "Disconnected from your PC. Tap Check connection.")
+            "FAILED" -> copy(resources, R.string.locale_didn_t_finish, "Didn't finish")
+            "CANCELLED" -> copy(resources, R.string.locale_cancelled, "Cancelled")
+            "" -> copy(resources, R.string.locale_status_unavailable, "Status unavailable")
             else -> normalized.lowercase().replaceFirstChar { it.uppercase() }
         }
     }
@@ -132,5 +137,6 @@ object CompanionStatusText {
     private fun isProtected(health: CompanionHealthSnapshot): Boolean =
         health.capabilities.encryptedTransport && health.capabilities.explicitApprovals && health.approvalRequired
 
-    private fun count(n: Int, noun: String): String = if (n == 1) "1 $noun" else "$n ${noun}s"
+    private fun copy(resources: Resources?, id: Int, english: String, vararg args: Any): String =
+        resources?.getString(id, *args) ?: if (args.isEmpty()) english else String.format(Locale.ROOT, english, *args)
 }
