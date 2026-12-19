@@ -36,9 +36,10 @@ class VoiceInputWorkflowTest {
         val speech = listOf(10_800L, 11_600L, 12_400L)
         val stopAt = firstAutoStopTick(started, speech)
 
-        assertEquals(15_440L, stopAt)
-        assertEquals("0:05", Dictation.formatElapsed(stopAt - started))
-        assertEquals("Recording, 5 seconds", Dictation.recordingLabel(stopAt - started))
+        // Dictation keeps listening through the pause; only two quiet minutes after the last word stop it.
+        assertEquals(12_400L + Dictation.SILENCE_STOP_MS, stopAt)
+        assertEquals("2:02", Dictation.formatElapsed(stopAt - started))
+        assertEquals("Recording, 2 minutes 2 seconds", Dictation.recordingLabel(stopAt - started))
 
         val kept = Dictation.transcript("turn on the lights", "")
         assertEquals("turn on the lights", kept)
@@ -52,8 +53,8 @@ class VoiceInputWorkflowTest {
         val stopAt = firstAutoStopTick(0L, emptyList())
 
         assertEquals(Dictation.FIRST_WORD_WAIT_MS, stopAt)
-        assertEquals("0:06", Dictation.formatElapsed(stopAt))
-        assertEquals("Recording, 6 seconds", Dictation.recordingLabel(stopAt))
+        assertEquals("0:20", Dictation.formatElapsed(stopAt))
+        assertEquals("Recording, 20 seconds", Dictation.recordingLabel(stopAt))
 
         val kept = Dictation.transcript("", "")
         assertNull(kept)
