@@ -11,6 +11,7 @@ import android.content.pm.ResolveInfo
 import android.content.pm.ServiceInfo
 import android.net.Uri
 import android.os.Bundle
+import android.os.Looper
 import android.speech.RecognitionService
 import android.speech.SpeechRecognizer
 import android.util.Xml
@@ -100,7 +101,7 @@ abstract class OrbitUserFlows {
                 it.setContent { HydrogenAITheme(darkTheme = true) { ChatScreen(model, sharedContent = share) } }
             }
         }
-        compose.waitUntil(15_000) { !model.uiState.value.isLoading }
+        awaitCondition("Initial chat history loaded") { !model.uiState.value.isLoading }
     }
 
     @After fun close() {
@@ -109,8 +110,16 @@ abstract class OrbitUserFlows {
         if (::model.isInitialized) model.viewModelScope.cancel()
     }
 
+    // Compose's frame clock and Robolectric's paused Android main looper are distinct.
+    // IO completes on a worker; drain ready main-thread continuations before testing the condition.
+    private fun awaitCondition(description: String, condition: () -> Boolean) {
+        compose.waitUntil(description, 15_000) {
+            shadowOf(Looper.getMainLooper()).idle()
+            condition()
+        }
+    }
     private fun shown(matcher: SemanticsMatcher) {
-        compose.waitUntil(15_000) { compose.onAllNodes(matcher).fetchSemanticsNodes().isNotEmpty() }
+        awaitCondition(matcher.description) { compose.onAllNodes(matcher).fetchSemanticsNodes().isNotEmpty() }
     }
     private fun tap(label: String) {
         shown(hasText(label) and hasClickAction())
@@ -128,7 +137,7 @@ abstract class OrbitUserFlows {
         val id = compose.onNode(hasText("Model ID") and hasSetTextAction())
         id.performScrollTo().performTextReplacement("museum-demo")
         tap("Save and close")
-        compose.waitUntil(15_000) { configs.loadConfig().modelId == "museum-demo" }
+        awaitCondition("Saved demo model is visible to the configuration store") { configs.loadConfig().modelId == "museum-demo" }
         assertTrue(configs.loadConfig().isConfigured)
     }
 
@@ -217,7 +226,7 @@ abstract class OrbitUserFlows {
         assertEquals("Painted sundial", model.uiState.value.draftText)
         tap("Keep talking")
         shown(hasContentDescription("Stop and keep the text"))
-        compose.waitUntil(10_000) { ShadowSpeechRecognizer.getLatestSpeechRecognizer()?.let { it !== first } == true }
+        awaitCondition("Second recognition session started") { ShadowSpeechRecognizer.getLatestSpeechRecognizer()?.let { it !== first } == true }
         val second = requireNotNull(ShadowSpeechRecognizer.getLatestSpeechRecognizer())
         compose.onNodeWithText("Keep talking").assertDoesNotExist()
         val continuation = Bundle().apply {
