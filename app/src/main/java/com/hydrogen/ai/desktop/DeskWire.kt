@@ -5,7 +5,6 @@ import com.southernstorm.noise.protocol.HandshakeState
 import java.io.ByteArrayOutputStream
 import java.io.DataInputStream
 import java.io.DataOutputStream
-import java.io.EOFException
 import java.io.InputStream
 import java.io.OutputStream
 import kotlinx.serialization.json.JsonObject
@@ -34,6 +33,19 @@ internal class DeskFrames(input: InputStream, output: OutputStream) {
 
     fun read(): ByteArray {
         val size = reader.readUnsignedShort()
+        require(size > 0)
+        return ByteArray(size).also { reader.readFully(it) }
+    }
+
+    /**
+     * The PC's handshake reply. A PC that no longer knows this phone closes the connection before sending anything,
+     * which is [DESK_TURNED_AWAY]. Once the reply has started, the connection ending is a dropped network, so a saved
+     * pairing keeps its reconnect attempts (#172).
+     */
+    fun readReply(): ByteArray {
+        val first = reader.read()
+        if (first < 0) throw DeskFailure(DESK_TURNED_AWAY)
+        val size = (first shl 8) or reader.readUnsignedByte()
         require(size > 0)
         return ByteArray(size).also { reader.readFully(it) }
     }
@@ -118,11 +130,7 @@ internal class DeskWire(private val frames: DeskFrames, private val ciphers: Cip
                 }.toString().encodeToByteArray()
                 val out = ByteArray(payload.size + 96)
                 frames.write(out, state.writeMessage(out, 0, payload, 0, payload.size))
-                val response = try {
-                    frames.read()
-                } catch (_: EOFException) {
-                    throw DeskFailure(DESK_TURNED_AWAY)
-                }
+                val response = frames.readReply()
                 require(response.size in 48..8192)
                 val clear = ByteArray(response.size)
                 val size = state.readMessage(response, 0, response.size, clear, 0)

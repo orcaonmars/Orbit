@@ -36,6 +36,10 @@ internal class DeskTestPeer : AutoCloseable {
         wrongHelloId: Boolean = false,
         fleetReadPage: Boolean = false,
         fileReview: Boolean = false,
+        /** Close before replying, as a PC that no longer knows this phone does. */
+        hangUp: Boolean = false,
+        /** Send the first part of the reply, then drop the connection, as a lost network does. */
+        cutReply: Boolean = false,
         scenario: DeskEndpoint.() -> Unit = {}
     ) {
         server.soTimeout = 20_000
@@ -55,6 +59,7 @@ internal class DeskTestPeer : AutoCloseable {
                 val payload = parseDeskJson(body.copyOf(count))
                 check(payload.number("v") == 1L && payload.string("device") == "Orbit Android")
                 check(!payload.toString().contains(code))
+                if (hangUp) return
                 val phone = ByteArray(32).also { state.remotePublicKey.getPublicKey(it, 0) }
                 val phoneId = MessageDigest.getInstance("SHA-256").digest(phone).copyOf(12).base64Url()
                 if (pairing) {
@@ -74,7 +79,12 @@ internal class DeskTestPeer : AutoCloseable {
                     }
                 }.toString().encodeToByteArray()
                 val answer = ByteArray(2048)
-                frames.write(answer, state.writeMessage(answer, 0, response, 0, response.size))
+                val answered = state.writeMessage(answer, 0, response, 0, response.size)
+                if (cutReply) {
+                    socket.getOutputStream().apply { write(byteArrayOf((answered shr 8).toByte(), answered.toByte())); write(answer, 0, answered / 2); flush() }
+                    return
+                }
+                frames.write(answer, answered)
                 if (refusal != null || wrongId) return
                 DeskWire(frames, state.split()).use { wire ->
                     val endpoint = DeskEndpoint(wire, socket)
