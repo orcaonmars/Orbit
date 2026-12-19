@@ -13,6 +13,7 @@ import com.hydrogen.ai.companion.CompanionCapabilities
 import com.hydrogen.ai.companion.CompanionHealthSnapshot
 import com.hydrogen.ai.companion.CompanionStatusText
 import com.hydrogen.ai.R
+import com.hydrogen.ai.data.ChatsLoadProblem
 import com.hydrogen.ai.desktop.DeskFilePage
 import com.hydrogen.ai.desktop.deskProblemCopy
 import com.hydrogen.ai.model.ProviderReadiness
@@ -216,6 +217,22 @@ class ChineseSettingsLayoutTest {
             copy.message("Some local data couldn't be deleted: API keys, unsent drafts, saved connections, prompts, personas or cached files. Retry in Privacy and data."))
         assertEquals("Demo service 的主密钥暂时受限，因此这条消息使用了备用密钥 3。主密钥保持不变。",
             copy.message("Your main key for Demo service was briefly rate-limited, so Orbit used backup key 3 for this message. Your main key was kept."))
+    }
+
+    @Test fun actualRecoveryAndRetriedClassifierExplainWhatWasKept() {
+        val app = RuntimeEnvironment.getApplication()
+        val copy = ProviderCopy(app, app.resources)
+        val auth = RelayErrorClassifier.classifyHttpError(401, "demo diagnostic", serviceName = "Demo")
+        assertEquals("Demo 未接受你的 API 密钥。请在「模型和服务商」中检查或更换密钥。Orbit 还尝试了 2 个备用密钥。",
+            copy.message(auth.userMessage + " Orbit also tried your 2 backup keys."))
+        assertEquals("Unknown text. Orbit also tried your 1 backup key.",
+            copy.message("Unknown text. Orbit also tried your 1 backup key."))
+        assertEquals("对话文件过大，无法读取。原文件未更改，但暂时无法保存新的更改。",
+            copy.message(ChatsLoadProblem(recoveryLimited = true).notice))
+        assertEquals("有 2 个已保存的对话和 1 条消息无法读取，未予载入。副本保留在此手机上。",
+            copy.message(ChatsLoadProblem(skippedChats = 2, skippedMessages = 1).notice))
+        assertEquals("有 1 条消息无法读取，未予载入。副本保留在此手机上。",
+            copy.message(ChatsLoadProblem(skippedMessages = 1).notice))
     }
 
     @Test fun localizedPairingNeverPromisesProtectionWhenTheComputerDoesNotReportIt() {

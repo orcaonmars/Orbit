@@ -1636,4 +1636,23 @@
     <string name="locale_your_main_key_for_hit_a_limit_or">%1$s 的主密钥达到限制或已失效，因此 Orbit 使用备用密钥 %2$d。这个备用密钥现在是主密钥。</string>
     <string name="locale_your_main_key_for_was_briefly_rate_limited">%1$s 的主密钥暂时受限，因此这条消息使用了备用密钥 %2$d。主密钥保持不变。</string>
     <string name="locale_another_service_answered_this_message_your_chosen_model">这条消息由其他服务回复。下一条消息仍使用你选定的模型。</string>
+    <string name="locale_an_unsaved_message_was_recovered_in_its_chat">已将一条未保存的消息恢复到原对话的草稿中。发送前请先检查。</string>
+    <string name="locale_couldn_t_restore_unsent_drafts_restart_orbit_before">无法恢复未发送的草稿。请重启 Orbit 后再保存新草稿。</string>
+    <string name="locale_couldn_t_save_unsent_drafts_free_up_storage">无法保存未发送的草稿。请释放存储空间或缩短过长的草稿后重试。</string>
+    <string name="locale_couldn_t_save_your_chats_free_up_storage">无法保存对话。请释放存储空间后重试。</string>
+    <string name="locale_messages_couldn_t_be_read_and_were_left">有 %1$d 条消息无法读取，未予载入。副本保留在此手机上。</string>
+    <string name="locale_orbit_also_tried_your_backup_keys">Orbit 还尝试了 %1$d 个备用密钥。</string>
+    <string name="locale_orbit_couldn_t_back_up_the_damaged_chats">Orbit 无法备份已损坏的对话文件。原文件仍保留在此手机上。请释放存储空间后重试；在此之前无法保存更改。</string>
+    <string name="locale_orbit_couldn_t_check_your_unsent_draft_file">Orbit 无法检查未发送的草稿文件。原文件未更改，也无法保存新草稿。</string>
+    <string name="locale_orbit_couldn_t_preserve_the_damaged_unsent_draft">Orbit 无法保留已损坏的未发送草稿文件，无法保存新草稿。请释放存储空间并重启 Orbit。</string>
+    <string name="locale_orbit_couldn_t_read_your_saved_chats_so">Orbit 无法读取已保存的对话，已重新开始。旧文件的副本保留在此手机上。</string>
+    <string name="locale_orbit_couldn_t_safely_preserve_your_unsent_drafts">Orbit 无法安全保留未发送的草稿。原文件未更改。</string>
+    <string name="locale_orbit_couldn_t_safely_read_your_unsent_drafts">Orbit 无法安全读取未发送的草稿。原文件未更改。</string>
+    <string name="locale_saved_chats_and_messages_couldn_t_be_read">有 %1$d 个已保存的对话和 %2$d 条消息无法读取，未予载入。副本保留在此手机上。</string>
+    <string name="locale_saved_chats_couldn_t_be_read_and_were">有 %1$d 个已保存的对话无法读取，未予载入。副本保留在此手机上。</string>
+    <string name="locale_your_chats_file_is_too_large_to_read">对话文件过大，无法读取。原文件未更改，但暂时无法保存新的更改。</string>
+    <string name="locale_your_saved_chats_came_from_a_newer_version">已保存的对话来自较新版本的 Orbit。请更新 Orbit 后再保存更改。原文件未更改。</string>
+    <string name="locale_your_unsent_draft_file_is_too_large_to">未发送的草稿文件过大，无法读取。原文件未更改，但暂时无法保存新草稿。</string>
+    <string name="locale_your_unsent_drafts_came_from_a_newer_orbit">未发送的草稿来自较新版本的 Orbit。请更新 Orbit 后再保存草稿。原文件未更改。</string>
+    <string name="locale_your_unsent_drafts_couldn_t_be_restored_a">无法恢复未发送的草稿。草稿副本保留在此手机上。</string>
 </resources>

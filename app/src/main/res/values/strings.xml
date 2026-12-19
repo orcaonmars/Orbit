@@ -1647,4 +1647,23 @@
     <string name="locale_your_main_key_for_hit_a_limit_or">Your main key for %1$s hit a limit or stopped working, so Orbit used backup key %2$d. It is now your main key.</string>
     <string name="locale_your_main_key_for_was_briefly_rate_limited">Your main key for %1$s was briefly rate-limited, so Orbit used backup key %2$d for this message. Your main key was kept.</string>
     <string name="locale_another_service_answered_this_message_your_chosen_model">Another service answered this message. Your chosen model is unchanged for the next one.</string>
+    <string name="locale_an_unsaved_message_was_recovered_in_its_chat">An unsaved message was recovered in its chat\'s draft. Review it before sending.</string>
+    <string name="locale_couldn_t_restore_unsent_drafts_restart_orbit_before">Couldn\'t restore unsent drafts. Restart Orbit before saving new drafts.</string>
+    <string name="locale_couldn_t_save_unsent_drafts_free_up_storage">Couldn\'t save unsent drafts. Free up storage or shorten very large drafts and try again.</string>
+    <string name="locale_couldn_t_save_your_chats_free_up_storage">Couldn\'t save your chats. Free up storage and try again.</string>
+    <string name="locale_messages_couldn_t_be_read_and_were_left">%1$d messages couldn\'t be read and were left out. A copy is kept on this phone.</string>
+    <string name="locale_orbit_also_tried_your_backup_keys">Orbit also tried your %1$d backup keys.</string>
+    <string name="locale_orbit_couldn_t_back_up_the_damaged_chats">Orbit couldn\'t back up the damaged chats file. The original is still on this phone. Free up storage and try again; until then, changes can\'t be saved.</string>
+    <string name="locale_orbit_couldn_t_check_your_unsent_draft_file">Orbit couldn\'t check your unsent draft file. The original is unchanged and new drafts can\'t be saved.</string>
+    <string name="locale_orbit_couldn_t_preserve_the_damaged_unsent_draft">Orbit couldn\'t preserve the damaged unsent draft file. New drafts can\'t be saved. Free up storage and restart Orbit.</string>
+    <string name="locale_orbit_couldn_t_read_your_saved_chats_so">Orbit couldn\'t read your saved chats, so it started fresh. A copy of the old file is kept on this phone.</string>
+    <string name="locale_orbit_couldn_t_safely_preserve_your_unsent_drafts">Orbit couldn\'t safely preserve your unsent drafts. The original is unchanged.</string>
+    <string name="locale_orbit_couldn_t_safely_read_your_unsent_drafts">Orbit couldn\'t safely read your unsent drafts. The original is unchanged.</string>
+    <string name="locale_saved_chats_and_messages_couldn_t_be_read">%1$d saved chats and %2$d messages couldn\'t be read and were left out. A copy is kept on this phone.</string>
+    <string name="locale_saved_chats_couldn_t_be_read_and_were">%1$d saved chats couldn\'t be read and were left out. A copy is kept on this phone.</string>
+    <string name="locale_your_chats_file_is_too_large_to_read">Your chats file is too large to read. The original is unchanged, but new changes can\'t be saved for now.</string>
+    <string name="locale_your_saved_chats_came_from_a_newer_version">Your saved chats came from a newer version of Orbit. Update Orbit before saving changes. The original file is unchanged.</string>
+    <string name="locale_your_unsent_draft_file_is_too_large_to">Your unsent draft file is too large to read. The original is unchanged, but new drafts can\'t be saved for now.</string>
+    <string name="locale_your_unsent_drafts_came_from_a_newer_orbit">Your unsent drafts came from a newer Orbit. Update Orbit before saving them. The original is unchanged.</string>
+    <string name="locale_your_unsent_drafts_couldn_t_be_restored_a">Your unsent drafts couldn\'t be restored. A copy is kept on this phone.</string>
 </resources>

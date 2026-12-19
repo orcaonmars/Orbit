@@ -73,6 +73,15 @@ internal class ProviderCopy(context: Context, private val resources: Resources) 
     }
 
     private fun localNotice(body: String): String? {
+        partialRecovery.matchEntire(body)?.let { recovery ->
+            val savedChats = recovery.groupValues[1].toIntOrNull()
+            val chatMessages = recovery.groupValues[2].toIntOrNull() ?: recovery.groupValues[3].toIntOrNull()
+            when {
+                savedChats != null && chatMessages != null -> return resources.getString(R.string.locale_saved_chats_and_messages_couldn_t_be_read, savedChats, chatMessages)
+                savedChats != null -> return resources.getString(R.string.locale_saved_chats_couldn_t_be_read_and_were, savedChats)
+                chatMessages != null -> return resources.getString(R.string.locale_messages_couldn_t_be_read_and_were_left, chatMessages)
+            }
+        }
         busyWait.matchEntire(body)?.groupValues?.get(1)?.toIntOrNull()?.let {
             return resources.getString(R.string.locale_the_service_is_busy_trying_again_in_seconds, it)
         }
@@ -111,6 +120,12 @@ internal class ProviderCopy(context: Context, private val resources: Resources) 
         if (body.length > 2_048) return null
         known(body)?.let { return it }
         localNotice(body)?.let { return it }
+        triedBackup.find(body)?.let { retry ->
+            val count = retry.groupValues[1].toIntOrNull()
+            if (count != null) explainKnown(body.substring(0, retry.range.first))?.let { prior ->
+                return prior + resources.getString(R.string.locale_orbit_also_tried_your_backup_keys, count)
+            }
+        }
         if (body.endsWith(waitMinute)) {
             known(body.removeSuffix(waitMinute))?.let { return it + resources.getString(R.string.locale_wait_a_minute_then_try_again) }
         }
@@ -221,6 +236,8 @@ internal class ProviderCopy(context: Context, private val resources: Resources) 
             R.string.locale_too_many_requests_to_in_a_short_time,
             R.string.locale_is_limiting_requests_right_now_it_has_not,
         )
+        private val partialRecovery = Regex("""(?:(\d+) saved chats?(?: and (\d+) messages?)?|(\d+) messages?) couldn't be read and (?:was|were) left out\. A copy is kept on this phone\.""")
+        private val triedBackup = Regex(""" Orbit also tried your (\d+) backup keys?\.$""")
         private val busyWait = Regex("""The service is busy\. Trying again in (\d+) seconds?\.""")
         private val backupCount = Regex("""Saved the first key as your main key and kept the others as backup keys \((\d+) now\)\. Orbit switches to the next one if a key hits a limit\.""")
         private val backupChange = listOf(
@@ -249,6 +266,21 @@ internal class ProviderCopy(context: Context, private val resources: Resources) 
             "adding photos to the draft" to R.string.locale_adding_photos_to_the_draft,
         )
         val fixed = intArrayOf(
+            R.string.locale_couldn_t_save_your_chats_free_up_storage,
+            R.string.locale_couldn_t_restore_unsent_drafts_restart_orbit_before,
+            R.string.locale_couldn_t_save_unsent_drafts_free_up_storage,
+            R.string.locale_an_unsaved_message_was_recovered_in_its_chat,
+            R.string.locale_your_saved_chats_came_from_a_newer_version,
+            R.string.locale_your_chats_file_is_too_large_to_read,
+            R.string.locale_orbit_couldn_t_back_up_the_damaged_chats,
+            R.string.locale_orbit_couldn_t_read_your_saved_chats_so,
+            R.string.locale_orbit_couldn_t_safely_read_your_unsent_drafts,
+            R.string.locale_orbit_couldn_t_check_your_unsent_draft_file,
+            R.string.locale_your_unsent_draft_file_is_too_large_to,
+            R.string.locale_your_unsent_drafts_came_from_a_newer_orbit,
+            R.string.locale_your_unsent_drafts_couldn_t_be_restored_a,
+            R.string.locale_orbit_couldn_t_preserve_the_damaged_unsent_draft,
+            R.string.locale_orbit_couldn_t_safely_preserve_your_unsent_drafts,
             R.string.locale_another_service_answered_this_message_your_chosen_model,
             R.string.locale_chat_archived_find_it_under_archived_chats,
             R.string.locale_chat_moved_back_to_your_list,
