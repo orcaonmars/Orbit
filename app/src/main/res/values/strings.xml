@@ -1316,4 +1316,11 @@
     <string name="ui_couldn_t_reach_your_pc_check_that_your_pc">Couldn\'t reach your PC. Check that your PC is on and sharing files, then try again.</string>
     <string name="ui_your_pc_has_paused_new_requests_resume_them_from">Your PC has paused new requests. Resume them from the Orbit icon in the Windows tray.</string>
     <string name="ui_your_pc_only_lets_ai_suggestions_preview_a_file">Your PC only lets AI suggestions preview a file or list a folder.</string>
+    <!-- Dictation that stops early. The words heard so far are always kept in the message box. -->
+    <string name="dictation_words_kept">%1$s Your words so far are in the message box.</string>
+    <string name="dictation_connection_lost">Lost the connection to your phone\'s speech service.</string>
+    <string name="dictation_offline_switched">No connection, so Orbit switched to on-device speech. Keep talking.</string>
+    <string name="dictation_left_app">Dictation stopped when you left Orbit.</string>
+    <string name="dictation_keep_talking">Keep talking</string>
+    <string name="dictation_dismiss_notice">Dismiss</string>
 </resources>

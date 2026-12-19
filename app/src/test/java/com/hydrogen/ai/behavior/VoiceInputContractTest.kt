@@ -16,7 +16,7 @@ class VoiceInputContractTest {
     @Test
     fun waveformSessionFeedsNormalizedLevelsIntoPaddedBars() {
         var history = emptyList<Float>()
-        listOf(-2f, 10f, 4f).forEach { db -> history = Dictation.pushLevel(history, Dictation.normalize(db)) }
+        listOf(-2f, 12f, 5f).forEach { db -> history = Dictation.pushLevel(history, Dictation.normalize(db)) }
 
         assertEquals(3, history.size)
         val bars = Dictation.bars(history)
@@ -71,8 +71,8 @@ class VoiceInputContractTest {
         assertEquals("1:01", Dictation.formatElapsed(61_000))
         assertEquals("Recording, 1 minute 1 second", Dictation.recordingLabel(61_000))
 
-        assertEquals("3:00", Dictation.formatElapsed(Dictation.MAX_DICTATION_MS))
-        assertEquals("Recording, 3 minutes", Dictation.recordingLabel(Dictation.MAX_DICTATION_MS))
+        assertEquals("45:00", Dictation.formatElapsed(Dictation.MAX_DICTATION_MS))
+        assertEquals("Recording, 45 minutes", Dictation.recordingLabel(Dictation.MAX_DICTATION_MS))
 
         assertEquals("60:00", Dictation.formatElapsed(3_600_000))
         assertEquals("Recording, 60 minutes", Dictation.recordingLabel(3_600_000))
@@ -81,13 +81,15 @@ class VoiceInputContractTest {
     @Test
     fun autoStopFollowsARealisticSpeechTimeline() {
         val start = 10_000L
-        assertFalse(Dictation.shouldAutoStop(nowMs = start + 5_999, startedMs = start, lastSpeechMs = null))
-        assertTrue(Dictation.shouldAutoStop(nowMs = start + 6_000, startedMs = start, lastSpeechMs = null))
+        assertFalse(Dictation.shouldAutoStop(nowMs = start + 19_999, startedMs = start, lastSpeechMs = null))
+        assertTrue(Dictation.shouldAutoStop(nowMs = start + 20_000, startedMs = start, lastSpeechMs = null))
 
         val firstWord = start + 6_500
         assertFalse(Dictation.shouldAutoStop(nowMs = start + 7_000, startedMs = start, lastSpeechMs = firstWord))
-        assertFalse(Dictation.shouldAutoStop(nowMs = firstWord + 2_999, startedMs = start, lastSpeechMs = firstWord))
-        assertTrue(Dictation.shouldAutoStop(nowMs = firstWord + 3_000, startedMs = start, lastSpeechMs = firstWord))
+        // A long thinking pause keeps the dictation going.
+        assertFalse(Dictation.shouldAutoStop(nowMs = firstWord + 45_000, startedMs = start, lastSpeechMs = firstWord))
+        assertFalse(Dictation.shouldAutoStop(nowMs = firstWord + 119_999, startedMs = start, lastSpeechMs = firstWord))
+        assertTrue(Dictation.shouldAutoStop(nowMs = firstWord + 120_000, startedMs = start, lastSpeechMs = firstWord))
 
         val almostCap = start + Dictation.MAX_DICTATION_MS - 1
         assertFalse(Dictation.shouldAutoStop(nowMs = almostCap, startedMs = start, lastSpeechMs = almostCap))
@@ -108,7 +110,7 @@ class VoiceInputContractTest {
 
     @Test
     fun capCutsOverflowingPartialAndDropsWholeTrailingEmoji() {
-        val max = VoiceInputPolicy.MAX_TRANSCRIPT_CHARS
+        val max = Dictation.MAX_TRANSCRIPT_CHARS
         val committedMid = "a".repeat(max - 3)
         val cutWord = Dictation.transcript(committedMid, "bcdef")!!
         assertEquals(max, cutWord.length)

@@ -1310,4 +1310,10 @@
     <string name="ui_couldn_t_reach_your_pc_check_that_your_pc">无法连接电脑。请确认电脑已开机且启用了文件共享，再重试。</string>
     <string name="ui_your_pc_has_paused_new_requests_resume_them_from">电脑已暂停接收新请求。请点击 Windows 通知区域的 Orbit 图标恢复接收。</string>
     <string name="ui_your_pc_only_lets_ai_suggestions_preview_a_file">电脑只允许助手建议预览文件或查看文件夹内容。</string>
+    <string name="dictation_words_kept">%1$s 此前识别出的文字已保留在输入框中。</string>
+    <string name="dictation_connection_lost">与手机语音服务的连接已中断。</string>
+    <string name="dictation_offline_switched">网络已断开，Orbit 已切换到手机本地识别。请继续说。</string>
+    <string name="dictation_left_app">离开 Orbit 时，听写已停止。</string>
+    <string name="dictation_keep_talking">继续说</string>
+    <string name="dictation_dismiss_notice">关闭</string>
 </resources>

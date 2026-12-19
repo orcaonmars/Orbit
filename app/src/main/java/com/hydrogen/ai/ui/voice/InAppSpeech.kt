@@ -22,6 +22,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
+import com.hydrogen.ai.R
 import com.hydrogen.ai.model.Dictation
 import com.hydrogen.ai.model.VoiceInputPolicy
 
@@ -29,7 +30,8 @@ import com.hydrogen.ai.model.VoiceInputPolicy
  * The phone's own speech recognizer, run inside Orbit instead of the system's speech popup.
  *
  * - On-device recognition when the phone offers it (Android 12+), otherwise the phone's speech service.
- * - [Mode.DICTATION] keeps listening across pauses until you tap the check, stay quiet for 3 s, or hit the cap.
+ * - [Mode.DICTATION] keeps listening across pauses until you tap the check, leave the app, stay quiet for two minutes
+ *   or reach the 45-minute cap. It never drops what it heard: if it stops early, the words go to the draft first.
  * - [Mode.TURN] hears one thing you say (voice chat) and ends when you stop talking.
  *
  * Orbit never stores the audio; the recognizer only hands back text. Everything runs on the main thread.
@@ -53,8 +55,13 @@ class InAppSpeech(context: Context) {
     private var startedAt = 0L
     private var lastSpeechAt: Long? = null
     private var peakSinceTick = 0f
+    private var meter = Dictation.LevelMeter()
+    /** Dictation moves to on-device speech at most once after losing its connection. */
+    private var switchedOffline = false
     private var onResult: ((String?) -> Unit)? = null
     private var onFailure: ((String) -> Unit)? = null
+    private var onInterrupted: ((String) -> Unit)? = null
+    private var onNotice: ((String) -> Unit)? = null
 
     /** True while the app is on screen; voice chat checks it before it listens again. */
     var inForeground by mutableStateOf(true)
@@ -99,15 +106,28 @@ class InAppSpeech(context: Context) {
 
     /**
      * Starts listening. [onResult] gets the text heard (null when nothing was said); [onFailure] gets a short
-     * message when the recognizer fails. Neither is called after [cancel]. Starting again cancels the last session.
+     * message when the recognizer fails before any words. When a dictation stops early after hearing words, they go
+     * to [onResult] and the reason to [onInterrupted]. [onNotice] hears about a change that doesn't stop listening.
+     * None is called after [cancel]. Starting again cancels the last session.
      */
-    fun start(mode: Mode, onResult: (String?) -> Unit, onFailure: (String) -> Unit, retryBusy: Boolean = true) {
+    fun start(
+        mode: Mode,
+        onResult: (String?) -> Unit,
+        onFailure: (String) -> Unit,
+        retryBusy: Boolean = true,
+        onInterrupted: ((String) -> Unit)? = null,
+        onNotice: ((String) -> Unit)? = null
+    ) {
         cancel()
         if (!inForeground) return
         this.mode = mode
         this.retryBusy = retryBusy
         this.onResult = onResult
         this.onFailure = onFailure
+        this.onInterrupted = onInterrupted
+        this.onNotice = onNotice
+        switchedOffline = false
+        meter = Dictation.LevelMeter()
         committed = ""
         partial = ""
         levels = emptyList()
@@ -152,6 +172,17 @@ class InAppSpeech(context: Context) {
         level = 0f
         onResult = null
         onFailure = null
+        onInterrupted = null
+        onNotice = null
+    }
+
+    /**
+     * The app left the screen. Android takes the mic away from background apps, so listening stops, but a dictation
+     * keeps every word it heard: they go to the draft as if the check had been tapped.
+     */
+    fun stopForBackground() {
+        if (active && mode == Mode.DICTATION) fail(appContext.getString(R.string.dictation_left_app))
+        release()
     }
 
     fun release() {
@@ -193,8 +224,8 @@ class InAppSpeech(context: Context) {
             .putExtra(RecognizerIntent.EXTRA_CALLING_PACKAGE, appContext.packageName)
         if (mode == Mode.DICTATION) {
             // Hints only: many recognizers ignore them, which is why dictation also restarts after each stretch.
-            intent.putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_COMPLETE_SILENCE_LENGTH_MILLIS, Dictation.SILENCE_STOP_MS)
-            intent.putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_POSSIBLY_COMPLETE_SILENCE_LENGTH_MILLIS, Dictation.SILENCE_STOP_MS)
+            intent.putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_COMPLETE_SILENCE_LENGTH_MILLIS, Dictation.SEGMENT_SILENCE_MS)
+            intent.putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_POSSIBLY_COMPLETE_SILENCE_LENGTH_MILLIS, Dictation.SEGMENT_SILENCE_MS)
         }
         return try {
             engine.setRecognitionListener(Listener(gen))
@@ -214,7 +245,7 @@ class InAppSpeech(context: Context) {
             if (!active) return
             val now = SystemClock.elapsedRealtime()
             elapsedMs = now - startedAt
-            levels = Dictation.pushLevel(levels, peakSinceTick)
+            levels = Dictation.pushLevel(levels, meter.next(peakSinceTick))
             level = Dictation.smooth(level, peakSinceTick)
             peakSinceTick = Dictation.MIN_LEVEL
             val cap = if (mode == Mode.DICTATION) Dictation.MAX_DICTATION_MS else Dictation.MAX_TURN_MS
@@ -237,11 +268,31 @@ class InAppSpeech(context: Context) {
         callback?.invoke(text)
     }
 
+    /**
+     * Ends a session that went wrong. A dictation never loses what it heard: the words go to the result first and
+     * the reason to [onInterrupted]. Without words, or in a voice turn, only the reason is reported.
+     */
     private fun fail(message: String) {
         if (!active) return
-        val callback = onFailure
+        val kept = if (mode == Mode.DICTATION) Dictation.transcript(committed, partial) else null
+        val result = onResult
+        val failure = onFailure
+        val interrupted = onInterrupted
         release()
-        callback?.invoke(message)
+        if (kept != null) {
+            result?.invoke(kept)
+            interrupted?.invoke(appContext.getString(R.string.dictation_words_kept, message))
+        } else failure?.invoke(message)
+    }
+
+    /** The phone's speech service lost its connection mid-dictation: carry on with on-device speech. */
+    private fun switchToOnDevice() {
+        switchedOffline = true
+        preferService = false
+        runCatching { recognizer?.destroy() }
+        recognizer = null
+        onNotice?.invoke(appContext.getString(R.string.dictation_offline_switched))
+        listenAgain(RESTART_DELAY_MS)
     }
 
     /** After one stretch of speech ends: dictation keeps going unless you're done; a voice turn ends. */
@@ -304,7 +355,7 @@ class InAppSpeech(context: Context) {
             heardSpeech()
             committed = Dictation.transcript(committed, text).orEmpty()
             partial = ""
-            if (committed.length >= VoiceInputPolicy.MAX_TRANSCRIPT_CHARS) complete(committed) else segmentEnded()
+            if (committed.length >= Dictation.MAX_TRANSCRIPT_CHARS) complete(committed) else segmentEnded()
         }
 
         override fun onError(error: Int) {
@@ -319,15 +370,21 @@ class InAppSpeech(context: Context) {
                     listenAgain(BUSY_RETRY_DELAY_MS)
                     runCatching { recognizer?.cancel() }
                 }
+                mode == Mode.DICTATION && Dictation.shouldSwitchToOnDevice(
+                    error, recognizerOnDevice, onDeviceAvailable(), switchedOffline
+                ) -> {
+                    // What this stretch had not finalized is kept before the new recognizer starts.
+                    committed = Dictation.transcript(committed, partial).orEmpty()
+                    partial = ""
+                    switchToOnDevice()
+                }
                 // Never reopen a different microphone service under an on-device privacy notice.
                 Dictation.shouldFallBackToService(error, recognizerOnDevice) && serviceAvailable() -> {
                     preferService = true
-                    if (mode == Mode.DICTATION && Dictation.transcript(committed, partial) != null) {
-                        finishWithoutFinal()
-                    } else fail(Dictation.SERVICE_RETRY_MESSAGE)
+                    fail(Dictation.SERVICE_RETRY_MESSAGE)
                 }
-                mode == Mode.DICTATION && Dictation.transcript(committed, partial) != null ->
-                    complete(Dictation.transcript(committed, partial))
+                mode == Mode.DICTATION && Dictation.isNetworkLoss(error) ->
+                    fail(appContext.getString(R.string.dictation_connection_lost))
                 else -> fail(Dictation.errorMessage(error))
             }
         }
@@ -357,8 +414,8 @@ fun rememberInAppSpeech(): InAppSpeech {
                 Lifecycle.Event.ON_START -> speech.inForeground = true
                 Lifecycle.Event.ON_STOP -> {
                     speech.inForeground = false
-                    // Android cuts background apps off the mic anyway; stop cleanly instead.
-                    speech.release()
+                    // Android cuts background apps off the mic anyway; stop cleanly, keeping dictated words.
+                    speech.stopForBackground()
                 }
                 else -> Unit
             }

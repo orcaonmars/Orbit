@@ -27,7 +27,7 @@ class VoiceInputRegressionTest {
 
     @Test
     fun partialCappedJustAfterTheJoiningSpaceLandsInDraftWithoutTrailingSpace() {
-        val max = VoiceInputPolicy.MAX_TRANSCRIPT_CHARS
+        val max = Dictation.MAX_TRANSCRIPT_CHARS
         val committed = "a".repeat(max - 1)
         val kept = Dictation.transcript(committed, "more words")!!
         assertTrue(kept.length <= max)
@@ -36,7 +36,7 @@ class VoiceInputRegressionTest {
         assertEquals(committed, draft)
         assertFalse(draft.last().isWhitespace())
         assertEquals("Note: $committed", VoiceInputPolicy.mergeIntoDraft("Note:", kept))
-        assertEquals(committed, VoiceInputPolicy.bestTranscript(listOf(kept)))
+        assertEquals(committed, kept.trimEnd())
         assertFalse(VoiceInputPolicy.showMicInsteadOfSend(true, false, draft, false))
     }
 
