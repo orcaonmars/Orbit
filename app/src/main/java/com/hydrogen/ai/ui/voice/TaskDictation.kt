@@ -1,5 +1,8 @@
 package com.hydrogen.ai.ui.voice
 
+import androidx.compose.ui.platform.LocalResources
+import com.hydrogen.ai.R
+
 import android.Manifest
 import android.content.Intent
 import android.content.pm.PackageManager
@@ -52,13 +55,14 @@ internal fun TaskDictation(
     enabled: Boolean,
     onValueChange: (String) -> Unit
 ) {
+    val uiResources = LocalResources.current
     var open by remember(target, field, value, limit, enabled) { mutableStateOf(false) }
     IconButton(
         onClick = { open = true },
         modifier = Modifier.size(OrbitTheme.space.touch),
         enabled = enabled && value.length < limit
     ) {
-        Icon(OrbitIcons.Mic, contentDescription = "Dictate $field")
+        Icon(OrbitIcons.Mic, contentDescription = uiResources.getString(R.string.ui_dictate_52520b, field))
     }
     if (open) {
         TaskDictationDialog(
@@ -77,6 +81,7 @@ private enum class DraftAction(val label: String) {
 private fun TaskDictationDialog(
     field: String, value: String, limit: Int, dismiss: () -> Unit, add: (String) -> Unit
 ) {
+    val uiResources = LocalResources.current
     val context = LocalContext.current
     val speech = rememberInAppSpeech()
     var error by remember { mutableStateOf<String?>(null) }
@@ -128,7 +133,7 @@ private fun TaskDictationDialog(
     AlertDialog(
         properties = DialogProperties(securePolicy = SecureFlagPolicy.SecureOn),
         onDismissRequest = ::close,
-        title = { Text("Dictate $field", style = OrbitTheme.type.titleMedium) },
+        title = { Text(uiResources.getString(R.string.ui_dictate_52520b, field), style = OrbitTheme.type.titleMedium) },
         text = {
             Column(
                 Modifier.fillMaxWidth().verticalScroll(rememberScrollState()),
@@ -171,6 +176,6 @@ private fun TaskDictationDialog(
                 }
             }, enabled = !speech.finishing) { Text(action.label) }
         },
-        dismissButton = { TextButton(onClick = ::close) { Text("Cancel") } }
+        dismissButton = { TextButton(onClick = ::close) { Text(uiResources.getString(R.string.saved_prompts_cancel)) } }
     )
 }

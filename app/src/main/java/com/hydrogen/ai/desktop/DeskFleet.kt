@@ -1,5 +1,8 @@
 package com.hydrogen.ai.desktop
 
+import androidx.compose.ui.platform.LocalResources
+import com.hydrogen.ai.R
+
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.runtime.LaunchedEffect
@@ -216,6 +219,7 @@ internal fun DeskWatchBadge(watch: WatchView, modifier: Modifier = Modifier) {
 
 @Composable
 internal fun DeskFleetPanel(controller: DeskController) {
+    val uiResources = LocalResources.current
     val space = OrbitTheme.space
     var creating by remember { mutableStateOf(false) }
     var model by remember { mutableStateOf("") }
@@ -262,7 +266,7 @@ internal fun DeskFleetPanel(controller: DeskController) {
                     }
                 }
                 OutlinedTextField(model, { if (it.length <= 256) model = it }, Modifier.fillMaxWidth(),
-                    enabled = ready, label = { Text("Model ID") }, shape = OrbitTheme.shapes.m, singleLine = true)
+                    enabled = ready, label = { Text(uiResources.getString(R.string.ui_model_id)) }, shape = OrbitTheme.shapes.m, singleLine = true)
                 val target = Triple(provider, model, review to review?.selected)
                 DeskDraftField(session, DeskDraft.Goal, target, goal, ready) { goal = it }
                 val sent = { goal = ""; creating = false }
@@ -302,7 +306,7 @@ internal fun DeskFleetPanel(controller: DeskController) {
                         guidance = it
                     }
                     FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(space.s, Alignment.End)) {
-                        TextButton({ steering = null; guidance = "" }, enabled = ready) { Text("Cancel") }
+                        TextButton({ steering = null; guidance = "" }, enabled = ready) { Text(uiResources.getString(R.string.saved_prompts_cancel)) }
                         Button({
                             controller.steerFleet(item, guidance) {
                                 guidance = ""
@@ -310,7 +314,7 @@ internal fun DeskFleetPanel(controller: DeskController) {
                                 sentTo = item.id
                                 sentNote = "Guidance sent. The task reads it on its next turn."
                             }
-                        }, enabled = ready && guidance.isNotBlank(), shape = OrbitButtonShape) { Text("Send") }
+                        }, enabled = ready && guidance.isNotBlank(), shape = OrbitButtonShape) { Text(uiResources.getString(R.string.ui_send)) }
                     }
                 }
                 FleetControls(item, ready, steering == item.id,
@@ -318,7 +322,7 @@ internal fun DeskFleetPanel(controller: DeskController) {
                     onAction = { controller.changeFleet(item, it) })
             }
         }
-        item { TextButton(controller::disconnect) { Text("Disconnect from PC") } }
+        item { TextButton(controller::disconnect) { Text(uiResources.getString(R.string.ui_disconnect_from_pc)) } }
     }
 }
 
@@ -338,12 +342,13 @@ internal fun FleetAnswerReview(
     item: FleetItem, session: Any, answers: MutableMap<FleetPrompt, String>, ready: Boolean,
     send: (String, () -> Unit) -> Unit
 ) {
+    val uiResources = LocalResources.current
     if (!item.answerable) return
     val prompt = item.prompt
     Text(item.question, Modifier.fillMaxWidth().semantics { liveRegion = LiveRegionMode.Polite },
         style = OrbitTheme.type.bodyLarge)
     if (prompt == null) {
-        Text("Open this task on your PC to review and answer it.", Modifier.fillMaxWidth(),
+        Text(uiResources.getString(R.string.ui_open_this_task_on_your_pc_to_review_and), Modifier.fillMaxWidth(),
             color = OrbitTheme.colors.muted, style = OrbitTheme.type.bodyMedium)
         return
     }
@@ -353,7 +358,7 @@ internal fun FleetAnswerReview(
         DeskDraftField(session, DeskDraft.Answer, prompt, answer, ready) { answers[prompt] = it }
         OrbitButton(
             "Send answer", { send(answer) { answers.remove(prompt) } },
-            Modifier.fillMaxWidth().semantics { contentDescription = "Send answer: ${item.title}" },
+            Modifier.fillMaxWidth().semantics { contentDescription = uiResources.getString(R.string.ui_send_answer, item.title) },
             enabled = ready && answer.isNotBlank()
         )
     }
@@ -397,11 +402,12 @@ internal fun FleetOverview(
 
 @Composable
 internal fun FleetTaskHeading(item: FleetItem) {
+    val uiResources = LocalResources.current
     val colors = OrbitTheme.colors
     val space = OrbitTheme.space
     val turns = turnCount(item.turns, item.limit)
     DeskWatchBadge(item.watch)
-    item.plan?.let { Text("Task ${it.number} of ${it.total} in a goal plan", style = OrbitTheme.type.labelMedium, color = colors.muted) }
+    item.plan?.let { Text(uiResources.getString(R.string.ui_task_of_in_a_goal_plan, it.number, it.total), style = OrbitTheme.type.labelMedium, color = colors.muted) }
     DeskHeading(item.title.ifBlank { "Untitled task" })
     androidx.compose.animation.Crossfade(
         targetState = item.statusLabel, animationSpec = OrbitTheme.motion.enter(), label = "task-status"
@@ -427,11 +433,12 @@ internal fun FleetTaskHeading(item: FleetItem) {
 internal fun FleetControls(
     item: FleetItem, ready: Boolean, steering: Boolean, onGuide: () -> Unit, onAction: (String) -> Unit
 ) {
+    val uiResources = LocalResources.current
     if (item.actions.isEmpty()) return
     val gap = Arrangement.spacedBy(OrbitTheme.space.s)
     FlowRow(horizontalArrangement = gap, verticalArrangement = gap) {
         if (item.steerable && !steering) {
-            OrbitButton("Add guidance", onGuide, Modifier.semantics { contentDescription = "Add guidance: ${item.title}" },
+            OrbitButton("Add guidance", onGuide, Modifier.semantics { contentDescription = uiResources.getString(R.string.ui_add_guidance, item.title) },
                 enabled = ready, style = OrbitButtonStyle.Tonal, leadingIcon = OrbitIcons.Edit)
         }
         item.actions.forEach { action ->

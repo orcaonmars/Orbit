@@ -1,5 +1,8 @@
 package com.hydrogen.ai.ui.components
 
+import androidx.compose.ui.platform.LocalResources
+import com.hydrogen.ai.R
+
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.LiveRegionMode
@@ -105,6 +108,7 @@ private fun LargeTextFormFieldPreview() {
 
 @Composable
 private fun FormFieldPreview() {
+    val uiResources = LocalResources.current
     val colors = OrbitTheme.colors
     Column(
         modifier = Modifier.background(colors.bg).padding(OrbitTheme.space.l),
@@ -113,13 +117,13 @@ private fun FormFieldPreview() {
         OrbitTextField(
             value = "Example",
             onValueChange = {},
-            label = "Display name"
+            label = uiResources.getString(R.string.ui_display_name)
         )
         OrbitTextField(
             value = "",
             onValueChange = {},
-            label = "Email address",
-            placeholder = "Enter your email",
+            label = uiResources.getString(R.string.ui_email_address),
+            placeholder = uiResources.getString(R.string.ui_enter_your_email),
             enabled = false
         )
     }

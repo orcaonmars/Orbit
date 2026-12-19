@@ -1,5 +1,8 @@
 package com.hydrogen.ai.desktop
 
+import androidx.compose.ui.platform.LocalResources
+import com.hydrogen.ai.R
+
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.runtime.LaunchedEffect
 import com.hydrogen.ai.ui.theme.OrbitCodeStyle
@@ -43,6 +46,7 @@ internal fun DeskTasks(
     onModelDraft: ((DeskModelDraft) -> Unit)? = null,
     offerFileReview: Boolean = false
 ) {
+    val uiResources = LocalResources.current
     val space = OrbitTheme.space
     var folder by remember(info.folders) { mutableStateOf(info.folders.singleOrNull()) }
     val list = rememberLazyListState()
@@ -124,19 +128,20 @@ internal fun DeskTasks(
         }
         item {
             DeskHint("Tasks keep running on your PC after you disconnect.")
-            TextButton(onClick = controller::disconnect) { Text("Disconnect from PC") }
+            TextButton(onClick = controller::disconnect) { Text(uiResources.getString(R.string.ui_disconnect_from_pc)) }
         }
     }
 }
 
 @Composable
 private fun DeskFolderPicker(folders: List<DeskFolder>, selected: DeskFolder?, enabled: Boolean, choose: (DeskFolder) -> Unit) {
+    val uiResources = LocalResources.current
     var picking by remember { mutableStateOf(false) }
     OutlinedButton(onClick = { picking = true }, enabled = enabled, shape = OrbitButtonShape) {
         Text(selected?.name ?: "Select a folder")
     }
     if (picking) AlertDialog(
-        onDismissRequest = { picking = false }, title = { Text("Select a folder") },
+        onDismissRequest = { picking = false }, title = { Text(uiResources.getString(R.string.ui_select_a_folder)) },
         text = {
             LazyColumn {
                 items(folders, key = { it.id }) {
@@ -144,7 +149,7 @@ private fun DeskFolderPicker(folders: List<DeskFolder>, selected: DeskFolder?, e
                 }
             }
         },
-        confirmButton = { TextButton({ picking = false }) { Text("Cancel") } }
+        confirmButton = { TextButton({ picking = false }) { Text(uiResources.getString(R.string.saved_prompts_cancel)) } }
     )
 }
 
@@ -182,6 +187,7 @@ private fun DeskPrompt(
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 internal fun DeskTaskPanel(controller: DeskController, task: DeskTask) {
+    val uiResources = LocalResources.current
     val space = OrbitTheme.space
     var review by remember(task.summary.id) { mutableStateOf<DeskReview?>(null) }
     var plan by remember(task.summary.id) { mutableStateOf<DeskTask?>(null) }
@@ -195,11 +201,11 @@ internal fun DeskTaskPanel(controller: DeskController, task: DeskTask) {
             DeskHeading(task.summary.title.ifBlank { "Untitled task" })
             DeskStatus(task.summary, detailed = true)
             FlowRow(horizontalArrangement = Arrangement.spacedBy(space.s)) {
-                if (task.canAct) Button({ plan = task }, enabled = !busy, shape = OrbitButtonShape) { Text("Review plan") }
+                if (task.canAct) Button({ plan = task }, enabled = !busy, shape = OrbitButtonShape) { Text(uiResources.getString(R.string.ui_review_plan)) }
                 if (task.summary.state == "working" || task.summary.state == "waiting" || pending.isNotEmpty()) {
                     OutlinedButton(controller::stop, enabled = !busy, shape = OrbitButtonShape) {
                         Icon(OrbitIcons.Stop, null, Modifier.padding(end = space.xs))
-                        Text("Stop task")
+                        Text(uiResources.getString(R.string.ui_stop_task))
                     }
                 }
             }
@@ -207,12 +213,12 @@ internal fun DeskTaskPanel(controller: DeskController, task: DeskTask) {
         if (task.error != null) item { DeskProblem(task.error) }
         items(pending, key = { "pending-" + it.id }) { step ->
             DeskCard {
-                Text(if (step.risks.isNotEmpty()) "Risky step" else step.kind.replace('_', ' ').replaceFirstChar { it.uppercase() },
+                Text(if (step.risks.isNotEmpty()) uiResources.getString(R.string.ui_risky_step) else step.kind.replace('_', ' ').replaceFirstChar { it.uppercase() },
                     style = OrbitTheme.type.labelLarge,
                     color = if (step.risks.isNotEmpty()) OrbitTheme.colors.warning else OrbitTheme.colors.muted)
                 Text(step.title.ifBlank { step.kind }, style = OrbitTheme.type.titleMedium)
                 Button({ review = DeskReview(task.summary.id, step) }, enabled = !busy, shape = OrbitButtonShape) {
-                    Text("Review step")
+                    Text(uiResources.getString(R.string.ui_review_step))
                 }
             }
         }
@@ -243,9 +249,9 @@ internal fun DeskTaskPanel(controller: DeskController, task: DeskTask) {
         items(task.messages, key = { "message-" + it.id }) { item ->
             Column(verticalArrangement = Arrangement.spacedBy(space.xs)) {
                 Text(when (item.role) {
-                    "user" -> "You"
-                    "assistant" -> "Orbit Desktop"
-                    else -> "Tool result"
+                    "user" -> uiResources.getString(R.string.ui_you)
+                    "assistant" -> uiResources.getString(R.string.studio_settings_desktop)
+                    else -> uiResources.getString(R.string.ui_tool_result)
                 }, color = OrbitTheme.colors.accent, style = OrbitTheme.type.labelLarge)
                 Text(item.text, style = OrbitTheme.type.bodyLarge)
             }
@@ -257,7 +263,7 @@ internal fun DeskTaskPanel(controller: DeskController, task: DeskTask) {
                 DeskHint("${step.kind.replace('_', ' ')}  /  ${step.status}")
                 Text(step.title.ifBlank { step.kind })
                 if (step.output != null || step.diff != null) {
-                    TextButton({ expanded = !expanded }) { Text(if (expanded) "Hide details" else "View details") }
+                    TextButton({ expanded = !expanded }) { Text(if (expanded) uiResources.getString(R.string.ui_hide_details) else uiResources.getString(R.string.ui_view_details)) }
                     if (expanded) {
                         step.diff?.let { DeskCode(it, diff = true) }
                         if (step.diffTruncated) DeskHint("The PC shortened this preview.")
@@ -282,13 +288,13 @@ internal fun DeskTaskPanel(controller: DeskController, task: DeskTask) {
     val proposal = plan
     if (proposal != null) AlertDialog(
         onDismissRequest = { plan = null },
-        title = { Text("Work on this plan?") },
-        text = { Text("Orbit Desktop switches to Act in ${task.summary.folder}, with your desktop permissions. Steps that need review wait for your OK.") },
+        title = { Text(uiResources.getString(R.string.ui_work_on_this_plan)) },
+        text = { Text(uiResources.getString(R.string.ui_orbit_desktop_switches_to_act_in_with_your_desktop, task.summary.folder)) },
         confirmButton = {
             TextButton({ plan = null; controller.actOnPlan(proposal) }, enabled = !busy && proposal == task) {
-                Text("Switch to Act")
+                Text(uiResources.getString(R.string.ui_switch_to_act))
             }
         },
-        dismissButton = { TextButton({ plan = null }) { Text("Cancel") } }
+        dismissButton = { TextButton({ plan = null }) { Text(uiResources.getString(R.string.saved_prompts_cancel)) } }
     )
 }

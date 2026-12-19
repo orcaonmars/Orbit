@@ -1,5 +1,8 @@
 package com.hydrogen.ai.desktop
 
+import androidx.compose.ui.platform.LocalResources
+import com.hydrogen.ai.R
+
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -26,6 +29,7 @@ internal fun DeskDraftField(
     session: Any, field: DeskDraft, target: Any?, value: String, enabled: Boolean,
     onValueChange: (String) -> Unit
 ) {
+    val uiResources = LocalResources.current
     val change: (String) -> Unit = { if (enabled && it.length <= field.limit) onValueChange(it) }
     Column(verticalArrangement = Arrangement.spacedBy(OrbitTheme.space.xs)) {
         // Keep the label outside the input so it never competes with the mic at large type.
@@ -40,7 +44,7 @@ internal fun DeskDraftField(
                 )
             },
             supportingText = if (field == DeskDraft.Guidance) {
-                { Text("For example: keep the public API as it is.") }
+                { Text(uiResources.getString(R.string.ui_for_example_keep_the_public_api_as_it_is)) }
             } else null
         )
     }

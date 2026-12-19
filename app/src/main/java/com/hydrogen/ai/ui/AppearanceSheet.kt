@@ -1,5 +1,8 @@
 package com.hydrogen.ai.ui
 
+import androidx.compose.ui.platform.LocalResources
+import com.hydrogen.ai.R
+
 import androidx.compose.ui.platform.LocalWindowInfo
 import com.hydrogen.ai.ui.theme.OrbitIcons
 import android.os.Build
@@ -107,6 +110,7 @@ fun AppearanceSheet(controller: AppearanceController, onDismiss: () -> Unit) {
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 internal fun AppearancePanel(controller: AppearanceController, modifier: Modifier = Modifier) {
+    val uiResources = LocalResources.current
     val prefs = controller.prefs
     val haptics = LocalHapticFeedback.current
     val systemDark = isSystemInDarkTheme()
@@ -117,12 +121,12 @@ internal fun AppearancePanel(controller: AppearanceController, modifier: Modifie
     Column(modifier = modifier, verticalArrangement = Arrangement.spacedBy(space.s)) {
         Column(verticalArrangement = Arrangement.spacedBy(space.xxs)) {
             Text(
-                "Appearance",
+                uiResources.getString(R.string.studio_settings_appearance),
                 style = MaterialTheme.typography.titleLarge,
                 modifier = Modifier.semantics { heading() }.fillMaxWidth()
             )
             Text(
-                "Theme, accent and pure black. Changes apply right away.",
+                uiResources.getString(R.string.ui_theme_accent_and_pure_black_changes_apply_right_away),
                 style = MaterialTheme.typography.bodyMedium,
                 color = OrbitTheme.colors.muted
             )
@@ -135,7 +139,7 @@ internal fun AppearancePanel(controller: AppearanceController, modifier: Modifie
                 verticalArrangement = Arrangement.spacedBy(space.xxs)
             ) {
                 Text(
-                    "Live preview",
+                    uiResources.getString(R.string.ui_live_preview),
                     style = MaterialTheme.typography.labelMedium,
                     color = OrbitTheme.colors.muted
                 )
@@ -173,7 +177,7 @@ internal fun AppearancePanel(controller: AppearanceController, modifier: Modifie
                     verticalArrangement = Arrangement.spacedBy(space.xs)
                 ) {
                     Text(
-                        "Used for links, selections and the send button.",
+                        uiResources.getString(R.string.ui_used_for_links_selections_and_the_send_button),
                         style = MaterialTheme.typography.bodySmall,
                         color = OrbitTheme.colors.muted,
                         modifier = Modifier.padding(horizontal = space.xs)
@@ -233,10 +237,10 @@ internal fun AppearancePanel(controller: AppearanceController, modifier: Modifie
                         modifier = Modifier.weight(1f),
                         verticalArrangement = Arrangement.spacedBy(space.xxs)
                     ) {
-                        Text("Pure black", Modifier.fillMaxWidth(), style = MaterialTheme.typography.titleSmall)
+                        Text(uiResources.getString(R.string.ui_pure_black), Modifier.fillMaxWidth(), style = MaterialTheme.typography.titleSmall)
                         Text(
-                            if (dark) "True black for OLED screens. Easier on the eyes and the battery at night."
-                            else "Takes effect whenever the dark theme is on.",
+                            if (dark) uiResources.getString(R.string.ui_true_black_for_oled_screens_easier_on_the_eyes)
+                            else uiResources.getString(R.string.ui_takes_effect_whenever_the_dark_theme_is_on),
                             style = MaterialTheme.typography.bodySmall,
                             color = OrbitTheme.colors.muted
                         )
@@ -274,9 +278,9 @@ internal fun AppearancePanel(controller: AppearanceController, modifier: Modifie
                         modifier = Modifier.weight(1f),
                         verticalArrangement = Arrangement.spacedBy(space.xxs)
                     ) {
-                        Text("Haptics", Modifier.fillMaxWidth(), style = MaterialTheme.typography.titleSmall)
+                        Text(uiResources.getString(R.string.ui_haptics), Modifier.fillMaxWidth(), style = MaterialTheme.typography.titleSmall)
                         Text(
-                            "Light taps when you send, pick something or a reply fails.",
+                            uiResources.getString(R.string.ui_light_taps_when_you_send_pick_something_or_a),
                             style = MaterialTheme.typography.bodySmall,
                             color = OrbitTheme.colors.muted
                         )
@@ -302,9 +306,9 @@ internal fun AppearancePanel(controller: AppearanceController, modifier: Modifie
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(space.xxs)) {
-                    Text("Follow-up questions", style = MaterialTheme.typography.titleSmall)
+                    Text(uiResources.getString(R.string.ui_follow_up_questions), style = MaterialTheme.typography.titleSmall)
                     Text(
-                        "Show suggestions under replies. Pick one to draft it without sending.",
+                        uiResources.getString(R.string.ui_show_suggestions_under_replies_pick_one_to_draft_it),
                         style = MaterialTheme.typography.bodySmall,
                         color = OrbitTheme.colors.muted
                     )
@@ -571,6 +575,7 @@ private fun SwatchPane(palette: OrbitPalette, modifier: Modifier = Modifier) {
 /** A miniature chat in the current theme: your bubble, a reply with a link, and the composer. */
 @Composable
 private fun AppearancePreview() {
+    val uiResources = LocalResources.current
     val orbit = OrbitTheme.colors
     val space = OrbitTheme.space
     val shapes = OrbitTheme.shapes
@@ -580,7 +585,7 @@ private fun AppearancePreview() {
         border = BorderStroke(1.dp, orbit.line),
         modifier = Modifier
             .fillMaxWidth()
-            .clearAndSetSemantics { contentDescription = "Live chat preview" }
+            .clearAndSetSemantics { contentDescription = uiResources.getString(R.string.ui_live_chat_preview) }
     ) {
         Column(modifier = Modifier.padding(space.l), verticalArrangement = Arrangement.spacedBy(space.m)) {
             Box(
@@ -590,7 +595,7 @@ private fun AppearancePreview() {
                     .background(orbit.bubble)
                     .padding(horizontal = space.m, vertical = space.s)
             ) {
-                Text("Explain black holes simply", color = orbit.text, style = MaterialTheme.typography.bodyMedium)
+                Text(uiResources.getString(R.string.ui_explain_black_holes_simply), color = orbit.text, style = MaterialTheme.typography.bodyMedium)
             }
             Row(verticalAlignment = Alignment.Top) {
                 OrbitMark(size = OrbitTheme.space.l, modifier = Modifier.padding(top = space.xxs))
@@ -616,7 +621,7 @@ private fun AppearancePreview() {
                     .padding(start = space.l, end = space.xs, top = space.xs, bottom = space.xs)
             ) {
                 Text(
-                    "Message Orbit",
+                    uiResources.getString(R.string.ui_message_orbit),
                     color = orbit.faint,
                     style = MaterialTheme.typography.bodyMedium,
                     modifier = Modifier.weight(1f)

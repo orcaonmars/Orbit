@@ -1,5 +1,8 @@
 package com.hydrogen.ai.ui
 
+import androidx.compose.ui.platform.LocalResources
+import com.hydrogen.ai.R
+
 import com.hydrogen.ai.ui.components.OrbitDialog
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.liveRegion
@@ -45,6 +48,7 @@ fun DiagnosticsSheet(
     onClear: () -> Unit,
     onDismiss: () -> Unit
 ) {
+    val uiResources = LocalResources.current
     val context = LocalContext.current
     val haptics = LocalHapticFeedback.current
     var copyProblem by remember { mutableStateOf(false) }
@@ -63,18 +67,18 @@ fun DiagnosticsSheet(
                 .padding(horizontal = OrbitTheme.space.xl).padding(bottom = OrbitTheme.space.xxl),
             verticalArrangement = Arrangement.spacedBy(OrbitTheme.space.m)
         ) {
-            Text("Connection diagnostics", Modifier.semantics { heading() }, style = OrbitTheme.type.titleLarge)
+            Text(uiResources.getString(R.string.ui_connection_diagnostics), Modifier.semantics { heading() }, style = OrbitTheme.type.titleLarge)
             Text(
-                "Errors stay on this phone. Reports never include chat text, attachments or API keys.",
+                uiResources.getString(R.string.ui_errors_stay_on_this_phone_reports_never_include_chat),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
             if (entries.isEmpty()) {
                 Surface(shape = OrbitTheme.shapes.l, color = MaterialTheme.colorScheme.surfaceVariant) {
                     Column(Modifier.fillMaxWidth().padding(OrbitTheme.space.l)) {
-                        Text("No recent connection errors", style = MaterialTheme.typography.titleMedium)
+                        Text(uiResources.getString(R.string.ui_no_recent_connection_errors), style = MaterialTheme.typography.titleMedium)
                         Text(
-                            "If a provider fails, the reason and fixes show up here.",
+                            uiResources.getString(R.string.ui_if_a_provider_fails_the_reason_and_fixes_show),
                             style = MaterialTheme.typography.bodySmall
                         )
                     }
@@ -83,11 +87,11 @@ fun DiagnosticsSheet(
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(OrbitTheme.space.s)) {
                     OutlinedButton(shape = com.hydrogen.ai.ui.OrbitButtonShape, onClick = {
                         copyReport(ErrorExplainer.reportAll(entries, BuildConfig.VERSION_NAME))
-                    }) { Text("Copy report") }
-                    TextButton(onClick = { confirmClear = true }) { Text("Clear history") }
+                    }) { Text(uiResources.getString(R.string.ui_copy_report)) }
+                    TextButton(onClick = { confirmClear = true }) { Text(uiResources.getString(R.string.ui_clear_history)) }
                 }
                 if (copyProblem) {
-                    Text("Couldn’t copy the report. Check clipboard access and try again.",
+                    Text(uiResources.getString(R.string.ui_couldn_t_copy_the_report_check_clipboard_access_and),
                         Modifier.semantics { liveRegion = LiveRegionMode.Polite },
                         style = OrbitTheme.type.bodyMedium, color = OrbitTheme.colors.negative)
                 }
@@ -108,7 +112,7 @@ fun DiagnosticsSheet(
                             )
                             Text(entry.message, style = MaterialTheme.typography.bodyMedium)
                             TextButton(onClick = { expandedId = if (expanded) null else entry.id }) {
-                                Text(if (expanded) "Hide details" else "Show fixes and details")
+                                Text(if (expanded) uiResources.getString(R.string.ui_hide_details) else uiResources.getString(R.string.ui_show_fixes_and_details))
                             }
                             if (expanded) {
                                 ErrorExplainer.steps(entry).forEachIndexed { index, step ->
@@ -120,26 +124,26 @@ fun DiagnosticsSheet(
                                 }
                                 TextButton(onClick = {
                                     copyReport(ErrorExplainer.report(entry, BuildConfig.VERSION_NAME))
-                                }) { Text("Copy this error") }
+                                }) { Text(uiResources.getString(R.string.ui_copy_this_error)) }
                             }
                         }
                     }
                 }
                 if (entries.size > 50) {
                     Text(
-                        "Showing the newest 50 of ${entries.size}. Copy report includes every saved error.",
+                        uiResources.getString(R.string.ui_showing_the_newest_50_of_copy_report_includes_every, entries.size),
                         style = MaterialTheme.typography.bodySmall
                     )
                 }
             }
             Spacer(Modifier.height(OrbitTheme.space.s))
-            Button(shape = com.hydrogen.ai.ui.OrbitButtonShape, onClick = onDismiss, modifier = Modifier.fillMaxWidth()) { Text("Done") }
+            Button(shape = com.hydrogen.ai.ui.OrbitButtonShape, onClick = onDismiss, modifier = Modifier.fillMaxWidth()) { Text(uiResources.getString(R.string.studio_settings_done)) }
         }
     }
     OrbitDialog(
         visible = confirmClear,
-        title = "Clear diagnostic history?",
-        message = "This deletes saved error reports from this device. Your chats and keys stay.",
+        title = uiResources.getString(R.string.ui_clear_diagnostic_history),
+        message = uiResources.getString(R.string.ui_this_deletes_saved_error_reports_from_this_device_your),
         confirmLabel = "Clear history",
         dismissLabel = "Cancel",
         destructive = true,

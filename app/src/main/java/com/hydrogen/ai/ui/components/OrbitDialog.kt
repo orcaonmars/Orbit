@@ -1,5 +1,8 @@
 package com.hydrogen.ai.ui.components
 
+import androidx.compose.ui.platform.LocalResources
+import com.hydrogen.ai.R
+
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.heading
 import androidx.compose.foundation.background
@@ -126,6 +129,7 @@ private fun DestructiveDialogPreview() {
  */
 @Composable
 private fun DialogPreview(destructive: Boolean) {
+    val uiResources = LocalResources.current
     val colors = OrbitTheme.colors
     Column(
         modifier = Modifier.background(colors.bg).padding(OrbitTheme.space.l),
@@ -138,7 +142,7 @@ private fun DialogPreview(destructive: Boolean) {
         )
         OrbitDialog(
             visible = true,
-            title = if (destructive) "Delete this chat?" else "Move to project?",
+            title = if (destructive) uiResources.getString(R.string.ui_delete_this_chat) else uiResources.getString(R.string.ui_move_to_project_8c6b2e),
             message = if (destructive) {
                 "This removes the conversation from this device. It cannot be undone."
             } else {

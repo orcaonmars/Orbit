@@ -1,5 +1,8 @@
 package com.hydrogen.ai.ui
 
+import androidx.compose.ui.platform.LocalResources
+import com.hydrogen.ai.R
+
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.LiveRegionMode
@@ -46,6 +49,7 @@ fun PersonaEditorDialog(
     saving: Boolean = false,
     saveError: String? = null
 ) {
+    val uiResources = LocalResources.current
     val initial = remember(editing) { editing?.let(PersonaEditor::fromPersona) ?: PersonaDraft() }
     var name by remember(editing) { mutableStateOf(initial.name) }
     var tagline by remember(editing) { mutableStateOf(initial.tagline.takeIf { it != PersonaEditor.DEFAULT_TAGLINE }.orEmpty()) }
@@ -63,14 +67,14 @@ fun PersonaEditorDialog(
     AlertDialog(
         onDismissRequest = { if (!saving) onDismiss() },
         icon = { Icon(OrbitIcons.Person, contentDescription = null) },
-        title = { Text(if (editing == null) "Create an assistant" else "Edit assistant") },
+        title = { Text(if (editing == null) uiResources.getString(R.string.ui_create_an_assistant) else uiResources.getString(R.string.ui_edit_assistant)) },
         text = {
             Column(
                 verticalArrangement = Arrangement.spacedBy(OrbitTheme.space.s),
                 modifier = Modifier.heightIn(max = 460.dp).verticalScroll(rememberScrollState())
             ) {
                 Text(
-                    "Give it a name and tell it how to behave. It works with every model and stays on this phone.",
+                    uiResources.getString(R.string.ui_give_it_a_name_and_tell_it_how_to),
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -78,8 +82,8 @@ fun PersonaEditorDialog(
                     enabled = !saving,
                     value = name,
                     onValueChange = { name = it.take(PersonaShareCodec.MAX_NAME); error = null },
-                    label = { Text("Name") },
-                    placeholder = { Text("Chef") },
+                    label = { Text(uiResources.getString(R.string.ui_name)) },
+                    placeholder = { Text(uiResources.getString(R.string.ui_chef)) },
                     singleLine = true,
                     keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Words),
                     modifier = Modifier.fillMaxWidth()
@@ -88,8 +92,8 @@ fun PersonaEditorDialog(
                     enabled = !saving,
                     value = instructions,
                     onValueChange = { instructions = it.take(PersonaShareCodec.MAX_INSTRUCTIONS); error = null },
-                    label = { Text("Instructions") },
-                    placeholder = { Text("You are a friendly chef. Suggest simple recipes with what I have…") },
+                    label = { Text(uiResources.getString(R.string.ui_instructions)) },
+                    placeholder = { Text(uiResources.getString(R.string.ui_you_are_a_friendly_chef_suggest_simple_recipes_with)) },
                     minLines = 3,
                     maxLines = 8,
                     keyboardOptions = sentence,
@@ -102,8 +106,8 @@ fun PersonaEditorDialog(
                     enabled = !saving,
                     value = tagline,
                     onValueChange = { tagline = it.take(PersonaShareCodec.MAX_TAGLINE); error = null },
-                    label = { Text("Short description (optional)") },
-                    placeholder = { Text("Recipes from your fridge") },
+                    label = { Text(uiResources.getString(R.string.ui_short_description_optional)) },
+                    placeholder = { Text(uiResources.getString(R.string.ui_recipes_from_your_fridge)) },
                     singleLine = true,
                     keyboardOptions = sentence,
                     modifier = Modifier.fillMaxWidth()
@@ -112,14 +116,14 @@ fun PersonaEditorDialog(
                     enabled = !saving,
                     value = greeting,
                     onValueChange = { greeting = it.take(PersonaShareCodec.MAX_GREETING); error = null },
-                    label = { Text("Greeting (optional)") },
-                    placeholder = { Text("What's in your fridge?") },
+                    label = { Text(uiResources.getString(R.string.ui_greeting_optional)) },
+                    placeholder = { Text(uiResources.getString(R.string.ui_what_s_in_your_fridge)) },
                     singleLine = true,
                     keyboardOptions = sentence,
                     modifier = Modifier.fillMaxWidth()
                 )
                 Text(
-                    "Conversation starters (optional)",
+                    uiResources.getString(R.string.ui_conversation_starters_optional),
                     style = MaterialTheme.typography.labelLarge
                 )
                 starters.forEachIndexed { index, value ->
@@ -132,7 +136,7 @@ fun PersonaEditorDialog(
                             }
                             error = null
                         },
-                        placeholder = { Text(if (index == 0) "Suggest a dinner with " else "Starter ${index + 1}") },
+                        placeholder = { Text(if (index == 0) uiResources.getString(R.string.ui_suggest_a_dinner_with) else uiResources.getString(R.string.ui_starter, index + 1)) },
                         singleLine = true,
                         keyboardOptions = sentence,
                         modifier = Modifier.fillMaxWidth()
@@ -143,7 +147,7 @@ fun PersonaEditorDialog(
                         color = OrbitTheme.colors.negative, style = OrbitTheme.type.bodyMedium)
                 }
                 if (onImportInstead != null) {
-                    TextButton(onClick = onImportInstead, enabled = !saving) { Text("Have a code? Import an assistant") }
+                    TextButton(onClick = onImportInstead, enabled = !saving) { Text(uiResources.getString(R.string.ui_have_a_code_import_an_assistant)) }
                 }
             }
         },
@@ -155,8 +159,8 @@ fun PersonaEditorDialog(
                         .onSuccess { shared -> error = onSave(shared) }
                         .onFailure { error = it.message ?: "Check the fields and try again." }
                 }
-            ) { Text(if (saving) "Saving…" else if (editing == null) "Create" else "Save") }
+            ) { Text(if (saving) uiResources.getString(R.string.ui_saving) else if (editing == null) uiResources.getString(R.string.ui_create) else uiResources.getString(R.string.reply_code_save)) }
         },
-        dismissButton = { TextButton(onClick = onDismiss, enabled = !saving) { Text("Cancel") } }
+        dismissButton = { TextButton(onClick = onDismiss, enabled = !saving) { Text(uiResources.getString(R.string.saved_prompts_cancel)) } }
     )
 }

@@ -1,5 +1,8 @@
 package com.hydrogen.ai.ui
 
+import androidx.compose.ui.platform.LocalResources
+import com.hydrogen.ai.R
+
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -37,13 +40,14 @@ import com.hydrogen.ai.ui.theme.OrbitTheme
 /** One touch target for the whole batch. Only the first three private thumbnails are requested. */
 @Composable
 internal fun DraftPhotoStack(photos: List<AttachmentManifestItem>, removal: DraftPhotoRemoval?) {
+    val uiResources = LocalResources.current
     val space = OrbitTheme.space
     val colors = OrbitTheme.colors
     val thumb = OrbitTheme.shapes.thumb
     PhotoTarget(photos, 0, removal = removal) {
         Box(
             Modifier.widthIn(min = space.huge + space.xxxl + space.m).heightIn(min = space.row + space.s)
-                .clearAndSetSemantics { contentDescription = "Review ${photos.size} photos" }
+                .clearAndSetSemantics { contentDescription = uiResources.getString(R.string.ui_review_photos, photos.size) }
         ) {
             // The front cover opens at the first photo. Its neighbours fan out symmetrically.
             for (i in minOf(photos.lastIndex, 2) downTo 0) {
@@ -76,6 +80,7 @@ internal fun DraftPhotoStack(photos: List<AttachmentManifestItem>, removal: Draf
 /** Advance only when the reader reports a new part, never on a timer. */
 @Composable
 internal fun PhotoReadingIndicator(status: PhotoReadingStatus, modifier: Modifier = Modifier) {
+    val uiResources = LocalResources.current
     val space = OrbitTheme.space
     val progress = status.fraction.coerceIn(0f, 1f)
     val fraction = key(status.replyId) {
@@ -100,7 +105,7 @@ internal fun PhotoReadingIndicator(status: PhotoReadingStatus, modifier: Modifie
             style = OrbitTheme.type.bodyMedium,
             color = OrbitTheme.colors.text,
             modifier = Modifier.weight(1f).semantics {
-                contentDescription = "Orbit is ${status.label.lowercase()}"
+                contentDescription = uiResources.getString(R.string.ui_orbit_is, status.label.lowercase())
                 liveRegion = LiveRegionMode.Polite
             }
         )

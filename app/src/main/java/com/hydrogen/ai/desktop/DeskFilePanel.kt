@@ -1,5 +1,8 @@
 package com.hydrogen.ai.desktop
 
+import androidx.compose.ui.platform.LocalResources
+import com.hydrogen.ai.R
+
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -41,6 +44,7 @@ internal fun DeskFilePanel(
     onChoose: (DeskFilePage.Options, DeskFileChoice) -> Unit,
     onCheck: (DeskFilePage.Waiting) -> Unit
 ) {
+    val uiResources = LocalResources.current
     val space = OrbitTheme.space
     val scroll = rememberLazyListState()
     LaunchedEffect(page) { scroll.scrollToItem(0) }
@@ -91,7 +95,7 @@ internal fun DeskFilePanel(
                 DeskCard {
                     DeskHeading(page.choice.name)
                     Text(
-                        if (checked && !busy) "Still waiting for your PC." else "Approve on your PC",
+                        if (checked && !busy) uiResources.getString(R.string.ui_still_waiting_for_your_pc) else uiResources.getString(R.string.ui_approve_on_your_pc),
                         Modifier.semantics { liveRegion = LiveRegionMode.Polite }, style = OrbitTheme.type.bodyMedium
                     )
                     DeskHint("Choose Share once in Orbit Desktop, then check here. The request lasts one minute.")

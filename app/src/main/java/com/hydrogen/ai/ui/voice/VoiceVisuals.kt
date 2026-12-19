@@ -1,5 +1,8 @@
 package com.hydrogen.ai.ui.voice
 
+import androidx.compose.ui.platform.LocalResources
+import com.hydrogen.ai.R
+
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -107,10 +110,11 @@ internal fun DrawScope.drawVoiceBars(bars: List<Float>, color: Color) {
  */
 @Composable
 fun DictationToolbar(speech: InAppSpeech, onCancel: () -> Unit, onDone: () -> Unit, modifier: Modifier = Modifier) {
+    val uiResources = LocalResources.current
     val colors = OrbitTheme.colors
     Row(modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
         IconButton(onClick = onCancel) {
-            Icon(OrbitIcons.Close, contentDescription = "Cancel recording", tint = colors.muted)
+            Icon(OrbitIcons.Close, contentDescription = uiResources.getString(R.string.ui_cancel_recording), tint = colors.muted)
         }
         Box(
             modifier = Modifier
@@ -128,7 +132,7 @@ fun DictationToolbar(speech: InAppSpeech, onCancel: () -> Unit, onDone: () -> Un
         )
         SunButton(
             icon = OrbitIcons.Check,
-            contentDescription = "Stop and keep the text",
+            contentDescription = uiResources.getString(R.string.ui_stop_and_keep_the_text),
             onClick = onDone,
             enabled = !speech.finishing
         )
@@ -226,6 +230,7 @@ internal fun VoiceChatScreen(
     manual: ManualVoiceTurn? = null,
     onHold: () -> ((Boolean) -> Unit)? = { null }
 ) {
+    val uiResources = LocalResources.current
     val colors = OrbitTheme.colors
     BackHandler(onBack = onEnd)
     val motion = OrbitTheme.motion
@@ -245,7 +250,7 @@ internal fun VoiceChatScreen(
             .background(colors.bg)
             // Absorb taps outside the controls without exposing a phantom full-screen button.
             .pointerInput(Unit) { detectTapGestures(onTap = {}) }
-            .semantics { paneTitle = "Voice chat" }
+            .semantics { paneTitle = uiResources.getString(R.string.ui_voice_chat) }
             .systemBarsPadding()
             .padding(horizontal = OrbitTheme.space.xxl),
         horizontalAlignment = Alignment.CenterHorizontally
@@ -257,7 +262,7 @@ internal fun VoiceChatScreen(
             verticalArrangement = Arrangement.Center
         ) {
             Text(
-                text = if (manual != null) "Push to talk, $note" else "Hands-free, $note",
+                text = if (manual != null) uiResources.getString(R.string.ui_push_to_talk, note) else uiResources.getString(R.string.ui_hands_free, note),
                 color = colors.faint,
                 style = OrbitTheme.type.bodySmall,
                 textAlign = TextAlign.Center,
@@ -328,7 +333,7 @@ internal fun VoiceChatScreen(
         ) {
             VoiceRoundButton(
                 onClick = onToggleMute,
-                label = if (muted && manual != null) "Unmute mic" else if (muted) "Turn mic on" else "Mute mic",
+                label = if (muted && manual != null) uiResources.getString(R.string.ui_unmute_mic) else if (muted) uiResources.getString(R.string.ui_turn_mic_on) else uiResources.getString(R.string.ui_mute_mic),
                 background = colors.surface2
             ) {
                 Icon(if (muted) OrbitIcons.MicOff else OrbitIcons.Mic, contentDescription = null, tint = colors.text)
@@ -356,7 +361,7 @@ internal fun VoiceChatScreen(
             }
             VoiceRoundButton(
                 onClick = onEnd,
-                label = "End voice chat",
+                label = uiResources.getString(R.string.ui_end_voice_chat),
                 background = colors.negative.copy(alpha = 0.18f)
             ) {
                 Icon(OrbitIcons.Close, contentDescription = null, tint = colors.negative)

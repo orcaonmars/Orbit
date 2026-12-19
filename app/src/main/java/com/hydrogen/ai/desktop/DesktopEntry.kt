@@ -1,5 +1,8 @@
 package com.hydrogen.ai.desktop
 
+import androidx.compose.ui.platform.LocalResources
+import com.hydrogen.ai.R
+
 import androidx.compose.material3.TextButton
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
@@ -77,6 +80,7 @@ internal object DesktopEntry {
         onOpenPcFiles: (() -> Unit)? = null,
         onModelDraft: ((DeskModelDraft) -> Unit)? = null
     ) {
+        val uiResources = LocalResources.current
         val context = LocalContext.current.applicationContext
         val scope = rememberCoroutineScope()
         val alert = remember(alertToken) { alertToken?.let(DesktopAlertNotifications(context)::lookup) }
@@ -138,23 +142,23 @@ internal object DesktopEntry {
                     ) {
                         if (task != null || files != null) {
                             IconButton(onClick = back, enabled = !controller.busy) {
-                                Icon(OrbitIcons.ArrowBack, if (files != null) "Return to projects" else "All desktop tasks")
+                                Icon(OrbitIcons.ArrowBack, if (files != null) uiResources.getString(R.string.ui_return_to_projects) else uiResources.getString(R.string.ui_all_desktop_tasks))
                             }
                         } else {
                             Icon(OrbitIcons.Computer, null, Modifier.padding(space.m), tint = OrbitTheme.colors.accent)
                         }
-                        Text("Orbit Desktop", Modifier.weight(1f).semantics { heading() },
+                        Text(uiResources.getString(R.string.studio_settings_desktop), Modifier.weight(1f).semantics { heading() },
                             style = OrbitTheme.type.titleMedium)
                         if (info != null && files == null) IconButton(onClick = controller::refresh, enabled = !controller.busy) {
-                            Icon(OrbitIcons.Refresh, "Refresh desktop")
+                            Icon(OrbitIcons.Refresh, uiResources.getString(R.string.ui_refresh_desktop))
                         }
-                        IconButton(onClick = close) { Icon(OrbitIcons.Close, "Close desktop") }
+                        IconButton(onClick = close) { Icon(OrbitIcons.Close, uiResources.getString(R.string.ui_close_desktop)) }
                     }
                     // A refresh must not push the entire task or pairing form down.
                     androidx.compose.foundation.layout.Box(Modifier.widthIn(max = 720.dp).fillMaxWidth().height(space.xs)) {
                         if (controller.busy && info != null) {
                             LinearProgressIndicator(Modifier.fillMaxWidth().semantics {
-                                contentDescription = if (files != null) "Checking files" else "Updating desktop"
+                                contentDescription = if (files != null) uiResources.getString(R.string.ui_checking_files) else uiResources.getString(R.string.ui_updating_desktop)
                             })
                         }
                     }
@@ -215,13 +219,14 @@ internal fun DeskHint(text: String) {
 /** Keep changing content in the scrolling pane, not above it. This also leaves space for the keyboard. */
 @Composable
 internal fun DeskNavigation(controller: DeskController) {
+    val uiResources = LocalResources.current
     val space = OrbitTheme.space
     val colors = OrbitTheme.colors
     val name = controller.info?.name ?: return
     Column(verticalArrangement = Arrangement.spacedBy(space.m)) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(space.s)) {
             Icon(OrbitIcons.Lock, null, Modifier.size(space.l), tint = colors.positive)
-            Text("Connected to $name", style = OrbitTheme.type.bodySmall, color = colors.muted)
+            Text(uiResources.getString(R.string.ui_connected_to, name), style = OrbitTheme.type.bodySmall, color = colors.muted)
         }
         if (controller.task == null) {
             Row(
@@ -251,6 +256,7 @@ internal fun DeskNavigation(controller: DeskController) {
 
 @Composable
 internal fun DeskProblem(message: String, retry: (() -> Unit)? = null) {
+    val uiResources = LocalResources.current
     val colors = OrbitTheme.colors
     val space = OrbitTheme.space
     Column(
@@ -259,7 +265,7 @@ internal fun DeskProblem(message: String, retry: (() -> Unit)? = null) {
     ) {
         Text(message, Modifier.semantics { liveRegion = LiveRegionMode.Polite },
             color = colors.negative, style = OrbitTheme.type.bodyMedium)
-        if (retry != null) TextButton(retry) { Text("Refresh tasks") }
+        if (retry != null) TextButton(retry) { Text(uiResources.getString(R.string.ui_refresh_tasks)) }
     }
 }
 

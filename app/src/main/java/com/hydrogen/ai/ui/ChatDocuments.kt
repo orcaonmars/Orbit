@@ -1,5 +1,8 @@
 package com.hydrogen.ai.ui
 
+import androidx.compose.ui.platform.LocalResources
+import com.hydrogen.ai.R
+
 import android.content.ClipData
 import android.content.Context
 import android.content.Intent
@@ -175,13 +178,14 @@ internal fun rememberChatDocuments(
 
 @Composable
 internal fun ChatDocumentMenuItems(chat: Conversation, documents: ChatDocuments, closeMenu: () -> Unit) {
+    val uiResources = LocalResources.current
     OrbitMenuItem(
-        text = { Text("Share chat", Modifier.fillMaxWidth()) },
+        text = { Text(uiResources.getString(R.string.ui_share_chat), Modifier.fillMaxWidth()) },
         leadingIcon = { Icon(OrbitIcons.Share, contentDescription = null) },
         onClick = { closeMenu(); documents.share(chat) }
     )
     if (!chat.temporary) OrbitMenuItem(
-        text = { Text("Export chat as Markdown", Modifier.fillMaxWidth()) },
+        text = { Text(uiResources.getString(R.string.ui_export_chat_as_markdown), Modifier.fillMaxWidth()) },
         leadingIcon = { Icon(OrbitIcons.File, contentDescription = null) },
         onClick = { closeMenu(); documents.export(ChatExport.chat(chat)) }
     )

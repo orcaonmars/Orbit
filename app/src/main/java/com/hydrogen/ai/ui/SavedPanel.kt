@@ -1,5 +1,8 @@
 package com.hydrogen.ai.ui
 
+import androidx.compose.ui.platform.LocalResources
+import com.hydrogen.ai.R
+
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -49,6 +52,7 @@ internal fun SavedPanelHost(
     onClose: () -> Unit,
     content: @Composable () -> Unit
 ) {
+    val uiResources = LocalResources.current
     if (issue?.read != true) content()
     if (issue == null) return
     val title = panel.status(issue)
@@ -65,8 +69,8 @@ internal fun SavedPanelHost(
                     style = OrbitTheme.type.titleMedium, color = OrbitTheme.colors.text)
                 if (!issue.busy) {
                     Text(
-                        if (issue.read) "Your saved data hasn’t been changed. Try opening it again."
-                        else "The changes are still in Orbit for now. Check your phone’s storage and try saving again.",
+                        if (issue.read) uiResources.getString(R.string.ui_your_saved_data_hasn_t_been_changed_try_opening)
+                        else uiResources.getString(R.string.ui_the_changes_are_still_in_orbit_for_now_check),
                         Modifier.fillMaxWidth(), style = OrbitTheme.type.bodyMedium, color = OrbitTheme.colors.muted
                     )
                 }

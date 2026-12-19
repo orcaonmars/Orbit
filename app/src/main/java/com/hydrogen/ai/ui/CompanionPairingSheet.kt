@@ -1,5 +1,8 @@
 package com.hydrogen.ai.ui
 
+import androidx.compose.ui.platform.LocalResources
+import com.hydrogen.ai.R
+
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.semantics
@@ -83,6 +86,7 @@ fun CompanionPairingSheet(
     onClearWorkState: () -> Unit = {},
     onInsertResultIntoDraft: () -> Unit = {}
 ) {
+    val uiResources = LocalResources.current
     if (!companionState.canManagePcFiles) return
     val savedLink = companionState.session
     var replacing by remember(savedLink) { mutableStateOf(false) }
@@ -119,9 +123,9 @@ fun CompanionPairingSheet(
                 .padding(horizontal = OrbitTheme.space.xl, vertical = OrbitTheme.space.m),
             verticalArrangement = Arrangement.spacedBy(OrbitTheme.space.s)
         ) {
-            Text("PC files", Modifier.fillMaxWidth().semantics { heading() }, style = OrbitTheme.type.titleLarge)
+            Text(uiResources.getString(R.string.ui_pc_files), Modifier.fillMaxWidth().semantics { heading() }, style = OrbitTheme.type.titleLarge)
             if (!editing) {
-                Text("Your PC approves each read.",
+                Text(uiResources.getString(R.string.ui_your_pc_approves_each_read),
                     style = OrbitTheme.type.bodyMedium, color = OrbitTheme.colors.muted)
                 CompanionStatusCard(CompanionPairingSheetHelper.statusForAddress(companionState, baseUrl))
                 OutlinedButton(
@@ -134,7 +138,7 @@ fun CompanionPairingSheet(
                     },
                     enabled = !busy && baseUrlError == null
                 ) {
-                    Text(if (companionState.isCheckingHealth) "Checking…" else "Check connection")
+                    Text(if (companionState.isCheckingHealth) uiResources.getString(R.string.ui_checking) else uiResources.getString(R.string.ui_check_connection))
                 }
                 OrbitButton("Pair again", { replacing = true }, Modifier.fillMaxWidth(),
                     style = OrbitButtonStyle.Secondary, enabled = !busy)
@@ -157,7 +161,7 @@ fun CompanionPairingSheet(
                 OutlinedTextField(
                     value = baseUrl,
                     onValueChange = { baseUrl = it },
-                    label = { Text("PC address") },
+                    label = { Text(uiResources.getString(R.string.ui_pc_address)) },
                     placeholder = { Text(CompanionDefaults.defaultUrl()) },
                     isError = baseUrlError != null,
                     supportingText = baseUrlError?.let { err -> { Text(err) } },
@@ -168,7 +172,7 @@ fun CompanionPairingSheet(
                 OutlinedTextField(
                     value = deviceName,
                     onValueChange = { deviceName = it },
-                    label = { Text("Name for this phone") },
+                    label = { Text(uiResources.getString(R.string.ui_name_for_this_phone)) },
                     placeholder = { Text(CompanionDefaults.DEFAULT_DEVICE_NAME) },
                     singleLine = true,
                     enabled = !busy,
@@ -235,7 +239,7 @@ fun CompanionPairingSheet(
                 )
             }
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
-                TextButton(onClick = onDismiss) { Text(if (companionState.isPairing) "Cancel pairing" else "Close") }
+                TextButton(onClick = onDismiss) { Text(if (companionState.isPairing) uiResources.getString(R.string.ui_cancel_pairing) else uiResources.getString(R.string.ui_close)) }
             }
             Spacer(Modifier.height(OrbitTheme.space.m))
         }
@@ -251,6 +255,7 @@ private fun DeskFileHint(text: String) {
 
 @Composable
 private fun CompanionStatusCard(companionState: CompanionUiState) {
+    val uiResources = LocalResources.current
     Surface(
         color = OrbitTheme.colors.surface2,
         shape = OrbitTheme.shapes.xl,
@@ -270,11 +275,11 @@ private fun CompanionStatusCard(companionState: CompanionUiState) {
             ) {
                 Icon(if (paired) OrbitIcons.Lock else OrbitIcons.Computer, null,
                     tint = if (paired) OrbitTheme.colors.positive else OrbitTheme.colors.accent)
-                Text(if (health?.status.equals("unpaired", ignoreCase = true)) "Reconnect PC files"
+                Text(if (health?.status.equals("unpaired", ignoreCase = true)) uiResources.getString(R.string.ui_reconnect_pc_files)
                     else CompanionStatusText.headline(paired), style = OrbitTheme.type.titleMedium)
             }
             if (companionState.isCheckingHealth) {
-                Text("Checking your connection…", Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+                Text(uiResources.getString(R.string.ui_checking_your_connection), Modifier.semantics { liveRegion = LiveRegionMode.Polite },
                     style = OrbitTheme.type.bodySmall, color = OrbitTheme.colors.muted)
             }
             if (health != null || (!companionState.isCheckingHealth && companionState.errorMessage == null)) {
@@ -310,7 +315,7 @@ private fun CompanionStatusCard(companionState: CompanionUiState) {
                     onClick = { showDetails = !showDetails },
                     contentPadding = PaddingValues(horizontal = 0.dp, vertical = OrbitTheme.space.xs)
                 ) {
-                    Text(if (showDetails) "Hide technical details" else "Technical details")
+                    Text(if (showDetails) uiResources.getString(R.string.ui_hide_technical_details) else uiResources.getString(R.string.ui_technical_details))
                 }
                 if (showDetails) {
                     details.forEach { line ->
@@ -342,10 +347,11 @@ private fun CompanionPairingActions(
     onRevoke: () -> Unit,
     onClearLocalSession: () -> Unit
 ) {
+    val uiResources = LocalResources.current
     if (editing) {
         var revealCode by remember { mutableStateOf(false) }
         Text(
-            text = "Pair with your PC",
+            text = uiResources.getString(R.string.ui_pair_with_your_pc),
             style = MaterialTheme.typography.titleSmall,
             fontWeight = FontWeight.SemiBold
         )
@@ -358,8 +364,8 @@ private fun CompanionPairingActions(
         OutlinedTextField(
             value = pairingId,
             onValueChange = onPairingIdChange,
-            label = { Text("Pairing ID") },
-            placeholder = { Text("Paste the ID, or the whole pairing text") },
+            label = { Text(uiResources.getString(R.string.ui_pairing_id)) },
+            placeholder = { Text(uiResources.getString(R.string.ui_paste_the_id_or_the_whole_pairing_text)) },
             singleLine = true,
             enabled = !pairingBusy,
             modifier = Modifier.fillMaxWidth()
@@ -367,13 +373,13 @@ private fun CompanionPairingActions(
         OutlinedTextField(
             value = pairingCode,
             onValueChange = onPairingCodeChange,
-            label = { Text("Pairing code") },
+            label = { Text(uiResources.getString(R.string.ui_pairing_code)) },
             singleLine = true,
             enabled = !pairingBusy,
             visualTransformation = if (revealCode) VisualTransformation.None else PasswordVisualTransformation(),
             trailingIcon = {
                 TextButton(onClick = { revealCode = !revealCode }, enabled = !pairingBusy) {
-                    Text(if (revealCode) "Hide" else "Show")
+                    Text(if (revealCode) uiResources.getString(R.string.ui_hide) else uiResources.getString(R.string.ui_show))
                 }
             },
             modifier = Modifier.fillMaxWidth()
@@ -395,7 +401,7 @@ private fun CompanionPairingActions(
         removal?.let { choice ->
             OrbitDialog(
                 visible = true,
-                title = if (choice == FilePairRemoval.REVOKE) "Unpair PC files?" else "Remove PC files from this phone?",
+                title = if (choice == FilePairRemoval.REVOKE) uiResources.getString(R.string.ui_unpair_pc_files) else uiResources.getString(R.string.ui_remove_pc_files_from_this_phone),
                 message = if (choice == FilePairRemoval.REVOKE) {
                     "This ends file access here and on the PC. Desktop tasks stay paired."
                 } else {
@@ -440,6 +446,7 @@ private fun CompanionWorkSection(
     onClearWorkState: () -> Unit,
     onInsertResultIntoDraft: () -> Unit
 ) {
+    val uiResources = LocalResources.current
     var selectedAction by remember(
         companionState.activeApprovalAction,
         companionState.activeApprovalTargetPath,
@@ -457,7 +464,7 @@ private fun CompanionWorkSection(
     var summary by remember { mutableStateOf("") }
 
     Text(
-        text = "Look at files on your PC",
+        text = uiResources.getString(R.string.ui_look_at_files_on_your_pc),
         style = MaterialTheme.typography.titleSmall,
         fontWeight = FontWeight.SemiBold
     )
@@ -473,7 +480,7 @@ private fun CompanionWorkSection(
                 onClick = onClearWorkState,
                 enabled = !pairingBusy && !companionState.isRequestingApproval && !companionState.isCancellingWorkTask
             ) {
-                Text("Clear work")
+                Text(uiResources.getString(R.string.ui_clear_work))
             }
         }
     }
@@ -530,15 +537,15 @@ private fun CompanionWorkSection(
     OutlinedTextField(
         value = targetPath,
         onValueChange = { targetPath = it },
-        label = { Text("Path on your PC") },
+        label = { Text(uiResources.getString(R.string.ui_path_on_your_pc)) },
         placeholder = {
             Text(
-                if (selectedAction == WorkActionType.LIST_DIRECTORY) "e.g. C:\\Projects\\Orbit-Shared"
-                else "e.g. C:\\Projects\\Orbit-Shared\\notes.txt"
+                if (selectedAction == WorkActionType.LIST_DIRECTORY) uiResources.getString(R.string.ui_e_g_c_projects_orbit_shared)
+                else uiResources.getString(R.string.ui_e_g_c_projects_orbit_shared_notes_txt)
             )
         },
         supportingText = {
-            Text("The full path, starting with the drive letter, inside a folder you shared on your PC.")
+            Text(uiResources.getString(R.string.ui_the_full_path_starting_with_the_drive_letter_inside))
         },
         singleLine = true,
         enabled = !busy,
@@ -548,8 +555,8 @@ private fun CompanionWorkSection(
     OutlinedTextField(
         value = summary,
         onValueChange = { summary = it },
-        label = { Text("Note for your PC (optional)") },
-        placeholder = { Text("Shown on your PC when you approve") },
+        label = { Text(uiResources.getString(R.string.ui_note_for_your_pc_optional)) },
+        placeholder = { Text(uiResources.getString(R.string.ui_shown_on_your_pc_when_you_approve)) },
         singleLine = true,
         enabled = !busy,
         modifier = Modifier.fillMaxWidth()
@@ -561,7 +568,7 @@ private fun CompanionWorkSection(
             horizontalArrangement = Arrangement.spacedBy(OrbitTheme.space.s)
         ) {
             Text(
-                text = "Next part starts at byte ${companionState.pendingWorkOffsetBytes}",
+                text = uiResources.getString(R.string.ui_next_part_starts_at_byte, companionState.pendingWorkOffsetBytes),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.primary
             )
@@ -569,7 +576,7 @@ private fun CompanionWorkSection(
                 onClick = { onStageWorkTarget(selectedAction, targetPath, null) },
                 enabled = !busy
             ) {
-                Text("Start from the beginning")
+                Text(uiResources.getString(R.string.ui_start_from_the_beginning))
             }
         }
     }
@@ -599,7 +606,7 @@ private fun CompanionWorkSection(
         enabled = !busy && targetPath.isNotBlank(),
         modifier = Modifier.fillMaxWidth()
     ) {
-        Text(if (companionState.isRequestingApproval) "Requesting approval…" else "Request approval on PC")
+        Text(if (companionState.isRequestingApproval) uiResources.getString(R.string.ui_requesting_approval) else uiResources.getString(R.string.ui_request_approval_on_pc))
     }
 }
 
@@ -618,6 +625,7 @@ private fun CompanionApprovalCard(
     onStopWaitingForApproval: () -> Unit,
     onStartWorkTask: () -> Unit
 ) {
+    val uiResources = LocalResources.current
     val scopeDisplay = targetPath.trim().ifBlank { approval.targetName }
     Surface(
         color = OrbitTheme.colors.surface2,
@@ -649,7 +657,7 @@ private fun CompanionApprovalCard(
             }
             if (requestedOffsetBytes != null && approval.actionType == WorkActionType.READ_FILE_PREVIEW.wireName) {
                 Text(
-                    text = "Starting at byte $requestedOffsetBytes",
+                    text = uiResources.getString(R.string.ui_starting_at_byte, requestedOffsetBytes),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.primary
                 )
@@ -665,7 +673,7 @@ private fun CompanionApprovalCard(
             )
             // The ID matches the request shown in PC file sharing on the PC.
             Text(
-                text = "Request ${approval.approvalId}, ${approval.status}",
+                text = uiResources.getString(R.string.ui_request, approval.approvalId, approval.status),
                 style = MaterialTheme.typography.labelSmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
@@ -681,7 +689,7 @@ private fun CompanionApprovalCard(
                         onClick = onStopWaitingForApproval,
                         enabled = !pairingBusy
                     ) {
-                        Text("Stop waiting")
+                        Text(uiResources.getString(R.string.ui_stop_waiting))
                     }
                 } else if (approval.status == "PENDING") {
                     OutlinedButton(
@@ -689,14 +697,14 @@ private fun CompanionApprovalCard(
                         onClick = onRefreshApproval,
                         enabled = !busy
                     ) {
-                        Text("Check once")
+                        Text(uiResources.getString(R.string.ui_check_once))
                     }
                     OutlinedButton(
                         shape = com.hydrogen.ai.ui.OrbitButtonShape,
                         onClick = onWaitForApproval,
                         enabled = !busy
                     ) {
-                        Text("Wait for PC")
+                        Text(uiResources.getString(R.string.ui_wait_for_pc))
                     }
                 }
                 if (approval.status == "APPROVED") {
@@ -705,7 +713,7 @@ private fun CompanionApprovalCard(
                         onClick = onStartWorkTask,
                         enabled = !busy
                     ) {
-                        Text(if (isRunningWorkTask) "Running…" else "Run task")
+                        Text(if (isRunningWorkTask) uiResources.getString(R.string.ui_running) else uiResources.getString(R.string.ui_run_task))
                     }
                 }
             }
@@ -727,6 +735,7 @@ private fun CompanionWorkTaskCard(
     onStageWorkTarget: (actionType: WorkActionType, targetPath: String, offsetBytes: Int?) -> Unit,
     onInsertResultIntoDraft: () -> Unit
 ) {
+    val uiResources = LocalResources.current
     val active = task.status == "QUEUED" || task.status == "RUNNING"
     Surface(
         color = OrbitTheme.colors.surface2,
@@ -760,7 +769,7 @@ private fun CompanionWorkTaskCard(
                 )
             }
             Text(
-                text = "Task ${task.taskId}, ${task.status}",
+                text = uiResources.getString(R.string.ui_task, task.taskId, task.status),
                 style = MaterialTheme.typography.labelSmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
@@ -775,14 +784,14 @@ private fun CompanionWorkTaskCard(
                         onClick = onRefreshWorkTask,
                         enabled = !busy
                     ) {
-                        Text(if (isRunningWorkTask) "Checking…" else "Refresh task")
+                        Text(if (isRunningWorkTask) uiResources.getString(R.string.ui_checking) else uiResources.getString(R.string.ui_refresh_task))
                     }
                     OutlinedButton(
                         shape = com.hydrogen.ai.ui.OrbitButtonShape,
                         onClick = onCancelWorkTask,
                         enabled = !pairingBusy && !isCancellingWorkTask
                     ) {
-                        Text(if (isCancellingWorkTask) "Cancelling…" else "Cancel task")
+                        Text(if (isCancellingWorkTask) uiResources.getString(R.string.ui_cancelling) else uiResources.getString(R.string.ui_cancel_task))
                     }
                 }
             }
@@ -809,6 +818,7 @@ private fun WorkTaskResultPreview(
     onStageWorkTarget: (actionType: WorkActionType, targetPath: String, offsetBytes: Int?) -> Unit,
     onInsertResultIntoDraft: () -> Unit
 ) {
+    val uiResources = LocalResources.current
     val canInsertIntoDraft = CompanionPathHelper.formatWorkResultForDraft(task) != null
     Surface(
         color = MaterialTheme.colorScheme.surface,
@@ -837,19 +847,19 @@ private fun WorkTaskResultPreview(
                             onClick = { onStageWorkTarget(WorkActionType.LIST_DIRECTORY, parent, null) },
                             enabled = !busy
                         ) {
-                            Text("Up")
+                            Text(uiResources.getString(R.string.ui_up))
                         }
                     }
                 }
                 if (result.entries.isEmpty()) {
                     Text(
-                        text = "This folder is empty.",
+                        text = uiResources.getString(R.string.ui_this_folder_is_empty),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 } else {
                     Text(
-                        text = "Tap a folder or file to set it up as your next request.",
+                        text = uiResources.getString(R.string.ui_tap_a_folder_or_file_to_set_it_up),
                         style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -876,10 +886,10 @@ private fun WorkTaskResultPreview(
                         }
                         Text(
                             text = when (entry.kind) {
-                                "dir" -> "Folder: ${entry.name}"
+                                "dir" -> uiResources.getString(R.string.ui_folder, entry.name)
                                 "file" -> entry.name + sizeSuffix
-                                "symlink" -> "${entry.name}, link blocked"
-                                else -> "${entry.name}, preview unavailable"
+                                "symlink" -> uiResources.getString(R.string.ui_link_blocked, entry.name)
+                                else -> uiResources.getString(R.string.ui_preview_unavailable, entry.name)
                             },
                             style = MaterialTheme.typography.bodySmall,
                             fontFamily = OrbitFonts.Mono,
@@ -914,7 +924,7 @@ private fun WorkTaskResultPreview(
                 }
                 if (result.isBinary == true) {
                     Text(
-                        text = "This isn't a text file, so there's no preview.",
+                        text = uiResources.getString(R.string.ui_this_isn_t_a_text_file_so_there_s),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -936,7 +946,7 @@ private fun WorkTaskResultPreview(
                             enabled = !busy,
                             modifier = Modifier.fillMaxWidth()
                         ) {
-                            Text("Set up the next part (from byte $nextOffset)")
+                            Text(uiResources.getString(R.string.ui_set_up_the_next_part_from_byte, nextOffset))
                         }
                     }
                 }
@@ -948,7 +958,7 @@ private fun WorkTaskResultPreview(
                     enabled = !busy,
                     modifier = Modifier.fillMaxWidth()
                 ) {
-                    Text("Add to message")
+                    Text(uiResources.getString(R.string.ui_add_to_message))
                 }
             }
         }

@@ -1,5 +1,8 @@
 package com.hydrogen.ai.desktop
 
+import androidx.compose.ui.platform.LocalResources
+import com.hydrogen.ai.R
+
 import com.hydrogen.ai.ui.theme.OrbitCodeStyle
 import com.hydrogen.ai.ui.theme.OrbitIcons
 import androidx.compose.foundation.layout.Arrangement
@@ -73,6 +76,7 @@ internal fun DeskReviewPanel(
     dismiss: () -> Unit,
     decide: (approve: Boolean, confirmedRisk: Boolean, note: String) -> Unit
 ) {
+    val uiResources = LocalResources.current
     val step = review.step
     val valid = review.task == current.summary.id && current.steps.any { it == step && it.pending }
     var confirming by remember(review) { mutableStateOf(false) }
@@ -92,7 +96,7 @@ internal fun DeskReviewPanel(
                     Modifier.widthIn(max = 720.dp).fillMaxWidth().padding(horizontal = space.s),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    IconButton(onClick = dismiss) { Icon(OrbitIcons.ArrowBack, "Return to task") }
+                    IconButton(onClick = dismiss) { Icon(OrbitIcons.ArrowBack, uiResources.getString(R.string.ui_return_to_task)) }
                     DeskHeading("Review step")
                 }
                 LazyColumn(
@@ -104,38 +108,38 @@ internal fun DeskReviewPanel(
                         if (step.title != step.command) Text(step.title.take(500), style = OrbitTheme.type.titleMedium)
                     }
                     if (!valid) item {
-                        Text("This step changed. Go back to the task and review the new version.", color = OrbitTheme.colors.warning)
+                        Text(uiResources.getString(R.string.ui_this_step_changed_go_back_to_the_task_and), color = OrbitTheme.colors.warning)
                     } else {
                         if (step.risks.isNotEmpty()) item {
-                            Text("Risky step", color = OrbitTheme.colors.warning, style = OrbitTheme.type.titleMedium)
+                            Text(uiResources.getString(R.string.ui_risky_step), color = OrbitTheme.colors.warning, style = OrbitTheme.type.titleMedium)
                             step.risks.forEach { Text(it, color = OrbitTheme.colors.warning) }
                         }
                         if (step.command != null) item { DeskCode(step.command.take(16_000)) }
                         if (step.diff != null) item { DeskCode(step.diff.take(60_000), diff = true) }
                         if (!step.reviewable) item {
-                            Text("There's no full preview of this step here. Review it on your PC to approve it.",
+                            Text(uiResources.getString(R.string.ui_there_s_no_full_preview_of_this_step_here),
                                 color = OrbitTheme.colors.warning)
                         }
                         if (rejecting) item {
                             OutlinedTextField(
                                 value = note, onValueChange = { if (it.length <= 2000) note = it },
                                 modifier = Modifier.fillMaxWidth(), maxLines = 5,
-                                label = { Text("Reason for rejection (optional)") }, shape = OrbitTheme.shapes.l
+                                label = { Text(uiResources.getString(R.string.ui_reason_for_rejection_optional)) }, shape = OrbitTheme.shapes.l
                             )
                         }
                         item {
                             FlowRow(horizontalArrangement = Arrangement.spacedBy(space.s)) {
                                 if (rejecting) {
-                                    OutlinedButton({ rejecting = false }, shape = OrbitButtonShape) { Text("Cancel") }
+                                    OutlinedButton({ rejecting = false }, shape = OrbitButtonShape) { Text(uiResources.getString(R.string.saved_prompts_cancel)) }
                                     Button({ decide(false, false, note) }, enabled = !busy, shape = OrbitButtonShape) {
-                                        Text("Send rejection")
+                                        Text(uiResources.getString(R.string.ui_send_rejection))
                                     }
                                 } else {
-                                    OutlinedButton({ rejecting = true }, enabled = !busy, shape = OrbitButtonShape) { Text("Reject") }
+                                    OutlinedButton({ rejecting = true }, enabled = !busy, shape = OrbitButtonShape) { Text(uiResources.getString(R.string.ui_reject)) }
                                     if (step.reviewable) Button(
                                         onClick = { if (step.risks.isEmpty()) decide(true, false, "") else confirming = true },
                                         enabled = !busy, shape = OrbitButtonShape
-                                    ) { Text(if (step.risks.isEmpty()) "Approve step" else "Review risks") }
+                                    ) { Text(if (step.risks.isEmpty()) uiResources.getString(R.string.ui_approve_step) else uiResources.getString(R.string.ui_review_risks)) }
                                 }
                             }
                         }
@@ -145,10 +149,10 @@ internal fun DeskReviewPanel(
         }
         if (confirming && valid) AlertDialog(
             onDismissRequest = { confirming = false },
-            title = { Text("Approve this risky step?") },
+            title = { Text(uiResources.getString(R.string.ui_approve_this_risky_step)) },
             text = { LazyColumn { item { Text(step.risks.joinToString("\n\n")) } } },
-            confirmButton = { TextButton({ decide(true, true, "") }, enabled = !busy) { Text("Approve risky step") } },
-            dismissButton = { TextButton({ confirming = false }) { Text("Cancel") } }
+            confirmButton = { TextButton({ decide(true, true, "") }, enabled = !busy) { Text(uiResources.getString(R.string.ui_approve_risky_step)) } },
+            dismissButton = { TextButton({ confirming = false }) { Text(uiResources.getString(R.string.saved_prompts_cancel)) } }
         )
     }
 }

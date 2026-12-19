@@ -1,5 +1,8 @@
 package com.hydrogen.ai.ui.voice
 
+import androidx.compose.ui.platform.LocalResources
+import com.hydrogen.ai.R
+
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.awaitEachGesture
@@ -31,12 +34,13 @@ import com.hydrogen.ai.ui.theme.OrbitTheme
 /** Choose before permission or capture. A new session never silently inherits an open microphone. */
 @Composable
 internal fun VoiceModeDialog(note: String, onSelect: (manual: Boolean) -> Unit, onDismiss: () -> Unit) {
+    val uiResources = LocalResources.current
     val colors = OrbitTheme.colors
     AlertDialog(
         onDismissRequest = onDismiss,
         containerColor = colors.surface,
         shape = OrbitTheme.shapes.xl,
-        title = { Text("Voice chat", Modifier.fillMaxWidth().semantics { heading() }, style = OrbitTheme.type.titleMedium) },
+        title = { Text(uiResources.getString(R.string.ui_voice_chat), Modifier.fillMaxWidth().semantics { heading() }, style = OrbitTheme.type.titleMedium) },
         text = {
             Column(
                 Modifier.fillMaxWidth().verticalScroll(rememberScrollState()),
@@ -47,7 +51,7 @@ internal fun VoiceModeDialog(note: String, onSelect: (manual: Boolean) -> Unit, 
                 Text(note, Modifier.fillMaxWidth(), color = colors.muted, style = OrbitTheme.type.bodySmall)
             }
         },
-        confirmButton = { TextButton(onClick = onDismiss) { Text("Cancel") } }
+        confirmButton = { TextButton(onClick = onDismiss) { Text(uiResources.getString(R.string.saved_prompts_cancel)) } }
     )
 }
 
@@ -65,6 +69,7 @@ private fun VoiceChoice(title: String, detail: String, select: () -> Unit) {
 /** The adjacent tap button provides the same turn without holding, including with TalkBack and keys. */
 @Composable
 internal fun HoldToTalk(held: Boolean, onHold: () -> ((Boolean) -> Unit)?) {
+    val uiResources = LocalResources.current
     val start by rememberUpdatedState(onHold)
     val colors = OrbitTheme.colors
     Column(
@@ -91,7 +96,7 @@ internal fun HoldToTalk(held: Boolean, onHold: () -> ((Boolean) -> Unit)?) {
             }.padding(OrbitTheme.space.s),
         verticalArrangement = Arrangement.Center
     ) {
-        Text(if (held) "Release to send" else "Hold to talk", Modifier.fillMaxWidth(),
+        Text(if (held) uiResources.getString(R.string.ui_release_to_send) else uiResources.getString(R.string.ui_hold_to_talk), Modifier.fillMaxWidth(),
             textAlign = TextAlign.Center, color = if (held) colors.onAccent else colors.accent,
             style = OrbitTheme.type.labelLarge)
     }

@@ -1,5 +1,8 @@
 package com.hydrogen.ai.ui
 
+import androidx.compose.ui.platform.LocalResources
+import com.hydrogen.ai.R
+
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -46,6 +49,7 @@ import com.hydrogen.ai.ui.theme.OrbitTheme
 /** Before any text goes to another service: who, why, and the exact text. Dismissing counts as No. */
 @Composable
 internal fun RelayHandoffDialog(prompt: RelayReviewPrompt, answer: (Boolean) -> Unit) {
+    val uiResources = LocalResources.current
     val colors = OrbitTheme.colors
     val space = OrbitTheme.space
     val type = OrbitTheme.type
@@ -56,7 +60,7 @@ internal fun RelayHandoffDialog(prompt: RelayReviewPrompt, answer: (Boolean) -> 
         Surface(Modifier.widthIn(max = 560.dp).fillMaxWidth().padding(space.l),
             color = colors.surface, contentColor = colors.text, shape = OrbitTheme.shapes.xl) {
             Column {
-                Text("Continue with ${prompt.to}?", Modifier.fillMaxWidth().padding(start = space.l, end = space.l, top = space.l)
+                Text(uiResources.getString(R.string.ui_continue_with, prompt.to), Modifier.fillMaxWidth().padding(start = space.l, end = space.l, top = space.l)
                     .semantics { heading() }, style = type.titleMedium)
                 LazyColumn(Modifier.weight(1f, fill = false).fillMaxWidth(),
                     contentPadding = androidx.compose.foundation.layout.PaddingValues(space.l),
@@ -76,7 +80,7 @@ internal fun RelayHandoffDialog(prompt: RelayReviewPrompt, answer: (Boolean) -> 
                         Text(parts.joinToString(", ", postfix = "."), style = type.bodySmall, color = colors.muted)
                     }
                     if (prompt.continuing) item {
-                        Text("The reply so far stays. ${prompt.to} continues it.", style = type.bodySmall, color = colors.muted)
+                        Text(uiResources.getString(R.string.ui_the_reply_so_far_stays_continues_it, prompt.to), style = type.bodySmall, color = colors.muted)
                     }
                     item {
                         Text("Your profile, memory, project files, hidden reasoning and other versions are not included. " +
@@ -84,16 +88,16 @@ internal fun RelayHandoffDialog(prompt: RelayReviewPrompt, answer: (Boolean) -> 
                     }
                     item {
                         TextButton(onClick = { showText = !showText }) {
-                            Text(if (showText) "Hide the text" else "Show the exact text (${prompt.messages.size} messages)")
+                            Text(if (showText) uiResources.getString(R.string.ui_hide_the_text) else uiResources.getString(R.string.ui_show_the_exact_text_messages, prompt.messages.size))
                         }
                     }
                     if (showText) items(prompt.messages) { (role, text) ->
                         Surface(color = colors.surface2, shape = OrbitTheme.shapes.m) {
                             Column(Modifier.fillMaxWidth().padding(space.m), verticalArrangement = Arrangement.spacedBy(space.xs)) {
                                 Text(when (role) {
-                                    MessageRole.USER -> "You"
-                                    MessageRole.ASSISTANT -> "Assistant"
-                                    else -> "Instructions"
+                                    MessageRole.USER -> uiResources.getString(R.string.ui_you)
+                                    MessageRole.ASSISTANT -> uiResources.getString(R.string.ui_assistant)
+                                    else -> uiResources.getString(R.string.ui_instructions)
                                 }, style = type.labelLarge, color = colors.muted)
                                 Text(text.take(4_000) + if (text.length > 4_000) "…" else "", style = type.bodySmall)
                             }
@@ -102,8 +106,8 @@ internal fun RelayHandoffDialog(prompt: RelayReviewPrompt, answer: (Boolean) -> 
                 }
                 Row(Modifier.fillMaxWidth().padding(horizontal = space.l, vertical = space.m),
                     horizontalArrangement = Arrangement.spacedBy(space.s, Alignment.End)) {
-                    TextButton(onClick = { answer(false) }) { Text("Not now") }
-                    Button(onClick = { answer(true) }) { Text("Send to ${prompt.to}") }
+                    TextButton(onClick = { answer(false) }) { Text(uiResources.getString(R.string.ui_not_now)) }
+                    Button(onClick = { answer(true) }) { Text(uiResources.getString(R.string.ui_send_to, prompt.to)) }
                 }
             }
         }
@@ -118,6 +122,7 @@ internal fun RelayOrderDialog(
     save: (RelayOrder) -> Unit,
     close: () -> Unit
 ) {
+    val uiResources = LocalResources.current
     val colors = OrbitTheme.colors
     val space = OrbitTheme.space
     val type = OrbitTheme.type
@@ -133,9 +138,9 @@ internal fun RelayOrderDialog(
             Column {
                 Row(Modifier.fillMaxWidth().padding(start = space.l, end = space.s, top = space.s),
                     verticalAlignment = Alignment.CenterVertically) {
-                    Text("Backup services", Modifier.weight(1f).semantics { heading() }, style = type.titleMedium)
+                    Text(uiResources.getString(R.string.studio_settings_backups), Modifier.weight(1f).semantics { heading() }, style = type.titleMedium)
                     IconButton(onClick = close, modifier = Modifier.size(space.touch)) {
-                        Icon(OrbitIcons.Close, contentDescription = "Close backup services")
+                        Icon(OrbitIcons.Close, contentDescription = uiResources.getString(R.string.ui_close_backup_services))
                     }
                 }
                 LazyColumn(Modifier.weight(1f, fill = false).fillMaxWidth(),
@@ -145,7 +150,7 @@ internal fun RelayOrderDialog(
                         Row(Modifier.fillMaxWidth().toggleable(value = order.enabled, role = Role.Switch,
                             onValueChange = { save(order.copy(enabled = it)) }),
                             verticalAlignment = Alignment.CenterVertically) {
-                            Text("Offer another service when one is busy", Modifier.weight(1f), style = type.bodyLarge)
+                            Text(uiResources.getString(R.string.ui_offer_another_service_when_one_is_busy), Modifier.weight(1f), style = type.bodyLarge)
                             Switch(checked = order.enabled, onCheckedChange = null)
                         }
                     }
@@ -154,9 +159,9 @@ internal fun RelayOrderDialog(
                             "chat as text to the next service below. Each service uses its own saved key. Temporary chats, " +
                             "project chats and web searches never switch.", style = type.bodySmall, color = colors.muted)
                     }
-                    item { Text("Order", Modifier.semantics { heading() }, style = type.labelLarge) }
+                    item { Text(uiResources.getString(R.string.ui_order), Modifier.semantics { heading() }, style = type.labelLarge) }
                     if (choices.isEmpty()) item {
-                        Text("Save at least one other https service in Models and providers first.", style = type.bodyMedium)
+                        Text(uiResources.getString(R.string.ui_save_at_least_one_other_https_service_in_models), style = type.bodyMedium)
                     }
                     items(choices, key = { it.first.key }) { (saved, preference) ->
                         val position = order.backups.indexOf(preference)
@@ -182,11 +187,11 @@ internal fun RelayOrderDialog(
                                 list.add(position - 1, preference)
                                 save(order.copy(backups = list))
                             }, modifier = Modifier.size(space.touch)) {
-                                Icon(OrbitIcons.ArrowUpward, contentDescription = "Move $name up")
+                                Icon(OrbitIcons.ArrowUpward, contentDescription = uiResources.getString(R.string.ui_move_up, name))
                             }
                         }
                     }
-                    item { Text("How much of the chat to send", Modifier.padding(top = space.s).semantics { heading() }, style = type.labelLarge) }
+                    item { Text(uiResources.getString(R.string.ui_how_much_of_the_chat_to_send), Modifier.padding(top = space.s).semantics { heading() }, style = type.labelLarge) }
                     item {
                         Column(Modifier.selectableGroup()) {
                             listOf(

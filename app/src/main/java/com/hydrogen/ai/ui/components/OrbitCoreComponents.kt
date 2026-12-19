@@ -1,5 +1,8 @@
 package com.hydrogen.ai.ui.components
 
+import androidx.compose.ui.platform.LocalResources
+import com.hydrogen.ai.R
+
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.IntrinsicSize
 import com.hydrogen.ai.ui.theme.OrbitSpacing
@@ -138,6 +141,7 @@ fun OrbitEmptyState(title: String, description: String, modifier: Modifier = Mod
 }
 
 @Composable private fun ControlsPreview() {
+    val uiResources = LocalResources.current
     Column(Modifier.background(OrbitTheme.colors.bg).padding(OrbitTheme.space.l),
         verticalArrangement = Arrangement.spacedBy(OrbitTheme.space.m)) {
         OrbitButton("Continue", onClick = {})
@@ -146,6 +150,6 @@ fun OrbitEmptyState(title: String, description: String, modifier: Modifier = Mod
         OrbitButton("Loading", onClick = {}, loading = true)
         OrbitDivider()
         OrbitEmptyState("Nothing here yet", "Saved items will appear here.",
-            actionLabel = "Refresh", onAction = {})
+            actionLabel = uiResources.getString(R.string.ui_refresh), onAction = {})
     }
 }

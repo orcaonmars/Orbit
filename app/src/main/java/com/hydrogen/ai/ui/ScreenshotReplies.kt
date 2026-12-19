@@ -1,5 +1,8 @@
 package com.hydrogen.ai.ui
 
+import androidx.compose.ui.platform.LocalResources
+import com.hydrogen.ai.R
+
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -76,6 +79,7 @@ private class CheckedTable(val result: ScreenshotResults?)
 internal fun ScreenshotReply(
     preset: ScreenshotPreset, message: ChatMessage, photos: AnswerPhotos?, filtered: Boolean, canSave: Boolean
 ) {
+    val uiResources = LocalResources.current
     // The text here has already had any private PC block removed. Never turn a partial table into a file.
     val text = message.content
     if (message.status != MessageStatus.COMPLETED) {
@@ -97,7 +101,7 @@ internal fun ScreenshotReply(
         }
         val result = decoded?.result
         when {
-            decoded == null -> Text("Checking the rows…", style = OrbitTheme.type.bodyMedium)
+            decoded == null -> Text(uiResources.getString(R.string.ui_checking_the_rows), style = OrbitTheme.type.bodyMedium)
             result == null -> PlainReply(text, invalid = true)
             else -> ResultCard(result, photos, canSave)
         }
@@ -106,7 +110,8 @@ internal fun ScreenshotReply(
 
 @Composable
 private fun PlainReply(text: String, invalid: Boolean = false) {
-    if (invalid) Text("This reply didn’t form a complete table. Try a smaller batch.",
+    val uiResources = LocalResources.current
+    if (invalid) Text(uiResources.getString(R.string.ui_this_reply_didn_t_form_a_complete_table_try),
         style = OrbitTheme.type.bodyMedium, color = OrbitTheme.colors.muted)
     if (text.isBlank()) return
     // Keep even a non-table reply readable without parsing links or rendering a giant paragraph.
@@ -127,6 +132,7 @@ private fun PlainReply(text: String, invalid: Boolean = false) {
 
 @Composable
 private fun ResultCard(result: ScreenshotResults, source: AnswerPhotos, canSave: Boolean) {
+    val uiResources = LocalResources.current
     val space = OrbitTheme.space
     val colors = OrbitTheme.colors
     val preset = result.preset
@@ -158,7 +164,7 @@ private fun ResultCard(result: ScreenshotResults, source: AnswerPhotos, canSave:
             Column(Modifier.safeDrawingPadding().padding(space.m).semantics { paneTitle = preset.label }) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     IconButton({ open = false }, modifier = Modifier.size(space.touch)) {
-                        Icon(OrbitIcons.Close, "Close results")
+                        Icon(OrbitIcons.Close, uiResources.getString(R.string.ui_close_results))
                     }
                     Text(preset.label, Modifier.weight(1f).semantics { heading() }, style = OrbitTheme.type.titleMedium)
                 }
@@ -173,7 +179,7 @@ private fun ResultCard(result: ScreenshotResults, source: AnswerPhotos, canSave:
                             Row(Modifier.fillMaxWidth().heightIn(min = space.touch), verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.spacedBy(space.s)) {
                                 Icon(OrbitIcons.Image, null, Modifier.size(space.xl), tint = colors.accent)
-                                Text("Photo ${row.photo}", Modifier.weight(1f), style = OrbitTheme.type.labelMedium, color = colors.accent)
+                                Text(uiResources.getString(R.string.ui_photo, row.photo), Modifier.weight(1f), style = OrbitTheme.type.labelMedium, color = colors.accent)
                             }
                         }
                         when (preset) {

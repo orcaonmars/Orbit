@@ -1,5 +1,7 @@
 package com.hydrogen.ai.ui
 
+import androidx.compose.ui.platform.LocalResources
+
 import androidx.compose.ui.semantics.contentDescription
 import com.hydrogen.ai.ui.components.OrbitDialog
 import androidx.compose.foundation.layout.FlowRow
@@ -65,6 +67,7 @@ fun MemorySheet(
     onClearAll: () -> Unit,
     onDismiss: () -> Unit
 ) {
+    val uiResources = LocalResources.current
     var query by remember { mutableStateOf("") }
     var newText by remember { mutableStateOf("") }
     var addError by remember { mutableStateOf<String?>(null) }
@@ -92,7 +95,7 @@ fun MemorySheet(
                 .padding(bottom = space.xxxl),
             verticalArrangement = Arrangement.spacedBy(OrbitTheme.space.m)
         ) {
-            Text("Memory", style = MaterialTheme.typography.titleLarge, modifier = Modifier.semantics { heading() })
+            Text(uiResources.getString(R.string.studio_settings_memory), style = MaterialTheme.typography.titleLarge, modifier = Modifier.semantics { heading() })
             Text(
                 "Orbit adds these notes to every chat, so you don't have to repeat yourself. They stay on this " +
                     "phone and are sent only to the model you're chatting with. Tip: type \"remember that …\" in " +
@@ -116,7 +119,7 @@ fun MemorySheet(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Column(modifier = Modifier.weight(1f)) {
-                        Text("Use memory in chats", style = MaterialTheme.typography.bodyLarge)
+                        Text(uiResources.getString(R.string.ui_use_memory_in_chats), style = MaterialTheme.typography.bodyLarge)
                         Text(
                             memoryStatusSummary(items.size, pinnedCount, enabled),
                             style = MaterialTheme.typography.bodySmall,
@@ -145,14 +148,14 @@ fun MemorySheet(
                     newText = it.take(UserMemory.MAX_ITEM_CHARS)
                     addError = null
                 },
-                label = { Text("New note") },
-                placeholder = { Text("e.g. I prefer metric units") },
+                label = { Text(uiResources.getString(R.string.ui_new_note)) },
+                placeholder = { Text(uiResources.getString(R.string.ui_e_g_i_prefer_metric_units)) },
                 supportingText = {
                     Text(addError ?: "${newText.length} / ${UserMemory.MAX_ITEM_CHARS}")
                 },
                 trailingIcon = {
                     IconButton(onClick = submitNew, enabled = newText.isNotBlank()) {
-                        Icon(OrbitIcons.Add, contentDescription = "Add note")
+                        Icon(OrbitIcons.Add, contentDescription = uiResources.getString(R.string.ui_add_note))
                     }
                 },
                 isError = addError != null,
@@ -181,11 +184,11 @@ fun MemorySheet(
                         verticalArrangement = Arrangement.spacedBy(OrbitTheme.space.xs)
                     ) {
                         Text(
-                            "Nothing saved yet.",
+                            uiResources.getString(R.string.ui_nothing_saved_yet),
                             style = MaterialTheme.typography.bodyMedium
                         )
                         Text(
-                            "Add a note above to keep it on this phone.",
+                            uiResources.getString(R.string.ui_add_a_note_above_to_keep_it_on_this),
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
@@ -229,7 +232,7 @@ fun MemorySheet(
                                     editText = it.take(UserMemory.MAX_ITEM_CHARS)
                                     editError = null
                                 },
-                                label = { Text("Edit note") },
+                                label = { Text(uiResources.getString(R.string.ui_edit_note)) },
                                 supportingText = { Text(editError ?: "${editText.length} / ${UserMemory.MAX_ITEM_CHARS}") },
                                 isError = editError != null,
                                 maxLines = 4,
@@ -237,7 +240,7 @@ fun MemorySheet(
                             )
                             FlowRow(modifier = Modifier.fillMaxWidth(),
                                 horizontalArrangement = Arrangement.spacedBy(space.s, Alignment.End)) {
-                                TextButton(onClick = { editingId = null; editError = null }) { Text("Cancel") }
+                                TextButton(onClick = { editingId = null; editError = null }) { Text(uiResources.getString(R.string.saved_prompts_cancel)) }
                                 TextButton(
                                     enabled = editText.isNotBlank(),
                                     onClick = {
@@ -249,7 +252,7 @@ fun MemorySheet(
                                             editError = "Another note already says that."
                                         }
                                     }
-                                ) { Text("Save") }
+                                ) { Text(uiResources.getString(R.string.reply_code_save)) }
                             }
                         }
                     } else {
@@ -270,10 +273,10 @@ fun MemorySheet(
                                     editText = item.text
                                     editError = null
                                 }) {
-                                    Icon(OrbitIcons.Edit, contentDescription = "Edit note: ${item.text.take(40)}")
+                                    Icon(OrbitIcons.Edit, contentDescription = uiResources.getString(R.string.ui_edit_note_b8f531, item.text.take(40)))
                                 }
                                 IconButton(onClick = { pendingDelete = item }) {
-                                    Icon(OrbitIcons.Delete, contentDescription = "Delete note: ${item.text.take(40)}")
+                                    Icon(OrbitIcons.Delete, contentDescription = uiResources.getString(R.string.ui_delete_note, item.text.take(40)))
                                 }
                             }
                         }
@@ -283,7 +286,7 @@ fun MemorySheet(
             if (items.isNotEmpty()) {
                 Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
                     TextButton(onClick = { confirmClear = true }) {
-                        Text("Forget everything", color = MaterialTheme.colorScheme.error)
+                        Text(uiResources.getString(R.string.ui_forget_everything), color = MaterialTheme.colorScheme.error)
                     }
                 }
             }
@@ -292,8 +295,8 @@ fun MemorySheet(
 
     OrbitDialog(
         visible = confirmClear,
-        title = "Forget all ${items.size} notes?",
-        message = "This deletes every memory note from this phone. It can't be undone.",
+        title = uiResources.getString(R.string.ui_forget_all_notes, items.size),
+        message = uiResources.getString(R.string.ui_this_deletes_every_memory_note_from_this_phone_it),
         confirmLabel = "Forget everything",
         dismissLabel = "Cancel",
         destructive = true,
@@ -309,8 +312,8 @@ fun MemorySheet(
     pendingDelete?.let { item ->
         OrbitDialog(
             visible = true,
-            title = "Delete this note?",
-            message = "Remove “${item.text}” from saved memory on this phone?",
+            title = uiResources.getString(R.string.ui_delete_this_note),
+            message = uiResources.getString(R.string.ui_remove_from_saved_memory_on_this_phone, item.text),
             confirmLabel = "Delete",
             dismissLabel = "Cancel",
             destructive = true,

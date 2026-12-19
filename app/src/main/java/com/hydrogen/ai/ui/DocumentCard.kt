@@ -1,5 +1,8 @@
 package com.hydrogen.ai.ui
 
+import androidx.compose.ui.platform.LocalResources
+import com.hydrogen.ai.R
+
 import androidx.compose.ui.semantics.heading
 import androidx.compose.foundation.layout.FlowRow
 import android.content.ActivityNotFoundException
@@ -77,6 +80,7 @@ private sealed interface DocumentState {
  */
 @Composable
 fun DocumentCard(document: ReplyPart.Document, streaming: Boolean, showTextToggle: Boolean = true) {
+    val uiResources = LocalResources.current
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val orbit = OrbitTheme.colors
@@ -105,7 +109,7 @@ fun DocumentCard(document: ReplyPart.Document, streaming: Boolean, showTextToggl
                         ?: error("No output")
                 }.isSuccess
             }
-            Toast.makeText(context, if (saved) "Saved" else "Couldn't save the PDF", Toast.LENGTH_SHORT).show()
+            Toast.makeText(context, if (saved) uiResources.getString(R.string.reply_code_saved) else uiResources.getString(R.string.ui_couldn_t_save_the_pdf), Toast.LENGTH_SHORT).show()
         }
     }
 
@@ -165,7 +169,7 @@ fun DocumentCard(document: ReplyPart.Document, streaming: Boolean, showTextToggl
                         color = if (state is DocumentState.Failed) orbit.negative else orbit.muted)
                     if (!document.complete && !streaming) {
                         Text(
-                            text = "The reply stopped early, so the end may be missing.",
+                            text = uiResources.getString(R.string.ui_the_reply_stopped_early_so_the_end_may_be),
                             style = MaterialTheme.typography.bodySmall,
                             color = orbit.muted
                         )
@@ -180,29 +184,29 @@ fun DocumentCard(document: ReplyPart.Document, streaming: Boolean, showTextToggl
                         shape = com.hydrogen.ai.ui.OrbitButtonShape,
                         onClick = { openPdf(context, ready.file) },
                         contentPadding = compact,
-                        modifier = Modifier.semantics { contentDescription = "Open ${document.title}" }
-                    ) { Text("Open") }
+                        modifier = Modifier.semantics { contentDescription = uiResources.getString(R.string.ui_open_e19306, document.title) }
+                    ) { Text(uiResources.getString(R.string.ui_open)) }
                     OutlinedButton(
                         shape = OrbitButtonShape, onClick = { sharePdf(context, ready.file) }, contentPadding = compact,
-                        modifier = Modifier.semantics { contentDescription = "Share ${document.title}" }
-                    ) { Text("Share") }
+                        modifier = Modifier.semantics { contentDescription = uiResources.getString(R.string.ui_share, document.title) }
+                    ) { Text(uiResources.getString(R.string.reply_share)) }
                     OutlinedButton(
                         shape = OrbitButtonShape, contentPadding = compact,
-                        modifier = Modifier.semantics { contentDescription = "Save ${document.title}" },
+                        modifier = Modifier.semantics { contentDescription = uiResources.getString(R.string.ui_save, document.title) },
                         onClick = {
                             try {
                                 saveLauncher.launch(ready.file.name)
                             } catch (_: ActivityNotFoundException) {
-                                Toast.makeText(context, "No file picker is available. Try Share instead.",
+                                Toast.makeText(context, uiResources.getString(R.string.ui_no_file_picker_is_available_try_share_instead),
                                     Toast.LENGTH_LONG).show()
                             }
                         }
-                    ) { Text("Save") }
+                    ) { Text(uiResources.getString(R.string.reply_code_save)) }
                 }
             }
             if (showTextToggle && !writing) {
                 TextButton(onClick = { showText = !showText }, contentPadding = PaddingValues(horizontal = OrbitTheme.space.xs)) {
-                    Text(if (showText) "Hide text" else "Show text")
+                    Text(if (showText) uiResources.getString(R.string.ui_hide_text) else uiResources.getString(R.string.ui_show_text))
                 }
                 if (showText) {
                     MarkdownMessage(content = document.markdown, modifier = Modifier.padding(horizontal = OrbitTheme.space.xs))
@@ -218,6 +222,7 @@ fun DocumentCard(document: ReplyPart.Document, streaming: Boolean, showTextToggl
  */
 @Composable
 fun MakePdfOffer(content: String) {
+    val uiResources = LocalResources.current
     var made by rememberSaveable { mutableStateOf(false) }
     if (made) {
         Spacer(Modifier.height(OrbitTheme.space.s))
@@ -230,7 +235,7 @@ fun MakePdfOffer(content: String) {
         TextButton(onClick = { made = true }, contentPadding = PaddingValues(horizontal = OrbitTheme.space.xs)) {
             Icon(OrbitIcons.File, contentDescription = null, modifier = Modifier.size(18.dp))
             Spacer(Modifier.width(OrbitTheme.space.s))
-            Text("Make a PDF")
+            Text(uiResources.getString(R.string.ui_make_a_pdf))
         }
     }
 }

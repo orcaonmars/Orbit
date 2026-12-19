@@ -1,5 +1,8 @@
 package com.hydrogen.ai.desktop
 
+import androidx.compose.ui.platform.LocalResources
+import com.hydrogen.ai.R
+
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -35,11 +38,12 @@ internal class DeskModelDraft private constructor(
 
 @Composable
 internal fun DeskModelServers(host: String?, onChoose: (DeskModelDraft) -> Unit) {
+    val uiResources = LocalResources.current
     var expanded by remember(host) { mutableStateOf(false) }
     DeskCard {
         OrbitButton(if (expanded) "Hide server addresses" else "Local model server",
             { expanded = !expanded }, Modifier.fillMaxWidth().semantics {
-                stateDescription = if (expanded) "Expanded" else "Collapsed"
+                stateDescription = if (expanded) uiResources.getString(R.string.ui_expanded) else uiResources.getString(R.string.ui_collapsed)
             }, style = OrbitButtonStyle.Secondary)
         if (expanded) {
             val choices = remember(host) { DeskModelDraft.choices(host) }

@@ -1,5 +1,7 @@
 package com.hydrogen.ai.ui
 
+
+
 import com.hydrogen.ai.ui.components.OrbitTextField
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.LiveRegionMode
@@ -174,6 +176,7 @@ fun ProjectSheet(
     onDelete: (projectId: String) -> Unit,
     onDismiss: () -> Unit
 ) {
+    val uiResources = LocalResources.current
     val context = LocalContext.current
     val emptyFileProblem = stringResource(R.string.project_file_empty)
     val resources = LocalResources.current
@@ -271,7 +274,7 @@ fun ProjectSheet(
     if (confirmDelete && project != null) {
         AlertDialog(
             onDismissRequest = { confirmDelete = false },
-            title = { Text("Delete this project?") },
+            title = { Text(uiResources.getString(R.string.ui_delete_this_project)) },
             text = {
                 Text(
                     if (chatCount > 0) {
@@ -286,9 +289,9 @@ fun ProjectSheet(
                 TextButton(onClick = {
                     confirmDelete = false
                     onDelete(project.id)
-                }) { Text("Delete", color = MaterialTheme.colorScheme.error) }
+                }) { Text(uiResources.getString(R.string.saved_prompts_delete), color = MaterialTheme.colorScheme.error) }
             },
-            dismissButton = { TextButton(onClick = { confirmDelete = false }) { Text("Cancel") } }
+            dismissButton = { TextButton(onClick = { confirmDelete = false }) { Text(uiResources.getString(R.string.saved_prompts_cancel)) } }
         )
     }
 
@@ -408,6 +411,7 @@ private fun ProjectFilesSection(
     onMove: (String, ProjectFileMove) -> Unit,
     onRemove: (String) -> Unit
 ) {
+    val uiResources = LocalResources.current
     val numbers = remember { NumberFormat.getIntegerInstance() }
     val orbit = OrbitTheme.colors
     FlowRow(
@@ -468,7 +472,7 @@ private fun ProjectFilesSection(
                 IconButton(onClick = onDismissError) {
                     Icon(
                         OrbitIcons.Close,
-                        contentDescription = "Dismiss import error",
+                        contentDescription = uiResources.getString(R.string.ui_dismiss_import_error),
                         tint = MaterialTheme.colorScheme.onErrorContainer,
                         modifier = Modifier.size(18.dp)
                     )
@@ -503,8 +507,8 @@ private fun ProjectFilesSection(
         ProjectFilePreview(preview, numbers, onDismiss = { previewId = null })
     }
     Text(
-        if (entries.size > 1) "Move important files up. Web searches skip project files."
-        else "Web searches skip project files.",
+        if (entries.size > 1) uiResources.getString(R.string.ui_move_important_files_up_web_searches_skip_project_files)
+        else uiResources.getString(R.string.ui_web_searches_skip_project_files),
         style = MaterialTheme.typography.bodySmall,
         color = MaterialTheme.colorScheme.onSurfaceVariant
     )
@@ -562,6 +566,7 @@ private fun ProjectFileRow(
     onMove: (ProjectFileMove) -> Unit,
     onRemove: () -> Unit
 ) {
+    val uiResources = LocalResources.current
     val name = entry.file.name
     val position = "${index + 1} of $count"
     val controls = remember { BringIntoViewRequester() }
@@ -578,7 +583,7 @@ private fun ProjectFileRow(
             Row(
                 Modifier.fillMaxWidth().heightIn(min = OrbitTheme.space.row)
                     .clickable(role = Role.Button, onClickLabel = stringResource(R.string.project_open_file), onClick = onOpen)
-                    .semantics { stateDescription = "File $position" }
+                    .semantics { stateDescription = uiResources.getString(R.string.ui_file, position) }
                     .padding(OrbitTheme.space.m),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(OrbitTheme.space.s)
@@ -612,14 +617,14 @@ private fun ProjectFileRow(
                 val target = Modifier.size(OrbitTheme.space.touch)
                 if (count > 1) {
                     IconButton({ onMove(ProjectFileMove.UP) }, target, enabled = !reading && index > 0) {
-                        Icon(OrbitIcons.ChevronUp, "Move $name up, file $position")
+                        Icon(OrbitIcons.ChevronUp, uiResources.getString(R.string.ui_move_up_file, name, position))
                     }
                     IconButton({ onMove(ProjectFileMove.DOWN) }, target, enabled = !reading && index < count - 1) {
-                        Icon(OrbitIcons.ChevronDown, "Move $name down, file $position")
+                        Icon(OrbitIcons.ChevronDown, uiResources.getString(R.string.ui_move_down_file, name, position))
                     }
                 }
                 IconButton(onClick = onRemove, modifier = target, enabled = !reading) {
-                    Icon(OrbitIcons.Close, "Remove $name, file $position", modifier = Modifier.size(18.dp))
+                    Icon(OrbitIcons.Close, uiResources.getString(R.string.ui_remove_file, name, position), modifier = Modifier.size(18.dp))
                 }
             }
         }
@@ -628,6 +633,7 @@ private fun ProjectFileRow(
 
 @Composable
 private fun ProjectFilePreview(preview: ProjectFileContext, numbers: NumberFormat, onDismiss: () -> Unit) {
+    val uiResources = LocalResources.current
     // Bound each paragraph layout even for 60,000 lines at large font sizes.
     val included = remember(preview) { projectPreviewChunks(preview.includedText) }
     val excluded = remember(preview) { projectPreviewChunks(preview.file.text.drop(preview.sentChars)) }
@@ -648,11 +654,11 @@ private fun ProjectFilePreview(preview: ProjectFileContext, numbers: NumberForma
                     }
                 }
                 if (included.isNotEmpty()) {
-                    item { OrbitSectionHeader(label = "Included without web search") }
+                    item { OrbitSectionHeader(label = uiResources.getString(R.string.ui_included_without_web_search)) }
                     items(included) { text -> SelectionContainer { Text(text, Modifier.fillMaxWidth()) } }
                 }
                 if (preview.partial || preview.omitted) {
-                    item { OrbitSectionHeader(label = "Text left out") }
+                    item { OrbitSectionHeader(label = uiResources.getString(R.string.ui_text_left_out)) }
                     items(excluded) { text -> SelectionContainer { Text(text, Modifier.fillMaxWidth()) } }
                 }
             }

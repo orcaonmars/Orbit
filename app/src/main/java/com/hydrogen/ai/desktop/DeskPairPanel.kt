@@ -1,5 +1,8 @@
 package com.hydrogen.ai.desktop
 
+import androidx.compose.ui.platform.LocalResources
+import com.hydrogen.ai.R
+
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import com.hydrogen.ai.ui.theme.OrbitCodeStyle
@@ -52,6 +55,7 @@ import kotlinx.coroutines.delay
 internal fun DeskPairPanel(
     controller: DeskController, active: Boolean, alertHint: String? = null, onOpenPcFiles: (() -> Unit)? = null
 ) {
+    val uiResources = LocalResources.current
     val context = LocalContext.current
     val saved = controller.saved
     val space = OrbitTheme.space
@@ -112,14 +116,14 @@ internal fun DeskPairPanel(
                     DeskHint("To set up a local model, connect over your home Wi-Fi and open Projects.")
                     if (onOpenPcFiles != null) DeskFileLink(onOpenPcFiles)
                     DeskCard {
-                        Text("PC fingerprint", style = OrbitTheme.type.labelLarge)
+                        Text(uiResources.getString(R.string.ui_pc_fingerprint), style = OrbitTheme.type.labelLarge)
                         Text(saved.pcPrint, style = OrbitCodeStyle)
-                        Text("Phone fingerprint", style = OrbitTheme.type.labelLarge)
+                        Text(uiResources.getString(R.string.ui_phone_fingerprint), style = OrbitTheme.type.labelLarge)
                         Text(saved.phonePrint, style = OrbitCodeStyle)
                     }
                 }
                 DeskHint("To revoke this phone, open Phone on the PC and choose Revoke next to the matching fingerprint.")
-                TextButton({ forget = true }) { Text("Forget this PC", color = OrbitTheme.colors.negative) }
+                TextButton({ forget = true }) { Text(uiResources.getString(R.string.ui_forget_this_pc), color = OrbitTheme.colors.negative) }
             }
             preview != null -> {
                 var selected by remember(preview) { mutableStateOf(preview.addresses.firstOrNull { !it.tailnet }) }
@@ -128,13 +132,13 @@ internal fun DeskPairPanel(
                 DeskIntro(OrbitIcons.Shield, "Step 2 of 2: Verify", "Pair with ${preview.name}?",
                     "This phone can review and approve changes in shared folders.")
                 DeskCard {
-                    Text("PC fingerprint", style = OrbitTheme.type.labelLarge)
+                    Text(uiResources.getString(R.string.ui_pc_fingerprint), style = OrbitTheme.type.labelLarge)
                     Text(preview.fingerprint.dropLast(4) + "••••", style = OrbitCodeStyle)
                     DeskHint("Check that the first three groups match the PC fingerprint next to the QR code. Then enter the last group from your PC.")
-                    Text("Last four characters", style = OrbitTheme.type.labelLarge)
+                    Text(uiResources.getString(R.string.ui_last_four_characters), style = OrbitTheme.type.labelLarge)
                     OutlinedTextField(check, { value ->
                         if (value.length <= 4 && value.all { it in "0123456789abcdefABCDEF" }) check = value.uppercase()
-                    }, Modifier.fillMaxWidth().semantics { contentDescription = "Last four characters" }, singleLine = true,
+                    }, Modifier.fillMaxWidth().semantics { contentDescription = uiResources.getString(R.string.ui_last_four_characters) }, singleLine = true,
                         keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Characters, imeAction = ImeAction.Done),
                         // Keep focus here: with a hardware keyboard, clearing it let the same Enter press reach Close.
                         keyboardActions = KeyboardActions(onDone = { keyboard?.hide() }),
@@ -143,7 +147,7 @@ internal fun DeskPairPanel(
                     if (check.length == 4 && !preview.matchesFingerprint(check)) {
                         DeskProblem("Those characters don’t match. Check the code on your PC.")
                     }
-                    Text("PC address", style = OrbitTheme.type.labelLarge)
+                    Text(uiResources.getString(R.string.ui_pc_address), style = OrbitTheme.type.labelLarge)
                     Column(Modifier.selectableGroup()) {
                         for (address in preview.addresses) {
                             Row(
@@ -162,8 +166,8 @@ internal fun DeskPairPanel(
                     val address = selected ?: return@Button
                     offer = null
                     controller.connect(preview, address)
-                }, modifier = Modifier.fillMaxWidth(), enabled = selected != null && preview.matchesFingerprint(check), shape = OrbitButtonShape) { Text("Pair this phone") }
-                TextButton(::reset) { Text("Use another code") }
+                }, modifier = Modifier.fillMaxWidth(), enabled = selected != null && preview.matchesFingerprint(check), shape = OrbitButtonShape) { Text(uiResources.getString(R.string.ui_pair_this_phone)) }
+                TextButton(::reset) { Text(uiResources.getString(R.string.ui_use_another_code)) }
             }
             else -> {
                 val cameraAvailable = LocalContext.current.packageManager.hasSystemFeature(PackageManager.FEATURE_CAMERA_ANY)
@@ -177,8 +181,8 @@ internal fun DeskPairPanel(
                         } else issue = "That code is too long. Copy just the pairing code."
                     },
                     // A hidden code has no readable text, so name the field for TalkBack the way the fingerprint check is.
-                    modifier = Modifier.fillMaxWidth().semantics { contentDescription = "Pairing code" },
-                    label = { Text("Pairing code") },
+                    modifier = Modifier.fillMaxWidth().semantics { contentDescription = uiResources.getString(R.string.ui_pairing_code) },
+                    label = { Text(uiResources.getString(R.string.ui_pairing_code)) },
                     singleLine = true,
                     // Enter reviews the code, so the keyboard never has to close to reach the button below it.
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password, imeAction = ImeAction.Go),
@@ -188,7 +192,7 @@ internal fun DeskPairPanel(
                 )
                 issue?.let { DeskProblem(it) }
                 Button({ review(input) }, Modifier.fillMaxWidth(), enabled = input.isNotBlank(), shape = OrbitButtonShape) {
-                    Text("Review code")
+                    Text(uiResources.getString(R.string.ui_review_code))
                 }
                 DeskHint("Pair only with a PC you control. You can disconnect or revoke access at any time.")
             }
@@ -196,21 +200,22 @@ internal fun DeskPairPanel(
     }
     if (forget) AlertDialog(
         onDismissRequest = { forget = false },
-        title = { Text("Forget this PC?") },
-        text = { Text("This deletes the pairing key on this phone. Revoke the phone on the PC too. Running tasks keep going.") },
+        title = { Text(uiResources.getString(R.string.ui_forget_this_pc_bf7bd0)) },
+        text = { Text(uiResources.getString(R.string.ui_this_deletes_the_pairing_key_on_this_phone_revoke)) },
         confirmButton = {
             TextButton({
                 forget = false
                 DesktopAlertService.stop(context, clearNotices = true)
                 controller.forget()
-            }) { Text("Forget PC") }
+            }) { Text(uiResources.getString(R.string.ui_forget_pc)) }
         },
-        dismissButton = { TextButton({ forget = false }) { Text("Cancel") } }
+        dismissButton = { TextButton({ forget = false }) { Text(uiResources.getString(R.string.saved_prompts_cancel)) } }
     )
 }
 
 @Composable
 internal fun DeskConnectionProgress(reconnecting: Boolean, cancel: () -> Unit) {
+    val uiResources = LocalResources.current
     if (reconnecting) {
         DeskLoading("Reconnecting to your PC…")
         DeskHint("Check Wi-Fi or Tailscale and keep Orbit Desktop open. Orbit won’t resend any actions.")
@@ -218,16 +223,17 @@ internal fun DeskConnectionProgress(reconnecting: Boolean, cancel: () -> Unit) {
         DeskLoading("Connecting securely…")
         DeskHint("Keep Orbit Desktop open on your PC.")
     }
-    OutlinedButton(cancel, shape = OrbitButtonShape) { Text("Cancel connection") }
+    OutlinedButton(cancel, shape = OrbitButtonShape) { Text(uiResources.getString(R.string.ui_cancel_connection)) }
 }
 
 @Composable
 internal fun PairingStart(hasCamera: Boolean, camera: () -> Unit, pickImage: () -> Unit) {
+    val uiResources = LocalResources.current
     DeskIntro(OrbitIcons.Phone, "Step 1 of 2: Connect", "Pair with your PC",
         "Follow tasks, send guidance and review changes without leaving your phone.")
     DeskCard {
         DeskHeading("On your computer")
-        Text("Open Phone in Orbit Desktop. Turn on phone access and choose Show pairing code.",
+        Text(uiResources.getString(R.string.ui_open_phone_in_orbit_desktop_turn_on_phone_access),
             style = OrbitTheme.type.bodyMedium)
         DeskHint("Use the same local network or Tailscale. Keep the code private. It expires in five minutes.")
     }

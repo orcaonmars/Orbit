@@ -1,5 +1,7 @@
 package com.hydrogen.ai.ui
 
+import androidx.compose.ui.platform.LocalResources
+
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.role
@@ -159,6 +161,7 @@ internal fun RelaySettingsSheet(
     savedConnections: List<SavedConnection> = emptyList(),
     onSwitchSaved: (SavedConnection) -> Unit = {}
 ) {
+    val uiResources = LocalResources.current
     // "Find models" saves the draft first, which changes relayConfig. A blank model is stored as the relay
     // placeholder, so detect() alone would flip the sheet from Custom/LM Studio to "Self-hosted relay" and put
     // the placeholder back in the model box. While the sheet is open, the card the user saved with wins.
@@ -335,15 +338,15 @@ internal fun RelaySettingsSheet(
             verticalArrangement = Arrangement.spacedBy(space.l)
         ) {
             Text(
-                if (showCatalog) "Choose a provider" else preset.title,
+                if (showCatalog) uiResources.getString(R.string.ui_choose_a_provider) else preset.title,
                 modifier = Modifier.semantics { heading() },
                 style = MaterialTheme.typography.titleLarge
             )
             Text(
                 text = when {
-                    showCatalog -> "Connect a hosted service or a model on your own computer."
-                    !preset.keyRequired -> "Enter the server address and choose a model."
-                    else -> "Choose a model and add your key. Orbit saves keys only on this phone."
+                    showCatalog -> uiResources.getString(R.string.ui_connect_a_hosted_service_or_a_model_on_your)
+                    !preset.keyRequired -> uiResources.getString(R.string.ui_enter_the_server_address_and_choose_a_model)
+                    else -> uiResources.getString(R.string.ui_choose_a_model_and_add_your_key_orbit_saves)
                 },
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
@@ -359,7 +362,7 @@ internal fun RelaySettingsSheet(
             OrbitSearchField(
                 value = providerSearch,
                 onValueChange = { providerSearch = it },
-                label = "Find a provider",
+                label = uiResources.getString(R.string.ui_find_a_provider),
                 clearDescription = "Clear provider search"
             )
             val savedMatches = searchConnections(SavedConnections.favoritesFirst(savedConnections), providerSearch)
@@ -394,7 +397,7 @@ internal fun RelaySettingsSheet(
                 }
                 if (providerSearch.isBlank() && savedMatches.size > 6) {
                     TextButton(onClick = { showAllSaved = !showAllSaved }, contentPadding = CatalogLinkPadding) {
-                        Text(if (showAllSaved) "Show fewer saved connections" else "Show all saved connections")
+                        Text(if (showAllSaved) uiResources.getString(R.string.ui_show_fewer_saved_connections) else uiResources.getString(R.string.ui_show_all_saved_connections))
                     }
                 }
             }
@@ -402,13 +405,13 @@ internal fun RelaySettingsSheet(
             val showOthers = showMoreProviders || providerSearch.isNotBlank()
             if (groups.isEmpty() && savedMatches.isEmpty()) {
                 Text(
-                    "No providers match. Try another name or add a custom server.",
+                    uiResources.getString(R.string.ui_no_providers_match_try_another_name_or_add_a),
                     modifier = Modifier.fillMaxWidth().semantics { liveRegion = LiveRegionMode.Polite },
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
                 TextButton(onClick = { providerSearch = ""; choose(ProviderPreset.CUSTOM) }, contentPadding = CatalogLinkPadding) {
-                    Text("Choose Custom")
+                    Text(uiResources.getString(R.string.ui_choose_custom))
                 }
             }
             groups.forEach { (group, options) ->
@@ -418,7 +421,7 @@ internal fun RelaySettingsSheet(
                 } else options
                 val collapsedHosted = group == PresetGroup.HOSTED && providerSearch.isBlank() && !showAllHosted
                 Text(
-                    if (collapsedHosted) "Main services" else "${group.label} (${options.size})",
+                    if (collapsedHosted) uiResources.getString(R.string.ui_main_services) else "${group.label} (${options.size})",
                     modifier = Modifier.semantics { heading() },
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     style = MaterialTheme.typography.labelMedium
@@ -435,13 +438,13 @@ internal fun RelaySettingsSheet(
                 if (group == PresetGroup.HOSTED && providerSearch.isBlank() &&
                     options.size > ProviderPresets.FEATURED_HOSTED.size) {
                     TextButton(onClick = { showAllHosted = !showAllHosted }, contentPadding = CatalogLinkPadding) {
-                        Text(if (showAllHosted) "Show fewer services" else "See all hosted services")
+                        Text(if (showAllHosted) uiResources.getString(R.string.ui_show_fewer_services) else uiResources.getString(R.string.ui_see_all_hosted_services))
                     }
                 }
             }
                 if (providerSearch.isBlank()) {
                     TextButton(onClick = { showMoreProviders = !showMoreProviders }, contentPadding = CatalogLinkPadding) {
-                        Text(if (showMoreProviders) "Hide local servers and custom" else "More: local servers and custom")
+                        Text(if (showMoreProviders) uiResources.getString(R.string.ui_hide_local_servers_and_custom) else uiResources.getString(R.string.ui_more_local_servers_and_custom))
                     }
                 }
                 if (showOthers) {
@@ -453,12 +456,12 @@ internal fun RelaySettingsSheet(
                         openAiProtocol = com.hydrogen.ai.model.OpenAiProtocol.CHAT_COMPLETIONS
                         reasoningMode = ReasoningMode.AUTO
                         validationError = null
-                    }, contentPadding = CatalogLinkPadding) { Text("Add a custom service") }
+                    }, contentPadding = CatalogLinkPadding) { Text(uiResources.getString(R.string.ui_add_a_custom_service)) }
                 }
             } else {
                 FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                     TextButton(onClick = { showCatalog = true; focusManager.clearFocus() }, contentPadding = CatalogLinkPadding) {
-                        Text("All providers")
+                        Text(uiResources.getString(R.string.ui_all_providers))
                     }
                     if (!preset.showsBaseUrl) Text(
                         preset.hostLabel,
@@ -474,7 +477,7 @@ internal fun RelaySettingsSheet(
                 OutlinedTextField(
                     value = baseUrl,
                     onValueChange = { baseUrl = it; validationError = null },
-                    label = { Text("Server URL") },
+                    label = { Text(uiResources.getString(R.string.ui_server_url)) },
                     placeholder = {
                         Text(if (preset == ProviderPreset.CUSTOM) "https://api.provider.com/v1" else preset.defaultBaseUrl)
                     },
@@ -512,7 +515,7 @@ internal fun RelaySettingsSheet(
             else OutlinedTextField(
                 value = tokenInput,
                 onValueChange = { tokenInput = it; validationError = null },
-                label = { Text(if (storedKeyLabel != null) "Replace API key (optional)" else preset.keyLabel) },
+                label = { Text(if (storedKeyLabel != null) uiResources.getString(R.string.ui_replace_api_key_optional) else preset.keyLabel) },
                 supportingText = {
                     Text(
                         if (pastedKeyCount > 1) "$pastedKeyCount keys found. The first is your main key, the others " +
@@ -529,7 +532,7 @@ internal fun RelaySettingsSheet(
                 trailingIcon = {
                     TextButton(onClick = {
                         clipboard.getText()?.text?.trim()?.takeIf { it.isNotEmpty() }?.let { tokenInput = it; validationError = null }
-                    }) { Text("Paste") }
+                    }) { Text(uiResources.getString(R.string.ui_paste)) }
                 },
                 modifier = Modifier.fillMaxWidth()
             )
@@ -538,7 +541,7 @@ internal fun RelaySettingsSheet(
                     shape = com.hydrogen.ai.ui.OrbitButtonShape,
                     onClick = { runCatching { uriHandler.openUri(page) } },
                     modifier = Modifier.fillMaxWidth()
-                ) { Text("Get a key from ${preset.title}") }
+                ) { Text(uiResources.getString(R.string.ui_get_a_key_from, preset.title)) }
             }
             if (!onWifi && (preset.keyRequired || storedKeyLabel != null || tokenInput.isNotBlank())) {
                 SwitchRow("Remember API key on this phone", rememberKey) { rememberKey = it }
@@ -546,30 +549,30 @@ internal fun RelaySettingsSheet(
             if (sameEndpoint && hasToken && !onWifi) {
                 if (confirmDeleteCredential) {
                     Text(
-                        if (backupKeyLabels.isEmpty()) "Remove this service's saved key? Other service keys are left alone."
-                        else "Remove this service's saved key and its backup keys? Other service keys are left alone.",
+                        if (backupKeyLabels.isEmpty()) uiResources.getString(R.string.ui_remove_this_service_s_saved_key_other_service_keys)
+                        else uiResources.getString(R.string.ui_remove_this_service_s_saved_key_and_its_backup),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.error
                     )
                     Row {
-                        TextButton(onClick = { confirmDeleteCredential = false }) { Text("Cancel") }
+                        TextButton(onClick = { confirmDeleteCredential = false }) { Text(uiResources.getString(R.string.saved_prompts_cancel)) }
                         TextButton(onClick = {
                             onDeleteCredential()
                             tokenInput = ""
                             confirmDeleteCredential = false
-                        }) { Text("Remove key") }
+                        }) { Text(uiResources.getString(R.string.ui_remove_key)) }
                     }
                 } else {
                     TextButton(onClick = { confirmDeleteCredential = true }) {
-                        Text("Remove saved API key")
+                        Text(uiResources.getString(R.string.ui_remove_saved_api_key))
                     }
                 }
             }
             if (sameEndpoint && hasToken && !onWifi) {
                 TextButton(onClick = { showBackups = !showBackups }) {
                     Text(
-                        if (backupKeyLabels.isEmpty()) "Add backup keys"
-                        else "Backup keys (${backupKeyLabels.size})"
+                        if (backupKeyLabels.isEmpty()) uiResources.getString(R.string.ui_add_backup_keys)
+                        else uiResources.getString(R.string.ui_backup_keys_65660e, backupKeyLabels.size)
                     )
                 }
                 if (showBackups) {
@@ -589,11 +592,11 @@ internal fun RelaySettingsSheet(
                     backupKeyLabels.forEachIndexed { index, label ->
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Text(
-                                "Backup ${index + 1}: $label",
+                                uiResources.getString(R.string.ui_backup, index + 1, label),
                                 style = MaterialTheme.typography.bodyMedium,
                                 modifier = Modifier.weight(1f)
                             )
-                            TextButton(onClick = { onRemoveBackupKey(index) }) { Text("Remove") }
+                            TextButton(onClick = { onRemoveBackupKey(index) }) { Text(uiResources.getString(R.string.ui_remove)) }
                         }
                     }
                     if (backupKeyLabels.size < MAX_BACKUP_KEYS) {
@@ -601,8 +604,8 @@ internal fun RelaySettingsSheet(
                             OutlinedTextField(
                                 value = backupInput,
                                 onValueChange = { backupInput = it },
-                                label = { Text("Backup keys") },
-                                supportingText = { Text("Paste one key, or several, one per line.") },
+                                label = { Text(uiResources.getString(R.string.ui_backup_keys)) },
+                                supportingText = { Text(uiResources.getString(R.string.ui_paste_one_key_or_several_one_per_line)) },
                                 visualTransformation = PasswordVisualTransformation(),
                                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password, imeAction = ImeAction.Done),
                                 singleLine = false,
@@ -617,7 +620,7 @@ internal fun RelaySettingsSheet(
                                     backupInput = ""
                                 },
                                 enabled = backupInput.isNotBlank()
-                            ) { Text("Add") }
+                            ) { Text(uiResources.getString(R.string.ui_add)) }
                         }
                     }
                 }
@@ -634,7 +637,7 @@ internal fun RelaySettingsSheet(
                         }
                         validationError = null
                     },
-                    label = { Text("Free models only") }
+                    label = { Text(uiResources.getString(R.string.ui_free_models_only)) }
                 )
                 Text(
                     text = if (openRouterFreeOnly) {
@@ -649,8 +652,8 @@ internal fun RelaySettingsSheet(
             OutlinedTextField(
                 value = modelId,
                 onValueChange = { modelId = it; validationError = null },
-                label = { Text("Model ID") },
-                supportingText = { Text("Select a model below, or paste its exact API ID.") },
+                label = { Text(uiResources.getString(R.string.ui_model_id)) },
+                supportingText = { Text(uiResources.getString(R.string.ui_select_a_model_below_or_paste_its_exact_api)) },
                 isError = fieldStates.modelHasError,
                 singleLine = true,
                 shape = OrbitTheme.shapes.m,
@@ -689,11 +692,11 @@ internal fun RelaySettingsSheet(
                 ) {
                     Text(
                         when {
-                            modelList.isLoading -> "Loading models…"
-                            modelList.failed -> "Try finding models again"
-                            preset == ProviderPreset.OPENROUTER -> "Find free and available models"
-                            isGoogle -> "Find models for this key"
-                            else -> "Find models"
+                            modelList.isLoading -> uiResources.getString(R.string.ui_loading_models)
+                            modelList.failed -> uiResources.getString(R.string.ui_try_finding_models_again)
+                            preset == ProviderPreset.OPENROUTER -> uiResources.getString(R.string.ui_find_free_and_available_models)
+                            isGoogle -> uiResources.getString(R.string.ui_find_models_for_this_key)
+                            else -> uiResources.getString(R.string.ui_find_models)
                         }
                     )
                 }
@@ -719,7 +722,7 @@ internal fun RelaySettingsSheet(
                 if (listedForThisUrl) {
                     modelList.message?.let { message ->
                         Text(
-                            text = if (preset == ProviderPreset.OPENROUTER && modelList.modelIds.isNotEmpty()) "$message Public catalog; actual access depends on your key and provider limits." else message,
+                            text = if (preset == ProviderPreset.OPENROUTER && modelList.modelIds.isNotEmpty()) uiResources.getString(R.string.ui_public_catalog_actual_access_depends_on_your_key_and, message) else message,
                             style = MaterialTheme.typography.bodySmall,
                             modifier = Modifier.fillMaxWidth().semantics { liveRegion = LiveRegionMode.Polite },
                             color = if (modelList.failed) MaterialTheme.colorScheme.error
@@ -734,7 +737,7 @@ internal fun RelaySettingsSheet(
                         else -> modelList.modelIds
                     }
                     if (preset == ProviderPreset.OPENROUTER && openRouterFreeOnly && modelList.modelIds.isNotEmpty()) {
-                        Text("${displayedModelIds.size} free options shown. Other models are hidden.",
+                        Text(uiResources.getString(R.string.ui_free_options_shown_other_models_are_hidden, displayedModelIds.size),
                             style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                     if (displayedModelIds.isNotEmpty() &&
@@ -748,7 +751,7 @@ internal fun RelaySettingsSheet(
                     val matches = com.hydrogen.ai.model.ModelCatalogSearch.filter(displayedModelIds, modelSearch)
                     if (displayedModelIds.isNotEmpty() && matches.isEmpty() && modelSearch.isNotBlank()) {
                         Text(
-                            "No matching models. Try a shorter name.",
+                            uiResources.getString(R.string.ui_no_matching_models_try_a_shorter_name),
                             modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
                             style = MaterialTheme.typography.bodySmall
                         )
@@ -760,7 +763,7 @@ internal fun RelaySettingsSheet(
                     )
                     if (matches.size > MAX_MODEL_CHOICES) {
                         Text(
-                            text = "Showing $MAX_MODEL_CHOICES of ${matches.size} matching models. Search to narrow the list.",
+                            text = uiResources.getString(R.string.ui_showing_of_matching_models_search_to_narrow_the_list, MAX_MODEL_CHOICES, matches.size),
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
@@ -784,12 +787,12 @@ internal fun RelaySettingsSheet(
                 onClick = { if (persistDraftIfValid()) { awaitingTestResult = true; onCheckHealth() } },
                 enabled = !isCheckingHealth && !modelList.isLoading,
                 modifier = Modifier.fillMaxWidth().heightIn(min = OrbitTheme.space.touch)
-            ) { Text(if (isCheckingHealth) "Checking connection…" else "Save and test connection") }
+            ) { Text(if (isCheckingHealth) uiResources.getString(R.string.ui_checking_connection) else uiResources.getString(R.string.ui_save_and_test_connection)) }
             TextButton(
                 onClick = { if (persistDraftIfValid()) onDismiss() },
                 enabled = !isCheckingHealth && !modelList.isLoading,
                 modifier = Modifier.fillMaxWidth()
-            ) { Text("Save and close") }
+            ) { Text(uiResources.getString(R.string.ui_save_and_close)) }
             if (checked != null) {
                 Column(
                     modifier = Modifier.bringIntoViewRequester(resultRequester),
@@ -805,12 +808,12 @@ internal fun RelaySettingsSheet(
                 ConnectionStatusRow(readiness = readiness, isCurrent = false)
             }
             TextButton(onClick = { showAdvanced = !showAdvanced }) {
-                Text(if (showAdvanced) "Hide advanced settings" else "Advanced settings")
+                Text(if (showAdvanced) uiResources.getString(R.string.ui_hide_advanced_settings) else uiResources.getString(R.string.ui_advanced_settings))
                 Icon(if (showAdvanced) OrbitIcons.ChevronUp else OrbitIcons.ChevronDown, null)
             }
             if (showAdvanced) {
             if (preset.route == ProviderRoute.GEMINI_HYDROGEN_RELAY) {
-                Text("API format", style = MaterialTheme.typography.titleSmall)
+                Text(uiResources.getString(R.string.ui_api_format), style = MaterialTheme.typography.titleSmall)
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(OrbitTheme.space.s)) {
                     com.hydrogen.ai.model.OpenAiProtocol.entries.forEach { protocol ->
                         FilterChip(
@@ -841,8 +844,8 @@ internal fun RelaySettingsSheet(
             } else if (preset == ProviderPreset.OPENAI || preset.route == ProviderRoute.GOOGLE_AI_STUDIO_DIRECT) {
                 Text(
                     if (preset == ProviderPreset.OPENAI && openAiProtocol != com.hydrogen.ai.model.OpenAiProtocol.RESPONSES)
-                        "For web search, select Responses API and a supported model."
-                    else "Web search is unavailable for this model.",
+                        uiResources.getString(R.string.ui_for_web_search_select_responses_api_and_a_supported)
+                    else uiResources.getString(R.string.ui_web_search_is_unavailable_for_this_model),
                     style = MaterialTheme.typography.bodySmall, color = OrbitTheme.colors.muted
                 )
             }
@@ -851,12 +854,12 @@ internal fun RelaySettingsSheet(
             val effectiveMode = reasoningMode.takeIf { it in availableModes } ?: ReasoningMode.AUTO
             val cleanApisBudget = com.hydrogen.ai.model.ReasoningPolicy.isCleanApis(if (preset.showsBaseUrl) baseUrl else preset.defaultBaseUrl)
             Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
-                Text(if (cleanApisBudget) "Reply length limit" else "Reasoning effort",
+                Text(if (cleanApisBudget) uiResources.getString(R.string.ui_reply_length_limit) else uiResources.getString(R.string.ui_reasoning_effort),
                     style = MaterialTheme.typography.titleSmall, modifier = Modifier.weight(1f))
                 if (supportsEffort && !cleanApisBudget) EffortOrbit(effectiveMode, Modifier.size(88.dp, 34.dp))
             }
             if (!supportsEffort) {
-                Text("Orbit can't set how hard this model thinks, so it uses its own default.",
+                Text(uiResources.getString(R.string.ui_orbit_can_t_set_how_hard_this_model_thinks),
                     style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             } else FlowRow(horizontalArrangement = Arrangement.spacedBy(OrbitTheme.space.s)) {
                 ReasoningMode.entries.forEach { mode ->
@@ -872,16 +875,16 @@ internal fun RelaySettingsSheet(
                     )
                 }
             }
-            if (supportsEffort && cleanApisBudget) Text("This caps how long each reply can be, hidden thinking included. A higher cap doesn't mean deeper thinking, and some models reject it.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            if (supportsEffort && !cleanApisBudget) Text("Automatic uses the model's default. Higher effort is slower and uses more tokens. On OpenRouter, the model may round to its nearest level.",
+            if (supportsEffort && cleanApisBudget) Text(uiResources.getString(R.string.ui_this_caps_how_long_each_reply_can_be_hidden), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            if (supportsEffort && !cleanApisBudget) Text(uiResources.getString(R.string.ui_automatic_uses_the_model_s_default_higher_effort_is),
                 style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             OutlinedButton(shape = com.hydrogen.ai.ui.OrbitButtonShape, onClick = onOpenDiagnostics, modifier = Modifier.fillMaxWidth()) {
-                Text("Connection diagnostics")
+                Text(uiResources.getString(R.string.ui_connection_diagnostics))
             }
                 OutlinedTextField(
                     value = maxContextText,
                     onValueChange = { maxContextText = it.filter(Char::isDigit) },
-                    label = { Text("Maximum context tokens") },
+                    label = { Text(uiResources.getString(R.string.ui_maximum_context_tokens)) },
                     singleLine = true,
                     shape = OrbitTheme.shapes.m,
                     modifier = Modifier.fillMaxWidth()
@@ -889,10 +892,10 @@ internal fun RelaySettingsSheet(
                 OutlinedTextField(
                     value = maxImagesText,
                     onValueChange = { maxImagesText = it.filter(Char::isDigit) },
-                    label = { Text("Maximum images per request") },
-                    placeholder = { Text("Automatic") },
+                    label = { Text(uiResources.getString(R.string.ui_maximum_images_per_request)) },
+                    placeholder = { Text(uiResources.getString(R.string.ui_automatic)) },
                     supportingText = {
-                        Text("Leave empty to use the provider's own limit. Extra photos are combined into numbered grids.")
+                        Text(uiResources.getString(R.string.ui_leave_empty_to_use_the_provider_s_own_limit))
                     },
                     singleLine = true,
                     shape = OrbitTheme.shapes.m,
@@ -902,7 +905,7 @@ internal fun RelaySettingsSheet(
 
                 HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
                 if (checked != null) {
-                    Text("Connection checks", style = MaterialTheme.typography.titleSmall)
+                    Text(uiResources.getString(R.string.ui_connection_checks), style = MaterialTheme.typography.titleSmall)
                     CapabilityRow("Server reachable", checked.relayReachable)
                     CapabilityRow("Key accepted", checked.authenticated)
                     CapabilityRow("Text generation", checked.textGeneration)
@@ -919,7 +922,7 @@ internal fun RelaySettingsSheet(
                     )
                 } else {
                     Text(
-                        text = "Save and test this connection to see which features it supports.",
+                        text = uiResources.getString(R.string.ui_save_and_test_this_connection_to_see_which_features),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )

@@ -1,5 +1,8 @@
 package com.hydrogen.ai.ui
 
+import androidx.compose.ui.platform.LocalResources
+import com.hydrogen.ai.R
+
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
@@ -116,12 +119,13 @@ fun TemporaryChatGlyph(
 /** Top bar switch on an empty chat: on starts a temporary chat, off goes back to where you were. */
 @Composable
 fun TemporaryChatToggle(on: Boolean, onChange: (Boolean) -> Unit) {
+    val uiResources = LocalResources.current
     IconToggleButton(
         checked = on,
         onCheckedChange = onChange,
         modifier = Modifier.semantics {
             contentDescription = TemporaryChatCopy.TITLE
-            stateDescription = if (on) "On" else "Off"
+            stateDescription = if (on) uiResources.getString(R.string.ui_on) else uiResources.getString(R.string.ui_off)
         }
     ) {
         TemporaryChatGlyph(on = on)
@@ -135,6 +139,7 @@ internal fun TemporaryChatBanner(
     onChange: (String, Boolean) -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val uiResources = LocalResources.current
     val chatId = state.activeConversation?.takeIf { it.temporary }?.id ?: return
     val orbit = OrbitTheme.colors
     val shape = OrbitTheme.shapes.l
@@ -178,12 +183,12 @@ internal fun TemporaryChatBanner(
         OrbitDialog(
             visible = true,
             title = when {
-                infoOnly -> "Profile off"
-                included -> "Turn off your profile?"
-                else -> "Send your saved profile?"
+                infoOnly -> uiResources.getString(R.string.ui_profile_off)
+                included -> uiResources.getString(R.string.ui_turn_off_your_profile)
+                else -> uiResources.getString(R.string.ui_send_your_saved_profile)
             },
             message = when {
-                infoOnly -> "Web search is on. Orbit leaves out your saved profile, even for comparisons and photos."
+                infoOnly -> uiResources.getString(R.string.ui_web_search_is_on_orbit_leaves_out_your_saved)
                 included -> (if (web) "Web search already pauses your profile. " else "") +
                     "Orbit will stop adding it to requests in this chat. Earlier replies can still contain details. " +
                     "Start a new temporary chat for a clean history."
