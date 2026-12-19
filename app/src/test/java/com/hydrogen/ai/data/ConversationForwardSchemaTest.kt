@@ -33,6 +33,19 @@ class ConversationForwardSchemaTest {
         try { store.saveConversations(listOf(Conversation("new", "New", 1L, 2L))); fail("Must refuse newer schema") } catch (_: IOException) { }
         assertArrayEquals(bytes, primary.readBytes())
     }
+    @Test fun aNewerHistoryWithAnUnrecognizedChatListIsNeverReplaced() = runTest {
+        for (loadFirst in listOf(false, true)) {
+            val root = temporaryFolder.newFolder()
+            val bytes = """{"schemaVersion":2,"conversations":{"chat-1":{"title":"旅行笔记"}}}""".toByteArray()
+            val primary = File(root, "conversations.json").apply { writeBytes(bytes) }
+            val store = FileConversationStore(root)
+            if (loadFirst) assertTrue(store.loadConversations().isEmpty())
+            try { store.saveConversations(emptyList()); fail("Unknown newer history was replaced") } catch (_: IOException) { }
+            assertArrayEquals(bytes, primary.readBytes())
+            assertEquals(2, store.lastLoadProblem()?.newerSchemaVersion)
+        }
+    }
+
     @Test fun failedExplicitResetKeepsOriginalAndOrdinaryWriteProtection() = runTest {
         val root = temporaryFolder.newFolder()
         val bytes = futureFixture().toByteArray()
