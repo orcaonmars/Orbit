@@ -1769,4 +1769,5 @@
     <string name="reply_still_writing">Still writing</string>
     <string name="reply_note_limit">Asked for a reply limit of %1$d tokens</string>
     <string name="reply_note_effort">Asked for %1$s effort</string>
+    <string name="top_bar_choose_model">Choose a model</string>
 </resources>

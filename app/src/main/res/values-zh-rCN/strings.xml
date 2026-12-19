@@ -1752,4 +1752,5 @@
     <string name="reply_still_writing">仍在生成</string>
     <string name="reply_note_limit">已请求将回复上限设为 %1$d 个 token</string>
     <string name="reply_note_effort">已请求%1$s推理强度</string>
+    <string name="top_bar_choose_model">选择模型</string>
 </resources>

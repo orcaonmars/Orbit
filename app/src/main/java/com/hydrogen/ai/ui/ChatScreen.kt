@@ -2635,7 +2635,7 @@ private fun ChatScaffold(
                             // ORBIT_DESIGN "Header": the model name in 15 at weight 600, then a muted chevron.
                             // Before a provider works, the default id is an internal placeholder, so the pill asks instead.
                             text = if (state.readiness.configured) ModelDisplayName.friendly(state.relayConfig.modelId)
-                            else ModelDisplayName.PLACEHOLDER,
+                            else LocalResources.current.getString(R.string.top_bar_choose_model),
                             style = MaterialTheme.typography.bodyMedium,
                             fontWeight = FontWeight.SemiBold,
                             maxLines = 1,
