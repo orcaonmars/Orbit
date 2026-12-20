@@ -61,7 +61,7 @@ internal class DesktopAlertNotifications(
     fun ensureChannels() {
         manager.createNotificationChannels(listOf(
             NotificationChannel(DESKTOP_ALERT_CHANNEL, context.getString(R.string.ui_desktop_task_updates), NotificationManager.IMPORTANCE_DEFAULT)
-                .apply { description = context.getString(R.string.ui_questions_and_completed_tasks_from_the_pc_you_paired) },
+                .apply { description = context.getString(R.string.desktop_task_alert_channel_description) },
             NotificationChannel(DESKTOP_WATCH_CHANNEL, context.getString(R.string.ui_watching_desktop_tasks), NotificationManager.IMPORTANCE_LOW)
                 .apply { description = context.getString(R.string.ui_shown_while_orbit_is_watching_your_paired_pc) }
         ))
@@ -126,9 +126,14 @@ internal class DesktopAlertNotifications(
         val review = Intent(context, MainActivity::class.java).setAction(OPEN_REVIEW)
             .setData((REVIEW_URI + token).toUri()).addFlags(launchFlags)
         val open = PendingIntent.getActivity(context, 0, review, PendingIntent.FLAG_IMMUTABLE)
+        val title = when (kind) {
+            AlertKind.QUESTION -> R.string.ui_a_desktop_task_has_a_question
+            AlertKind.REVIEW -> R.string.desktop_task_alert_review_needed
+            AlertKind.FINISHED -> R.string.ui_a_desktop_task_finished
+        }
         return Notification.Builder(context, DESKTOP_ALERT_CHANNEL)
             .setSmallIcon(R.drawable.ic_stat_reply)
-            .setContentTitle(if (kind == AlertKind.QUESTION) context.getString(R.string.ui_a_desktop_task_has_a_question) else context.getString(R.string.ui_a_desktop_task_finished))
+            .setContentTitle(context.getString(title))
             .setContentText(context.getString(R.string.ui_open_orbit_to_review_on_your_phone))
             .setVisibility(Notification.VISIBILITY_PRIVATE)
             .setAutoCancel(true)

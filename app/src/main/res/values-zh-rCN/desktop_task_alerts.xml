@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="desktop_task_alert_review_needed">有一项电脑任务待审核</string>
+    <string name="desktop_task_alert_channel_description">已配对电脑上的任务提问、审核和完成提醒。</string>
+</resources>
