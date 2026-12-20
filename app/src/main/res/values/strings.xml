@@ -1830,4 +1830,18 @@
     <string name="privacy_card_pc_desktop">Orbit Desktop is paired. Orbit contacts it only while you have it open, over an encrypted session.</string>
     <string name="privacy_card_pc_file">Your PC is paired for file sharing. Orbit contacts it only when you ask, over an encrypted session.</string>
     <string name="privacy_card_pc_approve">Nothing happens on the PC until it\'s approved there.</string>
+    <string name="photo_job_title">Read these photos?</string>
+    <string name="photo_job_title_cap">This chat is at its spending cap</string>
+    <string name="photo_job_requests">%1$d photos take %2$d requests: Orbit reads them in parts, then answers.</string>
+    <string name="photo_job_cost">Estimated cost: about US$%1$s at standard rates, not counting earlier messages.</string>
+    <string name="photo_job_cost_unknown">Orbit doesn’t know this model’s price, so it can’t estimate the cost.</string>
+    <string name="photo_job_cap">This chat has used about US$%1$s of its US$%2$s cap.</string>
+    <string name="photo_job_send">Send</string>
+    <string name="photo_job_not_now">Not now</string>
+    <string name="chat_spend_cap_label">Ask before this chat reaches (US$)</string>
+    <string name="chat_spend_cap_none">No cap</string>
+    <string name="chat_spend_cap_help">Orbit asks before any send once this chat’s estimated cost would reach this.</string>
+    <string name="chat_spend_cap_invalid">Enter an amount like 2 or 2.50.</string>
+    <string name="chat_spend_cap_save">Save cap</string>
+    <string name="chat_spend_cap_clear">Remove cap</string>
 </resources>

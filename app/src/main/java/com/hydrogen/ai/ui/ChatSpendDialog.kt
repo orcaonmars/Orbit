@@ -36,6 +36,14 @@ import androidx.compose.ui.window.SecureFlagPolicy
 import com.hydrogen.ai.model.ChatSpend
 import com.hydrogen.ai.model.ChatTimes
 import com.hydrogen.ai.model.Conversation
+import com.hydrogen.ai.model.PhotoJobCost
+import com.hydrogen.ai.ui.components.OrbitTextField
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.text.input.KeyboardType
 import com.hydrogen.ai.ui.theme.OrbitIcons
 import com.hydrogen.ai.ui.theme.OrbitTheme
 import java.math.BigDecimal
@@ -62,7 +70,7 @@ private fun BigDecimal.shown() = stripTrailingZeros().toPlainString()
 private fun Long.shown() = BigDecimal.valueOf(this, 9).shown()
 
 @Composable
-internal fun ChatSpendDialog(chat: Conversation, onDismiss: () -> Unit) {
+internal fun ChatSpendDialog(chat: Conversation, onSetCap: (Long?) -> Unit = {}, onDismiss: () -> Unit) {
     val uiResources = LocalResources.current
     // A snapshot, not a scan of the transcript for each incoming streaming chunk.
     val spend = remember(chat.id, uiResources) { ChatSpend(chat.messages, chatSpendLabels(uiResources)) }
@@ -98,6 +106,7 @@ internal fun ChatSpendDialog(chat: Conversation, onDismiss: () -> Unit) {
                         }
                     }
                     item { Text(uiResources.getString(R.string.ui_spend), Modifier.fillMaxWidth().semantics { heading() }, style = type.labelLarge) }
+                    if (!chat.temporary) item { SpendCapRow(chat.spendCapNanoUsd, onSetCap) }
                     if (spend.rows.isEmpty()) {
                         item { Text(uiResources.getString(R.string.ui_no_finished_requests_yet_check_again_after_a_reply), Modifier.fillMaxWidth(), style = type.bodyMedium) }
                     } else {
@@ -157,6 +166,33 @@ internal fun ChatSpendDialog(chat: Conversation, onDismiss: () -> Unit) {
                         }
                     }
                 }
+            }
+        }
+    }
+}
+
+/** "Ask before this chat reaches US$…": blank clears the cap. Saved when the person taps Save. */
+@Composable
+private fun SpendCapRow(capNanoUsd: Long?, onSetCap: (Long?) -> Unit) {
+    val res = LocalResources.current
+    val space = OrbitTheme.space
+    val saved = capNanoUsd?.let { PhotoJobCost.dollars(it) }.orEmpty()
+    var text by remember(capNanoUsd) { mutableStateOf(saved) }
+    val parsed = PhotoJobCost.parseCap(text)
+    val invalid = text.isNotBlank() && parsed == null
+    Column(verticalArrangement = Arrangement.spacedBy(space.xs)) {
+        OrbitTextField(
+            value = text,
+            onValueChange = { text = it.take(12) },
+            label = res.getString(R.string.chat_spend_cap_label),
+            placeholder = res.getString(R.string.chat_spend_cap_none),
+            isError = invalid,
+            supportingText = res.getString(if (invalid) R.string.chat_spend_cap_invalid else R.string.chat_spend_cap_help),
+            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal)
+        )
+        if (!invalid && text.trim() != saved) {
+            TextButton(onClick = { onSetCap(parsed) }) {
+                Text(res.getString(if (parsed == null) R.string.chat_spend_cap_clear else R.string.chat_spend_cap_save))
             }
         }
     }

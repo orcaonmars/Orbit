@@ -119,6 +119,10 @@ data class ChatUiState(
     val isDeletingLocalData: Boolean = false,
     /** Set while a reply's photos are being read in parts; null otherwise. Never saved. */
     val photoReading: PhotoReadingStatus? = null,
+    /** Set while Orbit asks before a costly photo send or one that reaches the chat's cap; null otherwise. Never saved. */
+    val photoJobPrompt: PhotoJobPrompt? = null,
+    /** True only for the one send the person just approved in [photoJobPrompt]. Never saved. */
+    val photoJobConfirmed: Boolean = false,
     /** Set while a reply waits out a busy service before one more try; null otherwise. Never saved. */
     val replyWait: ReplyWait? = null,
     /** Picker work lives only for this screen's ViewModel, never in a saved state bundle. */
@@ -179,4 +183,14 @@ data class RelayReviewPrompt(
     val photoCount: Int,
     val continuing: Boolean,
     val messages: List<Pair<com.hydrogen.ai.model.MessageRole, String>>
+)
+
+/** What the ask-first dialog shows: the photos, the requests they take, and the price where Orbit knows it. */
+data class PhotoJobPrompt(
+    val photos: Int,
+    val requests: Int,
+    val nanoUsd: Long?,
+    val spentNanoUsd: Long,
+    val capNanoUsd: Long?,
+    val reachesCap: Boolean
 )
