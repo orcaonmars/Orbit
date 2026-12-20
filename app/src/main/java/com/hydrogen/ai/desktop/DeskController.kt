@@ -102,7 +102,10 @@ internal class DeskController(
     var alertFocus by mutableStateOf<String?>(null)
         private set
     private var reviewAlert = initialAlert
+    private data class ReconnectDraft(val task: String, val pairing: Long, val text: String)
+
     private var resumeTask: String? = null
+    private var reconnectDraft: ReconnectDraft? = null
     private var resumeFleet = false
     private var pairingVersion = 0L
     private var job: Job? = null
@@ -144,6 +147,7 @@ internal class DeskController(
                 pairingVersion = vault.generation
                 unreadable = false
                 resumeTask = null
+                reconnectDraft = null
                 resumeFleet = false
                 problem = null
                 draft = ""
@@ -180,9 +184,16 @@ internal class DeskController(
                     } catch (error: Exception) {
                         if (generation != token) break
                         val interrupted = uncertain || problem == CHECK_TASK
-                        clearConnection()
                         val wait = reconnectDelays.getOrNull(attempt)
                         val network = error.isNetworkLoss()
+                        // A transient read/socket failure must not erase text that was never sent.
+                        // Keep it outside the disconnected UI, and discard it for uncertain writes.
+                        if (interrupted || !network || saved == null || wait == null) reconnectDraft = null
+                        else task?.summary?.id?.let { id ->
+                            reconnectDraft = draft.takeIf { it.isNotEmpty() }
+                                ?.let { ReconnectDraft(id, pairingVersion, it) }
+                        }
+                        clearConnection()
                         if (!network || saved == null || wait == null) {
                             val reason = when {
                                 error is DeskRefusal -> error.reason
@@ -203,12 +214,15 @@ internal class DeskController(
                 }
             } finally {
                 offer?.destroy()
-                if (token == generation) clearConnection()
+                if (token == generation) {
+                    reconnectDraft = null
+                    clearConnection()
+                }
             }
         }
     }
 
-    /** Each attempt owns a fresh socket and queue. Only the selected page, never a write, is restored. */
+    /** Each attempt owns a fresh socket and queue. Restore only reads and unsent text, never a write. */
     private suspend fun session(token: Int, offer: DeskOffer?, address: DeskAddress?) {
         val expected = vault.generation
         val channel = Channel<Operation>(1)
@@ -266,8 +280,15 @@ internal class DeskController(
                     } else {
                         val id = resumeTask
                         // A fresh subscribed snapshot handles restarts, trimmed journals and other devices.
-                        if (id != null && tasks.any { it.id == id }) openSnapshot(id)
-                        else resumeTask = null
+                        if (id != null && tasks.any { it.id == id }) {
+                            openSnapshot(id)
+                            // The session authenticated the current pinned PC before opening this exact task.
+                            reconnectDraft?.let { retained ->
+                                if (retained.task == task?.summary?.id && retained.pairing == expected &&
+                                    expected == vault.generation) draft = retained.text
+                            }
+                        } else resumeTask = null
+                        reconnectDraft = null
                         if (resumeFleet) {
                             showingFleet = true
                             refreshFleet()
@@ -335,6 +356,7 @@ internal class DeskController(
             operation(client)
             if (resync) task?.summary?.id?.let { client.openSnapshot(it) }
         } catch (refusal: DeskRefusal) {
+            reconnectDraft = null
             problem = refusal.reason
             if (showingFleet && refusal.code == "fleet-disabled") fleetItems = emptyList()
             val lost = task?.summary?.id
@@ -373,6 +395,7 @@ internal class DeskController(
         generation++
         job?.cancel()
         job = null
+        reconnectDraft = null
         resumeFleet = false
         if (uncertain) problem = "Disconnected. Check the task on your PC before sending again."
         alertFocus = null
