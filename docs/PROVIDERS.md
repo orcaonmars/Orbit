@@ -51,7 +51,7 @@ web dashboard. Check it before entering a key.
 
 The tests feed simulated replies through Orbit’s three chat readers. They check
 streamed text and whether the reply includes token counts. They also check that
-Stop closes the stream and that a rate-limit error preserves text already shown.
+canceling a reply closes the stream and that a rate-limit error preserves text already shown.
 
 These tests make no live requests. They don’t cover Responses, photos, search,
 structured output, or tool execution, and they don’t establish prices or limits.
