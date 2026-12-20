@@ -52,11 +52,9 @@ internal object ReplyPricing {
         else -> null
     }
 
-    fun capture(
-        config: RelayConfig, result: ChatDispatchResult.Success, nowMs: Long, photoRead: Boolean = false
-    ): SpendReceipt {
+    private fun serviceFor(config: RelayConfig): ProviderPreset? {
         val endpoint = config.effectiveBaseUrl
-        val service = when (config.route) {
+        return when (config.route) {
             ProviderRoute.GOOGLE_AI_STUDIO_DIRECT -> ProviderPreset.GOOGLE_GEMINI
             ProviderRoute.GEMINI_HYDROGEN_RELAY -> ProviderPresets.hostedPresetFor(endpoint)
             ProviderRoute.ANTHROPIC_MESSAGES -> ProviderPreset.ANTHROPIC.takeIf {
@@ -64,6 +62,20 @@ internal object ReplyPricing {
             }
             ProviderRoute.LOCAL_OFFLINE -> null
         }
+    }
+
+    /**
+     * The ordinary input and output rates, in billionths of a USD per token, for the chosen model before a request
+     * goes out, or null when Orbit has no published rate for it. Used only for estimates shown ahead of a send.
+     */
+    fun rates(config: RelayConfig, nowMs: Long): Pair<Long, Long>? =
+        rate(serviceFor(config), config.modelId, nowMs)?.let { it.ordinary to it.output }
+
+    fun capture(
+        config: RelayConfig, result: ChatDispatchResult.Success, nowMs: Long, photoRead: Boolean = false
+    ): SpendReceipt {
+        val endpoint = config.effectiveBaseUrl
+        val service = serviceFor(config)
         val name = service?.title ?: when {
             config.route == ProviderRoute.LOCAL_OFFLINE -> "Offline"
             LocalServerPresets.isPrivateServer(endpoint) -> "Local server"

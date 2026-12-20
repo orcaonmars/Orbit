@@ -300,6 +300,9 @@ fun ChatScreen(
     val uiResources = LocalResources.current
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val app = LocalContext.current.applicationContext
+    state.photoJobPrompt?.let { prompt ->
+        PhotoJobDialog(prompt, onSend = viewModel::confirmPhotoJob, onDismiss = viewModel::dismissPhotoJob)
+    }
     val attachmentStorage = remember(app) { LocalAttachmentStorage(File(app.filesDir, "hydrogen_attachments")) }
     // Hand off once, even while saved chats are loading. The Activity need not outlive the copies.
     LaunchedEffect(sharedContent) {
@@ -604,7 +607,9 @@ fun ChatScreen(
         viewModel.updateDraft(heard)
         viewModel.sendMessage()
         val after = viewModel.uiState.value.activeConversation?.messages?.size ?: 0
-        if (after > before) voiceAwaitFrom = before else endVoiceChat("Couldn't send that, so voice chat ended.")
+        if (after > before) voiceAwaitFrom = before
+        else if (viewModel.uiState.value.photoJobPrompt != null) endVoiceChat("This send needs your OK first, so voice chat ended.")
+        else endVoiceChat("Couldn't send that, so voice chat ended.")
     }
 
     fun startManualTurn(held: Boolean): ((Boolean) -> Unit)? {
@@ -988,6 +993,7 @@ fun ChatScreen(
             onBranch = viewModel::branchFrom,
             onLoadModels = viewModel::loadModelList,
             onSetSystemPrompt = viewModel::setSystemPrompt,
+            onSetSpendCap = viewModel::setSpendCap,
             onEditMessage = viewModel::startEditingMessage,
             onCancelEdit = viewModel::cancelEditing,
             onReasoningMode = viewModel::setReasoningMode,
@@ -2572,6 +2578,7 @@ private fun ChatScaffold(
     onBranch: (String) -> Unit = {},
     onLoadModels: () -> Unit = {},
     onSetSystemPrompt: (conversationId: String, text: String) -> Unit = { _, _ -> },
+    onSetSpendCap: (conversationId: String, nanoUsd: Long?) -> Unit = { _, _ -> },
     onEditMessage: (String) -> Unit = {},
     onCancelEdit: () -> Unit = {},
     onReasoningMode: (com.hydrogen.ai.model.ReasoningMode) -> Unit = {},
@@ -2591,7 +2598,7 @@ private fun ChatScaffold(
     }
     var spendOpen by remember(state.activeConversationId) { mutableStateOf(false) }
     if (spendOpen && !state.isDeletingLocalData) {
-        state.activeConversation?.let { chat -> ChatSpendDialog(chat) { spendOpen = false } }
+        state.activeConversation?.let { chat -> ChatSpendDialog(chat, onSetCap = { onSetSpendCap(chat.id, it) }) { spendOpen = false } }
     }
     var editingInstructionsFor by remember { mutableStateOf<Conversation?>(null) }
     editingInstructionsFor?.let { conversation ->

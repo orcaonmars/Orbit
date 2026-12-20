@@ -1813,4 +1813,18 @@
     <string name="privacy_card_pc_approve">操作必须先在电脑上获准，才会在电脑上执行。</string>
     <string name="backup_keys_use">使用备用密钥</string>
     <string name="backup_keys_explain">默认关闭。打开后，如果主密钥额度用完或失效，Orbit 会用这里的下一个密钥重新发送同一条消息。Orbit 不会因为速率限制而切换密钥。这些密钥只会发送给这个服务。</string>
+    <string name="photo_job_title">要读取这些照片吗？</string>
+    <string name="photo_job_title_cap">这次发送将达到对话费用上限</string>
+    <string name="photo_job_requests">%1$d 张照片需要 %2$d 次请求：Orbit 先分批读取，再给出回答。</string>
+    <string name="photo_job_cost">估算费用：按标准价格约 %1$s 美元，不含之前的消息。</string>
+    <string name="photo_job_cost_unknown">Orbit 不知道这个模型的价格，无法估算费用。</string>
+    <string name="photo_job_cap">这个对话已用约 %1$s 美元，上限为 %2$s 美元。</string>
+    <string name="photo_job_send">发送</string>
+    <string name="photo_job_not_now">暂不</string>
+    <string name="chat_spend_cap_label">对话费用达到此金额前先询问（美元）</string>
+    <string name="chat_spend_cap_none">不设上限</string>
+    <string name="chat_spend_cap_help">一旦这个对话的估算费用将达到此金额，Orbit 每次发送前都会先询问。</string>
+    <string name="chat_spend_cap_invalid">请输入金额，例如 2 或 2.50。</string>
+    <string name="chat_spend_cap_save">保存上限</string>
+    <string name="chat_spend_cap_clear">取消上限</string>
 </resources>
