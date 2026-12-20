@@ -11,3 +11,9 @@
 ### Verification
 
 At 07:36 UTC, Android verification after #209 was still running. It [passed after the cutoff](https://github.com/orcaonmars/Orbit/actions/runs/50596707849). Physical Android-to-PC reconnects and real notification delivery on a phone were not tested.
+
+### In progress
+
+- Checking the shared task context before sending a draft was still in development. This work does not add automatic sending or change approvals.
+
+Owner: No action needed this interval.
