@@ -27,3 +27,7 @@ TalkBack speech, OS high-contrast behavior, native photo handling on a physical 
 Audit follow-ups that still need a device check:
 
 - Photo cost prompt: send 50 or more photos to a priced model and confirm the "Read these photos?" dialog shows the request count and estimate, that Not now keeps the draft, and that Send goes through once. Set a cap in Chat info and confirm the next send past it asks first.
+
+Audit follow-ups that still need a device check:
+
+- Gallery share: share 200 photos from the gallery and confirm all of them land in the draft without slowdowns or running out of memory, and that a share past 500 says how many were skipped.
