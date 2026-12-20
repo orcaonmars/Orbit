@@ -128,8 +128,7 @@ internal const val CLIENT_FAILURE_MESSAGE = "Something went wrong on this phone.
 
 /** Failures where another key for the same service can help: limits, credits and a key that is turned down. */
 internal val KEY_RELAY_CATEGORIES = setOf(
-    ProviderErrorCategory.QUOTA_DAILY_429,
-    ProviderErrorCategory.QUOTA_RATE_TPM_RPM_429,
+    // Never rate limits: a second key to get past a service's limits can break its terms and multiplies spend.
     ProviderErrorCategory.OUT_OF_CREDITS,
     ProviderErrorCategory.BILLING_NOT_VERIFIED,
     ProviderErrorCategory.UNAUTHORIZED_UPSTREAM_401,
@@ -395,6 +394,7 @@ class ChatViewModel(
                     hasToken = hasToken,
                     maskedTokenLabel = maskSecretToken(token),
                     backupKeyLabels = backupLabels(initialConfig),
+                backupKeysEnabled = credentialStore.backupKeysEnabled(initialConfig),
                     capabilities = initialConfig.capabilities(),
                     readiness = buildBaselineReadiness(initialConfig, hasToken, computeWorkMode(initialCompanion)),
                     companion = initialCompanion,
@@ -589,6 +589,7 @@ class ChatViewModel(
                             hasToken = false,
                             maskedTokenLabel = maskSecretToken(null),
                             backupKeyLabels = emptyList(),
+                            backupKeysEnabled = false,
                             capabilities = freshConfig.capabilities(),
                             readiness = buildBaselineReadiness(freshConfig, false, computeWorkMode(it.companion)),
                             notice = if (failures.isEmpty()) DELETE_ALL_NOT_SAVED_NOTICE
@@ -620,6 +621,7 @@ class ChatViewModel(
                         hasToken = false,
                         maskedTokenLabel = maskSecretToken(null),
                         backupKeyLabels = emptyList(),
+                        backupKeysEnabled = false,
                         capabilities = freshConfig.capabilities(),
                         readiness = buildBaselineReadiness(freshConfig, false, computeWorkMode(it.companion)),
                         notice = null
@@ -921,6 +923,7 @@ class ChatViewModel(
                 if (!shared.text.isNullOrBlank()) add(if (editing) "text added to your draft" else "text added to the message box")
                 if (shared.imageUris.isNotEmpty()) add("adding photos to the draft")
                 if (shared.droppedItems > 0) add("${shared.droppedItems} unsupported item(s) skipped")
+                if (shared.overLimit > 0) add("${shared.overLimit} photo(s) over the ${ShareIntentParser.MAX_SHARED_IMAGES}-photo limit skipped")
             }
             if (parts.isNotEmpty()) {
                 _uiState.update { it.copy(notice = it.notice ?: "Shared: " + parts.joinToString(", ") + ".") }
@@ -1168,6 +1171,7 @@ class ChatViewModel(
                 hasToken = hasToken,
                 maskedTokenLabel = maskSecretToken(token),
                 backupKeyLabels = backupLabels(chosen),
+                backupKeysEnabled = credentialStore.backupKeysEnabled(chosen),
                 capabilities = chosen.capabilities(),
                 readiness = buildBaselineReadiness(chosen, hasToken, computeWorkMode(it.companion))
             )
@@ -1850,12 +1854,13 @@ class ChatViewModel(
                 hasToken = hasToken,
                 maskedTokenLabel = maskSecretToken(selectedToken),
                 backupKeyLabels = backupLabels(cleaned),
+                backupKeysEnabled = credentialStore.backupKeysEnabled(cleaned),
                 capabilities = cleaned.capabilities(),
                 readiness = if (sameConnection && cleaned.modelId == previous.modelId && hasToken == it.hasToken) it.readiness
                     else buildBaselineReadiness(cleaned, hasToken, computeWorkMode(it.companion)),
                 notice = if (extraKeys.isEmpty()) it.notice
                 else "Saved the first key as your main key and kept the others as backup keys " +
-                    "(${backupLabels(cleaned).size} now). Orbit switches to the next one if a key hits a limit."
+                    "(${backupLabels(cleaned).size} now). Turn on Use backup keys to try them when the main key stops working."
             )
         }
         rememberChatConnection(cleaned)
@@ -1871,7 +1876,14 @@ class ChatViewModel(
         val pasted = ProviderPresets.splitPastedKeys(key)
         if (main.isNullOrBlank() || pasted.isEmpty()) return
         credentialStore.setBackupTokens(config, cleanBackupTokens(credentialStore.getBackupTokens(config) + pasted, main))
-        _uiState.update { it.copy(backupKeyLabels = backupLabels(config)) }
+        _uiState.update { it.copy(backupKeyLabels = backupLabels(config), backupKeysEnabled = credentialStore.backupKeysEnabled(config)) }
+    }
+
+    /** Turns backup keys on or off for the active service. Off by default, so a new key is never tried unasked. */
+    fun setBackupKeysEnabled(enabled: Boolean) {
+        val config = _uiState.value.relayConfig
+        credentialStore.setBackupKeysEnabled(config, enabled)
+        _uiState.update { it.copy(backupKeysEnabled = credentialStore.backupKeysEnabled(config)) }
     }
 
     fun removeBackupKey(index: Int) {
@@ -1879,7 +1891,7 @@ class ChatViewModel(
         val current = credentialStore.getBackupTokens(config)
         if (index !in current.indices) return
         credentialStore.setBackupTokens(config, current.filterIndexed { i, _ -> i != index })
-        _uiState.update { it.copy(backupKeyLabels = backupLabels(config)) }
+        _uiState.update { it.copy(backupKeyLabels = backupLabels(config), backupKeysEnabled = credentialStore.backupKeysEnabled(config)) }
     }
 
     /** Remove only the active service's key, leaving other providers and their credentials untouched. */
@@ -1887,11 +1899,13 @@ class ChatViewModel(
         val config = _uiState.value.relayConfig
         credentialStore.setToken(config, null)
         credentialStore.setBackupTokens(config, emptyList())
+        credentialStore.setBackupKeysEnabled(config, false)
         _uiState.update {
             it.copy(
                 hasToken = false,
                 maskedTokenLabel = maskSecretToken(null),
                 backupKeyLabels = emptyList(),
+                backupKeysEnabled = false,
                 readiness = buildBaselineReadiness(config, false, computeWorkMode(it.companion))
             )
         }
@@ -1907,6 +1921,7 @@ class ChatViewModel(
         if (binding == CredentialBinding.forConfig(_uiState.value.relayConfig)) return
         credentialStore.setToken(target, null)
         credentialStore.setBackupTokens(target, emptyList())
+        credentialStore.setBackupKeysEnabled(target, false)
     }
 
     /** Discovery never changes the active chat connection or saves the pasted key. */
@@ -3372,11 +3387,11 @@ class ChatViewModel(
         onStreamDelta: suspend (StreamDelta) -> Unit
     ): ChatDispatchResult {
         val main = credentialStore.getToken(config)
-        val backups = if (main.isNullOrBlank()) emptyList() else credentialStore.getBackupTokens(config)
+        // Backup keys are opt-in per service; with the switch off only the main key is ever sent.
+        val backups = if (main.isNullOrBlank() || !credentialStore.backupKeysEnabled(config)) emptyList()
+            else credentialStore.getBackupTokens(config)
         val keys: List<String?> = listOf(main) + backups
         var index = 0
-        // A per-minute limit on the main key clears by itself, so it must not permanently reorder the saved keys.
-        var mainFailureTransient = false
         while (true) {
             currentCoroutineContext().ensureActive()
             var streamed = false
@@ -3406,23 +3421,11 @@ class ChatViewModel(
             val tryNext = result is ChatDispatchResult.Failure && !streamed && !result.unsafeToRepeat &&
                 index < keys.lastIndex && result.error.category in KEY_RELAY_CATEGORIES
             if (tryNext) {
-                if (index == 0) {
-                    mainFailureTransient = result.error.category == ProviderErrorCategory.QUOTA_RATE_TPM_RPM_429
-                }
                 index++
                 continue
             }
             if (index == 0) return result
             if (result is ChatDispatchResult.Success) {
-                if (mainFailureTransient) {
-                    _uiState.update {
-                        if (it.relayConfig != config) it else it.copy(
-                            notice = "Your main key for ${currentServiceName(config) ?: "this service"} was briefly " +
-                                "rate-limited, so Orbit used backup key $index for this message. Your main key was kept."
-                        )
-                    }
-                    return result
-                }
                 val order = keys.drop(index) + keys.take(index)
                 credentialStore.setToken(config, order.first())
                 credentialStore.setBackupTokens(config, order.drop(1).filterNotNull())
@@ -3430,6 +3433,7 @@ class ChatViewModel(
                     if (it.relayConfig != config) it else it.copy(
                         maskedTokenLabel = maskSecretToken(order.first()),
                         backupKeyLabels = backupLabels(config),
+                backupKeysEnabled = credentialStore.backupKeysEnabled(config),
                         notice = "Your main key for ${currentServiceName(config) ?: "this service"} hit a limit or " +
                             "stopped working, so Orbit used backup key $index. It is now your main key."
                     )

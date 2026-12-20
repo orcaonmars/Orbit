@@ -11,7 +11,9 @@ data class SharedContent(
     /** Concrete image type the sender declared (never a wildcard), used if the resolver reports none. */
     val declaredImageType: String? = null,
     /** True when the shared text was longer than [ShareIntentParser.MAX_SHARED_TEXT_CHARS] and was cut. */
-    val textTruncated: Boolean = false
+    val textTruncated: Boolean = false,
+    /** Photos past [ShareIntentParser.MAX_SHARED_IMAGES]; counted apart from [droppedItems] so the notice can say why. */
+    val overLimit: Int = 0
 ) {
     val isEmpty: Boolean get() = text.isNullOrBlank() && imageUris.isEmpty()
 }
@@ -21,7 +23,8 @@ object ShareIntentParser {
     const val ACTION_SEND = "android.intent.action.SEND"
     const val ACTION_SEND_MULTIPLE = "android.intent.action.SEND_MULTIPLE"
     const val MAX_SHARED_TEXT_CHARS = 20_000
-    const val MAX_SHARED_IMAGES = 10
+    /** Matches what the in-app picker and photo reading handle, so sharing 200 screenshots from the gallery works. */
+    const val MAX_SHARED_IMAGES = 500
     private val CONCRETE_IMAGE_TYPE = Regex("image/[a-z0-9.+-]+")
 
     /**
@@ -57,22 +60,25 @@ object ShareIntentParser {
 
         val offered = streams.filterNotNull().filter { it.isNotBlank() }
         val images = if (type.startsWith("image/")) {
-            offered.filter { isAcceptableStream(it, ownPackage) }.distinct().take(MAX_SHARED_IMAGES)
+            offered.filter { isAcceptableStream(it, ownPackage) }.distinct()
         } else {
             emptyList()
         }
-        // Streams we could not take (non-image, non-content://, or over the cap) are reported, not read.
+        val overLimit = (images.size - MAX_SHARED_IMAGES).coerceAtLeast(0)
+        val kept = images.take(MAX_SHARED_IMAGES)
+        // Streams we could not take (non-image or non-content://) are reported, not read; extra photos separately.
         val dropped = offered.distinct().size - images.size
 
-        val declaredImageType = type.takeIf { images.isNotEmpty() && CONCRETE_IMAGE_TYPE.matches(it) }
+        val declaredImageType = type.takeIf { kept.isNotEmpty() && CONCRETE_IMAGE_TYPE.matches(it) }
         val result = SharedContent(
             text = sharedText,
-            imageUris = images,
+            imageUris = kept,
             droppedItems = dropped,
+            overLimit = overLimit,
             declaredImageType = declaredImageType,
             textTruncated = textTruncated
         )
-        return result.takeUnless { it.isEmpty && dropped == 0 }
+        return result.takeUnless { it.isEmpty && dropped == 0 && overLimit == 0 }
     }
 
     /** [ownPackage] is the package this build runs as; both shipped app IDs are refused whatever it is. */

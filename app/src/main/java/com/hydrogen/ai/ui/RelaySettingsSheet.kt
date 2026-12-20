@@ -162,6 +162,8 @@ internal fun RelaySettingsSheet(
     backupKeyLabels: List<String> = emptyList(),
     onAddBackupKey: (String) -> Unit = {},
     onRemoveBackupKey: (Int) -> Unit = {},
+    backupKeysEnabled: Boolean = false,
+    onBackupKeysEnabled: (Boolean) -> Unit = {},
     savedConnections: List<SavedConnection> = emptyList(),
     onSwitchSaved: (SavedConnection) -> Unit = {}
 ) {
@@ -584,10 +586,9 @@ internal fun RelaySettingsSheet(
                     )
                 }
                 if (showBackups) {
+                    SwitchRow(uiResources.getString(R.string.backup_keys_use), backupKeysEnabled, onBackupKeysEnabled)
                     Text(
-                        "If your main key hits a limit, runs out of credits or stops working, Orbit sends the same " +
-                            "message again with the next key here, so the chat carries on as it was. Keys are tried " +
-                            "in this order and are only ever sent to this service.",
+                        uiResources.getString(R.string.backup_keys_explain),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )

@@ -94,6 +94,8 @@ data class ChatUiState(
     val maskedTokenLabel: String = "Not set",
     /** Masked labels of the active service's backup keys, in the order they are tried. */
     val backupKeyLabels: List<String> = emptyList(),
+    /** Whether the active service may try its backup keys. Off unless the person turned it on. */
+    val backupKeysEnabled: Boolean = false,
     val capabilities: ProviderCapabilities = RelayConfig().capabilities(),
     val readiness: ProviderReadiness = ProviderReadiness(),
     val companion: CompanionUiState = CompanionUiState(),

@@ -217,6 +217,7 @@ class OpenRouterLimitDiagnosisTest {
             val creds = InMemoryRelayCredentialStore().apply {
                 setToken(config, "qa-main-key")
                 setBackupTokens(config, listOf("qa-backup-key"))
+                setBackupKeysEnabled(config, true)
             }
             val vm = ChatViewModel(FileConversationStore(tempDir, testDispatcher), FakeConfigStore(config), creds,
                 HttpGeminiHydrogenRelayBackend()) { 1_000L }
