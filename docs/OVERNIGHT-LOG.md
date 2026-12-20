@@ -42,7 +42,7 @@ Owner: No action needed this interval.
 
 ### Merged
 
-- [#214](https://github.com/orcaonmars/Orbit/pull/214): Added a standalone check for matching a task read to its current foreground view, paired connection and task. It does not change sending or approvals. The first branch check hit its time limit; one same-commit retry passed.
+- [#214](https://github.com/orcaonmars/Orbit/pull/214): Added a standalone check for matching a task read to its current foreground view, paired connection and task. It does not change sending or approvals. The first branch check was canceled after about 40 minutes; one same-commit retry passed.
 - [#215](https://github.com/orcaonmars/Orbit/pull/215): Recorded the second overnight progress window without changing the first.
 - [#216](https://github.com/orcaonmars/Orbit/pull/216): Added an offline Responses parser test for byte-by-byte input, split multibyte text, and completion. No provider calls or app code changes.
 - [#217](https://github.com/orcaonmars/Orbit/pull/217): Updated the roadmap to prioritize a default-off Fleet lead and scoped phone review. The roadmap does not activate the lead or change approvals.
