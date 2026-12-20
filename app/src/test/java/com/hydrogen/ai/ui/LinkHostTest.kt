@@ -14,6 +14,8 @@ class LinkHostTest {
         assertEquals("paypal.com.evil.example", linkHost("https://www.paypal.com.evil.example/"))
         assertEquals("xn--pypal-4ve.com", linkHost("https://xn--pypal-4ve.com"))
         assertEquals("someone@example.com", linkHost("mailto:someone@example.com"))
+        assertEquals("xn--pypal-4ve.com", linkHost("https://p\u0430ypal.com/login"))
+        assertEquals("example.com", linkHost("https://user@example.com:8443/x"))
     }
 
     @Test fun aTapAsksFirstWhenTheMessageProvidesAHandler() {

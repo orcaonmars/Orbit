@@ -122,7 +122,8 @@ fun MarkdownMessage(content: String, modifier: Modifier = Modifier) {
             dismissLabel = res.getString(R.string.link_confirm_cancel)
         )
     }
-    androidx.compose.runtime.CompositionLocalProvider(LocalLinkTap provides { pendingLink = it }) {
+    val onTap = remember { { link: String -> pendingLink = link } }
+    androidx.compose.runtime.CompositionLocalProvider(LocalLinkTap provides onTap) {
     SelectionContainer(modifier = modifier) {
         Column {
             blocks.forEachIndexed { i, block ->
@@ -140,9 +141,15 @@ fun MarkdownMessage(content: String, modifier: Modifier = Modifier) {
 internal val LocalLinkTap = androidx.compose.runtime.staticCompositionLocalOf<((String) -> Unit)?> { null }
 
 /** The host a link really goes to, in lower case, or the whole address when it has none (mailto). */
-internal fun linkHost(url: String): String =
-    runCatching { java.net.URI(url.trim()).host?.lowercase()?.removePrefix("www.") }.getOrNull()?.takeIf { it.isNotEmpty() }
-        ?: url.trim().removePrefix("mailto:")
+internal fun linkHost(url: String): String {
+    val trimmed = url.trim()
+    if (trimmed.startsWith("mailto:", ignoreCase = true)) return trimmed.substring(7)
+    // Shown in ASCII (xn--) form, so a look-alike letter from another alphabet can't pass for the real site.
+    val authority = trimmed.substringAfter("://", "").substringBefore('/').substringBefore('?').substringBefore('#')
+    val host = authority.substringAfterLast('@').let { if (it.startsWith("[")) it.substringBefore("]") + "]" else it.substringBefore(':') }
+    val ascii = runCatching { java.net.IDN.toASCII(host, java.net.IDN.ALLOW_UNASSIGNED) }.getOrNull()
+    return ascii?.lowercase()?.removePrefix("www.")?.takeIf { it.isNotEmpty() } ?: trimmed
+}
 
 internal fun markdownBlockKey(index: Int, block: MdBlock): String = "$index:${block::class.simpleName}"
 
