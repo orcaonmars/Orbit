@@ -14,6 +14,10 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performScrollToNode
+import com.hydrogen.ai.model.PrivacyFacts
+import com.hydrogen.ai.model.PrivacyPhrase
+import com.hydrogen.ai.model.PrivacySummary
+import com.hydrogen.ai.model.ProviderRoute
 import com.hydrogen.ai.model.AttachmentManifestItem
 import com.hydrogen.ai.model.ChatMessage
 import com.hydrogen.ai.model.Conversation
@@ -127,6 +131,61 @@ class LeftoverCopyLayoutTest {
         compose.runOnIdle { count.value = 2 }
         receipt("2 photos as text notes, no images")
         compose.runOnIdle { assertTrue(decisions.isEmpty()) }
+    }
+
+    @Test fun privacyCardsShowTheDestinationWithoutExposingTheUrlPathOrSuggestingOtherChatsAreSent() {
+        val facts = PrivacyFacts(ProviderRoute.GEMINI_HYDROGEN_RELAY, "https://museum.invalid/public-demo",
+            false, 1, 2, true, 1, hasPersonalProfile = true)
+        var deletes = 0
+        compose.atLargeType { PrivacySheet(facts, false, {}, { deletes++ }, {}) }
+        fits("消息的发送去向")
+        fits("消息和随附的照片或文件会通过互联网发送到 museum.invalid，并适用该服务的隐私条款。")
+        fits("只会发送当前对话，不会发送其他对话。")
+        fits("已保存的对话在不使用网页搜索时会附上你的 2 条记忆笔记。")
+        fits("在已保存的对话中，你的个人资料也会发送到同一地方。临时对话默认不发送个人资料，除非你主动开启。使用网页搜索的消息不会附上个人资料。")
+        fits("未配对电脑，因此 Orbit 不会与任何电脑通信。")
+        fits("Orbit 不含使用情况分析、广告或崩溃报告功能，也不会向 Orbit 开发者发送任何数据。")
+        compose.onNodeWithText("public-demo", substring = true).assertDoesNotExist()
+        compose.runOnIdle { assertEquals(0, deletes) }
+    }
+
+    @Test fun catalogAndPrivacyBranchesPreserveTheEnglishPolicyAndLocalizeOnlyThePresentation() {
+        val context = RuntimeEnvironment.getApplication()
+        fun resources(locale: java.util.Locale) = context.createConfigurationContext(
+            android.content.res.Configuration(context.resources.configuration).apply { setLocale(locale) }
+        ).resources
+        val en = resources(java.util.Locale.US)
+        val zh = resources(java.util.Locale.SIMPLIFIED_CHINESE)
+        for (phrase in PrivacyPhrase.entries) {
+            assertEquals(phrase.name, phrase.english, en.getString(phrase.id))
+            assertTrue(phrase.name, zh.getString(phrase.id) != phrase.english)
+        }
+        val base = PrivacyFacts(ProviderRoute.GEMINI_HYDROGEN_RELAY, "", false, 0, 0, false, 0)
+        fun lines(facts: PrivacyFacts) = PrivacySummary.sections(facts, zh).also {
+            assertEquals(PrivacySummary.sections(facts), PrivacySummary.sections(facts, en))
+        }
+        assertEquals(listOf("尚未设置模型服务，因此不会向任何地方发送消息。"), lines(base).first().lines)
+        assertEquals(listOf("尚未安装设备端模型，因此不会向任何地方发送消息。"),
+            lines(base.copy(route = ProviderRoute.LOCAL_OFFLINE)).first().lines)
+        val local = lines(base.copy(endpointUrl = "http://127.0.0.1", chatCount = 2))
+        assertTrue(local.first().lines.first().contains("不会离开手机"))
+        assertTrue(local[1].lines.contains("2 个对话，包括附带的照片和文件。"))
+        assertTrue(local[1].lines.contains("没有记忆笔记（记忆功能已关闭）。"))
+        val emulator = lines(base.copy(endpointUrl = "http://10.0.2.2"))
+        assertTrue(emulator.first().lines.first().contains("运行模拟器的电脑"))
+        val lanFacts = base.copy(endpointUrl = "http://192.168.1.20:11434/v1", companionPaired = true, desktopPaired = true)
+        val lan = lines(lanFacts)
+        assertTrue(lan.first().lines.first().contains("除非该服务器转发消息"))
+        assertTrue(lan.first().lines.first().contains("HTTP 明文传输不加密"))
+        assertTrue(lan.first().lines.first().contains("不会向该地址发送访问密钥"))
+        assertEquals(3, lan[2].lines.size)
+        assertTrue(lan[2].lines.last().contains("先在电脑上获准"))
+        val encrypted = lines(lanFacts.copy(endpointUrl = "https://museum.home.arpa"))
+        assertTrue(!encrypted.first().lines.first().contains("明文"))
+        val google = lines(base.copy(route = ProviderRoute.GOOGLE_AI_STUDIO_DIRECT,
+            endpointUrl = "https://example.invalid/demo", memoryCount = 1, memoryEnabled = false))
+        assertTrue(google.first().lines.first().contains("Google（example.invalid）"))
+        assertTrue(google.first().lines.contains("记忆功能已关闭，不会发送记忆笔记。"))
     }
 
     private fun fits(label: String) {

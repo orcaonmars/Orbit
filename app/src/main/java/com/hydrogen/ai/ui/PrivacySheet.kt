@@ -81,7 +81,7 @@ fun PrivacySheet(
                     style = OrbitTheme.type.bodyMedium
                 )
                 if (loadFailed) TextButton(onClick = onRetry) { Text(uiResources.getString(R.string.reply_try_again)) }
-            } else PrivacySummary.sections(facts).forEach { section ->
+            } else PrivacySummary.sections(facts, uiResources).forEach { section ->
                 Surface(
                     shape = OrbitTheme.shapes.m,
                     color = MaterialTheme.colorScheme.surfaceContainerHigh,

@@ -1,0 +1,56 @@
+package com.hydrogen.ai.model
+
+import android.content.res.Resources
+import com.hydrogen.ai.R
+import java.util.Locale
+
+/** English fallbacks preserve the plain JVM model API; Android renders its selected resource catalog. */
+internal enum class PrivacyPhrase(val id: Int, val english: String) {
+    DEST_TITLE(R.string.privacy_card_dest_title, "Where your messages go"),
+    STORE_TITLE(R.string.privacy_card_store_title, "What stays on this phone"),
+    PC_TITLE(R.string.privacy_card_pc_title, "Your PC"),
+    MIC_TITLE(R.string.privacy_card_mic_title, "Microphone"),
+    TRACKING_TITLE(R.string.privacy_card_tracking_title, "No tracking"),
+    NO_TRACKING(R.string.privacy_card_no_tracking, "Orbit has no analytics, ads or crash reporting, and sends nothing to Orbit's makers."),
+    NO_BACKUP(R.string.privacy_card_no_backup, "Android cloud backup is turned off for Orbit, so your chats aren't copied to a backup account."),
+    NO_DEVICE(R.string.privacy_card_no_device, "The on-device model isn't installed, so no messages are sent anywhere."),
+    NO_PROVIDER(R.string.privacy_card_no_provider, "No model provider is set up yet, so no messages are sent anywhere."),
+    DEST_PHONE(R.string.privacy_card_dest_phone, "Your messages go to a model server running on this phone (%1\$s). They stay on this phone."),
+    DEST_EMULATOR(R.string.privacy_card_dest_emulator, "Your messages go to 10.0.2.2, which in the Android emulator is the computer running it. They don't leave that computer unless the server there forwards them."),
+    DEST_LAN(R.string.privacy_card_dest_lan, "Your messages go to %1\$s on your local network. They leave this phone but not your network, unless that server forwards them."),
+    HTTP_NO_KEY(R.string.privacy_card_http_no_key, "Plain http is not encrypted, so others on the same Wi-Fi could read them. Orbit sends no access key there."),
+    HTTP_WARNING(R.string.privacy_card_http_warning, "Plain http is not encrypted, so others on the same Wi-Fi could read them."),
+    DEST_GOOGLE(R.string.privacy_card_dest_google, "Your messages, and any photos or files you attach, are sent to Google (%1\$s) with your own API key. Google's terms for that key apply."),
+    DEST_INTERNET(R.string.privacy_card_dest_internet, "Your messages, and any photos or files you attach, are sent over the internet to %1\$s. That service's own privacy terms apply."),
+    MEMORY_OFF(R.string.privacy_card_memory_off, "Memory is off, so your memory notes aren't sent."),
+    MEMORY_SINGLE(R.string.privacy_card_memory_single, "Your memory note is added to saved chats without web search."),
+    MEMORY_MANY(R.string.privacy_card_memory_many, "Your %1\$d memory notes are added to saved chats without web search."),
+    PROFILE_SENT(R.string.privacy_card_profile_sent, "Your personal profile goes to the same place for saved chats. In temporary chats, it’s off unless you turn it on. Messages that use web search leave it out."),
+    CURRENT_ONLY(R.string.privacy_card_current_only, "Only the conversation you're in is sent, never your other chats."),
+    NO_CHATS(R.string.privacy_card_no_chats, "No chats yet."),
+    CHAT_ONE(R.string.privacy_card_chat_one, "1 chat, including attached photos and files."),
+    CHAT_MANY(R.string.privacy_card_chat_many, "%1\$d chats, including attached photos and files."),
+    NO_NOTES(R.string.privacy_card_no_notes, "No memory notes"),
+    ONE_NOTE(R.string.privacy_card_one_note, "1 memory note"),
+    MANY_NOTES(R.string.privacy_card_many_notes, "%1\$d memory notes"),
+    NOTE_ON(R.string.privacy_card_note_on, "%1\$s."),
+    NOTE_OFF(R.string.privacy_card_note_off, "%1\$s (memory is off)."),
+    NO_PROMPTS(R.string.privacy_card_no_prompts, "Personas, appearance and connection settings. No saved prompts."),
+    ONE_PROMPT(R.string.privacy_card_one_prompt, "1 saved prompt, plus your personas, appearance and connection settings."),
+    MANY_PROMPTS(R.string.privacy_card_many_prompts, "%1\$d saved prompts, plus your personas, appearance and connection settings."),
+    PROFILE_LOCAL(R.string.privacy_card_profile_local, "Your personal profile, saved only on this phone."),
+    DRAFTS(R.string.privacy_card_drafts, "Unsent drafts in normal chats are saved on this phone. Temporary drafts are not saved, and drafts are not included in exports."),
+    KEYS(R.string.privacy_card_keys, "API keys are encrypted with the Android Keystore and are never shown again after you save them."),
+    MIC_VISIBLE(R.string.privacy_card_mic_visible, "Orbit uses the microphone only while the recording bar or voice chat is on screen."),
+    MIC_RECOGNIZER(R.string.privacy_card_mic_recognizer, "Your phone's speech recognizer turns what you say into text, on the phone when it can. Orbit never saves the audio."),
+    MIC_DRAFT(R.string.privacy_card_mic_draft, "Dictated words stay in the message box until you send them."),
+    PC_NONE(R.string.privacy_card_pc_none, "No PC is paired, so Orbit doesn't talk to any computer."),
+    PC_DESKTOP(R.string.privacy_card_pc_desktop, "Orbit Desktop is paired. Orbit contacts it only while you have it open, over an encrypted session."),
+    PC_FILE(R.string.privacy_card_pc_file, "Your PC is paired for file sharing. Orbit contacts it only when you ask, over an encrypted session."),
+    PC_APPROVE(R.string.privacy_card_pc_approve, "Nothing happens on the PC until it's approved there.")
+}
+
+internal class PrivacyCardText(private val resources: Resources?) {
+    operator fun invoke(phrase: PrivacyPhrase, vararg args: Any): String =
+        resources?.getString(phrase.id, *args) ?: String.format(Locale.ROOT, phrase.english, *args)
+}
