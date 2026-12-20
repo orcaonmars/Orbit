@@ -55,6 +55,25 @@ class DesktopAlertTransitionsTest {
         assertFalse(fleetTask.tag == projectTask.tag)
     }
 
+    @Test fun anObservedSharedProjectWithPendingStepsNotifiesOnceAndClearsWhenResolved() {
+        val project = DeskSummary(projectTask.id, "Private task title", "Private folder", "act", "working", 0)
+        val waiting = project.copy(state = "waiting")
+        val pending = waiting.copy(pending = 2)
+        fun rows(summary: DeskSummary) = alertRows(emptyList(), listOf(summary))
+
+        assertTrue(DesktopAlertTransitions().update(rows(pending)).alerts.isEmpty())
+        val transitions = DesktopAlertTransitions()
+        transitions.update(rows(project))
+        assertTrue(transitions.update(rows(waiting)).alerts.isEmpty())
+        assertTrue(transitions.update(rows(project.copy(pending = 2))).alerts.isEmpty())
+        assertEquals(listOf(DesktopAlert(projectTask, AlertKind.REVIEW)), transitions.update(rows(pending)).alerts)
+        assertTrue(transitions.update(rows(pending.copy(pending = 1))).alerts.isEmpty())
+        assertEquals(setOf(projectTask), transitions.update(rows(waiting)).clear)
+        assertEquals(listOf(DesktopAlert(projectTask, AlertKind.REVIEW)), transitions.update(rows(pending)).alerts)
+        assertEquals(setOf(projectTask), transitions.update(emptyList()).clear)
+        assertTrue(transitions.update(rows(pending)).alerts.isEmpty())
+    }
+
     @Test fun snapshotsOnlyKeepOpaqueQuestionMarkersNotTitlesOrText() {
         val sensitive = "Private field notes for tomorrow"
         val fleet = FleetItem(fleetTask.id, sensitive, "needs-attention", 1, 5, sensitive, question = sensitive)

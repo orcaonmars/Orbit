@@ -9,7 +9,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.withTimeoutOrNull
 
 internal enum class AlertArea { FLEET, PROJECT }
-internal enum class AlertKind { QUESTION, FINISHED }
+internal enum class AlertKind { QUESTION, REVIEW, FINISHED }
 
 /** Only opaque identifiers are retained for navigation; a fresh paired read verifies them on tap. */
 internal data class DesktopAlertTarget(val area: AlertArea, val id: String, val pairing: String)
@@ -21,9 +21,11 @@ internal data class DesktopAlert(val key: DesktopTaskKey, val kind: AlertKind)
 internal data class DesktopAlertRow(
     val key: DesktopTaskKey,
     val state: String,
-    val questionMark: String? = null
+    val questionMark: String? = null,
+    val hasPendingSteps: Boolean = false
 ) {
     val finished get() = state == "done" || state == "finished"
+    val needsReview get() = key.area == AlertArea.PROJECT && state == "waiting" && hasPendingSteps
 }
 
 internal fun alertDigest(value: String): String =
@@ -38,7 +40,9 @@ internal fun alertRows(fleet: List<FleetItem>, projects: List<DeskSummary>): Lis
             DesktopTaskKey(AlertArea.FLEET, item.id), item.status,
             item.question.takeIf { item.answerable }?.let(::alertDigest)
         )
-    } + projects.take(150).map { DesktopAlertRow(DesktopTaskKey(AlertArea.PROJECT, it.id), it.state) }
+    } + projects.take(150).map {
+        DesktopAlertRow(DesktopTaskKey(AlertArea.PROJECT, it.id), it.state, hasPendingSteps = it.pending > 0)
+    }
 
 internal data class DesktopAlertChanges(val alerts: List<DesktopAlert>, val clear: Set<DesktopTaskKey>)
 
@@ -54,6 +58,7 @@ internal class DesktopAlertTransitions {
             val row = next[key]
             row == null || when (kind) {
                 AlertKind.QUESTION -> row.questionMark == null
+                AlertKind.REVIEW -> !row.needsReview
                 AlertKind.FINISHED -> !row.finished
             }
         }.keys.toSet()
@@ -64,6 +69,7 @@ internal class DesktopAlertTransitions {
             if (!seeded) return@mapNotNull null
             val kind = when {
                 row.questionMark != null && row.questionMark != old?.questionMark -> AlertKind.QUESTION
+                row.needsReview && old?.needsReview == false -> AlertKind.REVIEW
                 row.finished && old != null && !old.finished -> AlertKind.FINISHED
                 else -> return@mapNotNull null
             }
