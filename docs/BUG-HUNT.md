@@ -23,3 +23,7 @@
 ## Checks that still need a device
 
 TalkBack speech, OS high-contrast behavior, native photo handling on a physical chipset, focus announcements with a physical keyboard, an actual Wi-Fi-to-cellular transition, OS-level storage pressure, and a signed APK upgrade with existing user data. A synthetic restart or an accessibility semantics assertion is not a substitute for these checks.
+
+Audit follow-ups that still need a device check:
+
+- Answer links: tap a link in a reply and confirm a dialog names the real host and full address before the browser opens, and that Cancel opens nothing. Long-press still selects text.

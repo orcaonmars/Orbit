@@ -73,6 +73,7 @@ import androidx.compose.ui.platform.LocalHapticFeedback
 import com.hydrogen.ai.ui.theme.lightTick
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.LinkAnnotation
+import androidx.compose.ui.text.LinkInteractionListener
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.TextLinkStyles
 import androidx.compose.ui.text.buildAnnotatedString
@@ -106,6 +107,22 @@ import androidx.activity.result.contract.ActivityResultContracts
 @Composable
 fun MarkdownMessage(content: String, modifier: Modifier = Modifier) {
     val blocks = remember(content) { MarkdownParser.parse(content) }
+    // Model-written link text can hide where a link goes, so a tap shows the real host before anything opens.
+    var pendingLink by remember { mutableStateOf<String?>(null) }
+    val uriHandler = androidx.compose.ui.platform.LocalUriHandler.current
+    pendingLink?.let { url ->
+        val res = androidx.compose.ui.platform.LocalResources.current
+        com.hydrogen.ai.ui.components.OrbitDialog(
+            visible = true,
+            title = res.getString(R.string.link_confirm_title, linkHost(url)),
+            message = res.getString(R.string.link_confirm_body, url),
+            onConfirm = { pendingLink = null; runCatching { uriHandler.openUri(url) } },
+            onDismiss = { pendingLink = null },
+            confirmLabel = res.getString(R.string.link_confirm_open),
+            dismissLabel = res.getString(R.string.link_confirm_cancel)
+        )
+    }
+    androidx.compose.runtime.CompositionLocalProvider(LocalLinkTap provides { pendingLink = it }) {
     SelectionContainer(modifier = modifier) {
         Column {
             blocks.forEachIndexed { i, block ->
@@ -116,7 +133,16 @@ fun MarkdownMessage(content: String, modifier: Modifier = Modifier) {
             }
         }
     }
+    }
 }
+
+/** Set by [MarkdownMessage]: a link tap asks first. Without it (previews, tests) links open as before. */
+internal val LocalLinkTap = androidx.compose.runtime.staticCompositionLocalOf<((String) -> Unit)?> { null }
+
+/** The host a link really goes to, in lower case, or the whole address when it has none (mailto). */
+internal fun linkHost(url: String): String =
+    runCatching { java.net.URI(url.trim()).host?.lowercase()?.removePrefix("www.") }.getOrNull()?.takeIf { it.isNotEmpty() }
+        ?: url.trim().removePrefix("mailto:")
 
 internal fun markdownBlockKey(index: Int, block: MdBlock): String = "$index:${block::class.simpleName}"
 
@@ -489,8 +515,9 @@ private fun rememberAnnotated(spans: List<MdSpan>): AnnotatedString {
     val codeBackground = OrbitTheme.colors.code
     val linkColor = OrbitTheme.colors.accent
     val photos = LocalPhotoLinks.current
-    return remember(spans, codeBackground, linkColor, photos) {
-        spansToAnnotated(spans, codeBackground, linkColor, photos)
+    val onLink = LocalLinkTap.current
+    return remember(spans, codeBackground, linkColor, photos, onLink) {
+        spansToAnnotated(spans, codeBackground, linkColor, photos, onLink)
     }
 }
 
@@ -512,7 +539,8 @@ internal fun isSafeLinkUrl(url: String?): Boolean {
 }
 
 internal fun spansToAnnotated(
-    spans: List<MdSpan>, codeBackground: Color, linkColor: Color, photos: PhotoLinks?
+    spans: List<MdSpan>, codeBackground: Color, linkColor: Color, photos: PhotoLinks?,
+    onLink: ((String) -> Unit)? = null
 ): AnnotatedString =
     buildAnnotatedString {
         val links = TextLinkStyles(SpanStyle(color = linkColor, textDecoration = TextDecoration.Underline))
@@ -530,7 +558,8 @@ internal fun spansToAnnotated(
             if (isSafeLinkUrl(url) && !(photos != null && hasPhotoLabel(span.text))) {
                 // The spec underlines links on hover only. A phone has no hover, so links keep the underline: color
                 // alone would be the only cue that the text is a link.
-                withLink(LinkAnnotation.Url(url!!, links)) {
+                val target = url!!
+                withLink(LinkAnnotation.Url(target, links, onLink?.let { ask -> LinkInteractionListener { ask(target) } })) {
                     withStyle(style) { append(span.text) }
                 }
             } else {

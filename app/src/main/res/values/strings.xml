@@ -1830,4 +1830,8 @@
     <string name="privacy_card_pc_desktop">Orbit Desktop is paired. Orbit contacts it only while you have it open, over an encrypted session.</string>
     <string name="privacy_card_pc_file">Your PC is paired for file sharing. Orbit contacts it only when you ask, over an encrypted session.</string>
     <string name="privacy_card_pc_approve">Nothing happens on the PC until it\'s approved there.</string>
+    <string name="link_confirm_title">Open %1$s?</string>
+    <string name="link_confirm_body">This link goes to:\n%1$s</string>
+    <string name="link_confirm_open">Open</string>
+    <string name="link_confirm_cancel">Cancel</string>
 </resources>

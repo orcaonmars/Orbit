@@ -1811,4 +1811,8 @@
     <string name="privacy_card_pc_desktop">已配对 Orbit Desktop。只有在你打开 Orbit Desktop 时，Orbit 才会通过加密会话与它通信。</string>
     <string name="privacy_card_pc_file">电脑已配对，可用于文件共享。只有在你主动请求时，Orbit 才会通过加密会话与电脑通信。</string>
     <string name="privacy_card_pc_approve">操作必须先在电脑上获准，才会在电脑上执行。</string>
+    <string name="link_confirm_title">要打开 %1$s 吗？</string>
+    <string name="link_confirm_body">这个链接指向：\n%1$s</string>
+    <string name="link_confirm_open">打开</string>
+    <string name="link_confirm_cancel">取消</string>
 </resources>
