@@ -11,7 +11,7 @@ import org.robolectric.annotation.Config
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [35])
 class CompanionFolderSummaryTest {
-    private val resources = ApplicationProvider.getApplicationContext<Application>().resources
+    private val resources get() = ApplicationProvider.getApplicationContext<Application>().resources
 
     @Test
     fun countsOneEntryInTheSingular() {
