@@ -14,6 +14,7 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performScrollToNode
+import com.hydrogen.ai.model.EmulatorHostRule
 import com.hydrogen.ai.model.PrivacyFacts
 import com.hydrogen.ai.model.PrivacyPhrase
 import com.hydrogen.ai.model.PrivacySummary
@@ -40,6 +41,7 @@ import org.robolectric.annotation.GraphicsMode
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 @Config(sdk = [35], qualifiers = "zh-rCN-w320dp-h568dp-mdpi")
 class LeftoverCopyLayoutTest {
+    @get:Rule val emulatorHost = EmulatorHostRule()
     @get:Rule val compose = createComposeRule()
 
     @Test fun compareExplainsWhatHappensWithoutAskingEitherModel() {
