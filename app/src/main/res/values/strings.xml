@@ -1844,4 +1844,5 @@
     <string name="chat_spend_cap_invalid">Enter an amount like 2 or 2.50.</string>
     <string name="chat_spend_cap_save">Save cap</string>
     <string name="chat_spend_cap_clear">Remove cap</string>
+    <string name="share_photos_over_limit">%1$d photo(s) over the %2$d-photo limit skipped</string>
 </resources>
