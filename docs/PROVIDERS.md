@@ -41,6 +41,21 @@ web dashboard. Check it before entering a key.
 - **Custom (Anthropic-compatible):** Choose this card for a Messages endpoint.
   Use its HTTPS API address, key and model ID, not a Chat Completions address.
 
+## What Orbit tests offline
+
+| Chat format | Connections covered by the tests |
+| --- | --- |
+| Chat Completions | OpenAI, OpenRouter, Groq, Mistral, DeepSeek, xAI, Ollama, LM Studio, self-hosted relay, and custom OpenAI-compatible |
+| Gemini Generate Content | Google Gemini |
+| Messages | Anthropic and custom Anthropic-compatible |
+
+The tests feed simulated replies through Orbit’s three chat readers. They check
+streamed text and whether the reply includes token counts. They also check that
+canceling a reply closes the stream and that a rate-limit error preserves text already shown.
+
+These tests make no live requests. They don’t cover Responses, photos, search,
+structured output, or tool execution, and they don’t establish prices or limits.
+
 **Can’t connect?** Check the selected provider, key permissions and exact model ID.
 If the service has no model list, type the ID yourself. If it reports a limit,
 check your balance or wait for the reset. [More questions](FAQ.md)
