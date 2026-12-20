@@ -17,4 +17,4 @@ To set it up by hand, install [Obtainium](https://obtainium.imranr.dev/), choose
 
 ## IzzyOnDroid
 
-An Orbit listing is not verified. Do not expect an install button there today. In an F-Droid-compatible client, follow [IzzyOnDroid’s official repository instructions](https://izzyondroid.org/) and search for Orbit only after a listing is confirmed. Check that its source is `orcaonmars/Orbit` and its package is `io.github.orcaonmars.orbit`; if absent, use GitHub Releases or Obtainium. No store submission is part of this change.
+Orbit integrates with hosted model services that the current IzzyOnDroid inclusion policy excludes. Use GitHub Releases or Obtainium; there is no IzzyOnDroid install link to recommend. See the [store eligibility and verification notes](release/IZZYONDROID.md).
