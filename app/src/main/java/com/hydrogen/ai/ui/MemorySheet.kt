@@ -98,9 +98,7 @@ fun MemorySheet(
         ) {
             Text(uiResources.getString(R.string.studio_settings_memory), style = MaterialTheme.typography.titleLarge, modifier = Modifier.semantics { heading() })
             Text(
-                "Orbit adds these notes to every chat, so you don't have to repeat yourself. They stay on this " +
-                    "phone and are sent only to the model you're chatting with. Tip: type \"remember that …\" in " +
-                    "any chat to add one.",
+                uiResources.getString(R.string.memory_overview_disclosure),
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )

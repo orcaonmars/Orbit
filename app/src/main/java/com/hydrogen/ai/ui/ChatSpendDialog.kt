@@ -142,12 +142,15 @@ internal fun ChatSpendDialog(chat: Conversation, onDismiss: () -> Unit) {
                                     }
                                     Text(cost, Modifier.fillMaxWidth(), style = type.bodyMedium)
                                     val details = listOfNotNull(
-                                        receipt.input?.let { "$it input" },
-                                        receipt.output?.let { "$it output" },
-                                        receipt.cacheRead?.let { "$it cached" },
-                                        receipt.cacheWrite?.let { "$it written to cache" }
+                                        receipt.input?.let { uiResources.getString(R.string.chat_spend_token_input, it) },
+                                        receipt.output?.let { uiResources.getString(R.string.chat_spend_token_output, it) },
+                                        receipt.cacheRead?.let { uiResources.getString(R.string.chat_spend_token_cache_read, it) },
+                                        receipt.cacheWrite?.let { uiResources.getString(R.string.chat_spend_token_cache_write, it) }
                                     )
-                                    Text(if (details.isEmpty()) uiResources.getString(R.string.ui_tokens_not_reported) else "Tokens: " + details.joinToString(),
+                                    val tokens = if (details.isEmpty()) uiResources.getString(R.string.ui_tokens_not_reported)
+                                        else uiResources.getString(R.string.chat_spend_tokens,
+                                            details.joinToString(uiResources.getString(R.string.chat_spend_token_separator)))
+                                    Text(tokens,
                                         Modifier.fillMaxWidth(), style = type.bodySmall, color = colors.muted)
                                 }
                             }
