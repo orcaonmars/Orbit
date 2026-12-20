@@ -32,8 +32,10 @@ step and add a note. Flagged commands need a separate confirmation. Approve only
 shortened previews, unexpected kinds or hidden control characters must be approved on the PC. Choose **Stop task** to
 request cancellation.
 
-Leaving the screen disconnects the phone but does not stop the work on the PC. **Connect to PC** fetches the current
-tasks and a fresh snapshot of the last open task. If a reply was lost, check the task before you repeat an action.
+Leaving the screen disconnects the phone but does not stop the work on the PC. If the connection drops
+while the task screen is open, Orbit can reopen the task after authenticating with the same paired PC and fetching a
+fresh snapshot; after restarting the Android app, choose the task again from the current list or request a fresh view
+with a still-valid alert. If a reply was lost, check the task before you repeat an action.
 The app never resends a write or an approval on its own.
 
 **Forget this PC** removes the saved key from this phone. To revoke access from the PC, use **Revoke** in its list of
