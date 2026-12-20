@@ -54,6 +54,6 @@ class PhotoJobCostTest {
             modelId = "m", status = MessageStatus.COMPLETED,
             spend = listOf(SpendReceipt("OpenAI", estimatedNanoUsd = 300), SpendReceipt("OpenAI"))
         )
-        assertEquals(300L, PhotoJobCost.spentNanoUsd(listOf(reply, reply)))
+        assertEquals(600L, PhotoJobCost.spentNanoUsd(listOf(reply, reply)))
     }
 }

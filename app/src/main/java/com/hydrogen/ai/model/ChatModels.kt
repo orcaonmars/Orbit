@@ -306,5 +306,5 @@ data class Conversation(
     /** Device-local endpoint/model choice. Portable backups deliberately strip this field. */
     val preferredConnection: ChatConnectionPreference? = null,
     /** Ask before a send once this chat's estimated cost would reach this, in billionths of a USD; null means no cap. */
-    val spendCapNanoUsd: Long? = null
+    val costCapNanoUsd: Long? = null
 )

@@ -3003,7 +3003,7 @@ class ChatViewModel(
         val cap = com.hydrogen.ai.model.ImageLimits.batchCap(config).coerceAtLeast(1)
         val reading = photos > 0 && com.hydrogen.ai.model.PhotoReadingPlan.needsReading(photos, cap)
         val chat = state.activeConversation
-        val capNano = chat?.spendCapNanoUsd
+        val capNano = chat?.costCapNanoUsd
         if (!reading && capNano == null) return null
         val estimate = com.hydrogen.ai.model.PhotoJobCost.estimate(
             photos, cap, com.hydrogen.ai.model.ImageLimits.tokensPerPhoto(config), ReplyPricing.rates(config, clock())
@@ -3038,12 +3038,12 @@ class ChatViewModel(
             val current = _uiState.value
             if (current.conversations.none { it.id == conversationId }) return@launchHistoryChange
             val updated = current.conversations.map {
-                if (it.id == conversationId) it.copy(spendCapNanoUsd = cap) else it
+                if (it.id == conversationId) it.copy(costCapNanoUsd = cap) else it
             }
             persistConversations(updated)
             _uiState.update { state ->
                 state.copy(conversations = state.conversations.map {
-                    if (it.id == conversationId) it.copy(spendCapNanoUsd = cap) else it
+                    if (it.id == conversationId) it.copy(costCapNanoUsd = cap) else it
                 })
             }
         }

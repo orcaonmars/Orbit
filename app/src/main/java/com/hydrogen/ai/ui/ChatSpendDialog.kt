@@ -106,7 +106,7 @@ internal fun ChatSpendDialog(chat: Conversation, onSetCap: (Long?) -> Unit = {},
                         }
                     }
                     item { Text(uiResources.getString(R.string.ui_spend), Modifier.fillMaxWidth().semantics { heading() }, style = type.labelLarge) }
-                    if (!chat.temporary) item { SpendCapRow(chat.spendCapNanoUsd, onSetCap) }
+                    if (!chat.temporary) item { SpendCapRow(chat.costCapNanoUsd, onSetCap) }
                     if (spend.rows.isEmpty()) {
                         item { Text(uiResources.getString(R.string.ui_no_finished_requests_yet_check_again_after_a_reply), Modifier.fillMaxWidth(), style = type.bodyMedium) }
                     } else {
