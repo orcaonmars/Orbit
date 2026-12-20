@@ -44,6 +44,7 @@ import com.hydrogen.ai.network.RelayHealthResult
 import com.hydrogen.ai.network.StreamDelta
 import com.hydrogen.ai.ui.theme.LocalOrbitMotionTokens
 import com.hydrogen.ai.ui.theme.OrbitMotionTokens
+import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicInteger
 import kotlinx.coroutines.cancel
 import org.junit.Assert.assertEquals
@@ -99,6 +100,7 @@ class ScrollPerformanceBudgetTest {
         }
         val chat = Conversation("observatory", "Observatory log", 1, 1_001, messages = rows)
         val dispatched = AtomicInteger()
+        val contentReady = AtomicBoolean()
         // Loopback configuration makes the normal composer actionable; only this in-memory backend can dispatch.
         val model = ChatViewModel(
             object : ConversationStore {
@@ -124,14 +126,18 @@ class ScrollPerformanceBudgetTest {
         try {
             compose.atLargeType {
                 CompositionLocalProvider(LocalOrbitMotionTokens provides OrbitMotionTokens(reduced = true)) {
-                    ChatScreen(model)
+                    ChatScreen(model, onContentReady = { contentReady.set(true) })
                 }
             }
-            compose.waitUntil("Stored long chat loaded", 15_000) {
-                shadowOf(Looper.getMainLooper()).idle()
-                !model.uiState.value.isLoading && model.uiState.value.activeConversationId == chat.id
-            }
             val latest = compose.onNodeWithText(latestText, useUnmergedTree = true)
+            val latestReply = compose.onNodeWithContentDescription(latestText, substring = true, useUnmergedTree = true)
+            // Loaded state alone cannot tell us that the initial lazy viewport has drawn the newest reply.
+            compose.waitUntil("Stored long chat displays its newest reply", 15_000) {
+                shadowOf(Looper.getMainLooper()).idle()
+                val state = model.uiState.value
+                contentReady.get() && !state.isLoading && state.activeConversationId == chat.id &&
+                    latestReply.isDisplayed() && latest.isDisplayed()
+            }
             val jump = compose.onNode(hasContentDescription("Jump to latest") and hasClickAction())
             val composer = compose.onNode(hasContentDescription("Message") and hasSetTextAction())
             val send = compose.onNodeWithContentDescription("Send message")
