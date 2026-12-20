@@ -1,5 +1,6 @@
 package com.hydrogen.ai.network
 
+import com.hydrogen.ai.model.EmulatorHostRule
 import com.hydrogen.ai.data.EncodedImagePayload
 import com.hydrogen.ai.data.FileConversationStore
 import com.hydrogen.ai.data.ImageLoadResult
@@ -47,6 +48,7 @@ import org.junit.Test
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class HttpRelayMultimodalAndRetryTest {
+    @get:org.junit.Rule val emulatorHost = EmulatorHostRule()
 
     private val testDispatcher = StandardTestDispatcher()
 

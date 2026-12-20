@@ -287,15 +287,32 @@ internal fun DeskTaskPanel(controller: DeskController, task: DeskTask) {
         }
     )
     val proposal = plan
-    if (proposal != null) AlertDialog(
-        onDismissRequest = { plan = null },
+    if (proposal != null) DeskPlanReviewDialog(
+        proposal = proposal, current = task, busy = busy, dismiss = { plan = null },
+        confirm = { plan = null; controller.actOnPlan(proposal) }
+    )
+}
+
+@Composable
+internal fun DeskPlanReviewDialog(
+    proposal: DeskTask, current: DeskTask, busy: Boolean, dismiss: () -> Unit, confirm: () -> Unit
+) {
+    val uiResources = LocalResources.current
+    val unchanged = proposal == current
+    AlertDialog(
+        onDismissRequest = dismiss,
         title = { Text(uiResources.getString(R.string.ui_work_on_this_plan)) },
-        text = { Text(uiResources.getString(R.string.ui_orbit_desktop_switches_to_act_in_with_your_desktop, task.summary.folder)) },
-        confirmButton = {
-            TextButton({ plan = null; controller.actOnPlan(proposal) }, enabled = !busy && proposal == task) {
-                Text(uiResources.getString(R.string.ui_switch_to_act))
+        text = {
+            val detail = if (unchanged) {
+                uiResources.getString(R.string.ui_orbit_desktop_switches_to_act_in_with_your_desktop, current.summary.folder)
+            } else {
+                uiResources.getString(R.string.locale_this_task_changed_review_its_latest_status)
             }
+            Text(detail)
         },
-        dismissButton = { TextButton({ plan = null }) { Text(uiResources.getString(R.string.saved_prompts_cancel)) } }
+        confirmButton = {
+            TextButton(confirm, enabled = !busy && unchanged) { Text(uiResources.getString(R.string.ui_switch_to_act)) }
+        },
+        dismissButton = { TextButton(dismiss) { Text(uiResources.getString(R.string.saved_prompts_cancel)) } }
     )
 }

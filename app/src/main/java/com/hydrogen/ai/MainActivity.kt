@@ -3,7 +3,6 @@ package com.hydrogen.ai
 import android.content.Intent
 import android.graphics.Color as AndroidColor
 import android.net.Uri
-import android.os.Build
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
@@ -33,7 +32,6 @@ import com.hydrogen.ai.data.InMemoryRelayCredentialStore
 import com.hydrogen.ai.data.LocalAttachmentStorage
 import com.hydrogen.ai.data.SharedPrefsRelayConfigStore
 import com.hydrogen.ai.desktop.DesktopAlertNotifications
-import com.hydrogen.ai.model.LocalServerPresets
 import com.hydrogen.ai.model.QuickAction
 import com.hydrogen.ai.model.ShareIntentParser
 import com.hydrogen.ai.model.SharedContent
@@ -84,8 +82,6 @@ class MainActivity : ComponentActivity() {
             connectivity != null &&
                 capabilities?.hasCapability(android.net.NetworkCapabilities.NET_CAPABILITY_INTERNET) != true
         }
-        // The emulator reaches the PC as 10.0.2.2; a real phone uses loopback through a USB adb reverse tunnel.
-        LocalServerPresets.pcHost = if (isEmulator()) LocalServerPresets.EMULATOR_HOST else LocalServerPresets.DEVICE_HOST
         // Only on a fresh launch, so a rotation never re-applies the same share.
         if (savedInstanceState == null) {
             pendingShare = readShare(intent)
@@ -214,10 +210,6 @@ class MainActivity : ComponentActivity() {
         val LightNavScrim = AndroidColor.argb(0xE6, 0xFF, 0xFF, 0xFF)
         val DarkNavScrim = AndroidColor.argb(0x80, 0x1B, 0x1B, 0x1B)
     }
-
-    private fun isEmulator(): Boolean =
-        Build.HARDWARE == "ranchu" || Build.HARDWARE == "goldfish" ||
-            Build.PRODUCT.startsWith("sdk_gphone") || Build.FINGERPRINT.startsWith("generic")
 
     @Suppress("DEPRECATION")
     private fun readShare(intent: Intent?): SharedContent? {

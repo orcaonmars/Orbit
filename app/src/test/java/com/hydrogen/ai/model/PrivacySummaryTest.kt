@@ -7,6 +7,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class PrivacySummaryTest {
+    @get:org.junit.Rule val emulatorHost = EmulatorHostRule()
 
     private fun facts(
         route: ProviderRoute = ProviderRoute.GEMINI_HYDROGEN_RELAY,
