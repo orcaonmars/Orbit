@@ -11,7 +11,6 @@
     <!-- Only while the owner chooses to watch a paired network device. -->
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_CONNECTED_DEVICE" />
-    <uses-permission android:name="android.permission.CHANGE_NETWORK_STATE" />
 
     <!-- Dictation and voice chat listen inside the app. Asked for the first time you tap the mic, only used
          while the recording bar or voice chat is on screen, and the audio is never saved. -->
