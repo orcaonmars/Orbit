@@ -53,8 +53,11 @@ The tests feed simulated replies through Orbit’s three chat readers. They chec
 streamed text and whether the reply includes token counts. They also check that
 canceling a reply closes the stream and that a rate-limit error preserves text already shown.
 
-These tests make no live requests. They don’t cover Responses, photos, search,
-structured output, or tool execution, and they don’t establish prices or limits.
+A separate Responses test reads UTF-8 text and CRLF frames one byte at a time.
+It checks that missing token counts stay missing, the stream closes, and text
+after completion is ignored. These tests make no live requests and don’t
+establish model support, prices, or limits. They don’t test photos, search,
+structured output, or tool execution.
 
 **Can’t connect?** Check the selected provider, key permissions and exact model ID.
 If the service has no model list, type the ID yourself. If it reports a limit,
