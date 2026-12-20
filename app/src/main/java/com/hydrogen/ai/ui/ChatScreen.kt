@@ -1417,6 +1417,8 @@ fun ChatScreen(
                 ?.takeUnless { state.companion.health?.status.equals("unpaired", ignoreCase = true) }
                 ?.let { com.hydrogen.ai.companion.CompanionUrlSafety.lanIpv4Host(it) },
             backupKeyLabels = state.backupKeyLabels,
+            backupKeysEnabled = state.backupKeysEnabled,
+            onBackupKeysEnabled = viewModel::setBackupKeysEnabled,
             onAddBackupKey = viewModel::addBackupKey,
             onRemoveBackupKey = viewModel::removeBackupKey,
             savedConnections = savedConnections,

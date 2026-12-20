@@ -1630,7 +1630,7 @@
     <string name="locale_recovery_copies">恢复副本</string>
     <string name="locale_removed_from_the_project">已从项目中移除。</string>
     <string name="locale_saved_connections_prompts_personas_or_cached_files">已保存的连接、提示词、助手或缓存文件</string>
-    <string name="locale_saved_the_first_key_as_your_main_key">已将第一个密钥设为主密钥，其余设为备用密钥（目前有 %1$d 个）。密钥达到限制时，Orbit 会切换到下一个。</string>
+    <string name="locale_saved_the_first_key_as_your_main_key">已将第一个密钥设为主密钥，其余设为备用密钥（目前有 %1$d 个）。打开“使用备用密钥”后，主密钥失效时会改用它们。</string>
     <string name="locale_shared">分享内容：%1$s。</string>
     <string name="locale_some_local_data_couldn_t_be_deleted_retry">部分本机数据无法删除：%1$s。请在「隐私和数据」中重试。</string>
     <string name="locale_text_added_to_the_message_box">文字已添加到输入框</string>
@@ -1815,6 +1815,8 @@
     <string name="link_confirm_body">这个链接指向：\n%1$s</string>
     <string name="link_confirm_open">打开</string>
     <string name="link_confirm_cancel">取消</string>
+    <string name="backup_keys_use">使用备用密钥</string>
+    <string name="backup_keys_explain">默认关闭。打开后，如果主密钥额度用完或失效，Orbit 会用这里的下一个密钥重新发送同一条消息。Orbit 不会因为速率限制而切换密钥。这些密钥只会发送给这个服务。</string>
     <string name="photo_job_title">要读取这些照片吗？</string>
     <string name="photo_job_title_cap">这次发送将达到对话费用上限</string>
     <string name="photo_job_requests">%1$d 张照片需要 %2$d 次请求：Orbit 先分批读取，再给出回答。</string>
@@ -1829,4 +1831,5 @@
     <string name="chat_spend_cap_invalid">请输入金额，例如 2 或 2.50。</string>
     <string name="chat_spend_cap_save">保存上限</string>
     <string name="chat_spend_cap_clear">取消上限</string>
+    <string name="share_photos_over_limit">已跳过超出 %2$d 张上限的 %1$d 张照片</string>
 </resources>
