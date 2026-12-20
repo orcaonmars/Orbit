@@ -34,6 +34,6 @@ Owner: No action needed this interval.
 
 ### In progress
 
-- [#214](https://github.com/orcaonmars/Orbit/pull/214): Hosted verification passed for matching a task read to the current view. The PR remained open and the check is not wired into sending or approvals.
+- [#214](https://github.com/orcaonmars/Orbit/pull/214): The proposed check matches a task read to the current view. Hosted PR verification passed; the push check was still running at the cutoff. The PR remained open and the check is not wired into sending or approvals.
 
 Owner: No action needed this interval.
