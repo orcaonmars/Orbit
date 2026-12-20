@@ -106,9 +106,7 @@ fun PrivacySheet(
                 modifier = Modifier.padding(top = OrbitTheme.space.s).semantics { heading() }
             )
             Text(
-                "Removes every chat, unsent draft, attachment, memory note, saved prompt, persona and saved connection from this " +
-                    "phone, and forgets your server settings, saved API keys and any PC pairing. Your appearance " +
-                    "settings stay.",
+                uiResources.getString(R.string.privacy_delete_local_data_disclosure),
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )

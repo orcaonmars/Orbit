@@ -168,8 +168,8 @@ internal fun PhotoFrame(
         val height = (maxHeight - captionSpace).coerceAtLeast(space.row * 3)
         Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState())) {
             if (bitmap != null) {
-                Image(bitmap, "Full photo $number", Modifier.fillMaxWidth().height(height),
-                    contentScale = ContentScale.Fit)
+                Image(bitmap, uiResources.getString(R.string.full_photo_description, number),
+                    Modifier.fillMaxWidth().height(height), contentScale = ContentScale.Fit)
             } else {
                 Box(Modifier.fillMaxWidth().heightIn(min = height), contentAlignment = Alignment.Center) {
                     Text(
