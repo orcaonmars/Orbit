@@ -105,6 +105,52 @@ class DesktopAlertTransitionsTest {
         assertEquals(listOf(AlertKind.QUESTION, AlertKind.FINISHED), seen.map { it.kind })
     }
 
+    @Test fun aProjectReviewResolvedWhileOfflineClearsOnceOnTheFreshSnapshot() = runTest {
+        val project = DeskSummary(projectTask.id, "Fixture task", "Fixture folder", "act", "working", 0)
+        val pending = project.copy(state = "waiting", pending = 1)
+        val resolved = pending.copy(pending = 0)
+        fun rows(summary: DeskSummary) = alertRows(emptyList(), listOf(summary))
+        var opens = 0
+        val changes = mutableListOf<DesktopAlertChanges>()
+        val changesAtReconnect = mutableListOf<Int>()
+        val result = watchDesktopAlerts(
+            read = { emit ->
+                when (++opens) {
+                    1 -> {
+                        emit(pair, rows(project))
+                        emit(pair, rows(pending))
+                        throw IOException("Fixture disconnected")
+                    }
+                    2 -> {
+                        // The PC resolved the review while offline; its task still appears in the roster.
+                        emit(pair, rows(resolved))
+                        emit(pair, rows(resolved))
+                    }
+                    else -> error("Unexpected retry")
+                }
+            },
+            status = { if (it == DesktopAlertStatus.RECONNECTING) changesAtReconnect += changes.size },
+            changes = { source, change ->
+                assertEquals(pair, source)
+                changes += change
+            },
+            budgetMs = 2000,
+            retries = listOf(5)
+        )
+        assertEquals(DesktopAlertStatus.ENDED, result)
+        assertEquals(2, opens)
+        assertEquals(listOf(2), changesAtReconnect)
+        assertEquals(
+            listOf(
+                DesktopAlertChanges(emptyList(), emptySet()),
+                DesktopAlertChanges(listOf(DesktopAlert(projectTask, AlertKind.REVIEW)), emptySet()),
+                DesktopAlertChanges(emptyList(), setOf(projectTask)),
+                DesktopAlertChanges(emptyList(), emptySet())
+            ),
+            changes
+        )
+    }
+
     @Test fun followingARemoveOrPermissionChangeNeverRetriesOrPublishesAcrossPairings() = runTest {
         var opens = 0
         var changes = 0
