@@ -147,6 +147,10 @@ class LivePhotoReadingLayoutTest {
             assertEquals(200, model.uiState.value.stagedAttachments.size)
 
             compose.onNodeWithContentDescription("Send message").assertIsEnabled().activateByKeyboard()
+            // 200 photos are read in parts, so Orbit asks first with the request count and estimate.
+            compose.waitUntil(5_000) { model.uiState.value.photoJobPrompt != null }
+            assertEquals("Nothing goes before the OK", 0, requests.get())
+            compose.runOnIdle { model.confirmPhotoJob() }
             compose.waitUntil(5_000) { model.uiState.value.photoReading != null && requests.get() == 1 }
             compose.mainClock.advanceTimeBy(2_000)
             val status = requireNotNull(model.uiState.value.photoReading)

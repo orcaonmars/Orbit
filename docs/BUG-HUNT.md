@@ -23,3 +23,7 @@
 ## Checks that still need a device
 
 TalkBack speech, OS high-contrast behavior, native photo handling on a physical chipset, focus announcements with a physical keyboard, an actual Wi-Fi-to-cellular transition, OS-level storage pressure, and a signed APK upgrade with existing user data. A synthetic restart or an accessibility semantics assertion is not a substitute for these checks.
+
+Audit follow-ups that still need a device check:
+
+- Photo cost prompt: send 50 or more photos to a priced model and confirm the "Read these photos?" dialog shows the request count and estimate, that Not now keeps the draft, and that Send goes through once. Set a cap in Chat info and confirm the next send past it asks first.

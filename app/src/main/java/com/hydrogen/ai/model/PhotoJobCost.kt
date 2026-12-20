@@ -1,0 +1,61 @@
+package com.hydrogen.ai.model
+
+import java.math.BigDecimal
+import java.math.RoundingMode
+
+/**
+ * A rough price for a message with many photos, shown before it goes so nobody pays for 200 photos by surprise.
+ * Orbit asks first whenever the photos are read in parts ([PhotoReadingPlan.needsReading]), and also whenever the
+ * chat has a spending cap that this send would reach. The figure counts every reading round plus the answer, using
+ * the model's standard paid rates; earlier chat history is left out, so it is a floor, not a quote.
+ */
+object PhotoJobCost {
+
+    /** About what a round's instructions, or the answer request's own words, add in input tokens. */
+    const val PROMPT_TOKENS = 300
+
+    /** About how long the final answer runs, in output tokens. */
+    const val ANSWER_TOKENS = 1_000
+
+    data class Estimate(
+        val photos: Int,
+        /** Every request this send makes: each reading round, then the answer. */
+        val requests: Int,
+        /** Null when the model has no known price, such as a local or custom server. */
+        val nanoUsd: Long?
+    )
+
+    /** [rates] is the model's input and output price per token in billionths of a USD, or null when unknown. */
+    fun estimate(photos: Int, cap: Int, tokensPerPhoto: Int, rates: Pair<Long, Long>?): Estimate {
+        val rounds = PhotoReadingPlan.rounds(photos, cap)
+        val reading = PhotoReadingPlan.needsReading(photos, cap)
+        val roundInput = if (reading) rounds.sumOf { minOf(it.count(), cap).toLong() * tokensPerPhoto + PROMPT_TOKENS } else 0L
+        val answerInput = minOf(photos, cap.coerceAtLeast(0)).toLong() * tokensPerPhoto + PROMPT_TOKENS +
+            PhotoReadingPlan.notesTokens(photos, cap)
+        val output = (if (reading) photos.toLong() * PhotoReadingPlan.NOTE_TOKENS_PER_PHOTO else 0L) + ANSWER_TOKENS
+        val nano = rates?.let { (input, out) -> (roundInput + answerInput) * input + output * out }
+        return Estimate(photos, (if (reading) rounds.size else 0) + 1, nano)
+    }
+
+    /** The chat's estimated spend so far, from its saved receipts; requests with no price count as zero. */
+    fun spentNanoUsd(messages: List<ChatMessage>): Long =
+        messages.sumOf { message -> message.spend.sumOf { it.estimatedNanoUsd ?: 0L } }
+
+    /** True when the chat has a cap and this send would reach it, counting an unknown price as nothing. */
+    fun reachesCap(spentNanoUsd: Long, sendNanoUsd: Long?, capNanoUsd: Long?): Boolean =
+        capNanoUsd != null && capNanoUsd > 0 && spentNanoUsd + (sendNanoUsd ?: 0L) >= capNanoUsd
+
+    /** US dollars to two places, with anything above zero but under a cent shown as 0.01. */
+    fun dollars(nanoUsd: Long): String {
+        val usd = BigDecimal.valueOf(nanoUsd, 9)
+        if (nanoUsd > 0 && usd < BigDecimal("0.01")) return "0.01"
+        return usd.setScale(2, RoundingMode.HALF_UP).toPlainString()
+    }
+
+    /** Parses a typed cap such as "5" or "2.50" into billionths of a USD; blank or zero means no cap. */
+    fun parseCap(text: String): Long? {
+        val value = text.trim().removePrefix("$").replace(',', '.').toBigDecimalOrNull() ?: return null
+        if (value.signum() <= 0 || value > BigDecimal("100000")) return null
+        return value.movePointRight(9).setScale(0, RoundingMode.HALF_UP).toLong()
+    }
+}

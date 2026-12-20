@@ -304,5 +304,7 @@ data class Conversation(
      */
     @Transient val temporary: Boolean = false,
     /** Device-local endpoint/model choice. Portable backups deliberately strip this field. */
-    val preferredConnection: ChatConnectionPreference? = null
+    val preferredConnection: ChatConnectionPreference? = null,
+    /** Ask before a send once this chat's estimated cost would reach this, in billionths of a USD; null means no cap. */
+    val costCapNanoUsd: Long? = null
 )
