@@ -1,5 +1,6 @@
 package com.hydrogen.ai.data
 
+import com.hydrogen.ai.model.EmulatorHostRule
 import com.hydrogen.ai.model.ProviderRoute
 import com.hydrogen.ai.model.RelayConfig
 import org.junit.Assert.assertEquals
@@ -11,6 +12,7 @@ import org.junit.Test
 import kotlinx.coroutines.launch
 
 class CredentialBindingTest {
+    @get:org.junit.Rule val emulatorHost = EmulatorHostRule()
     private fun config(url: String, route: ProviderRoute = ProviderRoute.GEMINI_HYDROGEN_RELAY) =
         RelayConfig(route = route, baseUrl = url, modelId = "test-model")
 

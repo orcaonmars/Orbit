@@ -9,6 +9,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class ChatConnectionPreferenceCaptureTest {
+    @get:org.junit.Rule val emulatorHost = EmulatorHostRule()
     private val global = RelayConfig(baseUrl = "https://relay.example", modelId = "g", openRouterReasoningModels = setOf("g"))
 
     private fun decode(json: String) = Json.decodeFromString<ChatConnectionPreference>(json)
