@@ -24,6 +24,7 @@ import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
@@ -102,16 +103,17 @@ class BackupKeyRelayTest {
 
     private val google = RelayConfig(route = ProviderRoute.GOOGLE_AI_STUDIO_DIRECT, modelId = "gemini-2.5-flash")
 
-    private fun storeWith(main: String, vararg backups: String) = InMemoryRelayCredentialStore().apply {
+    private fun storeWith(main: String, vararg backups: String, enabled: Boolean = true) = InMemoryRelayCredentialStore().apply {
         setToken(google, main)
         setBackupTokens(google, backups.toList())
+        setBackupKeysEnabled(google, enabled)
     }
 
     @Test
     fun limitOnMainKeyResendsSameChatWithNextKeyAndPromotesIt() = runTest(testDispatcher) {
         val creds = storeWith("key-a", "key-b", "key-c")
         val backend = ScriptedBackend(
-            mapOf("key-a" to ProviderErrorCategory.QUOTA_DAILY_429, "key-b" to null, "key-c" to null)
+            mapOf("key-a" to ProviderErrorCategory.OUT_OF_CREDITS, "key-b" to null, "key-c" to null)
         )
         val vm = ChatViewModel(FakeConversationStore(), FakeConfigStore(google), creds, backend) { 5_000L }
         advanceUntilIdle()
@@ -133,33 +135,41 @@ class BackupKeyRelayTest {
     }
 
     @Test
-    fun perMinuteLimitOnMainKeyUsesBackupWithoutRotatingSavedOrder() = runTest(testDispatcher) {
-        val creds = storeWith("key-a", "key-b", "key-c")
-        val backend = ScriptedBackend(
-            mapOf("key-a" to ProviderErrorCategory.QUOTA_RATE_TPM_RPM_429, "key-b" to null, "key-c" to null)
-        )
+    fun rateLimitsNeverSwitchKeys() = runTest(testDispatcher) {
+        for (limit in listOf(ProviderErrorCategory.QUOTA_RATE_TPM_RPM_429, ProviderErrorCategory.QUOTA_DAILY_429)) {
+            val creds = storeWith("key-a", "key-b", "key-c")
+            val backend = ScriptedBackend(mapOf("key-a" to limit, "key-b" to null, "key-c" to null))
+            val vm = ChatViewModel(FakeConversationStore(), FakeConfigStore(google), creds, backend) { 5_000L }
+            advanceUntilIdle()
+            vm.updateDraft("Quick question")
+            vm.sendMessage()
+            advanceUntilIdle()
+
+            assertEquals(listOf("key-a"), backend.attempts.map { it.key })
+            assertEquals(MessageStatus.FAILED, vm.uiState.value.activeConversation?.messages?.lastOrNull()?.status)
+            assertEquals("key-a", creds.getToken(google))
+            assertEquals(listOf("key-b", "key-c"), creds.getBackupTokens(google))
+        }
+    }
+
+    @Test
+    fun backupKeysStayUnusedUntilTurnedOn() = runTest(testDispatcher) {
+        val creds = storeWith("key-a", "key-b", enabled = false)
+        val backend = ScriptedBackend(mapOf("key-a" to ProviderErrorCategory.OUT_OF_CREDITS, "key-b" to null))
         val vm = ChatViewModel(FakeConversationStore(), FakeConfigStore(google), creds, backend) { 5_000L }
         advanceUntilIdle()
-        vm.updateDraft("Quick question")
+        assertFalse(vm.uiState.value.backupKeysEnabled)
+        vm.updateDraft("Hello")
         vm.sendMessage()
         advanceUntilIdle()
+        assertEquals(listOf("key-a"), backend.attempts.map { it.key })
 
-        assertEquals(listOf("key-a", "key-b"), backend.attempts.map { it.key })
-        val reply = vm.uiState.value.activeConversation?.messages?.lastOrNull()
-        assertEquals(MessageStatus.COMPLETED, reply?.status)
-        assertEquals("Answer from key-b", reply?.content)
-        // A short-lived limit keeps the user's chosen order; the next send starts on the main key again.
-        assertEquals("key-a", creds.getToken(google))
-        assertEquals(listOf("key-b", "key-c"), creds.getBackupTokens(google))
-        val notice = vm.uiState.value.notice.orEmpty()
-        assertTrue(notice.contains("backup key 1"))
-        assertTrue(notice.contains("main key was kept"))
-        assertTrue(!notice.contains("now your main key"))
-
-        vm.updateDraft("Follow-up")
+        vm.setBackupKeysEnabled(true)
+        assertTrue(vm.uiState.value.backupKeysEnabled)
+        vm.updateDraft("Again")
         vm.sendMessage()
         advanceUntilIdle()
-        assertEquals(listOf("key-a", "key-b", "key-a", "key-b"), backend.attempts.map { it.key })
+        assertEquals(listOf("key-a", "key-a", "key-b"), backend.attempts.map { it.key })
     }
 
     @Test
@@ -167,9 +177,9 @@ class BackupKeyRelayTest {
         val creds = storeWith("key-1", "key-2", "key-3", "key-4", "key-5")
         val backend = ScriptedBackend(
             mapOf(
-                "key-1" to ProviderErrorCategory.QUOTA_DAILY_429,
-                "key-2" to ProviderErrorCategory.QUOTA_RATE_TPM_RPM_429,
-                "key-3" to ProviderErrorCategory.QUOTA_DAILY_429,
+                "key-1" to ProviderErrorCategory.OUT_OF_CREDITS,
+                "key-2" to ProviderErrorCategory.UNAUTHORIZED_UPSTREAM_401,
+                "key-3" to ProviderErrorCategory.BILLING_NOT_VERIFIED,
                 "key-4" to null,
                 "key-5" to null
             )
@@ -191,7 +201,7 @@ class BackupKeyRelayTest {
     fun everyKeyAtItsLimitFailsOnceEachAndSaysSo() = runTest(testDispatcher) {
         val creds = storeWith("key-a", "key-b")
         val backend = ScriptedBackend(
-            mapOf("key-a" to ProviderErrorCategory.QUOTA_RATE_TPM_RPM_429, "key-b" to ProviderErrorCategory.OUT_OF_CREDITS)
+            mapOf("key-a" to ProviderErrorCategory.UNAUTHORIZED_UPSTREAM_401, "key-b" to ProviderErrorCategory.OUT_OF_CREDITS)
         )
         val vm = ChatViewModel(FakeConversationStore(), FakeConfigStore(google), creds, backend) { 5_000L }
         advanceUntilIdle()
@@ -218,7 +228,7 @@ class BackupKeyRelayTest {
         assertEquals(listOf("key-a"), busy.attempts.map { it.key })
 
         val halfway = ScriptedBackend(
-            mapOf("key-a" to ProviderErrorCategory.QUOTA_RATE_TPM_RPM_429, "key-b" to null),
+            mapOf("key-a" to ProviderErrorCategory.OUT_OF_CREDITS, "key-b" to null),
             streamBeforeFailing = true
         )
         val vm2 = ChatViewModel(FakeConversationStore(), FakeConfigStore(google), storeWith("key-a", "key-b"), halfway) { 5_000L }
