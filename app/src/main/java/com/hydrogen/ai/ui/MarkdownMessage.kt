@@ -73,6 +73,7 @@ import androidx.compose.ui.platform.LocalHapticFeedback
 import com.hydrogen.ai.ui.theme.lightTick
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.LinkAnnotation
+import androidx.compose.ui.text.LinkInteractionListener
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.TextLinkStyles
 import androidx.compose.ui.text.buildAnnotatedString
@@ -106,6 +107,23 @@ import androidx.activity.result.contract.ActivityResultContracts
 @Composable
 fun MarkdownMessage(content: String, modifier: Modifier = Modifier) {
     val blocks = remember(content) { MarkdownParser.parse(content) }
+    // Model-written link text can hide where a link goes, so a tap shows the real host before anything opens.
+    var pendingLink by remember { mutableStateOf<String?>(null) }
+    val uriHandler = androidx.compose.ui.platform.LocalUriHandler.current
+    pendingLink?.let { url ->
+        val res = androidx.compose.ui.platform.LocalResources.current
+        com.hydrogen.ai.ui.components.OrbitDialog(
+            visible = true,
+            title = res.getString(R.string.link_confirm_title, linkHost(url)),
+            message = res.getString(R.string.link_confirm_body, url),
+            onConfirm = { pendingLink = null; runCatching { uriHandler.openUri(url) } },
+            onDismiss = { pendingLink = null },
+            confirmLabel = res.getString(R.string.link_confirm_open),
+            dismissLabel = res.getString(R.string.link_confirm_cancel)
+        )
+    }
+    val onTap = remember { { link: String -> pendingLink = link } }
+    androidx.compose.runtime.CompositionLocalProvider(LocalLinkTap provides onTap) {
     SelectionContainer(modifier = modifier) {
         Column {
             blocks.forEachIndexed { i, block ->
@@ -116,6 +134,21 @@ fun MarkdownMessage(content: String, modifier: Modifier = Modifier) {
             }
         }
     }
+    }
+}
+
+/** Set by [MarkdownMessage]: a link tap asks first. Without it (previews, tests) links open as before. */
+internal val LocalLinkTap = androidx.compose.runtime.staticCompositionLocalOf<((String) -> Unit)?> { null }
+
+/** The host a link really goes to, in lower case, or the whole address when it has none (mailto). */
+internal fun linkHost(url: String): String {
+    val trimmed = url.trim()
+    if (trimmed.startsWith("mailto:", ignoreCase = true)) return trimmed.substring(7)
+    // Shown in ASCII (xn--) form, so a look-alike letter from another alphabet can't pass for the real site.
+    val authority = trimmed.substringAfter("://", "").substringBefore('/').substringBefore('?').substringBefore('#')
+    val host = authority.substringAfterLast('@').let { if (it.startsWith("[")) it.substringBefore("]") + "]" else it.substringBefore(':') }
+    val ascii = runCatching { java.net.IDN.toASCII(host, java.net.IDN.ALLOW_UNASSIGNED) }.getOrNull()
+    return ascii?.lowercase()?.removePrefix("www.")?.takeIf { it.isNotEmpty() } ?: trimmed
 }
 
 internal fun markdownBlockKey(index: Int, block: MdBlock): String = "$index:${block::class.simpleName}"
@@ -489,8 +522,9 @@ private fun rememberAnnotated(spans: List<MdSpan>): AnnotatedString {
     val codeBackground = OrbitTheme.colors.code
     val linkColor = OrbitTheme.colors.accent
     val photos = LocalPhotoLinks.current
-    return remember(spans, codeBackground, linkColor, photos) {
-        spansToAnnotated(spans, codeBackground, linkColor, photos)
+    val onLink = LocalLinkTap.current
+    return remember(spans, codeBackground, linkColor, photos, onLink) {
+        spansToAnnotated(spans, codeBackground, linkColor, photos, onLink)
     }
 }
 
@@ -512,7 +546,8 @@ internal fun isSafeLinkUrl(url: String?): Boolean {
 }
 
 internal fun spansToAnnotated(
-    spans: List<MdSpan>, codeBackground: Color, linkColor: Color, photos: PhotoLinks?
+    spans: List<MdSpan>, codeBackground: Color, linkColor: Color, photos: PhotoLinks?,
+    onLink: ((String) -> Unit)? = null
 ): AnnotatedString =
     buildAnnotatedString {
         val links = TextLinkStyles(SpanStyle(color = linkColor, textDecoration = TextDecoration.Underline))
@@ -530,7 +565,8 @@ internal fun spansToAnnotated(
             if (isSafeLinkUrl(url) && !(photos != null && hasPhotoLabel(span.text))) {
                 // The spec underlines links on hover only. A phone has no hover, so links keep the underline: color
                 // alone would be the only cue that the text is a link.
-                withLink(LinkAnnotation.Url(url!!, links)) {
+                val target = url!!
+                withLink(LinkAnnotation.Url(target, links, onLink?.let { ask -> LinkInteractionListener { ask(target) } })) {
                     withStyle(style) { append(span.text) }
                 }
             } else {

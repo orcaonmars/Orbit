@@ -1811,6 +1811,10 @@
     <string name="privacy_card_pc_desktop">已配对 Orbit Desktop。只有在你打开 Orbit Desktop 时，Orbit 才会通过加密会话与它通信。</string>
     <string name="privacy_card_pc_file">电脑已配对，可用于文件共享。只有在你主动请求时，Orbit 才会通过加密会话与电脑通信。</string>
     <string name="privacy_card_pc_approve">操作必须先在电脑上获准，才会在电脑上执行。</string>
+    <string name="link_confirm_title">要打开 %1$s 吗？</string>
+    <string name="link_confirm_body">这个链接指向：\n%1$s</string>
+    <string name="link_confirm_open">打开</string>
+    <string name="link_confirm_cancel">取消</string>
     <string name="backup_keys_use">使用备用密钥</string>
     <string name="backup_keys_explain">默认关闭。打开后，如果主密钥额度用完或失效，Orbit 会用这里的下一个密钥重新发送同一条消息。Orbit 不会因为速率限制而切换密钥。这些密钥只会发送给这个服务。</string>
     <string name="photo_job_title">要读取这些照片吗？</string>
