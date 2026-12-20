@@ -37,3 +37,22 @@ Owner: No action needed this interval.
 - [#214](https://github.com/orcaonmars/Orbit/pull/214): The proposed check matches a task read to the current view. Hosted PR verification passed; the push check was still running at the cutoff. The PR remained open and the check is not wired into sending or approvals.
 
 Owner: No action needed this interval.
+
+## 2026-12-20, 09:36–11:36 UTC
+
+### Merged
+
+- [#214](https://github.com/orcaonmars/Orbit/pull/214): Added a standalone check for matching a task read to its current foreground view, paired connection and task. It does not change sending or approvals. The first branch check hit its time limit; one same-commit retry passed.
+- [#215](https://github.com/orcaonmars/Orbit/pull/215): Recorded the second overnight progress window without changing the first.
+- [#216](https://github.com/orcaonmars/Orbit/pull/216): Added an offline Responses parser test for byte-by-byte input, split multibyte text, and completion. No provider calls or app code changes.
+- [#217](https://github.com/orcaonmars/Orbit/pull/217): Updated the roadmap to prioritize a default-off Fleet lead and scoped phone review. The roadmap does not activate the lead or change approvals.
+
+### Verification
+
+[Android SDK 36 verification on main](https://github.com/orcaonmars/Orbit/actions/runs/50618245195) passed.
+
+### In progress
+
+- [#212](https://github.com/orcaonmars/Orbit/pull/212) remains on hold after the startup timeout recorded in the previous window. No retry ran in this window and no product defect was confirmed.
+
+Owner: No action needed this interval.
