@@ -86,4 +86,11 @@ class ReplyPricingTest {
         assertFalse(json.contains("answer"))
         assertEquals("Local server", price(config.copy(baseUrl = "http://127.0.0.1:11434")).service)
     }
+
+    @Test fun ratesAheadOfASendUseTheChosenModel() {
+        assertEquals(2_000L to 10_000L, ReplyPricing.rates(direct, 0L))
+        assertEquals(2_000L to 10_000L, ReplyPricing.rates(messages, 0L))
+        assertNull(ReplyPricing.rates(direct.copy(modelId = "unknown-model"), 0L))
+        assertNull(ReplyPricing.rates(messages.copy(baseUrl = "https://other.example"), 0L))
+    }
 }

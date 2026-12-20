@@ -1643,7 +1643,7 @@
     <string name="locale_recovery_copies">recovery copies</string>
     <string name="locale_removed_from_the_project">Removed from the project.</string>
     <string name="locale_saved_connections_prompts_personas_or_cached_files">saved connections, prompts, personas or cached files</string>
-    <string name="locale_saved_the_first_key_as_your_main_key">Saved the first key as your main key and kept the others as backup keys (%1$d now). Orbit switches to the next one if a key hits a limit.</string>
+    <string name="locale_saved_the_first_key_as_your_main_key">Saved the first key as your main key and kept the others as backup keys (%1$d now). Turn on Use backup keys to try them when the main key stops working.</string>
     <string name="locale_shared">Shared: %1$s.</string>
     <string name="locale_some_local_data_couldn_t_be_deleted_retry">Some local data couldn\'t be deleted: %1$s. Retry in Privacy and data.</string>
     <string name="locale_text_added_to_the_message_box">text added to the message box</string>
@@ -1830,4 +1830,25 @@
     <string name="privacy_card_pc_desktop">Orbit Desktop is paired. Orbit contacts it only while you have it open, over an encrypted session.</string>
     <string name="privacy_card_pc_file">Your PC is paired for file sharing. Orbit contacts it only when you ask, over an encrypted session.</string>
     <string name="privacy_card_pc_approve">Nothing happens on the PC until it\'s approved there.</string>
+    <string name="link_confirm_title">Open %1$s?</string>
+    <string name="link_confirm_body">This link goes to:\n%1$s</string>
+    <string name="link_confirm_open">Open</string>
+    <string name="link_confirm_cancel">Cancel</string>
+    <string name="backup_keys_use">Use backup keys</string>
+    <string name="backup_keys_explain">Off by default. When it\'s on and your main key runs out of credits or stops working, Orbit sends the same message again with the next key here. Orbit never switches keys because of a rate limit. Keys are only ever sent to this service.</string>
+    <string name="photo_job_title">Read these photos?</string>
+    <string name="photo_job_title_cap">This send would reach the chat’s cap</string>
+    <string name="photo_job_requests">%1$d photos take %2$d requests: Orbit reads them in parts, then answers.</string>
+    <string name="photo_job_cost">Estimated cost: about US$%1$s at standard rates, not counting earlier messages.</string>
+    <string name="photo_job_cost_unknown">Orbit doesn’t know this model’s price, so it can’t estimate the cost.</string>
+    <string name="photo_job_cap">This chat has used about US$%1$s of its US$%2$s cap.</string>
+    <string name="photo_job_send">Send</string>
+    <string name="photo_job_not_now">Not now</string>
+    <string name="chat_spend_cap_label">Ask before this chat reaches (US$)</string>
+    <string name="chat_spend_cap_none">No cap</string>
+    <string name="chat_spend_cap_help">Orbit asks before any send once this chat’s estimated cost would reach this.</string>
+    <string name="chat_spend_cap_invalid">Enter an amount like 2 or 2.50.</string>
+    <string name="chat_spend_cap_save">Save cap</string>
+    <string name="chat_spend_cap_clear">Remove cap</string>
+    <string name="share_photos_over_limit">%1$d photo(s) over the %2$d-photo limit skipped</string>
 </resources>

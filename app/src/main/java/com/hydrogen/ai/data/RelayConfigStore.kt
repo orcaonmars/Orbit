@@ -34,6 +34,9 @@ interface RelayCredentialStore {
      */
     fun getBackupTokens(config: RelayConfig): List<String> = emptyList()
     fun setBackupTokens(config: RelayConfig, tokens: List<String>) {}
+    /** Whether backup keys may be tried for this service. Off unless the person turned it on. */
+    fun backupKeysEnabled(config: RelayConfig): Boolean = false
+    fun setBackupKeysEnabled(config: RelayConfig, enabled: Boolean) {}
     fun clearPersistedTokens() {}
     fun clearAllTokens() {
         ProviderRoute.entries.forEach { setToken(it, null) }
@@ -48,6 +51,7 @@ class InMemoryRelayCredentialStore(
     private val tokens = ConcurrentHashMap<ProviderRoute, String>()
     private val scopedTokens = ConcurrentHashMap<String, String>()
     private val backupTokens = ConcurrentHashMap<String, List<String>>()
+    private val backupOn = ConcurrentHashMap.newKeySet<String>()
     // Only test-injected legacy tokens can fall back to route lookup.
     private val allowLegacyFallback = initialTokens.isNotEmpty()
 
@@ -84,10 +88,19 @@ class InMemoryRelayCredentialStore(
         if (clean.isEmpty()) backupTokens.remove(binding) else backupTokens[binding] = clean
     }
 
+    override fun backupKeysEnabled(config: RelayConfig): Boolean =
+        CredentialBinding.forConfig(config)?.let { it in backupOn } ?: false
+
+    override fun setBackupKeysEnabled(config: RelayConfig, enabled: Boolean) {
+        val binding = CredentialBinding.forConfig(config) ?: return
+        if (enabled) backupOn += binding else backupOn -= binding
+    }
+
     override fun clearAllTokens() {
         tokens.clear()
         scopedTokens.clear()
         backupTokens.clear()
+        backupOn.clear()
     }
 
     override fun clearPersistedTokens() = clearAllTokens()
@@ -146,6 +159,17 @@ class CompositeRelayCredentialStore(
         if (credentialAccessBlocked) return@synchronized
         memoryStore.setBackupTokens(config, tokens)
         persistentStore.setBackupTokens(config, if (persistenceRequested) tokens else emptyList())
+    }
+
+    override fun backupKeysEnabled(config: RelayConfig): Boolean = synchronized(credentialLock) {
+        if (credentialAccessBlocked) return@synchronized false
+        memoryStore.backupKeysEnabled(config) || persistenceRequested && persistentStore.backupKeysEnabled(config)
+    }
+
+    override fun setBackupKeysEnabled(config: RelayConfig, enabled: Boolean) = synchronized(credentialLock) {
+        if (credentialAccessBlocked) return@synchronized
+        memoryStore.setBackupKeysEnabled(config, enabled)
+        persistentStore.setBackupKeysEnabled(config, enabled && persistenceRequested)
     }
 
     override fun clearAllTokens() = synchronized(credentialLock) {
