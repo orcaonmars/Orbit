@@ -1,5 +1,6 @@
 package com.hydrogen.ai.behavior
 
+import com.hydrogen.ai.model.EmulatorHostRule
 import com.hydrogen.ai.model.ChatConnectionPreference
 import com.hydrogen.ai.model.ChatMessage
 import com.hydrogen.ai.model.CompareModelsPolicy
@@ -20,6 +21,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class ComparisonProfilesRegressionTest {
+    @get:org.junit.Rule val emulatorHost = EmulatorHostRule()
     private fun msg(
         id: String,
         role: MessageRole,

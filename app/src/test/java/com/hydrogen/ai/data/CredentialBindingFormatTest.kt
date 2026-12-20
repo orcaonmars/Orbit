@@ -1,5 +1,6 @@
 package com.hydrogen.ai.data
 
+import com.hydrogen.ai.model.EmulatorHostRule
 import com.hydrogen.ai.model.ProviderRoute
 import com.hydrogen.ai.model.RelayConfig
 import org.junit.Assert.assertEquals
@@ -10,6 +11,7 @@ import org.junit.Test
 
 /** The exact shape of a credential binding and of the preference key derived from it. */
 class CredentialBindingFormatTest {
+    @get:org.junit.Rule val emulatorHost = EmulatorHostRule()
 
     private fun relay(url: String) =
         RelayConfig(route = ProviderRoute.GEMINI_HYDROGEN_RELAY, baseUrl = url, modelId = "test-model")

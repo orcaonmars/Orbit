@@ -26,7 +26,14 @@ class LocalTransportSelectionTest {
                         return fake(u)
                     }
                 }
-                providerConnection(URL(null, "http://$host/v1/$path", handler))
+                val endpoint = URL(null, "http://$host/v1/$path", handler)
+                if (endpoint.host == "10.0.2.2") {
+                    assertThrows(java.io.IOException::class.java) { providerConnection(endpoint) }
+                    assertNull("blocked before either connection is opened", direct)
+                    providerConnection(URL(null, "https://$host/v1/$path", handler))
+                } else {
+                    providerConnection(endpoint)
+                }
                 assertEquals(host.startsWith("127.") || host.startsWith("[::1]") || host.startsWith("localhost:"), direct)
             }
         }

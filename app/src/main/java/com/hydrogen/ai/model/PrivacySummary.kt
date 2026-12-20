@@ -45,7 +45,7 @@ object PrivacySummary {
         val host = hostOf(endpointUrl) ?: return MessageDestination.NOWHERE
         return when {
             isLoopback(host) -> MessageDestination.THIS_DEVICE
-            host == "10.0.2.2" -> MessageDestination.EMULATOR_HOST
+            host == LocalServerPresets.EMULATOR_HOST && LocalServerPresets.isLocalHost(host) -> MessageDestination.EMULATOR_HOST
             isPrivateNetwork(host) -> MessageDestination.LOCAL_NETWORK
             else -> MessageDestination.INTERNET
         }

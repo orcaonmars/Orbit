@@ -1,5 +1,6 @@
 package com.hydrogen.ai.network
 
+import com.hydrogen.ai.model.EmulatorHostRule
 import java.io.ByteArrayInputStream
 import java.net.ConnectException
 import java.net.UnknownHostException
@@ -11,6 +12,7 @@ import org.junit.Test
 
 /** Regressions from the December 18 bug hunt, found by running the app against a failing local server. */
 class BugHuntNetworkWordingTest {
+    @get:org.junit.Rule val emulatorHost = EmulatorHostRule()
     @After fun online() { NetworkErrorClassifier.deviceOffline = { false } }
 
     @Test fun anOfflinePhoneIsNamedInsteadOfBlamingTheServer() {

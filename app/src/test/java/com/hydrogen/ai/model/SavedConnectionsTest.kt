@@ -8,6 +8,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class SavedConnectionsTest {
+    @get:org.junit.Rule val emulatorHost = EmulatorHostRule()
     private fun relay(url: String, model: String) =
         RelayConfig(route = ProviderRoute.GEMINI_HYDROGEN_RELAY, baseUrl = url, modelId = model)
 

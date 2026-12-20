@@ -1,5 +1,6 @@
 package com.hydrogen.ai.model
 
+import android.os.Build
 import com.hydrogen.ai.network.HttpGeminiHydrogenRelayBackend
 
 /** One-tap base URLs for private, OpenAI-compatible model servers running on the user's own PC. */
@@ -15,9 +16,22 @@ object LocalServerPresets {
     /** On a real phone the PC is reached on loopback through a USB `adb reverse` tunnel. */
     const val DEVICE_HOST = "127.0.0.1"
 
-    /** Host that reaches the user's PC; MainActivity sets [DEVICE_HOST] once at start-up on a real phone. */
+    // Resolve this before any credential lookup, including when a service starts without MainActivity.
+    // A generic build fingerprint alone does not identify emulator networking.
+    internal fun pcHostFor(hardware: String?): String = when (hardware) {
+        "ranchu", "goldfish" -> EMULATOR_HOST
+        else -> DEVICE_HOST
+    }
+
     @Volatile
-    var pcHost: String = EMULATOR_HOST
+    var pcHost: String = pcHostFor(Build.HARDWARE)
+        internal set
+
+    internal fun isLocalHost(host: String): Boolean = when (host.lowercase().trim('[', ']')) {
+        "localhost", DEVICE_HOST, "::1" -> true
+        EMULATOR_HOST -> pcHost == EMULATOR_HOST
+        else -> false
+    }
 
     fun pcUrl(port: Int): String = "http://$pcHost:$port"
 
