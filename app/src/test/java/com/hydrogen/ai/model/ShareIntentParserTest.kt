@@ -29,12 +29,15 @@ class ShareIntentParserTest {
 
     @Test
     fun onlyContentImageStreamsAreAcceptedAndCapped() {
-        val streams = (1..12).map { "content://media/external/images/$it" } +
+        val streams = (1..ShareIntentParser.MAX_SHARED_IMAGES + 2).map { "content://media/external/images/$it" } +
             listOf("file:///data/data/com.hydrogen.ai/files/secret.png", null)
         val shared = ShareIntentParser.parse(sendMultiple, "image/*", null, null, streams)!!
         assertEquals(ShareIntentParser.MAX_SHARED_IMAGES, shared.imageUris.size)
         assertTrue(shared.imageUris.all { it.startsWith("content://") })
-        assertEquals(3, shared.droppedItems) // 2 over the cap + the file:// uri
+        assertEquals(1, shared.droppedItems) // the file:// uri
+        assertEquals(2, shared.overLimit)
+        assertEquals(200, ShareIntentParser.parse(sendMultiple, "image/*", null, null,
+            (1..200).map { "content://media/external/images/$it" })!!.imageUris.size)
         assertNull(shared.declaredImageType) // wildcard is never used as a type hint
         val png = ShareIntentParser.parse(send, "image/png", null, null, listOf("content://media/1"))!!
         assertEquals("image/png", png.declaredImageType)
