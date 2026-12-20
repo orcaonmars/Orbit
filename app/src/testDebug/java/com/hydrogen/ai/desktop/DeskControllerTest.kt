@@ -260,6 +260,103 @@ class DeskControllerTest {
         }
     }
 
+    @Test fun reconnectKeepsAnUnsentFollowUpOnlyForTheSameSharedTask() = runBlocking {
+        withTimeout(12_000) {
+            for (sameTask in listOf(true, false)) DeskTestPeer().use { peer ->
+                val drop = CountDownLatch(1)
+                val retry = CompletableDeferred<Unit>()
+                val controller = DeskController(this, TestStorage()) { retry.await() }
+                val draft = "Inspect the updated viewing guide. 检查更新后的指南。"
+                val anotherSummary = TEST_SUMMARY.replace("\"t1\"", "\"t2\"")
+                val anotherTask = TEST_TASK.replace("\"t1\"", "\"t2\"")
+                val host = async(Dispatchers.IO) {
+                    peer.accept {
+                        read("tasks.list")
+                        reply("[{$TEST_SUMMARY}]")
+                        assertEquals("t1", read("task.get").string("task"))
+                        reply(TEST_TASK)
+                        check(drop.await(5, TimeUnit.SECONDS))
+                    }
+                    peer.accept(pairing = false) {
+                        read("tasks.list")
+                        reply(if (sameTask) "[{$TEST_SUMMARY}]" else "[{$anotherSummary}]")
+                        assertEquals(if (sameTask) "t1" else "t2", read("task.get").string("task"))
+                        reply(if (sameTask) TEST_TASK.replace("\"seq\":5", "\"seq\":8") else anotherTask)
+                        // Restoring a draft must never send it. Only the reads above are allowed.
+                        expectClose()
+                    }
+                }
+                controller.load()
+                until { !controller.busy }
+                controller.connect(peer.offer, peer.target.address)
+                until { !controller.busy && controller.tasks.isNotEmpty() }
+                controller.open("t1")
+                until { !controller.busy && controller.task != null }
+                controller.changeDraft(draft)
+                drop.countDown()
+                until { controller.reconnecting }
+                assertNull(controller.task)
+                assertEquals("", controller.draft)
+                retry.complete(Unit)
+                until { !controller.busy && controller.info != null }
+                if (sameTask) {
+                    assertEquals(8L, controller.task?.seq)
+                    assertEquals(draft, controller.draft)
+                } else {
+                    assertNull(controller.task)
+                    controller.open("t2")
+                    until { !controller.busy && controller.task?.summary?.id == "t2" }
+                    assertEquals("", controller.draft)
+                }
+                controller.disconnect()
+                assertEquals("", controller.draft)
+                host.await()
+            }
+        }
+    }
+
+    @Test fun reconnectDoesNotRestoreAFollowUpThatMayHaveBeenSent() = runBlocking {
+        withTimeout(12_000) {
+            DeskTestPeer().use { peer ->
+                val retry = CompletableDeferred<Unit>()
+                val controller = DeskController(this, TestStorage()) { retry.await() }
+                val draft = "Review the updated viewing guide."
+                val host = async(Dispatchers.IO) {
+                    peer.accept {
+                        read("tasks.list")
+                        reply("[{$TEST_SUMMARY}]")
+                        read("task.get")
+                        reply(TEST_TASK)
+                        assertEquals(draft, read("task.send").string("text"))
+                        // Close without acknowledging; the user must check whether it reached the PC.
+                    }
+                    peer.accept(pairing = false) {
+                        read("tasks.list")
+                        reply("[{$TEST_SUMMARY}]")
+                        read("task.get")
+                        reply(TEST_TASK)
+                        expectClose()
+                    }
+                }
+                controller.load()
+                until { !controller.busy }
+                controller.connect(peer.offer, peer.target.address)
+                until { !controller.busy && controller.tasks.isNotEmpty() }
+                controller.open("t1")
+                until { !controller.busy && controller.task != null }
+                controller.changeDraft(draft)
+                controller.followUp()
+                until { controller.reconnecting }
+                retry.complete(Unit)
+                until { !controller.busy && controller.task != null }
+                assertEquals("", controller.draft)
+                assertTrue(controller.problem!!.contains("before sending again"))
+                controller.disconnect()
+                host.await()
+            }
+        }
+    }
+
     // orbit-desktop docs/PROTOCOL.md v1: step.decide is not replayable. Only task.get
     // can restore a trusted, subscribed preview after a dropped connection.
     @Test fun reconnectsWithAFreshSnapshotAndNeverReplaysAnUnacknowledgedDecision() = runBlocking {
