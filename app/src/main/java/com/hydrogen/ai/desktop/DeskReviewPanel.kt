@@ -103,13 +103,13 @@ internal fun DeskReviewPanel(
                     Modifier.widthIn(max = 720.dp).fillMaxWidth(), contentPadding = PaddingValues(space.l),
                     verticalArrangement = Arrangement.spacedBy(space.m)
                 ) {
-                    item {
-                        DeskHint("${current.summary.folder}  /  ${step.kind.replace('_', ' ')}")
-                        if (step.title != step.command) Text(step.title.take(500), style = OrbitTheme.type.titleMedium)
-                    }
                     if (!valid) item {
                         Text(uiResources.getString(R.string.ui_this_step_changed_go_back_to_the_task_and), color = OrbitTheme.colors.warning)
                     } else {
+                        item {
+                            DeskHint("${current.summary.folder}  /  ${step.kind.replace('_', ' ')}")
+                            if (step.title != step.command) Text(step.title.take(500), style = OrbitTheme.type.titleMedium)
+                        }
                         if (step.risks.isNotEmpty()) item {
                             Text(uiResources.getString(R.string.ui_risky_step), color = OrbitTheme.colors.warning, style = OrbitTheme.type.titleMedium)
                             step.risks.forEach { Text(it, color = OrbitTheme.colors.warning) }
