@@ -36,9 +36,20 @@ import kotlinx.serialization.json.put
 
 /** Keep a USB-forwarded local connection off the system's network proxy, including chat and model checks. */
 internal fun providerConnection(endpoint: URL): HttpURLConnection =
-    (if (endpoint.host.lowercase().trim('[', ']') in setOf("127.0.0.1", "::1", "localhost")) {
+    ((if (endpoint.host.lowercase().trim('[', ']') in setOf("127.0.0.1", "::1", "localhost")) {
         endpoint.openConnection(java.net.Proxy.NO_PROXY)
-    } else endpoint.openConnection()) as HttpURLConnection
+    } else endpoint.openConnection()) as HttpURLConnection).also { connection ->
+        openRouterAppHeaders(endpoint).forEach { (name, value) -> connection.setRequestProperty(name, value) }
+    }
+
+/**
+ * OpenRouter's app attribution: requests to openrouter.ai name Orbit and its public repository, so usage shows
+ * under Orbit in OpenRouter's app rankings. Nothing about the person or the chat is sent. Other hosts get none.
+ */
+internal fun openRouterAppHeaders(endpoint: URL): Map<String, String> =
+    if (endpoint.protocol == "https" && endpoint.host.lowercase() == "openrouter.ai") {
+        mapOf("HTTP-Referer" to "https://github.com/orcaonmars/Orbit", "X-Title" to "Orbit")
+    } else emptyMap()
 
 class HttpGeminiHydrogenRelayBackend(
     private val imageLoader: ImagePayloadLoader? = null,
