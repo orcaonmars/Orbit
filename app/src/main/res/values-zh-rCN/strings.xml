@@ -487,6 +487,11 @@
     <string name="ui_saved_prompts">已保存的提示词</string>
     <string name="ui_saving">正在保存…</string>
     <string name="ui_screenshot">截图 %1$d，%2$s</string>
+    <string name="ui_screenshot_picker_unavailable">没能打开选择器。请改用「照片」添加。</string>
+    <string name="ui_screenshot_selection_limit">每次最多可选择 %1$d 张截图。</string>
+    <string name="ui_screenshot_already_in_draft">这些截图已在当前草稿中。</string>
+    <string name="ui_screenshot_selection_unchecked">有些截图无法核对。请用「照片」直接添加。</string>
+    <string name="ui_screenshot_no_recent_selection">这次没有选到近期截图。</string>
     <string name="ui_screenshots_from_the_last_24_hours">最近 24 小时的截图</string>
     <string name="ui_screenshots_since_your_last_message">自上次发消息以来的截图</string>
     <string name="ui_search_chats">搜索对话</string>

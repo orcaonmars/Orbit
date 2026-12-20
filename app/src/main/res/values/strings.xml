@@ -493,6 +493,11 @@
     <string name="ui_saved_prompts">Saved prompts</string>
     <string name="ui_saving">Saving…</string>
     <string name="ui_screenshot">Screenshot %1$d, %2$s</string>
+    <string name="ui_screenshot_picker_unavailable">Couldn’t open the picker. Try Photos instead.</string>
+    <string name="ui_screenshot_selection_limit">Choose up to %1$d screenshots at a time.</string>
+    <string name="ui_screenshot_already_in_draft">Those screenshots are already in this draft.</string>
+    <string name="ui_screenshot_selection_unchecked">Some picks couldn’t be checked. Use Photos to add them directly.</string>
+    <string name="ui_screenshot_no_recent_selection">No recent screenshots in your selection.</string>
     <string name="ui_screenshots_from_the_last_24_hours">Screenshots from the last 24 hours</string>
     <string name="ui_screenshots_since_your_last_message">Screenshots since your last message</string>
     <string name="ui_search_chats">Search chats</string>
