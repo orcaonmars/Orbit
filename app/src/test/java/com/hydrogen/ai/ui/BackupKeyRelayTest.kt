@@ -287,4 +287,19 @@ class BackupKeyRelayTest {
         // Backup keys stay with the service they were added for.
         assertEquals(emptyList<String>(), creds.getBackupTokens(google))
     }
+
+    @Test
+    fun theAppsCombinedStoreKeepsTheSwitch() {
+        val persistent = InMemoryRelayCredentialStore()
+        val store = com.hydrogen.ai.data.CompositeRelayCredentialStore(InMemoryRelayCredentialStore(), persistent, persistEnabled = true)
+        assertFalse(store.backupKeysEnabled(google))
+        store.setBackupKeysEnabled(google, true)
+        assertTrue(store.backupKeysEnabled(google))
+        assertTrue(persistent.backupKeysEnabled(google))
+        val fresh = com.hydrogen.ai.data.CompositeRelayCredentialStore(InMemoryRelayCredentialStore(), persistent, persistEnabled = true)
+        assertTrue(fresh.backupKeysEnabled(google))
+        fresh.setBackupKeysEnabled(google, false)
+        assertFalse(fresh.backupKeysEnabled(google))
+        assertFalse(persistent.backupKeysEnabled(google))
+    }
 }

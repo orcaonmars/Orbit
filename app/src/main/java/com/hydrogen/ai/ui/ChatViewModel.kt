@@ -589,6 +589,7 @@ class ChatViewModel(
                             hasToken = false,
                             maskedTokenLabel = maskSecretToken(null),
                             backupKeyLabels = emptyList(),
+                            backupKeysEnabled = false,
                             capabilities = freshConfig.capabilities(),
                             readiness = buildBaselineReadiness(freshConfig, false, computeWorkMode(it.companion)),
                             notice = if (failures.isEmpty()) DELETE_ALL_NOT_SAVED_NOTICE
@@ -620,6 +621,7 @@ class ChatViewModel(
                         hasToken = false,
                         maskedTokenLabel = maskSecretToken(null),
                         backupKeyLabels = emptyList(),
+                        backupKeysEnabled = false,
                         capabilities = freshConfig.capabilities(),
                         readiness = buildBaselineReadiness(freshConfig, false, computeWorkMode(it.companion)),
                         notice = null
@@ -1896,11 +1898,13 @@ class ChatViewModel(
         val config = _uiState.value.relayConfig
         credentialStore.setToken(config, null)
         credentialStore.setBackupTokens(config, emptyList())
+        credentialStore.setBackupKeysEnabled(config, false)
         _uiState.update {
             it.copy(
                 hasToken = false,
                 maskedTokenLabel = maskSecretToken(null),
                 backupKeyLabels = emptyList(),
+                backupKeysEnabled = false,
                 readiness = buildBaselineReadiness(config, false, computeWorkMode(it.companion))
             )
         }
@@ -1916,6 +1920,7 @@ class ChatViewModel(
         if (binding == CredentialBinding.forConfig(_uiState.value.relayConfig)) return
         credentialStore.setToken(target, null)
         credentialStore.setBackupTokens(target, emptyList())
+        credentialStore.setBackupKeysEnabled(target, false)
     }
 
     /** Discovery never changes the active chat connection or saves the pasted key. */

@@ -161,6 +161,17 @@ class CompositeRelayCredentialStore(
         persistentStore.setBackupTokens(config, if (persistenceRequested) tokens else emptyList())
     }
 
+    override fun backupKeysEnabled(config: RelayConfig): Boolean = synchronized(credentialLock) {
+        if (credentialAccessBlocked) return@synchronized false
+        memoryStore.backupKeysEnabled(config) || persistenceRequested && persistentStore.backupKeysEnabled(config)
+    }
+
+    override fun setBackupKeysEnabled(config: RelayConfig, enabled: Boolean) = synchronized(credentialLock) {
+        if (credentialAccessBlocked) return@synchronized
+        memoryStore.setBackupKeysEnabled(config, enabled)
+        persistentStore.setBackupKeysEnabled(config, enabled && persistenceRequested)
+    }
+
     override fun clearAllTokens() = synchronized(credentialLock) {
         if (credentialAccessBlocked) return@synchronized
         memoryStore.clearAllTokens()
