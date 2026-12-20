@@ -1,0 +1,5 @@
+Ask a question, attach photos, or compare two answers without starting a second conversation. When you send a batch of images to a model that can read them, Orbit links findings back to the numbered photos.
+
+Connect to a compatible local model server such as Ollama, or enter your own credentials for a supported hosted provider. The model runs on the server you select, not inside the Android app. When you send a question, your message and any included images or files go to that server. Hosted providers can charge for use.
+
+Save chats on your phone, start a temporary chat, or export a conversation. Pairing with Orbit Desktop is optional; it lets you check tasks running on your own computer.
