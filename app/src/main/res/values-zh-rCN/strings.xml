@@ -748,6 +748,10 @@
     <string name="ui_shared_files">共享文件</string>
     <string name="ui_shared_folder">共享文件夹</string>
     <string name="ui_shared_folders">共享文件夹</string>
+    <plurals name="companion_folder_entries">
+        <item quantity="other">文件夹：%1$s，%2$d 项</item>
+    </plurals>
+    <string name="companion_folder_entries_truncated">%1$s（已截断）</string>
     <string name="ui_start_a_plan">启动计划</string>
     <string name="ui_start_task">开始任务</string>
     <string name="ui_start_with_text_or_choose_a_folder_shared_by">从文本开始，或选择电脑共享的文件夹。</string>

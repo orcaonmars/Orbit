@@ -754,6 +754,11 @@
     <string name="ui_shared_files">Shared files</string>
     <string name="ui_shared_folder">Shared folder</string>
     <string name="ui_shared_folders">Shared folders</string>
+    <plurals name="companion_folder_entries">
+        <item quantity="one">Folder: %1$s, %2$d entry</item>
+        <item quantity="other">Folder: %1$s, %2$d entries</item>
+    </plurals>
+    <string name="companion_folder_entries_truncated">%1$s (truncated)</string>
     <string name="ui_start_a_plan">Start a plan</string>
     <string name="ui_start_task">Start task</string>
     <string name="ui_start_with_text_or_choose_a_folder_shared_by">Start with text, or choose a folder shared by your PC.</string>
