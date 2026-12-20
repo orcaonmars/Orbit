@@ -17,3 +17,23 @@ At 07:36 UTC, Android verification after #209 was still running. It [passed afte
 - Checking the shared task context before sending a draft was still in development. This work does not add automatic sending or change approvals.
 
 Owner: No action needed this interval.
+
+## 2026-12-20, 07:36–09:36 UTC
+
+### Merged
+
+- [#210](https://github.com/orcaonmars/Orbit/pull/210): Recorded the first overnight progress window.
+- [#211](https://github.com/orcaonmars/Orbit/pull/211): Added a standalone comparison of task context. Missing or incomplete context stays unknown. A match does not authorize a send or prove delivery.
+- [#213](https://github.com/orcaonmars/Orbit/pull/213): Documented how existing offline tests map to Android’s provider routes and what they cannot verify about live models.
+
+### Verification
+
+[Android verification on main](https://github.com/orcaonmars/Orbit/actions/runs/50605354264) passed.
+
+- [#212](https://github.com/orcaonmars/Orbit/pull/212): The new long-chat fixture timed out waiting for the latest message before its first interaction. Existing 2,000-message and menu checks passed; the swipe, Jump to latest, draft and send assertions did not run. The PR remains unmerged and no real-device defect was confirmed.
+
+### In progress
+
+- [#214](https://github.com/orcaonmars/Orbit/pull/214): The proposed check matches a task read to the current view. Hosted PR verification passed; the push check was still running at the cutoff. The PR remained open and the check is not wired into sending or approvals.
+
+Owner: No action needed this interval.
