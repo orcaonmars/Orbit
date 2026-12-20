@@ -56,3 +56,23 @@ Owner: No action needed this interval.
 - [#212](https://github.com/orcaonmars/Orbit/pull/212) remains on hold after the startup timeout recorded in the previous window. No retry ran in this window and no product defect was confirmed.
 
 Owner: No action needed this interval.
+
+## 2026-12-20, 11:36–13:36 UTC
+
+### Merged
+
+- [#218](https://github.com/orcaonmars/Orbit/pull/218): Recorded the third overnight progress window without changing earlier entries.
+- [#219](https://github.com/orcaonmars/Orbit/pull/219): Updated the provider guide to describe what the offline Responses parser test covers. It does not verify live provider behavior.
+- [#220](https://github.com/orcaonmars/Orbit/pull/220): Added an offline JVM test for clearing a review alert only after a fresh snapshot from the same pairing shows no pending steps. A repeated snapshot does not clear it again.
+- [#221](https://github.com/orcaonmars/Orbit/pull/221): Clarified how to reopen a task after a disconnect or app restart. The guidance on not resending automatically is unchanged.
+
+### Verification
+
+[Android SDK 36 verification on main](https://github.com/orcaonmars/Orbit/actions/runs/50627509665) passed.
+
+### In progress
+
+- [#222](https://github.com/orcaonmars/Orbit/pull/222): The offline catalog test passed [PR verification](https://github.com/orcaonmars/Orbit/actions/runs/50628825308), but existing stream-recovery checks failed in the [push run](https://github.com/orcaonmars/Orbit/actions/runs/50628817948). The PR remains unmerged; no cause or product defect was confirmed.
+- [#212](https://github.com/orcaonmars/Orbit/pull/212) remains on hold separately after the earlier startup timeout.
+
+Owner: No action needed this interval.
