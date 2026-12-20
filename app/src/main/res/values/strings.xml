@@ -725,6 +725,7 @@
     <string name="ui_read_files_in_folders_your_pc_shares_your_pc">Read files in folders your PC shares. Your PC approves each read.</string>
     <string name="ui_read_only_preview_this_text_stays_out_of_chats">Read-only preview. This text stays out of chats.</string>
     <string name="ui_recent_screenshots">Recent screenshots</string>
+    <string name="ui_previous_desktop_task_not_listed">Your last task is not in the recent list. Check Orbit Desktop.</string>
     <string name="ui_recent_tasks">Recent tasks</string>
     <string name="ui_reconnecting_to_your_pc">Reconnecting to your PC…</string>
     <string name="ui_refresh_folders">Refresh folders</string>

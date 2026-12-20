@@ -719,6 +719,7 @@
     <string name="ui_read_files_in_folders_your_pc_shares_your_pc">读取电脑共享文件夹中的文件。每次读取都要在电脑上批准。</string>
     <string name="ui_read_only_preview_this_text_stays_out_of_chats">只读预览。此文本不会加入对话。</string>
     <string name="ui_recent_screenshots">最近的截图</string>
+    <string name="ui_previous_desktop_task_not_listed">最近任务列表中没有上次打开的任务。请在 Orbit Desktop 中查看。</string>
     <string name="ui_recent_tasks">最近的任务</string>
     <string name="ui_reconnecting_to_your_pc">正在重新连接电脑…</string>
     <string name="ui_refresh_folders">刷新文件夹</string>
