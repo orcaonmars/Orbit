@@ -239,7 +239,7 @@ internal class ProviderCopy(context: Context, private val resources: Resources) 
         private val partialRecovery = Regex("""(?:(\d+) saved chats?(?: and (\d+) messages?)?|(\d+) messages?) couldn't be read and (?:was|were) left out\. A copy is kept on this phone\.""")
         private val triedBackup = Regex(""" Orbit also tried your (\d+) backup keys?\.$""")
         private val busyWait = Regex("""The service is busy\. Trying again in (\d+) seconds?\.""")
-        private val backupCount = Regex("""Saved the first key as your main key and kept the others as backup keys \((\d+) now\)\. Orbit switches to the next one if a key hits a limit\.""")
+        private val backupCount = Regex("""Saved the first key as your main key and kept the others as backup keys \((\d+) now\)\. Turn on Use backup keys to try them when the main key stops working\.""")
         private val backupChange = listOf(
             Regex("""Your main key for ([^\r\n]{1,256}) was briefly rate-limited, so Orbit used backup key (\d+) for this message\. Your main key was kept\.""") to R.string.locale_your_main_key_for_was_briefly_rate_limited,
             Regex("""Your main key for ([^\r\n]{1,256}) hit a limit or stopped working, so Orbit used backup key (\d+)\. It is now your main key\.""") to R.string.locale_your_main_key_for_hit_a_limit_or,
