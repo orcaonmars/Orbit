@@ -27,3 +27,4 @@ TalkBack speech, OS high-contrast behavior, native photo handling on a physical 
 Audit follow-ups that still need a device check:
 
 - Answer links: tap a link in a reply and confirm a dialog names the real host and full address before the browser opens, and that Cancel opens nothing. Long-press still selects text.
+- Photo cost prompt: send 50 or more photos to a priced model and confirm the "Read these photos?" dialog shows the request count and estimate, that Not now keeps the draft, and that Send goes through once. Set a cap in Chat info and confirm the next send past it asks first.

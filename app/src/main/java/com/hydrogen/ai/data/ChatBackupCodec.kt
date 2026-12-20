@@ -109,6 +109,7 @@ object ChatBackupCodec {
 
     private fun portableCopy(conversation: Conversation) = conversation.copy(
         preferredConnection = null,
+        costCapNanoUsd = null,
         messages = portableMessages(conversation.messages, 0)
     )
 
@@ -182,6 +183,7 @@ object ChatBackupCodec {
 
     private fun sanitize(conversation: Conversation): Conversation = conversation.copy(
         preferredConnection = null,
+        costCapNanoUsd = null,
         title = ConversationListTools.normalizeTitle(conversation.title) ?: "Imported chat",
         createdAtEpochMs = conversation.createdAtEpochMs.coerceAtLeast(0L),
         updatedAtEpochMs = conversation.updatedAtEpochMs.coerceAtLeast(0L),

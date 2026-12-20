@@ -2998,6 +2998,57 @@ class ChatViewModel(
             deviceName = deviceName.trim().ifBlank { CompanionDefaults.DEFAULT_DEVICE_NAME }.take(64)
         )
 
+    private fun photoJobPromptFor(state: ChatUiState, photos: Int): PhotoJobPrompt? {
+        val config = state.relayConfig
+        val cap = com.hydrogen.ai.model.ImageLimits.batchCap(config).coerceAtLeast(1)
+        val reading = photos > 0 && com.hydrogen.ai.model.PhotoReadingPlan.needsReading(photos, cap)
+        val chat = state.activeConversation
+        val capNano = chat?.costCapNanoUsd
+        if (!reading && capNano == null) return null
+        val estimate = com.hydrogen.ai.model.PhotoJobCost.estimate(
+            photos, cap, com.hydrogen.ai.model.ImageLimits.tokensPerPhoto(config), ReplyPricing.rates(config, clock())
+        )
+        val spent = com.hydrogen.ai.model.PhotoJobCost.spentNanoUsd(chat?.messages.orEmpty())
+        val reaches = com.hydrogen.ai.model.PhotoJobCost.reachesCap(spent, estimate.nanoUsd, capNano)
+        if (!reading && !reaches) return null
+        return PhotoJobPrompt(chat?.id, photos, estimate.requests, estimate.nanoUsd, spent, capNano, reaches)
+    }
+
+    /** The person approved the send that [ChatUiState.photoJobPrompt] asked about. */
+    fun confirmPhotoJob() {
+        val prompt = _uiState.value.photoJobPrompt ?: return
+        if (prompt.conversationId != _uiState.value.activeConversationId) {
+            _uiState.update { it.copy(photoJobPrompt = null) }
+            return
+        }
+        _uiState.update { it.copy(photoJobPrompt = null, photoJobConfirmed = true) }
+        sendMessage()
+        _uiState.update { if (it.photoJobConfirmed) it.copy(photoJobConfirmed = false) else it }
+    }
+
+    /** Not now: the draft and its photos stay as they were. */
+    fun dismissPhotoJob() {
+        _uiState.update { it.copy(photoJobPrompt = null, photoJobConfirmed = false) }
+    }
+
+    /** Sets or clears this chat's spending cap; null or zero means no cap. */
+    fun setSpendCap(conversationId: String, nanoUsd: Long?) {
+        val cap = nanoUsd?.takeIf { it > 0 }
+        launchHistoryChange {
+            val current = _uiState.value
+            if (current.conversations.none { it.id == conversationId }) return@launchHistoryChange
+            val updated = current.conversations.map {
+                if (it.id == conversationId) it.copy(costCapNanoUsd = cap) else it
+            }
+            persistConversations(updated)
+            _uiState.update { state ->
+                state.copy(conversations = state.conversations.map {
+                    if (it.id == conversationId) it.copy(costCapNanoUsd = cap) else it
+                })
+            }
+        }
+    }
+
     fun sendMessage() {
         val state = _uiState.value
         if (state.isLoading || state.isSending || state.isDeletingLocalData || state.importingPhotos) return
@@ -3029,6 +3080,15 @@ class ChatViewModel(
             _uiState.update { it.copy(draftText = "", notice = notice, preflightWarnings = emptyList()) }
             return
         }
+
+        // A big photo job, or a send that reaches this chat's cap, waits for the person's OK. The draft stays put.
+        if (!state.photoJobConfirmed) {
+            photoJobPromptFor(state, attachments.size)?.let { prompt ->
+                _uiState.update { it.copy(photoJobPrompt = prompt) }
+                return
+            }
+        }
+        _uiState.update { if (it.photoJobConfirmed) it.copy(photoJobConfirmed = false) else it }
 
         // Writing in an archived chat brings it back to the list, as in other chat apps.
         val active = (state.activeConversation ?: newBlankConversation(clock())).let {
