@@ -187,6 +187,8 @@ data class RelayReviewPrompt(
 
 /** What the ask-first dialog shows: the photos, the requests they take, and the price where Orbit knows it. */
 data class PhotoJobPrompt(
+    /** The chat this send belongs to; Send does nothing if another chat is open by then. */
+    val conversationId: String?,
     val photos: Int,
     val requests: Int,
     val nanoUsd: Long?,

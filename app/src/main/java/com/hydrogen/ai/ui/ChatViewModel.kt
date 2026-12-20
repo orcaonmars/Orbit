@@ -3011,12 +3011,16 @@ class ChatViewModel(
         val spent = com.hydrogen.ai.model.PhotoJobCost.spentNanoUsd(chat?.messages.orEmpty())
         val reaches = com.hydrogen.ai.model.PhotoJobCost.reachesCap(spent, estimate.nanoUsd, capNano)
         if (!reading && !reaches) return null
-        return PhotoJobPrompt(photos, estimate.requests, estimate.nanoUsd, spent, capNano, reaches)
+        return PhotoJobPrompt(chat?.id, photos, estimate.requests, estimate.nanoUsd, spent, capNano, reaches)
     }
 
     /** The person approved the send that [ChatUiState.photoJobPrompt] asked about. */
     fun confirmPhotoJob() {
-        if (_uiState.value.photoJobPrompt == null) return
+        val prompt = _uiState.value.photoJobPrompt ?: return
+        if (prompt.conversationId != _uiState.value.activeConversationId) {
+            _uiState.update { it.copy(photoJobPrompt = null) }
+            return
+        }
         _uiState.update { it.copy(photoJobPrompt = null, photoJobConfirmed = true) }
         sendMessage()
         _uiState.update { if (it.photoJobConfirmed) it.copy(photoJobConfirmed = false) else it }

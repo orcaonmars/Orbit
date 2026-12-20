@@ -607,7 +607,9 @@ fun ChatScreen(
         viewModel.updateDraft(heard)
         viewModel.sendMessage()
         val after = viewModel.uiState.value.activeConversation?.messages?.size ?: 0
-        if (after > before) voiceAwaitFrom = before else endVoiceChat("Couldn't send that, so voice chat ended.")
+        if (after > before) voiceAwaitFrom = before
+        else if (viewModel.uiState.value.photoJobPrompt != null) endVoiceChat("This send needs your OK first, so voice chat ended.")
+        else endVoiceChat("Couldn't send that, so voice chat ended.")
     }
 
     fun startManualTurn(held: Boolean): ((Boolean) -> Unit)? {

@@ -1831,7 +1831,7 @@
     <string name="privacy_card_pc_file">Your PC is paired for file sharing. Orbit contacts it only when you ask, over an encrypted session.</string>
     <string name="privacy_card_pc_approve">Nothing happens on the PC until it\'s approved there.</string>
     <string name="photo_job_title">Read these photos?</string>
-    <string name="photo_job_title_cap">This chat is at its spending cap</string>
+    <string name="photo_job_title_cap">This send would reach the chat’s cap</string>
     <string name="photo_job_requests">%1$d photos take %2$d requests: Orbit reads them in parts, then answers.</string>
     <string name="photo_job_cost">Estimated cost: about US$%1$s at standard rates, not counting earlier messages.</string>
     <string name="photo_job_cost_unknown">Orbit doesn’t know this model’s price, so it can’t estimate the cost.</string>
