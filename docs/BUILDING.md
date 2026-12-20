@@ -10,7 +10,7 @@ Run the commands below from the repository root.
 | Gradle | 9.6.0, selected by the included Wrapper |
 | Android Gradle Plugin | 9.5.3 |
 | Kotlin | 2.4.21 |
-| Compile and target SDK | Android 15 (API 35) |
+| Compile and target SDK | Android 16 (API 36) |
 | Build Tools | 36.0.0 |
 | Minimum Android version | Android 8.0 (API 26) |
 
@@ -20,7 +20,7 @@ Install the Android SDK from [developer.android.com/studio](https://developer.an
 command-line tools:
 
 ```sh
-sdkmanager "platform-tools" "platforms;android-35" "build-tools;36.0.0"
+sdkmanager "platform-tools" "platforms;android-36" "build-tools;36.0.0"
 sdkmanager --licenses
 ```
 

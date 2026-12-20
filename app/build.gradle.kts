@@ -57,14 +57,14 @@ if (orbitSigningRequested && !(orbitSigningStore.isPresent && orbitSigningAlias.
 
 android {
     namespace = "com.hydrogen.ai"
-    compileSdk = 35
+    compileSdk = 36
 
     defaultConfig {
         // Permanent public ID of the released app. Never change it: phones treat a new ID as a different app,
         // so existing users would stop getting updates. Must match targetPackage in src/main/res/xml/shortcuts.xml.
         applicationId = "io.github.orcaonmars.orbit"
         minSdk = 26
-        targetSdk = 35
+        targetSdk = 36
         // Framework-only instrumentation adds no test dependencies. The photo flow, security and PDF export tasks
         // below pick their own runner, so they need no -P flag.
         testInstrumentationRunner = providers.gradleProperty("orbit.testRunner").getOrElse(
