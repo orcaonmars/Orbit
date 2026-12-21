@@ -92,8 +92,9 @@ class AboutSheetLocalizationTest {
         compose.onNodeWithText(licenses).performScrollTo().assertIsDisplayed().performClick()
         compose.onNodeWithText(intro).performScrollTo().assertIsDisplayed()
         compose.onNodeWithText(fonts).performScrollTo().assertIsDisplayed()
-        // License text is read from the existing packaged raw resource on IO.
-        compose.waitUntil(5_000) {
+        // License text is read from the existing packaged raw resource on IO. A busy CI runner can take a while
+        // for the first read in a fresh Robolectric sandbox, so allow the same time as the other slow UI waits.
+        compose.waitUntil(15_000) {
             compose.onAllNodesWithText(readLicense).fetchSemanticsNodes().isNotEmpty()
         }
         compose.onNodeWithText(readLicense).performScrollTo().assertIsDisplayed()
