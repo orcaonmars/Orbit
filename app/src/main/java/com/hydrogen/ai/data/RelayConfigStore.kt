@@ -264,7 +264,7 @@ class SharedPrefsRelayConfigStore(context: Context) : RelayConfigStore {
             route = route,
             baseUrl = baseUrl.trim().trimEnd('/'),
             modelId = modelId.trim().ifBlank { defaultModel },
-            maxContextTokensBudget = maxTokens.coerceAtLeast(4_000),
+            maxContextTokensBudget = maxTokens.coerceAtLeast(HydrogenDefaults.MIN_CONTEXT_BUDGET_TOKENS),
             maxImagesPerRequest = maxImages.coerceIn(0, ImageLimits.MAX_SETTING),
             streamingEnabled = streamingEnabled,
             rememberTokenInKeystore = rememberInKeystore,
@@ -290,7 +290,7 @@ class SharedPrefsRelayConfigStore(context: Context) : RelayConfigStore {
             putString(KEY_ROUTE, config.route.name)
             putString(KEY_BASE_URL, config.baseUrl.trim().trimEnd('/'))
             putString(KEY_MODEL_ID, config.modelId.trim())
-            putInt(KEY_MAX_TOKENS, config.maxContextTokensBudget.coerceAtLeast(4_000))
+            putInt(KEY_MAX_TOKENS, config.maxContextTokensBudget.coerceAtLeast(HydrogenDefaults.MIN_CONTEXT_BUDGET_TOKENS))
             putInt(KEY_MAX_IMAGES_V2, config.maxImagesPerRequest.coerceIn(0, ImageLimits.MAX_SETTING))
             putBoolean(KEY_STREAMING_ENABLED, config.streamingEnabled)
             putBoolean(KEY_REMEMBER_TOKEN, config.rememberTokenInKeystore)

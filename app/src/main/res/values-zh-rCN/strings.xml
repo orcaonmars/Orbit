@@ -792,7 +792,7 @@
     <string name="ui_your_chats_are_filed">对话已归入项目</string>
     <string name="ui_your_saved_conversations_will_appear_here">已保存的对话会显示在这里。</string>
 
-    <string name="ui_advanced_enter_a_positive_number_for_context_tokens_and">高级设置：上下文 token 数必须为正数，照片上限请填写 0 至 %1$d 之间的数字。</string>
+    <string name="ui_advanced_context_tokens_at_least_and_images">高级设置：上下文 token 数至少为 %1$s，照片上限请填写 0 至 %2$d 之间的数字。</string>
     <string name="ui_archive">归档</string>
     <string name="ui_chat_options">对话选项</string>
     <string name="ui_choose_openrouter_free_or_a_model_ending_in_free">请选择 openrouter/free 或以 :free 结尾的模型，或关闭“仅免费模型”。</string>
