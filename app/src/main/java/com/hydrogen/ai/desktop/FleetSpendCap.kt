@@ -1,8 +1,8 @@
 package com.hydrogen.ai.desktop
 
 /**
- * The optional US-dollar spending cap a phone can send with a shared-folder Fleet task. Orbit Desktop enforces it as a
- * hard cap for the whole task and accepts US$0.01 to US$1,000 (docs/PROTOCOL.md in orbit-desktop).
+ * Optional spending limit for text and shared-folder tasks. The PC checks the amount after each turn.
+ * Both routes accept US$0.01 to US$1,000 (docs/PROTOCOL.md in orbit-desktop).
  */
 internal object FleetSpendCap {
     const val MIN_USD = 0.01

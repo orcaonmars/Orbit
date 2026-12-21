@@ -1878,6 +1878,7 @@
     <string name="about_typefaces">Typefaces</string>
     <string name="about_read_apache_license">Read the Apache License 2.0</string>
     <string name="fleet_spend_cap_label">Spending cap (US$, optional)</string>
-    <string name="fleet_spend_cap_help">Your PC pauses the task once it has spent this much.</string>
+    <string name="fleet_spend_cap_help">Your PC checks the cost after each turn. The last turn can take the total over this amount.</string>
+    <string name="fleet_spend_cap_update">Update Orbit Desktop to set a spending cap from your phone, or leave the cap empty.</string>
     <string name="fleet_spend_cap_invalid">Enter an amount from 0.01 to 1000, like 2 or 2.50.</string>
 </resources>

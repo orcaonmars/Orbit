@@ -320,9 +320,9 @@ internal fun DeskFleetPanel(controller: DeskController) {
                     enabled = ready, label = { Text(uiResources.getString(R.string.ui_model_id)) }, shape = OrbitTheme.shapes.m, singleLine = true)
                 val target = Triple(provider, model, review to review?.selected)
                 DeskDraftField(session, DeskDraft.Goal, target, goal, ready) { goal = it }
-                // Only a shared-folder start carries a cap; Orbit Desktop holds it as a hard cap for the whole task.
-                val capValid = FleetSpendCap.valid(spendCap)
-                if (review != null) OutlinedTextField(spendCap, { if (it.length <= 12) spendCap = it }, Modifier.fillMaxWidth(),
+                val cap = FleetSpendCap.parse(spendCap)
+                val capValid = spendCap.isBlank() || cap != null
+                OutlinedTextField(spendCap, { if (it.length <= 12) spendCap = it }, Modifier.fillMaxWidth(),
                     enabled = ready, label = { Text(uiResources.getString(R.string.fleet_spend_cap_label)) },
                     placeholder = { Text(uiResources.getString(R.string.chat_spend_cap_none)) },
                     supportingText = { Text(uiResources.getString(if (capValid) R.string.fleet_spend_cap_help else R.string.fleet_spend_cap_invalid)) },
@@ -330,14 +330,14 @@ internal fun DeskFleetPanel(controller: DeskController) {
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal))
                 val sent = { goal = ""; spendCap = ""; creating = false }
                 FleetStartActions(
-                    review, ready, goal.isNotBlank() && model.isNotBlank() && (review == null || capValid),
+                    review, ready, goal.isNotBlank() && model.isNotBlank() && capValid,
                     loadFolders = controller::reviewFleetFolders, useText = controller::useTextFleet,
                     startText = {
-                        if (session === controller.draftSession) controller.startFleet(goal, model, provider, sent)
+                        if (session === controller.draftSession && capValid) controller.startFleet(goal, model, provider, cap, sent)
                     },
                     startShared = { folder ->
-                        if (session === controller.draftSession) {
-                            controller.startSharedFleet(folder, goal, model, provider, FleetSpendCap.parse(spendCap), sent)
+                        if (session === controller.draftSession && capValid) {
+                            controller.startSharedFleet(folder, goal, model, provider, cap, sent)
                         }
                     }
                 )

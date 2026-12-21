@@ -572,12 +572,13 @@ internal class DeskController(
         }
     }
 
-    fun startFleet(goal: String, model: String, provider: String, sent: () -> Unit) {
+    fun startFleet(goal: String, model: String, provider: String, spendCapUsd: Double? = null, sent: () -> Unit) {
         if (!showingFleet || fleetFolderReview != null || fleetPageReview != null || goal.isBlank() || model.isBlank()) return
+        if (spendCapUsd != null && spendCapUsd !in FleetSpendCap.MIN_USD..FleetSpendCap.MAX_USD) return
         submit {
             if (problem != null) return@submit
             uncertain = true
-            newFleetTask(goal, model, provider)
+            newFleetTask(goal, model, provider, spendCapUsd)
             uncertain = false
             sent()
             refreshFleet()

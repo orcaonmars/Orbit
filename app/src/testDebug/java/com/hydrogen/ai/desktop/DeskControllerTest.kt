@@ -915,6 +915,49 @@ class DeskControllerTest {
         }
     }
 
+    @Test fun cappedTextStartUsesASeparateVerbAndDoesNotRetryOnAnOlderPc() = runBlocking {
+        withTimeout(12_000) {
+            for (supported in listOf(true, false)) {
+                DeskTestPeer().use { peer ->
+                    val controller = DeskController(this, TestStorage(), fleetRefreshMs = 60_000L)
+                    val host = async(Dispatchers.IO) {
+                        peer.accept {
+                            openPageList()
+                            val request = read("fleet.startCappedText")
+                            assertEquals(setOf("type", "id", "goal", "model", "provider", "spendCapUsd"), request.keys)
+                            assertEquals("Review notes", request.string("goal"))
+                            assertEquals("fixture", request.string("model"))
+                            assertEquals("openrouter", request.string("provider"))
+                            assertEquals("2.5", request["spendCapUsd"].toString())
+                            if (supported) {
+                                reply(running)
+                                read("fleet.list")
+                                reply("[$running]")
+                            } else deny("unsupported")
+                            expectClose() // No retry as fleet.start on either path.
+                        }
+                    }
+                    controller.openFleet(peer)
+                    for (bad in listOf(0.0, -2.0, 0.001, 1000.01, Double.NaN, Double.POSITIVE_INFINITY)) {
+                        controller.startFleet("Review notes", "fixture", "openrouter", bad) { error("Invalid cap") }
+                        assertFalse(controller.busy)
+                    }
+                    var receipts = 0
+                    controller.startFleet(" Review notes ", "fixture", "openrouter", 2.5) { receipts++ }
+                    until { !controller.busy }
+                    assertEquals(if (supported) 1 else 0, receipts)
+                    if (supported) assertEquals("run-1", controller.fleetItems.single().id)
+                    else {
+                        assertEquals(UPDATE_FLEET_SPEND, controller.problem)
+                        assertTrue(controller.fleetItems.isEmpty())
+                    }
+                    controller.disconnect()
+                    host.await()
+                }
+            }
+        }
+    }
+
     @Test fun sharedStartSendsTheSpendingCapOnlyWhenSet() = runBlocking {
         withTimeout(12_000) {
             DeskTestPeer().use { peer ->
