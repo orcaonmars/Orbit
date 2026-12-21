@@ -1054,7 +1054,9 @@ internal data class ProviderHint(val label: Int, val port: String? = null) {
 }
 internal fun urlHint(preset: ProviderPreset, baseUrl: String = ""): ProviderHint? = when (preset) {
     ProviderPreset.LM_STUDIO, ProviderPreset.OLLAMA -> {
-        val port = preset.defaultBaseUrl.substringAfterLast(':')
+        // The USB forward must match the port the phone will contact, which may not be the default.
+        val port = runCatching { java.net.URI(ProviderPresets.normalizeBaseUrl(baseUrl)).port }.getOrNull()
+            ?.takeIf { it in 1..65535 }?.toString() ?: preset.defaultBaseUrl.substringAfterLast(':')
         when {
             LocalServerPresets.isWifiServer(ProviderPresets.normalizeBaseUrl(baseUrl)) -> if (preset == ProviderPreset.OLLAMA)
                 ProviderHint(R.string.ui_your_pc_over_wi_fi_ollama_must_listen_on) else ProviderHint(R.string.ui_your_pc_over_wi_fi_turn_on_serve_on)
