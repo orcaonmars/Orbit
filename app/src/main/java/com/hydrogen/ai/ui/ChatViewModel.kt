@@ -3015,20 +3015,20 @@ class ChatViewModel(
             deviceName = deviceName.trim().ifBlank { CompanionDefaults.DEFAULT_DEVICE_NAME }.take(64)
         )
 
-    private fun photoJobPromptFor(state: ChatUiState, photos: Int): PhotoJobPrompt? {
+    private fun photoJobPromptFor(state: ChatUiState, photos: Int, retryMessageId: String? = null): PhotoJobPrompt? {
         val config = state.relayConfig
         val cap = com.hydrogen.ai.model.ImageLimits.batchCap(config).coerceAtLeast(1)
         val reading = photos > 0 && com.hydrogen.ai.model.PhotoReadingPlan.needsReading(photos, cap)
         val chat = state.activeConversation
         val capNano = chat?.costCapNanoUsd
-        if (!reading && capNano == null) return null
+        if (!reading && capNano == null && retryMessageId == null) return null
         val estimate = com.hydrogen.ai.model.PhotoJobCost.estimate(
             photos, cap, com.hydrogen.ai.model.ImageLimits.tokensPerPhoto(config), ReplyPricing.rates(config, clock())
         )
         val spent = com.hydrogen.ai.model.PhotoJobCost.spentNanoUsd(chat?.messages.orEmpty())
         val reaches = com.hydrogen.ai.model.PhotoJobCost.reachesCap(spent, estimate.nanoUsd, capNano)
-        if (!reading && !reaches) return null
-        return PhotoJobPrompt(chat?.id, photos, estimate.requests, estimate.nanoUsd, spent, capNano, reaches)
+        if (!reading && !reaches && retryMessageId == null) return null
+        return PhotoJobPrompt(chat?.id, photos, estimate.requests, estimate.nanoUsd, spent, capNano, reaches, retryMessageId)
     }
 
     /** The person approved the send that [ChatUiState.photoJobPrompt] asked about. */
@@ -3368,11 +3368,16 @@ class ChatViewModel(
         // Photos beyond the service's limit go into numbered grids for this request only.
         val packed = imagePacker.pack(toSend, cap, notesCoverAll = notesCoverAll)
         try {
-            val result = sendWithKeyRotation(packed.request, config, onStreamDelta)
-            return if (reading is com.hydrogen.ai.network.PhotoBatchReader.Outcome.Ready &&
-                result is ChatDispatchResult.Success) {
-                result.copy(photoCoverage = reading.coverage(packed, result))
-            } else result
+            val rounds = (reading as? com.hydrogen.ai.network.PhotoBatchReader.Outcome.Ready)?.notes
+            var pending = packed.coverage(null, rounds)
+            val result = sendWithKeyRotation(packed.request, config) { delta ->
+                if (pending != null && delta.textDelta.isNotBlank()) {
+                    onStreamDelta(delta.copy(photoCoverage = pending))
+                    pending = null
+                } else onStreamDelta(delta)
+            }
+            return if (result is ChatDispatchResult.Success)
+                result.copy(photoCoverage = packed.coverage(result, rounds)) else result
         } finally {
             imagePacker.discard(packed)
         }
@@ -3503,8 +3508,8 @@ class ChatViewModel(
         }
         if (failedMessage.photoCoverage != null) {
             val photos = requestHistory.lastOrNull { it.role == MessageRole.USER }?.attachments.orEmpty()
-            val prompt = photoJobPromptFor(state.copy(relayConfig = turnConfig), photos.size)
-                ?.copy(retryMessageId = messageId)
+            if (photos.isEmpty()) return
+            val prompt = photoJobPromptFor(state.copy(relayConfig = turnConfig), photos.size, messageId)
             if (prompt != null && approved != prompt) {
                 _uiState.update { it.copy(photoJobPrompt = prompt) }
                 return
@@ -3752,6 +3757,7 @@ class ChatViewModel(
                     msg.copy(
                         status = MessageStatus.STREAMING,
                         content = updatedContent,
+                        photoCoverage = delta.photoCoverage ?: msg.photoCoverage,
                         turnMetadata = mergeTurnMetadata(msg.turnMetadata, delta),
                         // The thinking ends with the answer's first word.
                         thinkingMs = msg.thinkingMs ?: if (thoughtSince != null && delta.textDelta.isNotBlank()) {

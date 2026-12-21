@@ -122,6 +122,7 @@ object ChatBackupCodec {
             if (message.content.length > MAX_IMPORT_BYTES) throw BackupBuffer.TooLarge()
             message.copy(
                 spend = emptyList(),
+                photoCoverage = null,
                 otherVersions = message.otherVersions.map { MessageBranch(portableMessages(it.messages, depth + 1)) },
                 attachments = message.attachments.map { attachment ->
                     attachment.copy(
@@ -224,6 +225,8 @@ object ChatBackupCodec {
                     },
                     hasSideEffectsInProgress = false,
                     spend = emptyList(),
+                    // A backup doesn't restore photo files, so it cannot offer a batch retry.
+                    photoCoverage = null,
                     status = when (message.status) {
                         MessageStatus.STAGED, MessageStatus.DISPATCHED, MessageStatus.STREAMING -> MessageStatus.CANCELLED
                         else -> message.status

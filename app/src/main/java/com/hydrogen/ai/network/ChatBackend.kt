@@ -37,7 +37,9 @@ data class StreamDelta(
     val toolCalls: List<ToolCallRecord> = emptyList(),
     val finishReason: String? = null,
     /** A short status while nothing is streaming, such as a wait before retrying. Never part of the reply. */
-    val notice: String? = null
+    val notice: String? = null,
+    /** Saved with the first text so a stopped answer keeps its unconfirmed photo numbers. */
+    val photoCoverage: PhotoCoverage? = null
 )
 
 sealed interface RelayHealthResult {

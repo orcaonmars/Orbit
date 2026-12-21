@@ -40,6 +40,7 @@ class ChatSpendFlowTest {
     private var failAt = 0
     private var holdAt = 0
     private var busyAt = IntRange.EMPTY
+    private var streamAt = 0
 
     @Before fun start() { Dispatchers.setMain(dispatcher) }
     @After fun stop() {
@@ -62,6 +63,7 @@ class ChatSpendFlowTest {
             override suspend fun sendChat(request: ChatDispatchRequest, config: RelayConfig, bearerToken: String?,
                 onStreamDelta: suspend (StreamDelta) -> Unit): ChatDispatchResult {
                 requests += request
+                if (requests.size == streamAt) onStreamDelta(StreamDelta(textDelta = "Partial answer"))
                 if (requests.size in busyAt) {
                     return ChatDispatchResult.Failure(ProviderError(ProviderErrorCategory.OVERLOADED, userMessage = "Busy"))
                 }
@@ -105,14 +107,17 @@ class ChatSpendFlowTest {
         assertTrue(requests.flatMap { it.messages }.all { it.spend.isEmpty() && it.otherVersions.isEmpty() })
     }
 
-    @Test fun silentAnswerKeepsCoverageAndRetryReusesSuccessfulBatchesAfterConfirmation() = runTest(dispatcher) {
-        val vm = model(5, object : ImageSheetComposer {
-            override suspend fun compose(
-                items: List<AttachmentManifestItem>, firstNumber: Int, onUnreadable: (String) -> Unit
-            ) = items.first().copy(id = "sheet-$firstNumber")
-            override fun discard(item: AttachmentManifestItem) = Unit
-        })
-        advanceUntilIdle()
+    private class Grids(val missing: String? = null) : ImageSheetComposer {
+        override suspend fun compose(
+            items: List<AttachmentManifestItem>, firstNumber: Int, onUnreadable: (String) -> Unit
+        ): AttachmentManifestItem {
+            if (missing != null && items.any { it.id == missing }) onUnreadable(missing)
+            return items.first().copy(id = "sheet-$firstNumber")
+        }
+        override fun discard(item: AttachmentManifestItem) = Unit
+    }
+
+    private fun sendReceipts(vm: ChatViewModel) {
         busyAt = 3..4
         vm.updateDraft("Which receipt has the highest total?")
         for (i in 1..60) {
@@ -121,6 +126,50 @@ class ChatSpendFlowTest {
         vm.sendMessage()
         assertEquals(4, vm.uiState.value.photoJobPrompt!!.requests)
         vm.confirmPhotoJob()
+    }
+
+    @Test fun oneGridWithAMissingTileAlsoAsksBeforeResendingPhotos() = runTest(dispatcher) {
+        val vm = model(1, Grids(missing = "p2"))
+        advanceUntilIdle()
+        for (i in 1..2) {
+            assertTrue(vm.addStagedAttachment(AttachmentManifestItem("p$i", "photo", "image/jpeg", 100, "local$i")))
+        }
+        vm.sendMessage()
+        advanceUntilIdle()
+        val reply = active(vm).messages.last()
+        assertEquals(listOf(2), reply.photoCoverage!!.missing)
+        assertTrue(reply.photoCoverage.overviewOnly.isEmpty())
+        vm.retryMessage(reply.id)
+        assertEquals(1, vm.uiState.value.photoJobPrompt!!.requests)
+        vm.dismissPhotoJob()
+        assertEquals(1, requests.size)
+    }
+
+    @Test fun stoppedAndFailedStreamsKeepTheWholeUnconfirmedRangeWithTheText() = runTest(dispatcher) {
+        for (stop in listOf(true, false)) {
+            saved = emptyList()
+            requests.clear()
+            val vm = model(5, Grids())
+            advanceUntilIdle()
+            streamAt = 5
+            holdAt = if (stop) 5 else 0
+            failAt = if (stop) 0 else 5
+            sendReceipts(vm)
+            advanceUntilIdle()
+            if (stop) vm.cancelActiveSend()
+            advanceUntilIdle()
+            val reply = saved.single().messages.last()
+            assertEquals(if (stop) MessageStatus.CANCELLED else MessageStatus.FAILED, reply.status)
+            assertEquals("Partial answer", reply.content)
+            assertEquals((41..60).toList(), reply.photoCoverage!!.missing)
+            assertTrue(reply.photoCoverage.overviewOnly.isEmpty())
+        }
+    }
+
+    @Test fun silentAnswerKeepsCoverageAndRetryReusesSuccessfulBatchesAfterConfirmation() = runTest(dispatcher) {
+        val vm = model(5, Grids())
+        advanceUntilIdle()
+        sendReceipts(vm)
         advanceUntilIdle()
         val reply = saved.single().messages.last()
         assertEquals(MessageStatus.COMPLETED, reply.status)
