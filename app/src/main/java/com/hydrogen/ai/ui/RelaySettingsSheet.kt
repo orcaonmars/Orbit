@@ -283,7 +283,7 @@ internal fun RelaySettingsSheet(
         val contextTokens = maxContextText.toIntOrNull()
         // Empty means automatic: the provider's own image limit.
         val imageLimit = if (maxImagesText.isBlank()) com.hydrogen.ai.model.ImageLimits.AUTOMATIC else maxImagesText.toIntOrNull()
-        if (!contextTokensAllowed(contextTokens) || imageLimit == null || imageLimit < 0 ||
+        if (contextTokens == null || !contextTokensAllowed(contextTokens) || imageLimit == null || imageLimit < 0 ||
             imageLimit > com.hydrogen.ai.model.ImageLimits.MAX_SETTING
         ) {
             validationError = ConnectionProblem.NUMERIC_LIMIT
