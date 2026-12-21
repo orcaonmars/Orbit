@@ -52,10 +52,19 @@ object PhotoJobCost {
         return usd.setScale(2, RoundingMode.HALF_UP).toPlainString()
     }
 
-    /** Parses a typed cap such as "5" or "2.50" into billionths of a USD; blank or zero means no cap. */
+    /**
+     * A saved cap exactly as it is checked, to at least two places, so two caps that read the same are the same.
+     * A cap saved before whole cents were required keeps its extra places here, rather than rounding.
+     */
+    fun capText(nanoUsd: Long): String {
+        val usd = BigDecimal.valueOf(nanoUsd, 9).stripTrailingZeros()
+        return usd.setScale(maxOf(2, usd.scale())).toPlainString()
+    }
+
+    /** Parses a typed cap such as "5" or "2.50" into billionths of a USD; blank, zero or part of a cent is refused. */
     fun parseCap(text: String): Long? {
         val value = text.trim().removePrefix("$").replace(',', '.').toBigDecimalOrNull() ?: return null
-        if (value.signum() <= 0 || value > BigDecimal("100000")) return null
+        if (value.signum() <= 0 || value > BigDecimal("100000") || value.stripTrailingZeros().scale() > 2) return null
         return value.movePointRight(9).setScale(0, RoundingMode.HALF_UP).toLong()
     }
 }

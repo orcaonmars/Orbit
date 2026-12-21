@@ -176,7 +176,7 @@ internal fun ChatSpendDialog(chat: Conversation, onSetCap: (Long?) -> Unit = {},
 private fun SpendCapRow(capNanoUsd: Long?, onSetCap: (Long?) -> Unit) {
     val res = LocalResources.current
     val space = OrbitTheme.space
-    val saved = capNanoUsd?.let { PhotoJobCost.dollars(it) }.orEmpty()
+    val saved = capNanoUsd?.let { PhotoJobCost.capText(it) }.orEmpty()
     var text by remember(capNanoUsd) { mutableStateOf(saved) }
     val parsed = PhotoJobCost.parseCap(text)
     val invalid = text.isNotBlank() && parsed == null

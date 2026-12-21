@@ -20,7 +20,7 @@ internal fun PhotoJobDialog(prompt: PhotoJobPrompt, onSend: () -> Unit, onDismis
         )
         if (prompt.reachesCap && prompt.capNanoUsd != null) {
             add(res.getString(R.string.photo_job_cap, PhotoJobCost.dollars(prompt.spentNanoUsd),
-                PhotoJobCost.dollars(prompt.capNanoUsd)))
+                PhotoJobCost.capText(prompt.capNanoUsd)))
         }
     }
     OrbitDialog(
