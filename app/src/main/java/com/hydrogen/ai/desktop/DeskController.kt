@@ -541,10 +541,12 @@ internal class DeskController(
         return FleetFolderReview(current).also { fleetFolderReview = it }
     }
 
-    fun startSharedFleet(folder: DeskFolder, goal: String, model: String, provider: String, sent: () -> Unit) {
+    fun startSharedFleet(folder: DeskFolder, goal: String, model: String, provider: String, spendCapUsd: Double? = null,
+        sent: () -> Unit) {
         if (!showingFleet || busy || fleetFolderReview?.selected !== folder) return
         if (goal.isBlank() || goal.length > FLEET_GOAL_LIMIT || model.isBlank() || model.length > 256 ||
             provider !in fleetProviders) return
+        if (spendCapUsd != null && spendCapUsd !in FleetSpendCap.MIN_USD..FleetSpendCap.MAX_USD) return
         submit {
             // Retire this choice before suspending. Only the reviewed ID and exact name
             // may be used, and only if the PC still grants them at the time of the tap.
@@ -556,7 +558,7 @@ internal class DeskController(
             }
             uncertain = true
             try {
-                newSharedFleetTask(folder, goal, model, provider)
+                newSharedFleetTask(folder, goal, model, provider, spendCapUsd)
             } catch (refusal: DeskRefusal) {
                 fleetFolderReview = FleetFolderReview(emptyList())
                 uncertain = refusal.code == "unconfirmed" || refusal.code == "failed"

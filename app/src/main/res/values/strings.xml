@@ -1866,4 +1866,7 @@
     <string name="about_licenses_intro">Orbit is built on these open source libraries. Thank you to the people who make them.</string>
     <string name="about_typefaces">Typefaces</string>
     <string name="about_read_apache_license">Read the Apache License 2.0</string>
+    <string name="fleet_spend_cap_label">Spending cap (US$, optional)</string>
+    <string name="fleet_spend_cap_help">Your PC pauses the task once it has spent this much.</string>
+    <string name="fleet_spend_cap_invalid">Enter an amount from 0.01 to 1000, like 2 or 2.50.</string>
 </resources>

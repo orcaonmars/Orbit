@@ -44,6 +44,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.unit.dp
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.ui.text.input.KeyboardType
 import com.hydrogen.ai.ui.OrbitButtonShape
 import com.hydrogen.ai.ui.theme.OrbitTheme
 import kotlinx.serialization.json.JsonElement
@@ -247,6 +249,7 @@ internal fun DeskFleetPanel(controller: DeskController) {
     var model by remember { mutableStateOf("") }
     var goal by remember { mutableStateOf("") }
     var provider by remember { mutableStateOf("any") }
+    var spendCap by remember { mutableStateOf("") }
     var steering by remember { mutableStateOf<String?>(null) }
     var guidance by remember { mutableStateOf("") }
     var sentTo by remember { mutableStateOf<String?>(null) }
@@ -317,15 +320,25 @@ internal fun DeskFleetPanel(controller: DeskController) {
                     enabled = ready, label = { Text(uiResources.getString(R.string.ui_model_id)) }, shape = OrbitTheme.shapes.m, singleLine = true)
                 val target = Triple(provider, model, review to review?.selected)
                 DeskDraftField(session, DeskDraft.Goal, target, goal, ready) { goal = it }
-                val sent = { goal = ""; creating = false }
+                // Only a shared-folder start carries a cap; Orbit Desktop holds it as a hard cap for the whole task.
+                val capValid = FleetSpendCap.valid(spendCap)
+                if (review != null) OutlinedTextField(spendCap, { if (it.length <= 12) spendCap = it }, Modifier.fillMaxWidth(),
+                    enabled = ready, label = { Text(uiResources.getString(R.string.fleet_spend_cap_label)) },
+                    placeholder = { Text(uiResources.getString(R.string.chat_spend_cap_none)) },
+                    supportingText = { Text(uiResources.getString(if (capValid) R.string.fleet_spend_cap_help else R.string.fleet_spend_cap_invalid)) },
+                    isError = !capValid, singleLine = true, shape = OrbitTheme.shapes.m,
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal))
+                val sent = { goal = ""; spendCap = ""; creating = false }
                 FleetStartActions(
-                    review, ready, goal.isNotBlank() && model.isNotBlank(),
+                    review, ready, goal.isNotBlank() && model.isNotBlank() && (review == null || capValid),
                     loadFolders = controller::reviewFleetFolders, useText = controller::useTextFleet,
                     startText = {
                         if (session === controller.draftSession) controller.startFleet(goal, model, provider, sent)
                     },
                     startShared = { folder ->
-                        if (session === controller.draftSession) controller.startSharedFleet(folder, goal, model, provider, sent)
+                        if (session === controller.draftSession) {
+                            controller.startSharedFleet(folder, goal, model, provider, FleetSpendCap.parse(spendCap), sent)
+                        }
                     }
                 )
             }
