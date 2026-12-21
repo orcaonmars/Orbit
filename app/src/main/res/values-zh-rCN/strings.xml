@@ -1856,4 +1856,7 @@
     <string name="about_licenses_intro">Orbit 使用了以下开源库。感谢开发和维护这些库的每一位贡献者。</string>
     <string name="about_typefaces">字体</string>
     <string name="about_read_apache_license">查看 Apache 许可证 2.0</string>
+    <string name="fleet_spend_cap_label">花费上限（美元，选填）</string>
+    <string name="fleet_spend_cap_help">任务花费达到此金额后，电脑会暂停该任务。</string>
+    <string name="fleet_spend_cap_invalid">请输入 0.01 至 1000 之间的金额，例如 2 或 2.50。</string>
 </resources>

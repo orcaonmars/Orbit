@@ -915,6 +915,38 @@ class DeskControllerTest {
         }
     }
 
+    @Test fun sharedStartSendsTheSpendingCapOnlyWhenSet() = runBlocking {
+        withTimeout(12_000) {
+            DeskTestPeer().use { peer ->
+                val controller = DeskController(this, TestStorage(), fleetRefreshMs = 60_000L)
+                val host = async(Dispatchers.IO) {
+                    peer.accept {
+                        openFleet()
+                        read("folders.list")
+                        reply(shared)
+                        val request = read("fleet.startShared")
+                        assertEquals(setOf("id", "type", "goal", "model", "provider", "folder", "folderName", "spendCapUsd"), request.keys)
+                        assertEquals("2.5", request["spendCapUsd"].toString())
+                        reply(running)
+                        read("fleet.list")
+                        reply("[$running]")
+                        expectClose()
+                    }
+                }
+                controller.openFleet(peer)
+                val folder = controller.reviewFolder()
+                controller.startSharedFleet(folder, "Review", "sample", "openai", spendCapUsd = 5_000.0) { error("Out of range") }
+                assertFalse(controller.busy)
+                var starts = 0
+                controller.startSharedFleet(folder, "Review", "sample", "openai", spendCapUsd = 2.5) { starts++ }
+                until { !controller.busy }
+                assertEquals(1, starts)
+                controller.disconnect()
+                host.await()
+            }
+        }
+    }
+
     @Test fun changedRevokedOrLegacyFolderNeverSendsAStart() = runBlocking {
         withTimeout(12_000) {
             for (changed in listOf("[]", TEST_FOLDERS, shared.replace("Observatory", "Archive"), shared.replace("f1", "f2"))) {

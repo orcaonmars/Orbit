@@ -225,9 +225,10 @@ internal class DeskClient(
     }
 
     /** Separate from fleet.start: a refused folder must never become a text task. */
-    suspend fun newSharedFleetTask(folder: DeskFolder, goal: String, model: String, provider: String) {
+    suspend fun newSharedFleetTask(folder: DeskFolder, goal: String, model: String, provider: String, spendCapUsd: Double? = null) {
         require(folder.fleet && goal.isNotBlank() && goal.length <= FLEET_GOAL_LIMIT)
         require(provider in fleetProviders && model.isNotBlank() && model.length <= 256)
+        require(spendCapUsd == null || spendCapUsd in FleetSpendCap.MIN_USD..FleetSpendCap.MAX_USD)
         val receipt = try {
             request("fleet.startShared") {
                 put("folder", folder.id.checkedId())
@@ -235,14 +236,20 @@ internal class DeskClient(
                 put("goal", goal.trim())
                 put("model", model.trim())
                 put("provider", provider)
+                if (spendCapUsd != null) put("spendCapUsd", spendCapUsd)
             }
         } catch (refusal: DeskRefusal) {
-            throw when (refusal.code) {
-                "denied", "not-found" -> DeskRefusal(
-                    "Check the folder on your PC. Remove it from sharing and share it again if needed.", refusal.code)
-                "unsupported" -> DeskRefusal(
-                    "Start on your PC, or update Orbit Desktop to start in a shared folder.", refusal.code)
-                else -> refusal
+            throw when {
+                // Orbit Desktop before the spending cap refuses the unknown field.
+                spendCapUsd != null && refusal.code == "bad-request" -> DeskRefusal(
+                    "Update Orbit Desktop to set a spending cap from your phone, or leave the cap empty.", refusal.code)
+                else -> when (refusal.code) {
+                    "denied", "not-found" -> DeskRefusal(
+                        "Check the folder on your PC. Remove it from sharing and share it again if needed.", refusal.code)
+                    "unsupported" -> DeskRefusal(
+                        "Start on your PC, or update Orbit Desktop to start in a shared folder.", refusal.code)
+                    else -> refusal
+                }
             }
         }
         // The v1 receipt is a task view, not just a successful transport response.
