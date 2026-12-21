@@ -9,6 +9,7 @@ import com.hydrogen.ai.desktop.DeskLeadTimeline.WorkerState
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.jsonArray
@@ -53,6 +54,61 @@ class DeskLeadTimelineTest {
             Ready(Phase.Stopped, listOf(approved, first, Decision(3, 1006, Event.Stopped, null)), listOf(pending[1])),
             vector("stopped").deskLeadTimeline()
         )
+    }
+
+    @Test
+    fun readsOnlyTheVersionedReadyAndUnavailableEnvelopeShapes() {
+        val revision = "0123456789abcdef0123456789abcdef"
+        val approved = vector("approved")
+        val ready = JsonObject(mapOf(
+            "version" to JsonPrimitive(1),
+            "revision" to JsonPrimitive(revision),
+            "timeline" to approved
+        ))
+        val unavailable = JsonObject(mapOf("version" to JsonPrimitive(1), "timeline" to vector("unavailable")))
+
+        assertEquals(
+            DeskLeadTimelineEnvelope.Ready(revision, approved.deskLeadTimeline() as Ready),
+            ready.deskLeadTimelineEnvelope()
+        )
+        assertEquals(DeskLeadTimelineEnvelope.Unavailable, unavailable.deskLeadTimelineEnvelope())
+
+        listOf(
+            JsonObject(ready - "revision"),
+            JsonObject(ready - "timeline"),
+            JsonObject(ready - "version"),
+            unavailable.withField("revision", JsonPrimitive(revision)),
+            ready.withField("timeline", vector("unavailable")),
+            ready.withField("timeline", approved.withField("approval", JsonPrimitive("test-only"))),
+            unavailable.withField("timeline", approved),
+            unavailable.withField("timeline", JsonPrimitive("unavailable")),
+            ready.withField("scope", JsonPrimitive("test-only")),
+            ready.withField("approval", JsonPrimitive("test-only")),
+            unavailable.withField("reason", JsonPrimitive("test-only")),
+            approved,
+            JsonArray(emptyList())
+        ).forEach { assertNull(it.deskLeadTimelineEnvelope()) }
+    }
+
+    @Test
+    fun acceptsOnlyLiteralVersionOneAndCanonicalDisplayRevisions() {
+        val revision = "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+        val ready = JsonObject(mapOf(
+            "version" to JsonPrimitive(1),
+            "revision" to JsonPrimitive(revision),
+            "timeline" to vector("approved")
+        ))
+
+        listOf(
+            JsonPrimitive("1"), Json.parseToJsonElement("1.0"), Json.parseToJsonElement("1e0"),
+            JsonPrimitive(true), JsonPrimitive(0), JsonPrimitive(2), JsonNull
+        ).forEach { assertNull("version $it", ready.withField("version", it).deskLeadTimelineEnvelope()) }
+        listOf(
+            JsonPrimitive(""), JsonPrimitive(revision.dropLast(1)), JsonPrimitive(revision + "a"),
+            JsonPrimitive("A" + revision.drop(1)), JsonPrimitive("g" + revision.drop(1)),
+            JsonPrimitive(" " + revision), JsonPrimitive(revision + "\n"),
+            JsonPrimitive(1), JsonNull
+        ).forEach { assertNull("revision $it", ready.withField("revision", it).deskLeadTimelineEnvelope()) }
     }
 
     @Test

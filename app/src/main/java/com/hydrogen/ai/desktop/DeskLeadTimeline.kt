@@ -33,6 +33,35 @@ internal sealed interface DeskLeadTimeline {
     data class Worker(val number: Int, val state: WorkerState, val attempt: Int)
 }
 
+/** Result from the lead timeline read only. The revision names display data, never authority. */
+internal sealed interface DeskLeadTimelineEnvelope {
+    data object Unavailable : DeskLeadTimelineEnvelope
+
+    data class Ready(
+        val displayRevision: String,
+        val timeline: DeskLeadTimeline.Ready
+    ) : DeskLeadTimelineEnvelope
+}
+
+private val DISPLAY_REVISION = Regex("[0-9a-f]{32}")
+
+/** Decodes the result shape, not the authenticated reply, connection, or freshness of its data. */
+internal fun JsonElement.deskLeadTimelineEnvelope(): DeskLeadTimelineEnvelope? {
+    val envelope = this as? JsonObject ?: return null
+    if (envelope["version"] != JsonPrimitive(1)) return null
+    val projection = envelope["timeline"] ?: return null
+    return when (envelope.keys) {
+        setOf("version", "timeline") -> DeskLeadTimelineEnvelope.Unavailable
+            .takeIf { projection.deskLeadTimeline() == DeskLeadTimeline.Unavailable }
+        setOf("version", "revision", "timeline") -> {
+            val revision = envelope.text("revision")?.takeIf(DISPLAY_REVISION::matches) ?: return null
+            val timeline = projection.deskLeadTimeline() as? DeskLeadTimeline.Ready ?: return null
+            DeskLeadTimelineEnvelope.Ready(revision, timeline)
+        }
+        else -> null
+    }
+}
+
 private const val MAX_SAFE_SEQUENCE = 9_007_199_254_740_991L
 private const val MAX_DATE_MILLIS = 8_640_000_000_000_000L
 
