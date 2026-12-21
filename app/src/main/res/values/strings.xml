@@ -1841,6 +1841,16 @@
     <string name="link_confirm_cancel">Cancel</string>
     <string name="backup_keys_use">Use backup keys</string>
     <string name="backup_keys_explain">Off by default. When it\'s on and your main key runs out of credits or stops working, Orbit sends the same message again with the next key here. Orbit never switches keys because of a rate limit. Keys are only ever sent to this service.</string>
+    <plurals name="photo_missing">
+        <item quantity="one">Orbit couldn’t confirm delivery of photo %1$s.</item>
+        <item quantity="other">Orbit couldn’t confirm delivery of photos %1$s.</item>
+    </plurals>
+    <plurals name="photo_overview_only">
+        <item quantity="one">Photo %1$s was available only in the overview.</item>
+        <item quantity="other">Photos %1$s were available only in the overview.</item>
+    </plurals>
+    <string name="photo_retry_batches">Retry incomplete batches</string>
+    <string name="photo_retry_requests">Reading all %1$d photos takes %2$d planned requests. Orbit skips batches with saved notes and sends the overview again. A busy service may require extra attempts.</string>
     <string name="photo_job_title">Read these photos?</string>
     <string name="photo_job_title_cap">This send would reach the chat’s cap</string>
     <string name="photo_job_requests">%1$d photos take %2$d planned requests: Orbit reads them in parts, then answers. If the service is busy, Orbit may send a part again by itself.</string>

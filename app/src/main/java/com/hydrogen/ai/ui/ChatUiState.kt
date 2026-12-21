@@ -196,5 +196,6 @@ data class PhotoJobPrompt(
     val nanoUsd: Long?,
     val spentNanoUsd: Long,
     val capNanoUsd: Long?,
-    val reachesCap: Boolean
+    val reachesCap: Boolean,
+    val retryMessageId: String? = null
 )

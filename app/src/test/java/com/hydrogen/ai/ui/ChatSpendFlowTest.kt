@@ -14,6 +14,7 @@ import com.hydrogen.ai.model.RelayConfig
 import com.hydrogen.ai.network.ChatBackend
 import com.hydrogen.ai.network.ChatDispatchRequest
 import com.hydrogen.ai.network.ChatDispatchResult
+import com.hydrogen.ai.network.ImageSheetComposer
 import com.hydrogen.ai.network.StreamDelta
 import com.hydrogen.ai.network.TokenUsage
 import kotlinx.coroutines.Dispatchers
@@ -38,6 +39,7 @@ class ChatSpendFlowTest {
     private val models = mutableListOf<ChatViewModel>()
     private var failAt = 0
     private var holdAt = 0
+    private var busyAt = IntRange.EMPTY
 
     @Before fun start() { Dispatchers.setMain(dispatcher) }
     @After fun stop() {
@@ -45,13 +47,13 @@ class ChatSpendFlowTest {
         Dispatchers.resetMain()
     }
 
-    private fun model() = ChatViewModel(
+    private fun model(cap: Int = 1, composer: ImageSheetComposer? = null) = ChatViewModel(
         object : ConversationStore {
             override suspend fun loadConversations() = saved
             override suspend fun saveConversations(conversations: List<Conversation>) { saved = conversations }
         },
         object : RelayConfigStore {
-            override fun loadConfig() = RelayConfig(baseUrl = "http://127.0.0.1:11434", modelId = "local", maxImagesPerRequest = 1)
+            override fun loadConfig() = RelayConfig(baseUrl = "http://127.0.0.1:11434", modelId = "local", maxImagesPerRequest = cap)
             override fun saveConfig(config: RelayConfig) = Unit
         },
         InMemoryRelayCredentialStore(),
@@ -60,13 +62,18 @@ class ChatSpendFlowTest {
             override suspend fun sendChat(request: ChatDispatchRequest, config: RelayConfig, bearerToken: String?,
                 onStreamDelta: suspend (StreamDelta) -> Unit): ChatDispatchResult {
                 requests += request
+                if (requests.size in busyAt) {
+                    return ChatDispatchResult.Failure(ProviderError(ProviderErrorCategory.OVERLOADED, userMessage = "Busy"))
+                }
                 if (requests.size == holdAt) awaitCancellation()
                 if (requests.size == failAt) return ChatDispatchResult.Failure(
                     ProviderError(ProviderErrorCategory.UNKNOWN_PROTOCOL, userMessage = "No answer"))
                 return ChatDispatchResult.Success("Answer " + requests.size, config.modelId,
+                    usedVision = request.attachments.isNotEmpty(),
                     usage = TokenUsage(100, requests.size, cachedInputTokens = 50))
             }
-        }
+        },
+        imageSheetComposer = composer
     ).also { models += it }
 
     private fun active(vm: ChatViewModel) = vm.uiState.value.activeConversation!!
@@ -96,6 +103,52 @@ class ChatSpendFlowTest {
         assertEquals(listOf(4, 3, 1), receipt(reopened).map { it.receipt.output })
         assertTrue(receipt(reopened).all { it.receipt.service == "Local server" && it.receipt.estimatedNanoUsd == null })
         assertTrue(requests.flatMap { it.messages }.all { it.spend.isEmpty() && it.otherVersions.isEmpty() })
+    }
+
+    @Test fun silentAnswerKeepsCoverageAndRetryReusesSuccessfulBatchesAfterConfirmation() = runTest(dispatcher) {
+        val vm = model(5, object : ImageSheetComposer {
+            override suspend fun compose(
+                items: List<AttachmentManifestItem>, firstNumber: Int, onUnreadable: (String) -> Unit
+            ) = items.first().copy(id = "sheet-$firstNumber")
+            override fun discard(item: AttachmentManifestItem) = Unit
+        })
+        advanceUntilIdle()
+        busyAt = 3..4
+        vm.updateDraft("Which receipt has the highest total?")
+        for (i in 1..60) {
+            assertTrue(vm.addStagedAttachment(AttachmentManifestItem("p$i", "photo", "image/jpeg", 100, "local$i")))
+        }
+        vm.sendMessage()
+        assertEquals(4, vm.uiState.value.photoJobPrompt!!.requests)
+        vm.confirmPhotoJob()
+        advanceUntilIdle()
+        val reply = saved.single().messages.last()
+        assertEquals(MessageStatus.COMPLETED, reply.status)
+        assertEquals("Answer 5", reply.content)
+        assertEquals((46..60).toList(), reply.photoCoverage!!.missing)
+        assertEquals((41..45).toList(), reply.photoCoverage.overviewOnly)
+
+        vm.retryMessage(reply.id)
+        assertEquals(reply.id, vm.uiState.value.photoJobPrompt!!.retryMessageId)
+        vm.dismissPhotoJob()
+        advanceUntilIdle()
+        assertEquals(5, requests.size)
+        assertEquals(reply, active(vm).messages.last())
+        vm.retryMessage(reply.id)
+        vm.confirmPhotoJob()
+        advanceUntilIdle()
+        assertEquals(7, requests.size)
+        assertTrue(requests[5].correlationId.endsWith("-photos-3-try-1"))
+        assertEquals("Answer 7", active(vm).messages.last().content)
+        assertNull(active(vm).messages.last().photoCoverage)
+        vm.showVersion(active(vm).messages.last().id, 0)
+        advanceUntilIdle()
+        assertEquals(reply.photoCoverage, active(vm).messages.last().photoCoverage)
+        vm.updateDraft("Next")
+        vm.sendMessage()
+        advanceUntilIdle()
+        assertEquals(8, requests.size)
+        assertTrue(requests.last().messages.all { it.photoCoverage == null })
     }
 
     @Test fun successfulPhotoReadsSurviveFailedFinalRequestAndCachedRetryWithoutCountingTwice() = runTest(dispatcher) {

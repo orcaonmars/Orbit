@@ -12,7 +12,8 @@ internal fun PhotoJobDialog(prompt: PhotoJobPrompt, onSend: () -> Unit, onDismis
     val res = LocalResources.current
     val lines = buildList {
         if (prompt.photos > 0 && prompt.requests > 1) {
-            add(res.getString(R.string.photo_job_requests, prompt.photos, prompt.requests))
+            val text = if (prompt.retryMessageId == null) R.string.photo_job_requests else R.string.photo_retry_requests
+            add(res.getString(text, prompt.photos, prompt.requests))
         }
         add(
             prompt.nanoUsd?.let { res.getString(R.string.photo_job_cost, PhotoJobCost.dollars(it)) }

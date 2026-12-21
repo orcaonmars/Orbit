@@ -255,7 +255,9 @@ class ImageOverflowTest {
     ) : ImageSheetComposer {
         val made = mutableListOf<Pair<List<String>, Int>>()
         val discarded = mutableListOf<String>()
-        override suspend fun compose(items: List<AttachmentManifestItem>, firstNumber: Int): AttachmentManifestItem {
+        override suspend fun compose(
+            items: List<AttachmentManifestItem>, firstNumber: Int, onUnreadable: (String) -> Unit
+        ): AttachmentManifestItem {
             onCompose?.invoke(made.size + 1)
             made += items.map { it.id } to firstNumber
             return AttachmentManifestItem("sheet${made.size}", "grid", "image/jpeg", 1L, "file:/cache/sheet${made.size}.jpg")
@@ -304,7 +306,9 @@ class ImageOverflowTest {
 
     @Test fun aFailedGridIsReportedInsteadOfMisnumbered() = runTest {
         val failing = object : ImageSheetComposer {
-            override suspend fun compose(items: List<AttachmentManifestItem>, firstNumber: Int): AttachmentManifestItem? = null
+            override suspend fun compose(
+                items: List<AttachmentManifestItem>, firstNumber: Int, onUnreadable: (String) -> Unit
+            ): AttachmentManifestItem? = null
             override fun discard(item: AttachmentManifestItem) = Unit
         }
         val packed = DispatchImagePacker(failing).pack(request(listOf(user("u", "", (1..9).map(::image)))), 8)

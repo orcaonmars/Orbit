@@ -29,6 +29,29 @@ import org.robolectric.annotation.GraphicsMode
 class PhotoBatchMemoryTest {
     @get:Rule val folder = TemporaryFolder()
 
+    @Test fun anUnreadableTileIsExcludedEvenWhenItsGridWasSent() = runBlocking {
+        val packer = DispatchImagePacker(AndroidImageSheetComposer(RuntimeEnvironment.getApplication(), folder.newFolder()))
+        val file = folder.newFile("photo.jpg")
+        val bitmap = Bitmap.createBitmap(64, 64, Bitmap.Config.ARGB_8888)
+        try {
+            file.outputStream().use { check(bitmap.compress(Bitmap.CompressFormat.JPEG, 80, it)) }
+        } finally {
+            bitmap.recycle()
+        }
+        val good = AttachmentManifestItem("a", file.name, "image/jpeg", file.length(), file.toURI().toString())
+        val bad = good.copy(id = "b", localUri = folder.newFile("empty.jpg").toURI().toString())
+        val photos = listOf(good, bad)
+        val message = ChatMessage("q", "turn", MessageRole.USER, "Read", 1L, attachments = photos)
+        val packed = packer.pack(ChatDispatchRequest("turn", messages = listOf(message), attachments = photos), 1)
+        try {
+            assertEquals(1, packed.temporary.size)
+            val reply = ChatDispatchResult.Success("Answer", "test", usedVision = true)
+            assertEquals(setOf("a"), packed.confirmedPhotoIds(reply))
+        } finally {
+            packer.discard(packed)
+        }
+    }
+
     @Test fun fiveHundredFilesUseOnlyOneRoundOfTemporaryImages() = runBlocking {
         val context = RuntimeEnvironment.getApplication()
         val originals = folder.newFolder()
@@ -62,7 +85,7 @@ class PhotoBatchMemoryTest {
                 assertTrue((result as ImageLoadResult.Success).payload.sizeBytes <= ImageSendSizing.PASSTHROUGH_MAX_BYTES)
             }
             sent++
-            ChatDispatchResult.Success("Notes $sent", "test")
+            ChatDispatchResult.Success("Notes $sent", "test", usedVision = true)
         }) as PhotoBatchReader.Outcome.Ready
 
         assertEquals(16, sent)
