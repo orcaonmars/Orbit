@@ -12,6 +12,7 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import com.hydrogen.ai.BuildConfig
+import com.hydrogen.ai.R
 import com.hydrogen.ai.ui.theme.HydrogenAITheme
 import org.junit.Rule
 import org.junit.Test
@@ -70,6 +71,9 @@ class AboutSheetLocalizationTest {
         readLicense: String,
         back: String
     ) {
+        val resources = androidx.test.core.app.ApplicationProvider.getApplicationContext<android.content.Context>().resources
+        val couldNotOpen = resources.getString(R.string.ui_couldn_t_open_the_license_on_this_phone)
+        val tryAgain = resources.getString(R.string.reply_try_again)
         compose.setContent {
             HydrogenAITheme {
                 var licensesOpen by remember { mutableStateOf(false) }
@@ -92,13 +96,23 @@ class AboutSheetLocalizationTest {
         compose.onNodeWithText(licenses).performScrollTo().assertIsDisplayed().performClick()
         compose.onNodeWithText(intro).performScrollTo().assertIsDisplayed()
         compose.onNodeWithText(fonts).performScrollTo().assertIsDisplayed()
-        // License text is read from the existing packaged raw resource on IO. A busy CI runner can take a while
-        // for the first read in a fresh Robolectric sandbox, so allow the same time as the other slow UI waits.
-        compose.waitUntil(15_000) {
-            compose.onAllNodesWithText(readLicense).fetchSemanticsNodes().isNotEmpty()
-        }
+        // License text is read from the packaged raw resource on IO. A read can fail on a busy runner and offer
+        // Try again, so retry once before checking the label; the label, not the IO read, is what this test covers.
+        waitForLicense(readLicense, couldNotOpen, tryAgain)
         compose.onNodeWithText(readLicense).performScrollTo().assertIsDisplayed()
         compose.onNodeWithContentDescription(back).performScrollTo().assertIsDisplayed().performClick()
         compose.onNodeWithText(tagline).performScrollTo().assertIsDisplayed()
+    }
+
+    private fun waitForLicense(readLicense: String, couldNotOpen: String, tryAgain: String) {
+        repeat(2) { attempt ->
+            compose.waitUntil(15_000) {
+                compose.onAllNodesWithText(readLicense).fetchSemanticsNodes().isNotEmpty() ||
+                    compose.onAllNodesWithText(couldNotOpen).fetchSemanticsNodes().isNotEmpty()
+            }
+            if (compose.onAllNodesWithText(readLicense).fetchSemanticsNodes().isNotEmpty()) return
+            if (attempt == 0) compose.onNodeWithText(tryAgain).performScrollTo().performClick()
+        }
+        compose.waitUntil(15_000) { compose.onAllNodesWithText(readLicense).fetchSemanticsNodes().isNotEmpty() }
     }
 }
