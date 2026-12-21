@@ -436,6 +436,8 @@ class ChatViewModelPersistenceAndRetryTest {
 
             vm.updateDraft("Check three images")
             vm.sendMessage()
+            assertEquals(3, vm.uiState.value.photoJobPrompt!!.review.requests)
+            vm.confirmPhotoJob()
             advanceUntilIdle()
             // Once sent, the tray is gone and the notice says what happened to the photos.
             assertEquals(1, vm.uiState.value.preflightWarnings.size)

@@ -26,12 +26,14 @@ object PhotoJobCost {
     )
 
     /** [rates] is the model's input and output price per token in billionths of a USD, or null when unknown. */
-    fun estimate(photos: Int, cap: Int, tokensPerPhoto: Int, rates: Pair<Long, Long>?): Estimate {
-        val rounds = PhotoReadingPlan.rounds(photos, cap)
-        val reading = PhotoReadingPlan.needsReading(photos, cap)
+    fun estimate(
+        photos: Int, cap: Int, tokensPerPhoto: Int, rates: Pair<Long, Long>?, canCombine: Boolean = true
+    ): Estimate {
+        val rounds = PhotoReadingPlan.rounds(photos, cap, canCombine)
+        val reading = PhotoReadingPlan.needsReading(photos, cap, canCombine)
         val roundInput = if (reading) rounds.sumOf { minOf(it.count(), cap).toLong() * tokensPerPhoto + PROMPT_TOKENS } else 0L
         val answerInput = minOf(photos, cap.coerceAtLeast(0)).toLong() * tokensPerPhoto + PROMPT_TOKENS +
-            PhotoReadingPlan.notesTokens(photos, cap)
+            PhotoReadingPlan.notesTokens(photos, cap, canCombine)
         val output = (if (reading) photos.toLong() * PhotoReadingPlan.NOTE_TOKENS_PER_PHOTO else 0L) + ANSWER_TOKENS
         val nano = rates?.let { (input, out) -> (roundInput + answerInput) * input + output * out }
         return Estimate(photos, (if (reading) rounds.size else 0) + 1, nano)

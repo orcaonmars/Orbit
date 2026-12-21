@@ -86,6 +86,10 @@ internal fun RelayHandoffDialog(prompt: RelayReviewPrompt, answer: (Boolean) -> 
                     item {
                         Text(uiResources.getString(R.string.ui_orbit_can_send_this_chat_as_text_to_instead, prompt.from, transferReason, prompt.to, prompt.toModel), style = type.bodyMedium)
                     }
+                    prompt.spendReview?.let { review ->
+                        item { Text(uiResources.getString(R.string.photo_job_title_cap), style = type.titleSmall) }
+                        item { Text(uiResources.sendReviewText(review), style = type.bodyMedium) }
+                    }
                     item {
                         val parts = buildList {
                             add(uiResources.getString(R.string.ui_handoff, transferCarry))

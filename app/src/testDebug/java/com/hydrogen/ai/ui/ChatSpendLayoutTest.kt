@@ -125,4 +125,30 @@ class ChatSpendLayoutTest {
         verify("No finished requests yet. Check again after a reply.")
         compose.onNodeWithContentDescription("Close chat info").assertHasClickAction().assertIsDisplayed()
     }
+
+    @Test fun reviewShowsThePhotoCountAndUnknownPriceBeforeDismissal() {
+        val review = SendReview(11, 3, null, 20_000_000L, 10_000_000L, reachesCap = true, recoveringPhotos = false)
+        var dismissed = false
+        compose.atLargeType {
+            PhotoJobDialog(review, onSend = { fail("Unexpected dispatch") }, onDismiss = { dismissed = true })
+        }
+        compose.onNodeWithText("11 photos take 3 planned requests", substring = true).assertIsDisplayed()
+        compose.onNodeWithText("Orbit doesn’t know this model’s price", substring = true).assertTextFits()
+        compose.onNodeWithText("Not now").assertIsDisplayed().performClick()
+        compose.runOnIdle { assertTrue(dismissed) }
+    }
+
+    @Test @Config(qualifiers = "zh-rCN-w320dp-h568dp-mdpi")
+    fun backupShowsTheChatCapBeforeTheDecision() {
+        val prompt = RelayReviewPrompt("demo", "A", "B", "model", "Daily quota reached", "Light",
+            0, 120, false, 0, false, listOf(MessageRole.USER to "Demo"),
+            spendReview = SendReview(0, 1, 31_500_000L, 0L, 10_000_000L, reachesCap = true, recoveringPhotos = false))
+        val decisions = mutableListOf<Boolean>()
+        compose.atLargeType { RelayHandoffDialog(prompt) { decisions += it } }
+        verify("这次发送将达到对话费用上限")
+        val cost = "按标准价格约 0.03 美元"
+        compose.onNode(hasScrollToIndexAction()).performScrollToNode(hasText(cost, substring = true))
+        compose.onNodeWithText(cost, substring = true).assertIsDisplayed().assertTextFits()
+        compose.runOnIdle { assertTrue(decisions.isEmpty()) }
+    }
 }
