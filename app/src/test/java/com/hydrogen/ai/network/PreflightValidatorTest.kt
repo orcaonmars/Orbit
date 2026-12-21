@@ -143,6 +143,21 @@ class PreflightValidatorTest {
         assertEquals("content://test/1", earlier.first().localUri)
     }
 
+    @Test fun aTextFollowUpWarnsAboutThePhotosTheRequestLeavesOut() {
+        // Three photos fit the first request as one original and a grid. A text follow-up has no photos of its own,
+        // so the request keeps only the newest two originals, and the check must say photo 1 is left out.
+        val history = listOf(
+            msg("Look", (1..3).map(::image)),
+            msg("OK").copy(id = "message-2", role = MessageRole.ASSISTANT),
+            msg("What is on photo 1?").copy(id = "message-3")
+        )
+        val result = PreflightValidator.assess(history, RelayConfig(baseUrl = "https://api.openai.com", maxImagesPerRequest = 2))
+        assertEquals(setOf("image-1"), result.omittedAttachmentIds)
+        assertEquals(listOf("image-2", "image-3"), result.includedImages.map { it.id })
+        assertTrue(result.warnings.single().contains("1 older photo(s)"))
+        assertEquals(null, result.currentPhotosNote)
+    }
+
     @Test fun aLargeSentMessageOmitsEveryEarlierPhoto() {
         val history = listOf(
             msg("First", (1..3).map(::image)),

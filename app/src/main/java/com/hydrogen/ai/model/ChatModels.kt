@@ -11,6 +11,8 @@ object HydrogenDefaults {
     /** Anthropic's official Messages API host. Keys for the Anthropic card are only ever sent here. */
     const val ANTHROPIC_BASE_URL = "https://api.anthropic.com"
     const val DEFAULT_CONTEXT_BUDGET_TOKENS = 120_000
+    /** The smallest context budget Orbit stores. Settings asks for at least this rather than raising a smaller entry. */
+    const val MIN_CONTEXT_BUDGET_TOKENS = 4_000
     const val DEFAULT_MAX_IMAGES_PER_REQUEST = 8
     /** Photos are shrunk before sending, so this only rules out files too big to read; it matches import. */
     const val DEFAULT_MAX_IMAGE_BYTES = 20L * 1024L * 1024L

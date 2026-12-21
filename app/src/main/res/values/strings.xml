@@ -799,7 +799,7 @@
     <string name="ui_your_chats_are_filed">Your chats are filed</string>
     <string name="ui_your_saved_conversations_will_appear_here">Your saved conversations will appear here.</string>
 
-    <string name="ui_advanced_enter_a_positive_number_for_context_tokens_and">Advanced: enter a positive number for context tokens, and 0 to %1$d for max images.</string>
+    <string name="ui_advanced_context_tokens_at_least_and_images">Advanced: enter at least %1$s context tokens, and 0 to %2$d for max images.</string>
     <string name="ui_archive">Archive</string>
     <string name="ui_chat_options">Chat options</string>
     <string name="ui_choose_openrouter_free_or_a_model_ending_in_free">Choose openrouter/free or a model ending in :free, or turn off Free models only.</string>
@@ -1843,7 +1843,7 @@
     <string name="backup_keys_explain">Off by default. When it\'s on and your main key runs out of credits or stops working, Orbit sends the same message again with the next key here. Orbit never switches keys because of a rate limit. Keys are only ever sent to this service.</string>
     <string name="photo_job_title">Read these photos?</string>
     <string name="photo_job_title_cap">This send would reach the chat’s cap</string>
-    <string name="photo_job_requests">%1$d photos take %2$d requests: Orbit reads them in parts, then answers.</string>
+    <string name="photo_job_requests">%1$d photos take %2$d planned requests: Orbit reads them in parts, then answers. If the service is busy, Orbit may send a part again by itself.</string>
     <string name="photo_job_cost">Estimated cost: about US$%1$s at standard rates, not counting earlier messages.</string>
     <string name="photo_job_cost_unknown">Orbit doesn’t know this model’s price, so it can’t estimate the cost.</string>
     <string name="photo_job_cap">This chat has used about US$%1$s of its US$%2$s cap.</string>

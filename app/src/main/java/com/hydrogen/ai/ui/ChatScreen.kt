@@ -1402,11 +1402,9 @@ fun ChatScreen(
             },
             onCheckHealth = viewModel::checkRelayHealth,
             onDeleteCredential = viewModel::deleteActiveProviderCredential,
-            onOpenDiagnostics = {
-                desktopModelDraft = null
-                showSettings = false
-                showDiagnostics = true
-            },
+            // Diagnostics opens over the provider sheet, which stays open underneath, so an unsaved address, model
+            // or limit is still there when diagnostics closes.
+            onOpenDiagnostics = { showDiagnostics = true },
             onBrowseModels = viewModel::browseDraftModels,
             savedKeyFor = viewModel::savedDraftKeyLabel,
             initialPreset = desktopModelDraft?.preset ?: settingsPreset,
@@ -1435,12 +1433,12 @@ fun ChatScreen(
     if (showDiagnostics) {
         SavedPanelHost(
             SavedPanel.DIAGNOSTICS, state.panelProblems[SavedPanel.DIAGNOSTICS], viewModel::retryPanel,
-            onClose = { showDiagnostics = false; showSettings = true }
+            onClose = { showDiagnostics = false }
         ) {
             DiagnosticsSheet(
                 entries = state.errorLog,
                 onClear = viewModel::clearErrorLog,
-                onDismiss = { showDiagnostics = false; showSettings = true }
+                onDismiss = { showDiagnostics = false }
             )
         }
     }

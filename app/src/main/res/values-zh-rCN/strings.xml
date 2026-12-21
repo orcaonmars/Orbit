@@ -792,7 +792,7 @@
     <string name="ui_your_chats_are_filed">对话已归入项目</string>
     <string name="ui_your_saved_conversations_will_appear_here">已保存的对话会显示在这里。</string>
 
-    <string name="ui_advanced_enter_a_positive_number_for_context_tokens_and">高级设置：上下文 token 数必须为正数，照片上限请填写 0 至 %1$d 之间的数字。</string>
+    <string name="ui_advanced_context_tokens_at_least_and_images">高级设置：上下文 token 数至少为 %1$s，照片上限请填写 0 至 %2$d 之间的数字。</string>
     <string name="ui_archive">归档</string>
     <string name="ui_chat_options">对话选项</string>
     <string name="ui_choose_openrouter_free_or_a_model_ending_in_free">请选择 openrouter/free 或以 :free 结尾的模型，或关闭“仅免费模型”。</string>
@@ -1824,7 +1824,7 @@
     <string name="backup_keys_explain">默认关闭。打开后，如果主密钥额度用完或失效，Orbit 会用这里的下一个密钥重新发送同一条消息。Orbit 不会因为速率限制而切换密钥。这些密钥只会发送给这个服务。</string>
     <string name="photo_job_title">要读取这些照片吗？</string>
     <string name="photo_job_title_cap">这次发送将达到对话费用上限</string>
-    <string name="photo_job_requests">%1$d 张照片需要 %2$d 次请求：Orbit 先分批读取，再给出回答。</string>
+    <string name="photo_job_requests">%1$d 张照片计划需要 %2$d 次请求：Orbit 先分批读取，再给出回答。如果服务繁忙，Orbit 可能会自动重新发送某一批。</string>
     <string name="photo_job_cost">估算费用：按标准价格约 %1$s 美元，不含之前的消息。</string>
     <string name="photo_job_cost_unknown">Orbit 不知道这个模型的价格，无法估算费用。</string>
     <string name="photo_job_cap">这个对话已用约 %1$s 美元，上限为 %2$s 美元。</string>

@@ -1802,7 +1802,7 @@ class ChatViewModel(
                 ProviderRoute.LOCAL_OFFLINE -> ""
             },
             modelId = modelId.trim().ifBlank { defaultModel },
-            maxContextTokensBudget = maxContextTokens.coerceAtLeast(4_000),
+            maxContextTokensBudget = maxContextTokens.coerceAtLeast(HydrogenDefaults.MIN_CONTEXT_BUDGET_TOKENS),
             maxImagesPerRequest = maxImages.coerceIn(0, com.hydrogen.ai.model.ImageLimits.MAX_SETTING),
             streamingEnabled = streamingEnabled,
             rememberTokenInKeystore = rememberTokenInKeystore,
@@ -1856,7 +1856,9 @@ class ChatViewModel(
                 backupKeyLabels = backupLabels(cleaned),
                 backupKeysEnabled = credentialStore.backupKeysEnabled(cleaned),
                 capabilities = cleaned.capabilities(),
-                readiness = if (sameConnection && cleaned.modelId == previous.modelId && hasToken == it.hasToken) it.readiness
+                // Text and streaming checks are only known for the API format that answered them.
+                readiness = if (sameConnection && cleaned.modelId == previous.modelId && hasToken == it.hasToken &&
+                    cleaned.openAiProtocol == previous.openAiProtocol) it.readiness
                     else buildBaselineReadiness(cleaned, hasToken, computeWorkMode(it.companion)),
                 notice = if (extraKeys.isEmpty()) it.notice
                 else "Saved the first key as your main key and kept the others as backup keys " +
