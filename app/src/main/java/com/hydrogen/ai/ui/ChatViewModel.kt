@@ -3442,6 +3442,8 @@ class ChatViewModel(
             }
             if (index == 0) return result
             if (result is ChatDispatchResult.Success) {
+                // Keys deleted, added or replaced while this request ran win over the new order.
+                if (listOf(credentialStore.getToken(config)) + credentialStore.getBackupTokens(config) != keys) return result
                 val order = keys.drop(index) + keys.take(index)
                 credentialStore.setToken(config, order.first())
                 credentialStore.setBackupTokens(config, order.drop(1).filterNotNull())
