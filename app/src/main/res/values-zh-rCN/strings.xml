@@ -578,7 +578,7 @@
     <string name="ui_this_service_sets_a_length_limit_not_a_thinking">此服务设置的是回复长度上限，而不是思考强度。</string>
     <string name="ui_this_step_changed_go_back_to_the_task_and">此步骤已更改。请返回任务，审核新的内容。</string>
     <string name="ui_title">标题</string>
-    <string name="ui_to_about_orbit">%1$s到“关于 Orbit”</string>
+    <string name="ui_to_about_orbit">返回“关于 Orbit”</string>
     <string name="ui_tokens_not_reported">未提供 token 用量</string>
     <string name="ui_tool_result">工具结果</string>
     <string name="ui_true_black_for_oled_screens_easier_on_the_eyes">在 OLED 屏幕上使用纯黑背景，夜间查看更舒适，也更省电。</string>
@@ -1837,4 +1837,14 @@
     <string name="chat_spend_cap_save">保存上限</string>
     <string name="chat_spend_cap_clear">取消上限</string>
     <string name="share_photos_over_limit">已跳过超出 %2$d 张上限的 %1$d 张照片</string>
+    <string name="about_version_unknown">版本未知</string>
+    <string name="about_version_number">版本 %1$s</string>
+    <string name="about_tagline">在手机和电脑上使用的开源 AI 聊天应用。</string>
+    <string name="about_whats_new">更新内容</string>
+    <string name="about_open_source_licenses">开源许可证</string>
+    <string name="about_backup_reminder">记得定期备份对话。</string>
+    <string name="about_app_license">Orbit 是采用 MIT 许可证发布的自由软件。</string>
+    <string name="about_licenses_intro">Orbit 使用了以下开源库。感谢开发和维护这些库的每一位贡献者。</string>
+    <string name="about_typefaces">字体</string>
+    <string name="about_read_apache_license">查看 Apache 许可证 2.0</string>
 </resources>

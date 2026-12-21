@@ -584,7 +584,7 @@
     <string name="ui_this_service_sets_a_length_limit_not_a_thinking">This service sets a length limit, not a thinking level.</string>
     <string name="ui_this_step_changed_go_back_to_the_task_and">This step changed. Go back to the task and review the new version.</string>
     <string name="ui_title">Title</string>
-    <string name="ui_to_about_orbit">%1$s to About Orbit</string>
+    <string name="ui_to_about_orbit">Back to About Orbit</string>
     <string name="ui_tokens_not_reported">Tokens not reported</string>
     <string name="ui_tool_result">Tool result</string>
     <string name="ui_true_black_for_oled_screens_easier_on_the_eyes">True black for OLED screens. Easier on the eyes and the battery at night.</string>
@@ -1856,4 +1856,14 @@
     <string name="chat_spend_cap_save">Save cap</string>
     <string name="chat_spend_cap_clear">Remove cap</string>
     <string name="share_photos_over_limit">%1$d photo(s) over the %2$d-photo limit skipped</string>
+    <string name="about_version_unknown">Version unknown</string>
+    <string name="about_version_number">Version %1$s</string>
+    <string name="about_tagline">Open-source AI chat for your phone and your PC.</string>
+    <string name="about_whats_new">What\'s new</string>
+    <string name="about_open_source_licenses">Open source licenses</string>
+    <string name="about_backup_reminder">Back up your chats from time to time.</string>
+    <string name="about_app_license">Orbit itself is free software under the MIT License.</string>
+    <string name="about_licenses_intro">Orbit is built on these open source libraries. Thank you to the people who make them.</string>
+    <string name="about_typefaces">Typefaces</string>
+    <string name="about_read_apache_license">Read the Apache License 2.0</string>
 </resources>
