@@ -1802,7 +1802,7 @@ class ChatViewModel(
                 ProviderRoute.LOCAL_OFFLINE -> ""
             },
             modelId = modelId.trim().ifBlank { defaultModel },
-            maxContextTokensBudget = maxContextTokens.coerceAtLeast(4_000),
+            maxContextTokensBudget = maxContextTokens.coerceAtLeast(HydrogenDefaults.MIN_CONTEXT_BUDGET_TOKENS),
             maxImagesPerRequest = maxImages.coerceIn(0, com.hydrogen.ai.model.ImageLimits.MAX_SETTING),
             streamingEnabled = streamingEnabled,
             rememberTokenInKeystore = rememberTokenInKeystore,
