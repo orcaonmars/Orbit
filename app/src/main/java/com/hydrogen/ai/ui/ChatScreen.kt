@@ -4161,7 +4161,7 @@ private fun MessageItem(
         // A finished reply is one TalkBack stop: "Orbit, 2 minutes ago, 1 code block: …". Buttons inside
         // (copy, speak, links' own controls) stay separate stops. Failed and streaming messages keep
         // their own readable error / progress text instead.
-        val announceAsOne = !screenshotResult && message.content.isNotBlank() &&
+        val announceAsOne = !screenshotResult && message.photoCoverage == null && message.content.isNotBlank() &&
             (message.status == MessageStatus.COMPLETED || message.status == MessageStatus.CANCELLED)
         Column(
             modifier = modifier
@@ -4210,6 +4210,9 @@ private fun MessageItem(
                     color = OrbitTheme.colors.faint, modifier = Modifier.padding(start = OrbitTheme.space.xxxl))
             }
             MessageAttachments(message)
+            if (message.status == MessageStatus.COMPLETED && message.photoCoverage != null) {
+                PhotoCoverageNotice(message.photoCoverage, canRegenerate, isSending, onRetry)
+            }
             MessageStatusContent(
                 message, isSending, onRetry, showBody = !screenshotResult, onOpenSettings = onOpenSettings,
                 serviceName = serviceName, keyPage = keyPage, ownServer = ownServer,

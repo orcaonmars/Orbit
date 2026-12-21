@@ -4,6 +4,7 @@ import com.hydrogen.ai.model.AttachmentManifestItem
 import com.hydrogen.ai.model.ChatMessage
 import com.hydrogen.ai.model.GeminiTurnMetadata
 import com.hydrogen.ai.model.HydrogenDefaults
+import com.hydrogen.ai.model.PhotoCoverage
 import com.hydrogen.ai.model.ProviderError
 import com.hydrogen.ai.model.RelayConfig
 import com.hydrogen.ai.model.ToolCallRecord
@@ -70,7 +71,8 @@ sealed interface ChatDispatchResult {
         val usedVision: Boolean = false,
         val wasStreamed: Boolean = false,
         /** Last reported totals for this successful request, if available. */
-        val usage: TokenUsage? = null
+        val usage: TokenUsage? = null,
+        val photoCoverage: PhotoCoverage? = null
     ) : ChatDispatchResult
 
     /** A failed stream can have started a tool or hidden work without an emitted text delta. */

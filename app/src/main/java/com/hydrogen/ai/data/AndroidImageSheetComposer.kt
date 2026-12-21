@@ -40,7 +40,9 @@ class AndroidImageSheetComposer(
         }
     }
 
-    override suspend fun compose(items: List<AttachmentManifestItem>, firstNumber: Int): AttachmentManifestItem? =
+    override suspend fun compose(
+        items: List<AttachmentManifestItem>, firstNumber: Int, onUnreadable: (String) -> Unit
+    ): AttachmentManifestItem? =
         composeOwnedGrid(discard = ::discard) {
             if (items.isEmpty()) return@composeOwnedGrid null
             try {
@@ -65,6 +67,7 @@ class AndroidImageSheetComposer(
                                 photo.recycle()
                             }
                         } else {
+                            onUnreadable(item.id)
                             drawCentred(canvas, "Photo ${firstNumber + i} could not be read", cell, cell.width / 16f)
                         }
                         drawNumber(canvas, (firstNumber + i).toString(), cell)

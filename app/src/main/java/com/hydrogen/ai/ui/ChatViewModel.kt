@@ -3038,6 +3038,11 @@ class ChatViewModel(
             _uiState.update { it.copy(photoJobPrompt = null) }
             return
         }
+        if (prompt.retryMessageId != null) {
+            _uiState.update { it.copy(photoJobPrompt = null) }
+            retryMessage(prompt.retryMessageId, prompt)
+            return
+        }
         _uiState.update { it.copy(photoJobPrompt = null, photoJobConfirmed = true) }
         sendMessage()
         _uiState.update { if (it.photoJobConfirmed) it.copy(photoJobConfirmed = false) else it }
@@ -3363,7 +3368,11 @@ class ChatViewModel(
         // Photos beyond the service's limit go into numbered grids for this request only.
         val packed = imagePacker.pack(toSend, cap, notesCoverAll = notesCoverAll)
         try {
-            return sendWithKeyRotation(packed.request, config, onStreamDelta)
+            val result = sendWithKeyRotation(packed.request, config, onStreamDelta)
+            return if (reading is com.hydrogen.ai.network.PhotoBatchReader.Outcome.Ready &&
+                result is ChatDispatchResult.Success) {
+                result.copy(photoCoverage = reading.coverage(packed, result))
+            } else result
         } finally {
             imagePacker.discard(packed)
         }
@@ -3457,7 +3466,9 @@ class ChatViewModel(
     }
 
     /** Retries the selected reply in place, or keeps the previous version when regenerating it. */
-    fun retryMessage(messageId: String) {
+    fun retryMessage(messageId: String) = retryMessage(messageId, null)
+
+    private fun retryMessage(messageId: String, approved: PhotoJobPrompt?) {
         val state = _uiState.value
         if (state.isLoading || state.isSending || state.isDeletingLocalData) return
         val active = state.activeConversation ?: return
@@ -3490,6 +3501,15 @@ class ChatViewModel(
             _uiState.update { it.copy(notice = "Switch back to the service used for this comparison, then try again.") }
             return
         }
+        if (failedMessage.photoCoverage != null) {
+            val photos = requestHistory.lastOrNull { it.role == MessageRole.USER }?.attachments.orEmpty()
+            val prompt = photoJobPromptFor(state.copy(relayConfig = turnConfig), photos.size)
+                ?.copy(retryMessageId = messageId)
+            if (prompt != null && approved != prompt) {
+                _uiState.update { it.copy(photoJobPrompt = prompt) }
+                return
+            }
+        }
         val preflight = PreflightValidator.assess(withInstructions(requestHistory, active, turnConfig), turnConfig)
         val changedTarget = failedMessage.requestProfile?.let { !it.sameRequestTarget(profile) } ?: false
         val retryingAssistant = failedMessage.copy(
@@ -3501,6 +3521,7 @@ class ChatViewModel(
             requestProfile = profile,
             // A new version has its own reads. Retrying in place keeps successful preparation.
             spend = if (regenerating || preservePartial) emptyList() else failedMessage.spend.filter { it.photoRead },
+            photoCoverage = null,
             createdAtEpochMs = if (regenerating) now else failedMessage.createdAtEpochMs,
             status = MessageStatus.DISPATCHED,
             content = "",
@@ -3822,6 +3843,7 @@ class ChatViewModel(
                             content = result.assistantText,
                             modelId = result.modelId,
                             spend = msg.spend + ReplyPricing.capture(dispatchConfig, result, now),
+                            photoCoverage = result.photoCoverage,
                             turnMetadata = result.turnMetadata,
                             error = null,
                             // A reply that thought but wrote no words (only tool calls) thought until the end.

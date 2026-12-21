@@ -8,6 +8,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.heightIn
@@ -20,6 +21,7 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
@@ -34,8 +36,43 @@ import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import com.hydrogen.ai.model.AttachmentManifestItem
+import com.hydrogen.ai.model.PhotoCoverage
 import com.hydrogen.ai.ui.theme.OrbitIcons
 import com.hydrogen.ai.ui.theme.OrbitTheme
+
+/** The reader reports photo numbers in attachment order. Keep separate gaps distinct. */
+private fun photoRanges(numbers: List<Int>): String = buildList {
+    var start = 0
+    for (i in numbers.indices) {
+        if (i < numbers.lastIndex && numbers[i + 1] == numbers[i] + 1) continue
+        add(if (start == i) numbers[i].toString() else "${numbers[start]}–${numbers[i]}")
+        start = i + 1
+    }
+}.joinToString()
+
+/** Orbit's coverage stays separate from the provider's answer, including for screen readers. */
+@Composable
+internal fun PhotoCoverageNotice(coverage: PhotoCoverage, canRetry: Boolean, sending: Boolean, onRetry: () -> Unit) {
+    val res = LocalResources.current
+    val space = OrbitTheme.space
+    Column(verticalArrangement = Arrangement.spacedBy(space.xs)) {
+        val warning = buildList {
+            if (coverage.missing.isNotEmpty()) add(res.getQuantityString(
+                R.plurals.photo_missing, coverage.missing.size, photoRanges(coverage.missing)
+            ))
+            if (coverage.overviewOnly.isNotEmpty()) add(res.getQuantityString(
+                R.plurals.photo_overview_only, coverage.overviewOnly.size, photoRanges(coverage.overviewOnly)
+            ))
+        }.joinToString("\n")
+        Text(warning, style = MaterialTheme.typography.bodyMedium, color = OrbitTheme.colors.warning,
+            modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite })
+        if (canRetry) {
+            TextButton(onClick = onRetry, enabled = !sending, modifier = Modifier.heightIn(min = space.touch)) {
+                Text(res.getString(R.string.photo_retry_batches))
+            }
+        }
+    }
+}
 
 /** One touch target for the whole batch. Only the first three private thumbnails are requested. */
 @Composable

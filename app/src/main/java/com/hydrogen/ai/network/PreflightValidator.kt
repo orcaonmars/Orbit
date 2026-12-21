@@ -165,9 +165,9 @@ object PreflightValidator {
                 drop--
                 return@mapNotNull null
             }
-            // Neither earlier versions nor local billing records are provider context.
-            if (message.spend.isEmpty() && message.otherVersions.isEmpty()) message
-            else message.copy(spend = emptyList(), otherVersions = emptyList(), versionIndex = 0)
+            // Earlier versions, billing records and coverage warnings belong only to the chat.
+            if (message.spend.isEmpty() && message.otherVersions.isEmpty() && message.photoCoverage == null) message
+            else message.copy(spend = emptyList(), otherVersions = emptyList(), versionIndex = 0, photoCoverage = null)
         }
         val droppedCount = sendable.size - dispatch.size
         if (droppedCount > 0) {

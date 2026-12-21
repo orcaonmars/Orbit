@@ -249,6 +249,10 @@ data class ProviderError(
     val sourceLayer: String = "client"
 )
 
+/** One-based photo numbers without a successful detailed read, split by evidence in the final request. */
+@Serializable
+data class PhotoCoverage(val missing: List<Int>, val overviewOnly: List<Int>)
+
 @Serializable
 data class ChatMessage(
     val id: String,
@@ -280,7 +284,10 @@ data class ChatMessage(
     /** Device-local receipts for this reply and its successful photo reads. */
     @OptIn(kotlinx.serialization.ExperimentalSerializationApi::class)
     @kotlinx.serialization.EncodeDefault(kotlinx.serialization.EncodeDefault.Mode.NEVER)
-    val spend: List<SpendReceipt> = emptyList()
+    val spend: List<SpendReceipt> = emptyList(),
+    @OptIn(kotlinx.serialization.ExperimentalSerializationApi::class)
+    @kotlinx.serialization.EncodeDefault(kotlinx.serialization.EncodeDefault.Mode.NEVER)
+    val photoCoverage: PhotoCoverage? = null
 )
 
 @Serializable
