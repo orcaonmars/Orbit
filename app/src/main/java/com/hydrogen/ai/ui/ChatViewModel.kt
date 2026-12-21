@@ -1856,7 +1856,9 @@ class ChatViewModel(
                 backupKeyLabels = backupLabels(cleaned),
                 backupKeysEnabled = credentialStore.backupKeysEnabled(cleaned),
                 capabilities = cleaned.capabilities(),
-                readiness = if (sameConnection && cleaned.modelId == previous.modelId && hasToken == it.hasToken) it.readiness
+                // Text and streaming checks are only known for the API format that answered them.
+                readiness = if (sameConnection && cleaned.modelId == previous.modelId && hasToken == it.hasToken &&
+                    cleaned.openAiProtocol == previous.openAiProtocol) it.readiness
                     else buildBaselineReadiness(cleaned, hasToken, computeWorkMode(it.companion)),
                 notice = if (extraKeys.isEmpty()) it.notice
                 else "Saved the first key as your main key and kept the others as backup keys " +
