@@ -7,9 +7,15 @@ import java.io.OutputStream
 import java.io.SequenceInputStream
 import java.util.Collections
 
+/** Outcomes of a chat backup. The screen picks the wording, so changing the copy can't break a translation. */
+internal enum class BackupNotice {
+    ALREADY_RUNNING, CHATS_UPDATING, REPLY_RUNNING, NOTHING_TO_SAVE, NOT_PORTABLE, TOO_LARGE, OUT_OF_MEMORY,
+    PICKER_UNAVAILABLE, LOCATION_REFUSED, EXPIRED, CHATS_CHANGED, NOT_VERIFIED, NOT_SAVED, SAVED
+}
+
 /** A portable snapshot, not a reference to the next chat showing when the picker returns. */
 internal sealed interface ChatBackupFile {
-    data class Failure(val reason: String) : ChatBackupFile
+    data class Failure(val notice: BackupNotice) : ChatBackupFile
 
     class Ready internal constructor(private val chunks: List<ByteArray>) : ChatBackupFile {
         fun open(): InputStream = SequenceInputStream(Collections.enumeration(chunks.map(::ByteArrayInputStream)))
