@@ -40,6 +40,8 @@ internal class DeskTestPeer : AutoCloseable {
         hangUp: Boolean = false,
         /** Send the first part of the reply, then drop the connection, as a lost network does. */
         cutReply: Boolean = false,
+        /** Optional unknown availability field for authenticated hello compatibility tests. */
+        fixtureLeadTimelineAvailability: JsonElement? = null,
         scenario: DeskEndpoint.() -> Unit = {}
     ) {
         server.soTimeout = 20_000
@@ -94,7 +96,10 @@ internal class DeskTestPeer : AutoCloseable {
                     val page = if (fleetReadPage) ""","fleetReadPage":true""" else ""
                     val files = if (fileReview) ""","fileReview":true""" else ""
                     val folders = if (fileReview) """[{"id":"f1","name":"Observatory","browse":true}]""" else TEST_FOLDERS
-                    endpoint.reply("""{"protocol":1$page$files,"desk":{"name":"Studio PC","version":"0.2.3"},"device":{"id":"$advertised","name":"Orbit Android"},"folders":$folders}""")
+                    val result = """{"protocol":1$page$files,"desk":{"name":"Studio PC","version":"0.2.3"},"device":{"id":"$advertised","name":"Orbit Android"},"folders":$folders}"""
+                    if (fixtureLeadTimelineAvailability == null) endpoint.reply(result)
+                    else endpoint.reply(JsonObject(Json.parseToJsonElement(result).jsonObject +
+                        ("fleetLeadTimeline" to fixtureLeadTimelineAvailability)))
                     if (!wrongHelloId) {
                         pairedId = phoneId
                         scenario(endpoint)
