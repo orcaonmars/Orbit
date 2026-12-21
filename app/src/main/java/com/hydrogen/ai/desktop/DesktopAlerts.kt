@@ -8,8 +8,8 @@ import kotlinx.coroutines.withContext
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withTimeoutOrNull
 
-internal enum class AlertArea { FLEET, PROJECT }
-internal enum class AlertKind { QUESTION, REVIEW, FINISHED }
+internal enum class AlertArea { FLEET, PROJECT, LEAD }
+internal enum class AlertKind { QUESTION, REVIEW, FINISHED, PLAN, ATTENTION, RUN_READY }
 
 /** Only opaque identifiers are retained for navigation; a fresh paired read verifies them on tap. */
 internal data class DesktopAlertTarget(val area: AlertArea, val id: String, val pairing: String)
@@ -22,9 +22,12 @@ internal data class DesktopAlertRow(
     val key: DesktopTaskKey,
     val state: String,
     val questionMark: String? = null,
-    val hasPendingSteps: Boolean = false
+    val hasPendingSteps: Boolean = false,
+    /** Changes with each new thing the owner must decide, so a revised plan alerts again. */
+    val decisionMark: String? = null
 ) {
-    val finished get() = state == "done" || state == "finished"
+    val finished get() = if (key.area == AlertArea.LEAD) state == "ready" || state == "applied" else state == "done" || state == "finished"
+    val decisionKind get() = if (state == "plan-review") AlertKind.PLAN else AlertKind.ATTENTION
     val needsReview get() = key.area == AlertArea.PROJECT && state == "waiting" && hasPendingSteps
 }
 
@@ -34,14 +37,22 @@ internal fun alertDigest(value: String): String =
 internal fun DeskPair.alertPairingId(): String = alertDigest(deviceId(target.key) + ":" + identity.id)
 
 /** The watch never holds titles, output, prompts, or questions across reads. */
-internal fun alertRows(fleet: List<FleetItem>, projects: List<DeskSummary>): List<DesktopAlertRow> =
-    fleet.map { item ->
+internal fun alertRows(fleet: List<FleetItem>, projects: List<DeskSummary>, lead: DeskLeadRun? = null): List<DesktopAlertRow> =
+    // The lead answers for its own workers, so only the run itself alerts.
+    fleet.filter { lead == null || it.plan?.id != lead.id }.map { item ->
         DesktopAlertRow(
             DesktopTaskKey(AlertArea.FLEET, item.id), item.status,
-            item.question.takeIf { item.answerable }?.let(::alertDigest)
+            item.question.takeIf { item.answerable }?.let(::alertDigest),
+            decisionMark = item.status.takeIf { it == "needs-attention" && !item.answerable }
         )
     } + projects.take(150).map {
         DesktopAlertRow(DesktopTaskKey(AlertArea.PROJECT, it.id), it.state, hasPendingSteps = it.pending > 0)
+    } + listOfNotNull(lead).map {
+        DesktopAlertRow(DesktopTaskKey(AlertArea.LEAD, it.id), it.phase, decisionMark = when (it.phase) {
+            "plan-review" -> alertDigest("plan:" + it.revision.orEmpty())
+            "interrupted", "failed" -> it.phase
+            else -> null
+        })
     }
 
 internal data class DesktopAlertChanges(val alerts: List<DesktopAlert>, val clear: Set<DesktopTaskKey>)
@@ -59,7 +70,8 @@ internal class DesktopAlertTransitions {
             row == null || when (kind) {
                 AlertKind.QUESTION -> row.questionMark == null
                 AlertKind.REVIEW -> !row.needsReview
-                AlertKind.FINISHED -> !row.finished
+                AlertKind.FINISHED, AlertKind.RUN_READY -> !row.finished
+                AlertKind.PLAN, AlertKind.ATTENTION -> row.decisionMark == null || row.decisionKind != kind
             }
         }.keys.toSet()
         clear.forEach(notified::remove)
@@ -70,7 +82,9 @@ internal class DesktopAlertTransitions {
             val kind = when {
                 row.questionMark != null && row.questionMark != old?.questionMark -> AlertKind.QUESTION
                 row.needsReview && old?.needsReview == false -> AlertKind.REVIEW
-                row.finished && old != null && !old.finished -> AlertKind.FINISHED
+                row.decisionMark != null && row.decisionMark != old?.decisionMark -> row.decisionKind
+                row.finished && old != null && !old.finished ->
+                    if (row.key.area == AlertArea.LEAD) AlertKind.RUN_READY else AlertKind.FINISHED
                 else -> return@mapNotNull null
             }
             notified[row.key] = kind
@@ -95,7 +109,7 @@ internal const val ALERT_POLL_MS = 20_000L
 internal class StopDesktopAlerts(val status: DesktopAlertStatus) : RuntimeException()
 internal typealias DesktopAlertSnapshot = (pairing: String, rows: List<DesktopAlertRow>) -> Unit
 
-/** Authenticate the saved pairing and read only the two rosters, never task output or a write action. */
+/** Authenticate the saved pairing and read only the two rosters and the lead's run, never task output or a write action. */
 internal suspend fun readDesktopAlertSnapshots(
     vault: DeskStorage,
     allowed: () -> Unit,
@@ -113,14 +127,15 @@ internal suspend fun readDesktopAlertSnapshots(
         allowed()
         val identity = pair.alertPairingId()
         val client = DeskClient()
-        client.run(pair.target, pair.identity, offer = null, onEvent = {}) {
+        client.run(pair.target, pair.identity, offer = null, onEvent = {}) { info ->
             pair.close()
             while (true) {
                 allowed()
                 val fleet = client.fleet()
+                val lead = if (info.fleetLead) client.leadRun() else null
                 val projects = client.tasks()
                 allowed()
-                emit(identity, alertRows(fleet, projects))
+                emit(identity, alertRows(fleet, projects, lead))
                 delay(pollMs)
             }
         }

@@ -154,18 +154,19 @@ internal fun List<FleetItem>.planOrdered(): List<FleetItem> {
 
 private fun fleetTaskRowKey(task: String) = "task-$task"
 
-internal data class FleetFocusRow(val task: String, val index: Int) {
+internal data class FleetFocusRow(val task: String, val index: Int, private val key: String = fleetTaskRowKey(task)) {
     fun matchesPlacement(current: FleetFocusRow?, itemIndex: Int, itemKey: Any): Boolean =
-        this == current && index == itemIndex && fleetTaskRowKey(task) == itemKey
+        this == current && index == itemIndex && key == itemKey
 }
 
 /** Finds the exact task in the ordered, currently displayed rows without moving its plan. */
-internal fun List<FleetItem>.fleetFocusRow(task: String?, creating: Boolean, lead: Boolean = false): FleetFocusRow? {
+internal fun List<FleetItem>.fleetFocusRow(task: String?, creating: Boolean, lead: String? = null): FleetFocusRow? {
     if (task == null) return null
+    if (task == lead) return FleetFocusRow(task, 3, "lead")
     val row = indexOfFirst { it.id == task }
     if (row < 0) return null
     // DeskFleetPanel shows navigation, overview and task alerts, then the optional lead run and creation card.
-    return FleetFocusRow(task, row + 3 + (if (lead) 1 else 0) + (if (creating) 1 else 0))
+    return FleetFocusRow(task, row + 3 + (if (lead != null) 1 else 0) + (if (creating) 1 else 0))
 }
 
 private fun JsonObject.planRef(): FleetPlanRef? = runCatching {
@@ -268,7 +269,7 @@ internal fun DeskFleetPanel(controller: DeskController) {
     val list = rememberLazyListState()
     val ordered = controller.fleetItems.planOrdered()
     val requestedFocus = controller.alertFocus
-    val focus = ordered.fleetFocusRow(requestedFocus, creating, controller.lead != null)
+    val focus = ordered.fleetFocusRow(requestedFocus, creating, controller.lead?.id)
     var focusLanded by remember(session, requestedFocus) { mutableStateOf(false) }
     val pendingFocus = focus.takeUnless { focusLanded }
     val latestPending by rememberUpdatedState(pendingFocus)
@@ -278,7 +279,7 @@ internal fun DeskFleetPanel(controller: DeskController) {
         val target = pendingFocus ?: return@LaunchedEffect
         fun currentPlacement(): FleetFocusRow? {
             if (session !== controller.draftSession || latestPending != target) return null
-            return controller.fleetItems.planOrdered().fleetFocusRow(controller.alertFocus, creating, controller.lead != null)
+            return controller.fleetItems.planOrdered().fleetFocusRow(controller.alertFocus, creating, controller.lead?.id)
         }
         if (currentPlacement() != target) return@LaunchedEffect
         list.scrollToItem(target.index)

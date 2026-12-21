@@ -1,5 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="desktop_task_alert_review_needed">A desktop task needs review</string>
-    <string name="desktop_task_alert_channel_description">Questions, reviews and completed tasks from the PC you paired.</string>
+    <string name="desktop_task_alert_channel_description">Plans, questions, reviews, problems and completed tasks from the PC you paired.</string>
+    <string name="desktop_task_alert_plan">A Fleet plan is ready to review</string>
+    <string name="desktop_task_alert_attention">A desktop task needs you</string>
+    <string name="desktop_task_alert_run_ready">A Fleet run finished. Check its result on your PC</string>
 </resources>
