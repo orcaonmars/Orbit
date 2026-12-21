@@ -18,7 +18,7 @@ The encrypted pairing session does not protect plain HTTP model requests.
 ## Manage Fleet
 
 On the PC, turn on **Phone → Network and task access → Allow fleet access**.
-On Android, open **Fleet** to check progress or start a text task. Starting a task can use the PC’s provider balance. Tap **Add guidance** to leave a note for the next turn. When a task asks a question, use **Send answer** to let it continue. You can pause, resume or stop a task here. Review Fleet file changes on the PC.
+On Android, open **Fleet** to check progress or start a text task. Starting a task can use the PC’s provider balance. For text and shared-folder tasks, you can enter a US-dollar spending cap. The PC checks after each turn, so its last turn can run over. If your PC does not support the cap, the phone does not start an uncapped task. Tap **Add guidance** to leave a note for the next turn. When a task asks a question, use **Send answer** to let it continue. You can pause, resume or stop a task here. Review Fleet file changes on the PC.
 
 ## Work on a shared project
 

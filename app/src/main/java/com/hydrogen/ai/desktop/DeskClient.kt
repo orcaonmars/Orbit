@@ -26,6 +26,7 @@ import kotlinx.serialization.json.put
 
 /** Protocol v1 uses the same text limit for a new plan and a follow-up. */
 internal const val DESK_PROMPT_LIMIT = 64_000
+internal const val UPDATE_FLEET_SPEND = "Update Orbit Desktop to set a spending cap from your phone, or leave the cap empty."
 
 /** The PC said no. [reason] is the phone's own wording; [code] is the PC's error code. */
 internal class DeskRefusal(val reason: String, val code: String = "") : IOException(reason)
@@ -188,14 +189,24 @@ internal class DeskClient(
 
     suspend fun fleet() = request("fleet.list").fleetItems()
 
-    suspend fun newFleetTask(goal: String, model: String, provider: String): String {
+    suspend fun newFleetTask(goal: String, model: String, provider: String, spendCapUsd: Double? = null): String {
         require(goal.isNotBlank() && goal.length <= FLEET_GOAL_LIMIT && model.isNotBlank() && model.length <= 256)
         require(provider in fleetProviders)
-        return request("fleet.start") {
-            put("goal", goal.trim())
-            put("model", model.trim())
-            put("provider", provider)
-        }.jsonObject.string("id").checkedId()
+        require(spendCapUsd == null || spendCapUsd in FleetSpendCap.MIN_USD..FleetSpendCap.MAX_USD)
+        // Older desktops ignore extra fields on fleet.start. Never retry a capped start without its limit.
+        val verb = if (spendCapUsd == null) "fleet.start" else "fleet.startCappedText"
+        val receipt = try {
+            request(verb) {
+                put("goal", goal.trim())
+                put("model", model.trim())
+                put("provider", provider)
+                if (spendCapUsd != null) put("spendCapUsd", spendCapUsd)
+            }
+        } catch (refusal: DeskRefusal) {
+            if (spendCapUsd != null && refusal.code == "unsupported") throw DeskRefusal(UPDATE_FLEET_SPEND, refusal.code)
+            throw refusal
+        }
+        return receipt.jsonObject.string("id").checkedId()
     }
 
     /** Older desktops can ignore unknown fields. Never send this on an unadvertised connection. */
@@ -242,7 +253,7 @@ internal class DeskClient(
             throw when {
                 // Orbit Desktop before the spending cap refuses the unknown field.
                 spendCapUsd != null && refusal.code == "bad-request" -> DeskRefusal(
-                    "Update Orbit Desktop to set a spending cap from your phone, or leave the cap empty.", refusal.code)
+                    UPDATE_FLEET_SPEND, refusal.code)
                 else -> when (refusal.code) {
                     "denied", "not-found" -> DeskRefusal(
                         "Check the folder on your PC. Remove it from sharing and share it again if needed.", refusal.code)
