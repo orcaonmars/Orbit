@@ -37,9 +37,12 @@ object PhotoJobCost {
         return Estimate(photos, (if (reading) rounds.size else 0) + 1, nano)
     }
 
-    /** The chat's estimated spend so far, from its saved receipts; requests with no price count as zero. */
+    /**
+     * The chat's estimated spend so far, from its saved receipts; requests with no price count as zero. Earlier
+     * versions of a reply were paid for too, so they count even while hidden.
+     */
     fun spentNanoUsd(messages: List<ChatMessage>): Long =
-        messages.sumOf { message -> message.spend.sumOf { it.estimatedNanoUsd ?: 0L } }
+        MessageVersions.everyMessage(messages).sumOf { message -> message.spend.sumOf { it.estimatedNanoUsd ?: 0L } }
 
     /** True when the chat has a cap and this send would reach it, counting an unknown price as nothing. */
     fun reachesCap(spentNanoUsd: Long, sendNanoUsd: Long?, capNanoUsd: Long?): Boolean =

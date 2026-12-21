@@ -197,5 +197,7 @@ data class PhotoJobPrompt(
     val spentNanoUsd: Long,
     val capNanoUsd: Long?,
     val reachesCap: Boolean,
-    val retryMessageId: String? = null
+    val retryMessageId: String? = null,
+    /** Set when "Ask another model" is waiting for the answer. */
+    val compareModel: String? = null
 )

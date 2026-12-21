@@ -3043,6 +3043,11 @@ class ChatViewModel(
             retryMessage(prompt.retryMessageId, prompt)
             return
         }
+        if (prompt.compareModel != null) {
+            _uiState.update { it.copy(photoJobPrompt = null) }
+            compareWith(prompt.compareModel, prompt)
+            return
+        }
         _uiState.update { it.copy(photoJobPrompt = null, photoJobConfirmed = true) }
         sendMessage()
         _uiState.update { if (it.photoJobConfirmed) it.copy(photoJobConfirmed = false) else it }
@@ -3506,14 +3511,14 @@ class ChatViewModel(
             _uiState.update { it.copy(notice = "Switch back to the service used for this comparison, then try again.") }
             return
         }
-        if (failedMessage.photoCoverage != null) {
-            val photos = requestHistory.lastOrNull { it.role == MessageRole.USER }?.attachments.orEmpty()
-            if (photos.isEmpty()) return
-            val prompt = photoJobPromptFor(state.copy(relayConfig = turnConfig), photos.size, messageId)
-            if (prompt != null && approved != prompt) {
-                _uiState.update { it.copy(photoJobPrompt = prompt) }
-                return
-            }
+        val photos = requestHistory.lastOrNull { it.role == MessageRole.USER }?.attachments.orEmpty()
+        if (failedMessage.photoCoverage != null && photos.isEmpty()) return
+        // Resending photos always asks. Any other retry asks only when it would reach the chat's cap.
+        val prompt = photoJobPromptFor(state.copy(relayConfig = turnConfig), photos.size, messageId)
+            ?.takeIf { failedMessage.photoCoverage != null || it.reachesCap }
+        if (prompt != null && approved != prompt) {
+            _uiState.update { it.copy(photoJobPrompt = prompt) }
+            return
         }
         val preflight = PreflightValidator.assess(withInstructions(requestHistory, active, turnConfig), turnConfig)
         val changedTarget = failedMessage.requestProfile?.let { !it.sameRequestTarget(profile) } ?: false
@@ -3628,7 +3633,9 @@ class ChatViewModel(
      * Asks [modelId] the latest question again and adds its answer after the existing ones, marked as a
      * comparison (shown, never sent as context). Uses the same provider and key as the chat.
      */
-    fun compareWith(modelId: String) {
+    fun compareWith(modelId: String) = compareWith(modelId, null)
+
+    private fun compareWith(modelId: String, approved: PhotoJobPrompt?) {
         val model = modelId.trim()
         val state = _uiState.value
         if (model.isEmpty() || state.isLoading || state.isSending || state.isDeletingLocalData) return
@@ -3637,6 +3644,12 @@ class ChatViewModel(
         val question = CompareModelsPolicy.promptHistory(active.messages)
         // The comparison model has no independent search opt-in.
         val config = normalizeReasoning(state.relayConfig.copy(modelId = model, webSearchEnabled = false))
+        val prompt = photoJobPromptFor(state.copy(relayConfig = config), question.lastOrNull()?.attachments.orEmpty().size)
+            ?.takeIf { it.reachesCap }?.copy(compareModel = model)
+        if (prompt != null && approved != prompt) {
+            _uiState.update { it.copy(photoJobPrompt = prompt) }
+            return
+        }
         val now = clock()
         val preflight = PreflightValidator.assess(withInstructions(question, active, config), config)
         val answer = ChatMessage(

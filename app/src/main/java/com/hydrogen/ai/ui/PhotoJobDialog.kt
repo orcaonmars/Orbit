@@ -14,7 +14,7 @@ internal fun PhotoJobDialog(prompt: PhotoJobPrompt, onSend: () -> Unit, onDismis
         if (prompt.photos > 0 && prompt.requests > 1) {
             val text = if (prompt.retryMessageId == null) R.string.photo_job_requests else R.string.photo_retry_requests
             add(res.getString(text, prompt.photos, prompt.requests))
-        } else if (prompt.retryMessageId != null) {
+        } else if (prompt.photos > 0 && prompt.retryMessageId != null) {
             add(res.getString(R.string.photo_retry_together))
         }
         add(

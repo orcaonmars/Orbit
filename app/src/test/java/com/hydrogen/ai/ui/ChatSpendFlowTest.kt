@@ -244,6 +244,45 @@ class ChatSpendFlowTest {
         assertEquals(listOf(4, 3, 1), receipt(vm).map { it.receipt.output })
     }
 
+    @Test fun theCapAsksBeforeTryAgainAndCompareAndCountsRepliesHiddenByARetry() = runTest(dispatcher) {
+        val first = model()
+        advanceUntilIdle()
+        first.updateDraft("Plan a trip")
+        first.sendMessage()
+        advanceUntilIdle()
+        // The reply cost US$2 and the chat asks from US$1.
+        saved = saved.map { chat ->
+            chat.copy(costCapNanoUsd = 1_000_000_000, messages = chat.messages.map { message ->
+                message.copy(spend = message.spend.map { it.copy(estimatedNanoUsd = 2_000_000_000) })
+            })
+        }
+        val vm = model()
+        advanceUntilIdle()
+
+        val reply = active(vm).messages.last().id
+        vm.retryMessage(reply)
+        advanceUntilIdle()
+        assertTrue(vm.uiState.value.photoJobPrompt!!.reachesCap)
+        vm.dismissPhotoJob()
+        advanceUntilIdle()
+        assertEquals(1, requests.size)
+        vm.retryMessage(reply)
+        vm.confirmPhotoJob()
+        advanceUntilIdle()
+        assertEquals(2, requests.size)
+
+        // The US$2 reply is now an earlier version. It still counts.
+        vm.compareWith("another")
+        advanceUntilIdle()
+        assertEquals("another", vm.uiState.value.photoJobPrompt!!.compareModel)
+        assertEquals(2_000_000_000, vm.uiState.value.photoJobPrompt!!.spentNanoUsd)
+        assertEquals(2, requests.size)
+        vm.confirmPhotoJob()
+        advanceUntilIdle()
+        assertNull(vm.uiState.value.photoJobPrompt)
+        assertEquals(listOf("local", "local", "another"), requests.map { it.modelId })
+    }
+
     @Test fun temporaryRequestsAreViewableOnlyUntilTheChatCloses() = runTest(dispatcher) {
         val vm = model()
         advanceUntilIdle()
