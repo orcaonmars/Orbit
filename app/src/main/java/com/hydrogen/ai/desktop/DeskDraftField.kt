@@ -15,12 +15,13 @@ import androidx.compose.ui.semantics.semantics
 import com.hydrogen.ai.ui.theme.OrbitTheme
 import com.hydrogen.ai.ui.voice.TaskDictation
 
-internal enum class DeskDraft(val label: String, val spokenLabel: String, val limit: Int) {
+internal enum class DeskDraft(val label: String, val spokenLabel: String, val limit: Int, val labelRes: Int? = null) {
     Plan("What should the PC work on?", "task prompt", DESK_PROMPT_LIMIT),
     FollowUp("Follow-up message", "follow-up", DESK_PROMPT_LIMIT),
     Goal("Goal", "goal", FLEET_GOAL_LIMIT),
     Answer("Your answer", "answer", FLEET_ANSWER_LIMIT),
-    Guidance("Guidance", "guidance", FLEET_GUIDANCE_LIMIT)
+    Guidance("Guidance", "guidance", FLEET_GUIDANCE_LIMIT),
+    LeadNote("What should change? (optional)", "plan changes", LEAD_NOTE_LIMIT, R.string.fleet_lead_note_label)
 }
 
 /** Typing and reviewed speech share a single bounded draft. Sending is a separate control. */
@@ -30,12 +31,13 @@ internal fun DeskDraftField(
     onValueChange: (String) -> Unit
 ) {
     val uiResources = LocalResources.current
+    val label = field.labelRes?.let { uiResources.getString(it) } ?: field.label
     val change: (String) -> Unit = { if (enabled && it.length <= field.limit) onValueChange(it) }
     Column(verticalArrangement = Arrangement.spacedBy(OrbitTheme.space.xs)) {
         // Keep the label outside the input so it never competes with the mic at large type.
-        Text(field.label, Modifier.fillMaxWidth(), style = OrbitTheme.type.labelLarge)
+        Text(label, Modifier.fillMaxWidth(), style = OrbitTheme.type.labelLarge)
         OutlinedTextField(
-            value, change, Modifier.fillMaxWidth().semantics { contentDescription = field.label },
+            value, change, Modifier.fillMaxWidth().semantics { contentDescription = label },
             enabled = enabled, shape = OrbitTheme.shapes.m, minLines = 2, maxLines = 6,
             trailingIcon = {
                 TaskDictation(

@@ -1,0 +1,164 @@
+package com.hydrogen.ai.desktop
+
+import android.content.res.Resources
+import android.text.format.DateFormat
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalResources
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
+import com.hydrogen.ai.R
+import com.hydrogen.ai.ui.components.OrbitButton
+import com.hydrogen.ai.ui.components.OrbitButtonStyle
+import com.hydrogen.ai.ui.theme.OrbitIcons
+import com.hydrogen.ai.ui.theme.OrbitTheme
+import java.util.Date
+import java.util.Locale
+
+private val phaseText = mapOf(
+    "planning" to R.string.fleet_lead_phase_planning, "plan-review" to R.string.fleet_lead_phase_plan_review,
+    "running" to R.string.fleet_lead_phase_running, "interrupted" to R.string.fleet_lead_phase_interrupted,
+    "ready" to R.string.fleet_lead_phase_ready, "failed" to R.string.fleet_lead_phase_failed,
+    "stopped" to R.string.fleet_lead_phase_stopped, "applied" to R.string.fleet_lead_phase_applied
+)
+private val stateText = mapOf(
+    "waiting" to R.string.fleet_lead_task_waiting, "running" to R.string.fleet_lead_task_running,
+    "reviewing" to R.string.fleet_lead_task_reviewing, "done" to R.string.fleet_lead_task_done,
+    "unchanged" to R.string.fleet_lead_task_unchanged, "failed" to R.string.fleet_lead_task_failed,
+    "skipped" to R.string.fleet_lead_task_skipped
+)
+private val actorText = mapOf(
+    "owner" to R.string.fleet_lead_by_owner, "phone" to R.string.fleet_lead_by_phone,
+    "lead" to R.string.fleet_lead_by_lead, "orbit" to R.string.fleet_lead_by_orbit
+)
+private val decisionText = mapOf(
+    "goal-set" to R.string.fleet_lead_log_goal_set, "plan-drafted" to R.string.fleet_lead_log_plan_drafted,
+    "plan-changes" to R.string.fleet_lead_log_plan_changes, "plan-approved" to R.string.fleet_lead_log_plan_approved,
+    "plan-declined" to R.string.fleet_lead_log_plan_declined, "worker-started" to R.string.fleet_lead_log_worker_started,
+    "worker-failed" to R.string.fleet_lead_log_worker_failed, "worker-retry" to R.string.fleet_lead_log_worker_retry,
+    "result-accepted" to R.string.fleet_lead_log_result_accepted, "result-rejected" to R.string.fleet_lead_log_result_rejected,
+    "result-unreviewed" to R.string.fleet_lead_log_result_unreviewed, "conflict" to R.string.fleet_lead_log_conflict,
+    "edit-approved" to R.string.fleet_lead_log_edit_approved, "question-answered" to R.string.fleet_lead_log_question_answered,
+    "task-skipped" to R.string.fleet_lead_log_task_skipped, "interrupted" to R.string.fleet_lead_log_interrupted,
+    "continued" to R.string.fleet_lead_log_continued, "stopped" to R.string.fleet_lead_log_stopped,
+    "budget-stop" to R.string.fleet_lead_log_budget_stop, "candidate-ready" to R.string.fleet_lead_log_candidate_ready,
+    "run-failed" to R.string.fleet_lead_log_run_failed, "applied" to R.string.fleet_lead_log_applied,
+    "autonomy-off" to R.string.fleet_lead_log_autonomy_off
+)
+
+/** A word from a newer PC is shown as it came. */
+private fun Resources.word(known: Map<String, Int>, value: String) = known[value]?.let { getString(it) } ?: value
+private fun dollars(value: Double) = String.format(Locale.US, "%.2f", value)
+
+/** The lead's plan and progress. Nothing here starts a run, applies a result or changes Full autonomy. */
+@Composable
+internal fun DeskLeadCard(
+    run: DeskLeadRun, session: Any, ready: Boolean, act: (DeskLeadAction, String, () -> Unit) -> Unit
+) {
+    val uiResources = LocalResources.current
+    val colors = OrbitTheme.colors
+    val space = OrbitTheme.space
+    val type = OrbitTheme.type
+    val reviewing = run.phase == "plan-review"
+    DeskCard(highlight = reviewing || run.phase == "interrupted") {
+        Text(uiResources.getString(R.string.fleet_lead_title), style = type.labelLarge, color = colors.accent)
+        if (run.full) {
+            Text(uiResources.getString(R.string.fleet_lead_full),
+                Modifier.background(colors.negative.copy(alpha = 0.12f), OrbitTheme.shapes.m).padding(horizontal = space.s, vertical = space.xs),
+                style = type.labelLarge, color = colors.negative)
+            DeskHint(uiResources.getString(R.string.fleet_lead_full_help))
+        }
+        DeskHeading(run.goal)
+        Text(uiResources.word(phaseText, run.phase), Modifier.semantics { liveRegion = LiveRegionMode.Polite }, style = type.bodyLarge, color = colors.text)
+        if (run.problem.isNotBlank()) Text(run.problem, style = type.bodyMedium, color = colors.negative)
+        DeskHint(uiResources.getString(R.string.fleet_lead_project, run.folder))
+        DeskHint(uiResources.getString(R.string.fleet_lead_model, run.provider, run.model))
+        DeskHint(if (run.capUsd == null) uiResources.getString(R.string.fleet_lead_free)
+            else uiResources.getString(R.string.fleet_lead_spent, dollars(run.spentUsd ?: 0.0), dollars(run.capUsd)))
+        DeskHint(uiResources.getString(R.string.fleet_lead_limits, run.parallel, run.turns, run.minutes))
+        DeskHint(uiResources.getString(R.string.fleet_lead_commit, run.commit))
+        run.tasks.forEach { task ->
+            HorizontalDivider(color = colors.line)
+            Column(Modifier.fillMaxWidth().semantics(mergeDescendants = true) { }, verticalArrangement = Arrangement.spacedBy(space.xs)) {
+                Text(uiResources.getString(R.string.fleet_lead_task, task.number, task.name), style = type.titleSmall, color = colors.text)
+                DeskHint(uiResources.getString(R.string.fleet_lead_task_folder, task.scope))
+                if (task.after.isNotEmpty()) DeskHint(uiResources.getString(R.string.fleet_lead_task_after, task.after.joinToString(", ")))
+                if (!reviewing) {
+                    val state = uiResources.word(stateText, task.state)
+                    Text(if (task.attempt > 1) uiResources.getString(R.string.fleet_lead_task_attempt, state, task.attempt) else state,
+                        style = type.bodyMedium, color = colors.text)
+                }
+            }
+        }
+        if (run.tasks.isNotEmpty()) HorizontalDivider(color = colors.line)
+        if (run.branch.isNotBlank()) DeskHint(uiResources.getString(R.string.fleet_lead_branch, run.branch))
+        if (reviewing) {
+            DeskHint(uiResources.getString(if (run.capUsd == null) R.string.fleet_lead_shared_local else R.string.fleet_lead_shared, run.provider))
+            DeskHint(uiResources.getString(R.string.fleet_lead_edits))
+            if (run.capUsd != null) DeskHint(uiResources.getString(R.string.fleet_lead_cap_help))
+        }
+        if (run.reviewOnPc) Text(uiResources.getString(R.string.fleet_lead_pc_only), style = type.bodyMedium, color = colors.warning)
+        // A new plan starts with an empty note, never the one written about the previous plan.
+        key(session, run.id, run.revision) {
+            var note by remember { mutableStateOf("") }
+            if (DeskLeadAction.Decline in run.actions) {
+                DeskDraftField(session, DeskDraft.LeadNote, run.id to run.revision, note, ready) { note = it }
+            }
+            val gap = Arrangement.spacedBy(space.s)
+            FlowRow(horizontalArrangement = gap, verticalArrangement = gap) {
+                run.actions.forEach { action ->
+                    when (action) {
+                        // Written changes and an approval contradict each other, so only one of them is offered.
+                        DeskLeadAction.Approve -> OrbitButton(uiResources.getString(R.string.fleet_lead_approve), { act(action, "") {} },
+                            enabled = ready && note.isBlank(), leadingIcon = OrbitIcons.Check)
+                        DeskLeadAction.Decline -> OrbitButton(
+                            uiResources.getString(if (note.isBlank()) R.string.fleet_lead_decline else R.string.fleet_lead_replan),
+                            { act(action, note) { note = "" } }, enabled = ready, style = OrbitButtonStyle.Secondary)
+                        DeskLeadAction.Continue -> OrbitButton(uiResources.getString(R.string.fleet_lead_continue), { act(action, "") {} },
+                            enabled = ready, leadingIcon = OrbitIcons.Play)
+                        DeskLeadAction.Stop -> OrbitButton(uiResources.getString(R.string.fleet_lead_stop), { act(action, "") {} },
+                            enabled = ready, style = OrbitButtonStyle.Danger, leadingIcon = OrbitIcons.Stop)
+                    }
+                }
+            }
+        }
+        if (run.log.isNotEmpty()) DeskLeadLog(run)
+    }
+}
+
+@Composable
+private fun DeskLeadLog(run: DeskLeadRun) {
+    val uiResources = LocalResources.current
+    val time = DateFormat.getTimeFormat(LocalContext.current)
+    var open by remember(run.id) { mutableStateOf(false) }
+    TextButton({ open = !open }) {
+        Text(if (open) uiResources.getString(R.string.fleet_lead_log_hide) else uiResources.getString(R.string.fleet_lead_log_show, run.log.size))
+    }
+    if (open) run.log.asReversed().forEach { entry ->
+        Column(Modifier.fillMaxWidth().semantics(mergeDescendants = true) { }, horizontalAlignment = Alignment.Start) {
+            Text(time.format(Date(entry.at)), style = OrbitTheme.type.labelMedium, color = OrbitTheme.colors.muted)
+            val who = uiResources.word(actorText, entry.by)
+            val what = uiResources.word(decisionText, entry.kind)
+            Text(if (entry.task == null) uiResources.getString(R.string.fleet_lead_log_row, who, what)
+                else uiResources.getString(R.string.fleet_lead_log_row_task, who, what, entry.task), style = OrbitTheme.type.bodyMedium, color = OrbitTheme.colors.text)
+            if (entry.detail.isNotBlank()) DeskHint(entry.detail)
+        }
+    }
+}

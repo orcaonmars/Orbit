@@ -1307,4 +1307,151 @@ class DeskControllerTest {
             }
         }
     }
+
+    private suspend fun DeskController.openLead(peer: DeskTestPeer) {
+        load()
+        until { !busy }
+        connect(peer.offer, peer.target.address)
+        until { !busy && info != null }
+        showFleet(true)
+        until { !busy && showingFleet }
+    }
+
+    private fun DeskEndpoint.openLeadList(run: String = LEAD_REPLY) {
+        read("tasks.list")
+        reply("[]")
+        leadList(run)
+    }
+
+    private fun DeskEndpoint.leadList(run: String) {
+        read("fleet.list")
+        reply("[]")
+        assertEquals(setOf("type", "id"), read("fleet.lead.get").keys)
+        reply(run)
+    }
+
+    @Test fun approvesExactlyTheLeadPlanOnScreenAndOnlyOnce() = runBlocking {
+        withTimeout(12_000) {
+            DeskTestPeer().use { peer ->
+                val controller = DeskController(this, TestStorage(), fleetRefreshMs = 60_000L)
+                val host = async(Dispatchers.IO) {
+                    peer.accept(fleetLead = true) {
+                        openLeadList()
+                        val approve = read("fleet.lead.act")
+                        assertEquals(setOf("type", "id", "run", "action", "revision"), approve.keys)
+                        assertEquals(listOf("run-1", "approve", "plan-1"), listOf("run", "action", "revision").map(approve::string))
+                        reply()
+                        leadList(LEAD_REPLY.replace("plan-review", "running"))
+                        val stop = read("fleet.lead.act")
+                        assertEquals(setOf("type", "id", "run", "action"), stop.keys)
+                        assertEquals("stop", stop.string("action"))
+                        reply()
+                        leadList(LEAD_REPLY.replace("plan-review", "stopped"))
+                        expectClose()
+                    }
+                }
+                controller.openLead(peer)
+                val plan = checkNotNull(controller.lead)
+                // A note belongs to a request for a new plan and never rides along with an approval.
+                controller.actOnLead(plan, DeskLeadAction.Approve, "Smaller")
+                controller.actOnLead(plan, DeskLeadAction.Stop)
+                assertFalse(controller.busy)
+                repeat(2) { controller.actOnLead(plan, DeskLeadAction.Approve) }
+                until { !controller.busy && controller.lead?.phase == "running" }
+                controller.actOnLead(plan, DeskLeadAction.Approve)
+                until { !controller.busy }
+                assertEquals(LEAD_CHANGED, controller.problem)
+                controller.actOnLead(checkNotNull(controller.lead), DeskLeadAction.Stop)
+                until { !controller.busy && controller.lead?.phase == "stopped" }
+                assertNull(controller.problem)
+                controller.disconnect()
+                assertNull(controller.lead)
+                host.await()
+            }
+        }
+    }
+
+    @Test fun aReplacedLeadPlanNeedsAFreshLookAndANewPlanCarriesTheNote() = runBlocking {
+        withTimeout(12_000) {
+            DeskTestPeer().use { peer ->
+                val controller = DeskController(this, TestStorage(), fleetRefreshMs = 60_000L)
+                val second = LEAD_REPLY.replace("plan-1", "plan-2").replace("Write the column", "Write two columns")
+                val host = async(Dispatchers.IO) {
+                    peer.accept(fleetLead = true) {
+                        openLeadList()
+                        leadList(second)
+                        val decline = read("fleet.lead.act")
+                        assertEquals(setOf("type", "id", "run", "action", "revision", "note"), decline.keys)
+                        assertEquals(listOf("decline", "plan-2", "One task only"), listOf("action", "revision", "note").map(decline::string))
+                        deny()
+                        leadList(second.replace("plan-review", "stopped"))
+                        expectClose()
+                    }
+                }
+                controller.openLead(peer)
+                val first = checkNotNull(controller.lead)
+                controller.refresh()
+                until { !controller.busy && controller.lead?.revision == "plan-2" }
+                controller.actOnLead(first, DeskLeadAction.Approve)
+                until { !controller.busy }
+                assertEquals(LEAD_CHANGED, controller.problem)
+                var sent = false
+                controller.actOnLead(checkNotNull(controller.lead), DeskLeadAction.Decline, " One task only ") { sent = true }
+                until { !controller.busy && controller.problem == LEAD_DENIED }
+                assertFalse(sent)
+                assertEquals("stopped", controller.lead?.phase)
+                controller.disconnect()
+                host.await()
+            }
+        }
+    }
+
+    @Test fun losingALeadReceiptNeverSendsTheApprovalAgain() = runBlocking {
+        withTimeout(12_000) {
+            DeskTestPeer().use { peer ->
+                val controller = DeskController(this, TestStorage(), fleetRefreshMs = 60_000L) { }
+                val host = async(Dispatchers.IO) {
+                    peer.accept(fleetLead = true) {
+                        openLeadList()
+                        read("fleet.lead.act")
+                        // Lose the receipt. The PC may have started the plan.
+                    }
+                    peer.accept(pairing = false, fleetLead = true) {
+                        openLeadList()
+                        expectClose()
+                    }
+                }
+                controller.openLead(peer)
+                controller.actOnLead(checkNotNull(controller.lead), DeskLeadAction.Approve)
+                until { !controller.busy && controller.info != null && controller.showingFleet && controller.lead != null && controller.problem != null }
+                assertTrue(controller.problem!!.contains("may have reached the PC"))
+                assertEquals("plan-review", controller.lead?.phase)
+                controller.disconnect()
+                host.await()
+            }
+        }
+    }
+
+    @Test fun anOlderPcIsNeverAskedAboutTheLeadAndLosingFleetAccessHidesIt() = runBlocking {
+        for (supported in listOf(false, true)) withTimeout(12_000) {
+            DeskTestPeer().use { peer ->
+                val controller = DeskController(this, TestStorage(), fleetRefreshMs = 60_000L)
+                val host = async(Dispatchers.IO) {
+                    peer.accept(fleetLead = supported) {
+                        if (supported) openLeadList() else openPageList()
+                        read("fleet.list")
+                        deny("fleet-disabled")
+                        expectClose()
+                    }
+                }
+                controller.openLead(peer)
+                assertEquals(supported, controller.lead != null)
+                controller.refresh()
+                until { !controller.busy && controller.problem != null }
+                assertNull(controller.lead)
+                controller.disconnect()
+                host.await()
+            }
+        }
+    }
 }
