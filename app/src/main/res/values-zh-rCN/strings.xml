@@ -1829,6 +1829,7 @@
         <item quantity="other">第 %1$s 张照片只出现在总览图中。</item>
     </plurals>
     <string name="photo_retry_batches">重试未完成的批次</string>
+    <string name="photo_retry_together">Orbit 会将这条消息中的所有照片一起重新发送，请模型再次回答。</string>
     <string name="photo_retry_requests">重新读取全部 %1$d 张照片预计需要 %2$d 次请求。Orbit 会跳过已有读取结果的批次，并重新发送总览图。服务繁忙时可能需要额外重试。</string>
     <string name="photo_job_title">要读取这些照片吗？</string>
     <string name="photo_job_title_cap">这次发送将达到对话费用上限</string>

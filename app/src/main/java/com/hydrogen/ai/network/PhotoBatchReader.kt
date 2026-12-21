@@ -3,7 +3,6 @@ package com.hydrogen.ai.network
 import com.hydrogen.ai.model.AttachmentManifestItem
 import com.hydrogen.ai.model.ChatMessage
 import com.hydrogen.ai.model.MessageRole
-import com.hydrogen.ai.model.PhotoCoverage
 import com.hydrogen.ai.model.PhotoReadingPlan
 import com.hydrogen.ai.model.ProviderError
 import com.hydrogen.ai.model.ProviderErrorCategory
@@ -47,17 +46,7 @@ class PhotoBatchReader(
             val roundsRead: Int,
             val roundsMissed: Int,
             internal val notes: List<PhotoReadingPlan.RoundNotes> = emptyList()
-        ) : Outcome {
-            /** Only successful visual requests count, including the attempt that produced the final answer. */
-            fun coverage(overview: DispatchImagePacker.Packed, result: ChatDispatchResult.Success): PhotoCoverage? {
-                if (roundsMissed == 0) return null
-                val current = request.messages[HistoryImages.newestUserIndex(request.messages)]
-                val photos = current.attachments.filter { it.id !in request.omittedAttachmentIds }
-                val sent = overview.confirmedPhotoIds(result)
-                val (preview, missing) = notes.flatMap { it.missing }.partition { photos[it - 1].id in sent }
-                return PhotoCoverage(missing, preview)
-            }
-        }
+        ) : Outcome
 
         /** Reading stopped on a problem that sending again wouldn't fix. */
         data class Failed(val failure: ChatDispatchResult.Failure) : Outcome

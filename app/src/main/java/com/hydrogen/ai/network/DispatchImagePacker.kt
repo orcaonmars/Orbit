@@ -2,6 +2,8 @@ package com.hydrogen.ai.network
 
 import com.hydrogen.ai.model.AttachmentManifestItem
 import com.hydrogen.ai.model.ImageSheetPlanner
+import com.hydrogen.ai.model.PhotoCoverage
+import com.hydrogen.ai.model.PhotoReadingPlan
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 
@@ -35,10 +37,27 @@ class DispatchImagePacker(private val composer: ImageSheetComposer?) {
     ) {
         // Backends fail the request if a current attachment can't be encoded. A prepared grid
         // alone is never evidence, nor is a successful text-only response.
-        internal fun confirmedPhotoIds(result: ChatDispatchResult): Set<String> =
+        internal fun confirmedPhotoIds(result: ChatDispatchResult?): Set<String> =
             if (result is ChatDispatchResult.Success && result.usedVision)
                 originals.map { it.id }.toSet() - request.omittedAttachmentIds
             else emptySet()
+
+        /** A partial stream has no confirmed final request yet. Keep any successful reads. */
+        internal fun coverage(
+            result: ChatDispatchResult.Success?,
+            rounds: List<PhotoReadingPlan.RoundNotes>?
+        ): PhotoCoverage? {
+            val sent = confirmedPhotoIds(result)
+            if (rounds == null) {
+                // Even a single grid can have a missing tile, or fail to render altogether.
+                val missing = originals.mapIndexedNotNull { i, photo -> (i + 1).takeIf { photo.id !in sent } }
+                return if (missing.isEmpty()) null else PhotoCoverage(missing, emptyList())
+            }
+            val gaps = rounds.flatMap { it.missing }
+            if (gaps.isEmpty()) return null
+            val (preview, missing) = gaps.partition { originals[it - 1].id in sent }
+            return PhotoCoverage(missing, preview)
+        }
     }
 
     /** True when extra photos can be combined into grids; without that, only [cap] photos fit in a request. */

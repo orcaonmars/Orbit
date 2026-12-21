@@ -4210,7 +4210,8 @@ private fun MessageItem(
                     color = OrbitTheme.colors.faint, modifier = Modifier.padding(start = OrbitTheme.space.xxxl))
             }
             MessageAttachments(message)
-            if (message.status == MessageStatus.COMPLETED && message.photoCoverage != null) {
+            if (!working && message.photoCoverage != null &&
+                (message.status == MessageStatus.COMPLETED || message.content.isNotBlank())) {
                 PhotoCoverageNotice(message.photoCoverage, canRegenerate, isSending, onRetry)
             }
             MessageStatusContent(

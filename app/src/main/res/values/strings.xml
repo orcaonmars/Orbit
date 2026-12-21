@@ -1850,6 +1850,7 @@
         <item quantity="other">Photos %1$s were available only in the overview.</item>
     </plurals>
     <string name="photo_retry_batches">Retry incomplete batches</string>
+    <string name="photo_retry_together">Orbit will send all the photos in this message together and ask for a new answer.</string>
     <string name="photo_retry_requests">Reading all %1$d photos takes %2$d planned requests. Orbit skips batches with saved notes and sends the overview again. A busy service may require extra attempts.</string>
     <string name="photo_job_title">Read these photos?</string>
     <string name="photo_job_title_cap">This send would reach the chat’s cap</string>

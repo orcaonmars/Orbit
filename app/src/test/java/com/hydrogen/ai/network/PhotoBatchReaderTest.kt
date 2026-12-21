@@ -193,11 +193,11 @@ class PhotoBatchReaderTest {
             val ready = reader.prepare(source, 5, "demo", service::send) as PhotoBatchReader.Outcome.Ready
             val overview = packer.pack(ready.request, 5)
             val missed = (failed * 20 - 19..failed * 20).toList()
-            val coverage = ready.coverage(overview, ok("Receipt 7 is highest."))!!
+            val coverage = overview.coverage(ok("Receipt 7 is highest."), ready.notes)!!
             assertEquals(missed.filter { it > 45 }, coverage.missing)
             assertEquals(missed.filter { it <= 45 }, coverage.overviewOnly)
             // Preparing the same five grids isn't evidence for a text-only reply.
-            val textOnly = ready.coverage(overview, ok("Answer").copy(usedVision = false))!!
+            val textOnly = overview.coverage(ok("Answer").copy(usedVision = false), ready.notes)!!
             assertEquals(missed, textOnly.missing)
             assertTrue(textOnly.overviewOnly.isEmpty())
             packer.discard(overview)
@@ -214,7 +214,7 @@ class PhotoBatchReaderTest {
         suspend fun read() = (reader.prepare(source, 5, "demo", service::send) as PhotoBatchReader.Outcome.Ready)
             .let { ready ->
                 val overview = packer.pack(ready.request, 5)
-                ready.coverage(overview, ok("Answer")).also { packer.discard(overview) }
+                overview.coverage(ok("Answer"), ready.notes).also { packer.discard(overview) }
             }
         assertEquals((1..20).toList() + (41..45), read()!!.overviewOnly)
         val partial = read()!!
@@ -235,7 +235,7 @@ class PhotoBatchReaderTest {
         val ready = reader.prepare(source, 5, "demo", service::send) as PhotoBatchReader.Outcome.Ready
         grids.unreadable = setOf("p2", "p24", "p44")
         val overview = packer.pack(ready.request, 5)
-        val coverage = ready.coverage(overview, ok("Answer"))!!
+        val coverage = overview.coverage(ok("Answer"), ready.notes)!!
         assertEquals(listOf(2, 24, 44), coverage.missing)
         assertEquals(listOf(3) + (21..40).filter { it != 24 }, coverage.overviewOnly)
         packer.discard(overview)
