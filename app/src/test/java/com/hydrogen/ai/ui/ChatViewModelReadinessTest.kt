@@ -5,6 +5,7 @@ import com.hydrogen.ai.data.InMemoryRelayCredentialStore
 import com.hydrogen.ai.data.RelayConfigStore
 import com.hydrogen.ai.model.Conversation
 import com.hydrogen.ai.model.MessageStatus
+import com.hydrogen.ai.model.OpenAiProtocol
 import com.hydrogen.ai.model.ProviderError
 import com.hydrogen.ai.model.ProviderErrorCategory
 import com.hydrogen.ai.model.ProviderRoute
@@ -122,6 +123,32 @@ class ChatViewModelReadinessTest {
         assertEquals("second-model", vm.uiState.value.relayConfig.modelId)
         assertEquals("second-key", creds.getToken(vm.uiState.value.relayConfig))
         assertEquals("second-model", store.saved.first { it.id == second }.preferredConnection?.modelId)
+    }
+
+    @Test
+    fun changingApiFormatClearsTheOtherFormatsChecks() = runTest(testDispatcher) {
+        val config = RelayConfig(route = ProviderRoute.GEMINI_HYDROGEN_RELAY, baseUrl = "https://local.example", modelId = "mock-A")
+        val creds = InMemoryRelayCredentialStore()
+        creds.setToken(config, "key")
+        val backend = object : ChatBackend {
+            override suspend fun checkHealth(config: RelayConfig, bearerToken: String?) = RelayHealthResult.Reachable(true, "ok")
+            override suspend fun sendChat(request: ChatDispatchRequest, config: RelayConfig, bearerToken: String?,
+                onStreamDelta: suspend (StreamDelta) -> Unit): ChatDispatchResult = error("unused")
+        }
+        val vm = ChatViewModel(FakeConversationStore(), FakeConfigStore(config), creds, backend) { 1_000L }
+        advanceUntilIdle()
+        vm.checkRelayHealth()
+        advanceUntilIdle()
+        assertEquals(1_000L, vm.uiState.value.readiness.lastVerifiedAtEpochMs)
+
+        fun save(protocol: OpenAiProtocol) = vm.saveRelaySettings(ProviderRoute.GEMINI_HYDROGEN_RELAY, config.baseUrl, "mock-A",
+            null, 8_000, 4, true, true, false, openAiProtocol = protocol)
+        save(OpenAiProtocol.CHAT_COMPLETIONS)
+        assertEquals(1_000L, vm.uiState.value.readiness.lastVerifiedAtEpochMs)
+        save(OpenAiProtocol.RESPONSES)
+        assertEquals(OpenAiProtocol.RESPONSES, vm.uiState.value.relayConfig.openAiProtocol)
+        assertEquals(null, vm.uiState.value.readiness.lastVerifiedAtEpochMs)
+        assertEquals(VerificationState.UNKNOWN, vm.uiState.value.readiness.relayReachable)
     }
 
     @Test
