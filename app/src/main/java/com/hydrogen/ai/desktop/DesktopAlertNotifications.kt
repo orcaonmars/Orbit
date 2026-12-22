@@ -140,7 +140,6 @@ internal class DesktopAlertNotifications(
             .setContentText(context.getString(R.string.ui_open_orbit_to_review_on_your_phone))
             .setVisibility(Notification.VISIBILITY_PRIVATE)
             .setAutoCancel(true)
-            .setOnlyAlertOnce(true)
             .setTimeoutAfter(RECEIPT_MS)
             .setContentIntent(open)
             .build()

@@ -2,7 +2,9 @@ package com.hydrogen.ai.ui
 
 import androidx.lifecycle.viewModelScope
 import com.hydrogen.ai.data.ConversationStore
+import com.hydrogen.ai.data.FilePhotoNotesStore
 import com.hydrogen.ai.data.InMemoryRelayCredentialStore
+import com.hydrogen.ai.data.PhotoNotesStore
 import com.hydrogen.ai.data.RelayConfigStore
 import com.hydrogen.ai.model.AttachmentManifestItem
 import com.hydrogen.ai.model.ChatMessage
@@ -32,10 +34,13 @@ import kotlinx.coroutines.test.setMain
 import org.junit.After
 import org.junit.Assert.*
 import org.junit.Before
+import org.junit.Rule
 import org.junit.Test
+import org.junit.rules.TemporaryFolder
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class ChatSpendFlowTest {
+    @get:Rule val folder = TemporaryFolder()
     private val dispatcher = StandardTestDispatcher()
     private var saved = emptyList<Conversation>()
     private val requests = mutableListOf<ChatDispatchRequest>()
@@ -54,6 +59,7 @@ class ChatSpendFlowTest {
     private fun model(
         cap: Int = 1,
         composer: ImageSheetComposer? = null,
+        notes: PhotoNotesStore? = null,
         config: RelayConfig = RelayConfig(baseUrl = "http://127.0.0.1:11434", modelId = "local", maxImagesPerRequest = cap)
     ) = ChatViewModel(
         object : ConversationStore {
@@ -82,7 +88,8 @@ class ChatSpendFlowTest {
                     usage = TokenUsage(100, requests.size, cachedInputTokens = 50))
             }
         },
-        imageSheetComposer = composer
+        imageSheetComposer = composer,
+        photoNotes = notes
     ).also { models += it }
 
     private fun active(vm: ChatViewModel) = vm.uiState.value.activeConversation!!
@@ -355,6 +362,40 @@ class ChatSpendFlowTest {
         }
     }
 
+    @Test fun aHostedPhotoPartWithAnUnknownOutcomeIsNotSentAgainUntilThePersonRetries() = runTest(dispatcher) {
+        for (hosted in listOf(true, false)) {
+            requests.clear()
+            saved = emptyList()
+            val url = if (hosted) "https://api.example.com/v1" else "http://127.0.0.1:11434"
+            val vm = model(5, Grids(), config = RelayConfig(baseUrl = url, modelId = "local", maxImagesPerRequest = 5))
+            advanceUntilIdle()
+            busyAt = IntRange.EMPTY
+            failAt = 2
+            vm.updateDraft("Which receipt has the highest total?")
+            for (i in 1..60) vm.addStagedAttachment(AttachmentManifestItem("p$i", "photo", "image/jpeg", 100, "local$i"))
+            vm.sendMessage()
+            vm.confirmPhotoJob()
+            advanceUntilIdle()
+            val reply = active(vm).messages.last()
+            assertEquals(MessageStatus.COMPLETED, reply.status)
+            if (!hosted) {
+                // Three parts, one repeated, and the answer.
+                assertEquals(5, requests.size)
+                assertNull(reply.photoCoverage)
+                continue
+            }
+            assertEquals(4, requests.size)
+            assertTrue(reply.photoCoverage!!.maybeCounted)
+            assertEquals((21..40).toList(), (reply.photoCoverage.missing + reply.photoCoverage.overviewOnly).sorted())
+            vm.retryMessage(reply.id)
+            vm.confirmPhotoJob()
+            advanceUntilIdle()
+            assertEquals(6, requests.size)
+            assertTrue(requests[4].correlationId.endsWith("-photos-2-try-1"))
+            assertNull(active(vm).messages.last().photoCoverage)
+        }
+    }
+
     @Test fun silentAnswerKeepsCoverageAndRetryReusesSuccessfulBatchesAfterConfirmation() = runTest(dispatcher) {
         val vm = model(5, Grids())
         advanceUntilIdle()
@@ -436,6 +477,94 @@ class ChatSpendFlowTest {
         advanceUntilIdle()
         assertEquals(4, requests.size)
         assertEquals(listOf(4, 3, 1), receipt(vm).map { it.receipt.output })
+    }
+
+    private val notesFile get() = java.io.File(folder.root, "orbit_photo_notes.json")
+    private fun notes() = FilePhotoNotesStore(folder.root, dispatcher)
+
+    /** Stages two photos on a one-photo limit: two reads, then the answer. */
+    private fun askAboutTwo(vm: ChatViewModel, question: String = "Read both") {
+        vm.updateDraft(question)
+        repeat(2) { index ->
+            vm.addStagedAttachment(AttachmentManifestItem("id" + index, "image", "image/jpeg", 100, "local" + index))
+        }
+        vm.sendMessage()
+        vm.confirmPhotoJob()
+    }
+
+    @Test fun finishedReadsAndTheirCostSurviveTheAppBeingKilled() = runTest(dispatcher) {
+        val vm = model(notes = notes())
+        advanceUntilIdle()
+        holdAt = 2
+        askAboutTwo(vm)
+        advanceUntilIdle()
+        assertEquals(2, requests.size)
+        // What is on disk while the second read is still on its way is all a killed app leaves behind.
+        val onDisk = saved
+        val notesOnDisk = notesFile.readBytes()
+        assertEquals(listOf(1), onDisk.single { it.messages.isNotEmpty() }.messages.last().spend.map { it.output })
+        vm.viewModelScope.cancel()
+        advanceUntilIdle()
+        saved = onDisk
+        notesFile.writeBytes(notesOnDisk)
+
+        val reopened = model(notes = notes())
+        advanceUntilIdle()
+        assertEquals("Reopening must not send anything", 2, requests.size)
+        reopened.selectConversation(onDisk.single { it.messages.isNotEmpty() }.id)
+        val failed = active(reopened).messages.last()
+        assertEquals(MessageStatus.FAILED, failed.status)
+        reopened.retryMessage(failed.id)
+        reopened.confirmPhotoJob()
+        advanceUntilIdle()
+        // Only the unfinished read and the answer go out again.
+        assertEquals(4, requests.size)
+        assertTrue(requests[2].correlationId, requests[2].correlationId.contains("-photos-2-"))
+        assertEquals("Answer 4", active(reopened).messages.last().content)
+        assertEquals(listOf(4, 3, 1), receipt(reopened).map { it.receipt.output })
+        assertFalse("Notes go once the question is answered", notesFile.exists())
+    }
+
+    @Test fun savedReadsAreRemovedWithTheirChatAndNeverKeptForTemporaryChats() = runTest(dispatcher) {
+        val vm = model(notes = notes())
+        advanceUntilIdle()
+        holdAt = 2
+        askAboutTwo(vm)
+        advanceUntilIdle()
+        vm.cancelActiveSend()
+        advanceUntilIdle()
+        assertTrue(notesFile.exists())
+        vm.deleteConversation(active(vm).id)
+        advanceUntilIdle()
+        assertFalse(notesFile.exists())
+
+        requests.clear()
+        vm.startTemporaryChat()
+        askAboutTwo(vm, "Private")
+        advanceUntilIdle()
+        assertEquals(2, requests.size)
+        assertFalse(notesFile.exists())
+        vm.cancelActiveSend()
+        advanceUntilIdle()
+        vm.leaveTemporaryChat()
+        advanceUntilIdle()
+
+        requests.clear()
+        askAboutTwo(vm, "Again")
+        advanceUntilIdle()
+        assertTrue(notesFile.exists())
+        vm.deleteAllLocalData()
+        advanceUntilIdle()
+        assertFalse(notesFile.exists())
+    }
+
+    @Test fun damagedSavedReadsOnlyCostAnotherRead() = runTest(dispatcher) {
+        notesFile.writeText("{\"notes\":[{")
+        val vm = model(notes = notes())
+        advanceUntilIdle()
+        askAboutTwo(vm)
+        advanceUntilIdle()
+        assertEquals("Answer 3", active(vm).messages.last().content)
     }
 
     @Test fun temporaryRequestsAreViewableOnlyUntilTheChatCloses() = runTest(dispatcher) {

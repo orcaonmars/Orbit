@@ -26,6 +26,7 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import com.hydrogen.ai.model.Conversation
 import com.hydrogen.ai.model.ConversationListTools
 import com.hydrogen.ai.model.ConversationMarkdownExporter
+import com.hydrogen.ai.model.ShareWords
 import com.hydrogen.ai.ui.theme.OrbitIcons
 import java.io.File
 import java.io.OutputStream
@@ -40,11 +41,11 @@ internal class ChatExport private constructor(val fileName: String, private val 
     val isEmpty: Boolean get() = selection.isEmpty()
 
     /** Do not open a destination after deletion, an edit, a move, or a backup restore replaced the selection. */
-    fun save(current: List<Conversation>, open: () -> OutputStream?): Boolean {
+    fun save(current: List<Conversation>, words: ShareWords = ShareWords(), open: () -> OutputStream?): Boolean {
         val byId = current.associateBy { it.id }
         if (isEmpty || selection.any { byId[it.id] != it }) return false
         val output = open() ?: return false
-        output.bufferedWriter(Charsets.UTF_8).use { ConversationMarkdownExporter.writeAll(selection, it) }
+        output.bufferedWriter(Charsets.UTF_8).use { ConversationMarkdownExporter.writeAll(selection, it, words) }
         return true
     }
 
@@ -90,11 +91,11 @@ internal object ChatShare {
         }
     }
 
-    fun prepare(context: Context, chat: Conversation): Intent? {
+    fun prepare(context: Context, chat: Conversation, words: ShareWords = shareWords(context.resources)): Intent? {
         if (!ConversationMarkdownExporter.hasContent(chat)) return null
-        val text = ConversationMarkdownExporter.export(chat)
+        val text = ConversationMarkdownExporter.export(chat, words)
         val send = Intent(Intent.ACTION_SEND)
-            .putExtra(Intent.EXTRA_SUBJECT, ConversationListTools.normalizeTitle(chat.title) ?: "Orbit chat")
+            .putExtra(Intent.EXTRA_SUBJECT, ConversationListTools.normalizeTitle(chat.title) ?: words.untitled)
         if (text.length <= TEXT_LIMIT) return send.setType("text/plain").putExtra(Intent.EXTRA_TEXT, text)
         // An explicit share is allowed, but temporary chats must never become a cache file.
         if (chat.temporary) return null
@@ -138,7 +139,7 @@ internal fun rememberChatDocuments(
             val saved = withContext(Dispatchers.IO) {
                 try {
                     isExternalDocument(uri, context.packageName) &&
-                        request?.save(conversations) { context.contentResolver.openOutputStream(uri, "wt") } == true
+                        request?.save(conversations, shareWords(uiResources)) { context.contentResolver.openOutputStream(uri, "wt") } == true
                 } catch (e: CancellationException) {
                     throw e
                 } catch (_: Exception) {
@@ -152,7 +153,7 @@ internal fun rememberChatDocuments(
         share = { chat ->
             scope.launch {
                 try {
-                    val send = withContext(Dispatchers.IO) { ChatShare.prepare(context, chat) }
+                    val send = withContext(Dispatchers.IO) { ChatShare.prepare(context, chat, shareWords(uiResources)) }
                     if (send == null) notify(uiResources.getString(R.string.ui_try_copying_a_shorter_part_of_this_chat))
                     else withContext(main) { context.startActivity(Intent.createChooser(send, uiResources.getString(R.string.ui_share_chat))) }
                 } catch (e: CancellationException) {

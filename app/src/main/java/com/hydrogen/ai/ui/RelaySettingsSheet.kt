@@ -598,8 +598,7 @@ internal fun RelaySettingsSheet(
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                     Text(
-                        "Some services, Google included, don't allow extra keys to get around their limits. Check " +
-                            "the service's terms first.",
+                        uiResources.getString(R.string.backup_keys_terms),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -655,9 +654,9 @@ internal fun RelaySettingsSheet(
                 )
                 Text(
                     text = if (openRouterFreeOnly) {
-                        "No prepaid credits needed for :free models. Usage limits still apply."
+                        uiResources.getString(R.string.provider_openrouter_free)
                     } else {
-                        "Paid models may require OpenRouter credits."
+                        uiResources.getString(R.string.provider_openrouter_paid)
                     },
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
@@ -827,7 +826,7 @@ internal fun RelaySettingsSheet(
                 ) {
                     ConnectionStatusRow(readiness = checked, isCurrent = true)
                     com.hydrogen.ai.model.ConnectionResultNotes.of(checked).forEach { note ->
-                        Text(note, style = MaterialTheme.typography.bodySmall,
+                        Text(catalogCopy.message(note), style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                 }

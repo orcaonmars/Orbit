@@ -45,7 +45,7 @@ class ComposerBarPolicyTest {
         assertTrue(composerSection.contains("largeFont -> 3"))
         assertTrue(composerSection.contains("reverseScrolling = true"))
         assertTrue(!src.contains("CapFontScale("))
-        assertTrue(composerSection.contains("ContextMeterRow(usage = contextUsage)"))
+        assertTrue(composerSection.contains("ContextMeterRow(usage = contextUsage,"))
         assertTrue(composerSection.contains("The model lives in the header pill only"))
     }
 }

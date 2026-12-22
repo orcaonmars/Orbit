@@ -58,13 +58,13 @@ class ConversationSearchWorkflowTest {
     }
 
     @Test
-    fun editedMessageHiddenVersionIsNotFoundUntilSwitchedBack() {
+    fun editedMessageIsFoundInItsEarlierVersionAndNormallyAfterSwitchingBack() {
         val edited = editedFoodTour()
         val conversation = chat("trip", "Food tour", edited)
 
         assertTrue(MessageVersions.everyMessage(edited).any { it.content == "Where should we eat in Kraków?" })
-        assertEquals(emptyList<Conversation>(), ConversationListTools.filter(listOf(conversation), "Kraków"))
-        assertNull(ConversationListTools.preview(conversation, "Kraków"))
+        assertEquals(listOf(conversation), ConversationListTools.filter(listOf(conversation), "Kraków"))
+        assertEquals("Where should we eat in Kraków?", ConversationListTools.preview(conversation, "Kraków")!!.snippet)
 
         val shownPreview = ConversationListTools.preview(conversation, "gdańsk")!!
         assertEquals("Where should we eat in Gdańsk?", shownPreview.snippet)
@@ -75,7 +75,7 @@ class ConversationSearchWorkflowTest {
         assertEquals(listOf("u1", "a1"), switched.messages.map { it.id })
         assertEquals(4, MessageVersions.everyMessage(switched.messages).count())
         assertEquals(listOf("trip"), ConversationListTools.filter(listOf(switched), "Kraków").map { it.id })
-        assertEquals(emptyList<Conversation>(), ConversationListTools.filter(listOf(switched), "Gdańsk"))
+        assertEquals("Where should we eat in Gdańsk?", ConversationListTools.preview(switched, "Gdańsk")!!.snippet)
 
         val oldPreview = ConversationListTools.preview(switched, "kraków")!!
         assertEquals("Where should we eat in Kraków?", oldPreview.snippet)
@@ -100,7 +100,8 @@ class ConversationSearchWorkflowTest {
         val found = ConversationListTools.filter(both, "gdańsk")
         assertEquals(listOf("src", "branch"), found.map { it.id })
         assertEquals(listOf("src"), ConversationListTools.filter(both, "pączki").map { it.id })
-        assertEquals(emptyList<Conversation>(), ConversationListTools.filter(both, "kraków"))
+        // The branch carries only shown text. The source still holds the version from before the edit.
+        assertEquals(listOf("src"), ConversationListTools.filter(both, "kraków").map { it.id })
 
         val sourcePreview = ConversationListTools.preview(source, "gdańsk")!!
         assertEquals("And dessert in Gdańsk?", sourcePreview.snippet)

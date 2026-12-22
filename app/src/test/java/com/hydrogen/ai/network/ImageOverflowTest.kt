@@ -314,7 +314,7 @@ class ImageOverflowTest {
         val packed = DispatchImagePacker(failing).pack(request(listOf(user("u", "", (1..9).map(::image)))), 8)
         val sent = packed.request.messages.single()
         assertEquals((1..7).map { "p$it" }, sent.attachments.map { it.id })
-        assertEquals("[Orbit note: 2 of the 9 photos could not be included.]", sent.content)
+        assertEquals("[Orbit note: photos 8 to 9 could not be attached. Do not guess at missing photos.]", sent.content)
         assertEquals(setOf("p8", "p9"), packed.request.omittedAttachmentIds)
     }
 

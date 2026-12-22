@@ -89,6 +89,57 @@ class ChatBackupCodecTest {
         assertNull(restored.conversations.single().messages.last().photoCoverage)
     }
 
+    private fun open(text: String) = ChatBackupCodec.decode(text) as ChatBackupCodec.DecodeResult.Success
+
+    @Test
+    fun oneDamagedChatCostsNeitherTheOthersNorItsOwnReadableMessages() {
+        val good = ChatBackupCodec.encode(listOf(
+            conversation("a", 5L, message("1")), conversation("b", 6L, message("2"), message("3"))
+        ), 42L)
+        val oneMessage = open(good.replace("\"text 3\"", "[]"))
+        assertEquals(listOf("a", "b"), oneMessage.conversations.map { it.id })
+        assertEquals(listOf("2"), oneMessage.conversations.last().messages.map { it.id })
+        assertEquals(1, oneMessage.damagedMessages)
+        val wholeChat = open(good.replace("\"id\":\"b\"", "\"id\":[]"))
+        assertEquals(listOf("a"), wholeChat.conversations.map { it.id })
+        assertEquals(1, wholeChat.damagedChats)
+        // Readable JSON, but a message without an ID can't be placed in a chat.
+        val noId = open(good.replace("\"id\":\"3\"", "\"id\":\"\""))
+        assertEquals(listOf("a"), noId.conversations.map { it.id })
+        assertEquals(1, noId.damagedChats)
+    }
+
+    @Test
+    fun aNewerBackupSaysSoEvenWhenItsChatsHaveAnotherShape() {
+        val result = ChatBackupCodec.decode(
+            """{"format":"hydrogen-chat-backup","version":2,"conversations":{"a":{"parts":[]}}}"""
+        ) as ChatBackupCodec.DecodeResult.Failure
+        assertTrue(result.reason, result.reason.contains("newer version"))
+    }
+
+    @Test
+    fun aCutOffBackupIsRefusedAsAWhole() {
+        val good = ChatBackupCodec.encode(listOf(conversation("a", 5L, message("1"))), 42L)
+        for (end in listOf(1, good.length / 2, good.length - 1)) {
+            assertTrue("cut at $end", ChatBackupCodec.decode(good.take(end)) is ChatBackupCodec.DecodeResult.Failure)
+        }
+    }
+
+    @Test
+    fun emptyRepeatedAndMissingFilesAreCounted() {
+        val file = AttachmentManifestItem("p", "receipt.jpg", "image/jpeg", 5L, "")
+        val chat = conversation("a", 5L, message("1").copy(attachments = listOf(file, file.copy(id = "q"))))
+        val once = ChatBackupCodec.encode(listOf(chat), 42L)
+        val row = once.substringAfter("\"conversations\":[").substringBeforeLast("]}")
+        val empty = "{\"id\":\"e\",\"title\":\"E\",\"createdAtEpochMs\":1,\"updatedAtEpochMs\":1}"
+        val result = open(once.replace(row, "$row,$row,$empty"))
+        assertEquals(1, result.conversations.size)
+        assertEquals(2, result.emptyChats)
+        assertEquals(mapOf("a" to 2), result.files)
+        val none = open("""{"format":"hydrogen-chat-backup","version":1,"conversations":[]}""")
+        assertEquals(ChatBackupCodec.DecodeResult.Success(emptyList()), none)
+    }
+
     @Test
     fun rejectsForeignNewerOrMalformedFiles() {
         assertTrue(ChatBackupCodec.decode("") is ChatBackupCodec.DecodeResult.Failure)

@@ -89,12 +89,16 @@ object PhotoReadingPlan {
             "Write only the notes."
     }
 
-    /** What one round brought back: the notes, or null when that round couldn't be read. */
+    /**
+     * What one round brought back: the notes, or null when that round couldn't be read. [maybeCounted] says the
+     * service may have read and charged for a round whose notes never arrived.
+     */
     data class RoundNotes(
         val first: Int,
         val last: Int,
         val notes: String?,
-        val missing: List<Int> = if (notes == null) (first..last).toList() else emptyList()
+        val missing: List<Int> = if (notes == null) (first..last).toList() else emptyList(),
+        val maybeCounted: Boolean = false
     )
 
     /** The block added to the final request's copy of the message, with every round's notes in order. */

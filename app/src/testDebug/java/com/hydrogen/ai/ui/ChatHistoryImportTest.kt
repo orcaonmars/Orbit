@@ -170,7 +170,7 @@ class ChatHistoryImportTest {
         entered.await()
         try {
             assertNotNull(model.backupExport.begin { error("Unexpected export") })
-            model.importBackup({ error("Unexpected restore") }) {}.join()
+            model.importBackup({ error("Unexpected restore") }, onResult = {}).join()
             session.cancel()
             assertTrue(session.preview() is Stage.Review)
         } finally {

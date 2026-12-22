@@ -25,7 +25,9 @@ import com.hydrogen.ai.ui.atLargeType
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNotSame
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -159,6 +161,21 @@ class DesktopAlertAndroidTest {
         store.forgetAll()
         assertNull(store.knownToken(finished))
         assertTrue(notifications.activeNotifications.isEmpty())
+    }
+
+    @Test fun aNewDecisionIsHeardEvenWhileTheOldNoticeIsStillShown() {
+        val store = setupAlerts()
+        val run = DesktopTaskKey(AlertArea.LEAD, "run-1")
+        val changes = DesktopAlertTransitions()
+        fun see(revision: String) = store.apply(pair, changes.update(listOf(DesktopAlertRow(run, "plan-review", decisionMarks = setOf(revision)))))
+        changes.update(emptyList())
+        see("plan-1")
+        val first = posted()
+        see("plan-1")
+        assertSame("The same plan must not be posted again", first, posted())
+        see("plan-2")
+        assertNotSame(first, posted())
+        assertEquals("A silent update would hide the new plan", 0, posted().flags and Notification.FLAG_ONLY_ALERT_ONCE)
     }
 
     @Test fun destroyedAndUnpairedServicesAreNotRestarted() {

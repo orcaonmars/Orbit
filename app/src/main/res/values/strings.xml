@@ -73,6 +73,39 @@
     <string name="studio_settings_backup_hint">Save chat text and versions as JSON. No files, drafts, temporary chats or keys.</string>
     <string name="studio_settings_restore">Restore chats</string>
     <string name="studio_settings_restore_hint">Load chats from a backup file. Your current chats stay.</string>
+    <string name="restore_nothing_title">Nothing to restore</string>
+    <string name="restore_no_chats_in_file">This backup has no chats in it.</string>
+    <string name="restore_never_included">Backups never hold photos, files, drafts or keys.</string>
+    <string name="restore_nothing_sent">Nothing is sent now.</string>
+    <string name="restore_confirm">Restore</string>
+    <plurals name="restore_title">
+        <item quantity="one">Restore %1$d chat?</item>
+        <item quantity="other">Restore %1$d chats?</item>
+    </plurals>
+    <plurals name="restore_messages">
+        <item quantity="one">%1$d message will be added. Your current chats stay as they are.</item>
+        <item quantity="other">%1$d messages will be added. Your current chats stay as they are.</item>
+    </plurals>
+    <plurals name="restore_already_here">
+        <item quantity="one">%1$d chat is already on this phone and won’t change.</item>
+        <item quantity="other">%1$d chats are already on this phone and won’t change.</item>
+    </plurals>
+    <plurals name="restore_damaged_chats">
+        <item quantity="one">%1$d chat in this file is damaged and can’t be restored.</item>
+        <item quantity="other">%1$d chats in this file are damaged and can’t be restored.</item>
+    </plurals>
+    <plurals name="restore_damaged_messages">
+        <item quantity="one">%1$d damaged message will be left out.</item>
+        <item quantity="other">%1$d damaged messages will be left out.</item>
+    </plurals>
+    <plurals name="restore_empty_chats">
+        <item quantity="one">%1$d empty or repeated chat was skipped.</item>
+        <item quantity="other">%1$d empty or repeated chats were skipped.</item>
+    </plurals>
+    <plurals name="restore_missing_files">
+        <item quantity="one">%1$d photo or file from these chats isn’t in the backup. The text comes back without it.</item>
+        <item quantity="other">%1$d photos or files from these chats aren’t in the backup. The text comes back without them.</item>
+    </plurals>
     <string name="studio_settings_export">Export chat history</string>
     <string name="studio_settings_export_hint">Save chats as a Markdown file you can read anywhere</string>
     <string name="project_import_in_progress">Still adding files…</string>
@@ -287,6 +320,8 @@
     <string name="ui_fill_in_the_blanks_for_this_prompt">Fill in the blanks for this prompt.</string>
     <string name="ui_find_a_provider">Find a provider</string>
     <string name="ui_find_free_and_available_models">Find free and available models</string>
+    <string name="plain_chat_notice">Orbit crashed while this chat was open, so it’s shown as plain text. You can still copy it here, or share it from the menu.</string>
+    <string name="plain_chat_show_normally">Show normally</string>
     <string name="ui_find_in_chat">Find in chat</string>
     <string name="ui_find_in_conversation">Find in conversation</string>
     <string name="ui_find_models">Find models</string>
@@ -526,6 +561,8 @@
     <string name="ui_send_your_saved_profile">Send your saved profile?</string>
     <string name="ui_sent_as_a_system_prompt_with_every_message_in">Sent as a system prompt with every message in this chat only. Leave blank for none.</string>
     <string name="ui_server_url">Server URL</string>
+    <string name="chat_connection_unavailable">This chat was saved with %1$s on %2$s, which can’t be used as saved. Your next message goes to %3$s on %4$s instead. Pick another model at the top, or keep this one.</string>
+    <string name="chat_connection_keep">Keep %1$s for this chat</string>
     <string name="ui_set_up">Set up</string>
     <string name="ui_set_up_the_next_part_from_byte">Set up the next part (from byte %1$d)</string>
     <string name="ui_share">Share %1$s</string>
@@ -561,6 +598,7 @@
     <string name="ui_stop_task">Stop task</string>
     <string name="ui_stop_waiting">Stop waiting</string>
     <string name="ui_stopped">Stopped</string>
+    <string name="reply_stopped_here">Stopped on this phone. The service may still count this reply.</string>
     <string name="ui_suggest_a_dinner_with">"Suggest a dinner with "</string>
     <string name="ui_switch_to_act">Switch to Act</string>
     <string name="ui_takes_effect_whenever_the_dark_theme_is_on">Takes effect whenever the dark theme is on.</string>
@@ -628,6 +666,27 @@
     <string name="ui_web_searches_skip_project_files">Web searches skip project files.</string>
     <string name="ui_what_s_in_your_fridge">What\'s in your fridge?</string>
     <string name="ui_work_on_this_plan">Work on this plan?</string>
+    <string name="share_question">"Q: "</string>
+    <string name="share_answer">"A: "</string>
+    <string name="share_shortened">… (shortened)</string>
+    <string name="share_untitled_chat">Orbit chat</string>
+    <string name="share_exported">"Exported from Orbit, model: "</string>
+    <string name="share_assistant">Assistant</string>
+    <string name="share_attachments">"Attachments: "</string>
+    <string name="share_attachment">attachment</string>
+    <string name="share_separator">", "</string>
+    <string name="share_failed">(request failed)</string>
+    <string name="share_cancelled">(cancelled; partial output)</string>
+    <string name="share_in_progress">(response still in progress)</string>
+    <string name="share_sources">Sources</string>
+    <string name="share_persona_text">Try my Orbit AI persona \"%1$s\": open Orbit, tap Create on the new-chat screen, then \"Import an assistant\", and paste this whole message.</string>
+    <string name="share_persona_subject">Orbit persona: %1$s</string>
+    <string name="share_prompts_subject">Orbit prompt pack</string>
+    <string name="share_prompts_title">Share prompts</string>
+    <plurals name="share_prompts_text">
+        <item quantity="one">Here is %1$d prompt for Orbit: open Saved prompts, tap \"Import pack\" and paste this whole message.</item>
+        <item quantity="other">Here are %1$d prompts for Orbit: open Saved prompts, tap \"Import pack\" and paste this whole message.</item>
+    </plurals>
     <string name="ui_you">You</string>
     <string name="ui_you_are_a_friendly_chef_suggest_simple_recipes_with">You are a friendly chef. Suggest simple recipes with what I have…</string>
     <string name="ui_your_chats_are_still_available">Your chats are still available.</string>
@@ -1265,6 +1324,7 @@
     <string name="ui_nothing_answered_at_check_that_the_server_is_running">Nothing answered at %1$s. Check that the server is running and that this phone can reach it.</string>
     <string name="ui_openrouter_returned_an_unexpected_key_check_response_your_key">OpenRouter returned an unexpected key-check response. Your key was not verified.</string>
     <string name="ui_orbit_closed_before_this_reply_finished_tap_try_again">Orbit closed before this reply finished. Tap Try again to resend it.</string>
+    <string name="reply_interrupted_outcome_unknown">Orbit closed before this reply finished. The service may still have finished and counted it. Tap Try again to send it again.</string>
     <string name="ui_orbit_couldn_t_build_a_request_for_this_server">Orbit couldn\'t build a request for this server address. Check it in Set up.</string>
     <string name="ui_orbit_couldn_t_find_check_that_this_phone_is">Orbit couldn\'t find %1$s. Check that this phone is online and the address is spelled right.</string>
     <string name="ui_orbit_couldn_t_look_up_check_that_this_phone">Orbit couldn\'t look up %1$s. Check that this phone is online, then try again.</string>
@@ -1483,7 +1543,6 @@
     <string name="locale_disconnected_check_the_task_on_your_pc_before">Disconnected. Check the task on your PC before sending again.</string>
     <string name="locale_import_failed_could_not_read_the_file">Import failed: could not read the file.</string>
     <string name="locale_making_the_pdf">Making the PDF…</string>
-    <string name="locale_no_saved_chats_in_this_file">No saved chats in this file.</string>
     <string name="locale_not_enough_memory_to_restore_close_other_apps">Not enough memory to restore. Close other apps and try again.</string>
     <string name="locale_not_set_up_yet">Not set up yet</string>
     <string name="locale_opening_connection_reports">Opening connection reports…</string>
@@ -1511,7 +1570,6 @@
     <string name="locale_the_file_is_empty">The file is empty.</string>
     <string name="locale_the_file_is_too_large_to_import">The file is too large to import.</string>
     <string name="locale_the_plan_changed_review_the_latest_version">The plan changed. Review the latest version.</string>
-    <string name="locale_these_chats_are_already_on_this_phone">These chats are already on this phone.</string>
     <string name="locale_this_alert_is_from_a_different_pairing_open">This alert is from a different pairing. Open the task list to check your PC.</string>
     <string name="locale_this_backup_is_from_a_newer_version_of">This backup is from a newer version of Orbit. Update Orbit to restore it.</string>
     <string name="locale_this_file_isn_t_a_readable_orbit_chat">This file isn\'t a readable Orbit chat backup.</string>
@@ -1912,6 +1970,25 @@
     <string name="link_confirm_open">Open</string>
     <string name="link_confirm_cancel">Cancel</string>
     <string name="backup_keys_use">Use backup keys</string>
+    <string name="backup_keys_terms">Some services, Google included, don\'t allow extra keys to get around their limits. Check the service\'s terms first.</string>
+    <string name="provider_openrouter_free">No prepaid credits needed for :free models. Usage limits still apply.</string>
+    <string name="provider_openrouter_paid">Paid models may require OpenRouter credits.</string>
+    <string name="connection_quota_caveat">This checks access, not your remaining quota. Send a short message to test a reply.</string>
+    <string name="connection_quota_only">This checks access, not your remaining quota.</string>
+    <string name="connection_openrouter_free">OpenRouter key accepted (free tier). Pick a free model and send a message to test it.</string>
+    <string name="connection_openrouter_paid">OpenRouter key accepted. Paid models charge your account. Send a message to test a reply.</string>
+    <string name="connection_google_ready">Google AI Studio key accepted for \'%1$s\' (HTTP %2$s). Send a message to test a reply.</string>
+    <string name="connection_relay_up">Relay is up (HTTP %1$s). Send a message to test a reply.</string>
+    <string name="connection_found_server">Server found. Models listed: %1$d.</string>
+    <string name="connection_found_wifi">Model server found on your Wi-Fi. Models listed: %1$d.</string>
+    <string name="connection_found_service">Connected. Models listed: %1$d.</string>
+    <string name="connection_model_none">No model is picked.</string>
+    <string name="connection_model_listed">%1$s is listed.</string>
+    <string name="connection_model_missing">%1$s isn’t listed.</string>
+    <string name="connection_key_unchecked">The key isn’t checked here.</string>
+    <string name="connection_no_key_wifi">No key is sent over plain Wi-Fi.</string>
+    <string name="connection_first_chat">Your key is confirmed by your first chat.</string>
+    <string name="connection_send_test">Send a short message to test a reply.</string>
     <string name="backup_keys_explain">Off by default. When it\'s on and your main key runs out of credits or stops working, Orbit sends the same message again with the next key here. Orbit never switches keys because of a rate limit. Keys are only ever sent to this service.</string>
     <plurals name="photo_missing">
         <item quantity="one">Orbit couldn’t confirm delivery of photo %1$s.</item>
@@ -1921,6 +1998,12 @@
         <item quantity="one">Photo %1$s was available only in the overview.</item>
         <item quantity="other">Photos %1$s were available only in the overview.</item>
     </plurals>
+    <!-- The next five match English wording made in PhotoBatchReader. Keep them the same. -->
+    <string name="photo_may_still_count">The service may still count requests that didn\'t finish.</string>
+    <string name="photo_no_notes">The service sent back no notes for photos %1$s to %2$s.</string>
+    <string name="photo_none_opened">None of photos %1$s to %2$s could be opened, so they weren\'t sent.</string>
+    <string name="photo_failed_reading_all">This happened while Orbit was reading all %1$s photos.</string>
+    <string name="photo_failed_reading_part">This happened while Orbit was reading photos %1$s to %2$s of %3$s.</string>
     <string name="photo_retry_batches">Retry incomplete batches</string>
     <string name="photo_retry_together">Orbit will send all the photos in this message together and ask for a new answer.</string>
     <string name="photo_retry_requests">Reading all %1$d photos takes %2$d planned requests. Orbit skips batches with saved notes and sends the overview again. A busy service may require extra attempts.</string>
@@ -2000,6 +2083,8 @@
     <string name="fleet_lead_switching">Moves to %1$s after its current reply</string>
     <string name="fleet_lead_change_model">Change model for task %1$d</string>
     <string name="fleet_lead_raise">This task failed twice. %1$s is stronger, but it could use more than this task’s share of the cap.</string>
+    <string name="fleet_lead_raise_hosted">This task failed twice. %1$s is stronger, but it doesn’t run on your PC: %2$s would receive the task’s files, and it can cost money.</string>
+    <string name="fleet_lead_raise_unknown">This task failed twice. %1$s is stronger, but it may not run on your PC: %2$s could receive the task’s files, and it can cost money.</string>
     <string name="fleet_lead_raise_use">Use %1$s</string>
     <string name="fleet_lead_raise_leave">Leave it out</string>
     <string name="fleet_lead_log_model_changed">changed the model</string>

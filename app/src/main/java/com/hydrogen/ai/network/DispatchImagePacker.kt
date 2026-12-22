@@ -19,6 +19,9 @@ interface ImageSheetComposer {
         onUnreadable: (String) -> Unit = {}
     ): AttachmentManifestItem?
 
+    /** False when [item] can't be prepared for sending as it is, which would fail the whole request. */
+    suspend fun canRead(item: AttachmentManifestItem): Boolean = true
+
     /** Deletes a grid made by [compose] once its request is done. */
     fun discard(item: AttachmentManifestItem)
 }
@@ -35,6 +38,9 @@ class DispatchImagePacker(private val composer: ImageSheetComposer?) {
         val temporary: List<AttachmentManifestItem>,
         private val originals: List<AttachmentManifestItem> = emptyList()
     ) {
+        /** False when every photo of the message was left out, so sending would only cost a request. */
+        internal val carriesPhotos: Boolean get() = originals.any { it.id !in request.omittedAttachmentIds }
+
         // Backends fail the request if a current attachment can't be encoded. A prepared grid
         // alone is never evidence, nor is a successful text-only response.
         internal fun confirmedPhotoIds(result: ChatDispatchResult?): Set<String> =
@@ -56,7 +62,7 @@ class DispatchImagePacker(private val composer: ImageSheetComposer?) {
             val gaps = rounds.flatMap { it.missing }
             if (gaps.isEmpty()) return null
             val (preview, missing) = gaps.partition { originals[it - 1].id in sent }
-            return PhotoCoverage(missing, preview)
+            return PhotoCoverage(missing, preview, maybeCounted = rounds.any { it.maybeCounted })
         }
     }
 
@@ -67,12 +73,15 @@ class DispatchImagePacker(private val composer: ImageSheetComposer?) {
      * [firstPhotoNumber] numbers this request's photos from where they sit in a larger set read in parts.
      * [notesCoverAll] says the message already carries notes on every photo, so the note about left-out photos says
      * they are covered rather than lost.
+     * [skipUnreadable] leaves out a photo that can't be opened instead of letting it fail the request. Only for a
+     * set read in parts, where the other photos are already paid for; a smaller message still stops before sending.
      */
     suspend fun pack(
         request: ChatDispatchRequest,
         cap: Int,
         firstPhotoNumber: Int = 1,
-        notesCoverAll: Boolean = false
+        notesCoverAll: Boolean = false,
+        skipUnreadable: Boolean = false
     ): Packed {
         val omitted = request.omittedAttachmentIds
         val currentIndex = HistoryImages.newestUserIndex(request.messages)
@@ -81,7 +90,18 @@ class DispatchImagePacker(private val composer: ImageSheetComposer?) {
         val images = current.attachments.filter { it.id !in omitted }
         val earlier = request.messages.filterIndexed { i, _ -> i != currentIndex }
             .flatMap { msg -> msg.attachments.filter { it.id !in omitted } }
-        if (earlier.size + images.size <= cap) return Packed(request, emptyList(), images)
+        val unreadable = if (skipUnreadable && composer != null) {
+            // Grids report their own unreadable tiles, so only photos that go as they are need a look first.
+            val alone = if (earlier.size + images.size <= cap) images else images.take(cap)
+            alone.filterNot { composer.canRead(it) }.map { it.id }.toSet()
+        } else emptySet()
+        if (unreadable.isEmpty() && earlier.size + images.size <= cap) {
+            // One part of a larger set: its first image is not photo 1.
+            val numbered = if (firstPhotoNumber == 1) request else request.copy(
+                photoLabels = images.withIndex().associate { (i, photo) -> photo.id to "Photo ${firstPhotoNumber + i}:" }
+            )
+            return Packed(numbered, emptyList(), images)
+        }
 
         // The message being sent comes first: drop earlier photos, oldest first, before combining any of its own.
         val earlierRoom = (cap - images.size).coerceAtLeast(0)
@@ -103,7 +123,11 @@ class DispatchImagePacker(private val composer: ImageSheetComposer?) {
 
         val sheets = mutableListOf<AttachmentManifestItem>()
         val notSent = plan.dropped.map { it.id }.toMutableSet()
+        plan.singles.mapNotNullTo(notSent) { photo -> photo.id.takeIf { it in unreadable } }
         val sentSheetSizes = mutableListOf<Int>()
+        val labels = plan.singles.withIndex().associateTo(mutableMapOf()) { (i, photo) ->
+            photo.id to "Photo ${firstPhotoNumber + i}:"
+        }
         var next = firstPhotoNumber + plan.singles.size
         try {
             for (group in plan.sheets) {
@@ -111,6 +135,7 @@ class DispatchImagePacker(private val composer: ImageSheetComposer?) {
                 val sheet = composer?.compose(group, next) { notSent += it }
                 if (sheet != null) {
                     sheets += sheet
+                    labels[sheet.id] = if (group.size == 1) "Photo $next:" else "Photos $next to ${next + group.size - 1}:"
                     sentSheetSizes += group.size
                 } else {
                     notSent += group.map { it.id }
@@ -126,10 +151,12 @@ class DispatchImagePacker(private val composer: ImageSheetComposer?) {
             ImageSheetPlanner.note(images.size, plan.singles.size, sentSheetSizes, plan.dropped.size,
                 firstNumber = firstPhotoNumber, notesCoverAll = notesCoverAll)
         } else {
-            // A grid or tile failed. Don't describe the planned ranges as complete.
-            "[Orbit note: ${notSent.size} of the ${images.size} photos could not be included.]"
+            // A grid or tile failed. Don't describe the planned ranges as complete; name the gaps instead.
+            val gaps = images.indices.filter { images[it].id in notSent }.map { firstPhotoNumber + it }
+            "[Orbit note: ${if (gaps.size == 1) "photo" else "photos"} ${ImageSheetPlanner.numberList(gaps)} could not be " +
+                "attached" + (if (notesCoverAll) "; see the notes above.]" else ". Do not guess at missing photos.]")
         }
-        val sentAttachments = plan.singles + sheets
+        val sentAttachments = plan.singles.filterNot { it.id in unreadable } + sheets
         val packedMessage = current.copy(
             attachments = sentAttachments,
             content = when {
@@ -144,7 +171,8 @@ class DispatchImagePacker(private val composer: ImageSheetComposer?) {
             request = request.copy(
                 messages = messages,
                 attachments = request.attachments.filter { it.id !in removedIds } + sentAttachments,
-                omittedAttachmentIds = omitted + earlierDropped + notSent
+                omittedAttachmentIds = omitted + earlierDropped + notSent,
+                photoLabels = if (images.size + firstPhotoNumber > 2) labels else emptyMap()
             ),
             temporary = sheets,
             originals = images

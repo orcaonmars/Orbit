@@ -29,6 +29,7 @@ import com.hydrogen.ai.model.ReasoningMode
 import com.hydrogen.ai.model.ScreenshotPreset
 import com.hydrogen.ai.ui.voice.localizedRecordingLabel
 import com.hydrogen.ai.model.VoiceConversation
+import com.hydrogen.ai.network.PhotoBatchReader
 import com.hydrogen.ai.network.RelayCarry
 import com.hydrogen.ai.network.RelayErrorClassifier
 import com.hydrogen.ai.network.RetryAfterPolicy
@@ -118,6 +119,27 @@ class ChineseSettingsLayoutTest {
         assertEquals("手机未联网。请连接 Wi-Fi 或移动数据后重试。离开此次临时对话前，消息只保留在这里。",
             copy.message(appMessage, temporary = true))
         assertEquals("Vendor diagnostic text stays exact", copy.message("Vendor diagnostic text stays exact"))
+    }
+
+    @Test fun photoReadingFailuresSayWhatMayBeCountedInChinese() {
+        val app = RuntimeEnvironment.getApplication()
+        val copy = ProviderCopy(app, app.resources)
+        val count = PhotoBatchReader.MAY_STILL_COUNT
+        val part = "This happened while Orbit was reading photos 21 to 40 of 60."
+        assertEquals("服务没有返回第 21–40 张照片的读取结果。服务商仍可能把未完成的请求计入用量。问题发生在 Orbit 读取第 21–40 张照片时（共 60 张）。",
+            copy.message("The service sent back no notes for photos 21 to 40. $count $part"))
+        val offline = copy.message("This phone is offline. Connect to Wi-Fi or mobile data, then try again. Your message is saved.")
+        assertEquals(offline + "问题发生在 Orbit 读取全部 40 张照片时。", copy.message(
+            "This phone is offline. Connect to Wi-Fi or mobile data, then try again. Your message is saved." +
+                " This happened while Orbit was reading all 40 photos."))
+        val opaque = "Vendor text stays exact. $count $part"
+        assertEquals(opaque, copy.message(opaque))
+    }
+
+    @Test @Config(qualifiers = "en-rUS")
+    fun theEnglishPhotoStringsMatchWhatTheReaderWrites() {
+        val res = RuntimeEnvironment.getApplication().resources
+        assertEquals(PhotoBatchReader.MAY_STILL_COUNT, res.getString(R.string.photo_may_still_count))
     }
 
     @Config(qualifiers = "zh-rTW-w320dp-h568dp-mdpi")
@@ -223,6 +245,23 @@ class ChineseSettingsLayoutTest {
             copy.message("Some local data couldn't be deleted: API keys, unsent drafts, saved connections, prompts, personas or cached files. Retry in Privacy and data."))
         assertEquals("Demo service 的主密钥暂时受限，因此这条消息使用了备用密钥 3。主密钥保持不变。",
             copy.message("Your main key for Demo service was briefly rate-limited, so Orbit used backup key 3 for this message. Your main key was kept."))
+    }
+
+    @Test fun connectionResultsAreInThePhoneLanguageAndKeepTheModelName() {
+        val app = RuntimeEnvironment.getApplication()
+        val copy = ProviderCopy(app, app.resources)
+        assertEquals("已找到服务器，列出 2 个模型。其中有“demo-model”。此处不检查密钥。请先发送一条简短的文字消息来测试回复。",
+            copy.message("Server found with 2 models; 'demo-model' is listed. The key isn't checked here. Send a message to test a reply."))
+        assertEquals("已在你的 Wi-Fi 上找到模型服务器，列出 1 个模型。其中没有“demo-model”，请从列表中选择一个模型。不会通过未加密的 Wi-Fi 发送密钥。请先发送一条简短的文字消息来测试回复。",
+            copy.message("Model server found on your Wi-Fi with 1 model; 'demo-model' isn't listed. No key is sent over plain Wi-Fi. Send a message to test a reply."))
+        assertEquals("已连接，服务列出 0 个模型。首次对话成功后才能确认密钥有效。",
+            copy.message("Connected. The service lists 0 models; model list is empty. Your key is confirmed by your first chat."))
+        assertEquals("Google AI Studio 已接受用于“demo-model”的密钥（HTTP 200）。请发送一条消息来测试回复。",
+            copy.message("Google AI Studio key accepted for 'demo-model' (HTTP 200). Send a message to test a reply."))
+        assertEquals("此检查只确认能否访问，不确认剩余额度。请发送一条简短的文字消息来测试回复。",
+            copy.message(com.hydrogen.ai.model.ConnectionResultNotes.QUOTA_CAVEAT))
+        val unknown = "Server found with 2 models; something new. Try it."
+        assertEquals(unknown, copy.message(unknown))
     }
 
     @Test fun actualRecoveryAndRetriedClassifierExplainWhatWasKept() {

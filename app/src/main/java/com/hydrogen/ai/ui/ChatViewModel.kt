@@ -82,6 +82,7 @@ import com.hydrogen.ai.model.RegeneratePolicy
 import com.hydrogen.ai.model.SystemPromptPolicy
 import com.hydrogen.ai.model.ToolCallRecord
 import com.hydrogen.ai.model.VerificationState
+import com.hydrogen.ai.model.VoiceInputPolicy
 import com.hydrogen.ai.network.ChatBackend
 import com.hydrogen.ai.network.ChatDispatchRequest
 import com.hydrogen.ai.network.ChatDispatchResult
@@ -161,6 +162,8 @@ class ChatViewModel(
     imageSheetComposer: com.hydrogen.ai.network.ImageSheetComposer? = null,
     private val draftStore: ChatDraftStore = InMemoryChatDraftStore(),
     private val relayOrderStore: com.hydrogen.ai.data.RelayOrderStore = com.hydrogen.ai.data.InMemoryRelayOrderStore(),
+    /** Notes from finished photo parts of an unanswered question, so closing Orbit doesn't pay for them twice. */
+    private val photoNotes: com.hydrogen.ai.data.PhotoNotesStore? = null,
     /** Monotonic time for service waits; wall-clock changes must not end a wait early. */
     elapsedMillis: () -> Long = { android.os.SystemClock.elapsedRealtime() },
     // Keep the clock last: tests pass it as a trailing lambda.
@@ -177,7 +180,7 @@ class ChatViewModel(
     private val imagePacker = com.hydrogen.ai.network.DispatchImagePacker(imageSheetComposer)
 
     /** Reads a message's photos in parts first when there are too many to send readably in one request. */
-    private val photoReader = com.hydrogen.ai.network.PhotoBatchReader(imagePacker)
+    private val photoReader = com.hydrogen.ai.network.PhotoBatchReader(imagePacker, photoNotes)
 
     /** Every save goes through this wrapper, so a temporary chat never reaches storage. */
     private val conversationStore: ConversationStore = SavedChatsOnly(conversationStore)
@@ -631,6 +634,7 @@ class ChatViewModel(
                     draftSaveLock.withLock { draftStore.clearForPrivacy(); lastSavedDrafts = emptyMap(); draftsLoaded = true; discardedDraftIds.clear() }
                 }
                 attempt("recovery copies") { conversationStore.deleteKeptCopies() }
+                attempt("recovery copies") { photoNotes?.clearForPrivacy() }
                 attempt("memory") { memorySaveLock.withLock { memoryStore.save(UserMemoryState()) } }
                 attempt("personal profile") { personalSaveLock.withLock { personalStore.save(PersonalProfile()) } }
                 attempt("projects") { projectSaveLock.withLock { projectStore.save(emptyList()) } }
@@ -909,6 +913,23 @@ class ChatViewModel(
         _uiState.update { it.copy(draftText = text) }
     }
 
+    /** Dictated words join the message box of the chat they were spoken in, open or not. */
+    internal fun appendDictation(targetId: String?, heard: String) {
+        _uiState.update { state ->
+            when {
+                targetId == null || state.isDeletingLocalData -> state
+                targetId == state.activeConversationId ->
+                    state.copy(draftText = VoiceInputPolicy.mergeIntoDraft(state.draftText, heard))
+                state.conversations.none { it.id == targetId } -> state
+                else -> {
+                    val before = state.parkedDrafts[targetId] ?: ParkedChatDraft("", emptyList())
+                    state.copy(parkedDrafts = state.parkedDrafts +
+                        (targetId to before.copy(text = VoiceInputPolicy.mergeIntoDraft(before.text, heard))))
+                }
+            }
+        }
+    }
+
     internal fun stageFollowUp(choice: FollowUp): Boolean {
         val state = _uiState.value
         val draft = choice.draftFor(state) ?: return false
@@ -1185,6 +1206,12 @@ class ChatViewModel(
         }
     }
 
+    /** The person chose to go on with the current model in a chat whose saved one can't be used. */
+    fun keepCurrentConnection() {
+        val state = _uiState.value
+        if (!state.isSending && state.unavailableConnection != null) rememberChatConnection(state.relayConfig)
+    }
+
     /** Save a selection on the current chat only. Temporary chats remain in memory. */
     private fun rememberChatConnection(config: RelayConfig) {
         val preferred = ChatConnectionPreference.capture(config)
@@ -1246,6 +1273,22 @@ class ChatViewModel(
         // Flipping between versions is reading, not a change, so the chat keeps its place in the list.
         val updatedList = upsertConversation(state.conversations, active.copy(messages = switched))
         _uiState.update { it.copy(conversations = updatedList) }
+        viewModelScope.launch { persistLiveHistory() }
+    }
+
+    /** Opens a search result. When only an earlier version holds [query], that version is shown. */
+    fun openSearchResult(conversationId: String, query: String) {
+        selectConversation(conversationId)
+        val state = _uiState.value
+        val needle = query.trim()
+        // A reply on its way into this chat, or an edit, keeps the path it belongs to.
+        if (needle.isEmpty() || activeSendTarget?.first == conversationId || state.editingMessageId != null) return
+        val chat = state.conversations.firstOrNull { it.id == conversationId } ?: return
+        val shown = MessageVersions.revealing(chat.messages) {
+            com.hydrogen.ai.model.ConversationListTools.holds(it, needle)
+        } ?: return
+        if (shown === chat.messages) return
+        _uiState.update { it.copy(conversations = upsertConversation(it.conversations, chat.copy(messages = shown))) }
         viewModelScope.launch { persistLiveHistory() }
     }
 
@@ -1421,7 +1464,11 @@ class ChatViewModel(
         com.hydrogen.ai.model.ConversationMarkdownExporter.exportAll(_uiState.value.savedConversations)
 
     /** The picker has returned a document. Read, validate and merge against a fixed history off the UI thread. */
-    internal fun importBackup(open: () -> InputStream?, onResult: (String) -> Unit): Job = viewModelScope.launch {
+    internal fun importBackup(
+        open: () -> InputStream?,
+        review: suspend (RestorePreview) -> Boolean = ::askBeforeRestore,
+        onResult: (String) -> Unit
+    ): Job = viewModelScope.launch {
         val before = _uiState.value
         if (restoringBackup || backupExport.active || historyImport.active ||
             before.isLoading || before.isDeletingLocalData || before.isSending) {
@@ -1430,20 +1477,38 @@ class ChatViewModel(
         }
         restoringBackup = true
         try {
-            onResult(restoreBackup(before.conversations, open))
+            restoreBackup(before.conversations, open, review)?.let(onResult)
         } finally {
             restoringBackup = false
         }
     }
 
-    private suspend fun restoreBackup(existing: List<Conversation>, open: () -> InputStream?): String {
+    private val _restoreReview = MutableStateFlow<RestoreReview?>(null)
+    internal val restoreReview: StateFlow<RestoreReview?> = _restoreReview.asStateFlow()
+
+    private suspend fun askBeforeRestore(preview: RestorePreview): Boolean {
+        val question = RestoreReview(preview)
+        _restoreReview.value = question
+        return try {
+            question.answer.await()
+        } finally {
+            _restoreReview.value = null
+        }
+    }
+
+    /** Null when the person looked at the preview and chose not to restore. */
+    private suspend fun restoreBackup(
+        existing: List<Conversation>,
+        open: () -> InputStream?,
+        review: suspend (RestorePreview) -> Boolean
+    ): String? {
         val readError = "Couldn’t read the backup. Choose a different file."
         val changed = "Your chats changed. Check your history before restoring again."
         fun stillCurrent(): Boolean {
             val current = _uiState.value
             return !current.isDeletingLocalData && !current.isSending && current.conversations === existing
         }
-        val merged = try {
+        val (merged, preview) = try {
             val decoded = withContext(Dispatchers.IO) {
                 when (val document = open()?.use(ChatBackupCodec::readText)) {
                     is ChatBackupCodec.ReadResult.Success -> ChatBackupCodec.decode(document.text)
@@ -1454,7 +1519,8 @@ class ChatViewModel(
             when (decoded) {
                 is ChatBackupCodec.DecodeResult.Failure -> return decoded.reason
                 is ChatBackupCodec.DecodeResult.Success -> withContext(Dispatchers.Default) {
-                    ChatBackupCodec.merge(existing, decoded.conversations)
+                    val merged = ChatBackupCodec.merge(existing, decoded.conversations)
+                    merged to RestorePreview.of(existing, decoded, merged)
                 }
             }
         } catch (e: CancellationException) {
@@ -1464,11 +1530,11 @@ class ChatViewModel(
         } catch (_: OutOfMemoryError) {
             return "Not enough memory to restore. Close other apps and try again."
         }
+        if (!stillCurrent()) return changed
+        // With nothing to add, the preview says why. Restore is offered only when there is something to restore.
+        if (!review(preview) || merged.added == 0) return null
         historySaveLock.withLock {
             if (!stillCurrent()) return changed
-            if (merged.added == 0) {
-                return if (merged.skipped == 0) "No saved chats in this file." else "These chats are already on this phone."
-            }
             if (!persistConversations(merged.conversations)) {
                 return "Couldn’t save the restored chats. Check your storage and try again."
             }
@@ -1711,6 +1777,7 @@ class ChatViewModel(
             // Only once the chat is really gone: a failed delete keeps the photos still being added to it.
             // Photos that finished during the write are removed with the rest of its unsent files below.
             cancelPhotoImports(conversationId)
+            photoNotes?.forgetChat(conversationId)
             discardedDraftIds += conversationId
 
             // Navigation and typing continue during the write. Only remove this ID from the
@@ -3372,9 +3439,14 @@ class ChatViewModel(
                     sendWithKeyRotation(part, photoConfig) {}.also { sent ->
                         if (target != null && sent is ChatDispatchResult.Success) {
                             recordPhotoRead(target, ReplyPricing.capture(photoConfig, sent, clock(), photoRead = true))
+                            // This part is paid for, so its receipt outlives the app too. Never hold up its notes.
+                            viewModelScope.launch { persistLiveHistory() }
                         }
                     }
                 },
+                chatId = target?.first?.takeIf { id -> _uiState.value.conversations.any { it.id == id && !it.temporary } },
+                ownServer = config.route == ProviderRoute.GEMINI_HYDROGEN_RELAY &&
+                    com.hydrogen.ai.model.LocalServerPresets.isPrivateServer(config.effectiveBaseUrl),
                 onProgress = { progress ->
                     if (replyId != null) {
                         _uiState.update {
@@ -3395,8 +3467,10 @@ class ChatViewModel(
         }
         val notesCoverAll = reading is com.hydrogen.ai.network.PhotoBatchReader.Outcome.Ready && reading.roundsMissed == 0
         // Photos beyond the service's limit go into numbered grids for this request only.
-        val packed = imagePacker.pack(toSend, cap, notesCoverAll = notesCoverAll)
+        val packed = imagePacker.pack(toSend, cap, notesCoverAll = notesCoverAll,
+            skipUnreadable = reading is com.hydrogen.ai.network.PhotoBatchReader.Outcome.Ready)
         try {
+            photoReader.nothingToAnswerFrom(reading, packed)?.let { return it }
             val rounds = (reading as? com.hydrogen.ai.network.PhotoBatchReader.Outcome.Ready)?.notes
             var pending = packed.coverage(null, rounds)
             val result = sendWithKeyRotation(packed.request, config) { delta ->
@@ -3514,7 +3588,7 @@ class ChatViewModel(
         val mode = RegeneratePolicy.modeFor(active.messages, messageId) ?: return
         val now = clock()
         val regenerating = mode == RegeneratePolicy.Mode.REGENERATE
-        val preservePartial = !regenerating && targetIndex == active.messages.lastIndex && failedMessage.role == MessageRole.ASSISTANT &&
+        val preservePartial = !regenerating && failedMessage.role == MessageRole.ASSISTANT &&
             failedMessage.content.isNotBlank() && failedMessage.turnMetadata?.toolCalls.isNullOrEmpty()
         val historyBeforeFailed = active.messages.take(targetIndex)
         // A comparison can be retried long after its question. Never append it to a newer turn or
@@ -3573,7 +3647,8 @@ class ChatViewModel(
 
         val updatedMessages = if (regenerating || preservePartial) {
             // The old answer stays as an earlier version of this turn, behind the "< 1 / 2 >" arrows.
-            MessageVersions.addVersion(markedHistoryBeforeFailed + active.messages.drop(targetIndex), targetIndex, retryingAssistant)
+            MessageVersions.addVersionKeepingRest(
+                markedHistoryBeforeFailed + active.messages.drop(targetIndex), targetIndex, retryingAssistant)
         } else {
             markedHistoryBeforeFailed + retryingAssistant + active.messages.drop(targetIndex + 1)
         }
@@ -3952,7 +4027,12 @@ class ChatViewModel(
             )
         }
         val completed = completedConversation ?: return
-        persistLiveHistory()
+        val saved = persistLiveHistory()
+        // A complete, saved answer no longer needs its photo notes. A gap in the photos can still be retried.
+        if (saved && !completed.temporary && result is ChatDispatchResult.Success && result.photoCoverage == null) {
+            completed.messages.takeWhile { it.id != assistantMessageId }.lastOrNull { it.role == MessageRole.USER }
+                ?.takeIf { it.attachments.isNotEmpty() }?.let { photoNotes?.forgetQuestion(conversationId, it.id) }
+        }
         if (result is ChatDispatchResult.Failure) {
             recordError(
                 error = result.error,
@@ -4205,6 +4285,7 @@ class ChatViewModel(
         private val imageSheetComposer: com.hydrogen.ai.network.ImageSheetComposer? = null,
         private val draftStore: ChatDraftStore = InMemoryChatDraftStore(),
         private val relayOrderStore: com.hydrogen.ai.data.RelayOrderStore = com.hydrogen.ai.data.InMemoryRelayOrderStore(),
+        private val photoNotes: com.hydrogen.ai.data.PhotoNotesStore? = null,
         private val clock: () -> Long = { System.currentTimeMillis() }
     ) : ViewModelProvider.Factory {
         @Suppress("UNCHECKED_CAST")
@@ -4227,7 +4308,8 @@ class ChatViewModel(
                     errorLogStore = errorLogStore,
                     imageSheetComposer = imageSheetComposer,
                     draftStore = draftStore,
-                    relayOrderStore = relayOrderStore
+                    relayOrderStore = relayOrderStore,
+                    photoNotes = photoNotes
                 ) as T
             }
             throw IllegalArgumentException("Unknown ViewModel class: ${modelClass.name}")

@@ -63,6 +63,7 @@ internal fun PhotoCoverageNotice(coverage: PhotoCoverage, canRetry: Boolean, sen
             if (coverage.overviewOnly.isNotEmpty()) add(res.getQuantityString(
                 R.plurals.photo_overview_only, coverage.overviewOnly.size, photoRanges(coverage.overviewOnly)
             ))
+            if (coverage.maybeCounted) add(res.getString(R.string.photo_may_still_count))
         }.joinToString("\n")
         Text(warning, style = MaterialTheme.typography.bodyMedium, color = OrbitTheme.colors.warning,
             modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite })

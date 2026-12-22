@@ -75,6 +75,7 @@ class MainActivity : ComponentActivity() {
                 .withEndAction { screen.remove() }.start()
         }
         enableEdgeToEdge()
+        val crashGuard = com.hydrogen.ai.data.ChatCrashGuard.install(filesDir)
         // Connection errors say "this phone is offline" instead of blaming the server when there is no network.
         val connectivity = applicationContext.getSystemService(android.net.ConnectivityManager::class.java)
         com.hydrogen.ai.network.NetworkErrorClassifier.deviceOffline = {
@@ -156,6 +157,7 @@ class MainActivity : ComponentActivity() {
                         appVersionStore = com.hydrogen.ai.data.SharedPrefsAppVersionStore(applicationContext),
                         errorLogStore = com.hydrogen.ai.data.FileErrorLogStore(filesDir),
                         draftStore = com.hydrogen.ai.data.FileChatDraftStore(filesDir),
+                        photoNotes = com.hydrogen.ai.data.FilePhotoNotesStore(filesDir),
                         relayOrderStore = com.hydrogen.ai.data.SharedPrefsRelayOrderStore(applicationContext),
                         imageSheetComposer = com.hydrogen.ai.data.AndroidImageSheetComposer(
                             applicationContext, File(cacheDir, "orbit_grids")
@@ -168,6 +170,7 @@ class MainActivity : ComponentActivity() {
                         ReplyKeepAliveService.setActive(applicationContext, sending)
                     }
                 }
+                androidx.compose.runtime.CompositionLocalProvider(com.hydrogen.ai.ui.LocalChatCrashGuard provides crashGuard) {
                 ChatScreen(
                     viewModel = chatViewModel,
                     onContentReady = { firstFrameReady = true },
@@ -178,6 +181,7 @@ class MainActivity : ComponentActivity() {
                     desktopAlertToken = pendingDesktopAlert,
                     onDesktopAlertClosed = { pendingDesktopAlert = null }
                 )
+                }
             }
         }
     }

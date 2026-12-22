@@ -56,6 +56,8 @@ import androidx.compose.ui.input.nestedscroll.NestedScrollSource
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.res.stringResource
 import com.hydrogen.ai.R
+import com.hydrogen.ai.model.ProviderPresets
+import com.hydrogen.ai.model.ProviderRoute
 import com.hydrogen.ai.ui.components.OrbitSearchField
 import kotlinx.coroutines.delay
 import java.text.SimpleDateFormat
@@ -298,6 +300,7 @@ fun ChatScreen(
     onDesktopAlertClosed: () -> Unit = {}
 ) {
     val uiResources = LocalResources.current
+    val crashGuard = LocalChatCrashGuard.current
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val app = LocalContext.current.applicationContext
     state.photoJobPrompt?.let { prompt ->
@@ -502,13 +505,9 @@ fun ChatScreen(
             speech.start(
                 InAppSpeech.Mode.DICTATION,
                 onResult = { heard ->
-                    val current = viewModel.uiState.value
-                    if (current.activeConversationId != target) return@start
-                    if (heard != null) {
-                        viewModel.updateDraft(VoiceInputPolicy.mergeIntoDraft(current.draftText, heard))
-                    } else {
-                        dictationNote = Dictation.NO_SPEECH_MESSAGE to true
-                    }
+                    // Words stay with the chat they were spoken in, even if another one is open by now.
+                    if (heard != null) viewModel.appendDictation(target, heard)
+                    else if (sameChat()) dictationNote = Dictation.NO_SPEECH_MESSAGE to true
                 },
                 onFailure = { message -> if (sameChat()) dictationNote = message to true },
                 onInterrupted = { message -> if (sameChat()) dictationNote = message to true },
@@ -703,12 +702,16 @@ fun ChatScreen(
         chooseVoiceMode = false
         afterMicGranted = null
         endVoiceChat(null)
-        speech.cancel()
+        // Runs before the recognizer's own stop observer, so cancelling here would throw dictated words away.
+        speech.stopKeepingWords()
     }
     LifecycleEventEffect(Lifecycle.Event.ON_PAUSE) {
         if (voiceChat && manualVoice) clearVoiceSession()
     }
-    LifecycleEventEffect(Lifecycle.Event.ON_STOP) { clearVoiceSession() }
+    LifecycleEventEffect(Lifecycle.Event.ON_STOP) {
+        speech.stopForBackground()
+        clearVoiceSession()
+    }
     LaunchedEffect(state.activeConversationId) { clearVoiceSession() }
     val voiceChatPhase = when {
         !voiceChat -> null
@@ -837,6 +840,7 @@ fun ChatScreen(
 
     val backupExporter = rememberBackupExporter(viewModel.backupExport)
     val importHistory = rememberHistoryImporter(viewModel.historyImport)
+    viewModel.restoreReview.collectAsStateWithLifecycle().value?.let { RestorePreviewDialog(it) }
     val clipboard = androidx.compose.ui.platform.LocalClipboardManager.current
     val pasteChatCode = { viewModel.historyImport.pasted(clipboard.getText()?.text) }
 
@@ -886,7 +890,7 @@ fun ChatScreen(
             },
             onSelectMatch = { id, query ->
                 requestedFind = id to query
-                viewModel.selectConversation(id)
+                viewModel.openSearchResult(id, query)
                 if (!twoPane) scope.launch { drawerState.close() }
             },
             onDelete = viewModel::deleteConversation,
@@ -944,6 +948,7 @@ fun ChatScreen(
                 if (project != null) viewModel.newChatInProject(project.id) else viewModel.createNewConversation()
             },
             onTemporaryProfile = viewModel::setTemporaryProfile,
+            onKeepConnection = viewModel::keepCurrentConnection,
             onTemporaryChat = { on -> if (on) viewModel.startTemporaryChat() else viewModel.leaveTemporaryChat() },
             onOpenSettingsHome = openSettingsHome,
             onOpenProject = { projectSheet = it },
@@ -1183,6 +1188,7 @@ fun ChatScreen(
                             attempts.run {
                                 LocalDataCleanup.deleteScreenFiles(context.filesDir, context.cacheDir, connectionStore::deleteAll)
                             }
+                            attempts.run { crashGuard?.clear() }
                             attempts.finish()
                         }
                     } finally {
@@ -2545,6 +2551,7 @@ private fun ChatScaffold(
     /** True starts a temporary chat; false ends it and goes back to the chat that was open before. */
     onTemporaryChat: (Boolean) -> Unit = {},
     onTemporaryProfile: (String, Boolean) -> Unit,
+    onKeepConnection: () -> Unit = {},
     onOpenSettingsHome: () -> Unit,
     /** Opens the project sheet for a project id (from the pill above a project chat). */
     onOpenProject: (String) -> Unit = {},
@@ -2791,6 +2798,7 @@ private fun ChatScaffold(
                 importingPhotos = state.importingPhotos,
                 isSending = state.isSending,
                 photoReading = photoReading,
+                chatOpen = state.activeConversation?.messages?.isNotEmpty() == true,
                 onDraftChange = onDraftChange,
                 onPickImages = onPickImages,
                 screenshotShelf = screenshotShelf,
@@ -2853,7 +2861,8 @@ private fun ChatScaffold(
             onFindHandled = { findOpen = true; onFindHandled() },
             onCloseFind = { findOpen = false },
             onOpenChat = onOpenChat,
-            onPickImages = onPickImages
+            onPickImages = onPickImages,
+            onKeepConnection = onKeepConnection
         )
     }
 }
@@ -2885,13 +2894,19 @@ internal fun ChatBodyContent(
     onTemporaryProfile: (String, Boolean) -> Unit = { _, _ -> },
     onFollowUp: ((FollowUp) -> Unit)? = null,
     onOpenChat: ((String) -> Unit)? = null,
-    onPickImages: (() -> Unit)? = null
+    onPickImages: (() -> Unit)? = null,
+    onKeepConnection: () -> Unit = {}
 ) {
     val uiResources = LocalResources.current
     val readinessContext = LocalContext.current
     val readinessCopy = remember(readinessContext, uiResources.configuration) { ProviderCopy(readinessContext, uiResources) }
+    val sharedWords = remember(uiResources, uiResources.configuration) { shareWords(uiResources) }
     val chat = state.activeConversation
     val messages = chat?.messages.orEmpty()
+    // Written while composing, not in an effect: a chat that crashes here never gets as far as an effect.
+    val crashGuard = LocalChatCrashGuard.current
+    crashGuard?.onScreen = chat?.takeIf { messages.isNotEmpty() && !it.temporary && !state.isTemporaryChat }?.id
+    val plain = messages.isNotEmpty() && chat != null && crashGuard != null && chat.id in crashGuard.plainChats
     val incoming = rememberIncomingTurn(state.activeConversationId, messages, state.isSending)
     val motion = OrbitTheme.motion
     // What the screen, copy, share and read-aloud use: replies without their hidden ```orbit-pc block.
@@ -3012,6 +3027,24 @@ internal fun ChatBodyContent(
                     onAction = onOpenSettings
                 )
             }
+            if (plain) {
+                NoticeCard(
+                    text = uiResources.getString(R.string.plain_chat_notice),
+                    actionLabel = uiResources.getString(R.string.plain_chat_show_normally),
+                    onAction = { chat?.id?.let { crashGuard?.showNormally(it) } }
+                )
+            }
+            val unavailable = state.unavailableConnection
+            if (unavailable != null && state.readiness.configured) {
+                val current = state.relayConfig
+                NoticeCard(
+                    text = uiResources.getString(R.string.chat_connection_unavailable,
+                        unavailable.modelId.take(80), connectionPlace(unavailable.route, unavailable.baseUrl, uiResources),
+                        current.modelId, connectionPlace(current.route, current.effectiveBaseUrl, uiResources)),
+                    actionLabel = uiResources.getString(R.string.chat_connection_keep, current.modelId),
+                    onAction = onKeepConnection
+                )
+            }
             if (state.preflightWarnings.isNotEmpty()) {
                 NoticeCard(text = state.preflightWarnings.joinToString("\n") { readinessCopy.message(it) })
             }
@@ -3037,6 +3070,8 @@ internal fun ChatBodyContent(
                 onOpenChat = onOpenChat,
                 onPickImages = onPickImages
             )
+        } else if (plain) {
+            key(chat?.id) { PlainChat(messages, selectedMatch.takeIf { findOpen }) }
         } else {
             val chatId = state.activeConversationId
             val listState = key(chatId) { rememberLazyListState(initialFirstVisibleItemIndex = messages.size) }
@@ -3183,7 +3218,7 @@ internal fun ChatBodyContent(
                         } else {
                             null
                         },
-                        shareText = if (message.role == MessageRole.ASSISTANT) ShareAnswer.text(shownMessages, index) else null,
+                        shareText = if (message.role == MessageRole.ASSISTANT) ShareAnswer.text(shownMessages, index, sharedWords) else null,
                         offerPdf = preset == null && PdfMarkdown.offersPdf(shownMessages, index),
                         // The edit policy scans the transcript. Only an open menu needs that check.
                         canEdit = {
@@ -3302,6 +3337,11 @@ private fun NoticeCard(text: String, actionLabel: String? = null, onAction: () -
         }
     }
 }
+
+/** The service's name, or only the host of a server that isn't a known service. A saved address can hold more. */
+private fun connectionPlace(route: ProviderRoute, baseUrl: String, resources: Resources): String =
+    ProviderPresets.serviceNameFor(route, baseUrl) ?: com.hydrogen.ai.model.PrivacySummary.hostOf(baseUrl)
+        ?: resources.getString(R.string.ui_the_service)
 
 /** System font scale above which side-by-side layouts switch to stacked ones. */
 private const val LARGE_FONT_SCALE = 1.3f
@@ -3917,30 +3957,28 @@ internal fun EmptyChatPlaceholder(
 
 /** Opens the share sheet with a one-line persona code anyone can paste into Hydrogen's Import. */
 private fun sharePersona(context: Context, persona: Persona) {
-    val code = runCatching { PersonaShareCodec.encode(PersonaShareCodec.fromPersona(persona)) }.getOrNull() ?: return
-    val text = "Try my Orbit AI persona \"${persona.name}\": open Orbit, tap Create on the new-chat " +
-        "screen, then \"Import an assistant\", and paste this whole message.\n\n$code"
+    val resources = context.resources
+    val text = personaShareText(resources, persona) ?: return
     val send = Intent(Intent.ACTION_SEND).apply {
         type = "text/plain"
-        putExtra(Intent.EXTRA_SUBJECT, "Orbit persona: ${persona.name}")
+        putExtra(Intent.EXTRA_SUBJECT, resources.getString(R.string.share_persona_subject, persona.name))
         putExtra(Intent.EXTRA_TEXT, text)
     }
-    runCatching { context.startActivity(Intent.createChooser(send, "Share ${persona.name}")) }
+    runCatching { context.startActivity(Intent.createChooser(send, resources.getString(R.string.ui_share, persona.name))) }
 }
 
 /** Opens the share sheet with a one-line prompt-pack code (up to 20 saved prompts) anyone can import into Orbit. */
 private fun sharePromptPack(context: Context, prompts: List<SavedPrompt>) {
     val shared = PromptPackCodec.fromSaved(prompts).take(PromptPackCodec.MAX_PROMPTS)
     if (shared.isEmpty()) return
-    val code = PromptPackCodec.encode(shared)
-    val text = "Here are ${shared.size} prompts for Orbit: open Saved prompts, tap \"Import pack\" and paste " +
-        "this whole message.\n\n$code"
+    val resources = context.resources
+    val text = promptPackShareText(resources, shared)
     val send = Intent(Intent.ACTION_SEND).apply {
         type = "text/plain"
-        putExtra(Intent.EXTRA_SUBJECT, "Orbit prompt pack")
+        putExtra(Intent.EXTRA_SUBJECT, resources.getString(R.string.share_prompts_subject))
         putExtra(Intent.EXTRA_TEXT, text)
     }
-    runCatching { context.startActivity(Intent.createChooser(send, "Share prompts")) }
+    runCatching { context.startActivity(Intent.createChooser(send, resources.getString(R.string.share_prompts_title))) }
 }
 
 /** Paste a prompt-pack code (or a whole message containing one); shows why a code cannot be read. */
@@ -4541,11 +4579,14 @@ private fun MessageStatusContent(
             if (showBody && message.content.isNotBlank()) {
                 MessageBody(message, bodyInLabel = bodyInLabel)
             }
+            val sentToOwnServer = failedRequest(message.requestProfile, FailedRequest(serviceName, keyPage, ownServer)).ownServer
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(
-                    text = uiResources.getString(R.string.ui_stopped),
+                    // Stopping closes the connection here. It can't prove that a hosted service stopped too.
+                    text = uiResources.getString(if (sentToOwnServer) R.string.ui_stopped else R.string.reply_stopped_here),
                     style = MaterialTheme.typography.labelMedium,
-                    color = OrbitTheme.colors.faint
+                    color = OrbitTheme.colors.faint,
+                    modifier = Modifier.weight(1f, fill = false)
                 )
                 if (!message.hasSideEffectsInProgress) {
                     TextButton(onClick = onRetry, enabled = !isSending) { Text(uiResources.getString(R.string.reply_try_again)) }
@@ -4951,7 +4992,9 @@ internal fun ComposerBar(
     providerReady: Boolean = true,
     screenshotShelf: ScreenshotShelf? = null,
     photoReading: PhotoReadingStatus? = null,
-    onScreenshotPreset: ((ScreenshotPreset) -> Unit)? = null
+    onScreenshotPreset: ((ScreenshotPreset) -> Unit)? = null,
+    /** True once there are messages to read above: on a tight window, notes around the composer give way to them. */
+    chatOpen: Boolean = false
 ) {
     val uiResources = LocalResources.current
     val context = LocalContext.current
@@ -5001,8 +5044,8 @@ internal fun ComposerBar(
             }
         }
     }
-    ComposerViewport(photoReading?.replyId) { short, largeFont, compactControls ->
-        ContextMeterRow(usage = contextUsage)
+    ComposerViewport(photoReading?.replyId) { short, largeFont, compactControls, tight ->
+        ContextMeterRow(usage = contextUsage, compact = tight && chatOpen)
         screenshotShelf?.strip?.invoke()
         if (stagedAttachments.isNotEmpty() || importingPhotos) {
             // The preview and the remove action have separate targets in the photo tray.
@@ -5410,8 +5453,9 @@ internal fun ComposerBar(
                 )
             }
         }
-        // Keep actions in view instead of requiring a scroll past the reminder on short windows.
-        if (photoReading == null && !short && !WindowInsets.isImeVisible) {
+        // Keep actions in view instead of requiring a scroll past the reminder on short windows. Large text on a
+        // small phone is as tight: the reminder stays on the start screen and gives way once there are replies.
+        if (photoReading == null && !short && !(tight && chatOpen) && !WindowInsets.isImeVisible) {
             Text(
                 text = uiResources.getString(R.string.ui_answers_can_be_wrong_double_check_anything_important),
                 style = OrbitTheme.type.bodySmall,
@@ -5426,7 +5470,7 @@ internal fun ComposerBar(
 @Composable
 private fun ComposerViewport(
     readingReplyId: String?,
-    content: @Composable (short: Boolean, largeFont: Boolean, compact: Boolean) -> Unit
+    content: @Composable (short: Boolean, largeFont: Boolean, compact: Boolean, tight: Boolean) -> Unit
 ) {
     val space = OrbitTheme.space
     BoxWithConstraints(
@@ -5436,7 +5480,10 @@ private fun ComposerViewport(
         // Keep the action row reachable with a keyboard and a full attachment tray. Reverse scrolling
         // starts at the controls; earlier context remains reachable even on a short window.
         val short = maxHeight < 380.dp
-        val largeFont = LocalDensity.current.fontScale > LARGE_FONT_SCALE
+        val fontScale = LocalDensity.current.fontScale
+        val largeFont = fontScale > LARGE_FONT_SCALE
+        // The same limit measured in lines of text: 568 dp at 200% holds as little as 284 dp at the usual size.
+        val tight = maxHeight / fontScale.coerceAtLeast(1f) < 380.dp
         val compactControls = maxWidth >= 420.dp && !largeFont
         val scroll = rememberScrollState()
         LaunchedEffect(readingReplyId) {
@@ -5451,7 +5498,7 @@ private fun ComposerViewport(
                 .verticalScroll(scroll, reverseScrolling = true)
                 .padding(start = space.m, end = space.m, top = space.xs, bottom = space.s),
             verticalArrangement = Arrangement.spacedBy(space.s)
-        ) { content(short, largeFont, compactControls) }
+        ) { content(short, largeFont, compactControls, tight) }
     }
 }
 
