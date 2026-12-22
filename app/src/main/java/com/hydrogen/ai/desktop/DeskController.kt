@@ -669,9 +669,15 @@ internal class DeskController(
 
     /** Choose a task’s model. The task and its choices must still be as they were on screen. */
     fun assignLeadModel(reviewed: DeskLeadRun, task: DeskLeadTask, model: Int?) {
-        if (!showingFleet || info?.fleetLeadPicks != true || !reviewed.canAssign(task) || (model == null && !task.asking)) return
+        if (!showingFleet || info?.fleetLeadPicks != true || !(if (model == null) reviewed.canLeaveOut(task) else reviewed.canAssign(task))) return
         if (model != null && model !in reviewed.models.indices) return
         leadStep(reviewed, {}, { it.phase == reviewed.phase && it.plan == reviewed.plan && task in it.tasks }) { assignLeadModel(reviewed, task, model) }
+    }
+
+    /** Let a capped task continue with exactly the amounts that were on screen. */
+    fun raiseLeadCap(reviewed: DeskLeadRun, task: DeskLeadTask, raise: DeskLeadRaise) {
+        if (!showingFleet || info?.fleetLeadPicks != true || reviewed.raiseFor(task) != raise) return
+        leadStep(reviewed, {}, { it.phase == reviewed.phase && it.plan == reviewed.plan && task in it.tasks }) { raiseLeadCap(reviewed, task, raise) }
     }
 
     private fun leadStep(

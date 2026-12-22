@@ -27,7 +27,8 @@ folders, provider and cap, then choose **Approve and start** or **Decline**. Wri
 plan instead. You can also stop a run, or continue one after the PC restarted. If part of a plan can’t be shown in full,
 approve it on the PC. When the run uses several models, each task shows its model, the reason and a rough cost. Tap
 **Change model** to choose another, also while the task is working. If a task fails twice and needs a stronger model that
-could pass its share of the cap, choose it here or leave the task out. Starting a run, approving sensitive edits, applying the result and turning on Full autonomy always
+could pass its share of the cap, choose it here or leave the task out.
+If a task pauses near its spending cap, tap **Continue** to allow the amount shown, choose another model or leave the task out. Starting a run, approving sensitive edits, applying the result and turning on Full autonomy always
 stay on the PC. This needs an Orbit Desktop version with the Fleet lead.
 
 ## Work on a shared project

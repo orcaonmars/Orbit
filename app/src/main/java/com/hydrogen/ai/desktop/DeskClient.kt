@@ -333,14 +333,25 @@ internal class DeskClient(
         }
     }
 
-    /** Chooses one listed model for a task. Null leaves a task that asks for a stronger model out of the run. */
+    /** Chooses one listed model for a task. Null leaves a task that waits for the owner out of the run. */
     suspend fun assignLeadModel(run: DeskLeadRun, task: DeskLeadTask, model: Int?) {
-        require(run.canAssign(task) && if (model == null) task.asking else model in run.models.indices)
+        require(if (model == null) run.canLeaveOut(task) else run.canAssign(task) && model in run.models.indices)
         leadRequest(run) {
             put("action", "assign")
             run.revision?.let { put("revision", it) }
             put("task", task.number)
             put("model", model)
+        }
+    }
+
+    /** Names the amounts that were on screen. The PC refuses if continuing would now need more. */
+    suspend fun raiseLeadCap(run: DeskLeadRun, task: DeskLeadTask, raise: DeskLeadRaise) {
+        require(run.raiseFor(task) == raise)
+        leadRequest(run) {
+            put("action", "raise")
+            put("task", task.number)
+            put("addMicros", raise.addMicros)
+            raise.runCapMicros?.let { put("runCapMicros", it) }
         }
     }
 

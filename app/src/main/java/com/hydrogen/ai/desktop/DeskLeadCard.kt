@@ -33,6 +33,7 @@ import com.hydrogen.ai.ui.components.OrbitButton
 import com.hydrogen.ai.ui.components.OrbitButtonStyle
 import com.hydrogen.ai.ui.theme.OrbitIcons
 import com.hydrogen.ai.ui.theme.OrbitTheme
+import java.math.BigDecimal
 import java.util.Date
 import java.util.Locale
 
@@ -46,7 +47,8 @@ private val stateText = mapOf(
     "waiting" to R.string.fleet_lead_task_waiting, "running" to R.string.fleet_lead_task_running,
     "reviewing" to R.string.fleet_lead_task_reviewing, "done" to R.string.fleet_lead_task_done,
     "unchanged" to R.string.fleet_lead_task_unchanged, "failed" to R.string.fleet_lead_task_failed,
-    "skipped" to R.string.fleet_lead_task_skipped, "asking" to R.string.fleet_lead_task_asking
+    "skipped" to R.string.fleet_lead_task_skipped, "asking" to R.string.fleet_lead_task_asking,
+    "capped" to R.string.fleet_lead_task_capped, "entered" to R.string.fleet_lead_task_entered
 )
 private val roleText = mapOf(
     "scout" to R.string.fleet_lead_role_scout, "build" to R.string.fleet_lead_role_build, "test" to R.string.fleet_lead_role_test
@@ -72,17 +74,28 @@ private val decisionText = mapOf(
     "run-failed" to R.string.fleet_lead_log_run_failed, "applied" to R.string.fleet_lead_log_applied,
     "autonomy-off" to R.string.fleet_lead_log_autonomy_off, "model-changed" to R.string.fleet_lead_log_model_changed,
     "model-raised" to R.string.fleet_lead_log_model_raised, "model-asked" to R.string.fleet_lead_log_model_asked,
-    "raise-declined" to R.string.fleet_lead_log_raise_declined
+    "raise-declined" to R.string.fleet_lead_log_raise_declined, "cap-asked" to R.string.fleet_lead_log_cap_asked,
+    "cap-raised" to R.string.fleet_lead_log_cap_raised, "task-stopped" to R.string.fleet_lead_log_task_stopped,
+    "checks-started" to R.string.fleet_lead_log_checks_started, "checks-passed" to R.string.fleet_lead_log_checks_passed,
+    "checks-failed" to R.string.fleet_lead_log_checks_failed, "checks-off" to R.string.fleet_lead_log_checks_off,
+    "race-set" to R.string.fleet_lead_log_race_set, "race-off" to R.string.fleet_lead_log_race_off,
+    "race-entered" to R.string.fleet_lead_log_race_entered, "race-kept" to R.string.fleet_lead_log_race_kept,
+    "fix-started" to R.string.fleet_lead_log_fix_started, "sent-back" to R.string.fleet_lead_log_sent_back
 )
 
 /** A word from a newer PC is shown as it came. */
 private fun Resources.word(known: Map<String, Int>, value: String) = known[value]?.let { getString(it) } ?: value
 private fun dollars(value: Double) = String.format(Locale.US, "%.2f", value)
+private fun dollars(micros: Long) = dollars(micros / 1_000_000.0)
+
+/** Every digit of an amount the owner is about to allow, so the button never shows less than it sends. */
+internal fun exactDollars(micros: Long) = BigDecimal.valueOf(micros, 6).stripTrailingZeros().let { if (it.scale() < 2) it.setScale(2) else it }.toPlainString()
 
 /** The lead's plan and progress. Nothing here starts a run, applies a result or changes Full autonomy. */
 @Composable
 internal fun DeskLeadCard(
-    run: DeskLeadRun, session: Any, ready: Boolean, assign: (DeskLeadTask, Int?) -> Unit = { _, _ -> }, act: (DeskLeadAction, String, () -> Unit) -> Unit
+    run: DeskLeadRun, session: Any, ready: Boolean, assign: (DeskLeadTask, Int?) -> Unit = { _, _ -> },
+    allow: (DeskLeadTask, DeskLeadRaise) -> Unit = { _, _ -> }, act: (DeskLeadAction, String, () -> Unit) -> Unit
 ) {
     val uiResources = LocalResources.current
     val colors = OrbitTheme.colors
@@ -118,7 +131,7 @@ internal fun DeskLeadCard(
                         style = type.bodyMedium, color = colors.text)
                 }
             }
-            DeskLeadPick(run, task, ready, assign)
+            DeskLeadPick(run, task, ready, assign, allow)
         }
         if (run.tasks.isNotEmpty()) HorizontalDivider(color = colors.line)
         if (run.branch.isNotBlank()) DeskHint(uiResources.getString(R.string.fleet_lead_branch, run.branch))
@@ -163,7 +176,9 @@ internal fun DeskLeadCard(
 
 /** Which model does this task, why and at what rough cost. The choice stays open until the work is finished. */
 @Composable
-private fun DeskLeadPick(run: DeskLeadRun, task: DeskLeadTask, ready: Boolean, assign: (DeskLeadTask, Int?) -> Unit) {
+private fun DeskLeadPick(
+    run: DeskLeadRun, task: DeskLeadTask, ready: Boolean, assign: (DeskLeadTask, Int?) -> Unit, allow: (DeskLeadTask, DeskLeadRaise) -> Unit
+) {
     val use = run.models.getOrNull(task.model ?: return) ?: return
     val uiResources = LocalResources.current
     val space = OrbitTheme.space
@@ -179,6 +194,21 @@ private fun DeskLeadPick(run: DeskLeadRun, task: DeskLeadTask, ready: Boolean, a
         })
         if (task.why.isNotBlank()) DeskHint(task.why)
         task.switching?.let { DeskHint(uiResources.getString(R.string.fleet_lead_switching, name(run.models[it]))) }
+        val capped = task.capped
+        if (capped != null && task.atCap && run.canLeaveOut(task)) {
+            val raise = run.raiseFor(task)
+            Text(if (capped.capMicros > 0) uiResources.getString(R.string.fleet_lead_capped, dollars(capped.spentMicros), dollars(capped.capMicros))
+                else uiResources.getString(R.string.fleet_lead_capped_start),
+                Modifier.semantics { liveRegion = LiveRegionMode.Polite }, style = OrbitTheme.type.bodyMedium, color = OrbitTheme.colors.warning)
+            if (raise == null) DeskHint(uiResources.getString(R.string.fleet_lead_capped_most))
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(space.s), verticalArrangement = Arrangement.spacedBy(space.s)) {
+                if (raise != null) OrbitButton(
+                    if (raise.runCapMicros == null) uiResources.getString(R.string.fleet_lead_capped_add, exactDollars(raise.addMicros))
+                    else uiResources.getString(R.string.fleet_lead_capped_add_run, exactDollars(raise.addMicros), exactDollars(raise.runCapMicros)),
+                    { allow(task, raise) }, enabled = ready)
+                OrbitButton(uiResources.getString(R.string.fleet_lead_raise_leave), { assign(task, null) }, enabled = ready, style = OrbitButtonStyle.Secondary)
+            }
+        }
         if (!run.canAssign(task)) return@Column
         if (task.asking) {
             val stronger = checkNotNull(task.raise)

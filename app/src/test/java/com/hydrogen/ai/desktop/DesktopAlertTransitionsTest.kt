@@ -112,6 +112,26 @@ class DesktopAlertTransitionsTest {
         assertEquals(setOf(run), see { it }.clear)
     }
 
+    @Test fun aCappedTaskAlertsOncePerCap() {
+        val transitions = DesktopAlertTransitions()
+        fun see(phase: String, vararg caps: Pair<Int, Int>) = transitions.update(alertRows(emptyList(), emptyList(),
+            Json.parseToJsonElement(caps.fold(LEAD_PICKS_REPLY.replace("plan-review", phase)) { reply, (spent, cap) ->
+                reply.replaceFirst("\"state\":\"waiting\"", "\"state\":\"capped\",\"capped\":{\"spentMicros\":$spent,\"capMicros\":$cap}")
+            }).leadRun()))
+        val alert = listOf(DesktopAlert(run, AlertKind.ATTENTION))
+        see("running")
+        assertEquals(alert, see("running", 90 to 100).alerts)
+        assertTrue(see("running", 90 to 100).alerts.isEmpty())
+        assertTrue(see("running", 95 to 100).alerts.isEmpty())
+        assertEquals(alert, see("running", 190 to 200).alerts)
+        assertEquals(alert, see("running", 190 to 200, 90 to 100).alerts)
+        // One of two waiting tasks was decided, so nothing new waits.
+        assertTrue(see("running", 190 to 200).alerts.isEmpty())
+        assertEquals(alert, see("interrupted", 190 to 200).alerts)
+        assertTrue(see("running", 190 to 200).alerts.isEmpty())
+        assertEquals(setOf(run), see("running").clear)
+    }
+
     @Test fun aLeadsWorkersStayQuietButOtherFleetApprovalsAlert() {
         val worker = FleetItem("worker", "Part one", "needs-attention", 1, 5, "", plan = FleetPlanRef("run-1", 1, 2))
         assertEquals(listOf(run), alertRows(listOf(worker), emptyList(), lead("running")).map { it.key })

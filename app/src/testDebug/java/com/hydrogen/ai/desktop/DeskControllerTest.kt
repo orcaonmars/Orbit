@@ -1476,6 +1476,53 @@ class DeskControllerTest {
         }
     }
 
+    @Test fun aCappedTaskContinuesWithTheAmountsOnScreenOrTakesAnotherChoice() = runBlocking {
+        withTimeout(12_000) {
+            DeskTestPeer().use { peer ->
+                val controller = DeskController(this, TestStorage(), fleetRefreshMs = 60_000L)
+                val running = LEAD_PICKS_REPLY.replace("plan-review", "running")
+                fun capped(raise: String) = running.replaceFirst("\"state\":\"waiting\"",
+                    "\"state\":\"capped\",\"capped\":{\"spentMicros\":90000,\"capMicros\":100000$raise}")
+                val replies = listOf(capped(""","raise":{"addMicros":100000,"runCapMicros":2500000}"""), capped(""","raise":{"addMicros":200000}"""),
+                    capped(""), capped(""), running)
+                val sent = listOf("""{"run":"run-1","action":"raise","task":1,"addMicros":100000,"runCapMicros":2500000}""",
+                    """{"run":"run-1","action":"raise","task":1,"addMicros":200000}""",
+                    """{"run":"run-1","action":"assign","task":1,"model":0}""", """{"run":"run-1","action":"assign","task":1,"model":null}""")
+                val host = async(Dispatchers.IO) {
+                    peer.accept(fleetLead = true, leadPicks = true) {
+                        openLeadList(replies[0])
+                        sent.forEachIndexed { index, expected ->
+                            assertEquals(expected, JsonObject(read("fleet.lead.act") - "id" - "type").toString())
+                            reply()
+                            leadList(replies[index + 1])
+                        }
+                        expectClose()
+                    }
+                }
+                controller.openLead(peer)
+                val first = checkNotNull(controller.lead)
+                // Only the amounts that were shown can be sent.
+                controller.raiseLeadCap(first, first.tasks[0], DeskLeadRaise(100_000))
+                assertFalse(controller.busy)
+                controller.raiseLeadCap(first, first.tasks[0], DeskLeadRaise(100_000, 2_500_000))
+                until { !controller.busy && controller.lead?.tasks?.first()?.capped?.raise == DeskLeadRaise(200_000) }
+                val second = checkNotNull(controller.lead)
+                controller.raiseLeadCap(second, second.tasks[0], DeskLeadRaise(200_000))
+                until { !controller.busy && controller.lead?.tasks?.first()?.capped?.raise == null }
+                val third = checkNotNull(controller.lead)
+                controller.raiseLeadCap(third, third.tasks[0], DeskLeadRaise(200_000))
+                assertFalse(controller.busy)
+                controller.assignLeadModel(third, third.tasks[0], 0)
+                until { !controller.busy }
+                controller.assignLeadModel(third, third.tasks[0], null)
+                until { !controller.busy && controller.lead?.tasks?.first()?.state == "waiting" }
+                assertNull(controller.problem)
+                controller.disconnect()
+                host.await()
+            }
+        }
+    }
+
     @Test fun aReplacedLeadPlanNeedsAFreshLookAndANewPlanCarriesTheNote() = runBlocking {
         withTimeout(12_000) {
             DeskTestPeer().use { peer ->

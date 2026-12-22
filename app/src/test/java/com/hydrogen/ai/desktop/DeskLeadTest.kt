@@ -90,6 +90,43 @@ class DeskLeadTest {
         assertFalse(picks { it.replace("\"revision\":\"plan-1\"", "\"reviewOnPc\":true") }.let { it.canAssign(it.tasks[0]) })
     }
 
+    private fun capped(value: String, phase: String = "running", extra: String = "") = picks {
+        it.replace("plan-review", phase).replaceFirst("\"state\":\"waiting\"", "\"state\":\"capped\",\"capped\":$value$extra")
+    }
+
+    @Test fun aCappedTaskOffersExactlyTheAmountsThePcSent() {
+        val run = capped("""{"spentMicros":90000,"capMicros":100000,"raise":{"addMicros":100000,"runCapMicros":2500000}}""")
+        val task = run.tasks[0]
+        assertEquals(DeskLeadCapped(90_000, 100_000, DeskLeadRaise(100_000, 2_500_000)), task.capped)
+        assertEquals(DeskLeadRaise(100_000, 2_500_000), run.raiseFor(task))
+        assertTrue(run.canAssign(task) && run.canLeaveOut(task))
+        assertEquals(DeskLeadRaise(100_000), capped("""{"spentMicros":0,"capMicros":0,"raise":{"addMicros":100000}}""").tasks[0].capped?.raise)
+
+        val most = capped("""{"spentMicros":90000,"capMicros":100000}""")
+        assertNull(most.raiseFor(most.tasks[0]))
+        assertTrue(most.canLeaveOut(most.tasks[0]))
+        val raced = capped("""{"spentMicros":90000,"capMicros":100000}""", extra = ",\"race\":1")
+        assertFalse(raced.canAssign(raced.tasks[0]))
+        assertTrue(raced.canLeaveOut(raced.tasks[0]))
+        val ended = capped("""{"spentMicros":90000,"capMicros":100000,"raise":{"addMicros":100000}}""", "stopped")
+        assertNull(ended.raiseFor(ended.tasks[0]))
+        assertFalse(ended.canLeaveOut(ended.tasks[0]))
+        // An older PC sends neither the state nor the amounts.
+        assertNull(picks().tasks[0].capped)
+    }
+
+    @Test fun refusesMalformedCapAmounts() {
+        for (value in listOf("1", "null", "{}", """{"spentMicros":-1,"capMicros":1}""", """{"spentMicros":1.5,"capMicros":2}""", """{"spentMicros":"1","capMicros":2}""",
+            """{"spentMicros":1}""", """{"spentMicros":1,"capMicros":2,"raise":{}}""", """{"spentMicros":1,"capMicros":2,"raise":{"addMicros":0}}""",
+            """{"spentMicros":1,"capMicros":2,"raise":{"addMicros":1,"runCapMicros":-1}}""", """{"spentMicros":1,"capMicros":2,"raise":{"addMicros":1000000001}}""")) {
+            assertTrue(value, runCatching { capped(value) }.isFailure)
+        }
+    }
+
+    @Test fun showsEveryDigitOfAnAmountToAllow() {
+        for ((micros, text) in listOf(100_000L to "0.10", 2_500_000L to "2.50", 20_000_000L to "20.00", 105_001L to "0.105001")) assertEquals(text, exactDollars(micros))
+    }
+
     @Test fun refusesAMalformedRun() {
         for ((from, to) in listOf("\"number\":2" to "\"number\":1", "\"turns\":20" to "\"turns\":\"20\"", "\"capUsd\":2" to "\"capUsd\":-1",
             "\"run\":\"run-1\"" to "\"run\":\"../run\"", "\"full\":false" to "\"full\":\"no\"")) {
