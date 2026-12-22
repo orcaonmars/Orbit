@@ -51,6 +51,7 @@ One accent per theme; the default is Sun, the warm gold. The accent marks the si
 
 - Empty chat: a small planet, a quiet greeting, then only what Orbit has. A dashed row for adding a stack of screenshots, up to three recent chats to pick up, and the Orbit Desktop row (pair, or continue from the PC). No generic prompt cards.
 - Orbit Desktop is the phone's one PC entry. Reading files on the PC is a part of it, called PC files, not a second pairing.
+- An open chat keeps room to read. When the window is short for its text size (568 dp at 200%, for example), the "Answers can be wrong" reminder stays on the start screen only, and the context note takes one row that opens on tap. A warning that the prompt may not fit is never shortened.
 
 ## Review
 

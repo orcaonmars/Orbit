@@ -2791,6 +2791,7 @@ private fun ChatScaffold(
                 importingPhotos = state.importingPhotos,
                 isSending = state.isSending,
                 photoReading = photoReading,
+                chatOpen = state.activeConversation?.messages?.isNotEmpty() == true,
                 onDraftChange = onDraftChange,
                 onPickImages = onPickImages,
                 screenshotShelf = screenshotShelf,
@@ -4927,7 +4928,9 @@ internal fun ComposerBar(
     providerReady: Boolean = true,
     screenshotShelf: ScreenshotShelf? = null,
     photoReading: PhotoReadingStatus? = null,
-    onScreenshotPreset: ((ScreenshotPreset) -> Unit)? = null
+    onScreenshotPreset: ((ScreenshotPreset) -> Unit)? = null,
+    /** True once there are messages to read above: on a tight window, notes around the composer give way to them. */
+    chatOpen: Boolean = false
 ) {
     val uiResources = LocalResources.current
     val context = LocalContext.current
@@ -4977,8 +4980,8 @@ internal fun ComposerBar(
             }
         }
     }
-    ComposerViewport(photoReading?.replyId) { short, largeFont, compactControls ->
-        ContextMeterRow(usage = contextUsage)
+    ComposerViewport(photoReading?.replyId) { short, largeFont, compactControls, tight ->
+        ContextMeterRow(usage = contextUsage, compact = tight && chatOpen)
         screenshotShelf?.strip?.invoke()
         if (stagedAttachments.isNotEmpty() || importingPhotos) {
             // The preview and the remove action have separate targets in the photo tray.
@@ -5386,8 +5389,9 @@ internal fun ComposerBar(
                 )
             }
         }
-        // Keep actions in view instead of requiring a scroll past the reminder on short windows.
-        if (photoReading == null && !short && !WindowInsets.isImeVisible) {
+        // Keep actions in view instead of requiring a scroll past the reminder on short windows. Large text on a
+        // small phone is as tight: the reminder stays on the start screen and gives way once there are replies.
+        if (photoReading == null && !short && !(tight && chatOpen) && !WindowInsets.isImeVisible) {
             Text(
                 text = uiResources.getString(R.string.ui_answers_can_be_wrong_double_check_anything_important),
                 style = OrbitTheme.type.bodySmall,
@@ -5402,7 +5406,7 @@ internal fun ComposerBar(
 @Composable
 private fun ComposerViewport(
     readingReplyId: String?,
-    content: @Composable (short: Boolean, largeFont: Boolean, compact: Boolean) -> Unit
+    content: @Composable (short: Boolean, largeFont: Boolean, compact: Boolean, tight: Boolean) -> Unit
 ) {
     val space = OrbitTheme.space
     BoxWithConstraints(
@@ -5412,7 +5416,10 @@ private fun ComposerViewport(
         // Keep the action row reachable with a keyboard and a full attachment tray. Reverse scrolling
         // starts at the controls; earlier context remains reachable even on a short window.
         val short = maxHeight < 380.dp
-        val largeFont = LocalDensity.current.fontScale > LARGE_FONT_SCALE
+        val fontScale = LocalDensity.current.fontScale
+        val largeFont = fontScale > LARGE_FONT_SCALE
+        // The same limit measured in lines of text: 568 dp at 200% holds as little as 284 dp at the usual size.
+        val tight = maxHeight / fontScale.coerceAtLeast(1f) < 380.dp
         val compactControls = maxWidth >= 420.dp && !largeFont
         val scroll = rememberScrollState()
         LaunchedEffect(readingReplyId) {
@@ -5427,7 +5434,7 @@ private fun ComposerViewport(
                 .verticalScroll(scroll, reverseScrolling = true)
                 .padding(start = space.m, end = space.m, top = space.xs, bottom = space.s),
             verticalArrangement = Arrangement.spacedBy(space.s)
-        ) { content(short, largeFont, compactControls) }
+        ) { content(short, largeFont, compactControls, tight) }
     }
 }
 
