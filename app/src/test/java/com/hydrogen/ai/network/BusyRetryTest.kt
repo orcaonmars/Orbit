@@ -145,6 +145,29 @@ class BusyRetryTest {
         }
     }
 
+    @Test fun aClearRefusalInsideA200ReplyCostsNoMoreThanWithItsOwnStatus() {
+        fun failed(path: String, status: Int, body: String, then: Pair<Int, String> = status to body): ChatDispatchResult.Failure {
+            val local = serve(status, body, then)
+            return send(hosted(path, local), local) as ChatDispatchResult.Failure
+        }
+        fun error(code: Int, message: String) = "{\"error\":{\"code\":$code,\"message\":\"$message\"}}"
+        val refusals = listOf(error(401, "Bad key"), error(402, "Payment required"), error(403, "Not allowed"),
+            error(404, "No such model"), error(429, "insufficient_quota"))
+        for (path in paths - "anthropic") {
+            for (body in refusals) for (failure in listOf(failed(path, 200, body), failed(path, 503, BUSY_BODY, then = 200 to body))) {
+                assertFalse("$path $body ${failure.error.category}", failure.mayBeCharged)
+                assertFalse("$path $body", failure.error.userMessage.contains(NetworkErrorClassifier.MAY_COUNT_IT))
+            }
+            // Not clear: the model may have started on it.
+            assertTrue(path, failed(path, 200, error(400, "Something is wrong")).mayBeCharged)
+        }
+        // With some of the answer already written, it was more than a refusal, and the error says so too.
+        val cut = failed("chat", 200, "data: {\"choices\":[{\"index\":0,\"delta\":{\"content\":\"Half an ans\"}}]}\n\n" +
+            "data: ${error(429, "insufficient_quota")}\n\n")
+        assertTrue(cut.mayBeCharged)
+        assertTrue(cut.error.userMessage, cut.error.userMessage.contains(NetworkErrorClassifier.MAY_COUNT_IT))
+    }
+
     @Test fun anAnthropicReplyThatBeganAndThenFailedAsBusyIsNotAskedAgain() {
         val local = serve(200, BEGUN)
         val failure = send(hosted("anthropic", local), local) as ChatDispatchResult.Failure

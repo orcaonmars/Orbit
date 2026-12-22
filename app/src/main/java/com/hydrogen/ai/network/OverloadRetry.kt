@@ -44,5 +44,5 @@ internal suspend fun sendWithOverloadRetry(
 }
 
 /** Anything the person could see or that later turns depend on: text, thinking, tool calls or a thought signature. */
-private fun StreamDelta.carriesOutput(): Boolean =
+internal fun StreamDelta.carriesOutput(): Boolean =
     textDelta.isNotEmpty() || thinkingDelta.isNotEmpty() || toolCalls.isNotEmpty() || thoughtSignature != null || finishReason != null

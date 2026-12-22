@@ -134,7 +134,7 @@ class ChatSpendLayoutTest {
     @Test @Config(qualifiers = "zh-rCN-w320dp-h568dp-mdpi")
     fun aFailedRequestIsExplainedInChinese() {
         showWithAFailedRequest()
-        verify("共 3 次请求，其中 2 次有费用信息。", "部分失败的请求可能已被计费。")
+        verify("共 3 次请求，其中 2 次有费用信息。", "有些失败的请求可能已经计费。")
     }
 
     @Test fun withoutFailedRequestsNothingIsSaidAboutThem() {

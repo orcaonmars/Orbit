@@ -7,16 +7,21 @@ import com.hydrogen.ai.data.RelayConfigStore
 import com.hydrogen.ai.data.RelayOrder
 import com.hydrogen.ai.model.ChatConnectionPreference
 import com.hydrogen.ai.model.Conversation
+import com.hydrogen.ai.model.GeminiTurnMetadata
 import com.hydrogen.ai.model.MessageStatus
 import com.hydrogen.ai.model.ProviderError
 import com.hydrogen.ai.model.ProviderErrorCategory
 import com.hydrogen.ai.model.ProviderRoute
 import com.hydrogen.ai.model.RelayConfig
+import com.hydrogen.ai.model.RequestStep
 import com.hydrogen.ai.network.ChatBackend
 import com.hydrogen.ai.network.ChatDispatchRequest
 import com.hydrogen.ai.network.ChatDispatchResult
 import com.hydrogen.ai.network.RelayHealthResult
+import com.hydrogen.ai.network.RequestSteps
 import com.hydrogen.ai.network.StreamDelta
+import com.hydrogen.ai.network.TokenUsage
+import com.hydrogen.ai.network.at
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.StandardTestDispatcher
@@ -55,6 +60,9 @@ class ProviderRelayFlowTest {
 
     private class Backend : ChatBackend {
         val calls = mutableListOf<Call>()
+        /** The first service's error comes inside a reply that had begun, after this text. */
+        var begun: String? = null
+        var finish = "stop"
         override suspend fun checkHealth(config: RelayConfig, bearerToken: String?) =
             RelayHealthResult.Reachable(authenticated = true, detail = "ok")
 
@@ -64,6 +72,15 @@ class ProviderRelayFlowTest {
         ): ChatDispatchResult {
             val host = java.net.URI(config.effectiveBaseUrl).host
             calls += Call(host, bearerToken, request)
+            begun?.let { text ->
+                if (!host.contains("googleapis")) return ChatDispatchResult.Success("The rest of the answer", config.modelId,
+                    wasStreamed = true, turnMetadata = GeminiTurnMetadata(finishReason = finish),
+                    usage = TokenUsage(100, 10, cachedInputTokens = 0))
+                if (text.isNotEmpty()) onStreamDelta(StreamDelta(textDelta = text))
+                val steps = RequestSteps().apply { record(RequestStep.REPLY_STARTED); hosted = true; status = 200 }
+                return ChatDispatchResult.Failure(ProviderError(ProviderErrorCategory.QUOTA_DAILY_429, httpStatus = 429,
+                    userMessage = "Daily quota reached.")).at(steps)
+            }
             if (host.contains("googleapis")) return ChatDispatchResult.Failure(ProviderError(
                 category = ProviderErrorCategory.QUOTA_DAILY_429, httpStatus = 429,
                 userMessage = "Daily quota reached.", sourceLayer = "upstream_google"))
@@ -159,6 +176,34 @@ class ProviderRelayFlowTest {
         vm.answerRelayReview(true)
         settle { backend.calls.size == 2 }
         assertEquals(listOf("generativelanguage.googleapis.com", "openrouter.ai"), backend.calls.map { it.host })
+    }
+
+    /** One request each for the service that failed and for its backup, whether or not the two parts can be joined. */
+    @Test
+    fun theFailedServiceAndItsBackupAreEachCountedOnce() = runTest(dispatcher) {
+        for ((text, finish, status) in listOf(
+            Triple("", "stop", MessageStatus.COMPLETED),
+            Triple("Half of the first answer ", "stop", MessageStatus.COMPLETED),
+            // The backup's reply is full and paid for, but it can't be joined to the first part.
+            Triple("Half of the first answer ", "length", MessageStatus.FAILED)
+        )) {
+            val backend = Backend().apply { begun = text; this.finish = finish }
+            val vm = model(RelayOrder(enabled = true, backups = listOf(backup)), backend)
+            advanceUntilIdle()
+            // Reaching the cap asks in the same review, and the request that was just lost doesn't get in its way.
+            vm.setSpendCap(vm.uiState.value.activeConversationId!!, 1L)
+            advanceUntilIdle()
+            vm.updateDraft("Plan my week")
+            vm.sendMessage()
+            settle { vm.uiState.value.relayReview != null }
+            vm.answerRelayReview(true)
+            settle { vm.uiState.value.activeConversation?.messages?.lastOrNull()?.status == status }
+            val reply = vm.uiState.value.activeConversation!!.messages.last()
+            assertEquals("$text$finish", status, reply.status)
+            assertEquals(2, backend.calls.size)
+            assertEquals("$text$finish", listOf("Google Gemini" to true, "OpenRouter" to false), reply.spend.map { it.service to it.unfinished })
+            assertEquals(100L, reply.spend.last().input?.toLong())
+        }
     }
 
     @Test

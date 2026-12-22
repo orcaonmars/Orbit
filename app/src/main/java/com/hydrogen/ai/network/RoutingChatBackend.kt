@@ -128,6 +128,7 @@ class RoutingChatBackend(
                             // A buffered callback can arrive while the expired socket is closing.
                             if (attempt.isActive) {
                                 if (delta.showsProgress()) progress()
+                                if (delta.carriesOutput()) steps.wrote = true
                                 deltas(delta)
                             }
                         }

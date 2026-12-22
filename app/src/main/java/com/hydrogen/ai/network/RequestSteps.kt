@@ -1,6 +1,7 @@
 package com.hydrogen.ai.network
 
 import com.hydrogen.ai.model.LocalServerPresets
+import com.hydrogen.ai.model.ProviderErrorCategory
 import com.hydrogen.ai.model.RequestStep
 import java.net.HttpRetryException
 import java.net.HttpURLConnection
@@ -23,10 +24,14 @@ internal class RequestSteps : AbstractCoroutineContextElement(RequestSteps) {
     /** True for a hosted service, which may charge for a request that got no reply. Not the user's own server. */
     @Volatile var hosted = false
 
+    /** True once this request's reply brought anything the person could see, so it is no longer a plain refusal. */
+    @Volatile var wrote = false
+
     fun record(step: RequestStep?) {
         last = step
         if (step == null) {
             status = null
+            wrote = false
             hosted = false
         }
     }
@@ -41,7 +46,27 @@ internal class RequestSteps : AbstractCoroutineContextElement(RequestSteps) {
         return answered !in RetryAfterPolicy.RETRY_STATUSES && (answered !in 300..499 || answered == 408 || answered == 499)
     }
 
+    /**
+     * True when [failure] says the service turned the request down before doing any of the work: a bad key, no credits,
+     * no access or no such model. Some services say so inside a 200 reply, and then it costs as little as the same
+     * answer with its own status. A bad request or a busy error there can come after the work began, so it isn't clear.
+     */
+    fun clearlyRefused(failure: ChatDispatchResult.Failure): Boolean =
+        !wrote && !failure.unsafeToRepeat && failure.error.category in REFUSALS
+
     companion object Key : CoroutineContext.Key<RequestSteps> {
+        private val REFUSALS = setOf(
+            ProviderErrorCategory.UNAUTHORIZED_RELAY_401,
+            ProviderErrorCategory.UNAUTHORIZED_UPSTREAM_401,
+            ProviderErrorCategory.OUT_OF_CREDITS,
+            ProviderErrorCategory.PAYMENT_REQUIRED_402,
+            ProviderErrorCategory.BILLING_NOT_VERIFIED,
+            ProviderErrorCategory.FORBIDDEN_403,
+            ProviderErrorCategory.REGION_UNAVAILABLE,
+            ProviderErrorCategory.MODEL_NOT_FOUND,
+            ProviderErrorCategory.REQUEST_TOO_LARGE
+        )
+
         /** The caller's record, or a new one, cleared for a new request. */
         suspend fun start(): RequestSteps = (coroutineContext[RequestSteps] ?: RequestSteps()).also { it.record(null) }
     }
@@ -56,9 +81,10 @@ internal fun ChatDispatchResult.at(steps: RequestSteps): ChatDispatchResult =
         val started = steps.status in 200..299
         val worded = NetworkErrorClassifier.afterSending(error.copy(lastStep = steps.last), steps.hosted)
         // A busy error inside a hosted reply that had begun is not sent again by Orbit, and Try again may be charged too.
-        val counts = steps.hosted && started && error.httpStatus in RetryAfterPolicy.RETRY_STATUSES
+        val mayBeCharged = steps.mayBeCharged() && !steps.clearlyRefused(this)
+        val counts = mayBeCharged && started && error.httpStatus in RetryAfterPolicy.RETRY_STATUSES
         copy(error = if (counts) worded.copy(userMessage = worded.userMessage.trimEnd() + NetworkErrorClassifier.MAY_COUNT_IT) else worded,
-            started = started, mayBeCharged = steps.mayBeCharged())
+            started = started, mayBeCharged = mayBeCharged)
     } else this
 
 /**

@@ -3401,6 +3401,7 @@ class ChatViewModel(
                     )
                 }
                 // With backup services turned on, a busy or exhausted service can offer the next one after a review.
+                var backupReply: Pair<RelayConfig, ChatDispatchResult.Success>? = null
                 val relayed = relayDispatch.send(
                     selected = turnConfig,
                     // The handoff carries the history up to this question, not the empty reply placeholder.
@@ -3408,10 +3409,15 @@ class ChatViewModel(
                     currentPlan = { relayPlanFor(turnConfig) },
                     primary = { notes, receive -> sendWithKeyRelay(request, turnConfig, receive, notes) },
                     review = { preview -> reviewHandoff(stagedConversation.id, preview) },
-                    alternate = { _, next, nextConfig, receive -> sendWithKeyRotation(next, nextConfig, onStreamDelta = receive) },
+                    alternate = { _, next, nextConfig, receive -> sendWithKeyRotation(next, nextConfig, onStreamDelta = receive)
+                        .also { if (it is ChatDispatchResult.Success) backupReply = nextConfig to it } },
                     onDelta = forward
                 )
                 val result = relayed?.result ?: sendWithKeyRelay(request, turnConfig, forward)
+                // A full reply that couldn't be joined to the first part is shown as a failure, but it was paid for.
+                if (result is ChatDispatchResult.Failure) backupReply?.let { (paidConfig, reply) ->
+                    activeSendTarget?.let { recordRequest(it, ReplyPricing.capture(paidConfig, reply, clock())) }
+                }
                 val answeredBy = relayed?.config?.takeIf { it != turnConfig }
                 if (answeredBy != null) {
                     _uiState.update { it.copy(notice = "${currentServiceName(answeredBy) ?: "Another service"} " +
@@ -3588,7 +3594,8 @@ class ChatViewModel(
             var streamed = false
             val received = try {
                 backend.sendChat(request, config, keys[index]) { delta ->
-                    streamed = true
+                    // "The service is busy. Trying again" is Orbit's own line, not part of a reply.
+                    if (delta != StreamDelta(notice = delta.notice)) streamed = true
                     onStreamDelta(delta)
                 }
             } catch (cancelled: CancellationException) {
@@ -3609,14 +3616,14 @@ class ChatViewModel(
                 technicalDetail = SecretRedactor.redact(received.error.technicalDetail, keys),
                 sourceLayer = SecretRedactor.redact(received.error.sourceLayer, keys)
             )) else received
-            // The service turned down the key or its credits and wrote nothing, whatever the reply's status was.
-            val keyRefused = result is ChatDispatchResult.Failure && !streamed && !result.unsafeToRepeat &&
-                result.error.category in KEY_RELAY_CATEGORIES
-            if (target != null && result is ChatDispatchResult.Failure && result.mayBeCharged && !keyRefused) {
+            if (target != null && result is ChatDispatchResult.Failure && result.mayBeCharged) {
                 recordRequest(target, ReplyPricing.unfinished(config, photoRead))
                 viewModelScope.launch { persistLiveHistory() }
             }
-            if (keyRefused && index < keys.lastIndex) {
+            // Never a second key after a request the service may charge for.
+            val tryNext = result is ChatDispatchResult.Failure && !streamed && !result.unsafeToRepeat && !result.mayBeCharged &&
+                index < keys.lastIndex && result.error.category in KEY_RELAY_CATEGORIES
+            if (tryNext) {
                 index++
                 continue
             }

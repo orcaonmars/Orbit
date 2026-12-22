@@ -19,8 +19,10 @@ import com.hydrogen.ai.network.RequestSteps
 import com.hydrogen.ai.network.StreamDelta
 import com.hydrogen.ai.network.TokenUsage
 import com.hydrogen.ai.network.at
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
@@ -28,6 +30,7 @@ import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
+import kotlinx.coroutines.withContext
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
@@ -60,6 +63,10 @@ class FailedRequestSpendTest {
         Dispatchers.resetMain()
     }
 
+    /** The router's own notice before the answer, as after a busy refusal. */
+    private var waited = false
+    private var hold: CompletableDeferred<Unit>? = null
+
     /** Opens the app on the chats saved in the test folder. */
     private fun TestScope.open(config: RelayConfig = openAi): ChatViewModel {
         val vm = ChatViewModel(
@@ -77,6 +84,9 @@ class FailedRequestSpendTest {
                     val failure = answers.removeFirstOrNull() ?: return ChatDispatchResult.Success("Answer", config.modelId,
                         usedVision = request.attachments.isNotEmpty(), usage = TokenUsage(100, 10, cachedInputTokens = 0))
                     if (partial) onStreamDelta(StreamDelta(textDelta = "Half an ans"))
+                    if (waited) onStreamDelta(StreamDelta(notice = "The service is busy. Trying again in 2 seconds."))
+                    // Like a socket that only reports after Stop: the late answer still arrives here.
+                    hold?.let { withContext(NonCancellable) { it.await() } }
                     return failure
                 }
             }
@@ -272,5 +282,129 @@ class FailedRequestSpendTest {
         assertEquals(2, requests.size)
         assertEquals(1, ChatSpend(messages(vm)).rows.size)
         assertEquals(0, unpriced(vm))
+    }
+
+    private fun inReply(category: ProviderErrorCategory) = failure(RequestStep.REPLY_STARTED, 200, category = category)
+
+    private fun useBackupKey(on: Boolean = true) {
+        keys.setToken(openAi, "main-key")
+        keys.setBackupTokens(openAi, listOf("next-key"))
+        keys.setBackupKeysEnabled(openAi, on)
+    }
+
+    @Test fun afterABusyWaitAKeyWithNoCreditsIsNotCountedAndTheNextOneIsTried() = runTest(dispatcher) {
+        useBackupKey()
+        waited = true
+        val vm = open()
+        answers += inReply(ProviderErrorCategory.OUT_OF_CREDITS)
+        ask(vm)
+        assertEquals(2, requests.size)
+        assertEquals(MessageStatus.COMPLETED, messages(vm).last().status)
+        assertEquals(1, ChatSpend(messages(vm)).rows.size)
+        assertEquals(0, unpriced(vm))
+    }
+
+    @Test fun afterABusyWaitNoOtherKeyIsUsedWhenBackupKeysAreOff() = runTest(dispatcher) {
+        useBackupKey(on = false)
+        waited = true
+        val vm = open()
+        answers += inReply(ProviderErrorCategory.OUT_OF_CREDITS)
+        ask(vm)
+        assertEquals(1, requests.size)
+        assertEquals(MessageStatus.FAILED, messages(vm).last().status)
+        assertEquals(0, unpriced(vm))
+    }
+
+    @Test fun noOtherKeyIsUsedAfterARequestTheServiceMayChargeFor() = runTest(dispatcher) {
+        useBackupKey()
+        val vm = open()
+        // The category alone says "no credits", but the service had begun some work.
+        for (answer in listOf(lost, inReply(ProviderErrorCategory.OVERLOADED),
+            inReply(ProviderErrorCategory.OUT_OF_CREDITS).copy(mayBeCharged = true))) {
+            vm.createNewConversation()
+            advanceUntilIdle()
+            requests.clear()
+            answers += answer
+            ask(vm)
+            assertEquals(1, requests.size)
+            assertEquals(1, unpriced(vm))
+        }
+    }
+
+    @Test fun aBackupKeyThatIsLostCountsOnceAndTheRefusedOneDoesNot() = runTest(dispatcher) {
+        useBackupKey()
+        val vm = open()
+        answers += listOf(inReply(ProviderErrorCategory.OUT_OF_CREDITS), lost)
+        ask(vm)
+        assertEquals(2, requests.size)
+        assertEquals(1, unpriced(vm))
+    }
+
+    @Test fun aComparisonAndItsRetryCountOnTheComparison() = runTest(dispatcher) {
+        val vm = open()
+        ask(vm)
+        answers += listOf(lost, lost)
+        vm.compareWith("gpt-5-mini")
+        advanceUntilIdle()
+        tryAgain(vm)
+        assertEquals(3, requests.size)
+        assertTrue(messages(vm).last().comparison)
+        assertEquals(2, messages(vm).last().spend.count { it.unfinished })
+        assertEquals(2, unpriced(vm))
+    }
+
+    @Test fun aNewVersionThatFailsCountsOnce() = runTest(dispatcher) {
+        val vm = open()
+        ask(vm)
+        answers += lost
+        tryAgain(vm)
+        assertEquals(2, requests.size)
+        assertEquals(1, messages(vm).last().spend.size)
+        assertEquals(1, unpriced(vm))
+    }
+
+    @Test fun aLateFailureAfterStopLandsNowhere() = runTest(dispatcher) {
+        val vm = open()
+        val late = CompletableDeferred<Unit>()
+        hold = late
+        answers += lost
+        ask(vm)
+        vm.cancelActiveSend()
+        advanceUntilIdle()
+        hold = null
+        ask(vm, "Second")
+        late.complete(Unit)
+        advanceUntilIdle()
+        assertEquals(2, requests.size)
+        assertEquals(MessageStatus.COMPLETED, messages(vm).last().status)
+        assertEquals(0, unpriced(vm))
+    }
+
+    @Test fun openingAnotherChatMeanwhileDoesNotMoveIt() = runTest(dispatcher) {
+        val vm = open()
+        val late = CompletableDeferred<Unit>()
+        hold = late
+        answers += lost
+        ask(vm)
+        val asked = vm.uiState.value.activeConversationId
+        vm.createNewConversation()
+        late.complete(Unit)
+        advanceUntilIdle()
+        val (sent, others) = vm.uiState.value.conversations.partition { it.id == asked }
+        assertEquals(1, sent.single().messages.sumOf { it.spend.size })
+        assertEquals(0, others.sumOf { chat -> chat.messages.sumOf { it.spend.size } })
+    }
+
+    @Test fun aTemporaryChatCountsItButSavesNothing() = runTest(dispatcher) {
+        val vm = open()
+        vm.startTemporaryChat()
+        advanceUntilIdle()
+        answers += lost
+        ask(vm)
+        assertTrue(vm.uiState.value.activeConversation!!.temporary)
+        assertEquals(1, unpriced(vm))
+        assertTrue(FileConversationStore(folder.root, dispatcher).loadConversations().none { chat ->
+            chat.messages.any { it.spend.isNotEmpty() }
+        })
     }
 }
