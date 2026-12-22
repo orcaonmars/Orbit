@@ -20,6 +20,13 @@ to check readability and cost. Check important figures against the originals: in
 a finished answer, tap a photo number to open that exact photo. Lists such as
 “photos 3, 7 and 12” and Chinese labels such as “照片 3” or “第 3 张照片” work too.
 
+**Does stopping a reply stop the charge?**
+
+Not always. Stop closes the connection on your phone, but a hosted service may
+finish and count the reply anyway. The same goes for a reply cut off because
+Orbit closed. Orbit never resends either one by itself. If you tap Try again, any
+text that had already arrived stays as an earlier version of the reply.
+
 **Why can’t I tap a photo number or find Fleet?**
 
 The 1.1.0 APK supports chat and photos. The demo’s photo links and the desktop

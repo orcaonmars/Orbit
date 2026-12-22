@@ -3562,7 +3562,7 @@ class ChatViewModel(
         val mode = RegeneratePolicy.modeFor(active.messages, messageId) ?: return
         val now = clock()
         val regenerating = mode == RegeneratePolicy.Mode.REGENERATE
-        val preservePartial = !regenerating && targetIndex == active.messages.lastIndex && failedMessage.role == MessageRole.ASSISTANT &&
+        val preservePartial = !regenerating && failedMessage.role == MessageRole.ASSISTANT &&
             failedMessage.content.isNotBlank() && failedMessage.turnMetadata?.toolCalls.isNullOrEmpty()
         val historyBeforeFailed = active.messages.take(targetIndex)
         // A comparison can be retried long after its question. Never append it to a newer turn or
@@ -3621,7 +3621,8 @@ class ChatViewModel(
 
         val updatedMessages = if (regenerating || preservePartial) {
             // The old answer stays as an earlier version of this turn, behind the "< 1 / 2 >" arrows.
-            MessageVersions.addVersion(markedHistoryBeforeFailed + active.messages.drop(targetIndex), targetIndex, retryingAssistant)
+            MessageVersions.addVersionKeepingRest(
+                markedHistoryBeforeFailed + active.messages.drop(targetIndex), targetIndex, retryingAssistant)
         } else {
             markedHistoryBeforeFailed + retryingAssistant + active.messages.drop(targetIndex + 1)
         }

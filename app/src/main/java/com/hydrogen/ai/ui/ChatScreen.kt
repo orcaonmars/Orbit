@@ -4521,11 +4521,14 @@ private fun MessageStatusContent(
             if (showBody && message.content.isNotBlank()) {
                 MessageBody(message)
             }
+            val sentToOwnServer = failedRequest(message.requestProfile, FailedRequest(serviceName, keyPage, ownServer)).ownServer
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(
-                    text = uiResources.getString(R.string.ui_stopped),
+                    // Stopping closes the connection here. It can't prove that a hosted service stopped too.
+                    text = uiResources.getString(if (sentToOwnServer) R.string.ui_stopped else R.string.reply_stopped_here),
                     style = MaterialTheme.typography.labelMedium,
-                    color = OrbitTheme.colors.faint
+                    color = OrbitTheme.colors.faint,
+                    modifier = Modifier.weight(1f, fill = false)
                 )
                 if (!message.hasSideEffectsInProgress) {
                     TextButton(onClick = onRetry, enabled = !isSending) { Text(uiResources.getString(R.string.reply_try_again)) }
