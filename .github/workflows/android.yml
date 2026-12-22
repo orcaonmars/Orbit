@@ -96,6 +96,13 @@ jobs:
           python3 .github/scripts/check_test_results.py app/build/test-results/testDebugUnitTest \
             --require-performance --output ci-results/jvm-results.json
 
+      - name: Score the offline photo benchmark
+        if: always()
+        shell: bash
+        run: |
+          python3 .github/scripts/test_photo_benchmark.py
+          python3 scripts/photo_benchmark.py score app/build/photo-benchmark/report.json --require-complete
+
       - name: Record APK checksums
         if: always()
         shell: bash
@@ -115,3 +122,4 @@ jobs:
             ci-results/
             app/build/test-results/testDebugUnitTest/TEST-*.xml
             app/build/reports/lint-results-debug.*
+            app/build/photo-benchmark/*.json

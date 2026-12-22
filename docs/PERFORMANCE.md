@@ -32,6 +32,22 @@ The same edit check now runs inside the menu instead of during scrolling. A sepa
 
 **Phone check:** Use the same long synthetic chat at normal and 200% text. Fling in both directions, jump to the end and open Edit on an earlier question. Compare frame deadlines missed and the 95th-percentile frame duration from matching system traces. The CI counter measures list work, not frame rate.
 
+## Photo batches
+
+`PhotoBenchmarkTest` sends 10 to 200 synthetic photos through import, batching, sending and saving, with a stand-in service that takes 8 images per request. CI fails if a limit is passed.
+
+| Work | 50 photos | 200 photos | Limit |
+| --- | ---: | ---: | --- |
+| Requests | 3 | 8 | Exactly the number shown before sending |
+| Requests at once | 1 | 1 | 1 |
+| Images in one request | 8 | 8 | The service's limit |
+| Temporary grid files at once | 6 | 8 | The service's limit |
+| Temporary grid files left at the end | 0 | 0 | 0 |
+
+Between 100 and 200 photos, the largest request stayed near 1.3 MB with these simple pictures; real photos are larger. `PhotoBatchMemoryTest` does the same for 500 files with a 192 MB heap setting. See [the photo benchmark](PHOTO-BENCHMARK.md) to run it or to score a model.
+
+**Phone check:** Peak memory, battery and heat aren't measured here. On a phone, send the 50, 100 and 200 sets, record peak memory from a system trace, time to the first round and to the answer, battery used and thermal state. Stop during a round and confirm that no further request starts.
+
 ## Paired idle work
 
 `PairedIdlePerformanceBudgetTest` drives the normal phone controller with a virtual coroutine clock and an encrypted loopback peer. A separate synthetic source checks the opt-in notification watch. Run `./gradlew :app:testDebugUnitTest --tests '*PairedIdlePerformanceBudgetTest'`.
