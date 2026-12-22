@@ -120,12 +120,17 @@ internal fun DeskLeadCard(
         DeskHeading(run.goal)
         Text(if (run.canReview) uiResources.getString(R.string.fleet_lead_phase_ready_here) else uiResources.word(phaseText, run.phase),
             Modifier.semantics { liveRegion = LiveRegionMode.Polite }, style = type.bodyLarge, color = colors.text)
-        if (run.problem.isNotBlank()) Text(run.problem, style = type.bodyMedium, color = colors.negative)
+        if (run.shownProblem.isNotBlank()) Text(run.shownProblem, style = type.bodyMedium, color = colors.negative)
         DeskHint(uiResources.getString(R.string.fleet_lead_project, run.folder))
         DeskHint(uiResources.getString(R.string.fleet_lead_model, run.provider, run.model))
-        DeskHint(if (run.capUsd == null) uiResources.getString(R.string.fleet_lead_free)
-            else if (run.unknownUsd > 0) uiResources.getString(R.string.fleet_lead_spent_unknown, dollarsUp(run.spentUsd ?: 0.0), dollars(run.capUsd), dollarsUp(run.unknownUsd))
-            else uiResources.getString(R.string.fleet_lead_spent, dollars(run.spentUsd ?: 0.0), dollars(run.capUsd)))
+        val spent = run.spentUsd ?: 0.0
+        DeskHint(when {
+            run.capUsd == null -> uiResources.getString(R.string.fleet_lead_free)
+            run.unknownUsd == null -> uiResources.getString(R.string.fleet_lead_spent, dollars(spent), dollars(run.capUsd))
+            run.unknownUsd > 0 -> uiResources.getString(R.string.fleet_lead_spent_unknown, dollarsUp(spent), dollars(run.capUsd), dollarsUp(run.unknownUsd))
+            spent > 0 -> uiResources.getString(R.string.fleet_lead_spent_open, dollarsUp(spent), dollars(run.capUsd))
+            else -> uiResources.getString(R.string.fleet_lead_open, dollars(run.capUsd))
+        })
         DeskHint(uiResources.getString(R.string.fleet_lead_limits, run.parallel, run.turns, run.minutes))
         DeskHint(uiResources.getString(R.string.fleet_lead_commit, run.commit))
         run.tasks.forEach { task ->

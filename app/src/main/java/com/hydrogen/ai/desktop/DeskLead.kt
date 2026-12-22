@@ -68,6 +68,9 @@ internal data class DeskLeadPlan(
     val capUsd: Double?, val limits: List<Int>, val tasks: List<List<Any?>>, val models: List<DeskLeadModel>
 )
 
+/** The PC’s own words, always last in its problem text. */
+internal const val COST_OPEN = "Part of the cost is unknown. The Fleet lead tab on the PC shows for which model."
+
 /** One Fleet lead run as the PC described it. A state from a newer PC stays readable but offers no decision. */
 internal data class DeskLeadRun(
     val id: String, val phase: String, val goal: String, val folder: String, val commit: String,
@@ -81,9 +84,15 @@ internal data class DeskLeadRun(
     val canReview: Boolean = false,
     /** The owner's last build and test run on the PC. */
     val check: String = "",
-    /** The part of [spentUsd] the PC only holds because its real cost is unknown. Zero can also mean an older PC that doesn’t say. */
-    val unknownUsd: Double = 0.0
+    /**
+     * The part of [spentUsd] the PC only holds because its real cost is unknown. Zero means part of the cost is unknown
+     * and nothing is held for it. Null means the PC doesn’t say, which older PCs never do, so it is no promise either way.
+     */
+    val unknownUsd: Double? = null
 ) {
+    /** What went wrong. The PC ends it with [COST_OPEN] for older apps, which the cost line here says itself when [unknownUsd] is 0. */
+    val shownProblem get() = if (capUsd != null && unknownUsd == 0.0) problem.removeSuffix(COST_OPEN).trimEnd() else problem
+
     /** Tasks a worker can change again after the run finished. */
     val changeable get() = tasks.filter { it.role != "scout" && it.state in setOf("done", "unchanged", "failed") }
 
@@ -191,6 +200,6 @@ internal fun JsonElement.leadRun(): DeskLeadRun? {
         view.string("run").checkedId(), phase, goal, folder, commit, provider, model, view.usd("capUsd"), view.usd("spentUsd"),
         view.count("parallel", 1..100), view.count("turns", 1..10_000), view.count("minutes", 1..100_000), view.flag("full"),
         tasks, revision, note(view.optionalText("branch"), 200), note(view.optionalText("problem"), 300), log, models,
-        phase == "ready" && view["canReview"] == JsonPrimitive(true), note(view.optionalText("check"), 32), view.usd("unknownUsd") ?: 0.0
+        phase == "ready" && view["canReview"] == JsonPrimitive(true), note(view.optionalText("check"), 32), view.usd("unknownUsd")
     )
 }

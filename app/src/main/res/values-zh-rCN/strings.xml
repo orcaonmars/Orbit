@@ -2067,6 +2067,8 @@
     <string name="fleet_lead_free">无费用</string>
     <string name="fleet_lead_spent">已使用 US$%1$s，上限 US$%2$s</string>
     <string name="fleet_lead_spent_unknown">已计入 US$%1$s，上限 US$%2$s，其中 US$%3$s 为未知费用预留</string>
+    <string name="fleet_lead_spent_open">已使用 US$%1$s，上限 US$%2$s。部分费用未知，可在电脑的“Fleet 负责人”标签页查看是哪个模型。</string>
+    <string name="fleet_lead_open">部分费用未知，可在电脑的“Fleet 负责人”标签页查看是哪个模型。上限为 US$%1$s。</string>
     <string name="fleet_lead_limits">同时 %1$d 个，每个最多 %2$d 轮、%3$d 分钟</string>
     <string name="fleet_lead_commit">起始提交：%1$s</string>
     <string name="fleet_lead_branch">分支：%1$s</string>

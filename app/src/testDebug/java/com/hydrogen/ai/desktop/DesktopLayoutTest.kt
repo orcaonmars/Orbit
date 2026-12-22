@@ -1,6 +1,8 @@
 package com.hydrogen.ai.desktop
 
 import android.Manifest
+import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -477,6 +479,14 @@ class DesktopLayoutTest {
         fits("US$0.22 of US$2.00 counted, of which US$0.21 is held for unknown costs")
         compose.runOnIdle { run.value = spending("\"spentUsd\":0.213") }
         fits("US$0.21 of US$2.00 used")
+        // Unknown with no amount: only what is known is shown as an amount.
+        compose.runOnIdle { run.value = spending("\"spentUsd\":0,\"unknownUsd\":0,\"problem\":\"It stopped. $COST_OPEN\"") }
+        fits("$COST_OPEN The cap is US$2.00.")
+        fits("It stopped.")
+        compose.onNodeWithText("US$0.00", substring = true).assertDoesNotExist()
+        compose.runOnIdle { run.value = spending("\"spentUsd\":0.213,\"unknownUsd\":0,\"problem\":\"$COST_OPEN\"") }
+        fits("US$0.22 of US$2.00 used. $COST_OPEN")
+        compose.onAllNodesWithText(COST_OPEN, substring = true).assertCountEquals(1)
         // A model on the PC costs nothing, whatever else is sent.
         compose.runOnIdle { run.value = leadRun { it.replace("\"capUsd\":2,\"spentUsd\":0.01,", "") } }
         fits("No cost")
@@ -485,8 +495,19 @@ class DesktopLayoutTest {
     @Test
     @Config(qualifiers = "zh-rCN-w320dp-h568dp-mdpi")
     fun leadCardSaysWhichPartOfTheSpendingIsUnknownInChinese() {
-        show { DeskLeadCard(spending("\"spentUsd\":0.21,\"unknownUsd\":0.2"), "session", true) { _, _, _ -> } }
+        val run = mutableStateOf(spending("\"spentUsd\":0.21,\"unknownUsd\":0.2"))
+        show { DeskLeadCard(run.value, "session", true) { _, _, _ -> } }
         fits("已计入 US$0.21，上限 US$2.00，其中 US$0.20 为未知费用预留")
+        compose.runOnIdle { run.value = spending("\"spentUsd\":0.21") }
+        fits("已使用 US$0.21，上限 US$2.00")
+        val open = "部分费用未知，可在电脑的“Fleet 负责人”标签页查看是哪个模型。"
+        compose.runOnIdle { run.value = spending("\"spentUsd\":0,\"unknownUsd\":0,\"problem\":\"$COST_OPEN\"") }
+        fits("${open}上限为 US$2.00。")
+        compose.onNodeWithText("Part of the cost", substring = true).assertDoesNotExist()
+        compose.runOnIdle { run.value = spending("\"spentUsd\":0.21,\"unknownUsd\":0") }
+        fits("已使用 US$0.21，上限 US$2.00。$open")
+        compose.runOnIdle { run.value = leadRun { it.replace("\"capUsd\":2,\"spentUsd\":0.01,", "") } }
+        fits("无费用")
     }
 
     @Test fun leadPlanShowsAndChangesEachTasksModel() {
