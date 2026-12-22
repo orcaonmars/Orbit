@@ -5,6 +5,7 @@ import android.content.res.Configuration
 import android.content.res.Resources
 import com.hydrogen.ai.R
 import com.hydrogen.ai.model.ProviderErrorCategory
+import com.hydrogen.ai.network.NetworkErrorClassifier
 import com.hydrogen.ai.network.PhotoBatchReader
 import java.util.Locale
 
@@ -142,6 +143,10 @@ internal class ProviderCopy(context: Context, private val resources: Resources) 
         if (body.length > 2_048) return null
         known(body)?.let { return it }
         localNotice(body)?.let { return it }
+        if (body.endsWith(NetworkErrorClassifier.MAY_COUNT_IT)) {
+            return explainKnown(body.removeSuffix(NetworkErrorClassifier.MAY_COUNT_IT))
+                ?.let { it + resources.getString(R.string.error_may_count_it) }
+        }
         triedBackup.find(body)?.let { retry ->
             val count = retry.groupValues[1].toIntOrNull()
             if (count != null) explainKnown(body.substring(0, retry.range.first))?.let { prior ->
@@ -441,6 +446,8 @@ internal class ProviderCopy(context: Context, private val resources: Resources) 
             R.string.ui_couldn_t_open_your_notes_try_again_in_settings,
             R.string.ui_switch_back_to_the_service_used_for_this_comparison,
             R.string.chat_connection_choose_first,
+            R.string.error_lost_sent,
+            R.string.error_lost_reply_started,
             R.string.ui_the_photos_or_files_in_this_question_aren_t_on,
         )
         val shaped = intArrayOf(

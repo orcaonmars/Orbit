@@ -1,5 +1,6 @@
 package com.hydrogen.ai.network
 
+import com.hydrogen.ai.model.LocalServerPresets
 import com.hydrogen.ai.model.RequestStep
 import java.net.HttpRetryException
 import java.net.HttpURLConnection
@@ -19,9 +20,15 @@ internal class RequestSteps : AbstractCoroutineContextElement(RequestSteps) {
     /** The status the service really answered with. An error inside a reply names its own code, never this one. */
     @Volatile var status: Int? = null
 
+    /** True for a hosted service, which may charge for a request that got no reply. Not the user's own server. */
+    @Volatile var hosted = false
+
     fun record(step: RequestStep?) {
         last = step
-        if (step == null) status = null
+        if (step == null) {
+            status = null
+            hosted = false
+        }
     }
 
     companion object Key : CoroutineContext.Key<RequestSteps> {
@@ -30,10 +37,18 @@ internal class RequestSteps : AbstractCoroutineContextElement(RequestSteps) {
     }
 }
 
-/** This result, with the last step and whether the service had accepted the request written on it if it is a failure. */
+/**
+ * This result, with the last step and whether the service had accepted the request written on it if it is a failure,
+ * and worded to match that step.
+ */
 internal fun ChatDispatchResult.at(steps: RequestSteps): ChatDispatchResult =
     if (this is ChatDispatchResult.Failure) {
-        copy(error = error.copy(lastStep = steps.last), started = steps.status in 200..299)
+        val started = steps.status in 200..299
+        val worded = NetworkErrorClassifier.afterSending(error.copy(lastStep = steps.last), steps.hosted)
+        // A busy error inside a hosted reply that had begun is not sent again by Orbit, and Try again may be charged too.
+        val counts = steps.hosted && started && error.httpStatus in RetryAfterPolicy.RETRY_STATUSES
+        copy(error = if (counts) worded.copy(userMessage = worded.userMessage.trimEnd() + NetworkErrorClassifier.MAY_COUNT_IT) else worded,
+            started = started)
     } else this
 
 /**
@@ -45,6 +60,7 @@ internal fun ChatDispatchResult.at(steps: RequestSteps): ChatDispatchResult =
  */
 internal fun HttpURLConnection.postOnce(body: ByteArray, steps: RequestSteps): Int {
     setFixedLengthStreamingMode(body.size)
+    steps.hosted = !LocalServerPresets.isPrivateServer(url.toString())
     steps.record(RequestStep.CONNECTING)
     connect()
     steps.record(RequestStep.CONNECTED)
