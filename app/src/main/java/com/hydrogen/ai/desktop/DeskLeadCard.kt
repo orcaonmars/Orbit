@@ -144,8 +144,7 @@ internal fun DeskLeadCard(
         if (run.canReview) OrbitButton(uiResources.getString(R.string.fleet_lead_review_open), review, enabled = ready)
         if (reviewing) {
             // Any listed model can still be given a task or a check later, so every provider on the list counts.
-            val readers = (listOf(run.provider to (run.models.find { it.provider == run.provider }?.free ?: (run.capUsd == null))) +
-                run.models.map { it.provider to it.free }).distinct()
+            val readers = (listOf(run.provider to runsOnPc(run.provider, run.model)) + run.models.map { it.provider to it.onPc }).distinct()
             readers.forEach { (provider, local) ->
                 DeskHint(uiResources.getString(if (local) R.string.fleet_lead_shared_local else R.string.fleet_lead_shared, provider))
             }
@@ -195,8 +194,8 @@ private fun DeskLeadPick(
     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(space.xs)) {
         DeskHint(uiResources.getString(R.string.fleet_lead_role_model, uiResources.word(roleText, task.role), use.provider, name(use)))
         DeskHint(when {
-            use.free -> uiResources.getString(R.string.fleet_lead_cost_free)
-            task.estimateUsd == null -> uiResources.getString(R.string.fleet_lead_cost_unknown)
+            use.free && use.onPc -> uiResources.getString(R.string.fleet_lead_cost_free)
+            use.free || task.estimateUsd == null -> uiResources.getString(R.string.fleet_lead_cost_unknown)
             else -> uiResources.getString(R.string.fleet_lead_cost_range, dollars(task.estimateUsd.first), dollars(task.estimateUsd.second))
         })
         if (task.why.isNotBlank()) DeskHint(task.why)
@@ -219,7 +218,9 @@ private fun DeskLeadPick(
         if (!run.canAssign(task)) return@Column
         if (task.asking) {
             val stronger = checkNotNull(task.raise)
-            Text(uiResources.getString(R.string.fleet_lead_raise, name(run.models[stronger])), style = OrbitTheme.type.bodyMedium, color = OrbitTheme.colors.warning)
+            val leaving = run.leavingPc(task)
+            Text(if (leaving == null) uiResources.getString(R.string.fleet_lead_raise, name(run.models[stronger]))
+                else uiResources.getString(if (leaving.hosted) R.string.fleet_lead_raise_hosted else R.string.fleet_lead_raise_unknown, name(leaving), leaving.provider), style = OrbitTheme.type.bodyMedium, color = OrbitTheme.colors.warning)
             FlowRow(horizontalArrangement = Arrangement.spacedBy(space.s), verticalArrangement = Arrangement.spacedBy(space.s)) {
                 OrbitButton(uiResources.getString(R.string.fleet_lead_raise_use, name(run.models[stronger])), { assign(task, stronger) }, enabled = ready)
                 OrbitButton(uiResources.getString(R.string.fleet_lead_raise_leave), { assign(task, null) }, enabled = ready, style = OrbitButtonStyle.Secondary)

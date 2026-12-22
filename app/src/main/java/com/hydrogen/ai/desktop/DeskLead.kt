@@ -22,7 +22,19 @@ internal enum class DeskLeadAction(val wire: String, val decides: Boolean = fals
 }
 
 /** One model the run may use, named as the PC sent it. */
-internal data class DeskLeadModel(val provider: String, val model: String, val effort: String, val free: Boolean)
+internal data class DeskLeadModel(val provider: String, val model: String, val effort: String, val free: Boolean) {
+    /** Whether its requests stay on the PC. A provider this phone doesn't know never counts. */
+    val onPc get() = runsOnPc(provider, model)
+
+    /** Whether this phone knows that its requests go to a service. */
+    val hosted get() = !onPc && provider in HOSTED
+}
+
+private val OLLAMA_CLOUD = Regex("[:-]cloud$", RegexOption.IGNORE_CASE)
+
+/** The PC's rule: only LM Studio and Ollama run there, and Ollama's cloud models run on Ollama's servers. */
+internal fun runsOnPc(provider: String, model: String) =
+    provider == "LM Studio" || (provider == "Ollama" && !OLLAMA_CLOUD.containsMatchIn(model))
 
 /** What continuing a capped task adds, in millionths of a US dollar. The run cap is null when it stays as it is. */
 internal data class DeskLeadRaise(val addMicros: Long, val runCapMicros: Long? = null)
@@ -86,6 +98,10 @@ internal data class DeskLeadRun(
         else -> false
     }
 
+    /** The stronger model the lead asks for, when using it could start sending this task's files to a service. */
+    fun leavingPc(task: DeskLeadTask) = task.raise?.let(models::getOrNull)
+        ?.takeIf { next -> !next.onPc && task.model?.let(models::getOrNull)?.let { it.onPc || !it.hosted } != false }
+
     /** Whether the task waits for the owner, who may also leave it out. */
     fun canLeaveOut(task: DeskLeadTask) = task.model != null && (phase == "running" || phase == "interrupted") && (task.asking || task.atCap)
 
@@ -99,6 +115,9 @@ internal data class DeskLeadRun(
         else -> emptyList()
     }
 }
+
+/** Services the PC names that never run on it. Any other name is new to this phone. */
+private val HOSTED = setOf("OpenAI", "Anthropic", "Google Gemini", "Mistral", "Groq", "DeepSeek", "OpenRouter", "ChatGPT (Codex)", "Ollama")
 
 private val UNSAFE = Regex("[\\p{Cc}\\p{Cf}\\p{Zl}\\p{Zp}]")
 private val HIDDEN = Regex("""\[(?:hidden|pairing code)]""")
