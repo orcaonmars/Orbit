@@ -1568,7 +1568,7 @@ class ChatViewModel(
         if (!stillCurrent()) return changed
         // With nothing to add, the preview says why. Restore is offered only when there is something to restore.
         val choice = review(preview) ?: return null
-        val copies = choice.copySuffix?.let { suffix -> fuller.map { BackupCopies.copyOf(it, suffix) } }.orEmpty()
+        val copies = choice.copySuffix?.let { suffix -> fuller.map { BackupCopies.copyOf(it, suffix, clock()) } }.orEmpty()
         if (merged.added == 0 && copies.isEmpty()) return null
         val restored = if (copies.isEmpty()) merged else ChatBackupCodec.merge(merged.conversations, copies)
         historySaveLock.withLock {
@@ -3148,26 +3148,28 @@ class ChatViewModel(
         chat: Conversation?,
         config: RelayConfig,
         photos: Int,
-        recoveringPhotos: Boolean = false
+        recoveringPhotos: Boolean = false,
+        missingFiles: Int = 0
     ): SendReview? {
         val cap = com.hydrogen.ai.model.ImageLimits.batchCap(config).coerceAtLeast(1)
         val reading = com.hydrogen.ai.model.PhotoReadingPlan.needsReading(photos, cap, imagePacker.canCombine)
         val capNano = chat?.costCapNanoUsd
-        if (!reading && capNano == null && !recoveringPhotos) return null
+        if (!reading && capNano == null && !recoveringPhotos && missingFiles == 0) return null
         val estimate = com.hydrogen.ai.model.PhotoJobCost.estimate(
             photos, cap, com.hydrogen.ai.model.ImageLimits.tokensPerPhoto(config), ReplyPricing.rates(config, clock()),
             imagePacker.canCombine
         )
         val spent = com.hydrogen.ai.model.PhotoJobCost.spentNanoUsd(chat?.messages.orEmpty())
         val reaches = com.hydrogen.ai.model.PhotoJobCost.reachesCap(spent, estimate.nanoUsd, capNano)
-        if (!reading && !reaches && !recoveringPhotos) return null
+        if (!reading && !reaches && !recoveringPhotos && missingFiles == 0) return null
         return SendReview(photos, estimate.requests, estimate.nanoUsd, spent, capNano, reaches, recoveringPhotos,
             destination = currentServiceName(config)
                 ?: com.hydrogen.ai.model.PrivacySummary.hostOf(config.effectiveBaseUrl).orEmpty(),
             modelId = config.modelId,
             unencrypted = com.hydrogen.ai.model.LocalServerPresets.isWifiServer(config.effectiveBaseUrl),
             unpricedRequests = com.hydrogen.ai.model.PhotoJobCost.unpricedRequests(
-                chat?.messages.orEmpty(), chat?.createdAtEpochMs ?: 0L))
+                chat?.messages.orEmpty(), chat?.createdAtEpochMs ?: 0L),
+            missingFiles = missingFiles)
     }
 
     /** Run before staging a turn or changing a reply. Only confirmation can resume this exact action. */
@@ -3177,14 +3179,21 @@ class ChatViewModel(
         config: RelayConfig,
         photos: Int,
         approved: PhotoJobPrompt?,
-        recoveringPhotos: Boolean = false
+        recoveringPhotos: Boolean = false,
+        question: ChatMessage? = null
     ): Boolean {
         if (state.photoJobPrompt != null) return false
         if (state.needsConnectionChoice) {
             _uiState.update { it.copy(notice = "Choose a model for this chat first. Nothing was sent.") }
             return false
         }
-        val review = reviewFor(state.activeConversation, config, photos, recoveringPhotos) ?: return true
+        // Asking a restored question again would go without the files a backup can't carry.
+        val missingFiles = question?.missingFiles.orEmpty().size
+        if (missingFiles > 0 && question?.content.isNullOrBlank() && photos == 0) {
+            _uiState.update { it.copy(notice = "The photos or files in this question aren't on this phone, so there's nothing to send. Add them to a new message.") }
+            return false
+        }
+        val review = reviewFor(state.activeConversation, config, photos, recoveringPhotos, missingFiles) ?: return true
         if (approved?.action == action && approved.review == review) return true
         val prompt = PhotoJobPrompt(state, action, review)
         _uiState.update { it.copy(photoJobPrompt = prompt) }
@@ -3670,10 +3679,11 @@ class ChatViewModel(
             _uiState.update { it.copy(notice = "Switch back to the service used for this comparison, then try again.") }
             return
         }
-        val photos = requestHistory.lastOrNull { it.role == MessageRole.USER }?.attachments.orEmpty()
+        val question = requestHistory.lastOrNull { it.role == MessageRole.USER }
+        val photos = question?.attachments.orEmpty()
         val recovery = failedMessage.photoCoverage != null
         if (recovery && photos.isEmpty()) return
-        if (!canDispatch(state, ChatSend.Retry(messageId), turnConfig, photos.size, approved, recovery)) return
+        if (!canDispatch(state, ChatSend.Retry(messageId), turnConfig, photos.size, approved, recovery, question)) return
         val preflight = PreflightValidator.assess(withInstructions(requestHistory, active, turnConfig), turnConfig)
         val changedTarget = failedMessage.requestProfile?.let { !it.sameRequestTarget(profile) } ?: false
         val retryingAssistant = failedMessage.copy(
@@ -3800,7 +3810,7 @@ class ChatViewModel(
         // The comparison model has no independent search opt-in.
         val config = normalizeReasoning(state.relayConfig.copy(modelId = model, webSearchEnabled = false))
         val photos = question.lastOrNull()?.attachments.orEmpty()
-        if (!canDispatch(state, ChatSend.Compare(model), config, photos.size, approved)) return
+        if (!canDispatch(state, ChatSend.Compare(model), config, photos.size, approved, question = question.lastOrNull())) return
         val now = clock()
         val preflight = PreflightValidator.assess(withInstructions(question, active, config), config)
         val answer = ChatMessage(

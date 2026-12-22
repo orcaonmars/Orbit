@@ -1369,6 +1369,7 @@
     <string name="ui_the_second_model_didn_t_finish_this_reply_the">The second model didn\'t finish this reply. The original text is still here.</string>
     <string name="ui_the_secure_connection_to_failed_check_the_phone_s">The secure connection to %1$s failed. Check the phone\'s date and time, and try another network.</string>
     <string name="ui_the_service_took_too_long_to_finish_tap_try">The service took too long to finish. Tap Try again or try a smaller model.</string>
+    <string name="ui_the_photos_or_files_in_this_question_aren_t_on">The photos or files in this question aren\'t on this phone, so there\'s nothing to send. Add them to a new message.</string>
     <string name="ui_there_s_nothing_to_send_yet_type_a_message">There\'s nothing to send yet. Type a message first.</string>
     <string name="ui_this_model_couldn_t_use_web_search_turn_off">This model couldn\'t use web search. Turn off Web in the composer and retry, or choose another model.</string>
     <string name="ui_this_phone_can_t_reach_from_this_network_check">This phone can\'t reach %1$s from this network. Check the Wi-Fi or the address.</string>
@@ -2055,6 +2056,11 @@
     <string name="photo_retry_requests">Reading all %1$d photos takes %2$d planned requests. Orbit skips batches with saved notes and sends the overview again. A busy service may require extra attempts.</string>
     <string name="photo_job_title">Read these photos?</string>
     <string name="photo_job_title_cap">This send would reach the chat’s cap</string>
+    <string name="photo_job_title_missing">Send without these files?</string>
+    <plurals name="photo_job_missing">
+        <item quantity="one">%1$d photo or file from this question isn’t on this phone. The question would be sent without it.</item>
+        <item quantity="other">%1$d photos or files from this question aren’t on this phone. The question would be sent without them.</item>
+    </plurals>
     <string name="photo_job_requests">%1$d photos take %2$d planned requests: Orbit reads them in parts, then answers. If the service is busy, Orbit may send a part again by itself.</string>
     <string name="photo_job_destination">This goes to %1$s, using %2$s.</string>
     <string name="photo_job_cost">Estimated cost: about US$%1$s at standard rates, not counting earlier messages.</string>

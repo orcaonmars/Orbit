@@ -35,10 +35,14 @@ internal object BackupCopies {
         }
     }
 
-    /** The whole backup version under its own id, listed like any chat even when the original is pinned or archived. */
-    fun copyOf(fuller: Fuller, suffix: String): Conversation = fuller.source.copy(
+    /**
+     * The whole backup version under its own id, listed like any chat even when the original is pinned or archived.
+     * The copy starts at [now], like a branch: its replies were asked for, and paid for, in the original chat.
+     */
+    fun copyOf(fuller: Fuller, suffix: String, now: Long): Conversation = fuller.source.copy(
         id = copyId(fuller.source),
         title = title(fuller.source.title, suffix),
+        createdAtEpochMs = now,
         pinned = false,
         archived = false
     )

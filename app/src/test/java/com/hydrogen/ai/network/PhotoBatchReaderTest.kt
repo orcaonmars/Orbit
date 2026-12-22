@@ -352,6 +352,19 @@ class PhotoBatchReaderTest {
         assertFalse(ready.notes.first().maybeCounted)
     }
 
+    @Test fun aStopWhileConnectingDoesNotClaimAnEarlierCountedPartWasNotSent() = runTest {
+        val connecting = com.hydrogen.ai.model.RequestStep.CONNECTING
+        fun offline() = dropped(java.net.ConnectException("x")).let { it.copy(error = it.error.copy(lastStep = connecting)) }
+        for ((earlier, step) in listOf(unknownOutcomes.getValue("server error") to null, ok("one") to connecting)) {
+            val service = FakeService(mutableListOf(earlier, offline()))
+            val stopped = PhotoBatchReader(DispatchImagePacker(FakeComposer())) {}
+                .prepare(request(listOf(user("u", "", (1..40).map(::image)))), 8, "s", service::send)
+                as PhotoBatchReader.Outcome.Failed
+            assertEquals(step, stopped.failure.error.lastStep)
+            assertEquals(step == null, stopped.failure.error.userMessage.contains(PhotoBatchReader.MAY_STILL_COUNT))
+        }
+    }
+
     @Test fun aRecordedStepAfterConnectingLeavesTheOutcomeUnknown() = runTest {
         for (step in com.hydrogen.ai.model.RequestStep.values().drop(1)) {
             // The exception alone would say "never connected"; what was recorded wins.

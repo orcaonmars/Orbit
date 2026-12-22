@@ -138,6 +138,17 @@ class ChatSpendLayoutTest {
         compose.runOnIdle { assertTrue(dismissed) }
     }
 
+    @Test fun reviewSaysWhichFilesWouldBeLeftOut() {
+        val review = SendReview(0, 1, null, 0L, null, reachesCap = false, recoveringPhotos = false, missingFiles = 2)
+        var sent = false
+        compose.atLargeType { PhotoJobDialog(review, onSend = { sent = true }, onDismiss = {}) }
+        compose.onNodeWithText("Send without these files?").assertIsDisplayed()
+        compose.onNodeWithText("2 photos or files from this question aren’t on this phone", substring = true).assertTextFits()
+        compose.onNodeWithText("Not now").assertIsDisplayed()
+        compose.onNodeWithText("Send").assertIsDisplayed().performClick()
+        compose.runOnIdle { assertTrue(sent) }
+    }
+
     @Test fun reviewNamesWhereThePhotosGoAndAnUnencryptedConnection() {
         val review = SendReview(11, 3, null, 0L, null, reachesCap = false, recoveringPhotos = false)
         compose.atLargeType {

@@ -225,7 +225,9 @@ data class SendReview(
     /** Sent over plain http to a server on the local network. */
     val unencrypted: Boolean = false,
     /** Earlier requests in this chat with no known cost, so [spentNanoUsd] leaves them out. */
-    val unpricedRequests: Int = 0
+    val unpricedRequests: Int = 0,
+    /** Photos and files of the question that a restore couldn't bring back, so it would go without them. */
+    val missingFiles: Int = 0
 )
 
 /** A one-use review bound to the chat, request and connection that produced the estimate. Never saved. */
