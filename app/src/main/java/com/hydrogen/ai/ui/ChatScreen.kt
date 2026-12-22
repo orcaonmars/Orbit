@@ -609,6 +609,7 @@ fun ChatScreen(
         val after = viewModel.uiState.value.activeConversation?.messages?.size ?: 0
         if (after > before) voiceAwaitFrom = before
         else if (viewModel.uiState.value.photoJobPrompt != null) endVoiceChat("This send needs your OK first, so voice chat ended.")
+        else if (viewModel.uiState.value.needsConnectionChoice) endVoiceChat("Choose a model for this chat first. Nothing was sent.")
         else endVoiceChat("Couldn't send that, so voice chat ended.")
     }
 
@@ -3041,6 +3042,15 @@ internal fun ChatBodyContent(
                     text = uiResources.getString(R.string.chat_connection_unavailable,
                         unavailable.modelId.take(80), connectionPlace(unavailable.route, unavailable.baseUrl, uiResources),
                         current.modelId, connectionPlace(current.route, current.effectiveBaseUrl, uiResources)),
+                    actionLabel = uiResources.getString(R.string.chat_connection_keep, current.modelId),
+                    onAction = onKeepConnection
+                )
+            }
+            if (state.needsConnectionChoice) {
+                val current = state.relayConfig
+                NoticeCard(
+                    text = uiResources.getString(R.string.chat_connection_missing, current.modelId,
+                        connectionPlace(current.route, current.effectiveBaseUrl, uiResources)),
                     actionLabel = uiResources.getString(R.string.chat_connection_keep, current.modelId),
                     onAction = onKeepConnection
                 )

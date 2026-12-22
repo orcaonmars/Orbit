@@ -564,6 +564,8 @@
     <string name="ui_sent_as_a_system_prompt_with_every_message_in">Sent as a system prompt with every message in this chat only. Leave blank for none.</string>
     <string name="ui_server_url">Server URL</string>
     <string name="chat_connection_unavailable">This chat was saved with %1$s on %2$s, which can’t be used as saved. Your next message goes to %3$s on %4$s instead. Pick another model at the top, or keep this one.</string>
+    <string name="chat_connection_missing">This chat has no saved model. Your next message sends this chat to %1$s on %2$s. Pick another model at the top, or keep this one.</string>
+    <string name="chat_connection_choose_first">Choose a model for this chat first. Nothing was sent.</string>
     <string name="chat_connection_keep">Keep %1$s for this chat</string>
     <string name="ui_set_up">Set up</string>
     <string name="ui_set_up_the_next_part_from_byte">Set up the next part (from byte %1$d)</string>
