@@ -1328,6 +1328,7 @@ fun ChatScreen(
             problem = connectionIssue,
             onRetry = { connectionAttempt++ },
             onSwitch = { target -> switchToSaved(target) },
+            onKeepCurrent = viewModel::keepCurrentConnection,
             onRemove = { target, replacement ->
                 // Switch away first, so the list never loses the model that is in use.
                 if (replacement != null) switchToSaved(replacement)

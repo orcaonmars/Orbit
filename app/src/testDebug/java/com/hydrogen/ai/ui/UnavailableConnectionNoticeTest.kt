@@ -14,6 +14,7 @@ import com.hydrogen.ai.model.MessageRole
 import com.hydrogen.ai.model.ProviderReadiness
 import com.hydrogen.ai.model.ProviderRoute
 import com.hydrogen.ai.model.RelayConfig
+import com.hydrogen.ai.model.SavedConnections
 import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
@@ -95,5 +96,24 @@ class UnavailableConnectionNoticeTest {
         show(mutableStateOf(undecided(messages = false)))
         compose.onNodeWithText("no saved model", substring = true).assertDoesNotExist()
         compose.onNodeWithText("Keep current-model", substring = true).assertDoesNotExist()
+    }
+
+    /** The card says "Pick another model at the top, or keep this one", so tapping the model in use there is an answer. */
+    @Test fun pickingTheModelInUseAtTheTopIsAChoiceToo() {
+        val current = RelayConfig(baseUrl = "http://192.168.1.9:1234", modelId = "current-model")
+        val saved = SavedConnections.from(current, hasKey = false, nowEpochMs = 1L)!!
+        var kept = 0
+        val switched = mutableListOf<String>()
+        compose.setContent {
+            com.hydrogen.ai.ui.theme.HydrogenAITheme {
+                ConnectionSwitcherSheet(
+                    current = current, connections = listOf(saved), loading = false, problem = null, onRetry = {},
+                    onSwitch = { switched += it.modelId }, onKeepCurrent = { kept++ }, onRemove = { _, _ -> }, onRemoveProvider = { _, _ -> },
+                    onRename = {}, onPin = {}, onHide = {}, onOpenSettings = {}, onDismiss = {}
+                )
+            }
+        }
+        compose.onNodeWithText("Current Model").performClick()
+        compose.runOnIdle { assertEquals(1, kept); assertEquals(emptyList<String>(), switched) }
     }
 }
