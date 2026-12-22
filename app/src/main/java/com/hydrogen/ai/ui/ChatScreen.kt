@@ -183,6 +183,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberDrawerState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import com.hydrogen.ai.model.VoiceConversation
@@ -229,6 +230,7 @@ import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
@@ -2961,7 +2963,7 @@ internal fun ChatBodyContent(
     // Stop reading aloud when the user switches to another chat.
     LaunchedEffect(state.activeConversationId) { speaker.stop() }
     Column(modifier = modifier) {
-        ChatNotices {
+        ChatNotices { room ->
             if (findOpen) {
                 BackHandler { onCloseFind() }
                 val focus = remember { FocusRequester() }
@@ -3015,6 +3017,10 @@ internal fun ChatBodyContent(
             if (project != null && messages.isNotEmpty()) {
                 ProjectChatBanner(name = project.name, onClick = { onOpenProject(project.id) })
             }
+            // Before the standing hints below: on a small screen only the first notice may be in view.
+            if (state.preflightWarnings.isNotEmpty()) {
+                NoticeCard(text = state.preflightWarnings.joinToString("\n") { readinessCopy.message(it) }, room = room)
+            }
             // On an empty chat the start screen already offers "Connect a model"; only nag mid-conversation,
             // and not when the newest message's own error card already says the same thing with a Set up button.
             val lastSaysNotConnected = messages.lastOrNull()?.let {
@@ -3024,7 +3030,8 @@ internal fun ChatBodyContent(
                 NoticeCard(
                     text = readinessCopy.message(state.readiness.statusDetail),
                     actionLabel = uiResources.getString(R.string.ui_set_up),
-                    onAction = onOpenSettings
+                    onAction = onOpenSettings,
+                    room = room
                 )
             }
             if (plain) {
@@ -3042,11 +3049,9 @@ internal fun ChatBodyContent(
                         unavailable.modelId.take(80), connectionPlace(unavailable.route, unavailable.baseUrl, uiResources),
                         current.modelId, connectionPlace(current.route, current.effectiveBaseUrl, uiResources)),
                     actionLabel = uiResources.getString(R.string.chat_connection_keep, current.modelId),
-                    onAction = onKeepConnection
+                    onAction = onKeepConnection,
+                    room = room
                 )
-            }
-            if (state.preflightWarnings.isNotEmpty()) {
-                NoticeCard(text = state.preflightWarnings.joinToString("\n") { readinessCopy.message(it) })
             }
         }
 
@@ -3300,19 +3305,40 @@ private fun displayMessage(message: ChatMessage): ChatMessage {
     return if (shown == message.content) message else message.copy(content = shown)
 }
 
-/** Small rounded notice used for setup hints and preflight warnings instead of full-width coloured slabs. */
-/** Leave at least half of the available height to the conversation, even with a keyboard. */
+/** The height a closed notice may use, and the text of the notice the reader opened. */
+private class NoticeRoom(val height: Dp, private val opened: MutableState<String?>) {
+    var open by opened
+}
+
+/** Leave at least half of the available height to the conversation, even with a keyboard. An opened notice may use it all. */
 @Composable
-private fun ChatNotices(content: @Composable () -> Unit) {
+private fun ChatNotices(content: @Composable (NoticeRoom) -> Unit) {
+    val opened = remember { mutableStateOf<String?>(null) }
     BoxWithConstraints(Modifier.fillMaxWidth()) {
-        Column(Modifier.fillMaxWidth().heightIn(max = maxHeight / 2).verticalScroll(rememberScrollState())) {
-            content()
+        val height = maxHeight / 2
+        val room = remember(height) { NoticeRoom(height, opened) }
+        Column(Modifier.fillMaxWidth().heightIn(max = if (opened.value == null) height else maxHeight).verticalScroll(rememberScrollState())) {
+            content(room)
         }
     }
 }
 
+/**
+ * Small rounded notice used for setup hints and preflight warnings instead of full-width coloured slabs. A text too
+ * long for [room] ends in whole lines and opens on tap. Screen readers always get all of it.
+ */
 @Composable
-private fun NoticeCard(text: String, actionLabel: String? = null, onAction: () -> Unit = {}) {
+private fun NoticeCard(text: String, actionLabel: String? = null, room: NoticeRoom? = null, onAction: () -> Unit = {}) {
+    val uiResources = LocalResources.current
+    val space = OrbitTheme.space
+    val style = MaterialTheme.typography.bodySmall
+    val open = room != null && room.open == text
+    val lines = if (room == null || open) Int.MAX_VALUE else with(LocalDensity.current) {
+        val left = room.height - (space.xs + space.s) * 2 - if (actionLabel == null) 0.dp else space.touch
+        (left / style.lineHeight.toDp()).toInt().coerceAtLeast(1)
+    }
+    var cut by remember(text, lines) { mutableStateOf(false) }
+    if (room != null) DisposableEffect(room, text) { onDispose { if (room.open == text) room.open = null } }
     Surface(
         shape = OrbitTheme.shapes.m,
         color = MaterialTheme.colorScheme.surfaceVariant,
@@ -3320,10 +3346,21 @@ private fun NoticeCard(text: String, actionLabel: String? = null, onAction: () -
             .fillMaxWidth()
             .padding(horizontal = OrbitTheme.space.m, vertical = OrbitTheme.space.xs)
     ) {
-        Column(Modifier.padding(horizontal = OrbitTheme.space.m, vertical = OrbitTheme.space.s)) {
+        Column(
+            Modifier
+                .then(
+                    if (!cut && !open) Modifier else Modifier
+                        .clickable(role = Role.Button) { room?.open = if (open) null else text }
+                        .semantics { stateDescription = uiResources.getString(if (open) R.string.ui_expanded else R.string.ui_collapsed) }
+                )
+                .padding(horizontal = space.m, vertical = space.s)
+        ) {
             Text(
                 text = text,
-                style = MaterialTheme.typography.bodySmall,
+                maxLines = lines,
+                overflow = TextOverflow.Ellipsis,
+                onTextLayout = { cut = it.hasVisualOverflow },
+                style = style,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite }
             )
