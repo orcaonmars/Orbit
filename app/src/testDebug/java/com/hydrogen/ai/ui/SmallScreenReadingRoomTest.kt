@@ -76,6 +76,8 @@ class SmallScreenReadingRoomTest {
             if (i == 999) latestText else "Observatory entry $i", i + 1L)
     }
     private val dispatched = AtomicInteger()
+    private val configSaves = AtomicInteger()
+    private val inUse = hasText("Scroll Fixture") and hasContentDescription("In use")
     private var model: ChatViewModel? = null
 
     @After fun stop() { model?.viewModelScope?.cancel() }
@@ -186,6 +188,52 @@ class SmallScreenReadingRoomTest {
     @Test fun aChatWithNoSavedModelIsNotHiddenBehindALongPhotoNotice() = whereItGoesIsInViewBeforeThePhotoNotice(
         null, "Your next message sends this chat to scroll-fixture on 127.0.0.1.")
 
+    @Test fun tappingTheModelInUseAtTheTopSettlesAChatWithNoSavedModel() = tappingTheModelInUseSettles(null)
+
+    @Test fun tappingTheModelInUseAtTheTopSettlesAChatWhoseModelIsGone() = tappingTheModelInUseSettles(
+        ChatConnectionPreference(ProviderRoute.GEMINI_HYDROGEN_RELAY, "http://old.example", "old-model"))
+
+    private fun tappingTheModelInUseSettles(saved: ChatConnectionPreference?) {
+        val opened = open(rows.takeLast(2), largeType = false, saved = saved)
+        compose.runOnIdle { opened.updateDraft("Unsent atlas note") }
+        compose.onNodeWithText("Keep scroll-fixture for this chat").assertExists()
+        tapTheModelInUse()
+        compose.onNodeWithText("Keep scroll-fixture for this chat").assertDoesNotExist()
+        compose.runOnIdle {
+            val state = opened.uiState.value
+            assertEquals(ChatConnectionPreference.capture(state.relayConfig), state.activeConversation?.preferredConnection)
+            assertEquals("Unsent atlas note", state.draftText)
+            assertEquals(0, dispatched.get())
+        }
+    }
+
+    @Test fun tappingTheModelInUseChangesNothingInAnOrdinaryChat() {
+        val opened = open(rows.takeLast(2), largeType = false)
+        compose.runOnIdle { opened.updateDraft("Unsent atlas note") }
+        compose.waitForIdle()
+        val before = opened.uiState.value
+        tapTheModelInUse()
+        compose.runOnIdle {
+            assertEquals(before, opened.uiState.value)
+            assertEquals(0, configSaves.get())
+            assertEquals(0, dispatched.get())
+        }
+    }
+
+    /** Opens the picker from the model name in the header and taps the row marked "In use". */
+    private fun tapTheModelInUse() {
+        compose.onNode(hasText("Scroll Fixture") and hasClickAction()).performClick()
+        compose.waitUntil(15_000) {
+            shadowOf(Looper.getMainLooper()).idle()
+            compose.onAllNodes(inUse).fetchSemanticsNodes().isNotEmpty()
+        }
+        compose.onNode(inUse).performClick()
+        compose.waitUntil(15_000) {
+            shadowOf(Looper.getMainLooper()).idle()
+            compose.onAllNodes(inUse).fetchSemanticsNodes().isEmpty()
+        }
+    }
+
     @Test fun aNoticeThatFitsHasNothingToOpen() {
         val opened = open(rows, largeType = false)
         compose.runOnIdle { opened.reportAttachmentImportFailure(photoError) }
@@ -223,7 +271,7 @@ class SmallScreenReadingRoomTest {
             },
             object : RelayConfigStore {
                 override fun loadConfig() = RelayConfig(baseUrl = address, modelId = "scroll-fixture")
-                override fun saveConfig(config: RelayConfig) = Unit
+                override fun saveConfig(config: RelayConfig) { configSaves.incrementAndGet() }
             },
             InMemoryRelayCredentialStore(),
             object : ChatBackend {

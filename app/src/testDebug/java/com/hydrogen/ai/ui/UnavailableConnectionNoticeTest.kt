@@ -102,17 +102,18 @@ class UnavailableConnectionNoticeTest {
     @Test fun pickingTheModelInUseAtTheTopIsAChoiceToo() {
         val current = RelayConfig(baseUrl = "http://192.168.1.9:1234", modelId = "current-model")
         val saved = SavedConnections.from(current, hasKey = false, nowEpochMs = 1L)!!
-        val picked = mutableListOf<String>()
+        var kept = 0
+        val switched = mutableListOf<String>()
         compose.setContent {
             com.hydrogen.ai.ui.theme.HydrogenAITheme {
                 ConnectionSwitcherSheet(
                     current = current, connections = listOf(saved), loading = false, problem = null, onRetry = {},
-                    onSwitch = { picked += it.modelId }, onRemove = { _, _ -> }, onRemoveProvider = { _, _ -> },
+                    onSwitch = { switched += it.modelId }, onKeepCurrent = { kept++ }, onRemove = { _, _ -> }, onRemoveProvider = { _, _ -> },
                     onRename = {}, onPin = {}, onHide = {}, onOpenSettings = {}, onDismiss = {}
                 )
             }
         }
         compose.onNodeWithText("Current Model").performClick()
-        compose.runOnIdle { assertEquals(listOf("current-model"), picked) }
+        compose.runOnIdle { assertEquals(1, kept); assertEquals(emptyList<String>(), switched) }
     }
 }

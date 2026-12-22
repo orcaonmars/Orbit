@@ -147,6 +147,19 @@ class ChatWithoutSavedModelTest {
         assertEquals("picked", open(vm).preferredConnection?.modelId)
     }
 
+    /** What the saved connections in provider settings do with the model already in use. */
+    @Test fun savingTheSameModelAgainInSettingsIsAChoiceToo() = runTest(dispatcher) {
+        val root = folder.newFolder()
+        FileConversationStore(root, dispatcher).saveConversations(listOf(chat("old")))
+        val vm = model(root)
+        advanceUntilIdle()
+        assertTrue(vm.uiState.value.needsConnectionChoice)
+        vm.saveRelaySettings(current.route, current.baseUrl, current.modelId, null, 4000, 4, true, true, false)
+        advanceUntilIdle()
+        assertFalse(vm.uiState.value.needsConnectionChoice)
+        assertTrue(sentTo.isEmpty())
+    }
+
     @Test fun aNewChatNeverAsksEvenIfItWasMadeBeforeAServiceWasSetUp() = runTest(dispatcher) {
         val root = folder.newFolder()
         FileConversationStore(root, dispatcher).saveConversations(listOf(
