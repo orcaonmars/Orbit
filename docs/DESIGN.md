@@ -46,6 +46,7 @@ One accent per theme; the default is Sun, the warm gold. The accent marks the si
 - No filler: no "seamless", "powerful", "magic", "Oops", "Let's get started", no exclamation marks.
 - No middle dots or arrows in app strings; `CopyRulesSourceTest` checks this.
 - Examples use demo data only.
+- Screen readers hear each message once, in the phone's language. While a reply is being written they hear nothing new; when it ends they hear one line: ready, stopped, or failed and why.
 
 ## Screens
 

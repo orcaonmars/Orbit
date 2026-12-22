@@ -1793,6 +1793,36 @@
     <string name="chat_spend_reply">回复 %1$d</string>
     <string name="chat_spend_provider_not_recorded">未记录服务商</string>
     <string name="reply_still_writing">仍在生成</string>
+    <string name="message_spoken_you">你</string>
+    <string name="message_spoken_instructions">指令</string>
+    <string name="message_spoken_error">出错</string>
+    <string name="message_spoken_just_now">刚刚</string>
+    <string name="message_spoken_yesterday">昨天</string>
+    <string name="message_spoken_code">（代码）</string>
+    <string name="message_spoken_empty">（空消息）</string>
+    <string name="message_spoken_separator">，</string>
+    <string name="message_spoken_body">%1$s：%2$s</string>
+    <plurals name="message_spoken_minutes_ago">
+        <item quantity="other">%1$d 分钟前</item>
+    </plurals>
+    <plurals name="message_spoken_hours_ago">
+        <item quantity="other">%1$d 小时前</item>
+    </plurals>
+    <plurals name="message_spoken_days_ago">
+        <item quantity="other">%1$d 天前</item>
+    </plurals>
+    <plurals name="message_spoken_code_blocks">
+        <item quantity="other">%1$d 个代码块</item>
+    </plurals>
+    <plurals name="message_spoken_tables">
+        <item quantity="other">%1$d 个表格</item>
+    </plurals>
+    <plurals name="message_spoken_attachments">
+        <item quantity="other">%1$d 个附件</item>
+    </plurals>
+    <string name="reply_spoken_ready">回复已完成</string>
+    <string name="reply_spoken_stopped">回复已停止</string>
+    <string name="reply_spoken_failed">回复失败。%1$s</string>
     <string name="reply_note_limit">已请求将回复上限设为 %1$d 个 token</string>
     <string name="reply_note_effort">已请求%1$s推理强度</string>
     <string name="top_bar_choose_model">选择模型</string>
