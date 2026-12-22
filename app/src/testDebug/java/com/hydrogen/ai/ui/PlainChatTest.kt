@@ -86,11 +86,11 @@ class PlainChatTest {
         assertFalse(file.exists())
     }
 
-    private fun send(status: MessageStatus, error: ProviderError? = null) = compose.runOnIdle {
+    private fun send(status: MessageStatus, error: ProviderError? = null, text: String = "") = compose.runOnIdle {
         state = state.copy(conversations = state.conversations.map { chat ->
             if (chat.id != "bad") chat else chat.copy(messages = chat.messages.filterNot { it.id.startsWith("new") } + listOf(
                 ChatMessage("new-q", "n", MessageRole.USER, "A new question", 3),
-                ChatMessage("new-a", "n", MessageRole.ASSISTANT, "", 4, status = status, error = error)
+                ChatMessage("new-a", "n", MessageRole.ASSISTANT, text, 4, status = status, error = error)
             ))
         })
     }
@@ -105,6 +105,10 @@ class PlainChatTest {
         send(MessageStatus.DISPATCHED)
         compose.onNodeWithText("A new question").assertIsDisplayed()
         compose.onNodeWithText("Thinking").assertIsDisplayed()
+
+        send(MessageStatus.STREAMING, text = "First words")
+        compose.onNodeWithText("First words").assertIsDisplayed()
+        compose.onNodeWithText("Thinking").assertDoesNotExist()
 
         send(MessageStatus.FAILED, ProviderError(ProviderErrorCategory.SERVER_5XX, userMessage = "The service had a problem."))
         compose.onNodeWithText("The service had a problem.").assertIsDisplayed()

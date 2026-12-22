@@ -66,7 +66,8 @@ internal fun plainParts(text: String, limit: Int = 4_000): List<String> {
 
 /** What happened to a reply that isn't finished, so a message sent from the plain view never seems to vanish. */
 private fun plainStatus(message: ChatMessage, resources: Resources, copy: ProviderCopy): String? = when (message.status) {
-    MessageStatus.DISPATCHED, MessageStatus.STREAMING -> resources.getString(R.string.ui_thinking)
+    MessageStatus.DISPATCHED, MessageStatus.STREAMING ->
+        if (message.content.isBlank()) resources.getString(R.string.ui_thinking) else null
     MessageStatus.CANCELLED -> resources.getString(R.string.ui_stopped)
     MessageStatus.FAILED -> message.error?.userMessage?.takeIf { it.isNotBlank() }?.let { copy.message(it) }
         ?: resources.getString(R.string.share_failed)
