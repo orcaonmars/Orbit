@@ -74,6 +74,7 @@ A restored chat has no saved model. Before its first new message, Orbit says whi
 and service would get the chat. Keep that one or pick another; nothing is sent until you do.
 A restored chat shows the names of its photos and files, marked **Not in the backup**.
 You can search for those names, but the files can’t be opened or sent.
+If you ask such a question again, Orbit first tells you they would be left out.
 
 **Why is a chat shown as plain text?**
 

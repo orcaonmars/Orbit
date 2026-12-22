@@ -22,10 +22,11 @@ import kotlinx.coroutines.withContext
  *
  * Rounds go one after another, never side by side, so a service's per-minute limits are respected. A round that
  * the service turned away as busy (429, 503, 529) is tried once more after the wait it asked for, up to 30 seconds,
- * and so is one that never left the phone because connecting timed out.
- * A round whose outcome is unknown (a timeout, a dropped connection, a server error, an empty reply) is never sent
- * again without the person asking, because the service may already have read and charged for it; only the user's
- * own server gets a second try then. If a round still fails, the answer goes ahead without that round's notes and
+ * and so is one that never left the phone because connecting timed out. Nothing below this class sends a round again
+ * for being busy, so that makes two sends at most.
+ * A round whose outcome is unknown (a timeout, a dropped connection, a server error, an empty reply, a busy error
+ * inside a reply that had begun) is never sent again without the person asking, because the service may already have
+ * read and charged for it; only the user's own server gets a second try then. If a round still fails, the answer goes ahead without that round's notes and
  * the message says so. A problem that will not clear by itself (a key, credits, the model)
  * stops the send with that error. Notes are kept in memory, so retrying or regenerating the same message with the
  * same model doesn't pay for rounds that were already read. With [saved], notes for an unanswered question also
@@ -183,7 +184,8 @@ class PhotoBatchReader(
                 messages = listOf(message),
                 attachments = batch,
                 omittedAttachmentIds = emptySet(),
-                stream = false
+                stream = false,
+                resendWhenBusy = false
             )
             val packed = packer.pack(roundRequest, cap, firstPhotoNumber = first, skipUnreadable = true)
             // Nothing in this part can be opened. Don't pay for a request with no photos in it.
@@ -221,15 +223,18 @@ class PhotoBatchReader(
         is ChatDispatchResult.Failure -> !result.unsafeToRepeat &&
             (result.error.retryAfterSeconds ?: 0) <= MAX_WAIT_SECONDS &&
             result.error.category in PASSING && result.error.sourceLayer !in OFFLINE &&
-            (ownServer || result.error.httpStatus in RetryAfterPolicy.RETRY_STATUSES ||
-                result.error.lastStep == RequestStep.CONNECTING)
+            (ownServer || turnedAway(result) || result.error.lastStep == RequestStep.CONNECTING)
     }
+
+    /** The service answered "busy" instead of a reply. The same error inside a reply that had begun is not that. */
+    private fun turnedAway(failure: ChatDispatchResult.Failure): Boolean =
+        !failure.started && failure.error.httpStatus in RetryAfterPolicy.RETRY_STATUSES
 
     /** True unless the service clearly refused the round or the connection to it was never made. */
     private fun outcomeUnknown(failure: ChatDispatchResult.Failure): Boolean {
         if (failure.unsafeToRepeat) return true
         val error = failure.error
-        return error.category in PASSING && error.httpStatus !in RetryAfterPolicy.RETRY_STATUSES &&
+        return error.category in PASSING && !turnedAway(failure) &&
             !NetworkErrorClassifier.neverConnected(error)
     }
 
@@ -256,6 +261,8 @@ class PhotoBatchReader(
         val count = if (maybeCounted) " " + MAY_STILL_COUNT else ""
         return failure.copy(
             error = failure.error.copy(
+                // This step would add "The request wasn't sent", but an earlier part was, and may have been counted.
+                lastStep = failure.error.lastStep.takeUnless { maybeCounted && it == RequestStep.CONNECTING },
                 userMessage = failure.error.userMessage.trimEnd() + count + " This happened while Orbit was reading $where."
             )
         )

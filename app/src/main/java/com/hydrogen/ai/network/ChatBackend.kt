@@ -22,7 +22,9 @@ data class ChatDispatchRequest(
     internal val completionTokenBudget: Int? = null,
     internal val hostedSearch: WebSearch? = null,
     /** Attachment ID to the photo numbers it shows, when they differ from its place in its message. */
-    internal val photoLabels: Map<String, String> = emptyMap()
+    internal val photoLabels: Map<String, String> = emptyMap(),
+    /** False when the caller sends a refused request again itself, so two layers never both do. */
+    internal val resendWhenBusy: Boolean = true
 ) {
     /**
      * The text sent right before an image, so the model cites the person's own photo numbers instead of counting
@@ -87,8 +89,16 @@ sealed interface ChatDispatchResult {
         val photoCoverage: PhotoCoverage? = null
     ) : ChatDispatchResult
 
-    /** A failed stream can have started a tool or hidden work without an emitted text delta. */
-    data class Failure(val error: ProviderError, internal val unsafeToRepeat: Boolean) : ChatDispatchResult {
+    /**
+     * A failed stream can have started a tool or hidden work without an emitted text delta ([unsafeToRepeat]).
+     * [started] says the service had accepted the request (a 2xx status) before it failed, so it may charge for it,
+     * even when the error inside the reply says it was busy.
+     */
+    data class Failure(
+        val error: ProviderError,
+        internal val unsafeToRepeat: Boolean,
+        internal val started: Boolean = false
+    ) : ChatDispatchResult {
         constructor(error: ProviderError) : this(error, false)
     }
 }

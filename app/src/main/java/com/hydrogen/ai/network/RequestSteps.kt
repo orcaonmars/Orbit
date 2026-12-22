@@ -37,10 +37,17 @@ internal class RequestSteps : AbstractCoroutineContextElement(RequestSteps) {
     }
 }
 
-/** This result, with the last step written on it if it is a failure, and worded to match that step. */
+/**
+ * This result, with the last step and whether the service had accepted the request written on it if it is a failure,
+ * and worded to match that step.
+ */
 internal fun ChatDispatchResult.at(steps: RequestSteps): ChatDispatchResult =
-    if (this is ChatDispatchResult.Failure)
-        copy(error = NetworkErrorClassifier.afterSending(error.copy(lastStep = steps.last), steps.hosted)) else this
+    if (this is ChatDispatchResult.Failure) {
+        copy(
+            error = NetworkErrorClassifier.afterSending(error.copy(lastStep = steps.last), steps.hosted),
+            started = steps.status in 200..299
+        )
+    } else this
 
 /**
  * Sends [body] once and returns the reply's status code, recording each step in [steps].

@@ -444,6 +444,7 @@ internal class ProviderCopy(context: Context, private val resources: Resources) 
             R.string.error_lost_own_server,
             R.string.error_lost_hosted,
             R.string.error_lost_hosted_photos,
+            R.string.ui_the_photos_or_files_in_this_question_aren_t_on,
         )
         val shaped = intArrayOf(
             R.string.connection_relay_up,
