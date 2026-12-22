@@ -13,7 +13,16 @@ import com.hydrogen.ai.companion.CompanionCapabilities
 import com.hydrogen.ai.companion.CompanionHealthSnapshot
 import com.hydrogen.ai.companion.CompanionStatusText
 import com.hydrogen.ai.R
+import com.hydrogen.ai.data.AttachmentImportResult
 import com.hydrogen.ai.data.ChatsLoadProblem
+import com.hydrogen.ai.data.LocalAttachmentStorage
+import com.hydrogen.ai.model.DocxTextExtractor
+import com.hydrogen.ai.model.FileAttachPolicy
+import java.io.ByteArrayInputStream
+import java.io.File
+import java.io.IOException
+import java.io.InputStream
+import kotlinx.coroutines.runBlocking
 import com.hydrogen.ai.desktop.DeskFilePage
 import com.hydrogen.ai.desktop.deskProblemCopy
 import com.hydrogen.ai.model.ProviderReadiness
@@ -39,7 +48,9 @@ import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.unit.dp
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -119,6 +130,38 @@ class ChineseSettingsLayoutTest {
         assertEquals("手机未联网。请连接 Wi-Fi 或移动数据后重试。离开此次临时对话前，消息只保留在这里。",
             copy.message(appMessage, temporary = true))
         assertEquals("Vendor diagnostic text stays exact", copy.message("Vendor diagnostic text stays exact"))
+    }
+
+    @Test fun importErrorsAreInChineseAndKeepTheFileName() = runBlocking {
+        val app = RuntimeEnvironment.getApplication()
+        val copy = ProviderCopy(app, app.resources)
+        val storage = LocalAttachmentStorage(File(app.filesDir, "import-errors"), maxPersistBytes = 2L * 1024 * 1024)
+        suspend fun reason(mime: String = "image/png", size: Long = 0, open: () -> InputStream?) =
+            (storage.importFromStream("tour.x", mime, size, open) as AttachmentImportResult.Failure).reason
+        val named = listOf(
+            reason("text/plain") { null }, reason(size = 9L * 1024 * 1024) { null }, reason { null },
+            reason { throw IOException("offline") }, reason { ByteArrayInputStream(ByteArray(0)) },
+            "Cannot open 'tour.x'.", "'tour.x' looks like a binary file, not text.", "'tour.x' has no pages.", "Could not read the file: tour.x",
+            "'tour.x' is password-protected and cannot be opened.", "'tour.x' is not a readable PDF.",
+            "'tour.x' is too big. Attach a Word file under 24 MB.", "'tour.x' is too big. Add a Word file under 24 MB.",
+            "'tour.x' has no text Orbit can read, so it can't go in a project. A scanned PDF can still be attached to a message.",
+            "Projects keep text, code, PDF and Word files. 'tour.x' is not one of those."
+        ) + listOf("tour.doc", "tour.docx", "tour.pdf", "tour.x").map(FileAttachPolicy::unsupportedMessage) +
+            listOf(DocxTextExtractor.REASON_ENCRYPTED, DocxTextExtractor.REASON_NO_TEXT, DocxTextExtractor.REASON_TOO_BIG, DocxTextExtractor.REASON_ERROR)
+                .map { FileAttachPolicy.wordFailureMessage("tour.x", it) }
+        for (english in named) {
+            val shown = copy.message(english)
+            assertTrue("$english -> $shown", shown.contains("tour.") && shown.any { it in '\u4e00'..'\u9fff' })
+        }
+        for (english in listOf(
+            "Couldn’t open this photo. Choose it again or check file access.", "Couldn't make room for attachments on this phone.",
+            "This file is too large to attach, or it can't be read.", "That screenshot changed or is no longer available. Choose it again.",
+            "Orbit was not given access to that file."
+        )) assertNotEquals(english, copy.message(english))
+        assertEquals("有 4 张照片未能添加：a.png, b, c.png, d.png…。请检查文件访问权限和可用存储空间。",
+            copy.message("Couldn’t add 4 photos: a.png, b, c.png, d.png…. Check file access and available storage."))
+        assertEquals("有 2 张照片未能添加。请检查文件访问权限和可用存储空间。",
+            copy.message("Couldn’t add 2 photos. Check file access and available storage."))
     }
 
     @Test fun photoReadingFailuresSayWhatMayBeCountedInChinese() {

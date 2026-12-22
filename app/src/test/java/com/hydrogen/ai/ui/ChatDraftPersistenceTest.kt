@@ -396,6 +396,26 @@ class ChatDraftPersistenceTest {
         assertTrue(restored.uiState.value.activeConversation!!.messages.isEmpty())
     }
 
+    @Test fun severalUnreadablePhotosAreNamedSafely() = runTest(dispatcher) {
+        val root = folder.newFolder()
+        seed(root)
+        val vm = model(root)
+        advanceUntilIdle()
+        fun warnings(names: List<String?>): String {
+            vm.clearStagedAttachments()
+            vm.importPhotos("a", names.size) { AttachmentImportResult.Failure("One reason", names[it]) }
+            advanceUntilIdle()
+            return vm.uiState.value.preflightWarnings.last()
+        }
+        val end = "Check file access and available storage."
+        assertEquals("Couldn’t add 2 photos: a.png, b.png. $end", warnings(listOf("a.png", "b.png")))
+        assertEquals("Couldn’t add 5 photos: 1.png, 2.png, 3.png…. $end", warnings(List(5) { "${it + 1}.png" }))
+        assertEquals("Couldn’t add 3 photos: a.png…. $end", warnings(listOf(null, "a.png", " ")))
+        assertEquals("Couldn’t add 2 photos. $end", warnings(listOf(null, null)))
+        assertEquals("Couldn’t add 2 photos: a gpj.png, ${"x".repeat(39)}. $end", warnings(listOf("a\u202Egpj.png", "x".repeat(39) + "\uD83D\uDE42.png")))
+        assertEquals("One reason", warnings(listOf("a.png")))
+    }
+
     @Test fun overlappingSelectionsKeepOrderAndSkipOnlyTheUnreadablePhoto() = runTest(dispatcher) {
         val root = folder.newFolder()
         seed(root)
