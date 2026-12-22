@@ -15,7 +15,9 @@ internal data class DeskFolder(
 )
 internal data class DeskInfo(
     val name: String, val version: String, val folders: List<DeskFolder>,
-    val fleetReadPage: Boolean = false, val fileReview: Boolean = false, val fleetLead: Boolean = false
+    val fleetReadPage: Boolean = false, val fileReview: Boolean = false, val fleetLead: Boolean = false,
+    /** The PC can show and change which model does each task. */
+    val fleetLeadPicks: Boolean = false
 )
 internal data class DeskSummary(
     val id: String,
@@ -165,7 +167,8 @@ internal fun JsonObject.info(expectedId: String): DeskInfo {
         desk.string("name").deviceLabel(), desk.string("version").take(40), getValue("folders").folders(),
         fleetReadPage = get("fleetReadPage") == JsonPrimitive(true),
         fileReview = get("fileReview") == JsonPrimitive(true),
-        fleetLead = get("fleetLead") == JsonPrimitive(true)
+        fleetLead = get("fleetLead") == JsonPrimitive(true),
+        fleetLeadPicks = get("fleetLeadPicks") == JsonPrimitive(true)
     )
 }
 

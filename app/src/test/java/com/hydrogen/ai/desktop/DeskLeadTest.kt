@@ -61,6 +61,35 @@ class DeskLeadTest {
         }
     }
 
+    private fun picks(change: (String) -> String = { it }) = checkNotNull(Json.parseToJsonElement(change(LEAD_PICKS_REPLY)).leadRun())
+
+    @Test fun eachTasksModelIsPartOfThePlanAndMustBeShownWhole() {
+        val run = picks()
+        assertEquals(DeskLeadModel("OpenAI", "gpt-5.5", "high", false), run.models[1])
+        assertEquals(0.16 to 3.6, run.tasks[0].estimateUsd)
+        for ((from, to) in listOf("\"model\":1" to "\"model\":0", "gpt-5.5" to "gpt-5.4", "Changes the export" to "Something else", "\"role\":\"test\"" to "\"role\":\"scout\"")) {
+            assertNotEquals(to, run.plan, picks { it.replace(from, to) }.plan)
+        }
+        assertTrue(picks { it.replace("gpt-5.5", "gpt-[hidden]") }.reviewOnPc)
+        assertTrue(picks { it.replace("Changes the export", "Changes\\u202e") }.reviewOnPc)
+        for ((from, to) in listOf("\"model\":1" to "\"model\":2", "[0.16,3.6]" to "[3.6,0.16]", "[0.16,3.6]" to "[1]")) {
+            assertTrue(to, runCatching { picks { it.replace(from, to) } }.isFailure)
+        }
+    }
+
+    @Test fun aModelCanBeChangedOnlyWhileTheWorkIsOpen() {
+        fun open(phase: String, state: String, extra: String = "") = picks {
+            it.replace("plan-review", phase).replaceFirst("\"state\":\"waiting\"", "\"state\":\"$state\"$extra")
+        }.let { it.canAssign(it.tasks[0]) }
+        assertTrue(open("plan-review", "waiting"))
+        for (state in listOf("waiting", "running")) assertTrue(open("running", state))
+        assertTrue(open("running", "asking", ",\"raise\":1"))
+        for (state in listOf("asking", "reviewing", "done", "failed", "new-state")) assertFalse(state, open("running", state))
+        assertFalse(open("ready", "waiting"))
+        assertFalse(checkNotNull(read()).let { it.canAssign(it.tasks[0]) })
+        assertFalse(picks { it.replace("\"revision\":\"plan-1\"", "\"reviewOnPc\":true") }.let { it.canAssign(it.tasks[0]) })
+    }
+
     @Test fun refusesAMalformedRun() {
         for ((from, to) in listOf("\"number\":2" to "\"number\":1", "\"turns\":20" to "\"turns\":\"20\"", "\"capUsd\":2" to "\"capUsd\":-1",
             "\"run\":\"run-1\"" to "\"run\":\"../run\"", "\"full\":false" to "\"full\":\"no\"")) {

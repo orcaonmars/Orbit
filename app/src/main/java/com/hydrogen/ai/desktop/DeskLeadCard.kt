@@ -4,11 +4,13 @@ import android.content.res.Resources
 import android.text.format.DateFormat
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -25,6 +27,8 @@ import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import com.hydrogen.ai.R
+import com.hydrogen.ai.ui.OrbitMenu
+import com.hydrogen.ai.ui.OrbitMenuItem
 import com.hydrogen.ai.ui.components.OrbitButton
 import com.hydrogen.ai.ui.components.OrbitButtonStyle
 import com.hydrogen.ai.ui.theme.OrbitIcons
@@ -42,7 +46,13 @@ private val stateText = mapOf(
     "waiting" to R.string.fleet_lead_task_waiting, "running" to R.string.fleet_lead_task_running,
     "reviewing" to R.string.fleet_lead_task_reviewing, "done" to R.string.fleet_lead_task_done,
     "unchanged" to R.string.fleet_lead_task_unchanged, "failed" to R.string.fleet_lead_task_failed,
-    "skipped" to R.string.fleet_lead_task_skipped
+    "skipped" to R.string.fleet_lead_task_skipped, "asking" to R.string.fleet_lead_task_asking
+)
+private val roleText = mapOf(
+    "scout" to R.string.fleet_lead_role_scout, "build" to R.string.fleet_lead_role_build, "test" to R.string.fleet_lead_role_test
+)
+private val effortText = mapOf(
+    "low" to R.string.fleet_lead_effort_low, "medium" to R.string.fleet_lead_effort_medium, "high" to R.string.fleet_lead_effort_high
 )
 private val actorText = mapOf(
     "owner" to R.string.fleet_lead_by_owner, "phone" to R.string.fleet_lead_by_phone,
@@ -60,7 +70,9 @@ private val decisionText = mapOf(
     "continued" to R.string.fleet_lead_log_continued, "stopped" to R.string.fleet_lead_log_stopped,
     "budget-stop" to R.string.fleet_lead_log_budget_stop, "candidate-ready" to R.string.fleet_lead_log_candidate_ready,
     "run-failed" to R.string.fleet_lead_log_run_failed, "applied" to R.string.fleet_lead_log_applied,
-    "autonomy-off" to R.string.fleet_lead_log_autonomy_off
+    "autonomy-off" to R.string.fleet_lead_log_autonomy_off, "model-changed" to R.string.fleet_lead_log_model_changed,
+    "model-raised" to R.string.fleet_lead_log_model_raised, "model-asked" to R.string.fleet_lead_log_model_asked,
+    "raise-declined" to R.string.fleet_lead_log_raise_declined
 )
 
 /** A word from a newer PC is shown as it came. */
@@ -70,7 +82,7 @@ private fun dollars(value: Double) = String.format(Locale.US, "%.2f", value)
 /** The lead's plan and progress. Nothing here starts a run, applies a result or changes Full autonomy. */
 @Composable
 internal fun DeskLeadCard(
-    run: DeskLeadRun, session: Any, ready: Boolean, act: (DeskLeadAction, String, () -> Unit) -> Unit
+    run: DeskLeadRun, session: Any, ready: Boolean, assign: (DeskLeadTask, Int?) -> Unit = { _, _ -> }, act: (DeskLeadAction, String, () -> Unit) -> Unit
 ) {
     val uiResources = LocalResources.current
     val colors = OrbitTheme.colors
@@ -106,11 +118,17 @@ internal fun DeskLeadCard(
                         style = type.bodyMedium, color = colors.text)
                 }
             }
+            DeskLeadPick(run, task, ready, assign)
         }
         if (run.tasks.isNotEmpty()) HorizontalDivider(color = colors.line)
         if (run.branch.isNotBlank()) DeskHint(uiResources.getString(R.string.fleet_lead_branch, run.branch))
         if (reviewing) {
-            DeskHint(uiResources.getString(if (run.capUsd == null) R.string.fleet_lead_shared_local else R.string.fleet_lead_shared, run.provider))
+            // Any listed model can still be given a task or a check later, so every provider on the list counts.
+            val readers = (listOf(run.provider to (run.models.find { it.provider == run.provider }?.free ?: (run.capUsd == null))) +
+                run.models.map { it.provider to it.free }).distinct()
+            readers.forEach { (provider, local) ->
+                DeskHint(uiResources.getString(if (local) R.string.fleet_lead_shared_local else R.string.fleet_lead_shared, provider))
+            }
             DeskHint(uiResources.getString(R.string.fleet_lead_edits))
             if (run.capUsd != null) DeskHint(uiResources.getString(R.string.fleet_lead_cap_help))
         }
@@ -140,6 +158,48 @@ internal fun DeskLeadCard(
             }
         }
         if (run.log.isNotEmpty()) DeskLeadLog(run)
+    }
+}
+
+/** Which model does this task, why and at what rough cost. The choice stays open until the work is finished. */
+@Composable
+private fun DeskLeadPick(run: DeskLeadRun, task: DeskLeadTask, ready: Boolean, assign: (DeskLeadTask, Int?) -> Unit) {
+    val use = run.models.getOrNull(task.model ?: return) ?: return
+    val uiResources = LocalResources.current
+    val space = OrbitTheme.space
+    val name = { item: DeskLeadModel ->
+        if (item.effort.isBlank()) item.model else uiResources.getString(R.string.fleet_lead_model_effort, item.model, uiResources.word(effortText, item.effort))
+    }
+    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(space.xs)) {
+        DeskHint(uiResources.getString(R.string.fleet_lead_role_model, uiResources.word(roleText, task.role), use.provider, name(use)))
+        DeskHint(when {
+            use.free -> uiResources.getString(R.string.fleet_lead_cost_free)
+            task.estimateUsd == null -> uiResources.getString(R.string.fleet_lead_cost_unknown)
+            else -> uiResources.getString(R.string.fleet_lead_cost_range, dollars(task.estimateUsd.first), dollars(task.estimateUsd.second))
+        })
+        if (task.why.isNotBlank()) DeskHint(task.why)
+        task.switching?.let { DeskHint(uiResources.getString(R.string.fleet_lead_switching, name(run.models[it]))) }
+        if (!run.canAssign(task)) return@Column
+        if (task.asking) {
+            val stronger = checkNotNull(task.raise)
+            Text(uiResources.getString(R.string.fleet_lead_raise, name(run.models[stronger])), style = OrbitTheme.type.bodyMedium, color = OrbitTheme.colors.warning)
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(space.s), verticalArrangement = Arrangement.spacedBy(space.s)) {
+                OrbitButton(uiResources.getString(R.string.fleet_lead_raise_use, name(run.models[stronger])), { assign(task, stronger) }, enabled = ready)
+                OrbitButton(uiResources.getString(R.string.fleet_lead_raise_leave), { assign(task, null) }, enabled = ready, style = OrbitButtonStyle.Secondary)
+            }
+        } else Box {
+            var open by remember(run.id, task.number) { mutableStateOf(false) }
+            OrbitButton(uiResources.getString(R.string.fleet_lead_change_model, task.number), { open = true }, enabled = ready, style = OrbitButtonStyle.Secondary)
+            OrbitMenu(open, { open = false }) {
+                val chosen = task.switching ?: task.model
+                run.models.forEachIndexed { index, item ->
+                    OrbitMenuItem({ Text(uiResources.getString(R.string.fleet_lead_model, item.provider, name(item))) }, {
+                        open = false
+                        if (index != chosen) assign(task, index)
+                    }, trailingIcon = if (index == chosen) ({ Icon(OrbitIcons.Check, uiResources.getString(R.string.fleet_lead_model_current)) }) else null, enabled = ready)
+                }
+            }
+        }
     }
 }
 
