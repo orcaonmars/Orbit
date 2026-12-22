@@ -2035,6 +2035,7 @@
     <string name="fleet_lead_model">%1$s：%2$s</string>
     <string name="fleet_lead_free">无费用</string>
     <string name="fleet_lead_spent">已使用 US$%1$s，上限 US$%2$s</string>
+    <string name="fleet_lead_spent_unknown">已计入 US$%1$s，上限 US$%2$s，其中 US$%3$s 为未知费用预留</string>
     <string name="fleet_lead_limits">同时 %1$d 个，每个最多 %2$d 轮、%3$d 分钟</string>
     <string name="fleet_lead_commit">起始提交：%1$s</string>
     <string name="fleet_lead_branch">分支：%1$s</string>
@@ -2150,6 +2151,7 @@
     <string name="fleet_lead_review_removed">已删除的文件</string>
     <string name="fleet_lead_review_hidden">此文件无法在这里显示。请在电脑上审核。</string>
     <string name="fleet_lead_review_passed">你的检查已在这份成果上全部通过。</string>
+    <string name="fleet_lead_review_touched">这项成果还更改了决定检查内容的文件。在相信检查通过之前，请先亲自查看这些更改：</string>
     <string name="fleet_lead_review_untested">此项目没有设置检查，因此这份成果未经测试。</string>
     <string name="fleet_lead_review_needed">请先在电脑上运行检查，然后重新打开此处进行批准。</string>
     <string name="fleet_lead_review_pc">其中一部分无法在这里显示或批准。请在电脑上完成审核。</string>

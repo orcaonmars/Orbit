@@ -119,6 +119,10 @@ internal fun DeskLeadReviewPanel(
                     item(key = "decide") {
                         Column(Modifier.fillMaxWidth().padding(top = space.l), verticalArrangement = Arrangement.spacedBy(space.m)) {
                             HorizontalDivider(color = colors.line)
+                            if (review.tested == "passed" && review.touched.isNotEmpty()) Column(verticalArrangement = Arrangement.spacedBy(space.xs)) {
+                                Text(uiResources.getString(R.string.fleet_lead_review_touched), style = type.bodyMedium, color = colors.warning)
+                                review.touched.forEach { DeskHint(it) }
+                            }
                             if (review.review != null) {
                                 DeskHint(uiResources.getString(if (review.tested == "passed") R.string.fleet_lead_review_passed else R.string.fleet_lead_review_untested))
                                 // A comment that is still open contradicts an approval.

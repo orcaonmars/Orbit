@@ -61,6 +61,17 @@ class DeskLeadTest {
         }
     }
 
+    @Test fun readsTheUnknownPartOfTheSpendingWhenThePcSendsIt() {
+        val run = checkNotNull(read())
+        assertEquals(0.0, run.unknownUsd, 0.0)
+        val held = checkNotNull(read { it.replace("\"spentUsd\":0.01", "\"spentUsd\":0.21,\"unknownUsd\":0.2") })
+        assertEquals(0.21, checkNotNull(held.spentUsd), 0.0)
+        assertEquals(0.2, held.unknownUsd, 0.0)
+        // Progress, not part of what an approval covers.
+        assertEquals(run.plan, held.plan)
+        assertTrue(runCatching { read { it.replace("\"spentUsd\":0.01", "\"spentUsd\":0.21,\"unknownUsd\":-1") } }.isFailure)
+    }
+
     private fun picks(change: (String) -> String = { it }) = checkNotNull(Json.parseToJsonElement(change(LEAD_PICKS_REPLY)).leadRun())
 
     @Test fun eachTasksModelIsPartOfThePlanAndMustBeShownWhole() {
@@ -173,6 +184,19 @@ class DeskLeadTest {
         }
         val file = """{"path":"a","patch":"@@ -1 +1 @@\n+${"x".repeat(50_000)}"}"""
         assertTrue(runCatching { review { it.replace(Regex("\"files\":.*")) { "\"files\":[" + List(13) { file }.joinToString(",") + "]}" } } }.isFailure)
+    }
+
+    @Test fun namesChangedFilesThatTheChecksRelyOn() {
+        fun touched(value: String) = review { it.replace("\"files\":", "\"touched\":$value,\"files\":") }
+        assertEquals(emptyList<String>(), review()?.touched)
+        assertEquals(listOf("src/a.test.ts", "package.json"), touched("""["src/a.test.ts","package.json"]""")?.touched)
+        // It informs the owner and never withholds the approval.
+        assertEquals("review-1", touched("""["src/a.test.ts"]""")?.review)
+        assertEquals(listOf("a tset", "b c"), touched("""["a\u202etset","b\nc"]""")?.touched)
+        assertEquals(50, touched(List(50) { "\"${"x".repeat(300)}\"" }.toString())?.touched?.size)
+        for (value in listOf("null", "1", "{}", "\"a\"", "[1]", "[null]", "[[]]", "[\"\"]", "[\"${"x".repeat(301)}\"]", List(51) { "\"a\"" }.toString())) {
+            assertTrue(value.take(40), runCatching { touched(value) }.isFailure)
+        }
     }
 
     @Test fun numbersTheLinesOfTheNewFile() {
