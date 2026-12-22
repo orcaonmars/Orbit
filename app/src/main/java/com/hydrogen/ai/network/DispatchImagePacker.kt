@@ -62,7 +62,7 @@ class DispatchImagePacker(private val composer: ImageSheetComposer?) {
             val gaps = rounds.flatMap { it.missing }
             if (gaps.isEmpty()) return null
             val (preview, missing) = gaps.partition { originals[it - 1].id in sent }
-            return PhotoCoverage(missing, preview)
+            return PhotoCoverage(missing, preview, maybeCounted = rounds.any { it.maybeCounted })
         }
     }
 

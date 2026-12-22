@@ -26,7 +26,8 @@ internal data class DesktopAlertRow(
     /** One mark for each thing the owner must decide. A new mark alerts, and a mark that goes away does not. */
     val decisionMarks: Set<String> = emptySet()
 ) {
-    val finished get() = if (key.area == AlertArea.LEAD) state == "ready" || state == "applied" else state == "done" || state == "finished"
+    /** An applied run has nothing left to review, so its notice goes away. */
+    val finished get() = if (key.area == AlertArea.LEAD) state == "ready" else state == "done" || state == "finished"
     val decisionKind get() = if (state == "plan-review") AlertKind.PLAN else AlertKind.ATTENTION
     val needsReview get() = key.area == AlertArea.PROJECT && state == "waiting" && hasPendingSteps
 }

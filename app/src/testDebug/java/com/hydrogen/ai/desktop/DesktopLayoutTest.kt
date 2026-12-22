@@ -490,6 +490,30 @@ class DesktopLayoutTest {
         compose.runOnIdle { assertEquals(listOf(1 to 0, 1 to 1, 1 to null), chosen) }
     }
 
+    @Test fun leadCardSaysWhenAStrongerModelWouldTakeTheTaskOffThePc() {
+        fun asking(from: String, to: String) = checkNotNull(kotlinx.serialization.json.Json.parseToJsonElement(LEAD_PICKS_REPLY
+            .replace("\"provider\":\"LM Studio\"", "\"provider\":\"$from\"").replace("\"provider\":\"OpenAI\"", "\"provider\":\"$to\"")
+            .replace("plan-review", "running").replaceFirst("\"model\":1", "\"model\":0")
+            .replaceFirst("\"state\":\"waiting\"", "\"state\":\"asking\",\"raise\":1")).leadRun())
+        val run = mutableStateOf(asking("LM Studio", "OpenAI"))
+        show { DeskLeadCard(run.value, "session", true) { _, _, _ -> } }
+        fits("This task failed twice. gpt-5.5, high reasoning is stronger, but it doesn’t run on your PC: OpenAI would receive the task’s files, and it can cost money.")
+        compose.runOnIdle { run.value = asking("LM Studio", "New service") }
+        fits("This task failed twice. gpt-5.5, high reasoning is stronger, but it may not run on your PC: New service could receive the task’s files, and it can cost money.")
+        compose.runOnIdle { run.value = asking("Anthropic", "OpenAI") }
+        fits("This task failed twice. gpt-5.5, high reasoning is stronger, but it could use more than this task’s share of the cap.")
+    }
+
+    @Test fun leadPlanDoesNotCallAModelLocalWhenItMayNotBe() {
+        val run = mutableStateOf(checkNotNull(kotlinx.serialization.json.Json.parseToJsonElement(LEAD_PICKS_REPLY
+            .replace("LM Studio", "Ollama").replace("local/reader-7b", "gpt-oss:120b-cloud")).leadRun()))
+        show { DeskLeadCard(run.value, "session", true) { _, _, _ -> } }
+        fits("Cost unknown")
+        fits("Ollama receives your goal, the folder names, the text files in each task’s folder and the changes made there.")
+        compose.onNodeWithText("Free on your PC").assertDoesNotExist()
+        compose.onNodeWithText("Ollama on your PC reads", substring = true).assertDoesNotExist()
+    }
+
     @Test fun leadCardLetsACappedTaskContinueWithTheAmountsShown() {
         fun capped(value: String) = checkNotNull(kotlinx.serialization.json.Json.parseToJsonElement(LEAD_PICKS_REPLY.replace("plan-review", "running")
             .replaceFirst("\"state\":\"waiting\"", "\"state\":\"capped\",\"capped\":$value")).leadRun())

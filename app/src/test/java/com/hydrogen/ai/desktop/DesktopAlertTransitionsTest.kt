@@ -95,7 +95,9 @@ class DesktopAlertTransitionsTest {
         assertEquals(alert(AlertKind.ATTENTION), see("interrupted").alerts)
         assertEquals(setOf(run), see("running").clear)
         assertEquals(alert(AlertKind.RUN_READY), see("ready").alerts)
-        assertTrue(see("applied").alerts.isEmpty())
+        assertTrue(see("ready").clear.isEmpty())
+        // Once applied, the ready notice is out of date and nothing new is announced.
+        assertEquals(DesktopAlertChanges(emptyList(), setOf(run)), see("applied"))
         assertEquals(alert(AlertKind.ATTENTION), see("failed").alerts)
         assertEquals(setOf(run), transitions.update(emptyList()).clear)
         assertTrue(DesktopAlertTransitions().update(alertRows(emptyList(), emptyList(), lead("plan-review"))).alerts.isEmpty())

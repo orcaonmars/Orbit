@@ -306,6 +306,8 @@
     <string name="ui_fill_in_the_blanks_for_this_prompt">请补全这条提示词中的空白处。</string>
     <string name="ui_find_a_provider">查找服务提供方</string>
     <string name="ui_find_free_and_available_models">查找免费和可用的模型</string>
+    <string name="plain_chat_notice">打开这个对话时 Orbit 崩溃了，所以先用纯文本显示。你仍可以在这里复制内容，或从菜单分享。</string>
+    <string name="plain_chat_show_normally">恢复正常显示</string>
     <string name="ui_find_in_chat">在对话中查找</string>
     <string name="ui_find_in_conversation">在对话中查找</string>
     <string name="ui_find_models">查找模型</string>
@@ -1927,6 +1929,11 @@
     <plurals name="photo_overview_only">
         <item quantity="other">第 %1$s 张照片只出现在总览图中。</item>
     </plurals>
+    <string name="photo_may_still_count">服务商仍可能把未完成的请求计入用量。</string>
+    <string name="photo_no_notes">服务没有返回第 %1$s–%2$s 张照片的读取结果。</string>
+    <string name="photo_none_opened">第 %1$s–%2$s 张照片都无法打开，因此没有发送。</string>
+    <string name="photo_failed_reading_all">问题发生在 Orbit 读取全部 %1$s 张照片时。</string>
+    <string name="photo_failed_reading_part">问题发生在 Orbit 读取第 %1$s–%2$s 张照片时（共 %3$s 张）。</string>
     <string name="photo_retry_batches">重试未完成的批次</string>
     <string name="photo_retry_together">Orbit 会将这条消息中的所有照片一起重新发送，请模型再次回答。</string>
     <string name="photo_retry_requests">重新读取全部 %1$d 张照片预计需要 %2$d 次请求。Orbit 会跳过已有读取结果的批次，并重新发送总览图。服务繁忙时可能需要额外重试。</string>
@@ -2006,6 +2013,8 @@
     <string name="fleet_lead_switching">当前回复结束后改用 %1$s</string>
     <string name="fleet_lead_change_model">更换任务 %1$d 的模型</string>
     <string name="fleet_lead_raise">此任务已失败两次。%1$s 更强，但可能超出此任务的费用份额。</string>
+    <string name="fleet_lead_raise_hosted">此任务已失败两次。%1$s 更强，但不在你的电脑上运行：%2$s 会收到此任务的文件，并且可能产生费用。</string>
+    <string name="fleet_lead_raise_unknown">此任务已失败两次。%1$s 更强，但可能不在你的电脑上运行：%2$s 可能会收到此任务的文件，并且可能产生费用。</string>
     <string name="fleet_lead_raise_use">使用 %1$s</string>
     <string name="fleet_lead_raise_leave">不包含此任务</string>
     <string name="fleet_lead_log_model_changed">更换了模型</string>

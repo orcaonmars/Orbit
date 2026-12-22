@@ -20,9 +20,11 @@ import kotlinx.coroutines.withContext
  * [PhotoReadingPlan]), and returns the request to send next, with every round's notes added to the message.
  *
  * Rounds go one after another, never side by side, so a service's per-minute limits are respected. A round that
- * hits a passing problem (too many requests, a busy or failing server, a dropped connection) is tried once more
- * after the wait the service asked for, up to 30 seconds; if it still fails, the answer goes ahead without that
- * round's notes and the message says so. A problem that will not clear by itself (a key, credits, the model)
+ * the service turned away as busy (429, 503, 529) is tried once more after the wait it asked for, up to 30 seconds.
+ * A round whose outcome is unknown (a timeout, a dropped connection, a server error, an empty reply) is never sent
+ * again without the person asking, because the service may already have read and charged for it; only the user's
+ * own server gets a second try then. If a round still fails, the answer goes ahead without that round's notes and
+ * the message says so. A problem that will not clear by itself (a key, credits, the model)
  * stops the send with that error. Notes are kept in memory, so retrying or regenerating the same message with the
  * same model doesn't pay for rounds that were already read. With [saved], notes for an unanswered question also
  * survive Orbit being closed.
@@ -66,7 +68,8 @@ class PhotoBatchReader(
      * [cap] is the service's per-request image limit. [cacheScope] names the service and model, so notes from one
      * model are never reused for another. [send] sends one request exactly as a normal message would be sent
      * (with the same keys), and [onProgress] hears as each round starts. [chatId] is the chat whose finished rounds
-     * may be saved on the phone; null for a temporary chat, whose notes stay in memory only.
+     * may be saved on the phone; null for a temporary chat, whose notes stay in memory only. [ownServer] says the
+     * photos go to the user's own server, where reading a round twice costs nothing.
      */
     suspend fun prepare(
         request: ChatDispatchRequest,
@@ -74,6 +77,7 @@ class PhotoBatchReader(
         cacheScope: String,
         send: suspend (ChatDispatchRequest) -> ChatDispatchResult,
         chatId: String? = null,
+        ownServer: Boolean = false,
         onProgress: (Progress) -> Unit = {}
     ): Outcome {
         val currentIndex = HistoryImages.newestUserIndex(request.messages)
@@ -87,6 +91,8 @@ class PhotoBatchReader(
         val prompt = digest(listOf(cacheScope, current.content))
         var lastFailure: ChatDispatchResult.Failure? = null
         var consecutiveNetworkFailures = 0
+        // Any round in this run that the service may have read and charged for without Orbit getting its notes.
+        var maybeCounted = false
         for ((index, range) in ranges.withIndex()) {
             currentCoroutineContext().ensureActive()
             val first = range.first + 1
@@ -100,7 +106,7 @@ class PhotoBatchReader(
                 results += PhotoReadingPlan.RoundNotes(first, last, cached)
                 continue
             }
-            val (result, sent) = readRound(request, current, batch, first, last, photos.size, cap, index, send)
+            val (result, sent) = readRound(request, current, batch, first, last, photos.size, cap, index, ownServer, send)
             when (result) {
                 is ChatDispatchResult.Success -> {
                     consecutiveNetworkFailures = 0
@@ -115,6 +121,8 @@ class PhotoBatchReader(
                     results += PhotoReadingPlan.RoundNotes(first, last, notes, missing)
                 }
                 is ChatDispatchResult.Failure -> {
+                    val unknown = !ownServer && outcomeUnknown(result)
+                    maybeCounted = maybeCounted || unknown
                     consecutiveNetworkFailures = if (result.error.category == ProviderErrorCategory.NETWORK_TIMEOUT)
                         consecutiveNetworkFailures + 1 else 0
                     // Don't spend the rest of a large batch retrying an offline service. Successful
@@ -122,17 +130,17 @@ class PhotoBatchReader(
                     if (result.unsafeToRepeat || (result.error.retryAfterSeconds ?: 0) > 0 ||
                         result.error.category in STOPPING || result.error.sourceLayer in OFFLINE ||
                         (consecutiveNetworkFailures >= 2 && index < ranges.lastIndex)) {
-                        return Outcome.Failed(explain(result, first, last, photos.size))
+                        return Outcome.Failed(explain(result, first, last, photos.size, maybeCounted))
                     }
                     lastFailure = result
-                    results += PhotoReadingPlan.RoundNotes(first, last, null)
+                    results += PhotoReadingPlan.RoundNotes(first, last, null, maybeCounted = unknown)
                 }
             }
         }
         currentCoroutineContext().ensureActive()
         val missed = results.count { it.missing.isNotEmpty() }
         if (lastFailure != null && results.all { it.notes == null }) {
-            return Outcome.Failed(explain(lastFailure, 1, photos.size, photos.size))
+            return Outcome.Failed(explain(lastFailure, 1, photos.size, photos.size, maybeCounted))
         }
         val block = PhotoReadingPlan.notesBlock(photos.size, results)
         val content = if (current.content.isBlank()) block else current.content + "\n\n" + block
@@ -140,7 +148,7 @@ class PhotoBatchReader(
         return Outcome.Ready(request.copy(messages = messages), results.size - missed, missed, results.toList())
     }
 
-    /** One round, tried a second time after a passing problem. An empty reply counts as a passing problem. */
+    /** One round. It is sent a second time only when [mayRepeat] says that can't pay for the same photos twice. */
     private suspend fun readRound(
         original: ChatDispatchRequest,
         current: ChatMessage,
@@ -150,6 +158,7 @@ class PhotoBatchReader(
         total: Int,
         cap: Int,
         roundIndex: Int,
+        ownServer: Boolean,
         send: suspend (ChatDispatchRequest) -> ChatDispatchResult
     ): Pair<ChatDispatchResult, Set<String>> {
         var attempt = 0
@@ -186,13 +195,7 @@ class PhotoBatchReader(
             } finally {
                 packer.discard(packed)
             }
-            val passing = when (result) {
-                is ChatDispatchResult.Success -> result.assistantText.isBlank()
-                is ChatDispatchResult.Failure -> !result.unsafeToRepeat &&
-                    (result.error.retryAfterSeconds ?: 0) <= MAX_WAIT_SECONDS &&
-                    result.error.category in PASSING && result.error.sourceLayer !in OFFLINE
-            }
-            if (!passing || attempt >= ATTEMPTS) {
+            if (!mayRepeat(result, ownServer) || attempt >= ATTEMPTS) {
                 val reply = if (result is ChatDispatchResult.Success && result.assistantText.isBlank()) {
                     ChatDispatchResult.Failure(
                         ProviderError(
@@ -209,6 +212,22 @@ class PhotoBatchReader(
             val waitSeconds = (result as? ChatDispatchResult.Failure)?.error?.retryAfterSeconds
             pause((waitSeconds ?: DEFAULT_WAIT_SECONDS).coerceIn(DEFAULT_WAIT_SECONDS, MAX_WAIT_SECONDS) * 1_000L)
         }
+    }
+
+    private fun mayRepeat(result: ChatDispatchResult, ownServer: Boolean): Boolean = when (result) {
+        is ChatDispatchResult.Success -> ownServer && result.assistantText.isBlank()
+        is ChatDispatchResult.Failure -> !result.unsafeToRepeat &&
+            (result.error.retryAfterSeconds ?: 0) <= MAX_WAIT_SECONDS &&
+            result.error.category in PASSING && result.error.sourceLayer !in OFFLINE &&
+            (ownServer || result.error.httpStatus in RetryAfterPolicy.RETRY_STATUSES)
+    }
+
+    /** True unless the service clearly refused the round or the connection to it was never made. */
+    private fun outcomeUnknown(failure: ChatDispatchResult.Failure): Boolean {
+        if (failure.unsafeToRepeat) return true
+        val error = failure.error
+        return error.category in PASSING && error.httpStatus !in RetryAfterPolicy.RETRY_STATUSES &&
+            !NetworkErrorClassifier.neverConnected(error)
     }
 
     private fun unopened(first: Int, last: Int) = ChatDispatchResult.Failure(
@@ -229,11 +248,12 @@ class PhotoBatchReader(
         return if (notes.any { it.notes != null } || packed.carriesPhotos) null else unopened(1, notes.last().last)
     }
 
-    private fun explain(failure: ChatDispatchResult.Failure, first: Int, last: Int, total: Int): ChatDispatchResult.Failure {
+    private fun explain(failure: ChatDispatchResult.Failure, first: Int, last: Int, total: Int, maybeCounted: Boolean): ChatDispatchResult.Failure {
         val where = if (first == 1 && last == total) "all $total photos" else "photos $first to $last of $total"
+        val count = if (maybeCounted) " " + MAY_STILL_COUNT else ""
         return failure.copy(
             error = failure.error.copy(
-                userMessage = failure.error.userMessage.trimEnd() + " This happened while Orbit was reading $where."
+                userMessage = failure.error.userMessage.trimEnd() + count + " This happened while Orbit was reading $where."
             )
         )
     }
@@ -265,6 +285,8 @@ class PhotoBatchReader(
     }
 
     companion object {
+        /** Same words as the string photo_may_still_count, so the chat can show them in the app's language. */
+        internal const val MAY_STILL_COUNT = "The service may still count requests that didn't finish."
         private const val ATTEMPTS = 2
         private const val DEFAULT_WAIT_SECONDS = 2
         private const val MAX_WAIT_SECONDS = 30
@@ -273,7 +295,7 @@ class PhotoBatchReader(
         private val OFFLINE = setOf(NetworkErrorClassifier.DNS, NetworkErrorClassifier.REFUSED,
             NetworkErrorClassifier.TLS, NetworkErrorClassifier.UNREACHABLE, NetworkErrorClassifier.OFFLINE)
 
-        /** Problems that clear by themselves: worth one more try, and not a reason to give up on the other rounds. */
+        /** Problems that clear by themselves, so not a reason to give up on the other rounds. */
         private val PASSING = setOf(
             ProviderErrorCategory.QUOTA_RATE_TPM_RPM_429,
             ProviderErrorCategory.SERVER_5XX,

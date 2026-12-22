@@ -103,13 +103,14 @@ class LivePhotoReadingLayoutTest {
         compose.setContent {
             CompositionLocalProvider(LocalDensity provides Density(LocalDensity.current.density, 2f)) {
                 HydrogenAITheme(darkTheme = false) {
-                    PhotoCoverageNotice(PhotoCoverage(listOf(8), listOf(1, 2)),
+                    PhotoCoverageNotice(PhotoCoverage(listOf(8), listOf(1, 2), maybeCounted = true),
                         canRetry = false, sending = false) { error("Old reply") }
                 }
             }
         }
         compose.onNodeWithText("Orbit 无法确认第 8 张照片是否发送成功。", substring = true).assertIsDisplayed()
         compose.onNodeWithText("第 1–2 张照片只出现在总览图中。", substring = true).assertIsDisplayed()
+        compose.onNodeWithText("服务商仍可能把未完成的请求计入用量。", substring = true).assertIsDisplayed()
         compose.onNodeWithText("重试未完成的批次").assertDoesNotExist()
     }
 

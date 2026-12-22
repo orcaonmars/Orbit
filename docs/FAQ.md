@@ -27,6 +27,12 @@ finish and count the reply anyway. The same goes for a reply cut off because
 Orbit closed. Orbit never resends either one by itself. If you tap Try again, any
 text that had already arrived stays as an earlier version of the reply.
 
+When Orbit reads a large photo set in parts, it sends a part again by itself only
+if the service turned it away as busy. If a part times out, loses its connection
+or comes back empty, Orbit leaves it out, tells you which photos weren’t read, and
+says the service may still count it. Try again sends only the missing parts, then
+the overview. A model on your own server gets one more try, since that costs nothing.
+
 **Why can’t I tap a photo number or find Fleet?**
 
 The 1.1.0 APK supports chat and photos. The demo’s photo links and the desktop
@@ -50,12 +56,24 @@ If you leave the chat or close Orbit while editing a sent message, your changes 
 there when you come back. They stay on the phone, apart from the chat’s normal
 draft, and are never sent until you tap Send. Cancel drops them.
 
+**Can I search replies I regenerated or messages I edited?**
+
+Yes. The chat list’s search also looks through earlier versions. If only an earlier
+version has your words, opening the result switches the chat to that version. Use
+the arrows under the message to switch back.
+
 **What does a chat backup hold?**
 
 Settings, **Back up chats** saves chat text and reply versions as one file. It never
 holds photos, files, drafts or keys. **Restore chats** first shows how many chats
 will be added, how many are already on the phone, and what is damaged or missing.
 Nothing changes until you choose Restore, and chats already on the phone are kept.
+
+**Why is a chat shown as plain text?**
+
+Orbit crashed while that chat was open. It reopens as plain text so you can still
+read, copy and share it. Your other chats aren’t affected. Tap **Show normally** to
+go back to the usual view.
 
 **The connection test passed. Why did my message fail?**
 

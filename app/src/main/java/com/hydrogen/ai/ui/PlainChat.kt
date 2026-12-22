@@ -1,0 +1,98 @@
+package com.hydrogen.ai.ui
+
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.text.selection.SelectionContainer
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.staticCompositionLocalOf
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalResources
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
+import com.hydrogen.ai.R
+import com.hydrogen.ai.data.ChatCrashGuard
+import com.hydrogen.ai.model.ChatMessage
+import com.hydrogen.ai.model.MessageRole
+import com.hydrogen.ai.ui.theme.OrbitTheme
+
+/** Null in previews and tests: every chat is drawn normally. */
+internal val LocalChatCrashGuard = staticCompositionLocalOf<ChatCrashGuard?> { null }
+
+/** One piece of a message. Long messages are split, because one very tall text can itself fail to draw. */
+internal data class PlainRow(val messageIndex: Int, val part: Int, val role: MessageRole, val files: List<String>, val text: String)
+
+internal fun plainRows(messages: List<ChatMessage>): List<PlainRow> = messages.flatMapIndexed { index, message ->
+    plainParts(message.content).mapIndexed { part, text ->
+        PlainRow(index, part, message.role, if (part == 0) message.attachments.orEmpty().map { it.displayName } else emptyList(), text)
+    }
+}
+
+/** Splits at a line end where there is one, and never inside an emoji. Joining the parts gives [text] back. */
+internal fun plainParts(text: String, limit: Int = 4_000): List<String> {
+    if (text.length <= limit) return listOf(text)
+    val parts = mutableListOf<String>()
+    var start = 0
+    while (start < text.length) {
+        var end = minOf(start + limit, text.length)
+        if (end < text.length) {
+            val line = text.lastIndexOf('\n', end - 1)
+            if (line > start + limit / 2) end = line + 1
+            else if (text[end - 1].isHighSurrogate() && text[end].isLowSurrogate()) end--
+        }
+        parts += text.substring(start, end)
+        start = end
+    }
+    return parts
+}
+
+/** The chat as saved: no Markdown, pictures or cards, only text that can be selected and copied. */
+@Composable
+internal fun PlainChat(messages: List<ChatMessage>, selectedMessage: Int?, modifier: Modifier = Modifier) {
+    val resources = LocalResources.current
+    val rows = remember(messages) { plainRows(messages) }
+    val list = rememberLazyListState(initialFirstVisibleItemIndex = (rows.size - 1).coerceAtLeast(0))
+    LaunchedEffect(selectedMessage) {
+        val row = rows.indexOfFirst { it.messageIndex == selectedMessage }
+        if (row >= 0) list.scrollToItem(row)
+    }
+    LazyColumn(
+        state = list, modifier = modifier.fillMaxSize(),
+        contentPadding = PaddingValues(horizontal = OrbitTheme.space.l, vertical = OrbitTheme.space.m),
+        verticalArrangement = Arrangement.spacedBy(OrbitTheme.space.m)
+    ) {
+        items(rows, key = { "${it.messageIndex}:${it.part}" }) { row ->
+            Column(verticalArrangement = Arrangement.spacedBy(OrbitTheme.space.xs)) {
+                if (row.part == 0) {
+                    Text(
+                        text = resources.getString(when (row.role) {
+                            MessageRole.USER -> R.string.ui_you
+                            MessageRole.ASSISTANT -> R.string.app_name
+                            MessageRole.SYSTEM -> R.string.ui_chat_instructions
+                        }),
+                        style = MaterialTheme.typography.labelLarge,
+                        modifier = Modifier.semantics { heading() }
+                    )
+                }
+                if (row.files.isNotEmpty()) {
+                    Text(
+                        text = row.files.joinToString(", "),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+                if (row.text.isNotBlank()) {
+                    SelectionContainer { Text(row.text.trimEnd('\n'), style = MaterialTheme.typography.bodyLarge) }
+                }
+            }
+        }
+    }
+}

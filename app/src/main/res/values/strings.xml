@@ -320,6 +320,8 @@
     <string name="ui_fill_in_the_blanks_for_this_prompt">Fill in the blanks for this prompt.</string>
     <string name="ui_find_a_provider">Find a provider</string>
     <string name="ui_find_free_and_available_models">Find free and available models</string>
+    <string name="plain_chat_notice">Orbit crashed while this chat was open, so it’s shown as plain text. You can still copy it here, or share it from the menu.</string>
+    <string name="plain_chat_show_normally">Show normally</string>
     <string name="ui_find_in_chat">Find in chat</string>
     <string name="ui_find_in_conversation">Find in conversation</string>
     <string name="ui_find_models">Find models</string>
@@ -1957,6 +1959,12 @@
         <item quantity="one">Photo %1$s was available only in the overview.</item>
         <item quantity="other">Photos %1$s were available only in the overview.</item>
     </plurals>
+    <!-- The next five match English wording made in PhotoBatchReader. Keep them the same. -->
+    <string name="photo_may_still_count">The service may still count requests that didn\'t finish.</string>
+    <string name="photo_no_notes">The service sent back no notes for photos %1$s to %2$s.</string>
+    <string name="photo_none_opened">None of photos %1$s to %2$s could be opened, so they weren\'t sent.</string>
+    <string name="photo_failed_reading_all">This happened while Orbit was reading all %1$s photos.</string>
+    <string name="photo_failed_reading_part">This happened while Orbit was reading photos %1$s to %2$s of %3$s.</string>
     <string name="photo_retry_batches">Retry incomplete batches</string>
     <string name="photo_retry_together">Orbit will send all the photos in this message together and ask for a new answer.</string>
     <string name="photo_retry_requests">Reading all %1$d photos takes %2$d planned requests. Orbit skips batches with saved notes and sends the overview again. A busy service may require extra attempts.</string>
@@ -2036,6 +2044,8 @@
     <string name="fleet_lead_switching">Moves to %1$s after its current reply</string>
     <string name="fleet_lead_change_model">Change model for task %1$d</string>
     <string name="fleet_lead_raise">This task failed twice. %1$s is stronger, but it could use more than this task’s share of the cap.</string>
+    <string name="fleet_lead_raise_hosted">This task failed twice. %1$s is stronger, but it doesn’t run on your PC: %2$s would receive the task’s files, and it can cost money.</string>
+    <string name="fleet_lead_raise_unknown">This task failed twice. %1$s is stronger, but it may not run on your PC: %2$s could receive the task’s files, and it can cost money.</string>
     <string name="fleet_lead_raise_use">Use %1$s</string>
     <string name="fleet_lead_raise_leave">Leave it out</string>
     <string name="fleet_lead_log_model_changed">changed the model</string>
