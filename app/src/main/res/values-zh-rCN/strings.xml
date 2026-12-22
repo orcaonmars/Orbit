@@ -924,9 +924,10 @@
     <string name="error_step_connected">最后一步：已连接。请求可能没有完整发出。</string>
     <string name="error_step_sent">最后一步：请求已发出。服务还没有开始回复。</string>
     <string name="error_step_reply_started">最后一步：服务已开始回应。</string>
-    <string name="error_lost_own_server">你的服务器已收到消息，但连接在完整回复到达前中断了。</string>
-    <string name="error_lost_hosted">服务商已收到你的消息，但连接在完整回复到达前中断了。服务商仍可能计算这次用量。</string>
-    <string name="error_lost_hosted_photos">服务商已收到你的消息，但连接在完整回复到达前中断了。</string>
+    <string name="error_lost_sent">你的消息已发出，但连接在收到回复前中断了。</string>
+    <string name="error_lost_reply_started">回复已经开始，但连接在回复完成前中断了。</string>
+    <string name="error_may_count_it">服务商仍可能计算这次用量。</string>
+    <string name="error_step_server_still_running">如果仍然失败，请检查服务器是否还在运行。</string>
     <string name="error_card_asked">服务：%1$s。模型：%2$s。</string>
     <string name="ui_check_your_key">检查密钥</string>
     <string name="ui_claude_models_with_your_own_api_key">用自己的 API 密钥连接 Claude 模型</string>

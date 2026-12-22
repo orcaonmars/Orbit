@@ -5,6 +5,7 @@ import com.hydrogen.ai.data.ImageLoadResult
 import com.hydrogen.ai.data.ImagePayloadLoader
 import com.hydrogen.ai.model.AttachmentManifestItem
 import com.hydrogen.ai.model.ChatMessage
+import com.hydrogen.ai.model.LocalServerPresets
 import com.hydrogen.ai.model.MessageRole
 import com.hydrogen.ai.model.OpenAiProtocol
 import com.hydrogen.ai.model.ProviderRoute
@@ -59,7 +60,12 @@ class BusyRetryTest {
     }
 
     private fun router(local: String): RoutingChatBackend {
-        val answeredHere = { url: URL -> URL(local + url.path).openConnection(Proxy.NO_PROXY) as HttpURLConnection }
+        // A hosted address keeps its name, and the local server answers for it as a plain HTTP proxy.
+        val here = Proxy(Proxy.Type.HTTP, InetSocketAddress("127.0.0.1", URL(local).port))
+        val answeredHere = { url: URL ->
+            if (LocalServerPresets.isPrivateServer(url.toString())) URL(local + url.path).openConnection(Proxy.NO_PROXY) as HttpURLConnection
+            else URL("http://${url.host}${url.path}").openConnection(here) as HttpURLConnection
+        }
         return RoutingChatBackend(
             HttpGeminiHydrogenRelayBackend(loader, lanDialAddress = { byteArrayOf(127, 0, 0, 1) }, openChatConnection = answeredHere),
             HttpGoogleAiStudioBackend(loader, openChatConnection = answeredHere),
@@ -103,6 +109,21 @@ class BusyRetryTest {
             assertTrue("$path $body", send(hosted(path, local), local) is ChatDispatchResult.Failure)
             assertEquals("$path $body", 1, bodies.size)
         }
+    }
+
+    @Test fun onlyAHostedReplyThatBeganSaysItMayBeCounted() {
+        fun says(path: String, status: Int, body: String, own: Boolean = false): Int {
+            val local = serve(status, body)
+            val failure = send(if (own) config(path, local) else hosted(path, local), local) as ChatDispatchResult.Failure
+            return failure.error.userMessage.split(NetworkErrorClassifier.MAY_COUNT_IT).size - 1
+        }
+        // Anthropic's address in these tests is the local server, so it can't stand for a hosted one here.
+        for (path in paths - "anthropic") {
+            val begun = if (path == "responses") listOf(RESPONSES_BUSY) else listOf(BUSY_EVENT, RATE_EVENT, BUSY_BODY)
+            for (body in begun) assertEquals("$path $body", 1, says(path, 200, body))
+            assertEquals(path, 0, says(path, 503, BUSY_BODY))
+        }
+        assertEquals(0, says("chat", 200, BUSY_EVENT, own = true))
     }
 
     @Test fun anAnthropicReplyThatBeganAndThenFailedAsBusyIsNotAskedAgain() {
@@ -185,6 +206,7 @@ class BusyRetryTest {
     private companion object {
         const val BUSY_BODY = """{"error":{"type":"overloaded_error","message":"Busy"}}"""
         const val BUSY_EVENT = "event: error\ndata: {\"type\":\"error\",\"error\":{\"type\":\"overloaded_error\",\"message\":\"Busy\"}}\n\n"
+        const val RESPONSES_BUSY = "data: {\"type\":\"error\",\"code\":\"overloaded_error\",\"message\":\"Busy\"}\n\n"
         const val RATE_EVENT = "event: error\ndata: {\"type\":\"error\",\"error\":{\"type\":\"rate_limit_error\",\"message\":\"Too many requests per minute\"}}\n\n"
         const val BEGUN = "event: message_start\ndata: {\"type\":\"message_start\",\"message\":{\"id\":\"m\"," +
             "\"usage\":{\"input_tokens\":900,\"output_tokens\":1}}}\n\n" + BUSY_EVENT

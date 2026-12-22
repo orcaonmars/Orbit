@@ -943,9 +943,10 @@
     <string name="error_step_connected">Last step: connected. The request may not have been sent in full.</string>
     <string name="error_step_sent">Last step: request sent. No reply had started.</string>
     <string name="error_step_reply_started">Last step: the service had started to answer.</string>
-    <string name="error_lost_own_server">Your server got the message, but the connection ended before the full reply arrived.</string>
-    <string name="error_lost_hosted">The service got your message, but the connection ended before the full reply arrived. It may still count this message.</string>
-    <string name="error_lost_hosted_photos">The service got your message, but the connection ended before the full reply arrived.</string>
+    <string name="error_lost_sent">Your message was sent, but the connection ended before a reply arrived.</string>
+    <string name="error_lost_reply_started">The reply started, but the connection ended before it was complete.</string>
+    <string name="error_may_count_it">The service may still count it.</string>
+    <string name="error_step_server_still_running">If it keeps failing, check that the server is still running.</string>
     <string name="error_card_asked">Service: %1$s. Model: %2$s.</string>
     <string name="ui_check_your_key">Check your key</string>
     <string name="ui_claude_models_with_your_own_api_key">Claude models with your own API key</string>

@@ -61,18 +61,20 @@ class LostAfterSendingTest {
         assertTrue(today(own).startsWith("Nothing answered at 127.0.0.1."))
     }
 
-    @Test fun afterTheRequestWasSentItSaysTheServerGotIt() {
-        for (step in listOf(RequestStep.SENT, RequestStep.REPLY_STARTED)) {
+    private val sent = "Your message was sent, but the connection ended before a reply arrived."
+    private val begun = "The reply started, but the connection ended before it was complete."
+    private val counts = " The service may still count it."
+
+    @Test fun afterTheRequestWasSentItSaysHowFarItGot() {
+        for ((step, text) in listOf(RequestStep.SENT to sent, RequestStep.REPLY_STARTED to begun)) {
             for (failure in listOf(SocketException("Connection reset"), javax.net.ssl.SSLException("Read error"))) {
-                assertEquals("The service got your message, but the connection ended before the full reply arrived. " +
-                    "It may still count this message." + saved, lost(hosted, step, failure).userMessage)
-                assertEquals("Your server got the message, but the connection ended before the full reply arrived." + saved,
-                    lost(own, step, failure).userMessage)
+                assertEquals(text + counts + saved, lost(hosted, step, failure).userMessage)
+                assertEquals(text + saved, lost(own, step, failure).userMessage)
             }
         }
     }
 
-    @Test fun theAdviceNeverSaysTheServerIsOff() {
+    @Test fun theAdviceFitsTheStep() {
         fun advice(address: String, step: RequestStep) = lost(address, step).let { error ->
             val service = if (address == hosted) "Example" else null
             val card = ErrorExplainer.steps(error, service, ownServer = address == own)
@@ -80,8 +82,10 @@ class LostAfterSendingTest {
             assertEquals(card, ErrorExplainer.steps(ErrorLog.entryFor("e", error, 1L, service, address, "m")))
             card
         }
+        val wait = "Wait a moment, then tap Try again."
+        assertEquals(listOf(wait, "If it keeps failing, check that the server is still running."), advice(own, RequestStep.SENT))
+        assertEquals(listOf(wait, "Or pick a smaller model."), advice(own, RequestStep.REPLY_STARTED))
         for (step in listOf(RequestStep.SENT, RequestStep.REPLY_STARTED)) {
-            assertEquals(listOf("Wait a moment, then tap Try again.", "Or pick a smaller model."), advice(own, step))
             assertEquals(listOf("Check your connection.", "Then tap Try again."), advice(hosted, step))
         }
         assertTrue(advice(own, RequestStep.CONNECTING).any { it.contains("server is running") })
@@ -92,8 +96,7 @@ class LostAfterSendingTest {
         val where = " This happened while Orbit was reading photos 1 to 20 of 60."
         fun shown(tail: String) = NetworkErrorClassifier.countedOnce(
             ChatDispatchResult.Failure(error.copy(userMessage = error.userMessage + tail))).error.userMessage
-        assertEquals("The service got your message, but the connection ended before the full reply arrived." + saved +
-            " " + PhotoBatchReader.MAY_STILL_COUNT + where, shown(" " + PhotoBatchReader.MAY_STILL_COUNT + where))
+        assertEquals(sent + saved + " " + PhotoBatchReader.MAY_STILL_COUNT + where, shown(" " + PhotoBatchReader.MAY_STILL_COUNT + where))
         assertEquals(error.userMessage + where, shown(where))
     }
 

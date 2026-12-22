@@ -188,19 +188,26 @@ class ChineseSettingsLayoutTest {
     @Test fun aConnectionLostAfterSendingIsExplainedInChinese() {
         val app = RuntimeEnvironment.getApplication()
         val copy = ProviderCopy(app, app.resources)
-        fun lost(hosted: Boolean) = NetworkErrorClassifier.afterSending(
+        val counts = "服务商仍可能计算这次用量。"
+        val sent = "你的消息已发出，但连接在收到回复前中断了。"
+        fun lost(step: RequestStep, hosted: Boolean) = NetworkErrorClassifier.afterSending(
             NetworkErrorClassifier.classify(java.net.SocketException("Connection reset"), "https://api.example.com", null, forChat = true)
-                .copy(lastStep = RequestStep.SENT), hosted).userMessage
-        val own = copy.message(lost(hosted = false))
-        assertTrue(own, own.startsWith("你的服务器已收到消息，但连接在完整回复到达前中断了。"))
-        val hosted = copy.message(lost(hosted = true))
-        assertTrue(hosted, hosted.startsWith("服务商已收到你的消息，但连接在完整回复到达前中断了。服务商仍可能计算这次用量。"))
-        val read = ProviderError(ProviderErrorCategory.NETWORK_TIMEOUT, userMessage = lost(hosted = true) +
+                .copy(lastStep = step), hosted).userMessage
+        val saved = app.getString(R.string.ui_your_message_is_saved)
+        for ((step, text) in listOf(RequestStep.SENT to sent, RequestStep.REPLY_STARTED to "回复已经开始，但连接在回复完成前中断了。")) {
+            assertEquals(text + saved, copy.message(lost(step, hosted = false)))
+            assertEquals(text + counts + saved, copy.message(lost(step, hosted = true)))
+        }
+        val read = ProviderError(ProviderErrorCategory.NETWORK_TIMEOUT, userMessage = lost(RequestStep.SENT, hosted = true) +
             " ${PhotoBatchReader.MAY_STILL_COUNT} This happened while Orbit was reading photos 21 to 40 of 60.")
         val photos = copy.message(NetworkErrorClassifier.countedOnce(ChatDispatchResult.Failure(read)).error.userMessage)
-        assertTrue(photos, photos.startsWith("服务商已收到你的消息，但连接在完整回复到达前中断了。"))
+        assertTrue(photos, photos.startsWith(sent))
         assertEquals(photos, 1, Regex("服务商仍可能").findAll(photos).count())
-        for (text in listOf(own, hosted, photos)) assertFalse(text, Regex("[A-Za-z]{6,}").containsMatchIn(text))
+        // A busy error inside a reply that had begun, with and without a long wait asked for.
+        val busy = "Example is busy right now. Try again in a minute, or pick another model."
+        assertEquals(copy.message(busy) + counts, copy.message(busy + NetworkErrorClassifier.MAY_COUNT_IT))
+        val waited = copy.message("$busy${NetworkErrorClassifier.MAY_COUNT_IT} The server asked Orbit to wait about 45 seconds before trying again.")
+        assertTrue(waited, waited.startsWith(copy.message(busy) + counts) && !waited.contains("The server"))
     }
 
     @Test @Config(qualifiers = "en-rUS")

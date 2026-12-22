@@ -87,10 +87,11 @@ object ErrorExplainer {
                 wording(resources, R.string.ui_if_it_keeps_failing_pick_another_model, "If it keeps failing, pick another model.")
             )
             ProviderErrorCategory.NETWORK_TIMEOUT -> if (NetworkErrorClassifier.lostAfterSending(error) && ownServer) {
-                // The server answered the call, so don't send people to check whether it is running.
                 listOf(
                     wording(resources, R.string.ui_wait_a_moment_then_tap_try_again, "Wait a moment, then tap Try again."),
-                    wording(resources, R.string.ui_or_pick_a_smaller_model, "Or pick a smaller model.")
+                    // A server that had started to reply was running. One that got no further may have just stopped.
+                    if (error.lastStep == RequestStep.REPLY_STARTED) wording(resources, R.string.ui_or_pick_a_smaller_model, "Or pick a smaller model.")
+                    else wording(resources, R.string.error_step_server_still_running, "If it keeps failing, check that the server is still running.")
                 )
             } else if (NetworkErrorClassifier.lostAfterSending(error)) {
                 networkSteps(NetworkErrorClassifier.OTHER, ownServer = false, resources)

@@ -80,8 +80,9 @@ object NetworkErrorClassifier {
     }
 
     /**
-     * True when the connection ended after the whole request had gone out. The server was there, so nothing may
-     * suggest that it is off or can't be reached. A reply that took too long is not a lost connection.
+     * True when the connection ended after the whole request had left the phone. That alone doesn't prove the server
+     * received it: a reused connection may already have been closed at the other end. A reply that took too long is
+     * not a lost connection.
      */
     fun lostAfterSending(error: ProviderError): Boolean =
         error.category == ProviderErrorCategory.NETWORK_TIMEOUT && error.httpStatus == null &&
@@ -91,19 +92,18 @@ object NetworkErrorClassifier {
     /** [error] from a chat request, saying what the recorded step proves. Unchanged unless [lostAfterSending]. */
     fun afterSending(error: ProviderError, hosted: Boolean): ProviderError {
         if (!lostAfterSending(error)) return error
-        val message = if (hosted) "The service got your message, $ENDED_EARLY$MAY_COUNT_MESSAGE"
-        else "Your server got the message, $ENDED_EARLY"
-        return error.copy(userMessage = "$message Your message is saved.")
+        val message = if (error.lastStep == RequestStep.SENT) "Your message was sent, but the connection ended before a reply arrived."
+        else "The reply started, but the connection ended before it was complete."
+        return error.copy(userMessage = message + (if (hosted) MAY_COUNT_IT else "") + " Your message is saved.")
     }
 
-    private const val ENDED_EARLY = "but the connection ended before the full reply arrived."
-
-    private const val MAY_COUNT_MESSAGE = " It may still count this message."
+    /** Added for a hosted service that may charge for this request although it brought no full reply. */
+    const val MAY_COUNT_IT = " The service may still count it."
 
     /** [failure] from reading photos in parts. Its own line about counting covers every part, so one is enough. */
     internal fun countedOnce(failure: ChatDispatchResult.Failure): ChatDispatchResult.Failure =
         if (PhotoBatchReader.MAY_STILL_COUNT !in failure.error.userMessage) failure
-        else failure.copy(error = failure.error.copy(userMessage = failure.error.userMessage.replace(MAY_COUNT_MESSAGE, "")))
+        else failure.copy(error = failure.error.copy(userMessage = failure.error.userMessage.replace(MAY_COUNT_IT, "")))
 
     /**
      * True when [error], made by [classify], says no connection was ever made, so the server got nothing. The
