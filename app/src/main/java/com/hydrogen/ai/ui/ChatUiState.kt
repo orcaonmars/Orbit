@@ -150,6 +150,15 @@ data class ChatUiState(
     val unavailableConnection: com.hydrogen.ai.model.ChatConnectionPreference?
         get() = activeConversation?.preferredConnection?.takeIf { it.applyTo(relayConfig) == null }
 
+    /**
+     * True when the open chat has messages but no saved service, as after restoring a backup. [relayConfig] is then
+     * only what was used last, perhaps in another chat, so nothing is sent until the person picks a model or keeps
+     * this one. A connection that can't be saved is never asked about, because the answer couldn't be kept.
+     */
+    val needsConnectionChoice: Boolean
+        get() = readiness.configured && activeConversation?.let { it.messages.isNotEmpty() && it.preferredConnection == null } == true &&
+            com.hydrogen.ai.model.ChatConnectionPreference.capture(relayConfig) != null
+
     val activeConversation: Conversation?
         get() = conversations.firstOrNull { it.id == activeConversationId }
 

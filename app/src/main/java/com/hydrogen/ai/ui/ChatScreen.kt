@@ -611,6 +611,7 @@ fun ChatScreen(
         val after = viewModel.uiState.value.activeConversation?.messages?.size ?: 0
         if (after > before) voiceAwaitFrom = before
         else if (viewModel.uiState.value.photoJobPrompt != null) endVoiceChat("This send needs your OK first, so voice chat ended.")
+        else if (viewModel.uiState.value.needsConnectionChoice) endVoiceChat("Choose a model for this chat first. Nothing was sent.")
         else endVoiceChat("Couldn't send that, so voice chat ended.")
     }
 
@@ -3017,7 +3018,28 @@ internal fun ChatBodyContent(
             if (project != null && messages.isNotEmpty()) {
                 ProjectChatBanner(name = project.name, onClick = { onOpenProject(project.id) })
             }
-            // Before the standing hints below: on a small screen only the first notice may be in view.
+            // First of all, where the next message goes. On a small screen only the first notice may be in view.
+            val unavailable = state.unavailableConnection
+            if (unavailable != null && state.readiness.configured) {
+                val current = state.relayConfig
+                NoticeCard(
+                    text = uiResources.getString(R.string.chat_connection_unavailable,
+                        unavailable.modelId.take(80), connectionPlace(unavailable.route, unavailable.baseUrl, uiResources),
+                        current.modelId, connectionPlace(current.route, current.effectiveBaseUrl, uiResources)),
+                    actionLabel = uiResources.getString(R.string.chat_connection_keep, current.modelId),
+                    onAction = onKeepConnection
+                )
+            }
+            if (state.needsConnectionChoice) {
+                val current = state.relayConfig
+                NoticeCard(
+                    text = uiResources.getString(R.string.chat_connection_missing, current.modelId,
+                        connectionPlace(current.route, current.effectiveBaseUrl, uiResources)),
+                    actionLabel = uiResources.getString(R.string.chat_connection_keep, current.modelId),
+                    onAction = onKeepConnection
+                )
+            }
+            // Before the standing hints below, for the same reason.
             if (state.preflightWarnings.isNotEmpty()) {
                 NoticeCard(text = state.preflightWarnings.joinToString("\n") { readinessCopy.message(it) }, room = room)
             }
@@ -3038,17 +3060,6 @@ internal fun ChatBodyContent(
                     text = uiResources.getString(R.string.plain_chat_notice),
                     actionLabel = uiResources.getString(R.string.plain_chat_show_normally),
                     onAction = { chat?.id?.let { crashGuard?.showNormally(it) } }
-                )
-            }
-            val unavailable = state.unavailableConnection
-            if (unavailable != null && state.readiness.configured) {
-                val current = state.relayConfig
-                NoticeCard(
-                    text = uiResources.getString(R.string.chat_connection_unavailable,
-                        unavailable.modelId.take(80), connectionPlace(unavailable.route, unavailable.baseUrl, uiResources),
-                        current.modelId, connectionPlace(current.route, current.effectiveBaseUrl, uiResources)),
-                    actionLabel = uiResources.getString(R.string.chat_connection_keep, current.modelId),
-                    onAction = onKeepConnection
                 )
             }
         }

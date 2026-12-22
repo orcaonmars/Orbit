@@ -1233,10 +1233,10 @@ class ChatViewModel(
         }
     }
 
-    /** The person chose to go on with the current model in a chat whose saved one can't be used. */
+    /** The person chose to go on with the current model in a chat whose saved one is missing or can't be used. */
     fun keepCurrentConnection() {
         val state = _uiState.value
-        if (!state.isSending && state.unavailableConnection != null) rememberChatConnection(state.relayConfig)
+        if (!state.isSending && (state.unavailableConnection != null || state.needsConnectionChoice)) rememberChatConnection(state.relayConfig)
     }
 
     /** Save a selection on the current chat only. Temporary chats remain in memory. */
@@ -1882,7 +1882,8 @@ class ChatViewModel(
         val updated = state.relayConfig.copy(webSearchEnabled = enabled)
         configStore.saveConfig(updated)
         _uiState.update { it.copy(relayConfig = updated) }
-        rememberChatConnection(updated)
+        // Search isn't a choice of service, so a chat still waiting for that choice keeps waiting.
+        if (!state.needsConnectionChoice) rememberChatConnection(updated)
     }
 
     fun setReasoningMode(mode: com.hydrogen.ai.model.ReasoningMode) {
@@ -1892,7 +1893,7 @@ class ChatViewModel(
         val updated = config.copy(reasoningMode = mode)
         configStore.saveConfig(updated)
         _uiState.update { it.copy(relayConfig = updated) }
-        rememberChatConnection(updated)
+        if (!_uiState.value.needsConnectionChoice) rememberChatConnection(updated)
     }
 
     fun saveRelaySettings(
@@ -3179,6 +3180,10 @@ class ChatViewModel(
         recoveringPhotos: Boolean = false
     ): Boolean {
         if (state.photoJobPrompt != null) return false
+        if (state.needsConnectionChoice) {
+            _uiState.update { it.copy(notice = "Choose a model for this chat first. Nothing was sent.") }
+            return false
+        }
         val review = reviewFor(state.activeConversation, config, photos, recoveringPhotos) ?: return true
         if (approved?.action == action && approved.review == review) return true
         val prompt = PhotoJobPrompt(state, action, review)
@@ -3261,6 +3266,10 @@ class ChatViewModel(
         // Writing in an archived chat brings it back to the list, as in other chat apps.
         val active = (state.activeConversation ?: newBlankConversation(clock())).let {
             if (it.archived) it.copy(archived = false) else it
+        }.let {
+            // The first message settles the service, for an empty chat made before one was set up.
+            if (it.messages.isEmpty() && it.preferredConnection == null)
+                it.copy(preferredConnection = ChatConnectionPreference.capture(state.relayConfig)) else it
         }
         // Edit and resend: the edited message becomes a new version of its turn. What was there (the old message and
         // everything after it) stays as an earlier version behind the "< 1 / 2 >" arrows, files and all.

@@ -79,7 +79,9 @@ class InterruptedReplyUiTest {
     }
 
     private fun chat(id: String, title: String, time: Long, prompt: String, reply: String): Conversation =
-        Conversation(id, title, time, time, modelId = "museum-fixture", messages = listOf(
+        Conversation(id, title, time, time, modelId = "museum-fixture",
+            preferredConnection = com.hydrogen.ai.model.ChatConnectionPreference.capture(
+                RelayConfig(baseUrl = "http://127.0.0.1:11434", modelId = "museum-fixture")), messages = listOf(
             ChatMessage("$id-q", "$id-turn", MessageRole.USER, prompt, time, modelId = "museum-fixture"),
             ChatMessage("$id-a", "$id-turn", MessageRole.ASSISTANT, reply, time, modelId = "museum-fixture"),
         ))

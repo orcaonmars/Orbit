@@ -62,7 +62,7 @@ class ChatSpendFlowTest {
         composer: ImageSheetComposer? = null,
         notes: PhotoNotesStore? = null,
         config: RelayConfig = RelayConfig(baseUrl = "http://127.0.0.1:11434", modelId = "local", maxImagesPerRequest = cap)
-    ) = ChatViewModel(
+    ) = belongingTo(config).let { ChatViewModel(
         object : ConversationStore {
             override suspend fun loadConversations() = saved
             override suspend fun saveConversations(conversations: List<Conversation>) { saved = conversations }
@@ -91,7 +91,15 @@ class ChatSpendFlowTest {
         },
         imageSheetComposer = composer,
         photoNotes = notes
-    ).also { models += it }
+    ).also { models += it } }
+
+    /** These chats already use the model under test, so nothing asks which one to use. */
+    private fun belongingTo(config: RelayConfig) {
+        saved = saved.map {
+            if (it.preferredConnection != null) it
+            else it.copy(preferredConnection = com.hydrogen.ai.model.ChatConnectionPreference.capture(config))
+        }
+    }
 
     private fun active(vm: ChatViewModel) = vm.uiState.value.activeConversation!!
     private fun receipt(vm: ChatViewModel) = ChatSpend(active(vm).messages).rows

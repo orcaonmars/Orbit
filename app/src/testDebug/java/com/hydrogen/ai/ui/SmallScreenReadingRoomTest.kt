@@ -35,9 +35,11 @@ import com.hydrogen.ai.data.ConversationStore
 import com.hydrogen.ai.data.InMemoryAppVersionStore
 import com.hydrogen.ai.data.InMemoryRelayCredentialStore
 import com.hydrogen.ai.data.RelayConfigStore
+import com.hydrogen.ai.model.ChatConnectionPreference
 import com.hydrogen.ai.model.ChatMessage
 import com.hydrogen.ai.model.Conversation
 import com.hydrogen.ai.model.MessageRole
+import com.hydrogen.ai.model.ProviderRoute
 import com.hydrogen.ai.model.RelayConfig
 import com.hydrogen.ai.network.ChatBackend
 import com.hydrogen.ai.network.ChatDispatchRequest
@@ -160,6 +162,30 @@ class SmallScreenReadingRoomTest {
         compose.onNodeWithText("Set up").performScrollTo().assertIsDisplayed()
     }
 
+    /** Where the next message goes matters more than a photo that wasn't added. */
+    private fun whereItGoesIsInViewBeforeThePhotoNotice(saved: ChatConnectionPreference?, notice: String) {
+        val opened = open(rows, largeType = true, saved = saved)
+        compose.runOnIdle {
+            opened.updateDraft("Shared note\n\nSecond line")
+            opened.reportAttachmentImportFailure(photoError)
+        }
+        val text = compose.onNodeWithText(notice, substring = true, useUnmergedTree = true)
+        text.assertIsDisplayed().assertTextFits()
+        val photo = compose.onNodeWithText(photoError)
+        assertTrue(text.getUnclippedBoundsInRoot().bottom <= photo.getUnclippedBoundsInRoot().top)
+        compose.onNodeWithText("Keep scroll-fixture for this chat").performScrollTo().assertIsDisplayed().performClick()
+        compose.onNodeWithText(notice, substring = true).assertDoesNotExist()
+        photo.assertIsDisplayed()
+        compose.runOnIdle { assertEquals(0, dispatched.get()) }
+    }
+
+    @Test fun aChangedModelIsNotHiddenBehindALongPhotoNotice() = whereItGoesIsInViewBeforeThePhotoNotice(
+        ChatConnectionPreference(ProviderRoute.GEMINI_HYDROGEN_RELAY, "http://old.example", "old-model"),
+        "Your next message goes to scroll-fixture on 127.0.0.1 instead.")
+
+    @Test fun aChatWithNoSavedModelIsNotHiddenBehindALongPhotoNotice() = whereItGoesIsInViewBeforeThePhotoNotice(
+        null, "Your next message sends this chat to scroll-fixture on 127.0.0.1.")
+
     @Test fun aNoticeThatFitsHasNothingToOpen() {
         val opened = open(rows, largeType = false)
         compose.runOnIdle { opened.reportAttachmentImportFailure(photoError) }
@@ -185,8 +211,10 @@ class SmallScreenReadingRoomTest {
         useUnmergedTree = true
     )
 
-    private fun open(messages: List<ChatMessage>, largeType: Boolean, address: String = "http://127.0.0.1:11434"): ChatViewModel {
-        val chat = Conversation("observatory", "Observatory log", 1, 1_001, messages = messages)
+    private fun open(messages: List<ChatMessage>, largeType: Boolean, address: String = "http://127.0.0.1:11434",
+        saved: ChatConnectionPreference? = ChatConnectionPreference.capture(RelayConfig(baseUrl = address, modelId = "scroll-fixture"))
+    ): ChatViewModel {
+        val chat = Conversation("observatory", "Observatory log", 1, 1_001, messages = messages, preferredConnection = saved)
         // The loopback address makes the composer usable; only this in-memory backend could be asked to send.
         val opened = ChatViewModel(
             object : ConversationStore {

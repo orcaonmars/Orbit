@@ -440,6 +440,7 @@ internal class ProviderCopy(context: Context, private val resources: Resources) 
             R.string.import_screenshot_gone,
             R.string.ui_couldn_t_open_your_notes_try_again_in_settings,
             R.string.ui_switch_back_to_the_service_used_for_this_comparison,
+            R.string.chat_connection_choose_first,
         )
         val shaped = intArrayOf(
             R.string.connection_relay_up,

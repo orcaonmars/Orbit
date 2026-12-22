@@ -20,7 +20,8 @@ class ChatContextDispatchContractTest {
     @After fun after() { Dispatchers.resetMain() }
     private fun msg(id: String, text: String, role: MessageRole = MessageRole.USER) = ChatMessage(id, id, role, text, 1L)
     private fun vm(config: RelayConfig, messages: List<ChatMessage>, system: String = "", captured: MutableList<ChatDispatchRequest> = mutableListOf()): ChatViewModel {
-        var chats = listOf(Conversation("contract", "Synthetic context", 1L, 2L, route = config.route, modelId = config.modelId, messages = messages, systemPrompt = system))
+        var chats = listOf(Conversation("contract", "Synthetic context", 1L, 2L, route = config.route, modelId = config.modelId, messages = messages, systemPrompt = system,
+            preferredConnection = com.hydrogen.ai.model.ChatConnectionPreference.capture(config)))
         val store = object : ConversationStore {
             override suspend fun loadConversations() = chats
             override suspend fun saveConversations(conversations: List<Conversation>) { chats = conversations }

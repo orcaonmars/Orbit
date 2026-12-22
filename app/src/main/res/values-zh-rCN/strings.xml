@@ -563,6 +563,8 @@
     <string name="ui_sent_as_a_system_prompt_with_every_message_in">仅在本次对话中随每条消息作为系统指令一并发送。无需指令时请留空。</string>
     <string name="ui_server_url">服务器地址</string>
     <string name="chat_connection_unavailable">此对话保存的是 %2$s 上的 %1$s，目前无法按原设置使用。下一条消息会改为发送到 %4$s 上的 %3$s。你可以在顶部选择其他模型，或继续使用当前模型。</string>
+    <string name="chat_connection_missing">此对话没有保存模型。下一条消息会把此对话发送到 %2$s 上的 %1$s。你可以在顶部选择其他模型，或继续使用当前模型。</string>
+    <string name="chat_connection_choose_first">请先为此对话选择模型。尚未发送任何内容。</string>
     <string name="chat_connection_keep">此对话使用 %1$s</string>
     <string name="ui_set_up">设置</string>
     <string name="ui_set_up_the_next_part_from_byte">准备下一段（从第 %1$d 字节开始）</string>

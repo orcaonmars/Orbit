@@ -54,4 +54,46 @@ class UnavailableConnectionNoticeTest {
         compose.onNodeWithText(notice).assertDoesNotExist()
         compose.runOnIdle { assertEquals(null, shown.value.unavailableConnection) }
     }
+
+    private fun undecided(saved: ChatConnectionPreference? = null, messages: Boolean = true) =
+        ChatUiState(
+            isLoading = false, relayConfig = RelayConfig(baseUrl = "http://192.168.1.9:1234", modelId = "current-model"),
+            activeConversationId = "chat",
+            conversations = listOf(Conversation("chat", "Museum", 1, 2, preferredConnection = saved,
+                messages = if (messages) listOf(ChatMessage("q", "t", MessageRole.USER, "Hello", 1)) else emptyList())),
+            readiness = ProviderReadiness(configured = true))
+
+    private fun show(shown: androidx.compose.runtime.MutableState<ChatUiState>) = compose.atLargeType {
+        ChatBodyContent(
+            modifier = Modifier.fillMaxSize(), speaker = rememberMessageSpeaker(), state = shown.value,
+            onOpenSettings = {}, onSetupProvider = {}, onOpenDesktop = {}, onRetryMessage = {},
+            onShowVersion = { _, _ -> }, onCompare = {}, onBranch = {}, onLoadModels = {},
+            onDraftChange = {}, onEditMessage = {}, onSetSystemPrompt = { _, _ -> }, onAskPcAction = { _, _ -> },
+            onKeepConnection = { shown.value = undecided(ChatConnectionPreference.capture(shown.value.relayConfig)) }
+        )
+    }
+
+    @Test fun aChatWithNoSavedModelNamesWhereItWouldGoUntilAChoice() {
+        val shown = mutableStateOf(undecided())
+        show(shown)
+        val notice = "This chat has no saved model. Your next message sends this chat to current-model on 192.168.1.9. " +
+            "Pick another model at the top, or keep this one."
+        compose.onNodeWithText(notice).performScrollTo().assertTextFits()
+        compose.onNodeWithText("Keep current-model for this chat").performScrollTo().performClick()
+        compose.onNodeWithText(notice).assertDoesNotExist()
+    }
+
+    @Config(qualifiers = "+zh-rCN")
+    @Test fun theSameNoticeInChinese() {
+        show(mutableStateOf(undecided()))
+        compose.onNodeWithText("此对话没有保存模型。下一条消息会把此对话发送到 192.168.1.9 上的 current-model。" +
+            "你可以在顶部选择其他模型，或继续使用当前模型。").performScrollTo().assertTextFits()
+        compose.onNodeWithText("此对话使用 current-model").performScrollTo().assertTextFits()
+    }
+
+    @Test fun anEmptyChatShowsNothingExtra() {
+        show(mutableStateOf(undecided(messages = false)))
+        compose.onNodeWithText("no saved model", substring = true).assertDoesNotExist()
+        compose.onNodeWithText("Keep current-model", substring = true).assertDoesNotExist()
+    }
 }

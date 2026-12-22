@@ -78,6 +78,7 @@ class ChatViewModelPersistenceAndRetryTest {
                 updatedAtEpochMs = 200L,
                 route = ProviderRoute.GOOGLE_AI_STUDIO_DIRECT,
                 modelId = "gemini-2.5-flash",
+                preferredConnection = com.hydrogen.ai.model.ChatConnectionPreference.capture(testConfig()),
                 messages = listOf(
                     ChatMessage(
                         id = "u1",
@@ -595,7 +596,8 @@ class ChatViewModelPersistenceAndRetryTest {
             val answer = ChatMessage(id = "old-answer", correlationId = "old", role = MessageRole.ASSISTANT,
                 content = "y".repeat(20000), createdAtEpochMs = 2L, status = MessageStatus.COMPLETED)
             store.saveConversations(listOf(Conversation(id = "long", title = "Long", createdAtEpochMs = 1L,
-                updatedAtEpochMs = 2L, route = config.route, modelId = config.modelId, messages = listOf(old, answer))))
+                updatedAtEpochMs = 2L, route = config.route, modelId = config.modelId, messages = listOf(old, answer),
+                preferredConnection = com.hydrogen.ai.model.ChatConnectionPreference.capture(config))))
             val captured = mutableListOf<ChatDispatchRequest>()
             val backend = object : ChatBackend {
                 override suspend fun checkHealth(config: RelayConfig, bearerToken: String?) =
@@ -967,6 +969,7 @@ class ChatViewModelPersistenceAndRetryTest {
             store.saveConversations(listOf(Conversation(
                 id = "chat", title = "Chat", createdAtEpochMs = 1L, updatedAtEpochMs = 2L,
                 route = ProviderRoute.GOOGLE_AI_STUDIO_DIRECT, modelId = "gemini-2.5-flash",
+                preferredConnection = com.hydrogen.ai.model.ChatConnectionPreference.capture(testConfig()),
                 messages = listOf(
                     message("u1", MessageRole.USER, "First"),
                     message("a1", MessageRole.ASSISTANT, "Half an answer", MessageStatus.STREAMING),
