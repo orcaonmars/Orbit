@@ -32,7 +32,7 @@ internal data class PlainRow(val messageIndex: Int, val part: Int, val role: Mes
 
 internal fun plainRows(messages: List<ChatMessage>): List<PlainRow> = messages.flatMapIndexed { index, message ->
     plainParts(message.content).mapIndexed { part, text ->
-        PlainRow(index, part, message.role, if (part == 0) message.attachments.orEmpty().map { it.displayName } else emptyList(), text)
+        PlainRow(index, part, message.role, if (part == 0) (message.attachments + message.missingFiles).map { it.displayName } else emptyList(), text)
     }
 }
 

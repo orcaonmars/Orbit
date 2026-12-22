@@ -957,6 +957,7 @@ class ChatViewModel(
                 if (!shared.text.isNullOrBlank()) add(if (editing) "text added to your draft" else "text added to the message box")
                 if (shared.imageUris.isNotEmpty()) add("adding photos to the draft")
                 if (shared.droppedItems > 0) add("${shared.droppedItems} unsupported item(s) skipped")
+                if (shared.repeated > 0) add("${shared.repeated} repeated photo(s) left out")
                 if (shared.overLimit > 0) add("${shared.overLimit} photo(s) over the ${ShareIntentParser.MAX_SHARED_IMAGES}-photo limit skipped")
             }
             if (parts.isNotEmpty()) {
@@ -3133,7 +3134,8 @@ class ChatViewModel(
                 ?: com.hydrogen.ai.model.PrivacySummary.hostOf(config.effectiveBaseUrl).orEmpty(),
             modelId = config.modelId,
             unencrypted = com.hydrogen.ai.model.LocalServerPresets.isWifiServer(config.effectiveBaseUrl),
-            unpricedRequests = com.hydrogen.ai.model.PhotoJobCost.unpricedRequests(chat?.messages.orEmpty()))
+            unpricedRequests = com.hydrogen.ai.model.PhotoJobCost.unpricedRequests(
+                chat?.messages.orEmpty(), chat?.createdAtEpochMs ?: 0L))
     }
 
     /** Run before staging a turn or changing a reply. Only confirmation can resume this exact action. */

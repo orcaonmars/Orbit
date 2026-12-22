@@ -13,7 +13,9 @@ data class SharedContent(
     /** True when the shared text was longer than [ShareIntentParser.MAX_SHARED_TEXT_CHARS] and was cut. */
     val textTruncated: Boolean = false,
     /** Photos past [ShareIntentParser.MAX_SHARED_IMAGES]; counted apart from [droppedItems] so the notice can say why. */
-    val overLimit: Int = 0
+    val overLimit: Int = 0,
+    /** Extra copies of a photo the other app listed more than once. The photo itself is added once. */
+    val repeated: Int = 0
 ) {
     val isEmpty: Boolean get() = text.isNullOrBlank() && imageUris.isEmpty()
 }
@@ -59,11 +61,12 @@ object ShareIntentParser {
             .ifBlank { null }
 
         val offered = streams.filterNotNull().filter { it.isNotBlank() }
-        val images = if (type.startsWith("image/")) {
-            offered.filter { isAcceptableStream(it, ownPackage) }.distinct()
+        val accepted = if (type.startsWith("image/")) {
+            offered.filter { isAcceptableStream(it, ownPackage) }
         } else {
             emptyList()
         }
+        val images = accepted.distinct()
         val overLimit = (images.size - MAX_SHARED_IMAGES).coerceAtLeast(0)
         val kept = images.take(MAX_SHARED_IMAGES)
         // Streams we could not take (non-image or non-content://) are reported, not read; extra photos separately.
@@ -75,6 +78,7 @@ object ShareIntentParser {
             imageUris = kept,
             droppedItems = dropped,
             overLimit = overLimit,
+            repeated = accepted.size - images.size,
             declaredImageType = declaredImageType,
             textTruncated = textTruncated
         )

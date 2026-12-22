@@ -239,6 +239,8 @@ class ChineseSettingsLayoutTest {
         assertEquals("已移至 Demo project。", copy.message("Moved to Demo project."))
         assertEquals("分享内容：文字已添加到草稿，正在将照片添加到草稿，已跳过 2 项不支持的内容。",
             copy.message("Shared: text added to your draft, adding photos to the draft, 2 unsupported item(s) skipped."))
+        assertEquals("分享内容：正在将照片添加到草稿，已略过 2 张重复的照片。",
+            copy.message("Shared: adding photos to the draft, 2 repeated photo(s) left out."))
         assertEquals("分享内容：正在将照片添加到草稿，已跳过超出 500 张上限的 3 张照片。",
             copy.message("Shared: adding photos to the draft, 3 photo(s) over the 500-photo limit skipped."))
         assertEquals("部分本机数据无法删除：API 密钥、未发送的草稿、已保存的连接、提示词、助手或缓存文件。请在「隐私和数据」中重试。",
