@@ -3428,6 +3428,7 @@ class ChatViewModel(
         val packed = imagePacker.pack(toSend, cap, notesCoverAll = notesCoverAll,
             skipUnreadable = reading is com.hydrogen.ai.network.PhotoBatchReader.Outcome.Ready)
         try {
+            photoReader.nothingToAnswerFrom(reading, packed)?.let { return it }
             val rounds = (reading as? com.hydrogen.ai.network.PhotoBatchReader.Outcome.Ready)?.notes
             var pending = packed.coverage(null, rounds)
             val result = sendWithKeyRotation(packed.request, config) { delta ->

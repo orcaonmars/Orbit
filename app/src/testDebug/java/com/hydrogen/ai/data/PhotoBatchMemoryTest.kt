@@ -16,6 +16,7 @@ import com.hydrogen.ai.network.PhotoBatchReader
 import java.io.File
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -144,5 +145,97 @@ class PhotoBatchMemoryTest {
                 packer.discard(answer)
             }
         }
+    }
+
+    private fun encoded(format: Bitmap.CompressFormat, size: Int): ByteArray {
+        val bitmap = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
+        try {
+            for (x in 0 until size step 3) bitmap.setPixel(x, (x * 31) % size, 0xff3366cc.toInt())
+            return java.io.ByteArrayOutputStream().also { check(bitmap.compress(format, 90, it)) }.toByteArray()
+        } finally {
+            bitmap.recycle()
+        }
+    }
+
+    private fun attachment(id: Int, name: String, mime: String, bytes: ByteArray): AttachmentManifestItem {
+        val file = File(folder.root, name).apply { writeBytes(bytes) }
+        return AttachmentManifestItem("$id", name, mime, file.length(), file.toURI().toString())
+    }
+
+    /** Android decodes a cut-off file with the rest blank, so it must be named as missing, not counted as read. */
+    @Test fun cutOffFilesAreNamedAsMissingAndNeverFailTheirPart() = runBlocking {
+        val context = RuntimeEnvironment.getApplication()
+        val loader = AndroidContentImagePayloadLoader(context)
+        val whole = mapOf(
+            "image/png" to encoded(Bitmap.CompressFormat.PNG, 1_800), "image/jpeg" to encoded(Bitmap.CompressFormat.JPEG, 1_800),
+            "image/webp" to encoded(Bitmap.CompressFormat.WEBP_LOSSY, 1_800)
+        )
+        val good = encoded(Bitmap.CompressFormat.JPEG, 64)
+        for ((mime, bytes) in whole) {
+            assertFalse(mime, AndroidImageCodec.isCutOff(bytes))
+            assertFalse("$mime with extra data at the end", AndroidImageCodec.isCutOff(bytes + ByteArray(50)))
+            for (size in listOf(20, 700, bytes.size / 2, bytes.size - 2)) {
+                val cut = bytes.copyOf(size)
+                assertTrue("$mime cut to $size", AndroidImageCodec.isCutOff(cut))
+                // Photo 1 goes as it is; photo 12 goes in a grid.
+                for (at in listOf(1, 12)) {
+                    val photos = (1..40).map {
+                        if (it == at) attachment(it, "cut", mime, cut) else attachment(it, "ok.jpg", "image/jpeg", good)
+                    }
+                    val packer = DispatchImagePacker(AndroidImageSheetComposer(context, folder.newFolder()))
+                    val question = ChatMessage("q", "turn", MessageRole.USER, "Sort", 1L, attachments = photos)
+                    val outcome = PhotoBatchReader(packer).prepare(
+                        ChatDispatchRequest("turn", messages = listOf(question), attachments = photos), 8, "test",
+                        { part ->
+                            part.attachments.forEach {
+                                assertTrue(loader.loadImage(it.localUri, it.mimeType) is ImageLoadResult.Success)
+                            }
+                            ChatDispatchResult.Success("Notes", "test", usedVision = true)
+                        }
+                    ) as PhotoBatchReader.Outcome.Ready
+                    assertEquals("$mime cut to $size, photo $at", listOf(at), outcome.notes.flatMap { it.missing })
+                }
+            }
+        }
+    }
+
+    /** A request with no photo left in it would only cost money. */
+    @Test fun aPartWithNoReadablePhotoIsReportedWithoutBeingSent() = runBlocking {
+        val context = RuntimeEnvironment.getApplication()
+        val good = encoded(Bitmap.CompressFormat.JPEG, 64)
+        suspend fun read(bad: IntRange, reply: ChatDispatchResult): Pair<PhotoBatchReader.Outcome, Int> {
+            var sent = 0
+            val packer = DispatchImagePacker(AndroidImageSheetComposer(context, folder.newFolder()))
+            val photos = (1..40).map {
+                if (it in bad) attachment(it, "bad.jpg", "image/jpeg", "not an image".toByteArray())
+                else attachment(it, "ok.jpg", "image/jpeg", good)
+            }
+            val question = ChatMessage("q", "turn", MessageRole.USER, "Sort", 1L, attachments = photos)
+            val reader = PhotoBatchReader(packer)
+            val request = ChatDispatchRequest("turn", messages = listOf(question), attachments = photos)
+            val outcome = reader.prepare(request, 8, "test", { sent++; reply })
+            if (outcome is PhotoBatchReader.Outcome.Ready) {
+                val answer = packer.pack(outcome.request, 8, skipUnreadable = true)
+                assertEquals(null, reader.nothingToAnswerFrom(outcome, answer))
+                packer.discard(answer)
+                val gone = question.copy(attachments = photos.map { it.copy(localUri = "file:///gone") })
+                val empty = packer.pack(request.copy(messages = listOf(gone)), 8, skipUnreadable = true)
+                assertFalse(empty.carriesPhotos)
+                // Notes alone can still answer; without them there is nothing to send.
+                assertEquals(outcome.notes.all { it.notes == null }, reader.nothingToAnswerFrom(outcome, empty) != null)
+            }
+            return outcome to sent
+        }
+        val notes = ChatDispatchResult.Success("Notes", "test", usedVision = true)
+        val (partly, one) = read(1..20, notes)
+        assertEquals(1, one)
+        assertEquals((1..20).toList(), (partly as PhotoBatchReader.Outcome.Ready).notes.flatMap { it.missing })
+        val (none, zero) = read(1..40, notes)
+        assertEquals(0, zero)
+        val failure = (none as PhotoBatchReader.Outcome.Failed).failure
+        assertTrue(failure.error.userMessage, failure.error.userMessage.contains("weren't sent"))
+        // A model that never looked at the photos gives no notes, but the photos themselves can still be sent.
+        val (unseen, _) = read(IntRange.EMPTY, ChatDispatchResult.Success("Text only", "test", usedVision = false))
+        assertEquals(40, (unseen as PhotoBatchReader.Outcome.Ready).notes.flatMap { it.missing }.size)
     }
 }
