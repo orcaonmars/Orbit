@@ -26,6 +26,7 @@ import kotlinx.serialization.json.put
 
 /** Protocol v1 uses the same text limit for a new plan and a follow-up. */
 internal const val DESK_PROMPT_LIMIT = 64_000
+internal const val UPDATE_FLEET_SPEND = "Update Orbit Desktop to set a spending cap from your phone, or leave the cap empty."
 
 /** The PC said no. [reason] is the phone's own wording; [code] is the PC's error code. */
 internal class DeskRefusal(val reason: String, val code: String = "") : IOException(reason)
@@ -188,14 +189,24 @@ internal class DeskClient(
 
     suspend fun fleet() = request("fleet.list").fleetItems()
 
-    suspend fun newFleetTask(goal: String, model: String, provider: String): String {
+    suspend fun newFleetTask(goal: String, model: String, provider: String, spendCapUsd: Double? = null): String {
         require(goal.isNotBlank() && goal.length <= FLEET_GOAL_LIMIT && model.isNotBlank() && model.length <= 256)
         require(provider in fleetProviders)
-        return request("fleet.start") {
-            put("goal", goal.trim())
-            put("model", model.trim())
-            put("provider", provider)
-        }.jsonObject.string("id").checkedId()
+        require(spendCapUsd == null || spendCapUsd in FleetSpendCap.MIN_USD..FleetSpendCap.MAX_USD)
+        // Older desktops ignore extra fields on fleet.start. Never retry a capped start without its limit.
+        val verb = if (spendCapUsd == null) "fleet.start" else "fleet.startCappedText"
+        val receipt = try {
+            request(verb) {
+                put("goal", goal.trim())
+                put("model", model.trim())
+                put("provider", provider)
+                if (spendCapUsd != null) put("spendCapUsd", spendCapUsd)
+            }
+        } catch (refusal: DeskRefusal) {
+            if (spendCapUsd != null && refusal.code == "unsupported") throw DeskRefusal(UPDATE_FLEET_SPEND, refusal.code)
+            throw refusal
+        }
+        return receipt.jsonObject.string("id").checkedId()
     }
 
     /** Older desktops can ignore unknown fields. Never send this on an unadvertised connection. */
@@ -225,9 +236,10 @@ internal class DeskClient(
     }
 
     /** Separate from fleet.start: a refused folder must never become a text task. */
-    suspend fun newSharedFleetTask(folder: DeskFolder, goal: String, model: String, provider: String) {
+    suspend fun newSharedFleetTask(folder: DeskFolder, goal: String, model: String, provider: String, spendCapUsd: Double? = null) {
         require(folder.fleet && goal.isNotBlank() && goal.length <= FLEET_GOAL_LIMIT)
         require(provider in fleetProviders && model.isNotBlank() && model.length <= 256)
+        require(spendCapUsd == null || spendCapUsd in FleetSpendCap.MIN_USD..FleetSpendCap.MAX_USD)
         val receipt = try {
             request("fleet.startShared") {
                 put("folder", folder.id.checkedId())
@@ -235,14 +247,20 @@ internal class DeskClient(
                 put("goal", goal.trim())
                 put("model", model.trim())
                 put("provider", provider)
+                if (spendCapUsd != null) put("spendCapUsd", spendCapUsd)
             }
         } catch (refusal: DeskRefusal) {
-            throw when (refusal.code) {
-                "denied", "not-found" -> DeskRefusal(
-                    "Check the folder on your PC. Remove it from sharing and share it again if needed.", refusal.code)
-                "unsupported" -> DeskRefusal(
-                    "Start on your PC, or update Orbit Desktop to start in a shared folder.", refusal.code)
-                else -> refusal
+            throw when {
+                // Orbit Desktop before the spending cap refuses the unknown field.
+                spendCapUsd != null && refusal.code == "bad-request" -> DeskRefusal(
+                    UPDATE_FLEET_SPEND, refusal.code)
+                else -> when (refusal.code) {
+                    "denied", "not-found" -> DeskRefusal(
+                        "Check the folder on your PC. Remove it from sharing and share it again if needed.", refusal.code)
+                    "unsupported" -> DeskRefusal(
+                        "Start on your PC, or update Orbit Desktop to start in a shared folder.", refusal.code)
+                    else -> refusal
+                }
             }
         }
         // The v1 receipt is a task view, not just a successful transport response.
@@ -295,6 +313,104 @@ internal class DeskClient(
             throw when (refused.code) {
                 "denied" -> DeskRefusal("The PC didn’t accept this answer. Refresh the task or answer on your PC.", refused.code)
                 "unsupported" -> DeskRefusal("Answer on your PC, or update Orbit Desktop to answer from your phone.", refused.code)
+                else -> refused
+            }
+        }
+    }
+
+    /** The Fleet lead's current run, or null when there is none this phone may see. */
+    suspend fun leadRun(picks: Boolean) = request("fleet.lead.get") { if (picks) put("picks", true) }.leadRun()
+
+    /** Names the run, and for a decision the plan, that was on screen. The PC refuses anything else. */
+    suspend fun actOnLead(run: DeskLeadRun, action: DeskLeadAction, note: String = "") {
+        require(action in run.actions && note.length <= LEAD_NOTE_LIMIT && (note.isBlank() || action == DeskLeadAction.Decline))
+        leadRequest(run) {
+            put("action", action.wire)
+            if (action.decides) put("revision", checkNotNull(run.revision))
+            // Says this approval was given with every task’s model on screen.
+            if (action == DeskLeadAction.Approve && run.models.isNotEmpty()) put("picks", true)
+            if (note.isNotBlank()) put("note", note.trim())
+        }
+    }
+
+    /** Chooses one listed model for a task. Null leaves a task that waits for the owner out of the run. */
+    suspend fun assignLeadModel(run: DeskLeadRun, task: DeskLeadTask, model: Int?) {
+        require(if (model == null) run.canLeaveOut(task) else run.canAssign(task) && model in run.models.indices)
+        leadRequest(run) {
+            put("action", "assign")
+            run.revision?.let { put("revision", it) }
+            put("task", task.number)
+            put("model", model)
+        }
+    }
+
+    /** Names the amounts that were on screen. The PC refuses if continuing would now need more. */
+    suspend fun raiseLeadCap(run: DeskLeadRun, task: DeskLeadTask, raise: DeskLeadRaise) {
+        require(run.raiseFor(task) == raise)
+        leadRequest(run) {
+            put("action", "raise")
+            put("task", task.number)
+            put("addMicros", raise.addMicros)
+            raise.runCapMicros?.let { put("runCapMicros", it) }
+        }
+    }
+
+    /** The finished work with every change, or null when it is already in the owner's branch. */
+    suspend fun reviewLead(run: DeskLeadRun): DeskLeadReview? {
+        require(run.canReview)
+        try {
+            return request("fleet.lead.review") { put("run", run.id) }.leadReview(run.id)
+        } catch (refused: DeskRefusal) {
+            throw when (refused.code) {
+                "denied" -> DeskRefusal(LEAD_REVIEW_OFF, refused.code)
+                "not-found" -> DeskRefusal(LEAD_GONE, refused.code)
+                else -> refused
+            }
+        }
+    }
+
+    /** Applies exactly the result that was on screen. The PC takes this once, and only while the owner allows it. */
+    suspend fun applyLead(run: DeskLeadRun, review: DeskLeadReview) {
+        require(run.canReview && review.run == run.id)
+        leadRequest(run, LEAD_REVIEW_OLD) {
+            put("action", "apply")
+            put("review", checkNotNull(review.review))
+        }
+    }
+
+    suspend fun sendBackLead(run: DeskLeadRun, task: DeskLeadTask, note: String, output: Boolean) {
+        require(run.canReview && task in run.changeable && note.isNotBlank() && note.length <= LEAD_NOTE_LIMIT)
+        leadRequest(run) {
+            put("action", "send-back")
+            put("task", task.number)
+            put("note", note.trim())
+            if (output) put("output", true)
+        }
+    }
+
+    /** The PC gives the comment to the task that last changed the file. */
+    suspend fun commentLead(run: DeskLeadRun, file: String, line: Int?, note: String) {
+        require(run.canReview && note.isNotBlank() && note.length <= LEAD_NOTE_LIMIT)
+        leadRequest(run) {
+            put("action", "send-back")
+            put("file", file)
+            if (line != null) put("line", line)
+            put("note", note.trim())
+        }
+    }
+
+    private suspend fun leadRequest(run: DeskLeadRun, denied: String = LEAD_DENIED, fields: JsonObjectBuilder.() -> Unit) {
+        try {
+            val receipt = request("fleet.lead.act") {
+                put("run", run.id)
+                fields()
+            }
+            if (receipt !is JsonObject || receipt.isNotEmpty()) throw DeskRefusal(LEAD_UNCONFIRMED, "unconfirmed")
+        } catch (refused: DeskRefusal) {
+            throw when (refused.code) {
+                "denied" -> DeskRefusal(denied, refused.code)
+                "not-found" -> DeskRefusal(LEAD_GONE, refused.code)
+                "failed" -> DeskRefusal(LEAD_UNCONFIRMED, refused.code)
                 else -> refused
             }
         }

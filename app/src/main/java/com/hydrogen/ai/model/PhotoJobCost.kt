@@ -26,20 +26,25 @@ object PhotoJobCost {
     )
 
     /** [rates] is the model's input and output price per token in billionths of a USD, or null when unknown. */
-    fun estimate(photos: Int, cap: Int, tokensPerPhoto: Int, rates: Pair<Long, Long>?): Estimate {
-        val rounds = PhotoReadingPlan.rounds(photos, cap)
-        val reading = PhotoReadingPlan.needsReading(photos, cap)
+    fun estimate(
+        photos: Int, cap: Int, tokensPerPhoto: Int, rates: Pair<Long, Long>?, canCombine: Boolean = true
+    ): Estimate {
+        val rounds = PhotoReadingPlan.rounds(photos, cap, canCombine)
+        val reading = PhotoReadingPlan.needsReading(photos, cap, canCombine)
         val roundInput = if (reading) rounds.sumOf { minOf(it.count(), cap).toLong() * tokensPerPhoto + PROMPT_TOKENS } else 0L
         val answerInput = minOf(photos, cap.coerceAtLeast(0)).toLong() * tokensPerPhoto + PROMPT_TOKENS +
-            PhotoReadingPlan.notesTokens(photos, cap)
+            PhotoReadingPlan.notesTokens(photos, cap, canCombine)
         val output = (if (reading) photos.toLong() * PhotoReadingPlan.NOTE_TOKENS_PER_PHOTO else 0L) + ANSWER_TOKENS
         val nano = rates?.let { (input, out) -> (roundInput + answerInput) * input + output * out }
         return Estimate(photos, (if (reading) rounds.size else 0) + 1, nano)
     }
 
-    /** The chat's estimated spend so far, from its saved receipts; requests with no price count as zero. */
+    /**
+     * The chat's estimated spend so far, from its saved receipts; requests with no price count as zero. Answers that
+     * a retry or an edit replaced were paid for too, so hidden versions count.
+     */
     fun spentNanoUsd(messages: List<ChatMessage>): Long =
-        messages.sumOf { message -> message.spend.sumOf { it.estimatedNanoUsd ?: 0L } }
+        MessageVersions.everyMessage(messages).sumOf { message -> message.spend.sumOf { it.estimatedNanoUsd ?: 0L } }
 
     /** True when the chat has a cap and this send would reach it, counting an unknown price as nothing. */
     fun reachesCap(spentNanoUsd: Long, sendNanoUsd: Long?, capNanoUsd: Long?): Boolean =
@@ -52,10 +57,19 @@ object PhotoJobCost {
         return usd.setScale(2, RoundingMode.HALF_UP).toPlainString()
     }
 
-    /** Parses a typed cap such as "5" or "2.50" into billionths of a USD; blank or zero means no cap. */
+    /**
+     * A saved cap exactly as it is checked, to at least two places, so two caps that read the same are the same.
+     * A cap saved before whole cents were required keeps its extra places here, rather than rounding.
+     */
+    fun capText(nanoUsd: Long): String {
+        val usd = BigDecimal.valueOf(nanoUsd, 9).stripTrailingZeros()
+        return usd.setScale(maxOf(2, usd.scale())).toPlainString()
+    }
+
+    /** Parses a typed cap such as "5" or "2.50" into billionths of a USD; blank, zero or part of a cent is refused. */
     fun parseCap(text: String): Long? {
         val value = text.trim().removePrefix("$").replace(',', '.').toBigDecimalOrNull() ?: return null
-        if (value.signum() <= 0 || value > BigDecimal("100000")) return null
+        if (value.signum() <= 0 || value > BigDecimal("100000") || value.stripTrailingZeros().scale() > 2) return null
         return value.movePointRight(9).setScale(0, RoundingMode.HALF_UP).toLong()
     }
 }

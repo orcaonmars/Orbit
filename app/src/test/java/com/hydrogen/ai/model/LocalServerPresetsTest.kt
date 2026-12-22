@@ -8,6 +8,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class LocalServerPresetsTest {
+    @get:org.junit.Rule val emulatorHost = EmulatorHostRule()
 
     @Test
     fun presetsAreLocalAndMatchIgnoringTrailingSlashAndCase() {

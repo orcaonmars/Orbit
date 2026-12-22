@@ -5,6 +5,7 @@ import com.hydrogen.ai.R
 
 import android.content.Context
 import android.content.Intent
+import android.content.res.Resources
 import android.net.Uri
 import android.os.Build
 import android.text.format.DateFormat
@@ -59,6 +60,7 @@ import com.hydrogen.ai.data.AttachmentImportResult
 import com.hydrogen.ai.data.LocalAttachmentStorage
 import com.hydrogen.ai.data.SCREENSHOT_LIMIT
 import com.hydrogen.ai.data.ScreenshotBatch
+import com.hydrogen.ai.data.ScreenshotNotice
 import com.hydrogen.ai.data.SelectedScreenshot
 import com.hydrogen.ai.data.importScreenshot
 import com.hydrogen.ai.data.recentScreenshots
@@ -84,7 +86,7 @@ internal class ScreenshotRequest(
     val chatId: String,
     val lastMessage: Long?,
     val choices: List<Uri>? = null,
-    val error: String? = null
+    val error: ScreenshotNotice? = null
 )
 
 /** The latest actual message, not a rename, a pinned row or a newly opened blank chat. */
@@ -129,7 +131,7 @@ internal class ScreenshotSession : ViewModel() {
         try {
             open()
         } catch (_: RuntimeException) {
-            request = ScreenshotRequest(target, last, emptyList(), "Couldn’t open the picker. Try Photos instead.")
+            request = ScreenshotRequest(target, last, emptyList(), ScreenshotNotice.PICKER_UNAVAILABLE)
         }
     }
 
@@ -139,12 +141,12 @@ internal class ScreenshotSession : ViewModel() {
             uris.isEmpty() || state.screenshotTarget != pending.chatId ||
                 state.lastMessageTime(System.currentTimeMillis()) != pending.lastMessage -> null
             uris.size > SCREENSHOT_LIMIT -> ScreenshotRequest(pending.chatId, pending.lastMessage,
-                emptyList(), "Choose up to $SCREENSHOT_LIMIT screenshots at a time.")
+                emptyList(), ScreenshotNotice.TOO_MANY)
             else -> {
                 forgetRemoved(state)
                 val new = uris - sources.values.toSet()
                 ScreenshotRequest(pending.chatId, pending.lastMessage, new,
-                    if (new.isEmpty()) "Those screenshots are already in this draft." else null)
+                    ScreenshotNotice.ALREADY_IN_DRAFT.takeIf { new.isEmpty() })
             }
         }
     }
@@ -244,7 +246,7 @@ private fun ScreenshotStrip(
             )
             IconButton(dismiss, Modifier.size(space.touch)) { Icon(OrbitIcons.Close, uiResources.getString(R.string.ui_dismiss_screenshots), tint = colors.muted) }
         }
-        batch?.notice?.let { Text(it, color = colors.muted, style = OrbitTheme.type.bodySmall) }
+        batch?.notice?.let { Text(it.localizedText(uiResources), color = colors.muted, style = OrbitTheme.type.bodySmall) }
         if (batch != null) {
             Row(Modifier.fillMaxWidth().bringIntoViewRequester(reveal), verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(space.s)) {
@@ -261,6 +263,14 @@ private fun ScreenshotStrip(
             }
         }
     }
+}
+
+private fun ScreenshotNotice.localizedText(resources: Resources): String = when (this) {
+    ScreenshotNotice.PICKER_UNAVAILABLE -> resources.getString(R.string.ui_screenshot_picker_unavailable)
+    ScreenshotNotice.TOO_MANY -> resources.getString(R.string.ui_screenshot_selection_limit, SCREENSHOT_LIMIT)
+    ScreenshotNotice.ALREADY_IN_DRAFT -> resources.getString(R.string.ui_screenshot_already_in_draft)
+    ScreenshotNotice.COULD_NOT_CHECK -> resources.getString(R.string.ui_screenshot_selection_unchecked)
+    ScreenshotNotice.NO_RECENT -> resources.getString(R.string.ui_screenshot_no_recent_selection)
 }
 
 private val previewReads = Dispatchers.IO.limitedParallelism(2)

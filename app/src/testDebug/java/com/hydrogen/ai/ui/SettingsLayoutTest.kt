@@ -185,7 +185,7 @@ class SettingsLayoutTest {
         var opened = 0
         compose.atLargeType {
             Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(OrbitTheme.space.l)) {
-                ModelRow(model, true, caption, { opened++ }, {}, {}, {})
+                ModelRow(model, true, caption, { opened++ }, {}, {}, {}, {})
             }
         }
         fits(model.label)
@@ -194,6 +194,27 @@ class SettingsLayoutTest {
             .performScrollTo().assertHasClickAction().assertHeightIsAtLeast(48.dp)
         compose.onNodeWithText(model.label).assertIsSelected().performScrollTo().performClick()
         compose.runOnIdle { assertEquals(1, opened) }
+    }
+
+    @Test fun aModelCanBeHiddenFromItsMenuAndHiddenOnesOpenAtLargeType() {
+        val model = SavedConnection(ProviderRoute.GEMINI_HYDROGEN_RELAY, "https://models.example.org", "quiet-model",
+            label = "Quiet model")
+        var hides = 0
+        var toggles = 0
+        compose.atLargeType {
+            Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(OrbitTheme.space.l)) {
+                ModelRow(model, false, null, {}, {}, {}, {}, { hides++ })
+                ModelRow(model.copy(label = "Tucked away", hidden = true), false, "Office", {}, {}, {}, {}, {})
+                HiddenModelsRow(2, false) { toggles++ }
+            }
+        }
+        fits("Show 2 hidden models")
+        compose.onNodeWithText("Office, Hidden", substring = true).assertExists()
+        compose.onNodeWithText("Show 2 hidden models").performScrollTo().assertHasClickAction()
+            .assertHeightIsAtLeast(48.dp).performClick()
+        compose.onNodeWithContentDescription("Options for Quiet model").performScrollTo().performClick()
+        compose.onNodeWithText("Hide from this list").performClick()
+        compose.runOnIdle { assertEquals(1, toggles); assertEquals(1, hides) }
     }
 
     @Test fun modelPickerAnnouncesLoadingAndFailureThenRetriesOnce() {

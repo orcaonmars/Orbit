@@ -60,7 +60,7 @@ import com.hydrogen.ai.ui.theme.OrbitTheme
 
 /**
  * About Orbit: the app mark as it looks on the home screen, the version, what Orbit promises and the way to What's
- * new, Privacy & data and the open source licenses. Every line of copy comes from [AboutOrbit].
+ * new, Privacy & data and the open source licenses. Display labels come from the current locale.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -70,6 +70,7 @@ fun AboutSheet(
     onPrivacy: () -> Unit,
     onLicenses: () -> Unit
 ) {
+    val uiResources = LocalResources.current
     val orbit = OrbitTheme.colors
     ModalBottomSheet(
         modifier = Modifier.orbitLift(),
@@ -94,13 +95,14 @@ fun AboutSheet(
                 modifier = Modifier.semantics { heading() }
             )
             Text(
-                AboutOrbit.versionLine(BuildConfig.VERSION_NAME),
+                if (BuildConfig.VERSION_NAME.isBlank()) uiResources.getString(R.string.about_version_unknown)
+                else uiResources.getString(R.string.about_version_number, BuildConfig.VERSION_NAME),
                 style = MaterialTheme.typography.bodyMedium,
                 color = orbit.muted
             )
             Spacer(Modifier.height(OrbitTheme.space.s))
             Text(
-                AboutOrbit.TAGLINE,
+                uiResources.getString(R.string.about_tagline),
                 style = MaterialTheme.typography.bodyLarge,
                 color = orbit.text,
                 textAlign = TextAlign.Center
@@ -130,23 +132,23 @@ fun AboutSheet(
             Spacer(Modifier.height(OrbitTheme.space.m))
 
             AboutCard {
-                AboutLinkRow(OrbitIcons.Sparkle, AboutOrbit.WHATS_NEW, onWhatsNew)
+                AboutLinkRow(OrbitIcons.Sparkle, uiResources.getString(R.string.about_whats_new), onWhatsNew)
                 HorizontalDivider(color = orbit.line, modifier = Modifier.padding(start = OrbitTheme.space.l + OrbitTheme.space.xl + OrbitTheme.space.m))
-                AboutLinkRow(OrbitIcons.Shield, AboutOrbit.PRIVACY, onPrivacy)
+                AboutLinkRow(OrbitIcons.Shield, uiResources.getString(R.string.studio_settings_privacy), onPrivacy)
                 HorizontalDivider(color = orbit.line, modifier = Modifier.padding(start = OrbitTheme.space.l + OrbitTheme.space.xl + OrbitTheme.space.m))
-                AboutLinkRow(OrbitIcons.File, AboutOrbit.LICENSES, onLicenses)
+                AboutLinkRow(OrbitIcons.File, uiResources.getString(R.string.about_open_source_licenses), onLicenses)
             }
             Spacer(Modifier.height(OrbitTheme.space.xl))
 
             Text(
-                AboutOrbit.EARLY_NOTE,
+                uiResources.getString(R.string.about_backup_reminder),
                 style = MaterialTheme.typography.bodySmall,
                 color = orbit.muted,
                 textAlign = TextAlign.Center
             )
             Spacer(Modifier.height(OrbitTheme.space.xs))
             Text(
-                AboutOrbit.ORBIT_LICENSE_LINE,
+                uiResources.getString(R.string.about_app_license),
                 style = MaterialTheme.typography.bodySmall,
                 color = orbit.muted,
                 textAlign = TextAlign.Center
@@ -165,9 +167,12 @@ fun LicensesSheet(onDismiss: () -> Unit, onBack: () -> Unit) {
     val uiResources = LocalResources.current
     val orbit = OrbitTheme.colors
     val resources = LocalResources.current
-    // Read off the main thread: the full license text is a raw resource.
+    var showLicense by rememberSaveable { mutableStateOf(false) }
+    // The full license text is a raw resource, read off the main thread only once someone opens it. The row that
+    // opens it never waits for the read.
     var licenseAttempt by rememberSaveable { mutableIntStateOf(0) }
-    val licenseText by androidx.compose.runtime.produceState<List<String>?>(null, resources, licenseAttempt) {
+    val licenseText by androidx.compose.runtime.produceState<List<String>?>(null, resources, licenseAttempt, showLicense) {
+        if (!showLicense) return@produceState
         value = null
         value = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
             runCatching {
@@ -175,7 +180,6 @@ fun LicensesSheet(onDismiss: () -> Unit, onBack: () -> Unit) {
             }.map(AboutOrbit::reflow).getOrDefault(emptyList())
         }
     }
-    var showLicense by rememberSaveable { mutableStateOf(false) }
 
     ModalBottomSheet(
         modifier = Modifier.orbitLift(),
@@ -192,17 +196,17 @@ fun LicensesSheet(onDismiss: () -> Unit, onBack: () -> Unit) {
         ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 IconButton(onClick = onBack, modifier = Modifier.padding(end = OrbitTheme.space.xs)) {
-                    Icon(OrbitIcons.ArrowBack, contentDescription = uiResources.getString(R.string.ui_to_about_orbit, AboutOrbit.BACK))
+                    Icon(OrbitIcons.ArrowBack, contentDescription = uiResources.getString(R.string.ui_to_about_orbit))
                 }
                 Text(
-                    AboutOrbit.LICENSES,
+                    uiResources.getString(R.string.about_open_source_licenses),
                     style = MaterialTheme.typography.titleLarge,
                     color = orbit.text,
                     modifier = Modifier.semantics { heading() }
                 )
             }
             Spacer(Modifier.height(OrbitTheme.space.xs))
-            Text(AboutOrbit.LICENSES_INTRO, style = MaterialTheme.typography.bodyMedium, color = orbit.muted)
+            Text(uiResources.getString(R.string.about_licenses_intro), style = MaterialTheme.typography.bodyMedium, color = orbit.muted)
             Spacer(Modifier.height(OrbitTheme.space.l))
 
             AboutCard {
@@ -229,7 +233,7 @@ fun LicensesSheet(onDismiss: () -> Unit, onBack: () -> Unit) {
             Spacer(Modifier.height(OrbitTheme.space.m))
 
             Text(
-                AboutOrbit.TYPEFACES_HEADING,
+                uiResources.getString(R.string.about_typefaces),
                 style = MaterialTheme.typography.titleSmall,
                 color = orbit.text,
                 modifier = Modifier.semantics { heading() }
@@ -258,53 +262,54 @@ fun LicensesSheet(onDismiss: () -> Unit, onBack: () -> Unit) {
             }
             Spacer(Modifier.height(OrbitTheme.space.m))
 
-            val paragraphs = licenseText
-            if (paragraphs == null) {
-                Text(uiResources.getString(R.string.ui_opening_the_license), Modifier.semantics { liveRegion = LiveRegionMode.Polite },
-                    style = OrbitTheme.type.bodyMedium, color = orbit.muted)
-            } else if (paragraphs.isEmpty()) {
-                Text(uiResources.getString(R.string.ui_couldn_t_open_the_license_on_this_phone),
-                    Modifier.semantics { liveRegion = LiveRegionMode.Polite },
-                    style = OrbitTheme.type.bodyMedium, color = orbit.negative)
-                TextButton(onClick = { licenseAttempt++ }) { Text(uiResources.getString(R.string.reply_try_again)) }
-            } else {
-                AboutCard {
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .heightIn(min = OrbitTheme.space.row)
-                            .clickable(role = Role.Button) { showLicense = !showLicense }
-                            .semantics { stateDescription = if (showLicense) uiResources.getString(R.string.ui_shown) else uiResources.getString(R.string.ui_hidden) }
-                            .padding(horizontal = OrbitTheme.space.l),
-                        verticalAlignment = Alignment.CenterVertically
+            AboutCard {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(min = OrbitTheme.space.row)
+                        .clickable(role = Role.Button) { showLicense = !showLicense }
+                        .semantics { stateDescription = if (showLicense) uiResources.getString(R.string.ui_shown) else uiResources.getString(R.string.ui_hidden) }
+                        .padding(horizontal = OrbitTheme.space.l),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        uiResources.getString(R.string.about_read_apache_license),
+                        style = MaterialTheme.typography.bodyLarge,
+                        color = orbit.text,
+                        modifier = Modifier.weight(1f)
+                    )
+                    Icon(
+                        if (showLicense) OrbitIcons.ChevronUp else OrbitIcons.ChevronDown,
+                        contentDescription = null,
+                        tint = orbit.muted
+                    )
+                }
+                if (showLicense) {
+                    HorizontalDivider(color = orbit.line)
+                    Column(
+                        modifier = Modifier.padding(OrbitTheme.space.l),
+                        verticalArrangement = Arrangement.spacedBy(OrbitTheme.space.s)
                     ) {
-                        Text(
-                            AboutOrbit.READ_LICENSE,
-                            style = MaterialTheme.typography.bodyLarge,
-                            color = orbit.text,
-                            modifier = Modifier.weight(1f)
-                        )
-                        Icon(
-                            if (showLicense) OrbitIcons.ChevronUp else OrbitIcons.ChevronDown,
-                            contentDescription = null,
-                            tint = orbit.muted
-                        )
-                    }
-                    if (showLicense) {
-                        HorizontalDivider(color = orbit.line)
-                        Column(
-                            modifier = Modifier.padding(OrbitTheme.space.l),
-                            verticalArrangement = Arrangement.spacedBy(OrbitTheme.space.s)
-                        ) {
-                            paragraphs.forEach { paragraph ->
+                        val paragraphs = licenseText
+                        when {
+                            paragraphs == null -> Text(uiResources.getString(R.string.ui_opening_the_license),
+                                Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+                                style = OrbitTheme.type.bodyMedium, color = orbit.muted)
+                            paragraphs.isEmpty() -> {
+                                Text(uiResources.getString(R.string.ui_couldn_t_open_the_license_on_this_phone),
+                                    Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+                                    style = OrbitTheme.type.bodyMedium, color = orbit.negative)
+                                TextButton(onClick = { licenseAttempt++ }) { Text(uiResources.getString(R.string.reply_try_again)) }
+                            }
+                            else -> paragraphs.forEach { paragraph ->
                                 Text(paragraph, style = MaterialTheme.typography.bodySmall, color = orbit.muted)
                             }
                         }
                     }
                 }
-                Spacer(Modifier.height(OrbitTheme.space.l))
             }
-            Text(AboutOrbit.ORBIT_LICENSE_LINE, style = MaterialTheme.typography.bodySmall, color = orbit.muted)
+            Spacer(Modifier.height(OrbitTheme.space.l))
+            Text(uiResources.getString(R.string.about_app_license), style = MaterialTheme.typography.bodySmall, color = orbit.muted)
         }
     }
 }

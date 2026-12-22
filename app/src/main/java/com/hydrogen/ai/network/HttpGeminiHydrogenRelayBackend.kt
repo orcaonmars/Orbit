@@ -6,6 +6,7 @@ import com.hydrogen.ai.companion.LanHttpTransport
 import com.hydrogen.ai.data.ImageLoadResult
 import com.hydrogen.ai.data.ImagePayloadLoader
 import com.hydrogen.ai.model.ChatMessage
+import com.hydrogen.ai.model.LocalServerPresets
 import com.hydrogen.ai.model.MessageRole
 import com.hydrogen.ai.model.OpenAiProtocol
 import com.hydrogen.ai.model.ProviderError
@@ -34,13 +35,18 @@ import kotlinx.serialization.json.buildJsonArray
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
 
-/** Keep a USB-forwarded local connection off the system's network proxy, including chat and model checks. */
-internal fun providerConnection(endpoint: URL): HttpURLConnection =
-    ((if (endpoint.host.lowercase().trim('[', ']') in setOf("127.0.0.1", "::1", "localhost")) {
+/** Android's static cleartext allowlist includes the emulator. Enforce the device check here on every request. */
+internal fun providerConnection(endpoint: URL): HttpURLConnection {
+    val local = LocalServerPresets.isLocalHost(endpoint.host)
+    if (endpoint.protocol == "http" && endpoint.host == LocalServerPresets.EMULATOR_HOST && !local) {
+        throw IOException("HTTPS_REQUIRED")
+    }
+    return ((if (local) {
         endpoint.openConnection(java.net.Proxy.NO_PROXY)
     } else endpoint.openConnection()) as HttpURLConnection).also { connection ->
         openRouterAppHeaders(endpoint).forEach { (name, value) -> connection.setRequestProperty(name, value) }
     }
+}
 
 /**
  * OpenRouter's app attribution: requests to openrouter.ai name Orbit and its public repository, so usage shows
@@ -927,7 +933,6 @@ class HttpGeminiHydrogenRelayBackend(
     }
 
     companion object {
-        private val LOCAL_MODEL_HOSTS = setOf("127.0.0.1", "localhost", "10.0.2.2", "::1")
         const val MAX_LISTED_MODELS = 2_000
         private const val MAX_ERROR_BODY_BYTES = 256 * 1024
         private const val MAX_RESPONSE_BODY_BYTES = 2 * 1024 * 1024
@@ -992,7 +997,8 @@ class HttpGeminiHydrogenRelayBackend(
 
         fun wifiUnreachableMessage(baseUrl: String): String =
             "Couldn't reach $baseUrl over Wi-Fi. Check that the phone and PC are on the same Wi-Fi and the server " +
-                "is running. LM Studio: turn on \"Serve on Local Network\". Ollama: set OLLAMA_HOST=0.0.0.0. " +
+                "is running. LM Studio: turn on \"Serve on Local Network\". Ollama: set OLLAMA_HOST to the PC's " +
+                "private address and port, then restart it. " +
                 "Windows may ask to allow it: choose Private networks only."
 
         /** Where a Wi-Fi model server is dialled: four address bytes, the port and any path prefix (no trailing /). */
@@ -1000,14 +1006,15 @@ class HttpGeminiHydrogenRelayBackend(
 
         /**
          * Plain http to a private IPv4 literal (10/8, 172.16/12, 192.168/16, 100.64/10) that is not loopback/emulator:
-         * the user's LM Studio/Ollama on the PC over the home Wi-Fi. No DNS, no user info, no query. Loopback and
-         * 10.0.2.2 keep the normal HttpURLConnection path, which Android's cleartext config allows for them only.
+         * the user's LM Studio/Ollama on the PC over the home Wi-Fi. No DNS, no user info, no query.
+         * A saved emulator URL must never silently turn into a Wi-Fi destination on a phone.
          */
         internal fun wifiModelTarget(baseUrl: String): WifiModelTarget? {
             if (isLoopbackOrEmulatorHost(baseUrl)) return null
             val uri = runCatching { URI(baseUrl.trim()) }.getOrNull() ?: return null
             if (!uri.scheme.equals("http", ignoreCase = true)) return null
             if (uri.rawUserInfo != null || uri.rawQuery != null || uri.rawFragment != null) return null
+            if (uri.host == LocalServerPresets.EMULATOR_HOST) return null
             val address = CompanionUrlSafety.privateIpv4(uri.host ?: return null) ?: return null
             val port = if (uri.port == -1) 80 else uri.port
             if (port !in 1..65535) return null
@@ -1106,8 +1113,8 @@ class HttpGeminiHydrogenRelayBackend(
          * Only these may take the /v1/models health fallback or chat without a bearer token (e.g. LM Studio).
          */
         fun isLoopbackOrEmulatorHost(baseUrl: String): Boolean {
-            val host = runCatching { URL(baseUrl).host }.getOrNull()?.lowercase()?.trim('[', ']') ?: return false
-            return host in LOCAL_MODEL_HOSTS
+            val host = runCatching { URL(baseUrl).host }.getOrNull() ?: return false
+            return LocalServerPresets.isLocalHost(host)
         }
 
         /**

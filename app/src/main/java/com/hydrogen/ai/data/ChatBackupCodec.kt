@@ -76,13 +76,13 @@ object ChatBackupCodec {
         val saved = conversations.filter { chat ->
             !chat.temporary && chat.messages.any { it.status != MessageStatus.STAGED }
         }
-        if (saved.isEmpty()) return ChatBackupFile.Failure("No saved messages to back up yet.")
+        if (saved.isEmpty()) return ChatBackupFile.Failure(BackupNotice.NOTHING_TO_SAVE)
         // Project one chat at a time. A large history can hit the byte limit early.
         val portable = object : AbstractList<Conversation>() {
             override val size get() = saved.size
             override fun get(index: Int) = portableCopy(saved[index])
         }
-        val invalid = ChatBackupFile.Failure("Orbit couldn’t verify this backup. Save individual chats as Markdown.")
+        val invalid = ChatBackupFile.Failure(BackupNotice.NOT_PORTABLE)
         return try {
             val target = BackupBuffer()
             target.buffered(64 * 1024).use {
@@ -97,13 +97,13 @@ object ChatBackupCodec {
             val restored = validate(decoded)
             if (restored is DecodeResult.Success && restored.conversations.size == saved.size) file else invalid
         } catch (_: BackupBuffer.TooLarge) {
-            ChatBackupFile.Failure("Backup exceeds 20 MB. Save chats as Markdown for reading instead.")
+            ChatBackupFile.Failure(BackupNotice.TOO_LARGE)
         } catch (_: Exception) {
             invalid
         } catch (_: StackOverflowError) {
             invalid
         } catch (_: OutOfMemoryError) {
-            ChatBackupFile.Failure("Not enough memory for a backup. Close other apps and try again.")
+            ChatBackupFile.Failure(BackupNotice.OUT_OF_MEMORY)
         }
     }
 
@@ -122,6 +122,7 @@ object ChatBackupCodec {
             if (message.content.length > MAX_IMPORT_BYTES) throw BackupBuffer.TooLarge()
             message.copy(
                 spend = emptyList(),
+                photoCoverage = null,
                 otherVersions = message.otherVersions.map { MessageBranch(portableMessages(it.messages, depth + 1)) },
                 attachments = message.attachments.map { attachment ->
                     attachment.copy(
@@ -224,6 +225,8 @@ object ChatBackupCodec {
                     },
                     hasSideEffectsInProgress = false,
                     spend = emptyList(),
+                    // A backup doesn't restore photo files, so it cannot offer a batch retry.
+                    photoCoverage = null,
                     status = when (message.status) {
                         MessageStatus.STAGED, MessageStatus.DISPATCHED, MessageStatus.STREAMING -> MessageStatus.CANCELLED
                         else -> message.status

@@ -292,7 +292,8 @@ class WifiModelServerTest {
         val health = runBlocking { backend().checkHealth(config, null) }
         val healthMessage = (health as RelayHealthResult.Failure).error.userMessage
         assertEquals(HttpGeminiHydrogenRelayBackend.wifiUnreachableMessage(wifiUrl(closedPort)), healthMessage)
-        assertTrue(healthMessage.contains("OLLAMA_HOST=0.0.0.0"))
+        assertTrue(healthMessage.contains("set OLLAMA_HOST to the PC's private address and port"))
+        assertFalse("Never open Ollama on every network", healthMessage.contains("0.0.0.0"))
         assertTrue(healthMessage.contains("Private networks only"))
     }
 

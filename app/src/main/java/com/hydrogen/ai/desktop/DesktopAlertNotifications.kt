@@ -130,6 +130,9 @@ internal class DesktopAlertNotifications(
             AlertKind.QUESTION -> R.string.ui_a_desktop_task_has_a_question
             AlertKind.REVIEW -> R.string.desktop_task_alert_review_needed
             AlertKind.FINISHED -> R.string.ui_a_desktop_task_finished
+            AlertKind.PLAN -> R.string.desktop_task_alert_plan
+            AlertKind.ATTENTION -> R.string.desktop_task_alert_attention
+            AlertKind.RUN_READY -> R.string.desktop_task_alert_run_ready
         }
         return Notification.Builder(context, DESKTOP_ALERT_CHANNEL)
             .setSmallIcon(R.drawable.ic_stat_reply)

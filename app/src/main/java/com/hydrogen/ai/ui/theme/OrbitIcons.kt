@@ -789,6 +789,15 @@ object OrbitIcons {
         }
     }
 
+    /** Open eye, for showing what was hidden. */
+    val Eye: ImageVector by lazy {
+        line("OrbitEye") {
+            moveTo(2.5f, 12f); curveTo(5f, 7f, 8.5f, 5f, 12f, 5f); curveTo(15.5f, 5f, 19f, 7f, 21.5f, 12f)
+            curveTo(19f, 17f, 15.5f, 19f, 12f, 19f); curveTo(8.5f, 19f, 5f, 17f, 2.5f, 12f); close()
+            circle(12f, 12f, 3f)
+        }
+    }
+
     /** Eye with a slash, for nothing tracked. */
     val EyeOff: ImageVector by lazy {
         line("OrbitEyeOff") {

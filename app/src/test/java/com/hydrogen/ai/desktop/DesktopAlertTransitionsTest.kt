@@ -1,6 +1,7 @@
 package com.hydrogen.ai.desktop
 
 import java.io.IOException
+import kotlinx.serialization.json.Json
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.cancelAndJoin
@@ -72,6 +73,76 @@ class DesktopAlertTransitionsTest {
         assertEquals(listOf(DesktopAlert(projectTask, AlertKind.REVIEW)), transitions.update(rows(pending)).alerts)
         assertEquals(setOf(projectTask), transitions.update(emptyList()).clear)
         assertTrue(transitions.update(rows(pending)).alerts.isEmpty())
+    }
+
+    private fun lead(phase: String, revision: String = "plan-1") =
+        Json.parseToJsonElement(LEAD_REPLY.replace("plan-review", phase).replace("plan-1", revision)).leadRun()
+    private val run = DesktopTaskKey(AlertArea.LEAD, "run-1")
+
+    @Test fun aLeadRunAlertsForEachNewPlanProblemsAndItsResult() {
+        val transitions = DesktopAlertTransitions()
+        fun see(phase: String, revision: String = "plan-1") =
+            transitions.update(alertRows(emptyList(), emptyList(), lead(phase, revision)))
+        fun alert(kind: AlertKind) = listOf(DesktopAlert(run, kind))
+
+        assertTrue(transitions.update(emptyList()).alerts.isEmpty())
+        assertTrue(see("planning").alerts.isEmpty())
+        assertEquals(alert(AlertKind.PLAN), see("plan-review").alerts)
+        assertTrue(see("plan-review").alerts.isEmpty())
+        // The owner asked for changes and the new plan arrived between two reads.
+        assertEquals(alert(AlertKind.PLAN), see("plan-review", "plan-2").alerts)
+        assertEquals(setOf(run), see("running").clear)
+        assertEquals(alert(AlertKind.ATTENTION), see("interrupted").alerts)
+        assertEquals(setOf(run), see("running").clear)
+        assertEquals(alert(AlertKind.RUN_READY), see("ready").alerts)
+        assertTrue(see("applied").alerts.isEmpty())
+        assertEquals(alert(AlertKind.ATTENTION), see("failed").alerts)
+        assertEquals(setOf(run), transitions.update(emptyList()).clear)
+        assertTrue(DesktopAlertTransitions().update(alertRows(emptyList(), emptyList(), lead("plan-review"))).alerts.isEmpty())
+    }
+
+    @Test fun aTaskAskingForAStrongerModelAlertsOnce() {
+        val transitions = DesktopAlertTransitions()
+        fun see(change: (String) -> String) = transitions.update(alertRows(emptyList(), emptyList(),
+            Json.parseToJsonElement(change(LEAD_PICKS_REPLY.replace("plan-review", "running"))).leadRun()))
+        val asking = { reply: String -> reply.replaceFirst("\"state\":\"waiting\"", "\"state\":\"asking\",\"raise\":1") }
+        see { it }
+        assertEquals(listOf(DesktopAlert(run, AlertKind.ATTENTION)), see(asking).alerts)
+        assertTrue(see(asking).alerts.isEmpty())
+        assertEquals(setOf(run), see { it }.clear)
+    }
+
+    @Test fun aCappedTaskAlertsOncePerCap() {
+        val transitions = DesktopAlertTransitions()
+        fun see(phase: String, vararg caps: Pair<Int, Int>) = transitions.update(alertRows(emptyList(), emptyList(),
+            Json.parseToJsonElement(caps.fold(LEAD_PICKS_REPLY.replace("plan-review", phase)) { reply, (spent, cap) ->
+                reply.replaceFirst("\"state\":\"waiting\"", "\"state\":\"capped\",\"capped\":{\"spentMicros\":$spent,\"capMicros\":$cap}")
+            }).leadRun()))
+        val alert = listOf(DesktopAlert(run, AlertKind.ATTENTION))
+        see("running")
+        assertEquals(alert, see("running", 90 to 100).alerts)
+        assertTrue(see("running", 90 to 100).alerts.isEmpty())
+        assertTrue(see("running", 95 to 100).alerts.isEmpty())
+        assertEquals(alert, see("running", 190 to 200).alerts)
+        assertEquals(alert, see("running", 190 to 200, 90 to 100).alerts)
+        // One of two waiting tasks was decided, so nothing new waits.
+        assertTrue(see("running", 190 to 200).alerts.isEmpty())
+        assertEquals(alert, see("interrupted", 190 to 200).alerts)
+        assertTrue(see("running", 190 to 200).alerts.isEmpty())
+        assertEquals(setOf(run), see("running").clear)
+    }
+
+    @Test fun aLeadsWorkersStayQuietButOtherFleetApprovalsAlert() {
+        val worker = FleetItem("worker", "Part one", "needs-attention", 1, 5, "", plan = FleetPlanRef("run-1", 1, 2))
+        assertEquals(listOf(run), alertRows(listOf(worker), emptyList(), lead("running")).map { it.key })
+        assertEquals(1, alertRows(listOf(worker), emptyList()).size)
+
+        val transitions = DesktopAlertTransitions()
+        val approval = FleetItem(fleetTask.id, "Private title", "needs-attention", 1, 5, "")
+        transitions.update(alertRows(listOf(approval.copy(status = "running")), emptyList()))
+        assertEquals(listOf(DesktopAlert(fleetTask, AlertKind.ATTENTION)), transitions.update(alertRows(listOf(approval), emptyList())).alerts)
+        assertTrue(transitions.update(alertRows(listOf(approval), emptyList())).alerts.isEmpty())
+        assertEquals(setOf(fleetTask), transitions.update(alertRows(listOf(approval.copy(status = "running")), emptyList())).clear)
     }
 
     @Test fun snapshotsOnlyKeepOpaqueQuestionMarkersNotTitlesOrText() {

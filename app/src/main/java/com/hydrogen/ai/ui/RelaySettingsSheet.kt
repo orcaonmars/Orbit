@@ -283,7 +283,7 @@ internal fun RelaySettingsSheet(
         val contextTokens = maxContextText.toIntOrNull()
         // Empty means automatic: the provider's own image limit.
         val imageLimit = if (maxImagesText.isBlank()) com.hydrogen.ai.model.ImageLimits.AUTOMATIC else maxImagesText.toIntOrNull()
-        if (contextTokens == null || contextTokens <= 0 || imageLimit == null || imageLimit < 0 ||
+        if (contextTokens == null || !contextTokensAllowed(contextTokens) || imageLimit == null || imageLimit < 0 ||
             imageLimit > com.hydrogen.ai.model.ImageLimits.MAX_SETTING
         ) {
             validationError = ConnectionProblem.NUMERIC_LIMIT
@@ -790,7 +790,8 @@ internal fun RelaySettingsSheet(
                     ConnectionProblem.PICK_MODEL -> uiResources.getString(R.string.ui_pick_a_model_tap_find_models_or_type_its)
                     ConnectionProblem.FREE_ONLY -> uiResources.getString(R.string.ui_choose_openrouter_free_or_a_model_ending_in_free)
                     ConnectionProblem.MISSING_KEY -> uiResources.getString(R.string.ui_paste_an_api_key_for_first, preset.displayTitle(uiResources))
-                    ConnectionProblem.NUMERIC_LIMIT -> uiResources.getString(R.string.ui_advanced_enter_a_positive_number_for_context_tokens_and, com.hydrogen.ai.model.ImageLimits.MAX_SETTING)
+                    ConnectionProblem.NUMERIC_LIMIT -> uiResources.getString(R.string.ui_advanced_context_tokens_at_least_and_images,
+                        java.text.NumberFormat.getIntegerInstance().format(HydrogenDefaults.MIN_CONTEXT_BUDGET_TOKENS), com.hydrogen.ai.model.ImageLimits.MAX_SETTING)
                     ConnectionProblem.KEY_FIRST -> uiResources.getString(R.string.ui_paste_your_api_key_first)
                 }
                 Text(text = text, modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
@@ -1002,6 +1003,9 @@ internal fun modelDiscoveryGuidance(
     return null
 }
 
+/** Orbit stores at least [HydrogenDefaults.MIN_CONTEXT_BUDGET_TOKENS], so a smaller entry is refused, not raised. */
+internal fun contextTokensAllowed(value: Int?): Boolean = value != null && value >= HydrogenDefaults.MIN_CONTEXT_BUDGET_TOKENS
+
 internal enum class ConnectionMatch { DIFFERENT, SAME_ENDPOINT, CURRENT }
 
 /** Credentials may be shared by origin. A test result belongs to the precise endpoint and model. */
@@ -1054,7 +1058,9 @@ internal data class ProviderHint(val label: Int, val port: String? = null) {
 }
 internal fun urlHint(preset: ProviderPreset, baseUrl: String = ""): ProviderHint? = when (preset) {
     ProviderPreset.LM_STUDIO, ProviderPreset.OLLAMA -> {
-        val port = preset.defaultBaseUrl.substringAfterLast(':')
+        // The USB forward must match the port the phone will contact, which may not be the default.
+        val port = runCatching { java.net.URI(ProviderPresets.normalizeBaseUrl(baseUrl)).port }.getOrNull()
+            ?.takeIf { it in 1..65535 }?.toString() ?: preset.defaultBaseUrl.substringAfterLast(':')
         when {
             LocalServerPresets.isWifiServer(ProviderPresets.normalizeBaseUrl(baseUrl)) -> if (preset == ProviderPreset.OLLAMA)
                 ProviderHint(R.string.ui_your_pc_over_wi_fi_ollama_must_listen_on) else ProviderHint(R.string.ui_your_pc_over_wi_fi_turn_on_serve_on)

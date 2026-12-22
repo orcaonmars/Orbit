@@ -1,5 +1,6 @@
 package com.hydrogen.ai.ui
 
+import com.hydrogen.ai.data.BackupNotice
 import com.hydrogen.ai.data.ChatBackupCodec
 import com.hydrogen.ai.model.AttachmentManifestItem
 import com.hydrogen.ai.model.ChatMessage
@@ -30,8 +31,7 @@ class ChatBackupExportTest {
         current = current.copy(conversations = listOf(chat.copy(messages = listOf(large))))
         var launches = 0
         val failure = session.begin { launches++ }
-        assertTrue(failure.orEmpty().contains("20 MB"))
-        assertTrue(failure.orEmpty().contains("Markdown"))
+        assertEquals(BackupNotice.TOO_LARGE, failure)
         assertEquals(0, launches)
         assertNoWrite()
     }
@@ -57,7 +57,7 @@ class ChatBackupExportTest {
         var opened = false
         val result = request.save({ opened = true; null }, { opened = true; null })
         assertFalse(opened)
-        assertFalse(result == "Chats backed up.")
+        assertFalse(result == BackupNotice.SAVED)
     }
 
     @Test fun verifiedFileRestoresVersionsWithoutPrivatePathsDraftsOrTemporaryChats() = runTest {
@@ -76,7 +76,7 @@ class ChatBackupExportTest {
         val caller = Thread.currentThread()
         val request = ChatBackupExport({ current }) { check(caller !== Thread.currentThread()); 2L }
         assertNull(request.begin { assertTrue(caller === Thread.currentThread()) })
-        assertEquals("Chats backed up.", request.save(
+        assertEquals(BackupNotice.SAVED, request.save(
             { check(caller !== Thread.currentThread()); out },
             { object : ByteArrayInputStream(out.toByteArray()) {
                 override fun read(b: ByteArray, off: Int, len: Int) = super.read(b, off, minOf(3, len))
@@ -112,8 +112,8 @@ class ChatBackupExportTest {
                     else -> bytes.inputStream()
                 }
             })
-            assertFalse(mode, result == "Chats backed up.")
-            assertFalse(mode, "fixture" in result)
+            assertFalse(mode, result == BackupNotice.SAVED)
+            assertTrue(mode, result == BackupNotice.NOT_VERIFIED || result == BackupNotice.NOT_SAVED)
         }
     }
 
@@ -123,7 +123,7 @@ class ChatBackupExportTest {
             assertNull(session.begin {})
             val result = session.save({ wrote = true; ByteArrayOutputStream() }, { bytes?.inputStream() })
             assertFalse(wrote)
-            assertFalse(result == "Chats backed up.")
+            assertFalse(result == BackupNotice.SAVED)
         }
     }
 
@@ -135,7 +135,7 @@ class ChatBackupExportTest {
             ByteArray(0).inputStream()
         })
         assertFalse(wrote)
-        assertTrue(result.contains("changed"))
+        assertEquals(BackupNotice.CHATS_CHANGED, result)
     }
 
     @Test fun pickerFailureAndCancellationAllowAnotherExplicitAttempt() = runTest {

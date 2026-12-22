@@ -1,5 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="desktop_task_alert_review_needed">有一项电脑任务待审核</string>
-    <string name="desktop_task_alert_channel_description">已配对电脑上的任务提问、审核和完成提醒。</string>
+    <string name="desktop_task_alert_channel_description">已配对电脑上的计划、提问、审核、异常和完成提醒。</string>
+    <string name="desktop_task_alert_plan">有一份 Fleet 计划待审核</string>
+    <string name="desktop_task_alert_attention">有一项电脑任务需要你处理</string>
+    <string name="desktop_task_alert_run_ready">Fleet 运行已完成，请在电脑上查看结果</string>
 </resources>

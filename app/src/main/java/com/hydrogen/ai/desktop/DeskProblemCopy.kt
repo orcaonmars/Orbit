@@ -10,6 +10,13 @@ internal fun deskProblemCopy(resources: Resources, original: String): String {
     val needsCheck = original.endsWith(" $note")
     val reason = if (needsCheck) original.removeSuffix(" $note") else original
     val id = when (reason) {
+        UPDATE_FLEET_SPEND -> R.string.fleet_spend_cap_update
+        LEAD_CHANGED -> R.string.fleet_lead_problem_changed
+        LEAD_DENIED -> R.string.fleet_lead_problem_denied
+        LEAD_REVIEW_OLD -> R.string.fleet_lead_problem_review_old
+        LEAD_REVIEW_OFF -> R.string.fleet_lead_problem_review_off
+        LEAD_GONE -> R.string.fleet_lead_problem_gone
+        LEAD_UNCONFIRMED -> R.string.fleet_lead_problem_unconfirmed
         "Choose an image of just the QR code, up to 16 MB." -> R.string.locale_choose_an_image_of_just_the_qr_code
         "Paste the code from your PC instead." -> R.string.locale_paste_the_code_from_your_pc_instead
         "Couldn't read the QR code. Fill the photo with the whole square or paste the code." -> R.string.locale_couldn_t_read_the_qr_code_fill_the

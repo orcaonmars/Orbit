@@ -301,7 +301,8 @@ fun ChatScreen(
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val app = LocalContext.current.applicationContext
     state.photoJobPrompt?.let { prompt ->
-        PhotoJobDialog(prompt, onSend = viewModel::confirmPhotoJob, onDismiss = viewModel::dismissPhotoJob)
+        PhotoJobDialog(prompt.review, onSend = { viewModel.confirmPhotoJob(prompt) },
+            onDismiss = { viewModel.dismissPhotoJob(prompt) })
     }
     val attachmentStorage = remember(app) { LocalAttachmentStorage(File(app.filesDir, "hydrogen_attachments")) }
     // Hand off once, even while saved chats are loading. The Activity need not outlive the copies.
@@ -1335,6 +1336,9 @@ fun ChatScreen(
             onPin = { target ->
                 updateConnections({ SavedConnections.setPinned(it, target, !target.pinned) })
             },
+            onHide = { target ->
+                updateConnections({ SavedConnections.setHidden(it, target, !target.hidden) })
+            },
             onRename = { target ->
                 renameConnection = target
                 renameConnectionLabel = target.label
@@ -1402,11 +1406,9 @@ fun ChatScreen(
             },
             onCheckHealth = viewModel::checkRelayHealth,
             onDeleteCredential = viewModel::deleteActiveProviderCredential,
-            onOpenDiagnostics = {
-                desktopModelDraft = null
-                showSettings = false
-                showDiagnostics = true
-            },
+            // Diagnostics opens over the provider sheet, which stays open underneath, so an unsaved address, model
+            // or limit is still there when diagnostics closes.
+            onOpenDiagnostics = { showDiagnostics = true },
             onBrowseModels = viewModel::browseDraftModels,
             savedKeyFor = viewModel::savedDraftKeyLabel,
             initialPreset = desktopModelDraft?.preset ?: settingsPreset,
@@ -1435,12 +1437,12 @@ fun ChatScreen(
     if (showDiagnostics) {
         SavedPanelHost(
             SavedPanel.DIAGNOSTICS, state.panelProblems[SavedPanel.DIAGNOSTICS], viewModel::retryPanel,
-            onClose = { showDiagnostics = false; showSettings = true }
+            onClose = { showDiagnostics = false }
         ) {
             DiagnosticsSheet(
                 entries = state.errorLog,
                 onClear = viewModel::clearErrorLog,
-                onDismiss = { showDiagnostics = false; showSettings = true }
+                onDismiss = { showDiagnostics = false }
             )
         }
     }
@@ -4163,7 +4165,7 @@ private fun MessageItem(
         // A finished reply is one TalkBack stop: "Orbit, 2 minutes ago, 1 code block: …". Buttons inside
         // (copy, speak, links' own controls) stay separate stops. Failed and streaming messages keep
         // their own readable error / progress text instead.
-        val announceAsOne = !screenshotResult && message.content.isNotBlank() &&
+        val announceAsOne = !screenshotResult && message.photoCoverage == null && message.content.isNotBlank() &&
             (message.status == MessageStatus.COMPLETED || message.status == MessageStatus.CANCELLED)
         Column(
             modifier = modifier
@@ -4212,6 +4214,10 @@ private fun MessageItem(
                     color = OrbitTheme.colors.faint, modifier = Modifier.padding(start = OrbitTheme.space.xxxl))
             }
             MessageAttachments(message)
+            if (!working && message.photoCoverage != null &&
+                (message.status == MessageStatus.COMPLETED || message.content.isNotBlank())) {
+                PhotoCoverageNotice(message.photoCoverage, canRegenerate, isSending, onRetry)
+            }
             MessageStatusContent(
                 message, isSending, onRetry, showBody = !screenshotResult, onOpenSettings = onOpenSettings,
                 serviceName = serviceName, keyPage = keyPage, ownServer = ownServer,

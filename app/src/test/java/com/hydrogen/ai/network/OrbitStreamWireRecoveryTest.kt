@@ -1,8 +1,10 @@
 package com.hydrogen.ai.network
 
+import androidx.lifecycle.viewModelScope
 import com.hydrogen.ai.data.FileConversationStore
 import com.hydrogen.ai.data.InMemoryRelayCredentialStore
 import com.hydrogen.ai.data.RelayConfigStore
+import com.hydrogen.ai.model.ChatMessage
 import com.hydrogen.ai.model.MessageStatus
 import com.hydrogen.ai.model.ProviderErrorCategory
 import com.hydrogen.ai.model.ProviderRoute
@@ -17,7 +19,12 @@ import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.job
+import kotlinx.coroutines.joinAll
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.resetMain
@@ -41,7 +48,7 @@ class OrbitStreamWireRecoveryTest {
         override fun loadConfig() = config
         override fun saveConfig(config: RelayConfig) { this.config = config }
     }
-    private suspend fun TestScope.until(detail: String, condition: () -> Boolean) {
+    private suspend fun TestScope.until(detail: String, condition: suspend () -> Boolean) {
         val deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(8)
         while (System.nanoTime() < deadline) {
             runCurrent()
@@ -49,6 +56,13 @@ class OrbitStreamWireRecoveryTest {
             withContext(Dispatchers.IO) { Thread.sleep(10) }
         }
         fail(detail)
+    }
+    private suspend fun TestScope.assertDurablySaved(store: FileConversationStore, expected: ChatMessage) {
+        // The UI and wire can settle before the terminal history write has entered the file mutex.
+        until("Terminal reply ${expected.status} was not written to history") {
+            store.loadConversations().singleOrNull()?.messages?.lastOrNull() == expected
+        }
+        assertEquals(expected, store.loadConversations().single().messages.last())
     }
     private enum class Ending { TIMEOUT, EOF, ERROR_401, ERROR_429, CANCEL }
     private data class Recorded(val body: String, val key: String?)
@@ -59,6 +73,8 @@ class OrbitStreamWireRecoveryTest {
         val records = CopyOnWriteArrayList<Recorded>()
         val release = CountDownLatch(1)
         val serverSettled = CountDownLatch(1)
+        val viewModelJobs = mutableListOf<Job>()
+        fun own(viewModel: ChatViewModel) = viewModel.also { viewModelJobs += it.viewModelScope.coroutineContext.job }
         server.executor = pool
         server.createContext("/v1/chat/completions") { exchange ->
             try {
@@ -91,10 +107,10 @@ class OrbitStreamWireRecoveryTest {
         try {
             val config = RelayConfig(ProviderRoute.GEMINI_HYDROGEN_RELAY,
                 "http://127.0.0.1:${server.address.port}", "orbit-stream-fixture", streamingEnabled = true)
-            val store = FileConversationStore(root)
+            val store = FileConversationStore(root, dispatcher)
             val creds = InMemoryRelayCredentialStore(mapOf(config.route to "synthetic-wire-key"))
             val backend = HttpGeminiHydrogenRelayBackend(connectTimeoutMs = 1000, readTimeoutMs = if (ending == Ending.CANCEL) 5000 else 450)
-            val vm = ChatViewModel(store, ConfigStore(config), creds, backend) { 1000L }
+            val vm = own(ChatViewModel(store, ConfigStore(config), creds, backend) { 1000L })
             vm.uiState.first { !it.isLoading }
             vm.updateDraft("Synthetic stream question")
             vm.sendMessage()
@@ -126,11 +142,10 @@ class OrbitStreamWireRecoveryTest {
             withContext(Dispatchers.IO) { assertTrue(serverSettled.await(3, TimeUnit.SECONDS)) }
             runCurrent()
             assertEquals(terminal, vm.uiState.value.activeConversation!!.messages.last())
-            // Stop updates the UI before saving. The server finishing doesn't mean the phone has finished
-            // writing. Read through the writer's mutex to wait behind the checkpoint and terminal save.
-            assertEquals(terminal, store.loadConversations().single().messages.last())
-            val reopened = FileConversationStore(root)
-            val restarted = ChatViewModel(reopened, ConfigStore(config), creds, backend) { 2000L }
+            assertDurablySaved(store, terminal)
+            vm.viewModelScope.coroutineContext.job.cancelAndJoin()
+            val reopened = FileConversationStore(root, dispatcher)
+            val restarted = own(ChatViewModel(reopened, ConfigStore(config), creds, backend) { 2000L })
             restarted.uiState.first { !it.isLoading }
             assertEquals(terminal, restarted.uiState.value.activeConversation!!.messages.last())
             assertFalse(restarted.uiState.value.isSending)
@@ -146,8 +161,18 @@ class OrbitStreamWireRecoveryTest {
             if (ending == Ending.TIMEOUT || ending == Ending.EOF) assertNotEquals(terminal.correlationId, recovered.correlationId)
             else assertEquals(terminal.correlationId, recovered.correlationId)
             assertEquals(terminal.content, recovered.otherVersions.single().messages.single().content)
-            assertEquals(recovered, reopened.loadConversations().single().messages.last())
-        } finally { release.countDown(); server.stop(0); pool.shutdownNow(); root.deleteRecursively() }
+            assertDurablySaved(reopened, recovered)
+        } finally {
+            release.countDown()
+            server.stop(0)
+            pool.shutdownNow()
+            // Complete the real wire cleanup before tearing down Dispatchers.Main or the disk fixture.
+            withContext(NonCancellable) {
+                viewModelJobs.forEach { it.cancel() }
+                viewModelJobs.joinAll()
+            }
+            root.deleteRecursively()
+        }
     }
     @Test fun actualReadTimeoutPreservesIncompleteReplyAcrossRestartAndRegeneration() = runTest(dispatcher, timeout = 20.seconds) { exercise(Ending.TIMEOUT) }
     @Test fun actualEofPreservesIncompleteReplyAcrossRestartAndRegeneration() = runTest(dispatcher, timeout = 20.seconds) { exercise(Ending.EOF) }

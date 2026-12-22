@@ -4,6 +4,7 @@ import com.hydrogen.ai.model.AttachmentManifestItem
 import com.hydrogen.ai.model.ChatMessage
 import com.hydrogen.ai.model.GeminiTurnMetadata
 import com.hydrogen.ai.model.HydrogenDefaults
+import com.hydrogen.ai.model.PhotoCoverage
 import com.hydrogen.ai.model.ProviderError
 import com.hydrogen.ai.model.RelayConfig
 import com.hydrogen.ai.model.ToolCallRecord
@@ -36,7 +37,9 @@ data class StreamDelta(
     val toolCalls: List<ToolCallRecord> = emptyList(),
     val finishReason: String? = null,
     /** A short status while nothing is streaming, such as a wait before retrying. Never part of the reply. */
-    val notice: String? = null
+    val notice: String? = null,
+    /** Saved with the first text so a stopped answer keeps its unconfirmed photo numbers. */
+    val photoCoverage: PhotoCoverage? = null
 )
 
 sealed interface RelayHealthResult {
@@ -70,7 +73,8 @@ sealed interface ChatDispatchResult {
         val usedVision: Boolean = false,
         val wasStreamed: Boolean = false,
         /** Last reported totals for this successful request, if available. */
-        val usage: TokenUsage? = null
+        val usage: TokenUsage? = null,
+        val photoCoverage: PhotoCoverage? = null
     ) : ChatDispatchResult
 
     /** A failed stream can have started a tool or hidden work without an emitted text delta. */

@@ -75,6 +75,10 @@ internal class DeskController(
         private set
     var fleetItems by mutableStateOf(emptyList<FleetItem>())
         private set
+    var lead by mutableStateOf<DeskLeadRun?>(null)
+        private set
+    var leadReview by mutableStateOf<DeskLeadReview?>(null)
+        private set
     var fleetFolderReview by mutableStateOf<FleetFolderReview?>(null)
         private set
     var fleetPageReview by mutableStateOf<FleetPageReview?>(null)
@@ -314,6 +318,13 @@ internal class DeskController(
                 alertFocus = fleetItems.firstOrNull { it.id == alert.id }?.id
                 if (alertFocus == null) problem = "That desktop task is no longer in Fleet."
             }
+            AlertArea.LEAD -> {
+                resumeFleet = true
+                showingFleet = true
+                refreshFleet()
+                alertFocus = lead?.id?.takeIf { it == alert.id }
+                if (alertFocus == null) problem = LEAD_GONE
+            }
             AlertArea.PROJECT -> {
                 val found = tasks.firstOrNull { it.id == alert.id }
                 if (found != null) openSnapshot(found.id)
@@ -344,9 +355,13 @@ internal class DeskController(
     private suspend fun DeskClient.refreshFleet() {
         try {
             fleetItems = fleet()
+            lead = if (info?.fleetLead == true) leadRun(info?.fleetLeadPicks == true) else null
+            if (lead?.canReview != true || lead?.id != leadReview?.run) leadReview = null
         } catch (refusal: DeskRefusal) {
             // Access may have been turned off on the PC. Don't leave old controls available.
             fleetItems = emptyList()
+            lead = null
+            leadReview = null
             throw refusal
         }
     }
@@ -358,7 +373,11 @@ internal class DeskController(
         } catch (refusal: DeskRefusal) {
             reconnectDraft = null
             problem = refusal.reason
-            if (showingFleet && refusal.code == "fleet-disabled") fleetItems = emptyList()
+            if (showingFleet && refusal.code == "fleet-disabled") {
+                fleetItems = emptyList()
+                lead = null
+                leadReview = null
+            }
             val lost = task?.summary?.id
             if (lost != null) {
                 task = null
@@ -382,6 +401,8 @@ internal class DeskController(
         fleetPageReview = null
         fleetFolderReview = null
         fleetItems = emptyList()
+        lead = null
+        leadReview = null
         draft = ""
         buffered = null
         resync = false
@@ -485,6 +506,8 @@ internal class DeskController(
             fleetPageReview = null
             fleetFolderReview = null
             fleetItems = emptyList()
+            lead = null
+            leadReview = null
             if (open) refreshFleet()
             else tasks = tasks()
         }
@@ -541,10 +564,12 @@ internal class DeskController(
         return FleetFolderReview(current).also { fleetFolderReview = it }
     }
 
-    fun startSharedFleet(folder: DeskFolder, goal: String, model: String, provider: String, sent: () -> Unit) {
+    fun startSharedFleet(folder: DeskFolder, goal: String, model: String, provider: String, spendCapUsd: Double? = null,
+        sent: () -> Unit) {
         if (!showingFleet || busy || fleetFolderReview?.selected !== folder) return
         if (goal.isBlank() || goal.length > FLEET_GOAL_LIMIT || model.isBlank() || model.length > 256 ||
             provider !in fleetProviders) return
+        if (spendCapUsd != null && spendCapUsd !in FleetSpendCap.MIN_USD..FleetSpendCap.MAX_USD) return
         submit {
             // Retire this choice before suspending. Only the reviewed ID and exact name
             // may be used, and only if the PC still grants them at the time of the tap.
@@ -556,7 +581,7 @@ internal class DeskController(
             }
             uncertain = true
             try {
-                newSharedFleetTask(folder, goal, model, provider)
+                newSharedFleetTask(folder, goal, model, provider, spendCapUsd)
             } catch (refusal: DeskRefusal) {
                 fleetFolderReview = FleetFolderReview(emptyList())
                 uncertain = refusal.code == "unconfirmed" || refusal.code == "failed"
@@ -570,12 +595,13 @@ internal class DeskController(
         }
     }
 
-    fun startFleet(goal: String, model: String, provider: String, sent: () -> Unit) {
+    fun startFleet(goal: String, model: String, provider: String, spendCapUsd: Double? = null, sent: () -> Unit) {
         if (!showingFleet || fleetFolderReview != null || fleetPageReview != null || goal.isBlank() || model.isBlank()) return
+        if (spendCapUsd != null && spendCapUsd !in FleetSpendCap.MIN_USD..FleetSpendCap.MAX_USD) return
         submit {
             if (problem != null) return@submit
             uncertain = true
-            newFleetTask(goal, model, provider)
+            newFleetTask(goal, model, provider, spendCapUsd)
             uncertain = false
             sent()
             refreshFleet()
@@ -634,6 +660,103 @@ internal class DeskController(
                 // preview, but retire this draft until a fresh review of the task.
                 fleetItems = fleetItems.map { if (it.prompt == reviewed) it.copy(questionRevision = null) else it }
                 throw refused
+            }
+            uncertain = false
+            sent()
+            refreshFleet()
+        }
+    }
+
+    /** One tap acts once on the run and plan that were on screen. A newer plan needs a fresh look. */
+    fun actOnLead(reviewed: DeskLeadRun, action: DeskLeadAction, note: String = "", sent: () -> Unit = {}) {
+        if (!showingFleet || info?.fleetLead != true || action !in reviewed.actions) return
+        if (note.length > LEAD_NOTE_LIMIT || (note.isNotBlank() && action != DeskLeadAction.Decline)) return
+        leadStep(reviewed, sent, { action in it.actions && (!action.decides || it.plan == reviewed.plan) }) { actOnLead(reviewed, action, note) }
+    }
+
+    /** Choose a task’s model. The task and its choices must still be as they were on screen. */
+    fun assignLeadModel(reviewed: DeskLeadRun, task: DeskLeadTask, model: Int?) {
+        if (!showingFleet || info?.fleetLeadPicks != true || !(if (model == null) reviewed.canLeaveOut(task) else reviewed.canAssign(task))) return
+        if (model != null && model !in reviewed.models.indices) return
+        leadStep(reviewed, {}, { it.phase == reviewed.phase && it.plan == reviewed.plan && task in it.tasks }) { assignLeadModel(reviewed, task, model) }
+    }
+
+    /** Let a capped task continue with exactly the amounts that were on screen. */
+    fun raiseLeadCap(reviewed: DeskLeadRun, task: DeskLeadTask, raise: DeskLeadRaise) {
+        if (!showingFleet || info?.fleetLeadPicks != true || reviewed.raiseFor(task) != raise) return
+        leadStep(reviewed, {}, { it.phase == reviewed.phase && it.plan == reviewed.plan && task in it.tasks }) { raiseLeadCap(reviewed, task, raise) }
+    }
+
+    /** Read every change of the finished run. This decides nothing. */
+    fun openLeadReview(reviewed: DeskLeadRun) {
+        if (!showingFleet || !reviewed.canReview) return
+        submit {
+            if (problem != null) return@submit
+            val current = lead
+            if (current == null || current.id != reviewed.id || !current.canReview) {
+                problem = LEAD_CHANGED
+                return@submit
+            }
+            val review = try {
+                reviewLead(current)
+            } catch (refusal: DeskRefusal) {
+                if (refusal.code != "fleet-disabled") refreshFleet()
+                throw refusal
+            }
+            if (vault.generation != pairingVersion) throw DeskFailure(STALE_PAIR)
+            if (review == null) refreshFleet() else leadReview = review
+        }
+    }
+
+    fun closeLeadReview(review: DeskLeadReview) {
+        if (leadReview === review) leadReview = null
+    }
+
+    /** Approves exactly the result on screen, once. A refusal needs a fresh review. */
+    fun applyLead(review: DeskLeadReview) {
+        if (review.review == null) return
+        reviewStep(review) { run ->
+            try {
+                applyLead(run, review)
+            } finally {
+                closeLeadReview(review)
+            }
+        }
+    }
+
+    fun sendBackLead(review: DeskLeadReview, task: DeskLeadTask, note: String, output: Boolean) {
+        if (note.isBlank() || note.length > LEAD_NOTE_LIMIT || lead?.changeable?.contains(task) != true) return
+        reviewStep(review) { sendBackLead(it, task, note, output) }
+    }
+
+    fun commentLead(review: DeskLeadReview, file: String, line: Int?, note: String) {
+        if (note.isBlank() || note.length > LEAD_NOTE_LIMIT || review.files.none { it.path == file }) return
+        reviewStep(review) { commentLead(it, file, line, note) }
+    }
+
+    private fun reviewStep(review: DeskLeadReview, send: suspend DeskClient.(DeskLeadRun) -> Unit) {
+        val run = lead ?: return
+        if (!showingFleet || leadReview !== review || run.id != review.run || !run.canReview) return
+        leadStep(run, {}, { leadReview === review && it.canReview }) { send(run) }
+    }
+
+    private fun leadStep(
+        reviewed: DeskLeadRun, sent: () -> Unit, same: (DeskLeadRun) -> Boolean, send: suspend DeskClient.() -> Unit
+    ) {
+        submit {
+            if (problem != null) return@submit
+            val current = lead
+            if (current == null || current.id != reviewed.id || !same(current)) {
+                problem = LEAD_CHANGED
+                return@submit
+            }
+            uncertain = true
+            try {
+                send()
+            } catch (refusal: DeskRefusal) {
+                // The run may have moved on. Show its latest state beside the reason.
+                if (refusal.code != "fleet-disabled") refreshFleet()
+                throw refusal
             }
             uncertain = false
             sent()

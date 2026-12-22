@@ -123,8 +123,6 @@ data class ChatUiState(
     val photoReading: PhotoReadingStatus? = null,
     /** Set while Orbit asks before a costly photo send or one that reaches the chat's cap; null otherwise. Never saved. */
     val photoJobPrompt: PhotoJobPrompt? = null,
-    /** True only for the one send the person just approved in [photoJobPrompt]. Never saved. */
-    val photoJobConfirmed: Boolean = false,
     /** Set while a reply waits out a busy service before one more try; null otherwise. Never saved. */
     val replyWait: ReplyWait? = null,
     /** Picker work lives only for this screen's ViewModel, never in a saved state bundle. */
@@ -184,17 +182,42 @@ data class RelayReviewPrompt(
     val summarized: Boolean,
     val photoCount: Int,
     val continuing: Boolean,
-    val messages: List<Pair<com.hydrogen.ai.model.MessageRole, String>>
+    val messages: List<Pair<com.hydrogen.ai.model.MessageRole, String>>,
+    val spendReview: SendReview? = null
 )
 
-/** What the ask-first dialog shows: the photos, the requests they take, and the price where Orbit knows it. */
-data class PhotoJobPrompt(
-    /** The chat this send belongs to; Send does nothing if another chat is open by then. */
-    val conversationId: String?,
+internal sealed interface ChatSend {
+    data object Draft : ChatSend
+    data class Retry(val messageId: String) : ChatSend
+    data class Compare(val modelId: String) : ChatSend
+}
+
+/** What the selected model would cost and how many photo requests it needs. */
+data class SendReview(
     val photos: Int,
     val requests: Int,
     val nanoUsd: Long?,
     val spentNanoUsd: Long,
     val capNanoUsd: Long?,
-    val reachesCap: Boolean
+    val reachesCap: Boolean,
+    val recoveringPhotos: Boolean
 )
+
+/** A one-use review bound to the chat, request and connection that produced the estimate. Never saved. */
+class PhotoJobPrompt internal constructor(
+    state: ChatUiState,
+    internal val action: ChatSend,
+    val review: SendReview
+) {
+    private val chat = state.activeConversation
+    private val connection = state.relayConfig
+    private val grant = state.activeTemporaryGrant
+    private val draft = state.draftText
+    private val attachments = state.stagedAttachments
+    private val editing = state.editingMessageId
+
+    internal fun matches(state: ChatUiState): Boolean =
+        chat == state.activeConversation && connection == state.relayConfig && grant == state.activeTemporaryGrant &&
+            (action != ChatSend.Draft || (draft == state.draftText && attachments == state.stagedAttachments &&
+                editing == state.editingMessageId))
+}

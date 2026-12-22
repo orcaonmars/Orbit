@@ -41,6 +41,14 @@ web dashboard. Check it before entering a key.
 - **Custom (Anthropic-compatible):** Choose this card for a Messages endpoint.
   Use its HTTPS API address, key and model ID, not a Chat Completions address.
 
+## Choose which models show
+
+Tap the model name above a chat to open **Models**. A model you have used stays
+in that list. To take one out without losing it, open its **⋯** menu and choose
+**Hide from this list**. **Show hidden models** at the end of the list brings
+them back into view, and search always finds them. The model in use is always
+listed. A favorite you hide stops being a favorite.
+
 ## What Orbit tests offline
 
 | Chat format | Connections covered by the tests |

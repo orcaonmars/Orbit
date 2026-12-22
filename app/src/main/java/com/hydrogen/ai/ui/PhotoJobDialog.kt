@@ -1,5 +1,6 @@
 package com.hydrogen.ai.ui
 
+import android.content.res.Resources
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.platform.LocalResources
 import com.hydrogen.ai.R
@@ -8,28 +9,30 @@ import com.hydrogen.ai.ui.components.OrbitDialog
 
 /** Asks before a send that reads many photos in parts, or that reaches the chat's spending cap. */
 @Composable
-internal fun PhotoJobDialog(prompt: PhotoJobPrompt, onSend: () -> Unit, onDismiss: () -> Unit) {
+internal fun PhotoJobDialog(prompt: SendReview, onSend: () -> Unit, onDismiss: () -> Unit) {
     val res = LocalResources.current
-    val lines = buildList {
-        if (prompt.photos > 0 && prompt.requests > 1) {
-            add(res.getString(R.string.photo_job_requests, prompt.photos, prompt.requests))
-        }
-        add(
-            prompt.nanoUsd?.let { res.getString(R.string.photo_job_cost, PhotoJobCost.dollars(it)) }
-                ?: res.getString(R.string.photo_job_cost_unknown)
-        )
-        if (prompt.reachesCap && prompt.capNanoUsd != null) {
-            add(res.getString(R.string.photo_job_cap, PhotoJobCost.dollars(prompt.spentNanoUsd),
-                PhotoJobCost.dollars(prompt.capNanoUsd)))
-        }
-    }
     OrbitDialog(
         visible = true,
         title = res.getString(if (prompt.reachesCap) R.string.photo_job_title_cap else R.string.photo_job_title),
-        message = lines.joinToString("\n\n"),
+        message = res.sendReviewText(prompt),
         onConfirm = onSend,
         onDismiss = onDismiss,
         confirmLabel = res.getString(R.string.photo_job_send),
         dismissLabel = res.getString(R.string.photo_job_not_now)
     )
 }
+
+internal fun Resources.sendReviewText(review: SendReview): String = buildList {
+    if (review.photos > 0 && review.requests > 1) {
+        val text = if (review.recoveringPhotos) R.string.photo_retry_requests else R.string.photo_job_requests
+        add(getString(text, review.photos, review.requests))
+    } else if (review.recoveringPhotos) {
+        add(getString(R.string.photo_retry_together))
+    }
+    add(review.nanoUsd?.let { getString(R.string.photo_job_cost, PhotoJobCost.dollars(it)) }
+        ?: getString(R.string.photo_job_cost_unknown))
+    if (review.reachesCap && review.capNanoUsd != null) {
+        add(getString(R.string.photo_job_cap, PhotoJobCost.dollars(review.spentNanoUsd),
+            PhotoJobCost.capText(review.capNanoUsd)))
+    }
+}.joinToString("\n\n")
