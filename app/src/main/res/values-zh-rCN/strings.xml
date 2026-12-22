@@ -117,6 +117,13 @@
     <string name="switcher_favorites">收藏</string>
     <string name="switcher_manage">添加或管理服务提供方</string>
     <string name="switcher_in_use">使用中</string>
+    <string name="switcher_hidden">已隐藏</string>
+    <string name="switcher_hide_model">从列表中隐藏</string>
+    <string name="switcher_show_model">在列表中显示</string>
+    <string name="switcher_hide_hidden">收起已隐藏的模型</string>
+    <plurals name="switcher_show_hidden">
+        <item quantity="other">显示 %1$d 个已隐藏的模型</item>
+    </plurals>
     <plurals name="switcher_model_count">
         <item quantity="other">%1$d 个模型</item>
     </plurals>

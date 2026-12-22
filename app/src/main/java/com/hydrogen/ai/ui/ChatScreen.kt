@@ -1336,6 +1336,9 @@ fun ChatScreen(
             onPin = { target ->
                 updateConnections({ SavedConnections.setPinned(it, target, !target.pinned) })
             },
+            onHide = { target ->
+                updateConnections({ SavedConnections.setHidden(it, target, !target.hidden) })
+            },
             onRename = { target ->
                 renameConnection = target
                 renameConnectionLabel = target.label

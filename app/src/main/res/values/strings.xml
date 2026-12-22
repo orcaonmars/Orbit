@@ -122,6 +122,14 @@
     <string name="switcher_favorites">Favorites</string>
     <string name="switcher_manage">Add or manage providers</string>
     <string name="switcher_in_use">In use</string>
+    <string name="switcher_hidden">Hidden</string>
+    <string name="switcher_hide_model">Hide from this list</string>
+    <string name="switcher_show_model">Show in this list</string>
+    <string name="switcher_hide_hidden">Close hidden models</string>
+    <plurals name="switcher_show_hidden">
+        <item quantity="one">Show %1$d hidden model</item>
+        <item quantity="other">Show %1$d hidden models</item>
+    </plurals>
     <plurals name="switcher_model_count">
         <item quantity="one">%1$d model</item>
         <item quantity="other">%1$d models</item>
