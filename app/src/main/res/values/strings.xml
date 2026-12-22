@@ -906,7 +906,7 @@
     <string name="ui_xai_api_key">xAI API key</string>
     <string name="ui_your_own_relay_server_and_api_key">Your own relay server and API key</string>
     <string name="ui_your_pc_over_usb_run_adb_reverse_tcp_tcp">Your PC over USB: run adb reverse tcp:%1$s tcp:%1$s on the PC first.</string>
-    <string name="ui_your_pc_over_wi_fi_ollama_must_listen_on">Your PC over Wi-Fi: Ollama must listen on the network (OLLAMA_HOST=0.0.0.0). Chats are not encrypted on your home network.</string>
+    <string name="ui_your_pc_over_wi_fi_ollama_must_listen_on">USB is safer. For Wi-Fi, use a private network you trust. On the PC, set OLLAMA_HOST to its private address and port, restart Ollama, and let only this phone through the firewall. Chats are not encrypted over Wi-Fi.</string>
     <string name="ui_your_pc_over_wi_fi_turn_on_serve_on">Your PC over Wi-Fi: turn on \"Serve on Local Network\" in LM Studio. Chats are not encrypted on your home network.</string>
     <string name="ui_your_relay_s_https_address_or_this_pc_s">Your relay\'s https:// address, or this PC\'s local address.</string>
 

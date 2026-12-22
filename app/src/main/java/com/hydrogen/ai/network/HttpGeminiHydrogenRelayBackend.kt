@@ -997,7 +997,8 @@ class HttpGeminiHydrogenRelayBackend(
 
         fun wifiUnreachableMessage(baseUrl: String): String =
             "Couldn't reach $baseUrl over Wi-Fi. Check that the phone and PC are on the same Wi-Fi and the server " +
-                "is running. LM Studio: turn on \"Serve on Local Network\". Ollama: set OLLAMA_HOST=0.0.0.0. " +
+                "is running. LM Studio: turn on \"Serve on Local Network\". Ollama: set OLLAMA_HOST to the PC's " +
+                "private address and port, then restart it. " +
                 "Windows may ask to allow it: choose Private networks only."
 
         /** Where a Wi-Fi model server is dialled: four address bytes, the port and any path prefix (no trailing /). */
