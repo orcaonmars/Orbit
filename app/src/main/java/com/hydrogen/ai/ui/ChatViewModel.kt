@@ -3044,7 +3044,11 @@ class ChatViewModel(
         val spent = com.hydrogen.ai.model.PhotoJobCost.spentNanoUsd(chat?.messages.orEmpty())
         val reaches = com.hydrogen.ai.model.PhotoJobCost.reachesCap(spent, estimate.nanoUsd, capNano)
         if (!reading && !reaches && !recoveringPhotos) return null
-        return SendReview(photos, estimate.requests, estimate.nanoUsd, spent, capNano, reaches, recoveringPhotos)
+        return SendReview(photos, estimate.requests, estimate.nanoUsd, spent, capNano, reaches, recoveringPhotos,
+            destination = currentServiceName(config)
+                ?: com.hydrogen.ai.model.PrivacySummary.hostOf(config.effectiveBaseUrl).orEmpty(),
+            modelId = config.modelId,
+            unencrypted = com.hydrogen.ai.model.LocalServerPresets.isWifiServer(config.effectiveBaseUrl))
     }
 
     /** Run before staging a turn or changing a reply. Only confirmation can resume this exact action. */

@@ -27,7 +27,7 @@ enum class MessageDestination { NOWHERE, THIS_DEVICE, EMULATOR_HOST, LOCAL_NETWO
 
 /**
  * Plain-language text for the Privacy & data page. Pure Kotlin so every sentence is unit-tested: the page must
- * never claim "stays on this device" unless the endpoint really is this device.
+ * never say messages stay on the phone: a loopback address can be a USB port forward to the PC.
  */
 object PrivacySummary {
 
@@ -140,6 +140,8 @@ object PrivacySummary {
         return octets[0] == 10 ||
             (octets[0] == 192 && octets[1] == 168) ||
             (octets[0] == 172 && octets[1] in 16..31) ||
-            (octets[0] == 169 && octets[1] == 254)
+            (octets[0] == 169 && octets[1] == 254) ||
+            // Orbit also accepts plain http here (some routers and private networks between your devices use it).
+            (octets[0] == 100 && octets[1] in 64..127)
     }
 }

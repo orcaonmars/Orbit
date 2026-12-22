@@ -4,6 +4,7 @@ import android.content.res.Resources
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.platform.LocalResources
 import com.hydrogen.ai.R
+import com.hydrogen.ai.model.ModelDisplayName
 import com.hydrogen.ai.model.PhotoJobCost
 import com.hydrogen.ai.ui.components.OrbitDialog
 
@@ -14,12 +15,20 @@ internal fun PhotoJobDialog(prompt: SendReview, onSend: () -> Unit, onDismiss: (
     OrbitDialog(
         visible = true,
         title = res.getString(if (prompt.reachesCap) R.string.photo_job_title_cap else R.string.photo_job_title),
-        message = res.sendReviewText(prompt),
+        message = res.sendDestinationText(prompt) + res.sendReviewText(prompt),
         onConfirm = onSend,
         onDismiss = onDismiss,
         confirmLabel = res.getString(R.string.photo_job_send),
         dismissLabel = res.getString(R.string.photo_job_not_now)
     )
+}
+
+/** Who receives this send. The handoff review names its own destination, so only the send dialog adds it. */
+private fun Resources.sendDestinationText(review: SendReview): String {
+    if (review.destination.isBlank()) return ""
+    val warning = if (review.unencrypted) " " + getString(R.string.privacy_card_http_warning) else ""
+    return getString(R.string.photo_job_destination, review.destination, ModelDisplayName.friendly(review.modelId)) +
+        warning + "\n\n"
 }
 
 internal fun Resources.sendReviewText(review: SendReview): String = buildList {

@@ -135,6 +135,8 @@ class ChatSpendFlowTest {
         val review = vm.uiState.value.photoJobPrompt!!.review
         assertTrue(review.reachesCap)
         assertEquals(31_500_000L, review.nanoUsd)
+        assertEquals("OpenAI" to "gpt-5.5", review.destination to review.modelId)
+        assertFalse(review.unencrypted)
         assertTrue(requests.isEmpty())
         vm.confirmPhotoJob()
         advanceUntilIdle()

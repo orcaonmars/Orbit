@@ -138,6 +138,16 @@ class ChatSpendLayoutTest {
         compose.runOnIdle { assertTrue(dismissed) }
     }
 
+    @Test fun reviewNamesWhereThePhotosGoAndAnUnencryptedConnection() {
+        val review = SendReview(11, 3, null, 0L, null, reachesCap = false, recoveringPhotos = false)
+        compose.atLargeType {
+            PhotoJobDialog(review.copy(destination = "192.168.1.20", modelId = "llava", unencrypted = true),
+                onSend = { fail("Unexpected dispatch") }, onDismiss = {})
+        }
+        compose.onNodeWithText("This goes to 192.168.1.20, using", substring = true)
+            .assertTextContains("Plain http is not encrypted", substring = true)
+    }
+
     @Test @Config(qualifiers = "zh-rCN-w320dp-h568dp-mdpi")
     fun backupShowsTheChatCapBeforeTheDecision() {
         val prompt = RelayReviewPrompt("demo", "A", "B", "model", "Daily quota reached", "Light",

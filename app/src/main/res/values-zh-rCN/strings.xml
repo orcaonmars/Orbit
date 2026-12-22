@@ -1791,7 +1791,7 @@
     <string name="privacy_card_no_backup">Orbit 已关闭 Android 云备份，你的对话不会被复制到备份账号。</string>
     <string name="privacy_card_no_device">尚未安装设备端模型，因此不会向任何地方发送消息。</string>
     <string name="privacy_card_no_provider">尚未设置模型服务，因此不会向任何地方发送消息。</string>
-    <string name="privacy_card_dest_phone">消息会发送到此手机上的模型服务器（%1$s），不会离开手机。</string>
+    <string name="privacy_card_dest_phone">消息会发送到此手机的本机地址（%1$s）。如果手机连接到了电脑上的模型服务器（例如通过 USB），消息会继续传到那台电脑。除非该服务器转发，否则不会经过互联网。</string>
     <string name="privacy_card_dest_emulator">消息会发送到 10.0.2.2。在 Android 模拟器中，这个地址指运行模拟器的电脑；除非该电脑上的服务器转发消息，否则消息不会离开电脑。</string>
     <string name="privacy_card_dest_lan">消息会离开手机，发送到局域网中的 %1$s。除非该服务器转发消息，否则消息不会离开局域网。</string>
     <string name="privacy_card_http_no_key">HTTP 明文传输不加密，同一 Wi-Fi 下的其他人可能读到这些消息。Orbit 不会向该地址发送访问密钥。</string>
@@ -1842,6 +1842,7 @@
     <string name="photo_job_title">要读取这些照片吗？</string>
     <string name="photo_job_title_cap">这次发送将达到对话费用上限</string>
     <string name="photo_job_requests">%1$d 张照片计划需要 %2$d 次请求：Orbit 先分批读取，再给出回答。如果服务繁忙，Orbit 可能会自动重新发送某一批。</string>
+    <string name="photo_job_destination">将发送到 %1$s，使用 %2$s。</string>
     <string name="photo_job_cost">估算费用：按标准价格约 %1$s 美元，不含之前的消息。</string>
     <string name="photo_job_cost_unknown">Orbit 不知道这个模型的价格，无法估算费用。</string>
     <string name="photo_job_cap">这个对话已用约 %1$s 美元（含被替换的回答），上限为 %2$s 美元。</string>
