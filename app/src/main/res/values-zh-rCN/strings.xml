@@ -650,6 +650,26 @@
     <string name="ui_web_searches_skip_project_files">联网搜索不会使用项目文件。</string>
     <string name="ui_what_s_in_your_fridge">你的冰箱里有什么？</string>
     <string name="ui_work_on_this_plan">开始执行这个计划？</string>
+    <string name="share_question">问：</string>
+    <string name="share_answer">答：</string>
+    <string name="share_shortened">……（已截短）</string>
+    <string name="share_untitled_chat">Orbit 对话</string>
+    <string name="share_exported">从 Orbit 导出，模型：</string>
+    <string name="share_assistant">助手</string>
+    <string name="share_attachments">附件：</string>
+    <string name="share_attachment">附件</string>
+    <string name="share_separator">、</string>
+    <string name="share_failed">（请求失败）</string>
+    <string name="share_cancelled">（已停止，内容不完整）</string>
+    <string name="share_in_progress">（回答尚未完成）</string>
+    <string name="share_sources">来源</string>
+    <string name="share_persona_text">试试我的 Orbit 助手“%1$s”：打开 Orbit，在新对话页面点按「创建」，再点按「导入助手」，然后粘贴这条完整消息。</string>
+    <string name="share_persona_subject">Orbit 助手：%1$s</string>
+    <string name="share_prompts_subject">Orbit 提示词包</string>
+    <string name="share_prompts_title">分享提示词</string>
+    <plurals name="share_prompts_text">
+        <item quantity="other">这里有 %1$d 条 Orbit 提示词：打开「已保存的提示词」，点按「导入提示词包」，然后粘贴这条完整消息。</item>
+    </plurals>
     <string name="ui_you">你</string>
     <string name="ui_you_are_a_friendly_chef_suggest_simple_recipes_with">你是一名亲切的厨师，请用我现有的食材推荐简单的菜谱…</string>
     <string name="ui_your_chats_are_still_available">你仍可以查看已有的对话。</string>
