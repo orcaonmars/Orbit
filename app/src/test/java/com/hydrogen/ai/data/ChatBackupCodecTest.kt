@@ -205,7 +205,7 @@ class ChatBackupCodecTest {
         val payload = "\u4E2D".repeat(ChatBackupCodec.MAX_IMPORT_BYTES / 3 + 10)
         val oversized = conversation("a", 5L, message("1").copy(content = payload))
         val result = ChatBackupCodec.prepare(listOf(oversized), 42L) as ChatBackupFile.Failure
-        assertTrue(result.reason.contains("20 MB"))
+        assertEquals(BackupNotice.TOO_LARGE, result.notice)
         // A file made by an older build still receives the original precise import error.
         val encoded = Json.encodeToString(ChatBackup.serializer(), ChatBackup(conversations = listOf(oversized)))
         assertTrue(encoded.length < ChatBackupCodec.MAX_IMPORT_CHARS)

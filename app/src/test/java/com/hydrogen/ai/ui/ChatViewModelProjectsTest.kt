@@ -1,5 +1,6 @@
 package com.hydrogen.ai.ui
 
+import com.hydrogen.ai.data.BackupNotice
 import com.hydrogen.ai.data.ChatBackupCodec
 import com.hydrogen.ai.data.ConversationStore
 import com.hydrogen.ai.data.encode
@@ -460,7 +461,7 @@ class ChatViewModelProjectsTest {
 
         val output = java.io.ByteArrayOutputStream()
         assertNull(s.vm.backupExport.begin {})
-        assertEquals("Chats backed up.", s.vm.backupExport.save({ output }, { output.toByteArray().inputStream() }))
+        assertEquals(BackupNotice.SAVED, s.vm.backupExport.save({ output }, { output.toByteArray().inputStream() }))
         val json = output.toString("UTF-8")
         val restored = com.hydrogen.ai.data.ChatBackupCodec.decode(json)
         assertTrue(restored is com.hydrogen.ai.data.ChatBackupCodec.DecodeResult.Success)
