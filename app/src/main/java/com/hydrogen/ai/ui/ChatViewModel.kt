@@ -1276,6 +1276,22 @@ class ChatViewModel(
         viewModelScope.launch { persistLiveHistory() }
     }
 
+    /** Opens a search result. When only an earlier version holds [query], that version is shown. */
+    fun openSearchResult(conversationId: String, query: String) {
+        selectConversation(conversationId)
+        val state = _uiState.value
+        val needle = query.trim()
+        // A reply on its way into this chat, or an edit, keeps the path it belongs to.
+        if (needle.isEmpty() || activeSendTarget?.first == conversationId || state.editingMessageId != null) return
+        val chat = state.conversations.firstOrNull { it.id == conversationId } ?: return
+        val shown = MessageVersions.revealing(chat.messages) {
+            com.hydrogen.ai.model.ConversationListTools.holds(it, needle)
+        } ?: return
+        if (shown === chat.messages) return
+        _uiState.update { it.copy(conversations = upsertConversation(it.conversations, chat.copy(messages = shown))) }
+        viewModelScope.launch { persistLiveHistory() }
+    }
+
     /** A delayed dialog must not grant access to the next chat or change a request already in flight. */
     internal fun setTemporaryProfile(chatId: String, include: Boolean) {
         _uiState.update { state ->

@@ -236,4 +236,21 @@ class MessageVersionsTest {
 
         assertEquals(list, MessageVersions.switchTo(back, 2, 1))
     }
+
+    @Test
+    fun revealingFindsAVersionInsideAVersionWithoutLosingAny() {
+        // a2 was regenerated, then u1 was edited: a2 now sits two versions deep.
+        var list = MessageVersions.addVersion(chat, 3, msg("a2b", MessageRole.ASSISTANT))
+        list = MessageVersions.addVersion(list, 0, msg("u1b"))
+        val everyId = MessageVersions.everyMessage(list).map { it.id }.toList().sorted()
+
+        val found = MessageVersions.revealing(list) { it.id == "a2" }!!
+        assertEquals(listOf("u1", "a1", "u2", "a2"), found.map { it.id })
+        assertEquals(everyId, MessageVersions.everyMessage(found).map { it.id }.toList().sorted())
+        assertEquals(2, MessageVersions.count(found[0]))
+        assertEquals(2, MessageVersions.count(found[3]))
+
+        assertSame(list, MessageVersions.revealing(list) { it.id == "u1b" })
+        assertEquals(null, MessageVersions.revealing(list) { it.id == "missing" })
+    }
 }

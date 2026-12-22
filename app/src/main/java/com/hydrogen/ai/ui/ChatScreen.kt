@@ -890,7 +890,7 @@ fun ChatScreen(
             },
             onSelectMatch = { id, query ->
                 requestedFind = id to query
-                viewModel.selectConversation(id)
+                viewModel.openSearchResult(id, query)
                 if (!twoPane) scope.launch { drawerState.close() }
             },
             onDelete = viewModel::deleteConversation,
