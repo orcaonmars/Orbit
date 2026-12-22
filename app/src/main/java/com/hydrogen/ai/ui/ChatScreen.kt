@@ -300,6 +300,7 @@ fun ChatScreen(
     onDesktopAlertClosed: () -> Unit = {}
 ) {
     val uiResources = LocalResources.current
+    val crashGuard = LocalChatCrashGuard.current
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val app = LocalContext.current.applicationContext
     state.photoJobPrompt?.let { prompt ->
@@ -1187,6 +1188,7 @@ fun ChatScreen(
                             attempts.run {
                                 LocalDataCleanup.deleteScreenFiles(context.filesDir, context.cacheDir, connectionStore::deleteAll)
                             }
+                            attempts.run { crashGuard?.clear() }
                             attempts.finish()
                         }
                     } finally {
@@ -2901,6 +2903,10 @@ internal fun ChatBodyContent(
     val sharedWords = remember(uiResources, uiResources.configuration) { shareWords(uiResources) }
     val chat = state.activeConversation
     val messages = chat?.messages.orEmpty()
+    // Written while composing, not in an effect: a chat that crashes here never gets as far as an effect.
+    val crashGuard = LocalChatCrashGuard.current
+    crashGuard?.onScreen = chat?.takeIf { messages.isNotEmpty() && !it.temporary && !state.isTemporaryChat }?.id
+    val plain = messages.isNotEmpty() && chat != null && crashGuard != null && chat.id in crashGuard.plainChats
     val incoming = rememberIncomingTurn(state.activeConversationId, messages, state.isSending)
     val motion = OrbitTheme.motion
     // What the screen, copy, share and read-aloud use: replies without their hidden ```orbit-pc block.
@@ -3021,6 +3027,13 @@ internal fun ChatBodyContent(
                     onAction = onOpenSettings
                 )
             }
+            if (plain) {
+                NoticeCard(
+                    text = uiResources.getString(R.string.plain_chat_notice),
+                    actionLabel = uiResources.getString(R.string.plain_chat_show_normally),
+                    onAction = { chat?.id?.let { crashGuard?.showNormally(it) } }
+                )
+            }
             val unavailable = state.unavailableConnection
             if (unavailable != null && state.readiness.configured) {
                 val current = state.relayConfig
@@ -3057,6 +3070,8 @@ internal fun ChatBodyContent(
                 onOpenChat = onOpenChat,
                 onPickImages = onPickImages
             )
+        } else if (plain) {
+            key(chat?.id) { PlainChat(messages, selectedMatch.takeIf { findOpen }) }
         } else {
             val chatId = state.activeConversationId
             val listState = key(chatId) { rememberLazyListState(initialFirstVisibleItemIndex = messages.size) }

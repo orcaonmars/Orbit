@@ -306,6 +306,8 @@
     <string name="ui_fill_in_the_blanks_for_this_prompt">请补全这条提示词中的空白处。</string>
     <string name="ui_find_a_provider">查找服务提供方</string>
     <string name="ui_find_free_and_available_models">查找免费和可用的模型</string>
+    <string name="plain_chat_notice">打开这个对话时 Orbit 崩溃了，所以先用纯文本显示。你仍可以在这里复制内容，或从菜单分享。</string>
+    <string name="plain_chat_show_normally">恢复正常显示</string>
     <string name="ui_find_in_chat">在对话中查找</string>
     <string name="ui_find_in_conversation">在对话中查找</string>
     <string name="ui_find_models">查找模型</string>
