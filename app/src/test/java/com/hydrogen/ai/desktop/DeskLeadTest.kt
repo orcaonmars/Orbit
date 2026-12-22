@@ -175,6 +175,19 @@ class DeskLeadTest {
         assertTrue(runCatching { review { it.replace(Regex("\"files\":.*")) { "\"files\":[" + List(13) { file }.joinToString(",") + "]}" } } }.isFailure)
     }
 
+    @Test fun namesChangedFilesThatTheChecksRelyOn() {
+        fun touched(value: String) = review { it.replace("\"files\":", "\"touched\":$value,\"files\":") }
+        assertEquals(emptyList<String>(), review()?.touched)
+        assertEquals(listOf("src/a.test.ts", "package.json"), touched("""["src/a.test.ts","package.json"]""")?.touched)
+        // It informs the owner and never withholds the approval.
+        assertEquals("review-1", touched("""["src/a.test.ts"]""")?.review)
+        assertEquals(listOf("a tset", "b c"), touched("""["a\u202etset","b\nc"]""")?.touched)
+        assertEquals(50, touched(List(50) { "\"${"x".repeat(300)}\"" }.toString())?.touched?.size)
+        for (value in listOf("null", "1", "{}", "\"a\"", "[1]", "[null]", "[[]]", "[\"\"]", "[\"${"x".repeat(301)}\"]", List(51) { "\"a\"" }.toString())) {
+            assertTrue(value.take(40), runCatching { touched(value) }.isFailure)
+        }
+    }
+
     @Test fun numbersTheLinesOfTheNewFile() {
         val shown = deskPatch("===\n--- a/x\n+++ b/x\n@@ -1,3 +1,3 @@\n one\r\n-two\n+--- 2\n+++ three\n\\ No newline at end of file\n@@ -20 +21,2 @@ x\n-a\n+b\n+c\n")
         assertFalse(shown.added || shown.removed)
