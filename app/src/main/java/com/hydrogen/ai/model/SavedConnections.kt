@@ -22,7 +22,9 @@ data class SavedConnection(
     val label: String = "",
     val reasoningMode: ReasoningMode = ReasoningMode.AUTO,
     val pinned: Boolean = false,
-    val openAiProtocol: OpenAiProtocol = OpenAiProtocol.CHAT_COMPLETIONS
+    val openAiProtocol: OpenAiProtocol = OpenAiProtocol.CHAT_COMPLETIONS,
+    /** Kept, with its nickname and settings, but left out of the everyday model list. */
+    val hidden: Boolean = false
 ) {
     /** Same server and model, whatever the other settings. */
     fun sameTarget(other: SavedConnection): Boolean = key == other.key
@@ -95,7 +97,8 @@ object SavedConnections {
         val merged = connection.copy(
             needsKey = connection.needsKey || previous?.needsKey == true,
             label = previous?.label ?: connection.label,
-            pinned = previous?.pinned ?: connection.pinned
+            pinned = previous?.pinned ?: connection.pinned,
+            hidden = previous?.hidden ?: connection.hidden
         )
         val ordered = listOf(merged) + list.filterNot { it.sameTarget(connection) }
         val kept = (ordered.filter { it.pinned } + ordered.filterNot { it.pinned }).take(MAX).map { it.key }.toSet()
@@ -103,7 +106,15 @@ object SavedConnections {
     }
 
     fun setPinned(list: List<SavedConnection>, connection: SavedConnection, pinned: Boolean): List<SavedConnection> =
-        list.map { if (it.sameTarget(connection)) it.copy(pinned = pinned) else it }
+        list.map { if (it.sameTarget(connection)) it.copy(pinned = pinned, hidden = it.hidden && !pinned) else it }
+
+    /** A favorite is something to keep at hand, so hiding a model also stops it being one. */
+    fun setHidden(list: List<SavedConnection>, connection: SavedConnection, hidden: Boolean): List<SavedConnection> =
+        list.map { if (it.sameTarget(connection)) it.copy(hidden = hidden, pinned = it.pinned && !hidden) else it }
+
+    /** What the model list shows before asking for hidden ones. The model in use is never left out. */
+    fun shown(list: List<SavedConnection>, config: RelayConfig): List<SavedConnection> =
+        list.filter { !it.hidden || isCurrent(it, config) }
 
     fun rename(list: List<SavedConnection>, connection: SavedConnection, rawLabel: String): List<SavedConnection> {
         val clean = takeWhole(rawLabel.trim(), MAX_LABEL)
@@ -125,12 +136,13 @@ object SavedConnections {
 
     /**
      * What to switch to when [removing] includes the model in use: a favorite on the same service first, then the
-     * most recent model on the same service, then any favorite, then the most recent model anywhere. Null when
-     * nothing would be left to switch to.
+     * most recent model on the same service, then any favorite, then the most recent model anywhere. A hidden model
+     * is only used when no other is left. Null when nothing would be left to switch to.
      */
     fun replacementFor(list: List<SavedConnection>, removing: List<SavedConnection>): SavedConnection? {
         val gone = removing.map { it.key }.toSet()
-        val left = list.filterNot { it.key in gone }
+        val rest = list.filterNot { it.key in gone }
+        val left = rest.filterNot { it.hidden }.ifEmpty { rest }
         val anchor = removing.firstOrNull()
         val sameService = if (anchor == null) emptyList() else left.filter { sameServer(it, anchor) }
         return sameService.firstOrNull { it.pinned } ?: sameService.firstOrNull()
