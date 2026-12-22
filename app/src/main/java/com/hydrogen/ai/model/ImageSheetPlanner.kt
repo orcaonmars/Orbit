@@ -136,5 +136,16 @@ object ImageSheetPlanner {
         return "[Orbit note: " + parts.joinToString(" ") + "]"
     }
 
+    /** "3, 5 to 8 and 12" from ascending photo numbers. */
+    fun numberList(numbers: List<Int>): String {
+        val runs = mutableListOf<IntRange>()
+        for (number in numbers) {
+            if (runs.lastOrNull()?.last == number - 1) runs[runs.lastIndex] = runs.last().first..number
+            else runs += number..number
+        }
+        val parts = runs.map { if (it.first == it.last) "${it.first}" else "${it.first} to ${it.last}" }
+        return if (parts.size < 2) parts.joinToString() else parts.dropLast(1).joinToString() + " and " + parts.last()
+    }
+
     private fun ceilDiv(a: Int, b: Int): Int = (a + b - 1) / b
 }

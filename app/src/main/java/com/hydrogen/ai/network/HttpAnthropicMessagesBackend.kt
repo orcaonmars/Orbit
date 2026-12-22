@@ -305,6 +305,9 @@ class HttpAnthropicMessagesBackend(
                                 )
                             )
                             usedVision = true
+                            request.photoLabel(msg, att)?.let { label ->
+                                blocks += buildJsonObject { put("type", "text"); put("text", label) }
+                            }
                             blocks += buildJsonObject {
                                 put("type", "image")
                                 put("source", buildJsonObject {

@@ -20,8 +20,18 @@ data class ChatDispatchRequest(
     internal val reasoningEffort: String? = null,
     internal val openRouterReasoningEffort: String? = null,
     internal val completionTokenBudget: Int? = null,
-    internal val hostedSearch: WebSearch? = null
+    internal val hostedSearch: WebSearch? = null,
+    /** Attachment ID to the photo numbers it shows, when they differ from its place in its message. */
+    internal val photoLabels: Map<String, String> = emptyMap()
 ) {
+    /**
+     * The text sent right before an image, so the model cites the person's own photo numbers instead of counting
+     * images. Null for a photo sent alone. Photos left out of the request still hold their number.
+     */
+    internal fun photoLabel(message: ChatMessage, attachment: AttachmentManifestItem): String? =
+        photoLabels[attachment.id] ?: if (message.attachments.size < 2) null
+        else "Photo ${message.attachments.indexOf(attachment) + 1}:"
+
     /** Recheck the actual request, including backend calls made outside the chat view model. */
     internal fun searchFor(config: RelayConfig): WebSearch? {
         if (!config.webSearchEnabled || attachments.isNotEmpty() || messages.any { it.attachments.isNotEmpty() }) return null

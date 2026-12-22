@@ -365,6 +365,7 @@ class HttpGoogleAiStudioBackend(
                     when (val loaded = loader.loadImage(att.localUri, att.mimeType)) {
                         is ImageLoadResult.Success -> {
                             usedVision = true
+                            request.photoLabel(msg, att)?.let { label -> parts += buildJsonObject { put("text", label) } }
                             parts += buildJsonObject {
                                 put(
                                     "inlineData",
