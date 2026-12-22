@@ -82,6 +82,7 @@ import com.hydrogen.ai.model.RegeneratePolicy
 import com.hydrogen.ai.model.SystemPromptPolicy
 import com.hydrogen.ai.model.ToolCallRecord
 import com.hydrogen.ai.model.VerificationState
+import com.hydrogen.ai.model.VoiceInputPolicy
 import com.hydrogen.ai.network.ChatBackend
 import com.hydrogen.ai.network.ChatDispatchRequest
 import com.hydrogen.ai.network.ChatDispatchResult
@@ -907,6 +908,23 @@ class ChatViewModel(
     fun updateDraft(text: String) {
         if (_uiState.value.isDeletingLocalData) return
         _uiState.update { it.copy(draftText = text) }
+    }
+
+    /** Dictated words join the message box of the chat they were spoken in, open or not. */
+    internal fun appendDictation(targetId: String?, heard: String) {
+        _uiState.update { state ->
+            when {
+                targetId == null || state.isDeletingLocalData -> state
+                targetId == state.activeConversationId ->
+                    state.copy(draftText = VoiceInputPolicy.mergeIntoDraft(state.draftText, heard))
+                state.conversations.none { it.id == targetId } -> state
+                else -> {
+                    val before = state.parkedDrafts[targetId] ?: ParkedChatDraft("", emptyList())
+                    state.copy(parkedDrafts = state.parkedDrafts +
+                        (targetId to before.copy(text = VoiceInputPolicy.mergeIntoDraft(before.text, heard))))
+                }
+            }
+        }
     }
 
     internal fun stageFollowUp(choice: FollowUp): Boolean {

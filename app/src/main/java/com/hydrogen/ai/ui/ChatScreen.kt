@@ -502,13 +502,9 @@ fun ChatScreen(
             speech.start(
                 InAppSpeech.Mode.DICTATION,
                 onResult = { heard ->
-                    val current = viewModel.uiState.value
-                    if (current.activeConversationId != target) return@start
-                    if (heard != null) {
-                        viewModel.updateDraft(VoiceInputPolicy.mergeIntoDraft(current.draftText, heard))
-                    } else {
-                        dictationNote = Dictation.NO_SPEECH_MESSAGE to true
-                    }
+                    // Words stay with the chat they were spoken in, even if another one is open by now.
+                    if (heard != null) viewModel.appendDictation(target, heard)
+                    else if (sameChat()) dictationNote = Dictation.NO_SPEECH_MESSAGE to true
                 },
                 onFailure = { message -> if (sameChat()) dictationNote = message to true },
                 onInterrupted = { message -> if (sameChat()) dictationNote = message to true },
@@ -703,12 +699,16 @@ fun ChatScreen(
         chooseVoiceMode = false
         afterMicGranted = null
         endVoiceChat(null)
-        speech.cancel()
+        // Runs before the recognizer's own stop observer, so cancelling here would throw dictated words away.
+        speech.stopKeepingWords()
     }
     LifecycleEventEffect(Lifecycle.Event.ON_PAUSE) {
         if (voiceChat && manualVoice) clearVoiceSession()
     }
-    LifecycleEventEffect(Lifecycle.Event.ON_STOP) { clearVoiceSession() }
+    LifecycleEventEffect(Lifecycle.Event.ON_STOP) {
+        speech.stopForBackground()
+        clearVoiceSession()
+    }
     LaunchedEffect(state.activeConversationId) { clearVoiceSession() }
     val voiceChatPhase = when {
         !voiceChat -> null
