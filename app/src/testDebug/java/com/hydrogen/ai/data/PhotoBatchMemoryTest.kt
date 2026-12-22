@@ -5,6 +5,9 @@ import com.hydrogen.ai.model.AttachmentManifestItem
 import com.hydrogen.ai.model.ChatMessage
 import com.hydrogen.ai.model.ImageLimits
 import com.hydrogen.ai.model.MessageRole
+import com.hydrogen.ai.model.PhotoCoverage
+import com.hydrogen.ai.model.ProviderError
+import com.hydrogen.ai.model.ProviderErrorCategory
 import com.hydrogen.ai.model.RelayConfig
 import com.hydrogen.ai.network.ChatDispatchRequest
 import com.hydrogen.ai.network.ChatDispatchResult
@@ -100,5 +103,46 @@ class PhotoBatchMemoryTest {
         }
         assertTrue(grids.listFiles().orEmpty().isEmpty())
         assertEquals(500, originals.listFiles().orEmpty().size)
+    }
+
+    /** One damaged file must not cost its whole part, or fail the answer after every part was paid for. */
+    @Test fun oneDamagedPhotoAnywhereInABatchLeavesTheOthersReadable() = runBlocking {
+        val context = RuntimeEnvironment.getApplication()
+        val file = folder.newFile("ok.jpg")
+        val bitmap = Bitmap.createBitmap(64, 64, Bitmap.Config.ARGB_8888)
+        try {
+            file.outputStream().use { check(bitmap.compress(Bitmap.CompressFormat.JPEG, 80, it)) }
+        } finally {
+            bitmap.recycle()
+        }
+        val good = AttachmentManifestItem("", file.name, "image/jpeg", file.length(), file.toURI().toString())
+        val damaged = folder.newFile("damaged.jpg").apply { writeText("not an image") }
+        val loader = AndroidContentImagePayloadLoader(context)
+        // As the real backends do: any current photo that can't be encoded fails the whole request.
+        suspend fun send(part: ChatDispatchRequest): ChatDispatchResult =
+            if (part.attachments.all { loader.loadImage(it.localUri, it.mimeType) is ImageLoadResult.Success })
+                ChatDispatchResult.Success("Notes", "test", usedVision = true)
+            else ChatDispatchResult.Failure(ProviderError(ProviderErrorCategory.BAD_REQUEST_400, userMessage = "Nothing was sent."))
+
+        // 40 photos at 8 per request: photo 1 is sent as it is, photo 12 inside a grid, 21 leads the second part.
+        for (bad in listOf(1, 12, 21, 40)) {
+            val packer = DispatchImagePacker(AndroidImageSheetComposer(context, folder.newFolder()))
+            val photos = (1..40).map {
+                good.copy(id = "$it", localUri = if (it == bad) damaged.toURI().toString() else good.localUri)
+            }
+            val question = ChatMessage("q", "turn", MessageRole.USER, "Sort", 1L, attachments = photos)
+            val outcome = PhotoBatchReader(packer).prepare(ChatDispatchRequest("turn", messages = listOf(question),
+                attachments = photos), 8, "test", ::send) as PhotoBatchReader.Outcome.Ready
+            assertEquals("photo $bad", listOf(bad), outcome.notes.flatMap { it.missing })
+            val answer = packer.pack(outcome.request, 8, skipUnreadable = true)
+            try {
+                val result = send(answer.request)
+                assertTrue("photo $bad", result is ChatDispatchResult.Success)
+                assertEquals(PhotoCoverage(listOf(bad), emptyList()),
+                    answer.coverage(result as ChatDispatchResult.Success, outcome.notes))
+            } finally {
+                packer.discard(answer)
+            }
+        }
     }
 }

@@ -3390,7 +3390,8 @@ class ChatViewModel(
         }
         val notesCoverAll = reading is com.hydrogen.ai.network.PhotoBatchReader.Outcome.Ready && reading.roundsMissed == 0
         // Photos beyond the service's limit go into numbered grids for this request only.
-        val packed = imagePacker.pack(toSend, cap, notesCoverAll = notesCoverAll)
+        val packed = imagePacker.pack(toSend, cap, notesCoverAll = notesCoverAll,
+            skipUnreadable = reading is com.hydrogen.ai.network.PhotoBatchReader.Outcome.Ready)
         try {
             val rounds = (reading as? com.hydrogen.ai.network.PhotoBatchReader.Outcome.Ready)?.notes
             var pending = packed.coverage(null, rounds)

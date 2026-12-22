@@ -90,6 +90,19 @@ class AndroidImageSheetComposer(
             }
         }
 
+    override suspend fun canRead(item: AttachmentManifestItem): Boolean = withContext(Dispatchers.IO) {
+        try {
+            val read = AndroidImageCodec.read(context, item.localUri, item.mimeType, maxBytes)
+            read is AndroidImageCodec.Read.Bytes && AndroidImageCodec.bounds(read.data).let { it.width > 0 && it.height > 0 }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Exception) {
+            false
+        } catch (_: OutOfMemoryError) {
+            false
+        }
+    }
+
     override fun discard(item: AttachmentManifestItem) {
         val file = runCatching { File(java.net.URI.create(item.localUri)) }.getOrNull() ?: return
         // Only ever delete grids this composer made.

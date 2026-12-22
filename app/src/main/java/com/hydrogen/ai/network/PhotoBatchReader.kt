@@ -163,7 +163,7 @@ class PhotoBatchReader(
                 omittedAttachmentIds = emptySet(),
                 stream = false
             )
-            val packed = packer.pack(roundRequest, cap, firstPhotoNumber = first)
+            val packed = packer.pack(roundRequest, cap, firstPhotoNumber = first, skipUnreadable = true)
             val result = try {
                 currentCoroutineContext().ensureActive()
                 send(packed.request).also { currentCoroutineContext().ensureActive() }
