@@ -141,6 +141,13 @@ data class ChatUiState(
     val activeProject: com.hydrogen.ai.model.Project?
         get() = com.hydrogen.ai.model.Projects.projectOf(activeConversation, projects)
 
+    /**
+     * The open chat's saved service and model when they can't be restored, for example an address Orbit no longer
+     * accepts. The next message would go to [relayConfig] instead, so the chat says so. Choosing a model clears it.
+     */
+    val unavailableConnection: com.hydrogen.ai.model.ChatConnectionPreference?
+        get() = activeConversation?.preferredConnection?.takeIf { it.applyTo(relayConfig) == null }
+
     val activeConversation: Conversation?
         get() = conversations.firstOrNull { it.id == activeConversationId }
 

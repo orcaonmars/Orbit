@@ -1185,6 +1185,12 @@ class ChatViewModel(
         }
     }
 
+    /** The person chose to go on with the current model in a chat whose saved one can't be used. */
+    fun keepCurrentConnection() {
+        val state = _uiState.value
+        if (!state.isSending && state.unavailableConnection != null) rememberChatConnection(state.relayConfig)
+    }
+
     /** Save a selection on the current chat only. Temporary chats remain in memory. */
     private fun rememberChatConnection(config: RelayConfig) {
         val preferred = ChatConnectionPreference.capture(config)
