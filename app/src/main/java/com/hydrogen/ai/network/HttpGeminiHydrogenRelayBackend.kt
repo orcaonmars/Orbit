@@ -63,7 +63,9 @@ class HttpGeminiHydrogenRelayBackend(
     private val connectTimeoutMs: Int = 8_000,
     private val readTimeoutMs: Int = 60_000,
     /** Tests only: dial another address than the one in the URL (e.g. a fake server on 127.0.0.1). */
-    private val lanDialAddress: (ByteArray) -> ByteArray = { it }
+    private val lanDialAddress: (ByteArray) -> ByteArray = { it },
+    /** The same for sending a chat to a hosted address. */
+    private val openChatConnection: (URL) -> HttpURLConnection = ::providerConnection
 ) : ChatBackend {
 
     override suspend fun checkHealth(config: RelayConfig, bearerToken: String?): RelayHealthResult =
@@ -195,20 +197,24 @@ class HttpGeminiHydrogenRelayBackend(
             onStreamDelta, protocol
         )
         val failure = first.result as? ChatDispatchResult.Failure
-        if (foldUpFront || !hasSystem || failure == null || first.streamed ||
-            !rejectsSystemRole(failure.error.httpStatus, failure.error.technicalDetail)
-        ) {
-            return@withContext first.result
-        }
-        systemRoleRefused += foldKey
+        if (foldUpFront || !hasSystem || failure == null) return@withContext first.result
+        val detail = failure.error.technicalDetail
+        val resend = !first.streamed &&
+            rejectsSystemRole(first.status, detail, LocalServerPresets.isPrivateServer(baseUrl))
+        // Too late to resend, but the reason is clear: Try again then sends the form this model takes.
+        if (resend || saysNoSystemRole(detail)) systemRoleRefused += foldKey
+        if (!resend) return@withContext first.result
         dispatchOnce(baseUrl, token, wifi, model, useStream, withInstructionsInFirstUserTurn(effectiveRequest), onStreamDelta, protocol).result
     }
 
     /** Model servers (base URL and model) that refused a system message; later sends fold it into the user turn. */
     private val systemRoleRefused: MutableSet<String> = java.util.Collections.synchronizedSet(mutableSetOf())
 
-    /** One send. [streamed] is true once any reply text arrived, so a retry can never repeat visible output. */
-    private class Dispatch(val result: ChatDispatchResult, val streamed: Boolean)
+    /**
+     * One send. [streamed] is true once any reply text arrived, so a retry can never repeat visible output. [status] is
+     * the reply's own HTTP status: an error inside a 200 reply can call itself a 400, but the model had started.
+     */
+    private class Dispatch(val result: ChatDispatchResult, val streamed: Boolean, val status: Int?)
 
     private suspend fun dispatchOnce(
         baseUrl: String,
@@ -227,7 +233,7 @@ class HttpGeminiHydrogenRelayBackend(
         }
         val steps = RequestSteps.start()
         val result = sendOnce(baseUrl, token, wifi, model, useStream, request, tracked, protocol, steps).at(steps)
-        return Dispatch(result, streamed)
+        return Dispatch(result, streamed, steps.status)
     }
 
     private suspend fun sendOnce(
@@ -267,7 +273,7 @@ class HttpGeminiHydrogenRelayBackend(
         }
         var conn: HttpURLConnection? = null
         return try {
-            conn = providerConnection(URL(ProviderPresets.openAiEndpoint(baseUrl, "chat/completions"))).apply {
+            conn = openChatConnection(URL(ProviderPresets.openAiEndpoint(baseUrl, "chat/completions"))).apply {
                 instanceFollowRedirects = false
                 requestMethod = "POST"
                 doOutput = true
@@ -340,7 +346,7 @@ class HttpGeminiHydrogenRelayBackend(
         var conn: HttpURLConnection? = null
         return try {
             val endpoint = ProviderPresets.openAiEndpoint(ProviderPresets.normalizeBaseUrl(baseUrl), OpenAiResponsesProtocol.PATH)
-            val connection = providerConnection(URL(endpoint)).apply {
+            val connection = openChatConnection(URL(endpoint)).apply {
                 instanceFollowRedirects = false
                 requestMethod = "POST"
                 doOutput = true
@@ -880,6 +886,7 @@ class HttpGeminiHydrogenRelayBackend(
             // Stop closes the socket, so a reply the server is still thinking about doesn't hold the read open.
             withCancellableCloseables { register ->
                 openWifi(target, "POST", "/v1/chat/completions", headers, payload, register, steps::record).use { reply ->
+                    steps.status = reply.status
                     if (reply.status !in 200..299) {
                         val body = readCapped(reply.body)
                         return ChatDispatchResult.Failure(wifiHttpFailure(reply.status, body, reply.headers["retry-after"]))
@@ -955,16 +962,25 @@ class HttpGeminiHydrogenRelayBackend(
         /**
          * True for the error a chat template gives when it has no system role, for example LM Studio's
          * "Error rendering prompt with jinja template: System role not supported" or a llama.cpp
-         * "Conversation roles must alternate user/assistant". Needs a 4xx/5xx status and the word "system" or the
-         * alternation complaint, so ordinary bad requests and server outages are not retried.
+         * "Conversation roles must alternate user/assistant". The chat is then sent again, so [httpStatus] must be a
+         * refusal: 4xx, but not 408 or 499, after which the service may still have done and charged for the work. The
+         * same goes for every 5xx, except that local servers also report template errors as 500. On the user's
+         * [ownServer] a 5xx counts when its text clearly is one.
          */
-        internal fun rejectsSystemRole(httpStatus: Int?, body: String): Boolean {
-            if (httpStatus == null || httpStatus !in 400..599) return false
+        internal fun rejectsSystemRole(httpStatus: Int?, body: String, ownServer: Boolean): Boolean = when (httpStatus) {
+            null, 408, 499 -> false
+            in 400..499 -> saysNoSystemRole(body) || body.lowercase().let { text ->
+                text.contains("system") && listOf("role", "template", "prompt").any { it in text }
+            }
+            in 500..599 -> ownServer && saysNoSystemRole(body)
+            else -> false
+        }
+
+        /** A chat template's own words, not just an error that mentions a system and a prompt. */
+        private fun saysNoSystemRole(body: String): Boolean {
             val text = body.lowercase()
-            val mentionsSystemRole = text.contains("system") &&
-                (text.contains("role") || text.contains("template") || text.contains("jinja") || text.contains("prompt"))
-            val alternation = text.contains("roles must alternate")
-            return mentionsSystemRole || alternation
+            return text.contains("system role") || text.contains("roles must alternate") ||
+                (text.contains("jinja") && text.contains("system"))
         }
 
         /**
