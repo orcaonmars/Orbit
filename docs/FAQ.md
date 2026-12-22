@@ -16,7 +16,9 @@ on your own computer, [connect Ollama](OLLAMA.md).
 
 Pick a model that accepts images. Attach screenshots in one message and ask for
 photo numbers. Orbit can use several requests for a large batch. Try a few first
-to check readability and cost. Check important figures against the originals.
+to check readability and cost. Check important figures against the originals: in
+a finished answer, tap a photo number to open that exact photo. Lists such as
+“photos 3, 7 and 12” and Chinese labels such as “照片 3” or “第 3 张照片” work too.
 
 **Why can’t I tap a photo number or find Fleet?**
 
