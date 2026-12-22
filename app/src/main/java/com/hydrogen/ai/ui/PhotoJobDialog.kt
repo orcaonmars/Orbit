@@ -43,5 +43,6 @@ internal fun Resources.sendReviewText(review: SendReview): String = buildList {
     if (review.reachesCap && review.capNanoUsd != null) {
         add(getString(R.string.photo_job_cap, PhotoJobCost.dollars(review.spentNanoUsd),
             PhotoJobCost.capText(review.capNanoUsd)))
+        if (review.unpricedRequests > 0) add(getString(R.string.photo_job_cap_unpriced, review.unpricedRequests))
     }
 }.joinToString("\n\n")

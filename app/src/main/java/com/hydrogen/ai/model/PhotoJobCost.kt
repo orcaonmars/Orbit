@@ -40,11 +40,26 @@ object PhotoJobCost {
     }
 
     /**
-     * The chat's estimated spend so far, from its saved receipts; requests with no price count as zero. Answers that
-     * a retry or an edit replaced were paid for too, so hidden versions count.
+     * The chat's known spend so far, from its saved receipts: what the service reported (one OpenRouter credit is one
+     * US dollar), otherwise Orbit's estimate. Requests with neither are left out and counted by [unpricedRequests].
+     * Answers that a retry or an edit replaced were paid for too, so hidden versions count.
      */
     fun spentNanoUsd(messages: List<ChatMessage>): Long =
-        MessageVersions.everyMessage(messages).sumOf { message -> message.spend.sumOf { it.estimatedNanoUsd ?: 0L } }
+        MessageVersions.everyMessage(messages).sumOf { message -> message.spend.sumOf { it.knownNanoUsd() ?: 0L } }
+
+    /** Requests that may have cost something Orbit can't put a figure on. A server on the person's own network is free. */
+    fun unpricedRequests(messages: List<ChatMessage>): Int =
+        MessageVersions.everyMessage(messages).filter { it.role == MessageRole.ASSISTANT }.sumOf { message ->
+            val receipts = message.spend.count { it.knownNanoUsd() == null && it.service !in FREE_SERVICES }
+            // Older replies were saved without a receipt.
+            val unrecorded = message.status == MessageStatus.COMPLETED && message.spend.none { !it.photoRead } &&
+                message.requestProfile?.providerLabel !in FREE_SERVICES
+            receipts + if (unrecorded) 1 else 0
+        }
+
+    private val FREE_SERVICES = setOf("Local server", "Offline")
+
+    private fun SpendReceipt.knownNanoUsd(): Long? = reportedNanoCredits ?: estimatedNanoUsd
 
     /** True when the chat has a cap and this send would reach it, counting an unknown price as nothing. */
     fun reachesCap(spentNanoUsd: Long, sendNanoUsd: Long?, capNanoUsd: Long?): Boolean =

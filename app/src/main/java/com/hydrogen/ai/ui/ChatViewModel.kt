@@ -3048,7 +3048,8 @@ class ChatViewModel(
             destination = currentServiceName(config)
                 ?: com.hydrogen.ai.model.PrivacySummary.hostOf(config.effectiveBaseUrl).orEmpty(),
             modelId = config.modelId,
-            unencrypted = com.hydrogen.ai.model.LocalServerPresets.isWifiServer(config.effectiveBaseUrl))
+            unencrypted = com.hydrogen.ai.model.LocalServerPresets.isWifiServer(config.effectiveBaseUrl),
+            unpricedRequests = com.hydrogen.ai.model.PhotoJobCost.unpricedRequests(chat?.messages.orEmpty()))
     }
 
     /** Run before staging a turn or changing a reply. Only confirmation can resume this exact action. */
