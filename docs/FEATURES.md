@@ -7,6 +7,7 @@ Large batches are not unlimited: file sizes, memory, model support, context and 
 | Hundreds of screenshots | Attach a batch to a vision model and inspect its numbered sources. | [Photo demo and disclosure](../README.md) |
 | Phone steering | Start, watch, answer and stop a reachable paired PC task; review edits on the PC. | [Pairing walkthrough](DESKTOP-PREVIEW.md), [illustrative desktop Fleet UI](https://github.com/orcaonmars/orbit-desktop/blob/main/docs/screenshots/showcase/fleet.png) |
 | Screenshot results | Choose receipts, a chat timeline or notes; review before saving CSV or text. | Offered after a photo batch finishes |
+| Example answer | See a made-up answer and open its photos before adding a key; nothing is sent. | **See an example** on the first screen, before setup |
 | A tidy model list | Hide models you rarely use from the picker. They stay saved and searchable. | [Choose which models show](PROVIDERS.md#choose-which-models-show) |
 | Compare answers | Ask up to four models in the same conversation. | [Comparison screen](screenshots/showcase/compare.png) |
 
