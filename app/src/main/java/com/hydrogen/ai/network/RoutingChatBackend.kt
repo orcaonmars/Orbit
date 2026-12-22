@@ -137,7 +137,7 @@ class RoutingChatBackend(
                     userMessage = "The service took too long to finish. Tap Try again or try a smaller model.",
                     sourceLayer = NetworkErrorClassifier.TIMEOUT,
                     lastStep = steps.last
-                ))
+                ), unsafeToRepeat = false, mayBeCharged = steps.mayBeCharged())
             }
         }
         return if (result is ChatDispatchResult.Failure) result.copy(error = result.error.hiding(bearerToken)) else result

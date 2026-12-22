@@ -93,11 +93,13 @@ sealed interface ChatDispatchResult {
      * A failed stream can have started a tool or hidden work without an emitted text delta ([unsafeToRepeat]).
      * [started] says the service had accepted the request (a 2xx status) before it failed, so it may charge for it,
      * even when the error inside the reply says it was busy.
+     * [mayBeCharged] says the whole request went out to a hosted service that didn't clearly refuse it.
      */
     data class Failure(
         val error: ProviderError,
         internal val unsafeToRepeat: Boolean,
-        internal val started: Boolean = false
+        internal val started: Boolean = false,
+        internal val mayBeCharged: Boolean = false
     ) : ChatDispatchResult {
         constructor(error: ProviderError) : this(error, false)
     }

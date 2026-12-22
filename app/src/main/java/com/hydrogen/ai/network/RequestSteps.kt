@@ -31,6 +31,16 @@ internal class RequestSteps : AbstractCoroutineContextElement(RequestSteps) {
         }
     }
 
+    /**
+     * True when a hosted service got as far as [RequestStep.SENT] and didn't clearly refuse the request, so it may
+     * charge although no full reply came. A 408, a 499 and most 5xx answers don't say the work wasn't done.
+     */
+    fun mayBeCharged(): Boolean {
+        if (!hosted || (last != RequestStep.SENT && last != RequestStep.REPLY_STARTED)) return false
+        val answered = status ?: return true
+        return answered !in RetryAfterPolicy.RETRY_STATUSES && (answered !in 300..499 || answered == 408 || answered == 499)
+    }
+
     companion object Key : CoroutineContext.Key<RequestSteps> {
         /** The caller's record, or a new one, cleared for a new request. */
         suspend fun start(): RequestSteps = (coroutineContext[RequestSteps] ?: RequestSteps()).also { it.record(null) }
@@ -48,7 +58,7 @@ internal fun ChatDispatchResult.at(steps: RequestSteps): ChatDispatchResult =
         // A busy error inside a hosted reply that had begun is not sent again by Orbit, and Try again may be charged too.
         val counts = steps.hosted && started && error.httpStatus in RetryAfterPolicy.RETRY_STATUSES
         copy(error = if (counts) worded.copy(userMessage = worded.userMessage.trimEnd() + NetworkErrorClassifier.MAY_COUNT_IT) else worded,
-            started = started)
+            started = started, mayBeCharged = steps.mayBeCharged())
     } else this
 
 /**

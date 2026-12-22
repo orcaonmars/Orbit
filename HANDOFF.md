@@ -36,9 +36,12 @@ credits. Stream snapshots are not additive. An interrupted reply or malformed us
 must never turn into a zero charge. Only the built-in chat endpoint that needs the usage
 opt-in gets the extra stream option. No separate request is sent.
 
-**More options > Chat spend** is a read-only snapshot. Only finished requests on the
-visible path count. Comparisons and successful photo reads are separate; reusing local
-photo notes does not charge them again. Hidden versions and earlier interrupted attempts
+**More options > Chat spend** is a read-only snapshot. Finished requests on the visible
+path count, and so do failed ones that went out in full to a hosted service that didn't
+clearly refuse them (`RequestSteps.mayBeCharged`). A failed one has no amount, only an
+unknown cost, and never makes the spending cap ask. Stopped replies, and those cut off
+because Orbit closed, aren't recorded. Comparisons and photo reads are separate; reusing
+local photo notes does not charge them again. Hidden versions and earlier interrupted attempts
 are not a billing ledger. Credits stay separate from estimated USD; unknown is not zero.
 Receipts never enter the next prompt, portable backup, imported chat or new branch.
 Temporary receipts live only as long as their chat.

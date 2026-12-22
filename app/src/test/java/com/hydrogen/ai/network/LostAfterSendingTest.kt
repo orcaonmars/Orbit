@@ -43,7 +43,9 @@ class LostAfterSendingTest {
         } catch (e: IOException) {
             val service = if (address == hosted) "Example" else null
             val result = ChatDispatchResult.Failure(NetworkErrorClassifier.classify(e, address, service, forChat = true)).at(steps)
-            return (result as ChatDispatchResult.Failure).error.also { assertEquals(step, it.lastStep) }
+            val reached = step == RequestStep.SENT || step == RequestStep.REPLY_STARTED
+            assertEquals("$address $step", address == hosted && reached, (result as ChatDispatchResult.Failure).mayBeCharged)
+            return result.error.also { assertEquals(step, it.lastStep) }
         }
     }
 

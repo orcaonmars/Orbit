@@ -71,16 +71,21 @@ internal object ReplyPricing {
     fun rates(config: RelayConfig, nowMs: Long): Pair<Long, Long>? =
         rate(serviceFor(config), config.modelId, nowMs)?.let { it.ordinary to it.output }
 
+    private fun nameOf(config: RelayConfig): String = serviceFor(config)?.title ?: when {
+        config.route == ProviderRoute.LOCAL_OFFLINE -> "Offline"
+        LocalServerPresets.isPrivateServer(config.effectiveBaseUrl) -> "Local server"
+        else -> "Custom provider"
+    }
+
+    /** A request that failed after it went out. Its cost is unknown, so there is no amount to fill in. */
+    fun unfinished(config: RelayConfig, photoRead: Boolean): SpendReceipt =
+        SpendReceipt(nameOf(config), photoRead, unfinished = true)
+
     fun capture(
         config: RelayConfig, result: ChatDispatchResult.Success, nowMs: Long, photoRead: Boolean = false
     ): SpendReceipt {
-        val endpoint = config.effectiveBaseUrl
         val service = serviceFor(config)
-        val name = service?.title ?: when {
-            config.route == ProviderRoute.LOCAL_OFFLINE -> "Offline"
-            LocalServerPresets.isPrivateServer(endpoint) -> "Local server"
-            else -> "Custom provider"
-        }
+        val name = nameOf(config)
         val u = result.usage ?: return SpendReceipt(name, photoRead)
         val receipt = SpendReceipt(
             name, photoRead, u.inputTokens, u.outputTokens, u.cachedInputTokens, u.cacheWriteTokens,
