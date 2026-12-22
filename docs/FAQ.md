@@ -31,6 +31,13 @@ history and any included photos or context with the selected service. Temporary
 chats stay out of saved history and backups; the service can still retain requests.
 [How Orbit protects your data](SECURITY.md)
 
+**What does a chat backup hold?**
+
+Settings, **Back up chats** saves chat text and reply versions as one file. It never
+holds photos, files, drafts or keys. **Restore chats** first shows how many chats
+will be added, how many are already on the phone, and what is damaged or missing.
+Nothing changes until you choose Restore, and chats already on the phone are kept.
+
 **The connection test passed. Why did my message fail?**
 
 The check can verify a key or model list without generating a reply. Try a short

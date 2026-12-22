@@ -837,6 +837,7 @@ fun ChatScreen(
 
     val backupExporter = rememberBackupExporter(viewModel.backupExport)
     val importHistory = rememberHistoryImporter(viewModel.historyImport)
+    viewModel.restoreReview.collectAsStateWithLifecycle().value?.let { RestorePreviewDialog(it) }
     val clipboard = androidx.compose.ui.platform.LocalClipboardManager.current
     val pasteChatCode = { viewModel.historyImport.pasted(clipboard.getText()?.text) }
 
