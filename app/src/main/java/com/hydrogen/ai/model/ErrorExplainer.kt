@@ -86,7 +86,18 @@ object ErrorExplainer {
                 waitStep(error.retryAfterSeconds, resources, wording(resources, R.string.ui_wait_a_moment_then_tap_try_again, "Wait a moment, then tap Try again.")),
                 wording(resources, R.string.ui_if_it_keeps_failing_pick_another_model, "If it keeps failing, pick another model.")
             )
-            ProviderErrorCategory.NETWORK_TIMEOUT -> networkSteps(error.sourceLayer, ownServer, resources)
+            ProviderErrorCategory.NETWORK_TIMEOUT -> if (NetworkErrorClassifier.lostAfterSending(error) && ownServer) {
+                listOf(
+                    wording(resources, R.string.ui_wait_a_moment_then_tap_try_again, "Wait a moment, then tap Try again."),
+                    // A server that had started to reply was running. One that got no further may have just stopped.
+                    if (error.lastStep == RequestStep.REPLY_STARTED) wording(resources, R.string.ui_or_pick_a_smaller_model, "Or pick a smaller model.")
+                    else wording(resources, R.string.error_step_server_still_running, "If it keeps failing, check that the server is still running.")
+                )
+            } else if (NetworkErrorClassifier.lostAfterSending(error)) {
+                networkSteps(NetworkErrorClassifier.OTHER, ownServer = false, resources)
+            } else {
+                networkSteps(error.sourceLayer, ownServer, resources)
+            }
             ProviderErrorCategory.CANCELLED -> listOf(wording(resources, R.string.ui_tap_try_again_to_send_it_again, "Tap Try again to send it again."))
             ProviderErrorCategory.UNKNOWN_PROTOCOL -> listOf(
                 wording(resources, R.string.ui_check_the_server_address_in_models_and_providers, "Check the server address in Models and providers."),
@@ -163,7 +174,8 @@ object ErrorExplainer {
                 userMessage = entry.message,
                 technicalDetail = entry.detail,
                 retryAfterSeconds = entry.retryAfterSeconds,
-                sourceLayer = entry.sourceLayer
+                sourceLayer = entry.sourceLayer,
+                lastStep = entry.lastStep
             ),
             serviceName = entry.service,
             keyPage = keyPage,

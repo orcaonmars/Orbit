@@ -80,6 +80,32 @@ object NetworkErrorClassifier {
     }
 
     /**
+     * True when the connection ended after the whole request had left the phone. That alone doesn't prove the server
+     * received it: a reused connection may already have been closed at the other end. A reply that took too long is
+     * not a lost connection.
+     */
+    fun lostAfterSending(error: ProviderError): Boolean =
+        error.category == ProviderErrorCategory.NETWORK_TIMEOUT && error.httpStatus == null &&
+            (error.lastStep == RequestStep.SENT || error.lastStep == RequestStep.REPLY_STARTED) &&
+            error.sourceLayer in setOf(DNS, REFUSED, TLS, UNREACHABLE, OTHER, OFFLINE)
+
+    /** [error] from a chat request, saying what the recorded step proves. Unchanged unless [lostAfterSending]. */
+    fun afterSending(error: ProviderError, hosted: Boolean): ProviderError {
+        if (!lostAfterSending(error)) return error
+        val message = if (error.lastStep == RequestStep.SENT) "Your message was sent, but the connection ended before a reply arrived."
+        else "The reply started, but the connection ended before it was complete."
+        return error.copy(userMessage = message + (if (hosted) MAY_COUNT_IT else "") + " Your message is saved.")
+    }
+
+    /** Added for a hosted service that may charge for this request although it brought no full reply. */
+    const val MAY_COUNT_IT = " The service may still count it."
+
+    /** [failure] from reading photos in parts. Its own line about counting covers every part, so one is enough. */
+    internal fun countedOnce(failure: ChatDispatchResult.Failure): ChatDispatchResult.Failure =
+        if (PhotoBatchReader.MAY_STILL_COUNT !in failure.error.userMessage) failure
+        else failure.copy(error = failure.error.copy(userMessage = failure.error.userMessage.replace(MAY_COUNT_IT, "")))
+
+    /**
      * True when [error], made by [classify], says no connection was ever made, so the server got nothing. The
      * recorded step settles it, including for a connect timeout. Without one, only the exception is known: a broken
      * secure connection or a phone that went offline can also interrupt a request that was already sent, so those
