@@ -14,6 +14,7 @@ internal object ImageMetadata {
         bytes.startsWith(JPEG) -> guarded { jpeg(bytes) }
         bytes.startsWith(PNG) -> guarded { png(bytes) }
         bytes.size >= 12 && bytes.ascii(0, 4) == "RIFF" && bytes.ascii(8, 4) == "WEBP" -> guarded { webp(bytes) }
+        bytes.startsWith(GIF) -> guarded { gif(bytes) }
         else -> bytes
     }
 
@@ -97,6 +98,61 @@ internal object ImageMetadata {
         return result
     }
 
+    /**
+     * Frames, their timing and the colour tables are copied. Comments and application blocks (XMP, editor data) are
+     * not, except for how often the animation repeats.
+     */
+    private fun gif(b: ByteArray): ByteArray? {
+        val version = b.ascii(3, 3)
+        if (version != "87a" && version != "89a") return null
+        val out = ByteArrayOutputStream(b.size)
+        var i = 13 + colorTable(b.u8(10))
+        if (i > b.size) return null
+        out.write(b, 0, i)
+        while (true) {
+            // Some encoders leave out the end marker, or put stray zeros between blocks.
+            if (i == b.size || b.u8(i) == 0x3B) {
+                out.write(0x3B)
+                return out.toByteArray()
+            }
+            val start = i
+            when (b.u8(i)) {
+                0x00 -> i++
+                0x2C -> {
+                    // A frame: position, its own colours, code size, then the compressed picture.
+                    i = subBlocksEnd(b, i + 10 + colorTable(b.u8(i + 9)) + 1)
+                    out.write(b, start, i - start)
+                }
+                0x21 -> {
+                    val label = b.u8(i + 1)
+                    i = subBlocksEnd(b, i + 2)
+                    when {
+                        // Timing and transparency, and text drawn as part of the picture.
+                        label == 0xF9 || label == 0x01 -> out.write(b, start, i - start)
+                        label == 0xFF && isLoopCount(b, start) -> {
+                            out.write(b, start, 18)
+                            out.write(0)
+                        }
+                    }
+                }
+                else -> return null
+            }
+        }
+    }
+
+    /** Only the repeat count is kept, so nothing else can ride along in the same block. */
+    private fun isLoopCount(b: ByteArray, at: Int): Boolean =
+        b.u8(at + 2) == 11 && b.ascii(at + 3, 11) in GIF_LOOP && b.u8(at + 14) == 3 && b.u8(at + 15) == 1
+
+    private fun colorTable(flags: Int): Int = if (flags and 0x80 == 0) 0 else 3 shl ((flags and 7) + 1)
+
+    /** Data comes in pieces of up to 255 bytes; an empty piece ends it. */
+    private fun subBlocksEnd(b: ByteArray, from: Int): Int {
+        var i = from
+        while (b.u8(i) != 0) i += 1 + b.u8(i)
+        return i + 1
+    }
+
     private fun ByteArray.u8(at: Int): Int = this[at].toInt() and 0xFF
     private fun ByteArray.ascii(at: Int, length: Int): String = String(this, at, length, Charsets.ISO_8859_1)
     private fun ByteArray.littleEndian(at: Int): Long =
@@ -106,6 +162,8 @@ internal object ImageMetadata {
 
     private val JPEG = byteArrayOf(0xFF.toByte(), 0xD8.toByte(), 0xFF.toByte())
     private val PNG = byteArrayOf(0x89.toByte(), 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A)
+    private val GIF = byteArrayOf(0x47, 0x49, 0x46, 0x38)
+    private val GIF_LOOP = setOf("NETSCAPE2.0", "ANIMEXTS1.0")
     private const val END = 0xD9
     private const val SCAN = 0xDA
     private const val COMMENT = 0xFE

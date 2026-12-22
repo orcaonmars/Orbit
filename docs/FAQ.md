@@ -28,7 +28,7 @@ connection need a [build from the current source](BUILDING.md#build). For Fleet,
 
 Saved chats live on this device. Sending a message shares the question, relevant
 history and any included photos or context with the selected service. Orbit leaves
-out metadata such as place, time and camera from JPEG, PNG, WebP and HEIC photos it sends. Temporary
+out metadata such as place, time and camera from JPEG, PNG, WebP, GIF and HEIC photos it sends. Temporary
 chats stay out of saved history and backups; the service can still retain requests.
 [How Orbit protects your data](SECURITY.md)
 

@@ -60,8 +60,32 @@ class ImageMetadataTest {
     @Test fun damagedFilesAreRefusedAndOtherFormatsAreLeftAlone() {
         val whole = join(start, exif, tables, scan, end)
         for (length in 3 until whole.size) assertNull("cut at $length", ImageMetadata.strip(whole.copyOf(length)))
-        val gif = text("GIF89a...")
-        assertSame(gif, ImageMetadata.strip(gif))
+        val other = text("BM not handled here")
+        assertSame(other, ImageMetadata.strip(other))
+    }
+
+    private fun pieces(vararg data: ByteArray) = join(*data.map { join(bytes(it.size), it) }.toTypedArray(), bytes(0))
+    private val loop = join(bytes(0x21, 0xFF), pieces(text("NETSCAPE2.0"), bytes(1, 0, 0)))
+    private val gifHead = join(text("GIF89a"), bytes(1, 0, 1, 0, 0x80, 0, 0), ByteArray(6) { 9 })
+    private val timing = bytes(0x21, 0xF9, 4, 4, 10, 0, 0, 0)
+    // The second frame has its own colours, and picture data that looks like an extension and an end marker.
+    private val frame = join(bytes(0x2C, 0, 0, 0, 0, 1, 0, 1, 0, 0, 2), pieces(bytes(0x4C, 1)))
+    private val frame2 = join(bytes(0x2C, 0, 0, 0, 0, 1, 0, 1, 0, 0x81), ByteArray(12) { 3 }, bytes(2), pieces(bytes(0x21, 0xFE, 0x3B), bytes(7)))
+
+    @Test fun gifKeepsItsFramesTimingAndLoopOnly() {
+        val comment = join(bytes(0x21, 0xFE), pieces(text("DEMO-COMMENT")))
+        // XMP is stored without piece lengths and ends in a run that leads any reader to its end.
+        val xmp = join(bytes(0x21, 0xFF, 11), text("XMP DataXMP"), text("<x>DEMO-AUTHOR</x>"),
+            bytes(1), ByteArray(256) { (255 - it).toByte() }, bytes(0))
+        val editor = join(bytes(0x21, 0xFF), pieces(text("DEMOEDIT1.0"), text("DEMO-PLACE")))
+        val clean = join(gifHead, loop, timing, frame, timing, frame2, bytes(0x3B))
+        val raw = join(gifHead, comment, loop, xmp, timing, comment, frame, editor, timing, frame2, bytes(0x3B), text("DEMO-TRAILER"))
+        assertArrayEquals(clean, ImageMetadata.strip(raw))
+        assertArrayEquals("already clean", clean, ImageMetadata.strip(clean))
+        assertArrayEquals("no end marker", clean, ImageMetadata.strip(clean.copyOf(clean.size - 1)))
+        val stuffed = join(bytes(0x21, 0xFF), pieces(text("NETSCAPE2.0"), bytes(1, 0, 0), text("DEMO-HIDDEN")))
+        assertArrayEquals(join(gifHead, loop, frame, bytes(0x3B)), ImageMetadata.strip(join(gifHead, stuffed, frame, bytes(0x3B))))
+        assertNull("cut inside a frame", ImageMetadata.strip(join(gifHead, frame.copyOf(frame.size - 2))))
     }
 
     @Test fun whatIsSentHasNoMetadataEvenWhenTheFileCannotBeCleaned() {
