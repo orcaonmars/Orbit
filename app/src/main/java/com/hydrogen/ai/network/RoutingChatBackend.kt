@@ -1,5 +1,6 @@
 package com.hydrogen.ai.network
 
+import com.hydrogen.ai.model.LocalServerPresets
 import com.hydrogen.ai.model.ProviderError
 import com.hydrogen.ai.model.ProviderErrorCategory
 import com.hydrogen.ai.model.ProviderRoute
@@ -67,6 +68,7 @@ internal suspend fun <T : Any> withProgressTimeoutOrNull(
  *
  * A chat the provider turns away as busy or rate-limited (429, 503, 529) before any reply arrives is sent once more
  * after a short wait, on every route alike ([sendWithOverloadRetry], [RetryAfterPolicy]). [retryPause] is the wait.
+ * Parts of a large photo set are left to [PhotoBatchReader], which sends a refused part again itself.
  */
 class RoutingChatBackend(
     private val relayBackend: ChatBackend,
@@ -113,7 +115,9 @@ class RoutingChatBackend(
         val result = if (backend == null) {
             ChatDispatchResult.Failure(localUnavailableError())
         } else {
-            sendWithOverloadRetry(onStreamDelta, retryPause) { deltas ->
+            val ownServer = config.route == ProviderRoute.GEMINI_HYDROGEN_RELAY &&
+                LocalServerPresets.isPrivateServer(config.effectiveBaseUrl)
+            sendWithOverloadRetry(onStreamDelta, retryPause, ownServer, request.resendWhenBusy) { deltas ->
                 // Each attempt (including a photo round) has its own limits. A parent cancellation
                 // is still Stop, not a timeout; the transport's cancellation handler closes the socket.
                 val steps = RequestSteps()
