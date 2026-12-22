@@ -14,6 +14,17 @@ object SpeakableText {
 
     const val CODE_BLOCK_NOTE = "(code block shown on screen)"
 
+    /** What symbols become when read aloud. [percent] takes the number in front of the sign, if there is one. */
+    private class Spoken(
+        val codeNote: String, val link: String, val and: String, val lessThan: String, val greaterThan: String,
+        val to: String, val from: String, val times: String, val dividedBy: String, val percent: (String) -> String
+    )
+
+    private val english = Spoken(CODE_BLOCK_NOTE, "link", " and ", " less than ", " greater than ",
+        " to ", " from ", " times ", " divided by ") { "$it percent" }
+    private val chinese = Spoken("（代码块见屏幕）", "链接", " 和 ", " 小于 ", " 大于 ",
+        " 到 ", " 来自 ", " 乘以 ", " 除以 ") { if (it.isEmpty()) "%" else "百分之$it" }
+
     private val image = Regex(
         "!\\[([^\\]\\n]*)]\\((?:<[^>\\n]*>|[^()\\s]*(?:\\([^()\\s]*\\)[^()\\s]*)*)" +
             "(?:\\s+(?:\"[^\"\\n]*\"|'[^'\\n]*'))?\\)"
@@ -42,7 +53,7 @@ object SpeakableText {
     private val escapedMarkdown = Regex("\\\\([\\\\`*_{}\\[\\]()#+\\-.!>|~])")
     private val extraBlankLines = Regex("\\n{3,}")
     private val spaces = Regex("[ \\t]{2,}")
-    private val percent = Regex("%")
+    private val percent = Regex("([0-9][0-9.,]*)?[ \\t]*%")
     private val rightArrow = Regex("(?:->|=>|\u2192|\u21D2)")
     private val leftArrow = Regex("(?:<-|\u2190|\u21D0)")
     private val times = Regex("\u00D7")
@@ -61,18 +72,24 @@ object SpeakableText {
         "jan", "feb", "mar", "apr", "jun", "jul", "aug", "sep", "sept", "oct", "nov", "dec"
     )
 
-    fun fromMarkdown(markdown: String): String {
+    /**
+     * Symbols are read in the language of the text itself, so an English reply on a Chinese phone stays English and
+     * the other way round. Text without words, such as "5 % 3", follows [chinesePhone]. [codeNote] stands in for
+     * a code block; null means a note in the language of the text.
+     */
+    fun fromMarkdown(markdown: String, chinesePhone: Boolean = phoneIsChinese(), codeNote: String? = CODE_BLOCK_NOTE): String {
         var text = markdown.replace("\r\n", "\n").replace('\r', '\n')
-        text = stripFencedCode(text)
+        val spoken = if (isChinese(bareUrl.replace(stripFencedCode(text, " "), " ")) ?: chinesePhone) chinese else english
+        text = stripFencedCode(text, codeNote ?: spoken.codeNote)
         text = referenceDefinition.replace(text, "")
         text = imageRef.replace(text) { it.groupValues[1] }
         text = image.replace(text) { it.groupValues[1] }
         text = linkRef.replace(text) { it.groupValues[1] }
         text = link.replace(text) { it.groupValues[1] }
-        text = autoLink.replace(text, "link")
+        text = autoLink.replace(text, spoken.link)
         // Preserve sentence punctuation consumed by the bare URL match so TTS still pauses naturally.
-        text = bareUrl.replace(text) { "link" + it.value.takeLastWhile { c -> c in ".,!?;:" } }
-        text = bareWww.replace(text) { "link" + it.value.takeLastWhile { c -> c in ".,!?;:" } }
+        text = bareUrl.replace(text) { spoken.link + it.value.takeLastWhile { c -> c in ".,!?;:" } }
+        text = bareWww.replace(text) { spoken.link + it.value.takeLastWhile { c -> c in ".,!?;:" } }
         text = inlineCode.replace(text) { it.groupValues[1] }
         text = speakTables(text)
         text = setextHeading.replace(text, "")
@@ -85,15 +102,15 @@ object SpeakableText {
         text = escapedMarkdown.replace(text) { it.groupValues[1] }
         text = text
             .replace("&nbsp;", " ", ignoreCase = true)
-            .replace("&amp;", " and ", ignoreCase = true)
-            .replace("&lt;", " less than ", ignoreCase = true)
-            .replace("&gt;", " greater than ", ignoreCase = true)
-        text = percent.replace(text, " percent")
-        text = rightArrow.replace(text, " to ")
-        text = leftArrow.replace(text, " from ")
-        text = times.replace(text, " times ")
-        text = dividedBy.replace(text, " divided by ")
-        text = ampersand.replace(text, " and ")
+            .replace("&amp;", spoken.and, ignoreCase = true)
+            .replace("&lt;", spoken.lessThan, ignoreCase = true)
+            .replace("&gt;", spoken.greaterThan, ignoreCase = true)
+        text = percent.replace(text) { spoken.percent(it.groupValues[1]) }
+        text = rightArrow.replace(text, spoken.to)
+        text = leftArrow.replace(text, spoken.from)
+        text = times.replace(text, spoken.times)
+        text = dividedBy.replace(text, spoken.dividedBy)
+        text = ampersand.replace(text, spoken.and)
         text = emoji.replace(text, "")
         text = text.lines().joinToString("\n") { it.trim() }
         text = spaces.replace(text, " ")
@@ -131,13 +148,40 @@ object SpeakableText {
         return out
     }
 
+    private fun phoneIsChinese(): Boolean = java.util.Locale.getDefault().language == "zh"
+
+    /**
+     * Whether [text] is mainly Chinese, judged by its script: more Chinese characters than words in Latin letters.
+     * Kana or Hangul means another language, whose replies keep the English words. Null when there are no words.
+     */
+    private fun isChinese(text: String): Boolean? {
+        var han = 0
+        var latinWords = 0
+        var inWord = false
+        var i = 0
+        while (i < text.length) {
+            val point = text.codePointAt(i)
+            i += Character.charCount(point)
+            val script = Character.UnicodeScript.of(point)
+            when (script) {
+                Character.UnicodeScript.HAN -> han++
+                Character.UnicodeScript.HIRAGANA, Character.UnicodeScript.KATAKANA, Character.UnicodeScript.HANGUL -> return false
+                else -> Unit
+            }
+            val latin = script != Character.UnicodeScript.HAN && Character.isLetter(point)
+            if (latin && !inWord) latinWords++
+            inWord = latin
+        }
+        return if (han == 0 && latinWords == 0) null else han > latinWords
+    }
+
     private class Fence(val start: Int, val marker: Char, val length: Int, val lineEnd: Int)
 
     /**
      * Replaces ``` and ~~~ fences (including an unclosed fence while a reply is still streaming) with
-     * [CODE_BLOCK_NOTE]. Inline runs such as "```x```" are not fences and are left for [inlineCode].
+     * [note]. Inline runs such as "```x```" are not fences and are left for [inlineCode].
      */
-    private fun stripFencedCode(text: String): String {
+    private fun stripFencedCode(text: String, note: String): String {
         if (!text.contains("```") && !text.contains("~~~")) return text
         val out = StringBuilder()
         var index = 0
@@ -145,7 +189,7 @@ object SpeakableText {
             val open = findFenceOpen(text, index) ?: break
             out.append(text, index, open.start)
             val close = findFenceEnd(text, open)
-            out.append(' ').append(CODE_BLOCK_NOTE).append(' ')
+            out.append(' ').append(note).append(' ')
             index = close ?: text.length
         }
         if (index < text.length) out.append(text, index, text.length)

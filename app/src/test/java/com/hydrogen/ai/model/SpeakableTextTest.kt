@@ -38,18 +38,17 @@ class SpeakableTextTest {
             "访问 https://example.com。继续！！\n" +
             "再看 www.example.com！完成？？\n" +
             "```kotlin\nsecret()\n```\n结束 `ok`。"
-        val spoken = SpeakableText.fromMarkdown(markdown)
+        val spoken = SpeakableText.fromMarkdown(markdown, codeNote = null)
         assertEquals(
-            "你好！看指南。\n访问 link。继续！！\n再看 link！完成？？\n" +
-                "${SpeakableText.CODE_BLOCK_NOTE}\n结束 ok。",
+            "你好！看指南。\n访问 链接。继续！！\n再看 链接！完成？？\n" +
+                "（代码块见屏幕）\n结束 ok。",
             spoken
         )
-        val chunks = SpeakableText.chunk(spoken, max = 28)
+        val chunks = SpeakableText.chunk(spoken, max = 18)
         val expected = listOf(
-            "你好！看指南。 访问 link。继续！！",
-            "再看 link！完成？？",
-            SpeakableText.CODE_BLOCK_NOTE,
-            "结束 ok。"
+            "你好！看指南。 访问 链接。继续！！",
+            "再看 链接！完成？？",
+            "（代码块见屏幕） 结束 ok。"
         )
         assertEquals(expected, chunks)
 
@@ -215,5 +214,29 @@ class SpeakableTextTest {
         assertTrue(chunks.size > 1)
         assertTrue(chunks.all { it.length <= SpeakableText.MAX_SENTENCE_CHUNK })
         assertEquals(200, chunks.sumOf { it.split(Regex("\\s+")).size })
+    }
+
+    @Test
+    fun symbolsAreReadInTheLanguageOfTheReply() {
+        fun read(text: String, chinesePhone: Boolean) = SpeakableText.fromMarkdown(text, chinesePhone, codeNote = null)
+        for (phone in listOf(true, false)) {
+            assertEquals("折扣 百分之50，见 链接。", read("折扣 50%，见 https://example.com/a?b=1。", phone))
+            assertEquals("北京 到 上海，3 乘以 4，猫 和 狗", read("北京 → 上海，3 × 4，猫 & 狗", phone))
+            assertEquals("先运行： （代码块见屏幕） 再重启。", read("先运行：\n```\nnpm install left right up down\n```\n再重启。", phone).replace("\n", " ").replace("  ", " "))
+            assertEquals("Up 50 percent, see link", read("Up 50%, see https://example.com/中文页面", phone))
+            assertEquals("The word 你好 means hello, 5 percent of the time", read("The word 你好 means hello, 5% of the time", phone))
+            // Japanese shares characters with Chinese but not its words.
+            assertEquals("割引は50 percentです", read("割引は50%です", phone))
+        }
+        // Chinese with product names is still Chinese.
+        assertEquals("用 Android Studio 打开项目，进度 百分之12.5", read("用 Android Studio 打开项目，进度 12.5%", false))
+        // No words at all: the phone decides.
+        assertEquals("百分之50 到 百分之60", read("50% → 60%", true))
+        assertEquals("50 percent to 60 percent", read("50% → 60%", false))
+    }
+
+    @Test
+    fun aLabelCanNameCodeItsOwnWay() {
+        assertEquals("Run: (code)", SpeakableText.fromMarkdown("Run:\n```\nls\n```", false, "(code)").replace("\n", " ").replace("  ", " "))
     }
 }
