@@ -505,6 +505,59 @@ class DesktopLayoutTest {
         for (text in kinds.values) fits("Lead: $text")
     }
 
+    @Test fun finishedWorkShowsEveryChangeBeforeItCanBeApproved() {
+        val run = leadRun {
+            it.replace("plan-review", "ready").replace("\"full\":false", "\"full\":false,\"canReview\":true,\"check\":\"failed\"").replaceFirst("\"state\":\"waiting\"", "\"state\":\"done\"")
+        }
+        val file = DeskLeadFile("src/a.md", "--- a/src/a.md\n+++ b/src/a.md\n@@ -1 +1,2 @@\n-one\n+two\n+three\n")
+        val whole = DeskLeadReview("run-1", "review-1", "main", "aaaaaaaaaaaa", "bbbbbbbbbbbb", false, "passed", listOf(file))
+        val review = mutableStateOf<DeskLeadReview?>(null)
+        val problem = mutableStateOf<String?>(null)
+        val events = mutableListOf<Any?>()
+        show {
+            DeskLeadCard(run, "session", true, review = { events.add("open") }) { _, _, _ -> }
+            review.value?.let {
+                DeskLeadReviewPanel(it, run, "session", true, problem.value, { events.add("close") }, { events.add("approve") },
+                    { path, line, note -> events.add(Triple(path, line, note)) }) { task, note, output -> events.add(Triple(task.number, note, output)) }
+            }
+        }
+        fits("The work is on its own branch. Review it here or on your PC.")
+        fits("A check failed on the PC.")
+        press("Review changes")
+        compose.runOnIdle { review.value = whole }
+        fun reach(label: String) = compose.onNode(hasScrollToIndexAction())
+            .performScrollToNode(hasText(label)).let { compose.onNodeWithText(label, useUnmergedTree = true).assertIsDisplayed() }
+        reach("Files changed: 1. Into main, aaaaaaaaaaaa → bbbbbbbbbbbb").assertTextFits()
+        reach("-one")
+        reach("+three").performClick()
+        reach("Comment on line 2")
+        compose.onNodeWithContentDescription("What should change here?").performTextInput("Say four")
+        reach("Approve and apply")
+        compose.onNodeWithText("Approve and apply").assertIsNotEnabled()
+        reach("Send comment").performClick()
+        reach("Cancel").performClick()
+        reach("Approve and apply").performClick()
+        compose.onNodeWithText("Apply to main?").assertIsDisplayed()
+        compose.onNodeWithText("Apply").performClick()
+        reach("Ask for a change").performClick()
+        reach("What should change?")
+        compose.onNodeWithContentDescription("What should change?").performTextInput("Shorter")
+        reach("Include the end of the failed check’s output")
+        reach("Send back").performClick()
+        compose.runOnIdle {
+            assertEquals(listOf("open", Triple("src/a.md", 2, "Say four"), "approve", Triple(1, "Shorter", true)), events)
+            problem.value = LEAD_DENIED
+            review.value = whole.copy(review = null, files = listOf(file, DeskLeadFile("logo.png", null)))
+        }
+        compose.onNodeWithText("Your PC didn’t accept this. Refresh, then review the latest plan or check the run there.").assertIsDisplayed()
+        reach("This file can’t be shown here. Review it on your PC.")
+        reach("Part of this can’t be shown or approved here. Finish the review on your PC.")
+        compose.onNodeWithText("Approve and apply").assertDoesNotExist()
+        compose.runOnIdle { review.value = whole.copy(review = null, tested = "needed") }
+        reach("Run your checks on the PC, then open this again to approve it.")
+        compose.onNodeWithText("Approve and apply").assertDoesNotExist()
+    }
+
     @Test fun leadCardOffersNoDecisionForAnIncompletePlanOrFinishedWork() {
         val run = mutableStateOf(leadRun { it.replace("Add a receipt", "Add [hidden]") })
         show { DeskLeadCard(run.value, "session", true) { _, _, _ -> } }

@@ -28,8 +28,14 @@ plan instead. You can also stop a run, or continue one after the PC restarted. I
 approve it on the PC. When the run uses several models, each task shows its model, the reason and a rough cost. Tap
 **Change model** to choose another, also while the task is working. If a task fails twice and needs a stronger model that
 could pass its share of the cap, choose it here or leave the task out.
-If a task pauses near its spending cap, tap **Continue** to allow the amount shown, choose another model or leave the task out. Starting a run, approving sensitive edits, applying the result and turning on Full autonomy always
-stay on the PC. This needs an Orbit Desktop version with the Fleet lead.
+If a task pauses near its spending cap, tap **Continue** to allow the amount shown, choose another model or leave the task out.
+
+To review finished work here, turn on **Allow approving candidates from my paired phone** on the PC. It is off by
+default. Then open **Review changes** to read every change, tap a line to comment on it, or ask a task for a change.
+**Approve and apply** puts the result on your project’s current branch on the PC without asking there. If the project has
+checks, they must pass on the PC first. If part of the change can’t be shown on the phone, approve it on the PC. Starting
+a run, approving sensitive edits and turning on Full autonomy always stay on the PC.
+This needs an Orbit Desktop version with the Fleet lead.
 
 ## Work on a shared project
 
