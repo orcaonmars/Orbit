@@ -2,13 +2,16 @@ package com.hydrogen.ai.ui
 
 import android.app.Application
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.assertHeightIsAtLeast
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.text.LinkAnnotation
 import androidx.compose.ui.unit.dp
 import java.math.BigDecimal
 import org.junit.Assert.assertEquals
@@ -48,6 +51,31 @@ class FirstRunExampleTest {
         }
         compose.onNodeWithContentDescription("Close example").performClick()
         compose.onNodeWithText(label).assertDoesNotExist()
+    }
+
+    @Test fun everyPhotoNumberInTheAnswerOpensItsReceipt() {
+        checkAnswerLinks(listOf("Photo 1", "Photo 2", "Photo 3"), listOf("Riverside Café", "Corner Books", "Station Taxi"), "Back to the answer")
+    }
+
+    @Config(qualifiers = "zh-rCN-w320dp-h568dp-mdpi")
+    @Test fun everyPhotoNumberInTheChineseAnswerOpensItsReceipt() {
+        checkAnswerLinks(listOf("照片 1", "照片 2", "照片 3"), listOf("河畔咖啡馆", "街角书店", "车站出租车"), "返回回答")
+    }
+
+    private fun checkAnswerLinks(labels: List<String>, shops: List<String>, back: String) {
+        compose.atLargeType { FirstRunExample {} }
+        labels.forEachIndexed { index, label ->
+            // The list item in the answer, not the button below it.
+            val node = compose.onNode(hasText(label, substring = true) and hasText(shops[index], substring = true), useUnmergedTree = true)
+                .performScrollTo().fetchSemanticsNode()
+            val text = node.config[SemanticsProperties.Text].single()
+            val link = text.getLinkAnnotations(0, text.length).single()
+            assertEquals(label, text.substring(link.start, link.end))
+            val click = link.item as LinkAnnotation.Clickable
+            compose.runOnIdle { click.linkInteractionListener!!.onClick(click) }
+            compose.onNodeWithText(shops[index]).performScrollTo().assertIsDisplayed()
+            compose.onNodeWithText(back).performScrollTo().performClick()
+        }
     }
 
     @Test fun aTemporaryChatHasNoExample() {
