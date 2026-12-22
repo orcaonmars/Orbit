@@ -1985,6 +1985,7 @@
     <string name="chat_spend_cap_invalid">请输入金额，例如 2 或 2.50。</string>
     <string name="chat_spend_cap_save">保存上限</string>
     <string name="chat_spend_cap_clear">取消上限</string>
+    <string name="share_photos_repeated">已略过 %1$d 张重复的照片</string>
     <string name="share_photos_over_limit">已跳过超出 %2$d 张上限的 %1$d 张照片</string>
     <string name="about_version_unknown">版本未知</string>
     <string name="about_version_number">版本 %1$s</string>

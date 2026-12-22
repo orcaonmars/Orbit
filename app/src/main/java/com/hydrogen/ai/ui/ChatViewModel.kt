@@ -957,6 +957,7 @@ class ChatViewModel(
                 if (!shared.text.isNullOrBlank()) add(if (editing) "text added to your draft" else "text added to the message box")
                 if (shared.imageUris.isNotEmpty()) add("adding photos to the draft")
                 if (shared.droppedItems > 0) add("${shared.droppedItems} unsupported item(s) skipped")
+                if (shared.repeated > 0) add("${shared.repeated} repeated photo(s) left out")
                 if (shared.overLimit > 0) add("${shared.overLimit} photo(s) over the ${ShareIntentParser.MAX_SHARED_IMAGES}-photo limit skipped")
             }
             if (parts.isNotEmpty()) {
