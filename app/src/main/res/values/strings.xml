@@ -102,9 +102,11 @@
         <item quantity="one">%1$d empty or repeated chat was skipped.</item>
         <item quantity="other">%1$d empty or repeated chats were skipped.</item>
     </plurals>
+    <string name="missing_files_label">Not in the backup</string>
+    <string name="missing_file_unnamed">File without a name</string>
     <plurals name="restore_missing_files">
-        <item quantity="one">%1$d photo or file from these chats isn’t in the backup. The text comes back without it.</item>
-        <item quantity="other">%1$d photos or files from these chats aren’t in the backup. The text comes back without them.</item>
+        <item quantity="one">%1$d photo or file from these chats isn’t in the backup. Only its name comes back.</item>
+        <item quantity="other">%1$d photos or files from these chats aren’t in the backup. Only their names come back.</item>
     </plurals>
     <string name="studio_settings_export">Export chat history</string>
     <string name="studio_settings_export_hint">Save chats as a Markdown file you can read anywhere</string>

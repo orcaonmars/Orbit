@@ -93,8 +93,10 @@
     <plurals name="restore_empty_chats">
         <item quantity="other">已跳过 %1$d 个空白或重复的对话。</item>
     </plurals>
+    <string name="missing_files_label">不在备份里</string>
+    <string name="missing_file_unnamed">未命名文件</string>
     <plurals name="restore_missing_files">
-        <item quantity="other">这些对话中有 %1$d 个照片或文件不在备份里，只会恢复文字。</item>
+        <item quantity="other">这些对话中有 %1$d 个照片或文件不在备份里，只会恢复名称。</item>
     </plurals>
     <string name="studio_settings_export">导出对话记录</string>
     <string name="studio_settings_export_hint">存为 Markdown 文件，可随时打开阅读</string>

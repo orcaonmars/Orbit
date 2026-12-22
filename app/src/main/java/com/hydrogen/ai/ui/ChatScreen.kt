@@ -4423,6 +4423,7 @@ private fun ThoughtLine(messageId: String, thinking: String, live: Boolean, thin
 internal fun MessageAttachments(message: ChatMessage) {
     val uiResources = LocalResources.current
     val photos = message.attachments
+    if (message.missingFiles.isNotEmpty()) MissingFilesCard(message.missingFiles)
     if (photos.isEmpty()) return
     Column(verticalArrangement = Arrangement.spacedBy(OrbitTheme.space.xs)) {
         if (photos.size <= 3) {
@@ -4440,6 +4441,27 @@ internal fun MessageAttachments(message: ChatMessage) {
                     MessageAttachmentCard(photos, index, Modifier.fillParentMaxWidth(0.9f))
                 }
             }
+        }
+    }
+}
+
+/** Where a restored message had photos or files. Names only: there is nothing here to open. */
+@Composable
+private fun MissingFilesCard(files: List<AttachmentManifestItem>) {
+    val uiResources = LocalResources.current
+    val unnamed = uiResources.getString(R.string.missing_file_unnamed)
+    Surface(
+        shape = OrbitTheme.shapes.m,
+        color = MaterialTheme.colorScheme.surface,
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
+    ) {
+        Column(Modifier.padding(OrbitTheme.space.s).semantics(mergeDescendants = true) {}) {
+            Text(
+                text = uiResources.getString(R.string.missing_files_label),
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+            Text(files.joinToString("\n") { it.displayName.ifBlank { unnamed } }, style = OrbitTheme.type.labelLarge)
         }
     }
 }

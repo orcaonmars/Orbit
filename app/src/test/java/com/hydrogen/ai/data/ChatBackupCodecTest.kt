@@ -79,6 +79,43 @@ class ChatBackupCodecTest {
         assertEquals(MessageStatus.CANCELLED, messages[1].status)
     }
 
+    @Test fun restoredFilesKeepOnlyTheirNamesAndAreNeverAttachments() {
+        val asked = message("1", withAttachment = true)
+        val edited = com.hydrogen.ai.model.MessageVersions.addVersion(listOf(asked), 0, message("2"))
+        val backup = ChatBackupCodec.encode(listOf(conversation("a", 5, *edited.toTypedArray())), 42)
+        assertFalse("The backup format is unchanged", backup.contains("missingFiles"))
+
+        val chat = (ChatBackupCodec.decode(backup) as ChatBackupCodec.DecodeResult.Success).conversations.single()
+        val old = chat.messages.single().otherVersions.single().messages.single()
+        assertTrue(old.attachments.isEmpty())
+        assertEquals("photo.jpg", old.missingFiles.single().displayName)
+        assertEquals("", old.missingFiles.single().localUri)
+
+        val restored = chat.copy(messages = listOf(old))
+        assertEquals(listOf(restored), com.hydrogen.ai.model.ConversationListTools.filter(listOf(restored), "photo.jpg"))
+        assertTrue(com.hydrogen.ai.model.ConversationMarkdownExporter.export(restored).contains("photo.jpg"))
+        val sent = com.hydrogen.ai.network.PreflightValidator.assess(restored.messages, com.hydrogen.ai.model.RelayConfig())
+        assertTrue(sent.includedImages.isEmpty())
+        assertTrue(sent.dispatchMessages.none { it.content.contains("photo.jpg") || it.attachments.isNotEmpty() })
+
+        val again = ChatBackupCodec.encode(listOf(restored), 43)
+        assertFalse(again.contains("missingFiles"))
+        val second = ChatBackupCodec.decode(again) as ChatBackupCodec.DecodeResult.Success
+        assertEquals(listOf(restored), second.conversations)
+        assertEquals(mapOf("a" to 1), second.files)
+    }
+
+    @Test fun aCraftedMissingFileCannotCarryAPath() {
+        val crafted = message("1").copy(missingFiles = listOf(
+            AttachmentManifestItem("x", "../../secret.txt", "text/plain", -1L, "file:///data/secret.txt")))
+        val text = kotlinx.serialization.json.Json { encodeDefaults = true }
+            .encodeToString(ChatBackup.serializer(), ChatBackup(conversations = listOf(conversation("a", 5, crafted))))
+        val file = (ChatBackupCodec.decode(text) as ChatBackupCodec.DecodeResult.Success)
+            .conversations.single().messages.single().missingFiles.single()
+        assertEquals("secret.txt", file.displayName)
+        assertEquals("", file.localUri)
+    }
+
     @Test fun restoreCannotOfferPhotoRetriesWithoutTheOriginals() {
         val answer = message("2").copy(role = MessageRole.ASSISTANT, photoCoverage = PhotoCoverage(listOf(1), emptyList()))
         val backup = ChatBackupCodec.encode(listOf(conversation("a", 5, message("1", withAttachment = true), answer)), 42)

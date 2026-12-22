@@ -197,8 +197,9 @@ object ConversationListTools {
     internal fun searchText(message: ChatMessage): String {
         if (!isVisible(message)) return ""
         val body = if (message.role == MessageRole.ASSISTANT) AskPcProposals.displayText(message.content) else message.content
-        if (message.attachments.isEmpty()) return body
-        return body + "\n" + message.attachments.joinToString("\n") { it.displayName }
+        val files = message.attachments + message.missingFiles
+        if (files.isEmpty()) return body
+        return body + "\n" + files.joinToString("\n") { it.displayName }
     }
 
     /** True when [message] is something the chat would show and it contains [needle]. */
