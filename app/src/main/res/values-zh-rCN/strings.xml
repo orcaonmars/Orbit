@@ -1984,6 +1984,8 @@
     <string name="fleet_lead_switching">当前回复结束后改用 %1$s</string>
     <string name="fleet_lead_change_model">更换任务 %1$d 的模型</string>
     <string name="fleet_lead_raise">此任务已失败两次。%1$s 更强，但可能超出此任务的费用份额。</string>
+    <string name="fleet_lead_raise_hosted">此任务已失败两次。%1$s 更强，但不在你的电脑上运行：%2$s 会收到此任务的文件，并且可能产生费用。</string>
+    <string name="fleet_lead_raise_unknown">此任务已失败两次。%1$s 更强，但可能不在你的电脑上运行：%2$s 可能会收到此任务的文件，并且可能产生费用。</string>
     <string name="fleet_lead_raise_use">使用 %1$s</string>
     <string name="fleet_lead_raise_leave">不包含此任务</string>
     <string name="fleet_lead_log_model_changed">更换了模型</string>

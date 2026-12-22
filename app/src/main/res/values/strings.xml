@@ -2013,6 +2013,8 @@
     <string name="fleet_lead_switching">Moves to %1$s after its current reply</string>
     <string name="fleet_lead_change_model">Change model for task %1$d</string>
     <string name="fleet_lead_raise">This task failed twice. %1$s is stronger, but it could use more than this task’s share of the cap.</string>
+    <string name="fleet_lead_raise_hosted">This task failed twice. %1$s is stronger, but it doesn’t run on your PC: %2$s would receive the task’s files, and it can cost money.</string>
+    <string name="fleet_lead_raise_unknown">This task failed twice. %1$s is stronger, but it may not run on your PC: %2$s could receive the task’s files, and it can cost money.</string>
     <string name="fleet_lead_raise_use">Use %1$s</string>
     <string name="fleet_lead_raise_leave">Leave it out</string>
     <string name="fleet_lead_log_model_changed">changed the model</string>

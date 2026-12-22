@@ -90,6 +90,26 @@ class DeskLeadTest {
         assertFalse(picks { it.replace("\"revision\":\"plan-1\"", "\"reviewOnPc\":true") }.let { it.canAssign(it.tasks[0]) })
     }
 
+    @Test fun saysWhenAStrongerModelWouldTakeATaskOffThePc() {
+        fun leaving(from: Pair<String, String>, to: Pair<String, String>) = picks {
+            it.replace("plan-review", "running").replaceFirst("\"state\":\"waiting\"", "\"state\":\"asking\",\"raise\":1").replaceFirst("\"model\":1", "\"model\":0")
+        }.copy(models = listOf(from, to).map { (provider, model) -> DeskLeadModel(provider, model, "", false) }).let { it.leavingPc(it.tasks[0]) }
+        val local = "LM Studio" to "reader-7b"
+        val hosted = "OpenAI" to "gpt-5.5"
+        val cloud = "Ollama" to "gpt-oss:120b-cloud"
+        val unknown = "New service" to "model-1"
+        for (from in listOf(local, "Ollama" to "qwen3", "Ollama" to "cloud-notes:7b")) {
+            for (to in listOf(hosted, cloud, "Ollama" to "glm-4.6:CLOUD")) assertEquals("$from $to", true, leaving(from, to)?.hosted)
+            assertNull(leaving(from, "Ollama" to "qwen3:32b"))
+            assertEquals(false, leaving(from, unknown)?.hosted)
+        }
+        for (from in listOf(hosted, cloud)) for (to in listOf("Anthropic" to "claude", cloud, unknown, local)) assertNull("$from $to", leaving(from, to))
+        // A task that may be on the PC now is not said to be hosted already.
+        assertEquals(true, leaving(unknown, hosted)?.hosted)
+        assertNull(leaving(unknown, local))
+        assertFalse(DeskLeadModel("New service", "model-1", "", true).onPc)
+    }
+
     private fun capped(value: String, phase: String = "running", extra: String = "") = picks {
         it.replace("plan-review", phase).replaceFirst("\"state\":\"waiting\"", "\"state\":\"capped\",\"capped\":$value$extra")
     }
