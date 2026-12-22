@@ -2,6 +2,8 @@ package com.hydrogen.ai.network
 
 import com.hydrogen.ai.model.AttachmentManifestItem
 import com.hydrogen.ai.model.ImageSheetPlanner
+import com.hydrogen.ai.model.PhotoCoverage
+import com.hydrogen.ai.model.PhotoReadingPlan
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 
@@ -9,9 +11,13 @@ import kotlinx.coroutines.ensureActive
 interface ImageSheetComposer {
     /**
      * Draws [items] as tiles numbered from [firstNumber], and returns the grid as a temporary image attachment, or
-     * null when it couldn't be made.
+     * null when it couldn't be made. Report the IDs of tiles replaced by placeholders via [onUnreadable].
      */
-    suspend fun compose(items: List<AttachmentManifestItem>, firstNumber: Int): AttachmentManifestItem?
+    suspend fun compose(
+        items: List<AttachmentManifestItem>,
+        firstNumber: Int,
+        onUnreadable: (String) -> Unit = {}
+    ): AttachmentManifestItem?
 
     /** Deletes a grid made by [compose] once its request is done. */
     fun discard(item: AttachmentManifestItem)
@@ -24,7 +30,35 @@ interface ImageSheetComposer {
  */
 class DispatchImagePacker(private val composer: ImageSheetComposer?) {
 
-    class Packed(val request: ChatDispatchRequest, val temporary: List<AttachmentManifestItem>)
+    class Packed(
+        val request: ChatDispatchRequest,
+        val temporary: List<AttachmentManifestItem>,
+        private val originals: List<AttachmentManifestItem> = emptyList()
+    ) {
+        // Backends fail the request if a current attachment can't be encoded. A prepared grid
+        // alone is never evidence, nor is a successful text-only response.
+        internal fun confirmedPhotoIds(result: ChatDispatchResult?): Set<String> =
+            if (result is ChatDispatchResult.Success && result.usedVision)
+                originals.map { it.id }.toSet() - request.omittedAttachmentIds
+            else emptySet()
+
+        /** A partial stream has no confirmed final request yet. Keep any successful reads. */
+        internal fun coverage(
+            result: ChatDispatchResult.Success?,
+            rounds: List<PhotoReadingPlan.RoundNotes>?
+        ): PhotoCoverage? {
+            val sent = confirmedPhotoIds(result)
+            if (rounds == null) {
+                // Even a single grid can have a missing tile, or fail to render altogether.
+                val missing = originals.mapIndexedNotNull { i, photo -> (i + 1).takeIf { photo.id !in sent } }
+                return if (missing.isEmpty()) null else PhotoCoverage(missing, emptyList())
+            }
+            val gaps = rounds.flatMap { it.missing }
+            if (gaps.isEmpty()) return null
+            val (preview, missing) = gaps.partition { originals[it - 1].id in sent }
+            return PhotoCoverage(missing, preview)
+        }
+    }
 
     /** True when extra photos can be combined into grids; without that, only [cap] photos fit in a request. */
     val canCombine: Boolean get() = composer != null
@@ -47,7 +81,7 @@ class DispatchImagePacker(private val composer: ImageSheetComposer?) {
         val images = current.attachments.filter { it.id !in omitted }
         val earlier = request.messages.filterIndexed { i, _ -> i != currentIndex }
             .flatMap { msg -> msg.attachments.filter { it.id !in omitted } }
-        if (earlier.size + images.size <= cap) return Packed(request, emptyList())
+        if (earlier.size + images.size <= cap) return Packed(request, emptyList(), images)
 
         // The message being sent comes first: drop earlier photos, oldest first, before combining any of its own.
         val earlierRoom = (cap - images.size).coerceAtLeast(0)
@@ -68,13 +102,13 @@ class DispatchImagePacker(private val composer: ImageSheetComposer?) {
             else ImageSheetPlanner.Plan(images.take(slots), emptyList(), images.drop(slots))
 
         val sheets = mutableListOf<AttachmentManifestItem>()
-        val notSent = plan.dropped.map { it.id }.toMutableList()
+        val notSent = plan.dropped.map { it.id }.toMutableSet()
         val sentSheetSizes = mutableListOf<Int>()
         var next = firstPhotoNumber + plan.singles.size
         try {
             for (group in plan.sheets) {
                 currentCoroutineContext().ensureActive()
-                val sheet = composer?.compose(group, next)
+                val sheet = composer?.compose(group, next) { notSent += it }
                 if (sheet != null) {
                     sheets += sheet
                     sentSheetSizes += group.size
@@ -88,11 +122,11 @@ class DispatchImagePacker(private val composer: ImageSheetComposer?) {
             discardAll(sheets)
             throw t
         }
-        val note = if (sentSheetSizes.size == plan.sheets.size) {
+        val note = if (sentSheetSizes.size == plan.sheets.size && notSent.size == plan.dropped.size) {
             ImageSheetPlanner.note(images.size, plan.singles.size, sentSheetSizes, plan.dropped.size,
                 firstNumber = firstPhotoNumber, notesCoverAll = notesCoverAll)
         } else {
-            // A grid failed, so tile numbers no longer line up with the message order; just say what is missing.
+            // A grid or tile failed. Don't describe the planned ranges as complete.
             "[Orbit note: ${notSent.size} of the ${images.size} photos could not be included.]"
         }
         val sentAttachments = plan.singles + sheets
@@ -112,7 +146,8 @@ class DispatchImagePacker(private val composer: ImageSheetComposer?) {
                 attachments = request.attachments.filter { it.id !in removedIds } + sentAttachments,
                 omittedAttachmentIds = omitted + earlierDropped + notSent
             ),
-            temporary = sheets
+            temporary = sheets,
+            originals = images
         )
     }
 

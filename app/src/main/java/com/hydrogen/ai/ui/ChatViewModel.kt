@@ -128,8 +128,7 @@ internal const val CLIENT_FAILURE_MESSAGE = "Something went wrong on this phone.
 
 /** Failures where another key for the same service can help: limits, credits and a key that is turned down. */
 internal val KEY_RELAY_CATEGORIES = setOf(
-    ProviderErrorCategory.QUOTA_DAILY_429,
-    ProviderErrorCategory.QUOTA_RATE_TPM_RPM_429,
+    // Never rate limits: a second key to get past a service's limits can break its terms and multiplies spend.
     ProviderErrorCategory.OUT_OF_CREDITS,
     ProviderErrorCategory.BILLING_NOT_VERIFIED,
     ProviderErrorCategory.UNAUTHORIZED_UPSTREAM_401,
@@ -395,6 +394,7 @@ class ChatViewModel(
                     hasToken = hasToken,
                     maskedTokenLabel = maskSecretToken(token),
                     backupKeyLabels = backupLabels(initialConfig),
+                backupKeysEnabled = credentialStore.backupKeysEnabled(initialConfig),
                     capabilities = initialConfig.capabilities(),
                     readiness = buildBaselineReadiness(initialConfig, hasToken, computeWorkMode(initialCompanion)),
                     companion = initialCompanion,
@@ -589,6 +589,7 @@ class ChatViewModel(
                             hasToken = false,
                             maskedTokenLabel = maskSecretToken(null),
                             backupKeyLabels = emptyList(),
+                            backupKeysEnabled = false,
                             capabilities = freshConfig.capabilities(),
                             readiness = buildBaselineReadiness(freshConfig, false, computeWorkMode(it.companion)),
                             notice = if (failures.isEmpty()) DELETE_ALL_NOT_SAVED_NOTICE
@@ -620,6 +621,7 @@ class ChatViewModel(
                         hasToken = false,
                         maskedTokenLabel = maskSecretToken(null),
                         backupKeyLabels = emptyList(),
+                        backupKeysEnabled = false,
                         capabilities = freshConfig.capabilities(),
                         readiness = buildBaselineReadiness(freshConfig, false, computeWorkMode(it.companion)),
                         notice = null
@@ -683,6 +685,9 @@ class ChatViewModel(
     private suspend fun reviewHandoff(chatId: String, preview: com.hydrogen.ai.network.RelayPreview): Boolean {
         val from = preview.offer.from.config()
         val to = preview.offer.to.config() ?: return false
+        // The person may have opened another chat while this one was sending.
+        fun spending() = _uiState.value.conversations.firstOrNull { it.id == chatId }?.let { reviewFor(it, to, photos = 0) }
+        if (_uiState.value.conversations.none { it.id == chatId }) return false
         val answer = kotlinx.coroutines.CompletableDeferred<Boolean>()
         relayAnswer?.cancel()
         relayAnswer = answer
@@ -698,11 +703,14 @@ class ChatViewModel(
             summarized = preview.payload.hasDigest,
             photoCount = preview.payload.photoCount,
             continuing = preview.payload.continuing,
-            messages = preview.payload.messages.map { it.role to it.content }
+            messages = preview.payload.messages.map { it.role to it.content },
+            // Only text goes to the backup, even when that text includes photo notes.
+            spendReview = spending()
         )
         _uiState.update { it.copy(relayReview = prompt) }
         return try {
-            answer.await()
+            // Never send on an approval that showed a different spend or cap.
+            answer.await() && _uiState.value.conversations.any { it.id == chatId } && spending() == prompt.spendReview
         } finally {
             if (relayAnswer === answer) relayAnswer = null
             _uiState.update { if (it.relayReview === prompt) it.copy(relayReview = null) else it }
@@ -921,6 +929,7 @@ class ChatViewModel(
                 if (!shared.text.isNullOrBlank()) add(if (editing) "text added to your draft" else "text added to the message box")
                 if (shared.imageUris.isNotEmpty()) add("adding photos to the draft")
                 if (shared.droppedItems > 0) add("${shared.droppedItems} unsupported item(s) skipped")
+                if (shared.overLimit > 0) add("${shared.overLimit} photo(s) over the ${ShareIntentParser.MAX_SHARED_IMAGES}-photo limit skipped")
             }
             if (parts.isNotEmpty()) {
                 _uiState.update { it.copy(notice = it.notice ?: "Shared: " + parts.joinToString(", ") + ".") }
@@ -1134,6 +1143,7 @@ class ChatViewModel(
             else parked[currentId] = ParkedChatDraft(draftText, stagedAttachments)
         }
         return copy(
+            photoJobPrompt = null,
             draftText = next?.text.orEmpty(),
             stagedAttachments = next?.attachments.orEmpty(),
             parkedDrafts = parked.toMap()
@@ -1168,6 +1178,7 @@ class ChatViewModel(
                 hasToken = hasToken,
                 maskedTokenLabel = maskSecretToken(token),
                 backupKeyLabels = backupLabels(chosen),
+                backupKeysEnabled = credentialStore.backupKeysEnabled(chosen),
                 capabilities = chosen.capabilities(),
                 readiness = buildBaselineReadiness(chosen, hasToken, computeWorkMode(it.companion))
             )
@@ -1329,6 +1340,8 @@ class ChatViewModel(
     }
 
     private fun startConversation(projectId: String?): Job {
+        // The history write can wait behind another job. Retire the old dialog immediately.
+        dismissPhotoJob()
         cancelEditing()
         discardTemporaryChat()
         val requestedId = _uiState.value.activeConversationId
@@ -1363,6 +1376,7 @@ class ChatViewModel(
     fun branchFrom(messageId: String) {
         // A branch would be a saved copy of a chat that promised not to be saved.
         if (_uiState.value.isSending || _uiState.value.isTemporaryChat) return
+        dismissPhotoJob()
         cancelEditing()
         val requestedId = _uiState.value.activeConversationId
         launchHistoryChange {
@@ -1672,6 +1686,7 @@ class ChatViewModel(
     }
 
     fun deleteConversation(conversationId: String) {
+        if (_uiState.value.activeConversationId == conversationId) dismissPhotoJob()
         val cancellingActiveSend = activeSendTarget?.first == conversationId
         val jobToCancel = if (cancellingActiveSend) activeSendJob else null
         if (cancellingActiveSend) {
@@ -1798,7 +1813,7 @@ class ChatViewModel(
                 ProviderRoute.LOCAL_OFFLINE -> ""
             },
             modelId = modelId.trim().ifBlank { defaultModel },
-            maxContextTokensBudget = maxContextTokens.coerceAtLeast(4_000),
+            maxContextTokensBudget = maxContextTokens.coerceAtLeast(HydrogenDefaults.MIN_CONTEXT_BUDGET_TOKENS),
             maxImagesPerRequest = maxImages.coerceIn(0, com.hydrogen.ai.model.ImageLimits.MAX_SETTING),
             streamingEnabled = streamingEnabled,
             rememberTokenInKeystore = rememberTokenInKeystore,
@@ -1845,17 +1860,21 @@ class ChatViewModel(
         _uiState.update {
             it.copy(
                 relayConfig = cleaned,
+                photoJobPrompt = null,
                 modelList = if (!sameConnection)
                     ModelListUiState() else it.modelList,
                 hasToken = hasToken,
                 maskedTokenLabel = maskSecretToken(selectedToken),
                 backupKeyLabels = backupLabels(cleaned),
+                backupKeysEnabled = credentialStore.backupKeysEnabled(cleaned),
                 capabilities = cleaned.capabilities(),
-                readiness = if (sameConnection && cleaned.modelId == previous.modelId && hasToken == it.hasToken) it.readiness
+                // Text and streaming checks are only known for the API format that answered them.
+                readiness = if (sameConnection && cleaned.modelId == previous.modelId && hasToken == it.hasToken &&
+                    cleaned.openAiProtocol == previous.openAiProtocol) it.readiness
                     else buildBaselineReadiness(cleaned, hasToken, computeWorkMode(it.companion)),
                 notice = if (extraKeys.isEmpty()) it.notice
                 else "Saved the first key as your main key and kept the others as backup keys " +
-                    "(${backupLabels(cleaned).size} now). Orbit switches to the next one if a key hits a limit."
+                    "(${backupLabels(cleaned).size} now). Turn on Use backup keys to try them when the main key stops working."
             )
         }
         rememberChatConnection(cleaned)
@@ -1871,7 +1890,14 @@ class ChatViewModel(
         val pasted = ProviderPresets.splitPastedKeys(key)
         if (main.isNullOrBlank() || pasted.isEmpty()) return
         credentialStore.setBackupTokens(config, cleanBackupTokens(credentialStore.getBackupTokens(config) + pasted, main))
-        _uiState.update { it.copy(backupKeyLabels = backupLabels(config)) }
+        _uiState.update { it.copy(backupKeyLabels = backupLabels(config), backupKeysEnabled = credentialStore.backupKeysEnabled(config)) }
+    }
+
+    /** Turns backup keys on or off for the active service. Off by default, so a new key is never tried unasked. */
+    fun setBackupKeysEnabled(enabled: Boolean) {
+        val config = _uiState.value.relayConfig
+        credentialStore.setBackupKeysEnabled(config, enabled)
+        _uiState.update { it.copy(backupKeysEnabled = credentialStore.backupKeysEnabled(config)) }
     }
 
     fun removeBackupKey(index: Int) {
@@ -1879,7 +1905,7 @@ class ChatViewModel(
         val current = credentialStore.getBackupTokens(config)
         if (index !in current.indices) return
         credentialStore.setBackupTokens(config, current.filterIndexed { i, _ -> i != index })
-        _uiState.update { it.copy(backupKeyLabels = backupLabels(config)) }
+        _uiState.update { it.copy(backupKeyLabels = backupLabels(config), backupKeysEnabled = credentialStore.backupKeysEnabled(config)) }
     }
 
     /** Remove only the active service's key, leaving other providers and their credentials untouched. */
@@ -1887,11 +1913,13 @@ class ChatViewModel(
         val config = _uiState.value.relayConfig
         credentialStore.setToken(config, null)
         credentialStore.setBackupTokens(config, emptyList())
+        credentialStore.setBackupKeysEnabled(config, false)
         _uiState.update {
             it.copy(
                 hasToken = false,
                 maskedTokenLabel = maskSecretToken(null),
                 backupKeyLabels = emptyList(),
+                backupKeysEnabled = false,
                 readiness = buildBaselineReadiness(config, false, computeWorkMode(it.companion))
             )
         }
@@ -1907,6 +1935,7 @@ class ChatViewModel(
         if (binding == CredentialBinding.forConfig(_uiState.value.relayConfig)) return
         credentialStore.setToken(target, null)
         credentialStore.setBackupTokens(target, emptyList())
+        credentialStore.setBackupKeysEnabled(target, false)
     }
 
     /** Discovery never changes the active chat connection or saves the pasted key. */
@@ -2998,7 +3027,82 @@ class ChatViewModel(
             deviceName = deviceName.trim().ifBlank { CompanionDefaults.DEFAULT_DEVICE_NAME }.take(64)
         )
 
-    fun sendMessage() {
+    private fun reviewFor(
+        chat: Conversation?,
+        config: RelayConfig,
+        photos: Int,
+        recoveringPhotos: Boolean = false
+    ): SendReview? {
+        val cap = com.hydrogen.ai.model.ImageLimits.batchCap(config).coerceAtLeast(1)
+        val reading = com.hydrogen.ai.model.PhotoReadingPlan.needsReading(photos, cap, imagePacker.canCombine)
+        val capNano = chat?.costCapNanoUsd
+        if (!reading && capNano == null && !recoveringPhotos) return null
+        val estimate = com.hydrogen.ai.model.PhotoJobCost.estimate(
+            photos, cap, com.hydrogen.ai.model.ImageLimits.tokensPerPhoto(config), ReplyPricing.rates(config, clock()),
+            imagePacker.canCombine
+        )
+        val spent = com.hydrogen.ai.model.PhotoJobCost.spentNanoUsd(chat?.messages.orEmpty())
+        val reaches = com.hydrogen.ai.model.PhotoJobCost.reachesCap(spent, estimate.nanoUsd, capNano)
+        if (!reading && !reaches && !recoveringPhotos) return null
+        return SendReview(photos, estimate.requests, estimate.nanoUsd, spent, capNano, reaches, recoveringPhotos)
+    }
+
+    /** Run before staging a turn or changing a reply. Only confirmation can resume this exact action. */
+    private fun canDispatch(
+        state: ChatUiState,
+        action: ChatSend,
+        config: RelayConfig,
+        photos: Int,
+        approved: PhotoJobPrompt?,
+        recoveringPhotos: Boolean = false
+    ): Boolean {
+        if (state.photoJobPrompt != null) return false
+        val review = reviewFor(state.activeConversation, config, photos, recoveringPhotos) ?: return true
+        if (approved?.action == action && approved.review == review) return true
+        val prompt = PhotoJobPrompt(state, action, review)
+        _uiState.update { it.copy(photoJobPrompt = prompt) }
+        return false
+    }
+
+    /** The person approved the send that [ChatUiState.photoJobPrompt] asked about. */
+    fun confirmPhotoJob(prompt: PhotoJobPrompt? = _uiState.value.photoJobPrompt) {
+        if (prompt == null) return
+        val state = _uiState.getAndUpdate { if (it.photoJobPrompt === prompt) it.copy(photoJobPrompt = null) else it }
+        if (state.photoJobPrompt !== prompt || !prompt.matches(state)) return
+        when (val action = prompt.action) {
+            ChatSend.Draft -> sendMessage(prompt)
+            is ChatSend.Retry -> retryMessage(action.messageId, prompt)
+            is ChatSend.Compare -> compareWith(action.modelId, prompt)
+        }
+    }
+
+    /** Not now: the draft and its photos stay as they were. */
+    fun dismissPhotoJob(prompt: PhotoJobPrompt? = _uiState.value.photoJobPrompt) {
+        if (prompt == null) return
+        _uiState.update { if (it.photoJobPrompt === prompt) it.copy(photoJobPrompt = null) else it }
+    }
+
+    /** Sets or clears this chat's spending cap; null or zero means no cap. */
+    fun setSpendCap(conversationId: String, nanoUsd: Long?) {
+        val cap = nanoUsd?.takeIf { it > 0 }
+        launchHistoryChange {
+            val current = _uiState.value
+            if (current.conversations.none { it.id == conversationId }) return@launchHistoryChange
+            val updated = current.conversations.map {
+                if (it.id == conversationId) it.copy(costCapNanoUsd = cap) else it
+            }
+            persistConversations(updated)
+            _uiState.update { state ->
+                state.copy(conversations = state.conversations.map {
+                    if (it.id == conversationId) it.copy(costCapNanoUsd = cap) else it
+                })
+            }
+        }
+    }
+
+    fun sendMessage() = sendMessage(null)
+
+    private fun sendMessage(approved: PhotoJobPrompt?) {
         val state = _uiState.value
         if (state.isLoading || state.isSending || state.isDeletingLocalData || state.importingPhotos) return
         val trimmedDraft = state.draftText.trim()
@@ -3029,6 +3133,8 @@ class ChatViewModel(
             _uiState.update { it.copy(draftText = "", notice = notice, preflightWarnings = emptyList()) }
             return
         }
+
+        if (!canDispatch(state, ChatSend.Draft, state.relayConfig, attachments.size, approved)) return
 
         // Writing in an archived chat brings it back to the list, as in other chat apps.
         val active = (state.activeConversation ?: newBlankConversation(clock())).let {
@@ -3286,7 +3392,16 @@ class ChatViewModel(
         // Photos beyond the service's limit go into numbered grids for this request only.
         val packed = imagePacker.pack(toSend, cap, notesCoverAll = notesCoverAll)
         try {
-            return sendWithKeyRotation(packed.request, config, onStreamDelta)
+            val rounds = (reading as? com.hydrogen.ai.network.PhotoBatchReader.Outcome.Ready)?.notes
+            var pending = packed.coverage(null, rounds)
+            val result = sendWithKeyRotation(packed.request, config) { delta ->
+                if (pending != null && delta.textDelta.isNotBlank()) {
+                    onStreamDelta(delta.copy(photoCoverage = pending))
+                    pending = null
+                } else onStreamDelta(delta)
+            }
+            return if (result is ChatDispatchResult.Success)
+                result.copy(photoCoverage = packed.coverage(result, rounds)) else result
         } finally {
             imagePacker.discard(packed)
         }
@@ -3312,11 +3427,11 @@ class ChatViewModel(
         onStreamDelta: suspend (StreamDelta) -> Unit
     ): ChatDispatchResult {
         val main = credentialStore.getToken(config)
-        val backups = if (main.isNullOrBlank()) emptyList() else credentialStore.getBackupTokens(config)
+        // Backup keys are opt-in per service; with the switch off only the main key is ever sent.
+        val backups = if (main.isNullOrBlank() || !credentialStore.backupKeysEnabled(config)) emptyList()
+            else credentialStore.getBackupTokens(config)
         val keys: List<String?> = listOf(main) + backups
         var index = 0
-        // A per-minute limit on the main key clears by itself, so it must not permanently reorder the saved keys.
-        var mainFailureTransient = false
         while (true) {
             currentCoroutineContext().ensureActive()
             var streamed = false
@@ -3346,23 +3461,13 @@ class ChatViewModel(
             val tryNext = result is ChatDispatchResult.Failure && !streamed && !result.unsafeToRepeat &&
                 index < keys.lastIndex && result.error.category in KEY_RELAY_CATEGORIES
             if (tryNext) {
-                if (index == 0) {
-                    mainFailureTransient = result.error.category == ProviderErrorCategory.QUOTA_RATE_TPM_RPM_429
-                }
                 index++
                 continue
             }
             if (index == 0) return result
             if (result is ChatDispatchResult.Success) {
-                if (mainFailureTransient) {
-                    _uiState.update {
-                        if (it.relayConfig != config) it else it.copy(
-                            notice = "Your main key for ${currentServiceName(config) ?: "this service"} was briefly " +
-                                "rate-limited, so Orbit used backup key $index for this message. Your main key was kept."
-                        )
-                    }
-                    return result
-                }
+                // Keys deleted, added or replaced while this request ran win over the new order.
+                if (listOf(credentialStore.getToken(config)) + credentialStore.getBackupTokens(config) != keys) return result
                 val order = keys.drop(index) + keys.take(index)
                 credentialStore.setToken(config, order.first())
                 credentialStore.setBackupTokens(config, order.drop(1).filterNotNull())
@@ -3370,6 +3475,7 @@ class ChatViewModel(
                     if (it.relayConfig != config) it else it.copy(
                         maskedTokenLabel = maskSecretToken(order.first()),
                         backupKeyLabels = backupLabels(config),
+                backupKeysEnabled = credentialStore.backupKeysEnabled(config),
                         notice = "Your main key for ${currentServiceName(config) ?: "this service"} hit a limit or " +
                             "stopped working, so Orbit used backup key $index. It is now your main key."
                     )
@@ -3391,7 +3497,9 @@ class ChatViewModel(
     }
 
     /** Retries the selected reply in place, or keeps the previous version when regenerating it. */
-    fun retryMessage(messageId: String) {
+    fun retryMessage(messageId: String) = retryMessage(messageId, null)
+
+    private fun retryMessage(messageId: String, approved: PhotoJobPrompt?) {
         val state = _uiState.value
         if (state.isLoading || state.isSending || state.isDeletingLocalData) return
         val active = state.activeConversation ?: return
@@ -3424,6 +3532,10 @@ class ChatViewModel(
             _uiState.update { it.copy(notice = "Switch back to the service used for this comparison, then try again.") }
             return
         }
+        val photos = requestHistory.lastOrNull { it.role == MessageRole.USER }?.attachments.orEmpty()
+        val recovery = failedMessage.photoCoverage != null
+        if (recovery && photos.isEmpty()) return
+        if (!canDispatch(state, ChatSend.Retry(messageId), turnConfig, photos.size, approved, recovery)) return
         val preflight = PreflightValidator.assess(withInstructions(requestHistory, active, turnConfig), turnConfig)
         val changedTarget = failedMessage.requestProfile?.let { !it.sameRequestTarget(profile) } ?: false
         val retryingAssistant = failedMessage.copy(
@@ -3435,6 +3547,7 @@ class ChatViewModel(
             requestProfile = profile,
             // A new version has its own reads. Retrying in place keeps successful preparation.
             spend = if (regenerating || preservePartial) emptyList() else failedMessage.spend.filter { it.photoRead },
+            photoCoverage = null,
             createdAtEpochMs = if (regenerating) now else failedMessage.createdAtEpochMs,
             status = MessageStatus.DISPATCHED,
             content = "",
@@ -3536,7 +3649,9 @@ class ChatViewModel(
      * Asks [modelId] the latest question again and adds its answer after the existing ones, marked as a
      * comparison (shown, never sent as context). Uses the same provider and key as the chat.
      */
-    fun compareWith(modelId: String) {
+    fun compareWith(modelId: String) = compareWith(modelId, null)
+
+    private fun compareWith(modelId: String, approved: PhotoJobPrompt?) {
         val model = modelId.trim()
         val state = _uiState.value
         if (model.isEmpty() || state.isLoading || state.isSending || state.isDeletingLocalData) return
@@ -3545,6 +3660,8 @@ class ChatViewModel(
         val question = CompareModelsPolicy.promptHistory(active.messages)
         // The comparison model has no independent search opt-in.
         val config = normalizeReasoning(state.relayConfig.copy(modelId = model, webSearchEnabled = false))
+        val photos = question.lastOrNull()?.attachments.orEmpty()
+        if (!canDispatch(state, ChatSend.Compare(model), config, photos.size, approved)) return
         val now = clock()
         val preflight = PreflightValidator.assess(withInstructions(question, active, config), config)
         val answer = ChatMessage(
@@ -3665,6 +3782,7 @@ class ChatViewModel(
                     msg.copy(
                         status = MessageStatus.STREAMING,
                         content = updatedContent,
+                        photoCoverage = delta.photoCoverage ?: msg.photoCoverage,
                         turnMetadata = mergeTurnMetadata(msg.turnMetadata, delta),
                         // The thinking ends with the answer's first word.
                         thinkingMs = msg.thinkingMs ?: if (thoughtSince != null && delta.textDelta.isNotBlank()) {
@@ -3756,6 +3874,7 @@ class ChatViewModel(
                             content = result.assistantText,
                             modelId = result.modelId,
                             spend = msg.spend + ReplyPricing.capture(dispatchConfig, result, now),
+                            photoCoverage = result.photoCoverage,
                             turnMetadata = result.turnMetadata,
                             error = null,
                             // A reply that thought but wrote no words (only tool calls) thought until the end.

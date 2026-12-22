@@ -1,0 +1,38 @@
+package com.hydrogen.ai.ui
+
+import android.content.res.Resources
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.platform.LocalResources
+import com.hydrogen.ai.R
+import com.hydrogen.ai.model.PhotoJobCost
+import com.hydrogen.ai.ui.components.OrbitDialog
+
+/** Asks before a send that reads many photos in parts, or that reaches the chat's spending cap. */
+@Composable
+internal fun PhotoJobDialog(prompt: SendReview, onSend: () -> Unit, onDismiss: () -> Unit) {
+    val res = LocalResources.current
+    OrbitDialog(
+        visible = true,
+        title = res.getString(if (prompt.reachesCap) R.string.photo_job_title_cap else R.string.photo_job_title),
+        message = res.sendReviewText(prompt),
+        onConfirm = onSend,
+        onDismiss = onDismiss,
+        confirmLabel = res.getString(R.string.photo_job_send),
+        dismissLabel = res.getString(R.string.photo_job_not_now)
+    )
+}
+
+internal fun Resources.sendReviewText(review: SendReview): String = buildList {
+    if (review.photos > 0 && review.requests > 1) {
+        val text = if (review.recoveringPhotos) R.string.photo_retry_requests else R.string.photo_job_requests
+        add(getString(text, review.photos, review.requests))
+    } else if (review.recoveringPhotos) {
+        add(getString(R.string.photo_retry_together))
+    }
+    add(review.nanoUsd?.let { getString(R.string.photo_job_cost, PhotoJobCost.dollars(it)) }
+        ?: getString(R.string.photo_job_cost_unknown))
+    if (review.reachesCap && review.capNanoUsd != null) {
+        add(getString(R.string.photo_job_cap, PhotoJobCost.dollars(review.spentNanoUsd),
+            PhotoJobCost.capText(review.capNanoUsd)))
+    }
+}.joinToString("\n\n")

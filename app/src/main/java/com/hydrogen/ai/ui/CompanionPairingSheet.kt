@@ -834,8 +834,12 @@ private fun WorkTaskResultPreview(
                     horizontalArrangement = Arrangement.SpaceBetween
                 ) {
                     Text(
-                        text = "Folder: ${result.directoryName ?: "Shared folder"}, ${result.entryCount ?: result.entries.size} entries" +
-                            if (result.truncated) " (truncated)" else "",
+                        text = companionFolderSummary(
+                            uiResources,
+                            result.directoryName,
+                            result.entryCount ?: result.entries.size,
+                            result.truncated
+                        ),
                         style = MaterialTheme.typography.labelMedium,
                         fontWeight = FontWeight.SemiBold,
                         modifier = Modifier.weight(1f)
@@ -1091,4 +1095,15 @@ internal object CompanionPairingSheetHelper {
         val normalized = CompanionPairingInputParser.normalize(pairingId, pairingCode)
         return normalized.pairingId.isNotBlank() && normalized.pairingCode.isNotBlank()
     }
+}
+
+internal fun companionFolderSummary(
+    resources: Resources,
+    directoryName: String?,
+    entryCount: Int,
+    truncated: Boolean
+): String {
+    val name = directoryName ?: resources.getString(R.string.ui_shared_folder)
+    val summary = resources.getQuantityString(R.plurals.companion_folder_entries, entryCount, name, entryCount)
+    return if (truncated) resources.getString(R.string.companion_folder_entries_truncated, summary) else summary
 }

@@ -1,0 +1,1 @@
+Pair your phone with Orbit Desktop, review changes in a shared folder, and check or pause a task. The interface now supports Simplified Chinese. If this version encounters a newer chat-history format, it keeps the original file.

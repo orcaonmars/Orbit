@@ -36,10 +36,14 @@ internal class DeskTestPeer : AutoCloseable {
         wrongHelloId: Boolean = false,
         fleetReadPage: Boolean = false,
         fileReview: Boolean = false,
+        fleetLead: Boolean = false,
+        leadPicks: Boolean = false,
         /** Close before replying, as a PC that no longer knows this phone does. */
         hangUp: Boolean = false,
         /** Send the first part of the reply, then drop the connection, as a lost network does. */
         cutReply: Boolean = false,
+        /** Optional unknown availability field for authenticated hello compatibility tests. */
+        fixtureLeadTimelineAvailability: JsonElement? = null,
         scenario: DeskEndpoint.() -> Unit = {}
     ) {
         server.soTimeout = 20_000
@@ -93,8 +97,12 @@ internal class DeskTestPeer : AutoCloseable {
                     val advertised = if (wrongHelloId) "unexpected" else phoneId
                     val page = if (fleetReadPage) ""","fleetReadPage":true""" else ""
                     val files = if (fileReview) ""","fileReview":true""" else ""
+                    val lead = if (fleetLead) ""","fleetLead":true,"fleetLeadPicks":$leadPicks""" else ""
                     val folders = if (fileReview) """[{"id":"f1","name":"Observatory","browse":true}]""" else TEST_FOLDERS
-                    endpoint.reply("""{"protocol":1$page$files,"desk":{"name":"Studio PC","version":"0.2.3"},"device":{"id":"$advertised","name":"Orbit Android"},"folders":$folders}""")
+                    val result = """{"protocol":1$page$files$lead,"desk":{"name":"Studio PC","version":"0.2.3"},"device":{"id":"$advertised","name":"Orbit Android"},"folders":$folders}"""
+                    if (fixtureLeadTimelineAvailability == null) endpoint.reply(result)
+                    else endpoint.reply(JsonObject(Json.parseToJsonElement(result).jsonObject +
+                        ("fleetLeadTimeline" to fixtureLeadTimelineAvailability)))
                     if (!wrongHelloId) {
                         pairedId = phoneId
                         scenario(endpoint)

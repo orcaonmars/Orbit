@@ -1,6 +1,7 @@
 package com.hydrogen.ai.companion
 
-import java.math.BigInteger
+import com.southernstorm.noise.protocol.DHState
+import com.southernstorm.noise.protocol.Noise
 import java.security.MessageDigest
 import java.security.SecureRandom
 import java.util.Base64
@@ -16,7 +17,7 @@ data class X25519KeyPair(
 
 /**
  * Cryptographic primitives matching apps/windows-agent/security.py (W2):
- * - RFC 7748 X25519 key agreement (pure BigInteger over GF(2^255 - 19), works on API 26+ and JVM)
+ * - RFC 7748 X25519 key agreement using the same Noise library as Desktop pairing
  * - HKDF-SHA256 session key derivation bound to pairingId:pairingCode
  * - AES-256-GCM JSON envelope encryption/decryption bound to HTTP method/path/device/ts/nonce AAD
  */
@@ -26,25 +27,46 @@ object CompanionCrypto {
     private const val GCM_IV_BYTES = 12
     private const val GCM_TAG_BITS = 128
 
-    private val P: BigInteger = BigInteger.ONE.shiftLeft(255).subtract(BigInteger.valueOf(19))
-    private val A24: BigInteger = BigInteger.valueOf(121665)
-    private val BASE_POINT: ByteArray = ByteArray(32).apply { this[0] = 9 }
     private val secureRandom = SecureRandom()
 
-    fun generateX25519KeyPair(random: SecureRandom = secureRandom): X25519KeyPair {
-        val priv = ByteArray(32)
-        random.nextBytes(priv)
-        clampScalar(priv)
-        val pub = x25519(priv, BASE_POINT)
-        return X25519KeyPair(privateKey = priv, publicKey = pub)
+    fun generateX25519KeyPair(random: SecureRandom = secureRandom): X25519KeyPair = withX25519 { local ->
+        val privateKey = ByteArray(local.privateKeyLength)
+        try {
+            random.nextBytes(privateKey)
+            local.setPrivateKey(privateKey, 0)
+            val publicKey = ByteArray(local.publicKeyLength).also { local.getPublicKey(it, 0) }
+            X25519KeyPair(privateKey, publicKey)
+        } catch (error: Exception) {
+            privateKey.fill(0)
+            throw error
+        }
     }
 
-    fun computeSharedSecret(privateKey: ByteArray, peerPublicKey: ByteArray): ByteArray {
-        require(privateKey.size == 32) { "X25519 private key must be 32 bytes" }
-        require(peerPublicKey.size == 32) { "X25519 public key must be 32 bytes" }
-        val secret = x25519(privateKey, peerPublicKey)
-        require(secret.any { it.toInt() != 0 }) { "Invalid low-order X25519 peer public key" }
-        return secret
+    fun computeSharedSecret(privateKey: ByteArray, peerPublicKey: ByteArray): ByteArray = withX25519 { local ->
+        require(privateKey.size == local.privateKeyLength) { "X25519 private key must be 32 bytes" }
+        withX25519 { remote ->
+            require(peerPublicKey.size == remote.publicKeyLength) { "X25519 public key must be 32 bytes" }
+            local.setPrivateKey(privateKey, 0)
+            remote.setPublicKey(peerPublicKey, 0)
+            val secret = ByteArray(local.sharedKeyLength)
+            try {
+                local.calculate(secret, 0, remote)
+                require(!MessageDigest.isEqual(secret, ByteArray(secret.size))) { "Invalid low-order X25519 peer public key" }
+                secret
+            } catch (error: Exception) {
+                secret.fill(0)
+                throw error
+            }
+        }
+    }
+
+    private inline fun <T> withX25519(block: (DHState) -> T): T {
+        val state = Noise.createDH("25519")
+        return try {
+            block(state)
+        } finally {
+            state.destroy()
+        }
     }
 
     fun deriveSessionKey(sharedSecret: ByteArray, pairingId: String, pairingCode: String): ByteArray {
@@ -192,80 +214,6 @@ object CompanionCrypto {
         val mac = Mac.getInstance("HmacSHA256")
         mac.init(SecretKeySpec(key, "HmacSHA256"))
         return mac.doFinal(data)
-    }
-
-    private fun clampScalar(k: ByteArray) {
-        require(k.size == 32) { "X25519 scalar must be 32 bytes" }
-        k[0] = (k[0].toInt() and 248).toByte()
-        k[31] = (k[31].toInt() and 127).toByte()
-        k[31] = (k[31].toInt() or 64).toByte()
-    }
-
-    private fun x25519(scalarBytes: ByteArray, uBytes: ByteArray): ByteArray {
-        val kBytes = scalarBytes.copyOf()
-        clampScalar(kBytes)
-        val k = decodeLittleEndian(kBytes)
-
-        val uCopy = uBytes.copyOf()
-        uCopy[31] = (uCopy[31].toInt() and 127).toByte()
-        val u = decodeLittleEndian(uCopy).mod(P)
-
-        val x1 = u
-        var x2 = BigInteger.ONE
-        var z2 = BigInteger.ZERO
-        var x3 = u
-        var z3 = BigInteger.ONE
-        var swap = 0
-
-        for (t in 254 downTo 0) {
-            val kt = if (k.testBit(t)) 1 else 0
-            swap = swap xor kt
-            if (swap != 0) {
-                val tx = x2; x2 = x3; x3 = tx
-                val tz = z2; z2 = z3; z3 = tz
-            }
-            swap = kt
-
-            val a = x2.add(z2).mod(P)
-            val aa = a.multiply(a).mod(P)
-            val b = x2.subtract(z2).mod(P)
-            val bb = b.multiply(b).mod(P)
-            val e = aa.subtract(bb).mod(P)
-            val c = x3.add(z3).mod(P)
-            val d = x3.subtract(z3).mod(P)
-            val da = d.multiply(a).mod(P)
-            val cb = c.multiply(b).mod(P)
-            val sumDaCb = da.add(cb).mod(P)
-            val diffDaCb = da.subtract(cb).mod(P)
-            x3 = sumDaCb.multiply(sumDaCb).mod(P)
-            z3 = x1.multiply(diffDaCb.multiply(diffDaCb).mod(P)).mod(P)
-            x2 = aa.multiply(bb).mod(P)
-            z2 = e.multiply(aa.add(A24.multiply(e)).mod(P)).mod(P)
-        }
-
-        if (swap != 0) {
-            val tx = x2; x2 = x3; x3 = tx
-            val tz = z2; z2 = z3; z3 = tz
-        }
-
-        val z2Inv = z2.modPow(P.subtract(BigInteger.valueOf(2)), P) // BigInteger.TWO is API 33+
-        val shared = x2.multiply(z2Inv).mod(P)
-        return encodeLittleEndian32(shared)
-    }
-
-    private fun decodeLittleEndian(bytes: ByteArray): BigInteger {
-        val bigEndian = bytes.reversedArray()
-        return BigInteger(1, bigEndian)
-    }
-
-    private fun encodeLittleEndian32(value: BigInteger): ByteArray {
-        val bigEndian = value.mod(P).toByteArray()
-        val fixedBigEndian = ByteArray(32)
-        val copyLen = minOf(bigEndian.size, 32)
-        val srcOffset = bigEndian.size - copyLen
-        val dstOffset = 32 - copyLen
-        System.arraycopy(bigEndian, srcOffset, fixedBigEndian, dstOffset, copyLen)
-        return fixedBigEndian.reversedArray()
     }
 }
 

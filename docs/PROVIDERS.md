@@ -41,6 +41,32 @@ web dashboard. Check it before entering a key.
 - **Custom (Anthropic-compatible):** Choose this card for a Messages endpoint.
   Use its HTTPS API address, key and model ID, not a Chat Completions address.
 
+## Choose which models show
+
+Tap the model name above a chat to open **Models**. A model you have used stays
+in that list. To take one out without losing it, open its **⋯** menu and choose
+**Hide from this list**. **Show hidden models** at the end of the list brings
+them back into view, and search always finds them. The model in use is always
+listed. A favorite you hide stops being a favorite.
+
+## What Orbit tests offline
+
+| Chat format | Connections covered by the tests |
+| --- | --- |
+| Chat Completions | OpenAI, OpenRouter, Groq, Mistral, DeepSeek, xAI, Ollama, LM Studio, self-hosted relay, and custom OpenAI-compatible |
+| Gemini Generate Content | Google Gemini |
+| Messages | Anthropic and custom Anthropic-compatible |
+
+The tests feed simulated replies through Orbit’s three chat readers. They check
+streamed text and whether the reply includes token counts. They also check that
+canceling a reply closes the stream and that a rate-limit error preserves text already shown.
+
+A separate Responses test reads UTF-8 text and CRLF frames one byte at a time.
+It checks that missing token counts stay missing, the stream closes, and text
+after completion is ignored. These tests make no live requests and don’t
+establish model support, prices, or limits. They don’t test photos, search,
+structured output, or tool execution.
+
 **Can’t connect?** Check the selected provider, key permissions and exact model ID.
 If the service has no model list, type the ID yourself. If it reports a limit,
 check your balance or wait for the reset. [More questions](FAQ.md)

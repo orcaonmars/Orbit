@@ -17,3 +17,20 @@ Fleet guidance and replies do not approve actions. You can revoke a phone from t
 
 Use a current version of Orbit PC Companion. Both USB and Wi-Fi pairing verify that the PC knows
 the code without sending the code itself. Subsequent requests use authenticated encryption.
+
+## Plain HTTP on your home Wi-Fi
+
+Orbit's network security config blocks plain HTTP everywhere except this phone (localhost) and the Android
+emulator. Two things still talk plain HTTP to your own PC, through a small built-in client
+(`companion/LanHttpTransport.kt`) instead of loosening that config for the whole app:
+
+- **Your model server (LM Studio or Ollama).** Only when you enter an `http://` address that is a private IPv4
+  literal (10.x, 172.16–31.x, 192.168.x or 100.64–127.x), with no user name, query or fragment. There is no DNS
+  lookup and no redirect. Orbit refuses to send an API key this way, because anyone on the same network could read
+  it, so the chat, its photos and the model list travel unencrypted on that network. Use it only on a network you
+  trust, or put the server behind HTTPS.
+- **Orbit PC Companion file sharing.** Every request after pairing is encrypted end to end with AES-GCM, and pairing
+  proves knowledge of the code without sending it. Only the health check, the pairing handshake (which holds no
+  secret) and request headers are readable on the network.
+
+Public hosts always need HTTPS.

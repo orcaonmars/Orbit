@@ -93,6 +93,19 @@ class AndroidKeystoreCredentialStore(context: Context) : RelayCredentialStore {
         }
     }
 
+    override fun backupKeysEnabled(config: RelayConfig): Boolean = synchronized(CREDENTIAL_LOCK) {
+        val binding = CredentialBinding.forConfig(config) ?: return@synchronized false
+        prefs.getBoolean(CredentialBinding.preferenceKey(binding + BACKUP_ON_SUFFIX), false)
+    }
+
+    override fun setBackupKeysEnabled(config: RelayConfig, enabled: Boolean) {
+        synchronized(CREDENTIAL_LOCK) {
+            val binding = CredentialBinding.forConfig(config) ?: return
+            val key = CredentialBinding.preferenceKey(binding + BACKUP_ON_SUFFIX)
+            prefs.edit { if (enabled) putBoolean(key, true) else remove(key) }
+        }
+    }
+
     private fun decryptScoped(packed: String, binding: String): String? = try {
         val parts = packed.split(':', limit = 2)
         if (parts.size != 2) null else {
@@ -205,5 +218,6 @@ class AndroidKeystoreCredentialStore(context: Context) : RelayCredentialStore {
         private const val TRANSFORMATION = "AES/GCM/NoPadding"
         private const val GCM_TAG_BITS = 128
         private const val BACKUP_SUFFIX = "|backup-keys"
+        private const val BACKUP_ON_SUFFIX = "|backup-keys-on"
     }
 }

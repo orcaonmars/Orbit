@@ -4,7 +4,7 @@
 
 - [#187](https://github.com/orcaonmars/Orbit/issues/187): when restoring a newer chat-history file whose conversations are no longer a list, an ordinary save could replace it with empty history. The recovery decoder now reads the schema version before assuming a list shape. This protects a newer format; it does not claim a released app writes that format.
 - Evidence: a file-store regression failed on the previous build. It uses a disposable v2 fixture, tries an ordinary save before and after loading, and checks that the primary stays byte-for-byte unchanged.
-- Existing coverage: `ConversationForwardSchemaTest` also checks readable subsets and an unsuccessful explicit reset; `ConversationStoreTest` checks failed snapshot replacement. [The earlier device pass](BUGHUNT.md) covers other rotation, restart, photo and network cases.
+- Existing coverage: `ConversationForwardSchemaTest` also checks readable subsets and an unsuccessful explicit reset; `ConversationStoreTest` checks failed snapshot replacement.
 
 ## Keyboard accessibility
 
@@ -23,3 +23,12 @@
 ## Checks that still need a device
 
 TalkBack speech, OS high-contrast behavior, native photo handling on a physical chipset, focus announcements with a physical keyboard, an actual Wi-Fi-to-cellular transition, OS-level storage pressure, and a signed APK upgrade with existing user data. A synthetic restart or an accessibility semantics assertion is not a substitute for these checks.
+
+Audit follow-ups that still need a device check:
+
+- Answer links: tap a link in a reply and confirm a dialog names the real host and full address before the browser opens, and that Cancel opens nothing. Long-press still selects text.
+- Backup keys: in Settings, add a backup key and confirm the Use backup keys switch starts off, survives an app restart once turned on, and that a rate-limited main key fails without trying the backup.
+- Photo cost prompt: send 50 or more photos to a priced model and confirm the "Read these photos?" dialog shows the request count and estimate, that Not now keeps the draft, and that Send goes through once. Set a cap in Chat info and confirm the next send past it asks first.
+- Gallery share: share 200 photos from the gallery and confirm all of them land in the draft without slowdowns or running out of memory, and that a share past 500 says how many were skipped.
+
+- Target SDK 36: on an Android 16 phone, check edge-to-edge insets on every screen (chat, settings, sheets, dialogs), predictive back from sheets and the drawer, and large-screen orientation, since Android 16 ignores orientation and resize limits on tablets.

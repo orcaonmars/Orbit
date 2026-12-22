@@ -8,6 +8,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class SavedConnectionsTest {
+    @get:org.junit.Rule val emulatorHost = EmulatorHostRule()
     private fun relay(url: String, model: String) =
         RelayConfig(route = ProviderRoute.GEMINI_HYDROGEN_RELAY, baseUrl = url, modelId = model)
 
@@ -140,6 +141,29 @@ class SavedConnectionsTest {
         assertFalse(old.pinned)
         assertEquals(ReasoningMode.AUTO, old.reasoningMode)
     }
+    @Test fun hiddenModelsLeaveTheListButStaySavedAndTheOneInUseIsAlwaysShown() {
+        val a = SavedConnections.from(relay("https://models.example", "a"), true, 2L)!!
+        val b = SavedConnections.from(relay("https://models.example", "b"), true, 1L)!!
+        var list = SavedConnections.setHidden(SavedConnections.setPinned(listOf(a, b), b, true), b, true)
+        assertEquals(listOf(a), SavedConnections.shown(list, relay(a.baseUrl, "a")))
+        assertFalse("a hidden model is no longer a favorite", list.last().pinned)
+        assertEquals("the one in use is listed", list, SavedConnections.shown(list, relay(b.baseUrl, "b")))
+        list = SavedConnections.remember(list, b.copy(lastUsedAtEpochMs = 3L))
+        assertTrue("using it does not bring it back", list.first().hidden)
+        assertEquals(list, SavedConnections.decode(SavedConnections.encode(list)))
+        assertFalse(SavedConnections.setHidden(list, b, false).any { it.hidden })
+        assertFalse("a new favorite is shown", SavedConnections.setPinned(list, b, true).first().hidden)
+        assertFalse(SavedConnections.decode("""[{"route":"GEMINI_HYDROGEN_RELAY","baseUrl":"https://models.example","modelId":"old"}]""").single().hidden)
+    }
+
+    @Test fun aHiddenModelReplacesADeletedOneOnlyWhenNothingElseIsLeft() {
+        val used = SavedConnections.from(relay("https://models.example", "used"), true, 3L)!!
+        val hidden = SavedConnections.from(relay("https://models.example", "hidden"), true, 2L)!!.copy(hidden = true)
+        val other = SavedConnections.from(relay("https://other.example", "other"), true, 1L)!!
+        assertEquals(other, SavedConnections.replacementFor(listOf(used, hidden, other), listOf(used)))
+        assertEquals(hidden, SavedConnections.replacementFor(listOf(used, hidden), listOf(used)))
+    }
+
     @Test fun protocolSurvivesSavedConnectionRoundTripAndSwitching() {
         val config = relay("https://responses.example", "model").copy(openAiProtocol = OpenAiProtocol.RESPONSES)
         val saved = SavedConnections.from(config, true, 1L)!!

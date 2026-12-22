@@ -82,10 +82,11 @@ object PreflightValidator {
         val maxImages = ImageLimits.batchCap(config, heapBytes).coerceAtLeast(1)
         val warnings = mutableListOf<String>()
 
-        // The newest message with photos is the one being sent: all of its photos always go, and any beyond the
-        // limit are combined into numbered grids at send time. Earlier photos fill what is left, newest first; the
-        // rest are not sent again but stay saved on this phone.
-        val currentIndex = sendable.indexOfLast { it.role == MessageRole.USER && it.attachments.isNotEmpty() }
+        // The newest message from the person is the one being sent, as in DispatchImagePacker: all of its photos
+        // always go, and any beyond the limit are combined into numbered grids at send time. Earlier photos fill what
+        // is left, newest first; the rest are not sent again but stay saved on this phone. On a text-only follow-up
+        // every photo is an earlier one, so the check warns about exactly the photos the request leaves out.
+        val currentIndex = HistoryImages.newestUserIndex(sendable)
         val currentIds = if (currentIndex >= 0) sendable[currentIndex].attachments.map { it.id }.toSet() else emptySet()
         val current = allImages.filter { it.id in currentIds }
         val earlier = allImages.filter { it.id !in currentIds }
@@ -106,7 +107,7 @@ object PreflightValidator {
         }
         var currentPhotosNote: String? = null
         // Only about the message being sent: on a text-only follow-up those photos were explained when they went.
-        val sendingThoseNow = currentIndex >= 0 && currentIndex == sendable.indexOfLast { it.role == MessageRole.USER }
+        val sendingThoseNow = current.isNotEmpty()
         if (sendingThoseNow && current.size > maxImages) {
             val plan = ImageSheetPlanner.plan(current, maxImages)
             currentPhotosNote = if (PhotoReadingPlan.needsReading(current.size, maxImages)) {
@@ -164,9 +165,9 @@ object PreflightValidator {
                 drop--
                 return@mapNotNull null
             }
-            // Neither earlier versions nor local billing records are provider context.
-            if (message.spend.isEmpty() && message.otherVersions.isEmpty()) message
-            else message.copy(spend = emptyList(), otherVersions = emptyList(), versionIndex = 0)
+            // Earlier versions, billing records and coverage warnings belong only to the chat.
+            if (message.spend.isEmpty() && message.otherVersions.isEmpty() && message.photoCoverage == null) message
+            else message.copy(spend = emptyList(), otherVersions = emptyList(), versionIndex = 0, photoCoverage = null)
         }
         val droppedCount = sendable.size - dispatch.size
         if (droppedCount > 0) {

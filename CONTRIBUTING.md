@@ -1,7 +1,7 @@
 # Contributing to Orbit for Android
 
 Start with a [good first issue](docs/GOOD-FIRST-ISSUES.md). Check the existing
-conversation before you begin. For a bigger change, open a
+conversation before you begin, and follow the [code of conduct](CODE_OF_CONDUCT.md). For a bigger change, open a
 [feature request](https://github.com/orcaonmars/Orbit/issues/new/choose) first
 and describe the problem in a sentence or two.
 

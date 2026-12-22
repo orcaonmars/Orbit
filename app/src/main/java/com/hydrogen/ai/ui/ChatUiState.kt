@@ -94,6 +94,8 @@ data class ChatUiState(
     val maskedTokenLabel: String = "Not set",
     /** Masked labels of the active service's backup keys, in the order they are tried. */
     val backupKeyLabels: List<String> = emptyList(),
+    /** Whether the active service may try its backup keys. Off unless the person turned it on. */
+    val backupKeysEnabled: Boolean = false,
     val capabilities: ProviderCapabilities = RelayConfig().capabilities(),
     val readiness: ProviderReadiness = ProviderReadiness(),
     val companion: CompanionUiState = CompanionUiState(),
@@ -119,6 +121,8 @@ data class ChatUiState(
     val isDeletingLocalData: Boolean = false,
     /** Set while a reply's photos are being read in parts; null otherwise. Never saved. */
     val photoReading: PhotoReadingStatus? = null,
+    /** Set while Orbit asks before a costly photo send or one that reaches the chat's cap; null otherwise. Never saved. */
+    val photoJobPrompt: PhotoJobPrompt? = null,
     /** Set while a reply waits out a busy service before one more try; null otherwise. Never saved. */
     val replyWait: ReplyWait? = null,
     /** Picker work lives only for this screen's ViewModel, never in a saved state bundle. */
@@ -178,5 +182,42 @@ data class RelayReviewPrompt(
     val summarized: Boolean,
     val photoCount: Int,
     val continuing: Boolean,
-    val messages: List<Pair<com.hydrogen.ai.model.MessageRole, String>>
+    val messages: List<Pair<com.hydrogen.ai.model.MessageRole, String>>,
+    val spendReview: SendReview? = null
 )
+
+internal sealed interface ChatSend {
+    data object Draft : ChatSend
+    data class Retry(val messageId: String) : ChatSend
+    data class Compare(val modelId: String) : ChatSend
+}
+
+/** What the selected model would cost and how many photo requests it needs. */
+data class SendReview(
+    val photos: Int,
+    val requests: Int,
+    val nanoUsd: Long?,
+    val spentNanoUsd: Long,
+    val capNanoUsd: Long?,
+    val reachesCap: Boolean,
+    val recoveringPhotos: Boolean
+)
+
+/** A one-use review bound to the chat, request and connection that produced the estimate. Never saved. */
+class PhotoJobPrompt internal constructor(
+    state: ChatUiState,
+    internal val action: ChatSend,
+    val review: SendReview
+) {
+    private val chat = state.activeConversation
+    private val connection = state.relayConfig
+    private val grant = state.activeTemporaryGrant
+    private val draft = state.draftText
+    private val attachments = state.stagedAttachments
+    private val editing = state.editingMessageId
+
+    internal fun matches(state: ChatUiState): Boolean =
+        chat == state.activeConversation && connection == state.relayConfig && grant == state.activeTemporaryGrant &&
+            (action != ChatSend.Draft || (draft == state.draftText && attachments == state.stagedAttachments &&
+                editing == state.editingMessageId))
+}

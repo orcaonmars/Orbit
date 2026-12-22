@@ -18,7 +18,18 @@ The encrypted pairing session does not protect plain HTTP model requests.
 ## Manage Fleet
 
 On the PC, turn on **Phone → Network and task access → Allow fleet access**.
-On Android, open **Fleet** to check progress or start a text task. Starting a task can use the PC’s provider balance. Tap **Add guidance** to leave a note for the next turn. When a task asks a question, use **Send answer** to let it continue. You can pause, resume or stop a task here. Review Fleet file changes on the PC.
+On Android, open **Fleet** to check progress or start a text task. Starting a task can use the PC’s provider balance. For text and shared-folder tasks, you can enter a US-dollar spending cap. The PC checks after each turn, so its last turn can run over. If your PC does not support the cap, the phone does not start an uncapped task. Tap **Add guidance** to leave a note for the next turn. When a task asks a question, use **Send answer** to let it continue. You can pause, resume or stop a task here. Review Fleet file changes on the PC.
+
+### Review a Fleet lead run
+
+If a **Fleet lead** run on the PC works in exactly a folder you shared, Fleet shows it first. Read the goal, tasks,
+folders, provider and cap, then choose **Approve and start** or **Decline**. Write what should change to ask for a new
+plan instead. You can also stop a run, or continue one after the PC restarted. If part of a plan can’t be shown in full,
+approve it on the PC. When the run uses several models, each task shows its model, the reason and a rough cost. Tap
+**Change model** to choose another, also while the task is working. If a task fails twice and needs a stronger model that
+could pass its share of the cap, choose it here or leave the task out.
+If a task pauses near its spending cap, tap **Continue** to allow the amount shown, choose another model or leave the task out. Starting a run, approving sensitive edits, applying the result and turning on Full autonomy always
+stay on the PC. This needs an Orbit Desktop version with the Fleet lead.
 
 ## Work on a shared project
 
@@ -32,9 +43,14 @@ step and add a note. Flagged commands need a separate confirmation. Approve only
 shortened previews, unexpected kinds or hidden control characters must be approved on the PC. Choose **Stop task** to
 request cancellation.
 
-Leaving the screen disconnects the phone but does not stop the work on the PC. **Connect to PC** fetches the current
-tasks and a fresh snapshot of the last open task. If a reply was lost, check the task before you repeat an action.
+Leaving the screen disconnects the phone but does not stop the work on the PC. If the connection drops
+while the task screen is open, Orbit can reopen the task after authenticating with the same paired PC and fetching a
+fresh snapshot; after restarting the Android app, choose the task again from the current list or request a fresh view
+with a still-valid alert. If a reply was lost, check the task before you repeat an action.
 The app never resends a write or an approval on its own.
+
+Choose **Watch for an hour** in Fleet to get a notification when a Fleet plan is ready, a task needs you, or a task or run
+finishes. Tapping it opens the current plan or task; it never approves anything. Notifications don't show task details.
 
 **Forget this PC** removes the saved key from this phone. To revoke access from the PC, use **Revoke** in its list of
 paired phones. If the PC's address changes, revoke the old pairing and pair again.

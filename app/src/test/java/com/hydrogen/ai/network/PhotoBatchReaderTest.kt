@@ -13,6 +13,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
 import org.junit.Assert.fail
@@ -33,19 +34,22 @@ class PhotoBatchReaderTest {
         omittedAttachmentIds = omitted, stream = true
     )
 
-    private class FakeComposer : ImageSheetComposer {
+    private class FakeComposer(var unreadable: Set<String> = emptySet()) : ImageSheetComposer {
         var made = 0
         val firstNumbers = mutableListOf<Int>()
         val discarded = mutableListOf<String>()
-        override suspend fun compose(items: List<AttachmentManifestItem>, firstNumber: Int): AttachmentManifestItem {
+        override suspend fun compose(
+            items: List<AttachmentManifestItem>, firstNumber: Int, onUnreadable: (String) -> Unit
+        ): AttachmentManifestItem {
             made++
             firstNumbers += firstNumber
+            items.filter { it.id in unreadable }.forEach { onUnreadable(it.id) }
             return AttachmentManifestItem("sheet$made", "grid", "image/jpeg", 1L, "file:/cache/sheet$made.jpg")
         }
         override fun discard(item: AttachmentManifestItem) { discarded += item.id }
     }
 
-    private fun ok(text: String) = ChatDispatchResult.Success(assistantText = text, modelId = "m")
+    private fun ok(text: String) = ChatDispatchResult.Success(assistantText = text, modelId = "m", usedVision = true)
 
     private fun failure(category: ProviderErrorCategory, retryAfter: Int? = null) = ChatDispatchResult.Failure(
         ProviderError(category = category, userMessage = "Problem.", retryAfterSeconds = retryAfter)
@@ -57,7 +61,7 @@ class PhotoBatchReaderTest {
         suspend fun send(request: ChatDispatchRequest): ChatDispatchResult {
             sent += request
             return if (script.isNotEmpty()) script.removeAt(0)
-            else ChatDispatchResult.Success(assistantText = "notes ${sent.size}", modelId = "m")
+            else ChatDispatchResult.Success(assistantText = "notes ${sent.size}", modelId = "m", usedVision = true)
         }
     }
 
@@ -173,6 +177,72 @@ class PhotoBatchReaderTest {
         val content = ready.request.messages.single().content
         assertTrue(content.contains("Photos 21 to 40:\nThese couldn't be read this time."))
         assertTrue(content.contains("Photos 41 to 60:\nthird"))
+    }
+
+    @Test fun failedFirstMiddleAndLastRoundsAreMatchedAgainstTheSuccessfulOverview() = runTest {
+        for (failed in 1..3) {
+            val packer = DispatchImagePacker(FakeComposer())
+            val source = request(listOf(user("u", "Highest total?", (1..60).map(::image))))
+            val reader = PhotoBatchReader(packer) {}
+            val service = FakeService(buildList {
+                for (round in 1..3) {
+                    if (round == failed) repeat(2) { add(failure(ProviderErrorCategory.OVERLOADED)) }
+                    else add(ok("notes for part $round"))
+                }
+            }.toMutableList())
+            val ready = reader.prepare(source, 5, "demo", service::send) as PhotoBatchReader.Outcome.Ready
+            val overview = packer.pack(ready.request, 5)
+            val missed = (failed * 20 - 19..failed * 20).toList()
+            val coverage = overview.coverage(ok("Receipt 7 is highest."), ready.notes)!!
+            assertEquals(missed.filter { it > 45 }, coverage.missing)
+            assertEquals(missed.filter { it <= 45 }, coverage.overviewOnly)
+            // Preparing the same five grids isn't evidence for a text-only reply.
+            val textOnly = overview.coverage(ok("Answer").copy(usedVision = false), ready.notes)!!
+            assertEquals(missed, textOnly.missing)
+            assertTrue(textOnly.overviewOnly.isEmpty())
+            packer.discard(overview)
+        }
+    }
+
+    @Test fun retryReusesOnlyCompleteRoundsAndUpdatesCoverageAfterPartialRecovery() = runTest {
+        val packer = DispatchImagePacker(FakeComposer())
+        val reader = PhotoBatchReader(packer) {}
+        val source = request(listOf(user("u", "Read", (1..60).map(::image))))
+        val busy = failure(ProviderErrorCategory.OVERLOADED)
+        val service = FakeService(mutableListOf(busy, busy, ok("second"), busy, busy,
+            ok("first"), busy, busy, ok("third")))
+        suspend fun read() = (reader.prepare(source, 5, "demo", service::send) as PhotoBatchReader.Outcome.Ready)
+            .let { ready ->
+                val overview = packer.pack(ready.request, 5)
+                overview.coverage(ok("Answer"), ready.notes).also { packer.discard(overview) }
+            }
+        assertEquals((1..20).toList() + (41..45), read()!!.overviewOnly)
+        val partial = read()!!
+        assertEquals((41..45).toList(), partial.overviewOnly)
+        assertEquals((46..60).toList(), partial.missing)
+        assertNull(read())
+        assertEquals(listOf(1, 1, 2, 3, 3, 1, 3, 3, 3), service.sent.map {
+            it.correlationId.substringAfter("-photos-").substringBefore("-try").toInt()
+        })
+    }
+
+    @Test fun placeholdersAndTextOnlyRepliesNeverCountAsDetailedReadsOrCacheHits() = runTest {
+        val grids = FakeComposer(setOf("p2", "p3", "p44"))
+        val packer = DispatchImagePacker(grids)
+        val reader = PhotoBatchReader(packer) {}
+        val source = request(listOf(user("u", "Read", (1..60).map(::image))))
+        val service = FakeService(mutableListOf(ok("some"), ok("text").copy(usedVision = false), ok("more")))
+        val ready = reader.prepare(source, 5, "demo", service::send) as PhotoBatchReader.Outcome.Ready
+        grids.unreadable = setOf("p2", "p24", "p44")
+        val overview = packer.pack(ready.request, 5)
+        val coverage = overview.coverage(ok("Answer"), ready.notes)!!
+        assertEquals(listOf(2, 24, 44), coverage.missing)
+        assertEquals(listOf(3) + (21..40).filter { it != 24 }, coverage.overviewOnly)
+        packer.discard(overview)
+        grids.unreadable = emptySet()
+        val recovered = reader.prepare(source, 5, "demo", service::send) as PhotoBatchReader.Outcome.Ready
+        assertEquals(6, service.sent.size)
+        assertEquals(0, recovered.roundsMissed)
     }
 
     @Test fun anEmptyReplyCountsAsAPassingProblem() = runTest {
@@ -350,9 +420,11 @@ class PhotoBatchReaderTest {
         val original = request(listOf(user("u", "Sort them", (1..500).map(::image))))
         val record = FakeComposer()
         val slow = object : ImageSheetComposer by record {
-            override suspend fun compose(items: List<AttachmentManifestItem>, firstNumber: Int): AttachmentManifestItem {
+            override suspend fun compose(
+                items: List<AttachmentManifestItem>, firstNumber: Int, onUnreadable: (String) -> Unit
+            ): AttachmentManifestItem {
                 currentCoroutineContext().cancel()
-                return record.compose(items, firstNumber)
+                return record.compose(items, firstNumber, onUnreadable)
             }
         }
         val reader = PhotoBatchReader(DispatchImagePacker(slow))

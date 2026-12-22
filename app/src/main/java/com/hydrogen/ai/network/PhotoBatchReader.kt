@@ -93,12 +93,15 @@ class PhotoBatchReader(
                 results += PhotoReadingPlan.RoundNotes(first, last, cached)
                 continue
             }
-            when (val result = readRound(request, current, batch, first, last, photos.size, cap, index, send)) {
+            val (result, sent) = readRound(request, current, batch, first, last, photos.size, cap, index, send)
+            when (result) {
                 is ChatDispatchResult.Success -> {
                     consecutiveNetworkFailures = 0
-                    val notes = PhotoReadingPlan.boundedNotes(result.assistantText)
-                    synchronized(cache) { cache[key] = notes }
-                    results += PhotoReadingPlan.RoundNotes(first, last, notes)
+                    val missing = range.filter { photos[it].id !in sent }.map { it + 1 }
+                    val notes = PhotoReadingPlan.boundedNotes(result.assistantText).takeIf { sent.isNotEmpty() }
+                    // Incomplete rounds must be read again when the user retries.
+                    if (notes != null && missing.isEmpty()) synchronized(cache) { cache[key] = notes }
+                    results += PhotoReadingPlan.RoundNotes(first, last, notes, missing)
                 }
                 is ChatDispatchResult.Failure -> {
                     consecutiveNetworkFailures = if (result.error.category == ProviderErrorCategory.NETWORK_TIMEOUT)
@@ -116,10 +119,9 @@ class PhotoBatchReader(
             }
         }
         currentCoroutineContext().ensureActive()
-        val missed = results.count { it.notes == null }
-        if (missed == results.size) {
-            val failure = lastFailure ?: return Outcome.NotNeeded
-            return Outcome.Failed(explain(failure, 1, photos.size, photos.size))
+        val missed = results.count { it.missing.isNotEmpty() }
+        if (lastFailure != null && results.all { it.notes == null }) {
+            return Outcome.Failed(explain(lastFailure, 1, photos.size, photos.size))
         }
         val block = PhotoReadingPlan.notesBlock(photos.size, results)
         val content = if (current.content.isBlank()) block else current.content + "\n\n" + block
@@ -138,7 +140,7 @@ class PhotoBatchReader(
         cap: Int,
         roundIndex: Int,
         send: suspend (ChatDispatchRequest) -> ChatDispatchResult
-    ): ChatDispatchResult {
+    ): Pair<ChatDispatchResult, Set<String>> {
         var attempt = 0
         while (true) {
             currentCoroutineContext().ensureActive()
@@ -175,7 +177,7 @@ class PhotoBatchReader(
                     result.error.category in PASSING && result.error.sourceLayer !in OFFLINE
             }
             if (!passing || attempt >= ATTEMPTS) {
-                return if (result is ChatDispatchResult.Success && result.assistantText.isBlank()) {
+                val reply = if (result is ChatDispatchResult.Success && result.assistantText.isBlank()) {
                     ChatDispatchResult.Failure(
                         ProviderError(
                             category = ProviderErrorCategory.UNKNOWN_PROTOCOL,
@@ -186,6 +188,7 @@ class PhotoBatchReader(
                 } else {
                     result
                 }
+                return reply to packed.confirmedPhotoIds(reply)
             }
             val waitSeconds = (result as? ChatDispatchResult.Failure)?.error?.retryAfterSeconds
             pause((waitSeconds ?: DEFAULT_WAIT_SECONDS).coerceIn(DEFAULT_WAIT_SECONDS, MAX_WAIT_SECONDS) * 1_000L)

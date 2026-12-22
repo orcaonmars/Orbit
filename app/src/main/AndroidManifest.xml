@@ -11,6 +11,7 @@
     <!-- Only while the owner chooses to watch a paired network device. -->
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_CONNECTED_DEVICE" />
+    <!-- The connectedDevice foreground service type needs this on Android 14 and later. -->
     <uses-permission android:name="android.permission.CHANGE_NETWORK_STATE" />
 
     <!-- Dictation and voice chat listen inside the app. Asked for the first time you tap the mic, only used

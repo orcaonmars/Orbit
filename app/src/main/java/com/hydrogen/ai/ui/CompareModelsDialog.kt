@@ -82,8 +82,7 @@ fun CompareModelsDialog(
                         style = OrbitTheme.type.titleMedium, color = OrbitTheme.colors.text)
                 }
                 Text(
-                    "Orbit sends the same question to the model you pick and shows its answer below the first, " +
-                        "so you can compare. Later messages build on the first answer.",
+                    uiResources.getString(R.string.compare_models_disclosure),
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )

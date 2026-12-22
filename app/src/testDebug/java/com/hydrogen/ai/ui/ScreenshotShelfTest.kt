@@ -30,9 +30,12 @@ import androidx.lifecycle.LifecycleRegistry
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.viewModelScope
+import com.hydrogen.ai.R
 import com.hydrogen.ai.data.ConversationStore
 import com.hydrogen.ai.data.InMemoryRelayCredentialStore
 import com.hydrogen.ai.data.RelayConfigStore
+import com.hydrogen.ai.data.SCREENSHOT_LIMIT
+import com.hydrogen.ai.data.ScreenshotNotice
 import com.hydrogen.ai.data.ShelfPictures
 import com.hydrogen.ai.data.picked
 import com.hydrogen.ai.model.AttachmentManifestItem
@@ -40,7 +43,6 @@ import com.hydrogen.ai.model.ChatMessage
 import com.hydrogen.ai.model.Conversation
 import com.hydrogen.ai.model.MessageRole
 import com.hydrogen.ai.model.RelayConfig
-import com.hydrogen.ai.model.WhatsNew
 import com.hydrogen.ai.network.ChatBackend
 import com.hydrogen.ai.network.ChatDispatchRequest
 import com.hydrogen.ai.network.StreamDelta
@@ -122,7 +124,7 @@ class ScreenshotShelfTest {
         session.choose(state.copy(isSending = true)) { error("Not available during a reply") }
         assertNull(session.request)
         session.choose(state) { throw SecurityException("private detail") }
-        assertEquals("Couldn’t open the picker. Try Photos instead.", session.request?.error)
+        assertEquals(ScreenshotNotice.PICKER_UNAVAILABLE, session.request?.error)
         val draft = state.copy(stagedAttachments = listOf(
             AttachmentManifestItem("copy", "Screenshot.png", "image/png", 12L, "file:///draft")
         ))
@@ -132,7 +134,7 @@ class ScreenshotShelfTest {
         assertEquals(listOf(picked(4)), session.request?.choices)
         session.choose(draft) {}
         session.receive(draft, listOf(picked(3)))
-        assertEquals("Those screenshots are already in this draft.", session.request?.error)
+        assertEquals(ScreenshotNotice.ALREADY_IN_DRAFT, session.request?.error)
         session.choose(state) {}
         session.receive(state, listOf(picked(3)))
         assertEquals(listOf(picked(3)), session.request?.choices)
@@ -222,12 +224,34 @@ class ScreenshotShelfTest {
         }
     }
 
+    @Test
+    @Config(qualifiers = "zh-rCN-w320dp-h568dp-mdpi")
+    fun chineseOversizedSelectionShowsTheLimitWithoutReadingOrStagingAnItem() {
+        withShelf((1..(SCREENSHOT_LIMIT + 1)).toList(), notice = "每次最多可选择 $SCREENSHOT_LIMIT 张截图。") { model, provider, _ ->
+            assertTrue(provider.reads.isEmpty())
+            assertTrue(model.uiState.value.stagedAttachments.isEmpty())
+        }
+    }
+
+    @Test
+    @Config(qualifiers = "zh-rCN-w320dp-h568dp-mdpi")
+    fun chineseEmptyRecentSelectionKeepsChooseAgainWithoutAddingFiles() {
+        withShelf(listOf(2), notice = "这次没有选到近期截图。") { model, provider, _ ->
+            assertEquals(listOf(picked(2)), provider.reads)
+            assertTrue(model.uiState.value.stagedAttachments.isEmpty())
+        }
+    }
+
     private fun withShelf(
         ids: List<Int>,
-        count: Int,
+        count: Int? = null,
+        notice: String? = null,
         inspect: (ChatViewModel, ShelfPictures, LifecycleRegistry) -> Unit
     ) {
+        require((count == null) != (notice == null))
         val app = RuntimeEnvironment.getApplication()
+        val addAll = count?.let { app.getString(R.string.ui_add_all, it) }
+        val resultText = addAll ?: requireNotNull(notice)
         val provider = Robolectric.setupContentProvider(ShelfPictures::class.java, "orbit.test.shelf")
         var launches = 0
         val picker = object : ActivityResultRegistryOwner {
@@ -276,24 +300,30 @@ class ScreenshotShelfTest {
                 ) { ChatScreen(model) }
             }
             compose.waitForIdle()
-            if (model.uiState.value.whatsNew) compose.onNodeWithText(WhatsNew.DONE).performClick()
+            if (model.uiState.value.whatsNew) compose.onNodeWithText(app.getString(R.string.ui_start_chatting)).performClick()
             compose.runOnIdle { model.updateDraft("Stay in my draft") }
-            compose.onNodeWithContentDescription("Add photos and files").performScrollTo().performClick()
-            compose.onNodeWithText("Recent screenshots", useUnmergedTree = true).performScrollTo().assertTextFits()
+            compose.onNodeWithContentDescription(app.getString(R.string.ui_add_photos_and_files)).performScrollTo().performClick()
+            val recent = app.getString(R.string.ui_recent_screenshots)
+            compose.onNodeWithText(recent, useUnmergedTree = true).performScrollTo().assertTextFits()
             assertEquals(0, launches)
             assertTrue(provider.reads.isEmpty())
-            compose.onNodeWithText("Recent screenshots").performScrollTo().performClick()
+            compose.onNodeWithText(recent).performScrollTo().performClick()
             val main = shadowOf(Looper.getMainLooper())
             compose.waitUntil(10_000) {
                 main.idle()
-                compose.onAllNodesWithText("Add all $count").fetchSemanticsNodes().isNotEmpty()
+                compose.onAllNodesWithText(resultText).fetchSemanticsNodes().isNotEmpty()
             }
             assertTrue(model.uiState.value.stagedAttachments.isEmpty())
             assertTrue(File(app.filesDir, "hydrogen_attachments").listFiles().isNullOrEmpty())
-            compose.onNodeWithText("Screenshots since your last message").performScrollTo().assertTextFits()
-            compose.onNodeWithContentDescription("Screenshot 1,", substring = true).performScrollTo().assertIsDisplayed()
-            compose.onNodeWithText("Add all $count", useUnmergedTree = true).performScrollTo().assertTextFits()
-            compose.onNodeWithText("Add all $count").performScrollTo().assertHeightIsAtLeast(48.dp).assertIsDisplayed()
+            compose.onNodeWithText(app.getString(R.string.ui_screenshots_since_your_last_message)).performScrollTo().assertTextFits()
+            if (addAll != null) {
+                compose.onNodeWithContentDescription("Screenshot 1,", substring = true).performScrollTo().assertIsDisplayed()
+                compose.onNodeWithText(addAll, useUnmergedTree = true).performScrollTo().assertTextFits()
+                compose.onNodeWithText(addAll).performScrollTo().assertHeightIsAtLeast(48.dp).assertIsDisplayed()
+            } else {
+                compose.onNodeWithText(resultText).performScrollTo().assertIsDisplayed().assertTextFits()
+                compose.onNodeWithText(app.getString(R.string.ui_choose_again)).performScrollTo().assertHeightIsAtLeast(48.dp).assertIsDisplayed()
+            }
             inspect(model, provider, owner.lifecycle)
             assertEquals(1, launches)
             assertEquals("Stay in my draft", model.uiState.value.draftText)

@@ -95,6 +95,42 @@ class DesktopAlertAndroidTest {
         assertNull(store.knownToken(redirect))
     }
 
+    private fun assertProjectReviewNotification(title: String, text: String, channelDescription: String) {
+        val store = setupAlerts()
+        val project = DesktopTaskKey(AlertArea.PROJECT, "private-project-task")
+        store.apply(pair, DesktopAlertChanges(listOf(DesktopAlert(project, AlertKind.REVIEW)), emptySet()))
+        val notice = posted()
+        assertEquals(title, notice.extras.getCharSequence(Notification.EXTRA_TITLE))
+        assertEquals(text, notice.extras.getCharSequence(Notification.EXTRA_TEXT))
+        assertEquals(channelDescription, notifications.getNotificationChannel(DESKTOP_ALERT_CHANNEL).description)
+        assertEquals(Notification.VISIBILITY_PRIVATE, notice.visibility)
+        assertEquals(0, notice.actions.orEmpty().size)
+        assertTrue(notice.contentIntent.isImmutable)
+
+        notice.contentIntent.send()
+        val intent = shadowOf(app).nextStartedActivity
+        assertNull(intent.extras)
+        assertFalse(intent.dataString!!.contains(project.id))
+        val token = requireNotNull(store.knownToken(intent))
+        assertEquals(DesktopAlertTarget(AlertArea.PROJECT, project.id, pair), store.lookup(token))
+        store.apply(pair, DesktopAlertChanges(emptyList(), setOf(project)))
+        assertNull(store.lookup(token))
+        assertTrue(notifications.activeNotifications.isEmpty())
+    }
+
+    @Test fun anEnglishProjectReviewNotificationOnlyOpensTheCurrentTask() = assertProjectReviewNotification(
+        "A desktop task needs review",
+        "Open Orbit to review on your phone.",
+        "Plans, questions, reviews, problems and completed tasks from the PC you paired."
+    )
+
+    @Config(qualifiers = "zh-rCN-w320dp-h568dp-mdpi")
+    @Test fun aChineseProjectReviewNotificationOnlyOpensTheCurrentTask() = assertProjectReviewNotification(
+        "有一项电脑任务待审核",
+        "打开手机上的 Orbit 查看详情。",
+        "已配对电脑上的计划、提问、审核、异常和完成提醒。"
+    )
+
     @Config(qualifiers = "zh-rCN-w320dp-h568dp-mdpi")
     @Test fun notificationAndChannelNamesFollowThePhoneLanguageWithoutExposingTaskDetails() {
         val store = setupAlerts()

@@ -300,6 +300,10 @@ fun ChatScreen(
     val uiResources = LocalResources.current
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val app = LocalContext.current.applicationContext
+    state.photoJobPrompt?.let { prompt ->
+        PhotoJobDialog(prompt.review, onSend = { viewModel.confirmPhotoJob(prompt) },
+            onDismiss = { viewModel.dismissPhotoJob(prompt) })
+    }
     val attachmentStorage = remember(app) { LocalAttachmentStorage(File(app.filesDir, "hydrogen_attachments")) }
     // Hand off once, even while saved chats are loading. The Activity need not outlive the copies.
     LaunchedEffect(sharedContent) {
@@ -604,7 +608,9 @@ fun ChatScreen(
         viewModel.updateDraft(heard)
         viewModel.sendMessage()
         val after = viewModel.uiState.value.activeConversation?.messages?.size ?: 0
-        if (after > before) voiceAwaitFrom = before else endVoiceChat("Couldn't send that, so voice chat ended.")
+        if (after > before) voiceAwaitFrom = before
+        else if (viewModel.uiState.value.photoJobPrompt != null) endVoiceChat("This send needs your OK first, so voice chat ended.")
+        else endVoiceChat("Couldn't send that, so voice chat ended.")
     }
 
     fun startManualTurn(held: Boolean): ((Boolean) -> Unit)? {
@@ -988,6 +994,7 @@ fun ChatScreen(
             onBranch = viewModel::branchFrom,
             onLoadModels = viewModel::loadModelList,
             onSetSystemPrompt = viewModel::setSystemPrompt,
+            onSetSpendCap = viewModel::setSpendCap,
             onEditMessage = viewModel::startEditingMessage,
             onCancelEdit = viewModel::cancelEditing,
             onReasoningMode = viewModel::setReasoningMode,
@@ -1329,6 +1336,9 @@ fun ChatScreen(
             onPin = { target ->
                 updateConnections({ SavedConnections.setPinned(it, target, !target.pinned) })
             },
+            onHide = { target ->
+                updateConnections({ SavedConnections.setHidden(it, target, !target.hidden) })
+            },
             onRename = { target ->
                 renameConnection = target
                 renameConnectionLabel = target.label
@@ -1396,11 +1406,9 @@ fun ChatScreen(
             },
             onCheckHealth = viewModel::checkRelayHealth,
             onDeleteCredential = viewModel::deleteActiveProviderCredential,
-            onOpenDiagnostics = {
-                desktopModelDraft = null
-                showSettings = false
-                showDiagnostics = true
-            },
+            // Diagnostics opens over the provider sheet, which stays open underneath, so an unsaved address, model
+            // or limit is still there when diagnostics closes.
+            onOpenDiagnostics = { showDiagnostics = true },
             onBrowseModels = viewModel::browseDraftModels,
             savedKeyFor = viewModel::savedDraftKeyLabel,
             initialPreset = desktopModelDraft?.preset ?: settingsPreset,
@@ -1411,6 +1419,8 @@ fun ChatScreen(
                 ?.takeUnless { state.companion.health?.status.equals("unpaired", ignoreCase = true) }
                 ?.let { com.hydrogen.ai.companion.CompanionUrlSafety.lanIpv4Host(it) },
             backupKeyLabels = state.backupKeyLabels,
+            backupKeysEnabled = state.backupKeysEnabled,
+            onBackupKeysEnabled = viewModel::setBackupKeysEnabled,
             onAddBackupKey = viewModel::addBackupKey,
             onRemoveBackupKey = viewModel::removeBackupKey,
             savedConnections = savedConnections,
@@ -1427,12 +1437,12 @@ fun ChatScreen(
     if (showDiagnostics) {
         SavedPanelHost(
             SavedPanel.DIAGNOSTICS, state.panelProblems[SavedPanel.DIAGNOSTICS], viewModel::retryPanel,
-            onClose = { showDiagnostics = false; showSettings = true }
+            onClose = { showDiagnostics = false }
         ) {
             DiagnosticsSheet(
                 entries = state.errorLog,
                 onClear = viewModel::clearErrorLog,
-                onDismiss = { showDiagnostics = false; showSettings = true }
+                onDismiss = { showDiagnostics = false }
             )
         }
     }
@@ -2570,6 +2580,7 @@ private fun ChatScaffold(
     onBranch: (String) -> Unit = {},
     onLoadModels: () -> Unit = {},
     onSetSystemPrompt: (conversationId: String, text: String) -> Unit = { _, _ -> },
+    onSetSpendCap: (conversationId: String, nanoUsd: Long?) -> Unit = { _, _ -> },
     onEditMessage: (String) -> Unit = {},
     onCancelEdit: () -> Unit = {},
     onReasoningMode: (com.hydrogen.ai.model.ReasoningMode) -> Unit = {},
@@ -2589,7 +2600,7 @@ private fun ChatScaffold(
     }
     var spendOpen by remember(state.activeConversationId) { mutableStateOf(false) }
     if (spendOpen && !state.isDeletingLocalData) {
-        state.activeConversation?.let { chat -> ChatSpendDialog(chat) { spendOpen = false } }
+        state.activeConversation?.let { chat -> ChatSpendDialog(chat, onSetCap = { onSetSpendCap(chat.id, it) }) { spendOpen = false } }
     }
     var editingInstructionsFor by remember { mutableStateOf<Conversation?>(null) }
     editingInstructionsFor?.let { conversation ->
@@ -4154,7 +4165,7 @@ private fun MessageItem(
         // A finished reply is one TalkBack stop: "Orbit, 2 minutes ago, 1 code block: …". Buttons inside
         // (copy, speak, links' own controls) stay separate stops. Failed and streaming messages keep
         // their own readable error / progress text instead.
-        val announceAsOne = !screenshotResult && message.content.isNotBlank() &&
+        val announceAsOne = !screenshotResult && message.photoCoverage == null && message.content.isNotBlank() &&
             (message.status == MessageStatus.COMPLETED || message.status == MessageStatus.CANCELLED)
         Column(
             modifier = modifier
@@ -4203,6 +4214,10 @@ private fun MessageItem(
                     color = OrbitTheme.colors.faint, modifier = Modifier.padding(start = OrbitTheme.space.xxxl))
             }
             MessageAttachments(message)
+            if (!working && message.photoCoverage != null &&
+                (message.status == MessageStatus.COMPLETED || message.content.isNotBlank())) {
+                PhotoCoverageNotice(message.photoCoverage, canRegenerate, isSending, onRetry)
+            }
             MessageStatusContent(
                 message, isSending, onRetry, showBody = !screenshotResult, onOpenSettings = onOpenSettings,
                 serviceName = serviceName, keyPage = keyPage, ownServer = ownServer,

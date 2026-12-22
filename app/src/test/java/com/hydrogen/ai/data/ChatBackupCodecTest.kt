@@ -5,6 +5,7 @@ import com.hydrogen.ai.model.ChatMessage
 import com.hydrogen.ai.model.Conversation
 import com.hydrogen.ai.model.MessageRole
 import com.hydrogen.ai.model.MessageStatus
+import com.hydrogen.ai.model.PhotoCoverage
 import java.io.ByteArrayInputStream
 import java.io.IOException
 import kotlinx.serialization.json.Json
@@ -76,6 +77,16 @@ class ChatBackupCodecTest {
         assertEquals(listOf("1", "2"), messages.map { it.id })
         assertTrue(messages.all { it.attachments.isEmpty() && !it.hasSideEffectsInProgress })
         assertEquals(MessageStatus.CANCELLED, messages[1].status)
+    }
+
+    @Test fun restoreCannotOfferPhotoRetriesWithoutTheOriginals() {
+        val answer = message("2").copy(role = MessageRole.ASSISTANT, photoCoverage = PhotoCoverage(listOf(1), emptyList()))
+        val backup = ChatBackupCodec.encode(listOf(conversation("a", 5, message("1", withAttachment = true), answer)), 42)
+        assertFalse(backup.contains("photoCoverage"))
+        val older = backup.replace("\"text 2\"", "\"text 2\",\"photoCoverage\":{\"missing\":[1],\"overviewOnly\":[]}")
+        assertTrue(older.contains("photoCoverage"))
+        val restored = ChatBackupCodec.decode(older) as ChatBackupCodec.DecodeResult.Success
+        assertNull(restored.conversations.single().messages.last().photoCoverage)
     }
 
     @Test
@@ -194,7 +205,7 @@ class ChatBackupCodecTest {
         val payload = "\u4E2D".repeat(ChatBackupCodec.MAX_IMPORT_BYTES / 3 + 10)
         val oversized = conversation("a", 5L, message("1").copy(content = payload))
         val result = ChatBackupCodec.prepare(listOf(oversized), 42L) as ChatBackupFile.Failure
-        assertTrue(result.reason.contains("20 MB"))
+        assertEquals(BackupNotice.TOO_LARGE, result.notice)
         // A file made by an older build still receives the original precise import error.
         val encoded = Json.encodeToString(ChatBackup.serializer(), ChatBackup(conversations = listOf(oversized)))
         assertTrue(encoded.length < ChatBackupCodec.MAX_IMPORT_CHARS)

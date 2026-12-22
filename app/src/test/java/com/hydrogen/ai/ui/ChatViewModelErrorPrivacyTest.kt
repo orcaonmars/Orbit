@@ -31,7 +31,7 @@ class ChatViewModelErrorPrivacyTest {
         val dir = folder.newFolder()
         val store = FileConversationStore(dir, dispatcher)
         val creds = InMemoryRelayCredentialStore().apply {
-            setToken(config, primary); setBackupTokens(config, listOf(backup))
+            setToken(config, primary); setBackupTokens(config, listOf(backup)); setBackupKeysEnabled(config, true)
         }
         val configStore = object : RelayConfigStore {
             override fun loadConfig() = config

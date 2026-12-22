@@ -37,12 +37,15 @@ import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.unit.dp
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.ui.text.input.KeyboardType
 import com.hydrogen.ai.ui.OrbitButtonShape
 import com.hydrogen.ai.ui.theme.OrbitTheme
 import kotlinx.serialization.json.JsonElement
@@ -149,6 +152,23 @@ internal fun List<FleetItem>.planOrdered(): List<FleetItem> {
     }
 }
 
+private fun fleetTaskRowKey(task: String) = "task-$task"
+
+internal data class FleetFocusRow(val task: String, val index: Int, private val key: String = fleetTaskRowKey(task)) {
+    fun matchesPlacement(current: FleetFocusRow?, itemIndex: Int, itemKey: Any): Boolean =
+        this == current && index == itemIndex && key == itemKey
+}
+
+/** Finds the exact task in the ordered, currently displayed rows without moving its plan. */
+internal fun List<FleetItem>.fleetFocusRow(task: String?, creating: Boolean, lead: String? = null): FleetFocusRow? {
+    if (task == null) return null
+    if (task == lead) return FleetFocusRow(task, 3, "lead")
+    val row = indexOfFirst { it.id == task }
+    if (row < 0) return null
+    // DeskFleetPanel shows navigation, overview and task alerts, then the optional lead run and creation card.
+    return FleetFocusRow(task, row + 3 + (if (lead != null) 1 else 0) + (if (creating) 1 else 0))
+}
+
 private fun JsonObject.planRef(): FleetPlanRef? = runCatching {
     val id = (get("id") as JsonPrimitive).also { require(it.isString) }.content
     val number = (get("number") as JsonPrimitive).content.toInt()
@@ -230,6 +250,7 @@ internal fun DeskFleetPanel(controller: DeskController) {
     var model by remember { mutableStateOf("") }
     var goal by remember { mutableStateOf("") }
     var provider by remember { mutableStateOf("any") }
+    var spendCap by remember { mutableStateOf("") }
     var steering by remember { mutableStateOf<String?>(null) }
     var guidance by remember { mutableStateOf("") }
     var sentTo by remember { mutableStateOf<String?>(null) }
@@ -246,11 +267,31 @@ internal fun DeskFleetPanel(controller: DeskController) {
     }
     val ready = !controller.busy
     val list = rememberLazyListState()
-    val alertTask = controller.fleetItems.firstOrNull { it.id == controller.alertFocus }
-    val ordered = if (alertTask == null) controller.fleetItems.planOrdered()
-        else listOf(alertTask) + controller.fleetItems.filterNot { it.id == alertTask.id }.planOrdered()
+    val ordered = controller.fleetItems.planOrdered()
+    val requestedFocus = controller.alertFocus
+    val focus = ordered.fleetFocusRow(requestedFocus, creating, controller.lead?.id)
+    var focusLanded by remember(session, requestedFocus) { mutableStateOf(false) }
+    val pendingFocus = focus.takeUnless { focusLanded }
+    val latestPending by rememberUpdatedState(pendingFocus)
     LaunchedEffect(controller.problem) { if (controller.problem != null) list.scrollToItem(0) }
-    LaunchedEffect(alertTask?.id) { if (alertTask != null) list.scrollToItem(3) }
+    // If the layout changes before the first scroll lands, cancel and use the new exact placement.
+    LaunchedEffect(session, pendingFocus) {
+        val target = pendingFocus ?: return@LaunchedEffect
+        fun currentPlacement(): FleetFocusRow? {
+            if (session !== controller.draftSession || latestPending != target) return null
+            return controller.fleetItems.planOrdered().fleetFocusRow(controller.alertFocus, creating, controller.lead?.id)
+        }
+        if (currentPlacement() != target) return@LaunchedEffect
+        list.scrollToItem(target.index)
+        val current = currentPlacement() ?: return@LaunchedEffect
+        val layout = list.layoutInfo
+        // A completed scroll can still be based on an old index. Only consume an exact visible match.
+        val landed = layout.visibleItemsInfo.any { row ->
+            target.matchesPlacement(current, row.index, row.key) && row.size > 0 &&
+                row.offset < layout.viewportEndOffset && row.offset.toLong() + row.size > layout.viewportStartOffset
+        }
+        if (landed) focusLanded = true
+    }
     LazyColumn(state = list, contentPadding = PaddingValues(space.l), verticalArrangement = Arrangement.spacedBy(space.m)) {
         item(key = "navigation") { DeskNavigation(controller) }
         item(key = "overview") {
@@ -260,6 +301,17 @@ internal fun DeskFleetPanel(controller: DeskController) {
             }
         }
         item(key = "task-alerts") { DesktopAlertControls() }
+        controller.lead?.let { run ->
+            item(key = "lead") {
+                DeskLeadCard(run, session, ready && controller.problem == null, assign = { task, model ->
+                    if (session === controller.draftSession) controller.assignLeadModel(run, task, model)
+                }, allow = { task, raise ->
+                    if (session === controller.draftSession) controller.raiseLeadCap(run, task, raise)
+                }) { action, note, sent ->
+                    if (session === controller.draftSession) controller.actOnLead(run, action, note, sent)
+                }
+            }
+        }
         if (creating) item(key = "new-task") {
             DeskCard {
                 DeskHeading(if (review == null) uiResources.getString(R.string.ui_new_text_task) else uiResources.getString(R.string.ui_new_folder_task))
@@ -280,21 +332,31 @@ internal fun DeskFleetPanel(controller: DeskController) {
                     enabled = ready, label = { Text(uiResources.getString(R.string.ui_model_id)) }, shape = OrbitTheme.shapes.m, singleLine = true)
                 val target = Triple(provider, model, review to review?.selected)
                 DeskDraftField(session, DeskDraft.Goal, target, goal, ready) { goal = it }
-                val sent = { goal = ""; creating = false }
+                val cap = FleetSpendCap.parse(spendCap)
+                val capValid = spendCap.isBlank() || cap != null
+                OutlinedTextField(spendCap, { if (it.length <= 12) spendCap = it }, Modifier.fillMaxWidth(),
+                    enabled = ready, label = { Text(uiResources.getString(R.string.fleet_spend_cap_label)) },
+                    placeholder = { Text(uiResources.getString(R.string.chat_spend_cap_none)) },
+                    supportingText = { Text(uiResources.getString(if (capValid) R.string.fleet_spend_cap_help else R.string.fleet_spend_cap_invalid)) },
+                    isError = !capValid, singleLine = true, shape = OrbitTheme.shapes.m,
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal))
+                val sent = { goal = ""; spendCap = ""; creating = false }
                 FleetStartActions(
-                    review, ready, goal.isNotBlank() && model.isNotBlank(),
+                    review, ready, goal.isNotBlank() && model.isNotBlank() && capValid,
                     loadFolders = controller::reviewFleetFolders, useText = controller::useTextFleet,
                     startText = {
-                        if (session === controller.draftSession) controller.startFleet(goal, model, provider, sent)
+                        if (session === controller.draftSession && capValid) controller.startFleet(goal, model, provider, cap, sent)
                     },
                     startShared = { folder ->
-                        if (session === controller.draftSession) controller.startSharedFleet(folder, goal, model, provider, sent)
+                        if (session === controller.draftSession && capValid) {
+                            controller.startSharedFleet(folder, goal, model, provider, cap, sent)
+                        }
                     }
                 )
             }
         }
-        items(ordered, key = { "task-${it.id}" }, contentType = { "task" }) { item ->
-            val fromAlert = item.id == alertTask?.id
+        items(ordered, key = { fleetTaskRowKey(it.id) }, contentType = { "task" }) { item ->
+            val fromAlert = item.id == focus?.task
             DeskCard(highlight = fromAlert || item.watch.tone == WatchTone.Attention) {
                 if (fromAlert) DeskHint(uiResources.getString(R.string.ui_opened_from_your_task_alert))
                 FleetTaskHeading(item)

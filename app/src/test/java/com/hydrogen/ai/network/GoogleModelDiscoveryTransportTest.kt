@@ -67,6 +67,22 @@ class GoogleModelDiscoveryTransportTest {
         assertTrue(message, Regex("limit|quota|requests|wait", RegexOption.IGNORE_CASE).containsMatchIn(message))
     }
 
+    @Test fun secondPage200ErrorDoesNotReturnEarlierModelsOrFollowAnotherToken() = runTest {
+        val seen = mutableListOf<Connection>()
+        val failure = backend(seen) { index ->
+            when (index) {
+                0 -> Reply(body = page("gemini-2.5-flash", "second"))
+                1 -> Reply(body = """{"models":[],"nextPageToken":"unused","error":{"code":401,"message":"Invalid API key"}}""")
+                else -> error("An error envelope must stop pagination")
+            }
+        }.listModels(config, "synthetic-key") as ModelListResult.Failure
+
+        assertTrue(failure.message, failure.message.contains("key", ignoreCase = true))
+        assertFalse(failure.message, failure.message.contains("no chat models", ignoreCase = true))
+        assertEquals(2, seen.size)
+        assertTrue(seen.all { it.disconnects == 1 })
+    }
+
     @Test fun catalogRequestCountIsBoundedEvenWhenEveryPageHasANewToken() = runTest {
         val seen = mutableListOf<Connection>()
         val result = backend(seen) { index -> Reply(body = page("gemini-2.5-flash", "page-${index + 1}")) }.listModels(config, "synthetic-key")

@@ -1,5 +1,6 @@
 package com.hydrogen.ai.ui
 
+import com.hydrogen.ai.model.EmulatorHostRule
 import com.hydrogen.ai.data.ConversationStore
 import com.hydrogen.ai.data.InMemoryRelayCredentialStore
 import com.hydrogen.ai.data.RelayConfigStore
@@ -32,6 +33,7 @@ import org.junit.Test
 /** Deleting a model or a whole provider from the model switcher, and how providers are ordered there. */
 @OptIn(ExperimentalCoroutinesApi::class)
 class ProviderDeleteTest {
+    @get:org.junit.Rule val emulatorHost = EmulatorHostRule()
     private val studio = "http://10.0.2.2:1234/v1"
     private val other = "http://192.168.1.20:11434/v1"
 

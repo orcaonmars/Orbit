@@ -86,12 +86,18 @@ internal fun RelayHandoffDialog(prompt: RelayReviewPrompt, answer: (Boolean) -> 
                     item {
                         Text(uiResources.getString(R.string.ui_orbit_can_send_this_chat_as_text_to_instead, prompt.from, transferReason, prompt.to, prompt.toModel), style = type.bodyMedium)
                     }
+                    prompt.spendReview?.let { review ->
+                        item { Text(uiResources.getString(R.string.photo_job_title_cap), style = type.titleSmall) }
+                        item { Text(uiResources.sendReviewText(review), style = type.bodyMedium) }
+                    }
                     item {
                         val parts = buildList {
                             add(uiResources.getString(R.string.ui_handoff, transferCarry))
                             add(if (prompt.previousTurns == 1) uiResources.getString(R.string.ui_1_earlier_turn) else uiResources.getString(R.string.ui_1_d_earlier_turns, prompt.previousTurns))
                             if (prompt.summarized) add(uiResources.getString(R.string.ui_older_turns_shortened_on_this_phone))
-                            if (prompt.photoCount > 0) add(uiResources.getString(R.string.ui_1_d_photos_as_text_notes_no_images, prompt.photoCount))
+                            if (prompt.photoCount > 0) add(uiResources.getQuantityString(
+                                R.plurals.relay_handoff_photo_notes, prompt.photoCount, prompt.photoCount
+                            ))
                             add(uiResources.getString(R.string.ui_about_1_d_tokens, prompt.estimatedTokens))
                         }
                         Text(parts.joinToString(uiResources.getString(R.string.ui_join_comma), postfix = uiResources.getString(R.string.ui_sentence_period)), style = type.bodySmall, color = colors.muted)
