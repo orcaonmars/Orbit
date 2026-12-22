@@ -899,7 +899,7 @@
     <string name="ui_xai_api_key">xAI API 密钥</string>
     <string name="ui_your_own_relay_server_and_api_key">使用自己的中继服务器和 API 密钥</string>
     <string name="ui_your_pc_over_usb_run_adb_reverse_tcp_tcp">通过 USB 连接电脑时，请先在电脑上运行 adb reverse tcp:%1$s tcp:%1$s。</string>
-    <string name="ui_your_pc_over_wi_fi_ollama_must_listen_on">通过 Wi-Fi 连接电脑时，Ollama 需要监听局域网（OLLAMA_HOST=0.0.0.0）。对话在家庭网络中传输时不会加密。</string>
+    <string name="ui_your_pc_over_wi_fi_ollama_must_listen_on">使用 USB 更安全。如需使用 Wi-Fi，请选择可信的专用网络，在电脑上将 OLLAMA_HOST 设为电脑的内网地址和端口，重启 Ollama，并在防火墙中只允许这部手机访问。通过 Wi-Fi 传输的对话不会加密。</string>
     <string name="ui_your_pc_over_wi_fi_turn_on_serve_on">通过 Wi-Fi 连接电脑时，请在 LM Studio 中开启“Serve on Local Network”。对话在家庭网络中传输时不会加密。</string>
     <string name="ui_your_relay_s_https_address_or_this_pc_s">填写中继服务的 https:// 地址，或者这台电脑的本地地址。</string>
 
