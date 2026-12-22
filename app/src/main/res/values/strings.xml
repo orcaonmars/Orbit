@@ -921,6 +921,10 @@
     <string name="ui_api_key">API key</string>
     <string name="ui_api_key_optional">API key (optional)</string>
     <string name="error_custom_service">Custom service</string>
+    <string name="error_step_connecting">Last step: connecting. The request wasn\'t sent.</string>
+    <string name="error_step_connected">Last step: connected. The request may not have been sent in full.</string>
+    <string name="error_step_sent">Last step: request sent. No reply had started.</string>
+    <string name="error_step_reply_started">Last step: the service had started to answer.</string>
     <string name="error_card_asked">Service: %1$s. Model: %2$s.</string>
     <string name="ui_check_your_key">Check your key</string>
     <string name="ui_claude_models_with_your_own_api_key">Claude models with your own API key</string>

@@ -25,7 +25,9 @@ data class ErrorLogEntry(
     val message: String,
     val detail: String = "",
     val sourceLayer: String = "client",
-    val retryAfterSeconds: Int? = null
+    val retryAfterSeconds: Int? = null,
+    /** Null when the step wasn't recorded, as in entries saved by older versions. */
+    val lastStep: RequestStep? = null
 ) {
     val title: String get() = category.title
 }
@@ -69,7 +71,8 @@ object ErrorLog {
             message = clean(error.userMessage, knownSecrets, MAX_MESSAGE_LENGTH),
             detail = clean(error.technicalDetail, knownSecrets, MAX_DETAIL_LENGTH),
             sourceLayer = clean(error.sourceLayer, knownSecrets, MAX_SOURCE_LAYER_LENGTH),
-            retryAfterSeconds = error.retryAfterSeconds
+            retryAfterSeconds = error.retryAfterSeconds,
+            lastStep = error.lastStep
         )
     }
 

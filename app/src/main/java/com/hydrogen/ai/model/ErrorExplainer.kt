@@ -252,12 +252,25 @@ object ErrorExplainer {
             if (entry.modelId.isNotBlank()) appendLine("Model: ${entry.modelId}")
             entry.httpStatus?.let { appendLine("Status: $it") }
             appendLine("Where: ${entry.sourceLayer}")
+            entry.lastStep?.let { appendLine(lastStepText(it)) }
             entry.retryAfterSeconds?.let { appendLine("Retry after: $it s") }
             appendLine("Message: ${entry.message}")
             if (entry.detail.isNotBlank()) appendLine("Details: ${entry.detail}")
             appendLine("App: Orbit $appVersion")
             append("Chat text and API keys are never included.")
         }
+
+    /** What the failed request had done, for "Details" and the copied report, which stays English. */
+    fun lastStepText(step: RequestStep, resources: Resources? = null): String {
+        val (id, english) = when (step) {
+            RequestStep.CONNECTING -> R.string.error_step_connecting to "Last step: connecting. The request wasn't sent."
+            RequestStep.CONNECTED -> R.string.error_step_connected to
+                "Last step: connected. The request may not have been sent in full."
+            RequestStep.SENT -> R.string.error_step_sent to "Last step: request sent. No reply had started."
+            RequestStep.REPLY_STARTED -> R.string.error_step_reply_started to "Last step: the service had started to answer."
+        }
+        return resources?.getString(id) ?: english
+    }
 
     /** Every entry, newest first, for "Copy all" and "Share" in the error log. */
     fun reportAll(entries: List<ErrorLogEntry>, appVersion: String, timeZone: TimeZone = TimeZone.getDefault()): String =

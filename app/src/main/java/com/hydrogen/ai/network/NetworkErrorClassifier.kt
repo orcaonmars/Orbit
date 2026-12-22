@@ -3,6 +3,7 @@ package com.hydrogen.ai.network
 import com.hydrogen.ai.model.LocalServerPresets
 import com.hydrogen.ai.model.ProviderError
 import com.hydrogen.ai.model.ProviderErrorCategory
+import com.hydrogen.ai.model.RequestStep
 import java.io.IOException
 import java.net.ConnectException
 import java.net.NoRouteToHostException
@@ -79,12 +80,14 @@ object NetworkErrorClassifier {
     }
 
     /**
-     * True when [error], made by [classify], says no connection was ever made, so the server got nothing. A broken
+     * True when [error], made by [classify], says no connection was ever made, so the server got nothing. The
+     * recorded step settles it, including for a connect timeout. Without one, only the exception is known: a broken
      * secure connection or a phone that went offline can also interrupt a request that was already sent, so those
      * count only when the exception itself belongs to connecting.
      */
     fun neverConnected(error: ProviderError): Boolean =
-        error.technicalDetail.substringBefore(':') in CONNECT_FAILURES
+        if (error.lastStep != null) error.lastStep == RequestStep.CONNECTING
+        else error.technicalDetail.substringBefore(':') in CONNECT_FAILURES
 
     private val CONNECT_FAILURES = setOf("UnknownHostException", "ConnectException", "NoRouteToHostException",
         "SSLHandshakeException", "SSLPeerUnverifiedException")

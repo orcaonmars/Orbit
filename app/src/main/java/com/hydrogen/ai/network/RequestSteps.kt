@@ -1,0 +1,61 @@
+package com.hydrogen.ai.network
+
+import com.hydrogen.ai.model.RequestStep
+import java.net.HttpRetryException
+import java.net.HttpURLConnection
+import kotlin.coroutines.AbstractCoroutineContextElement
+import kotlin.coroutines.CoroutineContext
+import kotlin.coroutines.coroutineContext
+
+/**
+ * The last step one chat request reached, written by the code that did the step. [RoutingChatBackend] puts one in the
+ * coroutine context, so a request it ends itself after a time limit can still say how far it got.
+ */
+internal class RequestSteps : AbstractCoroutineContextElement(RequestSteps) {
+    /** Null until a connection is tried. */
+    @Volatile var last: RequestStep? = null
+        private set
+
+    fun record(step: RequestStep?) {
+        last = step
+    }
+
+    companion object Key : CoroutineContext.Key<RequestSteps> {
+        /** The caller's record, or a new one, cleared for a new request. */
+        suspend fun start(): RequestSteps = (coroutineContext[RequestSteps] ?: RequestSteps()).also { it.record(null) }
+    }
+}
+
+/** This result, with the last step written on it if it is a failure. */
+internal fun ChatDispatchResult.at(steps: RequestSteps): ChatDispatchResult =
+    if (this is ChatDispatchResult.Failure) copy(error = error.copy(lastStep = steps.last)) else this
+
+/**
+ * Sends [body] once and returns the reply's status code, recording each step in [steps].
+ *
+ * The body has a fixed length and is streamed, not buffered. With a buffered body, HttpURLConnection sends a POST
+ * again by itself when a reused connection drops before the reply, and the service may charge for both. A streamed
+ * body can't be sent twice, and a large photo request needs no second copy in memory.
+ */
+internal fun HttpURLConnection.postOnce(body: ByteArray, steps: RequestSteps): Int {
+    setFixedLengthStreamingMode(body.size)
+    steps.record(RequestStep.CONNECTING)
+    connect()
+    steps.record(RequestStep.CONNECTED)
+    outputStream.use { out ->
+        // In pieces: Android's implementation copies whatever one write gets before sending any of it.
+        for (start in body.indices step WRITE_BYTES) out.write(body, start, minOf(WRITE_BYTES, body.size - start))
+        out.flush()
+    }
+    steps.record(RequestStep.SENT)
+    val status = try {
+        responseCode
+    } catch (e: HttpRetryException) {
+        // The service did answer: a sign-in demand that a streamed request can't answer. Report that status.
+        e.responseCode()
+    }
+    steps.record(RequestStep.REPLY_STARTED)
+    return status
+}
+
+private const val WRITE_BYTES = 16 * 1024

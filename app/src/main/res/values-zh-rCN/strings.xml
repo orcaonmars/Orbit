@@ -905,6 +905,10 @@
     <string name="ui_api_key">API 密钥</string>
     <string name="ui_api_key_optional">API 密钥（可选）</string>
     <string name="error_custom_service">自定义服务</string>
+    <string name="error_step_connecting">最后一步：正在连接。请求没有发出。</string>
+    <string name="error_step_connected">最后一步：已连接。请求可能没有完整发出。</string>
+    <string name="error_step_sent">最后一步：请求已发出。服务还没有开始回复。</string>
+    <string name="error_step_reply_started">最后一步：服务已开始回应。</string>
     <string name="error_card_asked">服务：%1$s。模型：%2$s。</string>
     <string name="ui_check_your_key">检查密钥</string>
     <string name="ui_claude_models_with_your_own_api_key">用自己的 API 密钥连接 Claude 模型</string>

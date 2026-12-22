@@ -51,6 +51,24 @@ class ErrorExplainerReportTest {
     }
 
     @Test
+    fun theLastStepIsShownOnlyWhenItWasRecorded() {
+        assertFalse(ErrorExplainer.report(fullEntry(), "1", utc).contains("Last step"))
+        for (step in RequestStep.values()) {
+            val report = ErrorExplainer.report(fullEntry().copy(lastStep = step), "1", utc)
+            assertTrue(report, report.contains("Where: provider\n" + ErrorExplainer.lastStepText(step) + "\nRetry after"))
+        }
+    }
+
+    @Test
+    fun theErrorLogKeepsTheLastStepAndReadsEntriesWithoutOne() {
+        val error = ProviderError(ProviderErrorCategory.NETWORK_TIMEOUT, userMessage = "No answer.", lastStep = RequestStep.SENT)
+        val entry = ErrorLog.entryFor("e", error, 1L, "OpenAI", "", "m")
+        assertEquals(RequestStep.SENT, ErrorLog.decode(ErrorLog.encode(listOf(entry))).single().lastStep)
+        val older = """[{"id":"e","atEpochMs":1,"category":"NETWORK_TIMEOUT","message":"No answer."}]"""
+        assertEquals(null, ErrorLog.decode(older).single().lastStep)
+    }
+
+    @Test
     fun ownServerEntryShowsHostAndSkipsEmptyFields() {
         val entry = ErrorLogEntry(
             id = "e2",

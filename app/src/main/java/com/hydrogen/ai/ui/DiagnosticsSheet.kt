@@ -121,6 +121,9 @@ fun DiagnosticsSheet(
                                 ErrorExplainer.steps(entry, resources = uiResources).forEachIndexed { index, step ->
                                     Text("${index + 1}. $step", style = MaterialTheme.typography.bodySmall)
                                 }
+                                entry.lastStep?.let { step ->
+                                    Text(ErrorExplainer.lastStepText(step, uiResources), style = MaterialTheme.typography.bodySmall)
+                                }
                                 if (entry.detail.isNotBlank()) {
                                     HorizontalDivider()
                                     Text(entry.detail, style = MaterialTheme.typography.bodySmall)

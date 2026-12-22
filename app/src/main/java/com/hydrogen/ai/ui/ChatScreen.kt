@@ -4728,6 +4728,13 @@ private fun MessageStatusContent(
                                 color = onError
                             )
                         }
+                        err?.lastStep?.let { step ->
+                            Text(
+                                text = com.hydrogen.ai.model.ErrorExplainer.lastStepText(step, uiResources),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = onError
+                            )
+                        }
                         if (detail.isNotEmpty()) {
                             SelectionContainer {
                                 Text(
