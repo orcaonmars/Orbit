@@ -301,7 +301,8 @@ fun ChatScreen(
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val app = LocalContext.current.applicationContext
     state.photoJobPrompt?.let { prompt ->
-        PhotoJobDialog(prompt, onSend = viewModel::confirmPhotoJob, onDismiss = viewModel::dismissPhotoJob)
+        PhotoJobDialog(prompt.review, onSend = { viewModel.confirmPhotoJob(prompt) },
+            onDismiss = { viewModel.dismissPhotoJob(prompt) })
     }
     val attachmentStorage = remember(app) { LocalAttachmentStorage(File(app.filesDir, "hydrogen_attachments")) }
     // Hand off once, even while saved chats are loading. The Activity need not outlive the copies.

@@ -1857,7 +1857,7 @@
     <string name="photo_job_requests">%1$d photos take %2$d planned requests: Orbit reads them in parts, then answers. If the service is busy, Orbit may send a part again by itself.</string>
     <string name="photo_job_cost">Estimated cost: about US$%1$s at standard rates, not counting earlier messages.</string>
     <string name="photo_job_cost_unknown">Orbit doesn’t know this model’s price, so it can’t estimate the cost.</string>
-    <string name="photo_job_cap">This chat has used about US$%1$s of its US$%2$s cap.</string>
+    <string name="photo_job_cap">This chat has used about US$%1$s of its US$%2$s cap, including replaced answers.</string>
     <string name="photo_job_send">Send</string>
     <string name="photo_job_not_now">Not now</string>
     <string name="chat_spend_cap_label">Ask before this chat reaches (US$)</string>

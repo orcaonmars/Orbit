@@ -5,12 +5,15 @@ import com.hydrogen.ai.data.ConversationStore
 import com.hydrogen.ai.data.InMemoryRelayCredentialStore
 import com.hydrogen.ai.data.RelayConfigStore
 import com.hydrogen.ai.model.AttachmentManifestItem
+import com.hydrogen.ai.model.ChatMessage
 import com.hydrogen.ai.model.ChatSpend
 import com.hydrogen.ai.model.Conversation
+import com.hydrogen.ai.model.MessageRole
 import com.hydrogen.ai.model.MessageStatus
 import com.hydrogen.ai.model.ProviderError
 import com.hydrogen.ai.model.ProviderErrorCategory
 import com.hydrogen.ai.model.RelayConfig
+import com.hydrogen.ai.model.SpendReceipt
 import com.hydrogen.ai.network.ChatBackend
 import com.hydrogen.ai.network.ChatDispatchRequest
 import com.hydrogen.ai.network.ChatDispatchResult
@@ -48,13 +51,17 @@ class ChatSpendFlowTest {
         Dispatchers.resetMain()
     }
 
-    private fun model(cap: Int = 1, composer: ImageSheetComposer? = null) = ChatViewModel(
+    private fun model(
+        cap: Int = 1,
+        composer: ImageSheetComposer? = null,
+        config: RelayConfig = RelayConfig(baseUrl = "http://127.0.0.1:11434", modelId = "local", maxImagesPerRequest = cap)
+    ) = ChatViewModel(
         object : ConversationStore {
             override suspend fun loadConversations() = saved
             override suspend fun saveConversations(conversations: List<Conversation>) { saved = conversations }
         },
         object : RelayConfigStore {
-            override fun loadConfig() = RelayConfig(baseUrl = "http://127.0.0.1:11434", modelId = "local", maxImagesPerRequest = cap)
+            override fun loadConfig() = config
             override fun saveConfig(config: RelayConfig) = Unit
         },
         InMemoryRelayCredentialStore(),
@@ -80,6 +87,170 @@ class ChatSpendFlowTest {
 
     private fun active(vm: ChatViewModel) = vm.uiState.value.activeConversation!!
     private fun receipt(vm: ChatViewModel) = ChatSpend(active(vm).messages).rows
+
+    private fun loadQuestion(count: Int = 0, cap: Long? = 10_000_000L) {
+        val photos = (1..count).map { AttachmentManifestItem("p$it", "photo", "image/jpeg", 100, "local$it") }
+        val question = ChatMessage("q", "c", MessageRole.USER, "Compare", 1, modelId = "local", attachments = photos)
+        val reply = ChatMessage("a", "c", MessageRole.ASSISTANT, "Original answer", 2, modelId = "local",
+            spend = listOf(SpendReceipt("Synthetic", estimatedNanoUsd = 20_000_000L)))
+        saved = listOf(Conversation("chat", "Receipts", 1, 2, modelId = "local",
+            messages = listOf(question, reply), costCapNanoUsd = cap))
+    }
+
+    @Test fun unknownPriceAtCapAsksBeforeEveryActionAndDismissalChangesNothing() = runTest(dispatcher) {
+        loadQuestion()
+        val vm = model()
+        advanceUntilIdle()
+        val original = active(vm)
+        vm.updateDraft("Unsent follow-up")
+        val actions = listOf<() -> Unit>({ vm.sendMessage() }, { vm.retryMessage("a") }, { vm.compareWith("other") })
+        for (action in actions) {
+            action()
+            advanceUntilIdle()
+            val prompt = vm.uiState.value.photoJobPrompt!!.review
+            assertTrue(prompt.reachesCap)
+            assertNull(prompt.nanoUsd)
+            assertEquals(20_000_000L, prompt.spentNanoUsd)
+            assertFalse(vm.uiState.value.isSending)
+            vm.dismissPhotoJob()
+            vm.confirmPhotoJob()
+            advanceUntilIdle()
+            assertTrue(requests.isEmpty())
+            assertEquals(original, active(vm))
+            assertEquals(original, saved.single())
+            assertEquals("Unsent follow-up", vm.uiState.value.draftText)
+        }
+        vm.sendMessage()
+        vm.confirmPhotoJob()
+        vm.confirmPhotoJob()
+        advanceUntilIdle()
+        assertEquals("Unsent follow-up", requests.single().messages.last().content)
+    }
+
+    @Test fun comparisonUsesItsOwnPriceAndRetryKeepsThatModel() = runTest(dispatcher) {
+        loadQuestion(cap = 25_000_000L)
+        val vm = model(config = RelayConfig(baseUrl = "https://api.openai.com", modelId = "gpt-4o-mini"))
+        advanceUntilIdle()
+        vm.compareWith("gpt-5.5")
+        val review = vm.uiState.value.photoJobPrompt!!.review
+        assertTrue(review.reachesCap)
+        assertEquals(31_500_000L, review.nanoUsd)
+        assertTrue(requests.isEmpty())
+        vm.confirmPhotoJob()
+        advanceUntilIdle()
+        assertEquals("gpt-5.5", requests.single().modelId)
+        val compared = active(vm).messages.last()
+        assertTrue(compared.comparison)
+        vm.retryMessage(compared.id)
+        assertEquals(review.nanoUsd, vm.uiState.value.photoJobPrompt!!.review.nanoUsd)
+        vm.confirmPhotoJob()
+        advanceUntilIdle()
+        assertEquals(listOf("gpt-5.5", "gpt-5.5"), requests.map { it.modelId })
+        assertEquals("gpt-4o-mini", vm.uiState.value.relayConfig.modelId)
+    }
+
+    @Test fun retryAndEditCountTheCostOfTheAnswersTheyReplace() = runTest(dispatcher) {
+        loadQuestion(cap = 30_000_000L)
+        val question = saved.single().messages.first()
+        val vm = model(config = RelayConfig(baseUrl = "https://api.openai.com", modelId = "gpt-4o-mini"))
+        advanceUntilIdle()
+        vm.retryMessage("a")
+        advanceUntilIdle()
+        assertEquals("The first retry stays under the cap", 1, requests.size)
+        // The original answer cost US$0.02 and is now a hidden version. It still counts.
+        vm.setSpendCap("chat", 20_000_000L)
+        advanceUntilIdle()
+        vm.retryMessage(active(vm).messages.last().id)
+        val spent = vm.uiState.value.photoJobPrompt!!.review.spentNanoUsd
+        assertTrue("Spent $spent", spent >= 20_000_000L)
+        vm.dismissPhotoJob()
+        vm.startEditingMessage(question.id)
+        vm.updateDraft("Compare again")
+        vm.sendMessage()
+        assertTrue(vm.uiState.value.photoJobPrompt!!.review.reachesCap)
+        vm.confirmPhotoJob()
+        advanceUntilIdle()
+        assertEquals(2, requests.size)
+        vm.updateDraft("Follow-up")
+        vm.sendMessage()
+        assertTrue(vm.uiState.value.photoJobPrompt!!.review.spentNanoUsd >= spent)
+    }
+
+    @Test fun aDismissedDialogCannotApproveOrCancelALaterAction() = runTest(dispatcher) {
+        loadQuestion()
+        val vm = model()
+        advanceUntilIdle()
+        vm.retryMessage("a")
+        val first = vm.uiState.value.photoJobPrompt!!
+        vm.dismissPhotoJob(first)
+        vm.compareWith("other")
+        val second = vm.uiState.value.photoJobPrompt!!
+        vm.confirmPhotoJob(first)
+        vm.dismissPhotoJob(first)
+        advanceUntilIdle()
+        assertTrue(requests.isEmpty())
+        assertSame(second, vm.uiState.value.photoJobPrompt)
+        vm.confirmPhotoJob(second)
+        advanceUntilIdle()
+        assertEquals("other", requests.single().modelId)
+    }
+
+    @Test fun retryAndCompareReviewTheQuestionPhotosAndKeepTheUnrelatedDraft() = runTest(dispatcher) {
+        for (compare in listOf(false, true)) {
+            requests.clear()
+            loadQuestion(11, cap = null)
+            val vm = model(2, Grids())
+            advanceUntilIdle()
+            vm.updateDraft("Later")
+            val original = active(vm)
+            fun ask() = if (compare) vm.compareWith("other") else vm.retryMessage("a")
+            ask()
+            val prompt = vm.uiState.value.photoJobPrompt!!.review
+            assertEquals(11, prompt.photos)
+            assertEquals(3, prompt.requests)
+            assertNull(prompt.nanoUsd)
+            vm.dismissPhotoJob()
+            advanceUntilIdle()
+            assertEquals(original, active(vm))
+            assertTrue(requests.isEmpty())
+            ask()
+            vm.confirmPhotoJob()
+            advanceUntilIdle()
+            assertEquals(3, requests.size)
+            assertTrue(requests.all { it.modelId == if (compare) "other" else "local" })
+            assertEquals(compare, active(vm).messages.last().comparison)
+            assertEquals("Later", vm.uiState.value.draftText)
+            vm.viewModelScope.cancel()
+        }
+    }
+
+    @Test fun aChangedDraftConnectionOrChatCannotReuseApproval() = runTest(dispatcher) {
+        loadQuestion()
+        val vm = model()
+        advanceUntilIdle()
+        vm.updateDraft("Initial")
+        vm.sendMessage()
+        vm.updateDraft("Changed")
+        vm.confirmPhotoJob()
+        assertEquals("Changed", vm.uiState.value.draftText)
+        assertTrue(requests.isEmpty())
+        vm.retryMessage("a")
+        val config = vm.uiState.value.relayConfig
+        vm.saveRelaySettings(config.route, config.baseUrl, "changed", null, config.maxContextTokensBudget,
+            config.maxImagesPerRequest, config.streamingEnabled, false, false)
+        vm.confirmPhotoJob()
+        advanceUntilIdle()
+        assertEquals("Original answer", active(vm).messages.last().content)
+        assertTrue(requests.isEmpty())
+        vm.compareWith("another")
+        assertNotNull(vm.uiState.value.photoJobPrompt)
+        vm.createNewConversation()
+        assertNull(vm.uiState.value.photoJobPrompt)
+        vm.confirmPhotoJob()
+        advanceUntilIdle()
+        assertTrue(requests.isEmpty())
+        assertNull(vm.uiState.value.photoJobPrompt)
+    }
 
     @Test fun regenerateAndCompareFollowTheVisibleReplyAcrossReopenWithoutSendingReceipts() = runTest(dispatcher) {
         val vm = model()
@@ -124,7 +295,7 @@ class ChatSpendFlowTest {
             assertTrue(vm.addStagedAttachment(AttachmentManifestItem("p$i", "photo", "image/jpeg", 100, "local$i")))
         }
         vm.sendMessage()
-        assertEquals(4, vm.uiState.value.photoJobPrompt!!.requests)
+        assertEquals(4, vm.uiState.value.photoJobPrompt!!.review.requests)
         vm.confirmPhotoJob()
     }
 
@@ -140,7 +311,7 @@ class ChatSpendFlowTest {
         assertEquals(listOf(2), reply.photoCoverage!!.missing)
         assertTrue(reply.photoCoverage.overviewOnly.isEmpty())
         vm.retryMessage(reply.id)
-        assertEquals(1, vm.uiState.value.photoJobPrompt!!.requests)
+        assertEquals(1, vm.uiState.value.photoJobPrompt!!.review.requests)
         vm.dismissPhotoJob()
         assertEquals(1, requests.size)
     }
@@ -178,7 +349,7 @@ class ChatSpendFlowTest {
         assertEquals((41..45).toList(), reply.photoCoverage.overviewOnly)
 
         vm.retryMessage(reply.id)
-        assertEquals(reply.id, vm.uiState.value.photoJobPrompt!!.retryMessageId)
+        assertEquals(ChatSend.Retry(reply.id), vm.uiState.value.photoJobPrompt!!.action)
         vm.dismissPhotoJob()
         advanceUntilIdle()
         assertEquals(5, requests.size)
@@ -209,12 +380,15 @@ class ChatSpendFlowTest {
         }
         failAt = 3
         vm.sendMessage()
+        assertEquals(3, vm.uiState.value.photoJobPrompt!!.review.requests)
+        vm.confirmPhotoJob()
         advanceUntilIdle()
         val failed = active(vm).messages.last()
         assertEquals(MessageStatus.FAILED, failed.status)
         assertEquals(listOf(1, 2), failed.spend.map { it.output })
         assertTrue(failed.spend.all { it.photoRead })
         vm.retryMessage(failed.id)
+        vm.confirmPhotoJob()
         advanceUntilIdle()
         assertEquals(4, requests.size)
         assertEquals(listOf(4, 2, 1), receipt(vm).map { it.receipt.output })
@@ -230,6 +404,7 @@ class ChatSpendFlowTest {
         }
         holdAt = 2
         vm.sendMessage()
+        vm.confirmPhotoJob()
         advanceUntilIdle()
         assertEquals(2, requests.size)
         vm.cancelActiveSend()
@@ -239,6 +414,7 @@ class ChatSpendFlowTest {
         assertEquals(listOf(1), cancelled.spend.map { it.output })
         assertEquals(cancelled.spend, saved.single().messages.last().spend)
         vm.retryMessage(cancelled.id)
+        vm.confirmPhotoJob()
         advanceUntilIdle()
         assertEquals(4, requests.size)
         assertEquals(listOf(4, 3, 1), receipt(vm).map { it.receipt.output })

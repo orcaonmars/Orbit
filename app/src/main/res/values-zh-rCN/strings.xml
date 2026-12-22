@@ -1836,7 +1836,7 @@
     <string name="photo_job_requests">%1$d 张照片计划需要 %2$d 次请求：Orbit 先分批读取，再给出回答。如果服务繁忙，Orbit 可能会自动重新发送某一批。</string>
     <string name="photo_job_cost">估算费用：按标准价格约 %1$s 美元，不含之前的消息。</string>
     <string name="photo_job_cost_unknown">Orbit 不知道这个模型的价格，无法估算费用。</string>
-    <string name="photo_job_cap">这个对话已用约 %1$s 美元，上限为 %2$s 美元。</string>
+    <string name="photo_job_cap">这个对话已用约 %1$s 美元（含被替换的回答），上限为 %2$s 美元。</string>
     <string name="photo_job_send">发送</string>
     <string name="photo_job_not_now">暂不</string>
     <string name="chat_spend_cap_label">对话费用达到此金额前先询问（美元）</string>

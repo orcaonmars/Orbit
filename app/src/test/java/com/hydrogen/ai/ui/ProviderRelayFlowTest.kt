@@ -125,6 +125,43 @@ class ProviderRelayFlowTest {
     }
 
     @Test
+    fun backupReviewShowsTheDestinationPriceBeforeItCanReachTheChatCap() = runTest(dispatcher) {
+        val backend = Backend()
+        val target = ChatConnectionPreference(ProviderRoute.GEMINI_HYDROGEN_RELAY, "https://api.openai.com", "gpt-5.5")
+        val vm = model(RelayOrder(enabled = true, backups = listOf(target)), backend)
+        advanceUntilIdle()
+        vm.setSpendCap(vm.uiState.value.activeConversationId!!, 10_000_000L)
+        advanceUntilIdle()
+        vm.updateDraft("Plan my week")
+        vm.sendMessage()
+        settle { vm.uiState.value.relayReview != null }
+        val review = vm.uiState.value.relayReview!!.spendReview!!
+        assertEquals(31_500_000L, review.nanoUsd)
+        assertTrue(review.reachesCap)
+        assertEquals(0, review.photos)
+        vm.answerRelayReview(false)
+        advanceUntilIdle()
+        assertEquals(listOf("generativelanguage.googleapis.com"), backend.calls.map { it.host })
+    }
+
+    @Test
+    fun aBusyServiceStillAsksAfterThePersonOpensAnotherChat() = runTest(dispatcher) {
+        val backend = Backend()
+        val vm = model(RelayOrder(enabled = true, backups = listOf(backup)), backend)
+        advanceUntilIdle()
+        vm.updateDraft("Plan my week")
+        vm.sendMessage()
+        val sending = vm.uiState.value.activeConversationId!!
+        vm.createNewConversation()
+        settle { vm.uiState.value.relayReview != null }
+        assertTrue(vm.uiState.value.activeConversationId != sending)
+        assertEquals(sending, vm.uiState.value.relayReview!!.chatId)
+        vm.answerRelayReview(true)
+        settle { backend.calls.size == 2 }
+        assertEquals(listOf("generativelanguage.googleapis.com", "openrouter.ai"), backend.calls.map { it.host })
+    }
+
+    @Test
     fun declineSendsNothingElsewhere() = runTest(dispatcher) {
         val backend = Backend()
         val vm = model(RelayOrder(enabled = true, backups = listOf(backup)), backend)
