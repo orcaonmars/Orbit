@@ -1424,7 +1424,11 @@ class ChatViewModel(
         com.hydrogen.ai.model.ConversationMarkdownExporter.exportAll(_uiState.value.savedConversations)
 
     /** The picker has returned a document. Read, validate and merge against a fixed history off the UI thread. */
-    internal fun importBackup(open: () -> InputStream?, onResult: (String) -> Unit): Job = viewModelScope.launch {
+    internal fun importBackup(
+        open: () -> InputStream?,
+        review: suspend (RestorePreview) -> Boolean = ::askBeforeRestore,
+        onResult: (String) -> Unit
+    ): Job = viewModelScope.launch {
         val before = _uiState.value
         if (restoringBackup || backupExport.active || historyImport.active ||
             before.isLoading || before.isDeletingLocalData || before.isSending) {
@@ -1433,20 +1437,38 @@ class ChatViewModel(
         }
         restoringBackup = true
         try {
-            onResult(restoreBackup(before.conversations, open))
+            restoreBackup(before.conversations, open, review)?.let(onResult)
         } finally {
             restoringBackup = false
         }
     }
 
-    private suspend fun restoreBackup(existing: List<Conversation>, open: () -> InputStream?): String {
+    private val _restoreReview = MutableStateFlow<RestoreReview?>(null)
+    internal val restoreReview: StateFlow<RestoreReview?> = _restoreReview.asStateFlow()
+
+    private suspend fun askBeforeRestore(preview: RestorePreview): Boolean {
+        val question = RestoreReview(preview)
+        _restoreReview.value = question
+        return try {
+            question.answer.await()
+        } finally {
+            _restoreReview.value = null
+        }
+    }
+
+    /** Null when the person looked at the preview and chose not to restore. */
+    private suspend fun restoreBackup(
+        existing: List<Conversation>,
+        open: () -> InputStream?,
+        review: suspend (RestorePreview) -> Boolean
+    ): String? {
         val readError = "Couldn’t read the backup. Choose a different file."
         val changed = "Your chats changed. Check your history before restoring again."
         fun stillCurrent(): Boolean {
             val current = _uiState.value
             return !current.isDeletingLocalData && !current.isSending && current.conversations === existing
         }
-        val merged = try {
+        val (merged, preview) = try {
             val decoded = withContext(Dispatchers.IO) {
                 when (val document = open()?.use(ChatBackupCodec::readText)) {
                     is ChatBackupCodec.ReadResult.Success -> ChatBackupCodec.decode(document.text)
@@ -1457,7 +1479,8 @@ class ChatViewModel(
             when (decoded) {
                 is ChatBackupCodec.DecodeResult.Failure -> return decoded.reason
                 is ChatBackupCodec.DecodeResult.Success -> withContext(Dispatchers.Default) {
-                    ChatBackupCodec.merge(existing, decoded.conversations)
+                    val merged = ChatBackupCodec.merge(existing, decoded.conversations)
+                    merged to RestorePreview.of(existing, decoded, merged)
                 }
             }
         } catch (e: CancellationException) {
@@ -1467,11 +1490,11 @@ class ChatViewModel(
         } catch (_: OutOfMemoryError) {
             return "Not enough memory to restore. Close other apps and try again."
         }
+        if (!stillCurrent()) return changed
+        // With nothing to add, the preview says why. Restore is offered only when there is something to restore.
+        if (!review(preview) || merged.added == 0) return null
         historySaveLock.withLock {
             if (!stillCurrent()) return changed
-            if (merged.added == 0) {
-                return if (merged.skipped == 0) "No saved chats in this file." else "These chats are already on this phone."
-            }
             if (!persistConversations(merged.conversations)) {
                 return "Couldn’t save the restored chats. Check your storage and try again."
             }

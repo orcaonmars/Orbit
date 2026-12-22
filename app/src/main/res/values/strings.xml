@@ -73,6 +73,39 @@
     <string name="studio_settings_backup_hint">Save chat text and versions as JSON. No files, drafts, temporary chats or keys.</string>
     <string name="studio_settings_restore">Restore chats</string>
     <string name="studio_settings_restore_hint">Load chats from a backup file. Your current chats stay.</string>
+    <string name="restore_nothing_title">Nothing to restore</string>
+    <string name="restore_no_chats_in_file">This backup has no chats in it.</string>
+    <string name="restore_never_included">Backups never hold photos, files, drafts or keys.</string>
+    <string name="restore_nothing_sent">Nothing is sent now.</string>
+    <string name="restore_confirm">Restore</string>
+    <plurals name="restore_title">
+        <item quantity="one">Restore %1$d chat?</item>
+        <item quantity="other">Restore %1$d chats?</item>
+    </plurals>
+    <plurals name="restore_messages">
+        <item quantity="one">%1$d message will be added. Your current chats stay as they are.</item>
+        <item quantity="other">%1$d messages will be added. Your current chats stay as they are.</item>
+    </plurals>
+    <plurals name="restore_already_here">
+        <item quantity="one">%1$d chat is already on this phone and won’t change.</item>
+        <item quantity="other">%1$d chats are already on this phone and won’t change.</item>
+    </plurals>
+    <plurals name="restore_damaged_chats">
+        <item quantity="one">%1$d chat in this file is damaged and can’t be restored.</item>
+        <item quantity="other">%1$d chats in this file are damaged and can’t be restored.</item>
+    </plurals>
+    <plurals name="restore_damaged_messages">
+        <item quantity="one">%1$d damaged message will be left out.</item>
+        <item quantity="other">%1$d damaged messages will be left out.</item>
+    </plurals>
+    <plurals name="restore_empty_chats">
+        <item quantity="one">%1$d empty or repeated chat was skipped.</item>
+        <item quantity="other">%1$d empty or repeated chats were skipped.</item>
+    </plurals>
+    <plurals name="restore_missing_files">
+        <item quantity="one">%1$d photo or file from these chats isn’t in the backup. The text comes back without it.</item>
+        <item quantity="other">%1$d photos or files from these chats aren’t in the backup. The text comes back without them.</item>
+    </plurals>
     <string name="studio_settings_export">Export chat history</string>
     <string name="studio_settings_export_hint">Save chats as a Markdown file you can read anywhere</string>
     <string name="project_import_in_progress">Still adding files…</string>
@@ -1483,7 +1516,6 @@
     <string name="locale_disconnected_check_the_task_on_your_pc_before">Disconnected. Check the task on your PC before sending again.</string>
     <string name="locale_import_failed_could_not_read_the_file">Import failed: could not read the file.</string>
     <string name="locale_making_the_pdf">Making the PDF…</string>
-    <string name="locale_no_saved_chats_in_this_file">No saved chats in this file.</string>
     <string name="locale_not_enough_memory_to_restore_close_other_apps">Not enough memory to restore. Close other apps and try again.</string>
     <string name="locale_not_set_up_yet">Not set up yet</string>
     <string name="locale_opening_connection_reports">Opening connection reports…</string>
@@ -1511,7 +1543,6 @@
     <string name="locale_the_file_is_empty">The file is empty.</string>
     <string name="locale_the_file_is_too_large_to_import">The file is too large to import.</string>
     <string name="locale_the_plan_changed_review_the_latest_version">The plan changed. Review the latest version.</string>
-    <string name="locale_these_chats_are_already_on_this_phone">These chats are already on this phone.</string>
     <string name="locale_this_alert_is_from_a_different_pairing_open">This alert is from a different pairing. Open the task list to check your PC.</string>
     <string name="locale_this_backup_is_from_a_newer_version_of">This backup is from a newer version of Orbit. Update Orbit to restore it.</string>
     <string name="locale_this_file_isn_t_a_readable_orbit_chat">This file isn\'t a readable Orbit chat backup.</string>

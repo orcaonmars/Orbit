@@ -341,8 +341,6 @@ internal class ProviderCopy(context: Context, private val resources: Resources) 
             R.string.locale_couldn_t_read_the_backup_choose_a_different,
             R.string.locale_your_chats_changed_check_your_history_before_restoring,
             R.string.locale_not_enough_memory_to_restore_close_other_apps,
-            R.string.locale_no_saved_chats_in_this_file,
-            R.string.locale_these_chats_are_already_on_this_phone,
             R.string.locale_couldn_t_save_the_restored_chats_check_your,
             R.string.locale_the_file_is_too_large_to_import,
             R.string.locale_import_failed_could_not_read_the_file,
