@@ -144,6 +144,9 @@ private const val DRAFT_LOAD_FAILED_NOTICE = "Couldn't restore unsent drafts. Re
 private const val DRAFT_SAVE_FAILED_NOTICE = "Couldn't save unsent drafts. Free up storage or shorten very large drafts and try again."
 private const val STREAM_CHECKPOINT_INTERVAL_MS = 2_000L
 
+/** Characters that could break or reorder a line when a file name is shown inside it. */
+private val NOT_IN_A_NAME = Regex("[\\p{Cc}\\p{Zl}\\p{Zp}\\u061C\\u200E\\u200F\\u202A-\\u202E\\u2066-\\u2069]")
+
 class ChatViewModel(
     conversationStore: ConversationStore,
     private val configStore: RelayConfigStore,
@@ -988,6 +991,7 @@ class ChatViewModel(
                 uiState.first { !it.isLoading }
                 var skipped = 0
                 var lastReason = ""
+                val failedNames = mutableListOf<String>()
                 repeat(count) { index ->
                     coroutineContext.ensureActive()
                     if (_uiState.value.conversations.none { it.id == targetId }) return@withLock
@@ -1009,13 +1013,14 @@ class ChatViewModel(
                         is AttachmentImportResult.Failure -> {
                             skipped++
                             lastReason = imported.reason
+                            imported.name?.let(failedNames::add)
                         }
                     }
                 }
                 coroutineContext.ensureActive()
                 if (skipped > 0) {
                     val detail = if (skipped == 1) lastReason
-                        else "Couldn’t add $skipped photos. Check file access and available storage."
+                        else photosNotAdded(skipped, failedNames)
                     if (_uiState.value.activeConversationId == targetId) reportAttachmentImportFailure(detail)
                     else _uiState.update { it.copy(notice = "Some photos couldn’t be added to the original chat.") }
                 }
@@ -1024,6 +1029,16 @@ class ChatViewModel(
             photoImports.remove(job)
             publishPhotoImports()
         }
+    }
+
+    /** Names the first few, so the person can find them again. "…" stands for the rest and needs no translation. */
+    private fun photosNotAdded(count: Int, names: List<String>): String {
+        val shown = names.map { name ->
+            val short = name.replace(NOT_IN_A_NAME, " ").trim().take(40)
+            if (short.lastOrNull()?.isHighSurrogate() == true) short.dropLast(1) else short
+        }.filter(String::isNotEmpty).take(3)
+        val which = if (shown.isEmpty()) "" else ": " + shown.joinToString(", ") + if (count > shown.size) "…" else ""
+        return "Couldn’t add $count photos$which. Check file access and available storage."
     }
 
     private fun publishPhotoImports() {

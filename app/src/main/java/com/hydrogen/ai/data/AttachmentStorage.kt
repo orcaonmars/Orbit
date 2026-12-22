@@ -20,7 +20,8 @@ import kotlinx.coroutines.withContext
 
 sealed interface AttachmentImportResult {
     data class Success(val item: AttachmentManifestItem) : AttachmentImportResult
-    data class Failure(val reason: String) : AttachmentImportResult
+    /** [name] is the file's own name, when it could be read. */
+    data class Failure(val reason: String, val name: String? = null) : AttachmentImportResult
 }
 
 class LocalAttachmentStorage(
@@ -62,7 +63,7 @@ class LocalAttachmentStorage(
             mimeType = mimeType,
             reportedSizeBytes = sizeBytes,
             openInput = { context.contentResolver.openInputStream(uri) }
-        )
+        ).let { if (it is AttachmentImportResult.Failure) it.copy(name = displayName) else it }
     }
 
     suspend fun importFromStream(

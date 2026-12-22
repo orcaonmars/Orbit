@@ -218,7 +218,7 @@ fun ProjectSheet(
                                 problems += resources.getString(R.string.project_file_add_failed)
                             }
                         }
-                        is TextReadResult.Failure -> problems += r.reason
+                        is TextReadResult.Failure -> problems += ProviderCopy(context, resources).message(r.reason)
                     }
                 }
             } catch (cancelled: CancellationException) {
