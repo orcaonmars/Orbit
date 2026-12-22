@@ -126,6 +126,37 @@ class ChatViewModelReadinessTest {
     }
 
     @Test
+    fun aSavedServiceThatCannotBeRestoredIsReportedUntilThePersonChooses() = runTest(testDispatcher) {
+        val current = RelayConfig(route = ProviderRoute.GEMINI_HYDROGEN_RELAY, baseUrl = "https://second.example", modelId = "second-model")
+        // Plain http to a public address: older data can hold it, Orbit no longer connects to it.
+        val stale = com.hydrogen.ai.model.ChatConnectionPreference(
+            ProviderRoute.GEMINI_HYDROGEN_RELAY, "http://first.example", "first-model")
+        val good = com.hydrogen.ai.model.ChatConnectionPreference.capture(current)!!
+        val store = FakeConversationStore().apply {
+            saved = listOf(
+                com.hydrogen.ai.model.Conversation("good", "Good", 1, 3, preferredConnection = good),
+                com.hydrogen.ai.model.Conversation("stale", "Stale", 1, 2, preferredConnection = stale))
+        }
+        val backend = object : ChatBackend {
+            override suspend fun checkHealth(config: RelayConfig, bearerToken: String?) = error("unused")
+            override suspend fun sendChat(request: ChatDispatchRequest, config: RelayConfig, bearerToken: String?,
+                onStreamDelta: suspend (StreamDelta) -> Unit): ChatDispatchResult = error("unused")
+        }
+        val vm = ChatViewModel(store, FakeConfigStore(current), InMemoryRelayCredentialStore(), backend) { 1000L }
+        advanceUntilIdle()
+        vm.selectConversation("good")
+        assertEquals(null, vm.uiState.value.unavailableConnection)
+        vm.selectConversation("stale")
+        advanceUntilIdle()
+        assertEquals(stale, vm.uiState.value.unavailableConnection)
+        assertEquals("Looking at the chat changes nothing", stale, store.saved.first { it.id == "stale" }.preferredConnection)
+        vm.keepCurrentConnection()
+        advanceUntilIdle()
+        assertEquals(null, vm.uiState.value.unavailableConnection)
+        assertEquals(good, store.saved.first { it.id == "stale" }.preferredConnection)
+    }
+
+    @Test
     fun changingApiFormatClearsTheOtherFormatsChecks() = runTest(testDispatcher) {
         val config = RelayConfig(route = ProviderRoute.GEMINI_HYDROGEN_RELAY, baseUrl = "https://local.example", modelId = "mock-A")
         val creds = InMemoryRelayCredentialStore()
