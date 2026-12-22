@@ -3429,6 +3429,8 @@ class ChatViewModel(
                     }
                 },
                 chatId = target?.first?.takeIf { id -> _uiState.value.conversations.any { it.id == id && !it.temporary } },
+                ownServer = config.route == ProviderRoute.GEMINI_HYDROGEN_RELAY &&
+                    com.hydrogen.ai.model.LocalServerPresets.isPrivateServer(config.effectiveBaseUrl),
                 onProgress = { progress ->
                     if (replyId != null) {
                         _uiState.update {

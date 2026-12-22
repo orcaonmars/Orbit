@@ -1927,6 +1927,11 @@
     <plurals name="photo_overview_only">
         <item quantity="other">第 %1$s 张照片只出现在总览图中。</item>
     </plurals>
+    <string name="photo_may_still_count">服务商仍可能把未完成的请求计入用量。</string>
+    <string name="photo_no_notes">服务没有返回第 %1$s–%2$s 张照片的读取结果。</string>
+    <string name="photo_none_opened">第 %1$s–%2$s 张照片都无法打开，因此没有发送。</string>
+    <string name="photo_failed_reading_all">问题发生在 Orbit 读取全部 %1$s 张照片时。</string>
+    <string name="photo_failed_reading_part">问题发生在 Orbit 读取第 %1$s–%2$s 张照片时（共 %3$s 张）。</string>
     <string name="photo_retry_batches">重试未完成的批次</string>
     <string name="photo_retry_together">Orbit 会将这条消息中的所有照片一起重新发送，请模型再次回答。</string>
     <string name="photo_retry_requests">重新读取全部 %1$d 张照片预计需要 %2$d 次请求。Orbit 会跳过已有读取结果的批次，并重新发送总览图。服务繁忙时可能需要额外重试。</string>

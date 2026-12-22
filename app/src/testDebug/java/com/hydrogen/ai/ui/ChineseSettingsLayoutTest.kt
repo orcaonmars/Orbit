@@ -29,6 +29,7 @@ import com.hydrogen.ai.model.ReasoningMode
 import com.hydrogen.ai.model.ScreenshotPreset
 import com.hydrogen.ai.ui.voice.localizedRecordingLabel
 import com.hydrogen.ai.model.VoiceConversation
+import com.hydrogen.ai.network.PhotoBatchReader
 import com.hydrogen.ai.network.RelayCarry
 import com.hydrogen.ai.network.RelayErrorClassifier
 import com.hydrogen.ai.network.RetryAfterPolicy
@@ -118,6 +119,27 @@ class ChineseSettingsLayoutTest {
         assertEquals("手机未联网。请连接 Wi-Fi 或移动数据后重试。离开此次临时对话前，消息只保留在这里。",
             copy.message(appMessage, temporary = true))
         assertEquals("Vendor diagnostic text stays exact", copy.message("Vendor diagnostic text stays exact"))
+    }
+
+    @Test fun photoReadingFailuresSayWhatMayBeCountedInChinese() {
+        val app = RuntimeEnvironment.getApplication()
+        val copy = ProviderCopy(app, app.resources)
+        val count = PhotoBatchReader.MAY_STILL_COUNT
+        val part = "This happened while Orbit was reading photos 21 to 40 of 60."
+        assertEquals("服务没有返回第 21–40 张照片的读取结果。服务商仍可能把未完成的请求计入用量。问题发生在 Orbit 读取第 21–40 张照片时（共 60 张）。",
+            copy.message("The service sent back no notes for photos 21 to 40. $count $part"))
+        val offline = copy.message("This phone is offline. Connect to Wi-Fi or mobile data, then try again. Your message is saved.")
+        assertEquals(offline + "问题发生在 Orbit 读取全部 40 张照片时。", copy.message(
+            "This phone is offline. Connect to Wi-Fi or mobile data, then try again. Your message is saved." +
+                " This happened while Orbit was reading all 40 photos."))
+        val opaque = "Vendor text stays exact. $count $part"
+        assertEquals(opaque, copy.message(opaque))
+    }
+
+    @Test @Config(qualifiers = "en-rUS")
+    fun theEnglishPhotoStringsMatchWhatTheReaderWrites() {
+        val res = RuntimeEnvironment.getApplication().resources
+        assertEquals(PhotoBatchReader.MAY_STILL_COUNT, res.getString(R.string.photo_may_still_count))
     }
 
     @Config(qualifiers = "zh-rTW-w320dp-h568dp-mdpi")

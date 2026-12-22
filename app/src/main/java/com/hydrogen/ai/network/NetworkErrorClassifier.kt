@@ -78,6 +78,17 @@ object NetworkErrorClassifier {
         )
     }
 
+    /**
+     * True when [error], made by [classify], says no connection was ever made, so the server got nothing. A broken
+     * secure connection or a phone that went offline can also interrupt a request that was already sent, so those
+     * count only when the exception itself belongs to connecting.
+     */
+    fun neverConnected(error: ProviderError): Boolean =
+        error.technicalDetail.substringBefore(':') in CONNECT_FAILURES
+
+    private val CONNECT_FAILURES = setOf("UnknownHostException", "ConnectException", "NoRouteToHostException",
+        "SSLHandshakeException", "SSLPeerUnverifiedException")
+
     fun hostOf(baseUrl: String): String = runCatching { java.net.URI(baseUrl.trim()).host }.getOrNull().orEmpty()
 
     /** Returns true if this IO error is likely retryable (network congestion, transient timeouts). */
