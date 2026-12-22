@@ -391,7 +391,9 @@ internal class ProviderCopy(context: Context, private val resources: Resources) 
             R.string.ui_add_an_openrouter_api_key_to_test_authentication_browsing,
             R.string.ui_openrouter_returned_an_unexpected_key_check_response_your_key,
             R.string.ui_orbit_couldn_t_build_a_request_for_this_server,
+            // Chats saved by older versions still hold this wording.
             R.string.ui_orbit_closed_before_this_reply_finished_tap_try_again,
+            R.string.reply_interrupted_outcome_unknown,
             R.string.ui_enter_a_google_ai_studio_api_key_before_verifying,
             R.string.ui_add_your_google_ai_studio_api_key_in_set,
             R.string.ui_this_model_couldn_t_use_web_search_turn_off,
