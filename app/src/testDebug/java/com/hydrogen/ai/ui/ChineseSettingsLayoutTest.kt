@@ -166,6 +166,9 @@ class ChineseSettingsLayoutTest {
         assertEquals(opaque, deskProblemCopy(app.resources, opaque))
         val copy = ProviderCopy(app, app.resources)
         assertEquals("已恢复 1 个对话。另有 2 个对话已在此手机上。", copy.restoreResult("Restored 1 chat. 2 already on this phone."))
+        assertEquals("已恢复 1 个对话。另有 2 个对话已在此手机上。已从备份添加 3 个副本。",
+            copy.restoreResult("Restored 1 chat. 2 already on this phone. Added 3 copies from the backup."))
+        assertEquals("已从备份添加 1 个副本。", copy.restoreResult("Added 1 copy from the backup."))
         assertEquals("文件过大，无法导入。", copy.restoreResult("The file is too large to import."))
         assertEquals("已设为 Example:model。尚未测试连接。",
             copy.message("Set to Example:model. The connection hasn't been tested yet."))

@@ -94,7 +94,8 @@ class ChatDraftPersistenceTest {
 
     private fun sent(id: String, text: String) = ChatMessage(id, "c-$id", MessageRole.USER, text, 1L)
     private suspend fun seedSent(root: File) = FileConversationStore(root, dispatcher).saveConversations(listOf(
-        Conversation("a", "A", 1L, 20L, messages = listOf(sent("m1", "First"), sent("m2", "Second"))),
+        Conversation("a", "A", 1L, 20L, messages = listOf(sent("m1", "First"), sent("m2", "Second")),
+            preferredConnection = com.hydrogen.ai.model.ChatConnectionPreference.capture(RelayConfig(baseUrl = "http://127.0.0.1:1", modelId = "synthetic"))),
         Conversation("b", "B", 1L, 10L, messages = listOf(sent("n1", "Other")))))
 
     @Test fun anUnsentEditSurvivesClosingOrbitApartFromTheOrdinaryDraft() = runTest(dispatcher) {

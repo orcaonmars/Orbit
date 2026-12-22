@@ -68,6 +68,10 @@ Settings, **Back up chats** saves chat text and reply versions as one file. It n
 holds photos, files, drafts or keys. **Restore chats** first shows how many chats
 will be added, how many are already on the phone, and what is damaged or missing.
 Nothing changes until you choose Restore, and chats already on the phone are kept.
+If a chat on your phone lacks messages that the backup has, you can choose to add the
+backup’s version as a separate copy. Your own chat is never changed.
+A restored chat has no saved model. Before its first new message, Orbit says which model
+and service would get the chat. Keep that one or pick another; nothing is sent until you do.
 A restored chat shows the names of its photos and files, marked **Not in the backup**.
 You can search for those names, but the files can’t be opened or sent.
 

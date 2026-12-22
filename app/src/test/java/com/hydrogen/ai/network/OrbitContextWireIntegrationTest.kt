@@ -110,6 +110,7 @@ class OrbitContextWireIntegrationTest {
             store.saveConversations(listOf(Conversation(
                 id = "long-wire", title = "Synthetic long history", createdAtEpochMs = 1L,
                 updatedAtEpochMs = 4L, route = config.route, modelId = config.modelId,
+                preferredConnection = com.hydrogen.ai.model.ChatConnectionPreference.capture(config),
                 messages = listOf(oldQuestion, oldAnswer, recentQuestion, recentAnswer),
                 systemPrompt = "WIRE_SYSTEM_MARKER"
             )))

@@ -209,12 +209,17 @@ internal class ProviderCopy(context: Context, private val resources: Resources) 
 
     fun restoreResult(original: String): String {
         if (!simplifiedChinese) return original
+        copiesSummary.matchEntire(original)?.let { return copiesAdded(it.groupValues[1]) ?: original }
         val summary = restoreSummary.matchEntire(original) ?: return message(original)
         val added = summary.groupValues[1].toIntOrNull() ?: return original
         val skipped = summary.groupValues[2].toIntOrNull()
         return resources.getString(R.string.locale_restored_chats, added) +
-            if (skipped == null) "" else resources.getString(R.string.locale_already_on_this_phone, skipped)
+            (if (skipped == null) "" else resources.getString(R.string.locale_already_on_this_phone, skipped)) +
+            copiesAdded(summary.groupValues[3]).orEmpty()
     }
+
+    private fun copiesAdded(count: String): String? =
+        count.toIntOrNull()?.let { resources.getQuantityString(R.plurals.restore_copies_added, it, it) }
 
     fun title(category: ProviderErrorCategory): String = resources.getString(when (category) {
         ProviderErrorCategory.UNCONFIGURED -> R.string.ui_not_connected_yet
@@ -243,7 +248,8 @@ internal class ProviderCopy(context: Context, private val resources: Resources) 
     })
 
     private companion object {
-        val restoreSummary = Regex("""Restored (\d+) chats?\.(?: (\d+) already on this phone\.)?""")
+        val restoreSummary = Regex("""Restored (\d+) chats?\.(?: (\d+) already on this phone\.)?(?: Added (\d+) cop(?:y|ies) from the backup\.)?""")
+        val copiesSummary = Regex("""Added (\d+) cop(?:y|ies) from the backup\.""")
         private const val waitMinute = " Wait a minute, then try again."
         private val slotPattern = Regex("""%(\d+)[$]s""")
         private val retrySentence = Regex(""" Try again in (\d+) seconds?\.$""")

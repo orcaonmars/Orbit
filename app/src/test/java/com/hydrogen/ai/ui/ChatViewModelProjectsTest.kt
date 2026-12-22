@@ -485,26 +485,64 @@ class ChatViewModelProjectsTest {
         var preview: RestorePreview? = null
         val read = { check(Thread.currentThread() !== main); backup.byteInputStream() }
         s.store.refuseWrite = true
-        s.vm.importBackup(read, review = { true }) { result = it }.join()
+        s.vm.importBackup(read, review = { RestoreChoice() }) { result = it }.join()
         assertTrue(result.startsWith("Couldn’t save"))
         assertFalse(result.contains("synthetic"))
         assertTrue(s.vm.uiState.value.conversations === before)
         assertFalse(s.store.saved.any { it.id == fresh.id })
         s.store.refuseWrite = false
         result = ""
-        s.vm.importBackup(read, review = { false }) { result = it }.join()
+        s.vm.importBackup(read, review = { null }) { result = it }.join()
         assertEquals("", result)
         assertTrue(s.vm.uiState.value.conversations === before)
         assertFalse(s.store.saved.any { it.id == fresh.id })
-        s.vm.importBackup(read, review = { preview = it; true }) { result = it }.join()
+        s.vm.importBackup(read, review = { preview = it; RestoreChoice() }) { result = it }.join()
         assertEquals(RestorePreview(chats = 1, messages = fresh.messages.size, alreadyHere = 1), preview)
         assertEquals("Restored 1 chat. 1 already on this phone.", result)
         assertEquals(original, s.store.saved.single { it.id == original.id })
         assertTrue(s.store.saved.single { it.id == fresh.id }.archived)
         assertEquals(s.store.saved, s.vm.uiState.value.conversations)
-        s.vm.importBackup(read, review = { preview = it; true }) { result = it }.join()
+        s.vm.importBackup(read, review = { preview = it; RestoreChoice() }) { result = it }.join()
         assertEquals(RestorePreview(chats = 0, messages = 0, alreadyHere = 2), preview)
         assertEquals(1, s.vm.uiState.value.conversations.count { it.id == fresh.id })
+    }
+
+    @Test
+    fun aFullerBackupIsAddedAsACopyOnlyWhenChosenAndNeverTwice() = runTest(testDispatcher) {
+        val s = setup()
+        advanceUntilIdle()
+        s.vm.send("Keep this chat")
+        advanceUntilIdle()
+        val mine = s.vm.uiState.value.activeConversation!!
+        val lost = mine.messages.first().copy(id = "lost", content = "Only in the backup")
+        val backup = ChatBackupCodec.encode(listOf(mine.copy(messages = mine.messages + lost)), 1L)
+        val requests = s.backend.requests.size
+        var result = ""
+        var preview: RestorePreview? = null
+
+        s.vm.importBackup({ backup.byteInputStream() }, review = { preview = it; RestoreChoice() }) { result = it }.join()
+        assertEquals(RestorePreview(0, 0, alreadyHere = 1, fullerChats = 1, fullerMessages = 1), preview)
+        assertEquals("Off by default means nothing changes", listOf(mine), s.vm.uiState.value.savedConversations.filter { it.messages.isNotEmpty() })
+
+        s.store.refuseWrite = true
+        val before = s.vm.uiState.value.conversations
+        s.vm.importBackup({ backup.byteInputStream() }, review = { RestoreChoice(" (from backup)") }) { result = it }.join()
+        assertTrue(result.startsWith("Couldn’t save"))
+        assertTrue(s.vm.uiState.value.conversations === before)
+        s.store.refuseWrite = false
+
+        s.vm.importBackup({ backup.byteInputStream() }, review = { RestoreChoice(" (from backup)") }) { result = it }.join()
+        assertEquals("Added 1 copy from the backup.", result)
+        assertEquals(mine, s.store.saved.single { it.id == mine.id })
+        val copy = s.store.saved.single { it.title == mine.title + " (from backup)" }
+        assertEquals("Only in the backup", copy.messages.last().content)
+        assertEquals(mine.id, s.vm.uiState.value.activeConversationId)
+        assertEquals("Restoring sends nothing", requests, s.backend.requests.size)
+
+        val after = s.vm.uiState.value.conversations
+        s.vm.importBackup({ backup.byteInputStream() }, review = { preview = it; RestoreChoice(" (from backup)") }) { result = it }.join()
+        assertEquals(RestorePreview(0, 0, alreadyHere = 1), preview)
+        assertTrue(s.vm.uiState.value.conversations === after)
     }
 
     @Test
@@ -522,7 +560,7 @@ class ChatViewModelProjectsTest {
             entered.complete(Unit)
             runBlocking { finish.await() }
             backup.byteInputStream()
-        }, review = { true }) { result = it }
+        }, review = { RestoreChoice() }) { result = it }
         try {
             entered.await()
             var opened = false

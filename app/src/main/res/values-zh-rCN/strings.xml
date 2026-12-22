@@ -84,6 +84,19 @@
     <plurals name="restore_already_here">
         <item quantity="other">%1$d 个对话已在此手机上，不会改动。</item>
     </plurals>
+    <string name="restore_fuller_title">这份备份里有更多消息</string>
+    <plurals name="restore_fuller_messages">
+        <item quantity="other">%1$d 条消息</item>
+    </plurals>
+    <plurals name="restore_fuller_chats">
+        <item quantity="other">此手机上有 %1$d 个对话缺少备份里的内容，共 %2$s。</item>
+    </plurals>
+    <string name="restore_copy_option">把备份中的版本另存为副本</string>
+    <string name="restore_copy_hint">副本标题以“%1$s”结尾，手机上的原对话不会改变。</string>
+    <string name="restore_copy_suffix">（来自备份）</string>
+    <plurals name="restore_copies_added">
+        <item quantity="other">已从备份添加 %1$d 个副本。</item>
+    </plurals>
     <plurals name="restore_damaged_chats">
         <item quantity="other">文件中有 %1$d 个对话已损坏，无法恢复。</item>
     </plurals>

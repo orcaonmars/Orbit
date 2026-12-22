@@ -50,7 +50,8 @@ class FailureCardTest {
             ChatBodyContent(
                 modifier = Modifier.fillMaxSize(), speaker = rememberMessageSpeaker(),
                 state = ChatUiState(isLoading = false, relayConfig = now, activeConversationId = "chat",
-                    conversations = listOf(Conversation("chat", "Museum", 1, 2, messages = listOf(question, failed))),
+                    conversations = listOf(Conversation("chat", "Museum", 1, 2, messages = listOf(question, failed),
+                        preferredConnection = com.hydrogen.ai.model.ChatConnectionPreference.capture(now))),
                     readiness = ProviderReadiness(configured = true)),
                 onOpenSettings = onSetUp, onSetupProvider = {}, onOpenDesktop = {}, onRetryMessage = onRetry,
                 onShowVersion = { _, _ -> }, onCompare = {}, onBranch = {}, onLoadModels = {},

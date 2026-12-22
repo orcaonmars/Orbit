@@ -6,13 +6,20 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollToNode
+import androidx.compose.ui.test.hasScrollToNodeAction
+import androidx.compose.ui.test.hasText
 import com.hydrogen.ai.data.ChatCrashGuard
 import com.hydrogen.ai.model.ChatMessage
 import com.hydrogen.ai.model.Conversation
 import com.hydrogen.ai.model.MessageRole
+import com.hydrogen.ai.model.MessageStatus
+import com.hydrogen.ai.model.ProviderError
+import com.hydrogen.ai.model.ProviderErrorCategory
 import com.hydrogen.ai.model.ProviderReadiness
 import com.hydrogen.ai.ui.theme.HydrogenAITheme
 import java.io.File
@@ -77,6 +84,37 @@ class PlainChatTest {
         compose.onNodeWithText("Show normally").performClick()
         compose.onNodeWithText("Some bold words").assertExists()
         assertFalse(file.exists())
+    }
+
+    private fun send(status: MessageStatus, error: ProviderError? = null, text: String = "") = compose.runOnIdle {
+        state = state.copy(conversations = state.conversations.map { chat ->
+            if (chat.id != "bad") chat else chat.copy(messages = chat.messages.filterNot { it.id.startsWith("new") } + listOf(
+                ChatMessage("new-q", "n", MessageRole.USER, "A new question", 3),
+                ChatMessage("new-a", "n", MessageRole.ASSISTANT, text, 4, status = status, error = error)
+            ))
+        })
+    }
+
+    @Test fun aNewMessageScrollsIntoViewAndItsReplySaysWhatHappened() {
+        ChatCrashGuard(file).apply { onScreen = "bad" }.recordCrash()
+        state = state.copy(conversations = listOf(chat("bad", "line\n".repeat(400))))
+        show(ChatCrashGuard(file))
+        compose.onNode(hasScrollToNodeAction()).performScrollToNode(hasText("Question for bad"))
+        compose.onNodeWithText("Question for bad").assertIsDisplayed()
+
+        send(MessageStatus.DISPATCHED)
+        compose.onNodeWithText("A new question").assertIsDisplayed()
+        compose.onNodeWithText("Thinking").assertIsDisplayed()
+
+        send(MessageStatus.STREAMING, text = "First words")
+        compose.onNodeWithText("First words").assertIsDisplayed()
+        compose.onNodeWithText("Thinking").assertDoesNotExist()
+
+        send(MessageStatus.FAILED, ProviderError(ProviderErrorCategory.SERVER_5XX, userMessage = "The service had a problem."))
+        compose.onNodeWithText("The service had a problem.").assertIsDisplayed()
+
+        send(MessageStatus.CANCELLED)
+        compose.onNodeWithText("Stopped").assertIsDisplayed()
     }
 
     @Test fun aRestoredFileIsNamedAsMissingInBothViews() {
