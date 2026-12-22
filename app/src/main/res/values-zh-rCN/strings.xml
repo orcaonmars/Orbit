@@ -545,6 +545,8 @@
     <string name="ui_send_your_saved_profile">发送已保存的个人资料？</string>
     <string name="ui_sent_as_a_system_prompt_with_every_message_in">仅在本次对话中随每条消息作为系统指令一并发送。无需指令时请留空。</string>
     <string name="ui_server_url">服务器地址</string>
+    <string name="chat_connection_unavailable">此对话保存的是 %2$s 上的 %1$s，目前无法按原设置使用。下一条消息会改为发送到 %4$s 上的 %3$s。你可以在顶部选择其他模型，或继续使用当前模型。</string>
+    <string name="chat_connection_keep">此对话使用 %1$s</string>
     <string name="ui_set_up">设置</string>
     <string name="ui_set_up_the_next_part_from_byte">准备下一段（从第 %1$d 字节开始）</string>
     <string name="ui_share">分享 %1$s</string>
@@ -580,6 +582,7 @@
     <string name="ui_stop_task">停止任务</string>
     <string name="ui_stop_waiting">停止等待</string>
     <string name="ui_stopped">已停止</string>
+    <string name="reply_stopped_here">已在这部手机上停止。服务商仍可能计算这次用量。</string>
     <string name="ui_suggest_a_dinner_with">请用这些食材推荐一顿晚餐：</string>
     <string name="ui_switch_to_act">切换到执行模式</string>
     <string name="ui_takes_effect_whenever_the_dark_theme_is_on">使用深色主题时生效。</string>
@@ -1282,6 +1285,7 @@
     <string name="ui_nothing_answered_at_check_that_the_server_is_running">%1$s 没有响应。请确认服务器正在运行，而且手机能够访问它。</string>
     <string name="ui_openrouter_returned_an_unexpected_key_check_response_your_key">OpenRouter 返回的验证结果不符合预期，密钥未通过验证。</string>
     <string name="ui_orbit_closed_before_this_reply_finished_tap_try_again">回复还没完成，Orbit 就关闭了。点「重试」重新发送。</string>
+    <string name="reply_interrupted_outcome_unknown">回复还没完成，Orbit 就关闭了。服务商可能已经生成完并计入用量。点「重试」会再发送一次。</string>
     <string name="ui_orbit_couldn_t_build_a_request_for_this_server">Orbit 无法向此服务器地址发出请求。请到设置中检查地址。</string>
     <string name="ui_orbit_couldn_t_find_check_that_this_phone_is">Orbit 找不到 %1$s。请确认手机已联网，并检查地址的拼写。</string>
     <string name="ui_orbit_couldn_t_look_up_check_that_this_phone">Orbit 无法查到 %1$s 的地址。请确认手机已联网后重试。</string>

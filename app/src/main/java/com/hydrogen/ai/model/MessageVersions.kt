@@ -32,6 +32,15 @@ object MessageVersions {
         return messages.take(index) + newFirst.copy(otherVersions = all, versionIndex = all.size)
     }
 
+    /**
+     * Like [addVersion], but the messages after [index] stay with [newFirst]. The old message is kept alone, for a
+     * retry in the middle of a chat that must not hide what was said later.
+     */
+    fun addVersionKeepingRest(messages: List<ChatMessage>, index: Int, newFirst: ChatMessage): List<ChatMessage> {
+        require(index in messages.indices) { "No message at $index" }
+        return addVersion(messages.take(index + 1), index, newFirst) + messages.drop(index + 1)
+    }
+
     /** Shows version [target] (from 0) of the turn starting at [index]. Returns [messages] itself when nothing changes. */
     fun switchTo(messages: List<ChatMessage>, index: Int, target: Int): List<ChatMessage> {
         if (index !in messages.indices) return messages

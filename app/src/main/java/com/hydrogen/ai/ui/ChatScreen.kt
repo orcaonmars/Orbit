@@ -56,6 +56,8 @@ import androidx.compose.ui.input.nestedscroll.NestedScrollSource
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.res.stringResource
 import com.hydrogen.ai.R
+import com.hydrogen.ai.model.ProviderPresets
+import com.hydrogen.ai.model.ProviderRoute
 import com.hydrogen.ai.ui.components.OrbitSearchField
 import kotlinx.coroutines.delay
 import java.text.SimpleDateFormat
@@ -945,6 +947,7 @@ fun ChatScreen(
                 if (project != null) viewModel.newChatInProject(project.id) else viewModel.createNewConversation()
             },
             onTemporaryProfile = viewModel::setTemporaryProfile,
+            onKeepConnection = viewModel::keepCurrentConnection,
             onTemporaryChat = { on -> if (on) viewModel.startTemporaryChat() else viewModel.leaveTemporaryChat() },
             onOpenSettingsHome = openSettingsHome,
             onOpenProject = { projectSheet = it },
@@ -2546,6 +2549,7 @@ private fun ChatScaffold(
     /** True starts a temporary chat; false ends it and goes back to the chat that was open before. */
     onTemporaryChat: (Boolean) -> Unit = {},
     onTemporaryProfile: (String, Boolean) -> Unit,
+    onKeepConnection: () -> Unit = {},
     onOpenSettingsHome: () -> Unit,
     /** Opens the project sheet for a project id (from the pill above a project chat). */
     onOpenProject: (String) -> Unit = {},
@@ -2855,7 +2859,8 @@ private fun ChatScaffold(
             onFindHandled = { findOpen = true; onFindHandled() },
             onCloseFind = { findOpen = false },
             onOpenChat = onOpenChat,
-            onPickImages = onPickImages
+            onPickImages = onPickImages,
+            onKeepConnection = onKeepConnection
         )
     }
 }
@@ -2887,7 +2892,8 @@ internal fun ChatBodyContent(
     onTemporaryProfile: (String, Boolean) -> Unit = { _, _ -> },
     onFollowUp: ((FollowUp) -> Unit)? = null,
     onOpenChat: ((String) -> Unit)? = null,
-    onPickImages: (() -> Unit)? = null
+    onPickImages: (() -> Unit)? = null,
+    onKeepConnection: () -> Unit = {}
 ) {
     val uiResources = LocalResources.current
     val readinessContext = LocalContext.current
@@ -3012,6 +3018,17 @@ internal fun ChatBodyContent(
                     text = readinessCopy.message(state.readiness.statusDetail),
                     actionLabel = uiResources.getString(R.string.ui_set_up),
                     onAction = onOpenSettings
+                )
+            }
+            val unavailable = state.unavailableConnection
+            if (unavailable != null && state.readiness.configured) {
+                val current = state.relayConfig
+                NoticeCard(
+                    text = uiResources.getString(R.string.chat_connection_unavailable,
+                        unavailable.modelId.take(80), connectionPlace(unavailable.route, unavailable.baseUrl, uiResources),
+                        current.modelId, connectionPlace(current.route, current.effectiveBaseUrl, uiResources)),
+                    actionLabel = uiResources.getString(R.string.chat_connection_keep, current.modelId),
+                    onAction = onKeepConnection
                 )
             }
             if (state.preflightWarnings.isNotEmpty()) {
@@ -3300,6 +3317,11 @@ private fun NoticeCard(text: String, actionLabel: String? = null, onAction: () -
         }
     }
 }
+
+/** The service's name, or only the host of a server that isn't a known service. A saved address can hold more. */
+private fun connectionPlace(route: ProviderRoute, baseUrl: String, resources: Resources): String =
+    ProviderPresets.serviceNameFor(route, baseUrl) ?: com.hydrogen.ai.model.PrivacySummary.hostOf(baseUrl)
+        ?: resources.getString(R.string.ui_the_service)
 
 /** System font scale above which side-by-side layouts switch to stacked ones. */
 private const val LARGE_FONT_SCALE = 1.3f
@@ -4521,11 +4543,14 @@ private fun MessageStatusContent(
             if (showBody && message.content.isNotBlank()) {
                 MessageBody(message)
             }
+            val sentToOwnServer = failedRequest(message.requestProfile, FailedRequest(serviceName, keyPage, ownServer)).ownServer
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(
-                    text = uiResources.getString(R.string.ui_stopped),
+                    // Stopping closes the connection here. It can't prove that a hosted service stopped too.
+                    text = uiResources.getString(if (sentToOwnServer) R.string.ui_stopped else R.string.reply_stopped_here),
                     style = MaterialTheme.typography.labelMedium,
-                    color = OrbitTheme.colors.faint
+                    color = OrbitTheme.colors.faint,
+                    modifier = Modifier.weight(1f, fill = false)
                 )
                 if (!message.hasSideEffectsInProgress) {
                     TextButton(onClick = onRetry, enabled = !isSending) { Text(uiResources.getString(R.string.reply_try_again)) }

@@ -173,6 +173,8 @@ object ErrorExplainer {
     }
 
     private fun networkSteps(layer: String, ownServer: Boolean, resources: Resources?): List<String> = when (layer) {
+        // Orbit itself closed. Nothing is known to be wrong with the connection.
+        "local_lifecycle" -> emptyList()
         NetworkErrorClassifier.DNS -> listOf(
             wording(resources, R.string.ui_check_that_wi_fi_or_mobile_data_is_on, "Check that Wi-Fi or mobile data is on."),
             wording(resources, R.string.ui_if_you_typed_the_address_check_its_spelling_in, "If you typed the address, check its spelling in Models and providers.")
