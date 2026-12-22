@@ -127,6 +127,52 @@ class DeskLeadTest {
         for ((micros, text) in listOf(100_000L to "0.10", 2_500_000L to "2.50", 20_000_000L to "20.00", 105_001L to "0.105001")) assertEquals(text, exactDollars(micros))
     }
 
+    private val patch = """===\n--- a/src/a.md\n+++ b/src/a.md\n@@ -1,2 +1,3 @@\n one\n-two\n+2\n+three\n"""
+
+    private fun review(change: (String) -> String = { it }) = Json.parseToJsonElement(change(
+        """{"run":"run-1","review":"review-1","expires":5,"branch":"main","from":"aaaaaaaaaaaa","to":"bbbbbbbbbbbb","moved":false,"tested":"passed","files":[{"path":"src/a.md","patch":"$patch"}]}"""
+    )).leadReview("run-1")
+
+    @Test fun onlyACompleteAndCheckedResultCanBeApproved() {
+        assertEquals("review-1", review()?.review)
+        assertEquals("review-1", review { it.replace("passed", "off") }?.review)
+        assertNull(Json.parseToJsonElement("""{"applied":true}""").leadReview("run-1"))
+        // Even when the PC still names a result.
+        for ((from, to) in listOf("passed" to "needed", "passed" to "future", "\"moved\":false" to "\"moved\":false,\"applyOnPc\":true", "}]}" to "},{\"path\":\"logo.png\"}]}",
+            "three" to "th\\u202eree", "three" to "th\\u0007ree", "src/a.md\",\"patch" to "src/\\u202ea.md\",\"patch", patch to "", "\"main\"" to "\"ma\\u202ein\"")) {
+            val shown = checkNotNull(review { it.replaceFirst(from, to) }) { to }
+            assertNull(to, shown.review)
+        }
+        assertTrue(checkNotNull(review { it.replace("}]}", "},{\"path\":\"logo.png\"}]}") }).partial)
+        assertTrue(checkNotNull(review { it.replace(Regex("\"files\":.*"), "\"files\":[]}") }).partial)
+    }
+
+    @Test fun refusesAMalformedOrOversizedReview() {
+        for ((from, to) in listOf("run-1" to "run-2", "review-1" to "../x", "\"main\"" to "\"\"", "false" to "1", "three" to "x".repeat(60_000), "src/a.md\",\"patch" to "x".repeat(301) + "\",\"patch")) {
+            assertTrue(from, runCatching { review { it.replaceFirst(from, to) } }.isFailure)
+        }
+        val file = """{"path":"a","patch":"@@ -1 +1 @@\n+${"x".repeat(50_000)}"}"""
+        assertTrue(runCatching { review { it.replace(Regex("\"files\":.*")) { "\"files\":[" + List(13) { file }.joinToString(",") + "]}" } } }.isFailure)
+    }
+
+    @Test fun numbersTheLinesOfTheNewFile() {
+        val shown = deskPatch("===\n--- a/x\n+++ b/x\n@@ -1,3 +1,3 @@\n one\r\n-two\n+--- 2\n+++ three\n\\ No newline at end of file\n@@ -20 +21,2 @@ x\n-a\n+b\n+c\n")
+        assertFalse(shown.added || shown.removed)
+        assertEquals(listOf("@@ -1,3 +1,3 @@" to null, " one" to 1, "-two" to null, "+--- 2" to 2, "+++ three" to 3, "\\ No newline at end of file" to null,
+            "@@ -20 +21,2 @@ x" to null, "-a" to null, "+b" to 21, "+c" to 22), shown.lines.map { it.text to it.line })
+        assertTrue(deskPatch("--- /dev/null\n+++ b/x\n@@ -1,0 +1,1 @@\n+a").added)
+        assertTrue(deskPatch("--- a/x\n+++ /dev/null\n@@ -1,1 +1,0 @@\n-a").removed)
+    }
+
+    @Test fun onlyAFinishedRunCanBeReviewedHere() {
+        val ready = picks { it.replace("plan-review", "ready").replace("\"full\":", "\"canReview\":true,\"check\":\"failed\",\"full\":").replaceFirst("\"state\":\"waiting\"", "\"state\":\"done\"") }
+        assertTrue(ready.canReview)
+        assertEquals("failed", ready.check)
+        assertEquals(listOf(1), ready.changeable.map { it.number })
+        assertFalse(picks { it.replace("\"full\":", "\"canReview\":true,\"full\":") }.canReview)
+        assertFalse(picks { it.replace("plan-review", "ready") }.canReview)
+    }
+
     @Test fun refusesAMalformedRun() {
         for ((from, to) in listOf("\"number\":2" to "\"number\":1", "\"turns\":20" to "\"turns\":\"20\"", "\"capUsd\":2" to "\"capUsd\":-1",
             "\"run\":\"run-1\"" to "\"run\":\"../run\"", "\"full\":false" to "\"full\":\"no\"")) {

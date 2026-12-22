@@ -50,6 +50,10 @@ private val stateText = mapOf(
     "skipped" to R.string.fleet_lead_task_skipped, "asking" to R.string.fleet_lead_task_asking,
     "capped" to R.string.fleet_lead_task_capped, "entered" to R.string.fleet_lead_task_entered
 )
+private val checkText = mapOf(
+    "running" to R.string.fleet_lead_check_running, "passed" to R.string.fleet_lead_check_passed,
+    "failed" to R.string.fleet_lead_check_failed, "stopped" to R.string.fleet_lead_check_stopped
+)
 private val roleText = mapOf(
     "scout" to R.string.fleet_lead_role_scout, "build" to R.string.fleet_lead_role_build, "test" to R.string.fleet_lead_role_test
 )
@@ -91,11 +95,11 @@ private fun dollars(micros: Long) = dollars(micros / 1_000_000.0)
 /** Every digit of an amount the owner is about to allow, so the button never shows less than it sends. */
 internal fun exactDollars(micros: Long) = BigDecimal.valueOf(micros, 6).stripTrailingZeros().let { if (it.scale() < 2) it.setScale(2) else it }.toPlainString()
 
-/** The lead's plan and progress. Nothing here starts a run, applies a result or changes Full autonomy. */
+/** The lead's plan and progress. Nothing here starts a run or changes Full autonomy. [review] opens the finished changes. */
 @Composable
 internal fun DeskLeadCard(
     run: DeskLeadRun, session: Any, ready: Boolean, assign: (DeskLeadTask, Int?) -> Unit = { _, _ -> },
-    allow: (DeskLeadTask, DeskLeadRaise) -> Unit = { _, _ -> }, act: (DeskLeadAction, String, () -> Unit) -> Unit
+    allow: (DeskLeadTask, DeskLeadRaise) -> Unit = { _, _ -> }, review: () -> Unit = {}, act: (DeskLeadAction, String, () -> Unit) -> Unit
 ) {
     val uiResources = LocalResources.current
     val colors = OrbitTheme.colors
@@ -111,7 +115,8 @@ internal fun DeskLeadCard(
             DeskHint(uiResources.getString(R.string.fleet_lead_full_help))
         }
         DeskHeading(run.goal)
-        Text(uiResources.word(phaseText, run.phase), Modifier.semantics { liveRegion = LiveRegionMode.Polite }, style = type.bodyLarge, color = colors.text)
+        Text(if (run.canReview) uiResources.getString(R.string.fleet_lead_phase_ready_here) else uiResources.word(phaseText, run.phase),
+            Modifier.semantics { liveRegion = LiveRegionMode.Polite }, style = type.bodyLarge, color = colors.text)
         if (run.problem.isNotBlank()) Text(run.problem, style = type.bodyMedium, color = colors.negative)
         DeskHint(uiResources.getString(R.string.fleet_lead_project, run.folder))
         DeskHint(uiResources.getString(R.string.fleet_lead_model, run.provider, run.model))
@@ -135,6 +140,8 @@ internal fun DeskLeadCard(
         }
         if (run.tasks.isNotEmpty()) HorizontalDivider(color = colors.line)
         if (run.branch.isNotBlank()) DeskHint(uiResources.getString(R.string.fleet_lead_branch, run.branch))
+        checkText[run.check]?.takeIf { run.phase == "ready" }?.let { DeskHint(uiResources.getString(it)) }
+        if (run.canReview) OrbitButton(uiResources.getString(R.string.fleet_lead_review_open), review, enabled = ready)
         if (reviewing) {
             // Any listed model can still be given a task or a check later, so every provider on the list counts.
             val readers = (listOf(run.provider to (run.models.find { it.provider == run.provider }?.free ?: (run.capUsd == null))) +

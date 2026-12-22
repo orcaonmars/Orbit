@@ -16,7 +16,7 @@ internal const val LEAD_DENIED = "Your PC didn’t accept this. Refresh, then re
 internal const val LEAD_GONE = "That run is no longer on your PC, or its folder isn’t shared."
 internal const val LEAD_UNCONFIRMED = "Your PC didn’t confirm this. Check the run there before trying again."
 
-/** Starting a run, applying its result and Full autonomy stay on the PC, so they have no action here. */
+/** Starting a run and Full autonomy stay on the PC, so they have no action here. Applying a result has its own review. */
 internal enum class DeskLeadAction(val wire: String, val decides: Boolean = false) {
     Approve("approve", true), Decline("decline", true), Continue("continue"), Stop("stop")
 }
@@ -64,8 +64,15 @@ internal data class DeskLeadRun(
     val tasks: List<DeskLeadTask>, val revision: String?, val branch: String, val problem: String,
     val log: List<DeskLeadDecision>,
     /** Empty when the PC uses one model for everything or doesn’t share the choices. */
-    val models: List<DeskLeadModel> = emptyList()
+    val models: List<DeskLeadModel> = emptyList(),
+    /** The owner lets this phone review, approve and send back the finished work. */
+    val canReview: Boolean = false,
+    /** The owner's last build and test run on the PC. */
+    val check: String = ""
 ) {
+    /** Tasks a worker can change again after the run finished. */
+    val changeable get() = tasks.filter { it.role != "scout" && it.state in setOf("done", "unchanged", "failed") }
+
     val plan get() = DeskLeadPlan(revision, goal, folder, commit, provider, model, capUsd, listOf(parallel, turns, minutes),
         tasks.map { listOf(it.number, it.name, it.scope, it.after, it.role, it.model, it.why) }, models)
 
@@ -162,6 +169,7 @@ internal fun JsonElement.leadRun(): DeskLeadRun? {
     return DeskLeadRun(
         view.string("run").checkedId(), phase, goal, folder, commit, provider, model, view.usd("capUsd"), view.usd("spentUsd"),
         view.count("parallel", 1..100), view.count("turns", 1..10_000), view.count("minutes", 1..100_000), view.flag("full"),
-        tasks, revision, note(view.optionalText("branch"), 200), note(view.optionalText("problem"), 300), log, models
+        tasks, revision, note(view.optionalText("branch"), 200), note(view.optionalText("problem"), 300), log, models,
+        phase == "ready" && view["canReview"] == JsonPrimitive(true), note(view.optionalText("check"), 32)
     )
 }
