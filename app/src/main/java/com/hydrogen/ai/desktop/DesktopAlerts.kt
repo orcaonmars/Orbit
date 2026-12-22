@@ -51,6 +51,8 @@ internal fun alertRows(fleet: List<FleetItem>, projects: List<DeskSummary>, lead
         DesktopAlertRow(DesktopTaskKey(AlertArea.LEAD, it.id), it.phase, decisionMark = when (it.phase) {
             "plan-review" -> alertDigest("plan:" + it.revision.orEmpty())
             "interrupted", "failed" -> it.phase
+            "running" -> it.tasks.filter(DeskLeadTask::asking).takeIf(List<DeskLeadTask>::isNotEmpty)
+                ?.let { tasks -> alertDigest("asking:" + tasks.joinToString { task -> "${task.number}:${task.attempt}" }) }
             else -> null
         })
     }
@@ -132,7 +134,7 @@ internal suspend fun readDesktopAlertSnapshots(
             while (true) {
                 allowed()
                 val fleet = client.fleet()
-                val lead = if (info.fleetLead) client.leadRun() else null
+                val lead = if (info.fleetLead) client.leadRun(info.fleetLeadPicks) else null
                 val projects = client.tasks()
                 allowed()
                 emit(identity, alertRows(fleet, projects, lead))

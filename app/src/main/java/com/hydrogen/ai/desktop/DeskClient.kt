@@ -319,17 +319,36 @@ internal class DeskClient(
     }
 
     /** The Fleet lead's current run, or null when there is none this phone may see. */
-    suspend fun leadRun() = request("fleet.lead.get").leadRun()
+    suspend fun leadRun(picks: Boolean) = request("fleet.lead.get") { if (picks) put("picks", true) }.leadRun()
 
     /** Names the run, and for a decision the plan, that was on screen. The PC refuses anything else. */
     suspend fun actOnLead(run: DeskLeadRun, action: DeskLeadAction, note: String = "") {
         require(action in run.actions && note.length <= LEAD_NOTE_LIMIT && (note.isBlank() || action == DeskLeadAction.Decline))
+        leadRequest(run) {
+            put("action", action.wire)
+            if (action.decides) put("revision", checkNotNull(run.revision))
+            // Says this approval was given with every task’s model on screen.
+            if (action == DeskLeadAction.Approve && run.models.isNotEmpty()) put("picks", true)
+            if (note.isNotBlank()) put("note", note.trim())
+        }
+    }
+
+    /** Chooses one listed model for a task. Null leaves a task that asks for a stronger model out of the run. */
+    suspend fun assignLeadModel(run: DeskLeadRun, task: DeskLeadTask, model: Int?) {
+        require(run.canAssign(task) && if (model == null) task.asking else model in run.models.indices)
+        leadRequest(run) {
+            put("action", "assign")
+            run.revision?.let { put("revision", it) }
+            put("task", task.number)
+            put("model", model)
+        }
+    }
+
+    private suspend fun leadRequest(run: DeskLeadRun, fields: JsonObjectBuilder.() -> Unit) {
         try {
             val receipt = request("fleet.lead.act") {
                 put("run", run.id)
-                put("action", action.wire)
-                if (action.decides) put("revision", checkNotNull(run.revision))
-                if (note.isNotBlank()) put("note", note.trim())
+                fields()
             }
             if (receipt !is JsonObject || receipt.isNotEmpty()) throw DeskRefusal(LEAD_UNCONFIRMED, "unconfirmed")
         } catch (refused: DeskRefusal) {

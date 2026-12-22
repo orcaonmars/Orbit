@@ -25,7 +25,9 @@ On Android, open **Fleet** to check progress or start a text task. Starting a ta
 If a **Fleet lead** run on the PC works in exactly a folder you shared, Fleet shows it first. Read the goal, tasks,
 folders, provider and cap, then choose **Approve and start** or **Decline**. Write what should change to ask for a new
 plan instead. You can also stop a run, or continue one after the PC restarted. If part of a plan can’t be shown in full,
-approve it on the PC. Starting a run, approving sensitive edits, applying the result and turning on Full autonomy always
+approve it on the PC. When the run uses several models, each task shows its model, the reason and a rough cost. Tap
+**Change model** to choose another, also while the task is working. If a task fails twice and needs a stronger model that
+could pass its share of the cap, choose it here or leave the task out. Starting a run, approving sensitive edits, applying the result and turning on Full autonomy always
 stay on the PC. This needs an Orbit Desktop version with the Fleet lead.
 
 ## Work on a shared project

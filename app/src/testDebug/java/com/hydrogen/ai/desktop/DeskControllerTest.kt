@@ -10,6 +10,7 @@ import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
+import kotlinx.serialization.json.JsonObject
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -1326,7 +1327,8 @@ class DeskControllerTest {
     private fun DeskEndpoint.leadList(run: String) {
         read("fleet.list")
         reply("[]")
-        assertEquals(setOf("type", "id"), read("fleet.lead.get").keys)
+        val picks = if ("\"models\"" in run) setOf("picks") else emptySet()
+        assertEquals(setOf("type", "id") + picks, read("fleet.lead.get").keys)
         reply(run)
     }
 
@@ -1425,6 +1427,50 @@ class DeskControllerTest {
                 assertNull(controller.problem)
                 controller.disconnect()
                 assertNull(controller.lead)
+                host.await()
+            }
+        }
+    }
+
+    @Test fun changesATasksModelOnTheShownPlanThenApprovesWithTheChoicesOnScreen() = runBlocking {
+        withTimeout(12_000) {
+            DeskTestPeer().use { peer ->
+                val controller = DeskController(this, TestStorage(), fleetRefreshMs = 60_000L)
+                val changed = LEAD_PICKS_REPLY.replace("plan-1", "plan-2").replace("\"model\":1", "\"model\":0")
+                val asking = changed.replace("plan-review", "running").replaceFirst("\"state\":\"waiting\"", "\"state\":\"asking\",\"raise\":1")
+                val host = async(Dispatchers.IO) {
+                    peer.accept(fleetLead = true, leadPicks = true) {
+                        openLeadList(LEAD_PICKS_REPLY)
+                        val assign = read("fleet.lead.act")
+                        assertEquals("""{"run":"run-1","action":"assign","revision":"plan-1","task":1,"model":0}""",
+                            JsonObject(assign - "id" - "type").toString())
+                        reply()
+                        leadList(changed)
+                        val approve = read("fleet.lead.act")
+                        assertEquals("""{"run":"run-1","action":"approve","revision":"plan-2","picks":true}""", JsonObject(approve - "id" - "type").toString())
+                        reply()
+                        leadList(asking)
+                        val leave = read("fleet.lead.act")
+                        assertEquals("""{"run":"run-1","action":"assign","task":1,"model":null}""", JsonObject(leave - "id" - "type").toString())
+                        reply()
+                        leadList(asking.replace("asking", "failed"))
+                        expectClose()
+                    }
+                }
+                controller.openLead(peer)
+                val first = checkNotNull(controller.lead)
+                controller.assignLeadModel(first, first.tasks[0], 2)
+                controller.assignLeadModel(first, first.tasks[0], null)
+                assertFalse(controller.busy)
+                controller.assignLeadModel(first, first.tasks[0], 0)
+                until { !controller.busy && controller.lead?.revision == "plan-2" }
+                controller.actOnLead(checkNotNull(controller.lead), DeskLeadAction.Approve)
+                until { !controller.busy && controller.lead?.phase == "running" }
+                val run = checkNotNull(controller.lead)
+                controller.assignLeadModel(run, run.tasks[0], null)
+                until { !controller.busy && controller.lead?.tasks?.first()?.state == "failed" }
+                assertNull(controller.problem)
+                controller.disconnect()
                 host.await()
             }
         }

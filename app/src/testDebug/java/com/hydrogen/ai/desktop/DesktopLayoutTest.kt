@@ -436,6 +436,27 @@ class DesktopLayoutTest {
         fits("Lead: drafted a plan")
     }
 
+    @Test fun leadPlanShowsAndChangesEachTasksModel() {
+        fun picks(change: (String) -> String = { it }) =
+            checkNotNull(kotlinx.serialization.json.Json.parseToJsonElement(change(LEAD_PICKS_REPLY)).leadRun())
+        val run = mutableStateOf(picks())
+        val chosen = mutableListOf<Pair<Int, Int?>>()
+        show { DeskLeadCard(run.value, "session", true, { task, model -> chosen.add(task.number to model) }) { _, _, _ -> } }
+        for (text in listOf("Builder · OpenAI: gpt-5.5, high reasoning", "About US$0.16 to US$3.60", "Changes the export", "Tester · LM Studio: local/reader-7b", "Free on your PC",
+            "OpenAI receives your goal, the folder names, the text files in each task’s folder and the changes made there.",
+            "LM Studio on your PC reads your goal, the folder names, the text files in each task’s folder and the changes made there.")) fits(text)
+        press("Change model for task 1")
+        press("LM Studio: local/reader-7b")
+        compose.runOnIdle {
+            assertEquals(listOf<Pair<Int, Int?>>(1 to 0), chosen)
+            run.value = picks { it.replace("plan-review", "running").replaceFirst("\"state\":\"waiting\"", "\"state\":\"asking\",\"raise\":1") }
+        }
+        fits("Needs your choice")
+        press("Use gpt-5.5, high reasoning")
+        press("Leave it out")
+        compose.runOnIdle { assertEquals(listOf(1 to 0, 1 to 1, 1 to null), chosen) }
+    }
+
     @Test fun leadCardOffersNoDecisionForAnIncompletePlanOrFinishedWork() {
         val run = mutableStateOf(leadRun { it.replace("Add a receipt", "Add [hidden]") })
         show { DeskLeadCard(run.value, "session", true) { _, _, _ -> } }

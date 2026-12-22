@@ -21,9 +21,20 @@ internal enum class DeskLeadAction(val wire: String, val decides: Boolean = fals
     Approve("approve", true), Decline("decline", true), Continue("continue"), Stop("stop")
 }
 
+/** One model the run may use, named as the PC sent it. */
+internal data class DeskLeadModel(val provider: String, val model: String, val effort: String, val free: Boolean)
+
 internal data class DeskLeadTask(
-    val number: Int, val name: String, val scope: String, val after: List<Int>, val state: String, val attempt: Int
-)
+    val number: Int, val name: String, val scope: String, val after: List<Int>, val state: String, val attempt: Int,
+    val role: String = "", val model: Int? = null, val why: String = "",
+    /** The model this task moves to when its current reply ends. */
+    val switching: Int? = null,
+    /** The stronger model the lead asks to use after two failures. */
+    val raise: Int? = null,
+    val estimateUsd: Pair<Double, Double>? = null
+) {
+    val asking get() = state == "asking" && raise != null
+}
 
 internal data class DeskLeadDecision(
     val seq: Long, val at: Long, val by: String, val kind: String, val task: Int?, val detail: String
@@ -32,7 +43,7 @@ internal data class DeskLeadDecision(
 /** Everything an approval covers. Two equal plans show the owner the same thing. */
 internal data class DeskLeadPlan(
     val revision: String?, val goal: String, val folder: String, val commit: String, val provider: String, val model: String,
-    val capUsd: Double?, val limits: List<Int>, val tasks: List<List<Any>>
+    val capUsd: Double?, val limits: List<Int>, val tasks: List<List<Any?>>, val models: List<DeskLeadModel>
 )
 
 /** One Fleet lead run as the PC described it. A state from a newer PC stays readable but offers no decision. */
@@ -41,13 +52,22 @@ internal data class DeskLeadRun(
     val provider: String, val model: String, val capUsd: Double?, val spentUsd: Double?,
     val parallel: Int, val turns: Int, val minutes: Int, val full: Boolean,
     val tasks: List<DeskLeadTask>, val revision: String?, val branch: String, val problem: String,
-    val log: List<DeskLeadDecision>
+    val log: List<DeskLeadDecision>,
+    /** Empty when the PC uses one model for everything or doesn’t share the choices. */
+    val models: List<DeskLeadModel> = emptyList()
 ) {
     val plan get() = DeskLeadPlan(revision, goal, folder, commit, provider, model, capUsd, listOf(parallel, turns, minutes),
-        tasks.map { listOf(it.number, it.name, it.scope, it.after) })
+        tasks.map { listOf(it.number, it.name, it.scope, it.after, it.role, it.model, it.why) }, models)
 
     /** The plan waits, but it could not be shown in full here. */
     val reviewOnPc get() = phase == "plan-review" && revision == null
+
+    /** Whether this phone may still choose the task’s model. Finished work keeps the one it used. */
+    fun canAssign(task: DeskLeadTask) = task.model != null && when (phase) {
+        "plan-review" -> revision != null && models.size > 1
+        "running", "interrupted" -> task.asking || (models.size > 1 && (task.state == "waiting" || task.state == "running"))
+        else -> false
+    }
 
     val actions get() = when (phase) {
         "plan-review" -> if (revision == null) listOf(DeskLeadAction.Stop) else listOf(DeskLeadAction.Approve, DeskLeadAction.Decline)
@@ -84,11 +104,24 @@ internal fun JsonElement.leadRun(): DeskLeadRun? {
     val commit = shown(view.string("commit"), 40)
     val provider = shown(view.string("provider"), 80)
     val model = shown(view.string("model"), 256)
+    val models = (view["models"] as? JsonArray).orEmpty().also { require(it.size <= 12) }.map { row ->
+        with(row.jsonObject) {
+            DeskLeadModel(shown(string("provider"), 80), shown(string("model"), 256), shown(optionalText("effort"), 32), get("free") == JsonPrimitive(true))
+        }
+    }
+    fun JsonObject.place(key: String) = if (key in this) count(key, models.indices) else null
     val tasks = view.getValue("tasks").jsonArray.also { require(it.size <= 12) }.map { row ->
         with(row.jsonObject) {
             DeskLeadTask(count("number", 1..12), shown(string("name"), 200), shown(string("scope"), 300),
                 getValue("after").jsonArray.map { it.jsonPrimitive.run { require(!isString); content.toInt() } }.also { require(it.size <= 12) },
-                note(string("state"), 32), count("attempt", 0..1000))
+                note(string("state"), 32), count("attempt", 0..1000),
+                shown(optionalText("role"), 32), if (models.isEmpty()) null else count("model", models.indices), shown(optionalText("why"), 200),
+                place("switching"), place("raise"), (get("estimateUsd") as? JsonArray)?.let { range ->
+                    require(range.size == 2)
+                    val (low, high) = range.map { requireNotNull(it.jsonPrimitive.also { value -> require(!value.isString) }.doubleOrNull) }
+                    require(low.isFinite() && high.isFinite() && low >= 0 && high >= low)
+                    low to high
+                })
         }
     }
     require(tasks.distinctBy { it.number }.size == tasks.size)
@@ -106,6 +139,6 @@ internal fun JsonElement.leadRun(): DeskLeadRun? {
     return DeskLeadRun(
         view.string("run").checkedId(), phase, goal, folder, commit, provider, model, view.usd("capUsd"), view.usd("spentUsd"),
         view.count("parallel", 1..100), view.count("turns", 1..10_000), view.count("minutes", 1..100_000), view.flag("full"),
-        tasks, revision, note(view.optionalText("branch"), 200), note(view.optionalText("problem"), 300), log
+        tasks, revision, note(view.optionalText("branch"), 200), note(view.optionalText("problem"), 300), log, models
     )
 }

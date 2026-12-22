@@ -303,7 +303,9 @@ internal fun DeskFleetPanel(controller: DeskController) {
         item(key = "task-alerts") { DesktopAlertControls() }
         controller.lead?.let { run ->
             item(key = "lead") {
-                DeskLeadCard(run, session, ready && controller.problem == null) { action, note, sent ->
+                DeskLeadCard(run, session, ready && controller.problem == null, assign = { task, model ->
+                    if (session === controller.draftSession) controller.assignLeadModel(run, task, model)
+                }) { action, note, sent ->
                     if (session === controller.draftSession) controller.actOnLead(run, action, note, sent)
                 }
             }

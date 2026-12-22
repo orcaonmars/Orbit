@@ -101,6 +101,17 @@ class DesktopAlertTransitionsTest {
         assertTrue(DesktopAlertTransitions().update(alertRows(emptyList(), emptyList(), lead("plan-review"))).alerts.isEmpty())
     }
 
+    @Test fun aTaskAskingForAStrongerModelAlertsOnce() {
+        val transitions = DesktopAlertTransitions()
+        fun see(change: (String) -> String) = transitions.update(alertRows(emptyList(), emptyList(),
+            Json.parseToJsonElement(change(LEAD_PICKS_REPLY.replace("plan-review", "running"))).leadRun()))
+        val asking = { reply: String -> reply.replaceFirst("\"state\":\"waiting\"", "\"state\":\"asking\",\"raise\":1") }
+        see { it }
+        assertEquals(listOf(DesktopAlert(run, AlertKind.ATTENTION)), see(asking).alerts)
+        assertTrue(see(asking).alerts.isEmpty())
+        assertEquals(setOf(run), see { it }.clear)
+    }
+
     @Test fun aLeadsWorkersStayQuietButOtherFleetApprovalsAlert() {
         val worker = FleetItem("worker", "Part one", "needs-attention", 1, 5, "", plan = FleetPlanRef("run-1", 1, 2))
         assertEquals(listOf(run), alertRows(listOf(worker), emptyList(), lead("running")).map { it.key })

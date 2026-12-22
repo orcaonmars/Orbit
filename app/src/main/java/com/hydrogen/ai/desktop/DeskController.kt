@@ -353,7 +353,7 @@ internal class DeskController(
     private suspend fun DeskClient.refreshFleet() {
         try {
             fleetItems = fleet()
-            lead = if (info?.fleetLead == true) leadRun() else null
+            lead = if (info?.fleetLead == true) leadRun(info?.fleetLeadPicks == true) else null
         } catch (refusal: DeskRefusal) {
             // Access may have been turned off on the PC. Don't leave old controls available.
             fleetItems = emptyList()
@@ -664,17 +664,29 @@ internal class DeskController(
     fun actOnLead(reviewed: DeskLeadRun, action: DeskLeadAction, note: String = "", sent: () -> Unit = {}) {
         if (!showingFleet || info?.fleetLead != true || action !in reviewed.actions) return
         if (note.length > LEAD_NOTE_LIMIT || (note.isNotBlank() && action != DeskLeadAction.Decline)) return
+        leadStep(reviewed, sent, { action in it.actions && (!action.decides || it.plan == reviewed.plan) }) { actOnLead(reviewed, action, note) }
+    }
+
+    /** Choose a task’s model. The task and its choices must still be as they were on screen. */
+    fun assignLeadModel(reviewed: DeskLeadRun, task: DeskLeadTask, model: Int?) {
+        if (!showingFleet || info?.fleetLeadPicks != true || !reviewed.canAssign(task) || (model == null && !task.asking)) return
+        if (model != null && model !in reviewed.models.indices) return
+        leadStep(reviewed, {}, { it.phase == reviewed.phase && it.plan == reviewed.plan && task in it.tasks }) { assignLeadModel(reviewed, task, model) }
+    }
+
+    private fun leadStep(
+        reviewed: DeskLeadRun, sent: () -> Unit, same: (DeskLeadRun) -> Boolean, send: suspend DeskClient.() -> Unit
+    ) {
         submit {
             if (problem != null) return@submit
             val current = lead
-            if (current == null || current.id != reviewed.id || action !in current.actions ||
-                (action.decides && current.plan != reviewed.plan)) {
+            if (current == null || current.id != reviewed.id || !same(current)) {
                 problem = LEAD_CHANGED
                 return@submit
             }
             uncertain = true
             try {
-                actOnLead(reviewed, action, note)
+                send()
             } catch (refusal: DeskRefusal) {
                 // The run may have moved on. Show its latest state beside the reason.
                 if (refusal.code != "fleet-disabled") refreshFleet()
