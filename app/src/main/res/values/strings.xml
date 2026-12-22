@@ -2076,6 +2076,7 @@
     <string name="fleet_lead_model">%1$s: %2$s</string>
     <string name="fleet_lead_free">No cost</string>
     <string name="fleet_lead_spent">US$%1$s of US$%2$s used</string>
+    <string name="fleet_lead_spent_unknown">US$%1$s of US$%2$s counted, of which US$%3$s is held for unknown costs</string>
     <string name="fleet_lead_limits">%1$d at once, up to %2$d turns and %3$d min each</string>
     <string name="fleet_lead_commit">Starts from commit %1$s</string>
     <string name="fleet_lead_branch">Branch: %1$s</string>

@@ -61,6 +61,17 @@ class DeskLeadTest {
         }
     }
 
+    @Test fun readsTheUnknownPartOfTheSpendingWhenThePcSendsIt() {
+        val run = checkNotNull(read())
+        assertEquals(0.0, run.unknownUsd, 0.0)
+        val held = checkNotNull(read { it.replace("\"spentUsd\":0.01", "\"spentUsd\":0.21,\"unknownUsd\":0.2") })
+        assertEquals(0.21, checkNotNull(held.spentUsd), 0.0)
+        assertEquals(0.2, held.unknownUsd, 0.0)
+        // Progress, not part of what an approval covers.
+        assertEquals(run.plan, held.plan)
+        assertTrue(runCatching { read { it.replace("\"spentUsd\":0.01", "\"spentUsd\":0.21,\"unknownUsd\":-1") } }.isFailure)
+    }
+
     private fun picks(change: (String) -> String = { it }) = checkNotNull(Json.parseToJsonElement(change(LEAD_PICKS_REPLY)).leadRun())
 
     @Test fun eachTasksModelIsPartOfThePlanAndMustBeShownWhole() {

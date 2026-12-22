@@ -469,6 +469,26 @@ class DesktopLayoutTest {
         fits("Lead: drafted a plan")
     }
 
+    private fun spending(amounts: String) = leadRun { it.replace("\"spentUsd\":0.01", amounts) }
+
+    @Test fun leadCardSaysWhichPartOfTheSpendingIsUnknown() {
+        val run = mutableStateOf(spending("\"spentUsd\":0.213,\"unknownUsd\":0.201"))
+        show { DeskLeadCard(run.value, "session", true) { _, _, _ -> } }
+        fits("US$0.22 of US$2.00 counted, of which US$0.21 is held for unknown costs")
+        compose.runOnIdle { run.value = spending("\"spentUsd\":0.213") }
+        fits("US$0.21 of US$2.00 used")
+        // A model on the PC costs nothing, whatever else is sent.
+        compose.runOnIdle { run.value = leadRun { it.replace("\"capUsd\":2,\"spentUsd\":0.01,", "") } }
+        fits("No cost")
+    }
+
+    @Test
+    @Config(qualifiers = "zh-rCN-w320dp-h568dp-mdpi")
+    fun leadCardSaysWhichPartOfTheSpendingIsUnknownInChinese() {
+        show { DeskLeadCard(spending("\"spentUsd\":0.21,\"unknownUsd\":0.2"), "session", true) { _, _, _ -> } }
+        fits("已计入 US$0.21，上限 US$2.00，其中 US$0.20 为未知费用预留")
+    }
+
     @Test fun leadPlanShowsAndChangesEachTasksModel() {
         fun picks(change: (String) -> String = { it }) =
             checkNotNull(kotlinx.serialization.json.Json.parseToJsonElement(change(LEAD_PICKS_REPLY)).leadRun())
