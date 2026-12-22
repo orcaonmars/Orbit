@@ -72,7 +72,24 @@ internal class ProviderCopy(context: Context, private val resources: Resources) 
         }
     }
 
+    private fun connectionResult(body: String): String? {
+        val (lead, count, note, model, listed, rest) = foundServer.matchEntire(body)?.destructured ?: return null
+        val tail = connectionTails[rest] ?: return null
+        val found = when (lead) {
+            "Server found" -> R.string.connection_found_server
+            "Model server found on your Wi-Fi" -> R.string.connection_found_wifi
+            else -> R.string.connection_found_service
+        }
+        return resources.getString(found, count.toIntOrNull() ?: return null) + when {
+            note == "model list is empty" -> ""
+            note.startsWith("no model picked") -> resources.getString(R.string.connection_model_none)
+            listed == "is listed" || listed == "is available" -> resources.getString(R.string.connection_model_listed, model)
+            else -> resources.getString(R.string.connection_model_missing, model)
+        } + tail.joinToString("") { resources.getString(it) }
+    }
+
     private fun localNotice(body: String): String? {
+        connectionResult(body)?.let { return it }
         partialRecovery.matchEntire(body)?.let { recovery ->
             val savedChats = recovery.groupValues[1].toIntOrNull()
             val chatMessages = recovery.groupValues[2].toIntOrNull() ?: recovery.groupValues[3].toIntOrNull()
@@ -215,7 +232,17 @@ internal class ProviderCopy(context: Context, private val resources: Resources) 
         private val addedWait = Regex(""" The server asked Orbit to wait about (\d+) (seconds?|minutes?|hours?) before trying again\.$""")
         private val sentenceEnd = Regex("""\. """)
         private val reportedQuote = Regex(""" ([^\r\n]{1,256}?) says: "([\s\S]{1,200})""" + '"')
+        /** What a connection test found on a server that lists its models, as the relay backend words it. */
+        private val foundServer = Regex("""(Server found|Model server found on your Wi-Fi|Connected\. The service lists)(?: with)? (\d+) models?; (no model picked(?: yet)?|model list is empty|'([^\r\n]{1,256})' (is listed|is available|isn't listed|is not in its list))\. (.*)""")
+        private val connectionTails = mapOf(
+            "The key isn't checked here. Send a message to test a reply." to
+                listOf(R.string.connection_key_unchecked, R.string.connection_send_test),
+            "No key is sent over plain Wi-Fi. Send a message to test a reply." to
+                listOf(R.string.connection_no_key_wifi, R.string.connection_send_test),
+            "Your key is confirmed by your first chat." to listOf(R.string.connection_first_chat)
+        )
         private val serviceCopy = intArrayOf(
+            R.string.connection_google_ready,
             R.string.locale_couldn_t_verify_the_billing_or_payment_method,
             R.string.locale_reports_that_your_plan_allowance_and_your_balance,
             R.string.locale_your_account_is_out_of_credits_or_has,
@@ -269,6 +296,10 @@ internal class ProviderCopy(context: Context, private val resources: Resources) 
             "adding photos to the draft" to R.string.locale_adding_photos_to_the_draft,
         )
         val fixed = intArrayOf(
+            R.string.connection_quota_caveat,
+            R.string.connection_quota_only,
+            R.string.connection_openrouter_free,
+            R.string.connection_openrouter_paid,
             R.string.locale_couldn_t_save_your_chats_free_up_storage,
             R.string.locale_couldn_t_restore_unsent_drafts_restart_orbit_before,
             R.string.locale_couldn_t_save_unsent_drafts_free_up_storage,
@@ -360,7 +391,9 @@ internal class ProviderCopy(context: Context, private val resources: Resources) 
             R.string.ui_add_an_openrouter_api_key_to_test_authentication_browsing,
             R.string.ui_openrouter_returned_an_unexpected_key_check_response_your_key,
             R.string.ui_orbit_couldn_t_build_a_request_for_this_server,
+            // Chats saved by older versions still hold this wording.
             R.string.ui_orbit_closed_before_this_reply_finished_tap_try_again,
+            R.string.reply_interrupted_outcome_unknown,
             R.string.ui_enter_a_google_ai_studio_api_key_before_verifying,
             R.string.ui_add_your_google_ai_studio_api_key_in_set,
             R.string.ui_this_model_couldn_t_use_web_search_turn_off,
@@ -373,6 +406,7 @@ internal class ProviderCopy(context: Context, private val resources: Resources) 
             R.string.ui_switch_back_to_the_service_used_for_this_comparison,
         )
         val shaped = intArrayOf(
+            R.string.connection_relay_up,
             R.string.locale_moved_to,
             R.string.locale_answered_this_message_your_chosen_model_is_unchanged,
             R.string.locale_cannot_open,

@@ -206,6 +206,17 @@ class MessageVersionsTest {
     }
 
     @Test
+    fun aRetryInTheMiddleKeepsTheOldTextAndTheLaterMessages() {
+        val list = MessageVersions.addVersionKeepingRest(chat, 1, msg("a1b", MessageRole.ASSISTANT))
+        assertEquals(listOf("u1", "a1b", "u2", "a2"), list.map { it.id })
+        assertEquals(2, MessageVersions.count(list[1]))
+
+        val old = MessageVersions.switchTo(list, 1, 0)
+        assertEquals(listOf("u1", "a1"), old.map { it.id })
+        assertEquals(list, MessageVersions.switchTo(old, 1, 1))
+    }
+
+    @Test
     fun switchingIntoAnOlderVersionKeepsTheRegeneratedRepliesInsideIt() {
         // a2 was regenerated as a2b, then u2 was edited. The old u2 path still holds both replies.
         var list = MessageVersions.addVersion(chat, 3, msg("a2b", MessageRole.ASSISTANT))

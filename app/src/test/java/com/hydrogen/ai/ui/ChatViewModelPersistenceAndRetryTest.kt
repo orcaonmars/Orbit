@@ -956,4 +956,52 @@ class ChatViewModelPersistenceAndRetryTest {
             directory.deleteRecursively()
         }
     }
+
+    @Test
+    fun aReplyInterruptedMidChatIsNeverResentAloneAndRetryKeepsItsTextAndTheLaterMessages() = runTest(testDispatcher) {
+        val directory = Files.createTempDirectory("orbit-mid-chat-retry").toFile()
+        try {
+            val store: ConversationStore = FileConversationStore(directory, testDispatcher)
+            fun message(id: String, role: MessageRole, text: String, status: MessageStatus = MessageStatus.COMPLETED) =
+                ChatMessage(id = id, correlationId = "c-$id", role = role, content = text, createdAtEpochMs = 1L, status = status)
+            store.saveConversations(listOf(Conversation(
+                id = "chat", title = "Chat", createdAtEpochMs = 1L, updatedAtEpochMs = 2L,
+                route = ProviderRoute.GOOGLE_AI_STUDIO_DIRECT, modelId = "gemini-2.5-flash",
+                messages = listOf(
+                    message("u1", MessageRole.USER, "First"),
+                    message("a1", MessageRole.ASSISTANT, "Half an answer", MessageStatus.STREAMING),
+                    message("u2", MessageRole.USER, "Second"),
+                    message("a2", MessageRole.ASSISTANT, "Later answer")
+                )
+            )))
+            var calls = 0
+            val backend = object : ChatBackend {
+                override suspend fun checkHealth(config: RelayConfig, bearerToken: String?) =
+                    RelayHealthResult.Reachable(authenticated = true, detail = "ok")
+                override suspend fun sendChat(
+                    request: ChatDispatchRequest, config: RelayConfig, bearerToken: String?,
+                    onStreamDelta: suspend (StreamDelta) -> Unit
+                ): ChatDispatchResult {
+                    calls++
+                    return ChatDispatchResult.Success("Whole answer", config.modelId, wasStreamed = false)
+                }
+            }
+            val creds = InMemoryRelayCredentialStore(mapOf(ProviderRoute.GOOGLE_AI_STUDIO_DIRECT to "test-key"))
+            val vm = ChatViewModel(store, FakeConfigStore(testConfig()), creds, backend)
+            advanceUntilIdle()
+            assertEquals("Reopening must not resend", 0, calls)
+            val interrupted = vm.uiState.value.activeConversation!!.messages[1]
+            assertTrue(interrupted.error!!.userMessage.contains("may still have finished and counted"))
+
+            vm.retryMessage("a1")
+            advanceUntilIdle()
+
+            assertEquals(1, calls)
+            val saved = store.loadConversations().single().messages
+            assertEquals(listOf("First", "Whole answer", "Second", "Later answer"), saved.map { it.content })
+            assertEquals(listOf("Half an answer"), saved[1].otherVersions.single().messages.map { it.content })
+        } finally {
+            directory.deleteRecursively()
+        }
+    }
 }

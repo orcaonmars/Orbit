@@ -38,10 +38,14 @@ class FailureCardTest {
 
     private val openAi = RelayConfig(baseUrl = "https://api.openai.com", modelId = "demo-model")
 
-    private fun show(error: ProviderError, now: RelayConfig = openAi, onRetry: (String) -> Unit = {}, onSetUp: () -> Unit = {}) {
+    private fun show(
+        error: ProviderError?, now: RelayConfig = openAi, sentTo: RelayConfig = openAi,
+        onRetry: (String) -> Unit = {}, onSetUp: () -> Unit = {}
+    ) {
         val question = ChatMessage("q", "t", MessageRole.USER, "Where is the sundial?", 1)
         val failed = ChatMessage("a", "t", MessageRole.ASSISTANT, "", 2, modelId = openAi.modelId,
-            status = MessageStatus.FAILED, requestProfile = ReplyRequestProfile.from(openAi), error = error)
+            status = if (error == null) MessageStatus.CANCELLED else MessageStatus.FAILED,
+            requestProfile = ReplyRequestProfile.from(sentTo), error = error)
         compose.atLargeType {
             ChatBodyContent(
                 modifier = Modifier.fillMaxSize(), speaker = rememberMessageSpeaker(),
@@ -66,6 +70,20 @@ class FailureCardTest {
             assertEquals(1, opened)
             assertEquals(listOf("a"), retried)
         }
+    }
+
+    private val ownServer = RelayConfig(baseUrl = "http://127.0.0.1:1234", modelId = "demo-model")
+
+    @Test fun aStoppedHostedReplySaysItMayStillCountEvenAfterMovingToAnOwnServer() {
+        show(error = null, now = ownServer)
+        compose.onNodeWithText("Stopped on this phone. The service may still count this reply.").performScrollTo().assertTextFits()
+        compose.onNodeWithText("Try again").performScrollTo().assertIsEnabled()
+    }
+
+    @Test fun aStoppedReplyFromAnOwnServerOnlySaysStopped() {
+        show(error = null, sentTo = ownServer)
+        compose.onNodeWithText("Stopped").performScrollTo()
+        compose.onNodeWithText("may still count", substring = true).assertDoesNotExist()
     }
 
     @Test fun detailsNameTheServiceThatFailedAfterTheChatMovesToAnotherOne() {
