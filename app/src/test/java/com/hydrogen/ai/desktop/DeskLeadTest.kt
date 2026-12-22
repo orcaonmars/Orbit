@@ -63,13 +63,28 @@ class DeskLeadTest {
 
     @Test fun readsTheUnknownPartOfTheSpendingWhenThePcSendsIt() {
         val run = checkNotNull(read())
-        assertEquals(0.0, run.unknownUsd, 0.0)
+        assertNull("An older PC doesn’t say", run.unknownUsd)
         val held = checkNotNull(read { it.replace("\"spentUsd\":0.01", "\"spentUsd\":0.21,\"unknownUsd\":0.2") })
         assertEquals(0.21, checkNotNull(held.spentUsd), 0.0)
-        assertEquals(0.2, held.unknownUsd, 0.0)
+        assertEquals(0.2, checkNotNull(held.unknownUsd), 0.0)
+        assertEquals(0.0, checkNotNull(checkNotNull(read { it.replace("\"spentUsd\":0.01", "\"spentUsd\":0,\"unknownUsd\":0") }).unknownUsd), 0.0)
         // Progress, not part of what an approval covers.
         assertEquals(run.plan, held.plan)
         assertTrue(runCatching { read { it.replace("\"spentUsd\":0.01", "\"spentUsd\":0.21,\"unknownUsd\":-1") } }.isFailure)
+    }
+
+    @Test fun leavesOnlyTheUnknownCostSentenceOutOfAProblem() {
+        val open = "Part of the cost is unknown. The Fleet lead tab on the PC shows for which model."
+        fun shown(problem: String, amounts: String = "\"spentUsd\":0,\"unknownUsd\":0") =
+            checkNotNull(read { it.replace("\"spentUsd\":0.01", "$amounts,\"problem\":\"$problem\"") }).shownProblem
+        assertEquals("", shown(open))
+        assertEquals("It stopped.", shown("It stopped. $open"))
+        assertEquals("It stopped.", shown("It stopped."))
+        // Shortened, changed or followed by something else, it is shown as it came.
+        for (text in listOf("It stopped. ${open.dropLast(9)}", "$open It stopped.", "It stopped. Part of the cost is unknown."))
+            assertEquals(text, shown(text))
+        // The cost line says it only for 0. An amount held for one model doesn’t cover another without one.
+        for (amounts in listOf("\"spentUsd\":0.01", "\"spentUsd\":0.21,\"unknownUsd\":0.2")) assertEquals("It stopped. $open", shown("It stopped. $open", amounts))
     }
 
     private fun picks(change: (String) -> String = { it }) = checkNotNull(Json.parseToJsonElement(change(LEAD_PICKS_REPLY)).leadRun())
