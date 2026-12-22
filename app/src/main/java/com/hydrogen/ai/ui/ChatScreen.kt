@@ -3884,6 +3884,17 @@ internal fun EmptyChatPlaceholder(
                     },
                     modifier = Modifier.widthIn(max = 420.dp).fillMaxWidth()
                 )
+                if (!temporary) {
+                    var showExample by rememberSaveable { mutableStateOf(false) }
+                    TextButton(
+                        onClick = { showExample = true },
+                        modifier = Modifier.heightIn(min = spacing.touch),
+                        colors = androidx.compose.material3.ButtonDefaults.textButtonColors(contentColor = orbit.muted)
+                    ) {
+                        Text(uiResources.getString(R.string.example_see), style = MaterialTheme.typography.labelLarge)
+                    }
+                    if (showExample) FirstRunExample(onDismiss = { showExample = false })
+                }
             } else if (!temporary) {
                 val paired by produceState(false) { value = withContext(Dispatchers.IO) { runCatching { DesktopEntry.isPaired(context) }.getOrDefault(false) } }
                 Spacer(Modifier.height(spacing.m))

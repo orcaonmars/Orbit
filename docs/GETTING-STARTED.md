@@ -1,9 +1,10 @@
 # Get started
 
 1. Install the APK from [GitHub Releases](https://github.com/orcaonmars/Orbit/releases/latest), or [build current source](BUILDING.md#build) for the latest features.
-2. [Choose a provider](PROVIDERS.md). Use its own API key, or connect a downloaded local model. Never paste credentials into a chat.
-3. Send a short non-sensitive question. For images, choose a vision model and try a small batch before sending hundreds.
-4. To steer tasks, [pair Orbit Desktop](DESKTOP-PREVIEW.md#pair-a-pc).
+2. To look before setting anything up, tap **See an example** on the first screen. It is made up, works offline and needs no key or photo access.
+3. [Choose a provider](PROVIDERS.md). Use its own API key, or connect a downloaded local model. Never paste credentials into a chat.
+4. Send a short non-sensitive question. For images, choose a vision model and try a small batch before sending hundreds.
+5. To steer tasks, [pair Orbit Desktop](DESKTOP-PREVIEW.md#pair-a-pc).
 
 ## Offline chat
 
