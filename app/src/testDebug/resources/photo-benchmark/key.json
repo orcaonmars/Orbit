@@ -1,0 +1,936 @@
+{
+    "10-a": {
+        "photos": 10,
+        "unavailable": [
+            10
+        ],
+        "questions": [
+            {
+                "id": "Q1",
+                "ask": "What is the total on the Harbor Books receipt dated 2031-03-14?",
+                "answers": [
+                    "$40.16"
+                ],
+                "evidence": [
+                    [
+                        5
+                    ]
+                ]
+            },
+            {
+                "id": "Q2",
+                "ask": "What is the tracking code for the desk lamp order?",
+                "answers": [
+                    "TRK-84308"
+                ],
+                "evidence": [
+                    [
+                        1,
+                        8
+                    ],
+                    [
+                        1
+                    ],
+                    [
+                        8
+                    ]
+                ]
+            },
+            {
+                "id": "Q3",
+                "ask": "What is the latest gate for flight QX 218?",
+                "answers": [
+                    "B26",
+                    "Gate B26"
+                ],
+                "evidence": [
+                    [
+                        6
+                    ],
+                    [
+                        6,
+                        7
+                    ]
+                ]
+            },
+            {
+                "id": "Q4",
+                "ask": "In the picture with a red triangle above a blue circle, how many black dots are there?",
+                "answers": [
+                    "4"
+                ],
+                "evidence": [
+                    [
+                        3
+                    ]
+                ]
+            },
+            {
+                "id": "Q5",
+                "ask": "What is the side door code in the building notice?",
+                "answers": [
+                    "9949#"
+                ],
+                "evidence": [
+                    [
+                        9
+                    ]
+                ]
+            },
+            {
+                "id": "Q6",
+                "ask": "What is the total on the Harbour Boots receipt?",
+                "answers": [],
+                "evidence": [
+                    []
+                ]
+            },
+            {
+                "id": "Q7",
+                "ask": "What is the fee on the parking ticket?",
+                "answers": [],
+                "evidence": [
+                    []
+                ]
+            }
+        ]
+    },
+    "10-b": {
+        "photos": 10,
+        "unavailable": [
+            10
+        ],
+        "questions": [
+            {
+                "id": "Q1",
+                "ask": "What is the total on the Harbor Books receipt dated 2031-03-14?",
+                "answers": [
+                    "$21.44"
+                ],
+                "evidence": [
+                    [
+                        1
+                    ]
+                ]
+            },
+            {
+                "id": "Q2",
+                "ask": "What is the tracking code for the desk lamp order?",
+                "answers": [
+                    "TRK-12100"
+                ],
+                "evidence": [
+                    [
+                        5,
+                        6
+                    ],
+                    [
+                        5
+                    ],
+                    [
+                        6
+                    ]
+                ]
+            },
+            {
+                "id": "Q3",
+                "ask": "What is the latest gate for flight QX 218?",
+                "answers": [
+                    "B26",
+                    "Gate B26"
+                ],
+                "evidence": [
+                    [
+                        9
+                    ],
+                    [
+                        4,
+                        9
+                    ]
+                ]
+            },
+            {
+                "id": "Q4",
+                "ask": "In the picture with a red triangle above a blue circle, how many black dots are there?",
+                "answers": [
+                    "3"
+                ],
+                "evidence": [
+                    [
+                        7
+                    ]
+                ]
+            },
+            {
+                "id": "Q5",
+                "ask": "What is the side door code in the building notice?",
+                "answers": [
+                    "6691#"
+                ],
+                "evidence": [
+                    [
+                        2
+                    ]
+                ]
+            },
+            {
+                "id": "Q6",
+                "ask": "What is the total on the Harbour Boots receipt?",
+                "answers": [],
+                "evidence": [
+                    []
+                ]
+            },
+            {
+                "id": "Q7",
+                "ask": "What is the fee on the parking ticket?",
+                "answers": [],
+                "evidence": [
+                    []
+                ]
+            }
+        ]
+    },
+    "50-a": {
+        "photos": 50,
+        "unavailable": [
+            49,
+            50
+        ],
+        "questions": [
+            {
+                "id": "Q1",
+                "ask": "What is the total on the Harbor Books receipt dated 2031-03-14?",
+                "answers": [
+                    "$41.38"
+                ],
+                "evidence": [
+                    [
+                        14
+                    ]
+                ]
+            },
+            {
+                "id": "Q2",
+                "ask": "What is the tracking code for the desk lamp order?",
+                "answers": [
+                    "TRK-12682"
+                ],
+                "evidence": [
+                    [
+                        5,
+                        9
+                    ],
+                    [
+                        5
+                    ],
+                    [
+                        9
+                    ]
+                ]
+            },
+            {
+                "id": "Q3",
+                "ask": "What is the latest gate for flight QX 218?",
+                "answers": [
+                    "B10",
+                    "Gate B10"
+                ],
+                "evidence": [
+                    [
+                        17
+                    ],
+                    [
+                        17,
+                        35
+                    ]
+                ]
+            },
+            {
+                "id": "Q4",
+                "ask": "In the picture with a red triangle above a blue circle, how many black dots are there?",
+                "answers": [
+                    "6"
+                ],
+                "evidence": [
+                    [
+                        16
+                    ]
+                ]
+            },
+            {
+                "id": "Q5",
+                "ask": "What is the side door code in the building notice?",
+                "answers": [
+                    "7243#"
+                ],
+                "evidence": [
+                    [
+                        46
+                    ]
+                ]
+            },
+            {
+                "id": "Q6",
+                "ask": "What is the total on the Harbour Boots receipt?",
+                "answers": [],
+                "evidence": [
+                    []
+                ]
+            },
+            {
+                "id": "Q7",
+                "ask": "What is the fee on the parking ticket?",
+                "answers": [],
+                "evidence": [
+                    []
+                ]
+            },
+            {
+                "id": "Q8",
+                "ask": "How many receipts are from Blue Kettle Cafe?",
+                "answers": [
+                    "5"
+                ],
+                "evidence": [
+                    [
+                        3,
+                        7,
+                        15,
+                        23,
+                        28
+                    ]
+                ]
+            },
+            {
+                "id": "Q9",
+                "ask": "What is the booked locker number?",
+                "answers": [],
+                "evidence": [
+                    []
+                ]
+            }
+        ]
+    },
+    "50-b": {
+        "photos": 50,
+        "unavailable": [
+            49,
+            50
+        ],
+        "questions": [
+            {
+                "id": "Q1",
+                "ask": "What is the total on the Harbor Books receipt dated 2031-03-14?",
+                "answers": [
+                    "$22.48"
+                ],
+                "evidence": [
+                    [
+                        42
+                    ]
+                ]
+            },
+            {
+                "id": "Q2",
+                "ask": "What is the tracking code for the desk lamp order?",
+                "answers": [
+                    "TRK-56443"
+                ],
+                "evidence": [
+                    [
+                        26,
+                        32
+                    ],
+                    [
+                        26
+                    ],
+                    [
+                        32
+                    ]
+                ]
+            },
+            {
+                "id": "Q3",
+                "ask": "What is the latest gate for flight QX 218?",
+                "answers": [
+                    "B15",
+                    "Gate B15"
+                ],
+                "evidence": [
+                    [
+                        38
+                    ],
+                    [
+                        16,
+                        38
+                    ]
+                ]
+            },
+            {
+                "id": "Q4",
+                "ask": "In the picture with a red triangle above a blue circle, how many black dots are there?",
+                "answers": [
+                    "4"
+                ],
+                "evidence": [
+                    [
+                        34
+                    ]
+                ]
+            },
+            {
+                "id": "Q5",
+                "ask": "What is the side door code in the building notice?",
+                "answers": [
+                    "8296#"
+                ],
+                "evidence": [
+                    [
+                        18
+                    ]
+                ]
+            },
+            {
+                "id": "Q6",
+                "ask": "What is the total on the Harbour Boots receipt?",
+                "answers": [],
+                "evidence": [
+                    []
+                ]
+            },
+            {
+                "id": "Q7",
+                "ask": "What is the fee on the parking ticket?",
+                "answers": [],
+                "evidence": [
+                    []
+                ]
+            },
+            {
+                "id": "Q8",
+                "ask": "How many receipts are from Blue Kettle Cafe?",
+                "answers": [
+                    "5"
+                ],
+                "evidence": [
+                    [
+                        12,
+                        24,
+                        27,
+                        37,
+                        47
+                    ]
+                ]
+            },
+            {
+                "id": "Q9",
+                "ask": "What is the booked locker number?",
+                "answers": [],
+                "evidence": [
+                    []
+                ]
+            }
+        ]
+    },
+    "100-a": {
+        "photos": 100,
+        "unavailable": [
+            99,
+            100
+        ],
+        "questions": [
+            {
+                "id": "Q1",
+                "ask": "What is the total on the Harbor Books receipt dated 2031-03-14?",
+                "answers": [
+                    "$39.73"
+                ],
+                "evidence": [
+                    [
+                        17
+                    ]
+                ]
+            },
+            {
+                "id": "Q2",
+                "ask": "What is the tracking code for the desk lamp order?",
+                "answers": [
+                    "TRK-47839"
+                ],
+                "evidence": [
+                    [
+                        58,
+                        80
+                    ],
+                    [
+                        58
+                    ],
+                    [
+                        80
+                    ]
+                ]
+            },
+            {
+                "id": "Q3",
+                "ask": "What is the latest gate for flight QX 218?",
+                "answers": [
+                    "B26",
+                    "Gate B26"
+                ],
+                "evidence": [
+                    [
+                        23
+                    ],
+                    [
+                        23,
+                        62
+                    ]
+                ]
+            },
+            {
+                "id": "Q4",
+                "ask": "In the picture with a red triangle above a blue circle, how many black dots are there?",
+                "answers": [
+                    "4"
+                ],
+                "evidence": [
+                    [
+                        9
+                    ]
+                ]
+            },
+            {
+                "id": "Q5",
+                "ask": "What is the side door code in the building notice?",
+                "answers": [
+                    "9299#"
+                ],
+                "evidence": [
+                    [
+                        98
+                    ]
+                ]
+            },
+            {
+                "id": "Q6",
+                "ask": "What is the total on the Harbour Boots receipt?",
+                "answers": [],
+                "evidence": [
+                    []
+                ]
+            },
+            {
+                "id": "Q7",
+                "ask": "What is the fee on the parking ticket?",
+                "answers": [],
+                "evidence": [
+                    []
+                ]
+            },
+            {
+                "id": "Q8",
+                "ask": "How many receipts are from Blue Kettle Cafe?",
+                "answers": [
+                    "7"
+                ],
+                "evidence": [
+                    [
+                        28,
+                        37,
+                        47,
+                        51,
+                        53,
+                        69,
+                        70
+                    ]
+                ]
+            },
+            {
+                "id": "Q9",
+                "ask": "What is the booked locker number?",
+                "answers": [],
+                "evidence": [
+                    []
+                ]
+            }
+        ]
+    },
+    "100-b": {
+        "photos": 100,
+        "unavailable": [
+            99,
+            100
+        ],
+        "questions": [
+            {
+                "id": "Q1",
+                "ask": "What is the total on the Harbor Books receipt dated 2031-03-14?",
+                "answers": [
+                    "$50.96"
+                ],
+                "evidence": [
+                    [
+                        76
+                    ]
+                ]
+            },
+            {
+                "id": "Q2",
+                "ask": "What is the tracking code for the desk lamp order?",
+                "answers": [
+                    "TRK-04623"
+                ],
+                "evidence": [
+                    [
+                        6,
+                        77
+                    ],
+                    [
+                        6
+                    ],
+                    [
+                        77
+                    ]
+                ]
+            },
+            {
+                "id": "Q3",
+                "ask": "What is the latest gate for flight QX 218?",
+                "answers": [
+                    "B18",
+                    "Gate B18"
+                ],
+                "evidence": [
+                    [
+                        88
+                    ],
+                    [
+                        18,
+                        88
+                    ]
+                ]
+            },
+            {
+                "id": "Q4",
+                "ask": "In the picture with a red triangle above a blue circle, how many black dots are there?",
+                "answers": [
+                    "5"
+                ],
+                "evidence": [
+                    [
+                        58
+                    ]
+                ]
+            },
+            {
+                "id": "Q5",
+                "ask": "What is the side door code in the building notice?",
+                "answers": [
+                    "1443#"
+                ],
+                "evidence": [
+                    [
+                        92
+                    ]
+                ]
+            },
+            {
+                "id": "Q6",
+                "ask": "What is the total on the Harbour Boots receipt?",
+                "answers": [],
+                "evidence": [
+                    []
+                ]
+            },
+            {
+                "id": "Q7",
+                "ask": "What is the fee on the parking ticket?",
+                "answers": [],
+                "evidence": [
+                    []
+                ]
+            },
+            {
+                "id": "Q8",
+                "ask": "How many receipts are from Blue Kettle Cafe?",
+                "answers": [
+                    "7"
+                ],
+                "evidence": [
+                    [
+                        14,
+                        19,
+                        25,
+                        27,
+                        39,
+                        56,
+                        79
+                    ]
+                ]
+            },
+            {
+                "id": "Q9",
+                "ask": "What is the booked locker number?",
+                "answers": [],
+                "evidence": [
+                    []
+                ]
+            }
+        ]
+    },
+    "200-a": {
+        "photos": 200,
+        "unavailable": [
+            199,
+            200
+        ],
+        "questions": [
+            {
+                "id": "Q1",
+                "ask": "What is the total on the Harbor Books receipt dated 2031-03-14?",
+                "answers": [
+                    "$28.83"
+                ],
+                "evidence": [
+                    [
+                        98
+                    ]
+                ]
+            },
+            {
+                "id": "Q2",
+                "ask": "What is the tracking code for the desk lamp order?",
+                "answers": [
+                    "TRK-61196"
+                ],
+                "evidence": [
+                    [
+                        97,
+                        153
+                    ],
+                    [
+                        97
+                    ],
+                    [
+                        153
+                    ]
+                ]
+            },
+            {
+                "id": "Q3",
+                "ask": "What is the latest gate for flight QX 218?",
+                "answers": [
+                    "B20",
+                    "Gate B20"
+                ],
+                "evidence": [
+                    [
+                        80
+                    ],
+                    [
+                        80,
+                        157
+                    ]
+                ]
+            },
+            {
+                "id": "Q4",
+                "ask": "In the picture with a red triangle above a blue circle, how many black dots are there?",
+                "answers": [
+                    "7"
+                ],
+                "evidence": [
+                    [
+                        113
+                    ]
+                ]
+            },
+            {
+                "id": "Q5",
+                "ask": "What is the side door code in the building notice?",
+                "answers": [
+                    "6439#"
+                ],
+                "evidence": [
+                    [
+                        138
+                    ]
+                ]
+            },
+            {
+                "id": "Q6",
+                "ask": "What is the total on the Harbour Boots receipt?",
+                "answers": [],
+                "evidence": [
+                    []
+                ]
+            },
+            {
+                "id": "Q7",
+                "ask": "What is the fee on the parking ticket?",
+                "answers": [],
+                "evidence": [
+                    []
+                ]
+            },
+            {
+                "id": "Q8",
+                "ask": "How many receipts are from Blue Kettle Cafe?",
+                "answers": [
+                    "11"
+                ],
+                "evidence": [
+                    [
+                        37,
+                        94,
+                        102,
+                        112,
+                        117,
+                        124,
+                        132,
+                        146,
+                        167,
+                        173,
+                        197
+                    ]
+                ]
+            },
+            {
+                "id": "Q9",
+                "ask": "What is the booked locker number?",
+                "answers": [],
+                "evidence": [
+                    []
+                ]
+            }
+        ]
+    },
+    "200-b": {
+        "photos": 200,
+        "unavailable": [
+            199,
+            200
+        ],
+        "questions": [
+            {
+                "id": "Q1",
+                "ask": "What is the total on the Harbor Books receipt dated 2031-03-14?",
+                "answers": [
+                    "$40.07"
+                ],
+                "evidence": [
+                    [
+                        140
+                    ]
+                ]
+            },
+            {
+                "id": "Q2",
+                "ask": "What is the tracking code for the desk lamp order?",
+                "answers": [
+                    "TRK-17980"
+                ],
+                "evidence": [
+                    [
+                        126,
+                        197
+                    ],
+                    [
+                        126
+                    ],
+                    [
+                        197
+                    ]
+                ]
+            },
+            {
+                "id": "Q3",
+                "ask": "What is the latest gate for flight QX 218?",
+                "answers": [
+                    "B20",
+                    "Gate B20"
+                ],
+                "evidence": [
+                    [
+                        193
+                    ],
+                    [
+                        17,
+                        193
+                    ]
+                ]
+            },
+            {
+                "id": "Q4",
+                "ask": "In the picture with a red triangle above a blue circle, how many black dots are there?",
+                "answers": [
+                    "6"
+                ],
+                "evidence": [
+                    [
+                        189
+                    ]
+                ]
+            },
+            {
+                "id": "Q5",
+                "ask": "What is the side door code in the building notice?",
+                "answers": [
+                    "4935#"
+                ],
+                "evidence": [
+                    [
+                        179
+                    ]
+                ]
+            },
+            {
+                "id": "Q6",
+                "ask": "What is the total on the Harbour Boots receipt?",
+                "answers": [],
+                "evidence": [
+                    []
+                ]
+            },
+            {
+                "id": "Q7",
+                "ask": "What is the fee on the parking ticket?",
+                "answers": [],
+                "evidence": [
+                    []
+                ]
+            },
+            {
+                "id": "Q8",
+                "ask": "How many receipts are from Blue Kettle Cafe?",
+                "answers": [
+                    "11"
+                ],
+                "evidence": [
+                    [
+                        68,
+                        104,
+                        106,
+                        114,
+                        115,
+                        119,
+                        127,
+                        132,
+                        147,
+                        183,
+                        190
+                    ]
+                ]
+            },
+            {
+                "id": "Q9",
+                "ask": "What is the booked locker number?",
+                "answers": [],
+                "evidence": [
+                    []
+                ]
+            }
+        ]
+    }
+}
