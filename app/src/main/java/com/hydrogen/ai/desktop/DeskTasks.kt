@@ -50,7 +50,9 @@ internal fun DeskTasks(
     val space = OrbitTheme.space
     var folder by remember(info.folders) { mutableStateOf(info.folders.singleOrNull()) }
     val list = rememberLazyListState()
-    LaunchedEffect(controller.problem) { if (controller.problem != null) list.scrollToItem(0) }
+    LaunchedEffect(controller.problem, controller.previousTaskNotListed) {
+        if (controller.problem != null || controller.previousTaskNotListed) list.scrollToItem(0)
+    }
     LazyColumn(
         state = list,
         contentPadding = PaddingValues(space.l),

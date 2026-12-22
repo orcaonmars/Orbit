@@ -109,6 +109,39 @@ class DesktopLayoutTest {
         compose.runOnIdle { assertEquals(true, cancelled) }
     }
 
+    @Test fun missingTaskNoticeAndUncertainWarningFitAtLargeType() {
+        showMissingTaskNotice()
+        assertMissingTaskNotice(
+            "Your last task is not in the recent list. Check Orbit Desktop. " +
+                "Your last action may have reached the PC. Check the task before sending again."
+        )
+    }
+
+    @Test
+    @Config(qualifiers = "zh-rCN-w320dp-h568dp-mdpi")
+    fun missingTaskNoticeAndUncertainWarningAreLocalized() {
+        showMissingTaskNotice()
+        assertMissingTaskNotice(
+            "最近任务列表中没有上次打开的任务。请在 Orbit Desktop 中查看。 " +
+                "上一项操作可能已发送到电脑。请先检查任务，再次发送。"
+        )
+    }
+
+    private fun showMissingTaskNotice() = show {
+        DeskConnectionNotice(
+            previousTaskNotListed = true,
+            problem = "Your last action may have reached the PC. Check the task before sending again.",
+            retry = {}
+        )
+    }
+
+    private fun assertMissingTaskNotice(expected: String) {
+        fits(expected)
+        compose.onNodeWithText(expected).assert(
+            SemanticsMatcher.expectValue(SemanticsProperties.LiveRegion, LiveRegionMode.Polite)
+        )
+    }
+
     @Test fun taskDraftLabelsLeaveRoomForTheMicAndKeepInputLimits() {
         val session = Any()
         val field = mutableStateOf(DeskDraft.Plan)

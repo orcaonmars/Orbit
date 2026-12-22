@@ -250,8 +250,19 @@ internal fun DeskNavigation(controller: DeskController) {
                 }
             }
         }
-        controller.problem?.let { DeskProblem(deskProblemCopy(uiResources, it), if (controller.busy) null else controller::refresh) }
+        DeskConnectionNotice(controller.previousTaskNotListed, controller.problem,
+            if (controller.busy) null else controller::refresh)
     }
+}
+
+@Composable
+internal fun DeskConnectionNotice(previousTaskNotListed: Boolean, problem: String?, retry: (() -> Unit)? = null) {
+    val resources = LocalResources.current
+    val notice = listOfNotNull(
+        if (previousTaskNotListed) resources.getString(R.string.ui_previous_desktop_task_not_listed) else null,
+        problem?.let { deskProblemCopy(resources, it) }
+    )
+    if (notice.isNotEmpty()) DeskProblem(notice.joinToString(" "), retry)
 }
 
 @Composable

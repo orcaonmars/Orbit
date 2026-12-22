@@ -417,6 +417,82 @@ class DeskControllerTest {
         }
     }
 
+    @Test fun aMissingPreviousTaskLeavesTheFreshListWithANotice() = expectMissingPreviousTask(false)
+
+    @Test fun aMissingPreviousTaskKeepsTheUncertainFollowUpWarning() = expectMissingPreviousTask(true)
+
+    private fun expectMissingPreviousTask(actionInFlight: Boolean) = runBlocking {
+        withTimeout(12_000) {
+            DeskTestPeer().use { peer ->
+                val vault = TestStorage()
+                val drop = CountDownLatch(1)
+                val retry = CompletableDeferred<Unit>()
+                val controller = DeskController(this, vault) { retry.await() }
+                val replacement = TEST_SUMMARY.replace("t1", "t2")
+                val host = async(Dispatchers.IO) {
+                    peer.accept {
+                        read("tasks.list")
+                        reply("[]")
+                        expectClose()
+                    }
+                    peer.accept(pairing = false) {
+                        read("tasks.list")
+                        reply("[{$TEST_SUMMARY}]")
+                        assertEquals("t1", read("task.get").string("task"))
+                        reply(TEST_TASK)
+                        if (actionInFlight) {
+                            assertEquals("Add the date", read("task.send").string("text"))
+                        } else {
+                            check(drop.await(5, TimeUnit.SECONDS))
+                        }
+                    }
+                    peer.accept(pairing = false) {
+                        read("tasks.list")
+                        reply("[{$replacement}]")
+                        // The missing ID is not fetched, and the explicit follow-up is not resent.
+                        expectClose()
+                    }
+                }
+                controller.load()
+                until { !controller.busy }
+                controller.connect(peer.offer, peer.target.address)
+                until { !controller.busy && controller.info != null }
+                assertTrue(controller.tasks.isEmpty())
+                assertNull(controller.problem)
+                assertFalse(controller.previousTaskNotListed)
+                controller.disconnect()
+                controller.connect()
+                until { !controller.busy && controller.tasks.singleOrNull()?.id == "t1" }
+                controller.open("t1")
+                until { !controller.busy && controller.task != null }
+                if (actionInFlight) {
+                    controller.changeDraft("Add the date")
+                    controller.followUp()
+                } else {
+                    drop.countDown()
+                }
+                until { controller.reconnecting }
+                retry.complete(Unit)
+                until { !controller.busy && controller.tasks.singleOrNull()?.id == "t2" }
+                val missing = controller.previousTaskNotListed
+                val warning = controller.problem
+                val selected = controller.task
+                val connectedHost = controller.connectedHost(checkNotNull(controller.info))
+                controller.disconnect()
+                host.await()
+
+                assertNull(selected)
+                assertTrue(missing)
+                if (actionInFlight) {
+                    assertEquals("Your last action may have reached the PC. Check the task before sending again.", warning)
+                } else {
+                    assertNull(warning)
+                    assertEquals(peer.target.address.host, connectedHost)
+                }
+            }
+        }
+    }
+
     @Test fun aRevokedPhoneIsNotRetriedAndRepeatedDropsHaveABudget() = runBlocking {
         withTimeout(12_000) {
             for (revoked in listOf(true, false)) DeskTestPeer().use { peer ->

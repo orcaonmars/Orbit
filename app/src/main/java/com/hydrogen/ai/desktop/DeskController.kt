@@ -92,6 +92,8 @@ internal class DeskController(
         private set
     var problem by mutableStateOf<String?>(null)
         private set
+    var previousTaskNotListed by mutableStateOf(false)
+        private set
     var busy by mutableStateOf(true)
         private set
     var connecting by mutableStateOf(false)
@@ -284,14 +286,20 @@ internal class DeskController(
                     } else {
                         val id = resumeTask
                         // A fresh subscribed snapshot handles restarts, trimmed journals and other devices.
-                        if (id != null && tasks.any { it.id == id }) {
-                            openSnapshot(id)
-                            // The session authenticated the current pinned PC before opening this exact task.
-                            reconnectDraft?.let { retained ->
-                                if (retained.task == task?.summary?.id && retained.pairing == expected &&
-                                    expected == vault.generation) draft = retained.text
+                        if (id != null) {
+                            if (tasks.any { it.id == id }) {
+                                openSnapshot(id)
+                                // The session authenticated the current pinned PC before opening this exact task.
+                                reconnectDraft?.let { retained ->
+                                    if (retained.task == task?.summary?.id && retained.pairing == expected &&
+                                        expected == vault.generation) draft = retained.text
+                                }
+                            } else {
+                                // The recent list is capped; absence doesn't mean access was revoked.
+                                resumeTask = null
+                                previousTaskNotListed = true
                             }
-                        } else resumeTask = null
+                        }
                         reconnectDraft = null
                         if (resumeFleet) {
                             showingFleet = true
@@ -407,6 +415,7 @@ internal class DeskController(
         buffered = null
         resync = false
         uncertain = false
+        previousTaskNotListed = false
         connecting = false
         reconnecting = false
         busy = false
@@ -438,6 +447,7 @@ internal class DeskController(
         val channel = operations ?: return
         busy = true
         problem = null
+        previousTaskNotListed = false
         if (!channel.trySend(operation).isSuccess) busy = false
     }
 
