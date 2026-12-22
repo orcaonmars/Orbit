@@ -156,7 +156,7 @@ private fun DeskLeadLine(line: DeskPatchLine, ready: Boolean, pick: () -> Unit) 
     val tint = if (line.kind == '+' || line.kind == '-') color.copy(alpha = 0.09f) else Color.Transparent
     Row(Modifier.fillMaxWidth().background(colors.code).background(tint)
         .then(if (line.line == null) Modifier else Modifier.clickable(ready, uiResources.getString(R.string.fleet_lead_comment_line, line.line), onClick = pick))
-        .padding(horizontal = OrbitTheme.space.s, vertical = 2.dp)) {
+        .padding(horizontal = OrbitTheme.space.s)) {
         if (line.kind != '@') Text(line.line?.toString().orEmpty(), Modifier.widthIn(min = 40.dp), style = OrbitCodeStyle, color = colors.muted)
         Text(line.text, Modifier.weight(1f), style = OrbitCodeStyle, color = color)
     }
