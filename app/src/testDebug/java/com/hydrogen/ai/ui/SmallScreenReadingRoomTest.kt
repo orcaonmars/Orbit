@@ -22,6 +22,7 @@ import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipeDown
@@ -153,6 +154,10 @@ class SmallScreenReadingRoomTest {
         val opened = open(rows, largeType = true, address = "")
         compose.runOnIdle { opened.reportAttachmentImportFailure(photoError) }
         compose.onNode(hasText(photoError) and hasClickAction()).assertIsDisplayed()
+        // A notice with a button is never shortened. It scrolls, and all of its text comes before the button.
+        compose.onNodeWithText("Orbit isn't connected to a model yet. Pick a service to start chatting.", useUnmergedTree = true)
+            .performScrollTo().assertTextFits()
+        compose.onNodeWithText("Set up").performScrollTo().assertIsDisplayed()
     }
 
     @Test fun aNoticeThatFitsHasNothingToOpen() {

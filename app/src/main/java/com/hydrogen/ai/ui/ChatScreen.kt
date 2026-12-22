@@ -3030,8 +3030,7 @@ internal fun ChatBodyContent(
                 NoticeCard(
                     text = readinessCopy.message(state.readiness.statusDetail),
                     actionLabel = uiResources.getString(R.string.ui_set_up),
-                    onAction = onOpenSettings,
-                    room = room
+                    onAction = onOpenSettings
                 )
             }
             if (plain) {
@@ -3049,8 +3048,7 @@ internal fun ChatBodyContent(
                         unavailable.modelId.take(80), connectionPlace(unavailable.route, unavailable.baseUrl, uiResources),
                         current.modelId, connectionPlace(current.route, current.effectiveBaseUrl, uiResources)),
                     actionLabel = uiResources.getString(R.string.chat_connection_keep, current.modelId),
-                    onAction = onKeepConnection,
-                    room = room
+                    onAction = onKeepConnection
                 )
             }
         }
@@ -3329,17 +3327,18 @@ private fun ChatNotices(content: @Composable (NoticeRoom) -> Unit) {
 
 /**
  * Small rounded notice used for setup hints and preflight warnings instead of full-width coloured slabs. A text too
- * long for [room] ends in whole lines and opens on tap. Screen readers always get all of it.
+ * long for [room] ends in whole lines and opens on tap. Screen readers always get all of it. A notice with an action is
+ * never shortened: the reader must be able to see what they agree to before the button.
  */
 @Composable
 private fun NoticeCard(text: String, actionLabel: String? = null, room: NoticeRoom? = null, onAction: () -> Unit = {}) {
+    require(actionLabel == null || room == null) { "A notice with an action must show all of its text" }
     val uiResources = LocalResources.current
     val space = OrbitTheme.space
     val style = MaterialTheme.typography.bodySmall
     val open = room != null && room.open == text
     val lines = if (room == null || open) Int.MAX_VALUE else with(LocalDensity.current) {
-        val left = room.height - (space.xs + space.s) * 2 - if (actionLabel == null) 0.dp else space.touch
-        (left / style.lineHeight.toDp()).toInt().coerceAtLeast(1)
+        ((room.height - (space.xs + space.s) * 2) / style.lineHeight.toDp()).toInt().coerceAtLeast(1)
     }
     var cut by remember(text, lines) { mutableStateOf(false) }
     if (room != null) DisposableEffect(room, text) { onDispose { if (room.open == text) room.open = null } }
