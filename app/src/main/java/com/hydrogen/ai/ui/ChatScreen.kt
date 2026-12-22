@@ -4815,7 +4815,9 @@ private fun MessageActions(
     val motion = OrbitTheme.motion
     val reveal = remember(message.id) { Animatable(if (finishedHere[0] && !motion.reduced) 0f else 1f) }
     if (finishedHere[0]) LaunchedEffect(message.id, motion) { reveal.animateTo(1f, motion.enter()) }
-    val copyText = ConversationMarkdownExporter.messageText(message)
+    val resources = LocalResources.current
+    val copyWords = remember(resources, resources.configuration) { shareWords(resources) }
+    val copyText = ConversationMarkdownExporter.messageText(message, copyWords)
     val context = LocalContext.current
     // Resolved here, while composing, so the click handler below does not read resources from the context.
     val shareTitle = stringResource(R.string.reply_share_title)
