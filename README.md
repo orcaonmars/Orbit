@@ -4,7 +4,7 @@
 
 [![CI](https://github.com/orcaonmars/Orbit/actions/workflows/android.yml/badge.svg)](https://github.com/orcaonmars/Orbit/actions/workflows/android.yml) [![License](https://img.shields.io/github/license/orcaonmars/Orbit)](LICENSE) [![Release](https://img.shields.io/github/v/release/orcaonmars/Orbit)](https://github.com/orcaonmars/Orbit/releases/latest)
 
-**[Download](https://github.com/orcaonmars/Orbit/releases/latest)** · [Setup](docs/PROVIDERS.md) · [FAQ](docs/FAQ.md)
+**[Download](https://github.com/orcaonmars/Orbit/releases/latest)** · [Setup](docs/PROVIDERS.md) · [FAQ](docs/FAQ.md) · Made by [orcaonmars](https://github.com/orcaonmars)
 
 **Send 200 screenshots in one message.** Ask Orbit for the three cheapest train fares. It [reads in batches](docs/ENGINEERING.md#streaming-keep-what-arrived) and points you to **photo 37** for the €17 fare to Lyon.
 
