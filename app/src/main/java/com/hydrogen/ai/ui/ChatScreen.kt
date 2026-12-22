@@ -2892,6 +2892,7 @@ internal fun ChatBodyContent(
     val uiResources = LocalResources.current
     val readinessContext = LocalContext.current
     val readinessCopy = remember(readinessContext, uiResources.configuration) { ProviderCopy(readinessContext, uiResources) }
+    val sharedWords = remember(uiResources, uiResources.configuration) { shareWords(uiResources) }
     val chat = state.activeConversation
     val messages = chat?.messages.orEmpty()
     val incoming = rememberIncomingTurn(state.activeConversationId, messages, state.isSending)
@@ -3181,7 +3182,7 @@ internal fun ChatBodyContent(
                         } else {
                             null
                         },
-                        shareText = if (message.role == MessageRole.ASSISTANT) ShareAnswer.text(shownMessages, index) else null,
+                        shareText = if (message.role == MessageRole.ASSISTANT) ShareAnswer.text(shownMessages, index, sharedWords) else null,
                         offerPdf = preset == null && PdfMarkdown.offersPdf(shownMessages, index),
                         // The edit policy scans the transcript. Only an open menu needs that check.
                         canEdit = {
@@ -3915,30 +3916,28 @@ internal fun EmptyChatPlaceholder(
 
 /** Opens the share sheet with a one-line persona code anyone can paste into Hydrogen's Import. */
 private fun sharePersona(context: Context, persona: Persona) {
-    val code = runCatching { PersonaShareCodec.encode(PersonaShareCodec.fromPersona(persona)) }.getOrNull() ?: return
-    val text = "Try my Orbit AI persona \"${persona.name}\": open Orbit, tap Create on the new-chat " +
-        "screen, then \"Import an assistant\", and paste this whole message.\n\n$code"
+    val resources = context.resources
+    val text = personaShareText(resources, persona) ?: return
     val send = Intent(Intent.ACTION_SEND).apply {
         type = "text/plain"
-        putExtra(Intent.EXTRA_SUBJECT, "Orbit persona: ${persona.name}")
+        putExtra(Intent.EXTRA_SUBJECT, resources.getString(R.string.share_persona_subject, persona.name))
         putExtra(Intent.EXTRA_TEXT, text)
     }
-    runCatching { context.startActivity(Intent.createChooser(send, "Share ${persona.name}")) }
+    runCatching { context.startActivity(Intent.createChooser(send, resources.getString(R.string.ui_share, persona.name))) }
 }
 
 /** Opens the share sheet with a one-line prompt-pack code (up to 20 saved prompts) anyone can import into Orbit. */
 private fun sharePromptPack(context: Context, prompts: List<SavedPrompt>) {
     val shared = PromptPackCodec.fromSaved(prompts).take(PromptPackCodec.MAX_PROMPTS)
     if (shared.isEmpty()) return
-    val code = PromptPackCodec.encode(shared)
-    val text = "Here are ${shared.size} prompts for Orbit: open Saved prompts, tap \"Import pack\" and paste " +
-        "this whole message.\n\n$code"
+    val resources = context.resources
+    val text = promptPackShareText(resources, shared)
     val send = Intent(Intent.ACTION_SEND).apply {
         type = "text/plain"
-        putExtra(Intent.EXTRA_SUBJECT, "Orbit prompt pack")
+        putExtra(Intent.EXTRA_SUBJECT, resources.getString(R.string.share_prompts_subject))
         putExtra(Intent.EXTRA_TEXT, text)
     }
-    runCatching { context.startActivity(Intent.createChooser(send, "Share prompts")) }
+    runCatching { context.startActivity(Intent.createChooser(send, resources.getString(R.string.share_prompts_title))) }
 }
 
 /** Paste a prompt-pack code (or a whole message containing one); shows why a code cannot be read. */

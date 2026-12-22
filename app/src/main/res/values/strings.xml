@@ -661,6 +661,27 @@
     <string name="ui_web_searches_skip_project_files">Web searches skip project files.</string>
     <string name="ui_what_s_in_your_fridge">What\'s in your fridge?</string>
     <string name="ui_work_on_this_plan">Work on this plan?</string>
+    <string name="share_question">"Q: "</string>
+    <string name="share_answer">"A: "</string>
+    <string name="share_shortened">… (shortened)</string>
+    <string name="share_untitled_chat">Orbit chat</string>
+    <string name="share_exported">"Exported from Orbit, model: "</string>
+    <string name="share_assistant">Assistant</string>
+    <string name="share_attachments">"Attachments: "</string>
+    <string name="share_attachment">attachment</string>
+    <string name="share_separator">", "</string>
+    <string name="share_failed">(request failed)</string>
+    <string name="share_cancelled">(cancelled; partial output)</string>
+    <string name="share_in_progress">(response still in progress)</string>
+    <string name="share_sources">Sources</string>
+    <string name="share_persona_text">Try my Orbit AI persona \"%1$s\": open Orbit, tap Create on the new-chat screen, then \"Import an assistant\", and paste this whole message.</string>
+    <string name="share_persona_subject">Orbit persona: %1$s</string>
+    <string name="share_prompts_subject">Orbit prompt pack</string>
+    <string name="share_prompts_title">Share prompts</string>
+    <plurals name="share_prompts_text">
+        <item quantity="one">Here is %1$d prompt for Orbit: open Saved prompts, tap \"Import pack\" and paste this whole message.</item>
+        <item quantity="other">Here are %1$d prompts for Orbit: open Saved prompts, tap \"Import pack\" and paste this whole message.</item>
+    </plurals>
     <string name="ui_you">You</string>
     <string name="ui_you_are_a_friendly_chef_suggest_simple_recipes_with">You are a friendly chef. Suggest simple recipes with what I have…</string>
     <string name="ui_your_chats_are_still_available">Your chats are still available.</string>

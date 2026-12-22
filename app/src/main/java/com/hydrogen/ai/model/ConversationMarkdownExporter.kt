@@ -10,28 +10,30 @@ import com.hydrogen.ai.companion.AskPcProposals
  */
 object ConversationMarkdownExporter {
 
-    fun export(conversation: Conversation): String = buildString {
-        val title = headingSafe(conversation.title).ifBlank { "Orbit chat" }
+    private val english = ShareWords()
+
+    fun export(conversation: Conversation, words: ShareWords = english): String = buildString {
+        val title = headingSafe(conversation.title).ifBlank { words.untitled }
         append("# ").append(title).append('\n')
-        append('\n').append("_Exported from Orbit, model: ")
+        append('\n').append("_").append(words.exported)
             .append(headingSafe(conversation.modelId)).append("_\n")
 
         conversation.messages.forEach { message ->
             if (!isVisible(message)) return@forEach
-            val body = messageText(message)
+            val body = messageText(message, words)
             val names = message.attachments.orEmpty()
-                .map { escapeInline(singleLine(it.displayName)).ifBlank { "attachment" } }
+                .map { escapeInline(singleLine(it.displayName)).ifBlank { words.attachment } }
             if (body.isEmpty() && names.isEmpty()) return@forEach
 
-            append('\n').append("## ").append(heading(message)).append("\n\n")
+            append('\n').append("## ").append(heading(message, words)).append("\n\n")
             if (names.isNotEmpty()) {
-                append("Attachments: ").append(names.joinToString(", ")).append("\n\n")
+                append(words.attachments).append(names.joinToString(words.separator)).append("\n\n")
             }
             if (body.isNotEmpty()) append(closeOpenCodeFence(normalizeLineEndings(body))).append('\n')
             when (message.status) {
-                MessageStatus.FAILED -> append("\n_(request failed)_\n")
-                MessageStatus.CANCELLED -> append("\n_(cancelled; partial output)_\n")
-                MessageStatus.DISPATCHED, MessageStatus.STREAMING -> append("\n_(response still in progress)_\n")
+                MessageStatus.FAILED -> append("\n_${words.failed}_\n")
+                MessageStatus.CANCELLED -> append("\n_${words.cancelled}_\n")
+                MessageStatus.DISPATCHED, MessageStatus.STREAMING -> append("\n_${words.inProgress}_\n")
                 else -> Unit
             }
         }
@@ -41,15 +43,16 @@ object ConversationMarkdownExporter {
      * Every chat in one readable Markdown file, newest first, separated by horizontal rules.
      * Chats with nothing exportable (new, empty chats) are left out. Same privacy rules as [export].
      */
-    fun exportAll(conversations: List<Conversation>): String = buildString { writeAll(conversations, this) }
+    fun exportAll(conversations: List<Conversation>, words: ShareWords = english): String =
+        buildString { writeAll(conversations, this, words) }
 
     /** Keep at most one formatted chat in memory when saving a large library to a document provider. */
-    internal fun writeAll(conversations: List<Conversation>, destination: Appendable) {
+    internal fun writeAll(conversations: List<Conversation>, destination: Appendable, words: ShareWords = english) {
         var first = true
         for (chat in conversations.filterNot { it.temporary }.sortedByDescending { it.updatedAtEpochMs }) {
             if (!hasContent(chat)) continue
             if (!first) destination.append("\n---\n\n")
-            destination.append(export(chat).trimEnd()).append('\n')
+            destination.append(export(chat, words).trimEnd()).append('\n')
             first = false
         }
     }
@@ -59,23 +62,23 @@ object ConversationMarkdownExporter {
     }
 
     /** Text placed on the clipboard when a single message is copied (document tags left out). */
-    fun messageText(message: ChatMessage): String = when (message.role) {
+    fun messageText(message: ChatMessage, words: ShareWords = english): String = when (message.role) {
         MessageRole.SYSTEM -> ""
         MessageRole.USER -> message.content.trim()
         MessageRole.ASSISTANT -> {
             val text = PdfMarkdown.plainText(AskPcProposals.displayText(message.content).trim()).trim()
             val sources = message.turnMetadata?.webSearch?.safeSources().orEmpty()
             // Use the validated host as the Markdown label. Source titles can contain arbitrary markup.
-            text + GroundingSources.toMarkdownFooter(sources.map { it.copy(title = it.domain) })
+            text + GroundingSources.toMarkdownFooter(sources.map { it.copy(title = it.domain) }, words.sources)
         }
     }
 
     private fun isVisible(message: ChatMessage): Boolean =
         message.role != MessageRole.SYSTEM && message.status != MessageStatus.STAGED
 
-    private fun heading(message: ChatMessage): String = when (message.role) {
-        MessageRole.USER -> "You"
-        MessageRole.ASSISTANT -> "Assistant (${headingSafe(message.modelId)})"
+    private fun heading(message: ChatMessage, words: ShareWords): String = when (message.role) {
+        MessageRole.USER -> words.you
+        MessageRole.ASSISTANT -> "${words.assistant} (${headingSafe(message.modelId)})"
         MessageRole.SYSTEM -> "System"
     }
 
