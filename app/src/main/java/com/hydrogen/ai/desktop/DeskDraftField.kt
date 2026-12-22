@@ -21,7 +21,9 @@ internal enum class DeskDraft(val label: String, val spokenLabel: String, val li
     Goal("Goal", "goal", FLEET_GOAL_LIMIT),
     Answer("Your answer", "answer", FLEET_ANSWER_LIMIT),
     Guidance("Guidance", "guidance", FLEET_GUIDANCE_LIMIT),
-    LeadNote("What should change? (optional)", "plan changes", LEAD_NOTE_LIMIT, R.string.fleet_lead_note_label)
+    LeadNote("What should change? (optional)", "plan changes", LEAD_NOTE_LIMIT, R.string.fleet_lead_note_label),
+    LeadBack("What should change?", "change request", LEAD_NOTE_LIMIT, R.string.fleet_lead_back_note),
+    LeadComment("What should change here?", "comment", LEAD_NOTE_LIMIT, R.string.fleet_lead_comment_note)
 }
 
 /** Typing and reviewed speech share a single bounded draft. Sending is a separate control. */

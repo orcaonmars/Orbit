@@ -292,6 +292,12 @@ internal fun DeskFleetPanel(controller: DeskController) {
         }
         if (landed) focusLanded = true
     }
+    val leadReview = controller.leadReview
+    val leadRun = controller.lead
+    if (leadReview != null && leadRun != null) DeskLeadReviewPanel(leadReview, leadRun, session, ready, controller.problem,
+        { controller.closeLeadReview(leadReview) }, { controller.applyLead(leadReview) },
+        { file, line, note -> controller.commentLead(leadReview, file, line, note) },
+        { task, note, output -> controller.sendBackLead(leadReview, task, note, output) })
     LazyColumn(state = list, contentPadding = PaddingValues(space.l), verticalArrangement = Arrangement.spacedBy(space.m)) {
         item(key = "navigation") { DeskNavigation(controller) }
         item(key = "overview") {
@@ -307,6 +313,8 @@ internal fun DeskFleetPanel(controller: DeskController) {
                     if (session === controller.draftSession) controller.assignLeadModel(run, task, model)
                 }, allow = { task, raise ->
                     if (session === controller.draftSession) controller.raiseLeadCap(run, task, raise)
+                }, review = {
+                    if (session === controller.draftSession) controller.openLeadReview(run)
                 }) { action, note, sent ->
                     if (session === controller.draftSession) controller.actOnLead(run, action, note, sent)
                 }

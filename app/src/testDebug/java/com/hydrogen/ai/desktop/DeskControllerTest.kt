@@ -1599,6 +1599,83 @@ class DeskControllerTest {
         }
     }
 
+    @Test fun finishedWorkIsReviewedCommentedOnAndAppliedOnce() = runBlocking {
+        withTimeout(12_000) {
+            DeskTestPeer().use { peer ->
+                val controller = DeskController(this, TestStorage(), fleetRefreshMs = 60_000L)
+                val done = LEAD_PICKS_REPLY.replace("plan-review", "ready").replace("\"full\":", "\"canReview\":true,\"full\":").replaceFirst("\"state\":\"waiting\"", "\"state\":\"done\"")
+                fun changes(id: String) = """{"run":"run-1","review":"$id","expires":5,"branch":"main","from":"aaaaaaaaaaaa","to":"bbbbbbbbbbbb","moved":false,"tested":"passed",""" +
+                    """"files":[{"path":"src/a.md","patch":"--- a/src/a.md\n+++ b/src/a.md\n@@ -1 +1 @@\n-one\n+two\n"}]}"""
+                val host = async(Dispatchers.IO) {
+                    peer.accept(fleetLead = true, leadPicks = true) {
+                        fun act(expected: String) = assertEquals(expected, JsonObject(read("fleet.lead.act") - "id" - "type").toString())
+                        fun open(id: String) {
+                            assertEquals(setOf("type", "id", "run"), read("fleet.lead.review").keys)
+                            reply(changes(id))
+                        }
+                        openLeadList(done)
+                        open("review-1")
+                        act("""{"run":"run-1","action":"send-back","file":"src/a.md","line":1,"note":"Say three"}""")
+                        reply()
+                        leadList(done.replace("\"canReview\":true,", "").replace("\"ready\"", "\"running\""))
+                        leadList(done)
+                        open("review-2")
+                        act("""{"run":"run-1","action":"send-back","task":1,"note":"Again","output":true}""")
+                        deny()
+                        leadList(done)
+                        act("""{"run":"run-1","action":"apply","review":"review-2"}""")
+                        deny()
+                        leadList(done)
+                        open("review-3")
+                        act("""{"run":"run-1","action":"apply","review":"review-3"}""")
+                        reply()
+                        leadList(done.replace("\"canReview\":true,", "").replace("\"ready\"", "\"applied\""))
+                        expectClose()
+                    }
+                }
+                controller.openLead(peer)
+                suspend fun open(id: String): DeskLeadReview {
+                    controller.openLeadReview(checkNotNull(controller.lead))
+                    until { !controller.busy }
+                    return checkNotNull(controller.leadReview).also { assertEquals(id, it.review) }
+                }
+                val first = open("review-1")
+                controller.commentLead(first, "src/other.md", 1, "Say three")
+                controller.commentLead(first, "src/a.md", 1, " ")
+                assertFalse(controller.busy)
+                controller.commentLead(first, "src/a.md", 1, " Say three ")
+                until { !controller.busy }
+                // The work changes now, so the old review is gone and can't be approved.
+                assertNull(controller.leadReview)
+                assertEquals("running", controller.lead?.phase)
+                controller.applyLead(first)
+                assertFalse(controller.busy)
+                controller.refresh()
+                until { !controller.busy }
+
+                val second = open("review-2")
+                controller.sendBackLead(second, checkNotNull(controller.lead).tasks[0], "Again", true)
+                until { !controller.busy }
+                // A refused request keeps the review open with the reason.
+                assertEquals(LEAD_DENIED, controller.problem)
+                assertTrue(controller.leadReview === second)
+                repeat(2) { controller.applyLead(second) }
+                until { !controller.busy }
+                assertEquals(LEAD_REVIEW_OLD, controller.problem)
+                assertNull(controller.leadReview)
+
+                val third = open("review-3")
+                controller.applyLead(third)
+                until { !controller.busy }
+                assertNull(controller.problem)
+                assertNull(controller.leadReview)
+                assertEquals("applied", controller.lead?.phase)
+                controller.disconnect()
+                host.await()
+            }
+        }
+    }
+
     @Test fun aReplacedLeadPlanNeedsAFreshLookAndANewPlanCarriesTheNote() = runBlocking {
         withTimeout(12_000) {
             DeskTestPeer().use { peer ->

@@ -355,7 +355,51 @@ internal class DeskClient(
         }
     }
 
-    private suspend fun leadRequest(run: DeskLeadRun, fields: JsonObjectBuilder.() -> Unit) {
+    /** The finished work with every change, or null when it is already in the owner's branch. */
+    suspend fun reviewLead(run: DeskLeadRun): DeskLeadReview? {
+        require(run.canReview)
+        try {
+            return request("fleet.lead.review") { put("run", run.id) }.leadReview(run.id)
+        } catch (refused: DeskRefusal) {
+            throw when (refused.code) {
+                "denied" -> DeskRefusal(LEAD_REVIEW_OFF, refused.code)
+                "not-found" -> DeskRefusal(LEAD_GONE, refused.code)
+                else -> refused
+            }
+        }
+    }
+
+    /** Applies exactly the result that was on screen. The PC takes this once, and only while the owner allows it. */
+    suspend fun applyLead(run: DeskLeadRun, review: DeskLeadReview) {
+        require(run.canReview && review.run == run.id)
+        leadRequest(run, LEAD_REVIEW_OLD) {
+            put("action", "apply")
+            put("review", checkNotNull(review.review))
+        }
+    }
+
+    suspend fun sendBackLead(run: DeskLeadRun, task: DeskLeadTask, note: String, output: Boolean) {
+        require(run.canReview && task in run.changeable && note.isNotBlank() && note.length <= LEAD_NOTE_LIMIT)
+        leadRequest(run) {
+            put("action", "send-back")
+            put("task", task.number)
+            put("note", note.trim())
+            if (output) put("output", true)
+        }
+    }
+
+    /** The PC gives the comment to the task that last changed the file. */
+    suspend fun commentLead(run: DeskLeadRun, file: String, line: Int?, note: String) {
+        require(run.canReview && note.isNotBlank() && note.length <= LEAD_NOTE_LIMIT)
+        leadRequest(run) {
+            put("action", "send-back")
+            put("file", file)
+            if (line != null) put("line", line)
+            put("note", note.trim())
+        }
+    }
+
+    private suspend fun leadRequest(run: DeskLeadRun, denied: String = LEAD_DENIED, fields: JsonObjectBuilder.() -> Unit) {
         try {
             val receipt = request("fleet.lead.act") {
                 put("run", run.id)
@@ -364,7 +408,7 @@ internal class DeskClient(
             if (receipt !is JsonObject || receipt.isNotEmpty()) throw DeskRefusal(LEAD_UNCONFIRMED, "unconfirmed")
         } catch (refused: DeskRefusal) {
             throw when (refused.code) {
-                "denied" -> DeskRefusal(LEAD_DENIED, refused.code)
+                "denied" -> DeskRefusal(denied, refused.code)
                 "not-found" -> DeskRefusal(LEAD_GONE, refused.code)
                 "failed" -> DeskRefusal(LEAD_UNCONFIRMED, refused.code)
                 else -> refused

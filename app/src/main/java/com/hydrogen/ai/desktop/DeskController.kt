@@ -77,6 +77,8 @@ internal class DeskController(
         private set
     var lead by mutableStateOf<DeskLeadRun?>(null)
         private set
+    var leadReview by mutableStateOf<DeskLeadReview?>(null)
+        private set
     var fleetFolderReview by mutableStateOf<FleetFolderReview?>(null)
         private set
     var fleetPageReview by mutableStateOf<FleetPageReview?>(null)
@@ -362,10 +364,12 @@ internal class DeskController(
         try {
             fleetItems = fleet()
             lead = if (info?.fleetLead == true) leadRun(info?.fleetLeadPicks == true) else null
+            if (lead?.canReview != true || lead?.id != leadReview?.run) leadReview = null
         } catch (refusal: DeskRefusal) {
             // Access may have been turned off on the PC. Don't leave old controls available.
             fleetItems = emptyList()
             lead = null
+            leadReview = null
             throw refusal
         }
     }
@@ -380,6 +384,7 @@ internal class DeskController(
             if (showingFleet && refusal.code == "fleet-disabled") {
                 fleetItems = emptyList()
                 lead = null
+                leadReview = null
             }
             val lost = task?.summary?.id
             if (lost != null) {
@@ -405,6 +410,7 @@ internal class DeskController(
         fleetFolderReview = null
         fleetItems = emptyList()
         lead = null
+        leadReview = null
         draft = ""
         buffered = null
         resync = false
@@ -511,6 +517,7 @@ internal class DeskController(
             fleetFolderReview = null
             fleetItems = emptyList()
             lead = null
+            leadReview = null
             if (open) refreshFleet()
             else tasks = tasks()
         }
@@ -688,6 +695,59 @@ internal class DeskController(
     fun raiseLeadCap(reviewed: DeskLeadRun, task: DeskLeadTask, raise: DeskLeadRaise) {
         if (!showingFleet || info?.fleetLeadPicks != true || reviewed.raiseFor(task) != raise) return
         leadStep(reviewed, {}, { it.phase == reviewed.phase && it.plan == reviewed.plan && task in it.tasks }) { raiseLeadCap(reviewed, task, raise) }
+    }
+
+    /** Read every change of the finished run. This decides nothing. */
+    fun openLeadReview(reviewed: DeskLeadRun) {
+        if (!showingFleet || !reviewed.canReview) return
+        submit {
+            if (problem != null) return@submit
+            val current = lead
+            if (current == null || current.id != reviewed.id || !current.canReview) {
+                problem = LEAD_CHANGED
+                return@submit
+            }
+            val review = try {
+                reviewLead(current)
+            } catch (refusal: DeskRefusal) {
+                if (refusal.code != "fleet-disabled") refreshFleet()
+                throw refusal
+            }
+            if (vault.generation != pairingVersion) throw DeskFailure(STALE_PAIR)
+            if (review == null) refreshFleet() else leadReview = review
+        }
+    }
+
+    fun closeLeadReview(review: DeskLeadReview) {
+        if (leadReview === review) leadReview = null
+    }
+
+    /** Approves exactly the result on screen, once. A refusal needs a fresh review. */
+    fun applyLead(review: DeskLeadReview) {
+        if (review.review == null) return
+        reviewStep(review) { run ->
+            try {
+                applyLead(run, review)
+            } finally {
+                closeLeadReview(review)
+            }
+        }
+    }
+
+    fun sendBackLead(review: DeskLeadReview, task: DeskLeadTask, note: String, output: Boolean) {
+        if (note.isBlank() || note.length > LEAD_NOTE_LIMIT || lead?.changeable?.contains(task) != true) return
+        reviewStep(review) { sendBackLead(it, task, note, output) }
+    }
+
+    fun commentLead(review: DeskLeadReview, file: String, line: Int?, note: String) {
+        if (note.isBlank() || note.length > LEAD_NOTE_LIMIT || review.files.none { it.path == file }) return
+        reviewStep(review) { commentLead(it, file, line, note) }
+    }
+
+    private fun reviewStep(review: DeskLeadReview, send: suspend DeskClient.(DeskLeadRun) -> Unit) {
+        val run = lead ?: return
+        if (!showingFleet || leadReview !== review || run.id != review.run || !run.canReview) return
+        leadStep(run, {}, { leadReview === review && it.canReview }) { send(run) }
     }
 
     private fun leadStep(
