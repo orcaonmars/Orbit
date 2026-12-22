@@ -890,7 +890,7 @@ fun ChatScreen(
             },
             onSelectMatch = { id, query ->
                 requestedFind = id to query
-                viewModel.selectConversation(id)
+                viewModel.openSearchResult(id, query)
                 if (!twoPane) scope.launch { drawerState.close() }
             },
             onDelete = viewModel::deleteConversation,
@@ -3142,6 +3142,10 @@ internal fun ChatBodyContent(
             }
             val jumpScope = rememberCoroutineScope()
             Box(modifier = Modifier.fillMaxSize()) {
+            // Above the list: screen readers skip a node that something else covers.
+            ReplyAnnouncer(chatId, messages.last(), Modifier.align(Alignment.TopCenter).zIndex(1f)) { error ->
+                readinessCopy.message(error, state.isTemporaryChat || chat?.temporary == true)
+            }
             // A 1 dp line under the top bar fades in once the conversation scrolls beneath it.
             val scrolledUnder by remember(listState) { derivedStateOf { listState.canScrollBackward } }
             val topLineAlpha by animateFloatAsState(
@@ -4122,6 +4126,7 @@ private fun MessageItem(
     replyPhotos: AnswerPhotos? = null
 ) {
     val uiResources = LocalResources.current
+    val spokenWords = remember(uiResources, uiResources.configuration) { SpokenMessageWords(uiResources) }
     if (message.role == MessageRole.USER) {
         val context = LocalContext.current
         val haptics = LocalHapticFeedback.current
@@ -4162,7 +4167,8 @@ private fun MessageItem(
                                     createdAtMs = message.createdAtEpochMs,
                                     nowMs = System.currentTimeMillis(),
                                     attachmentCount = message.attachments.size,
-                                    maxBodyChars = Int.MAX_VALUE
+                                    maxBodyChars = Int.MAX_VALUE,
+                                    words = spokenWords
                                 )
                             }
                     ) {
@@ -4170,7 +4176,9 @@ private fun MessageItem(
                             text = message.content,
                             style = MaterialTheme.typography.bodyLarge,
                             color = orbit.text,
-                            modifier = Modifier.padding(horizontal = OrbitTheme.space.m, vertical = OrbitTheme.space.s)
+                            // The bubble's label already holds these words. Left visible, TalkBack says them twice.
+                            modifier = Modifier.semantics { hideFromAccessibility() }
+                                .padding(horizontal = OrbitTheme.space.m, vertical = OrbitTheme.space.s)
                         )
                     }
                     OrbitMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
@@ -4211,11 +4219,16 @@ private fun MessageItem(
             }
         }
     } else {
-        // A finished reply is one TalkBack stop: "Orbit, 2 minutes ago, 1 code block: …". Buttons inside
-        // (copy, speak, links' own controls) stay separate stops. Failed and streaming messages keep
-        // their own readable error / progress text instead.
+        // A finished reply is one TalkBack stop: "Orbit, 2 minutes ago: …". Buttons inside (copy, speak) stay
+        // separate stops. A reply with links, code or tables keeps its text as a stop of its own, so those can be
+        // reached, and the label only names it: "Orbit, 2 minutes ago, 1 code block". Either way each word is said
+        // once. Failed and streaming messages keep their own readable error / progress text instead.
         val announceAsOne = !screenshotResult && message.photoCoverage == null && message.content.isNotBlank() &&
             (message.status == MessageStatus.COMPLETED || message.status == MessageStatus.CANCELLED)
+        val textInLabel = announceAsOne && replyPhotos == null && message.turnMetadata?.webSearch == null &&
+            remember(message.content) {
+                !PdfMarkdown.hasDocument(message.content) && !MessageA11y.hasStops(message.content)
+            }
         Column(
             modifier = modifier
                 .fillMaxWidth()
@@ -4223,14 +4236,21 @@ private fun MessageItem(
                 .then(
                     if (announceAsOne) {
                         Modifier.semantics(mergeDescendants = true) {
-                            contentDescription = (modelLabel?.let { "$it. " } ?: "") + MessageA11y.label(
-                                role = message.role,
-                                content = message.content,
-                                createdAtMs = message.createdAtEpochMs,
-                                nowMs = System.currentTimeMillis(),
-                                attachmentCount = message.attachments.size,
-                                maxBodyChars = Int.MAX_VALUE
-                            ) + if (message.status == MessageStatus.CANCELLED) ". Stopped before it finished." else ""
+                            val now = System.currentTimeMillis()
+                            val spoken = if (textInLabel) {
+                                MessageA11y.label(
+                                    role = message.role, content = message.content, createdAtMs = message.createdAtEpochMs,
+                                    nowMs = now, attachmentCount = message.attachments.size, maxBodyChars = Int.MAX_VALUE,
+                                    words = spokenWords
+                                )
+                            } else {
+                                MessageA11y.header(
+                                    role = message.role, content = message.content, createdAtMs = message.createdAtEpochMs,
+                                    nowMs = now, attachmentCount = message.attachments.size, words = spokenWords
+                                )
+                            }
+                            // A stopped reply shows "Stopped" below its text, which TalkBack reads with this label.
+                            contentDescription = (modelLabel?.let { "$it. " } ?: "") + spoken
                         }
                     } else {
                         Modifier
@@ -4271,7 +4291,7 @@ private fun MessageItem(
                 message, isSending, onRetry, showBody = !screenshotResult, onOpenSettings = onOpenSettings,
                 serviceName = serviceName, keyPage = keyPage, ownServer = ownServer,
                 readingPhotos = readingPhotos, waitLabel = waitLabel, replyPhotos = replyPhotos,
-                temporaryChat = temporaryChat
+                temporaryChat = temporaryChat, bodyInLabel = textInLabel
             )
             if (!screenshotResult && message.status == MessageStatus.COMPLETED && message.requestProfile?.webSearchEnabled == true) {
                 WebSearchSources(message.turnMetadata?.webSearch)
@@ -4423,6 +4443,7 @@ private fun ThoughtLine(messageId: String, thinking: String, live: Boolean, thin
 internal fun MessageAttachments(message: ChatMessage) {
     val uiResources = LocalResources.current
     val photos = message.attachments
+    if (message.missingFiles.isNotEmpty()) MissingFilesCard(message.missingFiles)
     if (photos.isEmpty()) return
     Column(verticalArrangement = Arrangement.spacedBy(OrbitTheme.space.xs)) {
         if (photos.size <= 3) {
@@ -4440,6 +4461,27 @@ internal fun MessageAttachments(message: ChatMessage) {
                     MessageAttachmentCard(photos, index, Modifier.fillParentMaxWidth(0.9f))
                 }
             }
+        }
+    }
+}
+
+/** Where a restored message had photos or files. Names only: there is nothing here to open. */
+@Composable
+private fun MissingFilesCard(files: List<AttachmentManifestItem>) {
+    val uiResources = LocalResources.current
+    val unnamed = uiResources.getString(R.string.missing_file_unnamed)
+    Surface(
+        shape = OrbitTheme.shapes.m,
+        color = MaterialTheme.colorScheme.surface,
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
+    ) {
+        Column(Modifier.padding(OrbitTheme.space.s).semantics(mergeDescendants = true) {}) {
+            Text(
+                text = uiResources.getString(R.string.missing_files_label),
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+            Text(files.joinToString("\n") { it.displayName.ifBlank { unnamed } }, style = OrbitTheme.type.labelLarge)
         }
     }
 }
@@ -4513,7 +4555,9 @@ private fun MessageStatusContent(
     readingPhotos: Boolean = false,
     waitLabel: String? = null,
     replyPhotos: AnswerPhotos? = null,
-    temporaryChat: Boolean = false
+    temporaryChat: Boolean = false,
+    /** The label around this reply already says its text, so screen readers skip the text itself. */
+    bodyInLabel: Boolean = false
 ) {
     val uiResources = LocalResources.current
     val muted = MaterialTheme.colorScheme.onSurfaceVariant
@@ -4555,7 +4599,7 @@ private fun MessageStatusContent(
                 ThoughtLine(messageId = message.id, thinking = thinking, live = false, thinkingMs = message.thinkingMs)
             }
             if (showBody && message.content.isNotBlank()) {
-                MessageBody(message)
+                MessageBody(message, bodyInLabel = bodyInLabel)
             }
             val sentToOwnServer = failedRequest(message.requestProfile, FailedRequest(serviceName, keyPage, ownServer)).ownServer
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -4731,7 +4775,7 @@ private fun MessageStatusContent(
                 ThoughtLine(messageId = message.id, thinking = thinking, live = false, thinkingMs = message.thinkingMs)
             }
             if (showBody && message.content.isNotBlank()) {
-                MessageBody(message, replyPhotos)
+                MessageBody(message, replyPhotos, bodyInLabel)
             }
             if (showBody && meta != null && (meta.toolCalls.isNotEmpty() || meta.isTruncated)) {
                 val noteContext = LocalContext.current
@@ -4908,7 +4952,7 @@ private fun MessageActions(
  * model wrote between `<pdf>` tags becomes a PDF card.
  */
 @Composable
-private fun MessageBody(message: ChatMessage, replyPhotos: AnswerPhotos? = null) {
+private fun MessageBody(message: ChatMessage, replyPhotos: AnswerPhotos? = null, bodyInLabel: Boolean = false) {
     if (message.role == MessageRole.USER) {
         Text(text = message.content, style = MaterialTheme.typography.bodyLarge)
     } else if (!PdfMarkdown.hasDocument(message.content)) {
@@ -4918,7 +4962,9 @@ private fun MessageBody(message: ChatMessage, replyPhotos: AnswerPhotos? = null)
             if (streaming) message.content
             else search?.inlineMarkdown(message.content) ?: message.content
         }
-        WithAnswerPhotos(replyPhotos) { MarkdownMessage(content = body) }
+        WithAnswerPhotos(replyPhotos) {
+            MarkdownMessage(body, if (bodyInLabel) Modifier.semantics { hideFromAccessibility() } else Modifier)
+        }
     } else {
         val streaming = message.status == MessageStatus.DISPATCHED || message.status == MessageStatus.STREAMING
         val parts = remember(message.content) { PdfMarkdown.splitReply(message.content) }

@@ -50,12 +50,26 @@ on the phone so Try again doesn’t pay for them twice. They are removed once th
 question is answered, or with the chat.
 [How Orbit protects your data](SECURITY.md)
 
+**What happens to a message I’m still editing?**
+
+If you leave the chat or close Orbit while editing a sent message, your changes are
+there when you come back. They stay on the phone, apart from the chat’s normal
+draft, and are never sent until you tap Send. Cancel drops them.
+
+**Can I search replies I regenerated or messages I edited?**
+
+Yes. The chat list’s search also looks through earlier versions. If only an earlier
+version has your words, opening the result switches the chat to that version. Use
+the arrows under the message to switch back.
+
 **What does a chat backup hold?**
 
 Settings, **Back up chats** saves chat text and reply versions as one file. It never
 holds photos, files, drafts or keys. **Restore chats** first shows how many chats
 will be added, how many are already on the phone, and what is damaged or missing.
 Nothing changes until you choose Restore, and chats already on the phone are kept.
+A restored chat shows the names of its photos and files, marked **Not in the backup**.
+You can search for those names, but the files can’t be opened or sent.
 
 **Why is a chat shown as plain text?**
 

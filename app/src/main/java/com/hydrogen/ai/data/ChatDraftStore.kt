@@ -31,7 +31,18 @@ data class StoredChatDraft(
     val text: String,
     val attachments: List<AttachmentManifestItem> = emptyList(),
     /** A send isn't handed off until history is durable. IDs prevent duplicate recovery after a completed save. */
-    val pendingMessages: List<PendingDraftMessage> = emptyList()
+    val pendingMessages: List<PendingDraftMessage> = emptyList(),
+    /** Changes to sent messages that were not sent. An older Orbit ignores them. */
+    val edits: List<StoredEdit> = emptyList()
+)
+
+@Serializable
+data class StoredEdit(
+    val messageId: String,
+    val text: String,
+    val attachments: List<AttachmentManifestItem> = emptyList(),
+    /** It was in the message box when the chat was last open. */
+    val open: Boolean = false
 )
 
 interface ChatDraftStore {

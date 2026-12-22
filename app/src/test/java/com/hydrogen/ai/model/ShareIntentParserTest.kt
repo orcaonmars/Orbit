@@ -11,6 +11,15 @@ class ShareIntentParserTest {
     private val send = ShareIntentParser.ACTION_SEND
     private val sendMultiple = ShareIntentParser.ACTION_SEND_MULTIPLE
 
+    @Test fun aPhotoListedTwiceIsAddedOnceAndCounted() {
+        val uris = listOf("content://media/1", "content://media/2", "content://media/1", "content://media/1")
+        val shared = ShareIntentParser.parse(ShareIntentParser.ACTION_SEND_MULTIPLE, "image/*", null, null, uris)!!
+        assertEquals(listOf("content://media/1", "content://media/2"), shared.imageUris)
+        assertEquals(2, shared.repeated)
+        assertEquals("A repeat is not an unsupported item", 0, shared.droppedItems)
+        assertEquals(0, shared.overLimit)
+    }
+
     @Test
     fun sharedTextAndSubjectBecomeDraftText() {
         val shared = ShareIntentParser.parse(send, "text/plain", "https://example.com/a", "Great article", emptyList())!!

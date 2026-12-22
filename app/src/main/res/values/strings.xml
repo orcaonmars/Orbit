@@ -102,9 +102,11 @@
         <item quantity="one">%1$d empty or repeated chat was skipped.</item>
         <item quantity="other">%1$d empty or repeated chats were skipped.</item>
     </plurals>
+    <string name="missing_files_label">Not in the backup</string>
+    <string name="missing_file_unnamed">File without a name</string>
     <plurals name="restore_missing_files">
-        <item quantity="one">%1$d photo or file from these chats isn’t in the backup. The text comes back without it.</item>
-        <item quantity="other">%1$d photos or files from these chats aren’t in the backup. The text comes back without them.</item>
+        <item quantity="one">%1$d photo or file from these chats isn’t in the backup. Only its name comes back.</item>
+        <item quantity="other">%1$d photos or files from these chats aren’t in the backup. Only their names come back.</item>
     </plurals>
     <string name="studio_settings_export">Export chat history</string>
     <string name="studio_settings_export_hint">Save chats as a Markdown file you can read anywhere</string>
@@ -1875,6 +1877,45 @@
     <string name="chat_spend_reply">Reply %1$d</string>
     <string name="chat_spend_provider_not_recorded">Provider not recorded</string>
     <string name="reply_still_writing">Still writing</string>
+    <!-- Screen reader labels for one message: "Orbit, 2 minutes ago, 1 code block: the text". -->
+    <string name="message_spoken_you">You</string>
+    <string name="message_spoken_orbit" translatable="false">Orbit</string>
+    <string name="message_spoken_instructions">Instructions</string>
+    <string name="message_spoken_error">error</string>
+    <string name="message_spoken_just_now">just now</string>
+    <string name="message_spoken_yesterday">yesterday</string>
+    <string name="message_spoken_code">(code)</string>
+    <string name="message_spoken_empty">(empty message)</string>
+    <string name="message_spoken_separator">,\u0020</string>
+    <string name="message_spoken_body">%1$s: %2$s</string>
+    <plurals name="message_spoken_minutes_ago">
+        <item quantity="one">%1$d minute ago</item>
+        <item quantity="other">%1$d minutes ago</item>
+    </plurals>
+    <plurals name="message_spoken_hours_ago">
+        <item quantity="one">%1$d hour ago</item>
+        <item quantity="other">%1$d hours ago</item>
+    </plurals>
+    <plurals name="message_spoken_days_ago">
+        <item quantity="one">%1$d day ago</item>
+        <item quantity="other">%1$d days ago</item>
+    </plurals>
+    <plurals name="message_spoken_code_blocks">
+        <item quantity="one">%1$d code block</item>
+        <item quantity="other">%1$d code blocks</item>
+    </plurals>
+    <plurals name="message_spoken_tables">
+        <item quantity="one">%1$d table</item>
+        <item quantity="other">%1$d tables</item>
+    </plurals>
+    <plurals name="message_spoken_attachments">
+        <item quantity="one">%1$d attachment</item>
+        <item quantity="other">%1$d attachments</item>
+    </plurals>
+    <!-- Said once by a screen reader when a reply that was being written ends. -->
+    <string name="reply_spoken_ready">Reply ready</string>
+    <string name="reply_spoken_stopped">Reply stopped</string>
+    <string name="reply_spoken_failed">Reply failed. %1$s</string>
     <string name="reply_note_limit">Asked for a reply limit of %1$d tokens</string>
     <string name="reply_note_effort">Asked for %1$s effort</string>
     <string name="top_bar_choose_model">Choose a model</string>
@@ -1988,6 +2029,7 @@
     <string name="chat_spend_cap_invalid">Enter an amount like 2 or 2.50.</string>
     <string name="chat_spend_cap_save">Save cap</string>
     <string name="chat_spend_cap_clear">Remove cap</string>
+    <string name="share_photos_repeated">%1$d repeated photo(s) left out</string>
     <string name="share_photos_over_limit">%1$d photo(s) over the %2$d-photo limit skipped</string>
     <string name="about_version_unknown">Version unknown</string>
     <string name="about_version_number">Version %1$s</string>

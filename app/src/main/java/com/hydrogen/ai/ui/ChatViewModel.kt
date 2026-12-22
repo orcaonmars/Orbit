@@ -226,13 +226,14 @@ class ChatViewModel(
     }
 
     private data class DraftInput(val activeId: String?, val current: ParkedChatDraft,
-        val parked: Map<String, ParkedChatDraft>, val sending: Boolean)
+        val parked: Map<String, ParkedChatDraft>, val sending: Boolean, val edits: List<Any?>)
 
     private fun observeDrafts() {
         viewModelScope.launch {
             _uiState.filter { !it.isLoading && !it.isDeletingLocalData }
                 .map { DraftInput(it.activeConversationId,
-                    it.draftBeforeEdit ?: ParkedChatDraft(it.draftText, it.stagedAttachments), it.parkedDrafts, it.isSending) }
+                    it.draftBeforeEdit ?: ParkedChatDraft(it.draftText, it.stagedAttachments), it.parkedDrafts, it.isSending,
+                    listOf(it.unsentEdits, it.activeConversationId?.let(it::editsOf))) }
                 .distinctUntilChanged()
                 .collect { persistDrafts() }
         }
@@ -268,7 +269,7 @@ class ChatViewModel(
             candidates[id] = state.draftBeforeEdit ?: ParkedChatDraft(state.draftText, state.stagedAttachments)
         }
         val changed = state.conversations.filter { it.messages !== durableConversations[it.id]?.messages }.map { it.id }
-        val ids = candidates.keys + lastSavedDrafts.orEmpty().keys + changed
+        val ids = candidates.keys + state.unsentEdits.keys + lastSavedDrafts.orEmpty().keys + changed
         return buildMap {
             for (id in ids) {
                 if (id in discardedDraftIds) continue
@@ -289,8 +290,9 @@ class ChatViewModel(
                         !userMessageIsDurable(id, it.id, it.content, it.attachments) }
                         .map { PendingDraftMessage(it.id, it.content, it.attachments.toList()) }
                 }
-                if (current.text.isNotEmpty() || current.attachments.isNotEmpty() || pending.isNotEmpty()) {
-                    put(id, StoredChatDraft(current.text, current.attachments.toList(), pending))
+                val edits = state.editsOf(id).stored()
+                if (current.text.isNotEmpty() || current.attachments.isNotEmpty() || pending.isNotEmpty() || edits.isNotEmpty()) {
+                    put(id, StoredChatDraft(current.text, current.attachments.toList(), pending, edits))
                 }
             }
         }
@@ -358,6 +360,8 @@ class ChatViewModel(
             // The saved-chat index already covers all restorable drafts, including archived chats.
             val restoredDrafts = loadedDrafts.filterKeys { id -> durableConversations[id]?.temporary == false }
                 .mapValues { (id, draft) -> restoreDraft(id, draft) }
+            val restoredEdits = loadedDrafts.filter { (id, draft) -> draft.edits.isNotEmpty() && id in restoredDrafts }
+                .mapValues { (_, draft) -> draft.edits.restored() }
             val initialActive = initialList.first { !it.archived }.id
             val initialDraft = restoredDrafts[initialActive]
             val recoveredSend = loadedDrafts.any { (id, draft) -> draft.pendingMessages.any {
@@ -393,6 +397,7 @@ class ChatViewModel(
                     draftText = if (it.draftText.isNotEmpty()) it.draftText else initialDraft?.text.orEmpty(),
                     stagedAttachments = it.stagedAttachments.ifEmpty { initialDraft?.attachments.orEmpty() },
                     parkedDrafts = restoredDrafts - initialActive,
+                    unsentEdits = restoredEdits,
                     relayConfig = initialConfig,
                     hasToken = hasToken,
                     maskedTokenLabel = maskSecretToken(token),
@@ -403,7 +408,7 @@ class ChatViewModel(
                     companion = initialCompanion,
                     memoryItems = panels.memoryItems,
                     memoryEnabled = panels.memoryEnabled
-                )
+                ).withEditReopened(initialActive)
             }
         }
     }
@@ -577,8 +582,9 @@ class ChatViewModel(
                         current.stagedAttachments.map { it.localUri } +
                         current.parkedDrafts.values.flatMap { it.attachments }.map { it.localUri } +
                         current.draftBeforeEdit?.attachments.orEmpty().map { it.localUri } +
+                        current.unsentEdits.values.flatMap { it.edits.values }.flatMap { it.attachments }.map { it.localUri } +
                         lastSavedDrafts.orEmpty().values.flatMap { draft ->
-                            draft.attachments + draft.pendingMessages.flatMap { it.attachments }
+                            draft.attachments + draft.edits.flatMap { it.attachments } + draft.pendingMessages.flatMap { it.attachments }
                         }.map { it.localUri }
                     ).distinct()
                 val fresh = listOf(newBlankConversation(clock(), freshConfig))
@@ -616,6 +622,7 @@ class ChatViewModel(
                         parkedDrafts = emptyMap(),
                         draftBeforeEdit = null,
                         editingMessageId = null,
+                        unsentEdits = emptyMap(),
                         stagedAttachments = emptyList(),
                         preflightWarnings = emptyList(),
                         memoryItems = emptyList(),
@@ -921,7 +928,7 @@ class ChatViewModel(
                 targetId == state.activeConversationId ->
                     state.copy(draftText = VoiceInputPolicy.mergeIntoDraft(state.draftText, heard))
                 state.conversations.none { it.id == targetId } -> state
-                else -> {
+                else -> state.withOpenEditChanged(targetId) { it.copy(text = VoiceInputPolicy.mergeIntoDraft(it.text, heard)) } ?: run {
                     val before = state.parkedDrafts[targetId] ?: ParkedChatDraft("", emptyList())
                     state.copy(parkedDrafts = state.parkedDrafts +
                         (targetId to before.copy(text = VoiceInputPolicy.mergeIntoDraft(before.text, heard))))
@@ -950,6 +957,7 @@ class ChatViewModel(
                 if (!shared.text.isNullOrBlank()) add(if (editing) "text added to your draft" else "text added to the message box")
                 if (shared.imageUris.isNotEmpty()) add("adding photos to the draft")
                 if (shared.droppedItems > 0) add("${shared.droppedItems} unsupported item(s) skipped")
+                if (shared.repeated > 0) add("${shared.repeated} repeated photo(s) left out")
                 if (shared.overLimit > 0) add("${shared.overLimit} photo(s) over the ${ShareIntentParser.MAX_SHARED_IMAGES}-photo limit skipped")
             }
             if (parts.isNotEmpty()) {
@@ -1047,6 +1055,8 @@ class ChatViewModel(
                 return@update state.copy(draftBeforeEdit = saved.copy(attachments = saved.attachments + item))
             }
             if (targetId != state.activeConversationId) {
+                if (!intoDraft) state.withOpenEditChanged(targetId) { it.copy(attachments = it.attachments + item) }
+                    ?.let { return@update it }
                 val before = state.parkedDrafts[targetId] ?: ParkedChatDraft("", emptyList())
                 return@update state.copy(parkedDrafts = state.parkedDrafts +
                     (targetId to before.copy(attachments = before.attachments + item)))
@@ -1084,6 +1094,9 @@ class ChatViewModel(
             } else if (targetId == state.activeConversationId) {
                 state.copy(draftText = ShareIntentParser.mergeIntoDraft(state.draftText, text))
             } else {
+                if (!intoDraft) state.withOpenEditChanged(targetId) {
+                    it.copy(text = ShareIntentParser.mergeIntoDraft(it.text, text))
+                }?.let { return@update it }
                 val before = state.parkedDrafts[targetId] ?: ParkedChatDraft("", emptyList())
                 state.copy(parkedDrafts = state.parkedDrafts +
                     (targetId to before.copy(text = ShareIntentParser.mergeIntoDraft(before.text, text))))
@@ -1156,6 +1169,7 @@ class ChatViewModel(
     private fun ChatUiState.withDraftSwappedTo(nextConversationId: String): ChatUiState {
         val currentId = activeConversationId
         if (currentId == nextConversationId) return this
+        if (editingMessageId != null) return withEditParked().withDraftSwappedTo(nextConversationId)
         val next = parkedDrafts[nextConversationId]
         val parked = parkedDrafts.toMutableMap()
         parked.remove(nextConversationId)
@@ -1168,14 +1182,11 @@ class ChatViewModel(
             draftText = next?.text.orEmpty(),
             stagedAttachments = next?.attachments.orEmpty(),
             parkedDrafts = parked.toMap()
-        )
+        ).withEditReopened(nextConversationId)
     }
 
     fun selectConversation(conversationId: String) {
         if (_uiState.value.conversations.none { it.id == conversationId }) return
-        if (_uiState.value.editingMessageId != null && _uiState.value.activeConversationId != conversationId) {
-            cancelEditing()
-        }
         discardTemporaryChat(keepId = conversationId)
         _uiState.update {
             it.withDraftSwappedTo(conversationId)
@@ -1236,18 +1247,22 @@ class ChatViewModel(
         val message = messages.first { it.id == messageId }
         val original = state.draftBeforeEdit ?: ParkedChatDraft(state.draftText, state.stagedAttachments)
         // Preserve unrelated draft files before clearing the edit composer.
-        _uiState.update { it.copy(draftBeforeEdit = original) }
+        _uiState.update { it.withEditParked().copy(draftBeforeEdit = original) }
         clearStagedAttachments()
         _uiState.update {
-            it.copy(
+            val chat = it.activeConversationId.orEmpty()
+            val kept = it.unsentEdits[chat]?.edits.orEmpty()
+            val unsent = kept[messageId]
+            it.withEdits(chat, ChatEdits(null, kept - messageId)).copy(
                 editingMessageId = messageId,
-                draftText = message.content,
-                stagedAttachments = message.attachments.map { att -> att.copy(omittedFromRemote = false) },
+                draftText = unsent?.text ?: message.content,
+                stagedAttachments = unsent?.attachments ?: message.attachments.map { att -> att.copy(omittedFromRemote = false) },
                 preflightWarnings = emptyList()
             )
         }
     }
 
+    /** Drops the edit in the message box. Leaving the chat or the app keeps it instead. */
     fun cancelEditing() {
         if (_uiState.value.editingMessageId == null) return
         clearStagedAttachments()
@@ -1276,6 +1291,22 @@ class ChatViewModel(
         viewModelScope.launch { persistLiveHistory() }
     }
 
+    /** Opens a search result. When only an earlier version holds [query], that version is shown. */
+    fun openSearchResult(conversationId: String, query: String) {
+        selectConversation(conversationId)
+        val state = _uiState.value
+        val needle = query.trim()
+        // A reply on its way into this chat, or an edit, keeps the path it belongs to.
+        if (needle.isEmpty() || activeSendTarget?.first == conversationId || state.editingMessageId != null) return
+        val chat = state.conversations.firstOrNull { it.id == conversationId } ?: return
+        val shown = MessageVersions.revealing(chat.messages) {
+            com.hydrogen.ai.model.ConversationListTools.holds(it, needle)
+        } ?: return
+        if (shown === chat.messages) return
+        _uiState.update { it.copy(conversations = upsertConversation(it.conversations, chat.copy(messages = shown))) }
+        viewModelScope.launch { persistLiveHistory() }
+    }
+
     /** A delayed dialog must not grant access to the next chat or change a request already in flight. */
     internal fun setTemporaryProfile(chatId: String, include: Boolean) {
         _uiState.update { state ->
@@ -1291,7 +1322,6 @@ class ChatViewModel(
         val state = _uiState.value
         if (state.isTemporaryChat && state.activeConversation?.messages.isNullOrEmpty()) return
         if (!state.isTemporaryChat) chatBeforeTemporary = state.activeConversationId
-        cancelEditing()
         discardTemporaryChat()
         val fresh = newBlankConversation(clock(), _uiState.value.relayConfig).copy(temporary = true)
         _uiState.update {
@@ -1336,12 +1366,17 @@ class ChatViewModel(
             val wasOpen = state.activeConversationId == temp.id
             unsentFiles.clear()
             if (wasOpen) unsentFiles += state.stagedAttachments.map { it.localUri }
+            if (wasOpen) unsentFiles += state.draftBeforeEdit?.attachments.orEmpty().map { it.localUri }
             unsentFiles += state.parkedDrafts[temp.id]?.attachments.orEmpty().map { it.localUri }
+            unsentFiles += state.unsentEdits[temp.id]?.edits.orEmpty().values.flatMap { it.attachments }.map { it.localUri }
             state.copy(
                 isSending = if (stoppingReply) false else state.isSending,
                 conversations = state.conversations.filterNot { it.id == temp.id },
                 temporaryProfileGrant = null,
                 parkedDrafts = state.parkedDrafts - temp.id,
+                unsentEdits = state.unsentEdits - temp.id,
+                editingMessageId = if (wasOpen) null else state.editingMessageId,
+                draftBeforeEdit = if (wasOpen) null else state.draftBeforeEdit,
                 // Null, so the draft swap that follows drops the temporary chat's unsent text instead of keeping it.
                 activeConversationId = if (wasOpen) null else state.activeConversationId,
                 draftText = if (wasOpen) "" else state.draftText,
@@ -1369,7 +1404,6 @@ class ChatViewModel(
     private fun startConversation(projectId: String?): Job {
         // The history write can wait behind another job. Retire the old dialog immediately.
         dismissPhotoJob()
-        cancelEditing()
         discardTemporaryChat()
         val requestedId = _uiState.value.activeConversationId
         val loading = _uiState.value.isLoading
@@ -1404,7 +1438,6 @@ class ChatViewModel(
         // A branch would be a saved copy of a chat that promised not to be saved.
         if (_uiState.value.isSending || _uiState.value.isTemporaryChat) return
         dismissPhotoJob()
-        cancelEditing()
         val requestedId = _uiState.value.activeConversationId
         launchHistoryChange {
             val current = _uiState.value
@@ -1599,7 +1632,6 @@ class ChatViewModel(
             val live = current.conversations.firstOrNull { it.id == conversationId } ?: return@launchHistoryChange
             if (live.temporary || live.archived == archived) return@launchHistoryChange
             if (!persistConversations(current.conversations.map(change))) return@launchHistoryChange
-            if (archived && _uiState.value.activeConversationId == conversationId) cancelEditing()
             _uiState.update { state ->
                 state.copy(
                     conversations = state.conversations.map(change),
@@ -1780,6 +1812,7 @@ class ChatViewModel(
                 val updated = live.copy(
                     conversations = survivors,
                     parkedDrafts = live.parkedDrafts - conversationId,
+                    unsentEdits = live.unsentEdits - conversationId,
                     // The user could have sent a message while the delete was saving. Its
                     // checkpoint will reject the missing target; a different chat stays busy.
                     isSending = live.isSending && activeSendTarget?.let { it.first != conversationId } == true
@@ -1799,8 +1832,9 @@ class ChatViewModel(
             persistDrafts()
             // Include files added during the write. A surviving draft or version still owns its files.
             val deleted = before.conversations.firstOrNull { it.id == conversationId }
-            val unsent = if (deletingActive) before.stagedAttachments + before.draftBeforeEdit?.attachments.orEmpty()
-                else before.parkedDrafts[conversationId]?.attachments.orEmpty()
+            val unsent = (if (deletingActive) before.stagedAttachments + before.draftBeforeEdit?.attachments.orEmpty()
+                else before.parkedDrafts[conversationId]?.attachments.orEmpty()) +
+                before.unsentEdits[conversationId]?.edits.orEmpty().values.flatMap { it.attachments }
             val after = _uiState.value
             (MessageVersions.everyMessage(deleted?.messages.orEmpty()).flatMap { it.attachments.asSequence() } +
                 unsent.asSequence())
@@ -3100,7 +3134,8 @@ class ChatViewModel(
                 ?: com.hydrogen.ai.model.PrivacySummary.hostOf(config.effectiveBaseUrl).orEmpty(),
             modelId = config.modelId,
             unencrypted = com.hydrogen.ai.model.LocalServerPresets.isWifiServer(config.effectiveBaseUrl),
-            unpricedRequests = com.hydrogen.ai.model.PhotoJobCost.unpricedRequests(chat?.messages.orEmpty()))
+            unpricedRequests = com.hydrogen.ai.model.PhotoJobCost.unpricedRequests(
+                chat?.messages.orEmpty(), chat?.createdAtEpochMs ?: 0L))
     }
 
     /** Run before staging a turn or changing a reply. Only confirmation can resume this exact action. */
@@ -4239,11 +4274,12 @@ class ChatViewModel(
         if (uri.isNullOrBlank()) return false
         if (lastSavedDrafts.orEmpty().any { (id, draft) ->
                 id !in discardedDraftIds && conversations.none { it.id == id } &&
-                    (draft.attachments + draft.pendingMessages.flatMap { it.attachments }).any { it.localUri == uri }
+                    (draft.attachments + draft.pendingMessages.flatMap { it.attachments } + draft.edits.flatMap { it.attachments }).any { it.localUri == uri }
             }) return true
         if (staged.any { it.localUri == uri }) return true
         if (_uiState.value.draftBeforeEdit?.attachments.orEmpty().any { it.localUri == uri }) return true
         if (_uiState.value.parkedDrafts.values.any { draft -> draft.attachments.any { it.localUri == uri } }) return true
+        if (_uiState.value.unsentEdits.values.any { chat -> chat.edits.values.any { edit -> edit.attachments.any { it.localUri == uri } } }) return true
         // Hidden versions count: flipping back to one must still find its files.
         return conversations.any { conv ->
             MessageVersions.everyMessage(conv.messages).any { msg ->

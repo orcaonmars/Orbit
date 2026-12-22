@@ -1004,4 +1004,47 @@ class ChatViewModelPersistenceAndRetryTest {
             directory.deleteRecursively()
         }
     }
+
+    @Test
+    fun openingASearchResultShowsTheVersionThatHoldsTheWordsAndKeepsTheOther() = runTest(testDispatcher) {
+        val directory = Files.createTempDirectory("orbit-search-version").toFile()
+        try {
+            val store: ConversationStore = FileConversationStore(directory, testDispatcher)
+            fun message(id: String, role: MessageRole, text: String) =
+                ChatMessage(id = id, correlationId = "c-$id", role = role, content = text, createdAtEpochMs = 1L)
+            fun chat(id: String, updated: Long, messages: List<ChatMessage>) = Conversation(
+                id = id, title = id, createdAtEpochMs = 1L, updatedAtEpochMs = updated,
+                route = ProviderRoute.GOOGLE_AI_STUDIO_DIRECT, modelId = "gemini-2.5-flash", messages = messages)
+            val versions = com.hydrogen.ai.model.MessageVersions.addVersion(
+                listOf(message("q", MessageRole.USER, "Name a tree"), message("old", MessageRole.ASSISTANT, "A redwood")),
+                1, message("new", MessageRole.ASSISTANT, "An oak"))
+            store.saveConversations(listOf(
+                chat("other", 9L, listOf(message("o", MessageRole.USER, "Hello"))), chat("trees", 2L, versions)))
+            val backend = object : ChatBackend {
+                override suspend fun checkHealth(config: RelayConfig, bearerToken: String?) =
+                    RelayHealthResult.Reachable(authenticated = true, detail = "ok")
+                override suspend fun sendChat(
+                    request: ChatDispatchRequest, config: RelayConfig, bearerToken: String?,
+                    onStreamDelta: suspend (StreamDelta) -> Unit
+                ): ChatDispatchResult = error("Searching must not send anything")
+            }
+            val vm = ChatViewModel(store, FakeConfigStore(testConfig()), InMemoryRelayCredentialStore(), backend)
+            advanceUntilIdle()
+
+            vm.openSearchResult("trees", "oak")
+            advanceUntilIdle()
+            assertEquals("An oak", vm.uiState.value.activeConversation!!.messages.last().content)
+
+            vm.openSearchResult("trees", " redwood ")
+            advanceUntilIdle()
+            val opened = vm.uiState.value.activeConversation!!
+            assertEquals("trees", opened.id)
+            assertEquals("A redwood", opened.messages.last().content)
+            assertEquals("Reading must not move the chat", 2L, opened.updatedAtEpochMs)
+            val saved = store.loadConversations().first { it.id == "trees" }.messages.last()
+            assertEquals("An oak", saved.otherVersions.single().messages.single().content)
+        } finally {
+            directory.deleteRecursively()
+        }
+    }
 }

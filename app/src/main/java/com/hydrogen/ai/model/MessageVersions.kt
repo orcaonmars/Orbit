@@ -56,6 +56,25 @@ object MessageVersions {
         return messages.take(index) + chosen.first().copy(otherVersions = rest, versionIndex = target) + chosen.drop(1)
     }
 
+    /**
+     * [messages] switched to show a message that fits [wanted], preferring what is shown already and then newer turns.
+     * Null when no version holds one.
+     */
+    fun revealing(messages: List<ChatMessage>, wanted: (ChatMessage) -> Boolean): List<ChatMessage>? {
+        if (messages.any(wanted)) return messages
+        for (index in messages.indices.reversed()) {
+            for (target in count(messages[index]) - 1 downTo 0) {
+                val switched = switchTo(messages, index, target)
+                if (switched === messages) continue
+                // A stored version is always a smaller tree than the one around it, so this ends.
+                val stored = switched.drop(index).let { listOf(it.first().withoutVersions()) + it.drop(1) }
+                val found = revealing(stored, wanted) ?: continue
+                return switched.take(index + 1) + found.drop(1)
+            }
+        }
+        return null
+    }
+
     /** Every message, hidden versions included, for questions like "does any message still use this file". */
     fun everyMessage(messages: List<ChatMessage>): Sequence<ChatMessage> = sequence {
         for (message in messages) {
