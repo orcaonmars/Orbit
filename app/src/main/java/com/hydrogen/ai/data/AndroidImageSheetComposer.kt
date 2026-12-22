@@ -57,7 +57,8 @@ class AndroidImageSheetComposer(
                         val cell = layout.cells[i]
                         canvas.drawRect(Rect(cell.x, cell.y, cell.x + cell.width, cell.y + cell.height), tilePaint)
                         val photo = (AndroidImageCodec.read(context, item.localUri, item.mimeType, maxBytes)
-                            as? AndroidImageCodec.Read.Bytes)?.let { AndroidImageCodec.decodeUpright(it.data, cell.width) }
+                            as? AndroidImageCodec.Read.Bytes)?.takeUnless { AndroidImageCodec.isCutOff(it.data) }
+                            ?.let { AndroidImageCodec.decodeUpright(it.data, cell.width) }
                         if (photo != null) {
                             try {
                                 val fit = ImageSheetPlanner.fitInside(photo.width, photo.height, cell)
@@ -89,6 +90,15 @@ class AndroidImageSheetComposer(
                 null
             }
         }
+
+    // The same preparation as sending, plus the cut-off files that would decode as a partly blank picture.
+    override suspend fun canRead(item: AttachmentManifestItem): Boolean {
+        val prepared = AndroidContentImagePayloadLoader(context, maxBytes).loadImage(item.localUri, item.mimeType)
+        return prepared is ImageLoadResult.Success && withContext(Dispatchers.IO) {
+            val read = runCatching { AndroidImageCodec.read(context, item.localUri, item.mimeType, maxBytes) }.getOrNull()
+            read is AndroidImageCodec.Read.Bytes && !AndroidImageCodec.isCutOff(read.data)
+        }
+    }
 
     override fun discard(item: AttachmentManifestItem) {
         val file = runCatching { File(java.net.URI.create(item.localUri)) }.getOrNull() ?: return

@@ -174,7 +174,12 @@ class PhotoBatchReader(
                 omittedAttachmentIds = emptySet(),
                 stream = false
             )
-            val packed = packer.pack(roundRequest, cap, firstPhotoNumber = first)
+            val packed = packer.pack(roundRequest, cap, firstPhotoNumber = first, skipUnreadable = true)
+            // Nothing in this part can be opened. Don't pay for a request with no photos in it.
+            if (!packed.carriesPhotos) {
+                packer.discard(packed)
+                return unopened(first, last) to emptySet()
+            }
             val result = try {
                 currentCoroutineContext().ensureActive()
                 send(packed.request).also { currentCoroutineContext().ensureActive() }
@@ -204,6 +209,24 @@ class PhotoBatchReader(
             val waitSeconds = (result as? ChatDispatchResult.Failure)?.error?.retryAfterSeconds
             pause((waitSeconds ?: DEFAULT_WAIT_SECONDS).coerceIn(DEFAULT_WAIT_SECONDS, MAX_WAIT_SECONDS) * 1_000L)
         }
+    }
+
+    private fun unopened(first: Int, last: Int) = ChatDispatchResult.Failure(
+        ProviderError(
+            category = ProviderErrorCategory.BAD_REQUEST_400,
+            userMessage = "None of photos $first to $last could be opened, so they weren't sent.",
+            technicalDetail = "no readable photo",
+            sourceLayer = "client"
+        )
+    )
+
+    /**
+     * The reason not to send the answer request, or null to send it: no part gave notes and [packed] has no photo
+     * left, so the service would get only the question.
+     */
+    internal fun nothingToAnswerFrom(reading: Outcome, packed: DispatchImagePacker.Packed): ChatDispatchResult.Failure? {
+        val notes = (reading as? Outcome.Ready)?.notes ?: return null
+        return if (notes.any { it.notes != null } || packed.carriesPhotos) null else unopened(1, notes.last().last)
     }
 
     private fun explain(failure: ChatDispatchResult.Failure, first: Int, last: Int, total: Int): ChatDispatchResult.Failure {
