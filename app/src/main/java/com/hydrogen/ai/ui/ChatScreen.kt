@@ -4547,20 +4547,14 @@ private fun MessageStatusContent(
                 err?.technicalDetail?.takeIf { it.isNotBlank() }
             ).joinToString(", ")
             var showDetail by remember(message.id) { mutableStateOf(false) }
-            val steps = remember(err, serviceName, keyPage, ownServer, uiResources.configuration) {
-                err?.let { com.hydrogen.ai.model.ErrorExplainer.steps(it, serviceName, keyPage, ownServer, uiResources) }.orEmpty()
+            // The chat may have moved to another service since; the steps are for the one that failed.
+            val failed = remember(message.requestProfile, serviceName, keyPage, ownServer) {
+                failedRequest(message.requestProfile, FailedRequest(serviceName, keyPage, ownServer))
             }
-            val needsSetup = err != null && (
-                err.category == ProviderErrorCategory.UNCONFIGURED ||
-                    err.category == ProviderErrorCategory.UNAUTHORIZED_RELAY_401 ||
-                    err.category == ProviderErrorCategory.UNAUTHORIZED_UPSTREAM_401 ||
-                    err.category == ProviderErrorCategory.OUT_OF_CREDITS ||
-                    err.category == ProviderErrorCategory.BILLING_NOT_VERIFIED ||
-                    err.category == ProviderErrorCategory.PAYMENT_REQUIRED_402 ||
-                    err.category == ProviderErrorCategory.MODEL_NOT_FOUND ||
-                    err.category == ProviderErrorCategory.REGION_UNAVAILABLE ||
-                    err.sourceLayer == "local_model"
-                )
+            val steps = remember(err, failed, uiResources.configuration) {
+                err?.let { com.hydrogen.ai.model.ErrorExplainer.steps(it, failed.serviceName, failed.keyPage, failed.ownServer, uiResources) }.orEmpty()
+            }
+            val needsSetup = err != null && needsProviderSetup(err)
             val keyProblem = err != null && (
                 err.category == ProviderErrorCategory.UNAUTHORIZED_RELAY_401 ||
                     err.category == ProviderErrorCategory.UNAUTHORIZED_UPSTREAM_401
@@ -4613,6 +4607,12 @@ private fun MessageStatusContent(
                                 shape = OrbitTheme.shapes.m
                             ) { Text(fixLabel) }
                         }
+                        // After the key, credits or model is fixed, the same message still needs a way to go again.
+                        if (needsSetup && !message.hasSideEffectsInProgress) {
+                            TextButton(onClick = onRetry, enabled = !isSending, colors = errorActionColors) {
+                                Text(uiResources.getString(R.string.reply_try_again), color = onError)
+                            }
+                        }
                         if (detail.isNotEmpty() || steps.isNotEmpty()) {
                             TextButton(
                                 onClick = { showDetail = !showDetail },
@@ -4633,6 +4633,16 @@ private fun MessageStatusContent(
                                 color = onError
                             )
                         }
+                        val service = failed.serviceName ?: message.requestProfile?.let {
+                            uiResources.getString(if (failed.ownServer) R.string.ui_local_server else R.string.error_custom_service)
+                        }
+                        if (service != null && message.modelId.isNotBlank() && err?.category != ProviderErrorCategory.UNCONFIGURED) {
+                            Text(
+                                text = uiResources.getString(R.string.error_card_asked, service, message.modelId),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = onError
+                            )
+                        }
                         if (detail.isNotEmpty()) {
                             SelectionContainer {
                                 Text(
@@ -4645,11 +4655,14 @@ private fun MessageStatusContent(
                         if (err != null) {
                             TextButton(onClick = {
                                 // Keys are already hidden in the detail; the copy holds no chat text.
-                                val report = buildString {
-                                    appendLine("Orbit ${com.hydrogen.ai.BuildConfig.VERSION_NAME}: ${err.category.title}")
-                                    appendLine(err.userMessage)
-                                    if (detail.isNotEmpty()) appendLine(detail)
-                                }.trimEnd()
+                                val report = com.hydrogen.ai.model.ErrorExplainer.report(
+                                    com.hydrogen.ai.model.ErrorLog.entryFor(
+                                        id = message.id, error = err, atEpochMs = message.createdAtEpochMs,
+                                        service = failed.serviceName ?: message.requestProfile?.providerLabel,
+                                        baseUrl = "", modelId = message.modelId
+                                    ),
+                                    com.hydrogen.ai.BuildConfig.VERSION_NAME
+                                )
                                 val copied = copyOrbitText(cardContext, "Orbit error", report, haptics)
                                 if (!copied || android.os.Build.VERSION.SDK_INT < 33) {
                                     val label = if (copied) R.string.markdown_copied else R.string.markdown_copy_failed
