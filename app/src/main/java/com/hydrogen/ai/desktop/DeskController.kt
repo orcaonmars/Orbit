@@ -316,6 +316,13 @@ internal class DeskController(
                 alertFocus = fleetItems.firstOrNull { it.id == alert.id }?.id
                 if (alertFocus == null) problem = "That desktop task is no longer in Fleet."
             }
+            AlertArea.LEAD -> {
+                resumeFleet = true
+                showingFleet = true
+                refreshFleet()
+                alertFocus = lead?.id?.takeIf { it == alert.id }
+                if (alertFocus == null) problem = LEAD_GONE
+            }
             AlertArea.PROJECT -> {
                 val found = tasks.firstOrNull { it.id == alert.id }
                 if (found != null) openSnapshot(found.id)

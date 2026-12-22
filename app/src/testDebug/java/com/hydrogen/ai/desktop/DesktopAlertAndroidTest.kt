@@ -121,14 +121,14 @@ class DesktopAlertAndroidTest {
     @Test fun anEnglishProjectReviewNotificationOnlyOpensTheCurrentTask() = assertProjectReviewNotification(
         "A desktop task needs review",
         "Open Orbit to review on your phone.",
-        "Questions, reviews and completed tasks from the PC you paired."
+        "Plans, questions, reviews, problems and completed tasks from the PC you paired."
     )
 
     @Config(qualifiers = "zh-rCN-w320dp-h568dp-mdpi")
     @Test fun aChineseProjectReviewNotificationOnlyOpensTheCurrentTask() = assertProjectReviewNotification(
         "有一项电脑任务待审核",
         "打开手机上的 Orbit 查看详情。",
-        "已配对电脑上的任务提问、审核和完成提醒。"
+        "已配对电脑上的计划、提问、审核、异常和完成提醒。"
     )
 
     @Config(qualifiers = "zh-rCN-w320dp-h568dp-mdpi")

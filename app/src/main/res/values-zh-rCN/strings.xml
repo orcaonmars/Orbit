@@ -602,7 +602,7 @@
     <string name="ui_voice_chat">语音对话</string>
     <string name="ui_wait_for_pc">等待电脑</string>
     <string name="ui_watch_this_pc_for_an_hour_even_while_you">在接下来一小时内接收这台电脑的动态，切换到其他应用也不影响。任务详情只会显示在 Orbit 内。</string>
-    <string name="ui_watching_for_questions_and_finished_tasks">正在等待需要回答的问题和任务完成通知。</string>
+    <string name="ui_watching_for_questions_and_finished_tasks">正在等待计划、问题、异常和任务完成通知。</string>
     <string name="ui_web">联网搜索</string>
     <string name="ui_web_search_didn_t_finish_check_the_answer_before">联网搜索未完成。请先核实答案，再据此行动。</string>
     <string name="ui_web_search_found_no_sources">联网搜索没有找到来源</string>

@@ -1330,6 +1330,65 @@ class DeskControllerTest {
         reply(run)
     }
 
+    @Test fun aPlanAlertOpensTheSameRunAndSendsNoDecision() = runBlocking {
+        withTimeout(12_000) {
+            DeskTestPeer().use { peer ->
+                val vault = TestStorage()
+                val host = async(Dispatchers.IO) {
+                    peer.accept(fleetLead = true) { read("tasks.list"); reply("[]"); expectClose() }
+                    // The watch reads the run with the other lists.
+                    peer.accept(pairing = false, fleetLead = true) {
+                        for (phase in listOf("planning", "plan-review")) {
+                            leadList(LEAD_REPLY.replace("plan-review", phase))
+                            read("tasks.list")
+                            reply("[]")
+                        }
+                        expectClose()
+                    }
+                    peer.accept(pairing = false, fleetLead = true) { openLeadList(); expectClose() }
+                    peer.accept(pairing = false, fleetLead = true) { openLeadList("""{}"""); expectClose() }
+                }
+                val first = DeskController(this, vault)
+                first.load()
+                until { !first.busy }
+                first.connect(peer.offer, peer.target.address)
+                until { !first.busy && first.info != null }
+                first.disconnect()
+                val pairing = requireNotNull(vault.load()).use { it.alertPairingId() }
+
+                val alert = CompletableDeferred<DesktopAlert>()
+                val watch = async {
+                    watchDesktopAlerts(
+                        read = { emit -> readDesktopAlertSnapshots(vault, {}, emit, pollMs = 100) },
+                        status = {},
+                        changes = { _, update -> update.alerts.forEach { alert.complete(it) } }
+                    )
+                }
+                assertEquals(DesktopAlert(DesktopTaskKey(AlertArea.LEAD, "run-1"), AlertKind.PLAN), alert.await())
+                watch.cancelAndJoin()
+
+                val target = DesktopAlertTarget(AlertArea.LEAD, "run-1", pairing)
+                val opened = DeskController(this, vault, fleetRefreshMs = 60_000L, initialAlert = target)
+                opened.load()
+                until { !opened.busy }
+                opened.connect()
+                until { !opened.busy && opened.alertFocus != null }
+                assertTrue(opened.showingFleet)
+                assertEquals("plan-1", opened.lead?.revision)
+                opened.disconnect()
+
+                val gone = DeskController(this, vault, fleetRefreshMs = 60_000L, initialAlert = target)
+                gone.load()
+                until { !gone.busy }
+                gone.connect()
+                until { !gone.busy && gone.problem != null }
+                assertEquals(LEAD_GONE, gone.problem)
+                gone.disconnect()
+                host.await()
+            }
+        }
+    }
+
     @Test fun approvesExactlyTheLeadPlanOnScreenAndOnlyOnce() = runBlocking {
         withTimeout(12_000) {
             DeskTestPeer().use { peer ->

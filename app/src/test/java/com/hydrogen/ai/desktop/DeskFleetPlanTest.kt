@@ -49,6 +49,9 @@ class DeskFleetPlanTest {
         assertEquals(FleetFocusRow("b2", 4), currentRows.fleetFocusRow("b2", creating = false))
         assertNull(emptyList<FleetItem>().fleetFocusRow("a2", creating = false))
         assertNull(ordered.fleetFocusRow(null, creating = false))
+        assertEquals(FleetFocusRow("a2", 6), ordered.fleetFocusRow("a2", creating = false, lead = "run"))
+        val run = checkNotNull(ordered.fleetFocusRow("run", creating = true, lead = "run"))
+        assertTrue(run.matchesPlacement(run, 3, "lead"))
     }
 
     @Test

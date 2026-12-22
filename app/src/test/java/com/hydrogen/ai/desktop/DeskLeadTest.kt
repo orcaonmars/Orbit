@@ -71,7 +71,7 @@ class DeskLeadTest {
     @Test fun anAlertStillFindsItsTaskBelowTheLeadRun() {
         val items = listOf(FleetItem("a", "A", "running", 1, 5, ""))
         assertEquals(3, items.fleetFocusRow("a", creating = false)!!.index)
-        assertEquals(4, items.fleetFocusRow("a", creating = false, lead = true)!!.index)
-        assertEquals(5, items.fleetFocusRow("a", creating = true, lead = true)!!.index)
+        assertEquals(4, items.fleetFocusRow("a", creating = false, lead = "run-1")!!.index)
+        assertEquals(5, items.fleetFocusRow("a", creating = true, lead = "run-1")!!.index)
     }
 }

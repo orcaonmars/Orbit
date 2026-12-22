@@ -46,6 +46,9 @@ fresh snapshot; after restarting the Android app, choose the task again from the
 with a still-valid alert. If a reply was lost, check the task before you repeat an action.
 The app never resends a write or an approval on its own.
 
+Choose **Watch for an hour** in Fleet to get a notification when a Fleet plan is ready, a task needs you, or a task or run
+finishes. Tapping it opens the current plan or task; it never approves anything. Notifications don't show task details.
+
 **Forget this PC** removes the saved key from this phone. To revoke access from the PC, use **Revoke** in its list of
 paired phones. If the PC's address changes, revoke the old pairing and pair again.
 
