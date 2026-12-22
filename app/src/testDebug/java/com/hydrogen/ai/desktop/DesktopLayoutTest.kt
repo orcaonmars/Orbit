@@ -410,4 +410,40 @@ class DesktopLayoutTest {
         press("New task")
         compose.runOnIdle { assertEquals(1, retries); assertEquals(1, starts) }
     }
+
+    private fun leadRun(change: (String) -> String = { it }) =
+        checkNotNull(kotlinx.serialization.json.Json.parseToJsonElement(change(LEAD_REPLY)).leadRun())
+
+    @Test fun leadPlanShowsWhatAnApprovalCoversAndNeverApprovesWithAWrittenChange() {
+        val run = mutableStateOf(leadRun())
+        val events = mutableListOf<Pair<DeskLeadAction, String>>()
+        show { DeskLeadCard(run.value, "session", true) { action, note, _ -> events.add(action to note) } }
+        for (text in listOf("Add a receipt column", "The plan is ready. Nothing starts until you approve it.", "Project: Observatory",
+            "OpenAI: gpt-5-mini", "US$0.01 of US$2.00 used", "2 at once, up to 20 turns and 30 min each", "1. Write the column",
+            "Folder: src", "2. Test the column", "After task 1", "Approve and start", "Decline", "Decision log (2)")) fits(text)
+        press("Approve and start")
+        press("Decline")
+        compose.onNodeWithContentDescription("What should change? (optional)").performScrollTo().performTextInput("One task only")
+        compose.onNodeWithText("Approve and start").assertIsNotEnabled()
+        press("Ask for a new plan")
+        compose.runOnIdle {
+            assertEquals(listOf(DeskLeadAction.Approve to "", DeskLeadAction.Decline to "", DeskLeadAction.Decline to "One task only"), events)
+            run.value = leadRun { it.replace("plan-1", "plan-2") }
+        }
+        // The note was about the earlier plan.
+        fits("Decline")
+        press("Decision log (2)")
+        fits("Lead: drafted a plan")
+    }
+
+    @Test fun leadCardOffersNoDecisionForAnIncompletePlanOrFinishedWork() {
+        val run = mutableStateOf(leadRun { it.replace("Add a receipt", "Add [hidden]") })
+        show { DeskLeadCard(run.value, "session", true) { _, _, _ -> } }
+        fits("Part of this plan can’t be shown here. Review it on your PC.")
+        compose.onNodeWithText("Approve and start").assertDoesNotExist()
+        fits("Stop run")
+        compose.runOnIdle { run.value = leadRun { it.replace("plan-review", "ready").replace("\"full\":false", "\"full\":true,\"branch\":\"orbit/lead-1234\"") } }
+        for (text in listOf("The work is on its own branch. Review and apply it on your PC.", "Branch: orbit/lead-1234", "Full autonomy on")) fits(text)
+        for (text in listOf("Approve and start", "Decline", "Continue", "Stop run")) compose.onNodeWithText(text).assertDoesNotExist()
+    }
 }

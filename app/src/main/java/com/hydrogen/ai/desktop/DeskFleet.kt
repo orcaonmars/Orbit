@@ -160,12 +160,12 @@ internal data class FleetFocusRow(val task: String, val index: Int) {
 }
 
 /** Finds the exact task in the ordered, currently displayed rows without moving its plan. */
-internal fun List<FleetItem>.fleetFocusRow(task: String?, creating: Boolean): FleetFocusRow? {
+internal fun List<FleetItem>.fleetFocusRow(task: String?, creating: Boolean, lead: Boolean = false): FleetFocusRow? {
     if (task == null) return null
     val row = indexOfFirst { it.id == task }
     if (row < 0) return null
-    // DeskFleetPanel shows navigation, overview and task alerts, then the optional creation card.
-    return FleetFocusRow(task, row + if (creating) 4 else 3)
+    // DeskFleetPanel shows navigation, overview and task alerts, then the optional lead run and creation card.
+    return FleetFocusRow(task, row + 3 + (if (lead) 1 else 0) + (if (creating) 1 else 0))
 }
 
 private fun JsonObject.planRef(): FleetPlanRef? = runCatching {
@@ -268,7 +268,7 @@ internal fun DeskFleetPanel(controller: DeskController) {
     val list = rememberLazyListState()
     val ordered = controller.fleetItems.planOrdered()
     val requestedFocus = controller.alertFocus
-    val focus = ordered.fleetFocusRow(requestedFocus, creating)
+    val focus = ordered.fleetFocusRow(requestedFocus, creating, controller.lead != null)
     var focusLanded by remember(session, requestedFocus) { mutableStateOf(false) }
     val pendingFocus = focus.takeUnless { focusLanded }
     val latestPending by rememberUpdatedState(pendingFocus)
@@ -278,7 +278,7 @@ internal fun DeskFleetPanel(controller: DeskController) {
         val target = pendingFocus ?: return@LaunchedEffect
         fun currentPlacement(): FleetFocusRow? {
             if (session !== controller.draftSession || latestPending != target) return null
-            return controller.fleetItems.planOrdered().fleetFocusRow(controller.alertFocus, creating)
+            return controller.fleetItems.planOrdered().fleetFocusRow(controller.alertFocus, creating, controller.lead != null)
         }
         if (currentPlacement() != target) return@LaunchedEffect
         list.scrollToItem(target.index)
@@ -300,6 +300,13 @@ internal fun DeskFleetPanel(controller: DeskController) {
             }
         }
         item(key = "task-alerts") { DesktopAlertControls() }
+        controller.lead?.let { run ->
+            item(key = "lead") {
+                DeskLeadCard(run, session, ready && controller.problem == null) { action, note, sent ->
+                    if (session === controller.draftSession) controller.actOnLead(run, action, note, sent)
+                }
+            }
+        }
         if (creating) item(key = "new-task") {
             DeskCard {
                 DeskHeading(if (review == null) uiResources.getString(R.string.ui_new_text_task) else uiResources.getString(R.string.ui_new_folder_task))

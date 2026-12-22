@@ -20,6 +20,14 @@ The encrypted pairing session does not protect plain HTTP model requests.
 On the PC, turn on **Phone → Network and task access → Allow fleet access**.
 On Android, open **Fleet** to check progress or start a text task. Starting a task can use the PC’s provider balance. For text and shared-folder tasks, you can enter a US-dollar spending cap. The PC checks after each turn, so its last turn can run over. If your PC does not support the cap, the phone does not start an uncapped task. Tap **Add guidance** to leave a note for the next turn. When a task asks a question, use **Send answer** to let it continue. You can pause, resume or stop a task here. Review Fleet file changes on the PC.
 
+### Review a Fleet lead run
+
+If a **Fleet lead** run on the PC works in exactly a folder you shared, Fleet shows it first. Read the goal, tasks,
+folders, provider and cap, then choose **Approve and start** or **Decline**. Write what should change to ask for a new
+plan instead. You can also stop a run, or continue one after the PC restarted. If part of a plan can’t be shown in full,
+approve it on the PC. Starting a run, approving sensitive edits, applying the result and turning on Full autonomy always
+stay on the PC. This needs an Orbit Desktop version with the Fleet lead.
+
 ## Work on a shared project
 
 On the PC, open **Phone → Folders your phone can use → Add a folder**. Share only the project you want to work on.
