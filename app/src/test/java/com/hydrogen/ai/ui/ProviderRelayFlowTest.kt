@@ -145,6 +145,23 @@ class ProviderRelayFlowTest {
     }
 
     @Test
+    fun aBusyServiceStillAsksAfterThePersonOpensAnotherChat() = runTest(dispatcher) {
+        val backend = Backend()
+        val vm = model(RelayOrder(enabled = true, backups = listOf(backup)), backend)
+        advanceUntilIdle()
+        vm.updateDraft("Plan my week")
+        vm.sendMessage()
+        val sending = vm.uiState.value.activeConversationId!!
+        vm.createNewConversation()
+        settle { vm.uiState.value.relayReview != null }
+        assertTrue(vm.uiState.value.activeConversationId != sending)
+        assertEquals(sending, vm.uiState.value.relayReview!!.chatId)
+        vm.answerRelayReview(true)
+        settle { backend.calls.size == 2 }
+        assertEquals(listOf("generativelanguage.googleapis.com", "openrouter.ai"), backend.calls.map { it.host })
+    }
+
+    @Test
     fun declineSendsNothingElsewhere() = runTest(dispatcher) {
         val backend = Backend()
         val vm = model(RelayOrder(enabled = true, backups = listOf(backup)), backend)

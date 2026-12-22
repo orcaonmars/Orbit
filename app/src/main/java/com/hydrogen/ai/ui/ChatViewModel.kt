@@ -685,7 +685,9 @@ class ChatViewModel(
     private suspend fun reviewHandoff(chatId: String, preview: com.hydrogen.ai.network.RelayPreview): Boolean {
         val from = preview.offer.from.config()
         val to = preview.offer.to.config() ?: return false
-        val chat = _uiState.value.activeConversation?.takeIf { it.id == chatId } ?: return false
+        // The person may have opened another chat while this one was sending.
+        fun spending() = _uiState.value.conversations.firstOrNull { it.id == chatId }?.let { reviewFor(it, to, photos = 0) }
+        if (_uiState.value.conversations.none { it.id == chatId }) return false
         val answer = kotlinx.coroutines.CompletableDeferred<Boolean>()
         relayAnswer?.cancel()
         relayAnswer = answer
@@ -703,12 +705,12 @@ class ChatViewModel(
             continuing = preview.payload.continuing,
             messages = preview.payload.messages.map { it.role to it.content },
             // Only text goes to the backup, even when that text includes photo notes.
-            spendReview = reviewFor(chat, to, photos = 0)
+            spendReview = spending()
         )
         _uiState.update { it.copy(relayReview = prompt) }
         return try {
-            answer.await() && _uiState.value.activeConversation == chat &&
-                reviewFor(chat, to, photos = 0) == prompt.spendReview
+            // Never send on an approval that showed a different spend or cap.
+            answer.await() && _uiState.value.conversations.any { it.id == chatId } && spending() == prompt.spendReview
         } finally {
             if (relayAnswer === answer) relayAnswer = null
             _uiState.update { if (it.relayReview === prompt) it.copy(relayReview = null) else it }

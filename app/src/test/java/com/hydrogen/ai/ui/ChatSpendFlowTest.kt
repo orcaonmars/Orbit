@@ -149,6 +149,33 @@ class ChatSpendFlowTest {
         assertEquals("gpt-4o-mini", vm.uiState.value.relayConfig.modelId)
     }
 
+    @Test fun retryAndEditCountTheCostOfTheAnswersTheyReplace() = runTest(dispatcher) {
+        loadQuestion(cap = 30_000_000L)
+        val question = saved.single().messages.first()
+        val vm = model(config = RelayConfig(baseUrl = "https://api.openai.com", modelId = "gpt-4o-mini"))
+        advanceUntilIdle()
+        vm.retryMessage("a")
+        advanceUntilIdle()
+        assertEquals("The first retry stays under the cap", 1, requests.size)
+        // The original answer cost US$0.02 and is now a hidden version. It still counts.
+        vm.setSpendCap("chat", 20_000_000L)
+        advanceUntilIdle()
+        vm.retryMessage(active(vm).messages.last().id)
+        val spent = vm.uiState.value.photoJobPrompt!!.review.spentNanoUsd
+        assertTrue("Spent $spent", spent >= 20_000_000L)
+        vm.dismissPhotoJob()
+        vm.startEditingMessage(question.id)
+        vm.updateDraft("Compare again")
+        vm.sendMessage()
+        assertTrue(vm.uiState.value.photoJobPrompt!!.review.reachesCap)
+        vm.confirmPhotoJob()
+        advanceUntilIdle()
+        assertEquals(2, requests.size)
+        vm.updateDraft("Follow-up")
+        vm.sendMessage()
+        assertTrue(vm.uiState.value.photoJobPrompt!!.review.spentNanoUsd >= spent)
+    }
+
     @Test fun aDismissedDialogCannotApproveOrCancelALaterAction() = runTest(dispatcher) {
         loadQuestion()
         val vm = model()
