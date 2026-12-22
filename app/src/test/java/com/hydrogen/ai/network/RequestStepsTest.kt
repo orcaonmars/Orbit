@@ -131,6 +131,7 @@ class RequestStepsTest {
                 assertEquals(path, 1, server.posts.size)
                 assertEquals(path, ProviderErrorCategory.NETWORK_TIMEOUT, error.category)
                 assertEquals(path, RequestStep.SENT, error.lastStep)
+                assertTrue(path, error.userMessage.startsWith("Your server got the message, but the connection ended"))
             }
         }
     }

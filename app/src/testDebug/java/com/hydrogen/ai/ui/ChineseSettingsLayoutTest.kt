@@ -47,8 +47,15 @@ import com.hydrogen.ai.ui.voice.VoiceChatScreen
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.unit.dp
+import com.hydrogen.ai.model.ProviderError
+import com.hydrogen.ai.model.ProviderErrorCategory
+import com.hydrogen.ai.model.RequestStep
+import com.hydrogen.ai.network.ChatDispatchResult
+import com.hydrogen.ai.network.NetworkErrorClassifier
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -177,6 +184,24 @@ class ChineseSettingsLayoutTest {
                 " This happened while Orbit was reading all 40 photos."))
         val opaque = "Vendor text stays exact. $count $part"
         assertEquals(opaque, copy.message(opaque))
+    }
+
+    @Test fun aConnectionLostAfterSendingIsExplainedInChinese() {
+        val app = RuntimeEnvironment.getApplication()
+        val copy = ProviderCopy(app, app.resources)
+        fun lost(hosted: Boolean) = NetworkErrorClassifier.afterSending(
+            NetworkErrorClassifier.classify(java.net.SocketException("Connection reset"), "https://api.example.com", null, forChat = true)
+                .copy(lastStep = RequestStep.SENT), hosted).userMessage
+        val own = copy.message(lost(hosted = false))
+        assertTrue(own, own.startsWith("你的服务器已收到消息，但连接在完整回复到达前中断了。"))
+        val hosted = copy.message(lost(hosted = true))
+        assertTrue(hosted, hosted.startsWith("服务商已收到你的消息，但连接在完整回复到达前中断了。服务商仍可能计算这次用量。"))
+        val read = ProviderError(ProviderErrorCategory.NETWORK_TIMEOUT, userMessage = lost(hosted = true) +
+            " ${PhotoBatchReader.MAY_STILL_COUNT} This happened while Orbit was reading photos 21 to 40 of 60.")
+        val photos = copy.message(NetworkErrorClassifier.countedOnce(ChatDispatchResult.Failure(read)).error.userMessage)
+        assertTrue(photos, photos.startsWith("服务商已收到你的消息，但连接在完整回复到达前中断了。"))
+        assertEquals(photos, 1, Regex("服务商仍可能").findAll(photos).count())
+        for (text in listOf(own, hosted, photos)) assertFalse(text, Regex("[A-Za-z]{6,}").containsMatchIn(text))
     }
 
     @Test @Config(qualifiers = "en-rUS")

@@ -1,5 +1,6 @@
 package com.hydrogen.ai.network
 
+import com.hydrogen.ai.model.LocalServerPresets
 import com.hydrogen.ai.model.RequestStep
 import java.net.HttpRetryException
 import java.net.HttpURLConnection
@@ -19,9 +20,15 @@ internal class RequestSteps : AbstractCoroutineContextElement(RequestSteps) {
     /** The status the service really answered with. An error inside a reply names its own code, never this one. */
     @Volatile var status: Int? = null
 
+    /** True for a hosted service, which may charge for a request that got no reply. Not the user's own server. */
+    @Volatile var hosted = false
+
     fun record(step: RequestStep?) {
         last = step
-        if (step == null) status = null
+        if (step == null) {
+            status = null
+            hosted = false
+        }
     }
 
     companion object Key : CoroutineContext.Key<RequestSteps> {
@@ -30,9 +37,10 @@ internal class RequestSteps : AbstractCoroutineContextElement(RequestSteps) {
     }
 }
 
-/** This result, with the last step written on it if it is a failure. */
+/** This result, with the last step written on it if it is a failure, and worded to match that step. */
 internal fun ChatDispatchResult.at(steps: RequestSteps): ChatDispatchResult =
-    if (this is ChatDispatchResult.Failure) copy(error = error.copy(lastStep = steps.last)) else this
+    if (this is ChatDispatchResult.Failure)
+        copy(error = NetworkErrorClassifier.afterSending(error.copy(lastStep = steps.last), steps.hosted)) else this
 
 /**
  * Sends [body] once and returns the reply's status code, recording each step in [steps].
@@ -43,6 +51,7 @@ internal fun ChatDispatchResult.at(steps: RequestSteps): ChatDispatchResult =
  */
 internal fun HttpURLConnection.postOnce(body: ByteArray, steps: RequestSteps): Int {
     setFixedLengthStreamingMode(body.size)
+    steps.hosted = !LocalServerPresets.isPrivateServer(url.toString())
     steps.record(RequestStep.CONNECTING)
     connect()
     steps.record(RequestStep.CONNECTED)

@@ -3521,7 +3521,8 @@ class ChatViewModel(
         }
         val toSend = when (reading) {
             is com.hydrogen.ai.network.PhotoBatchReader.Outcome.NotNeeded -> request
-            is com.hydrogen.ai.network.PhotoBatchReader.Outcome.Failed -> return reading.failure
+            is com.hydrogen.ai.network.PhotoBatchReader.Outcome.Failed ->
+                return com.hydrogen.ai.network.NetworkErrorClassifier.countedOnce(reading.failure)
             is com.hydrogen.ai.network.PhotoBatchReader.Outcome.Ready -> reading.also(onPhotoNotes).request
         }
         val notesCoverAll = reading is com.hydrogen.ai.network.PhotoBatchReader.Outcome.Ready && reading.roundsMissed == 0
