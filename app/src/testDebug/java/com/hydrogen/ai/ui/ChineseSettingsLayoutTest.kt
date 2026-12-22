@@ -225,6 +225,23 @@ class ChineseSettingsLayoutTest {
             copy.message("Your main key for Demo service was briefly rate-limited, so Orbit used backup key 3 for this message. Your main key was kept."))
     }
 
+    @Test fun connectionResultsAreInThePhoneLanguageAndKeepTheModelName() {
+        val app = RuntimeEnvironment.getApplication()
+        val copy = ProviderCopy(app, app.resources)
+        assertEquals("已找到服务器，列出 2 个模型。其中有“demo-model”。此处不检查密钥。请先发送一条简短的文字消息来测试回复。",
+            copy.message("Server found with 2 models; 'demo-model' is listed. The key isn't checked here. Send a message to test a reply."))
+        assertEquals("已在你的 Wi-Fi 上找到模型服务器，列出 1 个模型。其中没有“demo-model”，请从列表中选择一个模型。不会通过未加密的 Wi-Fi 发送密钥。请先发送一条简短的文字消息来测试回复。",
+            copy.message("Model server found on your Wi-Fi with 1 model; 'demo-model' isn't listed. No key is sent over plain Wi-Fi. Send a message to test a reply."))
+        assertEquals("已连接，服务列出 0 个模型。首次对话成功后才能确认密钥有效。",
+            copy.message("Connected. The service lists 0 models; model list is empty. Your key is confirmed by your first chat."))
+        assertEquals("Google AI Studio 已接受用于“demo-model”的密钥（HTTP 200）。请发送一条消息来测试回复。",
+            copy.message("Google AI Studio key accepted for 'demo-model' (HTTP 200). Send a message to test a reply."))
+        assertEquals("此检查只确认能否访问，不确认剩余额度。请发送一条简短的文字消息来测试回复。",
+            copy.message(com.hydrogen.ai.model.ConnectionResultNotes.QUOTA_CAVEAT))
+        val unknown = "Server found with 2 models; something new. Try it."
+        assertEquals(unknown, copy.message(unknown))
+    }
+
     @Test fun actualRecoveryAndRetriedClassifierExplainWhatWasKept() {
         val app = RuntimeEnvironment.getApplication()
         val copy = ProviderCopy(app, app.resources)
