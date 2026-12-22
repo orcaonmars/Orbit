@@ -1835,7 +1835,7 @@
     <string name="privacy_card_no_backup">Android cloud backup is turned off for Orbit, so your chats aren\'t copied to a backup account.</string>
     <string name="privacy_card_no_device">The on-device model isn\'t installed, so no messages are sent anywhere.</string>
     <string name="privacy_card_no_provider">No model provider is set up yet, so no messages are sent anywhere.</string>
-    <string name="privacy_card_dest_phone">Your messages go to a model server running on this phone (%1$s). They stay on this phone.</string>
+    <string name="privacy_card_dest_phone">Your messages go to this phone’s own address (%1$s). If the phone is connected to a model server on your PC, for example over USB, they continue to that PC. They don’t use the internet unless the server forwards them.</string>
     <string name="privacy_card_dest_emulator">Your messages go to 10.0.2.2, which in the Android emulator is the computer running it. They don\'t leave that computer unless the server there forwards them.</string>
     <string name="privacy_card_dest_lan">Your messages go to %1$s on your local network. They leave this phone but not your network, unless that server forwards them.</string>
     <string name="privacy_card_http_no_key">Plain http is not encrypted, so others on the same Wi-Fi could read them. Orbit sends no access key there.</string>
@@ -1888,14 +1888,16 @@
     <string name="photo_job_title">Read these photos?</string>
     <string name="photo_job_title_cap">This send would reach the chat’s cap</string>
     <string name="photo_job_requests">%1$d photos take %2$d planned requests: Orbit reads them in parts, then answers. If the service is busy, Orbit may send a part again by itself.</string>
+    <string name="photo_job_destination">This goes to %1$s, using %2$s.</string>
     <string name="photo_job_cost">Estimated cost: about US$%1$s at standard rates, not counting earlier messages.</string>
     <string name="photo_job_cost_unknown">Orbit doesn’t know this model’s price, so it can’t estimate the cost.</string>
     <string name="photo_job_cap">This chat has used about US$%1$s of its US$%2$s cap, including replaced answers.</string>
+    <string name="photo_job_cap_unpriced">Requests with no known cost, not included: %1$d.</string>
     <string name="photo_job_send">Send</string>
     <string name="photo_job_not_now">Not now</string>
     <string name="chat_spend_cap_label">Ask before this chat reaches (US$)</string>
     <string name="chat_spend_cap_none">No cap</string>
-    <string name="chat_spend_cap_help">Orbit asks before any send once this chat’s estimated cost would reach this.</string>
+    <string name="chat_spend_cap_help">Orbit asks before any send once this chat’s known cost would reach this. Requests with no known cost aren’t counted. Reading, search, drafts and export always work.</string>
     <string name="chat_spend_cap_invalid">Enter an amount like 2 or 2.50.</string>
     <string name="chat_spend_cap_save">Save cap</string>
     <string name="chat_spend_cap_clear">Remove cap</string>

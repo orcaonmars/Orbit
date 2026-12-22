@@ -127,6 +127,22 @@ class ChatSpendFlowTest {
         assertEquals("Unsent follow-up", requests.single().messages.last().content)
     }
 
+    @Test fun aCapCountsReportedCostAndSaysHowManyRequestsHaveNone() = runTest(dispatcher) {
+        loadQuestion()
+        val chat = saved.single()
+        saved = listOf(chat.copy(messages = listOf(chat.messages.first(), chat.messages.last().copy(
+            spend = listOf(SpendReceipt("OpenRouter", reportedNanoCredits = 30_000_000L), SpendReceipt("Synthetic"))))))
+        val vm = model()
+        advanceUntilIdle()
+        vm.updateDraft("Follow-up")
+        vm.sendMessage()
+        val review = vm.uiState.value.photoJobPrompt!!.review
+        assertTrue(review.reachesCap)
+        assertEquals(30_000_000L, review.spentNanoUsd)
+        assertEquals(1, review.unpricedRequests)
+        assertTrue(requests.isEmpty())
+    }
+
     @Test fun comparisonUsesItsOwnPriceAndRetryKeepsThatModel() = runTest(dispatcher) {
         loadQuestion(cap = 25_000_000L)
         val vm = model(config = RelayConfig(baseUrl = "https://api.openai.com", modelId = "gpt-4o-mini"))
@@ -135,6 +151,8 @@ class ChatSpendFlowTest {
         val review = vm.uiState.value.photoJobPrompt!!.review
         assertTrue(review.reachesCap)
         assertEquals(31_500_000L, review.nanoUsd)
+        assertEquals("OpenAI" to "gpt-5.5", review.destination to review.modelId)
+        assertFalse(review.unencrypted)
         assertTrue(requests.isEmpty())
         vm.confirmPhotoJob()
         advanceUntilIdle()
