@@ -158,6 +158,12 @@ class InAppSpeech(context: Context) {
         else complete(null)
     }
 
+    /** Stops now without waiting for final words. A dictation hands over what it heard; a voice turn is dropped. */
+    fun stopKeepingWords() {
+        val heard = if (active && mode == Mode.DICTATION) Dictation.transcript(committed, partial) else null
+        if (heard != null) complete(heard) else cancel()
+    }
+
     /** Stops and throws away whatever was heard. No callback. */
     fun cancel() {
         generation++
