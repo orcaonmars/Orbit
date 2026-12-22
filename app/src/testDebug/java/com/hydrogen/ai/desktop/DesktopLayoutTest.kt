@@ -457,6 +457,54 @@ class DesktopLayoutTest {
         compose.runOnIdle { assertEquals(listOf(1 to 0, 1 to 1, 1 to null), chosen) }
     }
 
+    @Test fun leadCardLetsACappedTaskContinueWithTheAmountsShown() {
+        fun capped(value: String) = checkNotNull(kotlinx.serialization.json.Json.parseToJsonElement(LEAD_PICKS_REPLY.replace("plan-review", "running")
+            .replaceFirst("\"state\":\"waiting\"", "\"state\":\"capped\",\"capped\":$value")).leadRun())
+        val run = mutableStateOf(capped("""{"spentMicros":90000,"capMicros":100000,"raise":{"addMicros":100000,"runCapMicros":2500000}}"""))
+        val chosen = mutableListOf<Pair<Int, Int?>>()
+        val allowed = mutableListOf<Pair<Int, DeskLeadRaise>>()
+        show {
+            DeskLeadCard(run.value, "session", true, { task, model -> chosen.add(task.number to model) },
+                { task, raise -> allowed.add(task.number to raise) }) { _, _, _ -> }
+        }
+        fits("Paused near its cap")
+        fits("This task has used US$0.09 of its US$0.10 cap.")
+        press("Continue with US$0.10 more and raise the run’s cap to US$2.50")
+        press("Change model for task 1")
+        press("LM Studio: local/reader-7b")
+        press("Leave it out")
+        compose.runOnIdle {
+            assertEquals(listOf(1 to DeskLeadRaise(100_000, 2_500_000)), allowed)
+            assertEquals(listOf(1 to 0, 1 to null), chosen)
+            run.value = capped("""{"spentMicros":0,"capMicros":0,"raise":{"addMicros":100000}}""")
+        }
+        fits("Too little of the run’s cap is left to start this task.")
+        press("Continue with US$0.10 more")
+        compose.runOnIdle { run.value = capped("""{"spentMicros":90000,"capMicros":100000}""") }
+        fits("This run can’t get a higher cap.")
+        compose.onNodeWithText("Continue", substring = true).assertDoesNotExist()
+        fits("Leave it out")
+    }
+
+    @Test fun leadCardUsesPlainWordsForNewerStatesAndDecisions() {
+        val kinds = mapOf("cap-asked" to "paused a task near the spending cap", "cap-raised" to "let a task spend more", "task-stopped" to "left a capped task out",
+            "checks-started" to "started the checks on the combined result", "checks-passed" to "checked the combined result and everything passed",
+            "checks-failed" to "found that the combined result fails a check", "checks-off" to "turned checks off for this project",
+            "race-set" to "set up a race", "race-off" to "ended a race on the plan", "race-entered" to "finished one version in a race",
+            "race-kept" to "kept one version of a raced task", "fix-started" to "had a worker fix what the review found",
+            "sent-back" to "sent a finished task back", "future-kind" to "future-kind")
+        val log = kinds.keys.withIndex().joinToString(",") { (index, kind) -> """{"seq":${index + 3},"at":3000,"by":"lead","kind":"$kind"}""" }
+        val run = leadRun {
+            it.replace("plan-review", "running").replaceFirst("\"state\":\"waiting\"", "\"state\":\"entered\"")
+                .replaceFirst("\"state\":\"waiting\"", "\"state\":\"future-state\"").replace("\"log\":[", "\"log\":[$log,")
+        }
+        show { DeskLeadCard(run, "session", true) { _, _, _ -> } }
+        fits("Finished, waiting to be compared")
+        fits("future-state")
+        press("Decision log (${kinds.size + 2})")
+        for (text in kinds.values) fits("Lead: $text")
+    }
+
     @Test fun leadCardOffersNoDecisionForAnIncompletePlanOrFinishedWork() {
         val run = mutableStateOf(leadRun { it.replace("Add a receipt", "Add [hidden]") })
         show { DeskLeadCard(run.value, "session", true) { _, _, _ -> } }

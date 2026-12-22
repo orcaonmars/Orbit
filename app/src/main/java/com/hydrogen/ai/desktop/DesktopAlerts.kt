@@ -23,8 +23,8 @@ internal data class DesktopAlertRow(
     val state: String,
     val questionMark: String? = null,
     val hasPendingSteps: Boolean = false,
-    /** Changes with each new thing the owner must decide, so a revised plan alerts again. */
-    val decisionMark: String? = null
+    /** One mark for each thing the owner must decide. A new mark alerts, and a mark that goes away does not. */
+    val decisionMarks: Set<String> = emptySet()
 ) {
     val finished get() = if (key.area == AlertArea.LEAD) state == "ready" || state == "applied" else state == "done" || state == "finished"
     val decisionKind get() = if (state == "plan-review") AlertKind.PLAN else AlertKind.ATTENTION
@@ -43,19 +43,28 @@ internal fun alertRows(fleet: List<FleetItem>, projects: List<DeskSummary>, lead
         DesktopAlertRow(
             DesktopTaskKey(AlertArea.FLEET, item.id), item.status,
             item.question.takeIf { item.answerable }?.let(::alertDigest),
-            decisionMark = item.status.takeIf { it == "needs-attention" && !item.answerable }
+            decisionMarks = setOfNotNull(item.status.takeIf { it == "needs-attention" && !item.answerable })
         )
     } + projects.take(150).map {
         DesktopAlertRow(DesktopTaskKey(AlertArea.PROJECT, it.id), it.state, hasPendingSteps = it.pending > 0)
     } + listOfNotNull(lead).map {
-        DesktopAlertRow(DesktopTaskKey(AlertArea.LEAD, it.id), it.phase, decisionMark = when (it.phase) {
-            "plan-review" -> alertDigest("plan:" + it.revision.orEmpty())
-            "interrupted", "failed" -> it.phase
-            "running" -> it.tasks.filter(DeskLeadTask::asking).takeIf(List<DeskLeadTask>::isNotEmpty)
-                ?.let { tasks -> alertDigest("asking:" + tasks.joinToString { task -> "${task.number}:${task.attempt}" }) }
-            else -> null
+        DesktopAlertRow(DesktopTaskKey(AlertArea.LEAD, it.id), it.phase, decisionMarks = when (it.phase) {
+            "plan-review" -> setOf(alertDigest("plan:" + it.revision.orEmpty()))
+            "failed" -> setOf(it.phase)
+            // Kept while interrupted, so continuing the run does not announce the same tasks again.
+            "interrupted" -> it.tasks.waitingMarks() + it.phase
+            "running" -> it.tasks.waitingMarks()
+            else -> emptySet()
         })
     }
+
+private fun List<DeskLeadTask>.waitingMarks() = mapNotNull { task ->
+    when {
+        task.asking -> alertDigest("asking:${task.number}:${task.attempt}")
+        task.atCap -> alertDigest("capped:${task.number}:${task.capped?.capMicros}")
+        else -> null
+    }
+}.toSet()
 
 internal data class DesktopAlertChanges(val alerts: List<DesktopAlert>, val clear: Set<DesktopTaskKey>)
 
@@ -73,7 +82,7 @@ internal class DesktopAlertTransitions {
                 AlertKind.QUESTION -> row.questionMark == null
                 AlertKind.REVIEW -> !row.needsReview
                 AlertKind.FINISHED, AlertKind.RUN_READY -> !row.finished
-                AlertKind.PLAN, AlertKind.ATTENTION -> row.decisionMark == null || row.decisionKind != kind
+                AlertKind.PLAN, AlertKind.ATTENTION -> row.decisionMarks.isEmpty() || row.decisionKind != kind
             }
         }.keys.toSet()
         clear.forEach(notified::remove)
@@ -84,7 +93,7 @@ internal class DesktopAlertTransitions {
             val kind = when {
                 row.questionMark != null && row.questionMark != old?.questionMark -> AlertKind.QUESTION
                 row.needsReview && old?.needsReview == false -> AlertKind.REVIEW
-                row.decisionMark != null && row.decisionMark != old?.decisionMark -> row.decisionKind
+                (row.decisionMarks - old?.decisionMarks.orEmpty()).isNotEmpty() -> row.decisionKind
                 row.finished && old != null && !old.finished ->
                     if (row.key.area == AlertArea.LEAD) AlertKind.RUN_READY else AlertKind.FINISHED
                 else -> return@mapNotNull null

@@ -305,6 +305,8 @@ internal fun DeskFleetPanel(controller: DeskController) {
             item(key = "lead") {
                 DeskLeadCard(run, session, ready && controller.problem == null, assign = { task, model ->
                     if (session === controller.draftSession) controller.assignLeadModel(run, task, model)
+                }, allow = { task, raise ->
+                    if (session === controller.draftSession) controller.raiseLeadCap(run, task, raise)
                 }) { action, note, sent ->
                     if (session === controller.draftSession) controller.actOnLead(run, action, note, sent)
                 }

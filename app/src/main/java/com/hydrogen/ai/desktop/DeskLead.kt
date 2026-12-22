@@ -24,6 +24,12 @@ internal enum class DeskLeadAction(val wire: String, val decides: Boolean = fals
 /** One model the run may use, named as the PC sent it. */
 internal data class DeskLeadModel(val provider: String, val model: String, val effort: String, val free: Boolean)
 
+/** What continuing a capped task adds, in millionths of a US dollar. The run cap is null when it stays as it is. */
+internal data class DeskLeadRaise(val addMicros: Long, val runCapMicros: Long? = null)
+
+/** What a task has used and may use, in millionths of a US dollar. A zero cap means it could not start. Without a raise it can’t get more. */
+internal data class DeskLeadCapped(val spentMicros: Long, val capMicros: Long, val raise: DeskLeadRaise? = null)
+
 internal data class DeskLeadTask(
     val number: Int, val name: String, val scope: String, val after: List<Int>, val state: String, val attempt: Int,
     val role: String = "", val model: Int? = null, val why: String = "",
@@ -31,9 +37,13 @@ internal data class DeskLeadTask(
     val switching: Int? = null,
     /** The stronger model the lead asks to use after two failures. */
     val raise: Int? = null,
-    val estimateUsd: Pair<Double, Double>? = null
+    val estimateUsd: Pair<Double, Double>? = null,
+    val capped: DeskLeadCapped? = null,
+    /** Several models do this task. Their models can’t change while they work. */
+    val racing: Boolean = false
 ) {
     val asking get() = state == "asking" && raise != null
+    val atCap get() = state == "capped" && capped != null
 }
 
 internal data class DeskLeadDecision(
@@ -64,10 +74,16 @@ internal data class DeskLeadRun(
 
     /** Whether this phone may still choose the task’s model. Finished work keeps the one it used. */
     fun canAssign(task: DeskLeadTask) = task.model != null && when (phase) {
-        "plan-review" -> revision != null && models.size > 1
-        "running", "interrupted" -> task.asking || (models.size > 1 && (task.state == "waiting" || task.state == "running"))
+        "plan-review" -> revision != null && models.size > 1 && !task.racing
+        "running", "interrupted" -> task.asking || (models.size > 1 && !task.racing && (task.state == "waiting" || task.state == "running" || task.atCap))
         else -> false
     }
+
+    /** Whether the task waits for the owner, who may also leave it out. */
+    fun canLeaveOut(task: DeskLeadTask) = task.model != null && (phase == "running" || phase == "interrupted") && (task.asking || task.atCap)
+
+    /** The amounts this phone may allow for a capped task, or null when the PC offers none. */
+    fun raiseFor(task: DeskLeadTask) = task.capped?.raise.takeIf { task.atCap && canLeaveOut(task) }
 
     val actions get() = when (phase) {
         "plan-review" -> if (revision == null) listOf(DeskLeadAction.Stop) else listOf(DeskLeadAction.Approve, DeskLeadAction.Decline)
@@ -86,6 +102,13 @@ private fun JsonObject.usd(key: String) = (get(key) as? JsonPrimitive)?.let {
     require(!it.isString)
     requireNotNull(it.doubleOrNull).also { value -> require(value.isFinite() && value >= 0) }
 }
+
+/** The most the PC accepts for one amount the owner allows, in millionths of a US dollar. */
+private const val MOST_MICROS = 1_000_000_000L
+private fun JsonObject.micros(key: String, range: LongRange) = number(key).also { require(it in range) }
+private fun JsonObject.capped() = DeskLeadCapped(micros("spentMicros", 0..Long.MAX_VALUE), micros("capMicros", 0..Long.MAX_VALUE), get("raise")?.jsonObject?.run {
+    DeskLeadRaise(micros("addMicros", 1..MOST_MICROS), if ("runCapMicros" in this) micros("runCapMicros", 1..MOST_MICROS) else null)
+})
 
 /** An empty result means the PC has no run, or none in a folder shared with this phone. */
 internal fun JsonElement.leadRun(): DeskLeadRun? {
@@ -121,7 +144,7 @@ internal fun JsonElement.leadRun(): DeskLeadRun? {
                     val (low, high) = range.map { requireNotNull(it.jsonPrimitive.also { value -> require(!value.isString) }.doubleOrNull) }
                     require(low.isFinite() && high.isFinite() && low >= 0 && high >= low)
                     low to high
-                })
+                }, get("capped")?.jsonObject?.capped(), "race" in this && count("race", 1..12) > 0)
         }
     }
     require(tasks.distinctBy { it.number }.size == tasks.size)
