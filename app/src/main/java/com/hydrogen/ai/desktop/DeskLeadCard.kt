@@ -34,6 +34,7 @@ import com.hydrogen.ai.ui.components.OrbitButtonStyle
 import com.hydrogen.ai.ui.theme.OrbitIcons
 import com.hydrogen.ai.ui.theme.OrbitTheme
 import java.math.BigDecimal
+import java.math.RoundingMode
 import java.util.Date
 import java.util.Locale
 
@@ -90,6 +91,8 @@ private val decisionText = mapOf(
 /** A word from a newer PC is shown as it came. */
 private fun Resources.word(known: Map<String, Int>, value: String) = known[value]?.let { getString(it) } ?: value
 private fun dollars(value: Double) = String.format(Locale.US, "%.2f", value)
+/** For an amount that is a limit, so rounding never makes it look smaller. */
+private fun dollarsUp(value: Double) = BigDecimal.valueOf(value).setScale(2, RoundingMode.CEILING).toPlainString()
 private fun dollars(micros: Long) = dollars(micros / 1_000_000.0)
 
 /** Every digit of an amount the owner is about to allow, so the button never shows less than it sends. */
@@ -121,6 +124,7 @@ internal fun DeskLeadCard(
         DeskHint(uiResources.getString(R.string.fleet_lead_project, run.folder))
         DeskHint(uiResources.getString(R.string.fleet_lead_model, run.provider, run.model))
         DeskHint(if (run.capUsd == null) uiResources.getString(R.string.fleet_lead_free)
+            else if (run.unknownUsd > 0) uiResources.getString(R.string.fleet_lead_spent_unknown, dollarsUp(run.spentUsd ?: 0.0), dollars(run.capUsd), dollarsUp(run.unknownUsd))
             else uiResources.getString(R.string.fleet_lead_spent, dollars(run.spentUsd ?: 0.0), dollars(run.capUsd)))
         DeskHint(uiResources.getString(R.string.fleet_lead_limits, run.parallel, run.turns, run.minutes))
         DeskHint(uiResources.getString(R.string.fleet_lead_commit, run.commit))

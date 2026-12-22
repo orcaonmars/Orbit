@@ -80,7 +80,9 @@ internal data class DeskLeadRun(
     /** The owner lets this phone review, approve and send back the finished work. */
     val canReview: Boolean = false,
     /** The owner's last build and test run on the PC. */
-    val check: String = ""
+    val check: String = "",
+    /** The part of [spentUsd] the PC only holds because its real cost is unknown. Zero can also mean an older PC that doesn’t say. */
+    val unknownUsd: Double = 0.0
 ) {
     /** Tasks a worker can change again after the run finished. */
     val changeable get() = tasks.filter { it.role != "scout" && it.state in setOf("done", "unchanged", "failed") }
@@ -189,6 +191,6 @@ internal fun JsonElement.leadRun(): DeskLeadRun? {
         view.string("run").checkedId(), phase, goal, folder, commit, provider, model, view.usd("capUsd"), view.usd("spentUsd"),
         view.count("parallel", 1..100), view.count("turns", 1..10_000), view.count("minutes", 1..100_000), view.flag("full"),
         tasks, revision, note(view.optionalText("branch"), 200), note(view.optionalText("problem"), 300), log, models,
-        phase == "ready" && view["canReview"] == JsonPrimitive(true), note(view.optionalText("check"), 32)
+        phase == "ready" && view["canReview"] == JsonPrimitive(true), note(view.optionalText("check"), 32), view.usd("unknownUsd") ?: 0.0
     )
 }
