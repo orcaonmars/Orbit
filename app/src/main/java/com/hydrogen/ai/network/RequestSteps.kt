@@ -16,8 +16,12 @@ internal class RequestSteps : AbstractCoroutineContextElement(RequestSteps) {
     @Volatile var last: RequestStep? = null
         private set
 
+    /** The status the service really answered with. An error inside a reply names its own code, never this one. */
+    @Volatile var status: Int? = null
+
     fun record(step: RequestStep?) {
         last = step
+        if (step == null) status = null
     }
 
     companion object Key : CoroutineContext.Key<RequestSteps> {
@@ -55,6 +59,7 @@ internal fun HttpURLConnection.postOnce(body: ByteArray, steps: RequestSteps): I
         e.responseCode()
     }
     steps.record(RequestStep.REPLY_STARTED)
+    steps.status = status
     return status
 }
 
