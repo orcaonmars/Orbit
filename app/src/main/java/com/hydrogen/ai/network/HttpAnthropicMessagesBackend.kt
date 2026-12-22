@@ -205,6 +205,7 @@ class HttpAnthropicMessagesBackend(
         allowRetry: Boolean = true
     ): Attempt {
         var conn: HttpURLConnection? = null
+        val steps = RequestSteps.start()
         return try {
             conn = open("$baseUrl/v1/messages", "POST", key, baseUrl).apply {
                 doOutput = true
@@ -216,14 +217,13 @@ class HttpAnthropicMessagesBackend(
             }
             val live: HttpURLConnection = conn
             withCancellableConnection(live) {
-                live.outputStream.use { it.write(bodyJson.toString().toByteArray(Charsets.UTF_8)) }
-                val code = live.responseCode
+                val code = live.postOnce(bodyJson.toString().toByteArray(Charsets.UTF_8), steps)
                 if (code !in 200..299) {
                     val errorBody = readBody(live, true).text
                     val error = RelayErrorClassifier.classifyHttpError(
                         code, errorBody, live.getHeaderField("Retry-After"), ProviderRoute.ANTHROPIC_MESSAGES, service
                     )
-                    val failure = ChatDispatchResult.Failure(error.copy(technicalDetail = SecretRedactor.redact(error.technicalDetail, listOf(key))))
+                    val failure = ChatDispatchResult.Failure(error.copy(technicalDetail = SecretRedactor.redact(error.technicalDetail, listOf(key)))).at(steps)
                     return if (allowRetry && shouldRetrySafer(code, errorBody, built)) Attempt.RetrySafer(failure) else Attempt.Done(failure)
                 }
                 val type = live.contentType?.lowercase().orEmpty()
@@ -242,12 +242,12 @@ class HttpAnthropicMessagesBackend(
                         parseCompleteReply(body.text, service)
                     }
                 }
-                Attempt.Done(outcome.toResult(code, model, built.usedVision, wasStreamed = stream && type.contains("text/event-stream"), service))
+                Attempt.Done(outcome.toResult(code, model, built.usedVision, wasStreamed = stream && type.contains("text/event-stream"), service).at(steps))
             }
         } catch (ce: CancellationException) {
             throw ce
         } catch (e: IOException) {
-            Attempt.Done(ChatDispatchResult.Failure(NetworkErrorClassifier.classify(e, baseUrl, service, forChat = true)))
+            Attempt.Done(ChatDispatchResult.Failure(NetworkErrorClassifier.classify(e, baseUrl, service, forChat = true)).at(steps))
         } finally {
             conn?.disconnect()
         }

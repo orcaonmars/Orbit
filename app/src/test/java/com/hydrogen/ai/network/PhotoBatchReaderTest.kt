@@ -333,6 +333,40 @@ class PhotoBatchReaderTest {
         }
     }
 
+    @Test fun aConnectTimeoutIsTriedOnceMoreAndNeverReportedAsCounted() = runTest {
+        val timedOut = dropped(java.net.SocketTimeoutException("connect timed out")).let {
+            it.copy(error = it.error.copy(lastStep = com.hydrogen.ai.model.RequestStep.CONNECTING))
+        }
+        val recovered = FakeService(mutableListOf(timedOut, ok("filled")))
+        val whole = PhotoBatchReader(DispatchImagePacker(FakeComposer())) {}
+            .prepare(request(listOf(user("u", "", (1..40).map(::image)))), 8, "s", recovered::send)
+            as PhotoBatchReader.Outcome.Ready
+        assertEquals(listOf(1, 1, 2), parts(recovered))
+        assertEquals(0, whole.roundsMissed)
+
+        val missed = FakeService(mutableListOf(timedOut, timedOut))
+        val ready = PhotoBatchReader(DispatchImagePacker(FakeComposer())) {}
+            .prepare(request(listOf(user("u", "", (1..40).map(::image)))), 8, "s", missed::send)
+            as PhotoBatchReader.Outcome.Ready
+        assertEquals(listOf(1, 1, 2), parts(missed))
+        assertFalse(ready.notes.first().maybeCounted)
+    }
+
+    @Test fun aRecordedStepAfterConnectingLeavesTheOutcomeUnknown() = runTest {
+        for (step in com.hydrogen.ai.model.RequestStep.values().drop(1)) {
+            // The exception alone would say "never connected"; what was recorded wins.
+            val lost = dropped(java.net.ConnectException("x")).let {
+                it.copy(error = it.error.copy(lastStep = step, sourceLayer = NetworkErrorClassifier.OTHER))
+            }
+            val service = FakeService(mutableListOf(lost))
+            val ready = PhotoBatchReader(DispatchImagePacker(FakeComposer())) {}
+                .prepare(request(listOf(user("u", "", (1..40).map(::image)))), 8, "s", service::send)
+                as PhotoBatchReader.Outcome.Ready
+            assertEquals(step.name, listOf(1, 2), parts(service))
+            assertTrue(step.name, ready.notes.first().maybeCounted)
+        }
+    }
+
     @Test fun anOwnServerGetsASecondTryBecauseNothingIsCharged() = runTest {
         for ((name, outcome) in unknownOutcomes - "secure connection lost after sending") {
             val service = FakeService(mutableListOf(outcome, ok("filled")))

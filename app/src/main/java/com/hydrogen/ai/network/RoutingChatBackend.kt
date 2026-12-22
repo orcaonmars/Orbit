@@ -12,6 +12,7 @@ import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 
 // Socket read timeouts alone don't bound a stream of keep-alive events or an upload. An attempt ends after
@@ -115,19 +116,23 @@ class RoutingChatBackend(
             sendWithOverloadRetry(onStreamDelta, retryPause) { deltas ->
                 // Each attempt (including a photo round) has its own limits. A parent cancellation
                 // is still Stop, not a timeout; the transport's cancellation handler closes the socket.
+                val steps = RequestSteps()
                 withProgressTimeoutOrNull(CHAT_IDLE_LIMIT_MS, CHAT_ATTEMPT_CEILING_MS) { progress ->
-                    val attempt = currentCoroutineContext()
-                    backend.sendChat(request, config, bearerToken) { delta ->
-                        // A buffered callback can arrive while the expired socket is closing.
-                        if (attempt.isActive) {
-                            if (delta.showsProgress()) progress()
-                            deltas(delta)
+                    withContext(steps) {
+                        val attempt = currentCoroutineContext()
+                        backend.sendChat(request, config, bearerToken) { delta ->
+                            // A buffered callback can arrive while the expired socket is closing.
+                            if (attempt.isActive) {
+                                if (delta.showsProgress()) progress()
+                                deltas(delta)
+                            }
                         }
                     }
                 } ?: ChatDispatchResult.Failure(ProviderError(
                     category = ProviderErrorCategory.NETWORK_TIMEOUT,
                     userMessage = "The service took too long to finish. Tap Try again or try a smaller model.",
-                    sourceLayer = NetworkErrorClassifier.TIMEOUT
+                    sourceLayer = NetworkErrorClassifier.TIMEOUT,
+                    lastStep = steps.last
                 ))
             }
         }

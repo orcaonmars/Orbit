@@ -14,6 +14,7 @@ import com.hydrogen.ai.model.ProviderErrorCategory
 import com.hydrogen.ai.model.ProviderPresets
 import com.hydrogen.ai.model.ProviderRoute
 import com.hydrogen.ai.model.RelayConfig
+import com.hydrogen.ai.model.RequestStep
 import com.hydrogen.ai.model.WebSearch
 import java.io.ByteArrayOutputStream
 import java.io.IOException
@@ -224,7 +225,8 @@ class HttpGeminiHydrogenRelayBackend(
             streamed = true
             onStreamDelta(delta)
         }
-        val result = sendOnce(baseUrl, token, wifi, model, useStream, request, tracked, protocol)
+        val steps = RequestSteps.start()
+        val result = sendOnce(baseUrl, token, wifi, model, useStream, request, tracked, protocol, steps).at(steps)
         return Dispatch(result, streamed)
     }
 
@@ -236,7 +238,8 @@ class HttpGeminiHydrogenRelayBackend(
         useStream: Boolean,
         request: ChatDispatchRequest,
         onStreamDelta: suspend (StreamDelta) -> Unit,
-        protocol: OpenAiProtocol
+        protocol: OpenAiProtocol,
+        steps: RequestSteps
     ): ChatDispatchResult {
         if (protocol == OpenAiProtocol.RESPONSES && wifi != null) {
             // Plain-http Wi-Fi model servers are only wired for Chat Completions. Say so rather than send a request they can't serve.
@@ -254,12 +257,12 @@ class HttpGeminiHydrogenRelayBackend(
             return ChatDispatchResult.Failure(payloadBuild.error)
         }
         if (protocol == OpenAiProtocol.RESPONSES) {
-            return sendResponses(baseUrl, token, model, useStream, request, payloadBuild, onStreamDelta)
+            return sendResponses(baseUrl, token, model, useStream, request, payloadBuild, onStreamDelta, steps)
         }
         if (wifi != null) {
             return sendChatOverWifi(
                 wifi, request, payloadBuild.body!!.toString().toByteArray(Charsets.UTF_8), model, useStream,
-                payloadBuild.usedVision, onStreamDelta
+                payloadBuild.usedVision, onStreamDelta, steps
             )
         }
         var conn: HttpURLConnection? = null
@@ -279,8 +282,7 @@ class HttpGeminiHydrogenRelayBackend(
             val live: HttpURLConnection = conn
             withCancellableConnection(live) {
                 val payload = withStreamUsage(payloadBuild.body!!, baseUrl, useStream)
-                live.outputStream.use { it.write(payload.toString().toByteArray(Charsets.UTF_8)) }
-                val code = live.responseCode
+                val code = live.postOnce(payload.toString().toByteArray(Charsets.UTF_8), steps)
                 if (code !in 200..299) {
                     val body = readStream(live, true)
                     return ChatDispatchResult.Failure(
@@ -321,7 +323,8 @@ class HttpGeminiHydrogenRelayBackend(
         useStream: Boolean,
         request: ChatDispatchRequest,
         payloadBuild: PayloadBuildResult,
-        onStreamDelta: suspend (StreamDelta) -> Unit
+        onStreamDelta: suspend (StreamDelta) -> Unit,
+        steps: RequestSteps
     ): ChatDispatchResult {
         val chatMessages = payloadBuild.body?.get("messages") as? JsonArray ?: JsonArray(emptyList())
         val webSearch = request.hostedSearch == WebSearch.OPENAI
@@ -351,8 +354,7 @@ class HttpGeminiHydrogenRelayBackend(
             }
             conn = connection
             withCancellableConnection(connection) {
-                connection.outputStream.use { it.write(body.toString().toByteArray(Charsets.UTF_8)) }
-                val code = connection.responseCode
+                val code = connection.postOnce(body.toString().toByteArray(Charsets.UTF_8), steps)
                 if (code !in 200..299) {
                     val text = readStream(connection, true)
                     ChatDispatchResult.Failure(
@@ -742,7 +744,8 @@ class HttpGeminiHydrogenRelayBackend(
         endpoint: String,
         headers: Map<String, String>,
         body: ByteArray? = null,
-        onSocket: (Socket) -> Unit = {}
+        onSocket: (Socket) -> Unit = {},
+        onStep: (RequestStep) -> Unit = {}
     ): LanHttpStream {
         require(headers.keys.none { it.equals("Authorization", ignoreCase = true) }) { "No keys over plain Wi-Fi." }
         return LanHttpTransport.open(
@@ -754,7 +757,8 @@ class HttpGeminiHydrogenRelayBackend(
             body = body,
             connectTimeoutMs = connectTimeoutMs,
             readTimeoutMs = readTimeoutMs,
-            onSocket = onSocket
+            onSocket = onSocket,
+            onStep = onStep
         )
     }
 
@@ -863,7 +867,8 @@ class HttpGeminiHydrogenRelayBackend(
         model: String,
         useStream: Boolean,
         usedVision: Boolean,
-        onStreamDelta: suspend (StreamDelta) -> Unit
+        onStreamDelta: suspend (StreamDelta) -> Unit,
+        steps: RequestSteps
     ): ChatDispatchResult {
         val headers = linkedMapOf(
             "Content-Type" to "application/json; charset=utf-8",
@@ -874,7 +879,7 @@ class HttpGeminiHydrogenRelayBackend(
         try {
             // Stop closes the socket, so a reply the server is still thinking about doesn't hold the read open.
             withCancellableCloseables { register ->
-                openWifi(target, "POST", "/v1/chat/completions", headers, payload, onSocket = register).use { reply ->
+                openWifi(target, "POST", "/v1/chat/completions", headers, payload, register, steps::record).use { reply ->
                     if (reply.status !in 200..299) {
                         val body = readCapped(reply.body)
                         return ChatDispatchResult.Failure(wifiHttpFailure(reply.status, body, reply.headers["retry-after"]))

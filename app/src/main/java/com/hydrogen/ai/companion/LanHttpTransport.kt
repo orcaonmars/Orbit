@@ -1,5 +1,6 @@
 package com.hydrogen.ai.companion
 
+import com.hydrogen.ai.model.RequestStep
 import java.io.BufferedInputStream
 import java.io.ByteArrayOutputStream
 import java.io.Closeable
@@ -108,23 +109,28 @@ internal object LanHttpTransport {
         connectTimeoutMs: Int,
         readTimeoutMs: Int,
         maxBodyBytes: Long = MAX_STREAM_BYTES,
-        onSocket: (Socket) -> Unit = {}
+        onSocket: (Socket) -> Unit = {},
+        onStep: (RequestStep) -> Unit = {}
     ): LanHttpStream {
         val request = buildRequest(address, port, method, pathAndQuery, headers, body)
         val socket = Socket()
         try {
             onSocket(socket)
+            onStep(RequestStep.CONNECTING)
             try {
                 socket.connect(InetSocketAddress(InetAddress.getByAddress(address), port), connectTimeoutMs)
             } catch (e: IOException) {
                 throw LanConnectException(e)
             }
+            onStep(RequestStep.CONNECTED)
             socket.soTimeout = readTimeoutMs
             socket.tcpNoDelay = true
             val out = socket.getOutputStream()
             out.write(request)
             out.flush()
+            onStep(RequestStep.SENT)
             return readStreamingResponse(BufferedInputStream(socket.getInputStream()), maxBodyBytes, socket)
+                .also { onStep(RequestStep.REPLY_STARTED) }
         } catch (e: Throwable) {
             runCatching { socket.close() }
             throw e

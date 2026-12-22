@@ -11,6 +11,7 @@ import com.hydrogen.ai.model.ProviderPreset
 import com.hydrogen.ai.model.ProviderPresets
 import com.hydrogen.ai.model.ProviderRoute
 import com.hydrogen.ai.model.RelayConfig
+import com.hydrogen.ai.model.RequestStep
 import com.hydrogen.ai.ui.pcServerChoices
 import com.hydrogen.ai.ui.urlHint
 import java.io.BufferedInputStream
@@ -214,6 +215,23 @@ class WifiModelServerTest {
             assertNull("no access key over plain Wi-Fi", sent.headers["authorization"])
             assertTrue(sent.body, sent.body.contains("\"qwen3-8b\""))
             assertTrue(sent.body, sent.body.contains("Say hello"))
+        }
+    }
+
+    @Test
+    fun aFailureOverWifiSaysHowFarItGot() {
+        fun lastStep(port: Int): RequestStep? {
+            val config = RelayConfig(ProviderRoute.GEMINI_HYDROGEN_RELAY, wifiUrl(port), "qwen3-8b", streamingEnabled = false)
+            val result = runBlocking { backend().sendChat(request(stream = false), config, null) { } }
+            return (result as ChatDispatchResult.Failure).error.lastStep
+        }
+        assertEquals(RequestStep.CONNECTING, lastStep(ServerSocket(0).use { it.localPort }))
+        RawServer { _, _ -> }.use { server ->
+            assertEquals(RequestStep.SENT, lastStep(server.port))
+            assertEquals(1, server.requests.size)
+        }
+        RawServer { _, out -> out.write(jsonReply(500, "{}")) }.use { server ->
+            assertEquals(RequestStep.REPLY_STARTED, lastStep(server.port))
         }
     }
 

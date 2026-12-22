@@ -7,6 +7,7 @@ import com.hydrogen.ai.model.MessageRole
 import com.hydrogen.ai.model.PhotoReadingPlan
 import com.hydrogen.ai.model.ProviderError
 import com.hydrogen.ai.model.ProviderErrorCategory
+import com.hydrogen.ai.model.RequestStep
 import java.security.MessageDigest
 import java.util.Base64
 import kotlinx.coroutines.NonCancellable
@@ -20,7 +21,8 @@ import kotlinx.coroutines.withContext
  * [PhotoReadingPlan]), and returns the request to send next, with every round's notes added to the message.
  *
  * Rounds go one after another, never side by side, so a service's per-minute limits are respected. A round that
- * the service turned away as busy (429, 503, 529) is tried once more after the wait it asked for, up to 30 seconds.
+ * the service turned away as busy (429, 503, 529) is tried once more after the wait it asked for, up to 30 seconds,
+ * and so is one that never left the phone because connecting timed out.
  * A round whose outcome is unknown (a timeout, a dropped connection, a server error, an empty reply) is never sent
  * again without the person asking, because the service may already have read and charged for it; only the user's
  * own server gets a second try then. If a round still fails, the answer goes ahead without that round's notes and
@@ -219,7 +221,8 @@ class PhotoBatchReader(
         is ChatDispatchResult.Failure -> !result.unsafeToRepeat &&
             (result.error.retryAfterSeconds ?: 0) <= MAX_WAIT_SECONDS &&
             result.error.category in PASSING && result.error.sourceLayer !in OFFLINE &&
-            (ownServer || result.error.httpStatus in RetryAfterPolicy.RETRY_STATUSES)
+            (ownServer || result.error.httpStatus in RetryAfterPolicy.RETRY_STATUSES ||
+                result.error.lastStep == RequestStep.CONNECTING)
     }
 
     /** True unless the service clearly refused the round or the connection to it was never made. */

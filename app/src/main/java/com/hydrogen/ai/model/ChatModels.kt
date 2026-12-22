@@ -239,6 +239,19 @@ enum class ProviderErrorCategory(val title: String) {
     INTERRUPTED("Reply cut off")
 }
 
+/** How far a request got before it failed. */
+@Serializable
+enum class RequestStep {
+    /** No connection was made, so the request wasn't sent. */
+    CONNECTING,
+    /** Connected. It isn't known whether the whole request went out. */
+    CONNECTED,
+    /** The whole request went out and no reply had started. */
+    SENT,
+    /** The service had started to answer, if only with an error. */
+    REPLY_STARTED
+}
+
 @Serializable
 data class ProviderError(
     val category: ProviderErrorCategory,
@@ -246,7 +259,9 @@ data class ProviderError(
     val userMessage: String,
     val technicalDetail: String = "",
     val retryAfterSeconds: Int? = null,
-    val sourceLayer: String = "client"
+    val sourceLayer: String = "client",
+    /** Null when the step wasn't recorded; then nothing may be claimed about it. */
+    val lastStep: RequestStep? = null
 )
 
 /** One-based photo numbers without a successful detailed read, split by evidence in the final request. */
