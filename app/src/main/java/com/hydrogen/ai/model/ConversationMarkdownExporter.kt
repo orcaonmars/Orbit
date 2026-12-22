@@ -21,7 +21,7 @@ object ConversationMarkdownExporter {
         conversation.messages.forEach { message ->
             if (!isVisible(message)) return@forEach
             val body = messageText(message, words)
-            val names = message.attachments.orEmpty()
+            val names = (message.attachments.orEmpty() + message.missingFiles)
                 .map { escapeInline(singleLine(it.displayName)).ifBlank { words.attachment } }
             if (body.isEmpty() && names.isEmpty()) return@forEach
 
@@ -58,7 +58,7 @@ object ConversationMarkdownExporter {
     }
 
     internal fun hasContent(chat: Conversation): Boolean = chat.messages.any {
-        isVisible(it) && (it.attachments.orEmpty().isNotEmpty() || messageText(it).isNotBlank())
+        isVisible(it) && (it.attachments.orEmpty().isNotEmpty() || it.missingFiles.isNotEmpty() || messageText(it).isNotBlank())
     }
 
     /** Text placed on the clipboard when a single message is copied (document tags left out). */

@@ -68,6 +68,8 @@ Settings, **Back up chats** saves chat text and reply versions as one file. It n
 holds photos, files, drafts or keys. **Restore chats** first shows how many chats
 will be added, how many are already on the phone, and what is damaged or missing.
 Nothing changes until you choose Restore, and chats already on the phone are kept.
+A restored chat shows the names of its photos and files, marked **Not in the backup**.
+You can search for those names, but the files can’t be opened or sent.
 
 **Why is a chat shown as plain text?**
 
