@@ -5,6 +5,7 @@ import android.util.JsonToken
 import com.hydrogen.ai.model.ChatMessage
 import com.hydrogen.ai.model.Conversation
 import com.hydrogen.ai.model.ConversationListTools
+import com.hydrogen.ai.model.ImportedChats
 import com.hydrogen.ai.model.MessageRole
 import com.hydrogen.ai.network.SecretRedactor
 import java.io.BufferedInputStream
@@ -188,11 +189,11 @@ internal object ChatHistoryFile {
             val messageId = opaque(chatId, key)
             if (turn.role == MessageRole.USER) question = messageId
             ChatMessage(messageId, question ?: messageId, turn.role, safeText(turn.text), turn.time ?: start,
-                modelId = "ChatGPT")
+                modelId = ImportedChats.CHATGPT)
         }
         val label = ConversationListTools.normalizeTitle(safeText(title.orEmpty())) ?: "Imported chat"
         return Conversation(chatId, label, start, maxOf(start, updated ?: messages.last().createdAtEpochMs),
-            modelId = "ChatGPT", messages = messages, archived = archived)
+            modelId = ImportedChats.CHATGPT, messages = messages, archived = archived)
     }
 
     /**
@@ -302,10 +303,10 @@ internal object ChatHistoryFile {
         val messages = turns.mapIndexed { index, turn ->
             val messageId = opaque(chatId, index.toString())
             if (turn.role == MessageRole.USER) question = messageId
-            ChatMessage(messageId, question ?: messageId, turn.role, safeText(turn.text), time, modelId = "Orbit Desktop")
+            ChatMessage(messageId, question ?: messageId, turn.role, safeText(turn.text), time, modelId = ImportedChats.DESKTOP)
         }
         val label = ConversationListTools.normalizeTitle(safeText(title.orEmpty())) ?: "Imported chat"
-        return Conversation(chatId, label, 0L, time, modelId = "Orbit Desktop", messages = messages)
+        return Conversation(chatId, label, 0L, time, modelId = ImportedChats.DESKTOP, messages = messages)
     }
 
     private fun JsonReader.node(now: Long): Node {
