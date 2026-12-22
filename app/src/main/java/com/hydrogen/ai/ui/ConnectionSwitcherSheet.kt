@@ -78,7 +78,8 @@ import com.hydrogen.ai.ui.theme.OrbitTheme
  * Rows stay quiet: a name, where it runs and a check on the one in use. Favorite, rename and delete sit behind one
  * "more" button per row, and a provider has its own "more" button to delete it with all its models, so the sheet
  * reads as a list of choices rather than a toolbar. Deleting always asks first. Deleting what is in use switches to
- * another saved model first, and is refused when nothing else is saved.
+ * another saved model first, and is refused when nothing else is saved. A hidden model stays saved and searchable, and
+ * is listed only after "Show hidden models".
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -95,6 +96,7 @@ fun ConnectionSwitcherSheet(
     onRemoveProvider: (models: List<SavedConnection>, replacement: SavedConnection?) -> Unit,
     onRename: (SavedConnection) -> Unit,
     onPin: (SavedConnection) -> Unit,
+    onHide: (SavedConnection) -> Unit,
     onOpenSettings: () -> Unit,
     onDismiss: () -> Unit
 ) {
@@ -105,6 +107,8 @@ fun ConnectionSwitcherSheet(
     val space = OrbitTheme.space
     var query by rememberSaveable { mutableStateOf("") }
     var selectedServer by rememberSaveable { mutableStateOf<String?>(null) }
+    var showHidden by rememberSaveable { mutableStateOf(false) }
+    val shown = remember(connections, current) { SavedConnections.shown(connections, current) }
     val groups = remember(connections, current) { orderProviders(groupByServer(connections), current) }
     var deletingModel by remember { mutableStateOf<SavedConnection?>(null) }
     var deletingProvider by remember { mutableStateOf<Pair<String, List<SavedConnection>>?>(null) }
@@ -197,8 +201,15 @@ fun ConnectionSwitcherSheet(
                         },
                         onRemove = { deletingModel = connection },
                         onRename = { onRename(connection) },
-                        onPin = { onPin(connection) }
+                        onPin = { onPin(connection) },
+                        onHide = { onHide(connection) }
                     )
+                }
+            }
+            val showHiddenModels: @Composable (List<SavedConnection>, Boolean) -> Unit = { models, withServer ->
+                if (models.isNotEmpty()) {
+                    HiddenModelsRow(models.size, showHidden) { showHidden = !showHidden }
+                    if (showHidden) showModels(models, withServer)
                 }
             }
             AnimatedContent(
@@ -215,7 +226,11 @@ fun ConnectionSwitcherSheet(
                     val level = groups.firstOrNull { it.first == server }
                     if (level != null) {
                         Spacer(Modifier.height(space.xs))
-                        showModels(SavedConnections.favoritesFirst(matches.filter { it in level.second }), false)
+                        val found = SavedConnections.favoritesFirst(matches.filter { it in level.second })
+                        if (query.isNotBlank()) showModels(found, false) else {
+                            showModels(found.filter { it in shown }, false)
+                            showHiddenModels(found.filterNot { it in shown }, false)
+                        }
                     } else if (query.isNotBlank()) {
                         groups.forEach { (name, models) ->
                             val found = models.filter { it in matches }
@@ -226,29 +241,32 @@ fun ConnectionSwitcherSheet(
                             }
                         }
                     } else if (connections.isNotEmpty()) {
-                        val favorites = connections.filter { it.pinned }
+                        val favorites = shown.filter { it.pinned }
                         if (favorites.isNotEmpty()) {
                             SectionLabel(stringResource(R.string.switcher_favorites))
                             showModels(favorites, true)
                         }
-                        val recent = connections.filterNot { it.pinned }.take(3)
+                        val recent = shown.filterNot { it.pinned }.take(3)
                         if (recent.isNotEmpty()) {
                             SectionLabel(stringResource(R.string.switcher_recent))
                             showModels(recent, true)
                         }
-                        SectionLabel(stringResource(R.string.switcher_services))
-                        groups.forEach { (name, models) ->
+                        // A provider whose models are all hidden leaves the list too; they are under the row below it.
+                        val providers = groups.filter { (_, models) -> models.any { it in shown } }
+                        if (providers.isNotEmpty()) SectionLabel(stringResource(R.string.switcher_services))
+                        providers.forEach { (name, models) ->
                             ProviderRow(
                                 server = name,
                                 local = isLocalConnection(models.first()),
                                 multipleLocal = multipleLocalServers,
-                                count = models.size,
+                                count = models.count { it in shown },
                                 favorites = models.count { it.pinned },
                                 active = models.any { SavedConnections.isCurrent(it, current) },
                                 onClick = { selectedServer = name; query = "" },
                                 onDelete = { deletingProvider = name to models }
                             )
                         }
+                        showHiddenModels(connections.filterNot { it in shown }, true)
                     }
                 }
             }
@@ -564,6 +582,32 @@ private fun ProviderRow(
     }
 }
 
+/** Opens and closes the hidden models of the list it ends. */
+@Composable
+internal fun HiddenModelsRow(count: Int, open: Boolean, onToggle: () -> Unit) {
+    val orbit = OrbitTheme.colors
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(OrbitTheme.shapes.m)
+            .clickable(role = Role.Button, onClick = onToggle)
+            .heightIn(min = OrbitTheme.space.row)
+            .padding(horizontal = OrbitTheme.space.m)
+    ) {
+        Icon(if (open) OrbitIcons.EyeOff else OrbitIcons.Eye, contentDescription = null, tint = orbit.muted,
+            modifier = Modifier.size(18.dp))
+        Spacer(Modifier.width(OrbitTheme.space.m))
+        Text(
+            if (open) stringResource(R.string.switcher_hide_hidden)
+            else pluralStringResource(R.plurals.switcher_show_hidden, count, count),
+            style = MaterialTheme.typography.bodyMedium,
+            color = orbit.muted,
+            modifier = Modifier.weight(1f)
+        )
+    }
+}
+
 @Composable
 internal fun ModelRow(
     connection: SavedConnection,
@@ -572,7 +616,8 @@ internal fun ModelRow(
     onClick: () -> Unit,
     onRemove: () -> Unit,
     onRename: () -> Unit,
-    onPin: () -> Unit
+    onPin: () -> Unit,
+    onHide: () -> Unit
 ) {
     val uiResources = LocalResources.current
     val orbit = OrbitTheme.colors
@@ -615,6 +660,7 @@ internal fun ModelRow(
             val detail = listOfNotNull(
                 name.takeIf { connection.label.isNotBlank() },
                 caption,
+                uiResources.getString(R.string.switcher_hidden).takeIf { connection.hidden },
                 connection.reasoningMode.label.takeIf { connection.reasoningMode != ReasoningMode.AUTO }
             ).joinToString(", ")
             if (detail.isNotBlank()) {
@@ -648,6 +694,14 @@ internal fun ModelRow(
                         Icon(OrbitIcons.Edit, contentDescription = uiResources.getString(R.string.ui_rename_9b09e0, title), modifier = Modifier.size(18.dp))
                     },
                     onClick = { menuOpen = false; onRename() }
+                )
+                OrbitMenuItem(
+                    text = { Text(uiResources.getString(if (connection.hidden) R.string.switcher_show_model else R.string.switcher_hide_model)) },
+                    leadingIcon = {
+                        Icon(if (connection.hidden) OrbitIcons.Eye else OrbitIcons.EyeOff, contentDescription = null,
+                            modifier = Modifier.size(18.dp))
+                    },
+                    onClick = { menuOpen = false; onHide() }
                 )
                 DeleteMenuItem(uiResources.getString(R.string.saved_prompts_delete), uiResources.getString(R.string.ui_delete_6f9c757, title)) { menuOpen = false; onRemove() }
             }

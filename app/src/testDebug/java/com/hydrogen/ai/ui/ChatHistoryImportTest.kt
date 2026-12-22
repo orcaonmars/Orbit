@@ -18,6 +18,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.job
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
@@ -56,7 +57,15 @@ class ChatHistoryImportTest {
     @Before fun before() = Dispatchers.setMain(dispatcher)
     @After fun after() {
         models.forEach { it.viewModelScope.cancel() }
-        dispatcher.scheduler.advanceUntilIdle()
+        // A cancelled reader returns from its own thread. Resetting Main while it does fails the test.
+        val jobs = models.map { it.viewModelScope.coroutineContext.job }
+        val limit = System.nanoTime() + 5_000_000_000
+        do {
+            dispatcher.scheduler.advanceUntilIdle()
+            val busy = jobs.any { !it.isCompleted }
+            if (busy) Thread.sleep(1)
+        } while (busy && System.nanoTime() < limit)
+        assertTrue("Import work was still running", jobs.all { it.isCompleted })
         Dispatchers.resetMain()
     }
 
