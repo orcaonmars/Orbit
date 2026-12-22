@@ -295,6 +295,7 @@
     <string name="ui_forget_this_pc_bf7bd0">忘记这台电脑？</string>
     <string name="ui_free_models_only">仅免费模型</string>
     <string name="ui_free_options_shown_other_models_are_hidden">仅显示 %1$d 个免费选项，其他模型已隐藏。</string>
+    <string name="provider_key_billing">API 用量由服务商单独计费，付费的聊天订阅通常不包含。</string>
     <string name="ui_get_a_key_from">从 %1$s 获取密钥</string>
     <string name="ui_give_it_a_name_and_tell_it_how_to">给助手起个名字，再写下对它的要求。它可搭配任何模型使用，设置只保存在这部手机上。</string>
     <string name="ui_go_to_photo">跳转到照片</string>
@@ -850,6 +851,8 @@
     <string name="ui_any_openai_compatible_service_its_base_url_your_key">连接任何兼容 OpenAI 的服务：填写基础网址、密钥和模型</string>
     <string name="ui_api_key">API 密钥</string>
     <string name="ui_api_key_optional">API 密钥（可选）</string>
+    <string name="error_custom_service">自定义服务</string>
+    <string name="error_card_asked">服务：%1$s。模型：%2$s。</string>
     <string name="ui_check_your_key">检查密钥</string>
     <string name="ui_claude_models_with_your_own_api_key">用自己的 API 密钥连接 Claude 模型</string>
     <string name="ui_custom_anthropic_compatible">自定义（兼容 Anthropic）</string>
@@ -1154,6 +1157,7 @@
     <string name="ui_about_1_d_minutes">约 %1$d 分钟</string>
     <string name="ui_about_1_d_seconds">约 %1$d 秒</string>
     <string name="ui_about_1_second">约 1 秒</string>
+    <string name="error_step_subscription">付费的聊天订阅通常不包含 API 用量，服务商会单独计费。</string>
     <string name="ui_add_credits_or_turn_on_billing_on">请前往 %1$s 充值或开通计费。</string>
     <string name="ui_big_models_can_take_a_while_to_load_on">大模型在电脑上加载可能需要一段时间。请等它加载完，再点「重试」。</string>
     <string name="ui_check_that_the_key_is_for_and_that_it">请确认密钥适用于 %1$s，并且没有被删除。</string>

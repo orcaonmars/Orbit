@@ -302,6 +302,7 @@
     <string name="ui_forget_this_pc_bf7bd0">Forget this PC?</string>
     <string name="ui_free_models_only">Free models only</string>
     <string name="ui_free_options_shown_other_models_are_hidden">%1$d free options shown. Other models are hidden.</string>
+    <string name="provider_key_billing">The service bills API use separately. A paid chat subscription usually doesn’t include it.</string>
     <string name="ui_get_a_key_from">Get a key from %1$s</string>
     <string name="ui_give_it_a_name_and_tell_it_how_to">Give it a name and tell it how to behave. It works with every model and stays on this phone.</string>
     <string name="ui_go_to_photo">Go to photo</string>
@@ -858,6 +859,8 @@
     <string name="ui_any_openai_compatible_service_its_base_url_your_key">Any OpenAI-compatible service: its base URL, your key and a model</string>
     <string name="ui_api_key">API key</string>
     <string name="ui_api_key_optional">API key (optional)</string>
+    <string name="error_custom_service">Custom service</string>
+    <string name="error_card_asked">Service: %1$s. Model: %2$s.</string>
     <string name="ui_check_your_key">Check your key</string>
     <string name="ui_claude_models_with_your_own_api_key">Claude models with your own API key</string>
     <string name="ui_custom_anthropic_compatible">Custom (Anthropic-compatible)</string>
@@ -1163,6 +1166,7 @@
     <string name="ui_about_1_d_minutes">about %1$d minutes</string>
     <string name="ui_about_1_d_seconds">about %1$d seconds</string>
     <string name="ui_about_1_second">about 1 second</string>
+    <string name="error_step_subscription">A paid chat subscription usually doesn’t include API use, which the service bills separately.</string>
     <string name="ui_add_credits_or_turn_on_billing_on">Add credits or turn on billing on %1$s.</string>
     <string name="ui_big_models_can_take_a_while_to_load_on">Big models can take a while to load on a PC. Wait for it to finish, then tap Try again.</string>
     <string name="ui_check_that_the_key_is_for_and_that_it">Check that the key is for %1$s and that it hasn\'t been deleted.</string>
