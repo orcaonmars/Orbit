@@ -103,6 +103,8 @@ data class ChatUiState(
     /** A sent message of yours being edited in the composer; sending makes a new version of it (the old one is kept). */
     val editingMessageId: String? = null,
     val draftBeforeEdit: ParkedChatDraft? = null,
+    /** Unsent edits by chat, without the one in the message box. Read them with [editsOf]. */
+    val unsentEdits: Map<String, ChatEdits> = emptyMap(),
     /** Notes the user asked Orbit to remember; stored only on this device and added to the system message. */
     val memoryItems: List<MemoryItem> = emptyList(),
     val memoryEnabled: Boolean = true,
