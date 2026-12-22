@@ -55,8 +55,19 @@ jobs:
           "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --list_installed > ci-results/android-sdk.txt
 
       - name: Run JVM, lint, debug and unsigned release gates
+        timeout-minutes: 25
         shell: bash
         run: |
+          # This usually takes under 10 minutes. A stuck test prints nothing, so show where its threads wait.
+          (
+            sleep 270
+            for pid in $(pgrep -f GradleWorkerMain); do
+              echo "::warning::Tests are still running. Look for the test's name under \"Test worker\"."
+              timeout 30 jstack "$pid" || true
+            done
+          ) &
+          watch=$!
+          trap 'kill "$watch" 2>/dev/null || true' EXIT
           # APK compression runs inside the build JVM, not the test process.
           bash gradlew '-Dorg.gradle.jvmargs=-Xmx4096m -Dfile.encoding=UTF-8' \
             -I .github/scripts/package_trace.gradle --no-build-cache --max-workers=2 --continue --console=plain \
