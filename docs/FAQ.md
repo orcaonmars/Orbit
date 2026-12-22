@@ -29,6 +29,9 @@ connection need a [build from the current source](BUILDING.md#build). For Fleet,
 Saved chats live on this device. Sending a message shares the question, relevant
 history and any included photos or context with the selected service. Temporary
 chats stay out of saved history and backups; the service can still retain requests.
+If Orbit closes while reading a large photo set, notes from the finished parts stay
+on the phone so Try again doesn’t pay for them twice. They are removed once the
+question is answered, or with the chat.
 [How Orbit protects your data](SECURITY.md)
 
 **The connection test passed. Why did my message fail?**
