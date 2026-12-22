@@ -47,13 +47,19 @@ object PhotoJobCost {
     fun spentNanoUsd(messages: List<ChatMessage>): Long =
         MessageVersions.everyMessage(messages).sumOf { message -> message.spend.sumOf { it.knownNanoUsd() ?: 0L } }
 
-    /** Requests that may have cost something Orbit can't put a figure on. A server on the person's own network is free. */
-    fun unpricedRequests(messages: List<ChatMessage>): Int =
+    /**
+     * Requests that may have cost something Orbit can't put a figure on. A server on the person's own network is free.
+     * Replies copied into a branch are older than the chat itself and were asked for in another chat, so with
+     * [chatCreatedAtEpochMs] they don't count. Neither do replies imported from another app.
+     */
+    fun unpricedRequests(messages: List<ChatMessage>, chatCreatedAtEpochMs: Long = 0L): Int =
         MessageVersions.everyMessage(messages).filter { it.role == MessageRole.ASSISTANT }.sumOf { message ->
             val receipts = message.spend.count { it.knownNanoUsd() == null && it.service !in FREE_SERVICES }
             // Older replies were saved without a receipt.
             val unrecorded = message.status == MessageStatus.COMPLETED && message.spend.none { !it.photoRead } &&
-                message.requestProfile?.providerLabel !in FREE_SERVICES
+                message.requestProfile?.providerLabel !in FREE_SERVICES &&
+                message.createdAtEpochMs >= chatCreatedAtEpochMs &&
+                (message.requestProfile != null || message.modelId !in ImportedChats.SOURCES)
             receipts + if (unrecorded) 1 else 0
         }
 

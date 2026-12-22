@@ -457,7 +457,8 @@ class ChatDraftPersistenceTest {
         seed(root)
         val vm = model(root)
         val gate = CompletableDeferred<Unit>()
-        val share = SharedContent("Look at these", listOf("content://test/first", "content://test/second"))
+        val share = SharedContent("Look at these", listOf("content://test/first", "content://test/second"),
+            repeated = 2)
         val started = mutableListOf<Int>()
         assertTrue(vm.uiState.value.isLoading)
         vm.receiveShare(share) {
@@ -468,6 +469,8 @@ class ChatDraftPersistenceTest {
         assertTrue(started.isEmpty())
         runCurrent()
         assertEquals("Look at these", vm.uiState.value.draftText)
+        assertEquals("Shared: text added to the message box, adding photos to the draft, 2 repeated photo(s) left out.",
+            vm.uiState.value.notice)
         assertTrue(vm.uiState.value.importingPhotos)
         vm.selectConversation("b")
         gate.complete(Unit)
