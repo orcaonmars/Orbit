@@ -362,6 +362,40 @@ class ChatSpendFlowTest {
         }
     }
 
+    @Test fun aHostedPhotoPartWithAnUnknownOutcomeIsNotSentAgainUntilThePersonRetries() = runTest(dispatcher) {
+        for (hosted in listOf(true, false)) {
+            requests.clear()
+            saved = emptyList()
+            val url = if (hosted) "https://api.example.com/v1" else "http://127.0.0.1:11434"
+            val vm = model(5, Grids(), config = RelayConfig(baseUrl = url, modelId = "local", maxImagesPerRequest = 5))
+            advanceUntilIdle()
+            busyAt = IntRange.EMPTY
+            failAt = 2
+            vm.updateDraft("Which receipt has the highest total?")
+            for (i in 1..60) vm.addStagedAttachment(AttachmentManifestItem("p$i", "photo", "image/jpeg", 100, "local$i"))
+            vm.sendMessage()
+            vm.confirmPhotoJob()
+            advanceUntilIdle()
+            val reply = active(vm).messages.last()
+            assertEquals(MessageStatus.COMPLETED, reply.status)
+            if (!hosted) {
+                // Three parts, one repeated, and the answer.
+                assertEquals(5, requests.size)
+                assertNull(reply.photoCoverage)
+                continue
+            }
+            assertEquals(4, requests.size)
+            assertTrue(reply.photoCoverage!!.maybeCounted)
+            assertEquals((21..40).toList(), (reply.photoCoverage.missing + reply.photoCoverage.overviewOnly).sorted())
+            vm.retryMessage(reply.id)
+            vm.confirmPhotoJob()
+            advanceUntilIdle()
+            assertEquals(6, requests.size)
+            assertTrue(requests[4].correlationId.endsWith("-photos-2-try-1"))
+            assertNull(active(vm).messages.last().photoCoverage)
+        }
+    }
+
     @Test fun silentAnswerKeepsCoverageAndRetryReusesSuccessfulBatchesAfterConfirmation() = runTest(dispatcher) {
         val vm = model(5, Grids())
         advanceUntilIdle()

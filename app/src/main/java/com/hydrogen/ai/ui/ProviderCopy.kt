@@ -5,6 +5,7 @@ import android.content.res.Configuration
 import android.content.res.Resources
 import com.hydrogen.ai.R
 import com.hydrogen.ai.model.ProviderErrorCategory
+import com.hydrogen.ai.network.PhotoBatchReader
 import java.util.Locale
 
 /** Render only known Orbit messages. Raw provider responses and diagnostic payloads remain opaque. */
@@ -175,13 +176,28 @@ internal class ProviderCopy(context: Context, private val resources: Resources) 
         return null
     }
 
+    /** A failure while photos were read in parts: the usual message, then what may be counted and which photos. */
+    private fun photoReadingFailure(body: String, temporary: Boolean): String? {
+        val where = readingPhotos.find(body) ?: return null
+        val before = body.substring(0, where.range.first)
+        val cause = before.removeSuffix(" " + PhotoBatchReader.MAY_STILL_COUNT)
+        val translated = message(cause, temporary)
+        if (translated == temporaryFailureWording(cause, temporary)) return null
+        val (all, first, last, total) = where.destructured
+        return translated +
+            (if (cause == before) "" else resources.getString(R.string.photo_may_still_count)) +
+            if (all.isNotEmpty()) resources.getString(R.string.photo_failed_reading_all, all)
+            else resources.getString(R.string.photo_failed_reading_part, first, last, total)
+    }
+
     fun message(original: String, temporary: Boolean = false): String {
         if (!simplifiedChinese) return temporaryFailureWording(original, temporary)
         val saved = english.getString(R.string.ui_your_message_is_saved)
         val savedReply = english.getString(R.string.ui_partial_reply_saved)
         val tail = listOf(saved, savedReply).firstOrNull { original.endsWith(" " + it) }
         val body = if (tail == null) original else original.removeSuffix(" " + tail)
-        val text = explainKnown(body) ?: return temporaryFailureWording(original, temporary)
+        val text = photoReadingFailure(body, temporary) ?: explainKnown(body)
+            ?: return temporaryFailureWording(original, temporary)
         return when (tail) {
             saved -> text + resources.getString(if (temporary) R.string.ui_your_message_stays_in_this_chat_until_you_leave else R.string.ui_your_message_is_saved)
             savedReply -> text + resources.getString(if (temporary) R.string.ui_partial_reply_kept_in_this_chat else R.string.ui_partial_reply_saved)
@@ -241,7 +257,11 @@ internal class ProviderCopy(context: Context, private val resources: Resources) 
                 listOf(R.string.connection_no_key_wifi, R.string.connection_send_test),
             "Your key is confirmed by your first chat." to listOf(R.string.connection_first_chat)
         )
+        private val readingPhotos =
+            Regex(" This happened while Orbit was reading (?:all (\\d+) photos|photos (\\d+) to (\\d+) of (\\d+))\\.$")
         private val serviceCopy = intArrayOf(
+            R.string.photo_no_notes,
+            R.string.photo_none_opened,
             R.string.connection_google_ready,
             R.string.locale_couldn_t_verify_the_billing_or_payment_method,
             R.string.locale_reports_that_your_plan_allowance_and_your_balance,

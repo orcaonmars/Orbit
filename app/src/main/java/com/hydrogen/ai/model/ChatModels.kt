@@ -251,7 +251,12 @@ data class ProviderError(
 
 /** One-based photo numbers without a successful detailed read, split by evidence in the final request. */
 @Serializable
-data class PhotoCoverage(val missing: List<Int>, val overviewOnly: List<Int>)
+data class PhotoCoverage(
+    val missing: List<Int>,
+    val overviewOnly: List<Int>,
+    /** The service may have charged for a part whose notes never arrived. Older saved chats default to false. */
+    val maybeCounted: Boolean = false
+)
 
 @Serializable
 data class ChatMessage(

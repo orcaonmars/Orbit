@@ -27,6 +27,12 @@ finish and count the reply anyway. The same goes for a reply cut off because
 Orbit closed. Orbit never resends either one by itself. If you tap Try again, any
 text that had already arrived stays as an earlier version of the reply.
 
+When Orbit reads a large photo set in parts, it sends a part again by itself only
+if the service turned it away as busy. If a part times out, loses its connection
+or comes back empty, Orbit leaves it out, tells you which photos weren’t read, and
+says the service may still count it. Try again sends only the missing parts, then
+the overview. A model on your own server gets one more try, since that costs nothing.
+
 **Why can’t I tap a photo number or find Fleet?**
 
 The 1.1.0 APK supports chat and photos. The demo’s photo links and the desktop
