@@ -90,6 +90,22 @@
         <item quantity="one">%1$d chat is already on this phone and won’t change.</item>
         <item quantity="other">%1$d chats are already on this phone and won’t change.</item>
     </plurals>
+    <string name="restore_fuller_title">This backup has more messages</string>
+    <plurals name="restore_fuller_messages">
+        <item quantity="one">%1$d message</item>
+        <item quantity="other">%1$d messages</item>
+    </plurals>
+    <plurals name="restore_fuller_chats">
+        <item quantity="one">%1$d chat on this phone lacks messages that this backup has: %2$s.</item>
+        <item quantity="other">%1$d chats on this phone lack messages that this backup has: %2$s in all.</item>
+    </plurals>
+    <string name="restore_copy_option">Add the backup’s version as a separate copy</string>
+    <string name="restore_copy_hint">Its title ends with “%1$s”. The chat on this phone stays as it is.</string>
+    <string name="restore_copy_suffix">" (from backup)"</string>
+    <plurals name="restore_copies_added">
+        <item quantity="one">Added %1$d copy from the backup.</item>
+        <item quantity="other">Added %1$d copies from the backup.</item>
+    </plurals>
     <plurals name="restore_damaged_chats">
         <item quantity="one">%1$d chat in this file is damaged and can’t be restored.</item>
         <item quantity="other">%1$d chats in this file are damaged and can’t be restored.</item>
