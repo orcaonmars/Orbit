@@ -433,6 +433,9 @@ class HttpGeminiHydrogenRelayBackend(
                     when (val loaded = loader.loadImage(att.localUri, att.mimeType)) {
                         is ImageLoadResult.Success -> {
                             usedVision = true
+                            request.photoLabel(msg, att)?.let { label ->
+                                parts += buildJsonObject { put("type", "text"); put("text", label) }
+                            }
                             val dataUrl = "data:${loaded.payload.mimeType};base64,${loaded.payload.base64Data}"
                             parts += buildJsonObject {
                                 put("type", "image_url")
