@@ -127,6 +127,8 @@ internal class ProviderCopy(context: Context, private val resources: Resources) 
                 shareCategories[part]?.let { resources.getString(it) }
                     ?: omittedShare.matchEntire(part)?.groupValues?.get(1)?.toIntOrNull()?.let {
                         resources.getString(R.string.locale_unsupported_item_s_skipped, it)
+                    } ?: repeatedShare.matchEntire(part)?.groupValues?.get(1)?.toIntOrNull()?.let {
+                        resources.getString(R.string.share_photos_repeated, it)
                     } ?: overShare.matchEntire(part)?.groupValues?.let { (_, count, limit) ->
                         resources.getString(R.string.share_photos_over_limit, count.toInt(), limit.toInt())
                     } ?: return null
@@ -309,6 +311,7 @@ internal class ProviderCopy(context: Context, private val resources: Resources) 
             "saved connections, prompts, personas or cached files" to R.string.locale_saved_connections_prompts_personas_or_cached_files,
         )
         private val omittedShare = Regex("""(\d+) unsupported item\(s\) skipped""")
+        private val repeatedShare = Regex("""(\d+) repeated photo\(s\) left out""")
         private val overShare = Regex("""(\d+) photo\(s\) over the (\d+)-photo limit skipped""")
         private val shareCategories = mapOf(
             "text added to your draft" to R.string.locale_text_added_to_your_draft,
