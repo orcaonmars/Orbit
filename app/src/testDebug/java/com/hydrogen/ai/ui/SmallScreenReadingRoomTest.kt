@@ -9,6 +9,7 @@ import androidx.compose.ui.test.assertHasClickAction
 import androidx.compose.ui.test.assertHeightIsAtLeast
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
+import androidx.compose.ui.test.getBoundsInRoot
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.hasAnyDescendant
 import androidx.compose.ui.test.hasClickAction
@@ -21,6 +22,7 @@ import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipeDown
@@ -126,6 +128,45 @@ class SmallScreenReadingRoomTest {
         }
     }
 
+    private val photoError = "Could not import 'IMG_20261221_120000.jpg'. Check file access and available storage."
+
+    @Test fun aLongNoticeIsNotCutThroughALineAndOpensOnTap() {
+        val opened = open(rows, largeType = true)
+        compose.runOnIdle {
+            opened.updateDraft("Shared note\n\nSecond line")
+            opened.reportAttachmentImportFailure(photoError)
+        }
+        val notice = compose.onNode(hasText(photoError) and hasClickAction())
+        notice.assertIsDisplayed().assertHeightIsAtLeast(48.dp)
+            .assert(SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, "Collapsed"))
+        assertEquals("The closed notice must be whole", notice.getUnclippedBoundsInRoot().height, notice.getBoundsInRoot().height)
+        assertTrue(transcript().getUnclippedBoundsInRoot().height >= notice.getUnclippedBoundsInRoot().height)
+        notice.performClick()
+        notice.assert(SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, "Expanded"))
+        compose.onNode(hasText(photoError), useUnmergedTree = true).assertTextFits()
+        assertEquals("The open notice must be whole", notice.getUnclippedBoundsInRoot().height, notice.getBoundsInRoot().height)
+        compose.onNodeWithContentDescription("Message").assertIsDisplayed()
+        notice.performClick()
+        notice.assert(SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, "Collapsed"))
+    }
+
+    @Test fun aPhotoErrorIsInViewEvenWhenNoModelIsConnected() {
+        val opened = open(rows, largeType = true, address = "")
+        compose.runOnIdle { opened.reportAttachmentImportFailure(photoError) }
+        compose.onNode(hasText(photoError) and hasClickAction()).assertIsDisplayed()
+        // A notice with a button is never shortened. It scrolls, and all of its text comes before the button.
+        compose.onNodeWithText("Orbit isn't connected to a model yet. Pick a service to start chatting.", useUnmergedTree = true)
+            .performScrollTo().assertTextFits()
+        compose.onNodeWithText("Set up").performScrollTo().assertIsDisplayed()
+    }
+
+    @Test fun aNoticeThatFitsHasNothingToOpen() {
+        val opened = open(rows, largeType = false)
+        compose.runOnIdle { opened.reportAttachmentImportFailure(photoError) }
+        compose.onNodeWithText(photoError).assertIsDisplayed()
+        compose.onNode(hasText(photoError) and hasClickAction()).assertDoesNotExist()
+    }
+
     @Test fun theReminderStaysAtTheUsualTextSize() {
         open(rows, largeType = false)
         compose.onNodeWithText(latestText, useUnmergedTree = true).assertIsDisplayed()
@@ -144,7 +185,7 @@ class SmallScreenReadingRoomTest {
         useUnmergedTree = true
     )
 
-    private fun open(messages: List<ChatMessage>, largeType: Boolean): ChatViewModel {
+    private fun open(messages: List<ChatMessage>, largeType: Boolean, address: String = "http://127.0.0.1:11434"): ChatViewModel {
         val chat = Conversation("observatory", "Observatory log", 1, 1_001, messages = messages)
         // The loopback address makes the composer usable; only this in-memory backend could be asked to send.
         val opened = ChatViewModel(
@@ -153,7 +194,7 @@ class SmallScreenReadingRoomTest {
                 override suspend fun saveConversations(conversations: List<Conversation>) = Unit
             },
             object : RelayConfigStore {
-                override fun loadConfig() = RelayConfig(baseUrl = "http://127.0.0.1:11434", modelId = "scroll-fixture")
+                override fun loadConfig() = RelayConfig(baseUrl = address, modelId = "scroll-fixture")
                 override fun saveConfig(config: RelayConfig) = Unit
             },
             InMemoryRelayCredentialStore(),
