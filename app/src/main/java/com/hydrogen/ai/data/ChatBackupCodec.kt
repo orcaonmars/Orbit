@@ -1,5 +1,6 @@
 package com.hydrogen.ai.data
 
+import com.hydrogen.ai.model.AttachmentManifestItem
 import com.hydrogen.ai.model.ChatMessage
 import com.hydrogen.ai.model.MessageBranch
 import com.hydrogen.ai.model.MessageVersions
@@ -33,7 +34,8 @@ data class ChatBackup(
  * Portable, user-owned chat backup (JSON). Pure and Android-free so it is unit-testable.
  *
  * Safety: device-local attachment paths are never exported, and imported attachments are dropped,
- * so a backup file can never make the app read or delete arbitrary local files. Imported messages
+ * so a backup file can never make the app read or delete arbitrary local files. Only their names are kept, as
+ * [ChatMessage.missingFiles]. Imported messages
  * that were mid-flight are marked cancelled, and existing conversations are never overwritten.
  */
 object ChatBackupCodec {
@@ -140,16 +142,18 @@ object ChatBackupCodec {
                 spend = emptyList(),
                 photoCoverage = null,
                 otherVersions = message.otherVersions.map { MessageBranch(portableMessages(it.messages, depth + 1)) },
-                attachments = message.attachments.map { attachment ->
-                    attachment.copy(
-                        displayName = attachment.displayName.substringAfterLast('/').substringAfterLast('\\').trim(),
-                        sizeBytes = attachment.sizeBytes.coerceAtLeast(0L),
-                        localUri = ""
-                    )
-                }
+                // Files already missing on this phone are written the way every version reads them.
+                attachments = (message.attachments + message.missingFiles).map(::nameOnly),
+                missingFiles = emptyList()
             )
         }
     }
+
+    private fun nameOnly(attachment: AttachmentManifestItem) = attachment.copy(
+        displayName = attachment.displayName.substringAfterLast('/').substringAfterLast('\\').trim(),
+        sizeBytes = attachment.sizeBytes.coerceAtLeast(0L),
+        localUri = ""
+    )
 
     fun decode(text: String): DecodeResult {
         if (text.length > MAX_IMPORT_CHARS) return DecodeResult.Failure("The file is too large to import.")
@@ -275,6 +279,7 @@ object ChatBackupCodec {
                 message.copy(
                     createdAtEpochMs = message.createdAtEpochMs.coerceAtLeast(0L),
                     attachments = emptyList(),
+                    missingFiles = (message.attachments + message.missingFiles).map(::nameOnly),
                     turnMetadata = message.turnMetadata?.let { metadata ->
                         val search = metadata.webSearch
                         if (search == null) metadata else metadata.copy(webSearch = search.copy(sources = search.safeSources()))

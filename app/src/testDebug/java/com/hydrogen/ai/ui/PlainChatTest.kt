@@ -117,6 +117,19 @@ class PlainChatTest {
         compose.onNodeWithText("Stopped").assertIsDisplayed()
     }
 
+    @Test fun aRestoredFileIsNamedAsMissingInBothViews() {
+        val file = com.hydrogen.ai.model.AttachmentManifestItem("p", "tide-table.png", "image/png", 1L, "")
+        val chat = chat("bad", "Answer")
+        state = state.copy(conversations = listOf(
+            chat.copy(messages = listOf(chat.messages[0].copy(missingFiles = listOf(file, file.copy(id = "q", displayName = "")))) + chat.messages[1])))
+        val guard = ChatCrashGuard(file = this.file).apply { onScreen = "bad"; recordCrash() }.let { ChatCrashGuard(this.file) }
+        show(guard)
+        compose.onNodeWithText("tide-table.png", substring = true).assertExists()
+        compose.onNodeWithText("Show normally").performClick()
+        compose.onNodeWithText("Not in the backup").assertExists()
+        compose.onNodeWithText("tide-table.png\nFile without a name").assertExists()
+    }
+
     @Test fun drawingAChatMarksItButATemporaryOneIsNeverWrittenDown() {
         val guard = ChatCrashGuard(file)
         show(guard)

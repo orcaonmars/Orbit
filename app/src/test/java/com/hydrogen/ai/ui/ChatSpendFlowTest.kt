@@ -10,6 +10,7 @@ import com.hydrogen.ai.model.AttachmentManifestItem
 import com.hydrogen.ai.model.ChatMessage
 import com.hydrogen.ai.model.ChatSpend
 import com.hydrogen.ai.model.Conversation
+import com.hydrogen.ai.model.ConversationBranch
 import com.hydrogen.ai.model.MessageRole
 import com.hydrogen.ai.model.MessageStatus
 import com.hydrogen.ai.model.ProviderError
@@ -148,6 +149,36 @@ class ChatSpendFlowTest {
         assertEquals(30_000_000L, review.spentNanoUsd)
         assertEquals(1, review.unpricedRequests)
         assertTrue(requests.isEmpty())
+    }
+
+    @Test fun aCapDoesNotCountRepliesCopiedFromAnotherChatOrApp() = runTest(dispatcher) {
+        val hosted = RelayConfig(baseUrl = "https://api.example.com/v1", modelId = "local")
+        loadQuestion()
+        val source = saved.single()
+        val branch = ConversationBranch.branchAt(source, "a", "branch", 5_000L) { java.util.UUID.randomUUID().toString() }!!
+        // As ChatHistoryFile imports it: no request details and the other app's name as the model.
+        val imported = Conversation("import", "Imported", 1, 2, modelId = "ChatGPT", messages = listOf(
+            ChatMessage("q", "q", MessageRole.USER, "Hi", 1, modelId = "ChatGPT"),
+            ChatMessage("a", "q", MessageRole.ASSISTANT, "Hello", 2, modelId = "ChatGPT")))
+        for (copy in listOf(branch, imported)) {
+            requests.clear()
+            // One priced reply asked here, so the cap is reached.
+            val own = ChatMessage("own", "own", MessageRole.ASSISTANT, "Priced", 6_000L, modelId = "local",
+                spend = listOf(SpendReceipt("Synthetic", estimatedNanoUsd = 10L)))
+            saved = listOf(copy.copy(costCapNanoUsd = 1L, preferredConnection = null, messages = copy.messages + own))
+            val vm = model(config = hosted)
+            advanceUntilIdle()
+            vm.updateDraft("Follow-up")
+            vm.sendMessage()
+            assertEquals(copy.title, 0, vm.uiState.value.photoJobPrompt!!.review.unpricedRequests)
+            // The new answer does belong to this chat, and its price is unknown.
+            vm.confirmPhotoJob()
+            advanceUntilIdle()
+            assertEquals(1, requests.size)
+            vm.updateDraft("Another")
+            vm.sendMessage()
+            assertEquals(copy.title, 1, vm.uiState.value.photoJobPrompt!!.review.unpricedRequests)
+        }
     }
 
     @Test fun comparisonUsesItsOwnPriceAndRetryKeepsThatModel() = runTest(dispatcher) {

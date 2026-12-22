@@ -292,7 +292,14 @@ data class ChatMessage(
     val spend: List<SpendReceipt> = emptyList(),
     @OptIn(kotlinx.serialization.ExperimentalSerializationApi::class)
     @kotlinx.serialization.EncodeDefault(kotlinx.serialization.EncodeDefault.Mode.NEVER)
-    val photoCoverage: PhotoCoverage? = null
+    val photoCoverage: PhotoCoverage? = null,
+    /**
+     * Photos and files this message had before it came back from a backup, which holds only their names. Separate from
+     * [attachments], so nothing can open, count or send them. A new backup lists them as attachments again.
+     */
+    @OptIn(kotlinx.serialization.ExperimentalSerializationApi::class)
+    @kotlinx.serialization.EncodeDefault(kotlinx.serialization.EncodeDefault.Mode.NEVER)
+    val missingFiles: List<AttachmentManifestItem> = emptyList()
 )
 
 @Serializable

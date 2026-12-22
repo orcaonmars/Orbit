@@ -34,7 +34,7 @@ class RestorePreviewTest {
         for (text in listOf("Restore 3 chats?", "42 messages will be added. Your current chats stay as they are.",
             "2 chats are already on this phone and won’t change.", "1 chat in this file is damaged and can’t be restored.",
             "1 damaged message will be left out.", "1 empty or repeated chat was skipped.",
-            "5 photos or files from these chats aren’t in the backup. The text comes back without them.",
+            "5 photos or files from these chats aren’t in the backup. Only their names come back.",
             "Backups never hold photos, files, drafts or keys.")) {
             compose.onNodeWithText(text).assertIsDisplayed()
         }

@@ -41,7 +41,7 @@ internal data class PlainRow(
 internal fun plainRows(messages: List<ChatMessage>): List<PlainRow> = messages.flatMapIndexed { index, message ->
     val parts = plainParts(message.content)
     parts.mapIndexed { part, text ->
-        PlainRow(index, part, message.role, if (part == 0) message.attachments.orEmpty().map { it.displayName } else emptyList(),
+        PlainRow(index, part, message.role, if (part == 0) (message.attachments + message.missingFiles).map { it.displayName } else emptyList(),
             text, lastPart = part == parts.lastIndex)
     }
 }
