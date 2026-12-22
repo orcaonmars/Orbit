@@ -24,6 +24,17 @@ class StartupRecoveryAllocationTest {
         }
     }
 
+    @Test fun onlyAHostedServiceIsSaidToMaybeCountAnInterruptedReply() {
+        for ((address, counted) in listOf("http://127.0.0.1:11434" to false, "http://192.168.1.20:1234" to false,
+            "https://api.example.com" to true)) {
+            val reply = message("a", MessageStatus.STREAMING)
+                .copy(requestProfile = ReplyRequestProfile.from(RelayConfig(baseUrl = address, modelId = "m")))
+            val (result, _) = reconcileInterruptedConversations(listOf(chat("chat", listOf(reply))), 5L)
+            val text = result.single().messages.single().error!!.userMessage
+            assertEquals(text, counted, text.contains("counted"))
+        }
+    }
+
     @Test fun mutableCompletedHistoryCannotEraseRecoveredSnapshot() {
         val original = mutableListOf(chat("first", listOf(message("a"))),
             chat("second", emptyList()))

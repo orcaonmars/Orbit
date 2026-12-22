@@ -1349,6 +1349,7 @@
     <string name="ui_the_second_model_didn_t_finish_this_reply_the">第二个模型没有完成回复，原来的文字仍保留在这里。</string>
     <string name="ui_the_secure_connection_to_failed_check_the_phone_s">无法安全连接到 %1$s。请检查手机上的日期和时间，并试试其他网络。</string>
     <string name="ui_the_service_took_too_long_to_finish_tap_try">服务迟迟没有完成回复。请点「重试」，或选更小的模型。</string>
+    <string name="ui_the_photos_or_files_in_this_question_aren_t_on">这个问题里的照片或文件不在这部手机上，没有可发送的内容。请在新消息中重新添加。</string>
     <string name="ui_there_s_nothing_to_send_yet_type_a_message">没有可发送的内容，请先输入消息。</string>
     <string name="ui_this_model_couldn_t_use_web_search_turn_off">此模型无法使用网页搜索。请在输入框中关闭网页搜索后重试，或更换模型。</string>
     <string name="ui_this_phone_can_t_reach_from_this_network_check">手机无法通过当前网络连接 %1$s。请检查 Wi-Fi 或地址。</string>
@@ -2012,6 +2013,10 @@
     <string name="photo_retry_requests">重新读取全部 %1$d 张照片预计需要 %2$d 次请求。Orbit 会跳过已有读取结果的批次，并重新发送总览图。服务繁忙时可能需要额外重试。</string>
     <string name="photo_job_title">要读取这些照片吗？</string>
     <string name="photo_job_title_cap">这次发送将达到对话费用上限</string>
+    <string name="photo_job_title_missing">不带这些文件发送吗？</string>
+    <plurals name="photo_job_missing">
+        <item quantity="other">这个问题中有 %1$d 个照片或文件不在这部手机上，发送时将不包含它们。</item>
+    </plurals>
     <string name="photo_job_requests">%1$d 张照片计划需要 %2$d 次请求：Orbit 先分批读取，再给出回答。如果服务繁忙，Orbit 可能会自动重新发送某一批。</string>
     <string name="photo_job_destination">将发送到 %1$s，使用 %2$s。</string>
     <string name="photo_job_cost">估算费用：按标准价格约 %1$s 美元，不含之前的消息。</string>

@@ -261,6 +261,8 @@ class PhotoBatchReader(
         val count = if (maybeCounted) " " + MAY_STILL_COUNT else ""
         return failure.copy(
             error = failure.error.copy(
+                // This step would add "The request wasn't sent", but an earlier part was, and may have been counted.
+                lastStep = failure.error.lastStep.takeUnless { maybeCounted && it == RequestStep.CONNECTING },
                 userMessage = failure.error.userMessage.trimEnd() + count + " This happened while Orbit was reading $where."
             )
         )

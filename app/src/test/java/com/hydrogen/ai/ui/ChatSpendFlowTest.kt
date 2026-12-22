@@ -342,6 +342,44 @@ class ChatSpendFlowTest {
         assertTrue(requests.flatMap { it.messages }.all { it.spend.isEmpty() && it.otherVersions.isEmpty() })
     }
 
+    @Test fun askingAgainWithoutPhotosARestoreCouldNotBringBackAsksFirst() = runTest(dispatcher) {
+        val file = AttachmentManifestItem("p", "receipt.jpg", "image/jpeg", 100, "")
+        for (text in listOf("What is the total?", "")) for (compare in listOf(false, true)) {
+            requests.clear()
+            saved = listOf(Conversation("chat", "Restored", 1, 2, modelId = "local", messages = listOf(
+                ChatMessage("q", "c", MessageRole.USER, text, 1, missingFiles = listOf(file)),
+                ChatMessage("a", "c", MessageRole.ASSISTANT, "It says 12 euros.", 2, modelId = "local"))))
+            val vm = model()
+            advanceUntilIdle()
+            val before = active(vm)
+            fun ask() = if (compare) vm.compareWith("other") else vm.retryMessage("a")
+            ask()
+            advanceUntilIdle()
+            assertEquals("compare=$compare text=$text", 0, requests.size)
+            assertEquals(before, active(vm))
+            if (text.isEmpty()) {
+                assertNull(vm.uiState.value.photoJobPrompt)
+                assertTrue(vm.uiState.value.notice!!.contains("nothing to send"))
+            } else {
+                assertEquals(1, vm.uiState.value.photoJobPrompt!!.review.missingFiles)
+                vm.dismissPhotoJob()
+                advanceUntilIdle()
+                assertEquals(0, requests.size)
+                assertEquals(before, active(vm))
+                ask()
+                vm.confirmPhotoJob()
+                advanceUntilIdle()
+                assertEquals(1, requests.size)
+            }
+            // A new question in the same chat still goes out without asking.
+            requests.clear()
+            vm.updateDraft("Thanks")
+            vm.sendMessage()
+            advanceUntilIdle()
+            assertEquals(1, requests.size)
+        }
+    }
+
     private class Grids(val missing: String? = null) : ImageSheetComposer {
         override suspend fun compose(
             items: List<AttachmentManifestItem>, firstNumber: Int, onUnreadable: (String) -> Unit

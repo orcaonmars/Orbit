@@ -6,6 +6,7 @@ import com.hydrogen.ai.model.Conversation
 import com.hydrogen.ai.model.MessageRole
 import com.hydrogen.ai.model.MessageStatus
 import com.hydrogen.ai.model.MessageVersions
+import com.hydrogen.ai.model.PhotoJobCost
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotEquals
@@ -28,7 +29,7 @@ class BackupCopiesTest {
         val found = find(phone, listOf(full, same, chat("new", message("9"))))
         assertEquals(listOf(BackupCopies.Fuller(full, 2)), found)
 
-        val copy = BackupCopies.copyOf(found.single(), suffix)
+        val copy = BackupCopies.copyOf(found.single(), suffix, 9L)
         assertEquals("Chat a (from backup)", copy.title)
         assertNotEquals("a", copy.id)
         assertEquals(full.messages, copy.messages)
@@ -60,9 +61,19 @@ class BackupCopiesTest {
     @Test fun aCopyAlreadyInTheBackupIsNotAddedTwice() {
         val full = chat("a", message("1"), message("2"))
         val lossy = chat("a", message("1"))
-        val copy = BackupCopies.copyOf(find(listOf(lossy), listOf(full)).single(), suffix)
+        val copy = BackupCopies.copyOf(find(listOf(lossy), listOf(full)).single(), suffix, 9L)
         // The backup holds both the full chat and an earlier copy of it; restoring brings the copy by itself.
         assertTrue(find(listOf(lossy), listOf(full, copy)).isEmpty())
+    }
+
+    @Test fun aCopyDoesNotCountRepliesTheOriginalChatAskedForAsItsOwnCosts() {
+        val reply = ChatMessage("r", "c", MessageRole.ASSISTANT, "Hello", 5L, modelId = "some-model")
+        val full = chat("a", message("1"), reply)
+        val copy = BackupCopies.copyOf(BackupCopies.Fuller(full, 1), suffix, 9L)
+        assertEquals(1, PhotoJobCost.unpricedRequests(full.messages, full.createdAtEpochMs))
+        assertEquals(0, PhotoJobCost.unpricedRequests(copy.messages, copy.createdAtEpochMs))
+        assertEquals(1, PhotoJobCost.unpricedRequests(copy.messages + reply.copy(id = "later", createdAtEpochMs = 10L), copy.createdAtEpochMs))
+        assertEquals("Its place in the list stays", full.updatedAtEpochMs, copy.updatedAtEpochMs)
     }
 
     @Test fun aPartlyReadBackupOffersOnlyWhatCouldBeRead() {
@@ -82,11 +93,11 @@ class BackupCopiesTest {
         val full = chat("a", *many).copy(title = "\uD83D\uDE00".repeat(40))
         val found = find(listOf(chat("a", *many.copyOf(10).requireNoNulls())), listOf(full)).single()
         assertEquals(5_990, found.missing)
-        val title = BackupCopies.copyOf(found, suffix).title
+        val title = BackupCopies.copyOf(found, suffix, 9L).title
         assertTrue(title.length <= 80 && title.endsWith("\u2026$suffix"))
         assertFalse(title.substringBefore('\u2026').last().isHighSurrogate())
         // The copy must survive a backup of its own.
-        val copy = BackupCopies.copyOf(found, suffix)
+        val copy = BackupCopies.copyOf(found, suffix, 9L)
         val back = ChatBackupCodec.decode(ChatBackupCodec.encode(listOf(copy), 1L)) as ChatBackupCodec.DecodeResult.Success
         assertEquals(listOf(copy), back.conversations)
     }

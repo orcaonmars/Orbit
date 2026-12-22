@@ -8,13 +8,17 @@ import com.hydrogen.ai.model.ModelDisplayName
 import com.hydrogen.ai.model.PhotoJobCost
 import com.hydrogen.ai.ui.components.OrbitDialog
 
-/** Asks before a send that reads many photos in parts, or that reaches the chat's spending cap. */
+/** Asks before a send that reads many photos in parts, goes without missing files, or reaches the chat's spending cap. */
 @Composable
 internal fun PhotoJobDialog(prompt: SendReview, onSend: () -> Unit, onDismiss: () -> Unit) {
     val res = LocalResources.current
     OrbitDialog(
         visible = true,
-        title = res.getString(if (prompt.reachesCap) R.string.photo_job_title_cap else R.string.photo_job_title),
+        title = res.getString(when {
+            prompt.reachesCap -> R.string.photo_job_title_cap
+            prompt.missingFiles > 0 -> R.string.photo_job_title_missing
+            else -> R.string.photo_job_title
+        }),
         message = res.sendDestinationText(prompt) + res.sendReviewText(prompt),
         onConfirm = onSend,
         onDismiss = onDismiss,
@@ -32,6 +36,9 @@ private fun Resources.sendDestinationText(review: SendReview): String {
 }
 
 internal fun Resources.sendReviewText(review: SendReview): String = buildList {
+    if (review.missingFiles > 0) {
+        add(getQuantityString(R.plurals.photo_job_missing, review.missingFiles, review.missingFiles))
+    }
     if (review.photos > 0 && review.requests > 1) {
         val text = if (review.recoveringPhotos) R.string.photo_retry_requests else R.string.photo_job_requests
         add(getString(text, review.photos, review.requests))
