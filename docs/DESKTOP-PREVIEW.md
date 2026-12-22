@@ -34,7 +34,8 @@ If a task pauses near its spending cap, tap **Continue** to allow the amount sho
 To review finished work here, turn on **Allow approving candidates from my paired phone** on the PC. It is off by
 default. Then open **Review changes** to read every change, tap a line to comment on it, or ask a task for a change.
 **Approve and apply** puts the result on your project’s current branch on the PC without asking there. If the project has
-checks, they must pass on the PC first. If part of the change can’t be shown on the phone, approve it on the PC. Starting
+checks, they must pass on the PC first. If the run also changed files those checks rely on, such as tests, the phone
+lists them next to the pass, so read those changes yourself. If part of the change can’t be shown on the phone, approve it on the PC. Starting
 a run, approving sensitive edits and turning on Full autonomy always stay on the PC.
 This needs an Orbit Desktop version with the Fleet lead.
 

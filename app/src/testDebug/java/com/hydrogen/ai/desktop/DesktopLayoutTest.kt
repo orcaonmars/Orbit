@@ -514,6 +514,26 @@ class DesktopLayoutTest {
         compose.onNodeWithText("Ollama on your PC reads", substring = true).assertDoesNotExist()
     }
 
+    @Test fun leadReviewNamesChangedCheckFilesOnlyNextToAPass() {
+        val run = checkNotNull(kotlinx.serialization.json.Json.parseToJsonElement(LEAD_REPLY.replace("plan-review", "ready")).leadRun())
+        val file = DeskLeadFile("src/a.md", "@@ -1 +1 @@\n-one\n+two\n")
+        val plain = DeskLeadReview("run-1", "review-1", "main", "aaaaaaaaaaaa", "bbbbbbbbbbbb", false, "passed", listOf(file))
+        val path = "src/features/export/receipt-column.test.ts"
+        val review = mutableStateOf<DeskLeadReview?>(null)
+        show { review.value?.let { DeskLeadReviewPanel(it, run, "session", true, null, {}, {}, { _, _, _ -> }) { _, _, _ -> } } }
+        compose.runOnIdle { review.value = plain.copy(touched = listOf(path)) }
+        val warning = "This work also changed files that decide what your checks do. Read these changes yourself before you rely on a pass:"
+        fun end() = compose.onNode(hasScrollToIndexAction()).performScrollToNode(hasText("Approve and apply"))
+        end()
+        for (text in listOf(warning, path)) compose.onNodeWithText(text, useUnmergedTree = true).assertExists().assertTextFits()
+        compose.onNodeWithText("Approve and apply").assertExists()
+        for (other in listOf(plain, plain.copy(tested = "off", touched = listOf(path)))) {
+            compose.runOnIdle { review.value = other }
+            end()
+            compose.onNodeWithText(warning).assertDoesNotExist()
+        }
+    }
+
     @Test fun leadCardLetsACappedTaskContinueWithTheAmountsShown() {
         fun capped(value: String) = checkNotNull(kotlinx.serialization.json.Json.parseToJsonElement(LEAD_PICKS_REPLY.replace("plan-review", "running")
             .replaceFirst("\"state\":\"waiting\"", "\"state\":\"capped\",\"capped\":$value")).leadRun())

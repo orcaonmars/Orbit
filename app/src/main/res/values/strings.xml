@@ -2191,6 +2191,7 @@
     <string name="fleet_lead_review_removed">Removed file</string>
     <string name="fleet_lead_review_hidden">This file can’t be shown here. Review it on your PC.</string>
     <string name="fleet_lead_review_passed">Your checks passed on exactly this result.</string>
+    <string name="fleet_lead_review_touched">This work also changed files that decide what your checks do. Read these changes yourself before you rely on a pass:</string>
     <string name="fleet_lead_review_untested">This project has no checks, so this result was not tested.</string>
     <string name="fleet_lead_review_needed">Run your checks on the PC, then open this again to approve it.</string>
     <string name="fleet_lead_review_pc">Part of this can’t be shown or approved here. Finish the review on your PC.</string>
