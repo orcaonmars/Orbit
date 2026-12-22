@@ -94,7 +94,13 @@ object ConversationListTools {
             conversation.projectId in matchingProjects || ChatSearch.hasMatch(conversation.title, needle) ||
                 conversation.messages.any {
                     checkActive()
-                    isVisible(it) && messageMatches(searchText(it), needle)
+                    holds(it, needle)
+                } ||
+                // Earlier versions last, so an ordinary match never waits for them.
+                conversation.messages.any { it.otherVersions.isNotEmpty() } &&
+                MessageVersions.everyMessage(conversation.messages).any {
+                    checkActive()
+                    holds(it, needle)
                 }
         }
     }
@@ -141,7 +147,7 @@ object ConversationListTools {
         val snippetHighlights: List<IntRange>,
         /** Where the query sits in the chat title, for highlighting. */
         val titleHighlights: List<IntRange>,
-        /** How many of the chat's messages contain the query. */
+        /** How many of the chat's messages contain the query; when only earlier versions do, how many of those. */
         val matchingMessages: Int
     )
 
@@ -162,6 +168,15 @@ object ConversationListTools {
             }
         }
         val titleHighlights = ChatSearch.matchRanges(conversation.title, needle)
+        if (matching == 0 && titleHighlights.isEmpty()) {
+            // Only an earlier version has it. Opening this result switches to that version.
+            for (message in MessageVersions.everyMessage(conversation.messages)) {
+                checkActive()
+                if (!holds(message, needle)) continue
+                matching++
+                snippet = ChatSearch.snippet(searchText(message), needle)
+            }
+        }
         if (snippet == null && titleHighlights.isEmpty()) return null
         return SearchPreview(
             snippet = snippet,
@@ -178,13 +193,17 @@ object ConversationListTools {
     internal fun isVisible(message: ChatMessage): Boolean =
         message.role != MessageRole.SYSTEM && message.status != MessageStatus.STAGED
 
-    /** The same visible text as the chat, plus attachment labels, never a URI, proposal or alternate version. */
+    /** The same visible text as the chat, plus attachment labels, never a URI or proposal. */
     internal fun searchText(message: ChatMessage): String {
         if (!isVisible(message)) return ""
         val body = if (message.role == MessageRole.ASSISTANT) AskPcProposals.displayText(message.content) else message.content
         if (message.attachments.isEmpty()) return body
         return body + "\n" + message.attachments.joinToString("\n") { it.displayName }
     }
+
+    /** True when [message] is something the chat would show and it contains [needle]. */
+    internal fun holds(message: ChatMessage, needle: String): Boolean =
+        isVisible(message) && messageMatches(searchText(message), needle)
 
     internal fun messageMatches(text: String, needle: String): Boolean =
         ChatSearch.hasMatch(text, needle) || ChatSearch.hasMatch(ChatSearch.plain(text), needle)
