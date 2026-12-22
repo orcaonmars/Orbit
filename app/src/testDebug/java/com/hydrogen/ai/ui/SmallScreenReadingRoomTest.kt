@@ -1,0 +1,185 @@
+package com.hydrogen.ai.ui
+
+import android.os.Looper
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.assert
+import androidx.compose.ui.test.assertHasClickAction
+import androidx.compose.ui.test.assertHeightIsAtLeast
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsEnabled
+import androidx.compose.ui.test.getUnclippedBoundsInRoot
+import androidx.compose.ui.test.hasAnyDescendant
+import androidx.compose.ui.test.hasClickAction
+import androidx.compose.ui.test.hasContentDescription
+import androidx.compose.ui.test.hasScrollToIndexAction
+import androidx.compose.ui.test.hasSetTextAction
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.isDisplayed
+import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performTextReplacement
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.swipeDown
+import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.height
+import androidx.lifecycle.viewModelScope
+import com.hydrogen.ai.BuildConfig
+import com.hydrogen.ai.data.ConversationStore
+import com.hydrogen.ai.data.InMemoryAppVersionStore
+import com.hydrogen.ai.data.InMemoryRelayCredentialStore
+import com.hydrogen.ai.data.RelayConfigStore
+import com.hydrogen.ai.model.ChatMessage
+import com.hydrogen.ai.model.Conversation
+import com.hydrogen.ai.model.MessageRole
+import com.hydrogen.ai.model.RelayConfig
+import com.hydrogen.ai.network.ChatBackend
+import com.hydrogen.ai.network.ChatDispatchRequest
+import com.hydrogen.ai.network.RelayHealthResult
+import com.hydrogen.ai.network.StreamDelta
+import com.hydrogen.ai.ui.theme.HydrogenAITheme
+import com.hydrogen.ai.ui.theme.LocalOrbitMotionTokens
+import com.hydrogen.ai.ui.theme.OrbitMotionTokens
+import java.util.concurrent.atomic.AtomicInteger
+import kotlinx.coroutines.cancel
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.Shadows.shadowOf
+import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
+
+/** The whole chat screen on a small phone: with 200% text there must still be room to read the newest reply. */
+@RunWith(RobolectricTestRunner::class)
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+@Config(sdk = [35], qualifiers = "w320dp-h568dp-mdpi")
+class SmallScreenReadingRoomTest {
+    @get:Rule val compose = createComposeRule()
+
+    private val latestText = "End of the observatory log"
+    private val reminder = "Answers can be wrong. Double-check anything important."
+    private val contextNote = "Older messages may be left out"
+    private val rows = List(1_000) { i ->
+        ChatMessage("row-$i", "turn-${i / 2}", if (i % 2 == 0) MessageRole.USER else MessageRole.ASSISTANT,
+            if (i == 999) latestText else "Observatory entry $i", i + 1L)
+    }
+    private val dispatched = AtomicInteger()
+    private var model: ChatViewModel? = null
+
+    @After fun stop() { model?.viewModelScope?.cancel() }
+
+    @Test fun theNewestReplyIsReadableWhenALongChatOpens() {
+        open(rows, largeType = true)
+        compose.onNodeWithText(latestText, useUnmergedTree = true).assertIsDisplayed()
+        compose.onNodeWithContentDescription("Message").assertIsDisplayed()
+        // The reminder gives way to the conversation; the composer keeps its controls.
+        compose.onNodeWithText(reminder).assertDoesNotExist()
+        val room = transcript().getUnclippedBoundsInRoot().height
+        assertTrue("Only $room of 568 dp is left for messages", room >= 260.dp)
+    }
+
+    @Test fun theShortenedContextNoteOpensOnTap() {
+        open(rows, largeType = true)
+        val note = compose.onNode(hasText(contextNote, substring = true) and hasClickAction())
+        note.assertIsDisplayed().assertHasClickAction().assertHeightIsAtLeast(48.dp)
+            .assert(SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, "Collapsed"))
+        val closed = note.getUnclippedBoundsInRoot().height
+        note.performClick()
+        note.assert(SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, "Expanded"))
+        assertTrue(note.getUnclippedBoundsInRoot().height > closed)
+        compose.onNode(hasText(contextNote, substring = true), useUnmergedTree = true).assertTextFits()
+    }
+
+    @Test fun touchScrollAndJumpKeepAnUnsentDraft() {
+        val draft = "Unsent atlas note"
+        val opened = open(rows, largeType = true)
+        val latest = compose.onNodeWithText(latestText, useUnmergedTree = true)
+        val jump = compose.onNode(hasContentDescription("Jump to latest") and hasClickAction())
+        val composer = compose.onNode(hasContentDescription("Message") and hasSetTextAction())
+        val exactDraft = SemanticsMatcher.expectValue(SemanticsProperties.EditableText, AnnotatedString(draft))
+        jump.assertDoesNotExist()
+        composer.performTextReplacement(draft)
+        // The follow-up suggestions below the reply leave with the first swipe, the reply itself with the second.
+        repeat(2) {
+            transcript().performTouchInput {
+                swipeDown(startY = height * 0.15f, endY = height * 0.88f, durationMillis = 320)
+            }
+        }
+        compose.waitUntil(5_000) { jump.isDisplayed() && !latest.isDisplayed() }
+        composer.assert(exactDraft)
+        jump.performClick()
+        compose.waitUntil(5_000) { latest.isDisplayed() && !jump.isDisplayed() }
+        composer.assertIsDisplayed().assert(exactDraft)
+        compose.onNodeWithContentDescription("Send message").assertIsDisplayed().assertIsEnabled()
+        compose.runOnIdle {
+            assertEquals(draft, opened.uiState.value.draftText)
+            assertEquals(rows.map { it.id }, opened.uiState.value.activeConversation?.messages?.map { it.id })
+            assertEquals(0, dispatched.get())
+        }
+    }
+
+    @Test fun theReminderStaysAtTheUsualTextSize() {
+        open(rows, largeType = false)
+        compose.onNodeWithText(latestText, useUnmergedTree = true).assertIsDisplayed()
+        compose.onNodeWithText(reminder).assertIsDisplayed()
+        // The whole note fits as before, so it has nothing to open.
+        compose.onNode(hasText(contextNote, substring = true) and hasClickAction()).assertDoesNotExist()
+    }
+
+    @Test fun theReminderStaysOnTheStartScreenWithLargeText() {
+        open(emptyList(), largeType = true)
+        compose.onNodeWithText(reminder).assertExists()
+    }
+
+    private fun transcript() = compose.onNode(
+        hasScrollToIndexAction() and hasAnyDescendant(hasText(latestText) or hasText("Observatory entry", substring = true)),
+        useUnmergedTree = true
+    )
+
+    private fun open(messages: List<ChatMessage>, largeType: Boolean): ChatViewModel {
+        val chat = Conversation("observatory", "Observatory log", 1, 1_001, messages = messages)
+        // The loopback address makes the composer usable; only this in-memory backend could be asked to send.
+        val opened = ChatViewModel(
+            object : ConversationStore {
+                override suspend fun loadConversations() = listOf(chat)
+                override suspend fun saveConversations(conversations: List<Conversation>) = Unit
+            },
+            object : RelayConfigStore {
+                override fun loadConfig() = RelayConfig(baseUrl = "http://127.0.0.1:11434", modelId = "scroll-fixture")
+                override fun saveConfig(config: RelayConfig) = Unit
+            },
+            InMemoryRelayCredentialStore(),
+            object : ChatBackend {
+                override suspend fun checkHealth(config: RelayConfig, bearerToken: String?) =
+                    RelayHealthResult.Reachable(true, "Offline fixture")
+                override suspend fun sendChat(
+                    request: ChatDispatchRequest, config: RelayConfig, bearerToken: String?,
+                    onStreamDelta: suspend (StreamDelta) -> Unit
+                ): Nothing {
+                    dispatched.incrementAndGet()
+                    error("Reading history must not send a message")
+                }
+            },
+            appVersionStore = InMemoryAppVersionStore(BuildConfig.VERSION_CODE)
+        )
+        model = opened
+        val screen = @androidx.compose.runtime.Composable {
+            CompositionLocalProvider(LocalOrbitMotionTokens provides OrbitMotionTokens(reduced = true)) { ChatScreen(opened) }
+        }
+        if (largeType) compose.atLargeType(screen) else compose.setContent { HydrogenAITheme(darkTheme = true) { screen() } }
+        compose.waitUntil(15_000) {
+            shadowOf(Looper.getMainLooper()).idle()
+            !opened.uiState.value.isLoading && (messages.isEmpty() || opened.uiState.value.activeConversationId == chat.id)
+        }
+        compose.waitForIdle()
+        return opened
+    }
+}

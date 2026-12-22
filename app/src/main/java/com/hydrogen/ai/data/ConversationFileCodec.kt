@@ -59,7 +59,11 @@ object ConversationFileCodec {
         val newerSchema = (root?.get("schemaVersion") as? JsonPrimitive)?.intOrNull?.takeIf { it > SCHEMA_VERSION }
         val items = root?.get("conversations") as? JsonArray
             ?: return Decoded(emptyList(), ChatsLoadProblem(unreadable = true, newerSchemaVersion = newerSchema))
+        return readChats(items, newerSchema, json)
+    }
 
+    /** Every chat in [items] that can be read, whole or message by message, and a count of what could not. */
+    internal fun readChats(items: JsonArray, newerSchema: Int?, json: Json): Decoded {
         val kept = mutableListOf<Conversation>()
         var skippedChats = 0
         var skippedMessages = 0

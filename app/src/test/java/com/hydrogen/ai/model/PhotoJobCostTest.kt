@@ -69,5 +69,19 @@ class PhotoJobCostTest {
             spend = listOf(SpendReceipt("OpenAI", estimatedNanoUsd = 300), SpendReceipt("OpenAI"))
         )
         assertEquals(600L, PhotoJobCost.spentNanoUsd(listOf(reply, reply)))
+        // The unknown price is counted as unknown, never folded into the total as zero.
+        assertEquals(2, PhotoJobCost.unpricedRequests(listOf(reply, reply)))
+    }
+
+    @Test fun reportedCreditsCountOnceAndOwnServersAreNotUnknown() {
+        fun reply(vararg spend: SpendReceipt) = ChatMessage(
+            id = "a", correlationId = "c", role = MessageRole.ASSISTANT, content = "", createdAtEpochMs = 0,
+            modelId = "m", status = MessageStatus.COMPLETED, spend = spend.toList()
+        )
+        val reported = reply(SpendReceipt("OpenRouter", estimatedNanoUsd = 900, reportedNanoCredits = 700))
+        assertEquals(700L, PhotoJobCost.spentNanoUsd(listOf(reported)))
+        assertEquals(0, PhotoJobCost.unpricedRequests(listOf(reported)))
+        assertEquals(0, PhotoJobCost.unpricedRequests(listOf(reply(SpendReceipt("Local server")), reply(SpendReceipt("Offline")))))
+        assertEquals("A reply saved before receipts existed", 1, PhotoJobCost.unpricedRequests(listOf(reply())))
     }
 }

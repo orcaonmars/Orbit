@@ -2,6 +2,7 @@ package com.hydrogen.ai.data
 
 import com.hydrogen.ai.model.ChatMessage
 import com.hydrogen.ai.model.MessageBranch
+import com.hydrogen.ai.model.MessageVersions
 import com.hydrogen.ai.model.Conversation
 import com.hydrogen.ai.model.ConversationListTools
 import com.hydrogen.ai.model.MessageStatus
@@ -14,6 +15,11 @@ import kotlinx.serialization.ExperimentalSerializationApi
 import kotlinx.serialization.json.decodeFromStream
 import kotlinx.serialization.json.encodeToStream
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.contentOrNull
+import kotlinx.serialization.json.intOrNull
 
 @Serializable
 data class ChatBackup(
@@ -37,6 +43,7 @@ object ChatBackupCodec {
     /** The existing picker byte cap; separate from the String decoder's character cap. */
     const val MAX_IMPORT_BYTES = MAX_IMPORT_CHARS
     private const val MAX_VERSION_DEPTH = 64
+    private const val NOT_READABLE = "This file isn't a readable Orbit chat backup."
 
     private val json = Json {
         ignoreUnknownKeys = true
@@ -64,7 +71,16 @@ object ChatBackupCodec {
     }
 
     sealed interface DecodeResult {
-        data class Success(val conversations: List<Conversation>) : DecodeResult
+        data class Success(
+            val conversations: List<Conversation>,
+            /** Chats and messages in the file that are damaged and can't be restored. */
+            val damagedChats: Int = 0,
+            val damagedMessages: Int = 0,
+            /** Chats with no messages, or that the file lists twice. */
+            val emptyChats: Int = 0,
+            /** How many photos and files each chat had. A backup names them but never holds them. */
+            val files: Map<String, Int> = emptyMap()
+        ) : DecodeResult
         data class Failure(val reason: String) : DecodeResult
     }
 
@@ -142,34 +158,74 @@ object ChatBackupCodec {
         val backup = try {
             json.decodeFromString<ChatBackup>(normalized)
         } catch (_: Exception) {
-            return DecodeResult.Failure("This file isn't a readable Orbit chat backup.")
+            return salvage(normalized)
         } catch (_: StackOverflowError) {
             // Versions nest, so a crafted file could nest them deep enough to overflow the decoder.
-            return DecodeResult.Failure("This file isn't a readable Orbit chat backup.")
+            return DecodeResult.Failure(NOT_READABLE)
         }
         return validate(backup)
     }
 
-    private fun validate(backup: ChatBackup): DecodeResult {
-        if (backup.format != FORMAT) return DecodeResult.Failure("This file isn't an Orbit chat backup.")
-        if (backup.version > VERSION) {
-            return DecodeResult.Failure("This backup is from a newer version of Orbit. Update Orbit to restore it.")
+    /** One damaged chat must not cost the rest of a backup, and a newer file must say so whatever its shape. */
+    private fun salvage(text: String): DecodeResult {
+        val root = try {
+            json.parseToJsonElement(text) as? JsonObject
+        } catch (_: Exception) {
+            null
+        } catch (_: StackOverflowError) {
+            null
+        } ?: return DecodeResult.Failure(NOT_READABLE)
+        val format = (root["format"] as? JsonPrimitive)?.contentOrNull
+        val version = (root["version"] as? JsonPrimitive)?.intOrNull
+        if (format == null || version == null) return DecodeResult.Failure(NOT_READABLE)
+        headerProblem(format, version)?.let { return it }
+        val items = root["conversations"] as? JsonArray ?: return DecodeResult.Failure(NOT_READABLE)
+        val read = ConversationFileCodec.readChats(items, null, json)
+        if (read.conversations.isEmpty()) return DecodeResult.Failure(NOT_READABLE)
+        return when (val result = validate(ChatBackup(format, version, conversations = read.conversations))) {
+            is DecodeResult.Failure -> result
+            is DecodeResult.Success -> result.copy(
+                damagedChats = result.damagedChats + (read.problem?.skippedChats ?: 0),
+                damagedMessages = read.problem?.skippedMessages ?: 0
+            )
         }
-        if (backup.version != VERSION) return DecodeResult.Failure("Orbit can't read this backup version.")
+    }
+
+    private fun headerProblem(format: String, version: Int): DecodeResult.Failure? = when {
+        format != FORMAT -> DecodeResult.Failure("This file isn't an Orbit chat backup.")
+        version > VERSION -> DecodeResult.Failure("This backup is from a newer version of Orbit. Update Orbit to restore it.")
+        version != VERSION -> DecodeResult.Failure("Orbit can't read this backup version.")
+        else -> null
+    }
+
+    private fun validate(backup: ChatBackup): DecodeResult {
+        headerProblem(backup.format, backup.version)?.let { return it }
         // No count caps here: the file is already fully decoded (bounded by MAX_IMPORT_CHARS), so a count cap
         // would add no parsing safety and could refuse a large backup that this same app exported.
-        return try {
-            val sanitized = backup.conversations
-                .filter { it.id.isNotBlank() }
-                .distinctBy { it.id }
-                .map(::sanitize)
-                .filter { it.messages.isNotEmpty() }
-            DecodeResult.Success(sanitized)
-        } catch (_: IllegalArgumentException) {
-            DecodeResult.Failure("Some message versions in this backup are damaged or nested too deeply to load.")
-        } catch (_: StackOverflowError) {
-            DecodeResult.Failure("Some message versions in this backup are nested too deeply to load.")
+        val sources = backup.conversations.filter { it.id.isNotBlank() }.distinctBy { it.id }
+        val restored = mutableListOf<Conversation>()
+        val files = mutableMapOf<String, Int>()
+        var damaged = 0
+        for (source in sources) {
+            val clean = try {
+                sanitize(source)
+            } catch (_: IllegalArgumentException) {
+                damaged++
+                continue
+            } catch (_: StackOverflowError) {
+                damaged++
+                continue
+            }
+            if (clean.messages.isEmpty()) continue
+            restored += clean
+            val count = MessageVersions.everyMessage(source.messages).sumOf { it.attachments.size }
+            if (count > 0) files[clean.id] = count
         }
+        if (restored.isEmpty() && damaged > 0) {
+            return DecodeResult.Failure("Some message versions in this backup are damaged or nested too deeply to load.")
+        }
+        return DecodeResult.Success(restored, damagedChats = damaged,
+            emptyChats = backup.conversations.size - restored.size - damaged, files = files)
     }
 
     fun merge(existing: List<Conversation>, imported: List<Conversation>): MergeResult {

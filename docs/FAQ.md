@@ -16,7 +16,9 @@ on your own computer, [connect Ollama](OLLAMA.md).
 
 Pick a model that accepts images. Attach screenshots in one message and ask for
 photo numbers. Orbit can use several requests for a large batch. Try a few first
-to check readability and cost. Check important figures against the originals.
+to check readability and cost. Check important figures against the originals: in
+a finished answer, tap a photo number to open that exact photo. Lists such as
+“photos 3, 7 and 12” and Chinese labels such as “照片 3” or “第 3 张照片” work too.
 
 **Why can’t I tap a photo number or find Fleet?**
 
@@ -29,7 +31,17 @@ connection need a [build from the current source](BUILDING.md#build). For Fleet,
 Saved chats live on this device. Sending a message shares the question, relevant
 history and any included photos or context with the selected service. Temporary
 chats stay out of saved history and backups; the service can still retain requests.
+If Orbit closes while reading a large photo set, notes from the finished parts stay
+on the phone so Try again doesn’t pay for them twice. They are removed once the
+question is answered, or with the chat.
 [How Orbit protects your data](SECURITY.md)
+
+**What does a chat backup hold?**
+
+Settings, **Back up chats** saves chat text and reply versions as one file. It never
+holds photos, files, drafts or keys. **Restore chats** first shows how many chats
+will be added, how many are already on the phone, and what is damaged or missing.
+Nothing changes until you choose Restore, and chats already on the phone are kept.
 
 **The connection test passed. Why did my message fail?**
 

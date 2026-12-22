@@ -170,7 +170,7 @@ class LeftoverCopyLayoutTest {
         assertEquals(listOf("尚未安装设备端模型，因此不会向任何地方发送消息。"),
             lines(base.copy(route = ProviderRoute.LOCAL_OFFLINE)).first().lines)
         val local = lines(base.copy(endpointUrl = "http://127.0.0.1", chatCount = 2))
-        assertTrue(local.first().lines.first().contains("不会离开手机"))
+        assertTrue(local.first().lines.first().contains("消息会继续传到那台电脑"))
         assertTrue(local[1].lines.contains("2 个对话，包括附带的照片和文件。"))
         assertTrue(local[1].lines.contains("没有记忆笔记（记忆功能已关闭）。"))
         val emulator = lines(base.copy(endpointUrl = "http://10.0.2.2"))

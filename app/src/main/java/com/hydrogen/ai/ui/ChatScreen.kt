@@ -837,6 +837,7 @@ fun ChatScreen(
 
     val backupExporter = rememberBackupExporter(viewModel.backupExport)
     val importHistory = rememberHistoryImporter(viewModel.historyImport)
+    viewModel.restoreReview.collectAsStateWithLifecycle().value?.let { RestorePreviewDialog(it) }
     val clipboard = androidx.compose.ui.platform.LocalClipboardManager.current
     val pasteChatCode = { viewModel.historyImport.pasted(clipboard.getText()?.text) }
 
@@ -2791,6 +2792,7 @@ private fun ChatScaffold(
                 importingPhotos = state.importingPhotos,
                 isSending = state.isSending,
                 photoReading = photoReading,
+                chatOpen = state.activeConversation?.messages?.isNotEmpty() == true,
                 onDraftChange = onDraftChange,
                 onPickImages = onPickImages,
                 screenshotShelf = screenshotShelf,
@@ -3884,6 +3886,17 @@ internal fun EmptyChatPlaceholder(
                     },
                     modifier = Modifier.widthIn(max = 420.dp).fillMaxWidth()
                 )
+                if (!temporary) {
+                    var showExample by rememberSaveable { mutableStateOf(false) }
+                    TextButton(
+                        onClick = { showExample = true },
+                        modifier = Modifier.heightIn(min = spacing.touch),
+                        colors = androidx.compose.material3.ButtonDefaults.textButtonColors(contentColor = orbit.muted)
+                    ) {
+                        Text(uiResources.getString(R.string.example_see), style = MaterialTheme.typography.labelLarge)
+                    }
+                    if (showExample) FirstRunExample(onDismiss = { showExample = false })
+                }
             } else if (!temporary) {
                 val paired by produceState(false) { value = withContext(Dispatchers.IO) { runCatching { DesktopEntry.isPaired(context) }.getOrDefault(false) } }
                 Spacer(Modifier.height(spacing.m))
@@ -4536,20 +4549,14 @@ private fun MessageStatusContent(
                 err?.technicalDetail?.takeIf { it.isNotBlank() }
             ).joinToString(", ")
             var showDetail by remember(message.id) { mutableStateOf(false) }
-            val steps = remember(err, serviceName, keyPage, ownServer, uiResources.configuration) {
-                err?.let { com.hydrogen.ai.model.ErrorExplainer.steps(it, serviceName, keyPage, ownServer, uiResources) }.orEmpty()
+            // The chat may have moved to another service since; the steps are for the one that failed.
+            val failed = remember(message.requestProfile, serviceName, keyPage, ownServer) {
+                failedRequest(message.requestProfile, FailedRequest(serviceName, keyPage, ownServer))
             }
-            val needsSetup = err != null && (
-                err.category == ProviderErrorCategory.UNCONFIGURED ||
-                    err.category == ProviderErrorCategory.UNAUTHORIZED_RELAY_401 ||
-                    err.category == ProviderErrorCategory.UNAUTHORIZED_UPSTREAM_401 ||
-                    err.category == ProviderErrorCategory.OUT_OF_CREDITS ||
-                    err.category == ProviderErrorCategory.BILLING_NOT_VERIFIED ||
-                    err.category == ProviderErrorCategory.PAYMENT_REQUIRED_402 ||
-                    err.category == ProviderErrorCategory.MODEL_NOT_FOUND ||
-                    err.category == ProviderErrorCategory.REGION_UNAVAILABLE ||
-                    err.sourceLayer == "local_model"
-                )
+            val steps = remember(err, failed, uiResources.configuration) {
+                err?.let { com.hydrogen.ai.model.ErrorExplainer.steps(it, failed.serviceName, failed.keyPage, failed.ownServer, uiResources) }.orEmpty()
+            }
+            val needsSetup = err != null && needsProviderSetup(err)
             val keyProblem = err != null && (
                 err.category == ProviderErrorCategory.UNAUTHORIZED_RELAY_401 ||
                     err.category == ProviderErrorCategory.UNAUTHORIZED_UPSTREAM_401
@@ -4602,6 +4609,12 @@ private fun MessageStatusContent(
                                 shape = OrbitTheme.shapes.m
                             ) { Text(fixLabel) }
                         }
+                        // After the key, credits or model is fixed, the same message still needs a way to go again.
+                        if (needsSetup && !message.hasSideEffectsInProgress) {
+                            TextButton(onClick = onRetry, enabled = !isSending, colors = errorActionColors) {
+                                Text(uiResources.getString(R.string.reply_try_again), color = onError)
+                            }
+                        }
                         if (detail.isNotEmpty() || steps.isNotEmpty()) {
                             TextButton(
                                 onClick = { showDetail = !showDetail },
@@ -4622,6 +4635,16 @@ private fun MessageStatusContent(
                                 color = onError
                             )
                         }
+                        val service = failed.serviceName ?: message.requestProfile?.let {
+                            uiResources.getString(if (failed.ownServer) R.string.ui_local_server else R.string.error_custom_service)
+                        }
+                        if (service != null && message.modelId.isNotBlank() && err?.category != ProviderErrorCategory.UNCONFIGURED) {
+                            Text(
+                                text = uiResources.getString(R.string.error_card_asked, service, message.modelId),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = onError
+                            )
+                        }
                         if (detail.isNotEmpty()) {
                             SelectionContainer {
                                 Text(
@@ -4634,11 +4657,14 @@ private fun MessageStatusContent(
                         if (err != null) {
                             TextButton(onClick = {
                                 // Keys are already hidden in the detail; the copy holds no chat text.
-                                val report = buildString {
-                                    appendLine("Orbit ${com.hydrogen.ai.BuildConfig.VERSION_NAME}: ${err.category.title}")
-                                    appendLine(err.userMessage)
-                                    if (detail.isNotEmpty()) appendLine(detail)
-                                }.trimEnd()
+                                val report = com.hydrogen.ai.model.ErrorExplainer.report(
+                                    com.hydrogen.ai.model.ErrorLog.entryFor(
+                                        id = message.id, error = err, atEpochMs = message.createdAtEpochMs,
+                                        service = failed.serviceName ?: message.requestProfile?.providerLabel,
+                                        baseUrl = "", modelId = message.modelId
+                                    ),
+                                    com.hydrogen.ai.BuildConfig.VERSION_NAME
+                                )
                                 val copied = copyOrbitText(cardContext, "Orbit error", report, haptics)
                                 if (!copied || android.os.Build.VERSION.SDK_INT < 33) {
                                     val label = if (copied) R.string.markdown_copied else R.string.markdown_copy_failed
@@ -4903,7 +4929,9 @@ internal fun ComposerBar(
     providerReady: Boolean = true,
     screenshotShelf: ScreenshotShelf? = null,
     photoReading: PhotoReadingStatus? = null,
-    onScreenshotPreset: ((ScreenshotPreset) -> Unit)? = null
+    onScreenshotPreset: ((ScreenshotPreset) -> Unit)? = null,
+    /** True once there are messages to read above: on a tight window, notes around the composer give way to them. */
+    chatOpen: Boolean = false
 ) {
     val uiResources = LocalResources.current
     val context = LocalContext.current
@@ -4953,8 +4981,8 @@ internal fun ComposerBar(
             }
         }
     }
-    ComposerViewport(photoReading?.replyId) { short, largeFont, compactControls ->
-        ContextMeterRow(usage = contextUsage)
+    ComposerViewport(photoReading?.replyId) { short, largeFont, compactControls, tight ->
+        ContextMeterRow(usage = contextUsage, compact = tight && chatOpen)
         screenshotShelf?.strip?.invoke()
         if (stagedAttachments.isNotEmpty() || importingPhotos) {
             // The preview and the remove action have separate targets in the photo tray.
@@ -5362,8 +5390,9 @@ internal fun ComposerBar(
                 )
             }
         }
-        // Keep actions in view instead of requiring a scroll past the reminder on short windows.
-        if (photoReading == null && !short && !WindowInsets.isImeVisible) {
+        // Keep actions in view instead of requiring a scroll past the reminder on short windows. Large text on a
+        // small phone is as tight: the reminder stays on the start screen and gives way once there are replies.
+        if (photoReading == null && !short && !(tight && chatOpen) && !WindowInsets.isImeVisible) {
             Text(
                 text = uiResources.getString(R.string.ui_answers_can_be_wrong_double_check_anything_important),
                 style = OrbitTheme.type.bodySmall,
@@ -5378,7 +5407,7 @@ internal fun ComposerBar(
 @Composable
 private fun ComposerViewport(
     readingReplyId: String?,
-    content: @Composable (short: Boolean, largeFont: Boolean, compact: Boolean) -> Unit
+    content: @Composable (short: Boolean, largeFont: Boolean, compact: Boolean, tight: Boolean) -> Unit
 ) {
     val space = OrbitTheme.space
     BoxWithConstraints(
@@ -5388,7 +5417,10 @@ private fun ComposerViewport(
         // Keep the action row reachable with a keyboard and a full attachment tray. Reverse scrolling
         // starts at the controls; earlier context remains reachable even on a short window.
         val short = maxHeight < 380.dp
-        val largeFont = LocalDensity.current.fontScale > LARGE_FONT_SCALE
+        val fontScale = LocalDensity.current.fontScale
+        val largeFont = fontScale > LARGE_FONT_SCALE
+        // The same limit measured in lines of text: 568 dp at 200% holds as little as 284 dp at the usual size.
+        val tight = maxHeight / fontScale.coerceAtLeast(1f) < 380.dp
         val compactControls = maxWidth >= 420.dp && !largeFont
         val scroll = rememberScrollState()
         LaunchedEffect(readingReplyId) {
@@ -5403,7 +5435,7 @@ private fun ComposerViewport(
                 .verticalScroll(scroll, reverseScrolling = true)
                 .padding(start = space.m, end = space.m, top = space.xs, bottom = space.s),
             verticalArrangement = Arrangement.spacedBy(space.s)
-        ) { content(short, largeFont, compactControls) }
+        ) { content(short, largeFont, compactControls, tight) }
     }
 }
 

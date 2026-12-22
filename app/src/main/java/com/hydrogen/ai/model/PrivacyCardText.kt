@@ -15,7 +15,7 @@ internal enum class PrivacyPhrase(val id: Int, val english: String) {
     NO_BACKUP(R.string.privacy_card_no_backup, "Android cloud backup is turned off for Orbit, so your chats aren't copied to a backup account."),
     NO_DEVICE(R.string.privacy_card_no_device, "The on-device model isn't installed, so no messages are sent anywhere."),
     NO_PROVIDER(R.string.privacy_card_no_provider, "No model provider is set up yet, so no messages are sent anywhere."),
-    DEST_PHONE(R.string.privacy_card_dest_phone, "Your messages go to a model server running on this phone (%1\$s). They stay on this phone."),
+    DEST_PHONE(R.string.privacy_card_dest_phone, "Your messages go to this phone’s own address (%1\$s). If the phone is connected to a model server on your PC, for example over USB, they continue to that PC. They don’t use the internet unless the server forwards them."),
     DEST_EMULATOR(R.string.privacy_card_dest_emulator, "Your messages go to 10.0.2.2, which in the Android emulator is the computer running it. They don't leave that computer unless the server there forwards them."),
     DEST_LAN(R.string.privacy_card_dest_lan, "Your messages go to %1\$s on your local network. They leave this phone but not your network, unless that server forwards them."),
     HTTP_NO_KEY(R.string.privacy_card_http_no_key, "Plain http is not encrypted, so others on the same Wi-Fi could read them. Orbit sends no access key there."),

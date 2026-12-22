@@ -73,6 +73,39 @@
     <string name="studio_settings_backup_hint">Save chat text and versions as JSON. No files, drafts, temporary chats or keys.</string>
     <string name="studio_settings_restore">Restore chats</string>
     <string name="studio_settings_restore_hint">Load chats from a backup file. Your current chats stay.</string>
+    <string name="restore_nothing_title">Nothing to restore</string>
+    <string name="restore_no_chats_in_file">This backup has no chats in it.</string>
+    <string name="restore_never_included">Backups never hold photos, files, drafts or keys.</string>
+    <string name="restore_nothing_sent">Nothing is sent now.</string>
+    <string name="restore_confirm">Restore</string>
+    <plurals name="restore_title">
+        <item quantity="one">Restore %1$d chat?</item>
+        <item quantity="other">Restore %1$d chats?</item>
+    </plurals>
+    <plurals name="restore_messages">
+        <item quantity="one">%1$d message will be added. Your current chats stay as they are.</item>
+        <item quantity="other">%1$d messages will be added. Your current chats stay as they are.</item>
+    </plurals>
+    <plurals name="restore_already_here">
+        <item quantity="one">%1$d chat is already on this phone and won’t change.</item>
+        <item quantity="other">%1$d chats are already on this phone and won’t change.</item>
+    </plurals>
+    <plurals name="restore_damaged_chats">
+        <item quantity="one">%1$d chat in this file is damaged and can’t be restored.</item>
+        <item quantity="other">%1$d chats in this file are damaged and can’t be restored.</item>
+    </plurals>
+    <plurals name="restore_damaged_messages">
+        <item quantity="one">%1$d damaged message will be left out.</item>
+        <item quantity="other">%1$d damaged messages will be left out.</item>
+    </plurals>
+    <plurals name="restore_empty_chats">
+        <item quantity="one">%1$d empty or repeated chat was skipped.</item>
+        <item quantity="other">%1$d empty or repeated chats were skipped.</item>
+    </plurals>
+    <plurals name="restore_missing_files">
+        <item quantity="one">%1$d photo or file from these chats isn’t in the backup. The text comes back without it.</item>
+        <item quantity="other">%1$d photos or files from these chats aren’t in the backup. The text comes back without them.</item>
+    </plurals>
     <string name="studio_settings_export">Export chat history</string>
     <string name="studio_settings_export_hint">Save chats as a Markdown file you can read anywhere</string>
     <string name="project_import_in_progress">Still adding files…</string>
@@ -302,6 +335,7 @@
     <string name="ui_forget_this_pc_bf7bd0">Forget this PC?</string>
     <string name="ui_free_models_only">Free models only</string>
     <string name="ui_free_options_shown_other_models_are_hidden">%1$d free options shown. Other models are hidden.</string>
+    <string name="provider_key_billing">The service bills API use separately. A paid chat subscription usually doesn’t include it.</string>
     <string name="ui_get_a_key_from">Get a key from %1$s</string>
     <string name="ui_give_it_a_name_and_tell_it_how_to">Give it a name and tell it how to behave. It works with every model and stays on this phone.</string>
     <string name="ui_go_to_photo">Go to photo</string>
@@ -858,6 +892,8 @@
     <string name="ui_any_openai_compatible_service_its_base_url_your_key">Any OpenAI-compatible service: its base URL, your key and a model</string>
     <string name="ui_api_key">API key</string>
     <string name="ui_api_key_optional">API key (optional)</string>
+    <string name="error_custom_service">Custom service</string>
+    <string name="error_card_asked">Service: %1$s. Model: %2$s.</string>
     <string name="ui_check_your_key">Check your key</string>
     <string name="ui_claude_models_with_your_own_api_key">Claude models with your own API key</string>
     <string name="ui_custom_anthropic_compatible">Custom (Anthropic-compatible)</string>
@@ -1163,6 +1199,7 @@
     <string name="ui_about_1_d_minutes">about %1$d minutes</string>
     <string name="ui_about_1_d_seconds">about %1$d seconds</string>
     <string name="ui_about_1_second">about 1 second</string>
+    <string name="error_step_subscription">A paid chat subscription usually doesn’t include API use, which the service bills separately.</string>
     <string name="ui_add_credits_or_turn_on_billing_on">Add credits or turn on billing on %1$s.</string>
     <string name="ui_big_models_can_take_a_while_to_load_on">Big models can take a while to load on a PC. Wait for it to finish, then tap Try again.</string>
     <string name="ui_check_that_the_key_is_for_and_that_it">Check that the key is for %1$s and that it hasn\'t been deleted.</string>
@@ -1304,6 +1341,26 @@
     <string name="ui_looking_back_1_d_replies">Looking back %1$d replies: %2$s</string>
     <string name="ui_more_providers">More providers</string>
     <string name="ui_openai_anthropic_local_models_and_more">OpenAI, Anthropic, local models and more</string>
+    <string name="example_see">See an example</string>
+    <string name="example_title">Example answer</string>
+    <string name="example_label">Made-up example, included with the app. No AI was asked and nothing left this phone.</string>
+    <string name="example_question">What did I spend on this trip? Add up these three receipts.</string>
+    <string name="example_answer">**Total I can read: $23.75**\n\n- Photo 1: Riverside Café, $17.50\n- Photo 2: Corner Books, $6.25\n- Photo 3: Station Taxi. The total is smudged, so it isn’t included.</string>
+    <string name="example_sources">Check the photos</string>
+    <string name="example_photo">Photo %1$d</string>
+    <string name="example_open_photo">Open photo %1$d</string>
+    <string name="example_check">A real answer can misread a photo. Open the photo it names and check anything that matters.</string>
+    <string name="example_back">Back to the answer</string>
+    <string name="example_close">Close example</string>
+    <string name="example_receipt_1_shop">Riverside Café</string>
+    <string name="example_receipt_1_lines">3 May\nTwo coffees $8.40\nSandwich $9.10</string>
+    <string name="example_receipt_1_total">Total $17.50</string>
+    <string name="example_receipt_2_shop">Corner Books</string>
+    <string name="example_receipt_2_lines">4 May\nNotebook $6.25</string>
+    <string name="example_receipt_2_total">Total $6.25</string>
+    <string name="example_receipt_3_shop">Station Taxi</string>
+    <string name="example_receipt_3_lines">4 May\nStation to hotel</string>
+    <string name="example_receipt_3_total">Total (smudged)</string>
     <string name="ui_pair_a_pc_to_review_plans_and_changes">Pair a PC to review plans and changes</string>
     <string name="ui_show_thinking">Show thinking</string>
     <string name="ui_this_chat_is_1_d_full">This chat is %1$d%% full</string>
@@ -1459,7 +1516,6 @@
     <string name="locale_disconnected_check_the_task_on_your_pc_before">Disconnected. Check the task on your PC before sending again.</string>
     <string name="locale_import_failed_could_not_read_the_file">Import failed: could not read the file.</string>
     <string name="locale_making_the_pdf">Making the PDF…</string>
-    <string name="locale_no_saved_chats_in_this_file">No saved chats in this file.</string>
     <string name="locale_not_enough_memory_to_restore_close_other_apps">Not enough memory to restore. Close other apps and try again.</string>
     <string name="locale_not_set_up_yet">Not set up yet</string>
     <string name="locale_opening_connection_reports">Opening connection reports…</string>
@@ -1487,7 +1543,6 @@
     <string name="locale_the_file_is_empty">The file is empty.</string>
     <string name="locale_the_file_is_too_large_to_import">The file is too large to import.</string>
     <string name="locale_the_plan_changed_review_the_latest_version">The plan changed. Review the latest version.</string>
-    <string name="locale_these_chats_are_already_on_this_phone">These chats are already on this phone.</string>
     <string name="locale_this_alert_is_from_a_different_pairing_open">This alert is from a different pairing. Open the task list to check your PC.</string>
     <string name="locale_this_backup_is_from_a_newer_version_of">This backup is from a newer version of Orbit. Update Orbit to restore it.</string>
     <string name="locale_this_file_isn_t_a_readable_orbit_chat">This file isn\'t a readable Orbit chat backup.</string>
@@ -1811,7 +1866,7 @@
     <string name="privacy_card_no_backup">Android cloud backup is turned off for Orbit, so your chats aren\'t copied to a backup account.</string>
     <string name="privacy_card_no_device">The on-device model isn\'t installed, so no messages are sent anywhere.</string>
     <string name="privacy_card_no_provider">No model provider is set up yet, so no messages are sent anywhere.</string>
-    <string name="privacy_card_dest_phone">Your messages go to a model server running on this phone (%1$s). They stay on this phone.</string>
+    <string name="privacy_card_dest_phone">Your messages go to this phone’s own address (%1$s). If the phone is connected to a model server on your PC, for example over USB, they continue to that PC. They don’t use the internet unless the server forwards them.</string>
     <string name="privacy_card_dest_emulator">Your messages go to 10.0.2.2, which in the Android emulator is the computer running it. They don\'t leave that computer unless the server there forwards them.</string>
     <string name="privacy_card_dest_lan">Your messages go to %1$s on your local network. They leave this phone but not your network, unless that server forwards them.</string>
     <string name="privacy_card_http_no_key">Plain http is not encrypted, so others on the same Wi-Fi could read them. Orbit sends no access key there.</string>
@@ -1864,14 +1919,16 @@
     <string name="photo_job_title">Read these photos?</string>
     <string name="photo_job_title_cap">This send would reach the chat’s cap</string>
     <string name="photo_job_requests">%1$d photos take %2$d planned requests: Orbit reads them in parts, then answers. If the service is busy, Orbit may send a part again by itself.</string>
+    <string name="photo_job_destination">This goes to %1$s, using %2$s.</string>
     <string name="photo_job_cost">Estimated cost: about US$%1$s at standard rates, not counting earlier messages.</string>
     <string name="photo_job_cost_unknown">Orbit doesn’t know this model’s price, so it can’t estimate the cost.</string>
     <string name="photo_job_cap">This chat has used about US$%1$s of its US$%2$s cap, including replaced answers.</string>
+    <string name="photo_job_cap_unpriced">Requests with no known cost, not included: %1$d.</string>
     <string name="photo_job_send">Send</string>
     <string name="photo_job_not_now">Not now</string>
     <string name="chat_spend_cap_label">Ask before this chat reaches (US$)</string>
     <string name="chat_spend_cap_none">No cap</string>
-    <string name="chat_spend_cap_help">Orbit asks before any send once this chat’s estimated cost would reach this.</string>
+    <string name="chat_spend_cap_help">Orbit asks before any send once this chat’s known cost would reach this. Requests with no known cost aren’t counted. Reading, search, drafts and export always work.</string>
     <string name="chat_spend_cap_invalid">Enter an amount like 2 or 2.50.</string>
     <string name="chat_spend_cap_save">Save cap</string>
     <string name="chat_spend_cap_clear">Remove cap</string>

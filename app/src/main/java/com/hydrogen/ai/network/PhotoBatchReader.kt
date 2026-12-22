@@ -1,5 +1,6 @@
 package com.hydrogen.ai.network
 
+import com.hydrogen.ai.data.PhotoNotesStore
 import com.hydrogen.ai.model.AttachmentManifestItem
 import com.hydrogen.ai.model.ChatMessage
 import com.hydrogen.ai.model.MessageRole
@@ -8,9 +9,11 @@ import com.hydrogen.ai.model.ProviderError
 import com.hydrogen.ai.model.ProviderErrorCategory
 import java.security.MessageDigest
 import java.util.Base64
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.withContext
 
 /**
  * Reads a message's photos in rounds when there are more than one request can carry readably (see
@@ -21,10 +24,12 @@ import kotlinx.coroutines.ensureActive
  * after the wait the service asked for, up to 30 seconds; if it still fails, the answer goes ahead without that
  * round's notes and the message says so. A problem that will not clear by itself (a key, credits, the model)
  * stops the send with that error. Notes are kept in memory, so retrying or regenerating the same message with the
- * same model doesn't pay for rounds that were already read.
+ * same model doesn't pay for rounds that were already read. With [saved], notes for an unanswered question also
+ * survive Orbit being closed.
  */
 class PhotoBatchReader(
     private val packer: DispatchImagePacker,
+    private val saved: PhotoNotesStore? = null,
     private val pause: suspend (Long) -> Unit = { delay(it) }
 ) {
 
@@ -60,13 +65,15 @@ class PhotoBatchReader(
     /**
      * [cap] is the service's per-request image limit. [cacheScope] names the service and model, so notes from one
      * model are never reused for another. [send] sends one request exactly as a normal message would be sent
-     * (with the same keys), and [onProgress] hears as each round starts.
+     * (with the same keys), and [onProgress] hears as each round starts. [chatId] is the chat whose finished rounds
+     * may be saved on the phone; null for a temporary chat, whose notes stay in memory only.
      */
     suspend fun prepare(
         request: ChatDispatchRequest,
         cap: Int,
         cacheScope: String,
         send: suspend (ChatDispatchRequest) -> ChatDispatchResult,
+        chatId: String? = null,
         onProgress: (Progress) -> Unit = {}
     ): Outcome {
         val currentIndex = HistoryImages.newestUserIndex(request.messages)
@@ -87,7 +94,7 @@ class PhotoBatchReader(
             onProgress(Progress(first, last, photos.size, index + 1, ranges.size))
             val batch = photos.subList(range.first, range.last + 1)
             val key = cacheKey(prompt, first, photos.size, batch)
-            val cached = synchronized(cache) { cache[key] }
+            val cached = synchronized(cache) { cache[key] } ?: chatId?.let { saved?.find(key) }
             if (cached != null) {
                 consecutiveNetworkFailures = 0
                 results += PhotoReadingPlan.RoundNotes(first, last, cached)
@@ -100,7 +107,11 @@ class PhotoBatchReader(
                     val missing = range.filter { photos[it].id !in sent }.map { it + 1 }
                     val notes = PhotoReadingPlan.boundedNotes(result.assistantText).takeIf { sent.isNotEmpty() }
                     // Incomplete rounds must be read again when the user retries.
-                    if (notes != null && missing.isEmpty()) synchronized(cache) { cache[key] = notes }
+                    if (notes != null && missing.isEmpty()) {
+                        synchronized(cache) { cache[key] = notes }
+                        // Already paid for: a Stop during this write must not lose it.
+                        if (chatId != null) withContext(NonCancellable) { saved?.keep(chatId, current.id, key, notes) }
+                    }
                     results += PhotoReadingPlan.RoundNotes(first, last, notes, missing)
                 }
                 is ChatDispatchResult.Failure -> {

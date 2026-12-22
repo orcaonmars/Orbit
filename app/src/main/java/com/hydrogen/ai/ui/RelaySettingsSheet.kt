@@ -552,6 +552,11 @@ internal fun RelaySettingsSheet(
                     onClick = { runCatching { uriHandler.openUri(page) } },
                     modifier = Modifier.fillMaxWidth()
                 ) { Text(uiResources.getString(R.string.ui_get_a_key_from, preset.displayTitle(uiResources))) }
+                if (storedKeyLabel == null) Text(
+                    uiResources.getString(R.string.provider_key_billing),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
             }
             if (!onWifi && (preset.keyRequired || storedKeyLabel != null || tokenInput.isNotBlank())) {
                 SwitchRow(uiResources.getString(R.string.ui_remember_api_key_on_this_phone), rememberKey) { rememberKey = it }

@@ -70,6 +70,32 @@
     <string name="studio_settings_backup_hint">将对话文本和版本存为 JSON，不包含文件、草稿、临时对话或密钥。</string>
     <string name="studio_settings_restore">恢复对话</string>
     <string name="studio_settings_restore_hint">从备份文件载入对话，现有对话会保留。</string>
+    <string name="restore_nothing_title">没有可恢复的内容</string>
+    <string name="restore_no_chats_in_file">这份备份里没有对话。</string>
+    <string name="restore_never_included">备份从不包含照片、文件、草稿或密钥。</string>
+    <string name="restore_nothing_sent">现在不会发送任何内容。</string>
+    <string name="restore_confirm">恢复</string>
+    <plurals name="restore_title">
+        <item quantity="other">要恢复 %1$d 个对话吗？</item>
+    </plurals>
+    <plurals name="restore_messages">
+        <item quantity="other">将添加 %1$d 条消息，现有对话不会改变。</item>
+    </plurals>
+    <plurals name="restore_already_here">
+        <item quantity="other">%1$d 个对话已在此手机上，不会改动。</item>
+    </plurals>
+    <plurals name="restore_damaged_chats">
+        <item quantity="other">文件中有 %1$d 个对话已损坏，无法恢复。</item>
+    </plurals>
+    <plurals name="restore_damaged_messages">
+        <item quantity="other">将略过 %1$d 条损坏的消息。</item>
+    </plurals>
+    <plurals name="restore_empty_chats">
+        <item quantity="other">已跳过 %1$d 个空白或重复的对话。</item>
+    </plurals>
+    <plurals name="restore_missing_files">
+        <item quantity="other">这些对话中有 %1$d 个照片或文件不在备份里，只会恢复文字。</item>
+    </plurals>
     <string name="studio_settings_export">导出对话记录</string>
     <string name="studio_settings_export_hint">存为 Markdown 文件，可随时打开阅读</string>
     <string name="project_import_in_progress">仍在添加文件…</string>
@@ -295,6 +321,7 @@
     <string name="ui_forget_this_pc_bf7bd0">忘记这台电脑？</string>
     <string name="ui_free_models_only">仅免费模型</string>
     <string name="ui_free_options_shown_other_models_are_hidden">仅显示 %1$d 个免费选项，其他模型已隐藏。</string>
+    <string name="provider_key_billing">API 用量由服务商单独计费，付费的聊天订阅通常不包含。</string>
     <string name="ui_get_a_key_from">从 %1$s 获取密钥</string>
     <string name="ui_give_it_a_name_and_tell_it_how_to">给助手起个名字，再写下对它的要求。它可搭配任何模型使用，设置只保存在这部手机上。</string>
     <string name="ui_go_to_photo">跳转到照片</string>
@@ -850,6 +877,8 @@
     <string name="ui_any_openai_compatible_service_its_base_url_your_key">连接任何兼容 OpenAI 的服务：填写基础网址、密钥和模型</string>
     <string name="ui_api_key">API 密钥</string>
     <string name="ui_api_key_optional">API 密钥（可选）</string>
+    <string name="error_custom_service">自定义服务</string>
+    <string name="error_card_asked">服务：%1$s。模型：%2$s。</string>
     <string name="ui_check_your_key">检查密钥</string>
     <string name="ui_claude_models_with_your_own_api_key">用自己的 API 密钥连接 Claude 模型</string>
     <string name="ui_custom_anthropic_compatible">自定义（兼容 Anthropic）</string>
@@ -1154,6 +1183,7 @@
     <string name="ui_about_1_d_minutes">约 %1$d 分钟</string>
     <string name="ui_about_1_d_seconds">约 %1$d 秒</string>
     <string name="ui_about_1_second">约 1 秒</string>
+    <string name="error_step_subscription">付费的聊天订阅通常不包含 API 用量，服务商会单独计费。</string>
     <string name="ui_add_credits_or_turn_on_billing_on">请前往 %1$s 充值或开通计费。</string>
     <string name="ui_big_models_can_take_a_while_to_load_on">大模型在电脑上加载可能需要一段时间。请等它加载完，再点「重试」。</string>
     <string name="ui_check_that_the_key_is_for_and_that_it">请确认密钥适用于 %1$s，并且没有被删除。</string>
@@ -1295,6 +1325,26 @@
     <string name="ui_looking_back_1_d_replies">回到前面的第 %1$d 条回复：%2$s</string>
     <string name="ui_more_providers">更多服务</string>
     <string name="ui_openai_anthropic_local_models_and_more">OpenAI、Anthropic、本地模型等</string>
+    <string name="example_see">查看示例</string>
+    <string name="example_title">示例回答</string>
+    <string name="example_label">这是应用自带的虚构示例。没有询问任何 AI，也没有内容离开此手机。</string>
+    <string name="example_question">这次旅行我花了多少钱？请把这三张小票加起来。</string>
+    <string name="example_answer">**能看清的合计：23.75 美元**\n\n- 照片 1：河畔咖啡馆，17.50 美元\n- 照片 2：街角书店，6.25 美元\n- 照片 3：车站出租车。总额模糊不清，未计入。</string>
+    <string name="example_sources">核对照片</string>
+    <string name="example_photo">照片 %1$d</string>
+    <string name="example_open_photo">打开照片 %1$d</string>
+    <string name="example_check">真实回答可能会看错照片。重要内容请打开回答中提到的照片核对。</string>
+    <string name="example_back">返回回答</string>
+    <string name="example_close">关闭示例</string>
+    <string name="example_receipt_1_shop">河畔咖啡馆</string>
+    <string name="example_receipt_1_lines">5 月 3 日\n两杯咖啡 8.40 美元\n三明治 9.10 美元</string>
+    <string name="example_receipt_1_total">合计 17.50 美元</string>
+    <string name="example_receipt_2_shop">街角书店</string>
+    <string name="example_receipt_2_lines">5 月 4 日\n笔记本 6.25 美元</string>
+    <string name="example_receipt_2_total">合计 6.25 美元</string>
+    <string name="example_receipt_3_shop">车站出租车</string>
+    <string name="example_receipt_3_lines">5 月 4 日\n车站到酒店</string>
+    <string name="example_receipt_3_total">合计（模糊不清）</string>
     <string name="ui_pair_a_pc_to_review_plans_and_changes">与电脑配对后，即可审阅计划和改动</string>
     <string name="ui_show_thinking">展开思考过程</string>
     <string name="ui_this_chat_is_1_d_full">已使用 %1$d%% 的上下文空间</string>
@@ -1449,7 +1499,6 @@
     <string name="locale_disconnected_check_the_task_on_your_pc_before">连接已断开。请在电脑上检查任务，再次发送。</string>
     <string name="locale_import_failed_could_not_read_the_file">导入失败：无法读取文件。</string>
     <string name="locale_making_the_pdf">正在生成 PDF…</string>
-    <string name="locale_no_saved_chats_in_this_file">此文件中没有已保存的对话。</string>
     <string name="locale_not_enough_memory_to_restore_close_other_apps">内存不足，无法恢复。请关闭其他应用后重试。</string>
     <string name="locale_not_set_up_yet">尚未设置</string>
     <string name="locale_opening_connection_reports">正在打开连接报告…</string>
@@ -1477,7 +1526,6 @@
     <string name="locale_the_file_is_empty">文件是空的。</string>
     <string name="locale_the_file_is_too_large_to_import">文件过大，无法导入。</string>
     <string name="locale_the_plan_changed_review_the_latest_version">计划已更改。请查看最新版本。</string>
-    <string name="locale_these_chats_are_already_on_this_phone">这些对话已在此手机上。</string>
     <string name="locale_this_alert_is_from_a_different_pairing_open">此通知来自其他配对。请打开任务列表，检查电脑连接。</string>
     <string name="locale_this_backup_is_from_a_newer_version_of">此备份来自较新版本的 Orbit。请更新 Orbit 后再恢复。</string>
     <string name="locale_this_file_isn_t_a_readable_orbit_chat">无法将此文件读取为 Orbit 对话备份。</string>
@@ -1791,7 +1839,7 @@
     <string name="privacy_card_no_backup">Orbit 已关闭 Android 云备份，你的对话不会被复制到备份账号。</string>
     <string name="privacy_card_no_device">尚未安装设备端模型，因此不会向任何地方发送消息。</string>
     <string name="privacy_card_no_provider">尚未设置模型服务，因此不会向任何地方发送消息。</string>
-    <string name="privacy_card_dest_phone">消息会发送到此手机上的模型服务器（%1$s），不会离开手机。</string>
+    <string name="privacy_card_dest_phone">消息会发送到此手机的本机地址（%1$s）。如果手机连接到了电脑上的模型服务器（例如通过 USB），消息会继续传到那台电脑。除非该服务器转发，否则不会经过互联网。</string>
     <string name="privacy_card_dest_emulator">消息会发送到 10.0.2.2。在 Android 模拟器中，这个地址指运行模拟器的电脑；除非该电脑上的服务器转发消息，否则消息不会离开电脑。</string>
     <string name="privacy_card_dest_lan">消息会离开手机，发送到局域网中的 %1$s。除非该服务器转发消息，否则消息不会离开局域网。</string>
     <string name="privacy_card_http_no_key">HTTP 明文传输不加密，同一 Wi-Fi 下的其他人可能读到这些消息。Orbit 不会向该地址发送访问密钥。</string>
@@ -1842,14 +1890,16 @@
     <string name="photo_job_title">要读取这些照片吗？</string>
     <string name="photo_job_title_cap">这次发送将达到对话费用上限</string>
     <string name="photo_job_requests">%1$d 张照片计划需要 %2$d 次请求：Orbit 先分批读取，再给出回答。如果服务繁忙，Orbit 可能会自动重新发送某一批。</string>
+    <string name="photo_job_destination">将发送到 %1$s，使用 %2$s。</string>
     <string name="photo_job_cost">估算费用：按标准价格约 %1$s 美元，不含之前的消息。</string>
     <string name="photo_job_cost_unknown">Orbit 不知道这个模型的价格，无法估算费用。</string>
     <string name="photo_job_cap">这个对话已用约 %1$s 美元（含被替换的回答），上限为 %2$s 美元。</string>
+    <string name="photo_job_cap_unpriced">另有 %1$d 次先前请求的费用未知，未计入。</string>
     <string name="photo_job_send">发送</string>
     <string name="photo_job_not_now">暂不</string>
     <string name="chat_spend_cap_label">对话费用达到此金额前先询问（美元）</string>
     <string name="chat_spend_cap_none">不设上限</string>
-    <string name="chat_spend_cap_help">一旦这个对话的估算费用将达到此金额，Orbit 每次发送前都会先询问。</string>
+    <string name="chat_spend_cap_help">一旦这个对话的已知费用将达到此金额，Orbit 每次发送前都会先询问。费用未知的请求不计入。阅读、搜索、草稿和导出不受影响。</string>
     <string name="chat_spend_cap_invalid">请输入金额，例如 2 或 2.50。</string>
     <string name="chat_spend_cap_save">保存上限</string>
     <string name="chat_spend_cap_clear">取消上限</string>

@@ -19,7 +19,7 @@ interface ImageSheetComposer {
         onUnreadable: (String) -> Unit = {}
     ): AttachmentManifestItem?
 
-    /** False when [item] can't be opened as an image, so sending it as it is would fail the whole request. */
+    /** False when [item] can't be prepared for sending as it is, which would fail the whole request. */
     suspend fun canRead(item: AttachmentManifestItem): Boolean = true
 
     /** Deletes a grid made by [compose] once its request is done. */
@@ -38,6 +38,9 @@ class DispatchImagePacker(private val composer: ImageSheetComposer?) {
         val temporary: List<AttachmentManifestItem>,
         private val originals: List<AttachmentManifestItem> = emptyList()
     ) {
+        /** False when every photo of the message was left out, so sending would only cost a request. */
+        internal val carriesPhotos: Boolean get() = originals.any { it.id !in request.omittedAttachmentIds }
+
         // Backends fail the request if a current attachment can't be encoded. A prepared grid
         // alone is never evidence, nor is a successful text-only response.
         internal fun confirmedPhotoIds(result: ChatDispatchResult?): Set<String> =

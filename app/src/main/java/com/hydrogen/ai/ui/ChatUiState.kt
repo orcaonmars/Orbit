@@ -200,7 +200,14 @@ data class SendReview(
     val spentNanoUsd: Long,
     val capNanoUsd: Long?,
     val reachesCap: Boolean,
-    val recoveringPhotos: Boolean
+    val recoveringPhotos: Boolean,
+    /** Where it would go: the service's name, or the address of a server that is not a known service. */
+    val destination: String = "",
+    val modelId: String = "",
+    /** Sent over plain http to a server on the local network. */
+    val unencrypted: Boolean = false,
+    /** Earlier requests in this chat with no known cost, so [spentNanoUsd] leaves them out. */
+    val unpricedRequests: Int = 0
 )
 
 /** A one-use review bound to the chat, request and connection that produced the estimate. Never saved. */

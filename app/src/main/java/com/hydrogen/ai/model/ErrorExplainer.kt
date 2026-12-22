@@ -95,11 +95,13 @@ object ErrorExplainer {
             )
             ProviderErrorCategory.OUT_OF_CREDITS -> listOf(
                 wording(resources, R.string.ui_add_credits_or_turn_on_billing_on, "Add credits or turn on billing on %1\$s.", site),
+                wording(resources, R.string.error_step_subscription, "A paid chat subscription usually doesn’t include API use, which the service bills separately."),
                 wording(resources, R.string.ui_or_pick_a_service_with_a_free_tier_or, "Or pick a service with a free tier, or a model on your PC."),
                 wording(resources, R.string.ui_orbit_never_pays_for_anything_and_never_switches_services, "Orbit never pays for anything and never switches services by itself.")
             )
             ProviderErrorCategory.PAYMENT_REQUIRED_402 -> listOf(
                 wording(resources, R.string.ui_check_the_plan_balance_and_billing_status_on, "Check the plan, balance and billing status on %1\$s.", site),
+                wording(resources, R.string.error_step_subscription, "A paid chat subscription usually doesn’t include API use, which the service bills separately."),
                 wording(resources, R.string.ui_if_you_have_credits_check_that_your_plan_includes, "If you have credits, check that your plan includes this model."),
                 wording(resources, R.string.ui_if_the_account_looks_fine_there_contact_support_with, "If the account looks fine there, contact %1\$s support with the error details.", svc),
                 wording(resources, R.string.ui_orbit_never_pays_for_anything_or_changes_plans_by, "Orbit never pays for anything or changes plans by itself.")

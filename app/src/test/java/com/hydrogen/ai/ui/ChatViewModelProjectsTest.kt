@@ -482,21 +482,28 @@ class ChatViewModelProjectsTest {
         val backup = ChatBackupCodec.encode(listOf(original.copy(title = "Do not overwrite"), fresh), 1L)
         val main = Thread.currentThread()
         var result = ""
+        var preview: RestorePreview? = null
         val read = { check(Thread.currentThread() !== main); backup.byteInputStream() }
         s.store.refuseWrite = true
-        s.vm.importBackup(read) { result = it }.join()
+        s.vm.importBackup(read, review = { true }) { result = it }.join()
         assertTrue(result.startsWith("Couldn’t save"))
         assertFalse(result.contains("synthetic"))
         assertTrue(s.vm.uiState.value.conversations === before)
         assertFalse(s.store.saved.any { it.id == fresh.id })
         s.store.refuseWrite = false
-        s.vm.importBackup(read) { result = it }.join()
+        result = ""
+        s.vm.importBackup(read, review = { false }) { result = it }.join()
+        assertEquals("", result)
+        assertTrue(s.vm.uiState.value.conversations === before)
+        assertFalse(s.store.saved.any { it.id == fresh.id })
+        s.vm.importBackup(read, review = { preview = it; true }) { result = it }.join()
+        assertEquals(RestorePreview(chats = 1, messages = fresh.messages.size, alreadyHere = 1), preview)
         assertEquals("Restored 1 chat. 1 already on this phone.", result)
         assertEquals(original, s.store.saved.single { it.id == original.id })
         assertTrue(s.store.saved.single { it.id == fresh.id }.archived)
         assertEquals(s.store.saved, s.vm.uiState.value.conversations)
-        s.vm.importBackup(read) { result = it }.join()
-        assertEquals("These chats are already on this phone.", result)
+        s.vm.importBackup(read, review = { preview = it; true }) { result = it }.join()
+        assertEquals(RestorePreview(chats = 0, messages = 0, alreadyHere = 2), preview)
         assertEquals(1, s.vm.uiState.value.conversations.count { it.id == fresh.id })
     }
 
@@ -515,11 +522,11 @@ class ChatViewModelProjectsTest {
             entered.complete(Unit)
             runBlocking { finish.await() }
             backup.byteInputStream()
-        }) { result = it }
+        }, review = { true }) { result = it }
         try {
             entered.await()
             var opened = false
-            s.vm.importBackup({ opened = true; null }) {}.join()
+            s.vm.importBackup({ opened = true; null }, onResult = {}).join()
             assertNotNull(s.vm.backupExport.begin { opened = true })
             assertFalse(opened)
             s.vm.renameConversation(original.id, "New title")

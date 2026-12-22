@@ -44,6 +44,8 @@ class PrivacySummaryTest {
         assertEquals(MessageDestination.LOCAL_NETWORK, PrivacySummary.destinationOf(relay, "http://10.1.2.3:1234"))
         assertEquals(MessageDestination.LOCAL_NETWORK, PrivacySummary.destinationOf(relay, "http://172.20.0.9:1234"))
         assertEquals(MessageDestination.LOCAL_NETWORK, PrivacySummary.destinationOf(relay, "http://studio.local:1234"))
+        assertEquals(MessageDestination.LOCAL_NETWORK, PrivacySummary.destinationOf(relay, "http://100.64.0.9:1234"))
+        assertEquals(MessageDestination.INTERNET, PrivacySummary.destinationOf(relay, "http://100.128.0.9:1234"))
         assertEquals(MessageDestination.INTERNET, PrivacySummary.destinationOf(relay, "http://172.32.0.9:1234"))
         assertEquals(MessageDestination.INTERNET, PrivacySummary.destinationOf(relay, "https://openrouter.ai/api/v1"))
         assertEquals(MessageDestination.NOWHERE, PrivacySummary.destinationOf(relay, ""))
@@ -54,7 +56,7 @@ class PrivacySummaryTest {
     }
 
     @Test
-    fun onlyLoopbackSaysStaysOnThisDevice() {
+    fun loopbackSaysMessagesMayContinueToThePcAndNeverThatTheyStayOnThePhone() {
         val urls = listOf(
             "http://10.0.2.2:11434" to false,
             "http://192.168.1.4:1234" to false,
@@ -64,12 +66,14 @@ class PrivacySummaryTest {
         )
         for ((url, local) in urls) {
             val text = PrivacySummary.asText(facts(url = url))
-            assertEquals("for $url", local, text.contains("They stay on this phone."))
+            assertEquals("for $url", local, text.contains("they continue to that PC"))
+            // A USB port forward gives the PC a loopback address, so no address proves that nothing leaves.
+            assertFalse("for $url", text.contains("stay on this phone."))
         }
         val google = PrivacySummary.asText(
             facts(route = ProviderRoute.GOOGLE_AI_STUDIO_DIRECT, url = HydrogenDefaults.GOOGLE_AI_STUDIO_BASE_URL)
         )
-        assertFalse(google.contains("They stay on this phone."))
+        assertFalse(google.contains("continue to that PC"))
     }
 
     @Test
