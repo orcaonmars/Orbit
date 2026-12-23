@@ -81,7 +81,7 @@ After a change to a screen, draw them again with Python 3.9 or newer. No phone o
 python scripts/capture_screens.py
 ```
 
-Add `--check` to compare without changing a file. The normal test run leaves these drawings out. Another computer or
+Add `--check` to compare without changing a file. Add `--demo` for the README's ten-second demo instead; it needs ffmpeg. The normal test run leaves these drawings out. Another computer or
 Android runtime may smooth edges a little differently, so commit only pictures whose screen really changed.
 
 ## Reproducible release builds

@@ -12,9 +12,9 @@
 
 **离线使用：** 下载好模型后，LM Studio 或 Ollama 在电脑上运行，通过 USB 或局域网与手机连接；关闭网页搜索和在线中转后，本地聊天不需要互联网。
 
-<picture><source media="(prefers-reduced-motion: reduce)" srcset="docs/brand/photo-fares.png"><img width="100%" src="docs/brand/photo-fares.gif" alt="Orbit 分五批读取 200 张截图。最便宜的三张票分别去往里昂（17 欧元）、尼斯（21 欧元）和巴黎（26 欧元）。点按 photo 37 查看里昂车票的截图。"></picture>
+<picture><source media="(prefers-reduced-motion: reduce)" srcset="docs/brand/photo-fares.png"><img width="100%" src="docs/brand/photo-fares.gif" alt="Orbit 先征得同意，再分五批读取 200 张截图。最便宜的三张票分别去往里昂（17 欧元）、尼斯（21 欧元）和巴黎（26 欧元）。点按 photo 37 查看里昂车票的截图。"></picture>
 
-*这段 10 秒演示使用虚构票价，选图过程和回复均为模拟，省略了部分等待时间。* [查看静态图](docs/brand/photo-fares.png)
+*这段 10 秒演示是真实的应用界面，票价为虚构，回复为模拟，省略了部分等待时间。* [查看静态图](docs/brand/photo-fares.png)
 
 ## 为什么选 Orbit
 

@@ -35,11 +35,9 @@ See [provider setup](docs/PROVIDERS.md), [Ollama](docs/OLLAMA.md) and
 
 ## README photo demo
 
-The [ten-second demo](docs/brand/photo-fares.gif) uses 200 fictional train-fare screenshots.
-The selection is illustrated and the reply is simulated. The composer, five batch labels,
-answer and photo viewer are crops of Orbit's Compose UI at #112, rendered with Robolectric
-on API 35. The fixture used a ten-image limit, ranked the fares locally and tapped **photo 37**
-to check that the €17 Lyon ticket opened. This is not a speed test or a live provider run.
+The [ten-second demo](docs/brand/photo-fares.gif) is the real chat screen reading 200 fictional train tickets.
+Run `python scripts/capture_screens.py --demo` to draw it again; it needs ffmpeg. The reply is simulated and nothing
+is sent, so this is not a speed test. The tickets are in `DemoFares.kt`; the steps and captions are in `DemoCaptures.kt`.
 Keep the [still](docs/brand/photo-fares.png) available for reduced motion.
 
 Keep the [English](README.md) and [Simplified Chinese](README.zh-CN.md) download links on
