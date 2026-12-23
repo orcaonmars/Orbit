@@ -663,6 +663,25 @@ class ChatViewModel(
         }
     }
 
+    /**
+     * Stops what is running and saves every chat, draft and setting, so the app can end. False when a backup or import
+     * is still at work, or when something could not be saved: ending now would lose it.
+     */
+    suspend fun finishForRestart(): Boolean {
+        val state = _uiState.value
+        if (state.isLoading || state.isDeletingLocalData || restoringBackup || backupExport.active || historyImport.active) return false
+        val sending = activeSendJob
+        if (state.isSending) cancelActiveSend()
+        sending?.join()
+        photoImports.keys.toList().onEach { it.cancel() }.forEach { it.join() }
+        if (!persistLiveHistory()) return false
+        persistDrafts()
+        // Each panel saves in order behind its own lock, so taking the lock waits for the last save.
+        SavedPanel.entries.forEach { panelLock(it).withLock {} }
+        val saved = _uiState.value
+        return draftSnapshot(saved) == lastSavedDrafts.orEmpty() && saved.panelProblems.values.none { !it.read }
+    }
+
     // ---- Error log (device-local; what failed and where, never chat text or keys) ----
 
     /** Settings → Error log → Clear. */

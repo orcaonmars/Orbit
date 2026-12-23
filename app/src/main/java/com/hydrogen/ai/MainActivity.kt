@@ -61,6 +61,8 @@ class MainActivity : ComponentActivity() {
     /** Theme, accent and pure black from the Appearance sheet; saved on every change. */
     private var appearance by mutableStateOf(AppearancePrefs())
 
+    override fun attachBaseContext(newBase: android.content.Context) = super.attachBaseContext(newBase.inOpenProfile())
+
     override fun onCreate(savedInstanceState: Bundle?) {
         val splash = installSplashScreen()
         super.onCreate(savedInstanceState)

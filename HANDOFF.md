@@ -13,6 +13,12 @@ Where Orbit for Android stands after the December 2026 integration work. Nothing
 Replies draw LaTeX with Orbit's own code (`ui/math`) and Mermaid in one hidden, offline WebView (`ui/diagram`). After a change to either, or to
 `assets/diagram`, run `:app:diagramDeviceTest` on an emulator: CI has none. Chemistry (`\ce`), mind maps and WebView below 94 show the source.
 
+## Profiles
+
+`Profiles.kt` gives each profile its own files, cache, preferences and Keystore names, and `OrbitApp` picks the profile before any store reads.
+Always ask a context for its storage. In a new activity or service, override `attachBaseContext` with `inOpenProfile()`; name Keystore keys with
+`profileKeyAlias`. Switching ends the process, because stores and view models keep the old profile in memory. Databases are not covered yet.
+
 ## Names and old pictures
 
 Debug builds use the ID `io.github.orcaonmars.orbit.debug`. An older debug install stays beside it with its own data; remove it by hand.

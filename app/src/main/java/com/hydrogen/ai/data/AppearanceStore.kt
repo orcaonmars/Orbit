@@ -6,7 +6,7 @@ import com.hydrogen.ai.model.AppearancePrefs
 
 /** Theme choices live in their own small file, apart from provider settings and secrets. */
 class AppearanceStore(context: Context) {
-    private val prefs = context.applicationContext.getSharedPreferences("hydrogen_appearance", Context.MODE_PRIVATE)
+    private val prefs = context.getSharedPreferences("hydrogen_appearance", Context.MODE_PRIVATE)
 
     fun load(): AppearancePrefs {
         val values = prefs.all

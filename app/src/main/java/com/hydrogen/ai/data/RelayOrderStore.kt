@@ -32,7 +32,7 @@ class InMemoryRelayOrderStore(private var order: RelayOrder = RelayOrder()) : Re
 }
 
 class SharedPrefsRelayOrderStore(context: Context) : RelayOrderStore {
-    private val prefs = context.applicationContext.getSharedPreferences("orbit_relay_order", Context.MODE_PRIVATE)
+    private val prefs = context.getSharedPreferences("orbit_relay_order", Context.MODE_PRIVATE)
     private val json = Json { ignoreUnknownKeys = true; encodeDefaults = true }
 
     // A damaged entry turns the feature off instead of guessing an order.

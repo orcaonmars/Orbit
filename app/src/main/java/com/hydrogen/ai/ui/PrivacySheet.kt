@@ -51,7 +51,8 @@ fun PrivacySheet(
     loadFailed: Boolean,
     onRetry: () -> Unit,
     onDeleteAll: () -> Unit,
-    onDismiss: () -> Unit
+    onDismiss: () -> Unit,
+    otherProfiles: Boolean = false
 ) {
     val uiResources = LocalResources.current
     var confirming by remember { mutableStateOf(false) }
@@ -106,7 +107,8 @@ fun PrivacySheet(
                 modifier = Modifier.padding(top = OrbitTheme.space.s).semantics { heading() }
             )
             Text(
-                uiResources.getString(R.string.privacy_delete_local_data_disclosure),
+                uiResources.getString(R.string.privacy_delete_local_data_disclosure) +
+                    if (otherProfiles) " " + uiResources.getString(R.string.profile_privacy_note) else "",
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )

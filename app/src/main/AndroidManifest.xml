@@ -33,6 +33,7 @@
     </queries>
 
     <application
+        android:name=".OrbitApp"
         android:allowBackup="false"
         android:enableOnBackInvokedCallback="true"
         android:dataExtractionRules="@xml/data_extraction_rules"
