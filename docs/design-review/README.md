@@ -83,6 +83,7 @@ Real app UI drawn by Robolectric at 360 dp with no model set up.
 | --- | --- |
 | `first-run-setup` | Paper, Night and 200% text. Gemini comes first and says what it costs, then OpenRouter's free models, a model on your PC, and the other providers. |
 | `first-run-steps` | Gemini setup, the same at 200% text, and the end of the example. Coming back from Google's page, Paste key is in view, with a note above it on how free chats may be used. The example says no model was used and ends with your own photos. |
+| `update-question` | Paper, Night and 200% text, then Settings after a yes. Two equal buttons with nothing chosen. Settings has the same choice as a switch, and a newer version gets a row that opens the release page. |
 
 ## Demo captures
 

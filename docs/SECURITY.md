@@ -35,3 +35,9 @@ emulator. Two things still talk plain HTTP to your own PC, through a small built
   secret) and request headers are readable on the network.
 
 Public hosts always need HTTPS.
+
+## Checking for new versions
+
+Orbit asks once whether it may check GitHub for new versions, and does nothing before a yes. It then asks for the newest
+version number at most once a day. GitHub sees your IP address and the word "Orbit". The app never downloads or installs
+an update. Settings turns the check on or off.
