@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Quick Settings tile: the Orbit mark (ring, tail and sun) as a 24dp monochrome glyph that the system tints.
-     Same paths as ic_launcher_foreground, cropped to the mark, with a bolder ring. -->
+<!-- The Orbit mark as a 24dp monochrome glyph that the system tints: the Quick Settings tile and every notification.
+     Same paths as ic_launcher_foreground, cropped to the mark, with a bolder ring and dot. -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="24dp"
     android:height="24dp"

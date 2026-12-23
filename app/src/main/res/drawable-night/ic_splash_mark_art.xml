@@ -35,11 +35,7 @@
         android:pivotX="68.5"
         android:pivotY="39.5">
         <path
-            android:pathData="M68.5 33.65A5.85 5.85 0 0 1 68.5 45.35A5.85 5.85 0 0 1 68.5 33.65Z">
-            <aapt:attr name="android:fillColor">
-                <gradient android:type="linear" android:startX="64.5" android:startY="34.5" android:endX="70.5" android:endY="44.5"
-                    android:startColor="#FFFFDA4E" android:endColor="#FFFF7E11" />
-            </aapt:attr>
-        </path>
+            android:pathData="M68.5 33.65A5.85 5.85 0 0 1 68.5 45.35A5.85 5.85 0 0 1 68.5 33.65Z"
+            android:fillColor="@color/orbit_mark_dot" />
     </group>
 </vector>
