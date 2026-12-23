@@ -54,7 +54,7 @@ One logo everywhere: a C that reads as a speech bubble, with a flat dot in its o
 
 ## Screens
 
-- Empty chat: a small planet, a quiet greeting, then only what Orbit has. A dashed row for adding a stack of screenshots, up to three recent chats to pick up, and the Orbit Desktop row (pair, or continue from the PC). No generic prompt cards.
+- Empty chat: the mark and a quiet greeting, then a dashed row for adding a stack of screenshots, up to three recent chats, and one line with the photo limit of the chosen service. The assistant picker and the Orbit Desktop row come last. A limit on screen must come from the code that enforces it. No generic prompt cards.
 - Orbit Desktop is the phone's one PC entry. Reading files on the PC is a part of it, called PC files, not a second pairing.
 - An open chat keeps room to read. When the window is short for its text size (568 dp at 200%, for example), the "Answers can be wrong" reminder stays on the start screen only, and the context note takes one row that opens on tap. A warning that the prompt may not fit is never shortened. A notice above the chat that is too long for its half of the space ends in "…" and opens on tap, but a notice with a button always shows all of its text above the button; a problem that just happened comes before standing hints.
 

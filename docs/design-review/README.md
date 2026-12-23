@@ -28,3 +28,11 @@ Real app UI drawn by Robolectric at 360 dp with demo chats, Paper beside Night.
 | --- | --- |
 | `one-logo-icons` | Top to bottom: launcher and themed icon, notification, Quick Settings tile, splash (Paper only), then the marks inside the app and on the voice screen. The dot is flat, and the plain rings and the notification's speech bubble became the C and dot. |
 | `one-logo-reply` | The mark beside a reply. |
+
+## New empty chat
+
+Real app UI drawn by Robolectric at 360 dp with demo chats: Paper, Night and 200% text.
+
+| Screen | What changed |
+| --- | --- |
+| `new-empty-state` | The mark replaces the ringed planet and the filler question is gone. The screenshot stack comes first, then three recent chats, then one line with the photo limit of the chosen service. |

@@ -661,7 +661,8 @@
     <string name="ui_turn_mic_on">Turn mic on</string>
     <string name="ui_turn_off">Turn off</string>
     <string name="ui_turn_off_your_profile">Turn off your profile?</string>
-    <string name="ui_two_hundred_is_fine_orbit_reads_them_in_batches">Two hundred is fine. Orbit reads them in batches and says which photo each answer came from.</string>
+    <string name="ui_photos_per_request_limit">Up to %1$d photos per request, more in parts.</string>
+    <string name="ui_ask_about_all_of_them_in_one_message">Ask about all of them in one message.</string>
     <string name="ui_type">Type %1$s</string>
     <string name="ui_unmute_mic">Unmute mic</string>
     <string name="ui_unpair_pc_files">Unpair PC files?</string>
@@ -915,7 +916,6 @@
     <string name="ui_">%1$s, %2$s</string>
     <string name="ui_1_d_h_ago">%1$d h ago</string>
     <string name="ui_1_d_min_ago">%1$d min ago</string>
-    <string name="ui_ask_me_anything_or_add_a_photo">Ask me anything, or add a photo.</string>
     <string name="ui_choose_a_model_for_this_temporary_chat">Choose a model for this temporary chat.</string>
     <string name="ui_choose_a_model_or_pair_your_pc">Choose a model or pair your PC.</string>
     <string name="ui_couldn_t_save_this_assistant">Couldn\'t save this assistant.</string>
@@ -928,8 +928,6 @@
     <string name="ui_temporary_chat">Temporary chat</string>
     <string name="ui_untitled_chat">Untitled chat</string>
     <string name="ui_welcome_to_orbit">Welcome to Orbit</string>
-    <string name="ui_what_are_we_working_on">What are we working on?</string>
-    <string name="ui_where_should_we_start">Where should we start?</string>
     <string name="ui_yesterday">Yesterday</string>
     <string name="ui_your_own_chat_instructions_are_on">Your own chat instructions are on.</string>
 

@@ -43,16 +43,15 @@ internal fun rememberLocalHour(): Int {
 internal fun millisUntilNextMinute(now: LocalTime): Long =
     60_000L - (now.second * 1_000L + now.nano / 1_000_000L)
 
-/** The same planet on every empty chat. Only the caption changes with the kind of chat. */
+/** The Orbit mark on every empty chat. Only the caption changes with the kind of chat. */
 @Composable
 internal fun EmptyChatGreeting(hour: Int, name: String?, contextTitle: String?, heroSize: Dp) {
     val resources = LocalResources.current
     val colors = OrbitTheme.colors
     val space = OrbitTheme.space
     val type = OrbitTheme.type
-    // The moon rests on the near side by day and the far side at night. No looping animation.
-    OrbitHero(heroSize, StartGreeting.skyPosition(hour * 60).day, Modifier.testTag("emptyChatPlanet"))
-    Spacer(Modifier.height(if (heroSize <= 120.dp) space.s else space.l))
+    OrbitMark(heroSize, Modifier.testTag("emptyChatMark"))
+    Spacer(Modifier.height(space.m))
     if (contextTitle != null) {
         Text(
             text = contextTitle,
@@ -73,7 +72,7 @@ internal fun EmptyChatGreeting(hour: Int, name: String?, contextTitle: String?, 
             })
             if (firstName == null) base else resources.getString(R.string.ui_, base, firstName)
         },
-        style = if (heroSize <= 120.dp) type.headlineSmall else type.displaySmall,
+        style = if (heroSize < 56.dp) type.headlineSmall else type.displaySmall,
         color = colors.text,
         textAlign = TextAlign.Center,
         modifier = Modifier.fillMaxWidth().semantics { if (contextTitle == null) heading() }

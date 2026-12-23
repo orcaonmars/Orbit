@@ -644,7 +644,8 @@
     <string name="ui_turn_mic_on">打开麦克风</string>
     <string name="ui_turn_off">关闭</string>
     <string name="ui_turn_off_your_profile">停用个人资料？</string>
-    <string name="ui_two_hundred_is_fine_orbit_reads_them_in_batches">两百张也可以。Orbit 会分批读取，并标明回答对应的照片。</string>
+    <string name="ui_photos_per_request_limit">每次请求最多 %1$d 张照片，更多会分批读取。</string>
+    <string name="ui_ask_about_all_of_them_in_one_message">一条消息就能问到所有截图。</string>
     <string name="ui_type">输入 %1$s</string>
     <string name="ui_unmute_mic">取消麦克风静音</string>
     <string name="ui_unpair_pc_files">取消电脑文件配对？</string>
@@ -896,7 +897,6 @@
     <string name="ui_">%1$s，%2$s</string>
     <string name="ui_1_d_h_ago">%1$d 小时前</string>
     <string name="ui_1_d_min_ago">%1$d 分钟前</string>
-    <string name="ui_ask_me_anything_or_add_a_photo">想问什么都可以，也可以添加照片。</string>
     <string name="ui_choose_a_model_for_this_temporary_chat">为这次临时对话选择模型。</string>
     <string name="ui_choose_a_model_or_pair_your_pc">选择模型，或与电脑配对。</string>
     <string name="ui_couldn_t_save_this_assistant">没能保存这个助手。</string>
@@ -909,8 +909,6 @@
     <string name="ui_temporary_chat">临时对话</string>
     <string name="ui_untitled_chat">未命名对话</string>
     <string name="ui_welcome_to_orbit">欢迎使用 Orbit</string>
-    <string name="ui_what_are_we_working_on">今天想做点什么？</string>
-    <string name="ui_where_should_we_start">从哪里开始？</string>
     <string name="ui_yesterday">昨天</string>
     <string name="ui_your_own_chat_instructions_are_on">已启用你的自定义对话指令。</string>
 
