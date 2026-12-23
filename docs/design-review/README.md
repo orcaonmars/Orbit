@@ -55,3 +55,11 @@ Real app UI drawn by Robolectric at 360 dp with demo chats.
 | --- | --- |
 | `one-mic-composer` | The composer has one mic, for dictation, in Paper and Night. The accent button is always Send, so it is grey until there is something to send. |
 | `one-mic-menu` | Voice chat moved to the + menu: Paper, Night, and the lower half at 200% text. |
+
+## New empty chat
+
+Real app UI drawn by Robolectric at 360 dp with demo chats: Paper, Night and 200% text.
+
+| Screen | What changed |
+| --- | --- |
+| `new-empty-state` | The mark replaces the ringed planet and the filler question is gone. The screenshot stack comes first, then three recent chats, then one line with the photo limit of the chosen service. |

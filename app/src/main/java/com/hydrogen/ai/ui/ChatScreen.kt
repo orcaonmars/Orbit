@@ -115,6 +115,7 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.combinedClickable
 import com.hydrogen.ai.model.MessageVersions
 import androidx.compose.foundation.layout.RowScope
+import com.hydrogen.ai.model.PhotoReadingPlan
 import com.hydrogen.ai.model.Project
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
@@ -3086,7 +3087,10 @@ internal fun ChatBodyContent(
                     RecentChats.pick(state.conversations, state.activeConversationId)
                 },
                 onOpenChat = onOpenChat,
-                onPickImages = onPickImages
+                onPickImages = onPickImages,
+                photosPerRequest = PhotoReadingPlan.perRequest(
+                    com.hydrogen.ai.model.ImageLimits.batchCap(state.relayConfig)
+                )
             )
         } else if (plain) {
             key(chat?.id) { PlainChat(messages, selectedMatch.takeIf { findOpen }) }
@@ -3595,13 +3599,11 @@ internal object EmptyChatLayoutPolicy {
         val compactHeight = maxHeightDp < 520f
         val largeFont = fontScale >= 1.5f
         val heroSizeDp = when {
-            !configured && (maxHeightDp < 580f || largeFont) -> 88
-            !configured -> 144
-            // Once a model is set up the planet is a small mark, not a hero: the screen is for starting work.
-            compactHeight && largeFont -> 56
-            compactHeight -> 64
-            largeFont -> 72
-            else -> 96
+            !configured && (maxHeightDp < 580f || largeFont) -> 40
+            !configured -> 56
+            // Once a model is set up the screen is for starting work, so the mark only sits above the greeting.
+            compactHeight || largeFont -> 28
+            else -> 36
         }
         val topSpacerDp = when {
             compactHeight || largeFont -> 4
@@ -3656,7 +3658,7 @@ private fun EmptyRow(
     }
 }
 
-/** The start screen's photo row: a dashed outline that says a whole stack of screenshots is fine. */
+/** The start screen's photo row: a dashed outline for a whole stack of screenshots. */
 @Composable
 private fun PhotoDropRow(onPickImages: () -> Unit) {
     val uiResources = LocalResources.current
@@ -3689,7 +3691,7 @@ private fun PhotoDropRow(onPickImages: () -> Unit) {
             Text(uiResources.getString(R.string.ui_add_a_stack_of_screenshots), style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Medium), color = orbit.text)
             Spacer(Modifier.height(spacing.xxs))
             Text(
-                uiResources.getString(R.string.ui_two_hundred_is_fine_orbit_reads_them_in_batches),
+                uiResources.getString(R.string.ui_ask_about_all_of_them_in_one_message),
                 style = MaterialTheme.typography.bodySmall,
                 color = orbit.muted
             )
@@ -3717,7 +3719,9 @@ internal fun EmptyChatPlaceholder(
     /** Saved chats to pick up again; the empty chat lists the newest three. */
     recentChats: List<Conversation> = emptyList(),
     onOpenChat: ((String) -> Unit)? = null,
-    onPickImages: (() -> Unit)? = null
+    onPickImages: (() -> Unit)? = null,
+    /** How many photos the chosen service gets in one request before Orbit reads them in parts; 0 hides the line. */
+    photosPerRequest: Int = 0
 ) {
     val uiResources = LocalResources.current
     val context = LocalContext.current
@@ -3846,14 +3850,6 @@ internal fun EmptyChatPlaceholder(
                 contextTitle = contextTitle,
                 heroSize = layout.heroSizeDp.dp
             )
-            // One of the short questions under the greeting, picked once per new chat.
-            val startLineIndex = rememberSaveable { kotlin.random.Random.nextInt(3) }
-            val startLine = uiResources.getString(when (startLineIndex) {
-                0 -> R.string.ui_what_are_we_working_on
-                1 -> R.string.ui_where_should_we_start
-                else -> R.string.ui_ask_me_anything_or_add_a_photo
-            })
-            Spacer(Modifier.height(spacing.s))
             Crossfade(
                 targetState = if (configured) persona else null,
                 animationSpec = motion.enter(),
@@ -3873,20 +3869,21 @@ internal fun EmptyChatPlaceholder(
                     }
                     customInstructions -> uiResources.getString(R.string.ui_your_own_chat_instructions_are_on)
                     project != null -> ProjectStartLine.from(project).text(uiResources)
-                    else -> startLine
+                    // An ordinary chat goes straight from the greeting to what you can do.
+                    else -> ""
                 }
                 if (subline.isNotEmpty()) Text(
                     text = subline,
                     style = MaterialTheme.typography.bodyLarge,
                     color = orbit.muted,
                     textAlign = TextAlign.Center,
-                    modifier = Modifier.widthIn(max = 380.dp).fillMaxWidth()
+                    modifier = Modifier.padding(top = spacing.s).widthIn(max = 380.dp).fillMaxWidth()
                 )
             }
-            Spacer(Modifier.height(if (!configured && shortScreen) spacing.l else spacing.xxl))
+            Spacer(Modifier.height(if (shortScreen) spacing.l else spacing.xxl))
             if (layout.showPromptCards) {
-                // What only Orbit does, instead of generic prompt cards: a whole stack of screenshots in one message,
-                // the chats you were in, and the PC. Nothing here sends anything.
+                // A whole stack of screenshots first, then the chats you were in, then what one request can carry.
+                // Nothing here sends anything.
                 Column(modifier = Modifier.widthIn(max = 420.dp).fillMaxWidth()) {
                     if (onPickImages != null) PhotoDropRow(onPickImages)
                     if (recentChats.isNotEmpty() && onOpenChat != null) {
@@ -3914,6 +3911,12 @@ internal fun EmptyChatPlaceholder(
                             )
                         }
                     }
+                    if (onPickImages != null && photosPerRequest > 0) Text(
+                        text = uiResources.getString(R.string.ui_photos_per_request_limit, photosPerRequest),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = orbit.muted,
+                        modifier = Modifier.padding(start = spacing.s, end = spacing.s, top = spacing.l)
+                    )
                 }
             }
             if (configured) {

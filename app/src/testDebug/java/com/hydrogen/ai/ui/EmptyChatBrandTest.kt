@@ -36,6 +36,7 @@ import com.hydrogen.ai.ui.theme.HydrogenAITheme
 import com.hydrogen.ai.ui.theme.LocalOrbitMotionTokens
 import com.hydrogen.ai.ui.theme.OrbitFonts
 import com.hydrogen.ai.ui.theme.OrbitMotionTokens
+import com.hydrogen.ai.ui.theme.OrbitPalette
 import com.hydrogen.ai.ui.theme.OrbitTheme
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -80,18 +81,19 @@ class EmptyChatBrandTest {
         }
     }
 
-    @Test fun compactSetupAndPrivateAndProjectChatsKeepTheirContextAndPlanet() {
+    @Test fun compactSetupAndPrivateAndProjectChatsKeepTheirContextAndMark() {
         val configured = mutableStateOf(false)
         val temporary = mutableStateOf(false)
         val project = mutableStateOf<Project?>(null)
         val hour = mutableStateOf(23)
         val dark = mutableStateOf(true)
         lateinit var host: View
+        lateinit var palette: OrbitPalette
         compose.atLargeType {
             HydrogenAITheme(darkTheme = dark.value) {
                 CompositionLocalProvider(LocalOrbitMotionTokens provides OrbitMotionTokens(reduced = true)) {
                     host = LocalView.current
-                    val palette = OrbitTheme.colors
+                    palette = OrbitTheme.colors
                     assertTrue(ContrastPolicy.contrastRatio(palette.text.toArgb(), palette.bg.toArgb()) >= 7.0)
                     Box(Modifier.fillMaxWidth().height(320.dp).background(palette.bg)) {
                         EmptyChatPlaceholder(
@@ -103,8 +105,8 @@ class EmptyChatBrandTest {
                 }
             }
         }
-        fun checkPlanet() {
-            val bounds = compose.onNodeWithTag("emptyChatPlanet").performScrollTo().assertIsDisplayed()
+        fun checkMark() {
+            val bounds = compose.onNodeWithTag("emptyChatMark").performScrollTo().assertIsDisplayed()
                 .fetchSemanticsNode().boundsInRoot
             val pixels = compose.runOnIdle {
                 Bitmap.createBitmap(host.width, host.height, Bitmap.Config.ARGB_8888).also { host.draw(Canvas(it)) }
@@ -114,31 +116,32 @@ class EmptyChatBrandTest {
                 for (x in bounds.left.toInt() until bounds.right.toInt()) {
                     for (y in bounds.top.toInt() until bounds.bottom.toInt()) colors += pixels.getPixel(x, y)
                 }
-                assertTrue("Expected a shaded planet, not blank space", colors.size > 32)
+                assertTrue("The C is missing", palette.text.toArgb() in colors)
+                assertTrue("The dot is missing", palette.accent.toArgb() in colors)
             } finally {
                 pixels.recycle()
             }
         }
-        checkPlanet()
+        checkMark()
         verifyTitle("Still up?")
         val heading = SemanticsMatcher.keyIsDefined(SemanticsProperties.Heading)
         compose.onNodeWithText("Welcome to Orbit").assert(heading)
         compose.runOnIdle { hour.value = 5; dark.value = false }
         verifyTitle("Good morning")
-        checkPlanet()
+        checkMark()
         compose.runOnIdle { configured.value = true; temporary.value = true; hour.value = 12 }
-        checkPlanet()
+        checkMark()
         compose.onNodeWithText(TemporaryChatCopy.TITLE).assert(heading)
         verifyTitle("Good afternoon")
         compose.onNodeWithText(TemporaryChatCopy.START_LINE).performScrollTo().assertTextFits()
         compose.onNodeWithText("TestProfile", substring = true).assertDoesNotExist()
         val projectName = "Project layout notes for a long workshop"
         compose.runOnIdle { temporary.value = false; project.value = Project("p", projectName); hour.value = 18 }
-        checkPlanet()
+        checkMark()
         compose.onNodeWithText(projectName).assert(heading).performScrollTo().assertTextFits()
         verifyTitle("Good evening")
         compose.runOnIdle { project.value = null }
-        checkPlanet()
+        checkMark()
         compose.onNodeWithText("Good evening, TestProfile").assert(heading)
         verifyTitle("Good evening, TestProfile")
         compose.runOnIdle { hour.value = 23 }

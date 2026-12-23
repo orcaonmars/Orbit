@@ -72,7 +72,9 @@ The [mobile comparison](docs/FEATURE-PARITY.md) records the reviewed source snap
 
 ## Android screen polish
 
-- Every empty chat shows the ringed planet and a greeting based on local time. The greeting
+- Every empty chat shows the Orbit mark and a greeting based on local time. An ordinary one then lists the
+  screenshot stack, three recent chats and the photo limit, which comes from `ImageLimits.batchCap` and
+  `PhotoReadingPlan.perRequest`, the same numbers sending uses. The greeting
   changes at 05:00, 12:00, 18:00 and 23:00, and refreshes on return. Only an ordinary configured
   chat uses the profile name. Setup, temporary and project chats keep their own labels.
   Titles and empty states are Geist 600. Only the web page headline still uses Instrument Serif, from `docs/site/fonts`.
