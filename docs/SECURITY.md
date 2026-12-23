@@ -41,3 +41,9 @@ Public hosts always need HTTPS.
 Orbit asks once whether it may check GitHub for new versions, and does nothing before a yes. It then asks for the newest
 version number at most once a day. GitHub sees your IP address and the word "Orbit". The app never downloads or installs
 an update. Settings turns the check on or off.
+
+## Crash reports
+
+After a crash, Orbit keeps one short report on the phone and shows it at the next start. It has the app, Android and phone
+version, the type of error and where in the code it happened. It leaves out the error message, because that can quote a
+chat, a key or an address. Nothing is sent unless you choose GitHub or email and then send it there yourself.

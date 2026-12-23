@@ -99,6 +99,11 @@ The [mobile comparison](docs/FEATURE-PARITY.md) records the reviewed source snap
 - Personal, memory, projects and diagnostics distinguish a missing file from an unreadable one. Retry reopens only the affected list or saves its latest edit; it never reloads an active conversation. Privacy counts wait for successful reads.
 - The launcher widget has separate chat, photo and voice targets at its 180 × 50 dp minimum. The Orbit mark and spoken label take the place of text that would clip. The widget, long-press shortcuts and Quick Settings tile reuse the running app without clearing its task. Photo and voice only prepare a draft. If a launcher cached an older shortcut that no longer opens, remove it and add it again.
 
+## Crash reports
+
+`CrashReports` writes the error's type and code locations to one private file and offers it at the next start. It leaves out the
+error message, which can quote a chat or a key. Orbit never sends it: GitHub or the mail app opens with the text filled in.
+
 ## New versions
 
 `UpdateCheck` asks GitHub for the newest release number, only after a yes and at most once a day, failed tries included. It never downloads

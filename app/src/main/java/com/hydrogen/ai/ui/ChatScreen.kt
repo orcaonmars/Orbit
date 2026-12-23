@@ -307,6 +307,7 @@ fun ChatScreen(
     val crashGuard = LocalChatCrashGuard.current
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val updates = com.hydrogen.ai.update.LocalUpdateCheck.current
+    val crashReports = com.hydrogen.ai.data.LocalCrashReports.current
     // Someone who opened Orbit to do one thing is asked about new versions another time.
     val openedForATask = rememberSaveable { sharedContent != null || quickAction != null || desktopAlertToken != null }
     val app = LocalContext.current.applicationContext
@@ -1215,6 +1216,7 @@ fun ChatScreen(
                                 LocalDataCleanup.deleteScreenFiles(context.filesDir, context.cacheDir, connectionStore::deleteAll)
                             }
                             attempts.run { crashGuard?.clear() }
+                            attempts.run { crashReports?.clear() }
                             attempts.finish()
                         }
                     } finally {
@@ -1244,6 +1246,8 @@ fun ChatScreen(
     }
     if (state.whatsNew) {
         WhatsNewSheet(onDismiss = viewModel::dismissWhatsNew)
+    } else if (crashReports?.pending != null) {
+        CrashReportDialog(crashReports)
     } else if (updates != null && !openedForATask) {
         val updateState by updates.state.collectAsStateWithLifecycle()
         val answer = rememberUpdateAnswer(updates)
