@@ -8,6 +8,11 @@ Where Orbit for Android stands after the December 2026 integration work. Nothing
 - Register for [Android developer verification](docs/DEVELOPER-VERIFICATION.md).
 - Test on a real phone: TalkBack, Wi-Fi pairing with Orbit Desktop, and updating the signed 1.1.0 app.
 
+## Formulas and diagrams
+
+Replies draw LaTeX with Orbit's own code (`ui/math`) and Mermaid in one hidden, offline WebView (`ui/diagram`). After a change to either, or to
+`assets/diagram`, run `:app:diagramDeviceTest` on an emulator: CI has none. Chemistry (`\ce`), mind maps and WebView below 94 show the source.
+
 ## Names and old pictures
 
 Debug builds use the ID `io.github.orcaonmars.orbit.debug`. An older debug install stays beside it with its own data; remove it by hand.

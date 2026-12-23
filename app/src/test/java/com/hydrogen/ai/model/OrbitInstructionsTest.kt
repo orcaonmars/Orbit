@@ -37,6 +37,14 @@ class OrbitInstructionsTest {
     }
 
     @Test
+    fun modelsMayWriteLatexNowThatOrbitDrawsIt() {
+        // Replies and the documents made from them both draw formulas, so nothing tells a model to avoid LaTeX.
+        val everything = java.io.File("src/main/java/com/hydrogen/ai/model/OrbitInstructions.kt").readText()
+        assertFalse(everything.contains("not LaTeX"))
+        assertFalse(everything.contains("math with Unicode"))
+    }
+
+    @Test
     fun applyToReplacesAnEarlierSystemMessage() {
         val old = ChatMessage(
             id = SystemPromptPolicy.MESSAGE_ID,

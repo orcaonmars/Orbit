@@ -153,6 +153,17 @@
     <string name="reply_code_save">保存</string>
     <string name="reply_code_saved">已保存</string>
     <string name="reply_code_save_failed">无法保存文件。</string>
+    <string name="diagram_flowchart">流程图</string>
+    <string name="diagram_sequence">时序图</string>
+    <string name="diagram_class">类图</string>
+    <string name="diagram_state">状态图</string>
+    <string name="diagram_entity">实体关系图</string>
+    <string name="diagram_gantt">甘特图</string>
+    <string name="diagram_pie">饼图</string>
+    <string name="diagram_other">图表</string>
+    <string name="diagram_show_source">查看源码</string>
+    <string name="diagram_show">查看图表</string>
+    <string name="diagram_description">%1$s。源码：%2$s</string>
     <string name="reply_table_copy">复制表格</string>
     <string name="reply_csv_copy">复制 CSV</string>
     <string name="switcher_favorites">收藏</string>

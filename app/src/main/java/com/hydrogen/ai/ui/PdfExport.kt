@@ -19,6 +19,7 @@ import android.text.TextUtils
 import android.text.style.BackgroundColorSpan
 import android.text.style.ForegroundColorSpan
 import android.text.style.RelativeSizeSpan
+import android.text.style.ReplacementSpan
 import android.text.style.StyleSpan
 import android.text.style.TypefaceSpan
 import android.text.style.UnderlineSpan
@@ -29,9 +30,13 @@ import com.hydrogen.ai.model.MdAlign
 import com.hydrogen.ai.model.MdBlock
 import com.hydrogen.ai.model.MdSpan
 import com.hydrogen.ai.model.PdfMarkdown
+import com.hydrogen.ai.ui.math.MATH_SCALE
+import com.hydrogen.ai.ui.math.MathDrawing
+import com.hydrogen.ai.ui.math.MathDrawings
 import java.io.File
 import java.io.OutputStream
 import java.security.MessageDigest
+import kotlin.math.ceil
 
 /**
  * Turns an AI-made document (Markdown from a `<pdf>` reply) into an A4 PDF with the phone's own fonts: a title,
@@ -53,7 +58,7 @@ object PdfExport {
         val file = File(dir, PdfMarkdown.fileName(title))
         if (file.isFile && file.length() > 0) return file
         val partial = File(dir, "${file.name}.part")
-        partial.outputStream().use { render(title, markdown, it) }
+        partial.outputStream().use { render(title, markdown, it, context) }
         if (!partial.renameTo(file)) {
             partial.delete()
             error("Couldn't save the PDF")
@@ -75,11 +80,14 @@ object PdfExport {
             }
         }
 
-    /** Renders [markdown] under [title] into [out] and returns the number of pages. */
-    fun render(title: String, markdown: String, out: OutputStream): Int {
+    /**
+     * Renders [markdown] under [title] into [out] and returns the number of pages. Formulas are drawn with the fonts
+     * from [context]; without it, or when one can't be drawn, their source is printed.
+     */
+    fun render(title: String, markdown: String, out: OutputStream, context: Context? = null): Int {
         val document = PdfDocument()
         try {
-            val pager = Pager(document, title)
+            val pager = Pager(document, title, context)
             val blocks = MarkdownParser.parse(markdown)
             val first = blocks.firstOrNull()
             val hasOwnTitle = first is MdBlock.Heading && first.level == 1
@@ -126,7 +134,7 @@ object PdfExport {
     private const val MAX_PAGES = 250
 
     /** Raise when the PDF layout or the Markdown it reads changes, so cached files are made again. */
-    private const val LAYOUT_VERSION = 2
+    private const val LAYOUT_VERSION = 3
 
     private const val INK = 0xFF1C1C1F.toInt()
     private const val MUTED = 0xFF5D6068.toInt()
@@ -175,13 +183,54 @@ object PdfExport {
             .setBreakStrategy(Layout.BREAK_STRATEGY_HIGH_QUALITY)
             .build()
 
-    private fun styled(spans: List<MdSpan>): CharSequence {
+    /** [latex] for text of [size] points, no wider than [width]. */
+    private fun formula(context: Context?, latex: String, display: Boolean, size: Float, color: Int, width: Float): FormulaSpan? {
+        if (context == null) return null
+        // Recorded large and drawn small, so lines and distances don't round to whole points.
+        val key = MathDrawings.Key(latex, display, size * MATH_SCALE * FORMULA_DETAIL, color)
+        val drawing = MathDrawings.draw(context, key).drawing ?: return null
+        val scale = minOf(1f / FORMULA_DETAIL, width / drawing.width)
+        // Shrunk below this, a formula can't be read on paper.
+        return if (scale < 0.4f / FORMULA_DETAIL) null else FormulaSpan(drawing, scale)
+    }
+
+    /** Draws a formula in place of its source, on the line's baseline. */
+    private class FormulaSpan(private val drawing: MathDrawing, private val scale: Float) : ReplacementSpan() {
+        val height get() = drawing.height * scale
+
+        override fun getSize(paint: Paint, text: CharSequence?, start: Int, end: Int, metrics: Paint.FontMetricsInt?): Int {
+            metrics?.let {
+                it.ascent = minOf(it.ascent, -ceil(drawing.ascent * scale).toInt())
+                it.descent = maxOf(it.descent, ceil(drawing.descent * scale).toInt())
+                it.top = it.ascent
+                it.bottom = it.descent
+            }
+            return (drawing.width * scale).toInt()
+        }
+
+        override fun draw(
+            canvas: Canvas, text: CharSequence?, start: Int, end: Int, x: Float, top: Int, y: Int, bottom: Int, paint: Paint
+        ) = canvas.withSave {
+            translate(x, y - drawing.ascent * scale)
+            scale(scale, scale)
+            drawPicture(drawing.picture)
+        }
+    }
+
+    private const val FORMULA_DETAIL = 8f
+
+    private fun styled(spans: List<MdSpan>, formula: (MdSpan) -> FormulaSpan? = { null }): CharSequence {
         val text = SpannableStringBuilder()
         for (span in spans) {
             if (span.text.isEmpty()) continue
             val start = text.length
             text.append(span.text)
             val end = text.length
+            val drawn = if (span.math != null) formula(span) else null
+            if (drawn != null) {
+                text.setSpan(drawn, start, end, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+                continue
+            }
             val style = when {
                 span.bold && span.italic -> Typeface.BOLD_ITALIC
                 span.bold -> Typeface.BOLD
@@ -203,7 +252,7 @@ object PdfExport {
     }
 
     /** Lays blocks top to bottom and starts a new page when one is full. */
-    private class Pager(private val document: PdfDocument, private val title: String) {
+    private class Pager(private val document: PdfDocument, private val title: String, private val context: Context?) {
         private val top = MARGIN
         private val bottom = PAGE_HEIGHT - MARGIN
         private val left = MARGIN
@@ -235,17 +284,21 @@ object PdfExport {
             if (y > top) y += points
         }
 
+        private fun text(spans: List<MdSpan>, paint: TextPaint, width: Float) = styled(spans) {
+            formula(context, it.math!!, it.displayMath, paint.textSize, paint.color, width - 1f)
+        }
+
         fun block(block: MdBlock) {
             when (block) {
                 is MdBlock.Heading -> heading(block)
                 is MdBlock.Paragraph -> {
-                    val text = layout(styled(block.spans), body, CONTENT_WIDTH)
+                    val text = layout(text(block.spans, body, CONTENT_WIDTH), body, CONTENT_WIDTH)
                     keep(minOf(text.height.toFloat(), bodyLine * 2))
                     flow(text, left)
                 }
                 is MdBlock.ListItem -> listItem(block)
                 is MdBlock.Quote -> {
-                    val text = layout(styled(block.spans), quote, CONTENT_WIDTH - 14f)
+                    val text = layout(text(block.spans, quote, CONTENT_WIDTH - 14f), quote, CONTENT_WIDTH - 14f)
                     keep(minOf(text.height.toFloat(), bodyLine * 2))
                     flow(text, left + 14f, decorate = { c, from, to -> c.drawRect(left, from, left + 2.5f, to, bar) })
                 }
@@ -263,7 +316,23 @@ object PdfExport {
                     y += 6f
                 }
                 is MdBlock.Table -> table(block)
+                is MdBlock.Math -> math(block)
             }
+        }
+
+        private fun math(block: MdBlock.Math) {
+            val drawn = block.latex?.let { formula(context, it, true, body.textSize, INK, CONTENT_WIDTH - 1f) }
+            if (drawn == null || drawn.height > bottom - top) {
+                val source = layout(block.source, code, CONTENT_WIDTH, spacing = 1.25f)
+                keep(minOf(source.height.toFloat(), code.fontSpacing * 3))
+                flow(source, left)
+                return
+            }
+            val text = SpannableStringBuilder(block.source.replace('\n', ' '))
+            text.setSpan(drawn, 0, text.length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+            val line = layout(text, body, CONTENT_WIDTH, spacing = 1f, align = Layout.Alignment.ALIGN_CENTER)
+            keep(line.height.toFloat())
+            flow(line, left)
         }
 
         fun heading(block: MdBlock.Heading) {
@@ -273,7 +342,8 @@ object PdfExport {
                 3 -> 12.5f to SANS_BOLD
                 else -> 11f to SANS_BOLD
             }
-            val text = layout(styled(block.spans), paint(size, INK, face), CONTENT_WIDTH, spacing = 1.2f)
+            val paint = paint(size, INK, face)
+            val text = layout(text(block.spans, paint, CONTENT_WIDTH), paint, CONTENT_WIDTH, spacing = 1.2f)
             // A heading stays with at least two lines of what follows it.
             keep(text.height + bodyLine * 2 + 8f)
             flow(text, left)
@@ -284,7 +354,7 @@ object PdfExport {
             val numbered = item.marker != "•"
             val markerWidth = if (numbered) maxOf(16f, body.measureText(item.marker) + 6f) else 13f
             val x = left + indent + markerWidth
-            val text = layout(styled(item.spans), body, CONTENT_WIDTH - indent - markerWidth)
+            val text = CONTENT_WIDTH.minus(indent + markerWidth).let { layout(text(item.spans, body, it), body, it) }
             keep(minOf(text.height.toFloat(), bodyLine * 2))
             val markerPaint = if (numbered) body else bullet
             flow(text, x, firstBaseline = { c, baseline -> c.drawText(item.marker, left + indent, baseline, markerPaint) })
@@ -295,8 +365,8 @@ object PdfExport {
             if (columns == 0) return
             val padX = 6f
             val padY = 4.5f
-            val header = table.header.map { styled(it) }
-            val rows = table.rows.map { row -> row.map { styled(it) } }
+            val header = table.header.map { text(it, headerCell, 220f) }
+            val rows = table.rows.map { row -> row.map { text(it, cell, 220f) } }
             // Column widths follow the widest cell of each column, capped so one long cell can't crowd the rest,
             // then stretch to the page width.
             val natural = FloatArray(columns) { c ->
@@ -314,13 +384,14 @@ object PdfExport {
                 }
             }
 
-            fun rowLayouts(cells: List<CharSequence>, paint: TextPaint) = List(columns) { c ->
-                layout(cells.getOrElse(c) { "" }, paint, widths[c] - padX * 2, spacing = 1.2f, align = alignments[c])
+            fun rowLayouts(cells: List<List<MdSpan>>, paint: TextPaint) = List(columns) { c ->
+                val width = widths[c] - padX * 2
+                layout(text(cells.getOrElse(c) { emptyList() }, paint, width), paint, width, spacing = 1.2f, align = alignments[c])
             }
 
             fun height(layouts: List<StaticLayout>) = layouts.maxOf { it.height } + padY * 2
 
-            val headerLayouts = rowLayouts(header, headerCell)
+            val headerLayouts = rowLayouts(table.header, headerCell)
             val headerHeight = height(headerLayouts)
 
             fun drawRow(layouts: List<StaticLayout>, rowHeight: Float, isHeader: Boolean, firstOnPage: Boolean) {
@@ -342,10 +413,10 @@ object PdfExport {
                 y += rowHeight
             }
 
-            val firstRow = rows.firstOrNull()?.let { rowLayouts(it, cell) }
+            val firstRow = table.rows.firstOrNull()?.let { rowLayouts(it, cell) }
             keep(headerHeight + (firstRow?.let { height(it) } ?: 0f))
             drawRow(headerLayouts, headerHeight, isHeader = true, firstOnPage = true)
-            rows.forEachIndexed { index, cells ->
+            table.rows.forEachIndexed { index, cells ->
                 val layouts = if (index == 0 && firstRow != null) firstRow else rowLayouts(cells, cell)
                 val rowHeight = height(layouts)
                 if (y + rowHeight > bottom && rowHeight + headerHeight <= bottom - top) {
