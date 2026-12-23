@@ -412,7 +412,7 @@ internal class MathLayout(
         // Slanted letters lean right at the top, and so does the mark above them.
         val lean = if ((node.body as? MathNode.Symbol)?.font == MathFont.ITALIC) 0.06f * size else 0f
         val lift = max(body.ascent, 0.43f * size)
-        if (node.mark == "→") {
+        if (node.mark == "\u2192") {
             val half = min(0.24f * size, max(body.width / 2, 0.2f * size))
             val top = lift + 0.16f * size
             return Box(body.width, top + 0.1f * size, body.descent) { canvas, x, y, ink ->

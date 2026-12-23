@@ -76,6 +76,8 @@ object MathText {
         val spaced = latex.trim().any { it.isWhitespace() }
         val commands = COMMAND.containsMatchIn(latex)
         if (commands) return true
+        // An amount and then words, as in "$10, or 20$".
+        if (AMOUNT_AND_WORDS.containsMatchIn(latex) && latex.none { it in "^_=<>+-*/" }) return false
         val cjk = bare.any { Character.isIdeographic(it.code) }
         val marks = latex.any { it in "^_={}<>" }
         if (words && spaced || cjk) return marks && !latex.trimStart().first().isDigit()
@@ -106,5 +108,6 @@ object MathText {
     private val BLANK_LINE = Regex("\\n[ \\t]*\\n")
     private val COMMAND = Regex("\\\\[A-Za-z]+")
     private val TEXT_GROUP = Regex("\\\\(?:text|textbf|textit|textrm|mbox|mathrm|operatorname\\*?)\\s*\\{[^{}]*\\}")
+    private val AMOUNT_AND_WORDS = Regex("^\\d[^A-Za-z]*\\s[A-Za-z]{2,}")
     private val WORD = Regex("[A-Za-z]{3,}")
 }

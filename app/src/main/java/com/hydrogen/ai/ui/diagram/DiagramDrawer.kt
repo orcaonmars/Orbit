@@ -1,5 +1,6 @@
 package com.hydrogen.ai.ui.diagram
 
+import android.annotation.SuppressLint
 import android.content.Context
 import android.graphics.Bitmap
 import android.util.LruCache
@@ -34,6 +35,7 @@ internal val LocalDiagramDrawer = staticCompositionLocalOf<DiagramDrawer> { Hidd
  * One hidden [DiagramPage] draws every diagram, one at a time, and the chat only shows pictures. So a long chat never
  * holds a web page per diagram. The page is freed when it has had nothing to do for a while.
  */
+@SuppressLint("StaticFieldLeak") // The page holds the application, never a screen.
 internal object HiddenPageDrawer : DiagramDrawer {
     /** For one diagram, once the page is open. */
     internal const val DRAW_LIMIT_MS = 6_000L

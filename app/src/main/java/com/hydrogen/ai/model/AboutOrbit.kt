@@ -74,15 +74,22 @@ object AboutOrbit {
             name = "kotlinx.serialization",
             by = "JetBrains and Kotlin contributors",
             modules = listOf("kotlinx.serialization.json")
-        )
+        ),
+        // Not a Gradle dependency: one file in assets/diagram. The full notices are in assets/licenses/mermaid.txt.
+        Library(name = "Mermaid and the libraries inside it", by = "Knut Sveidqvist and Mermaid contributors",
+            modules = emptyList(), license = MIT)
     )
 
-    /** Typefaces bundled in res/font. Their OFL 1.1 texts ship in assets/licenses (OFL-Geist.txt). */
+    /**
+     * Typefaces bundled in res/font, and in assets/math for formulas. Their OFL 1.1 texts ship in assets/licenses
+     * (OFL-Geist.txt, OFL-KaTeX.txt).
+     */
     const val OFL_1_1 = "SIL Open Font License 1.1"
     const val TYPEFACES_HEADING = "Typefaces"
 
     val TYPEFACES: List<Library> = listOf(
-        Library(name = "Geist and Geist Mono", by = "The Geist Project Authors", modules = emptyList(), license = OFL_1_1)
+        Library(name = "Geist and Geist Mono", by = "The Geist Project Authors", modules = emptyList(), license = OFL_1_1),
+        Library(name = "KaTeX fonts, for formulas", by = "Design Science and Khan Academy", modules = emptyList(), license = OFL_1_1)
     )
 
     /**

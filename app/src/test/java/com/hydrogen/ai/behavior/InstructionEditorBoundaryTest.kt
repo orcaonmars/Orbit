@@ -41,13 +41,13 @@ class InstructionEditorBoundaryTest {
     }
 
     @Test
-    fun defaultStyleHasOneBalancedPdfTagPairAndUnicodeMathSample() {
+    fun defaultStyleHasOneBalancedPdfTagPairAndNoRuleAgainstLatex() {
         val open = "<pdf title=\"Short title\">"
         val close = "</pdf>"
         assertEquals(1, style.split(open).size - 1)
         assertEquals(1, style.split(close).size - 1)
         assertTrue(style.indexOf(open) < style.indexOf(close))
-        assertTrue(style.contains("x², √2, ×, ÷, π, ≤, ½"))
+        assertFalse(style.contains("LaTeX"))
     }
 
     @Test

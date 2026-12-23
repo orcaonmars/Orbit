@@ -222,7 +222,7 @@ class MathParser private constructor(private val source: String) {
             c == ')' || c == ']' || c == '!' || c == '?' -> symbol(c.toString(), MathKind.CLOSE)
             c == ',' || c == ';' -> symbol(c.toString(), MathKind.PUNCT)
             c == '|' -> symbol("∣", MathKind.ORD)
-            c in "/.\"%$#@`" -> symbol(c.toString(), MathKind.ORD)
+            c in "/.\"%@" -> symbol(c.toString(), MathKind.ORD)
             c.code < 0xA0 || Character.getType(c) == Character.FORMAT.toInt() -> fail()
             else -> {
                 val pair = c.isHighSurrogate() && source.getOrNull(at)?.isLowSurrogate() == true
@@ -553,7 +553,7 @@ class MathParser private constructor(private val source: String) {
             .associateWith { it } + mapOf("limsup" to "lim sup", "liminf" to "lim inf", "argmax" to "arg max", "argmin" to "arg min")
         private val NAMED_WITH_LIMITS =
             setOf("lim", "max", "min", "sup", "inf", "det", "gcd", "Pr", "limsup", "liminf", "argmax", "argmin")
-        private val ACCENTS = mapOf("hat" to "^", "tilde" to "~", "bar" to "ˉ", "vec" to "→", "dot" to "˙", "ddot" to "¨",
+        private val ACCENTS = mapOf("hat" to "^", "tilde" to "~", "bar" to "ˉ", "vec" to "\u2192", "dot" to "˙", "ddot" to "¨",
             "check" to "ˇ", "breve" to "˘", "acute" to "ˊ", "grave" to "ˋ", "mathring" to "˚")
         private val DECORATIONS = mapOf(
             "overline" to MathNode.Decoration.OVERLINE, "underline" to MathNode.Decoration.UNDERLINE,
@@ -601,8 +601,8 @@ class MathParser private constructor(private val source: String) {
             "leq ≤ le ≤ geq ≥ ge ≥ leqslant ⩽ geqslant ⩾ ll ≪ gg ≫ equiv ≡ sim ∼ simeq ≃ approx ≈ cong ≅ asymp ≍ propto ∝ " +
                 "varpropto ∝ in ∈ ni ∋ subset ⊂ supset ⊃ subseteq ⊆ supseteq ⊇ subsetneq ⊊ supsetneq ⊋ nsubseteq ⊈ sqsubseteq ⊑ " +
                 "sqsupseteq ⊒ prec ≺ succ ≻ preceq ⪯ succeq ⪰ mid ∣ nmid ∤ parallel ∥ nparallel ∦ perp ⊥ vdash ⊢ dashv ⊣ models ⊨ " +
-                "vDash ⊨ doteq ≐ triangleq ≜ therefore ∴ because ∵ lesssim ≲ gtrsim ≳ approxeq ≊ bowtie ⋈ smile ⌣ frown ⌢ to → " +
-                "rightarrow → leftarrow ← gets ← leftrightarrow ↔ Rightarrow ⇒ Leftarrow ⇐ Leftrightarrow ⇔ uparrow ↑ downarrow ↓ " +
+                "vDash ⊨ doteq ≐ triangleq ≜ therefore ∴ because ∵ lesssim ≲ gtrsim ≳ approxeq ≊ bowtie ⋈ smile ⌣ frown ⌢ to \u2192 " +
+                "rightarrow \u2192 leftarrow ← gets ← leftrightarrow ↔ Rightarrow ⇒ Leftarrow ⇐ Leftrightarrow ⇔ uparrow ↑ downarrow ↓ " +
                 "updownarrow ↕ Uparrow ⇑ Downarrow ⇓ mapsto ↦ longrightarrow ⟶ longleftarrow ⟵ longleftrightarrow ⟷ " +
                 "Longrightarrow ⟹ Longleftarrow ⟸ Longleftrightarrow ⟺ implies ⟹ impliedby ⟸ iff ⟺ longmapsto ⟼ " +
                 "hookrightarrow ↪ hookleftarrow ↩ nearrow ↗ searrow ↘ swarrow ↙ nwarrow ↖ rightharpoonup ⇀ rightharpoondown ⇁ " +
@@ -651,7 +651,7 @@ class MathParser private constructor(private val source: String) {
             put("≠", SYMBOLS.getValue("ne"))
             put("∉", SYMBOLS.getValue("notin"))
             put("−", MathNode.Symbol("−", MathFont.MAIN, MathKind.BIN))
-            put("·", SYMBOLS.getValue("cdot"))
+            put("\u00B7", SYMBOLS.getValue("cdot"))
         }
     }
 }

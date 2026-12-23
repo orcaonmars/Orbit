@@ -6,7 +6,7 @@ Package:  https://registry.npmjs.org/@mermaid-js/tiny/-/tiny-12.4.1.tgz, file pa
 Package integrity (npm): sha512-7J/PqHLNKM3ElSIHuhnmGXZ+Qca9OAQVubhKvAD+6Rd+9OM7mdCBPH6uw4/TcmTqRTThIcOxgwl8WEL/WLdDQA==
 SHA-256 of the file:     b600fd4cc8927eb4f8f0b2883bfcd864d3575a983d07a44e243c949bdd3ea27f
 
-The file is unchanged. BundledDiagramFilesTest checks its SHA-256. To update it, download the new package, check the
+The file is unchanged. BundledRendererFilesTest checks its SHA-256. To update it, download the new package, check the
 integrity value npm lists for it, copy the file, and change the version and the checksum here and in that test.
 
 page.html and draw.js are Orbit's own and are under Orbit's MIT License.
