@@ -34,7 +34,7 @@ class MathParserTest {
 
     @Test fun deepAndLongFormulasStop() {
         reads("{".repeat(30) + "x" + "}".repeat(30))
-        refuses("{".repeat(900) + "x" + "}".repeat(900), "\\sqrt".repeat(300) + "x", "x^{".repeat(300) + "1" + "}".repeat(300),
+        refuses("{".repeat(900) + "x" + "}".repeat(900), "\\sqrt".repeat(300) + "x", "\\not".repeat(300) + "=", "x^{".repeat(300) + "1" + "}".repeat(300),
             "\\left(".repeat(200) + "\\right)".repeat(200), "x".repeat(MathText.MAX_SOURCE_CHARS + 1), "x".repeat(MathParser.MAX_PARTS + 1),
             "\\begin{matrix}" + "a&".repeat(40) + "\\end{matrix}")
     }

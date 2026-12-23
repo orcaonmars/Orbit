@@ -312,7 +312,7 @@ class MathParser private constructor(private val source: String) {
             "not" -> {
                 skipSpace()
                 if (at >= source.length) fail()
-                (atom(font) as? MathNode.Symbol ?: fail()).copy(struck = true)
+                (nested { atom(font) } as? MathNode.Symbol ?: fail()).copy(struck = true)
             }
             "smash" -> argument(font)
             "mathop" -> MathNode.Kinded(argument(font), MathKind.OP)
