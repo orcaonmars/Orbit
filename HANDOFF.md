@@ -4,10 +4,9 @@ Where Orbit for Android stands after the December 2026 integration work. Nothing
 
 ## Android landing page and guides
 
-GitHub Pages source: select **Deploy from a branch**, `main`, `/docs` in
-[Pages settings](https://github.com/orcaonmars/Orbit/settings/pages).
-After deployment, verify the demo, screenshots and release link on the public page.
-Set the verified Pages address as the website in the repository’s **About** panel.
+The [project page](https://orcaonmars.github.io/Orbit/) is live. GitHub Pages builds it from `main`, `/docs`, and its address is the
+website in the repository's **About** panel. The [desktop page](https://orcaonmars.github.io/orbit-desktop/) works the same way.
+Each push to `main` publishes the page again, so check the demo, screenshots and release link there after a change.
 No release, tag or separate web build is needed.
 
 Run `python3 scripts/check-pages.py`. The page shows real app captures only: no video,
