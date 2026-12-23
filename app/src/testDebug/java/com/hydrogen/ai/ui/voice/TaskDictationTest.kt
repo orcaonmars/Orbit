@@ -13,13 +13,13 @@ import androidx.compose.ui.test.assertHasClickAction
 import androidx.compose.ui.test.assertHeightIsAtLeast
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotEnabled
-import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.unit.dp
 import androidx.core.app.ActivityOptionsCompat
+import com.hydrogen.ai.ui.createNamedComposeRule
 import com.hydrogen.ai.ui.assertTextFits
 import com.hydrogen.ai.ui.atLargeType
 import org.junit.Assert.assertEquals
@@ -38,7 +38,7 @@ import org.robolectric.shadows.ShadowSpeechRecognizer
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 @Config(sdk = [35], qualifiers = "w320dp-h568dp-mdpi")
 class TaskDictationTest {
-    @get:Rule val compose = createComposeRule()
+    @get:Rule val compose = createNamedComposeRule()
 
     private val target = mutableStateOf("first question")
     private val draft = mutableStateOf("Start here")

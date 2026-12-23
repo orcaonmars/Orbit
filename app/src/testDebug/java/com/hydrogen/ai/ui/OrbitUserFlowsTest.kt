@@ -20,7 +20,6 @@ import org.xmlpull.v1.XmlPullParser
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.ui.test.*
-import androidx.compose.ui.test.junit4.createEmptyComposeRule
 import androidx.lifecycle.viewModelScope
 import androidx.test.core.app.ActivityScenario
 import androidx.test.core.app.ApplicationProvider
@@ -73,7 +72,7 @@ class OrbitUserFlowsPassThreeTest : OrbitUserFlows()
 
 @OptIn(ExperimentalTestApi::class)
 abstract class OrbitUserFlows {
-    @get:Rule val compose = createEmptyComposeRule()
+    @get:Rule val compose = createNamedEmptyComposeRule()
     @get:Rule val folder = TemporaryFolder()
     private val app get() = ApplicationProvider.getApplicationContext<Application>()
     private val configs get() = SharedPrefsRelayConfigStore(app)

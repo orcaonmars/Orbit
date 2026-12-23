@@ -4,9 +4,9 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
-import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import com.hydrogen.ai.ui.createNamedComposeRule
 import com.hydrogen.ai.ui.atLargeType
 import org.junit.Assert.assertEquals
 import org.junit.Rule
@@ -20,7 +20,7 @@ import org.robolectric.annotation.GraphicsMode
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 @Config(sdk = [35], qualifiers = "w320dp-h568dp-mdpi")
 class DesktopPlanReviewLayoutTest {
-    @get:Rule val compose = createComposeRule()
+    @get:Rule val compose = createNamedComposeRule()
 
     @Test fun aChangedTaskExplainsWhyPlanConfirmationIsDisabled() = verifyReview(
         original = "Orbit Desktop switches to Act in Demo, with your desktop permissions. Steps that need review wait for your OK.",

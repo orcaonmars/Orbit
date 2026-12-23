@@ -375,6 +375,8 @@
     <string name="ui_how_much_of_the_chat_to_send">How much of the chat to send</string>
     <string name="ui_if_a_provider_fails_the_reason_and_fixes_show">If a provider fails, the reason and fixes show up here.</string>
     <string name="ui_import">Import</string>
+    <string name="ui_persona_code">Persona code</string>
+    <string name="ui_prompt_pack_code">Prompt pack code</string>
     <string name="ui_import_a_persona">Import a persona</string>
     <string name="ui_import_a_prompt_pack">Import a prompt pack</string>
     <string name="ui_import_chats_from_chatgpt_or_orbit_desktop">Import chats from ChatGPT or Orbit Desktop</string>

@@ -5,7 +5,6 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.test.*
-import androidx.compose.ui.test.junit4.createEmptyComposeRule
 import androidx.lifecycle.viewModelScope
 import androidx.test.core.app.ActivityScenario
 import com.hydrogen.ai.data.FileConversationStore
@@ -50,7 +49,7 @@ import org.robolectric.annotation.GraphicsMode
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 @OptIn(ExperimentalTestApi::class, ExperimentalCoroutinesApi::class)
 class InterruptedReplyUiTest {
-    @get:Rule val compose = createEmptyComposeRule()
+    @get:Rule val compose = createNamedEmptyComposeRule()
     @get:Rule val root = TemporaryFolder()
 
     private val question = "Where is the sundial?"

@@ -3,6 +3,7 @@ package com.hydrogen.ai.ui
 import androidx.compose.ui.platform.LocalResources
 import com.hydrogen.ai.R
 
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.LiveRegionMode
@@ -139,7 +140,9 @@ fun PersonaEditorDialog(
                         placeholder = { Text(if (index == 0) uiResources.getString(R.string.ui_suggest_a_dinner_with) else uiResources.getString(R.string.ui_starter, index + 1)) },
                         singleLine = true,
                         keyboardOptions = sentence,
-                        modifier = Modifier.fillMaxWidth()
+                        modifier = Modifier.fillMaxWidth().semantics {
+                            contentDescription = uiResources.getString(R.string.ui_starter, index + 1)
+                        }
                     )
                 }
                 (error ?: saveError)?.let {
