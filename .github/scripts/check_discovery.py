@@ -38,3 +38,8 @@ assert json.loads(unquote(encoded[len("obtainium://app/"):])) == cfg
 assert cfg["url"] == "https://github.com/orcaonmars/Orbit"
 assert ('applicationId = "' + cfg["id"] + '"') in (root / "app/build.gradle.kts").read_text()
 assert cfg["author"] == "Orcaonmars" and cfg["id"] in guide
+
+# Open-source app catalogs refuse an APK with the encrypted library list.
+build = (root / "app/build.gradle.kts").read_text(encoding="utf-8")
+listing = re.search(r"dependenciesInfo \{([^}]*)\}", build)
+assert listing and {line.strip() for line in listing[1].splitlines() if line.strip()} == {"includeInApk = false", "includeInBundle = false"}
