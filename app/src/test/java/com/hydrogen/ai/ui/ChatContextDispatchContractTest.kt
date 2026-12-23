@@ -83,6 +83,22 @@ class ChatContextDispatchContractTest {
         assertEquals(2, preview.droppedMessages)
     }
 
+    @Test fun previewCountsTheNoteAboutFilesABackupCouldNotBringBack() = runTest(dispatcher) {
+        val file = AttachmentManifestItem("photo", "synthetic.png", "image/png", 42L, "")
+        val captures = mutableListOf<ChatDispatchRequest>()
+        val vm = vm(RelayConfig(baseUrl = "http://localhost:1234", modelId = "synthetic"), listOf(
+            msg("old", "First").copy(missingFiles = listOf(file)), msg("answer", "Reply", MessageRole.ASSISTANT)), captured = captures)
+        advanceUntilIdle()
+        vm.updateDraft("Latest")
+        val preview = vm.contextUsage()
+        vm.sendMessage()
+        advanceUntilIdle()
+        val sent = captures.single().messages
+        assertTrue(sent.any { it.content.startsWith("First\n\n[Orbit note:") })
+        assertEquals(sent.sumOf { ContextWindowPolicy.estimatedCharsLong(it.content) }, preview.usedChars)
+        assertEquals(0, preview.droppedMessages)
+    }
+
     @Test fun sameLengthDraftEditsRecomputeWeightedCost() = runTest(dispatcher) {
         val vm = vm(RelayConfig(baseUrl = "http://localhost:1234", modelId = "synthetic"), emptyList())
         advanceUntilIdle()

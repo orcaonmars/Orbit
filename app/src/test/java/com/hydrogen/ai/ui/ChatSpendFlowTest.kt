@@ -380,6 +380,66 @@ class ChatSpendFlowTest {
         }
     }
 
+    @Test fun everyKindOfSendSaysWhichEarlierMessageLostItsFilesAndNothingSavedChanges() = runTest(dispatcher) {
+        val note = "[Orbit note: one or more photos or files from this message are not available. " +
+            "Do not guess what they contained.]"
+        val file = AttachmentManifestItem("p", "receipt.jpg", "image/jpeg", 100, "")
+        val restored = listOf(
+            ChatMessage("q", "c", MessageRole.USER, "What is the total?", 1, missingFiles = listOf(file)),
+            ChatMessage("a", "c", MessageRole.ASSISTANT, "It says 12 euros.", 2, modelId = "local"))
+        val actions = mapOf<String, (ChatViewModel) -> Unit>(
+            "new version" to { vm: ChatViewModel -> vm.retryMessage(active(vm).messages.last().id) },
+            "compare" to { vm: ChatViewModel -> vm.compareWith("other") },
+            "try again" to { vm: ChatViewModel -> failAt = 2; vm.updateDraft("Sure?"); vm.sendMessage() })
+        fun asked() = requests.last().messages.filter { it.role == MessageRole.USER }.map { it.content }
+        for ((name, action) in actions) {
+            requests.clear()
+            failAt = 0
+            saved = listOf(Conversation("chat", "Restored", 1, 2, modelId = "local", messages = restored))
+            val vm = model()
+            advanceUntilIdle()
+            vm.updateDraft("Thanks")
+            vm.sendMessage()
+            advanceUntilIdle()
+            assertEquals(listOf("What is the total?\n\n$note", "Thanks"), asked())
+            action(vm)
+            advanceUntilIdle()
+            if (name == "try again") {
+                assertEquals(MessageStatus.FAILED, active(vm).messages.last().status)
+                vm.retryMessage(active(vm).messages.last().id)
+                advanceUntilIdle()
+            }
+            assertNull("$name asks nothing new", vm.uiState.value.photoJobPrompt)
+            assertEquals(name, if (name == "try again") 3 else 2, requests.size)
+            assertEquals(name, listOf("What is the total?\n\n$note", "Thanks") +
+                (if (name == "try again") listOf("Sure?") else emptyList()), asked())
+            assertTrue(requests.all { it.attachments.isEmpty() })
+            for (messages in listOf(active(vm).messages, saved.single().messages)) {
+                assertEquals(name, restored, messages.take(2))
+                assertTrue(name, messages.none { it.content.contains("Orbit note") })
+            }
+        }
+    }
+
+    @Test fun askingARestoredQuestionAgainAlsoSaysItsFilesAreMissing() = runTest(dispatcher) {
+        val file = AttachmentManifestItem("p", "receipt.jpg", "image/jpeg", 100, "")
+        for (compare in listOf(false, true)) {
+            requests.clear()
+            val question = ChatMessage("q", "c", MessageRole.USER, "What is the total?", 1, missingFiles = listOf(file))
+            saved = listOf(Conversation("chat", "Restored", 1, 2, modelId = "local", messages = listOf(question,
+                ChatMessage("a", "c", MessageRole.ASSISTANT, "It says 12 euros.", 2, modelId = "local"))))
+            val vm = model()
+            advanceUntilIdle()
+            if (compare) vm.compareWith("other") else vm.retryMessage("a")
+            vm.confirmPhotoJob()
+            advanceUntilIdle()
+            val sent = requests.single().messages.last()
+            assertTrue(sent.content.startsWith("What is the total?\n\n[Orbit note:"))
+            assertEquals(1, sent.content.split("[Orbit note:").size - 1)
+            assertEquals(question, active(vm).messages.first())
+        }
+    }
+
     private class Grids(val missing: String? = null) : ImageSheetComposer {
         override suspend fun compose(
             items: List<AttachmentManifestItem>, firstNumber: Int, onUnreadable: (String) -> Unit
