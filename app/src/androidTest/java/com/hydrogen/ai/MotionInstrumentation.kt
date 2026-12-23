@@ -57,6 +57,7 @@ class MotionInstrumentation : Instrumentation() {
                         mapOf(chat.id to StoredChatDraft("Plan an evening under the stars.", emptyList())))
                 }
                 stage = "open"
+                declineUpdateChecks(targetContext)
                 startActivitySync(Intent(targetContext, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
                 waitForIdleSync()
                 if (longChat) {

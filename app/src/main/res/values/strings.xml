@@ -2301,4 +2301,16 @@
     <string name="fleet_lead_problem_denied">Your PC didn’t accept this. Refresh, then review the latest plan or check the run there.</string>
     <string name="fleet_lead_problem_gone">That run is no longer on your PC, or its folder isn’t shared.</string>
     <string name="fleet_lead_problem_unconfirmed">Your PC didn’t confirm this. Check the run there before trying again.</string>
+    <string name="update_question_title">Check GitHub for new versions?</string>
+    <string name="update_question_body">At most once a day, Orbit would ask GitHub for the newest version number and tell you if there is one. GitHub sees your IP address, as any website does. Nothing else about you is sent, and nothing is downloaded or installed. You can change this in Settings.</string>
+    <string name="update_question_yes">Check for new versions</string>
+    <string name="update_question_no">Don’t check</string>
+    <string name="update_setting">Check for new versions</string>
+    <string name="update_setting_hint">Asks GitHub at most once a day. Nothing is downloaded.</string>
+    <string name="update_available">Orbit %1$s is available</string>
+    <string name="update_open_page">Open the release page on GitHub</string>
+    <string name="update_channel">New versions</string>
+    <string name="update_channel_description">Tells you when a newer Orbit is on GitHub</string>
+    <string name="update_no_browser">No browser could open the release page.</string>
+    <string name="privacy_card_updates">Checking for new versions is off unless you turn it on. When it is on, Orbit asks GitHub for the newest version number at most once a day.</string>
 </resources>

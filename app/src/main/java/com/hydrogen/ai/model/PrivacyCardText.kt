@@ -12,6 +12,7 @@ internal enum class PrivacyPhrase(val id: Int, val english: String) {
     MIC_TITLE(R.string.privacy_card_mic_title, "Microphone"),
     TRACKING_TITLE(R.string.privacy_card_tracking_title, "No tracking"),
     NO_TRACKING(R.string.privacy_card_no_tracking, "Orbit has no analytics, ads or crash reporting, and sends nothing to Orbit's makers."),
+    UPDATES(R.string.privacy_card_updates, "Checking for new versions is off unless you turn it on. When it is on, Orbit asks GitHub for the newest version number at most once a day."),
     NO_BACKUP(R.string.privacy_card_no_backup, "Android cloud backup is turned off for Orbit, so your chats aren't copied to a backup account."),
     NO_DEVICE(R.string.privacy_card_no_device, "The on-device model isn't installed, so no messages are sent anywhere."),
     NO_PROVIDER(R.string.privacy_card_no_provider, "No model provider is set up yet, so no messages are sent anywhere."),

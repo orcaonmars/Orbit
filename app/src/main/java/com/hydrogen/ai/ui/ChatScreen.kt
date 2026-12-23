@@ -306,6 +306,9 @@ fun ChatScreen(
     val uiResources = LocalResources.current
     val crashGuard = LocalChatCrashGuard.current
     val state by viewModel.uiState.collectAsStateWithLifecycle()
+    val updates = com.hydrogen.ai.update.LocalUpdateCheck.current
+    // Someone who opened Orbit to do one thing is asked about new versions another time.
+    val openedForATask = rememberSaveable { sharedContent != null || quickAction != null || desktopAlertToken != null }
     val app = LocalContext.current.applicationContext
     state.photoJobPrompt?.let { prompt ->
         PhotoJobDialog(prompt.review, onSend = { viewModel.confirmPhotoJob(prompt) },
@@ -1241,6 +1244,10 @@ fun ChatScreen(
     }
     if (state.whatsNew) {
         WhatsNewSheet(onDismiss = viewModel::dismissWhatsNew)
+    } else if (updates != null && !openedForATask) {
+        val updateState by updates.state.collectAsStateWithLifecycle()
+        val answer = rememberUpdateAnswer(updates)
+        if (updateState.allowed == null) UpdateQuestion(answer)
     }
     if (showPersonal) {
         SavedPanelHost(

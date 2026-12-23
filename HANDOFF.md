@@ -99,6 +99,11 @@ The [mobile comparison](docs/FEATURE-PARITY.md) records the reviewed source snap
 - Personal, memory, projects and diagnostics distinguish a missing file from an unreadable one. Retry reopens only the affected list or saves its latest edit; it never reloads an active conversation. Privacy counts wait for successful reads.
 - The launcher widget has separate chat, photo and voice targets at its 180 × 50 dp minimum. The Orbit mark and spoken label take the place of text that would clip. The widget, long-press shortcuts and Quick Settings tile reuse the running app without clearing its task. Photo and voice only prepare a draft. If a launcher cached an older shortcut that no longer opens, remove it and add it again.
 
+## New versions
+
+`UpdateCheck` asks GitHub for the newest release number, only after a yes and at most once a day, failed tries included. It never downloads
+or installs. A release tag must be plain numbers, such as `v1.2.0`, and not a pre-release, or nobody is told.
+
 ## Names for screen readers
 
 Compose tests use `createNamedComposeRule()` instead of `createComposeRule()`. It fails when

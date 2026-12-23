@@ -58,7 +58,7 @@ object PrivacySummary {
             PrivacySection(text(STORE_TITLE), storedLines(facts, text)),
             PrivacySection(text(PC_TITLE), pcLines(facts.companionPaired, facts.desktopPaired, text)),
             PrivacySection(text(MIC_TITLE), listOf(text(MIC_VISIBLE), text(MIC_RECOGNIZER), text(MIC_DRAFT))),
-            PrivacySection(text(TRACKING_TITLE), listOf(text(NO_TRACKING), text(NO_BACKUP)))
+            PrivacySection(text(TRACKING_TITLE), listOf(text(NO_TRACKING), text(UPDATES), text(NO_BACKUP)))
         )
     }
 
