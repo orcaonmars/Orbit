@@ -2,9 +2,17 @@
 
 Where Orbit for Android stands after the December 2026 integration work. Nothing here has been tagged or published as a release.
 
-## Design refresh
+## Waiting on owner
 
-- One logo: the C and a flat dot, in the app, on system icons, the page and the store icons. After changing the launcher icon, run `BrandMarkTest` with `ORBIT_WRITE_ICONS=1` to write the store icons again.
+- Publish the next release, then write here that it is live. README rewrites wait for that.
+- Register for [Android developer verification](docs/DEVELOPER-VERIFICATION.md).
+- Test on a real phone: TalkBack, Wi-Fi pairing with Orbit Desktop, and updating the signed 1.1.0 app.
+
+## Names and old pictures
+
+Debug builds use the ID `io.github.orcaonmars.orbit.debug`. An older debug install stays beside it with its own data; remove it by hand.
+The code package keeps the app's first name, and `AboutOrbitTest` fails if that name shows up in text people read. The 1.1 and field-notes
+screenshots are gone. The pictures still in use show the older ring beside replies until they are taken again.
 
 ## Android landing page and guides
 
@@ -71,7 +79,7 @@ The [mobile comparison](docs/FEATURE-PARITY.md) records the reviewed source snap
   Check actual TalkBack heading navigation and system contrast on a phone.
 
 - Night and the launch window follow [Orbit Desktop’s Observatory palette](https://github.com/orcaonmars/orbit-desktop/blob/main/docs/DESIGN.md). Keep the phone’s type scale, Paper, pure black and saved accents. Wallpaper colors must pass contrast on tinted rows too. `NightFieldContrastTest` checks the drawn edges of the form and both search inputs at 200% text size.
-- The theme now supplies the outline icon family, Markdown colors and code type, Material and custom corner shapes, spacing and tap targets. The launcher silhouette identifies Orbit; the moving orbit still indicates activity. Use the existing reduced-motion tokens.
+- The theme now supplies the outline icon family, Markdown colors and code type, Material and custom corner shapes, spacing and tap targets. One mark, the C and a flat dot, identifies Orbit everywhere and turns while it works. After changing the launcher icon, run `BrandMarkTest` with `ORBIT_WRITE_ICONS=1` to write the store icons again. Use the existing reduced-motion tokens.
 - Run `:app:testDebugUnitTest` and `:app:lintDebug`. The debug JVM tests include Compose rendered on a simulated 320 dp window at 200% font scale, and check text layout, accessibility semantics and clicks. This is not an on-device screen-reader pass. Gradle stages the API 35 runtime before the debug tests; keep its image version aligned with Robolectric when upgrading.
 - The Desktop panel now keeps long PC names, connection errors and navigation in the scrolling content. Fleet shows actual turn usage separately from status; the displayed count can exceed the limit after a follow-up. Pairing still requires fingerprint verification. Saved Companion file links now open from the same Orbit Desktop destination.
 - Chat keeps the system text scale. At compact sizes the composer scrolls from its action row, saved prompts use one scrollable list, and the attachment choices stack. An unreadable assistant library is distinct from an empty one; the editor only reports success after the write finishes.
@@ -498,6 +506,9 @@ with the text the owner gets from the Android Developer Console. After registrat
 The debug APK worker ran out of heap [reading](https://github.com/orcaonmars/Orbit/actions/runs/49739444082/job/153224373975) and [compressing](https://github.com/orcaonmars/Orbit/actions/runs/49739434245/job/153224340361) entries. CI gives the Gradle build JVM 4 GiB; local builds keep their 2 GiB default. Look for `[packageDebug]` in the job log for the effective heap and runner memory, plus exception types and source lines on failure. No raw stack traces or retries.
 
 See [docs/BUILDING.md](docs/BUILDING.md). Unit tests: `./gradlew testDebugUnitTest`. CI runs the `verify` check on every pull request.
+
+**Publish release** attests its files and has a dry run. Keep the certificate the same in the workflow, `SECURITY.md` and
+`.github/release-notes-template.md`; `.github/scripts/test_release.py` compares them.
 
 The `reproducible-release` CI job builds the unsigned release APK twice and fails if any byte differs. Keep the exact JDK version the same in `android.yml`, `publish-release.yml` and [docs/BUILDING.md](docs/BUILDING.md#reproducible-release-builds). The APK leaves out Git details and packs native libraries exactly as published, because both depended on the machine that built it.
 

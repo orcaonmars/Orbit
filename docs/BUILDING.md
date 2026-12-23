@@ -40,7 +40,7 @@ On Windows, run `.\gradlew.bat :app:assembleDebug` in PowerShell. For the comman
 `./gradlew` with `.\gradlew.bat` on Windows or `bash gradlew` on macOS and Linux.
 
 The debug APK is `app/build/outputs/apk/debug/app-debug.apk`. It is signed with the Android debug key and has the
-application ID `com.hydrogen.ai.debug`, so it installs next to the released app.
+application ID `io.github.orcaonmars.orbit.debug`, so it installs next to the released app.
 
 ## Test and check
 
@@ -196,8 +196,12 @@ push or pull request. Set three repository secrets first, in **Settings → Secr
 
 Enter the `versionName` from `app/build.gradle.kts` (for example `1.2.0`). The run stops before building if a secret is
 missing, the version differs or tag `vX.Y.Z` exists. It runs the JVM tests and lint and builds the release APK with the
-key, which exists only for that job. `apksigner` checks the signature. The run then creates release **Orbit for Android X.Y.Z** with tag `vX.Y.Z`
-on the selected commit, with `Orbit-Android-X.Y.Z.apk`, its SHA-256 and the certificate's SHA-256.
+key, which exists only for that job. The run stops if the APK isn't signed with the same certificate as earlier releases. A
+separate job attests the APK and `SHA256SUMS.txt` and checks both with `gh attestation verify`. The run then creates release
+**Orbit for Android X.Y.Z** with tag `vX.Y.Z` on the selected commit, with notes from `.github/release-notes-template.md`.
+
+Check **Build and attest a test APK** for a dry run. It uses a throwaway key, never gets the signing secrets, and makes no tag or
+release. Its attestations are public and permanent, like those of a release.
 
 ## Continuous integration
 
