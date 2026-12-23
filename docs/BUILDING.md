@@ -40,7 +40,7 @@ On Windows, run `.\gradlew.bat :app:assembleDebug` in PowerShell. For the comman
 `./gradlew` with `.\gradlew.bat` on Windows or `bash gradlew` on macOS and Linux.
 
 The debug APK is `app/build/outputs/apk/debug/app-debug.apk`. It is signed with the Android debug key and has the
-application ID `com.hydrogen.ai.debug`, so it installs next to the released app.
+application ID `io.github.orcaonmars.orbit.debug`, so it installs next to the released app.
 
 ## Test and check
 

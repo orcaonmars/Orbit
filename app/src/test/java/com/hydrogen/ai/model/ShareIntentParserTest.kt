@@ -100,6 +100,7 @@ class ShareIntentParserTest {
         assertTrue(!ShareIntentParser.isAcceptableStream("content://0@io.github.orcaonmars.orbit.fileprovider/camera/a.jpg"))
         assertTrue(!ShareIntentParser.isAcceptableStream("content://io%2Egithub%2Eorcaonmars%2Eorbit.fileprovider/camera/a.jpg"))
         assertTrue(!ShareIntentParser.isAcceptableStream("content://io.github.orcaonmars.orbit/x"))
+        assertTrue(!ShareIntentParser.isAcceptableStream("content://io.github.orcaonmars.orbit.debug.fileprovider/camera/a.jpg"))
         assertTrue(ShareIntentParser.isAcceptableStream("content://io.github.orcaonmars.orbitmore.provider/x"))
         val shared = ShareIntentParser.parse(ShareIntentParser.ACTION_SEND, "image/jpeg", null, null, listOf(release))!!
         assertTrue(shared.imageUris.isEmpty())
