@@ -106,6 +106,8 @@ android {
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro"
             )
+            // Git details depend on how the source was fetched: a clone, a worktree and a source archive all differ.
+            vcsInfo.include = false
         }
     }
 
@@ -128,6 +130,8 @@ android {
         resources {
             excludes += "/META-INF/{AL2.0,LGPL2.1}"
         }
+        // Libraries are packed exactly as published. Otherwise a machine with the NDK strips them and others don't.
+        jniLibs.keepDebugSymbols += "**/*.so"
     }
 
     // The plugin can add a list of libraries to a signed APK, encrypted for one app store. Nobody else can read it,

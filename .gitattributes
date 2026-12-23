@@ -1,0 +1,3 @@
+# The APK packs some text files as they are, so every checkout must use the same line endings.
+* text=auto eol=lf
+*.bat text eol=crlf
