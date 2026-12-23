@@ -4395,7 +4395,8 @@ private fun MessageItem(
             }
             extra?.invoke()
             if (offerPdf) MakePdfOffer(PdfMarkdown.plainText(message.content))
-            MessageActions(message, isSending, onRetry, canRegenerate, isSpeaking, onToggleSpeak, onCompare, onBranch, shareText)
+            MessageActions(message, isSending, onRetry, canRegenerate, isSpeaking, onToggleSpeak, onCompare, onBranch, shareText,
+                pictureText = if (screenshotResult || shareText == null) null else AnswerPicture.markdown(message, temporaryChat))
             followUps?.invoke()
         }
     }
@@ -4906,7 +4907,9 @@ private fun MessageActions(
     onToggleSpeak: () -> Unit,
     onCompare: (() -> Unit)? = null,
     onBranch: (() -> Unit)? = null,
-    shareText: String? = null
+    shareText: String? = null,
+    /** The answer as a picture card, when it can be one. */
+    pictureText: String? = null
 ) {
     // A reply that finishes on screen fades its row in; one that was already done shows it at once.
     val finishedHere = remember(message.id) { booleanArrayOf(false) }
@@ -4941,10 +4944,13 @@ private fun MessageActions(
         if (message.role == MessageRole.ASSISTANT && message.content.isNotBlank()) add(ReplyAction.READ)
         if (canRegenerate) add(ReplyAction.RETRY)
         if (shareText != null) add(ReplyAction.SHARE)
+        if (pictureText != null) add(ReplyAction.PICTURE)
         if (onCompare != null) add(ReplyAction.COMPARE)
         if (onBranch != null) add(ReplyAction.BRANCH)
     }
     if (available.isEmpty()) return
+    var picturing by rememberSaveable(message.id) { mutableStateOf(false) }
+    if (picturing && pictureText != null) AnswerPictureDialog(pictureText, message.modelId) { picturing = false }
 
     fun enabled(action: ReplyAction): Boolean =
         !isSending || action !in setOf(ReplyAction.RETRY, ReplyAction.COMPARE, ReplyAction.BRANCH)
@@ -4968,6 +4974,7 @@ private fun MessageActions(
                 runCatching { context.startActivity(Intent.createChooser(send, shareTitle)) }
                     .onFailure { Toast.makeText(context, shareFailed, Toast.LENGTH_SHORT).show() }
             }
+            ReplyAction.PICTURE -> picturing = true
             ReplyAction.COMPARE -> onCompare?.invoke()
             ReplyAction.BRANCH -> {
                 haptics.performHapticFeedback(HapticFeedbackType.LongPress)
@@ -4981,6 +4988,7 @@ private fun MessageActions(
         ReplyAction.READ -> if (isSpeaking) R.string.reply_stop_reading else R.string.reply_read_aloud
         ReplyAction.RETRY -> R.string.reply_try_again
         ReplyAction.SHARE -> R.string.reply_share
+        ReplyAction.PICTURE -> R.string.reply_share_picture
         ReplyAction.COMPARE -> R.string.reply_compare
         ReplyAction.BRANCH -> R.string.reply_branch
     }
@@ -4990,6 +4998,7 @@ private fun MessageActions(
         ReplyAction.READ -> if (isSpeaking) OrbitIcons.Stop else OrbitIcons.Speaker
         ReplyAction.RETRY -> OrbitIcons.Refresh
         ReplyAction.SHARE -> OrbitIcons.Share
+        ReplyAction.PICTURE -> OrbitIcons.Image
         ReplyAction.COMPARE -> OrbitIcons.Compare
         ReplyAction.BRANCH -> OrbitIcons.Branch
     }

@@ -158,6 +158,11 @@
     <string name="reply_try_again">Try again</string>
     <string name="reply_share">Share</string>
     <string name="reply_share_title">Share answer</string>
+    <string name="reply_share_picture">Share as image</string>
+    <string name="answer_picture_share">Share image</string>
+    <string name="answer_picture_close">Close image preview</string>
+    <string name="answer_picture_too_long">This answer is too long for one image. Share it as text instead.</string>
+    <string name="answer_picture_failed">Couldn’t share the image. Share the answer as text instead.</string>
     <string name="reply_share_failed">No app here can share text.</string>
     <string name="reply_compare">Ask another model</string>
     <string name="reply_branch">Branch from here</string>
