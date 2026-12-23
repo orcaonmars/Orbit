@@ -3,6 +3,8 @@
 
   python scripts/reproducible_build.py                       build the current commit twice and compare
   python scripts/reproducible_build.py compare A.apk B.apk   compare two files
+  python scripts/reproducible_build.py compare --ignore-signature published.apk own.apk
+                                                             compare a signed file with an unsigned one
   python scripts/reproducible_build.py self-test             check the comparison itself
 
 Exit code: 0 when the files match, 1 when they differ, 2 when a file is missing or a build fails.
@@ -15,6 +17,7 @@ import io
 import os
 from pathlib import Path
 import shutil
+import struct
 import subprocess
 import sys
 import tempfile
@@ -58,15 +61,31 @@ def differences(first, second):
         return [f"not a readable APK: {error}"]
 
 
-def compare(first, second):
+def without_signature(data):
+    """Take out the APK signing block, which sits just before the ZIP directory. Everything else stays as it is."""
+    end = data.rfind(b"PK\5\6")
+    if end < 0 or len(data) < end + 22:
+        return data
+    directory = struct.unpack_from("<I", data, end + 16)[0]
+    if directory < 32 or data[directory - 16:directory] != b"APK Sig Block 42":
+        return data
+    start = directory - struct.unpack_from("<Q", data, directory - 24)[0] - 8
+    if start < 0 or data[start:start + 8] != data[directory - 24:directory - 16]:
+        return data
+    return data[:start] + data[directory:end + 16] + struct.pack("<I", start) + data[end + 20:]
+
+
+def compare(first, second, ignore_signature=False):
     for path in (first, second):
         if not path.is_file():
             raise Failure(f"File not found: {path}")
     a, b = first.read_bytes(), second.read_bytes()
     print(f"first   {sha256(a)}  {len(a)} bytes")
     print(f"second  {sha256(b)}  {len(b)} bytes")
+    if ignore_signature:
+        a, b = without_signature(a), without_signature(b)
     if a == b:
-        print("Identical: every byte matches.")
+        print("Identical" + (" apart from the signature" if ignore_signature else "") + ": every byte matches.")
         return 0
     print("Different:")
     lines = differences(a, b) or ["every entry matches; only the ZIP structure around them differs"]
@@ -102,7 +121,8 @@ def build(commit, checkout, gradle_home, timezone, seed=None):
     run(["git", "-c", "advice.detachedHead=false", "checkout", "--quiet", "--detach", commit], checkout)
     # Signing variables would produce a signed file; Gradle options could switch a cache back on.
     env = {key: value for key, value in os.environ.items()
-           if not key.startswith(("ORBIT_SIGNING_", "ORG_GRADLE_PROJECT_")) and key not in ("GRADLE_OPTS", "GRADLE_RO_DEP_CACHE")}
+           if not key.startswith(("ORBIT_SIGNING_", "ORG_GRADLE_PROJECT_"))
+           and key not in ("GRADLE_OPTS", "GRADLE_RO_DEP_CACHE")}
     env.update(GRADLE_USER_HOME=str(gradle_home), ANDROID_HOME=sdk_folder(), TZ=timezone)
     if seed:
         # Reuse downloads only. Nothing Gradle built or transformed is under these two folders.
@@ -158,10 +178,24 @@ def self_test():
                 code = compare(first, second)
             if code != wanted or text not in output.getvalue():
                 raise SystemExit(f"Self-test failed: {name}\n{output.getvalue()}")
+        # A signing block holds its size, the signatures, its size again and a marker.
+        plain = apk(base)
+        end = plain.rfind(b"PK\5\6")
+        directory = struct.unpack_from("<I", plain, end + 16)[0]
+        size = struct.pack("<Q", 40)
+        block = size + b"0123456789abcdef" + size + b"APK Sig Block 42"
+        signed = plain[:directory] + block + plain[directory:end + 16] + struct.pack("<I", directory + len(block)) + plain[end + 20:]
+        first.write_bytes(signed)
+        for content, ignore, wanted in ((plain, True, 0), (plain, False, 1), (apk(base, day=2), True, 1)):
+            second.write_bytes(content)
+            with contextlib.redirect_stdout(io.StringIO()):
+                if compare(first, second, ignore) != wanted:
+                    raise SystemExit("Self-test failed: signed file")
         second.unlink()
         for paths in ((first, second), (second, first)):
-            if main(["compare", *map(str, paths)]) != 2:
-                raise SystemExit("Self-test failed: a missing file must not pass")
+            with contextlib.redirect_stderr(io.StringIO()):
+                if main(["compare", *map(str, paths)]) != 2:
+                    raise SystemExit("Self-test failed: a missing file must not pass")
     print("Comparison self-test passed.")
     return 0
 
@@ -172,6 +206,7 @@ def main(arguments=None):
     commands = parser.add_subparsers(dest="command")
     commands.add_parser("self-test")
     pair = commands.add_parser("compare")
+    pair.add_argument("--ignore-signature", action="store_true", help="leave the APK signing block out")
     pair.add_argument("first", type=Path)
     pair.add_argument("second", type=Path)
     options = parser.parse_args(arguments)
@@ -179,7 +214,7 @@ def main(arguments=None):
         if options.command == "self-test":
             return self_test()
         if options.command == "compare":
-            return compare(options.first, options.second)
+            return compare(options.first, options.second, options.ignore_signature)
         if options.work:
             options.work.mkdir(parents=True)
             return build_twice(options.work.resolve())

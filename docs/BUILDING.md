@@ -6,7 +6,7 @@ Run the commands below from the repository root.
 
 | Item | Version |
 | --- | --- |
-| JDK | 21 (a full JDK with `javac` and `jlink`) |
+| JDK | 21 (a full JDK with `javac` and `jlink`). CI and releases use Eclipse Temurin 21.0.13+9 |
 | Gradle | 9.6.0, selected by the included Wrapper |
 | Android Gradle Plugin | 9.5.3 |
 | Kotlin | 2.4.21 |
@@ -71,6 +71,29 @@ the application ID `io.github.orcaonmars.orbit`.
 
 Two companion tests skip unless you point them at the external Orbit PC Companion sources. See
 [Companion interop tests](#companion-interop-tests).
+
+## Reproducible release builds
+
+The same commit gives the same unsigned release APK, byte for byte. To check it with Python 3.10 or newer and Git:
+
+```sh
+python scripts/reproducible_build.py
+```
+
+This clones the current commit into two temporary folders, builds each with its own Gradle home and no shared build
+cache, and compares the two APKs. If they differ, it lists the entries that do. Uncommitted changes are left out. It
+downloads Gradle and the libraries again, so expect it to take 10 minutes or more. Use the exact JDK listed under
+[Toolchain](#toolchain).
+
+To compare a published APK with your own build, check out the commit it was released from and build it without signing
+variables. Then leave the signature out of the comparison:
+
+```sh
+python scripts/reproducible_build.py compare --ignore-signature Orbit-Android-X.Y.Z.apk app/build/outputs/apk/release/app-release-unsigned.apk
+```
+
+This does not check who signed the file; use `apksigner` for [that](#3-check-the-signature). Releases up to 1.1.0 came
+before this setup and are not expected to match.
 
 ## Device tests
 
@@ -180,4 +203,5 @@ on the selected commit, with `Orbit-Android-X.Y.Z.apk`, its SHA-256 and the cert
 
 [`.github/workflows/android.yml`](../.github/workflows/android.yml) runs on every push, pull request and manual
 dispatch. It uses read-only repository permission and no provider or signing secrets. It runs the JVM tests, lint,
-debug assembly and unsigned release assembly, then uploads test and lint reports with APK checksums.
+debug assembly and unsigned release assembly, then uploads test and lint reports with APK checksums. On pull requests
+and `main`, the `reproducible-release` job also runs the [reproducible build check](#reproducible-release-builds).

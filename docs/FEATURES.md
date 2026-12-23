@@ -9,6 +9,7 @@ Large batches are not unlimited: file sizes, memory, model support, context and 
 | Screenshot results | Choose receipts, a chat timeline or notes; review before saving CSV or text. | Offered after a photo batch finishes |
 | Example answer | See a made-up answer and open its photos before adding a key; nothing is sent. | **See an example** on the first screen, before setup |
 | A tidy model list | Hide models you rarely use from the picker. They stay saved and searchable. | [Choose which models show](PROVIDERS.md#choose-which-models-show) |
+| Builds you can check | Build the release APK yourself and compare it with your own second build or a later release. | [Reproducible release builds](BUILDING.md#reproducible-release-builds) |
 | Compare answers | Ask up to four models in the same conversation. | [Comparison screen](screenshots/showcase/compare.png) |
 
 The latest published APK and current source build differ. Follow [installation](GETTING-STARTED.md); phone steering, newer photo navigation and result UI require current source. Fleet planning and Snip to Ask run in Orbit Desktop on Windows, not directly on Android.
