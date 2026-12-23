@@ -12,9 +12,9 @@
 
 **Offline:** downloaded models in LM Studio or Ollama run on your PC over USB or a local network; no internet is needed for local chat with web search and hosted relay off.
 
-<picture><source media="(prefers-reduced-motion: reduce)" srcset="docs/brand/photo-fares.png"><img width="100%" src="docs/brand/photo-fares.gif" alt="Orbit reads 200 train fares in five batches. The three cheapest are Lyon (€17), Nice (€21) and Paris (€26). Tapping photo 37 opens the Lyon fare."></picture>
+<picture><source media="(prefers-reduced-motion: reduce)" srcset="docs/brand/photo-fares.png"><img width="100%" src="docs/brand/photo-fares.gif" alt="Orbit reads 200 train fares in five parts, after asking first. The three cheapest are Lyon (€17), Nice (€21) and Paris (€26). Tapping photo 37 opens the Lyon fare."></picture>
 
-*This 10-second demo uses fictional fares, an illustrated selection and a simulated reply. Waits are shortened.* [Still image](docs/brand/photo-fares.png)
+*This 10-second demo shows the real app with fictional fares and a simulated reply. Waits are shortened.* [Still image](docs/brand/photo-fares.png)
 
 ## Why Orbit
 

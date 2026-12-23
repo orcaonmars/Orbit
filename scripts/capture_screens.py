@@ -3,6 +3,7 @@
 
   python scripts/capture_screens.py           draws them and updates the README, page and store pictures
   python scripts/capture_screens.py --check   draws them and only compares; fails if a file would change
+  python scripts/capture_screens.py --demo    draws only the README's ten-second fares demo; needs ffmpeg
 
 You need the Android build setup in docs/BUILDING.md. No phone, emulator, account or internet service is used.
 Every screen, in English and Chinese, dark and light, is also left in the folder printed at the end.
@@ -27,7 +28,7 @@ def outside_folder():
     return folder
 
 
-def draw(out, build):
+def draw(out, build, demo):
     wrapper = [str(ROOT / "gradlew.bat")] if os.name == "nt" else ["bash", "gradlew"]
     with tempfile.TemporaryDirectory() as folder:
         options = []
@@ -42,19 +43,47 @@ def draw(out, build):
             (build / "tmp").mkdir(parents=True, exist_ok=True)
             options = ["-I", str(script)]
         command = [*wrapper, *options, "--console=plain", ":app:testDebugUnitTest", "--rerun", "--tests", "*DemoCaptures*"]
-        return subprocess.run(command, cwd=ROOT, env={**os.environ, "ORBIT_CAPTURE_DIR": str(out)}).returncode
+        env = {**os.environ, "ORBIT_CAPTURE_DIR": str(out)}
+        env.pop("ORBIT_CAPTURE_DEMO", None)
+        if demo:
+            env["ORBIT_CAPTURE_DEMO"] = "1"
+        return subprocess.run(command, cwd=ROOT, env=env).returncode
+
+
+# How long each step of the demo stays, in tenths of a second: the question, the check before sending, five parts,
+# the answer and the photo it names.
+STEPS = [20, 20, 4, 4, 4, 4, 4, 22, 18]
+
+
+def animate(out):
+    screens = out / "screens"
+    brand = out / "publish/docs/brand"
+    brand.mkdir(parents=True)
+    lines = [f"file 'frame-{step}.png'\nduration 0.1\n" for step, tenths in enumerate(STEPS) for _ in range(tenths)]
+    (screens / "frames.txt").write_text("".join(lines), encoding="utf-8")
+    subprocess.run([
+        "ffmpeg", "-v", "error", "-y", "-f", "concat", "-i", "frames.txt", "-vf",
+        "fps=10,split[a][b];[a]palettegen=stats_mode=full[p];[b][p]paletteuse=dither=none:diff_mode=rectangle",
+        "-loop", "0", str(brand / "photo-fares.gif")], cwd=screens, check=True)
+    shutil.copyfile(screens / f"frame-{len(STEPS) - 2}.png", brand / "photo-fares.png")
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--check", action="store_true", help="change nothing; fail if a picture is out of date")
-    check = parser.parse_args().check
+    parser.add_argument("--demo", action="store_true", help="draw only the fares demo; needs ffmpeg")
+    options = parser.parse_args()
+    check = options.check
+    if options.demo and not shutil.which("ffmpeg"):
+        sys.exit("Install ffmpeg first. It turns the drawn steps into the animation.")
     build = outside_folder() if " " in str(ROOT) else None
     out = (build or ROOT / "app/build") / "demo-captures"
     if out.exists():
         shutil.rmtree(out)
-    if draw(out, build):
+    if draw(out, build, options.demo):
         sys.exit("The pictures were not finished, so nothing in the repository changed. See the test output above.")
+    if options.demo:
+        animate(out)
 
     drawn = sorted(path for path in (out / "publish").rglob("*") if path.is_file())
     if not drawn:
