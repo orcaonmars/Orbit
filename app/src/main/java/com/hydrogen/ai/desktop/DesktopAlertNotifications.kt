@@ -135,7 +135,7 @@ internal class DesktopAlertNotifications(
             AlertKind.RUN_READY -> R.string.desktop_task_alert_run_ready
         }
         return Notification.Builder(context, DESKTOP_ALERT_CHANNEL)
-            .setSmallIcon(R.drawable.ic_stat_reply)
+            .setSmallIcon(R.drawable.ic_orbit_glyph)
             .setContentTitle(context.getString(title))
             .setContentText(context.getString(R.string.ui_open_orbit_to_review_on_your_phone))
             .setVisibility(Notification.VISIBILITY_PRIVATE)

@@ -2,7 +2,6 @@ package com.hydrogen.ai.ui
 
 import androidx.compose.ui.platform.LocalResources
 
-import androidx.compose.ui.res.painterResource
 import com.hydrogen.ai.R
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
@@ -23,17 +22,6 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.hydrogen.ai.ui.theme.OrbitTheme
-
-/** The launcher and Quick Settings silhouette, tinted by the active Orbit accent. Decorative beside a title. */
-@Composable
-fun OrbitMark(size: Dp, modifier: Modifier = Modifier) {
-    Icon(
-        painter = painterResource(R.drawable.ic_tile_hydrogen),
-        contentDescription = null,
-        tint = OrbitTheme.colors.accent,
-        modifier = modifier.size(size)
-    )
-}
 
 /** The adjacent reply header already supplies the activity mark. Keep its description still. */
 @Composable
