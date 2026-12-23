@@ -34,6 +34,10 @@ One accent per theme; the default is Sun, the warm gold. The accent marks the si
 
 `OrbitIcons`: one original outline family on a 24 dp grid with 1.75 dp rounded strokes. Every icon in the app comes from it; there is no Material icon set. One symbol per idea, the same everywhere (copy is always `Copy`, a disclosure is always a chevron). Draw a new icon in the same style rather than borrowing one.
 
+## Composer
+
+One mic: it dictates into the message box. Voice chat, photos, files and saved prompts are in the + menu. The accent button is Send, or Stop while a reply is on its way, and never anything else.
+
 ## Motion
 
 `OrbitTheme.motion`: 100 ms for taps, 150 ms for things that enter, 200 ms for panels, with one easing curve. Springs only for things the finger moves. Reduced motion turns all of it into an instant change.

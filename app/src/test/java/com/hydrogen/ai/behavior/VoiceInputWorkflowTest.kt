@@ -45,7 +45,7 @@ class VoiceInputWorkflowTest {
         assertEquals("turn on the lights", kept)
         val draft = VoiceInputPolicy.mergeIntoDraft("Please", kept!!)
         assertEquals("Please turn on the lights", draft)
-        assertFalse(VoiceInputPolicy.showMicInsteadOfSend(true, false, draft, false))
+        assertFalse(VoiceInputPolicy.canStartVoiceChat(true, false, draft, false))
     }
 
     @Test
@@ -60,7 +60,7 @@ class VoiceInputWorkflowTest {
         assertNull(kept)
         val draft = VoiceInputPolicy.mergeIntoDraft("", kept ?: "")
         assertEquals("", draft)
-        assertTrue(VoiceInputPolicy.showMicInsteadOfSend(true, false, draft, false))
+        assertTrue(VoiceInputPolicy.canStartVoiceChat(true, false, draft, false))
     }
 
     @Test
@@ -74,7 +74,7 @@ class VoiceInputWorkflowTest {
         assertEquals("Buy milk (and eggs) please", draft)
         draft = VoiceInputPolicy.mergeIntoDraft(draft, "?")
         assertEquals("Buy milk (and eggs) please?", draft)
-        assertFalse(VoiceInputPolicy.showMicInsteadOfSend(true, false, draft, false))
+        assertFalse(VoiceInputPolicy.canStartVoiceChat(true, false, draft, false))
 
         assertEquals("List:\nmilk", VoiceInputPolicy.mergeIntoDraft("List:\n", "milk"))
         assertEquals("Note call Sam", VoiceInputPolicy.mergeIntoDraft("Note ", " call Sam "))
@@ -90,7 +90,7 @@ class VoiceInputWorkflowTest {
         assertEquals("我想订一张机票 Orbit", VoiceInputPolicy.mergeIntoDraft(draft, "Orbit"))
         assertEquals("きょうはカレー", VoiceInputPolicy.mergeIntoDraft("きょうは", "カレー"))
         assertEquals("예약 해줘", VoiceInputPolicy.mergeIntoDraft("예약", "해줘"))
-        assertFalse(VoiceInputPolicy.showMicInsteadOfSend(true, false, draft, false))
+        assertFalse(VoiceInputPolicy.canStartVoiceChat(true, false, draft, false))
     }
 
     @Test
@@ -103,11 +103,11 @@ class VoiceInputWorkflowTest {
         assertEquals("open the garage door", kept)
         val draft = VoiceInputPolicy.mergeIntoDraft("", kept!!)
         assertEquals("open the garage door", draft)
-        assertFalse(VoiceInputPolicy.showMicInsteadOfSend(true, false, draft, false))
+        assertFalse(VoiceInputPolicy.canStartVoiceChat(true, false, draft, false))
 
         assertNull(Dictation.transcript("", ""))
         assertEquals(Dictation.NO_SPEECH_MESSAGE, Dictation.errorMessage(Dictation.Error.NO_MATCH))
-        assertTrue(VoiceInputPolicy.showMicInsteadOfSend(true, false, "", false))
+        assertTrue(VoiceInputPolicy.canStartVoiceChat(true, false, "", false))
     }
 
     @Test
@@ -192,6 +192,6 @@ class VoiceInputWorkflowTest {
             "You, just now: Remind me to call Sam at noon",
             MessageA11y.label(MessageRole.USER, draft, now - 5_000, now)
         )
-        assertTrue(VoiceInputPolicy.showMicInsteadOfSend(true, false, "", false))
+        assertTrue(VoiceInputPolicy.canStartVoiceChat(true, false, "", false))
     }
 }
