@@ -4,6 +4,9 @@ import android.content.ClipboardManager
 import android.content.Context
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.performClick
 import com.hydrogen.ai.model.ChatMessage
@@ -55,6 +58,18 @@ class CopyAnswerTest {
     @Test @Config(sdk = [35], qualifiers = "zh-rCN-w411dp-h875dp-mdpi")
     fun aCopiedAnswerNamesItsSourcesInChinese() =
         assertEquals("Until 17:00.\n\n**来源**\n1. [docs.example.com](https://docs.example.com/a)", copied("复制"))
+
+    @Test @Config(sdk = [35], qualifiers = "en-rUS-w411dp-h875dp-mdpi")
+    fun copyingSaysCopiedOnceAndGoesBackQuietly() {
+        compose.mainClock.autoAdvance = false
+        copied("Copy")
+        compose.mainClock.advanceTimeBy(200)
+        fun live(name: String) = compose.onNodeWithContentDescription(name, useUnmergedTree = true).fetchSemanticsNode()
+            .config.getOrNull(SemanticsProperties.LiveRegion)
+        assertEquals(LiveRegionMode.Polite, live("Copied"))
+        compose.mainClock.advanceTimeBy(2_000)
+        assertEquals(null, live("Copy"))
+    }
 
     @Test @Config(sdk = [35], qualifiers = "en-rUS-w411dp-h875dp-mdpi")
     fun aCopiedAnswerKeepsItsEnglishWording() =

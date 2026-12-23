@@ -115,6 +115,8 @@ Compose tests use `createNamedComposeRule()` instead of `createComposeRule()`. I
 a control has no text or label, at any state the test visits. Icons beside text stay unlabelled.
 Text fields need a label that remains after typing; a placeholder isn't enough.
 `EveryControlHasANameTest` opens the pages and sheets the other tests skip. Add new ones there.
+`ReplyAnnouncer` says "Responding" once when a reply starts and "Response complete", "Response stopped" or "Response failed" when it ends.
+While a reply is written, Stop is the first control TalkBack reaches in the message area. Copy under a reply says "Copied".
 Check actual TalkBack speech on a phone.
 
 ## Organizing and sharing chats

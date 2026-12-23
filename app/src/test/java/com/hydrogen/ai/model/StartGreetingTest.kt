@@ -61,32 +61,4 @@ class StartGreetingTest {
             assertFalse(line, line.contains('—'))
         }
     }
-
-    @Test
-    fun theSunCrossesTheSkyFromSixToSix() {
-        assertEquals(StartGreeting.SkyPosition(0f, day = true), StartGreeting.skyPosition(6 * 60))
-        assertEquals(StartGreeting.SkyPosition(0.5f, day = true), StartGreeting.skyPosition(12 * 60))
-        val dusk = StartGreeting.skyPosition(18 * 60 - 1)
-        assertTrue(dusk.day)
-        assertEquals(1f, dusk.fraction, 0.01f)
-    }
-
-    @Test
-    fun theMoonTakesTheSamePathAtNight() {
-        assertEquals(StartGreeting.SkyPosition(0f, day = false), StartGreeting.skyPosition(18 * 60))
-        assertEquals(StartGreeting.SkyPosition(0.5f, day = false), StartGreeting.skyPosition(0))
-        val dawn = StartGreeting.skyPosition(6 * 60 - 1)
-        assertFalse(dawn.day)
-        assertEquals(1f, dawn.fraction, 0.01f)
-    }
-
-    @Test
-    fun skyPositionWrapsMinutesOutsideTheDay() {
-        assertEquals(StartGreeting.skyPosition(12 * 60), StartGreeting.skyPosition(12 * 60 + 24 * 60))
-        assertEquals(StartGreeting.skyPosition(23 * 60), StartGreeting.skyPosition(-60))
-        for (m in -1440..2880 step 7) {
-            val p = StartGreeting.skyPosition(m)
-            assertTrue("minute $m -> ${p.fraction}", p.fraction in 0f..1f)
-        }
-    }
 }

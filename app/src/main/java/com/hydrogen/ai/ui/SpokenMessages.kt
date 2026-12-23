@@ -50,7 +50,7 @@ internal class SpokenMessageWords(private val resources: Resources) : MessageA11
 }
 
 /**
- * Tells a screen reader once that the reply it was waiting for has ended, and how. Words are never announced as they
+ * Tells a screen reader once that a reply is being written, and once how it ended. Words are never announced as they
  * arrive, and a reply that had already ended when the chat was opened says nothing. The line is invisible and goes
  * away by itself, so it is not a lasting stop.
  */
@@ -62,7 +62,15 @@ internal fun ReplyAnnouncer(chatId: String?, newest: ChatMessage, modifier: Modi
     LaunchedEffect(chatId, newest.id, newest.status) {
         if (newest.role != MessageRole.ASSISTANT) return@LaunchedEffect
         when (newest.status) {
-            MessageStatus.DISPATCHED, MessageStatus.STREAMING -> { writing = newest.id; spoken = null }
+            MessageStatus.DISPATCHED, MessageStatus.STREAMING -> {
+                // The first words arriving is the same reply going on, not news.
+                if (writing != newest.id) {
+                    writing = newest.id
+                    spoken = resources.getString(R.string.reply_spoken_started)
+                }
+                delay(SPOKEN_MS)
+                spoken = null
+            }
             else -> if (writing == newest.id) {
                 writing = null
                 spoken = when (newest.status) {

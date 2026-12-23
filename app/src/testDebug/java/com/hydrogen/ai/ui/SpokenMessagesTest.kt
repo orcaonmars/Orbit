@@ -44,16 +44,18 @@ class SpokenMessagesTest {
     private fun reply(text: String, status: MessageStatus, error: ProviderError? = null) =
         ChatMessage("a", "t", MessageRole.ASSISTANT, text, System.currentTimeMillis(), status = status, error = error)
 
-    @Test fun aReplyEndingIsSaidOnceAndItsWordsAreNot() {
+    @Test fun aReplyStartingAndEndingIsSaidOnceAndItsWordsAreNot() {
         compose.mainClock.autoAdvance = false
         show(reply("", MessageStatus.DISPATCHED))
-        assertEquals(null, announced())
+        assertEquals("Responding", announced())
+        show(reply("", MessageStatus.STREAMING))
+        compose.mainClock.advanceTimeBy(5_000)
         listOf("Two", "Two kilo", "Two kilometres").forEach {
             show(reply(it, MessageStatus.STREAMING))
             assertEquals(null, announced())
         }
         show(reply("Two kilometres.", MessageStatus.COMPLETED))
-        assertEquals("Reply ready", announced())
+        assertEquals("Response complete", announced())
         compose.mainClock.advanceTimeBy(5_000)
         assertEquals("The line must not stay behind as a stop", null, announced())
     }
@@ -62,12 +64,12 @@ class SpokenMessagesTest {
         compose.mainClock.autoAdvance = false
         show(reply("Two", MessageStatus.STREAMING))
         show(reply("Two", MessageStatus.CANCELLED))
-        assertEquals("Reply stopped", announced())
+        assertEquals("Response stopped", announced())
         show(reply("", MessageStatus.DISPATCHED))
-        assertEquals(null, announced())
+        assertEquals("Trying again is news", "Responding", announced())
         val error = ProviderError(ProviderErrorCategory.BAD_REQUEST_400, userMessage = "The fixture server is busy.")
         show(reply("", MessageStatus.FAILED, error))
-        assertEquals("Reply failed. The fixture server is busy.", announced())
+        assertEquals("Response failed. The fixture server is busy.", announced())
     }
 
     @Test fun openingAFinishedChatSaysNothing() {
