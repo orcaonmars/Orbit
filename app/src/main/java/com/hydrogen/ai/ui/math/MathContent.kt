@@ -155,12 +155,16 @@ internal fun formulaRows(spans: List<MdSpan>, tooWide: (MdSpan) -> Boolean): Lis
     var text = mutableListOf<MdSpan>()
     fun flush() {
         if (text.any { it.text.isNotBlank() }) {
+            // A comma or full stop stays with the formula it follows instead of starting the next line.
+            val before = rows.lastOrNull()
+            val mark = text[0].text.take(1)
+            if (before?.formula != null && text[0].math == null && mark.isNotEmpty() && mark in ".,;:!?。，；：！？") {
+                rows[rows.lastIndex] = FormulaRow(before.spans + text[0].copy(text = mark), before.formula)
+                text[0] = text[0].let { it.copy(text = it.text.drop(1)) }
+            }
             text[0] = text[0].let { it.copy(text = it.text.trimStart()) }
             text[text.lastIndex] = text.last().let { it.copy(text = it.text.trimEnd()) }
-            val before = rows.lastOrNull()
-            val mark = text.singleOrNull()?.takeIf { it.math == null && it.text.length == 1 && it.text[0] in ".,;:!?。，；：！？" }
-            if (mark != null && before?.formula != null) rows[rows.lastIndex] = FormulaRow(before.spans + mark, before.formula)
-            else rows += FormulaRow(text, null)
+            if (text.any { it.text.isNotEmpty() }) rows += FormulaRow(text, null)
         }
         text = mutableListOf()
     }

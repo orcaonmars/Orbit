@@ -15,6 +15,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
@@ -44,6 +45,7 @@ import androidx.compose.foundation.text.appendInlineContent
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -54,6 +56,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.liveRegion
@@ -67,7 +70,10 @@ import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.CompositingStrategy
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.takeOrElse
 import androidx.compose.ui.hapticfeedback.HapticFeedback
@@ -98,6 +104,9 @@ import com.hydrogen.ai.model.MarkdownParser
 import com.hydrogen.ai.model.MdBlock
 import com.hydrogen.ai.model.MdSpan
 import com.hydrogen.ai.model.TableCsv
+import com.hydrogen.ai.ui.diagram.DiagramImage
+import com.hydrogen.ai.ui.diagram.label
+import com.hydrogen.ai.ui.diagram.rememberDiagram
 import com.hydrogen.ai.ui.math.MathDrawing
 import com.hydrogen.ai.ui.math.formulaId
 import com.hydrogen.ai.ui.math.formulaRows
@@ -392,6 +401,8 @@ private fun CodeBlockView(block: MdBlock.CodeBlock) {
             AnnotatedString(block.code)
         }
     }
+    val diagram = rememberDiagram(block)
+    var showSource by rememberSaveable { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
     var pendingExport by remember { mutableStateOf<CodeExportSnapshot?>(null) }
     var saving by remember { mutableStateOf(false) }
@@ -444,7 +455,8 @@ private fun CodeBlockView(block: MdBlock.CodeBlock) {
     ) {
         Column {
             val space = OrbitTheme.space
-            val codeLabel = block.language.ifBlank { stringResource(R.string.reply_code_label) }
+            val codeLabel = if (diagram != null) stringResource(diagram.kind.label())
+                else block.language.ifBlank { stringResource(R.string.reply_code_label) }
             val onCopy: () -> Unit = {
                 if (copyOrbitText(context, "Orbit code", block.code, haptics)) {
                     copiedAt = System.nanoTime().coerceAtLeast(1L)
@@ -473,6 +485,13 @@ private fun CodeBlockView(block: MdBlock.CodeBlock) {
                         modifier = modifier)
                 }
                 val actions: @Composable () -> Unit = {
+                    if (diagram != null) {
+                        TextButton(onClick = { showSource = !showSource }, colors = quietActionColors(),
+                            contentPadding = PaddingValues(horizontal = space.s)) {
+                            Text(stringResource(if (showSource) R.string.diagram_show else R.string.diagram_show_source),
+                                style = MaterialTheme.typography.labelMedium)
+                        }
+                    }
                     CodeHeaderActions(copied, block.closed && block.code.isNotBlank(),
                         saveEnabled = !saving && pendingExport == null, onCopy = onCopy, onSave = onSave)
                 }
@@ -490,27 +509,23 @@ private fun CodeBlockView(block: MdBlock.CodeBlock) {
             }
             HorizontalDivider(thickness = 1.dp, color = orbit.line)
             val codeScroll = rememberScrollState()
-            Text(
-                text = highlighted,
-                style = OrbitCodeStyle,
-                color = orbit.text,
-                softWrap = false,
-                modifier = Modifier
-                    .horizontalScroll(codeScroll)
-                    // A soft edge hints that the code runs on past the right side, and only while it can.
-                    .drawWithContent {
-                        drawContent()
-                        if (codeScroll.canScrollForward) {
-                            val fade = 24.dp.toPx()
-                            drawRect(
-                                brush = Brush.horizontalGradient(listOf(Color.Transparent, background)),
-                                topLeft = Offset(size.width - fade, 0f),
-                                size = Size(fade, size.height)
-                            )
-                        }
+            val frame = Modifier
+                .horizontalScroll(codeScroll)
+                // A soft edge hints that the code runs on past the right side, and only while it can.
+                .drawWithContent {
+                    drawContent()
+                    if (codeScroll.canScrollForward) {
+                        val fade = 24.dp.toPx()
+                        drawRect(
+                            brush = Brush.horizontalGradient(listOf(Color.Transparent, background)),
+                            topLeft = Offset(size.width - fade, 0f),
+                            size = Size(fade, size.height)
+                        )
                     }
-                    .padding(horizontal = OrbitTheme.space.l, vertical = OrbitTheme.space.m)
-            )
+                }
+                .padding(horizontal = OrbitTheme.space.l, vertical = OrbitTheme.space.m)
+            if (diagram != null && !showSource) DiagramImage(diagram, frame)
+            else Text(text = highlighted, style = OrbitCodeStyle, color = orbit.text, softWrap = false, modifier = frame)
         }
     }
 }
@@ -554,7 +569,7 @@ private fun rememberAnnotated(spans: List<MdSpan>, drawn: Set<String> = emptySet
     val photos = LocalPhotoLinks.current
     val onLink = LocalLinkTap.current
     return remember(spans, codeBackground, linkColor, photos, onLink, drawn) {
-        spansToAnnotated(spans, codeBackground, linkColor, photos, onLink, drawn)
+        spansToAnnotated(spans, codeBackground, linkColor, photos, drawn, onLink)
     }
 }
 
@@ -572,7 +587,7 @@ private fun ReplyText(
             fontWeight = fontWeight, textAlign = textAlign)
         return
     }
-    val formulas = rememberFormulas(spans, style, color.takeOrElse { OrbitTheme.colors.text })
+    val formulas = rememberFormulas(spans, style, color.takeOrElse { LocalContentColor.current })
     if (!breakOut) {
         FormulaLine(spans, formulas, style, modifier, color, fontWeight, textAlign)
         return
@@ -586,13 +601,25 @@ private fun ReplyText(
                 if (alone == null || formulas[alone] == null) {
                     FormulaLine(row.spans, formulas, style, Modifier, color, fontWeight, textAlign)
                 } else {
-                    FormulaLine(row.spans, formulas, style, Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                    val scroll = rememberScrollState()
+                    FormulaLine(row.spans, formulas, style, Modifier.fillMaxWidth().fadingEnd(scroll).horizontalScroll(scroll),
                         color, fontWeight, if (alone.displayMath) TextAlign.Center else textAlign, softWrap = false)
                 }
             }
         }
     }
 }
+
+/** Fades the right edge while there is more to scroll to, on any background. */
+private fun Modifier.fadingEnd(scroll: ScrollState): Modifier =
+    graphicsLayer { compositingStrategy = if (scroll.canScrollForward) CompositingStrategy.Offscreen else CompositingStrategy.Auto }
+        .drawWithContent {
+            drawContent()
+            if (scroll.canScrollForward) {
+                val from = size.width - 24.dp.toPx()
+                drawRect(Brush.horizontalGradient(listOf(Color.Black, Color.Transparent), from, size.width), blendMode = BlendMode.DstIn)
+            }
+        }
 
 @Composable
 private fun FormulaLine(
@@ -623,7 +650,7 @@ internal fun isSafeLinkUrl(url: String?): Boolean {
 
 internal fun spansToAnnotated(
     spans: List<MdSpan>, codeBackground: Color, linkColor: Color, photos: PhotoLinks?,
-    onLink: ((String) -> Unit)? = null, drawn: Set<String> = emptySet()
+    drawn: Set<String> = emptySet(), onLink: ((String) -> Unit)? = null
 ): AnnotatedString =
     buildAnnotatedString {
         val links = TextLinkStyles(SpanStyle(color = linkColor, textDecoration = TextDecoration.Underline))

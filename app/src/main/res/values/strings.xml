@@ -168,6 +168,17 @@
     <string name="reply_code_save">Save</string>
     <string name="reply_code_saved">Saved</string>
     <string name="reply_code_save_failed">Couldn\'t save the file.</string>
+    <string name="diagram_flowchart">Flowchart</string>
+    <string name="diagram_sequence">Sequence diagram</string>
+    <string name="diagram_class">Class diagram</string>
+    <string name="diagram_state">State diagram</string>
+    <string name="diagram_entity">Entity diagram</string>
+    <string name="diagram_gantt">Gantt chart</string>
+    <string name="diagram_pie">Pie chart</string>
+    <string name="diagram_other">Diagram</string>
+    <string name="diagram_show_source">Show source</string>
+    <string name="diagram_show">Show diagram</string>
+    <string name="diagram_description">%1$s. Source: %2$s</string>
     <string name="reply_table_copy">Copy table</string>
     <string name="reply_csv_copy">Copy CSV</string>
     <string name="switcher_favorites">Favorites</string>

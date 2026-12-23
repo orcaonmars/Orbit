@@ -308,12 +308,13 @@ class MathParser private constructor(private val source: String) {
                 raw()
                 MathNode.Row(emptyList())
             }
-            "nonumber", "notag" -> MathNode.Row(emptyList())
+            "nonumber", "notag", in TEXT_SIZES -> MathNode.Row(emptyList())
             "not" -> {
                 skipSpace()
                 if (at >= source.length) fail()
                 (atom(font) as? MathNode.Symbol ?: fail()).copy(struck = true)
             }
+            "smash" -> argument(font)
             "mathop" -> MathNode.Kinded(argument(font), MathKind.OP)
             "mathrel" -> MathNode.Kinded(argument(font), MathKind.REL)
             "mathbin" -> MathNode.Kinded(argument(font), MathKind.BIN)
@@ -530,6 +531,8 @@ class MathParser private constructor(private val source: String) {
         private fun Char.isAsciiLetter() = this in 'a'..'z' || this in 'A'..'Z'
 
         private val ROW_GAP = Regex("""\s*\[\s*(\d{0,3}(?:\.\d{1,3})?)\s*(pt|em|ex|mm|cm|px)\s*]""")
+        /** Formulas are set at the size of the text around them, so these change nothing. */
+        private val TEXT_SIZES = setOf("tiny", "small", "normalsize", "large", "Large", "LARGE", "huge", "Huge")
         private val ROW_ENDS = setOf("\\", "cr", "right", "middle", "end")
         private val STYLES = mapOf("displaystyle" to MathStyle.DISPLAY, "textstyle" to MathStyle.TEXT,
             "scriptstyle" to MathStyle.SCRIPT, "scriptscriptstyle" to MathStyle.SCRIPT_SCRIPT)
@@ -629,6 +632,9 @@ class MathParser private constructor(private val source: String) {
             add(CLOSING, MathKind.CLOSE)
             for ((name, sign) in pairs(LARGE)) put(name, MathNode.Operator(sign, named = false, limits = !name.endsWith("int")))
             for (name in listOf("neq", "ne")) put(name, MathNode.Symbol("=", MathFont.MAIN, MathKind.REL, struck = true))
+            for ((name, sign) in listOf("ncong" to "≅", "nsim" to "∼", "nleq" to "≤", "ngeq" to "≥", "nsubset" to "⊂")) {
+                put(name, MathNode.Symbol(sign, MathFont.MAIN, MathKind.REL, struck = true))
+            }
             put("notin", MathNode.Symbol("∈", MathFont.MAIN, MathKind.REL, struck = true))
         }
 

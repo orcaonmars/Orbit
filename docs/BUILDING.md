@@ -119,6 +119,7 @@ connected, set `ANDROID_SERIAL` to the emulator first.
 | `:app:photoCancelDeviceTest` | Stopping during the first part leaves nothing else read or answered |
 | `:app:securityDeviceTest` | FileProvider access, key hiding, and PDF import limits |
 | `:app:pdfExportDeviceTest` | PDF export of a multi-page reply, with a table and code |
+| `:app:diagramDeviceTest` | Mermaid diagrams in the real WebView, and that no network request leaves it |
 
 Run each one on its own, for example:
 

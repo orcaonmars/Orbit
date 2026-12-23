@@ -35,7 +35,10 @@ val securityRequested = gradle.startParameter.taskNames.any { it.substringAfterL
 /** The device test for PDF export (androidTest/PdfExportInstrumentation.kt). */
 val PDF_EXPORT_RUNNER = "com.hydrogen.ai.PdfExportInstrumentation"
 val pdfExportRequested = gradle.startParameter.taskNames.any { it.substringAfterLast(':') == "pdfExportDeviceTest" }
-if (listOf(photoFlowRequested, securityRequested, pdfExportRequested).count { it } > 1) {
+/** The device test for diagrams (androidTest/DiagramInstrumentation.kt). */
+val DIAGRAM_RUNNER = "com.hydrogen.ai.DiagramInstrumentation"
+val diagramRequested = gradle.startParameter.taskNames.any { it.substringAfterLast(':') == "diagramDeviceTest" }
+if (listOf(photoFlowRequested, securityRequested, pdfExportRequested, diagramRequested).count { it } > 1) {
     throw GradleException("Run the device tests one at a time: each installs its own test runner.")
 }
 
@@ -72,6 +75,7 @@ android {
                 photoFlowRequested -> PHOTO_FLOW_RUNNER
                 securityRequested -> SECURITY_RUNNER
                 pdfExportRequested -> PDF_EXPORT_RUNNER
+                diagramRequested -> DIAGRAM_RUNNER
                 else -> "com.hydrogen.ai.CredentialStoreInstrumentation"
             }
         )
@@ -281,6 +285,13 @@ registerDeviceTask(
     runnerClass = PDF_EXPORT_RUNNER,
     passMarker = "ORBIT_PDF_EXPORT_PASS",
     what = "Renders a multi-page PDF with a table and code, caches it and previews the first page, on a disposable emulator."
+)
+
+registerDeviceTask(
+    name = "diagramDeviceTest",
+    runnerClass = DIAGRAM_RUNNER,
+    passMarker = "ORBIT_DIAGRAM_PASS",
+    what = "Draws diagrams in the real WebView and checks that nothing leaves it, on a disposable emulator."
 )
 
 /**

@@ -268,17 +268,20 @@ internal class MathLayout(
             val least = 4 * RULE * size
             if (between < least) down += least - between
         }
-        // An integral leans, so its lower limit starts further left than its upper one.
-        val lean = if (base is MathNode.Operator && base.text in INTEGRALS) 0.35f * size * (if (style == MathStyle.DISPLAY) 1.2f else 0.6f) else 0f
-        val slant = if (base is MathNode.Symbol && base.font == MathFont.ITALIC && base.text[0] in SLANTED) 0.06f * size else 0f
-        val tail = max((sup?.width ?: 0f) + slant, (sub?.width ?: 0f) - lean) + 0.05f * size
+        // Integrals and some letters lean past their own width at the top.
+        val slant = size * when {
+            base is MathNode.Operator && base.text in INTEGRALS -> if (style == MathStyle.DISPLAY) 0.44f else 0.19f
+            base is MathNode.Symbol && base.font == MathFont.ITALIC && base.text[0] in SLANTED -> 0.06f
+            else -> 0f
+        }
+        val tail = max(sup?.let { it.width + slant } ?: 0f, sub?.width ?: 0f) + 0.05f * size
         return Box(
-            body.width + max(tail, 0f), max(body.ascent, sup?.let { it.ascent + up } ?: 0f),
+            body.width + tail, max(body.ascent, sup?.let { it.ascent + up } ?: 0f),
             max(body.descent, sub?.let { it.descent + down } ?: 0f)
         ) { canvas, x, y, ink ->
             body.draw(canvas, x, y, ink)
             sup?.draw?.invoke(canvas, x + body.width + slant, y - up, ink)
-            sub?.draw?.invoke(canvas, x + body.width - lean, y + down, ink)
+            sub?.draw?.invoke(canvas, x + body.width, y + down, ink)
         }
     }
 
