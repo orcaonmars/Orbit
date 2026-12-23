@@ -1,5 +1,15 @@
 # Design review
 
+## Formulas and diagrams
+
+The release build before and after, on an emulator with demo chats, Paper beside Night. The JVM test runtime has no WebView, so
+it can't draw the diagram.
+
+| Screen | What changed |
+| --- | --- |
+| `math-reply` | LaTeX is drawn in the line or on its own row. Prices such as $5 stay text. |
+| `diagram-reply` | A Mermaid block is drawn as a flowchart. **Show source** brings the code back, and Copy still copies it. |
+
 ## Tide accent
 
 Real app UI drawn by Robolectric at 360 dp with demo chats, Paper beside Night.
