@@ -15,6 +15,7 @@ import android.view.WindowManager
 import androidx.compose.foundation.Canvas as DrawCanvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -29,6 +30,9 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -36,6 +40,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.ViewRootForTest
+import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isRoot
@@ -43,6 +48,7 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.text.LinkAnnotation
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.hydrogen.ai.BuildConfig
@@ -174,26 +180,24 @@ class DemoCaptures(private val shot: String, private val device: String, private
         compose.waitForIdle()
     }
 
-    /** Opens the app on [open], or on a new chat, with the other chats saved. */
-    private fun app(open: Conversation?, dark: Boolean, scale: Float = 1f, ready: Boolean = true): ChatViewModel {
+    /** Opens the app on [open], or on a new chat, with the [others] saved. */
+    private fun app(open: Conversation?, dark: Boolean, scale: Float = 1f, ready: Boolean = true,
+        backend: ChatBackend = SILENT, config: RelayConfig = CONFIG, others: Boolean = ready): ChatViewModel {
         if (scale != 1f) RuntimeEnvironment.setFontScale(scale)
-        val chats = if (ready) listOfNotNull(phonePlans(), trip(), biology(), open).distinctBy { it.id } else emptyList()
+        val chats = if (others) listOfNotNull(phonePlans(), trip(), biology(), open).distinctBy { it.id } else emptyList()
         val model = ChatViewModel(
             object : ConversationStore {
                 override suspend fun loadConversations() = chats
                 override suspend fun saveConversations(conversations: List<Conversation>) = Unit
             },
             object : RelayConfigStore {
-                override fun loadConfig() = if (ready) CONFIG else RelayConfig()
+                override fun loadConfig() = if (ready) config else RelayConfig()
                 override fun saveConfig(config: RelayConfig) = Unit
             },
-            InMemoryRelayCredentialStore(),
-            object : ChatBackend {
-                override suspend fun checkHealth(config: RelayConfig, bearerToken: String?) = RelayHealthResult.Reachable(true, "Ready")
-                override suspend fun sendChat(request: ChatDispatchRequest, config: RelayConfig, bearerToken: String?,
-                    onStreamDelta: suspend (StreamDelta) -> Unit): Nothing = error("The demo sends nothing")
-            },
-            appVersionStore = InMemoryAppVersionStore(BuildConfig.VERSION_CODE), clock = { NOW }
+            // Not a key. It only makes a hosted address count as set up.
+            InMemoryRelayCredentialStore().apply { if (config !== CONFIG) setToken(config, "demo") },
+            backend,
+            appVersionStore = InMemoryAppVersionStore(BuildConfig.VERSION_CODE), clock = { NOW }, imageSheetComposer = DemoSheets
         )
         compose.setContent {
             HydrogenAITheme(darkTheme = dark) {
@@ -262,9 +266,103 @@ class DemoCaptures(private val shot: String, private val device: String, private
         compose.onNodeWithText(app.getString(R.string.example_try)).performScrollTo()
     }
 
-    /** Draws every open window from the bottom up, with the dimming Android puts behind a dialog. */
+    /** The README's ten-second demo. The real chat reads 200 tickets in five parts, one step at a time. */
+    private fun fares() {
+        val backend = DemoFaresBackend(PARTS)
+        val model = app(null, dark = true, backend = backend, config = CONFIG.copy(baseUrl = "https://api.openai.com/v1", maxImagesPerRequest = 10),
+            others = false)
+        fun wait(ready: () -> Boolean) = compose.waitUntil(30_000) { shadowOf(Looper.getMainLooper()).idle(); ready() }
+        fun words(text: String) = compose.onAllNodes(hasText(text, substring = true), useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty()
+        val photos = DemoFares.photos(app.filesDir)
+        compose.runOnIdle {
+            photos.forEach { check(model.addStagedAttachment(it)) }
+            model.updateDraft(DemoFares.QUESTION)
+        }
+        settle()
+        // Thumbnails load on their own thread.
+        Thread.sleep(1_000)
+        photograph("fares-0")
+        compose.onNodeWithContentDescription(app.getString(R.string.ui_send_message)).performClick()
+        wait { model.uiState.value.photoJobPrompt != null }
+        photograph("fares-1")
+        compose.runOnIdle { model.confirmPhotoJob() }
+        for (part in 0 until PARTS) {
+            val first = part * DemoFares.COUNT / PARTS + 1
+            wait { model.uiState.value.photoReading?.first == first && words("Reading $first to") }
+            if (part == 0) Thread.sleep(1_000)
+            photograph("fares-${part + 2}")
+            backend.next()
+        }
+        backend.next()
+        wait { !model.uiState.value.isSending && words("Lyon") }
+        compose.onNode(hasText("photo 164", substring = true), useUnmergedTree = true).performScrollTo()
+        photograph("fares-${PARTS + 2}")
+        openPhoto("photo 37")
+        wait { words("Photo 37 of 200") }
+        Thread.sleep(1_000)
+        photograph("fares-${PARTS + 3}")
+    }
+
+    private fun openPhoto(link: String) {
+        val answer = compose.onNode(hasText(link, substring = true), useUnmergedTree = true)
+        val text = answer.fetchSemanticsNode().config[SemanticsProperties.Text].single { link in it }
+        val at = text.indexOf(link)
+        val target = text.getLinkAnnotations(at, at + link.length).single().item as LinkAnnotation.Clickable
+        compose.runOnIdle { checkNotNull(target.linkInteractionListener).onClick(target) }
+    }
+
+    /** Every step of the demo beside its caption. The script turns them into the animation. */
+    private fun faresFrames() {
+        val captions = listOf("200 screenshots.\nOne question." to "Nothing is sent yet.",
+            "Six requests.\nYou decide." to "Orbit asks before it sends.") +
+            List(PARTS) { "Five parts.\nOne answer." to "Forty screenshots in each part." } +
+            listOf("200 fares.\nThree picks." to "Every pick names its photo.", "Lyon, €17.\nSee for yourself." to "Photo 37 is one tap away.")
+        val screens = captions.indices.map { read("fares-$it").asImageBitmap() }
+        var step by mutableIntStateOf(0)
+        compose.setContent {
+            HydrogenAITheme(darkTheme = true) { FaresFrame(captions[step].first, captions[step].second, screens[step]) }
+        }
+        for (index in captions.indices) {
+            compose.runOnIdle { step = index }
+            settle()
+            photograph("frame-$index")
+        }
+    }
+
+    @Composable
+    private fun FaresFrame(title: String, note: String, screen: androidx.compose.ui.graphics.ImageBitmap) {
+        val colors = OrbitTheme.colors
+        val type = OrbitTheme.type
+        Box(Modifier.fillMaxSize().background(Color(0xFF0B0C0D))) {
+            Row(Modifier.padding(start = 40.dp, top = 32.dp), verticalAlignment = Alignment.CenterVertically) {
+                val dot = Color(app.getColor(R.color.orbit_mark_dot))
+                DrawCanvas(Modifier.size(30.dp)) { drawOrbitMark(colors.text, dot) }
+                Spacer(Modifier.width(10.dp))
+                Text("Orbit", style = type.displaySmall.copy(fontSize = 22.sp, lineHeight = 28.sp), color = colors.text)
+            }
+            Column(Modifier.align(Alignment.CenterStart).padding(start = 40.dp)) {
+                Text(title, style = type.displaySmall.copy(fontSize = 42.sp, lineHeight = 49.sp), color = colors.text)
+                Spacer(Modifier.height(18.dp))
+                Text(note, style = type.bodyLarge.copy(fontSize = 19.sp, lineHeight = 26.sp), color = colors.muted)
+            }
+            Text("Fictional fares, simulated reply", Modifier.align(Alignment.BottomStart).padding(start = 40.dp, bottom = 30.dp),
+                style = type.bodyMedium.copy(fontSize = 15.sp, lineHeight = 20.sp), color = colors.muted)
+            Image(
+                screen, contentDescription = null, contentScale = ContentScale.FillWidth,
+                modifier = Modifier.align(Alignment.CenterEnd).padding(end = 40.dp).size(420.dp, 492.dp)
+                    .clip(RoundedCornerShape(16.dp)).border(1.dp, colors.line, RoundedCornerShape(16.dp))
+            )
+        }
+    }
+
     private fun screen(show: () -> Unit) {
         show()
+        settle()
+        photograph(shot)
+    }
+
+    /** Draws every open window from the bottom up, with the dimming Android puts behind a dialog. */
+    private fun photograph(name: String) {
         settle()
         val windows = compose.onAllNodes(isRoot()).fetchSemanticsNodes().map { (it.root as ViewRootForTest).view.rootView }
         compose.runOnIdle {
@@ -287,8 +385,8 @@ class DemoCaptures(private val shot: String, private val device: String, private
                 window.draw(canvas)
                 canvas.restore()
             }
-            write(picture, "screens/$shot.png")
-            for (path in PUBLISHED[shot].orEmpty()) write(picture, "publish/$path")
+            write(picture, "screens/$name.png")
+            for (path in PUBLISHED[name].orEmpty()) write(picture, "publish/$path")
         }
     }
 
@@ -391,6 +489,15 @@ class DemoCaptures(private val shot: String, private val device: String, private
         /** An address on this computer that nothing listens on. The demo backend never opens a connection. */
         private val CONFIG = RelayConfig(baseUrl = "http://127.0.0.1:11434", modelId = MODEL)
 
+        private val SILENT = object : ChatBackend {
+            override suspend fun checkHealth(config: RelayConfig, bearerToken: String?) = RelayHealthResult.Reachable(true, "Ready")
+            override suspend fun sendChat(request: ChatDispatchRequest, config: RelayConfig, bearerToken: String?,
+                onStreamDelta: suspend (StreamDelta) -> Unit): Nothing = error("The demo sends nothing")
+        }
+
+        /** With ten images in a request and four photos in each, 200 photos take five. */
+        private const val PARTS = 5
+
         /** Where a screen goes in the repository. Everything else stays in the output folder. */
         private val PUBLISHED = mapOf(
             "start-en-dark" to listOf("docs/screenshots/showcase/start.png"),
@@ -408,6 +515,11 @@ class DemoCaptures(private val shot: String, private val device: String, private
         @ParameterizedRobolectricTestRunner.Parameters(name = "{0}")
         fun shots(): List<Array<Any>> = buildList {
             fun shot(name: String, device: String, draw: DemoCaptures.() -> Unit) = add(arrayOf(name, device, draw))
+            if (System.getenv("ORBIT_CAPTURE_DEMO") != null) {
+                shot("fares", "en-rUS-w420dp-h492dp-night-xhdpi") { fares() }
+                shot("fares-frames", "en-rUS-w1000dp-h512dp-night-mdpi") { faresFrames() }
+                return@buildList
+            }
             val scenes = listOf<Pair<String, DemoCaptures.(Boolean) -> Unit>>(
                 "start" to { start(it) }, "chat" to { chat(it) }, "compare" to { compare(it) },
                 "import" to { import(it) }, "settings" to { settings(it) }
