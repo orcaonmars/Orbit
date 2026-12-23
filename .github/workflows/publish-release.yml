@@ -60,6 +60,7 @@ jobs:
             echo "::error title=Version mismatch::app/build.gradle.kts on this commit has versionName $declared. Raise versionCode and versionName to $VERSION in a pull request first, or run with $declared."
             exit 1
           fi
+          python3 .github/scripts/release_notes.py --check "$VERSION"
           if [ "$DRY_RUN" = true ]; then
             echo "::notice title=Dry run::The APK gets a throwaway signature and nothing will be published."
           elif gh api "repos/$GITHUB_REPOSITORY/git/ref/tags/v$VERSION" --silent > /dev/null 2>&1; then

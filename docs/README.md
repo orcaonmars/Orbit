@@ -1,6 +1,7 @@
 # Orbit documentation
 
-- [Getting started](GETTING-STARTED.md): install, connect, ask.
+- [Install](INSTALL.md): GitHub, Obtainium, and what to do if Android stops it.
+- [Getting started](GETTING-STARTED.md): connect, ask.
 - [Providers and API keys](PROVIDERS.md): supported services and safe key entry.
 - [Local models](OLLAMA.md): Ollama and links to LM Studio setup.
 - [Phone and PC pairing](DESKTOP-PREVIEW.md).

@@ -466,7 +466,7 @@ labelled forms. Tests use generated markers, and the path-cleanup fixture uses a
 ## What's left
 
 - **Old error log entries.** Entries saved before #42 are re-checked for key-shaped text when they load. A key with no recognisable shape stays in an old entry until the log is cleared.
-- **Release.** The version reads 1.2.0, but no tag or store build has been made. Release notes need a pass before one is.
+- **Release.** The version reads 1.2.0 and its notes are written, but no tag or store build has been made.
 
 ## Pairing and phone requests
 
@@ -533,6 +533,9 @@ See [docs/BUILDING.md](docs/BUILDING.md). Unit tests: `./gradlew testDebugUnitTe
 
 **Publish release** attests its files and has a dry run. Keep the certificate the same in the workflow, `SECURITY.md` and
 `.github/release-notes-template.md`; `.github/scripts/test_release.py` compares them.
+
+Each version needs its bullets in [docs/RELEASE-NOTES.md](docs/RELEASE-NOTES.md), in English and Simplified Chinese, or CI and the release stop.
+[docs/INSTALL.md](docs/INSTALL.md) has the Obtainium link and filter; `check_discovery.py` compares them with the published file name.
 
 The `reproducible-release` CI job builds the unsigned release APK twice and fails if any byte differs. Keep the exact JDK version the same in `android.yml`, `publish-release.yml` and [docs/BUILDING.md](docs/BUILDING.md#reproducible-release-builds). The APK leaves out Git details and packs native libraries exactly as published, because both depended on the machine that built it.
 

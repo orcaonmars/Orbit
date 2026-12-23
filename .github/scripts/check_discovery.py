@@ -30,7 +30,7 @@ print("Discovery checks passed.")
 
 from urllib.parse import parse_qs, unquote, urlsplit
 cfg = json.loads((root / "packaging/obtainium.json").read_text())
-guide = (root / "docs/GETTING-STARTED.md").read_text()
+guide = (root / "docs/INSTALL.md").read_text(encoding="utf-8")
 link = re.search(r"Add Orbit to Obtainium\]\(([^)]+)\)", guide)[1]
 encoded = parse_qs(urlsplit(link).query)["r"][0]
 assert encoded.startswith("obtainium://app/")
@@ -38,6 +38,10 @@ assert json.loads(unquote(encoded[len("obtainium://app/"):])) == cfg
 assert cfg["url"] == "https://github.com/orcaonmars/Orbit"
 assert ('applicationId = "' + cfg["id"] + '"') in (root / "app/build.gradle.kts").read_text()
 assert cfg["author"] == "Orcaonmars" and cfg["id"] in guide
+# The filter in the guide must pick the APK that the release workflow publishes, and nothing else in a release.
+apk_filter = re.search(r"\| `(Orbit-Android[^`]*)` \|", guide)[1]
+assert 'Orbit-Android-$VERSION.apk"' in (root / ".github/workflows/publish-release.yml").read_text(encoding="utf-8")
+assert re.search(apk_filter, "Orbit-Android-1.2.0.apk") and not re.search(apk_filter, "SHA256SUMS.txt")
 
 # Open-source app catalogs refuse an APK with the encrypted library list.
 build = (root / "app/build.gradle.kts").read_text(encoding="utf-8")

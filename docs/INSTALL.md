@@ -1,0 +1,51 @@
+# Install Orbit on Android
+
+Orbit needs Android 8.0 or later. Pick one of these. All of them give you the same file, signed with the same key, so you
+can change your mind later without losing your chats.
+
+## From GitHub
+
+1. On your phone, open the [latest release](https://github.com/orcaonmars/Orbit/releases/latest) and download the `.apk` file under **Assets**.
+2. Open the file. If Android asks, allow your browser to install apps.
+3. Open Orbit and [connect a service](PROVIDERS.md).
+
+To check the file first, follow [Verify a download](../SECURITY.md#verify-a-download).
+
+## With Obtainium
+
+[Obtainium](https://obtainium.imranr.dev/) installs apps from their own release pages and tells you about updates.
+
+[Add Orbit to Obtainium](https://apps.obtainium.imranr.dev/redirect?r=obtainium://app/%7B%22id%22%3A%22io.github.orcaonmars.orbit%22%2C%22url%22%3A%22https%3A%2F%2Fgithub.com%2Forcaonmars%2FOrbit%22%2C%22author%22%3A%22Orcaonmars%22%2C%22name%22%3A%22Orbit%22%7D) on a phone that has Obtainium. The link holds the same settings as [this file](../packaging/obtainium.json).
+
+To add it by hand, choose **Add app** and fill in:
+
+| Field | Value |
+| --- | --- |
+| App source URL | `https://github.com/orcaonmars/Orbit` |
+| Filter APKs by regular expression | `Orbit-Android-.*\.apk` |
+
+The filter fits version 1.2.0 and later. Version 1.1.0 has another file name, so leave the filter empty for that one.
+
+## If Android stops the install
+
+Google is starting to check who makes the apps you install, country by country from January 2027. Orbit's developer isn't
+registered yet, so a phone with that check stops a normal install. Android has a setting for this, and it takes 24 hours the first time:
+
+1. Turn on developer options: open **Settings → About phone** and tap **Build number** seven times.
+2. Open **Settings → System → Developer options** and turn on **Allow apps from unverified developers**.
+3. Follow the steps on screen. The phone restarts and starts a 24-hour wait. If a caller or a message told you to do this, stop: that is a common scam.
+4. After the wait, choose how long the setting stays on. Updates need it too.
+5. Install Orbit and choose **Install anyway**, only if the file came from the release page above.
+
+With a computer you can skip the wait: `adb install -r path/to/the-orbit.apk`.
+
+Names differ between phones. [Dates, details and what changes later](DEVELOPER-VERIFICATION.md).
+
+## If an update fails
+
+Don't uninstall Orbit to get around it. That deletes its chats and keys. [Back up your chats](FAQ.md) first, then check that
+the file came from the release page. Android refuses an update signed with a different key, and that is meant to protect you.
+
+## IzzyOnDroid and other stores
+
+There is no confirmed Orbit listing yet. If you find one, check that its package is `io.github.orcaonmars.orbit` and its source is `orcaonmars/Orbit`.
