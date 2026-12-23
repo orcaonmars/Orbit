@@ -74,7 +74,7 @@ class AccessibilityLayoutRegressionTest {
             listOf(ReplyAction.COPY, ReplyAction.READ, ReplyAction.RETRY, ReplyAction.SHARE),
             wide.inline
         )
-        assertEquals(listOf(ReplyAction.COMPARE, ReplyAction.BRANCH), wide.overflow)
+        assertEquals(listOf(ReplyAction.PICTURE, ReplyAction.COMPARE, ReplyAction.BRANCH), wide.overflow)
 
         val primaryOnly = listOf(ReplyAction.COPY, ReplyAction.READ, ReplyAction.RETRY, ReplyAction.SHARE)
         assertEquals(

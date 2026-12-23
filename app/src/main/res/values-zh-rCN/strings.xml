@@ -143,6 +143,11 @@
     <string name="reply_try_again">重试</string>
     <string name="reply_share">分享</string>
     <string name="reply_share_title">分享回答</string>
+    <string name="reply_share_picture">以图片分享</string>
+    <string name="answer_picture_share">分享图片</string>
+    <string name="answer_picture_close">关闭图片预览</string>
+    <string name="answer_picture_too_long">这条回答太长，放不进一张图片。请改为分享文字。</string>
+    <string name="answer_picture_failed">无法分享图片。请改为分享文字。</string>
     <string name="reply_share_failed">没有可分享文本的应用。</string>
     <string name="reply_compare">询问其他模型</string>
     <string name="reply_branch">从这里创建分支</string>

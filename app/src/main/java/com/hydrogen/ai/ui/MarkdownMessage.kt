@@ -270,6 +270,22 @@ private fun TableView(table: MdBlock.Table) {
             if (formula == 0f) plain else maxOf(plain, with(density) { formula.toDp() } + tableSpacing.m * 2 + 1.dp)
         }
     }
+    val still = LocalStillPicture.current
+    // In a picture, columns narrow until their longest word just fits. A formula can't wrap, so those tables only shrink.
+    val narrowest = remember(widths, still, formulas) {
+        if (!still || formulas.isNotEmpty()) widths else {
+            val rows = listOf(table.header) + table.rows.take(MEASURED_TABLE_ROWS)
+            widths.mapIndexed { c, natural ->
+                val word = rows.withIndex().maxOf { (r, row) ->
+                    val style = if (r == 0) cellStyle.copy(fontWeight = FontWeight.SemiBold) else cellStyle
+                    row.getOrNull(c).orEmpty().joinToString("") { it.text }.split(' ').maxOf { word ->
+                        measurer.measure(word, style, maxLines = 1, softWrap = false).size.width
+                    }
+                }
+                minOf(natural, with(density) { word.toDp() } + tableSpacing.m * 2 + 1.dp)
+            }
+        }
+    }
     val naturalWidth = widths.fold(0.dp) { a, b -> a + b }
     val context = LocalContext.current
     val haptics = LocalHapticFeedback.current
@@ -289,9 +305,9 @@ private fun TableView(table: MdBlock.Table) {
                 // A narrow table fills the card (columns grow in proportion) so the header shade and rules run edge
                 // to edge instead of stopping halfway; a wide one keeps its measured widths and scrolls sideways.
                 val stretch = if (naturalWidth < maxWidth && naturalWidth > 0.dp) maxWidth / naturalWidth else 1f
-                val shown = if (stretch > 1f) widths.map { it * stretch } else widths
-                val tableWidth = if (stretch > 1f) maxWidth else naturalWidth
-                Column(modifier = Modifier.horizontalScroll(rememberScrollState())) {
+                val shown = if (stretch > 1f) widths.map { it * stretch } else squeezedColumns(widths, narrowest, maxWidth)
+                val tableWidth = if (stretch > 1f) maxWidth else shown.fold(0.dp) { a, b -> a + b }
+                Column(modifier = if (still) Modifier.shrinkToFit() else Modifier.horizontalScroll(rememberScrollState())) {
                     TableRow(table.header, table.align, shown, header = true, width = tableWidth)
                     for (row in table.rows) {
                         HorizontalDivider(thickness = 1.dp, color = orbit.line, modifier = Modifier.width(tableWidth))
@@ -301,7 +317,7 @@ private fun TableView(table: MdBlock.Table) {
             }
         }
         // Wrap at large font sizes instead of squeezing or clipping the copy actions.
-        FlowRow(horizontalArrangement = Arrangement.End, modifier = Modifier.fillMaxWidth()) {
+        if (!still) FlowRow(horizontalArrangement = Arrangement.End, modifier = Modifier.fillMaxWidth()) {
             TextButton(
                 onClick = { copy("Table", TableCsv.toTsv(table)) },
                 colors = quietActionColors(),
@@ -327,6 +343,16 @@ private const val MEASURED_TABLE_ROWS = 100
 private val tableSpacing = OrbitSpacing()
 private const val TABLE_MIN_COL_DP = 24f
 private const val TABLE_MAX_COL_DP = 220f
+
+/** Takes what [room] lacks from the columns that can give, in proportion, and none below its [narrowest]. */
+internal fun squeezedColumns(widths: List<Dp>, narrowest: List<Dp>, room: Dp): List<Dp> {
+    val missing = widths.fold(0.dp) { a, b -> a + b } - room
+    val spare = widths.zip(narrowest) { width, least -> width - least }
+    val total = spare.fold(0.dp) { a, b -> a + b }
+    if (missing <= 0.dp || total <= 0.dp) return widths
+    val share = (missing / total).coerceAtMost(1f)
+    return widths.zip(spare) { width, extra -> width - extra * share }
+}
 
 internal fun tableColumnWidthDp(measuredWidthDp: Float, fontScale: Float): Float {
     val scale = fontScale.coerceAtLeast(1f)
@@ -402,6 +428,7 @@ private fun CodeBlockView(block: MdBlock.CodeBlock) {
         }
     }
     val diagram = rememberDiagram(block)
+    val still = LocalStillPicture.current
     var showSource by rememberSaveable { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
     var pendingExport by remember { mutableStateOf<CodeExportSnapshot?>(null) }
@@ -485,18 +512,18 @@ private fun CodeBlockView(block: MdBlock.CodeBlock) {
                         modifier = modifier)
                 }
                 val actions: @Composable () -> Unit = {
-                    if (diagram != null) {
+                    if (!still && diagram != null) {
                         TextButton(onClick = { showSource = !showSource }, colors = quietActionColors(),
                             contentPadding = PaddingValues(horizontal = space.s)) {
                             Text(stringResource(if (showSource) R.string.diagram_show else R.string.diagram_show_source),
                                 style = MaterialTheme.typography.labelMedium)
                         }
                     }
-                    CodeHeaderActions(copied, block.closed && block.code.isNotBlank(),
+                    if (!still) CodeHeaderActions(copied, block.closed && block.code.isNotBlank(),
                         saveEnabled = !saving && pendingExport == null, onCopy = onCopy, onSave = onSave)
                 }
                 if (stacked) {
-                    Column(Modifier.fillMaxWidth().padding(top = space.s)) {
+                    Column(Modifier.fillMaxWidth().padding(top = space.s, bottom = if (still) space.s else 0.dp)) {
                         label(Modifier.fillMaxWidth())
                         FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) { actions() }
                     }
@@ -509,7 +536,8 @@ private fun CodeBlockView(block: MdBlock.CodeBlock) {
             }
             HorizontalDivider(thickness = 1.dp, color = orbit.line)
             val codeScroll = rememberScrollState()
-            val frame = Modifier
+            val inset = Modifier.padding(horizontal = OrbitTheme.space.l, vertical = OrbitTheme.space.m)
+            val frame = if (still) inset else Modifier
                 .horizontalScroll(codeScroll)
                 // A soft edge hints that the code runs on past the right side, and only while it can.
                 .drawWithContent {
@@ -523,11 +551,11 @@ private fun CodeBlockView(block: MdBlock.CodeBlock) {
                         )
                     }
                 }
-                .padding(horizontal = OrbitTheme.space.l, vertical = OrbitTheme.space.m)
+                .then(inset)
             if (diagram != null && !showSource) {
-                BoxWithConstraints { DiagramImage(diagram, maxWidth - space.l * 2, frame) }
+                BoxWithConstraints { DiagramImage(diagram, maxWidth - space.l * 2, if (still) inset.then(Modifier.shrinkToFit()) else frame) }
             }
-            else Text(text = highlighted, style = OrbitCodeStyle, color = orbit.text, softWrap = false, modifier = frame)
+            else Text(text = highlighted, style = OrbitCodeStyle, color = orbit.text, softWrap = still, modifier = frame)
         }
     }
 }
@@ -604,7 +632,8 @@ private fun ReplyText(
                     FormulaLine(row.spans, formulas, style, Modifier, color, fontWeight, textAlign)
                 } else {
                     val scroll = rememberScrollState()
-                    FormulaLine(row.spans, formulas, style, Modifier.fillMaxWidth().fadingEnd(scroll).horizontalScroll(scroll),
+                    val fit = if (LocalStillPicture.current) Modifier.shrinkToFit() else Modifier.fadingEnd(scroll).horizontalScroll(scroll)
+                    FormulaLine(row.spans, formulas, style, Modifier.fillMaxWidth().then(fit),
                         color, fontWeight, if (alone.displayMath) TextAlign.Center else textAlign, softWrap = false)
                 }
             }
