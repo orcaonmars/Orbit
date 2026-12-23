@@ -475,6 +475,12 @@ A scanned offer is checked before connecting and at the handshake. Closing a ses
 waiting request. New USB and Wi-Fi pairings require a version of Orbit PC Companion that supports
 two-way pairing proofs. See [How Orbit protects your data](docs/SECURITY.md) for the review rules.
 
+## Google developer verification
+
+[The guide](docs/DEVELOPER-VERIFICATION.md) uses Google's pages as read on December 22, 2026. Read them again before each release, and
+when the worldwide start in January 2027 has a date per country. There is no `adi-registration.properties` in the app; add it only
+with the text the owner gets from the Android Developer Console. After registration, rewrite the first half of the guide.
+
 ## Building
 
 The debug APK worker ran out of heap [reading](https://github.com/orcaonmars/Orbit/actions/runs/49739444082/job/153224373975) and [compressing](https://github.com/orcaonmars/Orbit/actions/runs/49739434245/job/153224340361) entries. CI gives the Gradle build JVM 4 GiB; local builds keep their 2 GiB default. Look for `[packageDebug]` in the job log for the effective heap and runner memory, plus exception types and source lines on failure. No raw stack traces or retries.
