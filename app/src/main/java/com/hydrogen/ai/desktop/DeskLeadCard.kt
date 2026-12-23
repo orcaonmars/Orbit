@@ -85,7 +85,10 @@ private val decisionText = mapOf(
     "checks-failed" to R.string.fleet_lead_log_checks_failed, "checks-off" to R.string.fleet_lead_log_checks_off,
     "race-set" to R.string.fleet_lead_log_race_set, "race-off" to R.string.fleet_lead_log_race_off,
     "race-entered" to R.string.fleet_lead_log_race_entered, "race-kept" to R.string.fleet_lead_log_race_kept,
-    "fix-started" to R.string.fleet_lead_log_fix_started, "sent-back" to R.string.fleet_lead_log_sent_back
+    "fix-started" to R.string.fleet_lead_log_fix_started, "sent-back" to R.string.fleet_lead_log_sent_back,
+    "no-changes" to R.string.fleet_lead_log_no_changes, "undone" to R.string.fleet_lead_log_undone,
+    "whole-accepted" to R.string.fleet_lead_log_whole_accepted, "whole-rejected" to R.string.fleet_lead_log_whole_rejected,
+    "whole-unreviewed" to R.string.fleet_lead_log_whole_unreviewed
 )
 
 /** A word from a newer PC is shown as it came. */
