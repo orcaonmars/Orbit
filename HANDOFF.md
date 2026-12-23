@@ -7,6 +7,7 @@ Where Orbit for Android stands after the December 2026 integration work. Nothing
 - Publish the next release, then write here that it is live. README rewrites wait for that.
 - Register for [Android developer verification](docs/DEVELOPER-VERIFICATION.md).
 - Test on a real phone: TalkBack, Wi-Fi pairing with Orbit Desktop, and updating the signed 1.1.0 app.
+- After profiles are merged: on a real phone, save a key in a second profile, switch back and forth, and check that each keeps its own.
 
 ## Formulas and diagrams
 
