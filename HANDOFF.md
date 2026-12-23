@@ -2,6 +2,18 @@
 
 Where Orbit for Android stands after the December 2026 integration work. Nothing here has been tagged or published as a release.
 
+## Waiting on owner
+
+- Publish the next release, then write here that it is live. README rewrites wait for that.
+- Register for [Android developer verification](docs/DEVELOPER-VERIFICATION.md).
+- Test on a real phone: TalkBack, Wi-Fi pairing with Orbit Desktop, and updating the signed 1.1.0 app.
+
+## Names and old pictures
+
+Debug builds use the ID `io.github.orcaonmars.orbit.debug`. An older debug install stays beside it with its own data; remove it by hand.
+The code package keeps the app's first name, and `AboutOrbitTest` fails if that name shows up in text people read. The 1.1 and field-notes
+screenshots are gone. The pictures still in use show the older ring beside replies until they are taken again.
+
 ## Android landing page and guides
 
 The [project page](https://orcaonmars.github.io/Orbit/) is live. GitHub Pages builds it from `main`, `/docs`, and its address is the
@@ -497,6 +509,8 @@ See [docs/BUILDING.md](docs/BUILDING.md). Unit tests: `./gradlew testDebugUnitTe
 
 **Publish release** attests its files and has a dry run. Keep the certificate the same in the workflow, `SECURITY.md` and
 `.github/release-notes-template.md`; `.github/scripts/test_release.py` compares them.
+
+The `reproducible-release` CI job builds the unsigned release APK twice and fails if any byte differs. Keep the exact JDK version the same in `android.yml`, `publish-release.yml` and [docs/BUILDING.md](docs/BUILDING.md#reproducible-release-builds). The APK leaves out Git details and packs native libraries exactly as published, because both depended on the machine that built it.
 
 Release APKs leave out the encrypted library list that the Android plugin adds by default
 (`dependenciesInfo` in `app/build.gradle.kts`). IzzyOnDroid and F-Droid refuse an APK that has it.
