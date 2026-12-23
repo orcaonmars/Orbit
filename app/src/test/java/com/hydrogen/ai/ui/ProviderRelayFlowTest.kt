@@ -5,9 +5,12 @@ import com.hydrogen.ai.data.InMemoryRelayCredentialStore
 import com.hydrogen.ai.data.InMemoryRelayOrderStore
 import com.hydrogen.ai.data.RelayConfigStore
 import com.hydrogen.ai.data.RelayOrder
+import com.hydrogen.ai.model.AttachmentManifestItem
 import com.hydrogen.ai.model.ChatConnectionPreference
+import com.hydrogen.ai.model.ChatMessage
 import com.hydrogen.ai.model.Conversation
 import com.hydrogen.ai.model.GeminiTurnMetadata
+import com.hydrogen.ai.model.MessageRole
 import com.hydrogen.ai.model.MessageStatus
 import com.hydrogen.ai.model.ProviderError
 import com.hydrogen.ai.model.ProviderErrorCategory
@@ -102,12 +105,12 @@ class ProviderRelayFlowTest {
     private val google = RelayConfig(route = ProviderRoute.GOOGLE_AI_STUDIO_DIRECT, modelId = "gemini-2.5-flash")
     private val backup = ChatConnectionPreference(ProviderRoute.GEMINI_HYDROGEN_RELAY, "https://openrouter.ai/api/v1", "openai/gpt-5-mini")
 
-    private fun model(order: RelayOrder, backend: Backend): ChatViewModel {
+    private fun model(order: RelayOrder, backend: Backend, store: Store = Store()): ChatViewModel {
         val keys = InMemoryRelayCredentialStore().apply {
             setToken(google, "google-key")
             setToken(backup.applyTo(RelayConfig())!!, "router-key")
         }
-        return ChatViewModel(Store(), Config(google), keys, backend,
+        return ChatViewModel(store, Config(google), keys, backend,
             relayOrderStore = InMemoryRelayOrderStore(order), elapsedMillis = { 0L }) { 5_000L }
     }
 
@@ -139,6 +142,34 @@ class ProviderRelayFlowTest {
         assertNull(vm.uiState.value.relayReview)
         // The person's chosen model stays selected for the next message.
         assertEquals(google.modelId, vm.uiState.value.relayConfig.modelId)
+    }
+
+    @Test
+    fun aBackupServiceIsToldAboutFilesABackupCouldNotBringBack() = runTest(dispatcher) {
+        val file = AttachmentManifestItem("p", "receipt.jpg", "image/jpeg", 100, "")
+        val store = Store().apply {
+            saved = listOf(Conversation("chat", "Restored", 1, 2, modelId = google.modelId, route = google.route,
+                preferredConnection = ChatConnectionPreference.capture(google), messages = listOf(
+                    ChatMessage("q", "c", MessageRole.USER, "What is the total?", 1, missingFiles = listOf(file)),
+                    ChatMessage("a", "c", MessageRole.ASSISTANT, "It says 12 euros.", 2))))
+        }
+        val backend = Backend()
+        val vm = model(RelayOrder(enabled = true, backups = listOf(backup)), backend, store)
+        advanceUntilIdle()
+        vm.updateDraft("Thanks")
+        vm.sendMessage()
+        settle { vm.uiState.value.relayReview != null }
+        val shown = vm.uiState.value.relayReview!!.messages.map { it.second }
+        vm.answerRelayReview(true)
+        settle { vm.uiState.value.activeConversation?.messages?.lastOrNull()?.status == MessageStatus.COMPLETED }
+        assertEquals(2, backend.calls.size)
+        for (call in backend.calls) {
+            val text = call.request.messages.joinToString("\n") { it.content }
+            assertTrue(call.host, text.contains("What is the total?\n\n[Orbit note:"))
+            assertEquals(call.host, 1, text.split("[Orbit note:").size - 1)
+            assertTrue(call.host, !text.contains("receipt.jpg"))
+        }
+        assertEquals("The review shows exactly what is sent", backend.calls[1].request.messages.map { it.content }, shown)
     }
 
     @Test
