@@ -18,7 +18,7 @@ Replies draw LaTeX with Orbit's own code (`ui/math`) and Mermaid in one hidden, 
 Debug builds use the ID `io.github.orcaonmars.orbit.debug`. An older debug install stays beside it with its own data; remove it by hand.
 The code package keeps the app's first name, and `AboutOrbitTest` fails if that name shows up in text people read. The 1.1 and field-notes
 screenshots are gone. After a change to a screen, run `python scripts/capture_screens.py` to draw the README, page, store and banner
-pictures again. Only the [photo demo](#readme-photo-demo) still shows the older ring, gold accent and serif title.
+pictures again. The [photo demo](#readme-photo-demo) has its own option.
 
 ## Android landing page and guides
 
