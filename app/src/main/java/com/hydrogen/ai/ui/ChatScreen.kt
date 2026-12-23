@@ -363,7 +363,10 @@ fun ChatScreen(
     }
     var showSettings by rememberSaveable { mutableStateOf(false) }
     var showDiagnostics by rememberSaveable { mutableStateOf(false) }
-    var settingsPreset by remember { mutableStateOf<ProviderPreset?>(null) }
+    // Kept while a browser is in front: Android may close Orbit there, and the same setup must be open on return.
+    var settingsPreset by rememberSaveable { mutableStateOf<ProviderPreset?>(null) }
+    var keyPageOnOpen by remember { mutableStateOf(false) }
+    var photosAfterSetup by rememberSaveable { mutableStateOf(false) }
     var browseProvidersOnOpen by remember { mutableStateOf(false) }
     var showCompanionSheet by remember(state.companion.canManagePcFiles) { mutableStateOf(false) }
     var showDesktop by rememberSaveable { mutableStateOf(false) }
@@ -464,6 +467,13 @@ fun ChatScreen(
     val pickImages: () -> Unit = {
         pendingImageChat = viewModel.uiState.value.activeConversationId
         if (pendingImageChat != null) imagePicker.launch("image/*")
+    }
+    // "Try it with your own photos" before setup: the photo picker follows only if setup ended with a model.
+    LaunchedEffect(showSettings) {
+        if (photosAfterSetup && !showSettings) {
+            photosAfterSetup = false
+            if (viewModel.uiState.value.readiness.configured) pickImages()
+        }
     }
     // Voice runs inside Orbit with the phone's own recognizer (on-device when the phone can do it). No system
     // popup. Orbit gets text back from the recognizer and never stores audio.
@@ -966,7 +976,15 @@ fun ChatScreen(
             onSwitchModel = { if (!state.isSending) showSwitcher = true },
             onSetupProvider = { preset ->
                 settingsPreset = preset
+                keyPageOnOpen = preset == ProviderPreset.GOOGLE_GEMINI
                 showSettings = true
+            },
+            onTryPhotos = {
+                if (state.readiness.configured) pickImages() else {
+                    photosAfterSetup = true
+                    settingsPreset = null
+                    showSettings = true
+                }
             },
             onDraftChange = viewModel::updateDraft,
             onFollowUp = if (!followUpsOn) null else { choice ->
@@ -1411,7 +1429,7 @@ fun ChatScreen(
             capabilities = state.capabilities,
             readiness = state.readiness,
             isCheckingHealth = state.isCheckingHealth,
-            onDismiss = { desktopModelDraft = null; showSettings = false; browseProvidersOnOpen = false },
+            onDismiss = { desktopModelDraft = null; showSettings = false; browseProvidersOnOpen = false; keyPageOnOpen = false },
             onSave = { route, url, model, token, contextTokens, images, streaming, remember, search, effort, catalog, protocol ->
                 viewModel.saveRelaySettings(route, url, model, token, contextTokens, images, streaming, remember, search,
                     reasoningMode = effort, discoveredReasoningModels = catalog, openAiProtocol = protocol)
@@ -1424,6 +1442,7 @@ fun ChatScreen(
             onBrowseModels = viewModel::browseDraftModels,
             savedKeyFor = viewModel::savedDraftKeyLabel,
             initialPreset = desktopModelDraft?.preset ?: settingsPreset,
+            keyPageOnOpen = keyPageOnOpen,
             initialPcServer = desktopModelDraft,
             startWithCatalog = browseProvidersOnOpen && desktopModelDraft == null,
             // A typed or failed pairing address is not a saved file link.
@@ -1440,6 +1459,7 @@ fun ChatScreen(
                 desktopModelDraft = null
                 showSettings = false
                 browseProvidersOnOpen = false
+                keyPageOnOpen = false
                 settingsPreset = null
                 switchToSaved(target)
             }
@@ -2564,6 +2584,7 @@ private fun ChatScaffold(
     /** Opens the project sheet for a project id (from the pill above a project chat). */
     onOpenProject: (String) -> Unit = {},
     onOpenChat: ((String) -> Unit)? = null,
+    onTryPhotos: () -> Unit,
     onOpenDesktop: () -> Unit,
     onOpenSettings: () -> Unit,
     onSwitchModel: () -> Unit,
@@ -2842,6 +2863,7 @@ private fun ChatScaffold(
             state = state,
             onOpenSettings = onOpenSettings,
             onSetupProvider = onSetupProvider,
+            onTryPhotos = onTryPhotos,
             onOpenDesktop = onOpenDesktop,
             onRetryMessage = onRetryMessage,
             onShowVersion = onShowVersion,
@@ -2882,6 +2904,7 @@ internal fun ChatBodyContent(
     state: ChatUiState,
     onOpenSettings: () -> Unit,
     onSetupProvider: (ProviderPreset) -> Unit,
+    onTryPhotos: () -> Unit = {},
     onOpenDesktop: () -> Unit,
     onRetryMessage: (String) -> Unit,
     onShowVersion: (messageId: String, target: Int) -> Unit,
@@ -3074,6 +3097,7 @@ internal fun ChatBodyContent(
                 configured = state.readiness.configured,
                 onOpenSettings = onOpenSettings,
                 onSetupProvider = onSetupProvider,
+                onTryPhotos = onTryPhotos,
                 onOpenDesktop = onOpenDesktop,
                 onUsePrompt = { onDraftChange(PromptLibrary.insertIntoDraft(state.draftText, it)) },
                 systemPrompt = state.activeConversation?.systemPrompt.orEmpty(),
@@ -3707,6 +3731,8 @@ internal fun EmptyChatPlaceholder(
     onSetupProvider: (ProviderPreset) -> Unit,
     onOpenDesktop: () -> Unit,
     onUsePrompt: (String) -> Unit,
+    /** From the example: your own photos, after setup if no model is ready. */
+    onTryPhotos: () -> Unit = onOpenSettings,
     systemPrompt: String = "",
     /** A temporary chat keeps its privacy label and never greets by name. */
     temporary: Boolean = false,
@@ -3984,11 +4010,14 @@ internal fun EmptyChatPlaceholder(
             if (!configured) {
                 OnboardingChoiceRows(
                     choices = buildList {
-                        add(OnboardingChoice("Google Gemini", uiResources.getString(R.string.ui_use_a_google_ai_studio_key), OrbitIcons.Sparkle) {
+                        add(OnboardingChoice(uiResources.getString(R.string.setup_gemini), uiResources.getString(R.string.setup_gemini_detail), OrbitIcons.Sparkle) {
                             onSetupProvider(ProviderPreset.GOOGLE_GEMINI)
                         })
+                        add(OnboardingChoice(uiResources.getString(R.string.setup_openrouter), uiResources.getString(R.string.setup_openrouter_detail), OrbitIcons.Key) {
+                            onSetupProvider(ProviderPreset.OPENROUTER)
+                        })
+                        if (!temporary) add(OnboardingChoice(uiResources.getString(R.string.setup_pc), uiResources.getString(R.string.setup_pc_detail), OrbitIcons.Computer, onOpenDesktop))
                         add(OnboardingChoice(uiResources.getString(R.string.ui_more_providers), uiResources.getString(R.string.ui_openai_anthropic_local_models_and_more), OrbitIcons.Cloud, onOpenSettings))
-                        if (!temporary) add(OnboardingChoice("Orbit Desktop", uiResources.getString(R.string.ui_pair_a_pc_to_review_plans_and_changes), OrbitIcons.Computer, onOpenDesktop))
                     },
                     modifier = Modifier.widthIn(max = 420.dp).fillMaxWidth()
                 )
@@ -4001,7 +4030,7 @@ internal fun EmptyChatPlaceholder(
                     ) {
                         Text(uiResources.getString(R.string.example_see), style = MaterialTheme.typography.labelLarge)
                     }
-                    if (showExample) FirstRunExample(onDismiss = { showExample = false })
+                    if (showExample) FirstRunExample(onTry = { showExample = false; onTryPhotos() }, onDismiss = { showExample = false })
                 }
             } else if (!temporary) {
                 val paired by produceState(false) { value = withContext(Dispatchers.IO) { runCatching { DesktopEntry.isPaired(context) }.getOrDefault(false) } }

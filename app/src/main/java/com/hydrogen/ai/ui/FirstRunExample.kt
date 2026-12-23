@@ -38,6 +38,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import com.hydrogen.ai.R
+import com.hydrogen.ai.ui.components.OrbitButton
 import com.hydrogen.ai.ui.theme.OrbitIcons
 import com.hydrogen.ai.ui.theme.OrbitTheme
 
@@ -53,9 +54,10 @@ private val exampleReceipts = listOf(
 /**
  * What an answer about photos looks like, before any setup. Fixed text from the app's resources: it asks no model,
  * saves nothing and says so first. A photo number opens its receipt in place, as it does in a real answer.
+ * [onTry] is the way on to your own photos. It sends nothing.
  */
 @Composable
-internal fun FirstRunExample(onDismiss: () -> Unit) {
+internal fun FirstRunExample(onTry: () -> Unit, onDismiss: () -> Unit) {
     val res = LocalResources.current
     val colors = OrbitTheme.colors
     val space = OrbitTheme.space
@@ -87,7 +89,7 @@ internal fun FirstRunExample(onDismiss: () -> Unit) {
                     ) {
                         Text(res.getString(R.string.example_label), Modifier.fillMaxWidth(),
                             style = OrbitTheme.type.bodySmall, color = colors.muted)
-                        if (receipt == null) ExampleAnswer { open = it } else {
+                        if (receipt == null) ExampleAnswer(onTry) { open = it } else {
                             ExampleReceiptPage(receipt)
                             TextButton(onClick = { open = -1 }, modifier = Modifier.heightIn(min = space.touch)) {
                                 Text(res.getString(R.string.example_back))
@@ -102,7 +104,7 @@ internal fun FirstRunExample(onDismiss: () -> Unit) {
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun ExampleAnswer(onOpen: (Int) -> Unit) {
+private fun ExampleAnswer(onTry: () -> Unit, onOpen: (Int) -> Unit) {
     val res = LocalResources.current
     val colors = OrbitTheme.colors
     val space = OrbitTheme.space
@@ -123,6 +125,7 @@ private fun ExampleAnswer(onOpen: (Int) -> Unit) {
         }
     }
     Text(res.getString(R.string.example_check), Modifier.fillMaxWidth(), style = OrbitTheme.type.bodySmall, color = colors.muted)
+    OrbitButton(res.getString(R.string.example_try), onTry, Modifier.fillMaxWidth())
 }
 
 @Composable

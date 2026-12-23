@@ -175,16 +175,16 @@ class DemoCaptures(private val shot: String, private val device: String, private
     }
 
     /** Opens the app on [open], or on a new chat, with the other chats saved. */
-    private fun app(open: Conversation?, dark: Boolean, scale: Float = 1f): ChatViewModel {
+    private fun app(open: Conversation?, dark: Boolean, scale: Float = 1f, ready: Boolean = true): ChatViewModel {
         if (scale != 1f) RuntimeEnvironment.setFontScale(scale)
-        val chats = listOfNotNull(phonePlans(), trip(), biology(), open).distinctBy { it.id }
+        val chats = if (ready) listOfNotNull(phonePlans(), trip(), biology(), open).distinctBy { it.id } else emptyList()
         val model = ChatViewModel(
             object : ConversationStore {
                 override suspend fun loadConversations() = chats
                 override suspend fun saveConversations(conversations: List<Conversation>) = Unit
             },
             object : RelayConfigStore {
-                override fun loadConfig() = CONFIG
+                override fun loadConfig() = if (ready) CONFIG else RelayConfig()
                 override fun saveConfig(config: RelayConfig) = Unit
             },
             InMemoryRelayCredentialStore(),
@@ -245,6 +245,21 @@ class DemoCaptures(private val shot: String, private val device: String, private
         compose.onNodeWithContentDescription(app.getString(R.string.ui_add_photos_files_or_voice_chat)).performClick()
         settle()
         if (scale > 1f) compose.onNodeWithText(app.getString(R.string.ui_saved_prompts)).performScrollTo()
+    }
+
+    private fun firstRun(dark: Boolean, scale: Float = 1f) = screen { app(null, dark, scale, ready = false) }
+
+    /** Back from the key page: Gemini's setup with the offer to paste. Nothing is on the clipboard and nothing reads it. */
+    private fun geminiKey(dark: Boolean, scale: Float = 1f) = screen {
+        app(null, dark, scale, ready = false)
+        compose.onNodeWithText(app.getString(R.string.setup_gemini)).performScrollTo().performClick()
+    }
+
+    private fun example(dark: Boolean) = screen {
+        app(null, dark, ready = false)
+        compose.onNodeWithText(app.getString(R.string.example_see)).performScrollTo().performClick()
+        settle()
+        compose.onNodeWithText(app.getString(R.string.example_try)).performScrollTo()
     }
 
     /** Draws every open window from the bottom up, with the dimming Android puts behind a dialog. */
@@ -416,6 +431,14 @@ class DemoCaptures(private val shot: String, private val device: String, private
             shot("menu-large", "$review-night-xhdpi") { menu(true, 2f) }
             shot("one-mic-composer-after", "$review-night-xhdpi") { beside(360, "reply-light", "reply-dark") }
             shot("one-mic-menu-after", "$review-night-xhdpi") { beside(300, "menu-light", "menu-dark", "menu-large") }
+            shot("first-run-light", "$review-notnight-xhdpi") { firstRun(false) }
+            shot("first-run-dark", "$review-night-xhdpi") { firstRun(true) }
+            shot("first-run-large", "$review-night-xhdpi") { firstRun(true, 2f) }
+            shot("first-run-key", "$review-night-xhdpi") { geminiKey(true) }
+            shot("first-run-key-large", "$review-night-xhdpi") { geminiKey(true, 2f) }
+            shot("first-run-example", "$review-night-xhdpi") { example(true) }
+            shot("first-run-setup-after", "$review-night-xhdpi") { beside(300, "first-run-light", "first-run-dark", "first-run-large") }
+            shot("first-run-steps-after", "$review-night-xhdpi") { beside(300, "first-run-key", "first-run-key-large", "first-run-example") }
             // 960 pixels wide, exactly twice its width on the banner, so the text scales down cleanly.
             shot("banner-screen", "en-rUS-w384dp-h800dp-night-400dpi") { start(true) }
             shot("banner", "en-rUS-w1280dp-h640dp-night-mdpi") { banner() }

@@ -64,6 +64,15 @@ Real app UI drawn by Robolectric at 360 dp with demo chats: Paper, Night and 200
 | --- | --- |
 | `new-empty-state` | The mark replaces the ringed planet and the filler question is gone. The screenshot stack comes first, then three recent chats, then one line with the photo limit of the chosen service. |
 
+## First run
+
+Real app UI drawn by Robolectric at 360 dp with no model set up.
+
+| Screen | What changed |
+| --- | --- |
+| `first-run-setup` | Paper, Night and 200% text. Gemini comes first and says what it costs, then OpenRouter's free models, a model on your PC, and the other providers. |
+| `first-run-steps` | Gemini setup, the same at 200% text, and the end of the example. Coming back from Google's page, Paste key is in view, with a note above it on how free chats may be used. The example says no model was used and ends with your own photos. |
+
 ## Demo captures
 
 Every picture is drawn by `scripts/capture_screens.py` from the real screens, with made-up chats and a fixed clock.
