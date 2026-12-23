@@ -524,7 +524,9 @@ private fun CodeBlockView(block: MdBlock.CodeBlock) {
                     }
                 }
                 .padding(horizontal = OrbitTheme.space.l, vertical = OrbitTheme.space.m)
-            if (diagram != null && !showSource) DiagramImage(diagram, frame)
+            if (diagram != null && !showSource) {
+                BoxWithConstraints { DiagramImage(diagram, maxWidth - space.l * 2, frame) }
+            }
             else Text(text = highlighted, style = OrbitCodeStyle, color = orbit.text, softWrap = false, modifier = frame)
         }
     }

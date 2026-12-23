@@ -18,6 +18,7 @@ import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.Dp
 import com.hydrogen.ai.R
 import com.hydrogen.ai.model.DiagramKind
 import com.hydrogen.ai.model.DiagramSource
@@ -62,14 +63,20 @@ internal fun DiagramKind.label(): Int = when (this) {
     DiagramKind.OTHER -> R.string.diagram_other
 }
 
-/** The picture at its own size. A screen reader gets the kind of diagram and its source. */
+/**
+ * The picture at its own size, or a little smaller when that is all it takes to fit into [room]; a wider one is for the
+ * caller to scroll. A screen reader gets the kind of diagram and its source.
+ */
 @Composable
-internal fun DiagramImage(diagram: Diagram, modifier: Modifier = Modifier) {
-    val density = LocalDensity.current
-    val place = with(density) { modifier.size(diagram.size.width.toDp(), diagram.size.height.toDp()) }
+internal fun DiagramImage(diagram: Diagram, room: Dp, modifier: Modifier = Modifier) {
+    val (width, height) = with(LocalDensity.current) { diagram.size.width.toDp() to diagram.size.height.toDp() }
+    val fit = (room / width).takeIf { it in SMALLEST_FIT..1f } ?: 1f
+    val place = modifier.size(width * fit, height * fit)
     val picture = diagram.picture
     if (picture == null) Box(place)
     else Image(remember(picture) { picture.asImageBitmap() },
         contentDescription = stringResource(R.string.diagram_description, stringResource(diagram.kind.label()), diagram.source),
         modifier = place)
 }
+
+private const val SMALLEST_FIT = 0.75f

@@ -256,6 +256,7 @@ class DiagramInstrumentation : Instrumentation() {
     }
 
     private fun showsThemInAReply() {
+        val ui = SyntheticUi(this, disposable)
         val activity = startActivitySync(Intent(targetContext, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) as ComponentActivity
         for ((theme, dark) in listOf("light" to false, "dark" to true)) {
             runOnMainSync {
@@ -267,13 +268,12 @@ class DiagramInstrumentation : Instrumentation() {
                     }
                 }
             }
-            val showSource = targetContext.getString(R.string.diagram_show_source)
-            waitUntil("the diagram in the reply") {
-                uiAutomation.rootInActiveWindow?.findAccessibilityNodeInfosByText(showSource)?.isNotEmpty() == true
+            ui.waitFor(targetContext.getString(R.string.diagram_show_source))
+            // A screen reader gets the kind of diagram and its source.
+            ui.waitFor("the diagram's name and source") {
+                it.contentDescription?.startsWith("Flowchart") == true && "Is it raining" in it.contentDescription
             }
-            check(uiAutomation.rootInActiveWindow.findAccessibilityNodeInfosByText("Is it raining").isNotEmpty()) {
-                "The diagram has no name with its source"
-            }
+            ui.waitFor("a formula's source") { it.text?.contains("\\frac{3}{10}") == true }
             Thread.sleep(700)
             keep(uiAutomation.takeScreenshot(), "reply-$theme")
         }
