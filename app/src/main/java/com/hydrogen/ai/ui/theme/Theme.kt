@@ -99,39 +99,34 @@ private fun Typography.withFamily(family: FontFamily): Typography = copy(
 private val base = Typography().withFamily(OrbitFonts.Sans)
 
 /**
- * Bundled Geist for controls and reply text, Instrument Serif for greetings, empty states and large titles.
+ * Bundled Geist throughout. Greetings, empty states and page titles are Geist 600.
  * Sizes are sp / line height. The reply style is bodyLarge (16/26), the UI style bodyMedium
  * (15/21), and the meta style labelSmall (12/16). Code uses [OrbitFonts.Mono] at 13.5/20.
  */
 internal val OrbitTypography = base.copy(
-    // Instrument Serif ships at regular weight. Keep labels and actions in Geist.
-    displayLarge = base.displayLarge.copy(fontFamily = OrbitFonts.Serif),
-    displayMedium = base.displayMedium.copy(fontFamily = OrbitFonts.Serif),
-    headlineLarge = base.headlineLarge.copy(fontFamily = OrbitFonts.Serif),
+    displayLarge = base.displayLarge.copy(fontWeight = FontWeight.SemiBold),
+    displayMedium = base.displayMedium.copy(fontWeight = FontWeight.SemiBold),
+    headlineLarge = base.headlineLarge.copy(fontWeight = FontWeight.SemiBold),
     displaySmall = base.displaySmall.copy(
-        fontFamily = OrbitFonts.Serif,
-        fontWeight = FontWeight.Normal,
+        fontWeight = FontWeight.SemiBold,
         fontSize = 34.sp,
         lineHeight = 40.sp,
         letterSpacing = (-0.5).sp
     ),
     headlineSmall = base.headlineSmall.copy(
-        fontFamily = OrbitFonts.Serif,
-        fontWeight = FontWeight.Normal,
+        fontWeight = FontWeight.SemiBold,
         fontSize = 24.sp,
         lineHeight = 30.sp,
         letterSpacing = (-0.3).sp
     ),
     headlineMedium = base.headlineMedium.copy(
-        fontFamily = OrbitFonts.Serif,
-        fontWeight = FontWeight.Normal,
+        fontWeight = FontWeight.SemiBold,
         fontSize = 28.sp,
         lineHeight = 34.sp,
         letterSpacing = (-0.28).sp
     ),
     titleLarge = base.titleLarge.copy(
-        fontFamily = OrbitFonts.Serif,
-        fontWeight = FontWeight.Normal,
+        fontWeight = FontWeight.SemiBold,
         fontSize = 20.sp,
         lineHeight = 26.sp,
         letterSpacing = (-0.2).sp

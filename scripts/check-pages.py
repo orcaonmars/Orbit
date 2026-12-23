@@ -1,5 +1,6 @@
 """Offline checks for the Android project page. Run from any directory with Python 3.9+."""
 
+import hashlib
 import re
 from html.parser import HTMLParser
 from pathlib import Path
@@ -86,16 +87,20 @@ for asset in re.findall(r"""url\(\s*['"]?([^'")]+)""", css):
     local(DOCS / "site", asset, DOCS)
 app = ROOT / "app/src/main"
 fonts = DOCS / "site/fonts"
-for name in ("geist_variable.ttf", "instrument_serif_regular.ttf"):
-    check((fonts / name).read_bytes() == (app / "res/font" / name).read_bytes(), name)
+check((fonts / "geist_variable.ttf").read_bytes() == (app / "res/font/geist_variable.ttf").read_bytes(), "Geist")
+# Only the page's headline uses Instrument Serif, so its font and license are checked against known copies.
+for name, digest in (
+    ("instrument_serif_regular.ttf", "498efd461f6ddfcb7a111bf9a565709d2085d48201d501ead960d93e84ffbb88"),
+    ("OFL-InstrumentSerif.txt", "b6b2292aa580937fb63796878d65a027a27f8c3db2d97601d0c34d9031f4ca17"),
+):
+    check(hashlib.sha256((fonts / name).read_bytes()).hexdigest() == digest, name)
 
 
 def lines(file):
     return [line.rstrip() for line in file.read_text(encoding="utf-8").strip().splitlines()]
 
 
-for name in ("OFL-Geist.txt", "OFL-InstrumentSerif.txt"):
-    check(lines(fonts / name) == lines(app / "assets/licenses" / name), name)
+check(lines(fonts / "OFL-Geist.txt") == lines(app / "assets/licenses/OFL-Geist.txt"), "Geist license")
 
 guide = (DOCS / "PROVIDERS.md").read_text(encoding="utf-8")
 cards = (app / "java/com/hydrogen/ai/model/ProviderPresets.kt").read_text(encoding="utf-8")
