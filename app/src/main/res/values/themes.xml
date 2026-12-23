@@ -2,17 +2,17 @@
 <resources>
     <!-- The window shown before Compose draws (and the Android 12+ splash) matches the app's
          background, so there is no white or cold flash on launch. -->
-    <style name="Theme.HydrogenAI" parent="android:Theme.Material.Light.NoActionBar">
+    <style name="Theme.Orbit" parent="android:Theme.Material.Light.NoActionBar">
         <item name="android:windowBackground">@color/orbit_paper_background</item>
         <!-- Dark status and navigation icons on the light paper background, from the first frame. -->
         <item name="android:windowLightStatusBar">true</item>
     </style>
 
     <!-- Launch theme: the Orbit mark turns a quarter on the paper background, then the app theme takes over. -->
-    <style name="Theme.HydrogenAI.Starting" parent="Theme.SplashScreen">
+    <style name="Theme.Orbit.Starting" parent="Theme.SplashScreen">
         <item name="windowSplashScreenBackground">@color/orbit_paper_background</item>
         <item name="android:windowLightStatusBar">true</item>
         <item name="windowSplashScreenAnimatedIcon">@drawable/ic_splash_mark</item>
-        <item name="postSplashScreenTheme">@style/Theme.HydrogenAI</item>
+        <item name="postSplashScreenTheme">@style/Theme.Orbit</item>
     </style>
 </resources>

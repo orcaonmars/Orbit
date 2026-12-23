@@ -142,7 +142,7 @@ android {
 // without replacing it. src/debug/res/xml/shortcuts.xml and the QA tasks below use the same ID.
 androidComponents {
     onVariants(selector().withBuildType("debug")) { variant ->
-        variant.applicationId.set("com.hydrogen.ai.debug")
+        variant.applicationId.set("io.github.orcaonmars.orbit.debug")
     }
 }
 
@@ -242,7 +242,7 @@ fun registerDeviceTask(name: String, runnerClass: String, passMarker: String, wh
                 .map { it.removePrefix("instrumentation:").substringBefore(" (").trim() }
                 .firstOrNull { it.endsWith("/$runnerClass") }
                 ?: error("The runner $runnerClass isn't installed. Run the task again without -Porbit.testRunner.")
-            run("shell", "pm", "clear", "com.hydrogen.ai.debug")
+            run("shell", "pm", "clear", "io.github.orcaonmars.orbit.debug")
             val args = buildList {
                 addAll(listOf("-e", "disposableSynthetic", "true"))
                 if (scenario != null) addAll(listOf("-e", "scenario", scenario))
@@ -306,7 +306,7 @@ tasks.register("securityDeviceTest") {
             .map { it.removePrefix("instrumentation:").substringBefore(" (").trim() }
             .firstOrNull { it.endsWith("/$SECURITY_RUNNER") }
             ?: error("The security test runner isn't installed. Run the task again without -Porbit.testRunner.")
-        run("shell", "pm", "clear", "com.hydrogen.ai.debug")
+        run("shell", "pm", "clear", "io.github.orcaonmars.orbit.debug")
         val output = run("shell", "am", "instrument", "-w", "-e", "disposableSynthetic", "true", runner)
         println(output)
         check("ORBIT_SECURITY_DEVICE_PASS" in output) {

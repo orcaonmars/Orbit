@@ -34,6 +34,6 @@ dependencyResolutionManagement {
     }
 }
 
-rootProject.name = "Hydrogen AI"
+rootProject.name = "Orbit"
 
 include(":app")

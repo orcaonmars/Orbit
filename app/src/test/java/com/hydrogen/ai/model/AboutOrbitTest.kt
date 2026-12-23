@@ -72,6 +72,18 @@ class AboutOrbitTest {
         assertTrue(AboutOrbit.LIBRARIES.filterNot { "noise" in it.modules }.all { it.license == AboutOrbit.APACHE_2 })
     }
 
+    /** The code package keeps the app's first name, which nobody using or installing Orbit should meet. */
+    @Test fun theFirstNameIsNotShownAnywhere() {
+        val text = setOf("xml", "txt", "md", "html")
+        val files = listOf("src/main/res", "src/main/assets", "src/debug/res", "../docs", "../fastlane")
+            .flatMap { File(it).walkTopDown().filter { file -> file.isFile && file.extension in text } } +
+            listOf(File("src/main/AndroidManifest.xml"), File("../README.md"), File("../README.zh-CN.md"))
+        assertTrue("found only ${files.size} files", files.size > 40)
+        val codeName = Regex("com[./]hydrogen[./]ai|@drawable/ic_tile_hydrogen")
+        val shown = files.filter { "hydrogen" in it.readText().replace(codeName, "").lowercase() }.map { it.path }
+        assertEquals(emptyList<String>(), shown)
+    }
+
     @Test fun reflowJoinsHardLineBreaksButKeepsEveryWord() {
         assertEquals(
             listOf("1. Definitions.", "\"License\" shall mean the terms and conditions."),

@@ -2,6 +2,18 @@
 
 Where Orbit for Android stands after the December 2026 integration work. Nothing here has been tagged or published as a release.
 
+## Waiting on owner
+
+- Publish the next release, then write here that it is live. README rewrites wait for that.
+- Register for [Android developer verification](docs/DEVELOPER-VERIFICATION.md).
+- Test on a real phone: TalkBack, Wi-Fi pairing with Orbit Desktop, and updating the signed 1.1.0 app.
+
+## Names and old pictures
+
+Debug builds use the ID `io.github.orcaonmars.orbit.debug`. An older debug install stays beside it with its own data; remove it by hand.
+The code package keeps the app's first name, and `AboutOrbitTest` fails if that name shows up in text people read. The 1.1 and field-notes
+screenshots are gone. The pictures still in use show the older ring beside replies until they are taken again.
+
 ## Android landing page and guides
 
 The [project page](https://orcaonmars.github.io/Orbit/) is live. GitHub Pages builds it from `main`, `/docs`, and its address is the
