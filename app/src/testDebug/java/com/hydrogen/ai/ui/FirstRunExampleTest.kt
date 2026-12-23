@@ -29,7 +29,7 @@ import org.robolectric.annotation.GraphicsMode
 class FirstRunExampleTest {
     @get:Rule val compose = createNamedComposeRule()
 
-    private val label = "Made-up example, included with the app. No AI was asked and nothing left this phone."
+    private val label = "Example. No model used."
 
     private fun showFirstRun(temporary: Boolean = false) = compose.atLargeType {
         EmptyChatPlaceholder(configured = false, temporary = temporary,
@@ -62,7 +62,7 @@ class FirstRunExampleTest {
     }
 
     private fun checkAnswerLinks(labels: List<String>, shops: List<String>, back: String) {
-        compose.atLargeType { FirstRunExample {} }
+        compose.atLargeType { FirstRunExample(onTry = {}) {} }
         labels.forEachIndexed { index, label ->
             // The list item in the answer, not the button below it.
             val node = compose.onNode(hasText(label, substring = true) and hasText(shops[index], substring = true), useUnmergedTree = true)
@@ -82,10 +82,25 @@ class FirstRunExampleTest {
         compose.onNodeWithText("See an example").assertDoesNotExist()
     }
 
+    @Test fun theExampleEndsWithYourOwnPhotos() {
+        var tried = 0
+        compose.atLargeType {
+            EmptyChatPlaceholder(configured = false, onOpenSettings = {}, onSetupProvider = {}, onOpenDesktop = {}, onUsePrompt = {},
+                onTryPhotos = { tried++ })
+        }
+        compose.onNodeWithText("See an example").performScrollTo().performClick()
+        val check = compose.onNodeWithText("A real answer can misread a photo", substring = true).fetchSemanticsNode().positionInRoot.y
+        val own = compose.onNodeWithText("Try it with your own photos")
+        assertTrue(own.fetchSemanticsNode().positionInRoot.y > check)
+        own.performScrollTo().assertIsDisplayed().assertHeightIsAtLeast(48.dp).performClick()
+        compose.onNodeWithText(label).assertDoesNotExist()
+        compose.runOnIdle { assertEquals(1, tried) }
+    }
+
     @Test fun closingReportsOnce() {
         val shown = mutableStateOf(true)
         var closed = 0
-        compose.atLargeType { if (shown.value) FirstRunExample { closed++; shown.value = false } }
+        compose.atLargeType { if (shown.value) FirstRunExample(onTry = {}) { closed++; shown.value = false } }
         compose.onNodeWithContentDescription("Close example").performClick()
         compose.runOnIdle { assertEquals(1, closed) }
     }

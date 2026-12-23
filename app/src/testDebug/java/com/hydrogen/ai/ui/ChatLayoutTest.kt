@@ -146,18 +146,18 @@ class ChatLayoutTest {
             CompositionLocalProvider(LocalOrbitMotionTokens provides OrbitMotionTokens(reduced = true)) {
                 EmptyChatPlaceholder(
                     configured = false, onOpenSettings = { events.add("settings") },
-                    onSetupProvider = { events.add("setup") }, onOpenDesktop = { events.add("desktop") },
+                    onSetupProvider = { events.add(it.name) }, onOpenDesktop = { events.add("desktop") },
                     onUsePrompt = {}
                 )
             }
         }
         compose.onNodeWithText("Welcome to Orbit").assertTextFits()
-        for (title in listOf("Google Gemini", "More providers", "Orbit Desktop")) {
+        for (title in listOf("Gemini: free key, no card", "OpenRouter: free models", "A model on your PC", "More providers")) {
             compose.onNodeWithText(title, useUnmergedTree = true).performScrollTo().assertIsDisplayed().assertTextFits()
             compose.onNodeWithText(title).performScrollTo().assertHeightIsAtLeast(48.dp)
                 .assertHasClickAction().performClick()
         }
-        compose.runOnIdle { assertEquals(listOf("setup", "settings", "desktop"), events) }
+        compose.runOnIdle { assertEquals(listOf("GOOGLE_GEMINI", "OPENROUTER", "desktop", "settings"), events) }
     }
 
     @Test fun unavailableAttachmentsHaveADistinctSpokenLabel() {

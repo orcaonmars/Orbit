@@ -1,5 +1,8 @@
 # Connect a model on Android
 
+On a new install, tap **Gemini: free key, no card** on the first screen. Google’s key page opens; copy the key, come back and
+tap **Paste key**. For any other service, use the steps below.
+
 1. Open **Settings → Models and providers**. If a connection is open, tap
    **All providers**. Choose the service that issued your key. Tap **See all
    hosted services** if it isn’t in the first group.

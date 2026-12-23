@@ -2,6 +2,8 @@ package com.hydrogen.ai.ui
 
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.layout.onPlaced
+import androidx.compose.ui.layout.positionInParent
 
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.ui.semantics.heading
@@ -59,14 +61,18 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
+import kotlinx.coroutines.flow.filterNotNull
+import kotlinx.coroutines.flow.first
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import com.hydrogen.ai.R
+import com.hydrogen.ai.ui.components.OrbitButton
+import com.hydrogen.ai.ui.components.OrbitButtonStyle
 import com.hydrogen.ai.ui.components.OrbitSearchField
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.PasswordVisualTransformation
@@ -153,6 +159,8 @@ internal fun RelaySettingsSheet(
     savedKeyFor: (ProviderRoute, String) -> String? = { _, _ -> null },
     /** Opens the sheet on this provider card (first-run setup); null keeps the saved provider. */
     initialPreset: ProviderPreset? = null,
+    /** The person asked for a key from [initialPreset]: open its key page once, unless a key is already saved. */
+    keyPageOnOpen: Boolean = false,
     startWithCatalog: Boolean = false,
     /** A deliberate choice from a live Desktop connection. Never written into SavedState. */
     initialPcServer: DeskModelDraft? = null,
@@ -234,7 +242,6 @@ internal fun RelaySettingsSheet(
         if (browseRequest == 0 || !modelList.isLoading) return@LaunchedEffect
         modelList = onBrowseModels(preset.route, effectiveUrl, modelId, if (onWifi) null else tokenInput.ifBlank { null })
     }
-    val uriHandler = LocalUriHandler.current
     val focusManager = LocalFocusManager.current
     @Suppress("DEPRECATION")
     val clipboard = androidx.compose.ui.platform.LocalClipboardManager.current
@@ -259,7 +266,35 @@ internal fun RelaySettingsSheet(
         openAiProtocol = if (isSaved) relayConfig.openAiProtocol else com.hydrogen.ai.model.OpenAiProtocol.CHAT_COMPLETIONS
     }
 
-    LaunchedEffect(initialPreset) { initialPreset?.let { choose(it) } }
+    // Survives a trip to the browser, but never holds the key itself.
+    var keyPageFrom by rememberSaveable { mutableStateOf<ProviderPreset?>(null) }
+    var keyPageFailed by rememberSaveable { mutableStateOf(false) }
+    var pasteNote by remember(credentialDraftKey) { mutableStateOf<Int?>(null) }
+    var pasteBottom by remember { mutableIntStateOf(0) }
+    fun openKeyPage(from: ProviderPreset) {
+        val page = keyPageFor(from) ?: return
+        keyPageFailed = !openWebPage(catalogContext, page)
+        keyPageFrom = from
+        pasteNote = null
+    }
+    // Reads the clipboard only from a tap on Paste key.
+    fun pasteKey() {
+        val copied = clipboard.getText()?.text?.trim().orEmpty()
+        val keys = copiedKeys(copied)
+        if (keys != null) { tokenInput = keys; validationError = null }
+        pasteNote = when {
+            keys != null -> R.string.setup_paste_done
+            copied.isEmpty() -> R.string.setup_paste_empty
+            else -> R.string.setup_paste_not_a_key
+        }
+    }
+
+    LaunchedEffect(initialPreset) {
+        initialPreset?.let {
+            choose(it)
+            if (keyPageOnOpen && keyPageFrom == null && savedKeyFor(it.route, it.defaultBaseUrl) == null) openKeyPage(it)
+        }
+    }
 
     fun persistDraftIfValid(requireModel: Boolean = true): Boolean {
         if (preset == ProviderPreset.OPENROUTER && openRouterFreeOnly &&
@@ -327,7 +362,18 @@ internal fun RelaySettingsSheet(
             runCatching { resultRequester.bringIntoView() }
         }
     }
-    LaunchedEffect(preset, showCatalog) { if (!showCatalog) detailsScroll.scrollTo(0) }
+    LaunchedEffect(preset, showCatalog, keyPageFrom) {
+        if (showCatalog) return@LaunchedEffect
+        detailsScroll.scrollTo(0)
+        // Back from the key page, Paste key is what comes next.
+        if (keyPageFrom == preset) {
+            // The sheet may still be opening: wait until the button has a place.
+            androidx.compose.runtime.withFrameNanos { }
+            val hidden = snapshotFlow { if (detailsScroll.viewportSize == 0 || pasteBottom == 0) null else pasteBottom - detailsScroll.viewportSize }
+                .filterNotNull().first()
+            detailsScroll.scrollTo(hidden.coerceAtLeast(0))
+        }
+    }
     ModalBottomSheet(
         modifier = Modifier.orbitLift(),
         onDismissRequest = onDismiss,
@@ -521,11 +567,37 @@ internal fun RelaySettingsSheet(
                 preset.keyRequired && !customOnPc -> uiResources.getString(R.string.ui_paste_the_api_key_from_this_provider_you_only)
                 else -> uiResources.getString(R.string.ui_optional_for_a_server_on_your_computer)
             }
+            val keyPage = keyPageFor(preset)
+            // A service with a key page and no saved key gets one clear Paste key instead of the small one in the field.
+            val offerPaste = keyPage != null && storedKeyLabel == null
+            if (offerPaste) {
+                when {
+                    preset == ProviderPreset.GOOGLE_GEMINI -> R.string.setup_google_data
+                    preset == ProviderPreset.OPENROUTER && openRouterFreeOnly -> R.string.setup_openrouter_data
+                    else -> null
+                }?.let { Text(uiResources.getString(it), style = OrbitTheme.type.bodySmall, color = OrbitTheme.colors.muted) }
+                Column(
+                    Modifier.fillMaxWidth().onPlaced { pasteBottom = it.positionInParent().y.toInt() + it.size.height },
+                    verticalArrangement = Arrangement.spacedBy(space.s)
+                ) {
+                    if (keyPageFrom == preset) Text(
+                        if (keyPageFailed) uiResources.getString(R.string.setup_no_browser, keyPage.removePrefix("https://"))
+                        else uiResources.getString(R.string.setup_come_back),
+                        Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+                        style = OrbitTheme.type.bodyMedium, color = OrbitTheme.colors.text
+                    )
+                    OrbitButton(uiResources.getString(R.string.setup_paste_key), { pasteKey() }, Modifier.fillMaxWidth(), style = OrbitButtonStyle.Tonal)
+                    pasteNote?.let {
+                        Text(uiResources.getString(it), Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+                            style = OrbitTheme.type.bodySmall, color = OrbitTheme.colors.muted)
+                    }
+                }
+            }
             val pastedKeyCount = if (onWifi) 0 else ProviderPresets.splitPastedKeys(tokenInput).size
             if (onWifi) Text(keyStatus, style = MaterialTheme.typography.bodySmall)
             else OutlinedTextField(
                 value = tokenInput,
-                onValueChange = { tokenInput = it; validationError = null },
+                onValueChange = { tokenInput = it; validationError = null; pasteNote = null },
                 label = { Text(if (storedKeyLabel != null) uiResources.getString(R.string.ui_replace_api_key_optional) else uiResources.getString(preset.keyLabelRes())) },
                 supportingText = {
                     Text(
@@ -539,21 +611,21 @@ internal fun RelaySettingsSheet(
                 singleLine = false,
                 maxLines = 3,
                 shape = OrbitTheme.shapes.l,
-                trailingIcon = {
+                trailingIcon = if (offerPaste) null else ({
                     TextButton(onClick = {
                         clipboard.getText()?.text?.trim()?.takeIf { it.isNotEmpty() }?.let { tokenInput = it; validationError = null }
                     }) { Text(uiResources.getString(R.string.ui_paste)) }
-                },
+                }),
                 modifier = Modifier.fillMaxWidth()
             )
-            keyPageFor(preset)?.let { page ->
+            if (keyPage != null) {
                 OutlinedButton(
                     shape = com.hydrogen.ai.ui.OrbitButtonShape,
-                    onClick = { runCatching { uriHandler.openUri(page) } },
+                    onClick = { openKeyPage(preset) },
                     modifier = Modifier.fillMaxWidth()
                 ) { Text(uiResources.getString(R.string.ui_get_a_key_from, preset.displayTitle(uiResources))) }
                 if (storedKeyLabel == null) Text(
-                    uiResources.getString(R.string.provider_key_billing),
+                    uiResources.getString(if (preset == ProviderPreset.GOOGLE_GEMINI) R.string.setup_google_cost else R.string.provider_key_billing),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )

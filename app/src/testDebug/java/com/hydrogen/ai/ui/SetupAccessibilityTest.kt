@@ -13,6 +13,7 @@ import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.SemanticsNodeInteraction
 import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertHasClickAction
 import androidx.compose.ui.test.assertHeightIsAtLeast
@@ -76,20 +77,56 @@ class SetupAccessibilityTest {
             }
         }
         compose.onNodeWithText("Welcome to Orbit").assert(heading)
-        val choices = listOf("Google Gemini", "More providers", "Orbit Desktop")
-        for (n in listOf(3, 2)) {
-            compose.runOnIdle { temporary.value = n == 2 }
+        val pc = "A model on your PC"
+        val all = listOf("Gemini: free key, no card", "OpenRouter: free models", pc, "More providers")
+        // A temporary chat has no PC row.
+        for (choices in listOf(all, all - pc)) {
+            compose.runOnIdle { temporary.value = pc !in choices }
             val group = compose.onNode(SemanticsMatcher.keyIsDefined(SemanticsProperties.CollectionInfo))
                 .fetchSemanticsNode().config
-            assertEquals(n, group[SemanticsProperties.CollectionInfo].rowCount)
+            assertEquals(choices.size, group[SemanticsProperties.CollectionInfo].rowCount)
             assertEquals(true, group[SemanticsProperties.IsTraversalGroup])
-            choices.take(n).forEachIndexed { index, title ->
+            choices.forEachIndexed { index, title ->
                 val row = target(title, Role.Button).fetchSemanticsNode().config
                 assertEquals(index, row[SemanticsProperties.CollectionItemInfo].rowIndex)
                 assertEquals(2, row[SemanticsProperties.Text].size) // title and hint, one action
             }
         }
-        compose.onNodeWithText("Orbit Desktop").assertDoesNotExist()
+        compose.onNodeWithText(pc).assertDoesNotExist()
+    }
+
+    @Config(qualifiers = "zh-rCN-w320dp-h568dp-mdpi")
+    @Test fun firstRunChoicesFitInChinese() {
+        compose.atLargeType {
+            EmptyChatPlaceholder(configured = false, onOpenSettings = {}, onSetupProvider = {}, onOpenDesktop = {}, onUsePrompt = {})
+        }
+        for (title in listOf("Gemini：免费密钥，无需银行卡", "OpenRouter：免费模型", "电脑上的模型", "更多服务")) {
+            target(title, Role.Button)
+            compose.onNodeWithText(title, useUnmergedTree = true).assertTextFits()
+        }
+    }
+
+    @Test fun theKeyStepFitsAndSaysWhatHappensToFreeChatsFirst() {
+        val config = RelayConfig()
+        compose.atLargeType {
+            RelaySettingsSheet(
+                relayConfig = config, hasToken = false, maskedTokenLabel = "", capabilities = config.capabilities(),
+                readiness = ProviderReadiness(), isCheckingHealth = false, onDismiss = {},
+                onSave = { _, _, _, _, _, _, _, _, _, _, _, _ -> }, onCheckHealth = {},
+                initialPreset = ProviderPreset.GOOGLE_GEMINI, keyPageOnOpen = true
+            )
+        }
+        val notice = compose.onNodeWithText("On the free tier, Google may use your messages", substring = true)
+        val hint = "Copy your key on the page that opened. Then come back and tap Paste key."
+        // In view on return, without scrolling.
+        compose.onNodeWithText("Paste key").assertIsDisplayed()
+        fun top(node: SemanticsNodeInteraction) = node.fetchSemanticsNode().positionInRoot.y
+        assertTrue(top(notice) < top(compose.onNodeWithText("Paste key")))
+        assertTrue(top(compose.onNodeWithText("Paste key")) < top(compose.onNodeWithText("Save and test connection")))
+        notice.performScrollTo().assertTextFits()
+        compose.onNodeWithText(hint).assert(polite).performScrollTo().assertTextFits()
+        target("Paste key", Role.Button)
+        target("Get a key from Google Gemini", Role.Button)
     }
 
     @Test fun aShortSettingsWindowLeavesRoomForSearchResultsAndDone() {
