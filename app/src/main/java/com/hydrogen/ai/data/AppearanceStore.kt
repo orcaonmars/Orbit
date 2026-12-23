@@ -20,9 +20,11 @@ class AppearanceStore(context: Context) {
     }
 
     fun save(value: AppearancePrefs) {
+        // Only a changed accent is a choice. Saving it with every other setting would pin the default for good.
+        val accentChosen = value.accent != load().accent
         prefs.edit {
             putString(KEY_MODE, value.themeMode.name)
-            putString(KEY_ACCENT, value.accent.name)
+            if (accentChosen) putString(KEY_ACCENT, value.accent.name)
             putBoolean(KEY_PURE_BLACK, value.pureBlack)
             putBoolean(KEY_HAPTICS, value.haptics)
             putBoolean(KEY_FOLLOW_UPS, value.followUpQuestions)

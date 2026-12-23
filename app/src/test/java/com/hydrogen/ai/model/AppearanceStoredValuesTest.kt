@@ -5,7 +5,7 @@ import org.junit.Test
 
 class AppearanceStoredValuesTest {
     @Test fun wrongAccentTypePreservesThemeAndOledMode() {
-        assertEquals(AppearancePrefs(ThemeMode.DARK, AccentId.SUN, true),
+        assertEquals(AppearancePrefs(ThemeMode.DARK, AccentId.TIDE, true),
             AppearancePrefs.parseStoredValues("DARK", 42, true))
     }
 

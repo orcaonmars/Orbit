@@ -223,12 +223,29 @@ class ThemeContrastTest {
     }
 
     @Test
-    fun everyAccentIdHasItsOwnAccentAndSunIsTheDefault() {
+    fun everyAccentIdHasItsOwnAccentAndTideIsTheDefault() {
         // Wallpaper has no fixed colour: it resolves from the system at runtime and is Sun here.
         assertEquals(OrbitAccents.all, AccentId.values().filter { it != AccentId.WALLPAPER }.map(OrbitAccents::of))
         assertEquals(OrbitAccents.Sun, OrbitAccents.of(AccentId.WALLPAPER))
         assertEquals(OrbitAccents.all.size, OrbitAccents.all.map { it.nightFill }.toSet().size)
-        assertEquals(OrbitAccents.Sun, OrbitAccents.of(com.hydrogen.ai.model.AppearancePrefs().accent))
+        assertEquals(OrbitAccents.Tide, OrbitAccents.of(com.hydrogen.ai.model.AppearancePrefs().accent))
+        assertEquals(OrbitPalettes.of(dark = true, accent = OrbitAccents.Tide), OrbitPalettes.Night)
+        assertEquals(OrbitPalettes.of(dark = false, accent = OrbitAccents.Tide), OrbitPalettes.Paper)
+    }
+
+    @Test
+    fun tideNeedsItsDarkerFormOnPaper() {
+        val tide = OrbitAccents.Tide
+        assertEquals(Color(0xFF5FD0BF), tide.nightAccent)
+        val paper = OrbitPalettes.of(dark = false, accent = tide)
+        // The Night colour could not be read on Paper, as text or as a tinted row's label.
+        assertTrue(ContrastPolicy.contrastRatio(tide.nightAccent.toArgb(), paper.bg.toArgb()) < 3.0)
+        for (row in listOf(paper.bg, paper.sidebar, paper.surface, paper.surface2, paper.raised)) {
+            assertTrue(ContrastPolicy.meetsAa(paper.accent.toArgb(), row.toArgb()))
+            assertTrue(ContrastPolicy.meetsAa(paper.accent.toArgb(), paper.accentSoft.compositeOver(row).toArgb()))
+            assertTrue(ContrastPolicy.meetsAa(paper.text.toArgb(), paper.accentSoft.compositeOver(row).toArgb()))
+        }
+        assertTrue(ContrastPolicy.meetsAa(paper.onAccent.toArgb(), paper.accentFill.toArgb()))
     }
 
     @Test

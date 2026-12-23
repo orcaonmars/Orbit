@@ -4,7 +4,7 @@
     <color name="orbit_night_background">#FF16181A</color>
     <color name="orbit_paper_background">#FFF8F5EF</color>
     <!-- The shortcut glyphs sit on the dark launcher tile in either system theme. -->
-    <color name="orbit_shortcut_accent">#FFDDA77F</color>
+    <color name="orbit_shortcut_accent">#FF5FD0BF</color>
     <!-- "Ask Orbit" home-screen widget (values-night has the dark pair): Paper surface, line and muted.
          Muted on surface is above 4.5:1 (ThemeContrastTest). -->
     <color name="widget_surface">#FFFFFDF9</color>
