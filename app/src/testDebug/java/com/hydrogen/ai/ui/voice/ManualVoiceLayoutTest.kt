@@ -10,6 +10,7 @@ import androidx.compose.ui.input.InputMode
 import androidx.compose.ui.input.InputModeManager
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.platform.LocalInputModeManager
+import androidx.compose.ui.platform.ViewRootForTest
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.*
@@ -70,6 +71,12 @@ class ManualVoiceLayoutTest {
     private fun button(name: String) = compose.onNodeWithContentDescription(name)
     private fun hold() = compose.onNodeWithText("Hold to talk")
 
+    /** Voice chat lives in the + menu. The mic in the composer only dictates. */
+    private fun openVoiceChat() {
+        button(MENU).assertIsDisplayed().performClick()
+        compose.onNodeWithText("Voice chat").performScrollTo().performClick()
+    }
+
     @Before fun open() {
         shadowOf(RuntimeEnvironment.getApplication()).grantPermissions(Manifest.permission.RECORD_AUDIO)
         ShadowSpeechRecognizer.setIsOnDeviceRecognitionAvailable(true)
@@ -101,7 +108,7 @@ class ManualVoiceLayoutTest {
                 LocalOrbitMotionTokens provides OrbitMotionTokens(reduced = true)
             ) { ChatScreen(vm) }
         }
-        button("Start voice chat").performClick()
+        openVoiceChat()
         compose.onNodeWithText("Hands-free", useUnmergedTree = true).performScrollTo().assertTextFits()
         compose.onNodeWithText("Push to talk", useUnmergedTree = true).performScrollTo().assertTextFits()
     }
@@ -170,7 +177,7 @@ class ManualVoiceLayoutTest {
         compose.runOnIdle { engine.triggerOnResults(words("wrong draft")); vm.updateDraft("My changes") }
         button("Finish and send").performClick()
         compose.runOnIdle { assertEquals("My changes", vm.uiState.value.draftText); vm.updateDraft("") }
-        button("Start voice chat").performClick()
+        openVoiceChat()
         compose.onNodeWithText("Push to talk").performClick()
         button("Start talking").performClick()
         compose.runOnIdle {
@@ -179,7 +186,7 @@ class ManualVoiceLayoutTest {
             host.lifecycle.currentState = Lifecycle.State.RESUMED
         }
         button("Start talking").assertDoesNotExist()
-        button("Start voice chat").assertIsDisplayed()
+        button(MENU).assertIsDisplayed()
         compose.runOnIdle { assertTrue(sent.isEmpty()) }
     }
 
@@ -205,4 +212,53 @@ class ManualVoiceLayoutTest {
         button("End voice chat").performClick()
         compose.runOnIdle { engine.triggerOnResults(words("late")); assertTrue(sent.isEmpty()) }
     }
+
+    private fun leaveVoiceMode() {
+        compose.onNodeWithText("Cancel").performClick()
+        compose.onNodeWithText("Push to talk").assertDoesNotExist()
+    }
+
+    @Test fun theComposerHasOneMicAndSendNeverTurnsIntoAnother() {
+        leaveVoiceMode()
+        button("Dictate").assertIsDisplayed().assertTouchHeightIsEqualTo(48.dp)
+        button("Start voice chat").assertDoesNotExist()
+        // Send keeps its place and name while there is nothing to send.
+        button("Send message").assertIsDisplayed().assertIsNotEnabled()
+        compose.runOnIdle { vm.updateDraft("A note") }
+        button("Send message").assertIsEnabled()
+        button("Dictate").assertIsDisplayed()
+    }
+
+    @OptIn(ExperimentalTestApi::class)
+    @Test fun aKeyboardReachesVoiceChatInTheMenu() {
+        leaveVoiceMode()
+        compose.runOnIdle { inputMode.requestInputMode(InputMode.Keyboard) }
+        button(MENU).performSemanticsAction(SemanticsActions.RequestFocus).assertIsFocused()
+        button(MENU).performKeyInput { pressKey(Key.Enter) }
+        val row = compose.onNode(hasText("Voice chat") and hasClickAction()).performScrollTo()
+        row.assertHeightIsAtLeast(48.dp)
+        for (text in listOf("Voice chat", "Talk with Orbit and hear the replies")) {
+            compose.onNodeWithText(text, useUnmergedTree = true).performScrollTo().assertTextFits()
+        }
+        // The menu is its own window, so it leaves touch mode by itself.
+        val menu = (row.fetchSemanticsNode().root as ViewRootForTest).view
+        compose.runOnIdle { menu.requestFocusFromTouch() }
+        row.performSemanticsAction(SemanticsActions.RequestFocus).assertIsFocused()
+        row.performKeyInput { pressKey(Key.Enter) }
+        compose.onNodeWithText("Push to talk").performScrollTo().assertIsDisplayed()
+    }
+
+    @Test fun voiceChatWaitsUntilTheMessageIsSentOrCleared() {
+        leaveVoiceMode()
+        compose.runOnIdle { vm.updateDraft("Keep these words") }
+        button(MENU).performClick()
+        val row = compose.onNode(hasText("Voice chat") and hasText("Send or clear your message first"))
+        row.performScrollTo().assertIsNotEnabled()
+        compose.runOnIdle { vm.updateDraft("") }
+        row.assertDoesNotExist()
+        compose.onNodeWithText("Voice chat").assertIsEnabled()
+        assertNull(ShadowSpeechRecognizer.getLatestSpeechRecognizer())
+    }
+
+    private companion object { const val MENU = "Add photos, files or voice chat" }
 }

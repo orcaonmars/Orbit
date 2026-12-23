@@ -129,7 +129,7 @@ class VoiceInputBoundaryTest {
                         assertEquals(
                             "voice=$voice sending=$sending attachments=$attachments draft=[$draft]",
                             expected,
-                            VoiceInputPolicy.showMicInsteadOfSend(voice, sending, draft, attachments)
+                            VoiceInputPolicy.canStartVoiceChat(voice, sending, draft, attachments)
                         )
                     }
                 }

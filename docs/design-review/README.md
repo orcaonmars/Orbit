@@ -46,3 +46,12 @@ Real app UI drawn by Robolectric at 360 dp with demo chats, Paper beside Night.
 | --- | --- |
 | `one-logo-icons` | Top to bottom: launcher and themed icon, notification, Quick Settings tile, splash (Paper only), then the marks inside the app and on the voice screen. The dot is flat, and the plain rings and the notification's speech bubble became the C and dot. |
 | `one-logo-reply` | The mark beside a reply. |
+
+## One mic
+
+Real app UI drawn by Robolectric at 360 dp with demo chats.
+
+| Screen | What changed |
+| --- | --- |
+| `one-mic-composer` | The composer has one mic, for dictation, in Paper and Night. The accent button is always Send, so it is grey until there is something to send. |
+| `one-mic-menu` | Voice chat moved to the + menu: Paper, Night, and the lower half at 200% text. |

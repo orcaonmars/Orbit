@@ -143,21 +143,21 @@ class VoiceInputContractTest {
     @Test
     fun micButtonHidesOnceRecognizerResultLandsInDraft() {
         var draft = ""
-        assertTrue(VoiceInputPolicy.showMicInsteadOfSend(true, false, draft, false))
+        assertTrue(VoiceInputPolicy.canStartVoiceChat(true, false, draft, false))
 
         val empty = VoiceInputPolicy.bestTranscript(emptyList())
         assertNull(empty)
         draft = VoiceInputPolicy.mergeIntoDraft(draft, empty.orEmpty())
         assertEquals("", draft)
-        assertTrue(VoiceInputPolicy.showMicInsteadOfSend(true, false, draft, false))
+        assertTrue(VoiceInputPolicy.canStartVoiceChat(true, false, draft, false))
 
         val heard = VoiceInputPolicy.bestTranscript(listOf(null, "  ", " set a timer "))
         assertEquals("set a timer", heard)
         draft = VoiceInputPolicy.mergeIntoDraft(draft, heard!!)
         assertEquals("set a timer", draft)
-        assertFalse(VoiceInputPolicy.showMicInsteadOfSend(true, false, draft, false))
+        assertFalse(VoiceInputPolicy.canStartVoiceChat(true, false, draft, false))
 
-        assertTrue(VoiceInputPolicy.showMicInsteadOfSend(true, false, "  ", false))
+        assertTrue(VoiceInputPolicy.canStartVoiceChat(true, false, "  ", false))
         assertEquals("x", VoiceInputPolicy.mergeIntoDraft("  ", "x"))
     }
 
