@@ -4372,7 +4372,7 @@ private fun ReplyHeader(name: String, working: Boolean, modifier: Modifier = Mod
             if (spokenState != null) contentDescription = spokenState
         }
     ) {
-        OrbitIndicator(spinning = working, size = 22.dp, ringColor = orbit.muted, dotColor = orbit.accent)
+        OrbitIndicator(spinning = working, size = 22.dp)
         if (name.isNotBlank()) {
             Spacer(Modifier.width(OrbitTheme.space.s))
             Text(
@@ -4458,7 +4458,7 @@ private fun ThoughtLine(messageId: String, thinking: String, live: Boolean, thin
                 .padding(end = OrbitTheme.space.xs)
                 .semantics { stateDescription = if (open) uiResources.getString(R.string.ui_shown) else uiResources.getString(R.string.ui_hidden) }
         ) {
-            OrbitIndicator(spinning = false, size = 14.dp, ringColor = orbit.muted, dotColor = orbit.accent)
+            OrbitIndicator(spinning = false, size = 14.dp)
             Spacer(Modifier.width(OrbitTheme.space.s))
             Text(text = label, style = OrbitTheme.type.bodyMedium, color = orbit.muted)
             Icon(

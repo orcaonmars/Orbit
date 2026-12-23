@@ -31,6 +31,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.StrokeCap
@@ -75,8 +76,8 @@ internal fun temporaryFailureWording(sentence: String, temporary: Boolean): Stri
         .replace("Partial reply saved", TemporaryChatCopy.PARTIAL_KEPT)
 
 /**
- * The temporary chat mark: Orbit's ring and dot, with the ring broken into dashes, an orbit that leaves no trace.
- * Off, the dot is an empty outline; [on], ring and dot take the accent and the dot fills in. Decorative; callers
+ * The temporary chat mark: the Orbit mark's C and dot, with the C broken into dashes, an orbit that leaves no trace.
+ * Off, the dot is an empty outline; [on], both take the accent and the dot fills in. Decorative; callers
  * give screen readers the words.
  */
 @Composable
@@ -93,19 +94,22 @@ fun TemporaryChatGlyph(
         val ringWidth = s * 0.085f
         val dotRadius = s * 0.14f
         val radius = s / 2f - dotRadius
-        // Twelve dashes that close evenly round the ring, whatever the size.
-        val step = (2 * PI * radius).toFloat() / 12f
-        drawCircle(
+        // Nine dashes and eight gaps along the C, whatever the size.
+        val step = (1.5 * PI * radius).toFloat() / 17f
+        drawArc(
             tint,
-            radius = radius,
-            center = center,
+            startAngle = 0f,
+            sweepAngle = 270f,
+            useCenter = false,
+            topLeft = center - Offset(radius, radius),
+            size = Size(radius * 2f, radius * 2f),
             style = Stroke(
                 width = ringWidth,
                 cap = StrokeCap.Round,
-                pathEffect = PathEffect.dashPathEffect(floatArrayOf(step * 0.5f, step * 0.5f), step * 0.25f)
+                pathEffect = PathEffect.dashPathEffect(floatArrayOf(step, step))
             )
         )
-        // 1 o'clock, where the logo's dot rests.
+        // In the opening, where the logo's dot rests.
         val rad = Math.toRadians(REST_DEGREES.toDouble())
         val dot = Offset(center.x + radius * cos(rad).toFloat(), center.y + radius * sin(rad).toFloat())
         if (on) {

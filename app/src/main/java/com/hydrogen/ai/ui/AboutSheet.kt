@@ -55,7 +55,6 @@ import androidx.compose.ui.unit.dp
 import com.hydrogen.ai.BuildConfig
 import com.hydrogen.ai.R
 import com.hydrogen.ai.model.AboutOrbit
-import com.hydrogen.ai.ui.theme.OrbitPalettes
 import com.hydrogen.ai.ui.theme.OrbitTheme
 
 /**
@@ -324,10 +323,10 @@ private fun AppMarkTile() {
         modifier = Modifier
             .size(76.dp)
             .clip(shape)
-            .background(OrbitPalettes.Night.surface)
             .border(1.dp, OrbitTheme.colors.line, shape),
         contentAlignment = Alignment.Center
     ) {
+        Image(painterResource(R.drawable.ic_launcher_background), contentDescription = null, modifier = Modifier.fillMaxSize())
         // The adaptive foreground includes the launcher safe zone. Fill the tile, keeping that margin.
         Image(painterResource(R.drawable.ic_launcher_foreground), contentDescription = null, modifier = Modifier.fillMaxSize())
     }
