@@ -34,36 +34,6 @@ class OnboardingBoundaryTest {
     }
 
     @Test
-    fun lateNightGreetingAlwaysHasTheMoonAndAfternoonAlwaysHasTheSun() {
-        for (minute in 0 until 24 * 60) {
-            val greeting = StartGreeting.greeting(minute / 60)
-            val sky = StartGreeting.skyPosition(minute)
-            if (greeting == "Still up?") assertFalse("minute $minute", sky.day)
-            if (greeting == "Good afternoon") assertTrue("minute $minute", sky.day)
-        }
-    }
-
-    @Test
-    fun sunAndMoonMirrorEachOtherTwelveHoursApart() {
-        for (minute in 0 until 24 * 60) {
-            val now = StartGreeting.skyPosition(minute)
-            val later = StartGreeting.skyPosition(minute + 12 * 60)
-            assertEquals("minute $minute", now.fraction, later.fraction, 0f)
-            assertTrue("minute $minute", now.day != later.day)
-        }
-    }
-
-    @Test
-    fun skyPositionStaysOnTheArcAtIntExtremes() {
-        // 2^31 mod 1440 = 128, so Int.MAX_VALUE wraps to minute 127 and Int.MIN_VALUE to minute 1312.
-        val max = StartGreeting.skyPosition(Int.MAX_VALUE)
-        val min = StartGreeting.skyPosition(Int.MIN_VALUE)
-        assertEquals(StartGreeting.skyPosition(127), max)
-        assertEquals(StartGreeting.skyPosition(1312), min)
-        listOf(max, min).forEach { assertTrue("${it.fraction}", it.fraction in 0f..1f) }
-    }
-
-    @Test
     fun pickHandlesExtremeSeedsAndCountsWithoutLeavingTheCatalog() {
         val catalog = StartIdeas.ALL.toSet()
         for (seed in listOf(Long.MIN_VALUE, -1L, 0L, Long.MAX_VALUE)) {

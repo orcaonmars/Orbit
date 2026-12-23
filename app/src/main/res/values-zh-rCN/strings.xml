@@ -487,6 +487,7 @@
     <string name="ui_pc_fingerprint">电脑指纹</string>
     <string name="ui_phone_fingerprint">手机指纹</string>
     <string name="ui_photo">照片 %1$d</string>
+    <string name="staged_photo_label">第 %1$d 张照片，共 %2$d 张，%3$s</string>
     <string name="ui_photo_of">第 %1$d 张照片，共 %2$d 张</string>
     <string name="ui_photo_preview">照片预览</string>
     <string name="ui_photos">%1$d 张照片</string>
@@ -1950,6 +1951,7 @@
     <plurals name="message_spoken_attachments">
         <item quantity="other">%1$d 个附件</item>
     </plurals>
+    <string name="reply_spoken_started">正在回复</string>
     <string name="reply_spoken_ready">回复已完成</string>
     <string name="reply_spoken_stopped">回复已停止</string>
     <string name="reply_spoken_failed">回复失败。%1$s</string>

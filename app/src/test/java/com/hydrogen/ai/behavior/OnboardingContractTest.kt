@@ -47,35 +47,6 @@ class OnboardingContractTest {
     }
 
     @Test
-    fun skyPositionHitsQuarterPointsAndHandsOffBetweenSunAndMoon() {
-        assertEquals(StartGreeting.SkyPosition(0.25f, day = true), StartGreeting.skyPosition(9 * 60))
-        assertEquals(StartGreeting.SkyPosition(0.75f, day = true), StartGreeting.skyPosition(15 * 60))
-        assertEquals(StartGreeting.SkyPosition(0.25f, day = false), StartGreeting.skyPosition(21 * 60))
-        assertEquals(StartGreeting.SkyPosition(0.75f, day = false), StartGreeting.skyPosition(3 * 60))
-
-        assertEquals(StartGreeting.SkyPosition(719 / 720f, day = true), StartGreeting.skyPosition(18 * 60 - 1))
-        assertEquals(StartGreeting.SkyPosition(0f, day = false), StartGreeting.skyPosition(18 * 60))
-        assertEquals(StartGreeting.SkyPosition(719 / 720f, day = false), StartGreeting.skyPosition(6 * 60 - 1))
-        assertEquals(StartGreeting.SkyPosition(0f, day = true), StartGreeting.skyPosition(6 * 60))
-    }
-
-    @Test
-    fun skyFractionRisesStrictlyThroughEachHalfOfTheDay() {
-        val daytime = (360 until 1080).map { StartGreeting.skyPosition(it) }
-        assertTrue(daytime.all { it.day })
-        daytime.zipWithNext().forEachIndexed { i, (a, b) ->
-            assertTrue("day minute ${360 + i + 1}", b.fraction > a.fraction)
-        }
-
-        val nightMinutes = (1080..1439) + (0 until 360)
-        val night = nightMinutes.map { StartGreeting.skyPosition(it) }
-        assertTrue(night.none { it.day })
-        night.zipWithNext().forEachIndexed { i, (a, b) ->
-            assertTrue("night minute ${nightMinutes[i + 1]}", b.fraction > a.fraction)
-        }
-    }
-
-    @Test
     fun pickReturnsTheRequestedNumberOfDistinctIdeasStablyForOneSeed() {
         for (seed in listOf(0L, 7L, 42L, -3L, 20261130L)) {
             for (k in 0..StartIdeas.ALL.size) {

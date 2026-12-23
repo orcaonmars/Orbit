@@ -504,6 +504,7 @@
     <string name="ui_pc_fingerprint">PC fingerprint</string>
     <string name="ui_phone_fingerprint">Phone fingerprint</string>
     <string name="ui_photo">Photo %1$d</string>
+    <string name="staged_photo_label">photo %1$d of %2$d, %3$s</string>
     <string name="ui_photo_of">Photo %1$d of %2$d</string>
     <string name="ui_photo_preview">Photo preview</string>
     <string name="ui_photos">%1$d photos</string>
@@ -1990,9 +1991,10 @@
         <item quantity="other">%1$d attachments</item>
     </plurals>
     <!-- Said once by a screen reader when a reply that was being written ends. -->
-    <string name="reply_spoken_ready">Reply ready</string>
-    <string name="reply_spoken_stopped">Reply stopped</string>
-    <string name="reply_spoken_failed">Reply failed. %1$s</string>
+    <string name="reply_spoken_started">Responding</string>
+    <string name="reply_spoken_ready">Response complete</string>
+    <string name="reply_spoken_stopped">Response stopped</string>
+    <string name="reply_spoken_failed">Response failed. %1$s</string>
     <string name="reply_note_limit">Asked for a reply limit of %1$d tokens</string>
     <string name="reply_note_effort">Asked for %1$s effort</string>
     <string name="top_bar_choose_model">Choose a model</string>

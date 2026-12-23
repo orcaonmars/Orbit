@@ -19,6 +19,8 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.assertHasClickAction
 import androidx.compose.ui.test.assertHeightIsAtLeast
 import androidx.compose.ui.test.assertIsDisplayed
@@ -80,9 +82,14 @@ class ChatLayoutTest {
                 }
             }
         }
-        for (action in listOf("Send message", "Stop response")) {
-            compose.onNodeWithContentDescription(action)
-                .assertIsDisplayed().assertHasClickAction().performClick()
+        for ((action, order) in listOf("Send message" to null, "Stop response" to -1f)) {
+            val button = compose.onNodeWithContentDescription(action).assertIsDisplayed().assertHasClickAction()
+            val node = button.fetchSemanticsNode()
+            // Stop comes first in the composer; the group keeps it from jumping ahead of the rest of the screen.
+            assertEquals(action, order, node.config.getOrNull(SemanticsProperties.TraversalIndex))
+            assertEquals(true, generateSequence(node.parent) { it.parent }
+                .firstNotNullOfOrNull { it.config.getOrNull(SemanticsProperties.IsTraversalGroup) })
+            button.performClick()
         }
         compose.runOnIdle { assertEquals(listOf("send", "stop"), events) }
     }
