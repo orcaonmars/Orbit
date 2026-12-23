@@ -73,18 +73,22 @@ object OrbitAccents {
     // Paper Sun text accent is #9A520A (not the first draft's #A65A0A) so links also pass 4.5:1 on surface-2, and
     // its on-accent is dark like Night's: white on #C46F12 was only 3.73:1, #1D1405 is 4.88:1.
     val Sun = OrbitAccent("Sun", Color(0xFFDDA77F), Color(0xFFDDA77F), Color(0xFF24160C), Color(0xFF9A520A), Color(0xFFC46F12), Color(0xFF1D1405))
+    // #5FD0BF is only 1.7:1 on Paper, so text there is the darker #0F6B63 and fills are #0F766E with white on top.
     val Tide = OrbitAccent("Tide", Color(0xFF5FD0BF), Color(0xFF5FD0BF), Color(0xFF04201C), Color(0xFF0F6B63), Color(0xFF0F766E), Color.White)
     val Nebula = OrbitAccent("Nebula", Color(0xFFB9A2FF), Color(0xFFB9A2FF), Color(0xFF1A1033), Color(0xFF6142C2), Color(0xFF6D4ACF), Color.White)
     val Ember = OrbitAccent("Ember", Color(0xFFFF8F70), Color(0xFFFF8F70), Color(0xFF2A0C04), Color(0xFFA8401F), Color(0xFFB4472A), Color.White)
     val Glacier = OrbitAccent("Glacier", Color(0xFF8DBDFF), Color(0xFF8DBDFF), Color(0xFF06182F), Color(0xFF2457B5), Color(0xFF2F64C9), Color.White)
 
-    val all: List<OrbitAccent> = listOf(Sun, Tide, Nebula, Ember, Glacier)
+    val all: List<OrbitAccent> = listOf(Tide, Sun, Nebula, Ember, Glacier)
+
+    /** The accent of a new install. */
+    val Default: OrbitAccent = of(AccentId.DEFAULT)
 
     /** The static accent for [id]. Wallpaper has no fixed colour, so it is Sun here; [resolve] reads the wallpaper. */
     fun of(id: AccentId): OrbitAccent = when (id) {
         AccentId.WALLPAPER -> Sun
-        AccentId.SUN -> Sun
         AccentId.TIDE -> Tide
+        AccentId.SUN -> Sun
         AccentId.NEBULA -> Nebula
         AccentId.EMBER -> Ember
         AccentId.GLACIER -> Glacier
@@ -145,10 +149,10 @@ object OrbitPalettes {
         text = Color(0xFFF3F0EA),
         muted = Color(0xFFC2BAB0),
         faint = Color(0xFFABA499),
-        accent = OrbitAccents.Sun.nightAccent,
-        accentFill = OrbitAccents.Sun.nightFill,
-        onAccent = OrbitAccents.Sun.nightOn,
-        accentSoft = OrbitAccents.Sun.nightFill.copy(alpha = 0.14f),
+        accent = OrbitAccents.Default.nightAccent,
+        accentFill = OrbitAccents.Default.nightFill,
+        onAccent = OrbitAccents.Default.nightOn,
+        accentSoft = OrbitAccents.Default.nightFill.copy(alpha = 0.14f),
         positive = Color(0xFF8FD19E),
         negative = Color(0xFFFF9F8F),
         warning = Color(0xFFE8A317),
@@ -168,10 +172,10 @@ object OrbitPalettes {
         text = Color(0xFF1E1B16),
         muted = Color(0xFF5E574B),
         faint = Color(0xFF6F675A),
-        accent = OrbitAccents.Sun.paperAccent,
-        accentFill = OrbitAccents.Sun.paperFill,
-        onAccent = OrbitAccents.Sun.paperOn,
-        accentSoft = OrbitAccents.Sun.paperFill.copy(alpha = 0.07f),
+        accent = OrbitAccents.Default.paperAccent,
+        accentFill = OrbitAccents.Default.paperFill,
+        onAccent = OrbitAccents.Default.paperOn,
+        accentSoft = OrbitAccents.Default.paperFill.copy(alpha = 0.07f),
         positive = Color(0xFF2F6B3A),
         negative = Color(0xFFB3261E),
         warning = Color(0xFF8A5A00),
@@ -190,7 +194,7 @@ object OrbitPalettes {
         line = Color(0xFF35312D)
     )
 
-    fun of(dark: Boolean, pureBlack: Boolean = false, accent: OrbitAccent = OrbitAccents.Sun): OrbitPalette {
+    fun of(dark: Boolean, pureBlack: Boolean = false, accent: OrbitAccent = OrbitAccents.Default): OrbitPalette {
         val base = when {
             !dark -> Paper
             pureBlack -> Midnight

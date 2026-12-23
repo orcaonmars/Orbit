@@ -173,7 +173,7 @@ class AccessibilityLayoutWorkflowTest {
 
         // Corrupted stored types recover independently and keep the valid theme.
         val corrupted = AppearancePrefs.parseStoredValues("SYSTEM", 42, "yes")
-        assertEquals(AppearancePrefs(ThemeMode.SYSTEM, AccentId.SUN, false), corrupted)
+        assertEquals(AppearancePrefs(ThemeMode.SYSTEM, AccentId.TIDE, false), corrupted)
         assertEquals(R.string.appearance_preview_system_dark, previewStateLabel(corrupted.themeMode, systemDark = true, pureBlack = corrupted.pureBlack))
         assertEquals(R.string.appearance_preview_system_light, previewStateLabel(corrupted.themeMode, systemDark = false, pureBlack = corrupted.pureBlack))
 
