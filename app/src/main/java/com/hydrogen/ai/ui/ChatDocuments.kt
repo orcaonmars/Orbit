@@ -85,6 +85,9 @@ internal object ChatShare {
 
     private fun directory(context: Context) = File(context.cacheDir, "documents/shared-chats")
 
+    /** For files on their way to another app. [clearOld] empties it a day later. */
+    fun folder(context: Context): File = directory(context).apply { mkdirs() }
+
     fun clearOld(context: Context, now: Long = System.currentTimeMillis()) {
         directory(context).listFiles()?.forEach {
             if (it.isFile && it.lastModified() < now - KEEP_MS) it.delete()
@@ -99,8 +102,7 @@ internal object ChatShare {
         if (text.length <= TEXT_LIMIT) return send.setType("text/plain").putExtra(Intent.EXTRA_TEXT, text)
         // An explicit share is allowed, but temporary chats must never become a cache file.
         if (chat.temporary) return null
-        val folder = directory(context).apply { mkdirs() }
-        val file = File.createTempFile("orbit-chat-", ".md", folder)
+        val file = File.createTempFile("orbit-chat-", ".md", folder(context))
         try {
             file.writeText(text, Charsets.UTF_8)
             val uri = FileProvider.getUriForFile(context, context.packageName + ".fileprovider", file)

@@ -10,7 +10,7 @@ class ReplyActionLayoutTest {
     @Test fun familiarActionsRemainInlineOnNormalPhone() {
         val plan = ReplyActionLayout.plan(all, 320f)
         assertEquals(listOf(ReplyAction.COPY, ReplyAction.READ, ReplyAction.RETRY, ReplyAction.SHARE), plan.inline)
-        assertEquals(listOf(ReplyAction.COMPARE, ReplyAction.BRANCH), plan.overflow)
+        assertEquals(listOf(ReplyAction.PICTURE, ReplyAction.COMPARE, ReplyAction.BRANCH), plan.overflow)
     }
 
     @Test fun narrowWidthMovesActionsIntoOverflowWithoutLosingThem() {

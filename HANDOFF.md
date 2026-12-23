@@ -114,6 +114,7 @@ Check actual TalkBack speech on a phone.
 - Search in the drawer covers saved and archived chats, project names, visible message text and attachment names. Selecting a passage opens Find in chat. A project can be opened directly or assigned from a result, including an archived one.
 - The chat menu shares one chat or saves it as Markdown. Project export includes the chats visible in that project; Settings exports the saved history, including archived chats. Neither export includes temporary chats, unsent drafts, earlier versions, project instructions or attachment files.
 - A large share uses a read-only document grant rather than putting the transcript into the share intent. Temporary chats never use this cache. The next chat screen startup removes cached shares over a day old.
+- An answer's **More actions > Share as image** shows the picture before it goes anywhere (`AnswerPicture.kt`). Everything has to show in a still picture, so `LocalStillPicture` hides the buttons, wraps code, narrows tables and shrinks what is still too wide. It uses the same share folder, and temporary chats don't offer it. `AnswerPictureTest` draws one; its file grant check, like the one for chats, fails on Windows and passes on CI.
 - Test with the debug JVM suite and lint. The compact-window tests exercise search navigation, accessible filing, the document picker and share grants. Check recipient app behavior on a phone separately.
 
 ## Project file priority

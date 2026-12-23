@@ -1,13 +1,13 @@
 package com.hydrogen.ai.ui
 
-internal enum class ReplyAction { COPY, READ, RETRY, SHARE, COMPARE, BRANCH }
+internal enum class ReplyAction { COPY, READ, RETRY, SHARE, PICTURE, COMPARE, BRANCH }
 
 internal data class ReplyActionPlan(val inline: List<ReplyAction>, val overflow: List<ReplyAction>)
 
 /** Keep common actions easy to reach and guarantee a 48 dp target without clipping secondary actions. */
 internal object ReplyActionLayout {
     private const val TARGET_DP = 48f
-    private val secondary = setOf(ReplyAction.COMPARE, ReplyAction.BRANCH)
+    private val secondary = setOf(ReplyAction.PICTURE, ReplyAction.COMPARE, ReplyAction.BRANCH)
 
     fun plan(available: List<ReplyAction>, widthDp: Float): ReplyActionPlan {
         val ordered = available.distinct()
