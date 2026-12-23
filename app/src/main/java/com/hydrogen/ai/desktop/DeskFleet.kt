@@ -51,9 +51,11 @@ import com.hydrogen.ai.ui.theme.OrbitTheme
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
+import kotlinx.serialization.json.put
 
 internal val fleetProviders = mapOf(
     "any" to "Any", "openai" to "OpenAI", "anthropic" to "Anthropic",
@@ -76,6 +78,19 @@ private val labels = mapOf(
 /** A draft belongs to one question, not to every future question from the same task. */
 internal data class FleetPrompt(val task: String, val question: String, val revision: String)
 
+/** One request of a running agent program. Without `step` the phone can't show all of it, so it can only be declined here. */
+internal data class FleetAsk(val task: String, val approval: String, val step: DeskStep?) {
+    fun answer(approve: Boolean, confirmRisk: Boolean): JsonObject {
+        require(!approve || (step != null && step.reviewable && step.id == approval && (step.risks.isEmpty() || confirmRisk)))
+        return buildJsonObject {
+            put("task", task.checkedId())
+            put("approval", approval.checkedId())
+            put("approve", approve)
+            if (approve && step?.risks?.isNotEmpty() == true) put("confirmRisk", true)
+        }
+    }
+}
+
 /** A task's place in a goal plan started on the PC. Only the plan id and order come to the phone. */
 internal data class FleetPlanRef(val id: String, val number: Int, val total: Int)
 
@@ -89,7 +104,8 @@ internal data class FleetItem(
     val health: String = "",
     val updated: Long? = null,
     val questionRevision: String? = null,
-    val plan: FleetPlanRef? = null
+    val plan: FleetPlanRef? = null,
+    val ask: FleetAsk? = null
 ) {
     /** The continuity word Orbit Desktop shows for this task: Watching, Restarted, Needs you, Paused or Done. */
     val watch get() = DeskWatch.fleet(status, health)
@@ -101,7 +117,7 @@ internal data class FleetItem(
     val prompt get() = questionRevision?.takeIf { answerable && QUESTION_REVISION.matches(it) }
         ?.let { FleetPrompt(id, question, it) }
 
-    val statusLabel get() = if (prompt != null) "Waiting for your answer" else labels.getValue(status)
+    val statusLabel get() = if (prompt != null || ask?.step != null) "Waiting for your answer" else labels.getValue(status)
 
     val actions get() = when (status) {
         "running", "queued", "waiting-key" -> listOf("pause", "stop")
@@ -169,6 +185,13 @@ internal fun List<FleetItem>.fleetFocusRow(task: String?, creating: Boolean, lea
     return FleetFocusRow(task, row + 3 + (if (lead != null) 1 else 0) + (if (creating) 1 else 0))
 }
 
+/** Only a complete preview that belongs to this exact request can be approved. */
+private fun JsonObject.agentAsk(task: String): FleetAsk? = runCatching {
+    val id = (get("id") as JsonPrimitive).also { require(it.isString && QUESTION_REVISION.matches(it.content)) }.content
+    val step = runCatching { (get("step") as JsonObject).step() }.getOrNull()?.takeIf { it.id == id && it.reviewable }
+    FleetAsk(task, id, step)
+}.getOrNull()
+
 private fun JsonObject.planRef(): FleetPlanRef? = runCatching {
     val id = (get("id") as JsonPrimitive).also { require(it.isString) }.content
     val number = (get("number") as JsonPrimitive).content.toInt()
@@ -205,7 +228,8 @@ internal fun JsonElement.fleetItems(): List<FleetItem> {
             val updated = if ("updated" in this) number("updated") else null
             // Optional: only tasks from a goal plan, and only from newer desktops.
             val plan = (get("plan") as? JsonObject)?.planRef()
-            FleetItem(id, string("title").deviceLabel(), status, turns, limit, note, budget, question, health, updated, revision, plan)
+            val ask = (get("approval") as? JsonObject)?.takeIf { status == "needs-attention" }?.agentAsk(id)
+            FleetItem(id, string("title").deviceLabel(), status, turns, limit, note, budget, question, health, updated, revision, plan, ask)
         }
     }
 }
@@ -256,6 +280,7 @@ internal fun DeskFleetPanel(controller: DeskController) {
     var sentTo by remember { mutableStateOf<String?>(null) }
     var sentNote by remember { mutableStateOf("") }
     val session = controller.draftSession
+    var asking by remember(session) { mutableStateOf<FleetAsk?>(null) }
     val review = controller.fleetFolderReview
     val answers = rememberFleetAnswers(session, controller.fleetItems)
     LaunchedEffect(controller.fleetItems) {
@@ -298,6 +323,16 @@ internal fun DeskFleetPanel(controller: DeskController) {
         { controller.closeLeadReview(leadReview) }, { controller.applyLead(leadReview) },
         { file, line, note -> controller.commentLead(leadReview, file, line, note) },
         { task, note, output -> controller.sendBackLead(leadReview, task, note, output) })
+    val request = asking
+    val requested = request?.step
+    if (request != null && requested != null) DeskStepPanel(
+        step = requested, valid = controller.fleetItems.any { it.ask == request }, heading = uiResources.getString(R.string.fleet_ask_heading),
+        about = uiResources.getString(R.string.fleet_ask_about), busy = !ready, withNote = false, dismiss = { asking = null },
+        decide = { approve, confirmed, _ ->
+            asking = null
+            if (session === controller.draftSession) controller.decideFleet(request, approve, confirmed)
+        }
+    )
     LazyColumn(state = list, contentPadding = PaddingValues(space.l), verticalArrangement = Arrangement.spacedBy(space.m)) {
         item(key = "navigation") { DeskNavigation(controller) }
         item(key = "overview") {
@@ -382,6 +417,9 @@ internal fun DeskFleetPanel(controller: DeskController) {
                         }
                     }
                 }
+                if (controller.info?.fleetDecide == true) FleetAskReview(item, ready, review = { asking = it }) { ask ->
+                    if (session === controller.draftSession) controller.decideFleet(ask, approve = false, confirmedRisk = false)
+                }
                 if (steering == item.id && item.steerable) {
                     DeskDraftField(controller.draftSession, DeskDraft.Guidance, item.id, guidance, ready) {
                         guidance = it
@@ -405,6 +443,23 @@ internal fun DeskFleetPanel(controller: DeskController) {
         }
         item { TextButton(controller::disconnect) { Text(uiResources.getString(R.string.ui_disconnect_from_pc)) } }
     }
+}
+
+/** The request itself opens in a full review. What can't be shown whole can only be declined. */
+@Composable
+internal fun FleetAskReview(item: FleetItem, ready: Boolean, review: (FleetAsk) -> Unit, decline: (FleetAsk) -> Unit) {
+    val uiResources = LocalResources.current
+    val ask = item.ask ?: return
+    Text(uiResources.getString(if (ask.step != null) R.string.fleet_ask_waiting else R.string.fleet_ask_on_pc),
+        Modifier.fillMaxWidth().semantics { liveRegion = LiveRegionMode.Polite }, style = OrbitTheme.type.bodyLarge)
+    if (ask.step != null) OrbitButton(
+        uiResources.getString(R.string.fleet_ask_review), { review(ask) },
+        Modifier.fillMaxWidth().semantics { contentDescription = uiResources.getString(R.string.fleet_ask_review_named, item.title) }, enabled = ready
+    ) else OrbitButton(
+        uiResources.getString(R.string.fleet_ask_decline), { decline(ask) },
+        Modifier.semantics { contentDescription = uiResources.getString(R.string.fleet_ask_decline_named, item.title) },
+        enabled = ready, style = OrbitButtonStyle.Secondary
+    )
 }
 
 /** Survive scrolling, not a new pairing session or recreation of this private panel. */
@@ -496,7 +551,7 @@ internal fun FleetTaskHeading(item: FleetItem) {
     item.plan?.let { Text(uiResources.getString(R.string.ui_task_of_in_a_goal_plan, it.number, it.total), style = OrbitTheme.type.labelMedium, color = colors.muted) }
     DeskHeading(item.title.ifBlank { uiResources.getString(R.string.ui_untitled_task) })
     androidx.compose.animation.Crossfade(
-        targetState = uiResources.getString(if (item.prompt != null) R.string.ui_waiting_for_your_answer else when (item.status) {
+        targetState = uiResources.getString(if (item.prompt != null || item.ask?.step != null) R.string.ui_waiting_for_your_answer else when (item.status) {
             "running" -> R.string.ui_running_f4ccae2
             "queued" -> R.string.ui_queued
             "paused" -> R.string.ui_paused

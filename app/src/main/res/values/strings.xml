@@ -2277,6 +2277,17 @@
     <string name="fleet_lead_problem_review_old">This review is out of date, or approving from the phone was turned off on your PC. Open the changes again.</string>
     <string name="fleet_lead_problem_review_off">Your PC can’t show these changes right now. Review them there.</string>
     <string name="fleet_lead_problem_changed">This run changed. Review its latest plan or status.</string>
+    <string name="fleet_ask_waiting">The agent asks for permission.</string>
+    <string name="fleet_ask_on_pc">The agent asks for something your phone can\'t show in full. Review it on your PC, or decline it here.</string>
+    <string name="fleet_ask_review">Review request</string>
+    <string name="fleet_ask_review_named">Review request: %1$s</string>
+    <string name="fleet_ask_decline">Decline</string>
+    <string name="fleet_ask_decline_named">Decline request: %1$s</string>
+    <string name="fleet_ask_heading">Agent request</string>
+    <string name="fleet_ask_about">This is what the agent says it will do. It does it by itself after you approve.</string>
+    <string name="fleet_ask_problem_changed">This request changed or was already answered. Check the task again.</string>
+    <string name="fleet_ask_problem_old">Answer on your PC, or update Orbit Desktop to answer from your phone.</string>
+    <string name="fleet_ask_problem_unconfirmed">Your answer couldn’t be confirmed. Check the task on your PC.</string>
     <string name="fleet_lead_problem_denied">Your PC didn’t accept this. Refresh, then review the latest plan or check the run there.</string>
     <string name="fleet_lead_problem_gone">That run is no longer on your PC, or its folder isn’t shared.</string>
     <string name="fleet_lead_problem_unconfirmed">Your PC didn’t confirm this. Check the run there before trying again.</string>

@@ -44,7 +44,9 @@ internal fun alertRows(fleet: List<FleetItem>, projects: List<DeskSummary>, lead
         DesktopAlertRow(
             DesktopTaskKey(AlertArea.FLEET, item.id), item.status,
             item.question.takeIf { item.answerable }?.let(::alertDigest),
-            decisionMarks = setOfNotNull(item.status.takeIf { it == "needs-attention" && !item.answerable })
+            // Each request of an agent is its own decision.
+            decisionMarks = setOfNotNull(item.ask?.let { alertDigest("ask:" + it.approval) }
+                ?: item.status.takeIf { it == "needs-attention" && !item.answerable })
         )
     } + projects.take(150).map {
         DesktopAlertRow(DesktopTaskKey(AlertArea.PROJECT, it.id), it.state, hasPendingSteps = it.pending > 0)
