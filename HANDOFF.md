@@ -2,6 +2,10 @@
 
 Where Orbit for Android stands after the December 2026 integration work. Nothing here has been tagged or published as a release.
 
+## Design refresh
+
+- One logo: the C and a flat dot, in the app, on system icons, the page and the store icons. After changing the launcher icon, run `BrandMarkTest` with `ORBIT_WRITE_ICONS=1` to write the store icons again.
+
 ## Android landing page and guides
 
 The [project page](https://orcaonmars.github.io/Orbit/) is live. GitHub Pages builds it from `main`, `/docs`, and its address is the

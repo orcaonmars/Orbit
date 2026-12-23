@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- The Orbit mark, shared with the desktop icon: an orbit ring that reads as a speech bubble, a folded gold tail at
-     the lower left and an amber sun in the opening. Everything stays within radius 32 of the centre, inside the
+     the lower left and a flat amber dot in the opening. BrandMarkTest keeps every copy of these paths the same. Everything stays within radius 32 of the centre, inside the
      66dp adaptive-icon safe zone. -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:aapt="http://schemas.android.com/aapt"
@@ -32,10 +32,6 @@
         </aapt:attr>
     </path>
     <path
-        android:pathData="M68.5 33.65A5.85 5.85 0 0 1 68.5 45.35A5.85 5.85 0 0 1 68.5 33.65Z">
-        <aapt:attr name="android:fillColor">
-            <gradient android:type="linear" android:startX="64.5" android:startY="34.5" android:endX="70.5" android:endY="44.5"
-                android:startColor="#FFFFDA4E" android:endColor="#FFFF7E11" />
-        </aapt:attr>
-    </path>
+        android:pathData="M68.5 33.65A5.85 5.85 0 0 1 68.5 45.35A5.85 5.85 0 0 1 68.5 33.65Z"
+        android:fillColor="@color/orbit_mark_dot" />
 </vector>

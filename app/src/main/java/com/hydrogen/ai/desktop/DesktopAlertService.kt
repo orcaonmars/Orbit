@@ -104,7 +104,7 @@ class DesktopAlertService : Service() {
             .addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP)
         val open = PendingIntent.getActivity(this, DESKTOP_WATCH_ID, launch, PendingIntent.FLAG_IMMUTABLE)
         return Notification.Builder(this, DESKTOP_WATCH_CHANNEL)
-            .setSmallIcon(R.drawable.ic_stat_reply)
+            .setSmallIcon(R.drawable.ic_orbit_glyph)
             .setContentTitle(getString(R.string.ui_watching_your_desktop_tasks))
             .setContentText(getString(R.string.ui_orbit_checks_your_paired_pc_for_up_to_an))
             .setContentIntent(open)

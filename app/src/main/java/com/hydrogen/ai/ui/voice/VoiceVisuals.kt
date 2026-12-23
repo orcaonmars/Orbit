@@ -66,12 +66,10 @@ import androidx.compose.ui.unit.dp
 import com.hydrogen.ai.model.Dictation
 import com.hydrogen.ai.model.VoiceConversation
 import com.hydrogen.ai.ui.SunButton
-import com.hydrogen.ai.ui.TOP_DEGREES
+import com.hydrogen.ai.ui.drawThinOrbitMark
 import com.hydrogen.ai.ui.rememberOrbitAngle
 import com.hydrogen.ai.ui.rememberReducedMotion
 import com.hydrogen.ai.ui.theme.OrbitTheme
-import kotlin.math.cos
-import kotlin.math.sin
 
 private val BarWidth = 3.dp
 private val BarGap = 3.dp
@@ -142,8 +140,8 @@ fun DictationToolbar(speech: InAppSpeech, onCancel: () -> Unit, onDone: () -> Un
 private val OrbSize = 168.dp
 
 /**
- * The voice chat orb: a thin ring with the sun dot.
- * Listening: the ring breathes with your voice, the dot waits at the top. Thinking: the dot orbits.
+ * The voice chat orb: the Orbit mark as a thin line.
+ * Listening: it breathes with your voice, with the dot at rest. Thinking: it turns.
  * Speaking: the ring turns accent and two faint rings ripple out. Reduced motion keeps everything still.
  */
 @Composable
@@ -165,8 +163,7 @@ fun VoiceOrb(
     val orbScale by animateFloatAsState(targetScale, OrbitTheme.motion.tap(), label = "orb-scale")
     val degrees by rememberOrbitAngle(
         spinning = phase == VoiceConversation.Phase.THINKING,
-        reducedMotion = reducedMotion,
-        rest = TOP_DEGREES
+        reducedMotion = reducedMotion
     )
     val ripple = if (speaking && !reducedMotion) {
         val transition = rememberInfiniteTransition(label = "orb-ripple")
@@ -197,16 +194,7 @@ fun VoiceOrb(
             }
         }
         scale(orbScale) {
-            drawCircle(ringColor, radius = ringRadius, style = Stroke(width = stroke))
-            val rad = Math.toRadians(degrees.toDouble())
-            drawCircle(
-                dotColor,
-                radius = dotRadius,
-                center = Offset(
-                    center.x + ringRadius * cos(rad).toFloat(),
-                    center.y + ringRadius * sin(rad).toFloat()
-                )
-            )
+            drawThinOrbitMark(ringColor, dotColor, degrees, ringRadius, stroke, dotRadius)
         }
     }
 }
