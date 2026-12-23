@@ -21,7 +21,6 @@ import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertIsDisplayed
-import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performScrollTo
@@ -50,7 +49,7 @@ import org.robolectric.annotation.GraphicsMode
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 @Config(sdk = [35], qualifiers = "w320dp-h568dp-mdpi")
 class EmptyChatBrandTest {
-    @get:Rule val compose = createComposeRule()
+    @get:Rule val compose = createNamedComposeRule()
 
     private fun verifySerif(text: String) {
         val measured = mutableListOf<TextLayoutResult>()

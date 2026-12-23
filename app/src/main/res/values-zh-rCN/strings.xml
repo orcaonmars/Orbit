@@ -358,6 +358,8 @@
     <string name="ui_how_much_of_the_chat_to_send">要发送多少对话内容</string>
     <string name="ui_if_a_provider_fails_the_reason_and_fixes_show">服务出错时，这里会显示原因和处理办法。</string>
     <string name="ui_import">导入</string>
+    <string name="ui_persona_code">角色分享码</string>
+    <string name="ui_prompt_pack_code">提示词包分享码</string>
     <string name="ui_import_a_persona">导入角色</string>
     <string name="ui_import_a_prompt_pack">导入提示词包</string>
     <string name="ui_import_chats_from_chatgpt_or_orbit_desktop">从 ChatGPT 或 Orbit Desktop 导入对话</string>

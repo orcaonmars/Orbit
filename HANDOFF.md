@@ -79,6 +79,14 @@ The [mobile comparison](docs/FEATURE-PARITY.md) records the reviewed source snap
 - Personal, memory, projects and diagnostics distinguish a missing file from an unreadable one. Retry reopens only the affected list or saves its latest edit; it never reloads an active conversation. Privacy counts wait for successful reads.
 - The launcher widget has separate chat, photo and voice targets at its 180 × 50 dp minimum. The Orbit mark and spoken label take the place of text that would clip. The widget, long-press shortcuts and Quick Settings tile reuse the running app without clearing its task. Photo and voice only prepare a draft. If a launcher cached an older shortcut that no longer opens, remove it and add it again.
 
+## Names for screen readers
+
+Compose tests use `createNamedComposeRule()` instead of `createComposeRule()`. It fails when
+a control has no text or label, at any state the test visits. Icons beside text stay unlabelled.
+Text fields need a label that remains after typing; a placeholder isn't enough.
+`EveryControlHasANameTest` opens the pages and sheets the other tests skip. Add new ones there.
+Check actual TalkBack speech on a phone.
+
 ## Organizing and sharing chats
 
 - Search in the drawer covers saved and archived chats, project names, visible message text and attachment names. Selecting a passage opens Find in chat. A project can be opened directly or assigned from a result, including an archived one.

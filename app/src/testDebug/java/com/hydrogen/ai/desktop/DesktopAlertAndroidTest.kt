@@ -14,11 +14,11 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.test.assertHasClickAction
 import androidx.compose.ui.test.assertHeightIsAtLeast
 import androidx.compose.ui.test.assertIsDisplayed
-import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.unit.dp
+import com.hydrogen.ai.ui.createNamedComposeRule
 import com.hydrogen.ai.MainActivity
 import com.hydrogen.ai.ui.assertTextFits
 import com.hydrogen.ai.ui.atLargeType
@@ -43,7 +43,7 @@ import org.robolectric.annotation.GraphicsMode
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 @Config(sdk = [35], qualifiers = "w320dp-h568dp-mdpi")
 class DesktopAlertAndroidTest {
-    @get:Rule val compose = createComposeRule()
+    @get:Rule val compose = createNamedComposeRule()
     private val app get() = RuntimeEnvironment.getApplication()
     private val notifications get() = app.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
     private val task = DesktopTaskKey(AlertArea.FLEET, "draft-task")

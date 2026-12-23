@@ -23,7 +23,6 @@ import androidx.compose.ui.test.assertIsFocused
 import androidx.compose.ui.test.hasAnySibling
 import androidx.compose.ui.test.hasScrollToIndexAction
 import androidx.compose.ui.test.hasText
-import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
@@ -74,7 +73,7 @@ import org.robolectric.shadows.ShadowDialog
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 @Config(sdk = [35], qualifiers = "w320dp-h568dp-mdpi")
 class ScreenshotRepliesTest {
-    @get:Rule val compose = createComposeRule()
+    @get:Rule val compose = createNamedComposeRule()
     private val photos = (1..3).map { AttachmentManifestItem("id-$it", "receipt.png", "image/png", 10, "") }
     private val receipt = "Photo|Merchant|Date|Total|Currency\n2|Shop|Monday|19.99|CAD\n1|=3+4|?|~7|?"
     private val answer = ChatMessage("reply", "turn", MessageRole.ASSISTANT, receipt, 2)
