@@ -257,6 +257,7 @@ class DiagramInstrumentation : Instrumentation() {
 
     private fun showsThemInAReply() {
         val ui = SyntheticUi(this, disposable)
+        declineUpdateChecks(targetContext)
         val activity = startActivitySync(Intent(targetContext, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) as ComponentActivity
         for ((theme, dark) in listOf("light" to false, "dark" to true)) {
             runOnMainSync {

@@ -192,6 +192,7 @@ class PhotoFlowInstrumentation : Instrumentation() {
             fake.holds[Kind.PART_1] = firstPart
             fake.holds[Kind.PART_2] = secondPartFirstTry
 
+            declineUpdateChecks(targetContext)
             activity = startActivitySync(Intent(targetContext, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
             waitForIdleSync()
             // Seeded history opens the update sheet; close it through its own button when it shows.

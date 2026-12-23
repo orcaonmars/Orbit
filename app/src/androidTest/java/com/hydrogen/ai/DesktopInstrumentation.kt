@@ -196,6 +196,7 @@ class DesktopInstrumentation : Instrumentation() {
             DeskTestPeer().use { peer ->
                 checkQr(peer.input)
                 stage = "open desktop"
+                declineUpdateChecks(targetContext)
                 activity = startActivitySync(Intent(targetContext, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
                 waitForIdleSync()
                 sample = true

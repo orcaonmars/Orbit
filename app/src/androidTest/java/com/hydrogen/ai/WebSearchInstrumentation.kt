@@ -97,6 +97,7 @@ class WebSearchInstrumentation : Instrumentation() {
                         requestProfile = ReplyRequestProfile.from(config.copy(webSearchEnabled = true)))
                 ))
             runBlocking { FileConversationStore(File(targetContext.filesDir, "hydrogen_chats")).saveConversations(listOf(chat)) }
+            declineUpdateChecks(targetContext)
             activity = startActivitySync(Intent(targetContext, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
             waitForIdleSync()
             val toggle = "Web search with OpenAI"

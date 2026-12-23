@@ -2252,4 +2252,16 @@
     <string name="fleet_lead_problem_denied">电脑没有接受此操作。请刷新后查看最新计划，或在电脑上检查本次运行。</string>
     <string name="fleet_lead_problem_gone">该运行已不在电脑上，或其文件夹未共享。</string>
     <string name="fleet_lead_problem_unconfirmed">电脑没有确认此操作。请先在电脑上检查本次运行，再重试。</string>
+    <string name="update_question_title">要在 GitHub 上检查新版本吗？</string>
+    <string name="update_question_body">Orbit 每天最多向 GitHub 查询一次最新版本号，有新版本时通知你。与访问任何网站一样，GitHub 会看到你的 IP 地址。除此之外不会发送任何关于你的信息，也不会下载或安装任何内容。你可以在设置中更改。</string>
+    <string name="update_question_yes">检查新版本</string>
+    <string name="update_question_no">不检查</string>
+    <string name="update_setting">检查新版本</string>
+    <string name="update_setting_hint">每天最多向 GitHub 查询一次，不会下载任何内容。</string>
+    <string name="update_available">Orbit %1$s 已发布</string>
+    <string name="update_open_page">打开 GitHub 上的发布页面</string>
+    <string name="update_channel">新版本</string>
+    <string name="update_channel_description">GitHub 上有新版 Orbit 时通知你</string>
+    <string name="update_no_browser">没有可打开发布页面的浏览器。</string>
+    <string name="privacy_card_updates">除非你主动开启，否则 Orbit 不会检查新版本。开启后，Orbit 每天最多向 GitHub 查询一次最新版本号。</string>
 </resources>

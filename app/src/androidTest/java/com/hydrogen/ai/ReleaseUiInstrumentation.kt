@@ -86,6 +86,7 @@ class ReleaseUiInstrumentation : Instrumentation() {
                     AttachmentManifestItem("release-draft-image", draftImage.name, "image/png", draftImage.length(), draftImage.toURI().toString())
                 ))))
             }
+            declineUpdateChecks(targetContext)
             activity = startActivitySync(Intent(targetContext, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
             waitForIdleSync()
             // Fresh seeded history triggers the real upgrade sheet. Dismiss it through its accessible button.

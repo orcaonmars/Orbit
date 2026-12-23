@@ -115,6 +115,7 @@ class MainActivity : ComponentActivity() {
 
         val appearanceStore = AppearanceStore(applicationContext)
         appearance = appearanceStore.load()
+        val updates = com.hydrogen.ai.update.UpdateCheck(applicationContext)
 
         setContent {
             val dark = appearance.isDark(isSystemInDarkTheme())
@@ -170,7 +171,11 @@ class MainActivity : ComponentActivity() {
                         ReplyKeepAliveService.setActive(applicationContext, sending)
                     }
                 }
-                androidx.compose.runtime.CompositionLocalProvider(com.hydrogen.ai.ui.LocalChatCrashGuard provides crashGuard) {
+                com.hydrogen.ai.ui.UpdateCheckEffect(updates)
+                androidx.compose.runtime.CompositionLocalProvider(
+                    com.hydrogen.ai.ui.LocalChatCrashGuard provides crashGuard,
+                    com.hydrogen.ai.update.LocalUpdateCheck provides updates
+                ) {
                 ChatScreen(
                     viewModel = chatViewModel,
                     onContentReady = { firstFrameReady = true },

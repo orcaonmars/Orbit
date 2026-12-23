@@ -1,6 +1,20 @@
 package com.hydrogen.ai.ui
 
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalResources
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.selection.toggleable
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material3.Icon
+import androidx.compose.material3.Switch
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.semantics.Role
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.hydrogen.ai.update.LocalUpdateCheck
+import com.hydrogen.ai.update.UpdateCheck
 
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.LiveRegionMode
@@ -63,6 +77,7 @@ internal object StudioSettingsSearchKeywords {
     val RESTORE = listOf("import", "recover", "unarchive")
     val EXPORT = listOf("markdown", "md", "share", "chats")
     val ABOUT = listOf("version", "license", "orbit")
+    val UPDATES = listOf("update", "updates", "upgrade", "release", "github", "notification")
 }
 
 private data class SettingsDestination(
@@ -72,7 +87,9 @@ private data class SettingsDestination(
     val open: () -> Unit,
     /** Opens a picker or a dialog right here instead of another page, so the row has no chevron. */
     val actsHere: Boolean = false,
-    val searchKeywords: List<String> = emptyList()
+    val searchKeywords: List<String> = emptyList(),
+    /** Set for a row that is a switch. */
+    val checked: Boolean? = null
 )
 
 internal fun settingsQueryMatches(query: TextFieldValue, vararg labels: String): Boolean {
@@ -105,6 +122,7 @@ fun StudioSettingsScreen(
     val space = OrbitTheme.space
     val colors = OrbitTheme.colors
     val settingsTitle = stringResource(R.string.studio_settings)
+    val updateRows = LocalUpdateCheck.current?.let { updateDestinations(it) }.orEmpty()
     val preferences = listOfNotNull(
         SettingsDestination(stringResource(R.string.studio_settings_personal),
             stringResource(R.string.studio_settings_personal_hint), OrbitIcons.Person, onPersonal,
@@ -153,7 +171,7 @@ fun StudioSettingsScreen(
                 stringResource(R.string.studio_settings_export_hint), OrbitIcons.File, onExportMarkdown, actsHere = true,
                 searchKeywords = StudioSettingsSearchKeywords.EXPORT)
         ),
-        stringResource(R.string.studio_settings_information) to listOf(
+        stringResource(R.string.studio_settings_information) to updateRows + listOf(
             SettingsDestination(stringResource(R.string.studio_settings_about), icon = OrbitIcons.Info, open = onAbout,
                 searchKeywords = StudioSettingsSearchKeywords.ABOUT)
         )
@@ -213,7 +231,8 @@ fun StudioSettingsScreen(
                             Column {
                                 rows.forEachIndexed { index, destination ->
                                     if (index > 0) OrbitDivider(Modifier.padding(horizontal = space.l))
-                                    OrbitListRow(destination.title, destination.open,
+                                    if (destination.checked != null) SettingsSwitchRow(destination, destination.checked)
+                                    else OrbitListRow(destination.title, destination.open,
                                         subtitle = destination.subtitle, leadingIcon = destination.icon, showChevron = !destination.actsHere)
                                 }
                             }
@@ -222,6 +241,47 @@ fun StudioSettingsScreen(
                 }
             }
         }
+    }
+}
+
+@Composable
+private fun updateDestinations(updates: UpdateCheck): List<SettingsDestination> {
+    val context = LocalContext.current
+    val state by updates.state.collectAsStateWithLifecycle()
+    val answer = rememberUpdateAnswer(updates)
+    val allowed = state.allowed == true
+    return listOfNotNull(
+        state.available?.takeIf { allowed }?.let {
+            SettingsDestination(stringResource(R.string.update_available, it), stringResource(R.string.update_open_page),
+                OrbitIcons.Sparkle, { openReleasePage(context) }, searchKeywords = StudioSettingsSearchKeywords.UPDATES)
+        },
+        SettingsDestination(stringResource(R.string.update_setting), stringResource(R.string.update_setting_hint),
+            OrbitIcons.Refresh, { answer(!allowed) }, searchKeywords = StudioSettingsSearchKeywords.UPDATES, checked = allowed)
+    )
+}
+
+/** Laid out like [OrbitListRow], with the switch where the chevron would be. */
+@Composable
+private fun SettingsSwitchRow(row: SettingsDestination, checked: Boolean) {
+    val space = OrbitTheme.space
+    val colors = OrbitTheme.colors
+    Row(
+        Modifier.fillMaxWidth().heightIn(min = space.row)
+            .toggleable(value = checked, role = Role.Switch) { row.open() }
+            .padding(horizontal = space.l, vertical = space.m),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(space.m)
+    ) {
+        row.icon?.let {
+            Box(Modifier.size(36.dp).clip(CircleShape).background(colors.surface2), contentAlignment = Alignment.Center) {
+                Icon(it, contentDescription = null, modifier = Modifier.size(20.dp), tint = colors.muted)
+            }
+        }
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(space.xxs)) {
+            Text(row.title, Modifier.fillMaxWidth(), style = MaterialTheme.typography.bodyLarge)
+            row.subtitle?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = colors.muted) }
+        }
+        Switch(checked = checked, onCheckedChange = null)
     }
 }
 
