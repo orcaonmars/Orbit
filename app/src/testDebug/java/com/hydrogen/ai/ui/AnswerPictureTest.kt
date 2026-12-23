@@ -47,6 +47,7 @@ class AnswerPictureTest {
     private val shared get() = File(app.cacheDir, "documents/shared-chats").listFiles().orEmpty()
     private val usual = MathDrawings.mainThreadNanos
 
+    @Before fun newFolders() = forgetSharedFileRoots()
     @Before fun drawFormulasAtOnce() { MathDrawings.mainThreadNanos = Long.MAX_VALUE / 4 }
     @After fun restore() { MathDrawings.mainThreadNanos = usual }
 

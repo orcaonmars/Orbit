@@ -48,6 +48,7 @@ Same setup, with three demo chats and a local test model. `before` is main, `aft
 | `android-desktop-pass2` | The pairing panel is unchanged when no PC is paired. The PC files part only appears for a phone with an older file pairing, which a fresh emulator can't have, so it isn't shown here. |
 | `site-pass2` (`-wide` at 1440 px, `-phone` at 390 px) | The landing page, checked against Linear and Raycast. The promo clip with its glowing gradient background and two-tone slogans is gone; three real phone screens lead instead, the new empty chat first. Section headings are short sans statements, the filler "Make it yours." section is folded into providers, Orbit Desktop has one short section, and only the top download button is peach. |
 | `answer-image` | An answer shared as an image, in both themes. Code wraps, the table narrows and the long formula shrinks, so nothing is cut off. |
+| `site-tide` (before on the left, after on the right) | The page title is Geist 600 instead of Instrument Serif, and the download button is Tide, like the app. |
 
 ## One logo
 

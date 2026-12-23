@@ -226,7 +226,7 @@ internal fun AnswerPictureCard(markdown: String, modelId: String?, modifier: Mod
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(space.s)) {
                 OrbitMark(18.dp)
                 val model = modelId?.let { ModelDisplayName.of(it) }?.takeIf { it.isNotBlank() }
-                Text(listOfNotNull("Orbit", model).joinToString(" · "), style = OrbitTheme.type.bodySmall, color = colors.muted,
+                Text(listOfNotNull("Orbit", model).joinToString(", "), style = OrbitTheme.type.bodySmall, color = colors.muted,
                     maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
         }

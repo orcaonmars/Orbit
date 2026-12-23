@@ -18,7 +18,7 @@ Replies draw LaTeX with Orbit's own code (`ui/math`) and Mermaid in one hidden, 
 Debug builds use the ID `io.github.orcaonmars.orbit.debug`. An older debug install stays beside it with its own data; remove it by hand.
 The code package keeps the app's first name, and `AboutOrbitTest` fails if that name shows up in text people read. The 1.1 and field-notes
 screenshots are gone. After a change to a screen, run `python scripts/capture_screens.py` to draw the README, page, store and banner
-pictures again. Only the [photo demo](#readme-photo-demo) still shows the older ring, gold accent and serif title.
+pictures again. The [photo demo](#readme-photo-demo) has its own option.
 
 ## Android landing page and guides
 
@@ -28,18 +28,16 @@ Each push to `main` publishes the page again, so check the demo, screenshots and
 No release, tag or separate web build is needed.
 
 Run `python3 scripts/check-pages.py`. The page shows real app captures only: no video,
-glow or gradients, and one peach button (the APK download). Keep both font licenses. When the next APK ships, recheck photo links and pairing
+glow or gradients, and one Tide button (the APK download). Keep the font license. When the next APK ships, recheck photo links and pairing
 before changing the site, both READMEs, [FAQ](docs/FAQ.md) or [pairing guide](docs/DESKTOP-PREVIEW.md).
 See [provider setup](docs/PROVIDERS.md), [Ollama](docs/OLLAMA.md) and
 [starter issues](docs/GOOD-FIRST-ISSUES.md).
 
 ## README photo demo
 
-The [ten-second demo](docs/brand/photo-fares.gif) uses 200 fictional train-fare screenshots.
-The selection is illustrated and the reply is simulated. The composer, five batch labels,
-answer and photo viewer are crops of Orbit's Compose UI at #112, rendered with Robolectric
-on API 35. The fixture used a ten-image limit, ranked the fares locally and tapped **photo 37**
-to check that the €17 Lyon ticket opened. This is not a speed test or a live provider run.
+The [ten-second demo](docs/brand/photo-fares.gif) is the real chat screen reading 200 fictional train tickets.
+Run `python scripts/capture_screens.py --demo` to draw it again; it needs ffmpeg. The reply is simulated and nothing
+is sent, so this is not a speed test. The tickets are in `DemoFares.kt`; the steps and captions are in `DemoCaptures.kt`.
 Keep the [still](docs/brand/photo-fares.png) available for reduced motion.
 
 Keep the [English](README.md) and [Simplified Chinese](README.zh-CN.md) download links on
@@ -83,7 +81,7 @@ The [mobile comparison](docs/FEATURE-PARITY.md) records the reviewed source snap
   `PhotoReadingPlan.perRequest`, the same numbers sending uses. The greeting
   changes at 05:00, 12:00, 18:00 and 23:00, and refreshes on return. Only an ordinary configured
   chat uses the profile name. Setup, temporary and project chats keep their own labels.
-  Titles and empty states are Geist 600. Only the web page headline still uses Instrument Serif, from `docs/site/fonts`.
+  Titles and empty states are Geist 600. So is the web page.
   Check actual TalkBack heading navigation and system contrast on a phone.
 
 - Night and the launch window follow [Orbit Desktop’s Observatory palette](https://github.com/orcaonmars/orbit-desktop/blob/main/docs/DESIGN.md). Keep the phone’s type scale, Paper, pure black and saved accents. New installs start with Tide; an accent is saved only when someone changes it, so a phone that never saved one follows the default. Wallpaper colors must pass contrast on tinted rows too. `NightFieldContrastTest` checks the drawn edges of the form and both search inputs at 200% text size.
