@@ -133,6 +133,13 @@ android {
         // Libraries are packed exactly as published. Otherwise a machine with the NDK strips them and others don't.
         jniLibs.keepDebugSymbols += "**/*.so"
     }
+
+    // The plugin can add a list of libraries to a signed APK, encrypted for one app store. Nobody else can read it,
+    // and open-source app catalogs refuse an APK that has it.
+    dependenciesInfo {
+        includeInApk = false
+        includeInBundle = false
+    }
 }
 
 // Debug builds use the .debug suffix, so they install beside the released app and any older debug install

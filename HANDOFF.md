@@ -4,10 +4,9 @@ Where Orbit for Android stands after the December 2026 integration work. Nothing
 
 ## Android landing page and guides
 
-GitHub Pages source: select **Deploy from a branch**, `main`, `/docs` in
-[Pages settings](https://github.com/orcaonmars/Orbit/settings/pages).
-After deployment, verify the demo, screenshots and release link on the public page.
-Set the verified Pages address as the website in the repository’s **About** panel.
+The [project page](https://orcaonmars.github.io/Orbit/) is live. GitHub Pages builds it from `main`, `/docs`, and its address is the
+website in the repository's **About** panel. The [desktop page](https://orcaonmars.github.io/orbit-desktop/) works the same way.
+Each push to `main` publishes the page again, so check the demo, screenshots and release link there after a change.
 No release, tag or separate web build is needed.
 
 Run `python3 scripts/check-pages.py`. The page shows real app captures only: no video,
@@ -476,6 +475,12 @@ A scanned offer is checked before connecting and at the handshake. Closing a ses
 waiting request. New USB and Wi-Fi pairings require a version of Orbit PC Companion that supports
 two-way pairing proofs. See [How Orbit protects your data](docs/SECURITY.md) for the review rules.
 
+## Google developer verification
+
+[The guide](docs/DEVELOPER-VERIFICATION.md) uses Google's pages as read on December 22, 2026. Read them again before each release, and
+when the worldwide start in January 2027 has a date per country. There is no `adi-registration.properties` in the app; add it only
+with the text the owner gets from the Android Developer Console. After registration, rewrite the first half of the guide.
+
 ## Building
 
 The debug APK worker ran out of heap [reading](https://github.com/orcaonmars/Orbit/actions/runs/49739444082/job/153224373975) and [compressing](https://github.com/orcaonmars/Orbit/actions/runs/49739434245/job/153224340361) entries. CI gives the Gradle build JVM 4 GiB; local builds keep their 2 GiB default. Look for `[packageDebug]` in the job log for the effective heap and runner memory, plus exception types and source lines on failure. No raw stack traces or retries.
@@ -483,3 +488,7 @@ The debug APK worker ran out of heap [reading](https://github.com/orcaonmars/Orb
 See [docs/BUILDING.md](docs/BUILDING.md). Unit tests: `./gradlew testDebugUnitTest`. CI runs the `verify` check on every pull request.
 
 The `reproducible-release` CI job builds the unsigned release APK twice and fails if any byte differs. Keep the exact JDK version the same in `android.yml`, `publish-release.yml` and [docs/BUILDING.md](docs/BUILDING.md#reproducible-release-builds). The APK leaves out Git details and packs native libraries exactly as published, because both depended on the machine that built it.
+
+Release APKs leave out the encrypted library list that the Android plugin adds by default
+(`dependenciesInfo` in `app/build.gradle.kts`). IzzyOnDroid and F-Droid refuse an APK that has it.
+`.github/scripts/check_discovery.py` keeps the setting.

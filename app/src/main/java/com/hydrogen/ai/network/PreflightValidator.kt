@@ -77,7 +77,10 @@ object PreflightValidator {
         config: RelayConfig,
         heapBytes: Long = Runtime.getRuntime().maxMemory()
     ): PreflightAssessment {
-        val sendable = CompareModelsPolicy.context(messages).filter(ContextMeter::isSent)
+        // Before trimming and estimating, so both count the notes and a trimmed message takes its note with it.
+        val sendable = HistoryImages.withMissingFilesNoted(
+            CompareModelsPolicy.context(messages).filter(ContextMeter::isSent)
+        )
         val allImages = sendable.flatMap { it.attachments }
         val maxImages = ImageLimits.batchCap(config, heapBytes).coerceAtLeast(1)
         val warnings = mutableListOf<String>()

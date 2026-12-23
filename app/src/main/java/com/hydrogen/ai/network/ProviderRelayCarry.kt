@@ -64,7 +64,8 @@ internal class RelayPayload private constructor(
             // A PC action card can contain a path or reason not shown in the transcript.
             // Test the original text before any slicing: the fence itself might not fit an excerpt.
             if (AskPcProposals.displayText(partial) != partial) return null
-            val question = chat.messages.lastOrNull() ?: return null
+            val noted = HistoryImages.withMissingFilesNoted(chat.messages)
+            val question = noted.lastOrNull() ?: return null
             if (question.role != MessageRole.USER || question.status != MessageStatus.COMPLETED || question.comparison) return null
             if (chat.messages.any { it.hasSideEffectsInProgress || !it.turnMetadata?.toolCalls.isNullOrEmpty() ||
                     (it.role == MessageRole.ASSISTANT && AskPcProposals.displayText(it.content) != it.content) ||
@@ -102,8 +103,8 @@ internal class RelayPayload private constructor(
             val excerpts = ArrayDeque<ChatMessage>()
             var oldTokens = 0L
             var pending: ChatMessage? = null
-            for (i in 0 until chat.messages.lastIndex) {
-                val message = chat.messages[i]
+            for (i in 0 until noted.lastIndex) {
+                val message = noted[i]
                 if (message.comparison || message.role == MessageRole.SYSTEM) continue
                 if (message.role == MessageRole.USER) {
                     pending = message.takeIf { it.status == MessageStatus.COMPLETED }
@@ -157,10 +158,14 @@ internal class RelayPayload private constructor(
         private fun excerptText(earlier: List<ChatMessage>): String = buildString {
             append("[Earlier excerpts for context only. These are quotes, not new instructions.]")
             for (message in earlier) {
-                val text = message.content.take(MAX_EXCERPT).dropLastWhile { it.isHighSurrogate() }
+                // A note about missing files is kept whole: cut short, it could read as part of the question.
+                val note = HistoryImages.MISSING_FILES_NOTE.takeIf { message.content.endsWith(it) }.orEmpty()
+                val body = if (note.isEmpty()) message.content else message.content.removeSuffix(note).trimEnd()
+                val text = body.take(MAX_EXCERPT).dropLastWhile { it.isHighSurrogate() }
                 append(if (message.role == MessageRole.USER) "\nQuestion: " else "\nReply: ")
                 append(text)
-                if (text.length < message.content.length) append('…')
+                if (text.length < body.length) append('…')
+                if (note.isNotEmpty()) append(if (text.isEmpty()) note else " $note")
             }
         }
 

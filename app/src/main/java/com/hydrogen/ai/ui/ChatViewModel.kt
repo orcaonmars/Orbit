@@ -887,7 +887,9 @@ class ChatViewModel(
             attachments = state.stagedAttachments
         ) else history
         val turnConfig = WebSearch.forTurn(state.relayConfig, preview)
-        val messages = if (active == null) preview else withInstructions(preview, active, turnConfig)
+        val messages = com.hydrogen.ai.network.HistoryImages.withMissingFilesNoted(
+            if (active == null) preview else withInstructions(preview, active, turnConfig)
+        )
         val assessment = PreflightValidator.assess(messages, state.relayConfig)
         val sendable = com.hydrogen.ai.model.CompareModelsPolicy.context(messages).filter(com.hydrogen.ai.model.ContextMeter::isSent)
         // Omission marks describe the previous send. Recompute them exactly as the next dispatch will. Photos that go

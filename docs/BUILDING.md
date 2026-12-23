@@ -85,8 +85,8 @@ cache, and compares the two APKs. If they differ, it lists the entries that do. 
 downloads Gradle and the libraries again, so expect it to take 10 minutes or more. Use the exact JDK listed under
 [Toolchain](#toolchain).
 
-To compare a published APK with your own build, check out the commit it was released from and build it without signing
-variables. Then leave the signature out of the comparison:
+To compare a published APK with your own build, make a fresh clone, check out the commit it was released from, and build
+it without signing variables. Then leave the signature out of the comparison:
 
 ```sh
 python scripts/reproducible_build.py compare --ignore-signature Orbit-Android-X.Y.Z.apk app/build/outputs/apk/release/app-release-unsigned.apk
