@@ -54,7 +54,7 @@ class ReplyKeepAliveService : Service() {
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
         )
         return Notification.Builder(this, CHANNEL_ID)
-            .setSmallIcon(R.drawable.ic_stat_reply)
+            .setSmallIcon(R.drawable.ic_orbit_glyph)
             .setContentTitle(getString(R.string.ui_orbit_is_replying))
             .setContentText(getString(R.string.ui_your_reply_keeps_arriving_while_you_use_other_apps))
             .setContentIntent(open)

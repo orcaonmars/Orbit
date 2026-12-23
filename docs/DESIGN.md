@@ -1,6 +1,6 @@
 # Orbit design system
 
-Orbit on Android and [Orbit Desktop](https://github.com/orcaonmars/orbit-desktop/blob/main/docs/DESIGN.md) share one look: Geist for the interface, Instrument Serif for the few large headings, the planet mark, a dark theme first and one warm gold accent. This page records the rules the Android code already follows, so new screens match. The values live in `ui/theme`; use the tokens, not raw numbers.
+Orbit on Android and [Orbit Desktop](https://github.com/orcaonmars/orbit-desktop/blob/main/docs/DESIGN.md) share one look: Geist for the interface, Instrument Serif for the few large headings, one mark, a dark theme first and one warm gold accent. This page records the rules the Android code already follows, so new screens match. The values live in `ui/theme`; use the tokens, not raw numbers.
 
 We aim for the restraint of tools like Linear, Raycast, Arc and Things 3: few sizes, quiet surfaces, one accent, and copy that says what happens.
 
@@ -29,6 +29,10 @@ Three weights only: 400, 500, 600. No letter spacing except the 0.1 sp on `label
 ## Colour and elevation
 
 One accent per theme; the default is Sun, the warm gold. The accent marks the single primary action on a screen (send, save), links, progress and focus. Selection, new chat, avatars and secondary buttons stay neutral: a step up in surface and full-strength text. The accent is never a background for a whole card. Surfaces step up by lightness (`bg`, `surface`, `surface2`, `raised`), not by shadow. Only sheets, menus and dialogs float.
+
+## The mark
+
+One logo everywhere: a C that reads as a speech bubble, with a flat dot in its opening. The dot is amber (`orbit_mark_dot`) on the launcher, splash and web page, the accent inside the app, and one tint where Android draws the icon itself. In the app use `OrbitMark` beside a title and `OrbitIndicator` beside a reply; it turns as one piece while Orbit works. The Stop button and the voice screen use the same C and dot as a thin line. `BrandMarkTest` keeps the copies and the store icons in step. The ringed planet belongs to the empty chat only.
 
 ## Icons
 
