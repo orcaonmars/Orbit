@@ -495,6 +495,9 @@ The debug APK worker ran out of heap [reading](https://github.com/orcaonmars/Orb
 
 See [docs/BUILDING.md](docs/BUILDING.md). Unit tests: `./gradlew testDebugUnitTest`. CI runs the `verify` check on every pull request.
 
+**Publish release** attests its files and has a dry run. Keep the certificate the same in the workflow, `SECURITY.md` and
+`.github/release-notes-template.md`; `.github/scripts/test_release.py` compares them.
+
 Release APKs leave out the encrypted library list that the Android plugin adds by default
 (`dependenciesInfo` in `app/build.gradle.kts`). IzzyOnDroid and F-Droid refuse an APK that has it.
 `.github/scripts/check_discovery.py` keeps the setting.

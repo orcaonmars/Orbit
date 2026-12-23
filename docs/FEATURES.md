@@ -9,6 +9,7 @@ Large batches are not unlimited: file sizes, memory, model support, context and 
 | Screenshot results | Choose receipts, a chat timeline or notes; review before saving CSV or text. | Offered after a photo batch finishes |
 | Example answer | See a made-up answer and open its photos before adding a key; nothing is sent. | **See an example** on the first screen, before setup |
 | A tidy model list | Hide models you rarely use from the picker. They stay saved and searchable. | [Choose which models show](PROVIDERS.md#choose-which-models-show) |
+| Downloads you can check | Confirm who signed an APK and that this repository built it. | [Verify a download](../SECURITY.md#verify-a-download) |
 | Compare answers | Ask up to four models in the same conversation. | [Comparison screen](screenshots/showcase/compare.png) |
 | Spoken names | Use a screen reader: icon buttons, switches and text fields say what they are for. | Checked by the screen tests; try TalkBack on your own phone |
 
