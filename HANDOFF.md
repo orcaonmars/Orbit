@@ -212,7 +212,7 @@ Already fixed on main before this pass: backup and device-transfer exclusions, p
 | --- | --- |
 | #48 | A PC fleet task that is running, queued, waiting for a key or paused has **Add guidance**. The note goes to Orbit Desktop as `fleet.steer` (desktop #77), and the task reads it on its next turn. When the PC refuses, the phone says why in its own words; an older PC asks for an Orbit Desktop update. |
 | #49 | New text tasks can run on LM Studio or Ollama on the PC, which need no API key (desktop #55). The hint under the form says so. |
-| #50 | A PC fleet task waiting on a question shows it, with an answer field. The answer goes to Orbit Desktop as `fleet.answer` (desktop #79) and the task continues. Approvals are still decided on the PC. |
+| #50 | A PC fleet task waiting on a question shows it, with an answer field. The answer goes to Orbit Desktop as `fleet.answer` (desktop #79) and the task continues. A request from an agent program can be answered on the phone too ([how](#agent-requests)). |
 
 ### Leftover branches
 
@@ -469,15 +469,18 @@ While Fleet is visible it reads a snapshot after five idle seconds. An update do
 Drafts belong to the displayed Fleet question and its [revision](https://github.com/orcaonmars/orbit-desktop/blob/main/docs/PROTOCOL.md#answering-a-fleet-question).
 The phone checks the question again before sending. [Desktop #146](https://github.com/orcaonmars/orbit-desktop/pull/146)
 accepts just one answer per revision, even across multiple phones. Older PCs and incomplete previews show the question
-without a reply field. Answer there instead. Reconnecting never resends an answer. Fleet approvals
-stay on the PC. Run the encrypted loopback tests in DeskControllerTest and DeskClientTest.
+without a reply field. Answer there instead. Reconnecting never resends an answer. Run the encrypted loopback tests in DeskControllerTest and DeskClientTest.
 
 Start on a coding task sends the plan revision from the view on screen. If the plan changed on the PC since, the PC refuses and nothing starts; the next update shows the new plan. PCs that do not send a revision start the current plan, as before. See `DeskMessagesTest`.
+
+<a id="agent-requests"></a>When a running agent program asks for permission, the phone shows the whole command or change and answers with
+[`fleet.decide`](https://github.com/orcaonmars/orbit-desktop/blob/main/docs/PROTOCOL.md#answering-a-fleet-agent). Every command needs a
+second yes. A request it can't show whole can only be declined there. Other Fleet approvals stay on the PC. See `FleetAskTest`.
 
 Fleet → New task starts with text only. **Use a PC folder** shows only eligible folders.
 Select one, check its full name and tap **Start task**. Nothing is preselected. If the list
 is empty, update Orbit Desktop, enable Fleet access and share the folder again from Phone on
-the PC. File changes and Fleet approvals stay on the PC. On a phone, check keyboard resizing,
+the PC. File changes stay on the PC. On a phone, check keyboard resizing,
 TalkBack and disconnecting during a start; inspect the task list before starting again.
 
 The [public page request](https://github.com/orcaonmars/orbit-desktop/blob/main/docs/PROTOCOL.md#proposing-a-public-page)
