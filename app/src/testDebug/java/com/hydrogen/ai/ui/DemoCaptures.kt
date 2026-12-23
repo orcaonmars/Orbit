@@ -47,6 +47,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.hydrogen.ai.BuildConfig
 import com.hydrogen.ai.R
+import com.hydrogen.ai.model.AppearancePrefs
 import com.hydrogen.ai.data.ConversationStore
 import com.hydrogen.ai.data.InMemoryAppVersionStore
 import com.hydrogen.ai.data.InMemoryRelayCredentialStore
@@ -62,7 +63,6 @@ import com.hydrogen.ai.network.ChatDispatchRequest
 import com.hydrogen.ai.network.RelayHealthResult
 import com.hydrogen.ai.network.StreamDelta
 import com.hydrogen.ai.ui.theme.AppearanceController
-import com.hydrogen.ai.ui.theme.AppearancePrefs
 import com.hydrogen.ai.ui.theme.HydrogenAITheme
 import com.hydrogen.ai.ui.theme.LocalAppearanceController
 import com.hydrogen.ai.ui.theme.LocalOrbitMotionTokens
