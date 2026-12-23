@@ -671,7 +671,13 @@ class DesktopLayoutTest {
             "checks-failed" to "found that the combined result fails a check", "checks-off" to "turned checks off for this project",
             "race-set" to "set up a race", "race-off" to "ended a race on the plan", "race-entered" to "finished one version in a race",
             "race-kept" to "kept one version of a raced task", "fix-started" to "had a worker fix what the review found",
-            "sent-back" to "sent a finished task back", "future-kind" to "future-kind")
+            "sent-back" to "sent a finished task back",
+            "no-changes" to "got no changes from a worker that said it was finished",
+            "undone" to "undid the applied work on your branch",
+            "whole-accepted" to "reviewed all changes together and found no problem",
+            "whole-rejected" to "reviewed all changes together and found problems",
+            "whole-unreviewed" to "finished without a review of all changes together",
+            "future-kind" to "future-kind")
         val log = kinds.keys.withIndex().joinToString(",") { (index, kind) -> """{"seq":${index + 3},"at":3000,"by":"lead","kind":"$kind"}""" }
         val run = leadRun {
             it.replace("plan-review", "running").replaceFirst("\"state\":\"waiting\"", "\"state\":\"entered\"")

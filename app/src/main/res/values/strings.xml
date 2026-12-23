@@ -2199,6 +2199,11 @@
     <string name="fleet_lead_log_race_kept">kept one version of a raced task</string>
     <string name="fleet_lead_log_fix_started">had a worker fix what the review found</string>
     <string name="fleet_lead_log_sent_back">sent a finished task back</string>
+    <string name="fleet_lead_log_no_changes">got no changes from a worker that said it was finished</string>
+    <string name="fleet_lead_log_undone">undid the applied work on your branch</string>
+    <string name="fleet_lead_log_whole_accepted">reviewed all changes together and found no problem</string>
+    <string name="fleet_lead_log_whole_rejected">reviewed all changes together and found problems</string>
+    <string name="fleet_lead_log_whole_unreviewed">finished without a review of all changes together</string>
     <string name="fleet_lead_shared">%1$s receives your goal, the folder names, the text files in each task’s folder and the changes made there.</string>
     <string name="fleet_lead_shared_local">%1$s on your PC reads your goal, the folder names, the text files in each task’s folder and the changes made there.</string>
     <string name="fleet_lead_edits">Workers edit their own copies without asking. Sensitive files, such as package or build settings, wait for you on the PC. Workers can’t run commands.</string>

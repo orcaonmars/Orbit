@@ -2155,6 +2155,11 @@
     <string name="fleet_lead_log_race_kept">保留了竞赛任务的一个版本</string>
     <string name="fleet_lead_log_fix_started">让执行者修正审核发现的问题</string>
     <string name="fleet_lead_log_sent_back">退回了一项已完成的任务</string>
+    <string name="fleet_lead_log_no_changes">执行者表示已完成，但没有任何更改</string>
+    <string name="fleet_lead_log_undone">撤销了应用到你分支的成果</string>
+    <string name="fleet_lead_log_whole_accepted">对全部更改进行了整体审核，没有发现问题</string>
+    <string name="fleet_lead_log_whole_rejected">对全部更改进行了整体审核，发现了问题</string>
+    <string name="fleet_lead_log_whole_unreviewed">在没有整体审核的情况下完成</string>
     <string name="fleet_lead_shared">%1$s 会收到你的目标、文件夹名称、每项任务文件夹中的文本文件，以及在其中所做的更改。</string>
     <string name="fleet_lead_shared_local">你电脑上的 %1$s 会读取你的目标、文件夹名称、每项任务文件夹中的文本文件，以及在其中所做的更改。</string>
     <string name="fleet_lead_edits">执行者编辑自己的副本时无需询问。软件包或构建设置等敏感文件会在电脑上等你批准。执行者不能运行命令。</string>
