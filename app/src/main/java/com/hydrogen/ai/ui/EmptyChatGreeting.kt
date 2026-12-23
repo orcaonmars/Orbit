@@ -7,6 +7,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.produceState
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.platform.LocalResources
 import com.hydrogen.ai.R
 import androidx.compose.ui.Modifier
@@ -22,16 +23,24 @@ import androidx.lifecycle.repeatOnLifecycle
 import com.hydrogen.ai.model.StartGreeting
 import com.hydrogen.ai.ui.theme.OrbitTheme
 import kotlinx.coroutines.delay
+import java.time.Instant
 import java.time.LocalTime
+import java.time.ZoneId
+
+/** The time the empty chat shows, in epoch milliseconds. Only the demo captures replace it, with a fixed one. */
+internal val LocalNow = staticCompositionLocalOf<() -> Long> { System::currentTimeMillis }
+
+private fun localTime(epochMs: Long): LocalTime = Instant.ofEpochMilli(epochMs).atZone(ZoneId.systemDefault()).toLocalTime()
 
 /** Refresh on return and at the next minute boundary, including after a time-zone change. */
 @Composable
 internal fun rememberLocalHour(): Int {
     val lifecycle = LocalLifecycleOwner.current.lifecycle
-    val hour by produceState(initialValue = LocalTime.now().hour, lifecycle) {
+    val clock = LocalNow.current
+    val hour by produceState(initialValue = localTime(clock()).hour, lifecycle, clock) {
         lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
             while (true) {
-                val now = LocalTime.now()
+                val now = localTime(clock())
                 value = now.hour
                 delay(millisUntilNextMinute(now))
             }

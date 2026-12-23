@@ -3894,7 +3894,8 @@ internal fun EmptyChatPlaceholder(
                             color = orbit.faint,
                             modifier = Modifier.padding(start = spacing.s, bottom = spacing.xs).semantics { heading() }
                         )
-                        val now = remember { System.currentTimeMillis() }
+                        val clock = LocalNow.current
+                        val now = remember(clock) { clock() }
                         recentChats.forEach { chat ->
                             EmptyRow(
                                 icon = null,

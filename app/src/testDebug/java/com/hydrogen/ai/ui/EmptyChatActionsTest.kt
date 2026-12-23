@@ -25,6 +25,8 @@ import com.hydrogen.ai.network.ChatDispatchRequest
 import com.hydrogen.ai.network.StreamDelta
 import com.hydrogen.ai.ui.theme.LocalOrbitMotionTokens
 import com.hydrogen.ai.ui.theme.OrbitMotionTokens
+import java.time.LocalDateTime
+import java.time.ZoneId
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -115,6 +117,20 @@ class EmptyChatActionsTest {
         val parts = PhotoReadingPlan.rounds(500, cap)
         assertEquals((0 until 500).toList(), parts.flatten())
         assertTrue(parts.all { it.count() <= 12 })
+    }
+
+    @Test fun oneClockSetsTheGreetingAndTheTimes() {
+        val now = LocalDateTime.of(2026, 6, 10, 9, 14).atZone(ZoneId.systemDefault()).toInstant().toEpochMilli()
+        compose.atLargeType {
+            CompositionLocalProvider(LocalNow provides { now }, LocalOrbitMotionTokens provides OrbitMotionTokens(reduced = true)) {
+                EmptyChatPlaceholder(
+                    configured = true, onOpenSettings = {}, onSetupProvider = {}, onOpenDesktop = {}, onUsePrompt = {},
+                    recentChats = listOf(chat("one", now - 12 * 60_000L), chat("two", now - 190 * 60_000L)), onOpenChat = {}
+                )
+            }
+        }
+        compose.onNodeWithText("Good morning").assertExists()
+        for (age in listOf("12 min ago", "3 h ago")) compose.onNodeWithText(age, useUnmergedTree = true).assertExists()
     }
 
     @Test fun noLimitIsShownWhenNothingCanTakePhotos() {

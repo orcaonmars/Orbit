@@ -63,3 +63,12 @@ Real app UI drawn by Robolectric at 360 dp with demo chats: Paper, Night and 200
 | Screen | What changed |
 | --- | --- |
 | `new-empty-state` | The mark replaces the ringed planet and the filler question is gone. The screenshot stack comes first, then three recent chats, then one line with the photo limit of the chosen service. |
+
+## Demo captures
+
+Every picture is drawn by `scripts/capture_screens.py` from the real screens, with made-up chats and a fixed clock.
+
+| Screen | What changed |
+| --- | --- |
+| `demo-captures-screens` | New chat, reply, compare and import for the README and page, then the store pictures in English and Chinese. They show the mark, Geist titles, Tide and one mic, a different time for each recent chat, and "Demo Model" instead of a real model's name. |
+| `demo-captures-banner` | The README banner and social preview: the real empty chat on one flat colour, with no phone frame, light streaks or planet. |
