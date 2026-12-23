@@ -142,7 +142,8 @@ class SetupAccessibilityTest {
         for (label in listOf("Wallpaper", "Glacier", "Pure black", "Haptics")) {
             compose.onNodeWithText(label, useUnmergedTree = true).performScrollTo().assertTextFits()
         }
-        target("Sun", Role.RadioButton).assertIsSelected()
+        target("Tide", Role.RadioButton).assertIsSelected()
+        target("Sun", Role.RadioButton).assertIsNotSelected()
         target("Glacier", Role.RadioButton).assertIsNotSelected().performClick()
         target("Glacier", Role.RadioButton).assertIsSelected()
         target("Pure black", Role.Switch).assertIsOff().performClick()

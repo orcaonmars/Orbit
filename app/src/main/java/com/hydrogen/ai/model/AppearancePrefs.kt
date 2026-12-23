@@ -14,13 +14,16 @@ enum class ThemeMode(val label: String) {
 enum class AccentId(val label: String) {
     /** Android 12+ only: the system's wallpaper colour, or Sun when it cannot be read as text on Orbit's backgrounds. */
     WALLPAPER("Wallpaper"),
-    SUN("Sun"),
     TIDE("Tide"),
+    SUN("Sun"),
     NEBULA("Nebula"),
     EMBER("Ember"),
     GLACIER("Glacier");
 
     companion object {
+        /** What someone who never chose an accent sees. A saved choice always wins. */
+        val DEFAULT = TIDE
+
         /** Accents saved by builds before the Orbit redesign, mapped to the closest new one. */
         internal val LEGACY: Map<String, AccentId> = mapOf(
             "HYDROGEN" to SUN,
@@ -42,7 +45,7 @@ enum class AccentId(val label: String) {
  */
 data class AppearancePrefs(
     val themeMode: ThemeMode = ThemeMode.SYSTEM,
-    val accent: AccentId = AccentId.SUN,
+    val accent: AccentId = AccentId.DEFAULT,
     /** Pure black backgrounds for OLED screens; only affects the dark theme. */
     val pureBlack: Boolean = false,
     /** Light taps on send, selection and errors. On by default; the switch turns every tap off. */
@@ -69,7 +72,7 @@ data class AppearancePrefs(
             themeMode: String?, accent: String?, pureBlack: Boolean, haptics: Boolean = true, followUpQuestions: Boolean = true
         ): AppearancePrefs = AppearancePrefs(
             themeMode = ThemeMode.values().firstOrNull { it.name == themeMode } ?: ThemeMode.SYSTEM,
-            accent = AccentId.fromStored(accent) ?: AccentId.SUN,
+            accent = AccentId.fromStored(accent) ?: AccentId.DEFAULT,
             pureBlack = pureBlack,
             haptics = haptics,
             followUpQuestions = followUpQuestions
