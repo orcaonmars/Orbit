@@ -481,3 +481,7 @@ two-way pairing proofs. See [How Orbit protects your data](docs/SECURITY.md) for
 The debug APK worker ran out of heap [reading](https://github.com/orcaonmars/Orbit/actions/runs/49739444082/job/153224373975) and [compressing](https://github.com/orcaonmars/Orbit/actions/runs/49739434245/job/153224340361) entries. CI gives the Gradle build JVM 4 GiB; local builds keep their 2 GiB default. Look for `[packageDebug]` in the job log for the effective heap and runner memory, plus exception types and source lines on failure. No raw stack traces or retries.
 
 See [docs/BUILDING.md](docs/BUILDING.md). Unit tests: `./gradlew testDebugUnitTest`. CI runs the `verify` check on every pull request.
+
+Release APKs leave out the encrypted library list that the Android plugin adds by default
+(`dependenciesInfo` in `app/build.gradle.kts`). IzzyOnDroid and F-Droid refuse an APK that has it.
+`.github/scripts/check_discovery.py` keeps the setting.
