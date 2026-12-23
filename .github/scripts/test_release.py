@@ -2,7 +2,7 @@
 from pathlib import Path
 import re
 
-from release_notes import TEMPLATE, release_notes
+from release_notes import CHANGES, TEMPLATE, changes, release_notes
 
 root = Path(__file__).resolve().parents[2]
 workflow = (root / ".github/workflows/publish-release.yml").read_text(encoding="utf-8")
@@ -41,16 +41,54 @@ assert f"EXPECTED: {certificate}\n" in workflow
 for text in (template, security):
     assert certificate in text and command in text and "CN=Orcaonmars" in text
 
+sample = """# Release notes
+
+## 1.2.3
+
+### Added
+
+- One.
+- Two.
+
+### Fixed
+
+- Three.
+
+## 1.2.3 简体中文
+
+### 新增
+
+- 一。
+- 二。
+
+### 修复
+
+- 三。
+"""
 row = "0" * 64 + "  Orbit-Android-1.2.3.apk"
-notes = release_notes(template, "1.2.3", row + "\n")
+notes = release_notes(template, "1.2.3", row + "\n", sample)
 assert "## Verify this download" in notes and row in notes and "{{" not in notes
-for version, checksums, text in (
-    ("1.2", row, template), ("1.2.4", row, template), ("1.2.3", "", template),
-    ("1.2.3", row + "\n" + row, template), ("1.2.3", row, "{{DATE}}"),
+assert notes.index("- One.") < notes.index("- Three.") < notes.index("# 简体中文") < notes.index("- 一。") < notes.index(row)
+assert notes.count(command) == 2
+for version, checksums, text, log in (
+    ("1.2", row, template, sample), ("1.2.4", row, template, sample), ("1.2.3", "", template, sample),
+    ("1.2.3", row + "\n" + row, template, sample), ("1.2.3", row, "{{DATE}}", sample),
+    ("1.2.3", row, template, sample.replace("## 1.2.3\n", "## 1.2.2\n")),  # no notes for this version
+    ("1.2.3", row, template, sample.replace("简体中文", "中文")),  # one language is missing
+    ("1.2.3", row, template, sample.replace("- 三。", "- 三。\n- 四。")),  # the languages differ
+    ("1.2.3", row, template, sample.replace("- Two.\n", "").replace("- 二。\n", "")),  # too few
+    ("1.2.3", row, template, sample.replace("- Two.\n", "- Two.\n" * 7).replace("- 二。\n", "- 二。\n" * 7)),  # too many
+    ("1.2.3", row, template, sample.replace("- Two.", "Two.")),
+    ("1.2.3", row, template, sample.replace("### Fixed", "### Known gaps")),
 ):
     try:
-        release_notes(text, version, checksums)
+        release_notes(text, version, checksums, log)
     except (ValueError, KeyError):
         continue
-    raise AssertionError((version, checksums, text))
+    raise AssertionError((version, checksums, text, log))
+
+# The version this commit would publish has its notes, and the workflow looks before it builds.
+declared = re.search(r'versionName = "(.+)"', (root / "app/build.gradle.kts").read_text(encoding="utf-8"))[1]
+changes(CHANGES.read_text(encoding="utf-8"), declared)
+assert 'release_notes.py --check "$VERSION"' in job("build")
 print("Release checks passed.")

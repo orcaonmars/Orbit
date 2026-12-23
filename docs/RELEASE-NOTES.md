@@ -1,19 +1,37 @@
-# Orbit 1.2.0 for Android · Draft
+# Release notes
 
-## Check on a task away from your desk
+The **Publish release** workflow puts the part for its version into the release, English first, then Simplified Chinese.
+Write 3 to 8 bullets for each version, under **Added** and **Fixed**, with the same bullets in both languages. Say what someone
+can do now, not how it was built. CI checks the version in `app/build.gradle.kts`.
 
-Pair Orbit with **Orbit Desktop** on Windows. In **Task fleet**, refresh the list to see which jobs are running, which need you and how much time remains on a timed task.
+## 1.2.0
 
-- **Add guidance** sends a note for the next turn without interrupting the current one. If a task asks a question, use **Send answer** instead. Review Fleet file changes on the PC.
-- Start a text task using a connection on the PC, including a local model in Ollama or LM Studio. Pause, resume or stop a task from the phone.
-- A follow-up can take a task past its original turn limit. Orbit now shows both numbers instead of treating the task as invalid.
+### Added
 
-## Smaller changes
+- Use Orbit Desktop from your phone: start a Fleet task, answer its questions, approve a plan and review finished work.
+- See formulas and diagrams drawn in a reply. They are drawn on the phone and need no internet.
+- Turn a batch of receipt photos into a table, check it, and save it as CSV.
+- Bring your chats over from ChatGPT or Orbit Desktop.
+- Use the app in Simplified Chinese.
 
-- Privacy shows saved personalization and explains when it goes into a request. Chat errors mask saved credentials even if a service repeats them.
-- Cancelling a large photo batch stops the remaining work. Large text has more room in the delete confirmation.
-- The launcher uses the new Orbit icon.
+### Fixed
 
-## Updating
+- A chat is no longer sent a second time after a server error.
+- A photo batch keeps its finished parts if Orbit closes or one photo is damaged.
+- An unsent edit is still there when you leave the chat or close Orbit.
 
-Requires Android 8.0 or later. To keep your chats, install the signed update over the existing app. For Fleet, enable phone and Fleet access on the PC and pair through **Orbit Desktop** on the phone. **Orbit PC Companion** is the older Python tool with a separate pairing flow.
+## 1.2.0 简体中文
+
+### 新增
+
+- 在手机上使用 Orbit Desktop：发起 Fleet 任务、回答它的问题、批准计划，并查看完成的工作。
+- 回复中的公式和图表会直接画出来。绘制在手机上完成，不需要联网。
+- 把一批收据照片整理成表格，核对后保存为 CSV。
+- 从 ChatGPT 或 Orbit Desktop 导入对话。
+- 应用界面支持简体中文。
+
+### 修复
+
+- 服务器出错后，不再重复发送同一段对话。
+- Orbit 中途关闭或某张照片损坏时，已读完的部分会保留。
+- 离开对话或关闭 Orbit 后，未发送的修改仍然保留。
