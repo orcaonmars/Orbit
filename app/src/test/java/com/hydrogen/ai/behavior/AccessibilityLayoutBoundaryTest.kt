@@ -16,7 +16,7 @@ import org.junit.Test
 class AccessibilityLayoutBoundaryTest {
 
     private val bools = listOf(false, true)
-    private val secondary = setOf(ReplyAction.COMPARE, ReplyAction.BRANCH)
+    private val secondary = setOf(ReplyAction.PICTURE, ReplyAction.COMPARE, ReplyAction.BRANCH)
 
     private fun command(
         key: Char? = null,
