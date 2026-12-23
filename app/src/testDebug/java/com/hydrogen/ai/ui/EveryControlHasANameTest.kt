@@ -66,6 +66,7 @@ import com.hydrogen.ai.network.RelayHealthResult
 import com.hydrogen.ai.network.StreamDelta
 import com.hydrogen.ai.ui.theme.HydrogenAITheme
 import com.hydrogen.ai.ui.theme.OrbitIcons
+import com.hydrogen.ai.ui.voice.VoiceModeDialog
 import kotlinx.coroutines.cancel
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -308,7 +309,8 @@ class EveryControlHasANameTest {
                 ConnectionSwitcherSheet(RelayConfig(baseUrl = models[0].baseUrl, modelId = models[0].modelId), models, false, null,
                     {}, {}, {}, { _, _ -> }, { _, _ -> }, {}, {}, {}, {}, {})
             },
-            { RelayOrderDialog(RelayOrder(enabled = true), models, {}, {}) }
+            { RelayOrderDialog(RelayOrder(enabled = true), models, {}, {}) },
+            { VoiceModeDialog("Speech stays on this phone.", {}, {}) }
         )
         val open = mutableIntStateOf(0)
         compose.setContent { HydrogenAITheme(darkTheme = true) { key(open.intValue) { panels[open.intValue]() } } }
