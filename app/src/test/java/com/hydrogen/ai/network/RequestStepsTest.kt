@@ -235,10 +235,12 @@ class RequestStepsTest {
         val config = RelayConfig(route = ProviderRoute.GEMINI_HYDROGEN_RELAY)
         val request = ChatDispatchRequest(correlationId = "c", messages = emptyList(), attachments = emptyList())
         val recorded = slowBackend { RequestSteps.start().record(RequestStep.SENT) }
+        val hosted = slowBackend { RequestSteps.start().also { it.hosted = true }.record(RequestStep.SENT) }
         val silent = slowBackend { }
-        for ((backend, step) in listOf(recorded to RequestStep.SENT, silent to null)) {
+        for ((backend, step) in listOf(recorded to RequestStep.SENT, hosted to RequestStep.SENT, silent to null)) {
             val result = RoutingChatBackend(backend, backend).sendChat(request, config, null)
             assertEquals(step, failed("limit", result).lastStep)
+            assertEquals(backend === hosted, (result as ChatDispatchResult.Failure).mayBeCharged)
         }
     }
 

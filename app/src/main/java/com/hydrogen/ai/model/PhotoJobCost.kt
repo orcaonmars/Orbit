@@ -48,7 +48,8 @@ object PhotoJobCost {
         MessageVersions.everyMessage(messages).sumOf { message -> message.spend.sumOf { it.knownNanoUsd() ?: 0L } }
 
     /**
-     * Requests that may have cost something Orbit can't put a figure on. A server on the person's own network is free.
+     * Requests that may have cost something Orbit can't put a figure on, including ones that failed after they went out
+     * to a hosted service ([SpendReceipt.unfinished]). A server on the person's own network is free.
      * Replies copied into a branch are older than the chat itself and were asked for in another chat, so with
      * [chatCreatedAtEpochMs] they don't count. Neither do replies imported from another app.
      */

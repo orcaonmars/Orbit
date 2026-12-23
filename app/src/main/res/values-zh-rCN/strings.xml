@@ -2030,6 +2030,7 @@
     <string name="photo_job_send">发送</string>
     <string name="photo_job_not_now">暂不</string>
     <string name="chat_spend_cap_label">对话费用达到此金额前先询问（美元）</string>
+    <string name="chat_spend_failed_may_be_charged">有些失败的请求可能已经计费。</string>
     <string name="chat_spend_cap_none">不设上限</string>
     <string name="chat_spend_cap_help">一旦这个对话的已知费用将达到此金额，Orbit 每次发送前都会先询问。费用未知的请求不计入。阅读、搜索、草稿和导出不受影响。</string>
     <string name="chat_spend_cap_invalid">请输入金额，例如 2 或 2.50。</string>

@@ -120,6 +120,29 @@ class ChatSpendLayoutTest {
             "Reply 1, Provider not recorded", "Cost unavailable", "Tokens not reported")
     }
 
+    private fun showWithAFailedRequest() = compose.atLargeType {
+        val lost = answer.copy(id = "lost", content = "", status = MessageStatus.FAILED,
+            spend = listOf(SpendReceipt("OpenRouter", unfinished = true)))
+        ChatSpendDialog(chat.copy(messages = listOf(ask, answer, lost))) {}
+    }
+
+    @Test fun aFailedRequestIsCountedWithoutACostAndExplained() {
+        showWithAFailedRequest()
+        verify("Cost available for 2 of 3 requests.", "Some failed requests may have been charged.", "Cost unavailable")
+    }
+
+    @Test @Config(qualifiers = "zh-rCN-w320dp-h568dp-mdpi")
+    fun aFailedRequestIsExplainedInChinese() {
+        showWithAFailedRequest()
+        verify("共 3 次请求，其中 2 次有费用信息。", "有些失败的请求可能已经计费。")
+    }
+
+    @Test fun withoutFailedRequestsNothingIsSaidAboutThem() {
+        compose.atLargeType { ChatSpendDialog(chat) {} }
+        verify("Cost available for 2 of 2 requests.", "Newest first")
+        compose.onNodeWithText("Some failed requests may have been charged.").assertDoesNotExist()
+    }
+
     @Test fun pendingRequestsDontLookFree() {
         compose.atLargeType { ChatSpendDialog(chat.copy(messages = listOf(ask))) {} }
         verify("No finished requests yet. Check again after a reply.")

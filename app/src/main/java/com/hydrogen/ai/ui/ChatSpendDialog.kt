@@ -121,6 +121,8 @@ internal fun ChatSpendDialog(chat: Conversation, onSetCap: (Long?) -> Unit = {},
                                 if (spend.priced == 0) Text(uiResources.getString(R.string.ui_no_cost_available), Modifier.fillMaxWidth(), style = type.titleSmall)
                                 Text(uiResources.getString(R.string.ui_cost_available_for_of_requests, spend.priced, spend.rows.size),
                                     Modifier.fillMaxWidth(), style = type.bodyMedium, color = colors.muted)
+                                if (spend.unfinished > 0) Text(uiResources.getString(R.string.chat_spend_failed_may_be_charged),
+                                    Modifier.fillMaxWidth(), style = type.bodyMedium)
                                 val difference = spend.cacheDifference
                                 if (difference == null) {
                                     Text(uiResources.getString(R.string.ui_cache_savings_unavailable), Modifier.fillMaxWidth(), style = type.bodyMedium)

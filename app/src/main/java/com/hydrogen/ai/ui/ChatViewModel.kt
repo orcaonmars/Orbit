@@ -3401,6 +3401,7 @@ class ChatViewModel(
                     )
                 }
                 // With backup services turned on, a busy or exhausted service can offer the next one after a review.
+                var backupReply: Pair<RelayConfig, ChatDispatchResult.Success>? = null
                 val relayed = relayDispatch.send(
                     selected = turnConfig,
                     // The handoff carries the history up to this question, not the empty reply placeholder.
@@ -3408,10 +3409,15 @@ class ChatViewModel(
                     currentPlan = { relayPlanFor(turnConfig) },
                     primary = { notes, receive -> sendWithKeyRelay(request, turnConfig, receive, notes) },
                     review = { preview -> reviewHandoff(stagedConversation.id, preview) },
-                    alternate = { _, next, nextConfig, receive -> sendWithKeyRotation(next, nextConfig, receive) },
+                    alternate = { _, next, nextConfig, receive -> sendWithKeyRotation(next, nextConfig, onStreamDelta = receive)
+                        .also { if (it is ChatDispatchResult.Success) backupReply = nextConfig to it } },
                     onDelta = forward
                 )
                 val result = relayed?.result ?: sendWithKeyRelay(request, turnConfig, forward)
+                // A full reply that couldn't be joined to the first part is shown as a failure, but it was paid for.
+                if (result is ChatDispatchResult.Failure) backupReply?.let { (paidConfig, reply) ->
+                    activeSendTarget?.let { recordRequest(it, ReplyPricing.capture(paidConfig, reply, clock())) }
+                }
                 val answeredBy = relayed?.config?.takeIf { it != turnConfig }
                 if (answeredBy != null) {
                     _uiState.update { it.copy(notice = "${currentServiceName(answeredBy) ?: "Another service"} " +
@@ -3504,9 +3510,9 @@ class ChatViewModel(
                 cacheScope = "${config.route}|${config.effectiveBaseUrl}|${config.modelId}",
                 send = { part ->
                     val photoConfig = config.copy(webSearchEnabled = false)
-                    sendWithKeyRotation(part, photoConfig) {}.also { sent ->
+                    sendWithKeyRotation(part, photoConfig, photoRead = true) {}.also { sent ->
                         if (target != null && sent is ChatDispatchResult.Success) {
-                            recordPhotoRead(target, ReplyPricing.capture(photoConfig, sent, clock(), photoRead = true))
+                            recordRequest(target, ReplyPricing.capture(photoConfig, sent, clock(), photoRead = true))
                             // This part is paid for, so its receipt outlives the app too. Never hold up its notes.
                             viewModelScope.launch { persistLiveHistory() }
                         }
@@ -3555,14 +3561,14 @@ class ChatViewModel(
         }
     }
 
-    // Record each completed read before the next one can suspend. Stop keeps these notes for
+    // Record each request before the next one can suspend. Stop keeps a finished read's notes for
     // retry, and a cache hit does not run the callback a second time.
-    private fun recordPhotoRead(target: Pair<String, String>, receipt: SpendReceipt) {
+    private fun recordRequest(target: Pair<String, String>, receipt: SpendReceipt) {
         _uiState.update { state ->
             if (activeSendTarget !== target) return@update state
             state.copy(conversations = state.conversations.map { chat ->
                 if (chat.id != target.first) chat else chat.copy(messages = chat.messages.map { message ->
-                    if (message.id == target.second && message.status == MessageStatus.DISPATCHED)
+                    if (message.id == target.second && message.status in setOf(MessageStatus.DISPATCHED, MessageStatus.STREAMING))
                         message.copy(spend = message.spend + receipt) else message
                 })
             })
@@ -3572,8 +3578,11 @@ class ChatViewModel(
     private suspend fun sendWithKeyRotation(
         request: ChatDispatchRequest,
         config: RelayConfig,
+        photoRead: Boolean = false,
         onStreamDelta: suspend (StreamDelta) -> Unit
     ): ChatDispatchResult {
+        currentCoroutineContext().ensureActive()
+        val target = activeSendTarget
         val main = credentialStore.getToken(config)
         // Backup keys are opt-in per service; with the switch off only the main key is ever sent.
         val backups = if (main.isNullOrBlank() || !credentialStore.backupKeysEnabled(config)) emptyList()
@@ -3585,7 +3594,8 @@ class ChatViewModel(
             var streamed = false
             val received = try {
                 backend.sendChat(request, config, keys[index]) { delta ->
-                    streamed = true
+                    // "The service is busy. Trying again" is Orbit's own line, not part of a reply.
+                    if (delta != StreamDelta(notice = delta.notice)) streamed = true
                     onStreamDelta(delta)
                 }
             } catch (cancelled: CancellationException) {
@@ -3606,7 +3616,12 @@ class ChatViewModel(
                 technicalDetail = SecretRedactor.redact(received.error.technicalDetail, keys),
                 sourceLayer = SecretRedactor.redact(received.error.sourceLayer, keys)
             )) else received
-            val tryNext = result is ChatDispatchResult.Failure && !streamed && !result.unsafeToRepeat &&
+            if (target != null && result is ChatDispatchResult.Failure && result.mayBeCharged) {
+                recordRequest(target, ReplyPricing.unfinished(config, photoRead))
+                viewModelScope.launch { persistLiveHistory() }
+            }
+            // Never a second key after a request the service may charge for.
+            val tryNext = result is ChatDispatchResult.Failure && !streamed && !result.unsafeToRepeat && !result.mayBeCharged &&
                 index < keys.lastIndex && result.error.category in KEY_RELAY_CATEGORIES
             if (tryNext) {
                 index++
@@ -3694,8 +3709,8 @@ class ChatViewModel(
             correlationId = if (regenerating || changedTarget) UUID.randomUUID().toString() else failedMessage.correlationId,
             modelId = targetConfig.modelId,
             requestProfile = profile,
-            // A new version has its own reads. Retrying in place keeps successful preparation.
-            spend = if (regenerating || preservePartial) emptyList() else failedMessage.spend.filter { it.photoRead },
+            // A new version has its own requests. Retrying in place keeps finished reads and failed requests that may be charged.
+            spend = if (regenerating || preservePartial) emptyList() else failedMessage.spend.filter { it.photoRead || it.unfinished },
             photoCoverage = null,
             createdAtEpochMs = if (regenerating) now else failedMessage.createdAtEpochMs,
             status = MessageStatus.DISPATCHED,

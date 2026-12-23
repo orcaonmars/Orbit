@@ -40,6 +40,8 @@ internal class ChatSpend(messages: List<ChatMessage>, labels: Labels = Labels())
     }.asReversed()
 
     val priced = rows.count { it.receipt.estimatedNanoUsd != null || it.receipt.reportedNanoCredits != null }
+    /** Failed requests the service may have charged for. They have no cost, so [priced] leaves them out. */
+    val unfinished = rows.count { it.receipt.unfinished }
     val savingsKnown = rows.count { it.receipt.estimatedSavingNanoUsd != null }
 
     private fun amount(value: (SpendReceipt) -> Long?): BigDecimal? {

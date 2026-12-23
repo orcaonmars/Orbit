@@ -126,6 +126,48 @@ class BusyRetryTest {
         assertEquals(0, says("chat", 200, BUSY_EVENT, own = true))
     }
 
+    /** What the chat's spending keeps as a request with an unknown cost, through the code that really sends it. */
+    @Test fun onlyAHostedRequestThatWasNotClearlyRefusedMayBeCharged() {
+        fun charged(path: String, status: Int, body: String, own: Boolean = false): Boolean {
+            val local = serve(status, body)
+            val failure = send(if (own) config(path, local) else hosted(path, local), local) as ChatDispatchResult.Failure
+            return failure.mayBeCharged
+        }
+        val plain = "{\"error\":{\"message\":\"No\"}}"
+        for (path in paths - "anthropic") {
+            for (status in listOf(400, 401, 403, 404, 413, 429, 503, 529)) assertFalse("$path $status", charged(path, status, plain))
+            for (status in listOf(408, 500, 502, 504)) assertTrue("$path $status", charged(path, status, plain))
+            for (body in listOf(BUSY_BODY, "", "{}")) assertTrue("$path 200 '$body'", charged(path, 200, body))
+        }
+        for (path in listOf("chat", "responses")) {
+            assertFalse(path, charged(path, 500, plain, own = true))
+            assertFalse(path, charged(path, 200, "{}", own = true))
+        }
+    }
+
+    @Test fun aClearRefusalInsideA200ReplyCostsNoMoreThanWithItsOwnStatus() {
+        fun failed(path: String, status: Int, body: String, then: Pair<Int, String> = status to body): ChatDispatchResult.Failure {
+            val local = serve(status, body, then)
+            return send(hosted(path, local), local) as ChatDispatchResult.Failure
+        }
+        fun error(code: Int, message: String) = "{\"error\":{\"code\":$code,\"message\":\"$message\"}}"
+        val refusals = listOf(error(401, "Bad key"), error(402, "Payment required"), error(403, "Not allowed"),
+            error(404, "No such model"), error(429, "insufficient_quota"))
+        for (path in paths - "anthropic") {
+            for (body in refusals) for (failure in listOf(failed(path, 200, body), failed(path, 503, BUSY_BODY, then = 200 to body))) {
+                assertFalse("$path $body ${failure.error.category}", failure.mayBeCharged)
+                assertFalse("$path $body", failure.error.userMessage.contains(NetworkErrorClassifier.MAY_COUNT_IT))
+            }
+            // Not clear: the model may have started on it.
+            assertTrue(path, failed(path, 200, error(400, "Something is wrong")).mayBeCharged)
+        }
+        // With some of the answer already written, it was more than a refusal, and the error says so too.
+        val cut = failed("chat", 200, "data: {\"choices\":[{\"index\":0,\"delta\":{\"content\":\"Half an ans\"}}]}\n\n" +
+            "data: ${error(429, "insufficient_quota")}\n\n")
+        assertTrue(cut.mayBeCharged)
+        assertTrue(cut.error.userMessage, cut.error.userMessage.contains(NetworkErrorClassifier.MAY_COUNT_IT))
+    }
+
     @Test fun anAnthropicReplyThatBeganAndThenFailedAsBusyIsNotAskedAgain() {
         val local = serve(200, BEGUN)
         val failure = send(hosted("anthropic", local), local) as ChatDispatchResult.Failure

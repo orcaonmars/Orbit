@@ -2074,6 +2074,7 @@
     <string name="photo_job_send">Send</string>
     <string name="photo_job_not_now">Not now</string>
     <string name="chat_spend_cap_label">Ask before this chat reaches (US$)</string>
+    <string name="chat_spend_failed_may_be_charged">Some failed requests may have been charged.</string>
     <string name="chat_spend_cap_none">No cap</string>
     <string name="chat_spend_cap_help">Orbit asks before any send once this chat’s known cost would reach this. Requests with no known cost aren’t counted. Reading, search, drafts and export always work.</string>
     <string name="chat_spend_cap_invalid">Enter an amount like 2 or 2.50.</string>
