@@ -4,9 +4,9 @@ import androidx.activity.ComponentDialog
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import com.hydrogen.ai.ui.createNamedComposeRule
 import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
@@ -21,7 +21,7 @@ import org.robolectric.shadows.ShadowDialog
 @GraphicsMode(GraphicsMode.Mode.LEGACY)
 @Config(sdk = [35])
 class OrbitDialogBehaviorTest {
-    @get:Rule val compose = createComposeRule()
+    @get:Rule val compose = createNamedComposeRule()
 
     private var confirms = 0
     private var dismisses = 0

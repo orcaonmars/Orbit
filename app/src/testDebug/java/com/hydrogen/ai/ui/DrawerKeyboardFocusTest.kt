@@ -27,7 +27,6 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performKeyInput
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.pressKey
-import androidx.compose.ui.test.junit4.createEmptyComposeRule
 import androidx.lifecycle.viewModelScope
 import androidx.test.core.app.ActivityScenario
 import com.hydrogen.ai.data.FileConversationStore
@@ -58,7 +57,7 @@ import java.util.concurrent.atomic.AtomicInteger
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 @OptIn(ExperimentalTestApi::class, ExperimentalComposeUiApi::class)
 class DrawerKeyboardFocusTest {
-    @get:Rule val compose = createEmptyComposeRule()
+    @get:Rule val compose = createNamedEmptyComposeRule()
     @get:Rule val session = TemporaryFolder()
 
     private val search = hasContentDescription("Search chats") and hasSetTextAction()

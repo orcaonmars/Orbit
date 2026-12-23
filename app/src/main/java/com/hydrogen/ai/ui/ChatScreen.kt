@@ -2519,7 +2519,9 @@ private fun ChatInstructionsDialog(
                     placeholder = { Text(uiResources.getString(R.string.ui_e_g_you_are_a_concise_coding_assistant_answer)) },
                     minLines = 3,
                     maxLines = 8,
-                    modifier = Modifier.fillMaxWidth()
+                    modifier = Modifier.fillMaxWidth().semantics {
+                        contentDescription = uiResources.getString(R.string.ui_chat_instructions)
+                    }
                 )
                 Text(
                     text = "${text.length} / ${SystemPromptPolicy.MAX_LENGTH}",
@@ -4059,7 +4061,9 @@ private fun ImportPromptPackDialog(onDismiss: () -> Unit, onImport: (List<Prompt
                     })
                         ?.let { { Text(it, Modifier.semantics { liveRegion = LiveRegionMode.Polite }) } },
                     maxLines = 4,
-                    modifier = Modifier.fillMaxWidth()
+                    modifier = Modifier.fillMaxWidth().semantics {
+                        contentDescription = uiResources.getString(R.string.ui_prompt_pack_code)
+                    }
                 )
             }
         },
@@ -4112,7 +4116,9 @@ private fun ImportPersonaDialog(
                         { Text(copy.message(message), Modifier.semantics { liveRegion = LiveRegionMode.Polite }) }
                     },
                     maxLines = 4,
-                    modifier = Modifier.fillMaxWidth()
+                    modifier = Modifier.fillMaxWidth().semantics {
+                        contentDescription = uiResources.getString(R.string.ui_persona_code)
+                    }
                 )
             }
         },

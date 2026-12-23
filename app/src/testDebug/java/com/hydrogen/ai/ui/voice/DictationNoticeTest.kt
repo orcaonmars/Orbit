@@ -1,8 +1,8 @@
 package com.hydrogen.ai.ui.voice
 
-import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import com.hydrogen.ai.ui.createNamedComposeRule
 import com.hydrogen.ai.ui.theme.LocalOrbitPalette
 import com.hydrogen.ai.ui.theme.OrbitPalettes
 import androidx.compose.runtime.CompositionLocalProvider
@@ -19,7 +19,7 @@ import org.robolectric.annotation.GraphicsMode
 @GraphicsMode(GraphicsMode.Mode.LEGACY)
 @Config(sdk = [35])
 class DictationNoticeTest {
-    @get:Rule val compose = createComposeRule()
+    @get:Rule val compose = createNamedComposeRule()
 
     @Test fun keepTalkingAndDismissEachRunOnce() {
         var resumed = 0
