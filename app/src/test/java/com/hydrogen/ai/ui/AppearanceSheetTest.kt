@@ -59,15 +59,15 @@ class AppearanceSheetTest {
     fun systemFollowsThePhoneAndLightIgnoresPureBlack() {
         assertEquals(
             OrbitPalettes.Paper,
-            themePaletteFor(ThemeMode.SYSTEM, systemDark = false, pureBlack = false, accent = AccentId.SUN)
+            themePaletteFor(ThemeMode.SYSTEM, systemDark = false, pureBlack = false, accent = AccentId.DEFAULT)
         )
         assertEquals(
             OrbitPalettes.Night,
-            themePaletteFor(ThemeMode.SYSTEM, systemDark = true, pureBlack = false, accent = AccentId.SUN)
+            themePaletteFor(ThemeMode.SYSTEM, systemDark = true, pureBlack = false, accent = AccentId.DEFAULT)
         )
         assertEquals(
             OrbitPalettes.Paper,
-            themePaletteFor(ThemeMode.LIGHT, systemDark = true, pureBlack = true, accent = AccentId.SUN)
+            themePaletteFor(ThemeMode.LIGHT, systemDark = true, pureBlack = true, accent = AccentId.DEFAULT)
         )
     }
 
@@ -75,7 +75,7 @@ class AppearanceSheetTest {
     fun darkPureBlackResolvesToMidnightAndKeepsTheChosenAccent() {
         assertEquals(
             OrbitPalettes.Midnight,
-            themePaletteFor(ThemeMode.DARK, systemDark = false, pureBlack = true, accent = AccentId.SUN)
+            themePaletteFor(ThemeMode.DARK, systemDark = false, pureBlack = true, accent = AccentId.DEFAULT)
         )
         assertEquals(
             OrbitAccents.Tide.nightFill,
@@ -89,8 +89,8 @@ class AppearanceSheetTest {
 
     @Test
     fun systemPureBlackFollowsThePhoneSoTheSystemCardShowsPaperAndMidnight() {
-        val phoneDark = themePaletteFor(ThemeMode.SYSTEM, systemDark = true, pureBlack = true, accent = AccentId.SUN)
-        val phoneLight = themePaletteFor(ThemeMode.SYSTEM, systemDark = false, pureBlack = true, accent = AccentId.SUN)
+        val phoneDark = themePaletteFor(ThemeMode.SYSTEM, systemDark = true, pureBlack = true, accent = AccentId.DEFAULT)
+        val phoneLight = themePaletteFor(ThemeMode.SYSTEM, systemDark = false, pureBlack = true, accent = AccentId.DEFAULT)
 
         assertEquals(OrbitPalettes.Midnight, phoneDark)
         assertEquals(OrbitPalettes.Paper, phoneLight)

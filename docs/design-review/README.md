@@ -1,5 +1,15 @@
 # Design review
 
+## Tide accent
+
+Real app UI drawn by Robolectric at 360 dp with demo chats, Paper beside Night.
+
+| Screen | What changed |
+| --- | --- |
+| `tide-accent-reply`, `tide-accent-appearance` | The default accent is Tide, not Sun. Paper uses a darker Tide. Sun is second in the list. |
+
+## First pass
+
 Before and after captures from the design refinement pass, taken on a headless emulator at 1080 × 2400, 420 dpi, night mode.
 
 | Screen | What changed |
