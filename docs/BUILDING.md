@@ -72,6 +72,18 @@ the application ID `io.github.orcaonmars.orbit`.
 Two companion tests skip unless you point them at the external Orbit PC Companion sources. See
 [Companion interop tests](#companion-interop-tests).
 
+## App pictures
+
+The README, page, store and banner pictures are drawn from the real screens, with made-up chats and a fixed clock.
+After a change to a screen, draw them again with Python 3.9 or newer. No phone or emulator is needed:
+
+```sh
+python scripts/capture_screens.py
+```
+
+Add `--check` to compare without changing a file. The normal test run leaves these drawings out. Another computer or
+Android runtime may smooth edges a little differently, so commit only pictures whose screen really changed.
+
 ## Reproducible release builds
 
 The same commit gives the same unsigned release APK, byte for byte. To check it with Python 3.10 or newer and Git:

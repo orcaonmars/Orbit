@@ -182,6 +182,8 @@ tasks.withType<Test>().configureEach {
     if (name == "testDebugUnitTest") {
         inputs.files(stageLayoutTestSdk).withPathSensitivity(PathSensitivity.RELATIVE)
         systemProperty("robolectric.dependency.dir", testLayoutSdkDir.get().asFile.absolutePath)
+        // Draws the README, page and store pictures. scripts/capture_screens.py sets the folder; other runs leave it out.
+        if (!providers.environmentVariable("ORBIT_CAPTURE_DIR").isPresent) exclude("**/DemoCaptures*")
     }
 }
 
