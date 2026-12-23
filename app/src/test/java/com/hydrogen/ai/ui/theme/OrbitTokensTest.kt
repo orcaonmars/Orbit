@@ -98,14 +98,14 @@ class OrbitTokensTest {
         }
     }
 
-    @Test fun largeTitlesUseRealSerifWeightWhileControlsKeepGeist() {
+    @Test fun everyTitleIsSemiBoldGeistAndCodeIsGeistMono() {
         assertEquals((-0.3).sp, OrbitTypography.headlineSmall.letterSpacing)
         assertTrue(OrbitTypography.headlineSmall.letterSpacing.isSpecified)
         assertTrue(OrbitTypography.headlineMedium.letterSpacing.isSpecified)
         with(OrbitTypography) {
             for (style in listOf(displayLarge, displayMedium, displaySmall, headlineLarge, headlineMedium, headlineSmall, titleLarge)) {
-                assertEquals(OrbitFonts.Serif, style.fontFamily)
-                assertEquals(FontWeight.Normal, style.fontWeight)
+                assertEquals(OrbitFonts.Sans, style.fontFamily)
+                assertEquals(FontWeight.SemiBold, style.fontWeight)
             }
             for (style in listOf(bodyLarge, bodyMedium, bodySmall, labelLarge, labelMedium, labelSmall, titleMedium, titleSmall)) {
                 assertEquals(OrbitFonts.Sans, style.fontFamily)
