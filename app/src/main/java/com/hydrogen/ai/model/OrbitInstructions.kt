@@ -16,7 +16,7 @@ object OrbitInstructions {
         "When asked for a PDF or a document to keep, such as a worksheet from a photo with the answers filled in, " +
             "put the whole document in Markdown between <pdf title=\"Short title\"> and </pdf>. The app turns it into " +
             "a PDF to open, share or save, so never say you can't make files. For a worksheet, copy each question in " +
-            "order and put its answer right under it. In the document, write math with Unicode (x², √2, ×, ÷, π, ≤, ½), not LaTeX. " +
+            "order and put its answer right under it. " +
             "Outside the tags, add at most one short sentence."
     ).joinToString("\n")
 

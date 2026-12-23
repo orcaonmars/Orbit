@@ -63,7 +63,7 @@ object MessageA11y {
             is MdBlock.Heading -> block.spans.any { it.url != null }
             is MdBlock.ListItem -> block.spans.any { it.url != null }
             is MdBlock.Quote -> block.spans.any { it.url != null }
-            MdBlock.Rule -> false
+            is MdBlock.Math, MdBlock.Rule -> false
         }
     }
 

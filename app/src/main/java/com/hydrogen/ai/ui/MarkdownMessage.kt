@@ -40,6 +40,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.text.appendInlineContent
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -62,11 +63,13 @@ import androidx.compose.ui.unit.em
 import kotlinx.coroutines.delay
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.takeOrElse
 import androidx.compose.ui.hapticfeedback.HapticFeedback
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalHapticFeedback
@@ -75,6 +78,7 @@ import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.LinkAnnotation
 import androidx.compose.ui.text.LinkInteractionListener
 import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.TextLinkStyles
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontStyle
@@ -94,6 +98,12 @@ import com.hydrogen.ai.model.MarkdownParser
 import com.hydrogen.ai.model.MdBlock
 import com.hydrogen.ai.model.MdSpan
 import com.hydrogen.ai.model.TableCsv
+import com.hydrogen.ai.ui.math.MathDrawing
+import com.hydrogen.ai.ui.math.formulaId
+import com.hydrogen.ai.ui.math.formulaRows
+import com.hydrogen.ai.ui.math.growingLines
+import com.hydrogen.ai.ui.math.rememberFormulaContent
+import com.hydrogen.ai.ui.math.rememberFormulas
 import com.hydrogen.ai.ui.theme.OrbitFonts
 import com.hydrogen.ai.ui.theme.OrbitTheme
 import android.widget.Toast
@@ -175,9 +185,9 @@ private fun MarkdownBlock(block: MdBlock) {
     val body = MaterialTheme.typography.bodyLarge
     val orbit = OrbitTheme.colors
     when (block) {
-        is MdBlock.Paragraph -> Text(text = rememberAnnotated(block.spans), style = body)
-        is MdBlock.Heading -> Text(
-            text = rememberAnnotated(block.spans),
+        is MdBlock.Paragraph -> ReplyText(block.spans, style = body)
+        is MdBlock.Heading -> ReplyText(
+            block.spans,
             style = when (block.level) {
                 1 -> MaterialTheme.typography.titleLarge
                 2 -> MaterialTheme.typography.titleMedium
@@ -193,9 +203,16 @@ private fun MarkdownBlock(block: MdBlock) {
                 color = orbit.muted,
                 modifier = Modifier.widthIn(min = OrbitTheme.space.xl).padding(end = OrbitTheme.space.s)
             )
-            Text(text = rememberAnnotated(block.spans), style = body, modifier = Modifier.weight(1f))
+            ReplyText(block.spans, style = body, modifier = Modifier.weight(1f))
         }
-        is MdBlock.Quote -> Row(modifier = Modifier.height(IntrinsicSize.Min)) {
+        // Text with formulas measures itself to its width, which rules out asking for its height first.
+        is MdBlock.Quote -> if (block.spans.any { it.math != null }) {
+            val bar = orbit.line
+            val barWidth = OrbitTheme.space.xxs
+            ReplyText(block.spans, style = body, color = orbit.muted, modifier = Modifier
+                .drawBehind { drawRect(bar, size = Size(barWidth.toPx(), size.height)) }
+                .padding(start = barWidth + OrbitTheme.space.m))
+        } else Row(modifier = Modifier.height(IntrinsicSize.Min)) {
             Box(
                 modifier = Modifier
                     .width(OrbitTheme.space.xxs)
@@ -203,11 +220,16 @@ private fun MarkdownBlock(block: MdBlock) {
                     .background(orbit.line)
             )
             Spacer(Modifier.width(OrbitTheme.space.m))
-            Text(text = rememberAnnotated(block.spans), style = body, color = orbit.muted, modifier = Modifier.weight(1f))
+            ReplyText(block.spans, style = body, color = orbit.muted, modifier = Modifier.weight(1f))
         }
         is MdBlock.CodeBlock -> CodeBlockView(block)
         MdBlock.Rule -> HorizontalDivider(thickness = 1.dp, color = orbit.line)
         is MdBlock.Table -> TableView(block)
+        is MdBlock.Math -> if (block.latex == null) {
+            Text(block.source, style = OrbitCodeStyle, color = orbit.muted)
+        } else {
+            ReplyText(listOf(MdSpan(block.source, math = block.latex, displayMath = true)), style = body)
+        }
     }
 }
 
@@ -222,7 +244,9 @@ private fun TableView(table: MdBlock.Table) {
     val density = LocalDensity.current
     val orbit = OrbitTheme.colors
     val cellStyle = MaterialTheme.typography.bodyMedium
-    val widths = remember(table, cellStyle, density) {
+    val formulas = rememberFormulas(
+        remember(table) { (listOf(table.header) + table.rows).flatten().flatten() }, cellStyle, orbit.text)
+    val widths = remember(table, cellStyle, density, formulas) {
         val sample = listOf(table.header) + table.rows.take(MEASURED_TABLE_ROWS)
         table.align.indices.map { c ->
             val widest = sample.withIndex().maxOf { (r, row) ->
@@ -230,7 +254,11 @@ private fun TableView(table: MdBlock.Table) {
                 val style = if (r == 0) cellStyle.copy(fontWeight = FontWeight.SemiBold) else cellStyle
                 measurer.measure(text, style, maxLines = 1, softWrap = false).size.width
             }
-            tableColumnWidthDp(with(density) { widest.toDp() }.value, density.fontScale).dp
+            val plain = tableColumnWidthDp(with(density) { widest.toDp() }.value, density.fontScale).dp
+            val formula = (listOf(table.header) + table.rows).maxOf { row ->
+                row.getOrNull(c).orEmpty().maxOfOrNull { span -> formulas[span]?.width ?: 0f } ?: 0f
+            }
+            if (formula == 0f) plain else maxOf(plain, with(density) { formula.toDp() } + tableSpacing.m * 2 + 1.dp)
         }
     }
     val naturalWidth = widths.fold(0.dp) { a, b -> a + b }
@@ -304,8 +332,10 @@ private fun TableRow(cells: List<List<MdSpan>>, align: List<MdAlign>, widths: Li
         modifier = Modifier.width(width).then(if (header) Modifier.background(OrbitTheme.colors.surface2) else Modifier)
     ) {
         cells.forEachIndexed { c, spans ->
-            Text(
-                text = rememberAnnotated(spans),
+            ReplyText(
+                spans,
+                // The column is already as wide as its widest formula.
+                breakOut = false,
                 style = MaterialTheme.typography.bodyMedium,
                 fontWeight = if (header) FontWeight.SemiBold else null,
                 textAlign = when (align.getOrElse(c) { MdAlign.START }) {
@@ -518,14 +548,60 @@ private fun CodeHeaderActions(
 private fun quietActionColors() = androidx.compose.material3.ButtonDefaults.textButtonColors(contentColor = OrbitTheme.colors.muted)
 
 @Composable
-private fun rememberAnnotated(spans: List<MdSpan>): AnnotatedString {
+private fun rememberAnnotated(spans: List<MdSpan>, drawn: Set<String> = emptySet()): AnnotatedString {
     val codeBackground = OrbitTheme.colors.code
     val linkColor = OrbitTheme.colors.accent
     val photos = LocalPhotoLinks.current
     val onLink = LocalLinkTap.current
-    return remember(spans, codeBackground, linkColor, photos, onLink) {
-        spansToAnnotated(spans, codeBackground, linkColor, photos, onLink)
+    return remember(spans, codeBackground, linkColor, photos, onLink, drawn) {
+        spansToAnnotated(spans, codeBackground, linkColor, photos, onLink, drawn)
     }
+}
+
+/**
+ * Reply text. Formulas in it are drawn; everything that reads the text, such as copy and TalkBack, gets their source.
+ * With [breakOut], displayed formulas and ones wider than the line get a row of their own that scrolls sideways.
+ */
+@Composable
+private fun ReplyText(
+    spans: List<MdSpan>, style: TextStyle, modifier: Modifier = Modifier, color: Color = Color.Unspecified,
+    fontWeight: FontWeight? = null, textAlign: TextAlign? = null, breakOut: Boolean = true
+) {
+    if (spans.none { it.math != null }) {
+        Text(text = rememberAnnotated(spans), style = style, modifier = modifier, color = color,
+            fontWeight = fontWeight, textAlign = textAlign)
+        return
+    }
+    val formulas = rememberFormulas(spans, style, color.takeOrElse { OrbitTheme.colors.text })
+    if (!breakOut) {
+        FormulaLine(spans, formulas, style, modifier, color, fontWeight, textAlign)
+        return
+    }
+    BoxWithConstraints(modifier) {
+        val room = constraints.maxWidth
+        val rows = remember(spans, formulas, room) { formulaRows(spans) { (formulas[it]?.width ?: 0f) > room } }
+        Column(verticalArrangement = Arrangement.spacedBy(OrbitTheme.space.s)) {
+            for (row in rows) {
+                val alone = row.formula
+                if (alone == null || formulas[alone] == null) {
+                    FormulaLine(row.spans, formulas, style, Modifier, color, fontWeight, textAlign)
+                } else {
+                    FormulaLine(row.spans, formulas, style, Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                        color, fontWeight, if (alone.displayMath) TextAlign.Center else textAlign, softWrap = false)
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun FormulaLine(
+    spans: List<MdSpan>, formulas: Map<MdSpan, MathDrawing>, style: TextStyle, modifier: Modifier, color: Color,
+    fontWeight: FontWeight?, textAlign: TextAlign?, softWrap: Boolean = true
+) {
+    val content = rememberFormulaContent(spans, formulas, style)
+    Text(text = rememberAnnotated(spans, content.keys), style = style.growingLines(), modifier = modifier, color = color,
+        fontWeight = fontWeight, textAlign = textAlign, softWrap = softWrap, inlineContent = content)
 }
 
 internal fun copyOrbitText(context: Context, label: String, text: String, haptics: HapticFeedback): Boolean =
@@ -547,11 +623,13 @@ internal fun isSafeLinkUrl(url: String?): Boolean {
 
 internal fun spansToAnnotated(
     spans: List<MdSpan>, codeBackground: Color, linkColor: Color, photos: PhotoLinks?,
-    onLink: ((String) -> Unit)? = null
+    onLink: ((String) -> Unit)? = null, drawn: Set<String> = emptySet()
 ): AnnotatedString =
     buildAnnotatedString {
         val links = TextLinkStyles(SpanStyle(color = linkColor, textDecoration = TextDecoration.Underline))
-        for (span in spans) {
+        spans.forEachIndexed { index, span ->
+            val formula = formulaId(index).takeIf { it in drawn }
+            val add = { if (formula != null) appendInlineContent(formula, span.text) else append(span.text) }
             val style = SpanStyle(
                 fontWeight = if (span.bold) FontWeight.Bold else null,
                 fontStyle = if (span.italic) FontStyle.Italic else null,
@@ -567,10 +645,10 @@ internal fun spansToAnnotated(
                 // alone would be the only cue that the text is a link.
                 val target = url!!
                 withLink(LinkAnnotation.Url(target, links, onLink?.let { ask -> LinkInteractionListener { ask(target) } })) {
-                    withStyle(style) { append(span.text) }
+                    withStyle(style) { add() }
                 }
             } else {
-                withStyle(style) { append(span.text) }
+                withStyle(style) { add() }
             }
         }
         if (photos != null) linkPhotos(spans, photos, links)

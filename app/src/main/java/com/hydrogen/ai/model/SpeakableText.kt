@@ -79,8 +79,10 @@ object SpeakableText {
      */
     fun fromMarkdown(markdown: String, chinesePhone: Boolean = phoneIsChinese(), codeNote: String? = CODE_BLOCK_NOTE): String {
         var text = markdown.replace("\r\n", "\n").replace('\r', '\n')
-        val spoken = if (isChinese(bareUrl.replace(stripFencedCode(text, " "), " ")) ?: chinesePhone) chinese else english
-        text = stripFencedCode(text, codeNote ?: spoken.codeNote)
+        val formulas = mutableListOf<String>()
+        val prose = bareUrl.replace(liftFormulas(stripFencedCode(text, " "), mutableListOf()), " ")
+        val spoken = if (isChinese(prose) ?: chinesePhone) chinese else english
+        text = liftFormulas(stripFencedCode(text, codeNote ?: spoken.codeNote), formulas)
         text = referenceDefinition.replace(text, "")
         text = imageRef.replace(text) { it.groupValues[1] }
         text = image.replace(text) { it.groupValues[1] }
@@ -115,7 +117,47 @@ object SpeakableText {
         text = text.lines().joinToString("\n") { it.trim() }
         text = spaces.replace(text, " ")
         text = extraBlankLines.replace(text, "\n\n")
+        if (formulas.isNotEmpty()) {
+            text = buildString {
+                for (c in text) formulas.getOrNull(c - FORMULA_MARK)?.let { append(it) } ?: append(c)
+            }
+        }
         return text.trim()
+    }
+
+    /** Private-use characters stand in for formulas while the Markdown around them is cleaned up. */
+    private const val FORMULA_MARK = '\uE000'
+    private const val MAX_FORMULAS = 4_096
+
+    /**
+     * Takes LaTeX out of [text] and into [formulas], each replaced by one mark. A formula is read as it was written,
+     * without its `$` signs: the rules below would drop its underscores and braces and read its arrows as words.
+     */
+    private fun liftFormulas(text: String, formulas: MutableList<String>): String {
+        if ('$' !in text && "\\(" !in text && "\\[" !in text) return text
+        if (text.any { it in FORMULA_MARK until FORMULA_MARK + MAX_FORMULAS }) return text
+        val out = StringBuilder(text.length)
+        var i = 0
+        while (i < text.length) {
+            val c = text[i]
+            if (c == '`') {
+                val end = text.indexOf('`', i + 1).let { if (it < 0) i else it }
+                out.append(text, i, end + 1)
+                i = end + 1
+                continue
+            }
+            val formula = if ((c == '$' || c == '\\') && formulas.size < MAX_FORMULAS) MathText.at(text, i) else null
+            if (formula != null) {
+                out.append(FORMULA_MARK + formulas.size)
+                formulas += formula.latex.replace(Regex("\\s+"), " ")
+                i = formula.end
+            } else {
+                out.append(c)
+                i++
+                if (c == '\\' && i < text.length) out.append(text[i++])
+            }
+        }
+        return out.toString()
     }
 
     /**
