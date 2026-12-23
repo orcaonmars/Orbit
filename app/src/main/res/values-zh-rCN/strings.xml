@@ -487,6 +487,7 @@
     <string name="ui_pc_fingerprint">电脑指纹</string>
     <string name="ui_phone_fingerprint">手机指纹</string>
     <string name="ui_photo">照片 %1$d</string>
+    <string name="staged_photo_label">第 %1$d 张照片，共 %2$d 张，%3$s</string>
     <string name="ui_photo_of">第 %1$d 张照片，共 %2$d 张</string>
     <string name="ui_photo_preview">照片预览</string>
     <string name="ui_photos">%1$d 张照片</string>
@@ -1950,6 +1951,7 @@
     <plurals name="message_spoken_attachments">
         <item quantity="other">%1$d 个附件</item>
     </plurals>
+    <string name="reply_spoken_started">正在回复</string>
     <string name="reply_spoken_ready">回复已完成</string>
     <string name="reply_spoken_stopped">回复已停止</string>
     <string name="reply_spoken_failed">回复失败。%1$s</string>
@@ -1971,7 +1973,7 @@
     <string name="privacy_card_pc_title">你的电脑</string>
     <string name="privacy_card_mic_title">麦克风</string>
     <string name="privacy_card_tracking_title">不跟踪使用情况</string>
-    <string name="privacy_card_no_tracking">Orbit 不含使用情况分析、广告或崩溃报告功能，也不会向 Orbit 开发者发送任何数据。</string>
+    <string name="privacy_card_no_tracking">Orbit 不含使用情况分析或广告，也不会自行向 Orbit 开发者发送任何数据。崩溃后，一份简短的报告会留在这部手机上，直到你发送或删除它。</string>
     <string name="privacy_card_no_backup">Orbit 已关闭 Android 云备份，你的对话不会被复制到备份账号。</string>
     <string name="privacy_card_no_device">尚未安装设备端模型，因此不会向任何地方发送消息。</string>
     <string name="privacy_card_no_provider">尚未设置模型服务，因此不会向任何地方发送消息。</string>
@@ -2269,4 +2271,10 @@
     <string name="update_channel_description">GitHub 上有新版 Orbit 时通知你</string>
     <string name="update_no_browser">没有可打开发布页面的浏览器。</string>
     <string name="privacy_card_updates">除非你主动开启，否则 Orbit 不会检查新版本。开启后，Orbit 每天最多向 GitHub 查询一次最新版本号。</string>
+    <string name="crash_report_title">Orbit 意外关闭</string>
+    <string name="crash_report_body">你可以发送这份报告来帮助修复问题。报告只说明问题出在应用的哪个位置，不含你的对话或密钥。发送前你可以查看和修改。GitHub 议题是公开的。</string>
+    <string name="crash_report_github">在 GitHub 上报告</string>
+    <string name="crash_report_email">通过电子邮件发送</string>
+    <string name="crash_report_delete">不发送</string>
+    <string name="crash_report_no_app">手机上没有可打开报告的应用。</string>
 </resources>

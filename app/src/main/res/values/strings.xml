@@ -504,6 +504,7 @@
     <string name="ui_pc_fingerprint">PC fingerprint</string>
     <string name="ui_phone_fingerprint">Phone fingerprint</string>
     <string name="ui_photo">Photo %1$d</string>
+    <string name="staged_photo_label">photo %1$d of %2$d, %3$s</string>
     <string name="ui_photo_of">Photo %1$d of %2$d</string>
     <string name="ui_photo_preview">Photo preview</string>
     <string name="ui_photos">%1$d photos</string>
@@ -1990,9 +1991,10 @@
         <item quantity="other">%1$d attachments</item>
     </plurals>
     <!-- Said once by a screen reader when a reply that was being written ends. -->
-    <string name="reply_spoken_ready">Reply ready</string>
-    <string name="reply_spoken_stopped">Reply stopped</string>
-    <string name="reply_spoken_failed">Reply failed. %1$s</string>
+    <string name="reply_spoken_started">Responding</string>
+    <string name="reply_spoken_ready">Response complete</string>
+    <string name="reply_spoken_stopped">Response stopped</string>
+    <string name="reply_spoken_failed">Response failed. %1$s</string>
     <string name="reply_note_limit">Asked for a reply limit of %1$d tokens</string>
     <string name="reply_note_effort">Asked for %1$s effort</string>
     <string name="top_bar_choose_model">Choose a model</string>
@@ -2011,7 +2013,7 @@
     <string name="privacy_card_pc_title">Your PC</string>
     <string name="privacy_card_mic_title">Microphone</string>
     <string name="privacy_card_tracking_title">No tracking</string>
-    <string name="privacy_card_no_tracking">Orbit has no analytics, ads or crash reporting, and sends nothing to Orbit\'s makers.</string>
+    <string name="privacy_card_no_tracking">Orbit has no analytics or ads, and sends nothing to Orbit\'s makers by itself. After a crash, a short report stays on this phone until you send or delete it.</string>
     <string name="privacy_card_no_backup">Android cloud backup is turned off for Orbit, so your chats aren\'t copied to a backup account.</string>
     <string name="privacy_card_no_device">The on-device model isn\'t installed, so no messages are sent anywhere.</string>
     <string name="privacy_card_no_provider">No model provider is set up yet, so no messages are sent anywhere.</string>
@@ -2313,4 +2315,10 @@
     <string name="update_channel_description">Tells you when a newer Orbit is on GitHub</string>
     <string name="update_no_browser">No browser could open the release page.</string>
     <string name="privacy_card_updates">Checking for new versions is off unless you turn it on. When it is on, Orbit asks GitHub for the newest version number at most once a day.</string>
+    <string name="crash_report_title">Orbit closed unexpectedly</string>
+    <string name="crash_report_body">You can send this report to help fix it. It says where in the app the problem was, and nothing from your chats or keys. You can read and change it before it is sent. GitHub issues are public.</string>
+    <string name="crash_report_github">Report on GitHub</string>
+    <string name="crash_report_email">Send by email</string>
+    <string name="crash_report_delete">Don’t send</string>
+    <string name="crash_report_no_app">No app on this phone could open the report.</string>
 </resources>

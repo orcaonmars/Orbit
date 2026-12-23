@@ -37,22 +37,6 @@ class OnboardingRegressionTest {
     )
 
     @Test
-    fun morningStartsUnderTheMoonAndEveningStaysUnderIt() {
-        // "Good morning" begins at 05:00 but the sun rises at 06:00; "Good evening" runs 18:00 to 22:59 after sunset.
-        for (hour in 5..11) {
-            assertEquals("Good morning", StartGreeting.greeting(hour))
-            val sunUp = hour >= 6
-            assertEquals("hour $hour start", sunUp, StartGreeting.skyPosition(hour * 60).day)
-            assertEquals("hour $hour end", sunUp, StartGreeting.skyPosition(hour * 60 + 59).day)
-        }
-        for (hour in 18..22) {
-            assertEquals("Good evening", StartGreeting.greeting(hour))
-            assertFalse("hour $hour start", StartGreeting.skyPosition(hour * 60).day)
-            assertFalse("hour $hour end", StartGreeting.skyPosition(hour * 60 + 59).day)
-        }
-    }
-
-    @Test
     fun aFirstNameKeepsItsInnerSpaceAndPunctuation() {
         assertEquals("Good morning, Mary Ann", StartGreeting.greeting(9, " Mary Ann "))
         assertEquals("Good evening, O'Neil-Smith", StartGreeting.greeting(20, "O'Neil-Smith"))

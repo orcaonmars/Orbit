@@ -150,7 +150,7 @@ class PrivacySummaryTest {
     @Test
     fun pageAlwaysStatesNoTracking() {
         val text = PrivacySummary.asText(facts())
-        assertTrue(text.contains("no analytics, ads or crash reporting"))
+        assertTrue(text.contains("no analytics or ads, and sends nothing to Orbit's makers by itself"))
         assertEquals(
             listOf("Where your messages go", "What stays on this phone", "Your PC", "Microphone", "No tracking"),
             PrivacySummary.sections(facts()).map { it.title }

@@ -145,7 +145,7 @@ class LeftoverCopyLayoutTest {
         fits("已保存的对话在不使用网页搜索时会附上你的 2 条记忆笔记。")
         fits("在已保存的对话中，你的个人资料也会发送到同一地方。临时对话默认不发送个人资料，除非你主动开启。使用网页搜索的消息不会附上个人资料。")
         fits("未配对电脑，因此 Orbit 不会与任何电脑通信。")
-        fits("Orbit 不含使用情况分析、广告或崩溃报告功能，也不会向 Orbit 开发者发送任何数据。")
+        fits("Orbit 不含使用情况分析或广告，也不会自行向 Orbit 开发者发送任何数据。崩溃后，一份简短的报告会留在这部手机上，直到你发送或删除它。")
         compose.onNodeWithText("public-demo", substring = true).assertDoesNotExist()
         compose.runOnIdle { assertEquals(0, deletes) }
     }

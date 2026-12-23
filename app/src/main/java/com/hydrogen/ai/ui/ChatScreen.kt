@@ -220,6 +220,7 @@ import androidx.compose.ui.semantics.collectionInfo
 import androidx.compose.ui.semantics.collectionItemInfo
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.isTraversalGroup
+import androidx.compose.ui.semantics.traversalIndex
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
@@ -307,6 +308,7 @@ fun ChatScreen(
     val crashGuard = LocalChatCrashGuard.current
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val updates = com.hydrogen.ai.update.LocalUpdateCheck.current
+    val crashReports = com.hydrogen.ai.data.LocalCrashReports.current
     // Someone who opened Orbit to do one thing is asked about new versions another time.
     val openedForATask = rememberSaveable { sharedContent != null || quickAction != null || desktopAlertToken != null }
     val app = LocalContext.current.applicationContext
@@ -1215,6 +1217,7 @@ fun ChatScreen(
                                 LocalDataCleanup.deleteScreenFiles(context.filesDir, context.cacheDir, connectionStore::deleteAll)
                             }
                             attempts.run { crashGuard?.clear() }
+                            attempts.run { crashReports?.clear() }
                             attempts.finish()
                         }
                     } finally {
@@ -1244,6 +1247,8 @@ fun ChatScreen(
     }
     if (state.whatsNew) {
         WhatsNewSheet(onDismiss = viewModel::dismissWhatsNew)
+    } else if (crashReports?.pending != null) {
+        CrashReportDialog(crashReports)
     } else if (updates != null && !openedForATask) {
         val updateState by updates.state.collectAsStateWithLifecycle()
         val answer = rememberUpdateAnswer(updates)
@@ -5029,9 +5034,11 @@ private fun MessageActions(
                     ) {
                         Icon(
                             if (showCheck) OrbitIcons.Check else icon(action),
-                            contentDescription = stringResource(label(action)),
+                            contentDescription = stringResource(if (showCheck) R.string.markdown_copied else label(action)),
                             tint = if (speaking || showCheck) OrbitTheme.colors.accent else tint,
+                            // Live only while it says "Copied", so going back to "Copy" is not read out.
                             modifier = Modifier.size(20.dp)
+                                .then(if (showCheck) Modifier.semantics { liveRegion = LiveRegionMode.Polite } else Modifier)
                         )
                     }
                 }
@@ -5578,6 +5585,8 @@ internal fun ComposerBar(
                         isEditing -> uiResources.getString(R.string.ui_send_edited_message)
                         else -> uiResources.getString(R.string.ui_send_message)
                     },
+                    // While a reply is being written, Stop is the first thing a screen reader reaches here.
+                    modifier = if (isSending) Modifier.semantics { traversalIndex = -1f } else Modifier,
                     stopping = isSending,
                     enabled = isSending ||
                         (!importingPhotos && (draftText.isNotBlank() || stagedAttachments.isNotEmpty())),
@@ -5636,6 +5645,7 @@ private fun ComposerViewport(
                 .fillMaxWidth()
                 // At large type the live action row can be taller than the usual composer budget.
                 .heightIn(max = if (readingReplyId == null) maxHeight * 0.62f else maxHeight)
+                .semantics { isTraversalGroup = true }
                 .verticalScroll(scroll, reverseScrolling = true)
                 .padding(start = space.m, end = space.m, top = space.xs, bottom = space.s),
             verticalArrangement = Arrangement.spacedBy(space.s)
@@ -5768,7 +5778,8 @@ private fun StagedPhoto(photos: List<AttachmentManifestItem>, index: Int, remova
     val remove = removal?.action(item)
     val space = OrbitTheme.space
     val colors = OrbitTheme.colors
-    val label = if (photos.size == 1) item.displayName else "photo $number of ${photos.size}, ${item.displayName}"
+    val label = if (photos.size == 1) item.displayName
+        else uiResources.getString(R.string.staged_photo_label, number, photos.size, item.displayName)
     Row(verticalAlignment = Alignment.CenterVertically,
         modifier = Modifier.clip(OrbitTheme.shapes.thumb).background(colors.surface2)) {
         PhotoTarget(photos, index, Modifier.minimumInteractiveComponentSize().clip(OrbitTheme.shapes.thumb), removal) {
