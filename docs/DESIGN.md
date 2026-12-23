@@ -1,6 +1,6 @@
 # Orbit design system
 
-Orbit on Android and [Orbit Desktop](https://github.com/orcaonmars/orbit-desktop/blob/main/docs/DESIGN.md) share one look: Geist for the interface, Instrument Serif for the few large headings, one mark, a dark theme first and one warm gold accent. This page records the rules the Android code already follows, so new screens match. The values live in `ui/theme`; use the tokens, not raw numbers.
+Orbit on Android and [Orbit Desktop](https://github.com/orcaonmars/orbit-desktop/blob/main/docs/DESIGN.md) share one look: Geist for all text, one mark, a dark theme first and one warm gold accent. This page records the rules the Android code already follows, so new screens match. The values live in `ui/theme`; use the tokens, not raw numbers.
 
 We aim for the restraint of tools like Linear, Raycast, Arc and Things 3: few sizes, quiet surfaces, one accent, and copy that says what happens.
 
@@ -8,7 +8,7 @@ We aim for the restraint of tools like Linear, Raycast, Arc and Things 3: few si
 
 | Role | Style | Size / line |
 | --- | --- | --- |
-| Greeting and page titles | `displaySmall`, `headlineMedium`, `headlineSmall`, `titleLarge` in Instrument Serif | 34, 28, 24, 20 sp |
+| Greeting and page titles | `displaySmall`, `headlineMedium`, `headlineSmall`, `titleLarge` (600) | 34, 28, 24, 20 sp |
 | Section titles | `titleMedium` (600), `titleSmall` (500) | 18/24, 16/22 |
 | Reply text | `bodyLarge` | 16/26 |
 | Interface text | `bodyMedium`, `labelLarge` (500) | 15/21 |
@@ -16,7 +16,7 @@ We aim for the restraint of tools like Linear, Raycast, Arc and Things 3: few si
 | Meta and captions | `bodySmall`, `labelSmall` (500) | 12/17, 12/16 |
 | Code | `OrbitCodeStyle`, Geist Mono | 13.5/20 |
 
-Three weights only: 400, 500, 600. No letter spacing except the 0.1 sp on `labelSmall`. Serif is for a heading a person reads once, never for a control.
+Three weights only: 400, 500, 600. No letter spacing except the 0.1 sp on `labelSmall`. Large titles are 600, never a second typeface.
 
 ## Space
 

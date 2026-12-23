@@ -26,6 +26,7 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.text.TextLayoutResult
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.hydrogen.ai.R
 import com.hydrogen.ai.model.ContrastPolicy
@@ -51,13 +52,15 @@ import org.robolectric.annotation.GraphicsMode
 class EmptyChatBrandTest {
     @get:Rule val compose = createNamedComposeRule()
 
-    private fun verifySerif(text: String) {
+    private fun verifyTitle(text: String) {
         val measured = mutableListOf<TextLayoutResult>()
         compose.onNodeWithText(text).performScrollTo().assertIsDisplayed().apply {
             assertTextFits()
             performSemanticsAction(SemanticsActions.GetTextLayoutResult) { it(measured) }
         }
-        assertEquals(OrbitFonts.Serif, measured.single().layoutInput.style.fontFamily)
+        val style = measured.single().layoutInput.style
+        assertEquals(OrbitFonts.Sans, style.fontFamily)
+        assertEquals(FontWeight.SemiBold, style.fontWeight)
     }
 
     @Test fun bundledFacesAreUsedInsteadOfSilentlyFallingBack() {
@@ -69,7 +72,7 @@ class EmptyChatBrandTest {
             val resolver = LocalFontFamilyResolver.current
             val resources = LocalContext.current.resources
             for ((family, resource) in listOf(
-                OrbitFonts.Serif to R.font.instrument_serif_regular, OrbitFonts.Sans to R.font.geist_variable
+                OrbitFonts.Sans to R.font.geist_variable, OrbitFonts.Mono to R.font.geist_mono_variable
             )) {
                 val resolved = resolver.resolve(family).value as Typeface
                 assertEquals(width(resources.getFont(resource)), width(resolved), 0.1f)
@@ -117,42 +120,43 @@ class EmptyChatBrandTest {
             }
         }
         checkPlanet()
-        verifySerif("Still up?")
+        verifyTitle("Still up?")
         val heading = SemanticsMatcher.keyIsDefined(SemanticsProperties.Heading)
         compose.onNodeWithText("Welcome to Orbit").assert(heading)
         compose.runOnIdle { hour.value = 5; dark.value = false }
-        verifySerif("Good morning")
+        verifyTitle("Good morning")
         checkPlanet()
         compose.runOnIdle { configured.value = true; temporary.value = true; hour.value = 12 }
         checkPlanet()
         compose.onNodeWithText(TemporaryChatCopy.TITLE).assert(heading)
-        verifySerif("Good afternoon")
+        verifyTitle("Good afternoon")
         compose.onNodeWithText(TemporaryChatCopy.START_LINE).performScrollTo().assertTextFits()
         compose.onNodeWithText("TestProfile", substring = true).assertDoesNotExist()
         val projectName = "Project layout notes for a long workshop"
         compose.runOnIdle { temporary.value = false; project.value = Project("p", projectName); hour.value = 18 }
         checkPlanet()
         compose.onNodeWithText(projectName).assert(heading).performScrollTo().assertTextFits()
-        verifySerif("Good evening")
+        verifyTitle("Good evening")
         compose.runOnIdle { project.value = null }
         checkPlanet()
         compose.onNodeWithText("Good evening, TestProfile").assert(heading)
-        verifySerif("Good evening, TestProfile")
+        verifyTitle("Good evening, TestProfile")
         compose.runOnIdle { hour.value = 23 }
-        verifySerif("Still up?")
+        verifyTitle("Still up?")
     }
 
-    @Test fun emptyResultsUseSerifAndKeepBodyCopyDistinct() {
+    @Test fun emptyResultsUseASemiBoldTitleAndKeepBodyCopyDistinct() {
         compose.atLargeType {
             OrbitEmptyState("No results", "Try a different search.")
         }
         val results = mutableListOf<TextLayoutResult>()
-        for ((text, family) in listOf("No results" to OrbitFonts.Serif, "Try a different search." to OrbitFonts.Sans)) {
+        for ((text, weight) in listOf("No results" to FontWeight.SemiBold, "Try a different search." to FontWeight.Normal)) {
             compose.onNodeWithText(text).assertIsDisplayed().apply {
                 assertTextFits()
                 performSemanticsAction(SemanticsActions.GetTextLayoutResult) { it(results) }
             }
-            assertEquals(family, results.last().layoutInput.style.fontFamily)
+            assertEquals(OrbitFonts.Sans, results.last().layoutInput.style.fontFamily)
+            assertEquals(weight, results.last().layoutInput.style.fontWeight)
         }
     }
 }
