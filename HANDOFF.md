@@ -18,7 +18,7 @@ Replies draw LaTeX with Orbit's own code (`ui/math`) and Mermaid in one hidden, 
 Debug builds use the ID `io.github.orcaonmars.orbit.debug`. An older debug install stays beside it with its own data; remove it by hand.
 The code package keeps the app's first name, and `AboutOrbitTest` fails if that name shows up in text people read. The 1.1 and field-notes
 screenshots are gone. After a change to a screen, run `python scripts/capture_screens.py` to draw the README, page, store and banner
-pictures again. Only the [photo demo](#readme-photo-demo) still shows the older ring, gold accent and serif title.
+pictures again. The [photo demo](#readme-photo-demo) has its own option.
 
 ## Android landing page and guides
 
@@ -28,7 +28,7 @@ Each push to `main` publishes the page again, so check the demo, screenshots and
 No release, tag or separate web build is needed.
 
 Run `python3 scripts/check-pages.py`. The page shows real app captures only: no video,
-glow or gradients, and one peach button (the APK download). Keep both font licenses. When the next APK ships, recheck photo links and pairing
+glow or gradients, and one Tide button (the APK download). Keep the font license. When the next APK ships, recheck photo links and pairing
 before changing the site, both READMEs, [FAQ](docs/FAQ.md) or [pairing guide](docs/DESKTOP-PREVIEW.md).
 See [provider setup](docs/PROVIDERS.md), [Ollama](docs/OLLAMA.md) and
 [starter issues](docs/GOOD-FIRST-ISSUES.md).
@@ -81,7 +81,7 @@ The [mobile comparison](docs/FEATURE-PARITY.md) records the reviewed source snap
   `PhotoReadingPlan.perRequest`, the same numbers sending uses. The greeting
   changes at 05:00, 12:00, 18:00 and 23:00, and refreshes on return. Only an ordinary configured
   chat uses the profile name. Setup, temporary and project chats keep their own labels.
-  Titles and empty states are Geist 600. Only the web page headline still uses Instrument Serif, from `docs/site/fonts`.
+  Titles and empty states are Geist 600. So is the web page.
   Check actual TalkBack heading navigation and system contrast on a phone.
 
 - Night and the launch window follow [Orbit Desktop’s Observatory palette](https://github.com/orcaonmars/orbit-desktop/blob/main/docs/DESIGN.md). Keep the phone’s type scale, Paper, pure black and saved accents. New installs start with Tide; an accent is saved only when someone changes it, so a phone that never saved one follows the default. Wallpaper colors must pass contrast on tinted rows too. `NightFieldContrastTest` checks the drawn edges of the form and both search inputs at 200% text size.
