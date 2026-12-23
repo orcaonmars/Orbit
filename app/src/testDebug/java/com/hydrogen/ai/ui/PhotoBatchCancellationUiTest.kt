@@ -188,7 +188,7 @@ class PhotoBatchCancellationUiTest {
                     }
                 }
                 fun pick(uris: List<Uri>) {
-                    compose.onNodeWithContentDescription("Add photos and files").assertIsDisplayed().performClick()
+                    compose.onNodeWithContentDescription("Add photos, files or voice chat").assertIsDisplayed().performClick()
                     val photos = compose.onNode(hasText("Photos") and hasClickAction())
                     until("Photos menu item shown") { photos.isDisplayed() }
                     photos.performClick()

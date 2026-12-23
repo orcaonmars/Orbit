@@ -179,6 +179,7 @@
     <string name="ui_add_guidance">补充指引：%1$s</string>
     <string name="ui_add_note">添加笔记</string>
     <string name="ui_add_photos_and_files">添加照片和文件</string>
+    <string name="ui_add_photos_files_or_voice_chat">添加照片、文件或语音对话</string>
     <string name="ui_add_to_favorites">加入收藏</string>
     <string name="ui_add_to_message">添加到消息</string>
     <string name="ui_add_to_your_message">添加到你的消息</string>
@@ -594,7 +595,6 @@
     <string name="ui_spend">费用</string>
     <string name="ui_stack_photos">叠放照片</string>
     <string name="ui_start_from_the_beginning">从头开始</string>
-    <string name="ui_start_voice_chat">开始语音对话</string>
     <string name="ui_starter">开场问题 %1$d</string>
     <string name="ui_starting_at_byte">从第 %1$d 字节开始</string>
     <string name="ui_still_waiting_for_your_pc">仍在等待电脑响应。</string>
@@ -659,6 +659,8 @@
     <string name="ui_version_of">第 %1$d 个版本，共 %2$d 个</string>
     <string name="ui_view_details">查看详情</string>
     <string name="ui_voice_chat">语音对话</string>
+    <string name="ui_voice_chat_hint">用语音和 Orbit 对话，并听它回答</string>
+    <string name="ui_voice_chat_after_message">请先发送或清空消息</string>
     <string name="ui_wait_for_pc">等待电脑</string>
     <string name="ui_watch_this_pc_for_an_hour_even_while_you">在接下来一小时内接收这台电脑的动态，切换到其他应用也不影响。任务详情只会显示在 Orbit 内。</string>
     <string name="ui_watching_for_questions_and_finished_tasks">正在等待计划、问题、异常和任务完成通知。</string>

@@ -181,6 +181,7 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.material3.rememberDrawerState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -3414,7 +3415,8 @@ private data class OnboardingChoice(
 )
 
 /**
- * The + in the composer: three large tiles (Camera, Photos, Files) and a quiet row for saved prompts. Camera is
+ * The + in the composer: three large tiles (Camera, Photos, Files), then recent screenshots, voice chat and a quiet
+ * row for saved prompts. [voiceChatReady] is false while something is waiting to be sent. Camera is
  * left out on devices without a camera app to take photos with.
  */
 @OptIn(ExperimentalMaterial3Api::class)
@@ -3425,6 +3427,8 @@ private fun AttachSheet(
     onPhotos: () -> Unit,
     onFiles: () -> Unit,
     onScreenshots: (() -> Unit)?,
+    onVoiceChat: (() -> Unit)?,
+    voiceChatReady: Boolean,
     onSavedPrompts: () -> Unit
 ) {
     val uiResources = LocalResources.current
@@ -3433,6 +3437,8 @@ private fun AttachSheet(
     ModalBottomSheet(
         modifier = Modifier.orbitLift(),
         onDismissRequest = onDismiss,
+        // Open in full, so the rows below the tiles are never hidden under the edge.
+        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
         shape = shapes.sheet,
         containerColor = orbit.raised
     ) {
@@ -3449,6 +3455,10 @@ private fun AttachSheet(
             if (onScreenshots != null) {
                 OrbitListRow(uiResources.getString(R.string.ui_recent_screenshots), onScreenshots, leadingIcon = OrbitIcons.Phone,
                     subtitle = uiResources.getString(R.string.ui_choose_screenshots_in_albums_only_your_recent_picks_appear))
+            }
+            if (onVoiceChat != null) {
+                OrbitListRow(uiResources.getString(R.string.ui_voice_chat), onVoiceChat, leadingIcon = OrbitIcons.Waveform, enabled = voiceChatReady,
+                    subtitle = uiResources.getString(if (voiceChatReady) R.string.ui_voice_chat_hint else R.string.ui_voice_chat_after_message))
             }
             TextButton(onClick = onSavedPrompts, modifier = Modifier.fillMaxWidth()) {
                 Icon(OrbitIcons.Bookmark, contentDescription = null, modifier = Modifier.size(18.dp))
@@ -5040,8 +5050,8 @@ private fun MessageBody(message: ChatMessage, replyPhotos: AnswerPhotos? = null,
 
 /**
  * Orbit's composer (docs/ORBIT_DESIGN.md, "Composer"): one raised card with the message on top and a toolbar
- * underneath. Toolbar: + (photos, camera, files, saved prompts) on the left; dictation mic and the sun button on
- * the right. While dictating, the words appear in the card as they are heard and the toolbar becomes the
+ * underneath. Toolbar: + (photos, camera, files, voice chat, saved prompts) on the left; the one mic, for
+ * dictation, and the sun button on the right. While dictating, the words appear in the card as they are heard and the toolbar becomes the
  * recording bar.
  */
 @OptIn(ExperimentalLayoutApi::class)
@@ -5454,7 +5464,9 @@ internal fun ComposerBar(
                                 role = Role.Button,
                                 onClickLabel = uiResources.getString(R.string.ui_open_the_attach_menu)
                             ) { showAttachMenu = true }
-                            .semantics { contentDescription = uiResources.getString(R.string.ui_add_photos_and_files) },
+                            .semantics { contentDescription = uiResources.getString(
+                                if (onStartVoiceChat != null) R.string.ui_add_photos_files_or_voice_chat else R.string.ui_add_photos_and_files
+                            ) },
                         contentAlignment = Alignment.Center
                     ) {
                         Icon(
@@ -5471,6 +5483,10 @@ internal fun ComposerBar(
                             onPhotos = { showAttachMenu = false; onPickImages() },
                             onScreenshots = screenshotShelf?.let { shelf -> { showAttachMenu = false; shelf.choose() } },
                             onFiles = { showAttachMenu = false; onPickFile() },
+                            onVoiceChat = onStartVoiceChat?.let { start -> { showAttachMenu = false; keyboardController?.hide(); start() } },
+                            voiceChatReady = !importingPhotos && VoiceInputPolicy.canStartVoiceChat(
+                                voiceAvailable, isSending, draftText, stagedAttachments.isNotEmpty()
+                            ),
                             onSavedPrompts = { showAttachMenu = false; showPrompts = true }
                         )
                     }
@@ -5507,31 +5523,22 @@ internal fun ComposerBar(
                         Icon(OrbitIcons.Mic, contentDescription = uiResources.getString(R.string.ui_dictate), tint = orbit.muted)
                     }
                 }
-                val voice = !isSending && !importingPhotos && onStartVoiceChat != null &&
-                    VoiceInputPolicy.showMicInsteadOfSend(
-                        voiceAvailable, isSending, draftText, stagedAttachments.isNotEmpty()
-                    )
-                // One live button, even while the icon changes. Stop never waits for an outgoing
+                // One live button, whether it sends or stops. Stop never waits for an outgoing
                 // Send button to disappear and keyboard focus stays on the same target.
                 SunButton(
-                    icon = if (voice) OrbitIcons.Waveform else OrbitIcons.ArrowUpward,
+                    icon = OrbitIcons.ArrowUpward,
                     contentDescription = when {
                         isSending -> uiResources.getString(R.string.ui_stop_response)
-                        voice -> uiResources.getString(R.string.ui_start_voice_chat)
                         isEditing -> uiResources.getString(R.string.ui_send_edited_message)
                         else -> uiResources.getString(R.string.ui_send_message)
                     },
                     stopping = isSending,
-                    enabled = isSending || voice ||
+                    enabled = isSending ||
                         (!importingPhotos && (draftText.isNotBlank() || stagedAttachments.isNotEmpty())),
                     size = 44.dp,
                     onClick = {
                         when {
                             isSending -> onCancelSend()
-                            voice -> {
-                                keyboardController?.hide()
-                                onStartVoiceChat()
-                            }
                             else -> {
                                 haptics.lightTick()
                                 onSend()

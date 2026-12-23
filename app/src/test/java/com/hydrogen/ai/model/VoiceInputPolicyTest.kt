@@ -87,10 +87,10 @@ class VoiceInputPolicyTest {
 
     @Test
     fun micOnlyReplacesSendWhenThereIsNothingToSend() {
-        assertTrue(VoiceInputPolicy.showMicInsteadOfSend(true, false, "", false))
-        assertFalse(VoiceInputPolicy.showMicInsteadOfSend(false, false, "", false))
-        assertFalse(VoiceInputPolicy.showMicInsteadOfSend(true, true, "", false))
-        assertFalse(VoiceInputPolicy.showMicInsteadOfSend(true, false, "draft", false))
-        assertFalse(VoiceInputPolicy.showMicInsteadOfSend(true, false, "", true))
+        assertTrue(VoiceInputPolicy.canStartVoiceChat(true, false, "", false))
+        assertFalse(VoiceInputPolicy.canStartVoiceChat(false, false, "", false))
+        assertFalse(VoiceInputPolicy.canStartVoiceChat(true, true, "", false))
+        assertFalse(VoiceInputPolicy.canStartVoiceChat(true, false, "draft", false))
+        assertFalse(VoiceInputPolicy.canStartVoiceChat(true, false, "", true))
     }
 }

@@ -196,6 +196,7 @@
     <string name="ui_add_guidance">Add guidance: %1$s</string>
     <string name="ui_add_note">Add note</string>
     <string name="ui_add_photos_and_files">Add photos and files</string>
+    <string name="ui_add_photos_files_or_voice_chat">Add photos, files or voice chat</string>
     <string name="ui_add_to_favorites">Add to favorites</string>
     <string name="ui_add_to_message">Add to message</string>
     <string name="ui_add_to_your_message">Add to your message</string>
@@ -611,7 +612,6 @@
     <string name="ui_spend">Spend</string>
     <string name="ui_stack_photos">Stack photos</string>
     <string name="ui_start_from_the_beginning">Start from the beginning</string>
-    <string name="ui_start_voice_chat">Start voice chat</string>
     <string name="ui_starter">Starter %1$d</string>
     <string name="ui_starting_at_byte">Starting at byte %1$d</string>
     <string name="ui_still_waiting_for_your_pc">Still waiting for your PC.</string>
@@ -676,6 +676,8 @@
     <string name="ui_version_of">Version %1$d of %2$d</string>
     <string name="ui_view_details">View details</string>
     <string name="ui_voice_chat">Voice chat</string>
+    <string name="ui_voice_chat_hint">Talk with Orbit and hear the replies</string>
+    <string name="ui_voice_chat_after_message">Send or clear your message first</string>
     <string name="ui_wait_for_pc">Wait for PC</string>
     <string name="ui_watch_this_pc_for_an_hour_even_while_you">Watch this PC for an hour, even while you use other apps. Task details stay inside Orbit.</string>
     <string name="ui_watching_for_questions_and_finished_tasks">Watching for plans, questions, problems and finished tasks.</string>
