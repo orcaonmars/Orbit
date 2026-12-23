@@ -17,6 +17,14 @@ Before and after captures from the design refinement pass, taken on a headless e
 | `android-profile-menu` | Memory had the star (which means a favourite elsewhere) and Personalization had the edit pencil. They now use a person and a new notebook icon. |
 | `android-settings` | The settings search and the drawer's search share one filled, outlined field. The same two icons changed. |
 
+## Geist titles
+
+Real app UI drawn by Robolectric at 360 dp with demo chats, Paper beside Night.
+
+| Screen | What changed |
+| --- | --- |
+| `geist-titles-empty`, `geist-titles-settings` | Greetings and page titles are Geist 600 at the same sizes, not Instrument Serif. |
+
 ## Pass 2
 
 Same setup, with three demo chats and a local test model. `before` is main, `after` is this pass.

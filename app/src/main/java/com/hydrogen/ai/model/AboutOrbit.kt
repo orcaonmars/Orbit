@@ -77,13 +77,12 @@ object AboutOrbit {
         )
     )
 
-    /** Typefaces bundled in res/font. Their OFL 1.1 texts ship in assets/licenses (OFL-Geist.txt, OFL-InstrumentSerif.txt). */
+    /** Typefaces bundled in res/font. Their OFL 1.1 texts ship in assets/licenses (OFL-Geist.txt). */
     const val OFL_1_1 = "SIL Open Font License 1.1"
     const val TYPEFACES_HEADING = "Typefaces"
 
     val TYPEFACES: List<Library> = listOf(
-        Library(name = "Geist and Geist Mono", by = "The Geist Project Authors", modules = emptyList(), license = OFL_1_1),
-        Library(name = "Instrument Serif", by = "The Instrument Serif Project Authors", modules = emptyList(), license = OFL_1_1)
+        Library(name = "Geist and Geist Mono", by = "The Geist Project Authors", modules = emptyList(), license = OFL_1_1)
     )
 
     /**
