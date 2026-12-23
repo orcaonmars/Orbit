@@ -11,7 +11,8 @@ A disconnected session does not replay a request.
 
 Only tasks in folders shared by the desktop are available for task review. On the phone, a command
 or file change needs a complete, unchanged preview. Risky commands require a second confirmation.
-Fleet guidance and replies do not approve actions. You can revoke a phone from the PC.
+Fleet guidance and replies do not approve actions. When an agent program on the PC asks for permission,
+the phone can approve only a request it shows in full, and only that one. Every command needs a second yes. You can revoke a phone from the PC.
 
 ## PC file sharing (Orbit PC Companion)
 

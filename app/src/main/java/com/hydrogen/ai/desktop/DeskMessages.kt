@@ -17,7 +17,9 @@ internal data class DeskInfo(
     val name: String, val version: String, val folders: List<DeskFolder>,
     val fleetReadPage: Boolean = false, val fileReview: Boolean = false, val fleetLead: Boolean = false,
     /** The PC can show and change which model does each task. */
-    val fleetLeadPicks: Boolean = false
+    val fleetLeadPicks: Boolean = false,
+    /** The PC takes an answer to a request from a running agent program. */
+    val fleetDecide: Boolean = false
 )
 internal data class DeskSummary(
     val id: String,
@@ -168,7 +170,8 @@ internal fun JsonObject.info(expectedId: String): DeskInfo {
         fleetReadPage = get("fleetReadPage") == JsonPrimitive(true),
         fileReview = get("fileReview") == JsonPrimitive(true),
         fleetLead = get("fleetLead") == JsonPrimitive(true),
-        fleetLeadPicks = get("fleetLeadPicks") == JsonPrimitive(true)
+        fleetLeadPicks = get("fleetLeadPicks") == JsonPrimitive(true),
+        fleetDecide = get("fleetDecide") == JsonPrimitive(true)
     )
 }
 
@@ -183,7 +186,7 @@ internal fun JsonObject.summary() = DeskSummary(
 /** Optional view fields may be omitted or, from other encoders, sent as null. Both mean absent. */
 private fun JsonObject.present(key: String) = get(key)?.takeUnless { it is JsonNull }
 private fun JsonObject.optional(key: String) = present(key)?.jsonPrimitive?.asText()
-private fun JsonObject.step(): DeskStep {
+internal fun JsonObject.step(): DeskStep {
     val title = string("title")
     val command = optional("command")
     val diff = optional("diff")

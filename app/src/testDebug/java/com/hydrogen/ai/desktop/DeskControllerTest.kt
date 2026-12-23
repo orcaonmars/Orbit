@@ -1269,6 +1269,152 @@ class DeskControllerTest {
         }
     }
 
+    private val askId = "0b9f1f52-6d1b-4b6e-9a51-3d6a0f6f2c11"
+    private val asking = """{"id":"run-1","title":"Tidy","status":"needs-attention","maxTurns":10,"turns":1,"healthNote":"","approval":{"id":"$askId",""" +
+        """"step":{"id":"$askId","kind":"run_command","status":"pending","title":"npm test","command":"npm test","risks":["The agent runs this itself"]}}}"""
+
+    private fun DeskEndpoint.openAsking() {
+        read("tasks.list")
+        reply("[]")
+        read("fleet.list")
+        reply("[$asking]")
+    }
+
+    private suspend fun DeskController.openAsking(peer: DeskTestPeer): FleetAsk {
+        openFleet(peer)
+        until { !busy && fleetItems.isNotEmpty() }
+        return requireNotNull(fleetItems.single().ask)
+    }
+
+    @Test fun anAgentRequestIsApprovedOnceAfterASecondYes() = runBlocking {
+        withTimeout(12_000) {
+            DeskTestPeer().use { peer ->
+                val controller = DeskController(this, TestStorage(), fleetRefreshMs = 60_000L)
+                val host = async(Dispatchers.IO) {
+                    peer.accept(fleetDecide = true) {
+                        openAsking()
+                        read("fleet.list")
+                        reply("[$asking]")
+                        assertEquals("""{"task":"run-1","approval":"$askId","approve":true,"confirmRisk":true}""",
+                            JsonObject(read("fleet.decide") - "id" - "type").toString())
+                        reply()
+                        read("fleet.list")
+                        reply("[$running]")
+                        expectClose()
+                    }
+                }
+                val ask = controller.openAsking(peer)
+                controller.decideFleet(ask, approve = true, confirmedRisk = false)
+                assertFalse(controller.busy)
+                repeat(2) { controller.decideFleet(ask, approve = true, confirmedRisk = true) }
+                until { !controller.busy && controller.fleetItems.singleOrNull()?.status == "running" }
+                assertNull(controller.problem)
+                controller.decideFleet(ask, approve = true, confirmedRisk = true)
+                assertFalse(controller.busy)
+                controller.disconnect()
+                host.await()
+            }
+        }
+    }
+
+    @Test fun aRequestThatWasReplacedIsNeverAnswered() = runBlocking {
+        withTimeout(20_000) {
+            for (next in listOf(asking.replace(askId, askId.replace("0b9f", "1c2d")), asking.replace("npm test", "npm publish"), running)) {
+                DeskTestPeer().use { peer ->
+                    val controller = DeskController(this, TestStorage(), fleetRefreshMs = 60_000L)
+                    val host = async(Dispatchers.IO) {
+                        peer.accept(fleetDecide = true) {
+                            openAsking()
+                            read("fleet.list")
+                            reply("[$next]")
+                            expectClose()
+                        }
+                    }
+                    val ask = controller.openAsking(peer)
+                    controller.decideFleet(ask, approve = true, confirmedRisk = true)
+                    until { !controller.busy && controller.problem != null }
+                    assertEquals(FLEET_ASK_CHANGED, controller.problem)
+                    controller.disconnect()
+                    host.await()
+                }
+            }
+        }
+    }
+
+    @Test fun aRefusedAgentAnswerIsNotSentAgain() = runBlocking {
+        withTimeout(20_000) {
+            for ((code, problem) in listOf("denied" to FLEET_ASK_CHANGED, "unsupported" to FLEET_ASK_OLD, "missing-receipt" to FLEET_ASK_UNCONFIRMED)) {
+                DeskTestPeer().use { peer ->
+                    val controller = DeskController(this, TestStorage(), fleetRefreshMs = 60_000L)
+                    val host = async(Dispatchers.IO) {
+                        peer.accept(fleetDecide = true) {
+                            openAsking()
+                            read("fleet.list")
+                            reply("[$asking]")
+                            assertEquals("""{"task":"run-1","approval":"$askId","approve":false}""",
+                                JsonObject(read("fleet.decide") - "id" - "type").toString())
+                            if (code == "missing-receipt") reply("null") else deny(code)
+                            expectClose()
+                        }
+                    }
+                    val ask = controller.openAsking(peer)
+                    controller.decideFleet(ask, approve = false, confirmedRisk = false)
+                    until { !controller.busy && controller.problem != null }
+                    assertTrue(controller.problem!!.startsWith(problem))
+                    assertNull(controller.fleetItems.single().ask)
+                    controller.decideFleet(ask, approve = false, confirmedRisk = false)
+                    assertFalse(controller.busy)
+                    controller.disconnect()
+                    host.await()
+                }
+            }
+        }
+    }
+
+    @Test fun losingAnAgentReceiptNeverSendsTheAnswerTwice() = runBlocking {
+        withTimeout(12_000) {
+            DeskTestPeer().use { peer ->
+                val controller = DeskController(this, TestStorage(), fleetRefreshMs = 60_000L) { }
+                val restored = CompletableDeferred<Unit>()
+                val host = async(Dispatchers.IO) {
+                    peer.accept(fleetDecide = true) {
+                        openAsking()
+                        read("fleet.list")
+                        reply("[$asking]")
+                        read("fleet.decide")
+                        // The phone cannot know whether the PC received this answer.
+                    }
+                    peer.accept(pairing = false, fleetDecide = true) {
+                        openAsking()
+                        restored.complete(Unit)
+                        expectClose()
+                    }
+                }
+                val ask = controller.openAsking(peer)
+                controller.decideFleet(ask, approve = true, confirmedRisk = true)
+                restored.await()
+                until { !controller.busy && controller.fleetItems.isNotEmpty() }
+                assertTrue(controller.problem!!.contains("before sending again"))
+                controller.disconnect()
+                host.await()
+            }
+        }
+    }
+
+    @Test fun anOlderPcIsNeverSentAnAgentAnswer() = runBlocking {
+        withTimeout(8_000) {
+            DeskTestPeer().use { peer ->
+                val controller = DeskController(this, TestStorage(), fleetRefreshMs = 60_000L)
+                val host = async(Dispatchers.IO) { peer.accept { openAsking(); expectClose() } }
+                val ask = controller.openAsking(peer)
+                controller.decideFleet(ask, approve = true, confirmedRisk = true)
+                assertFalse(controller.busy)
+                controller.disconnect()
+                host.await()
+            }
+        }
+    }
+
     @Test fun stopQueuedWhileRefreshingIsCheckedAgainstTheNewSnapshot() = runBlocking {
         withTimeout(10_000) {
             DeskTestPeer().use { peer ->

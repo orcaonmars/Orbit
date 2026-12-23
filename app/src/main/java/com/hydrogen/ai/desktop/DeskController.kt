@@ -650,6 +650,30 @@ internal class DeskController(
         }
     }
 
+    /** A yes counts only for the request that was on screen, never for one that took its place. */
+    fun decideFleet(ask: FleetAsk, approve: Boolean, confirmedRisk: Boolean) {
+        if (!showingFleet || info?.fleetDecide != true || fleetItems.none { it.ask == ask }) return
+        if (approve && (ask.step == null || ask.step.risks.isNotEmpty() && !confirmedRisk)) return
+        submit {
+            if (problem != null) return@submit
+            refreshFleet()
+            if (fleetItems.none { it.ask == ask }) {
+                problem = FLEET_ASK_CHANGED
+                return@submit
+            }
+            uncertain = true
+            try {
+                decideFleet(ask, approve, confirmedRisk)
+            } catch (refused: DeskRefusal) {
+                // The PC or another phone may have answered after our read.
+                fleetItems = fleetItems.map { if (it.ask == ask) it.copy(ask = null) else it }
+                throw refused
+            }
+            uncertain = false
+            refreshFleet()
+        }
+    }
+
     fun answerFleet(item: FleetItem, text: String, sent: () -> Unit) {
         val reviewed = item.prompt ?: return
         if (!showingFleet || fleetItems.none { it.prompt == reviewed }) return

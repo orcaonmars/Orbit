@@ -236,6 +236,67 @@ class DesktopLayoutTest {
         compose.runOnIdle { assertEquals(listOf("stop", "Friday"), events) }
     }
 
+    private val agentStep = DeskStep(
+        id = "ask-1", kind = "run_command", status = "pending", title = "npm test", command = "npm test", diff = null,
+        diffTruncated = false, risks = listOf("The agent runs this itself"), output = null, exitCode = null
+    )
+
+    private fun asking(step: DeskStep?) = FleetItem("one", "Notes", "needs-attention", 1, 5, "", ask = FleetAsk("one", "ask-1", step))
+
+    @Test fun anAgentRequestIsReviewedWholeAndAnIncompleteOneCanOnlyBeDeclined() {
+        val item = mutableStateOf(asking(agentStep))
+        val events = mutableListOf<Pair<String, FleetAsk>>()
+        show { FleetAskReview(item.value, true, { events.add("review" to it) }, { events.add("decline" to it) }) }
+        fits("The agent asks for permission.")
+        fits("Review request")
+        compose.onNodeWithText("Decline").assertDoesNotExist()
+        compose.onNodeWithContentDescription("Review request: Notes").performScrollTo().assertHeightIsAtLeast(48.dp).performClick()
+        compose.runOnIdle { item.value = asking(null) }
+        fits("The agent asks for something your phone can't show in full. Review it on your PC, or decline it here.")
+        fits("Decline")
+        compose.onNodeWithText("Review request").assertDoesNotExist()
+        compose.onNodeWithContentDescription("Decline request: Notes").performScrollTo().assertHeightIsAtLeast(48.dp).performClick()
+        compose.runOnIdle {
+            assertEquals(listOf("review" to asking(agentStep).ask, "decline" to asking(null).ask), events.toList())
+            item.value = asking(null).copy(ask = null)
+        }
+        compose.onNodeWithText("Decline").assertDoesNotExist()
+    }
+
+    @Test
+    @Config(qualifiers = "zh-rCN-w320dp-h568dp-mdpi")
+    fun anAgentRequestIsLocalized() {
+        show { FleetAskReview(asking(agentStep), true, {}, {}) }
+        fits("代理程序请求许可。")
+        fits("查看请求")
+    }
+
+    @Test fun anAgentCommandNeedsASecondYesAndANoNeedsNoReason() {
+        val answers = mutableListOf<Triple<Boolean, Boolean, String>>()
+        val valid = mutableStateOf(true)
+        compose.atLargeType {
+            DeskStepPanel(agentStep, valid.value, "Agent request", "What the agent says", busy = false, withNote = false, dismiss = {}) { approve, risk, note ->
+                answers.add(Triple(approve, risk, note))
+            }
+        }
+        compose.onNodeWithText("Agent request").assertIsDisplayed()
+        compose.onNodeWithText("npm test").assertIsDisplayed()
+        compose.onNodeWithText("Approve step").assertDoesNotExist()
+        compose.onNodeWithText("Review risks").performClick()
+        compose.runOnIdle { assertTrue(answers.isEmpty()) }
+        compose.onNodeWithText("Approve risky step").performClick()
+        compose.onNodeWithText("Cancel").performClick()
+        compose.onNodeWithText("Reject").performClick()
+        compose.onNodeWithText("Send rejection").assertDoesNotExist()
+        compose.runOnIdle {
+            assertEquals(listOf(Triple(true, true, ""), Triple(false, false, "")), answers.toList())
+            valid.value = false
+        }
+        compose.onNodeWithText("npm test").assertDoesNotExist()
+        compose.onNodeWithText("Review risks").assertDoesNotExist()
+        compose.onNodeWithText("Reject").assertDoesNotExist()
+    }
+
     @Test fun privateAnswerDoesNotSurviveSavedStateRecreationOrSubmitItself() {
         val restore = StateRestorationTester(compose)
         val session = Any()

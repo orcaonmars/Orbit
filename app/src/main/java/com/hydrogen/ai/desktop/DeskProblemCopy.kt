@@ -10,6 +10,9 @@ internal fun deskProblemCopy(resources: Resources, original: String): String {
     val needsCheck = original.endsWith(" $note")
     val reason = if (needsCheck) original.removeSuffix(" $note") else original
     val id = when (reason) {
+        FLEET_ASK_CHANGED -> R.string.fleet_ask_problem_changed
+        FLEET_ASK_OLD -> R.string.fleet_ask_problem_old
+        FLEET_ASK_UNCONFIRMED -> R.string.fleet_ask_problem_unconfirmed
         UPDATE_FLEET_SPEND -> R.string.fleet_spend_cap_update
         LEAD_CHANGED -> R.string.fleet_lead_problem_changed
         LEAD_DENIED -> R.string.fleet_lead_problem_denied

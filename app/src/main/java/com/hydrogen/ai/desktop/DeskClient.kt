@@ -26,6 +26,9 @@ import kotlinx.serialization.json.put
 
 /** Protocol v1 uses the same text limit for a new plan and a follow-up. */
 internal const val DESK_PROMPT_LIMIT = 64_000
+internal const val FLEET_ASK_CHANGED = "This request changed or was already answered. Check the task again."
+internal const val FLEET_ASK_OLD = "Answer on your PC, or update Orbit Desktop to answer from your phone."
+internal const val FLEET_ASK_UNCONFIRMED = "Your answer couldn’t be confirmed. Check the task on your PC."
 internal const val UPDATE_FLEET_SPEND = "Update Orbit Desktop to set a spending cap from your phone, or leave the cap empty."
 
 /** The PC said no. [reason] is the phone's own wording; [code] is the PC's error code. */
@@ -290,6 +293,21 @@ internal class DeskClient(
             throw when (refused.code) {
                 "denied" -> DeskRefusal("Your PC can't take guidance for this task right now. It may have ended, be waiting for your answer, or still have unread notes.", refused.code)
                 "unsupported" -> DeskRefusal("Update Orbit Desktop on your PC to send guidance from your phone.", refused.code)
+                else -> refused
+            }
+        }
+    }
+
+    /** Answers one request of a running agent. The answer is bound to the preview that was on screen. */
+    suspend fun decideFleet(ask: FleetAsk, approve: Boolean, confirmRisk: Boolean) {
+        val answer = ask.answer(approve, confirmRisk)
+        try {
+            val receipt = request("fleet.decide") { answer.forEach { (key, value) -> put(key, value) } }
+            if (receipt !is JsonObject || receipt.isNotEmpty()) throw DeskRefusal(FLEET_ASK_UNCONFIRMED)
+        } catch (refused: DeskRefusal) {
+            throw when (refused.code) {
+                "denied", "not-found" -> DeskRefusal(FLEET_ASK_CHANGED, refused.code)
+                "unsupported" -> DeskRefusal(FLEET_ASK_OLD, refused.code)
                 else -> refused
             }
         }

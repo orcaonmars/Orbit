@@ -67,7 +67,6 @@ internal fun DeskCode(text: String, diff: Boolean = false) {
     }
 }
 
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 internal fun DeskReviewPanel(
     review: DeskReview,
@@ -76,12 +75,31 @@ internal fun DeskReviewPanel(
     dismiss: () -> Unit,
     decide: (approve: Boolean, confirmedRisk: Boolean, note: String) -> Unit
 ) {
-    val uiResources = LocalResources.current
     val step = review.step
-    val valid = review.task == current.summary.id && current.steps.any { it == step && it.pending }
-    var confirming by remember(review) { mutableStateOf(false) }
-    var rejecting by remember(review) { mutableStateOf(false) }
-    var note by remember(review) { mutableStateOf("") }
+    DeskStepPanel(
+        step, valid = review.task == current.summary.id && current.steps.any { it == step && it.pending },
+        heading = LocalResources.current.getString(R.string.ui_review_step), about = "${current.summary.folder}  /  ${step.kind.replace('_', ' ')}",
+        busy = busy, withNote = true, dismiss = dismiss, decide = decide
+    )
+}
+
+/** Shows one proposed step whole and takes one answer. `withNote` offers a reason with a no. */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+internal fun DeskStepPanel(
+    step: DeskStep,
+    valid: Boolean,
+    heading: String,
+    about: String,
+    busy: Boolean,
+    withNote: Boolean,
+    dismiss: () -> Unit,
+    decide: (approve: Boolean, confirmedRisk: Boolean, note: String) -> Unit
+) {
+    val uiResources = LocalResources.current
+    var confirming by remember(step) { mutableStateOf(false) }
+    var rejecting by remember(step) { mutableStateOf(false) }
+    var note by remember(step) { mutableStateOf("") }
     val space = OrbitTheme.space
     Dialog(
         onDismissRequest = dismiss,
@@ -97,7 +115,7 @@ internal fun DeskReviewPanel(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     IconButton(onClick = dismiss) { Icon(OrbitIcons.ArrowBack, uiResources.getString(R.string.ui_return_to_task)) }
-                    DeskHeading(uiResources.getString(R.string.ui_review_step))
+                    DeskHeading(heading)
                 }
                 LazyColumn(
                     Modifier.widthIn(max = 720.dp).fillMaxWidth(), contentPadding = PaddingValues(space.l),
@@ -107,7 +125,7 @@ internal fun DeskReviewPanel(
                         Text(uiResources.getString(R.string.ui_this_step_changed_go_back_to_the_task_and), color = OrbitTheme.colors.warning)
                     } else {
                         item {
-                            DeskHint("${current.summary.folder}  /  ${step.kind.replace('_', ' ')}")
+                            DeskHint(about)
                             if (step.title != step.command) Text(step.title.take(500), style = OrbitTheme.type.titleMedium)
                         }
                         if (step.risks.isNotEmpty()) item {
@@ -135,7 +153,7 @@ internal fun DeskReviewPanel(
                                         Text(uiResources.getString(R.string.ui_send_rejection))
                                     }
                                 } else {
-                                    OutlinedButton({ rejecting = true }, enabled = !busy, shape = OrbitButtonShape) { Text(uiResources.getString(R.string.ui_reject)) }
+                                    OutlinedButton({ if (withNote) rejecting = true else decide(false, false, "") }, enabled = !busy, shape = OrbitButtonShape) { Text(uiResources.getString(R.string.ui_reject)) }
                                     if (step.reviewable) Button(
                                         onClick = { if (step.risks.isEmpty()) decide(true, false, "") else confirming = true },
                                         enabled = !busy, shape = OrbitButtonShape
