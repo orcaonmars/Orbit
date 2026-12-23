@@ -6,6 +6,8 @@
 4. Send a short non-sensitive question. For images, choose a vision model and try a small batch before sending hundreds.
 5. To steer tasks, [pair Orbit Desktop](DESKTOP-PREVIEW.md#pair-a-pc).
 
+**From January 2027**, phones start to check who made an app before installing it, country by country. [What that means for Orbit](DEVELOPER-VERIFICATION.md).
+
 ## Offline chat
 
 Download a model into LM Studio or Ollama first. Local inference can run without internet; model downloads, hosted providers, web search and remote connections cannot. Keep hosted provider relay and web search off when working offline. Android uses the model on a reachable computer, not on the phone itself.
