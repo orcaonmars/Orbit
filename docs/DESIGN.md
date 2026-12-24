@@ -64,4 +64,4 @@ One mic: it dictates into the message box. Voice chat, photos, files and saved p
 
 ## Review
 
-Screenshots for design review are taken on a headless emulator at 1080 × 2400, 420 dpi, night mode, with the demo status bar. Before and after pairs go in [design-review](design-review/).
+Screenshots for design review are taken on a headless emulator at 1080 × 2400, 420 dpi, night mode, with the demo status bar. Before and after pairs go in the pull request.
