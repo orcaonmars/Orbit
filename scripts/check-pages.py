@@ -85,6 +85,13 @@ check(not re.search(r"gradient|box-shadow|text-shadow|blur\(", css), "no glow or
 for asset in re.findall(r"""url\(\s*['"]?([^'")]+)""", css):
     local(DOCS / "site", asset, DOCS)
 app = ROOT / "app/src/main"
+palette = (app / "java/com/hydrogen/ai/ui/theme/OrbitPalette.kt").read_text(encoding="utf-8")
+night = palette[palette.index("val Night = "):]
+for name, token in {"bg": "bg", "text": "text", "muted": "muted", "line": "line", "field-line": "fieldLine"}.items():
+    color = re.search(rf"\b{token} = Color\(0xFF([0-9A-F]{{6}})\)", night)[1].lower()
+    check(f"--{name}: #{color};" in css, f"--{name} is the color of the app")
+accent, label = re.search(r'OrbitAccent\("Signal", Color\(0xFF(\w{6})\), Color\(\w+\), Color\(0xFF(\w{6})\)', palette).groups()
+check(f"--accent: #{accent.lower()};" in css and f"--on-accent: #{label.lower()};" in css, "the accent of the app")
 fonts = DOCS / "site/fonts"
 check((fonts / "schibsted_grotesk_variable.ttf").read_bytes() == (app / "res/font/schibsted_grotesk_variable.ttf").read_bytes(), "Schibsted Grotesk")
 check(sorted(file.name for file in fonts.iterdir()) == ["OFL-SchibstedGrotesk.txt", "schibsted_grotesk_variable.ttf"], "one typeface, like the app")
