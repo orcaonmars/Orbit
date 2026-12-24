@@ -651,7 +651,7 @@ private fun DrawerSettingsFooter(name: String, onClick: () -> Unit, menu: List<D
                     contentAlignment = Alignment.Center
                 ) {
                     if (initials.isNotEmpty() && LocalDensity.current.fontScale <= LARGE_FONT_SCALE) {
-                        Text(initials, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold,
+                        Text(initials, style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.SemiBold,
                             color = colors.text)
                     } else {
                         Icon(OrbitIcons.Person, contentDescription = null, tint = colors.muted, modifier = Modifier.size(OrbitTheme.icon.m))
@@ -965,7 +965,7 @@ private fun DrawerConversationRow(
                 contextLabel?.let { label ->
                     Text(
                         text = label,
-                        style = MaterialTheme.typography.labelSmall,
+                        style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier.padding(top = OrbitTheme.space.xxs)
                     )
@@ -981,7 +981,7 @@ private fun DrawerConversationRow(
                 if (preview != null && preview.matchingMessages > 1) {
                     Text(
                         text = uiResources.getString(R.string.ui_matching_messages, preview.matchingMessages),
-                        style = MaterialTheme.typography.labelSmall,
+                        style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier.padding(top = OrbitTheme.space.xxs)
                     )
@@ -1014,7 +1014,7 @@ private fun DrawerConversationRow(
                     if (times.isNotEmpty()) {
                         Column(Modifier.padding(horizontal = OrbitTheme.space.m, vertical = OrbitTheme.space.xs)) {
                             times.forEach {
-                                Text(it, style = MaterialTheme.typography.labelSmall,
+                                Text(it, style = MaterialTheme.typography.bodySmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant)
                             }
                         }

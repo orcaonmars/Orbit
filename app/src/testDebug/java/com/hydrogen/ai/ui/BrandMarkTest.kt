@@ -48,7 +48,7 @@ class BrandMarkTest {
 
     @Test fun everyVectorCopyHasTheSameShapesAndAFlatDot() {
         val copies = listOf("drawable/ic_launcher_foreground", "drawable/ic_launcher_monochrome", "drawable/ic_orbit_glyph",
-            "drawable/ic_splash_mark_art", "drawable-night/ic_splash_mark_art").associateWith { File(res, "$it.xml").readText() }
+            "drawable/ic_splash_mark_art", "drawable/ic_splash_mark_paper_art").associateWith { File(res, "$it.xml").readText() }
         for ((name, xml) in copies) {
             assertTrue("$name has another tail", MARK_TAIL in xml)
             assertTrue("$name has another ring", ring in xml)

@@ -3,20 +3,33 @@ package com.hydrogen.ai.data
 import android.content.Context
 import androidx.core.content.edit
 import com.hydrogen.ai.model.AppearancePrefs
+import com.hydrogen.ai.model.ThemeMode
 
 /** Theme choices live in their own small file, apart from provider settings and secrets. */
-class AppearanceStore(context: Context) {
+class AppearanceStore(private val context: Context) {
     private val prefs = context.getSharedPreferences("hydrogen_appearance", Context.MODE_PRIVATE)
 
     fun load(): AppearancePrefs {
         val values = prefs.all
         return AppearancePrefs.parseStoredValues(
-            themeMode = values[KEY_MODE],
+            themeMode = values[KEY_MODE] ?: values[KEY_FIRST_MODE] ?: firstMode(),
             accent = values[KEY_ACCENT],
             pureBlack = values[KEY_PURE_BLACK],
             haptics = values[KEY_HAPTICS],
             followUpQuestions = values[KEY_FOLLOW_UPS]
         )
+    }
+
+    /**
+     * The theme of a phone where nobody chose one: Night when Orbit is new here, and the phone's own theme when an
+     * older version already ran, because that is what its owner has been seeing. Kept, so a later update changes nothing.
+     */
+    private fun firstMode(): String {
+        val installed = runCatching { context.packageManager.getPackageInfo(context.packageName, 0) }.getOrNull()
+        val updated = installed != null && installed.lastUpdateTime > installed.firstInstallTime
+        val mode = (if (updated) ThemeMode.SYSTEM else AppearancePrefs().themeMode).name
+        prefs.edit { putString(KEY_FIRST_MODE, mode) }
+        return mode
     }
 
     fun save(value: AppearancePrefs) {
@@ -33,6 +46,7 @@ class AppearanceStore(context: Context) {
 
     private companion object {
         const val KEY_MODE = "theme_mode"
+        const val KEY_FIRST_MODE = "first_theme_mode"
         const val KEY_ACCENT = "accent"
         const val KEY_PURE_BLACK = "pure_black"
         const val KEY_HAPTICS = "haptics"

@@ -219,7 +219,7 @@ internal fun DeskTaskPanel(controller: DeskController, task: DeskTask) {
         items(pending, key = { "pending-" + it.id }) { step ->
             DeskCard {
                 Text(if (step.risks.isNotEmpty()) uiResources.getString(R.string.ui_risky_step) else step.kind.replace('_', ' ').replaceFirstChar { it.uppercase() },
-                    style = OrbitTheme.type.labelLarge,
+                    style = OrbitTheme.type.labelMedium,
                     color = if (step.risks.isNotEmpty()) OrbitTheme.colors.warning else OrbitTheme.colors.muted)
                 Text(step.title.ifBlank { step.kind }, style = OrbitTheme.type.titleMedium)
                 Button({ review = DeskReview(task.summary.id, step) }, enabled = !busy, shape = OrbitButtonShape) {
@@ -257,7 +257,7 @@ internal fun DeskTaskPanel(controller: DeskController, task: DeskTask) {
                     "user" -> uiResources.getString(R.string.ui_you)
                     "assistant" -> uiResources.getString(R.string.studio_settings_desktop)
                     else -> uiResources.getString(R.string.ui_tool_result)
-                }, color = OrbitTheme.colors.accent, style = OrbitTheme.type.labelLarge)
+                }, color = OrbitTheme.colors.accent, style = OrbitTheme.type.labelMedium)
                 Text(item.text, style = OrbitTheme.type.bodyLarge)
             }
         }

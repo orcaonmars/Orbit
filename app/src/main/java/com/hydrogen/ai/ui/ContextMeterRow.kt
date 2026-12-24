@@ -100,7 +100,7 @@ fun ContextMeterRow(usage: ContextUsage?, modifier: Modifier = Modifier, compact
                 },
                 maxLines = if (shortened && !expanded) 1 else Int.MAX_VALUE,
                 overflow = TextOverflow.Ellipsis,
-                style = MaterialTheme.typography.labelSmall,
+                style = MaterialTheme.typography.bodySmall,
                 color = if (level == ContextUsage.Level.OVER_LIMIT) tint else orbit.muted
             )
         }

@@ -98,6 +98,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.hydrogen.ai.model.CodeHighlighter
+import com.hydrogen.ai.model.CodeToken
 import com.hydrogen.ai.model.CodeTokenKind
 import com.hydrogen.ai.model.MdAlign
 import com.hydrogen.ai.model.MarkdownParser
@@ -399,6 +400,24 @@ internal const val MAX_HIGHLIGHT_CHARS = 20_000
 internal fun shouldHighlightCode(code: String, closed: Boolean): Boolean =
     closed && code.isNotEmpty() && code.length <= MAX_HIGHLIGHT_CHARS
 
+/** Brackets, commas and operators outside strings, comments and the other tokens. Neighbours share one run. */
+internal fun punctuationRuns(code: String, tokens: List<CodeToken>): List<IntRange> {
+    val taken = BooleanArray(code.length)
+    for (token in tokens) if (token.kind != CodeTokenKind.PLAIN) {
+        for (at in token.start.coerceAtLeast(0) until token.end.coerceAtMost(code.length)) taken[at] = true
+    }
+    val runs = mutableListOf<IntRange>()
+    var at = 0
+    while (at < code.length) {
+        val start = at
+        while (at < code.length && !taken[at] && code[at] in PUNCTUATION) at++
+        if (at > start) runs += start until at else at++
+    }
+    return runs
+}
+
+private const val PUNCTUATION = "()[]{}<>.,;:=+-*/%&|!?^~"
+
 private fun highlight(code: String, language: String, palette: CodePalette): AnnotatedString {
     val tokens = runCatching { CodeHighlighter.tokenize(code, language) }.getOrDefault(emptyList())
     if (tokens.isEmpty()) return AnnotatedString(code)
@@ -417,6 +436,7 @@ private fun highlight(code: String, language: String, palette: CodePalette): Ann
             }
             if (style != null) addStyle(style, start, end)
         }
+        for (run in punctuationRuns(code, tokens)) addStyle(SpanStyle(color = palette.punctuation), run.first, run.last + 1)
     }
 }
 
@@ -427,7 +447,7 @@ private fun CodeBlockView(block: MdBlock.CodeBlock) {
     val haptics = LocalHapticFeedback.current
     val orbit = OrbitTheme.colors
     val background = orbit.code
-    val palette = codePaletteFor(orbit.dark)
+    val palette = remember(orbit) { codePaletteFor(orbit) }
     val highlighted = remember(block.code, block.language, block.closed, palette) {
         if (shouldHighlightCode(block.code, block.closed)) {
             highlight(block.code, block.language, palette)

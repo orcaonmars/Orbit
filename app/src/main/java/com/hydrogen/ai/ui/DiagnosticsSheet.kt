@@ -110,7 +110,7 @@ fun DiagnosticsSheet(
                                 uiResources.getString(R.string.ui_,
                                     entry.service ?: entry.serverHost.ifBlank { uiResources.getString(R.string.ui_local_service) },
                                     ErrorExplainer.formatTime(entry.atEpochMs)),
-                                style = MaterialTheme.typography.labelSmall,
+                                style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
                             Text(errorCopy.message(entry.message), style = MaterialTheme.typography.bodyMedium)

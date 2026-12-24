@@ -111,14 +111,14 @@ internal fun DeskStepPanel(
         Surface(Modifier.fillMaxSize(), color = OrbitTheme.colors.bg) {
             Column(Modifier.fillMaxSize().safeDrawingPadding().imePadding(), horizontalAlignment = Alignment.CenterHorizontally) {
                 Row(
-                    Modifier.widthIn(max = 720.dp).fillMaxWidth().padding(horizontal = space.s),
+                    Modifier.widthIn(max = OrbitTheme.width.chat).fillMaxWidth().padding(horizontal = space.s),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     IconButton(onClick = dismiss) { Icon(OrbitIcons.ArrowBack, uiResources.getString(R.string.ui_return_to_task)) }
                     DeskHeading(heading)
                 }
                 LazyColumn(
-                    Modifier.widthIn(max = 720.dp).fillMaxWidth(), contentPadding = PaddingValues(space.l),
+                    Modifier.widthIn(max = OrbitTheme.width.chat).fillMaxWidth(), contentPadding = PaddingValues(space.l),
                     verticalArrangement = Arrangement.spacedBy(space.m)
                 ) {
                     if (!valid) item {

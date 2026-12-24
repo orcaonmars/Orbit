@@ -75,7 +75,7 @@ internal fun RelayHandoffDialog(prompt: RelayReviewPrompt, answer: (Boolean) -> 
     Dialog(onDismissRequest = { answer(false) }, properties = DialogProperties(
         usePlatformDefaultWidth = false, securePolicy = SecureFlagPolicy.SecureOn
     )) {
-        Surface(Modifier.widthIn(max = 560.dp).fillMaxWidth().padding(space.l),
+        Surface(Modifier.widthIn(max = OrbitTheme.width.sheet).fillMaxWidth().padding(space.l),
             color = colors.surface, contentColor = colors.text, shape = OrbitTheme.shapes.xl) {
             Column {
                 Text(uiResources.getString(R.string.ui_continue_with, prompt.to), Modifier.fillMaxWidth().padding(start = space.l, end = space.l, top = space.l)
@@ -120,7 +120,7 @@ internal fun RelayHandoffDialog(prompt: RelayReviewPrompt, answer: (Boolean) -> 
                                     MessageRole.USER -> uiResources.getString(R.string.ui_you)
                                     MessageRole.ASSISTANT -> uiResources.getString(R.string.ui_assistant)
                                     else -> uiResources.getString(R.string.ui_instructions)
-                                }, style = type.labelLarge, color = colors.muted)
+                                }, style = type.labelMedium, color = colors.muted)
                                 Text(text.take(4_000) + if (text.length > 4_000) "…" else "", style = type.bodySmall)
                             }
                         }
@@ -155,7 +155,7 @@ internal fun RelayOrderDialog(
         }.filter { !it.second.webSearchEnabled }
     }
     Dialog(onDismissRequest = close, properties = DialogProperties(usePlatformDefaultWidth = false)) {
-        Surface(Modifier.widthIn(max = 560.dp).fillMaxWidth().padding(space.l),
+        Surface(Modifier.widthIn(max = OrbitTheme.width.sheet).fillMaxWidth().padding(space.l),
             color = colors.surface, contentColor = colors.text, shape = OrbitTheme.shapes.xl) {
             Column {
                 Row(Modifier.fillMaxWidth().padding(start = space.l, end = space.s, top = space.s),
@@ -179,7 +179,7 @@ internal fun RelayOrderDialog(
                     item {
                         Text(uiResources.getString(R.string.ui_when_your_model_hits_a_limit_runs_out_of), style = type.bodySmall, color = colors.muted)
                     }
-                    item { Text(uiResources.getString(R.string.ui_order), Modifier.semantics { heading() }, style = type.labelLarge) }
+                    item { Text(uiResources.getString(R.string.ui_order), Modifier.semantics { heading() }, style = type.labelMedium) }
                     if (choices.isEmpty()) item {
                         Text(uiResources.getString(R.string.ui_save_at_least_one_other_https_service_in_models), style = type.bodyMedium)
                     }
@@ -211,7 +211,7 @@ internal fun RelayOrderDialog(
                             }
                         }
                     }
-                    item { Text(uiResources.getString(R.string.ui_how_much_of_the_chat_to_send), Modifier.padding(top = space.s).semantics { heading() }, style = type.labelLarge) }
+                    item { Text(uiResources.getString(R.string.ui_how_much_of_the_chat_to_send), Modifier.padding(top = space.s).semantics { heading() }, style = type.labelMedium) }
                     item {
                         Column(Modifier.selectableGroup()) {
                             relayCarryChoices(uiResources).forEach { (value, label) ->

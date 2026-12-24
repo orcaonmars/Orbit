@@ -10,7 +10,7 @@ class AppearanceStoredValuesTest {
     }
 
     @Test fun wrongThemeAndOledTypesPreserveLegacyAccent() {
-        assertEquals(AppearancePrefs(ThemeMode.SYSTEM, AccentId.TIDE, false),
+        assertEquals(AppearancePrefs(ThemeMode.DARK, AccentId.TIDE, false),
             AppearancePrefs.parseStoredValues(false, "OCEAN", "true"))
     }
 

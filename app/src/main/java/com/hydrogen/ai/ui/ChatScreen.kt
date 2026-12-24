@@ -728,7 +728,7 @@ internal fun ComposerBar(
                 if (importingPhotos) {
                     Text(
                         text = if (stagedAttachments.isEmpty()) uiResources.getString(R.string.ui_adding_photos_137e59) else uiResources.getString(R.string.ui_adding_photos, stagedAttachments.size),
-                        style = MaterialTheme.typography.labelSmall,
+                        style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier.weight(1f).padding(horizontal = OrbitTheme.space.xs)
                     )
@@ -769,7 +769,7 @@ internal fun ComposerBar(
                         contentPadding = PaddingValues(horizontal = OrbitTheme.space.s, vertical = 0.dp),
                         modifier = Modifier.minimumInteractiveComponentSize()
                     ) {
-                        Text(uiResources.getString(R.string.ui_clear_all), style = MaterialTheme.typography.labelSmall)
+                        Text(uiResources.getString(R.string.ui_clear_all), style = MaterialTheme.typography.bodySmall)
                     }
                 }
             }
@@ -791,7 +791,7 @@ internal fun ComposerBar(
                         stagedOverLimitText(stagedAttachments.size, maxImagesPerRequest, plan.singles.size,
                             plan.sheets.size, plan.dropped.size)
                     },
-                    style = MaterialTheme.typography.labelSmall,
+                    style = MaterialTheme.typography.bodySmall,
                     color = if (plan.dropped.isNotEmpty() && !readsInParts) MaterialTheme.colorScheme.error
                         else MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.padding(horizontal = OrbitTheme.space.xs)
@@ -878,7 +878,7 @@ internal fun ComposerBar(
                 }
             }
         }
-        val cardShape = OrbitTheme.shapes.xxl
+        val cardShape = OrbitTheme.shapes.xl
         val borderColor by animateColorAsState(
             targetValue = if (dictation != null || composerFocused) orbit.accent.copy(alpha = 0.65f) else orbit.line,
             animationSpec = motion.tap(),
@@ -983,7 +983,7 @@ internal fun ComposerBar(
                                 style = MaterialTheme.typography.titleSmall, color = orbit.text,
                                 modifier = Modifier.padding(horizontal = OrbitTheme.space.l, vertical = OrbitTheme.space.s))
                             if (cleanApisBudget) Text(uiResources.getString(R.string.ui_this_service_sets_a_length_limit_not_a_thinking),
-                                style = MaterialTheme.typography.labelSmall, color = orbit.muted,
+                                style = MaterialTheme.typography.bodySmall, color = orbit.muted,
                                 modifier = Modifier.padding(horizontal = OrbitTheme.space.l, vertical = OrbitTheme.space.xs))
                             com.hydrogen.ai.model.ReasoningMode.entries.forEach { mode ->
                                 val supported = mode in reasoningChoices
@@ -994,7 +994,7 @@ internal fun ComposerBar(
                                         Column(verticalArrangement = Arrangement.spacedBy(OrbitTheme.space.xxs)) {
                                             Text(reasoningLabel(uiResources, mode))
                                             Text(if (supported) localizedReasoningDetail(uiResources, mode, cleanApisBudget) else uiResources.getString(R.string.ui_not_supported_by_this_model),
-                                                style = MaterialTheme.typography.labelSmall, color = orbit.muted)
+                                                style = MaterialTheme.typography.bodySmall, color = orbit.muted)
                                         }
                                     },
                                     onClick = { showReasoningMenu = false; onReasoningMode(mode) }
@@ -1196,7 +1196,7 @@ private fun StagedPhoto(photos: List<AttachmentManifestItem>, index: Int, remova
                     Text("$number", Modifier.align(Alignment.BottomStart)
                         .background(colors.surface, OrbitTheme.shapes.xs)
                         .padding(horizontal = space.xs).clearAndSetSemantics {},
-                        style = OrbitTheme.type.labelSmall, color = colors.text)
+                        style = OrbitTheme.type.bodySmall, color = colors.text)
                 }
             }
         }

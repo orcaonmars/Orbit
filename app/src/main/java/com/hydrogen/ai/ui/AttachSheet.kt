@@ -92,7 +92,7 @@ internal fun AttachSheet(
             TextButton(onClick = onSavedPrompts, modifier = Modifier.fillMaxWidth()) {
                 Icon(OrbitIcons.Bookmark, contentDescription = null, modifier = Modifier.size(OrbitTheme.icon.m))
                 Spacer(Modifier.width(OrbitTheme.space.xs))
-                Text(uiResources.getString(R.string.ui_saved_prompts), style = MaterialTheme.typography.labelLarge)
+                Text(uiResources.getString(R.string.ui_saved_prompts), style = MaterialTheme.typography.bodyMedium)
             }
         }
     }
@@ -138,6 +138,6 @@ private fun AttachTile(icon: ImageVector, label: String, onClick: () -> Unit, mo
     ) {
         Icon(icon, contentDescription = null, tint = orbit.accent, modifier = Modifier.size(OrbitTheme.icon.l))
         Spacer(Modifier.height(OrbitTheme.space.s))
-        Text(label, style = MaterialTheme.typography.labelLarge, color = orbit.text)
+        Text(label, style = MaterialTheme.typography.bodyMedium, color = orbit.text)
     }
 }

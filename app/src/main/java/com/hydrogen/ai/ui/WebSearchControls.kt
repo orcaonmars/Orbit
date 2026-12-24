@@ -147,7 +147,7 @@ internal fun WebSearchSources(result: WebSearchResult?) {
             Icon(OrbitIcons.Web, null, tint = colors.accent, modifier = Modifier.size(space.xl))
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(space.xxs)) {
                 Text(if (sources.size == 1) uiResources.getString(R.string.ui_1_source) else uiResources.getString(R.string.ui_sources, sources.size),
-                    style = OrbitTheme.type.labelLarge, color = colors.text)
+                    style = OrbitTheme.type.labelMedium, color = colors.text)
                 if (!expanded) Text(
                     sources.map { it.domain }.distinct().joinToString(", "),
                     style = OrbitTheme.type.bodySmall, color = colors.muted

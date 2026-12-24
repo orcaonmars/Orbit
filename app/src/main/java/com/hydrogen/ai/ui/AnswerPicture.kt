@@ -193,7 +193,7 @@ internal fun AnswerPictureDialog(
 
     Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
         Surface(
-            modifier = Modifier.widthIn(max = 520.dp).fillMaxWidth().padding(space.l),
+            modifier = Modifier.widthIn(max = OrbitTheme.width.sheet).fillMaxWidth().padding(space.l),
             color = colors.surface, contentColor = colors.text, shape = OrbitTheme.shapes.xl
         ) {
             Column {

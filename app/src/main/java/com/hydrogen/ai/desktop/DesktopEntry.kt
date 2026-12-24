@@ -153,7 +153,7 @@ internal object DesktopEntry {
                     horizontalAlignment = Alignment.CenterHorizontally
                 ) {
                     Row(
-                        Modifier.widthIn(max = 720.dp).fillMaxWidth().padding(horizontal = space.xs, vertical = space.xs),
+                        Modifier.widthIn(max = OrbitTheme.width.chat).fillMaxWidth().padding(horizontal = space.xs, vertical = space.xs),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         if (task != null || files != null) {
@@ -171,7 +171,7 @@ internal object DesktopEntry {
                         IconButton(onClick = close) { Icon(OrbitIcons.Close, uiResources.getString(R.string.ui_close_desktop)) }
                     }
                     // A refresh must not push the entire task or pairing form down.
-                    androidx.compose.foundation.layout.Box(Modifier.widthIn(max = 720.dp).fillMaxWidth().height(space.xs)) {
+                    androidx.compose.foundation.layout.Box(Modifier.widthIn(max = OrbitTheme.width.chat).fillMaxWidth().height(space.xs)) {
                         if (controller.busy && info != null) {
                             LinearProgressIndicator(Modifier.fillMaxWidth().semantics {
                                 contentDescription = if (files != null) uiResources.getString(R.string.ui_checking_files) else uiResources.getString(R.string.ui_updating_desktop)
@@ -185,7 +185,7 @@ internal object DesktopEntry {
                         controller.showingFleet -> "fleet"
                         else -> "tasks"
                     }
-                    Column(Modifier.widthIn(max = 720.dp).fillMaxWidth().weight(1f).orbitArrival(page)) {
+                    Column(Modifier.widthIn(max = OrbitTheme.width.chat).fillMaxWidth().weight(1f).orbitArrival(page)) {
                         when {
                             task != null -> DeskTaskPanel(controller, task)
                             info != null && controller.showingFleet -> DeskFleetPanel(controller)
@@ -262,7 +262,7 @@ internal fun DeskNavigation(controller: DeskController) {
                             .heightIn(min = space.touch).padding(vertical = space.s),
                         contentAlignment = Alignment.Center
                     ) {
-                        Text(label, style = OrbitTheme.type.labelLarge, textAlign = TextAlign.Center,
+                        Text(label, style = OrbitTheme.type.bodyMedium, textAlign = TextAlign.Center,
                             color = if (selected) colors.accent else colors.muted)
                     }
                 }
@@ -325,7 +325,7 @@ internal fun DeskIntro(
     ) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(space.s)) {
             Icon(icon, null, Modifier.size(space.xl), tint = colors.accent)
-            Text(overline, style = OrbitTheme.type.labelLarge, color = colors.text)
+            Text(overline, style = OrbitTheme.type.labelMedium, color = colors.text)
         }
         Text(title, Modifier.fillMaxWidth().semantics { heading() }, style = OrbitTheme.type.headlineSmall, color = colors.text)
         Text(detail, style = OrbitTheme.type.bodyMedium, color = colors.text)

@@ -623,7 +623,7 @@ private fun CompanionApprovalCard(
             Text(
                 text = "Approval request: " +
                     (WorkActionType.values().firstOrNull { it.wireName == approval.actionType }?.displayName ?: approval.actionType),
-                style = MaterialTheme.typography.labelLarge,
+                style = MaterialTheme.typography.labelMedium,
                 fontWeight = FontWeight.SemiBold
             )
             Text(
@@ -657,7 +657,7 @@ private fun CompanionApprovalCard(
             // The ID matches the request shown in PC file sharing on the PC.
             Text(
                 text = uiResources.getString(R.string.ui_request, approval.approvalId, approval.status),
-                style = MaterialTheme.typography.labelSmall,
+                style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
             // FlowRow, not a weighted Row: at large font sizes a button moves to its own line instead of squeezing.
@@ -726,7 +726,7 @@ private fun CompanionWorkTaskCard(
         ) {
             Text(
                 text = CompanionStatusText.taskLine(task.status, task.progressPercent, uiResources),
-                style = MaterialTheme.typography.labelLarge,
+                style = MaterialTheme.typography.labelMedium,
                 fontWeight = FontWeight.SemiBold,
                 color = when (task.status) {
                     "COMPLETED" -> MaterialTheme.colorScheme.primary
@@ -748,7 +748,7 @@ private fun CompanionWorkTaskCard(
             }
             Text(
                 text = uiResources.getString(R.string.ui_task, task.taskId, task.status),
-                style = MaterialTheme.typography.labelSmall,
+                style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
             if (active) {
@@ -840,7 +840,7 @@ private fun WorkTaskResultPreview(
                 } else {
                     Text(
                         text = uiResources.getString(R.string.ui_tap_a_folder_or_file_to_set_it_up),
-                        style = MaterialTheme.typography.labelSmall,
+                        style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                     result.entries.take(50).forEach { entry ->

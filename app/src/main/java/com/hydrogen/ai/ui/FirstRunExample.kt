@@ -67,7 +67,7 @@ internal fun FirstRunExample(onTry: () -> Unit, onDismiss: () -> Unit) {
     Dialog(onDismissRequest = { if (open >= 0) open = -1 else onDismiss() },
         properties = DialogProperties(usePlatformDefaultWidth = false)) {
         Surface(
-            modifier = Modifier.widthIn(max = 520.dp).fillMaxWidth().padding(space.l),
+            modifier = Modifier.widthIn(max = OrbitTheme.width.sheet).fillMaxWidth().padding(space.l),
             color = colors.surface, contentColor = colors.text, shape = OrbitTheme.shapes.xl
         ) {
             Column {
@@ -115,7 +115,7 @@ private fun ExampleAnswer(onTry: () -> Unit, onOpen: (Int) -> Unit) {
     CompositionLocalProvider(LocalPhotoLinks provides links) {
         MarkdownMessage(res.getString(R.string.example_answer), Modifier.fillMaxWidth())
     }
-    Text(res.getString(R.string.example_sources), Modifier.fillMaxWidth().semantics { heading() }, style = OrbitTheme.type.labelLarge)
+    Text(res.getString(R.string.example_sources), Modifier.fillMaxWidth().semantics { heading() }, style = OrbitTheme.type.labelMedium)
     FlowRow(horizontalArrangement = Arrangement.spacedBy(space.s), verticalArrangement = Arrangement.spacedBy(space.s)) {
         exampleReceipts.indices.forEach { index ->
             OrbitButton(

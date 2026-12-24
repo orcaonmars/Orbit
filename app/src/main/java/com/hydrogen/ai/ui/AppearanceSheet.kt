@@ -140,7 +140,7 @@ internal fun AppearancePanel(controller: AppearanceController, modifier: Modifie
                 )
                 Text(
                     uiResources.getString(previewStateLabel(prefs.themeMode, systemDark, prefs.pureBlack)),
-                    style = MaterialTheme.typography.labelSmall,
+                    style = MaterialTheme.typography.bodySmall,
                     color = OrbitTheme.colors.muted
                 )
             }
@@ -480,7 +480,7 @@ private fun ThemeChoiceCard(
             )
             Text(
                 LocalResources.current.getString(themeLabel(mode)),
-                style = MaterialTheme.typography.labelLarge,
+                style = MaterialTheme.typography.bodyMedium,
                 color = if (selected) orbit.text else orbit.muted
             )
             Text(
@@ -631,9 +631,9 @@ private fun AppearancePreview() {
                 verticalAlignment = Alignment.CenterVertically,
                 modifier = Modifier
                     .fillMaxWidth()
-                    .clip(shapes.xxl)
+                    .clip(shapes.xl)
                     .background(orbit.raised)
-                    .border(1.dp, orbit.line, shapes.xxl)
+                    .border(1.dp, orbit.line, shapes.xl)
                     .padding(start = space.l, end = space.xs, top = space.xs, bottom = space.xs)
             ) {
                 Text(

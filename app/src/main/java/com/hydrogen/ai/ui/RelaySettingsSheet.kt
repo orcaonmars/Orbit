@@ -532,7 +532,7 @@ internal fun RelaySettingsSheet(
                     }
                     if (!preset.showsBaseUrl) Text(
                         preset.hostLabel,
-                        style = MaterialTheme.typography.labelSmall,
+                        style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier.align(Alignment.CenterVertically)
                     )
@@ -1155,7 +1155,7 @@ internal fun urlHint(preset: ProviderPreset, baseUrl: String = ""): ProviderHint
 private fun SectionLabel(text: String) {
     Text(
         text = text,
-        style = MaterialTheme.typography.labelLarge,
+        style = MaterialTheme.typography.labelMedium,
         color = MaterialTheme.colorScheme.onSurfaceVariant,
         modifier = Modifier.padding(top = OrbitTheme.space.s).semantics { heading() }
     )
@@ -1322,7 +1322,7 @@ internal fun ConnectionStatusRow(readiness: ProviderReadiness, isCurrent: Boolea
                         .background(color, CircleShape)
                 )
                 Spacer(Modifier.width(OrbitTheme.space.s))
-                Text(label, style = MaterialTheme.typography.labelLarge)
+                Text(label, style = MaterialTheme.typography.bodyMedium)
             }
             if (isCurrent && (failed || !readiness.configured) && readiness.statusDetail.isNotBlank()) {
                 Text(

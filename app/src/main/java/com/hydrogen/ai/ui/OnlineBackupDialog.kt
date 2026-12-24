@@ -64,7 +64,7 @@ internal fun OnlineBackupDialog(
     val close = { backup.dismissQuestions(); onDismiss() }
     fun open(copy: BackupCopy, password: String? = null) = backup.start { fetch(copy, password)?.let(onOpened) }
     Dialog(onDismissRequest = close, properties = DialogProperties(usePlatformDefaultWidth = false)) {
-        Surface(Modifier.widthIn(max = 560.dp).fillMaxWidth().padding(space.l).imePadding(),
+        Surface(Modifier.widthIn(max = OrbitTheme.width.sheet).fillMaxWidth().padding(space.l).imePadding(),
             color = colors.surface, contentColor = colors.text, shape = OrbitTheme.shapes.xl) {
             Column(Modifier.verticalScroll(rememberScrollState()).padding(bottom = space.l),
                 verticalArrangement = Arrangement.spacedBy(space.s)) {

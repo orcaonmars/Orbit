@@ -168,7 +168,7 @@ private fun ChatInstructionsDialog(
         )
         Text(
             text = "${text.length} / ${SystemPromptPolicy.MAX_LENGTH}",
-            style = MaterialTheme.typography.labelSmall,
+            style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant
         )
     }
@@ -951,7 +951,7 @@ private fun connectionPlace(route: ProviderRoute, baseUrl: String, resources: Re
 internal const val LARGE_FONT_SCALE = 1.3f
 
 /** Messages never stretch wider than this (landscape, tablets, foldables): ~80 characters per line. */
-internal val MESSAGE_COLUMN_MAX_WIDTH = 720.dp
+internal val MESSAGE_COLUMN_MAX_WIDTH = OrbitTheme.width.chat
 
 /** A check of the address or the key came back wrong, as opposed to nothing being set up yet. */
 internal val ProviderReadiness.failed: Boolean

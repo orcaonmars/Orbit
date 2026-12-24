@@ -51,7 +51,7 @@ internal fun AskPcSuggestionCard(
         color = MaterialTheme.colorScheme.surfaceVariant,
         border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
         modifier = modifier
-            .widthIn(max = 480.dp)
+            .widthIn(max = OrbitTheme.width.prose)
             .fillMaxWidth()
     ) {
         Column(
@@ -77,7 +77,7 @@ internal fun AskPcSuggestionCard(
             Text(text = uiResources.getString(when (proposal.actionType) {
                 WorkActionType.READ_FILE_PREVIEW -> R.string.ui_preview_a_file
                 WorkActionType.LIST_DIRECTORY -> R.string.ui_list_a_folder
-            }), style = MaterialTheme.typography.labelLarge, color = muted)
+            }), style = MaterialTheme.typography.labelMedium, color = muted)
             // The exact path that will be sent, so nothing about the request is hidden from the user.
             SelectionContainer {
                 Text(

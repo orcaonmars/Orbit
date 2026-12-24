@@ -44,7 +44,6 @@ data class OrbitShapeTokens(
     val m: RoundedCornerShape = RoundedCornerShape(10.dp),
     val l: RoundedCornerShape = RoundedCornerShape(16.dp),
     val xl: RoundedCornerShape = RoundedCornerShape(20.dp),
-    val xxl: RoundedCornerShape = RoundedCornerShape(28.dp),
     val pill: RoundedCornerShape = RoundedCornerShape(percent = 50),
     /** Your own message: 20 dp, with the top-end corner sharp (6 dp) so it reads as yours. */
     val bubble: RoundedCornerShape = RoundedCornerShape(topStart = 20.dp, topEnd = 6.dp, bottomEnd = 20.dp, bottomStart = 20.dp),
@@ -60,7 +59,7 @@ internal fun OrbitShapeTokens.materialShapes() = Shapes(
     small = s,
     medium = m,
     large = l,
-    extraLarge = xxl
+    extraLarge = xl
 )
 
 /** Central durations and easing for UI animation. Consumers must respect reduced motion. */
@@ -88,6 +87,10 @@ data class OrbitMotionTokens(val reduced: Boolean = false) {
 /** The three icon sizes: beside small text, in rows and buttons, and on its own. */
 @Immutable
 data class OrbitIconSizes(val s: Dp = 16.dp, val m: Dp = 20.dp, val l: Dp = 24.dp)
+
+/** How wide a column may grow: text to read, a dialog or sheet, a settings page, and the chat. */
+@Immutable
+data class OrbitWidths(val prose: Dp = 420.dp, val sheet: Dp = 560.dp, val page: Dp = 640.dp, val chat: Dp = 720.dp)
 
 internal val LocalOrbitSpacing = staticCompositionLocalOf { OrbitSpacing() }
 internal val LocalOrbitShapeTokens = staticCompositionLocalOf { OrbitShapeTokens() }

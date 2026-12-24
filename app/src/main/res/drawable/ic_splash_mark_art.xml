@@ -1,20 +1,35 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Splash mark on the paper background: the Orbit mark in ink with the flat amber dot. The sun is its own group so the
-     splash animation (ic_splash_mark.xml) can let it rise into place. -->
+<!-- Splash mark on the Night background: the launcher icon's mark. The sun is its own group so the splash
+     animation (ic_splash_mark.xml) can let it rise into place. -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:aapt="http://schemas.android.com/aapt"
     android:width="108dp"
     android:height="108dp"
     android:viewportWidth="108"
     android:viewportHeight="108">
     <path
-        android:pathData="M33.35 67.62Q34.1 68.75 33.83 70.45L32.58 76.68Q32.28 78.04 33.63 77.66L40.15 75.8Q41.52 75.42 42.76 76.05L43.5 72.2L37 66.25Z"
-        android:fillColor="#FF1F1E1B" />
+        android:pathData="M33.35 67.62Q34.1 68.75 33.83 70.45L32.58 76.68Q32.28 78.04 33.63 77.66L40.15 75.8Q41.52 75.42 42.76 76.05L43.5 72.2L37 66.25Z">
+        <aapt:attr name="android:fillColor">
+            <gradient android:type="linear" android:startX="0" android:startY="68" android:endX="0" android:endY="79"
+                android:startColor="#FFFFEABF" android:endColor="#FFFFB95E" />
+        </aapt:attr>
+    </path>
+    <path
+        android:pathData="M32.74 77.56Q32.97 77.85 33.63 77.66L40.15 75.8Q41.52 75.42 42.76 76.05L43.5 72.2L39 71.8Z">
+        <aapt:attr name="android:fillColor">
+            <gradient android:type="linear" android:startX="41" android:startY="72" android:endX="36" android:endY="77"
+                android:startColor="#FFB6622C" android:endColor="#FFFFC581" />
+        </aapt:attr>
+    </path>
     <path
         android:pathData="M54 33.5A20.5 20.5 0 1 0 74.5 54"
         android:strokeWidth="8.5"
-        android:strokeLineCap="round"
-        android:fillColor="#00000000"
-        android:strokeColor="#FF1F1E1B" />
+        android:strokeLineCap="round">
+        <aapt:attr name="android:strokeColor">
+            <gradient android:type="linear" android:startX="0" android:startY="45" android:endX="0" android:endY="79"
+                android:startColor="#FFFFF7E6" android:endColor="#FFFFD392" />
+        </aapt:attr>
+    </path>
     <group
         android:name="sun"
         android:pivotX="68.5"

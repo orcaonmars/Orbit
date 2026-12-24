@@ -96,7 +96,8 @@ class ThemeContrastTest {
         Triple("code keyword", code.keyword, p.code),
         Triple("code string", code.string, p.code),
         Triple("code comment", code.comment, p.code),
-        Triple("code number", code.number, p.code)
+        Triple("code number", code.number, p.code),
+        Triple("code punctuation", code.punctuation, p.code)
     )
 
     private fun failures(theme: String, pairs: List<Triple<String, Color, Color>>): List<String> =
@@ -124,6 +125,17 @@ class ThemeContrastTest {
             failures(label, listOf(Triple("error/errorContainer", s.error, s.errorContainer)))
         }
         assertTrue("Below 4.5:1 -> $bad", bad.isEmpty())
+    }
+
+    @Test fun fieldLinesStandOutOnEverySurface() {
+        val bad = everyPalette.flatMap { (label, p) ->
+            listOf("bg" to p.bg, "sidebar" to p.sidebar, "surface" to p.surface, "raised" to p.raised, "surface2" to p.surface2)
+                .mapNotNull { (name, surface) ->
+                    val ratio = ContrastPolicy.contrastRatio(p.fieldLine.toArgb(), surface.toArgb())
+                    if (ratio >= 3.0) null else "$label fieldLine/$name=$ratio"
+                }
+        }
+        assertTrue("Below 3:1 -> $bad", bad.isEmpty())
     }
 
     @Test fun outlineBoundariesMeetNonTextThreeToOne() {
@@ -173,15 +185,19 @@ class ThemeContrastTest {
     @Test
     fun codeColorsMeetWcagAaOnTheCodeBackground() {
         val bad = everyPalette.flatMap { (label, palette) ->
-            failures(label, codePairs(codePaletteFor(palette.dark), palette))
+            failures(label, codePairs(codePaletteFor(palette), palette))
         }
         assertTrue("Below 4.5:1 -> $bad", bad.isEmpty())
     }
 
     @Test
-    fun codePaletteFollowsTheThemeSide() {
-        assertEquals(NightCodePalette, codePaletteFor(dark = true))
-        assertEquals(PaperCodePalette, codePaletteFor(dark = false))
+    fun codeColorsFollowTheAccentAndTheTextTiers() {
+        for ((_, palette) in everyPalette) {
+            val code = codePaletteFor(palette)
+            assertEquals(palette.accent, code.keyword)
+            assertEquals(palette.faint, code.comment)
+            assertEquals(palette.muted, code.punctuation)
+        }
         // Night tokens are light on a dark block and Paper tokens dark on a light one.
         assertTrue(ContrastPolicy.relativeLuminance(OrbitPalettes.Night.code.toArgb()) < 0.5)
         assertTrue(ContrastPolicy.relativeLuminance(OrbitPalettes.Paper.code.toArgb()) >= 0.5)

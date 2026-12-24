@@ -261,7 +261,7 @@ internal fun DeskWatchBadge(watch: WatchView, modifier: Modifier = Modifier) {
         horizontalArrangement = Arrangement.spacedBy(OrbitTheme.space.xs)
     ) {
         Icon(icon, null, Modifier.size(OrbitTheme.icon.s), tint = tint)
-        Text(label, style = OrbitTheme.type.labelLarge, color = tint)
+        Text(label, style = OrbitTheme.type.bodyMedium, color = tint)
     }
 }
 

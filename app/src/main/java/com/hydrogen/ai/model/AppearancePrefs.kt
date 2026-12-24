@@ -44,7 +44,8 @@ enum class AccentId(val label: String) {
  * and an unknown or corrupted value falls back to the default instead of crashing.
  */
 data class AppearancePrefs(
-    val themeMode: ThemeMode = ThemeMode.SYSTEM,
+    /** Night on a new install. A phone that already had Orbit keeps following the system (AppearanceStore). */
+    val themeMode: ThemeMode = ThemeMode.DARK,
     val accent: AccentId = AccentId.DEFAULT,
     /** Pure black backgrounds for OLED screens; only affects the dark theme. */
     val pureBlack: Boolean = false,
@@ -71,7 +72,7 @@ data class AppearancePrefs(
         fun parse(
             themeMode: String?, accent: String?, pureBlack: Boolean, haptics: Boolean = true, followUpQuestions: Boolean = true
         ): AppearancePrefs = AppearancePrefs(
-            themeMode = ThemeMode.values().firstOrNull { it.name == themeMode } ?: ThemeMode.SYSTEM,
+            themeMode = ThemeMode.values().firstOrNull { it.name == themeMode } ?: ThemeMode.DARK,
             accent = AccentId.fromStored(accent) ?: AccentId.DEFAULT,
             pureBlack = pureBlack,
             haptics = haptics,

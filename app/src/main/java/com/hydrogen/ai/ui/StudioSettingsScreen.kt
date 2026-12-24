@@ -233,7 +233,7 @@ fun StudioSettingsScreen(
         contentColor = colors.text
     ) {
         OrbitNoticesOver { SettingsViewport { results ->
-            Row(Modifier.widthIn(max = 640.dp).fillMaxWidth().padding(horizontal = space.l, vertical = space.s),
+            Row(Modifier.widthIn(max = OrbitTheme.width.page).fillMaxWidth().padding(horizontal = space.l, vertical = space.s),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(space.s)) {
                 Text(settingsTitle, style = MaterialTheme.typography.titleLarge,
@@ -242,8 +242,8 @@ fun StudioSettingsScreen(
             }
             OrbitSearchField(query, onQueryChange, stringResource(R.string.studio_settings_search),
                 stringResource(R.string.studio_settings_clear_search),
-                modifier = Modifier.widthIn(max = 640.dp).padding(horizontal = space.l, vertical = space.s))
-            Column(results.widthIn(max = 640.dp).fillMaxWidth()
+                modifier = Modifier.widthIn(max = OrbitTheme.width.page).padding(horizontal = space.l, vertical = space.s))
+            Column(results.widthIn(max = OrbitTheme.width.page).fillMaxWidth()
                 .padding(horizontal = space.l, vertical = space.s),
                 verticalArrangement = Arrangement.spacedBy(space.xs)) {
                 if (sections.isEmpty()) {

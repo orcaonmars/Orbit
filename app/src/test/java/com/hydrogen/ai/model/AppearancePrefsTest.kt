@@ -8,13 +8,15 @@ import org.junit.Test
 class AppearancePrefsTest {
 
     @Test
-    fun defaultsFollowThePhoneWithTheTideAccent() {
+    fun aNewInstallIsNightWithTheTideAccent() {
         val prefs = AppearancePrefs()
-        assertEquals(ThemeMode.SYSTEM, prefs.themeMode)
+        assertEquals(ThemeMode.DARK, prefs.themeMode)
         assertEquals(AccentId.TIDE, prefs.accent)
         assertFalse(prefs.pureBlack)
-        assertTrue(prefs.isDark(systemDark = true))
-        assertFalse(prefs.isDark(systemDark = false))
+        assertTrue(prefs.isDark(systemDark = false))
+        val system = prefs.copy(themeMode = ThemeMode.SYSTEM)
+        assertTrue(system.isDark(systemDark = true))
+        assertFalse(system.isDark(systemDark = false))
     }
 
     @Test

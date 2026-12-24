@@ -113,11 +113,11 @@ internal fun DeskLeadCard(
     val type = OrbitTheme.type
     val reviewing = run.phase == "plan-review"
     DeskCard(highlight = reviewing || run.phase == "interrupted") {
-        Text(uiResources.getString(R.string.fleet_lead_title), style = type.labelLarge, color = colors.accent)
+        Text(uiResources.getString(R.string.fleet_lead_title), style = type.labelMedium, color = colors.accent)
         if (run.full) {
             Text(uiResources.getString(R.string.fleet_lead_full),
                 Modifier.background(colors.negative.copy(alpha = 0.12f), OrbitTheme.shapes.m).padding(horizontal = space.s, vertical = space.xs),
-                style = type.labelLarge, color = colors.negative)
+                style = type.labelMedium, color = colors.negative)
             DeskHint(uiResources.getString(R.string.fleet_lead_full_help))
         }
         DeskHeading(run.goal)

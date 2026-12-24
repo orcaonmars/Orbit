@@ -88,6 +88,6 @@ internal fun HoldToTalk(held: Boolean, onHold: () -> ((Boolean) -> Unit)?) {
     ) {
         Text(if (held) uiResources.getString(R.string.ui_release_to_send) else uiResources.getString(R.string.ui_hold_to_talk), Modifier.fillMaxWidth(),
             textAlign = TextAlign.Center, color = if (held) colors.onAccent else colors.accent,
-            style = OrbitTheme.type.labelLarge)
+            style = OrbitTheme.type.bodyMedium)
     }
 }

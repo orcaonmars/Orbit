@@ -10,13 +10,12 @@ import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.compositeOver
-import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.toArgb
 import com.hydrogen.ai.model.AccentId
 import com.hydrogen.ai.model.ContrastPolicy
 
 /**
- * Observatory: graphite surfaces, warm text and one accent, shared with Orbit Desktop. UI code reads them through
+ * Graphite surfaces, cool neutral text and one accent, shared with Orbit Desktop. UI code reads them through
  * [OrbitTheme.colors]; the Material color scheme is derived from the same tokens so stock components match.
  */
 @Immutable
@@ -36,8 +35,10 @@ data class OrbitPalette(
     val bubble: Color,
     /** Code block body. */
     val code: Color,
-    /** Borders, dividers, the horizon arc, the voice ring at rest. */
+    /** Dividers, card edges, the horizon arc, the voice ring at rest. */
     val line: Color,
+    /** Borders of text fields and other controls: 3:1 against every surface, unlike [line]. */
+    val fieldLine: Color,
     val text: Color,
     /** Secondary text and icons. */
     val muted: Color,
@@ -56,10 +57,7 @@ data class OrbitPalette(
     /** Setup-needed status text. Amber on Paper is too faint for text, so Paper uses a darker amber. */
     val warning: Color,
     val scrim: Color
-) {
-    /** Borders of text fields and other controls: 3:1 against every surface, unlike [line]. */
-    val fieldLine: Color get() = lerp(line, muted, 0.63f)
-}
+)
 
 /** One accent choice: the accent, its fill and the color drawn on it, for Night and for Paper. */
 @Immutable
@@ -142,40 +140,42 @@ private fun onColorFor(fill: Color): Color {
 object OrbitPalettes {
     val Night = OrbitPalette(
         dark = true,
-        bg = Color(0xFF16181A),
-        sidebar = Color(0xFF191B1E),
-        surface = Color(0xFF222428),
-        surface2 = Color(0xFF2D3034),
-        raised = Color(0xFF25272B),
-        bubble = Color(0xFF303137),
-        code = Color(0xFF111315),
-        line = Color(0xFF3A3D42),
-        text = Color(0xFFF3F0EA),
-        muted = Color(0xFFC2BAB0),
-        faint = Color(0xFFABA499),
+        bg = Color(0xFF111315),
+        sidebar = Color(0xFF15181B),
+        surface = Color(0xFF1B1E22),
+        surface2 = Color(0xFF272B30),
+        raised = Color(0xFF202428),
+        bubble = Color(0xFF272B30),
+        code = Color(0xFF0C0E10),
+        line = Color(0xFF343A40),
+        fieldLine = Color(0xFF6E747B),
+        text = Color(0xFFECEEF0),
+        muted = Color(0xFFA6ADB4),
+        faint = Color(0xFF8E959D),
         accent = OrbitAccents.Default.nightAccent,
         accentFill = OrbitAccents.Default.nightFill,
         onAccent = OrbitAccents.Default.nightOn,
         accentSoft = OrbitAccents.Default.nightFill.copy(alpha = 0.14f),
-        positive = Color(0xFF8FD19E),
-        negative = Color(0xFFFF9F8F),
+        positive = Color(0xFF6FCF8E),
+        negative = Color(0xFFFF8A80),
         warning = Color(0xFFE8A317),
         scrim = Color(0xFF080A0C).copy(alpha = 0.68f)
     )
 
     val Paper = OrbitPalette(
         dark = false,
-        bg = Color(0xFFF8F5EF),
-        sidebar = Color(0xFFF0ECE4),
-        surface = Color(0xFFFFFDF9),
-        surface2 = Color(0xFFEFEAE1),
-        raised = Color(0xFFFFFDF9),
-        bubble = Color(0xFFEFE7DA),
-        code = Color(0xFFF3EEE6),
-        line = Color(0xFFE0D9CC),
-        text = Color(0xFF1E1B16),
-        muted = Color(0xFF5E574B),
-        faint = Color(0xFF6F675A),
+        bg = Color(0xFFF6F7F8),
+        sidebar = Color(0xFFEFF1F3),
+        surface = Color.White,
+        surface2 = Color(0xFFECEEF0),
+        raised = Color.White,
+        bubble = Color(0xFFECEEF0),
+        code = Color(0xFFF1F3F5),
+        line = Color(0xFFDADDE1),
+        fieldLine = Color(0xFF7B828A),
+        text = Color(0xFF15181B),
+        muted = Color(0xFF4A5158),
+        faint = Color(0xFF5F666E),
         accent = OrbitAccents.Default.paperAccent,
         accentFill = OrbitAccents.Default.paperFill,
         onAccent = OrbitAccents.Default.paperOn,
@@ -183,19 +183,19 @@ object OrbitPalettes {
         positive = Color(0xFF2F6B3A),
         negative = Color(0xFFB3261E),
         warning = Color(0xFF8A5A00),
-        scrim = Color(0xFF1E1B16).copy(alpha = 0.38f)
+        scrim = Color(0xFF15181B).copy(alpha = 0.38f)
     )
 
     /** Night on true black, for OLED screens. */
     val Midnight = Night.copy(
         bg = Color.Black,
-        sidebar = Color(0xFF0A0A09),
-        surface = Color(0xFF121110),
-        surface2 = Color(0xFF1B1A18),
-        raised = Color(0xFF161513),
-        bubble = Color(0xFF1F1D1A),
-        code = Color(0xFF0A0A09),
-        line = Color(0xFF35312D)
+        sidebar = Color(0xFF0B0C0D),
+        surface = Color(0xFF111315),
+        surface2 = Color(0xFF1B1E22),
+        raised = Color(0xFF15181B),
+        bubble = Color(0xFF1B1E22),
+        code = Color(0xFF0B0C0D),
+        line = Color(0xFF2A2F34)
     )
 
     fun of(dark: Boolean, pureBlack: Boolean = false, accent: OrbitAccent = OrbitAccents.Default): OrbitPalette {
@@ -220,28 +220,22 @@ object OrbitTheme {
     val colors: OrbitPalette @Composable @ReadOnlyComposable get() = LocalOrbitPalette.current
     val space: OrbitSpacing @Composable @ReadOnlyComposable get() = LocalOrbitSpacing.current
     val icon = OrbitIconSizes()
+    val width = OrbitWidths()
     val shapes: OrbitShapeTokens @Composable @ReadOnlyComposable get() = LocalOrbitShapeTokens.current
     val motion: OrbitMotionTokens @Composable @ReadOnlyComposable get() = LocalOrbitMotionTokens.current
     val type: androidx.compose.material3.Typography @Composable @ReadOnlyComposable get() = LocalOrbitTypography.current
 }
 
 /**
- * Token colours for the `code` background. Every token meets WCAG AA (4.5:1) on `code` in Night, Paper and Midnight (see ThemeContrastTest).
+ * Token colours for the `code` background. Keywords follow the accent, and comments and punctuation use the text tiers.
+ * Every one meets WCAG AA (4.5:1) on `code` in Night, Paper and Midnight (see ThemeContrastTest).
  */
-internal data class CodePalette(val keyword: Color, val string: Color, val comment: Color, val number: Color)
+internal data class CodePalette(val keyword: Color, val string: Color, val comment: Color, val number: Color, val punctuation: Color)
 
-internal val PaperCodePalette = CodePalette(
-    keyword = Color(0xFF9A520A),
-    string = Color(0xFF44702A),
-    comment = Color(0xFF6F675A),
-    number = Color(0xFFA8401F)
+internal fun codePaletteFor(palette: OrbitPalette) = CodePalette(
+    keyword = palette.accent,
+    string = if (palette.dark) Color(0xFFABD0A0) else Color(0xFF44702A),
+    comment = palette.faint,
+    number = if (palette.dark) Color(0xFFE9AB9A) else Color(0xFFA8401F),
+    punctuation = palette.muted
 )
-
-internal val NightCodePalette = CodePalette(
-    keyword = OrbitAccents.Sun.nightAccent,
-    string = Color(0xFFABD0A0),
-    comment = Color(0xFFA3A19B),
-    number = Color(0xFFE9AB9A)
-)
-
-internal fun codePaletteFor(dark: Boolean): CodePalette = if (dark) NightCodePalette else PaperCodePalette
