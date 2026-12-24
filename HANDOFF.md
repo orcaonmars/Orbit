@@ -24,6 +24,13 @@ nothing repeats one by itself: after a stopped attempt that used tools, **Try ag
 The rules are in the desktop repository's `docs/PROTOCOL.md`, and `chat-sync-v1.json` in the test resources is a copy of its fixture: change both or
 neither. The phone never removes a message because of the PC. Sync runs only while Orbit is on screen.
 
+## Chat screen files
+
+`ChatScreen.kt` puts the screen together and keeps the composer and the reply actions, which source tests read there. Its parts are `ChatDrawer`,
+`ChatScaffold`, `EmptyChat`, `MessageItem`, `AttachSheet`, `PromptDialogs`, `ChatPages` (Settings and its pages), `ProjectPages`, `ChatPickers`,
+`SavedModels` and `voice/ChatVoice`. `ChatViewModel.kt` keeps the state, startup, saving and the calls other packages use; the rest is in
+`ChatViewModel*.kt` by subject, as extensions. Keep every source file under 1,500 lines.
+
 ## Scheduled prompts
 
 `schedule/ScheduledPrompts.kt` decides what is sent and when, with an injected clock. `PromptWorker.kt` is the only part that knows WorkManager.
