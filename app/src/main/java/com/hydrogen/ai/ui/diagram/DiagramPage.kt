@@ -32,7 +32,8 @@ internal object DiagramFiles {
     private val files = mapOf(
         PAGE to ("page.html" to "text/html"),
         "$ORIGIN/draw.js" to ("draw.js" to "text/javascript"),
-        "$ORIGIN/mermaid.tiny.js" to ("mermaid.tiny.js" to "text/javascript")
+        "$ORIGIN/mermaid.min.js" to ("mermaid.min.js" to "text/javascript"),
+        "$ORIGIN/chart.js" to ("chart.js" to "text/javascript")
     )
 
     /** The asset and its type for exactly one of the known addresses, or null for everything else. */
@@ -46,16 +47,16 @@ internal object DiagramFiles {
 }
 
 /**
- * The hidden page that turns Mermaid text into a picture. It holds only Orbit's bundled files: the network, files,
- * content providers, storage and navigation are all off, and every request but the three known ones is refused. The
- * diagram goes in as data through a message port, and only "it worked" and a size come back.
+ * The page that turns Mermaid text or a Vega-Lite chart into a picture. It holds only Orbit's bundled files: the network,
+ * files, content providers, storage and navigation are all off, and every request but the known ones is refused. The
+ * drawing goes in as data through a message port, and only "it worked" and a size come back. It is hidden, unless
+ * [onScreen] is set: then [show] puts one drawing on it for the reader to zoom.
  */
 @SuppressLint("SetJavaScriptEnabled")
-internal class DiagramPage(context: Context) {
+internal class DiagramPage(context: Context, onScreen: Boolean = false) {
     class Drawn(val width: Int, val height: Int)
 
-    /** Not on screen, so nothing in it can be tapped. */
-    val web = WebView(context.applicationContext)
+    val web = WebView(if (onScreen) context else context.applicationContext)
     private val loaded = CompletableDeferred<Unit>()
     private val port: WebMessagePort
     private val pagePort: WebMessagePort
@@ -86,6 +87,9 @@ internal class DiagramPage(context: Context) {
             // Safe Browsing would ask a Google service about addresses. This page has none to ask about.
             safeBrowsingEnabled = false
             textZoom = 100
+            setSupportZoom(onScreen)
+            builtInZoomControls = onScreen
+            displayZoomControls = false
         }
         web.setBackgroundColor(Color.TRANSPARENT)
         val assets = context.applicationContext.assets
@@ -112,7 +116,7 @@ internal class DiagramPage(context: Context) {
         port.setWebMessageCallback(object : WebMessagePort.WebMessageCallback() {
             override fun onMessage(port: WebMessagePort, message: WebMessage) = read(message.data)
         })
-        size(START_SIZE, START_SIZE)
+        if (!onScreen) size(START_SIZE, START_SIZE)
         web.loadUrl(DiagramFiles.PAGE)
     }
 
@@ -156,6 +160,9 @@ internal class DiagramPage(context: Context) {
         }
         return null
     }
+
+    /** Draws [job] on the page itself, as large as fits. False when that failed. */
+    suspend fun show(job: DiagramJob): Boolean = ask(job.toJson().put("live", true)) != null
 
     private suspend fun ask(message: JSONObject): Drawn? {
         val waiting = CompletableDeferred<Drawn?>()
@@ -210,9 +217,14 @@ internal data class DiagramColors(
     val dark: Boolean, val background: Int, val fill: Int, val second: Int, val text: Int, val border: Int, val line: Int
 )
 
-internal data class DiagramJob(val source: String, val colors: DiagramColors, val density: Float, val zoom: Float) {
+/** One drawing. [width] is what a [chart] gets, in dp. */
+internal data class DiagramJob(
+    val source: String, val colors: DiagramColors, val density: Float, val zoom: Float,
+    val chart: Boolean = false, val width: Int = CHART_WIDTH
+) {
     fun toJson(): JSONObject = JSONObject()
         .put("source", source).put("dark", colors.dark).put("zoom", zoom.toDouble())
+        .put("chart", chart).put("width", width)
         .put("maxChars", com.hydrogen.ai.model.DiagramSource.MAX_CHARS).put("maxEdges", com.hydrogen.ai.model.DiagramSource.MAX_EDGES)
         .put("maxSide", (DiagramPage.MAX_SIDE / density).toInt())
         .put("maxArea", (DiagramPage.MAX_PIXELS / (density * density)).toInt())
@@ -220,6 +232,11 @@ internal data class DiagramJob(val source: String, val colors: DiagramColors, va
         .put("minZoom", 0.4)
         .put("colors", JSONObject().put("background", hex(colors.background)).put("fill", hex(colors.fill))
             .put("second", hex(colors.second)).put("text", hex(colors.text)).put("border", hex(colors.border)).put("line", hex(colors.line)))
+
+    companion object {
+        /** About the width of a card in a reply on a common phone. */
+        const val CHART_WIDTH = 320
+    }
 
     private fun hex(color: Int) = "#%06x".format(java.util.Locale.ROOT, color and 0xFFFFFF)
 }

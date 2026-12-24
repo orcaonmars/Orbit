@@ -1,0 +1,19 @@
+{
+  "name": "orbit-drawings",
+  "private": true,
+  "description": "Builds the drawing libraries in app/src/main/assets/diagram. The app itself never runs npm.",
+  "license": "MIT",
+  "type": "module",
+  "scripts": {
+    "build": "node build.mjs",
+    "check": "node build.mjs --check"
+  },
+  "devDependencies": {
+    "esbuild": "0.25.12",
+    "mermaid": "13.0.0",
+    "vega": "6.4.4",
+    "vega-interpreter": "2.3.4",
+    "vega-lite": "6.5.0",
+    "vega-voronoi": "file:no-voronoi"
+  }
+}

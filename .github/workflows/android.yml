@@ -25,6 +25,10 @@ jobs:
       - name: Check install configuration and issue labels
         run: python .github/scripts/check_discovery.py
 
+      - name: Check the packed drawing libraries against their packages
+        working-directory: scripts/drawings
+        run: npm ci --ignore-scripts && npm run check
+
       - name: Check the release workflow and its notes
         run: python .github/scripts/test_release.py
 

@@ -2,5 +2,6 @@
 * text=auto eol=lf
 *.bat text eol=crlf
 
-# Checked by checksum, so it must stay byte for byte as published.
-app/src/main/assets/diagram/mermaid.tiny.js -text
+# Checked by checksum, so they must stay byte for byte as made or published.
+app/src/main/assets/diagram/mermaid.min.js -text
+app/src/main/assets/diagram/chart.js -text

@@ -70,8 +70,8 @@ class AboutOrbitTest {
         assertTrue(text.contains("Version 2.0, January 2004"))
         assertTrue(text.contains("END OF TERMS AND CONDITIONS"))
         val others = AboutOrbit.LIBRARIES.filter { it.license != AboutOrbit.APACHE_2 }
-        assertEquals(listOf("Noise-Java", "Mermaid and the libraries inside it"), others.map { it.name })
-        assertTrue(others.all { it.license == AboutOrbit.MIT })
+        assertEquals(listOf("Noise-Java", "Mermaid and the libraries inside it", "Vega, Vega-Lite and the libraries inside them"), others.map { it.name })
+        assertEquals(listOf(AboutOrbit.MIT, AboutOrbit.MIT, "BSD 3-Clause License and ISC License"), others.map { it.license })
     }
 
     /** The code package keeps the app's first name, which nobody using or installing Orbit should meet. */

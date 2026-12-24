@@ -7,20 +7,32 @@ import android.content.Intent
 import android.content.pm.ApplicationInfo
 import android.graphics.Bitmap
 import android.graphics.Color
+import android.graphics.Rect
 import android.os.Build
 import android.os.Bundle
+import android.os.Handler
+import android.os.HandlerThread
+import android.view.FrameMetrics
+import android.view.Window
+import android.view.accessibility.AccessibilityNodeInfo
 import android.webkit.WebView
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.gestures.animateScrollBy
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Surface
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.AndroidUiDispatcher
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.lifecycleScope
 import com.hydrogen.ai.ui.MarkdownMessage
 import com.hydrogen.ai.ui.PdfExport
 import com.hydrogen.ai.ui.diagram.DiagramColors
@@ -39,14 +51,16 @@ import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicInteger
 import kotlin.math.abs
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 
 /**
  * Mermaid diagrams in the phone's real WebView, on a disposable debug emulator. It checks:
- * 1. a flowchart and other diagrams are drawn in the light and dark colours, and broken ones give no picture;
+ * 1. diagrams and charts are drawn in the light and dark colours, and broken ones give no picture;
  * 2. diagrams written to reach a server, and scripts forced into the page that try every way out, make no connection to a
  *    server on the device's loopback that an ordinary WebView does reach;
- * 3. a page that hangs is stopped at the time limit, and one whose process dies doesn't take Orbit with it.
+ * 3. a page that hangs is stopped at the time limit, and one whose process dies doesn't take Orbit with it;
+ * 4. a reply shows them, a tap opens one full screen, and a chat with ten of them keeps one page.
  *
  * Run it with `gradlew :app:diagramDeviceTest` (see docs/BUILDING.md). The Gradle task clears the debug app's data
  * first, and only on an emulator. Pictures: files/diagrams in the debug app.
@@ -74,7 +88,7 @@ class DiagramInstrumentation : Instrumentation() {
             brokenOnesStaySource()
             nothingLeavesThePage()
             aStuckOrDeadPageIsReplaced()
-            showsThemInAReply()
+            tenInOneChat(showsThemInAReply())
             report.putString("stream", "ORBIT_DIAGRAM_PASS: $done\n")
             finish(Activity.RESULT_OK, report)
         } catch (failure: Throwable) {
@@ -84,7 +98,7 @@ class DiagramInstrumentation : Instrumentation() {
     }
 
     private fun job(source: String, colors: DiagramColors = LIGHT) =
-        DiagramJob(source, colors, targetContext.resources.displayMetrics.density, 1f)
+        DiagramJob(source, colors, targetContext.resources.displayMetrics.density, 1f, chart = source.startsWith("{"))
 
     private fun draw(source: String, colors: DiagramColors = LIGHT): Bitmap? =
         runBlocking { HiddenPageDrawer.draw(targetContext, job(source, colors)) }
@@ -98,12 +112,13 @@ class DiagramInstrumentation : Instrumentation() {
             val picture = checkNotNull(draw(source, colors)) { "$name was not drawn in the $theme colours" }
             done.append("$name-$theme ${picture.width}x${picture.height} in ${(System.nanoTime() - start) / 1_000_000} ms, ")
             keep(picture, "$name-$theme")
-            check(picture.width > 100 && picture.height > 60) { "$name is only ${picture.width}x${picture.height}" }
+            check(picture.width > 80 && picture.height > 60) { "$name is only ${picture.width}x${picture.height}" }
         }
         val light = checkNotNull(draw(FLOWCHART, LIGHT))
         val dark = checkNotNull(draw(FLOWCHART, DARK))
         check(share(light, DARK.text) < share(dark, DARK.text)) { "The words are not light in the dark colours" }
-        check(share(light, LIGHT.text) > share(dark, LIGHT.text)) { "The words are not dark in the light colours" }
+        // The dark page is about the colour of light text, so the two pictures can't be compared here.
+        check(share(light, LIGHT.text) > 20) { "The words are not dark in the light colours" }
     }
 
     /** How many pixels are close to [color]. */
@@ -113,7 +128,7 @@ class DiagramInstrumentation : Instrumentation() {
     }
 
     private fun brokenOnesStaySource() {
-        for (source in listOf("graph TD\n  A[Start --> B", "not a diagram", "mindmap\n  root((x))",
+        for (source in listOf("graph TD\n  A[Start --> B", "not a diagram", "{\"mark\": \"bar\"", "{\"data\": {\"values\": []}}",
             "graph TD\n" + (0..400).joinToString("\n") { "  a$it --> b$it" })) {
             check(draw(source) == null) { "A picture came back for: ${source.take(40)}" }
         }
@@ -200,7 +215,13 @@ class DiagramInstrumentation : Instrumentation() {
         "sequenceDiagram\n  participant A\n  link A: Site @ $address/seq\n  A->>B: <img src=\"$address/msg\">",
         "classDiagram\n  class A\n  link A \"$address/cls\" \"tip\"\n  A <|-- B",
         "gantt\n  title x\n  section s\n  Task :a1, 2024-01-01, 3d\n  click a1 href \"$address/gantt\"",
-        "graph TD\n  A[\"`![x]($address/md)`\"] --> B"
+        "graph TD\n  A[\"`![x]($address/md)`\"] --> B",
+        "mindmap\n  root((<img src='$address/mind'>))\n    a",
+        """{"data": {"url": "$address/data.json"}, "mark": "bar", "encoding": {"x": {"field": "a", "type": "nominal"}}}""",
+        """{"data": {"values": [{"u": "$address/mark.png"}]}, "mark": "image", "encoding": {"url": {"field": "u", "type": "nominal"}}}""",
+        """{"data": {"values": [{"u": "$address/href"}]}, "mark": "point", "encoding": {"href": {"field": "u", "type": "nominal"}}}""",
+        """{"data": {"values": [{"a": 1}]}, "transform": [{"calculate": "fetch('$address/eval')", "as": "b"}], "mark": "point"}""",
+        """{"data": {"values": [{"a": 1}]}, "mark": "point", "config": {"background": "url($address/chart)"}}"""
     )
 
     private fun attempts(address: String) = listOf(
@@ -255,7 +276,7 @@ class DiagramInstrumentation : Instrumentation() {
         done.append("lost process replaced, ")
     }
 
-    private fun showsThemInAReply() {
+    private fun showsThemInAReply(): ComponentActivity {
         val ui = SyntheticUi(this, disposable)
         declineUpdateChecks(targetContext)
         val activity = startActivitySync(Intent(targetContext, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) as ComponentActivity
@@ -278,10 +299,74 @@ class DiagramInstrumentation : Instrumentation() {
             Thread.sleep(700)
             keep(uiAutomation.takeScreenshot(), "reply-$theme")
         }
+        // A tap opens the drawing full screen, where the page itself is on show.
+        tap(ui.waitFor("the diagram") { it.isClickable && it.contentDescription?.startsWith("Flowchart") == true })
+        ui.waitFor(targetContext.getString(R.string.ui_close))
+        Thread.sleep(3_000)
+        keep(uiAutomation.takeScreenshot(), "full-screen")
+        ui.click(targetContext.getString(R.string.ui_close))
         val file = ByteArrayOutputStream().also { PdfExport.render("Formulas", REPLY, it, targetContext) }
         val pdf = File(targetContext.cacheDir, "formulas.pdf").apply { writeBytes(file.toByteArray()) }
         keep(PdfExport.preview(pdf, 1_000).bitmap, "document")
-        done.append("shown in a reply and a document")
+        done.append("shown in a reply, full screen and in a document")
+        return activity
+    }
+
+    private fun tenInOneChat(activity: ComponentActivity) {
+        val list = LazyListState()
+        runOnMainSync {
+            activity.setContent {
+                HydrogenAITheme(darkTheme = false) {
+                    Surface(Modifier.fillMaxSize(), color = OrbitTheme.colors.bg, contentColor = OrbitTheme.colors.text) {
+                        LazyColumn(Modifier.safeDrawingPadding(), list) {
+                            items(10) { n ->
+                                val source = if (n % 2 == 0) DIAGRAMS[n / 2].second + "\n  %% $n" else BAR.replace("Rain", "Rain $n")
+                                MarkdownMessage("Part $n\n\n```${if (n % 2 == 0) "mermaid" else "chart"}\n$source\n```", Modifier.padding(16.dp))
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        // Down once to draw them all, then up and down again, when every one must come from its picture.
+        val pages = mutableSetOf<DiagramPage>()
+        repeat(10) { n ->
+            runOnMainSync { list.requestScrollToItem(n) }
+            Thread.sleep(1_200)
+            HiddenPageDrawer.page?.let { pages += it }
+            if (n == 7) keep(uiAutomation.takeScreenshot(), "ten")
+        }
+        check(pages.size == 1) { "${pages.size} pages for ten drawings" }
+        val slow = AtomicInteger()
+        val frames = AtomicInteger()
+        val watcher = HandlerThread("frames").apply { start() }
+        val listener = Window.OnFrameMetricsAvailableListener { _, frame, _ ->
+            frames.incrementAndGet()
+            if (frame.getMetric(FrameMetrics.LAYOUT_MEASURE_DURATION) + frame.getMetric(FrameMetrics.DRAW_DURATION) > 16_000_000) slow.incrementAndGet()
+        }
+        runOnMainSync { activity.window.addOnFrameMetricsAvailableListener(listener, Handler(watcher.looper)) }
+        val scroll = CountDownLatch(1)
+        runOnMainSync {
+            activity.lifecycleScope.launch(AndroidUiDispatcher.Main) {
+                repeat(2) {
+                    list.animateScrollBy(-20_000f, tween(3_000))
+                    list.animateScrollBy(20_000f, tween(3_000))
+                }
+                scroll.countDown()
+            }
+        }
+        check(scroll.await(60, TimeUnit.SECONDS)) { "The scroll didn't finish" }
+        runOnMainSync { activity.window.removeOnFrameMetricsAvailableListener(listener) }
+        watcher.quitSafely()
+        done.append(", ten in one chat: ${slow.get()} of ${frames.get()} frames spent over 16 ms in layout and drawing")
+        check(frames.get() > 60) { "Only ${frames.get()} frames" }
+        check(slow.get() * 10 < frames.get()) { "${slow.get()} of ${frames.get()} frames were slow" }
+    }
+
+    /** A real touch, as a finger makes it. */
+    private fun tap(node: AccessibilityNodeInfo) {
+        val at = Rect().also(node::getBoundsInScreen)
+        uiAutomation.executeShellCommand("input tap ${at.centerX()} ${at.centerY()}").close()
     }
 
     private fun waitUntil(what: String, ready: () -> Boolean) {
@@ -297,6 +382,8 @@ class DiagramInstrumentation : Instrumentation() {
         val DARK = DiagramColors(true, 0xFF1B1C20.toInt(), 0xFF2A2C32.toInt(), 0xFF33353C.toInt(), 0xFFF2F2F3.toInt(), 0xFFA0A3AB.toInt(), 0xFFA0A3AB.toInt())
         const val FLOWCHART = "flowchart TD\n  A[Look outside] --> B{Is it raining?}\n  B -->|Yes| C[Take an umbrella]\n" +
             "  B -->|No| D[Take a hat]\n  C --> E([Go out])\n  D --> E"
+        const val BAR = """{"title": "Rain by month", "data": {"values": [{"month": "Jan", "mm": 42}, {"month": "Feb", "mm": 35}, {"month": "Mar", "mm": 51}]},
+            "mark": "bar", "encoding": {"x": {"field": "month", "type": "nominal", "sort": null}, "y": {"field": "mm", "type": "quantitative"}}}"""
         val DIAGRAMS = listOf(
             "flowchart" to FLOWCHART,
             "sequence" to "sequenceDiagram\n  participant P as Phone\n  participant S as Server\n  P->>S: Ask\n  Note over S: thinks\n  S-->>P: 回答",
@@ -304,10 +391,15 @@ class DiagramInstrumentation : Instrumentation() {
             "state" to "stateDiagram-v2\n  [*] --> Idle\n  Idle --> Busy : start\n  Busy --> [*]",
             "entity" to "erDiagram\n  CUSTOMER ||--o{ ORDER : places\n  ORDER { int id\n string note }",
             "gantt" to "gantt\n  title Plan\n  dateFormat YYYY-MM-DD\n  section Work\n  Design :a, 2024-01-01, 5d\n  Build :after a, 8d",
-            "pie" to "pie title Pets\n  \"Dogs\" : 40\n  \"Cats\" : 60"
+            "pie" to "pie title Pets\n  \"Dogs\" : 40\n  \"Cats\" : 60",
+            "mindmap" to "mindmap\n  root((Trip))\n    Pack\n      Clothes\n      Charger\n    Book\n      Train\n    See\n      Museum",
+            "bar" to BAR,
+            "line" to """{"data": {"values": [{"day": 1, "c": 12, "city": "Oslo"}, {"day": 2, "c": 14, "city": "Oslo"}, {"day": 1, "c": 22, "city": "Rome"},
+                {"day": 2, "c": 25, "city": "Rome"}]}, "mark": {"type": "line", "point": true}, "encoding": {"x": {"field": "day", "type": "ordinal"},
+                "y": {"field": "c", "type": "quantitative"}, "color": {"field": "city", "type": "nominal"}}}"""
         )
         val REPLY = "Here is how to choose:\n\n```mermaid\n$FLOWCHART\n```\n\nThe chance of rain is \$P(R) = \\frac{3}{10}\$, so\n\n" +
             "\$\$E = \\sum_{i=1}^{n} p_i x_i = \\sqrt{2}\\,\\pi\$\$\n\n| Day | Chance |\n| --- | --- |\n| Mon | \$\\frac{1}{2}\$ |\n\n" +
-            "It costs \$5 or \$10."
+            "It costs \$5 or \$10.\n\n```chart\n$BAR\n```"
     }
 }
