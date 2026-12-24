@@ -2387,4 +2387,19 @@
     <string name="picture_not_saved">图片已生成，但 Orbit 无法保存到这部手机。请先清理一些空间。</string>
     <string name="picture_no_service">要生成图片，请选择 OpenAI 或 Google Gemini，并使用你自己的 API 密钥。</string>
     <string name="picture_no_key">请先为此服务添加 API 密钥。没有发送任何内容。</string>
+    <string name="chat_sync_title">与这台电脑同步所选聊天</string>
+    <string name="chat_sync_detail">在这里和电脑的“手机”页面都打开后，从聊天旁边的菜单或在电脑上选择聊天。只有消息会直接传到你的电脑。文件、思考过程和工具结果留在这部手机上。</string>
+    <string name="chat_sync_connecting">正在连接电脑…</string>
+    <string name="chat_sync_none">已就绪。还没有选择聊天。</string>
+    <plurals name="chat_sync_count">
+        <item quantity="other">Orbit 打开时，%1$d 个聊天在两台设备上保持一致。</item>
+    </plurals>
+    <string name="chat_sync_off_on_pc">在电脑上打开“手机”页面，然后开启“同步我选择的聊天”。</string>
+    <string name="chat_sync_update_pc">请更新电脑上的 Orbit 以同步聊天。</string>
+    <string name="chat_sync_offline">无法连接电脑。Orbit 打开时会继续尝试。</string>
+    <string name="chat_sync_refused">未同步：%1$s。请在电脑的“手机”页面选择它。过长的聊天无法同步。</string>
+    <string name="chat_sync_save_failed">无法保存此选择。请重试。</string>
+    <string name="chat_sync_start">与电脑同步</string>
+    <string name="chat_sync_stop">停止与电脑同步</string>
+    <string name="privacy_card_pc_sync">已与 Orbit Desktop 配对，并已开启聊天同步。Orbit 打开时，你选择的聊天会通过加密会话与那台电脑保持一致。只传输消息和文件名。</string>
 </resources>

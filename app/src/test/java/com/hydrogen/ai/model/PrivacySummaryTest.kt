@@ -148,6 +148,15 @@ class PrivacySummaryTest {
     }
 
     @Test
+    fun chatSyncReplacesTheClaimThatThePcIsOnlyContactedOnRequest() {
+        val syncing = lines(facts().copy(desktopPaired = true, chatSync = true), "Your PC")
+        assertTrue(syncing.first().contains("the chats you chose are kept the same on that PC"))
+        assertFalse(syncing.any { it.contains("only while you have it open") })
+        // Without a pairing there is nothing to sync with.
+        assertTrue(lines(facts().copy(chatSync = true), "Your PC").single().contains("No PC is paired"))
+    }
+
+    @Test
     fun pageAlwaysStatesNoTracking() {
         val text = PrivacySummary.asText(facts())
         assertTrue(text.contains("no analytics or ads, and sends nothing to Orbit's makers by itself"))

@@ -19,7 +19,9 @@ internal data class DeskInfo(
     /** The PC can show and change which model does each task. */
     val fleetLeadPicks: Boolean = false,
     /** The PC takes an answer to a request from a running agent program. */
-    val fleetDecide: Boolean = false
+    val fleetDecide: Boolean = false,
+    /** The PC can sync chats. The owner still has to turn it on there. */
+    val chatSync: Boolean = false
 )
 internal data class DeskSummary(
     val id: String,
@@ -169,6 +171,7 @@ internal fun JsonObject.info(expectedId: String): DeskInfo {
         desk.string("name").deviceLabel(), desk.string("version").take(40), getValue("folders").folders(),
         fleetReadPage = get("fleetReadPage") == JsonPrimitive(true),
         fileReview = get("fileReview") == JsonPrimitive(true),
+        chatSync = get("chatSync") == JsonPrimitive(true),
         fleetLead = get("fleetLead") == JsonPrimitive(true),
         fleetLeadPicks = get("fleetLeadPicks") == JsonPrimitive(true),
         fleetDecide = get("fleetDecide") == JsonPrimitive(true)

@@ -45,7 +45,7 @@ This needs an Orbit Desktop version with the Fleet lead.
 On the PC, open **Phone → Folders your phone can use → Add a folder**. Share only the project you want to work on.
 On Android, choose that folder, describe the task and choose **Create plan**. The PC makes the model call with its own provider
 settings, which can incur charges there. The phone sends only the task text you type. It does not send your chats,
-memories, attachments or API settings.
+memories, attachments or API settings. Chats travel only if you [sync them](#sync-chosen-chats).
 
 Read the plan before you switch to Act. Choose **Review step** to see a proposed change or command. You can reject a
 step and add a note. Flagged commands need a separate confirmation. Approve only changes you understand. Steps with
@@ -60,6 +60,19 @@ The app never resends a write or an approval on its own.
 
 Choose **Watch for an hour** in Fleet to get a notification when a Fleet plan is ready, a task needs you, or a task or run
 finishes. Tapping it opens the current plan or task; it never approves anything. Notifications don't show task details.
+
+## Sync chosen chats
+
+1. On the PC, open **Phone** and turn on **Sync the chats I choose**.
+2. On Android, open **Orbit Desktop** and turn on **Sync chosen chats with this PC**.
+3. Open the menu next to a chat and choose **Sync with PC**, or tick the chat on the PC.
+
+Both copies stay the same while Orbit is open on the phone and the PC is reachable. If you wrote on both sides in the meantime, you see the
+PC's version and yours stays behind the version arrows. Choose a model the first time you write in a chat that came from the PC.
+
+**Stop syncing with PC** keeps both copies. Deleting a chat on one device never deletes it on the other.
+
+## Remove the pairing
 
 **Forget this PC** removes the saved key from this phone. To revoke access from the PC, use **Revoke** in its list of
 paired phones. If the PC's address changes, revoke the old pairing and pair again.

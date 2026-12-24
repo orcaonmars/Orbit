@@ -42,7 +42,7 @@ internal object LocalDataCleanup {
     ) {
         val attempts = DeletionAttempts()
         attempts.run(deleteConnections)
-        listOf("hydrogen_prompts.json", "hydrogen_personas.json")
+        listOf("hydrogen_prompts.json", "hydrogen_personas.json", "orbit_chat_sync.json")
             .forEach { name -> attempts.run { SafeFileReplace.deleteSnapshot(File(filesDir, name)) } }
         listOf(
             File(filesDir, "hydrogen_attachments"),

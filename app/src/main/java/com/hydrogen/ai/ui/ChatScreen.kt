@@ -241,7 +241,11 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.hydrogen.ai.data.LocalAttachmentStorage
 import com.hydrogen.ai.data.DeletionAttempts
 import com.hydrogen.ai.data.LocalDataCleanup
+import androidx.lifecycle.repeatOnLifecycle
+import com.hydrogen.ai.desktop.ChatSync
 import com.hydrogen.ai.desktop.DesktopEntry
+import com.hydrogen.ai.desktop.FileChatSyncStore
+import kotlinx.coroutines.flow.distinctUntilChanged
 import com.hydrogen.ai.desktop.DeskModelDraft
 import com.hydrogen.ai.data.DocumentImporter
 import com.hydrogen.ai.data.DocumentImportResult
@@ -404,6 +408,24 @@ fun ChatScreen(
     // The chat list's view (all chats, archived, or a project) and the project sheet: "" is a new project, else its id.
     var drawerView by rememberSaveable { mutableStateOf(DrawerView.MAIN) }
     val profiles = rememberProfileSwitcher(viewModel)
+    val chatSync = remember(viewModel, app) {
+        ChatSync(viewModel.syncChats, FileChatSyncStore(File(app.filesDir, FileChatSyncStore.NAME)))
+    }
+    val syncView by chatSync.view.collectAsStateWithLifecycle()
+    val syncLifecycle = androidx.lifecycle.compose.LocalLifecycleOwner.current
+    LaunchedEffect(chatSync, syncLifecycle) {
+        syncLifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
+            launch {
+                viewModel.uiState.distinctUntilChanged { old, new ->
+                    old.conversations === new.conversations && old.isSending == new.isSending && old.editingMessageId == new.editingMessageId
+                }.collectLatest {
+                    delay(1_000)
+                    chatSync.changed()
+                }
+            }
+            DesktopEntry.syncChats(app, chatSync)
+        }
+    }
     val toolServers = viewModel.toolServers
     var showTools by rememberSaveable { mutableStateOf(false) }
     var requestedFind by remember { mutableStateOf<Pair<String, String>?>(null) }
@@ -921,6 +943,14 @@ fun ChatScreen(
             onTogglePin = viewModel::togglePinned,
             onArchive = viewModel::setArchived,
             onMoveToProject = viewModel::moveToProject,
+            synced = if (syncView.on) syncView.chosen else null,
+            onSync = { id, on ->
+                scope.launch {
+                    try { chatSync.choose(id, on) } catch (_: java.io.IOException) {
+                        Toast.makeText(context, uiResources.getString(R.string.chat_sync_save_failed), Toast.LENGTH_SHORT).show()
+                    }
+                }
+            },
             onEditProject = { projectId -> projectSheet = projectId },
             onRetryProjects = { viewModel.retryPanel(SavedPanel.PROJECTS) },
             onExportProject = { id -> chatDocuments.export(ChatExport.project(state.conversations, id)) },
@@ -1213,7 +1243,7 @@ fun ChatScreen(
         val unavailable = state.panelProblems.filterValues { it.read }
         PrivacySheet(
             facts = details?.getOrNull()?.takeIf { unavailable.isEmpty() }
-                ?.let { (count, paired) -> state.privacyFacts(count, paired, toolServers?.state?.value?.servers?.size ?: 0) },
+                ?.let { (count, paired) -> state.privacyFacts(count, paired, toolServers?.state?.value?.servers?.size ?: 0, syncView.on) },
             loadFailed = details?.isFailure == true || unavailable.values.any { !it.busy },
             onRetry = {
                 unavailable.keys.forEach(viewModel::retryPanel)
@@ -1227,6 +1257,8 @@ fun ChatScreen(
                 // Files go only after the chats were really cleared; a failed save keeps them with the chats.
                 viewModel.deleteAllLocalData(onDeleteScreenData = {
                     try {
+                        // Its file goes with the others below, also when this write fails.
+                        try { chatSync.clear() } catch (_: java.io.IOException) { }
                         withContext(Dispatchers.IO) {
                             val attempts = DeletionAttempts()
                             attempts.run { DesktopEntry.forget(context) }
@@ -1447,6 +1479,8 @@ fun ChatScreen(
                     { showCompanionSheet = true }
                 } else null,
                 onModelDraft = if (desktopAlertToken == null) { { desktopModelDraft = it } } else null,
+                chatSync = chatSync,
+                chatTitle = { id -> state.conversations.firstOrNull { it.id == id }?.title },
                 onClose = { desktopModelDraft = null; showDesktop = false; onDesktopAlertClosed() }
             )
         }
@@ -1635,7 +1669,10 @@ internal fun ConversationDrawerContent(
     /** Offered from the empty list, so someone moving from ChatGPT finds it without digging into Settings. */
     onImportHistory: (() -> Unit)? = null,
     profileMenu: List<DrawerMenuAction> = emptyList(),
-    openProfile: String? = null
+    openProfile: String? = null,
+    /** The chats kept the same on a paired PC, or null while sync is off. */
+    synced: Set<String>? = null,
+    onSync: (String, Boolean) -> Unit = { _, _ -> }
 ) {
     val uiResources = LocalResources.current
     // Saveable: rotating, unfolding or a light/dark switch recreates the screen and would otherwise clear the search.
@@ -2060,6 +2097,8 @@ internal fun ConversationDrawerContent(
                         },
                         onArchive = { onArchive(conversation.id, !conversation.archived) },
                         onMove = { moveTarget = conversation },
+                        synced = synced?.takeUnless { conversation.temporary }?.contains(conversation.id),
+                        onSync = { onSync(conversation.id, it) },
                         onDelete = { deleteTarget = conversation },
                         modifier = Modifier.animateItem(fadeInSpec = null, placementSpec = drawerMotion.enter(), fadeOutSpec = null)
                     )
@@ -2381,7 +2420,9 @@ private fun DrawerConversationRow(
     onTogglePin: () -> Unit,
     onArchive: () -> Unit,
     onMove: () -> Unit,
-    onDelete: () -> Unit
+    onDelete: () -> Unit,
+    synced: Boolean? = null,
+    onSync: (Boolean) -> Unit = {}
 ) {
     val uiResources = LocalResources.current
     var menuOpen by remember { mutableStateOf(false) }
@@ -2518,6 +2559,14 @@ private fun DrawerConversationRow(
                         onClick = {
                             menuOpen = false
                             onMove()
+                        }
+                    )
+                    if (synced != null) OrbitMenuItem(
+                        text = { Text(uiResources.getString(if (synced) R.string.chat_sync_stop else R.string.chat_sync_start)) },
+                        leadingIcon = { Icon(OrbitIcons.Computer, contentDescription = null) },
+                        onClick = {
+                            menuOpen = false
+                            onSync(!synced)
                         }
                     )
                     OrbitMenuItem(

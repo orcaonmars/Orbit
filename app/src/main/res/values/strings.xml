@@ -2432,4 +2432,20 @@
     <string name="picture_not_saved">The picture was made, but Orbit couldn’t save it on this phone. Free up some space first.</string>
     <string name="picture_no_service">To make pictures, choose OpenAI or Google Gemini with your own API key.</string>
     <string name="picture_no_key">Add your API key for this service first. Nothing was sent.</string>
+    <string name="chat_sync_title">Sync chosen chats with this PC</string>
+    <string name="chat_sync_detail">Turn it on here and in Phone on your PC, then choose chats from the menu next to a chat, or on your PC. Only the messages travel, straight to your PC. Files, thinking and tool results stay on this phone.</string>
+    <string name="chat_sync_connecting">Connecting to your PC…</string>
+    <string name="chat_sync_none">Ready. No chats chosen yet.</string>
+    <plurals name="chat_sync_count">
+        <item quantity="one">%1$d chat stays the same on both devices while Orbit is open.</item>
+        <item quantity="other">%1$d chats stay the same on both devices while Orbit is open.</item>
+    </plurals>
+    <string name="chat_sync_off_on_pc">Open Phone on your PC and turn on Sync the chats I choose.</string>
+    <string name="chat_sync_update_pc">Update Orbit on your PC to sync chats.</string>
+    <string name="chat_sync_offline">Can’t reach your PC. Orbit keeps trying while it’s open.</string>
+    <string name="chat_sync_refused">Not syncing: %1$s. Choose it in Phone on your PC. A very long chat can’t sync.</string>
+    <string name="chat_sync_save_failed">Couldn’t save this choice. Try again.</string>
+    <string name="chat_sync_start">Sync with PC</string>
+    <string name="chat_sync_stop">Stop syncing with PC</string>
+    <string name="privacy_card_pc_sync">Orbit Desktop is paired and chat sync is on. While Orbit is open, the chats you chose are kept the same on that PC, over an encrypted session. Only their messages and file names travel.</string>
 </resources>
