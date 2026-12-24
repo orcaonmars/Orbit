@@ -2541,4 +2541,33 @@
     <string name="schedule_ready">The answer is ready.</string>
     <string name="schedule_not_answered">There is no full answer. Open Orbit for details.</string>
     <string name="privacy_card_scheduled">Scheduled prompts send their message at the times you set, also while Orbit is closed.</string>
+    <string name="provider_code_scan">Scan a provider code</string>
+    <string name="provider_code_note">A provider code is a QR code with a service’s address and models. You see what is in it before anything changes.</string>
+    <string name="provider_code_camera">Take a photo of it</string>
+    <string name="provider_code_picture">Choose a picture</string>
+    <string name="provider_code_paste">Paste it as text</string>
+    <string name="provider_code_not_one">This isn’t an Orbit provider code.</string>
+    <string name="provider_code_newer">This code needs a newer version of Orbit.</string>
+    <string name="provider_code_address">The address in this code can’t be used. It must start with https://, or be a server on your own network.</string>
+    <string name="provider_code_unreadable">Couldn’t read a QR code. Fill the picture with the whole square, or paste the code as text.</string>
+    <string name="provider_code_review">Check this service</string>
+    <string name="provider_code_goes_to">Your messages would go to:</string>
+    <string name="provider_code_known">This is the address of %1$s.</string>
+    <string name="provider_code_wifi">This is a computer on a local network. Messages to it aren’t encrypted.</string>
+    <string name="provider_code_trust">Orbit doesn’t know this address. Whoever runs it can read what you send, so use it only if you trust them.</string>
+    <string name="provider_code_name">Name in the code: “%1$s”</string>
+    <string name="provider_code_model">Choose a model</string>
+    <string name="provider_code_has_key">This code also holds an API key. Everyone who has seen the code can use that key.</string>
+    <string name="provider_code_own_key">The key is mine, use it</string>
+    <string name="provider_code_nothing_yet">This only fills in the next page. Nothing is saved or sent until you save there.</string>
+    <string name="provider_code_use">Fill in</string>
+    <string name="provider_code_show">Show as QR code</string>
+    <string name="provider_code_picture_of">QR code for %1$s</string>
+    <plurals name="provider_code_contains">
+        <item quantity="one">It holds the address and %1$d model. Your API key isn’t in it.</item>
+        <item quantity="other">It holds the address and %1$d models. Your API key isn’t in it.</item>
+    </plurals>
+    <string name="provider_code_how">On the other phone, open Models and providers, then All providers, and tap Scan a provider code.</string>
+    <string name="provider_code_copy">Copy as text</string>
+    <string name="provider_code_done">Done</string>
 </resources>

@@ -88,6 +88,7 @@ import com.hydrogen.ai.model.HydrogenDefaults
 import com.hydrogen.ai.model.LocalServerPresets
 import com.hydrogen.ai.model.ProviderCapabilities
 import com.hydrogen.ai.model.ProviderCatalog
+import com.hydrogen.ai.model.ProviderCode
 import com.hydrogen.ai.model.PresetGroup
 import com.hydrogen.ai.model.ProviderPreset
 import com.hydrogen.ai.model.ConnectionProblem
@@ -220,7 +221,11 @@ internal fun RelaySettingsSheet(
         ?: "${preset.route.name}|$effectiveUrl"
     // A sheet can stay composed while a saved connection replaces relayConfig. Keep unsaved keys
     // in memory only, and discard them whenever their destination changes, including URL edits.
-    var tokenInput by remember(credentialDraftKey) { mutableStateOf("") }
+    // From a scanned provider code. The key goes into the field for that one address, once; the models stay as its list.
+    var scannedKey by remember { mutableStateOf<String?>(null) }
+    var scanned by remember { mutableStateOf<ProviderCode?>(null) }
+    var tokenInput by remember(credentialDraftKey) { mutableStateOf(scannedKey.orEmpty()) }
+    LaunchedEffect(scannedKey) { scannedKey = null }
     var validationError by remember(credentialDraftKey) { mutableStateOf<ConnectionProblem?>(null) }
     var showAdvanced by remember { mutableStateOf(false) }
     var providerSearch by rememberSaveable { mutableStateOf("") }
@@ -235,7 +240,10 @@ internal fun RelaySettingsSheet(
     var browseRequest by remember { mutableIntStateOf(0) }
     val onWifi = preset.showsBaseUrl && LocalServerPresets.isWifiServer(effectiveUrl)
     val storedKeyLabel = if (onWifi) null else savedKeyFor(preset.route, effectiveUrl)
-    var modelList by remember(preset, effectiveUrl, tokenInput) { mutableStateOf(ModelListUiState()) }
+    var modelList by remember(preset, effectiveUrl, tokenInput, scanned) {
+        val known = scanned?.takeIf { it.preset == preset && it.address == effectiveUrl }?.models.orEmpty()
+        mutableStateOf(if (known.isEmpty()) ModelListUiState() else ModelListUiState(baseUrl = effectiveUrl, modelIds = known))
+    }
     val catalogContext = LocalContext.current
     val catalogCopy = remember(catalogContext, uiResources.configuration) { ProviderCopy(catalogContext, uiResources) }
     LaunchedEffect(preset, effectiveUrl, tokenInput, browseRequest) {
@@ -264,6 +272,21 @@ internal fun RelaySettingsSheet(
         modelId = if (isSaved) relayConfig.modelId else next.defaultModelId
         reasoningMode = if (isSaved) relayConfig.reasoningMode else ReasoningMode.AUTO
         openAiProtocol = if (isSaved) relayConfig.openAiProtocol else com.hydrogen.ai.model.OpenAiProtocol.CHAT_COMPLETIONS
+    }
+
+    /** Fills in the page from a code the person has just looked over. Saving and testing stay their own taps. */
+    fun useCode(code: ProviderCode, model: String, key: String?) {
+        choose(code.preset)
+        showCatalog = false
+        scanned = code
+        scannedKey = key
+        tokenInput = key.orEmpty()
+        validationError = null
+        if (code.preset.showsBaseUrl) baseUrl = code.address
+        modelId = model
+        openAiProtocol = code.protocol
+        reasoningMode = ReasoningMode.AUTO
+        openRouterFreeOnly = model.isBlank() || ProviderPresets.isOpenRouterFreeModel(model)
     }
 
     // Survives a trip to the browser, but never holds the key itself.
@@ -454,6 +477,7 @@ internal fun RelaySettingsSheet(
                     }
                 }
             }
+            if (providerSearch.isBlank()) ProviderCodeImport(::useCode)
             val matching = ProviderCatalog.search(providerSearch).toSet()
             val groups = ProviderPreset.entries.filter { item ->
                 item in matching || listOf(item.displayTitle(uiResources), uiResources.getString(item.descriptionRes()),
@@ -905,6 +929,7 @@ internal fun RelaySettingsSheet(
             } else if (!currentConnection && sameEndpoint) {
                 ConnectionStatusRow(readiness = readiness, isCurrent = false)
             }
+            if (currentConnection) ProviderCodeShare(relayConfig, savedConnections, preset)
             TextButton(onClick = { showAdvanced = !showAdvanced }) {
                 Text(if (showAdvanced) uiResources.getString(R.string.ui_hide_advanced_settings) else uiResources.getString(R.string.ui_advanced_settings))
                 Icon(if (showAdvanced) OrbitIcons.ChevronUp else OrbitIcons.ChevronDown, null)
