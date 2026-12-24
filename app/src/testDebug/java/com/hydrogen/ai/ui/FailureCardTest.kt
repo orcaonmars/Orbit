@@ -52,7 +52,7 @@ class FailureCardTest {
                     conversations = listOf(Conversation("chat", "Museum", 1, 2, messages = listOf(question, failed),
                         preferredConnection = com.hydrogen.ai.model.ChatConnectionPreference.capture(now))),
                     readiness = ProviderReadiness(configured = true)),
-                onOpenSettings = onSetUp, onSetupProvider = {}, onOpenDesktop = {}, onRetryMessage = onRetry,
+                onOpenSettings = onSetUp, onSetupProvider = {}, onOpenDesktop = {}, onRetryMessage = onRetry, onContinueMessage = {},
                 onShowVersion = { _, _ -> }, onCompare = {}, onBranch = {}, onLoadModels = {},
                 onDraftChange = {}, onEditMessage = {}, onSetSystemPrompt = { _, _ -> }, onAskPcAction = { _, _ -> }
             )
@@ -76,13 +76,13 @@ class FailureCardTest {
 
     @Test fun aStoppedHostedReplySaysItMayStillCountEvenAfterMovingToAnOwnServer() {
         show(error = null, now = ownServer)
-        compose.onNodeWithText("Stopped on this phone. The service may still count this reply.").performScrollTo().assertTextFits()
+        compose.onNodeWithText("Stopped early. The service may still count this reply.").performScrollTo().assertTextFits()
         compose.onNodeWithText("Try again").performScrollTo().assertIsEnabled()
     }
 
-    @Test fun aStoppedReplyFromAnOwnServerOnlySaysStopped() {
+    @Test fun aStoppedReplyFromAnOwnServerOnlySaysStoppedEarly() {
         show(error = null, sentTo = ownServer)
-        compose.onNodeWithText("Stopped").performScrollTo()
+        compose.onNodeWithText("Stopped early").performScrollTo()
         compose.onNodeWithText("may still count", substring = true).assertDoesNotExist()
     }
 

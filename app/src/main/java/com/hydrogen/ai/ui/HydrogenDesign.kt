@@ -1,6 +1,13 @@
 package com.hydrogen.ai.ui
 
+import android.content.res.Resources
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.State
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.platform.LocalResources
+import kotlinx.coroutines.delay
 
 import com.hydrogen.ai.R
 import androidx.compose.foundation.background
@@ -22,15 +29,46 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.unit.dp
 import com.hydrogen.ai.ui.theme.OrbitTheme
 
-/** The adjacent reply header already supplies the activity mark. Keep its description still. */
+/** A wait this short shows nothing: most replies start sooner, and a flash of "Thinking" would only distract. */
+internal const val WAIT_SHOWN_AFTER_S = 1
+internal const val WAIT_COUNTED_AFTER_S = 3
+
+/** Whole seconds since [askedAtEpochMs], or since this was first shown. Stays at 0 while not [waiting]. */
 @Composable
-fun TypingIndicator(modifier: Modifier = Modifier, label: String? = null) {
+internal fun rememberWaited(replyId: String, waiting: Boolean, askedAtEpochMs: Long?): State<Int> {
+    val firstShown = rememberSaveable(replyId) { System.currentTimeMillis() }
+    val waited = remember(replyId, waiting, askedAtEpochMs) {
+        mutableIntStateOf(if (waiting) secondsSince(askedAtEpochMs ?: firstShown) else 0)
+    }
+    LaunchedEffect(waited) {
+        while (waiting) {
+            delay(1_000)
+            waited.intValue = maxOf(waited.intValue + 1, secondsSince(askedAtEpochMs ?: firstShown))
+        }
+    }
+    return waited
+}
+
+private fun secondsSince(epochMs: Long) = ((System.currentTimeMillis() - epochMs) / 1_000).coerceIn(0, Int.MAX_VALUE.toLong()).toInt()
+
+/** "Thinking", and how long for once that is worth knowing. */
+internal fun thinkingWords(resources: Resources, waited: Int): String =
+    if (waited < WAIT_COUNTED_AFTER_S) resources.getString(R.string.ui_thinking)
+    else resources.getString(R.string.reply_thinking_for, waited)
+
+/**
+ * The adjacent reply header already supplies the activity mark. Keep its description still: the seconds are only
+ * drawn, so a screen reader is not told each one. The line keeps its place from the start, so nothing moves.
+ */
+@Composable
+internal fun TypingIndicator(modifier: Modifier = Modifier, label: String? = null, waited: Int = WAIT_SHOWN_AFTER_S) {
     val uiResources = LocalResources.current
-    val status = label ?: uiResources.getString(R.string.ui_thinking)
+    val status = label ?: if (waited < WAIT_SHOWN_AFTER_S) "" else thinkingWords(uiResources, waited)
     Text(
         text = status,
         // "Orbit is thinking" for the plain state; a full sentence, such as a wait before retrying, reads as is.
         modifier = modifier.clearAndSetSemantics {
+            if (status.isEmpty()) return@clearAndSetSemantics
             if (label == null) {
                 contentDescription = uiResources.getString(R.string.ui_orbit_is_thinking)
             } else if (label.endsWith(".") || label.endsWith("。")) {

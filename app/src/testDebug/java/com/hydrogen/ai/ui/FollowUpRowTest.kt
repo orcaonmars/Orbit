@@ -61,7 +61,7 @@ class FollowUpRowTest {
                     Surface(Modifier.fillMaxSize(), color = OrbitTheme.colors.bg, contentColor = OrbitTheme.colors.text) {
                         ChatBodyContent(
                             modifier = Modifier.fillMaxSize(), speaker = rememberMessageSpeaker(), state = state(),
-                            onOpenSettings = {}, onSetupProvider = {}, onOpenDesktop = {}, onRetryMessage = {},
+                            onOpenSettings = {}, onSetupProvider = {}, onOpenDesktop = {}, onRetryMessage = {}, onContinueMessage = {},
                             onShowVersion = { _, _ -> }, onCompare = {}, onBranch = {}, onLoadModels = {},
                             onDraftChange = {}, onFollowUp = {}, onEditMessage = {}, onSetSystemPrompt = { _, _ -> },
                             onAskPcAction = { _, _ -> }

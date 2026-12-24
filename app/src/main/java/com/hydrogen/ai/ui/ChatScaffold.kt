@@ -58,6 +58,7 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
@@ -102,9 +103,11 @@ import com.hydrogen.ai.model.ChatKeyboardShortcuts
 import com.hydrogen.ai.model.ChatMessage
 import com.hydrogen.ai.model.CompareModelsPolicy
 import com.hydrogen.ai.model.ContextUsage
+import com.hydrogen.ai.model.ContinuePolicy
 import com.hydrogen.ai.model.Conversation
 import com.hydrogen.ai.model.ConversationMarkdownExporter
 import com.hydrogen.ai.model.EditResendPolicy
+import com.hydrogen.ai.model.ImageLimits
 import com.hydrogen.ai.model.MessageRole
 import com.hydrogen.ai.model.MessageStatus
 import com.hydrogen.ai.model.ModelDisplayName
@@ -223,6 +226,7 @@ internal fun ChatScaffold(
     onSend: () -> Unit,
     onCancelSend: () -> Unit,
     onRetryMessage: (String) -> Unit,
+    onContinueMessage: (String) -> Unit,
     onShowVersion: (messageId: String, target: Int) -> Unit = { _, _ -> },
     onCompare: (String) -> Unit = {},
     onBranch: (String) -> Unit = {},
@@ -467,6 +471,7 @@ internal fun ChatScaffold(
             onTryPhotos = onTryPhotos,
             onOpenDesktop = onOpenDesktop,
             onRetryMessage = onRetryMessage,
+            onContinueMessage = onContinueMessage,
             onShowVersion = onShowVersion,
             onCompare = onCompare,
             onTemporaryProfile = onTemporaryProfile,
@@ -511,6 +516,7 @@ internal fun ChatBodyContent(
     onTryPhotos: () -> Unit = {},
     onOpenDesktop: () -> Unit,
     onRetryMessage: (String) -> Unit,
+    onContinueMessage: (String) -> Unit,
     onShowVersion: (messageId: String, target: Int) -> Unit,
     onCompare: (String) -> Unit,
     onBranch: (String) -> Unit,
@@ -701,7 +707,18 @@ internal fun ChatBodyContent(
             val anchorHeight = with(LocalDensity.current) { 1.dp.roundToPx() }
             // A version flip is reading in place, even if the restored branch contains a new user id.
             val flippedAt = remember(chatId) { longArrayOf(0L) }
-            val userScroll = remember(listState) {
+            val nearEnd = with(LocalDensity.current) { ChatScrollPolicy.NEAR_END_DP.dp.roundToPx() }
+            val writing by rememberUpdatedState(messages.last().status.let {
+                it == MessageStatus.DISPATCHED || it == MessageStatus.STREAMING
+            })
+            val newestIndex by rememberUpdatedState(lastIndex)
+            val userScroll = remember(listState, nearEnd, anchorHeight) {
+                fun toEnd(): Int {
+                    val info = listState.layoutInfo
+                    val reply = info.visibleItemsInfo.lastOrNull { it.index == newestIndex } ?: return Int.MAX_VALUE
+                    return ChatScrollPolicy.remaining(reply.offset + reply.size,
+                        info.mainAxisItemSpacing + anchorHeight + info.afterContentPadding, info.viewportEndOffset)
+                }
                 object : NestedScrollConnection {
                     override fun onPreScroll(available: Offset, source: NestedScrollSource): Offset {
                         if (source == NestedScrollSource.UserInput && available.y > 0f && listState.canScrollBackward) {
@@ -711,7 +728,8 @@ internal fun ChatBodyContent(
                     }
 
                     override fun onPostScroll(consumed: Offset, available: Offset, source: NestedScrollSource): Offset {
-                        if (consumed.y < 0f && !listState.canScrollForward) {
+                        // While a reply is being written its end keeps moving, so close to it counts.
+                        if (consumed.y < 0f && (!listState.canScrollForward || writing && toEnd() <= nearEnd)) {
                             followingLatest = ChatScrollPolicy.afterUserScroll(followingLatest, false, true)
                         }
                         return Offset.Zero
@@ -810,6 +828,10 @@ internal fun ChatBodyContent(
                         isSending = state.isSending,
                         temporaryChat = state.isTemporaryChat || chat?.temporary == true,
                         onRetry = { onRetryMessage(message.id) },
+                        onContinue = if (isLast && message.status == MessageStatus.CANCELLED && ContinuePolicy.canContinue(
+                                messages, message.id, ImageLimits.batchCap(state.relayConfig))
+                        ) ({ onContinueMessage(message.id) }) else null,
+                        askedAtEpochMs = state.replyAsked?.takeIf { it.replyId == message.id }?.atEpochMs,
                         // One row, under the newest reply, and only while the message box is empty.
                         followUps = if (onFollowUp == null || !isLast || state.draftText.isNotEmpty() ||
                             chat == null || chat.temporary ||

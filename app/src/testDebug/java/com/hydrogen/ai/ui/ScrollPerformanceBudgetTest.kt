@@ -95,7 +95,7 @@ class ScrollPerformanceBudgetTest {
             CompositionLocalProvider(LocalOrbitMotionTokens provides OrbitMotionTokens(reduced = true)) {
                 ChatBodyContent(
                     modifier = Modifier.fillMaxSize(), speaker = rememberMessageSpeaker(), state = state(),
-                    onOpenSettings = {}, onSetupProvider = {}, onOpenDesktop = {}, onRetryMessage = {},
+                    onOpenSettings = {}, onSetupProvider = {}, onOpenDesktop = {}, onRetryMessage = {}, onContinueMessage = {},
                     onShowVersion = { _, _ -> }, onCompare = {}, onBranch = {}, onLoadModels = {},
                     onDraftChange = {}, onFollowUp = {}, onEditMessage = edit, onSetSystemPrompt = { _, _ -> },
                     onAskPcAction = { _, _ -> }

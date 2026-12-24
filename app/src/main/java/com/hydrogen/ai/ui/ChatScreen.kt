@@ -446,6 +446,7 @@ fun ChatScreen(
             onSend = viewModel::sendMessage,
             onCancelSend = viewModel::cancelActiveSend,
             onRetryMessage = viewModel::retryMessage,
+            onContinueMessage = viewModel::continueMessage,
             onShowVersion = viewModel::showVersion,
             onCompare = viewModel::compareWith,
             onBranch = viewModel::branchFrom,
