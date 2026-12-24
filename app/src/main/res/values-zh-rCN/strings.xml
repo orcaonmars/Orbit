@@ -2363,4 +2363,28 @@
     <plurals name="tools_count">
         <item quantity="other">%1$d 个工具</item>
     </plurals>
+    <string name="picture_title">生成图片</string>
+    <string name="picture_hint">描述画面，先看价格再生成</string>
+    <string name="picture_prompt">想要什么画面？</string>
+    <string name="picture_model">图像模型</string>
+    <string name="picture_shape">形状</string>
+    <string name="picture_square">方形</string>
+    <string name="picture_wide">横向</string>
+    <string name="picture_tall">纵向</string>
+    <string name="picture_detail">精细度</string>
+    <string name="picture_low">低</string>
+    <string name="picture_medium">中</string>
+    <string name="picture_high">高</string>
+    <string name="picture_cost">约 $%1$s，由 %2$s 从你的 API 密钥扣费。只会发送这段描述。</string>
+    <string name="picture_cap">此对话已用约 $%1$s。生成这张图片会达到 $%2$s 的上限。</string>
+    <string name="picture_make">生成图片</string>
+    <string name="picture_made">根据你的描述生成的图片</string>
+    <string name="picture_save">保存图片</string>
+    <string name="picture_refused">服务拒绝生成这张图片。请换一种描述再试。</string>
+    <string name="picture_none">服务的回复里没有图片，但仍可能收费。</string>
+    <string name="picture_too_large">图片太大，Orbit 无法接收。服务仍可能收费。</string>
+    <string name="picture_not_offered">此服务不提供该图像模型。请选择其他模型。</string>
+    <string name="picture_not_saved">图片已生成，但 Orbit 无法保存到这部手机。请先清理一些空间。</string>
+    <string name="picture_no_service">要生成图片，请选择 OpenAI 或 Google Gemini，并使用你自己的 API 密钥。</string>
+    <string name="picture_no_key">请先为此服务添加 API 密钥。没有发送任何内容。</string>
 </resources>

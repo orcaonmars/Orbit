@@ -165,6 +165,8 @@ class MainActivity : ComponentActivity() {
                         appVersionStore = com.hydrogen.ai.data.SharedPrefsAppVersionStore(applicationContext),
                         errorLogStore = com.hydrogen.ai.data.FileErrorLogStore(filesDir),
                         draftStore = com.hydrogen.ai.data.FileChatDraftStore(filesDir),
+                        pictureMaker = com.hydrogen.ai.network.HttpPictureMaker(),
+                        pictureStore = attachmentStorage,
                         photoNotes = com.hydrogen.ai.data.FilePhotoNotesStore(filesDir),
                         relayOrderStore = com.hydrogen.ai.data.SharedPrefsRelayOrderStore(applicationContext),
                         imageSheetComposer = com.hydrogen.ai.data.AndroidImageSheetComposer(

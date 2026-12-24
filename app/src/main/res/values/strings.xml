@@ -2408,4 +2408,28 @@
         <item quantity="one">%1$d tool</item>
         <item quantity="other">%1$d tools</item>
     </plurals>
+    <string name="picture_title">Make a picture</string>
+    <string name="picture_hint">Describe it and see the price first</string>
+    <string name="picture_prompt">What should it show?</string>
+    <string name="picture_model">Image model</string>
+    <string name="picture_shape">Shape</string>
+    <string name="picture_square">Square</string>
+    <string name="picture_wide">Wide</string>
+    <string name="picture_tall">Tall</string>
+    <string name="picture_detail">Detail</string>
+    <string name="picture_low">Low</string>
+    <string name="picture_medium">Medium</string>
+    <string name="picture_high">High</string>
+    <string name="picture_cost">About $%1$s, charged by %2$s to your API key. Only this description is sent.</string>
+    <string name="picture_cap">This chat has used about $%1$s. This picture would reach its $%2$s cap.</string>
+    <string name="picture_make">Make picture</string>
+    <string name="picture_made">Picture made from your description</string>
+    <string name="picture_save">Save picture</string>
+    <string name="picture_refused">The service refused to make this picture. Describe it differently, then try again.</string>
+    <string name="picture_none">The service answered without a picture. It may still charge for the request.</string>
+    <string name="picture_too_large">The picture was too large for Orbit to receive. The service may still charge for it.</string>
+    <string name="picture_not_offered">This service doesn’t offer that image model. Choose another one.</string>
+    <string name="picture_not_saved">The picture was made, but Orbit couldn’t save it on this phone. Free up some space first.</string>
+    <string name="picture_no_service">To make pictures, choose OpenAI or Google Gemini with your own API key.</string>
+    <string name="picture_no_key">Add your API key for this service first. Nothing was sent.</string>
 </resources>

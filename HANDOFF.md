@@ -9,11 +9,17 @@ Where Orbit for Android stands after the December 2026 integration work. Nothing
 - Test on a real phone: TalkBack, Wi-Fi pairing with Orbit Desktop, and updating the signed 1.1.0 app.
 - After profiles are merged: on a real phone, save a key in a second profile, switch back and forth, and check that each keeps its own.
 - After tools are merged: on a real phone, add a public tool server that has a sign-in page, sign in, and check that the browser returns to Orbit.
+- After pictures are merged: make one picture with an OpenAI key and one with a Google key (a few cents), and compare the shown price with the bill.
 
 ## Tools
 
 `mcp/ToolLoop.kt` runs the tools of one reply; `ChatViewModel.toolLoop` connects it to the chat. A tool is saved as used before it is started, and
 nothing repeats one by itself: after a stopped attempt that used tools, **Try again** asks about each. Signatures that some OpenAI-format gateways add for reasoning models are not sent back.
+
+## Pictures
+
+`model/Pictures.kt` holds the image models, their published prices and token counts (read on 2026-12-23): update them there. `PictureMaker.kt` sends
+one request and never repeats it; `ChatViewModel.makePicture` only accepts the exact quote that was on screen. No real account has been used yet.
 
 ## Formulas and diagrams
 
