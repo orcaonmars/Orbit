@@ -1,5 +1,6 @@
 package com.hydrogen.ai.ui
 
+import com.hydrogen.ai.ui.components.orbitChoice
 import com.hydrogen.ai.ui.components.OrbitSheet
 import android.content.res.Resources
 import androidx.compose.ui.platform.LocalResources
@@ -30,7 +31,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
@@ -49,8 +49,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.hapticfeedback.HapticFeedbackType
-import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -103,7 +101,6 @@ fun ConnectionSwitcherSheet(
     onDismiss: () -> Unit
 ) {
     val uiResources = LocalResources.current
-    val haptics = LocalHapticFeedback.current
     val orbit = OrbitTheme.colors
     val motion = OrbitTheme.motion
     val space = OrbitTheme.space
@@ -192,7 +189,6 @@ fun ConnectionSwitcherSheet(
                             serverOf[connection.key]?.let { providerName(it, isLocalConnection(connection), multipleLocalServers, uiResources) }
                         } else null,
                         onClick = {
-                            haptics.performHapticFeedback(HapticFeedbackType.SegmentTick)
                             if (selected) onKeepCurrent() else onSwitch(connection)
                             onDismiss()
                         },
@@ -620,7 +616,7 @@ internal fun ModelRow(
             .fillMaxWidth()
             .clip(OrbitTheme.shapes.m)
             .background(if (selected) orbit.surface2 else Color.Transparent)
-            .selectable(selected = selected, role = Role.RadioButton, onClick = onClick)
+            .orbitChoice(selected = selected, role = Role.RadioButton, onClick = onClick)
             .heightIn(min = OrbitTheme.space.row)
             .padding(start = OrbitTheme.space.m)
     ) {

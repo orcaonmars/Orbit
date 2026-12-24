@@ -1,5 +1,6 @@
 package com.hydrogen.ai.ui
 
+import com.hydrogen.ai.ui.components.orbitToggle
 import android.content.res.Resources
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -7,7 +8,6 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
@@ -125,7 +125,7 @@ internal fun RestorePreviewDialog(review: RestoreReview) {
                     preview.lines(resources).forEach { Text(it, Modifier.fillMaxWidth(), color = colors.muted) }
                     if (preview.fullerChats > 0) {
                         Row(
-                            Modifier.fillMaxWidth().toggleable(review.addCopies, role = Role.Switch) { review.addCopies = it }
+                            Modifier.fillMaxWidth().orbitToggle(review.addCopies, role = Role.Switch) { review.addCopies = it }
                                 .padding(vertical = space.s),
                             horizontalArrangement = Arrangement.spacedBy(space.m), verticalAlignment = Alignment.CenterVertically
                         ) {

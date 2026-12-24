@@ -1,5 +1,6 @@
 package com.hydrogen.ai.ui
 
+import com.hydrogen.ai.ui.components.orbitChoice
 import com.hydrogen.ai.ui.theme.OrbitIcons
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.BorderStroke
@@ -16,7 +17,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -28,8 +28,6 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.unit.Dp
-import androidx.compose.ui.hapticfeedback.HapticFeedbackType
-import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalResources
 import com.hydrogen.ai.R
 import androidx.compose.ui.semantics.Role
@@ -75,7 +73,6 @@ fun PersonaPicker(
     custom: List<Persona> = emptyList(),
     onCreate: (() -> Unit)? = null
 ) {
-    val haptics = LocalHapticFeedback.current
     val uiResources = LocalResources.current
     Row(
         horizontalArrangement = Arrangement.spacedBy(OrbitTheme.space.s),
@@ -91,7 +88,6 @@ fun PersonaPicker(
                 selected = active?.id == persona?.id,
                 onClick = {
                     if (active?.id != persona?.id) {
-                        haptics.performHapticFeedback(HapticFeedbackType.SegmentTick)
                         onPick(persona)
                     }
                 }
@@ -124,7 +120,7 @@ private fun PersonaChip(
         .heightIn(min = OrbitTheme.space.touch)
         .clip(shape)
         .let {
-            if (role == Role.RadioButton) it.selectable(selected = selected, role = role, onClick = onClick)
+            if (role == Role.RadioButton) it.orbitChoice(selected = selected, role = role, onClick = onClick)
             else it.clickable(role = role, onClick = onClick)
         }
     // Selected: a raised neutral fill with a text-colored edge. Not selected: quiet. The accent stays on primary actions.

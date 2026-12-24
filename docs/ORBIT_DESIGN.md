@@ -102,6 +102,15 @@ One mic: it dictates into the message box. Voice chat, photos, files and saved p
 - A picked suggestion shrinks slightly under the finger and its words fade into the message box.
 - A page on its way out gets `Modifier.leaving`, so nobody can tap it or hear it. Read animated values inside `graphicsLayer {}`.
 
+## Haptics
+
+`OrbitHaptics.kt` holds every cue, and the Haptics switch silences them all. Use `Modifier.orbitToggle`, `Modifier.orbitChoice` and `OrbitFilterChip`, which play theirs by themselves.
+
+- `lightTick()`: send, stop, copy, a picked suggestion, an opened chat, dictation and voice chat starting and ending.
+- `toggled(on)` for switches, `segmentTick()` for one choice out of several.
+- `confirm()` when a batch of photos or a run over a minute finishes on screen, `reject()` when a send or a run fails there.
+- Nothing on tokens, scrolling or typing.
+
 ## Copy
 
 - Say what happens, in plain words. "Pair Orbit Desktop", not "Connect your companion experience".

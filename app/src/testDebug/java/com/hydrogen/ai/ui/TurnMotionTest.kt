@@ -128,7 +128,8 @@ class TurnMotionTest {
         compose.mainClock.autoAdvance = true
         compose.runOnIdle {
             assertEquals(listOf("send", "stop", "send", "stop"), events)
-            assertEquals(listOf(HapticFeedbackType.TextHandleMove), ticks)
+            // One tick to send and one to stop. The second pair was tapped with haptics off.
+            assertEquals(List(2) { HapticFeedbackType.TextHandleMove }, ticks)
         }
     }
 

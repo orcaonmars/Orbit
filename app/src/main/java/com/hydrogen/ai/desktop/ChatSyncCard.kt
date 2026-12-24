@@ -1,10 +1,10 @@
 package com.hydrogen.ai.desktop
 
+import com.hydrogen.ai.ui.components.orbitToggle
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.selection.toggleable
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -54,7 +54,7 @@ internal fun ChatSyncCard(view: ChatSyncView, refused: List<String>, failed: Boo
     DeskCard {
         Row(
             Modifier.fillMaxWidth().heightIn(min = OrbitTheme.space.touch)
-                .toggleable(view.on, role = Role.Switch, onValueChange = onSwitch),
+                .orbitToggle(view.on, role = Role.Switch, onValueChange = onSwitch),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(OrbitTheme.space.m)
         ) {

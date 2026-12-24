@@ -389,7 +389,7 @@
     <string name="ui_leave_empty_to_use_the_provider_s_own_limit">留空则使用服务默认上限。超出数量的照片将拼成带编号的网格图。</string>
     <string name="ui_length">长度：%1$s</string>
     <string name="ui_let_search_the_web">允许 %1$s 联网搜索？</string>
-    <string name="ui_light_taps_when_you_send_pick_something_or_a">发送、选择或回复失败时轻振提示。</string>
+    <string name="ui_light_taps_when_you_send_pick_something_or_a">发送、选择，以及较长的回复完成或回复失败时轻振提示。</string>
     <string name="ui_link_blocked">%1$s，链接已被拦截</string>
     <string name="ui_listening">正在聆听</string>
     <string name="ui_live_chat_preview">实时对话预览</string>

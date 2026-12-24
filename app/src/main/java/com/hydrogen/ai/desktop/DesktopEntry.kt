@@ -1,5 +1,6 @@
 package com.hydrogen.ai.desktop
 
+import com.hydrogen.ai.ui.components.orbitChoice
 import androidx.compose.ui.platform.LocalResources
 import com.hydrogen.ai.R
 
@@ -10,7 +11,6 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
@@ -258,7 +258,7 @@ internal fun DeskNavigation(controller: DeskController) {
                     Box(
                         Modifier.weight(1f).clip(OrbitTheme.shapes.m)
                             .background(if (selected) colors.surface else Color.Transparent)
-                            .selectable(selected, enabled = !controller.busy, role = Role.Tab) { controller.showFleet(fleet) }
+                            .orbitChoice(selected, enabled = !controller.busy, role = Role.Tab) { controller.showFleet(fleet) }
                             .heightIn(min = space.touch).padding(vertical = space.s),
                         contentAlignment = Alignment.Center
                     ) {

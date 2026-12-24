@@ -1,5 +1,6 @@
 package com.hydrogen.ai.ui
 
+import com.hydrogen.ai.ui.components.orbitChoice
 import android.graphics.Bitmap
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -10,7 +11,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Text
@@ -130,7 +130,7 @@ internal fun ProviderCodeReview(code: ProviderCode, onDismiss: () -> Unit, onUse
                 code.models.forEach { id ->
                     Row(
                         Modifier.fillMaxWidth().heightIn(min = OrbitTheme.space.touch)
-                            .selectable(id == model, role = Role.RadioButton, onClick = { model = id }),
+                            .orbitChoice(id == model, role = Role.RadioButton, onClick = { model = id }),
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(OrbitTheme.space.s)
                     ) {

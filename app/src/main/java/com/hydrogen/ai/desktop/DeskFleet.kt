@@ -1,5 +1,8 @@
 package com.hydrogen.ai.desktop
 
+import com.hydrogen.ai.ui.theme.RunStage
+import com.hydrogen.ai.ui.theme.RunFeedback
+import com.hydrogen.ai.ui.components.OrbitFilterChip
 import com.hydrogen.ai.ui.components.OrbitTextField
 import androidx.compose.ui.platform.LocalResources
 import com.hydrogen.ai.R
@@ -27,7 +30,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.Button
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -108,6 +110,14 @@ internal data class FleetItem(
 ) {
     /** The continuity word Orbit Desktop shows for this task: Watching, Restarted, Needs you, Paused or Done. */
     val watch get() = DeskWatch.fleet(status, health)
+
+    /** The PC reports a task that can't go on as "needs-attention", so no status here means it failed for good. */
+    val stage get() = when (status) {
+        "running" -> RunStage.RUNNING
+        "done" -> RunStage.DONE
+        "stopped" -> RunStage.STOPPED
+        else -> RunStage.WAITING
+    }
 
     /** A pending question can still be shown and announced when only the PC can answer. */
     val answerable get() = status == "needs-attention" && question.isNotEmpty()
@@ -318,6 +328,8 @@ internal fun DeskFleetPanel(controller: DeskController) {
     }
     val leadReview = controller.leadReview
     val leadRun = controller.lead
+    RunFeedback(controller.fleetItems.associate { "task-${it.id}" to it.stage } +
+        listOfNotNull(leadRun?.let { "lead-${it.id}" to it.stage }))
     if (leadReview != null && leadRun != null) DeskLeadReviewPanel(leadReview, leadRun, session, ready, controller.problem,
         { controller.closeLeadReview(leadReview) }, { controller.applyLead(leadReview) },
         { file, line, note -> controller.commentLead(leadReview, file, line, note) },
@@ -362,7 +374,7 @@ internal fun DeskFleetPanel(controller: DeskController) {
                     else uiResources.getString(R.string.ui_uses_an_api_key_saved_on_your_pc_your))
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(space.s)) {
                     fleetProviders.forEach { (id, label) ->
-                        FilterChip(provider == id, { provider = id }, { Text(when (id) {
+                        OrbitFilterChip(provider == id, { provider = id }, { Text(when (id) {
                             "any" -> uiResources.getString(R.string.ui_any)
                             "custom" -> uiResources.getString(R.string.ui_custom)
                             else -> label
