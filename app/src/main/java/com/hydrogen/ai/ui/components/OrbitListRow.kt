@@ -24,6 +24,8 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.tooling.preview.Preview
@@ -55,6 +57,7 @@ fun OrbitListRow(
         onClick = onClick,
         enabled = enabled,
         modifier = modifier.fillMaxWidth().defaultMinSize(minHeight = space.row)
+            .semantics { role = Role.Button }
             .semantics { if (selected) this.selected = true },
         shape = OrbitTheme.shapes.m,
         color = if (selected) palette.surface2 else palette.surface,
