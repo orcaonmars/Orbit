@@ -323,7 +323,11 @@ data class ChatMessage(
      */
     @OptIn(kotlinx.serialization.ExperimentalSerializationApi::class)
     @kotlinx.serialization.EncodeDefault(kotlinx.serialization.EncodeDefault.Mode.NEVER)
-    val missingFiles: List<AttachmentManifestItem> = emptyList()
+    val missingFiles: List<AttachmentManifestItem> = emptyList(),
+    /** Set on a reply from an image model. The picture itself is its attachment. */
+    @OptIn(kotlinx.serialization.ExperimentalSerializationApi::class)
+    @kotlinx.serialization.EncodeDefault(kotlinx.serialization.EncodeDefault.Mode.NEVER)
+    val picture: PictureJob? = null
 )
 
 @Serializable

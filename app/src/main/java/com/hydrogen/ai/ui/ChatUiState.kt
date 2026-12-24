@@ -135,6 +135,7 @@ data class ChatUiState(
     val relayReview: RelayReviewPrompt? = null,
     /** A tool a model wants to use, waiting for a yes or no. */
     val toolAsk: com.hydrogen.ai.mcp.ToolAsk? = null,
+    val pictureSheet: PictureSheet? = null,
     val relayOrder: com.hydrogen.ai.data.RelayOrder = com.hydrogen.ai.data.RelayOrder()
 ) {
     val importingPhotos: Boolean

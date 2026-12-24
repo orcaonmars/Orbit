@@ -24,6 +24,7 @@ object CompareModelsPolicy {
             it.role == MessageRole.ASSISTANT &&
                 it.status == MessageStatus.COMPLETED &&
                 !it.hasSideEffectsInProgress &&
+                it.picture == null &&
                 it.turnMetadata?.toolCalls.isNullOrEmpty()
         }
     }

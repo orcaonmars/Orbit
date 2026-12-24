@@ -1036,6 +1036,7 @@ fun ChatScreen(
             onCancelEdit = viewModel::cancelEditing,
             onReasoningMode = viewModel::setReasoningMode,
             onWebSearch = viewModel::setWebSearch,
+            onPictures = { viewModel.openPictures() },
             onAskPcAction = { messageId, action ->
                 // None of these approves anything: approval only ever happens on the PC.
                 when (action) {
@@ -1136,6 +1137,9 @@ fun ChatScreen(
         )
     }
     state.relayReview?.let { prompt -> RelayHandoffDialog(prompt) { viewModel.answerRelayReview(it) } }
+    state.pictureSheet?.let { sheet ->
+        PictureDialog(sheet, { prompt, job -> viewModel.quotePicture(prompt, job, state) }, viewModel::makePicture, viewModel::closePictures)
+    }
     state.toolAsk?.let { ask ->
         // Nobody may be looking at the screen during a voice chat.
         LaunchedEffect(ask) { endVoiceChat("A tool needs your OK first, so voice chat ended.") }
@@ -2649,6 +2653,7 @@ private fun ChatScaffold(
     onCancelEdit: () -> Unit = {},
     onReasoningMode: (com.hydrogen.ai.model.ReasoningMode) -> Unit = {},
     onWebSearch: (Boolean) -> Unit = {},
+    onPictures: () -> Unit = {},
     onAskPcAction: (messageId: String, action: AskPcCardAction) -> Unit = { _, _ -> }
 ) {
     val uiResources = LocalResources.current
@@ -2879,7 +2884,9 @@ private fun ChatScaffold(
                 onReasoningMode = onReasoningMode,
                 searchProvider = WebSearch.supportedBy(state.relayConfig),
                 webSearch = state.relayConfig.webSearchEnabled,
-                onWebSearch = onWebSearch
+                onWebSearch = onWebSearch,
+                onPictures = onPictures.takeIf { state.editingMessageId == null &&
+                    com.hydrogen.ai.model.PictureModel.offered(state.relayConfig).isNotEmpty() }
             )
             }
         }
@@ -3481,6 +3488,7 @@ private fun AttachSheet(
     onScreenshots: (() -> Unit)?,
     onVoiceChat: (() -> Unit)?,
     voiceChatReady: Boolean,
+    onPictures: (() -> Unit)?,
     onSavedPrompts: () -> Unit
 ) {
     val uiResources = LocalResources.current
@@ -3511,6 +3519,10 @@ private fun AttachSheet(
             if (onVoiceChat != null) {
                 OrbitListRow(uiResources.getString(R.string.ui_voice_chat), onVoiceChat, leadingIcon = OrbitIcons.Waveform, enabled = voiceChatReady,
                     subtitle = uiResources.getString(if (voiceChatReady) R.string.ui_voice_chat_hint else R.string.ui_voice_chat_after_message))
+            }
+            if (onPictures != null) {
+                OrbitListRow(uiResources.getString(R.string.picture_title), onPictures, leadingIcon = OrbitIcons.Image,
+                    subtitle = uiResources.getString(R.string.picture_hint))
             }
             TextButton(onClick = onSavedPrompts, modifier = Modifier.fillMaxWidth()) {
                 Icon(OrbitIcons.Bookmark, contentDescription = null, modifier = Modifier.size(18.dp))
@@ -4407,7 +4419,7 @@ private fun MessageItem(
                 Text(note, style = MaterialTheme.typography.labelSmall,
                     color = OrbitTheme.colors.faint, modifier = Modifier.padding(start = OrbitTheme.space.xxxl))
             }
-            MessageAttachments(message)
+            if (message.picture != null) MadePicture(message.attachments) else MessageAttachments(message)
             if (!working && message.photoCoverage != null &&
                 (message.status == MessageStatus.COMPLETED || message.content.isNotBlank())) {
                 PhotoCoverageNotice(message.photoCoverage, canRegenerate, isSending, onRetry)
@@ -5157,6 +5169,8 @@ internal fun ComposerBar(
     cleanApisBudget: Boolean = false,
     onReasoningMode: (com.hydrogen.ai.model.ReasoningMode) -> Unit = {},
     onWebSearch: (Boolean) -> Unit = {},
+    /** Null where the service has no image model Orbit knows. */
+    onPictures: (() -> Unit)? = null,
     searchProvider: WebSearch? = null,
     webSearch: Boolean = false,
     /** False until a provider works: the field is read-only and says where to start. */
@@ -5560,6 +5574,7 @@ internal fun ComposerBar(
                             voiceChatReady = !importingPhotos && VoiceInputPolicy.canStartVoiceChat(
                                 voiceAvailable, isSending, draftText, stagedAttachments.isNotEmpty()
                             ),
+                            onPictures = onPictures?.let { open -> { showAttachMenu = false; keyboardController?.hide(); open() } },
                             onSavedPrompts = { showAttachMenu = false; showPrompts = true }
                         )
                     }

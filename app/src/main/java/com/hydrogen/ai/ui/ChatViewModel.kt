@@ -51,7 +51,10 @@ import com.hydrogen.ai.model.OrbitInstructions
 import com.hydrogen.ai.model.Personal
 import com.hydrogen.ai.model.PersonalProfile
 import com.hydrogen.ai.model.ReplyRequestProfile
+import com.hydrogen.ai.model.PictureJob
+import com.hydrogen.ai.model.PictureModel
 import com.hydrogen.ai.model.SpendReceipt
+import com.hydrogen.ai.network.PictureResult
 import com.hydrogen.ai.network.ReplyPricing
 import com.hydrogen.ai.model.SharedContent
 import com.hydrogen.ai.model.ShareIntentParser
@@ -171,6 +174,8 @@ class ChatViewModel(
     private val photoNotes: com.hydrogen.ai.data.PhotoNotesStore? = null,
     /** Monotonic time for service waits; wall-clock changes must not end a wait early. */
     elapsedMillis: () -> Long = { android.os.SystemClock.elapsedRealtime() },
+    private val pictureMaker: com.hydrogen.ai.network.PictureMaker? = null,
+    private val pictureStore: com.hydrogen.ai.data.LocalAttachmentStorage? = null,
     // Keep the clock last: tests pass it as a trailing lambda.
     private val clock: () -> Long = { System.currentTimeMillis() }
 ) : ViewModel() {
@@ -929,9 +934,10 @@ class ChatViewModel(
 
     /** Personal details, saved memory, project files and PC capabilities stay out of web-enabled turns. */
     private fun withInstructions(
-        messages: List<ChatMessage>, conversation: Conversation, turnConfig: RelayConfig
+        history: List<ChatMessage>, conversation: Conversation, turnConfig: RelayConfig
     ): List<ChatMessage> {
         val state = _uiState.value
+        val messages = com.hydrogen.ai.model.PictureHistory.asText(history)
         val createdAt = conversation.createdAtEpochMs
         if (WebSearch.enabled(turnConfig)) {
             return OrbitInstructions.applyTo(messages, OrbitInstructions.WEB_STYLE, createdAt)
@@ -3735,6 +3741,168 @@ class ChatViewModel(
         }
     }
 
+    // ---- Pictures ----
+
+    /** Opens the picture sheet: from the attach menu with the draft, or from a picture's Try again with its request. */
+    fun openPictures(messageId: String? = null) {
+        val state = _uiState.value
+        if (pictureMaker == null || state.isLoading || state.isSending || state.isDeletingLocalData || state.editingMessageId != null) return
+        if (state.needsConnectionChoice) {
+            _uiState.update { it.copy(notice = "Choose a model for this chat first. Nothing was sent.") }
+            return
+        }
+        val offered = PictureModel.offered(state.relayConfig)
+        if (offered.isEmpty()) {
+            _uiState.update { it.copy(notice = "To make pictures, choose OpenAI or Google Gemini with your own API key.") }
+            return
+        }
+        val messages = state.activeConversation?.messages.orEmpty()
+        val index = messages.indexOfFirst { it.id == messageId }
+        if (messageId != null && index < 0) return
+        val old = messages.getOrNull(index)?.picture?.takeIf { job -> offered.any { it.id == job.model && job.detail in it.details } }
+        val prompt = if (index < 0) state.draftText.trim() else messages.requestBefore(index)
+        val first = offered.first()
+        _uiState.update { it.copy(pictureSheet = PictureSheet(prompt, old ?: PictureJob(first.id, detail = first.details.keys.first()), offered, messageId)) }
+    }
+
+    fun closePictures() = _uiState.update { it.copy(pictureSheet = null) }
+
+    /** What this picture would cost right now, or null when it can't be made. Only a quote that was shown can be sent. */
+    fun quotePicture(prompt: String, job: PictureJob, state: ChatUiState = _uiState.value): PictureQuote? {
+        val words = prompt.trim().takeIf { it.isNotEmpty() && it.length <= PictureModel.MAX_PROMPT } ?: return null
+        val model = PictureModel.offered(state.relayConfig).firstOrNull { it.id == job.model } ?: return null
+        val cost = model.estimateNanoUsd(words, job) ?: return null
+        val chat = state.activeConversation
+        val spent = com.hydrogen.ai.model.PhotoJobCost.spentNanoUsd(chat?.messages.orEmpty())
+        return PictureQuote(words, job, cost, model.service.title, chat?.id, spent, chat?.costCapNanoUsd)
+    }
+
+    /** The person saw [quote] and tapped the button under its price. */
+    fun makePicture(quote: PictureQuote) {
+        val state = _uiState.value
+        val maker = pictureMaker ?: return
+        val store = pictureStore ?: return
+        val sheet = state.pictureSheet ?: return
+        if (state.isLoading || state.isSending || state.isDeletingLocalData || state.editingMessageId != null) return
+        // Another chat, service, price or cap since the price was shown: the sheet shows the new one instead.
+        if (quotePicture(quote.prompt, quote.job, state) != quote) return
+        val config = state.relayConfig
+        val key = credentialStore.getToken(config)
+        if (key.isNullOrBlank()) {
+            _uiState.update { it.copy(pictureSheet = null, notice = "Add your API key for this service first. Nothing was sent.") }
+            return
+        }
+        val now = clock()
+        val active = (state.activeConversation ?: newBlankConversation(now)).let {
+            if (it.messages.isEmpty() && it.preferredConnection == null)
+                it.copy(preferredConnection = ChatConnectionPreference.capture(config)) else it
+        }
+        val turnId = UUID.randomUUID().toString()
+        val reply = ChatMessage(
+            id = UUID.randomUUID().toString(), correlationId = turnId, role = MessageRole.ASSISTANT, content = "",
+            createdAtEpochMs = now + 1, modelId = quote.job.model, status = MessageStatus.DISPATCHED, picture = quote.job,
+            requestProfile = state.requestProfileFor(config.copy(modelId = quote.job.model, webSearchEnabled = false,
+                reasoningMode = com.hydrogen.ai.model.ReasoningMode.AUTO))
+        )
+        // Try again with the same words takes the old one's place, and keeps it as an earlier version.
+        val again = active.messages.indexOfFirst { it.id == sheet.replaces }
+            .takeIf { it > 0 && active.messages.requestBefore(it).trim() == quote.prompt }
+        val messages = if (again != null) MessageVersions.addVersionKeepingRest(active.messages, again, reply)
+            else active.messages + ChatMessage(id = UUID.randomUUID().toString(), correlationId = turnId, role = MessageRole.USER,
+                content = quote.prompt, createdAtEpochMs = now, modelId = quote.job.model, status = MessageStatus.COMPLETED) + reply
+        val staged = active.copy(title = deriveTitle(active, quote.prompt), updatedAtEpochMs = now, messages = messages, archived = false)
+        _uiState.update {
+            it.copy(isSending = true, pictureSheet = null, conversations = upsertConversation(state.conversations, staged),
+                activeConversationId = staged.id, draftText = if (it.draftText.trim() == quote.prompt) "" else it.draftText)
+        }
+        val target = staged.id to reply.id
+        activeSendTarget = target
+        activeSendJob = viewModelScope.launch {
+            // True while a request is out whose cost isn't written down yet.
+            var open = false
+            try {
+                checkpointSend(staged.id, reply.id)
+                open = true
+                val result = maker.make(quote.prompt, quote.job, config, key)
+                // Paid for from here on, whatever happens to the picture.
+                result.receipt?.let { addReceipt(target, it) }
+                open = false
+                when (result) {
+                    is PictureResult.Failure -> settlePicture(target, config, null, result.error.copy(
+                        userMessage = SecretRedactor.redact(result.error.userMessage, listOf(key)),
+                        technicalDetail = SecretRedactor.redact(result.error.technicalDetail, listOf(key))))
+                    is PictureResult.Made -> {
+                        val name = "orbit-picture." + result.mimeType.substringAfter('/').replace("jpeg", "jpg")
+                        when (val saved = store.importFromStream(name, result.mimeType, result.bytes.size.toLong()) { result.bytes.inputStream() }) {
+                            is com.hydrogen.ai.data.AttachmentImportResult.Success -> settlePicture(target, config, saved.item, null)
+                            is com.hydrogen.ai.data.AttachmentImportResult.Failure -> settlePicture(target, config, null, ProviderError(
+                                category = ProviderErrorCategory.UNKNOWN_PROTOCOL, sourceLayer = "client",
+                                userMessage = "The picture was made, but Orbit couldn’t save it on this phone. Free up some space first."))
+                        }
+                    }
+                }
+            } catch (_: CancellationException) {
+                withContext(NonCancellable) {
+                    // The service may finish, and charge for, a picture nobody waits for.
+                    if (open) addReceipt(target, SpendReceipt(quote.service, unfinished = true))
+                    markMessageCancelled(staged.id, reply.id)
+                    persistLiveHistory()
+                }
+            } catch (e: Exception) {
+                withContext(NonCancellable) {
+                    if (open) addReceipt(target, SpendReceipt(quote.service, unfinished = true))
+                    settlePicture(target, config, null, ProviderError(category = ProviderErrorCategory.UNKNOWN_PROTOCOL,
+                        userMessage = CLIENT_FAILURE_MESSAGE, technicalDetail = e::class.java.simpleName, sourceLayer = "client"))
+                }
+            } finally {
+                if (activeSendTarget == target) {
+                    activeSendJob = null
+                    activeSendTarget = null
+                }
+            }
+        }
+    }
+
+    private fun List<ChatMessage>.requestBefore(index: Int): String = take(index).lastOrNull { it.role == MessageRole.USER }?.content.orEmpty()
+
+    /** Unlike [recordRequest], this also counts a request that was stopped. */
+    private fun addReceipt(target: Pair<String, String>, receipt: SpendReceipt) = _uiState.update { state ->
+        state.copy(conversations = state.conversations.map { chat ->
+            if (chat.id != target.first) chat else chat.copy(messages = chat.messages.map {
+                if (it.id == target.second) it.copy(spend = it.spend + receipt) else it
+            })
+        })
+    }
+
+    private suspend fun settlePicture(
+        target: Pair<String, String>, config: RelayConfig, picture: com.hydrogen.ai.model.AttachmentManifestItem?, error: ProviderError?
+    ) {
+        var settled: ChatMessage? = null
+        var temporary = false
+        _uiState.update { state ->
+            settled = null
+            val chat = state.conversations.firstOrNull { it.id == target.first } ?: return@update state
+            val waiting = chat.messages.firstOrNull { it.id == target.second && it.status == MessageStatus.DISPATCHED } ?: return@update state
+            val done = waiting.copy(status = if (error == null) MessageStatus.COMPLETED else MessageStatus.FAILED,
+                attachments = listOfNotNull(picture), error = error)
+            settled = done
+            temporary = chat.temporary
+            state.copy(
+                isSending = activeSendTarget != null && activeSendTarget != target,
+                conversations = upsertConversation(state.conversations, chat.copy(updatedAtEpochMs = clock(),
+                    messages = chat.messages.map { if (it.id == done.id) done else it }))
+            )
+        }
+        val reply = settled
+        if (reply == null) {
+            // Stopped or deleted while the file was being written: nothing points to it any more.
+            picture?.let { onDeleteLocalAttachment(it.localUri) }
+            return
+        }
+        persistLiveHistory()
+        error?.let { recordError(error = it, config = config, modelId = reply.modelId, temporary = temporary) }
+    }
+
     /** Retries the selected reply in place, or keeps the previous version when regenerating it. */
     fun retryMessage(messageId: String) = retryMessage(messageId, null)
 
@@ -3745,6 +3913,8 @@ class ChatViewModel(
         val targetIndex = active.messages.indexOfFirst { it.id == messageId }
         if (targetIndex < 0) return
         val failedMessage = active.messages[targetIndex]
+        // A picture has its own price, so asking again goes through the same question as the first time.
+        if (failedMessage.picture != null) return openPictures(messageId)
         val mode = RegeneratePolicy.modeFor(active.messages, messageId) ?: return
         val now = clock()
         val regenerating = mode == RegeneratePolicy.Mode.REGENERATE
@@ -4455,6 +4625,8 @@ class ChatViewModel(
         private val draftStore: ChatDraftStore = InMemoryChatDraftStore(),
         private val relayOrderStore: com.hydrogen.ai.data.RelayOrderStore = com.hydrogen.ai.data.InMemoryRelayOrderStore(),
         private val photoNotes: com.hydrogen.ai.data.PhotoNotesStore? = null,
+        private val pictureMaker: com.hydrogen.ai.network.PictureMaker? = null,
+        private val pictureStore: com.hydrogen.ai.data.LocalAttachmentStorage? = null,
         private val clock: () -> Long = { System.currentTimeMillis() }
     ) : ViewModelProvider.Factory {
         @Suppress("UNCHECKED_CAST")
@@ -4479,7 +4651,9 @@ class ChatViewModel(
                     imageSheetComposer = imageSheetComposer,
                     draftStore = draftStore,
                     relayOrderStore = relayOrderStore,
-                    photoNotes = photoNotes
+                    photoNotes = photoNotes,
+                    pictureMaker = pictureMaker,
+                    pictureStore = pictureStore
                 ) as T
             }
             throw IllegalArgumentException("Unknown ViewModel class: ${modelClass.name}")
