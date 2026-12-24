@@ -89,6 +89,13 @@ Orbit encrypts them on the phone with your backup password and sends them only w
 **Back up now**. The folder keeps the latest backup and the one before. Orbit can’t reset
 the backup password, so write it down.
 
+**Why didn’t my scheduled prompt run on time?**
+
+Android picks the exact moment to save battery. It waits while the battery is low or
+the phone is offline, and some phones hold back apps you rarely open. More than 6 hours
+late, that time is skipped. The service’s key must be saved on the phone, and only
+prompts of the profile that is open run.
+
 **Why is a chat shown as plain text?**
 
 Orbit crashed while that chat was open. It reopens as plain text so you can still

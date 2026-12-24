@@ -119,6 +119,7 @@ fun StudioSettingsScreen(
     onRestore: () -> Unit,
     onOnlineBackup: (() -> Unit)? = null,
     onUsage: (() -> Unit)? = null,
+    onSchedule: (() -> Unit)? = null,
     onImportHistory: (() -> Unit)? = null,
     onPasteChatCode: (() -> Unit)? = null,
     onExportMarkdown: () -> Unit,
@@ -158,6 +159,10 @@ fun StudioSettingsScreen(
             onTools?.let {
                 SettingsDestination(stringResource(R.string.tools), stringResource(R.string.tools_hint), OrbitIcons.Tune, it,
                     searchKeywords = StudioSettingsSearchKeywords.TOOLS)
+            },
+            onSchedule?.let {
+                SettingsDestination(stringResource(R.string.schedule), stringResource(R.string.schedule_hint), OrbitIcons.Calendar, it,
+                    searchKeywords = listOf("automatic", "daily", "morning", "reminder", "timer", "repeat"))
             },
             SettingsDestination(stringResource(R.string.studio_settings_desktop),
                 stringResource(R.string.studio_settings_desktop_hint), OrbitIcons.Computer, onDesktop,

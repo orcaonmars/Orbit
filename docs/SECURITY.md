@@ -43,6 +43,13 @@ encrypted on the phone with AES-256 and a key made from your backup password. Th
 keep it. If you forget it, the backups can't be opened. Only `https://` addresses are accepted, and Orbit never follows the server to
 another address with your sign-in. The server can still see when you back up and how large the file is.
 
+## Scheduled prompts
+
+A scheduled prompt goes to the service you chose for it, at the times you set. It carries the message and Orbit's standard
+instructions, not your personal details, memory, projects or tools. The key stays in the Android Keystore. A request that
+was cut off is never sent again by itself, because it may have been billed. The notification shows the prompt's name,
+never the answer.
+
 ## Plain HTTP on your home Wi-Fi
 
 Orbit's network security config blocks plain HTTP everywhere except this phone (localhost) and the Android

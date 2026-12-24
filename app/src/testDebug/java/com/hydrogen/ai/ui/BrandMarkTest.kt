@@ -66,7 +66,7 @@ class BrandMarkTest {
     @Test fun notificationsUseTheMark() {
         val sources = File(root, "app/src/main/java").walkTopDown().filter { it.extension == "kt" }
             .flatMap { it.readLines() }.filter { ".setSmallIcon(" in it }.toList()
-        assertEquals(4, sources.size)
+        assertEquals(5, sources.size)
         for (line in sources) assertTrue(line, "R.drawable.ic_orbit_glyph" in line)
     }
 
