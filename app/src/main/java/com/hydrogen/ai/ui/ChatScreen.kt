@@ -579,7 +579,7 @@ fun ChatScreen(
                 viewModel.saveRelaySettings(route, url, model, token, contextTokens, images, streaming, remember, search,
                     reasoningMode = effort, discoveredReasoningModels = catalog, openAiProtocol = protocol)
             },
-            onCheckHealth = viewModel::checkRelayHealth,
+            onCheckHealth = { closing -> viewModel.testConnection(tell = closing) },
             onDeleteCredential = viewModel::deleteActiveProviderCredential,
             // Diagnostics opens over the provider sheet, which stays open underneath, so an unsaved address, model
             // or limit is still there when diagnostics closes.

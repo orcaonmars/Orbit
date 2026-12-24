@@ -127,6 +127,7 @@ One mic: it dictates into the message box. Voice chat, photos, files and saved p
 ## Screens
 
 - Empty chat: the mark and the name of the model that will answer, then a dashed row for adding a stack of screenshots, up to two recent chats, and one line with the photo limit of the chosen service. The assistant picker and the row for pairing Orbit Desktop come last; hiding that row, or pairing once, moves it to the foot of the chat list. "Answers can be wrong" shows before a model is set up and in About, not under the message box. A limit on screen must come from the code that enforces it. No generic prompt cards.
+- First run: one filled button, "Get a free Gemini key", with its detail line under it. The other ways to start are plain rows with muted icons. A new key is tested with one short message to the chosen model, with room for one token of reply; a server without a key is only asked for its models.
 - Orbit Desktop is the phone's one PC entry. Reading files on the PC is a part of it, called PC files, not a second pairing.
 - An open chat keeps room to read. When the window is short for its text size (568 dp at 200%, for example), the context note takes one row that opens on tap. A warning that the prompt may not fit is never shortened. A notice above the chat that is too long for its half of the space ends in "…" and opens on tap, but a notice with a button always shows all of its text above the button; a problem that just happened comes before standing hints.
 

@@ -135,7 +135,9 @@ internal object SseStreamReader {
                             else emptyReplyMessage(serviceName),
                         technicalDetail = "stream ended without assistant text; finishReason=${streamed.metadata?.finishReason}",
                         sourceLayer = sourceLayer
-                    )
+                    ),
+                    unsafeToRepeat = false,
+                    cutShort = interrupted && streamed.metadata?.finishReason != "stream_interrupted"
                 )
             }
             return ChatDispatchResult.Success(
@@ -185,7 +187,9 @@ internal object SseStreamReader {
                         else emptyReplyMessage(serviceName),
                     technicalDetail = SecretRedactor.redact(body.takeWhole(400)).ifBlank { "(empty reply)" },
                     sourceLayer = sourceLayer
-                )
+                ),
+                unsafeToRepeat = false,
+                cutShort = parsed?.isTruncated == true
             )
         }
         return ChatDispatchResult.Success(

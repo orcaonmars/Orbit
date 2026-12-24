@@ -417,9 +417,10 @@ class HttpGoogleAiStudioBackend(
                 )
             }
             put("contents", JsonArray(contents + request.toolRounds.flatMap(ToolMessages::googleRound)))
-            if (!thinkingLevel.isNullOrBlank()) {
+            if (!thinkingLevel.isNullOrBlank() || request.completionTokenBudget != null) {
                 put("generationConfig", buildJsonObject {
-                    put("thinkingConfig", buildJsonObject { put("thinkingLevel", thinkingLevel) })
+                    request.completionTokenBudget?.let { put("maxOutputTokens", it) }
+                    if (!thinkingLevel.isNullOrBlank()) put("thinkingConfig", buildJsonObject { put("thinkingLevel", thinkingLevel) })
                 })
             }
             if (webSearch) {

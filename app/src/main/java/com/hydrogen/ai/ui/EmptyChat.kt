@@ -1,5 +1,8 @@
 package com.hydrogen.ai.ui
 
+import com.hydrogen.ai.ui.components.OrbitButton
+import com.hydrogen.ai.ui.components.OrbitButtonSize
+import com.hydrogen.ai.ui.components.OrbitListRow
 import com.hydrogen.ai.ui.components.OrbitNotices
 import android.content.res.Resources
 import androidx.compose.animation.Crossfade
@@ -9,7 +12,6 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
@@ -26,7 +28,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.HorizontalDivider
@@ -99,76 +100,31 @@ internal fun personaDisplayName(resources: Resources, id: String, name: String):
     else -> name
 }
 
-private data class OnboardingChoice(
-    val title: String,
-    val detail: String,
-    val icon: ImageVector,
-    val onClick: () -> Unit
-)
+private class OnboardingRow(val title: Int, val detail: Int, val icon: ImageVector, val onClick: () -> Unit)
 
-/**
- * The first-run choices as compact rows in one grouped card: a tinted 36 dp icon circle, the title, one line of
- * hint and a chevron. The desktop option is hidden during a temporary chat.
- */
+/** The other ways to start, as neutral rows in one card. Only the button above them has the accent. */
 @Composable
-private fun OnboardingChoiceRows(
-    choices: List<OnboardingChoice>,
-    modifier: Modifier = Modifier
-) {
+private fun OnboardingRows(onOpenRouter: () -> Unit, onDesktop: (() -> Unit)?, onMore: () -> Unit, modifier: Modifier = Modifier) {
+    val uiResources = LocalResources.current
     val orbit = OrbitTheme.colors
-    val shapes = LocalOrbitShapeTokens.current
+    val shape = LocalOrbitShapeTokens.current.l
+    val rows = listOfNotNull(
+        OnboardingRow(R.string.setup_openrouter, R.string.setup_openrouter_detail, OrbitIcons.Key, onOpenRouter),
+        // A temporary chat can't move to the PC.
+        onDesktop?.let { OnboardingRow(R.string.setup_pc, R.string.setup_pc_detail, OrbitIcons.Computer, it) },
+        OnboardingRow(R.string.ui_more_providers, R.string.ui_openai_anthropic_local_models_and_more, OrbitIcons.Cloud, onMore)
+    )
     Column(
-        modifier = modifier
-            .clip(shapes.l)
-            .background(orbit.surface)
-            .border(BorderStroke(1.dp, orbit.line), shapes.l)
-            .semantics {
-                isTraversalGroup = true
-                collectionInfo = CollectionInfo(rowCount = choices.size, columnCount = 1)
-            }
+        modifier.clip(shape).background(orbit.surface).border(BorderStroke(1.dp, orbit.line), shape).semantics {
+            isTraversalGroup = true
+            collectionInfo = CollectionInfo(rowCount = rows.size, columnCount = 1)
+        }
     ) {
-        choices.forEachIndexed { index, choice ->
+        rows.forEachIndexed { index, row ->
             if (index > 0) HorizontalDivider(color = orbit.line, thickness = 1.dp)
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .heightIn(min = OrbitTheme.space.row)
-                    .clickable(role = Role.Button, onClick = choice.onClick)
-                    .semantics { collectionItemInfo = CollectionItemInfo(index, 1, 0, 1) }
-                    .padding(horizontal = OrbitTheme.space.l, vertical = OrbitTheme.space.s),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Box(
-                    modifier = Modifier
-                        .size(36.dp)
-                        .clip(CircleShape)
-                        .background(orbit.accent.copy(alpha = if (orbit.dark) 0.16f else 0.10f)),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Icon(choice.icon, contentDescription = null, tint = orbit.accent, modifier = Modifier.size(OrbitTheme.icon.m))
-                }
-                Spacer(Modifier.width(OrbitTheme.space.m))
-                Column(modifier = Modifier.weight(1f)) {
-                    Text(
-                        text = choice.title,
-                        modifier = Modifier.fillMaxWidth(),
-                        style = MaterialTheme.typography.titleSmall,
-                        color = orbit.text
-                    )
-                    Text(
-                        text = choice.detail,
-                        modifier = Modifier.fillMaxWidth(),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = orbit.muted
-                    )
-                }
-                Icon(
-                    OrbitIcons.ChevronRight,
-                    contentDescription = null,
-                    tint = orbit.faint,
-                    modifier = Modifier.size(OrbitTheme.icon.s)
-                )
-            }
+            OrbitListRow(uiResources.getString(row.title), row.onClick, leadingIcon = row.icon, showChevron = true,
+                subtitle = uiResources.getString(row.detail),
+                modifier = Modifier.semantics { collectionItemInfo = CollectionItemInfo(index, 1, 0, 1) })
         }
     }
 }
@@ -578,19 +534,22 @@ internal fun EmptyChatPlaceholder(
                 }
             }
             if (!configured) {
-                OnboardingChoiceRows(
-                    choices = buildList {
-                        add(OnboardingChoice(uiResources.getString(R.string.setup_gemini), uiResources.getString(R.string.setup_gemini_detail), OrbitIcons.Key) {
-                            onSetupProvider(ProviderPreset.GOOGLE_GEMINI)
-                        })
-                        add(OnboardingChoice(uiResources.getString(R.string.setup_openrouter), uiResources.getString(R.string.setup_openrouter_detail), OrbitIcons.Key) {
-                            onSetupProvider(ProviderPreset.OPENROUTER)
-                        })
-                        if (!temporary) add(OnboardingChoice(uiResources.getString(R.string.setup_pc), uiResources.getString(R.string.setup_pc_detail), OrbitIcons.Computer, onOpenDesktop))
-                        add(OnboardingChoice(uiResources.getString(R.string.ui_more_providers), uiResources.getString(R.string.ui_openai_anthropic_local_models_and_more), OrbitIcons.Cloud, onOpenSettings))
-                    },
-                    modifier = Modifier.widthIn(max = OrbitTheme.width.prose).fillMaxWidth()
-                )
+                Column(Modifier.widthIn(max = OrbitTheme.width.prose).fillMaxWidth()) {
+                    OrbitButton(uiResources.getString(R.string.setup_gemini), onClick = { onSetupProvider(ProviderPreset.GOOGLE_GEMINI) },
+                        modifier = Modifier.fillMaxWidth(), size = OrbitButtonSize.L)
+                    Text(
+                        text = uiResources.getString(R.string.setup_gemini_detail),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = orbit.muted,
+                        textAlign = TextAlign.Center,
+                        modifier = Modifier.padding(top = spacing.s, bottom = spacing.l).fillMaxWidth()
+                    )
+                    OnboardingRows(
+                        onOpenRouter = { onSetupProvider(ProviderPreset.OPENROUTER) },
+                        onDesktop = onOpenDesktop.takeUnless { temporary },
+                        onMore = onOpenSettings
+                    )
+                }
                 if (!temporary) {
                     var showExample by rememberSaveable { mutableStateOf(false) }
                     TextButton(

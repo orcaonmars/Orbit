@@ -366,8 +366,11 @@ class HttpAnthropicMessagesBackend(
                 )
             )
         }
-        val thinking = !safe && supportsAdaptiveThinking(model)
+        val limit = request.completionTokenBudget
+        // Thinking needs more room than a set limit leaves.
+        val thinking = !safe && limit == null && supportsAdaptiveThinking(model)
         val maxTokens = when {
+            limit != null -> limit
             safe -> SAFE_MAX_TOKENS
             thinking && effort == "max" -> 64000
             thinking && effort == "xhigh" -> 32000
@@ -470,7 +473,9 @@ class HttpAnthropicMessagesBackend(
                         userMessage = message,
                         technicalDetail = unreadable ?: "stop_reason=${stopReason ?: "none"}",
                         sourceLayer = "provider"
-                    )
+                    ),
+                    unsafeToRepeat = false,
+                    cutShort = stopReason == "max_tokens"
                 )
             }
             return ChatDispatchResult.Success(

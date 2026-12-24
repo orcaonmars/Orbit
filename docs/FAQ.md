@@ -104,7 +104,8 @@ go back to the usual view.
 
 **The connection test passed. Why did my message fail?**
 
-The check can verify a key or model list without generating a reply. Try a short
-text message. If that works, check image support, model access and request limits.
+The test sends one very short text message. A long chat, a photo or a tool can still
+go past what the model or your plan allows. Try a short text message first. If that
+works, check image support and request limits.
 For help, [report a bug](https://github.com/orcaonmars/Orbit/issues/new/choose)
 without sharing keys, pairing codes or private messages.

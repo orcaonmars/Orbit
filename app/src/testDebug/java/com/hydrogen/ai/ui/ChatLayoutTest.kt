@@ -159,7 +159,7 @@ class ChatLayoutTest {
             }
         }
         compose.onNodeWithText("Welcome to Orbit").assertTextFits()
-        for (title in listOf("Gemini: free key, no card", "OpenRouter: free models", "A model on your PC", "More providers")) {
+        for (title in listOf("Get a free Gemini key", "OpenRouter: free models", "A model on your PC", "More providers")) {
             compose.onNodeWithText(title, useUnmergedTree = true).performScrollTo().assertIsDisplayed().assertTextFits()
             compose.onNodeWithText(title).performScrollTo().assertHeightIsAtLeast(48.dp)
                 .assertHasClickAction().performClick()

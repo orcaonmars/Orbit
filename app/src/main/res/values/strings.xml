@@ -1001,7 +1001,7 @@
     <string name="ui_push_to_talk_mic_off">Push to talk. Mic off.</string>
     <string name="ui_relay_api_key">Relay API key</string>
     <string name="ui_runs_on_your_pc_no_key_needed">Runs on your PC, no key needed</string>
-    <string name="ui_save_and_test_checks_the_connection_now_save_and">Save and test checks the connection now. Save and close skips the test.</string>
+    <string name="ui_save_and_test_checks_the_connection_now_save_and">A new key is tested with one short message, about one token. Save and close tests it in the background.</string>
     <string name="ui_saved_key_leave_blank_to_keep_it">Saved key (%1$s). Leave blank to keep it.</string>
     <string name="ui_self_hosted_relay">Self-hosted relay</string>
     <string name="ui_something_went_wrong_your_message_is_saved">Something went wrong. Your message is saved.</string>
@@ -1424,8 +1424,10 @@
     <string name="example_open_photo">Open photo %1$d</string>
     <string name="example_check">A real answer can misread a photo. Open the photo it names and check anything that matters.</string>
     <string name="example_try">Try it with your own photos</string>
-    <string name="setup_gemini">Gemini: free key, no card</string>
-    <string name="setup_gemini_detail">Opens Google’s key page. Usage limits apply.</string>
+    <string name="setup_gemini">Get a free Gemini key</string>
+    <string name="setup_gemini_detail">Opens Google’s key page. No card. Limits apply.</string>
+    <string name="model_test_answered">The model answered a test message.</string>
+    <string name="model_test_slow">The model gave no answer within a minute. Test again, or pick another model.</string>
     <string name="setup_openrouter">OpenRouter: free models</string>
     <string name="setup_openrouter_detail">Uses your own OpenRouter key. Daily limits apply.</string>
     <string name="setup_pc">A model on your PC</string>
