@@ -46,7 +46,10 @@ class BundledRendererFilesTest {
             val text = File(folder, name).readText()
             assertFalse(name, text.contains("</script", ignoreCase = true) || text.contains("<!--"))
         }
-        assertFalse(File(folder, "frame.js").readText().contains("</script"))
+        val frame = File(folder, "frame.js").readText()
+        assertFalse(frame.contains("</script"))
+        // A harmless note from WebView must not offer "Fix visual".
+        assertTrue(frame.contains("if (!event.error && String(event.message).startsWith('ResizeObserver loop')) return;"))
         assertEquals(setOf("SOURCE.txt", "chart.js", "three.js", "katex.js", "frame.js"), folder.list()!!.toSet())
         val notices = File(assets, "licenses/visuals.txt").readText()
         for (name in listOf("chart.js 4.6.3", "three 0.187.0", "katex 0.19.1", "@kurkle/color 0.6.6")) assertTrue(name, notices.contains("$name (MIT)"))

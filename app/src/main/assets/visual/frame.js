@@ -17,7 +17,11 @@
     told = true;
     tell({ is: 'problem', message: String(message).slice(0, 300), line: line > above ? line - above : 0 });
   };
-  addEventListener('error', event => problem(event.message, event.lineno));
+  addEventListener('error', event => {
+    // WebView's note that a size change waits for the next frame. Charts cause it now and then, and nothing is wrong.
+    if (!event.error && String(event.message).startsWith('ResizeObserver loop')) return;
+    problem(event.message, event.lineno);
+  });
   addEventListener('unhandledrejection', event => problem(event.reason && event.reason.message || event.reason));
   document.addEventListener('securitypolicyviolation', event => problem('Blocked: ' + event.blockedURI + ' (' + event.effectiveDirective + ')', event.lineNumber));
   const height = () => {
