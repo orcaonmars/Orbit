@@ -53,7 +53,6 @@ import org.robolectric.RuntimeEnvironment
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
-import org.robolectric.shadows.ShadowToast
 
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
@@ -183,13 +182,13 @@ class LibraryLayoutTest {
         }
         compose.onNodeWithText("Export chat as Markdown", useUnmergedTree = true).assertIsDisplayed().assertTextFits()
         compose.onNodeWithText("Export chat as Markdown").assertHasClickAction().performClick()
-        // The IO completion posts a toast to Android's main queue, separate from the Compose frame clock.
+        // The IO completion posts through Android's main queue, separate from the Compose frame clock.
         val main = shadowOf(Looper.getMainLooper())
         compose.waitUntil(10_000) {
             main.idle()
-            ShadowToast.getTextOfLatestToast() != null
+            latestNotice() != null
         }
-        assertEquals("Saved as Markdown.", ShadowToast.getTextOfLatestToast())
+        assertEquals("Saved as Markdown.", latestNotice())
         assertTrue(closed)
         assertEquals(ConversationMarkdownExporter.exportAll(listOf(chat)), output.toString("UTF-8"))
         assertFalse(output.toString("UTF-8").contains("Not selected"))

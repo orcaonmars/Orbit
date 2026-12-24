@@ -33,7 +33,6 @@ import org.robolectric.RuntimeEnvironment
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
-import org.robolectric.shadows.ShadowToast
 
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
@@ -80,9 +79,9 @@ class ChatBackupPickerTest {
         val main = shadowOf(Looper.getMainLooper())
         compose.waitUntil(10_000) {
             main.idle()
-            ShadowToast.getTextOfLatestToast() != null
+            latestNotice() != null
         }
-        assertEquals("Chats backed up.", ShadowToast.getTextOfLatestToast())
+        assertEquals("Chats backed up.", latestNotice())
         assertEquals(1, launches)
         val read = ChatBackupCodec.readText(output.toByteArray().inputStream()) as ChatBackupCodec.ReadResult.Success
         val result = ChatBackupCodec.decode(read.text) as ChatBackupCodec.DecodeResult.Success
@@ -140,9 +139,9 @@ class ChatBackupPickerTest {
         val main = shadowOf(Looper.getMainLooper())
         compose.waitUntil(10_000) {
             main.idle()
-            ShadowToast.getTextOfLatestToast() != null
+            latestNotice() != null
         }
-        assertEquals("还没有已保存的消息可备份。", ShadowToast.getTextOfLatestToast())
+        assertEquals("还没有已保存的消息可备份。", latestNotice())
         assertFalse(session.active)
     }
 }

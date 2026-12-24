@@ -10,6 +10,7 @@ import android.os.Looper
 import androidx.compose.ui.platform.ViewRootForTest
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.isRoot
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.unit.dp
@@ -35,7 +36,6 @@ import org.robolectric.RuntimeEnvironment
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
-import org.robolectric.shadows.ShadowToast
 
 /** An answer shared as an image. With ORBIT_CAPTURE_DIR set the pictures are kept in its `answer` folder. */
 @RunWith(RobolectricTestRunner::class)
@@ -83,7 +83,7 @@ class AnswerPictureTest {
         assertNull("Opening the preview shares nothing", taken.get())
         compose.onNodeWithText("Share image").assertIsDisplayed().performClick()
         val end = System.nanoTime() + 20_000_000_000L
-        while (!closed && ShadowToast.getLatestToast() == null && System.nanoTime() < end) {
+        while (!closed && compose.onAllNodesWithText(TOO_LONG).fetchSemanticsNodes().isEmpty() && System.nanoTime() < end) {
             compose.waitForIdle()
             if (taken.get() == null) drawWindows()
             shadowOf(Looper.getMainLooper()).idle()
@@ -134,8 +134,8 @@ class AnswerPictureTest {
 
     @Test fun anAnswerTooLongForOnePictureSaysSo() {
         assertNull(share("A line of the answer.\n\n".repeat(1_500), dark = true))
-        assertEquals("This answer is too long for one image. Share it as text instead.",
-            ShadowToast.getTextOfLatestToast())
+        // Said in the preview itself, which stays open.
+        compose.onNodeWithText(TOO_LONG).assertIsDisplayed()
     }
 
     @Test fun onlyAFinishedSavedAnswerCanBeAPicture() {
@@ -168,6 +168,7 @@ class AnswerPictureTest {
     }
 
     private companion object {
+        const val TOO_LONG = "This answer is too long for one image. Share it as text instead."
         val ANSWER = """
             ## Two ways to total it
 
