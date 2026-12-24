@@ -54,8 +54,7 @@ class PreflightValidatorTest {
         assertEquals(40, result.includedImages.size)
         assertTrue(result.omittedImages.isEmpty())
         assertEquals(
-            "This message has 40 photos, more than fit clearly in one request, so Orbit will read " +
-                "them in 2 parts before answering.",
+            "40 photos are more than fit clearly in one request. Orbit reads them in 2 parts, then answers.",
             result.currentPhotosNote
         )
         assertFalse(result.warnings.single().contains("will not be sent"))
@@ -138,7 +137,7 @@ class PreflightValidatorTest {
         assertEquals(setOf("image-1", "image-2", "image-3"), result.omittedAttachmentIds)
         assertEquals(listOf("image-4", "image-5") + current.map { it.id }, result.includedImages.map { it.id })
         assertTrue(result.omittedImages.all { it.omittedFromRemote })
-        assertTrue(result.warnings.single().contains("not be sent remotely"))
+        assertTrue(result.warnings.single().startsWith("Older photos left out of this request: 3."))
         assertFalse(earlier.any { it.omittedFromRemote })
         assertEquals("content://test/1", earlier.first().localUri)
     }
@@ -154,7 +153,7 @@ class PreflightValidatorTest {
         val result = PreflightValidator.assess(history, RelayConfig(baseUrl = "https://api.openai.com", maxImagesPerRequest = 2))
         assertEquals(setOf("image-1"), result.omittedAttachmentIds)
         assertEquals(listOf("image-2", "image-3"), result.includedImages.map { it.id })
-        assertTrue(result.warnings.single().contains("1 older photo(s)"))
+        assertTrue(result.warnings.single().startsWith("Older photos left out of this request: 1."))
         assertEquals(null, result.currentPhotosNote)
     }
 

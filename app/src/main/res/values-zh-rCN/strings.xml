@@ -2583,4 +2583,10 @@
     <string name="reply_credits">%1$s 点数</string>
     <string name="reply_seconds">%1$s 秒</string>
     <string name="reply_minutes">%1$d 分 %2$d 秒</string>
+    <string name="notice_photos_in_parts">这条消息有 %1$s 张照片，一次请求放不下清晰的原图。Orbit 会先分 %2$s 批读取，再回答。</string>
+    <string name="notice_photos_in_grids">这条消息有 %1$s 张照片，每次请求最多 %2$s 张，因此其中 %3$s 张会拼成带编号的网格图。</string>
+    <string name="notice_photos_too_many">这条消息有 %1$s 张照片。其中 %2$s 张即使拼图也放不下，不会发送；照片仍保存在本机。</string>
+    <string name="notice_photos_older">本次请求未包含 %1$s 张较早的照片，每次最多 %2$s 张。照片仍保存在本机。</string>
+    <string name="notice_photo_not_sendable">无法发送“%1$s”：图片格式不受支持，或大小超过 %2$s MB。文件仍保存在本机。</string>
+    <string name="notice_request_too_large">这次请求太长，模型无法一次读完（约 %1$s 个 token，上限 %2$s）。请缩短最新消息或其说明，或移除附件。</string>
 </resources>

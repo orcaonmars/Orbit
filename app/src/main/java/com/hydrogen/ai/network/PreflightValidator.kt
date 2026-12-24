@@ -103,10 +103,8 @@ object PreflightValidator {
         val omittedIds = omittedImages.map { it.id }.toSet()
 
         if (omittedImages.isNotEmpty()) {
-            val toolCount = omittedImages.count { it.isFromToolResult }
-            val toolNote = if (toolCount > 0) " (including $toolCount from tool results)" else ""
-            warnings += "${omittedImages.size} older photo(s)$toolNote are over this request's ${maxImages}-photo " +
-                "limit, so they will not be sent remotely. The originals stay saved on this phone."
+            warnings += "Older photos left out of this request: ${omittedImages.size}. It takes up to $maxImages. " +
+                "They stay saved on this phone."
         }
         var currentPhotosNote: String? = null
         // Only about the message being sent: on a text-only follow-up those photos were explained when they went.
@@ -117,8 +115,8 @@ object PreflightValidator {
                 // Too many for readable grids: Orbit reads them in parts first, so none are left out.
                 PhotoReadingPlan.sendNote(current.size, PhotoReadingPlan.rounds(current.size, maxImages).size)
             } else if (plan.dropped.isEmpty()) {
-                "This message has ${current.size} photos and each request fits up to $maxImages, so " +
-                    "${current.size - plan.singles.size} of them will be combined into numbered grid images."
+                "This message has ${current.size} photos and a request fits $maxImages, so " +
+                    "${current.size - plan.singles.size} of them go as numbered grids."
             } else {
                 "This message has ${current.size} photos. ${plan.dropped.size} of them won't fit even in grids " +
                     "and will not be sent; they stay saved on this phone."
@@ -209,8 +207,8 @@ object PreflightValidator {
         val blockingError = unsupportedError ?: if (retainedTokens > config.maxContextTokensBudget.toLong()) {
             ProviderError(
                 category = ProviderErrorCategory.PREFLIGHT_BLOCKED,
-                userMessage = "This request is too large for the model to read at once (about $includedTokensEstimate " +
-                    "tokens; the limit is ${config.maxContextTokensBudget}). Shorten the latest message or its instructions or remove attachments.",
+                userMessage = "This request is too long for the model: about $includedTokensEstimate tokens, " +
+                    "limit ${config.maxContextTokensBudget}. Shorten the message or remove attachments.",
                 technicalDetail = "estimatedTokens=$includedTokensEstimate, budget=${config.maxContextTokensBudget}",
                 sourceLayer = "preflight"
             )

@@ -2632,4 +2632,10 @@
     <string name="reply_credits">%1$s credits</string>
     <string name="reply_seconds">%1$s s</string>
     <string name="reply_minutes">%1$d min %2$d s</string>
+    <string name="notice_photos_in_parts">%1$s photos are more than fit clearly in one request. Orbit reads them in %2$s parts, then answers.</string>
+    <string name="notice_photos_in_grids">This message has %1$s photos and a request fits %2$s, so %3$s of them go as numbered grids.</string>
+    <string name="notice_photos_too_many">This message has %1$s photos. %2$s of them won\'t fit even in grids and will not be sent; they stay saved on this phone.</string>
+    <string name="notice_photos_older">Older photos left out of this request: %1$s. It takes up to %2$s. They stay saved on this phone.</string>
+    <string name="notice_photo_not_sendable">\"%1$s\" can\'t be sent: it isn\'t a supported image, or it\'s bigger than %2$s MB. The file is still saved on this phone.</string>
+    <string name="notice_request_too_large">This request is too long for the model: about %1$s tokens, limit %2$s. Shorten the message or remove attachments.</string>
 </resources>

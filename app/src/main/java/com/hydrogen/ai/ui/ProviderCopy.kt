@@ -103,6 +103,11 @@ internal class ProviderCopy(context: Context, private val resources: Resources) 
         busyWait.matchEntire(body)?.groupValues?.get(1)?.toIntOrNull()?.let {
             return resources.getString(R.string.locale_the_service_is_busy_trying_again_in_seconds, it)
         }
+        longChat.matchEntire(body)?.let {
+            val count = it.groupValues[1].toIntOrNull() ?: 1
+            return if (count == 1) resources.getString(R.string.ui_long_chat_the_oldest_message_isn_t_sent_to) + "。"
+            else resources.getString(R.string.ui_long_chat_the_oldest_1_d_messages_aren_t, count) + "。"
+        }
         backupCount.matchEntire(body)?.groupValues?.get(1)?.toIntOrNull()?.let {
             return resources.getString(R.string.locale_saved_the_first_key_as_your_main_key, it)
         }
@@ -273,6 +278,12 @@ internal class ProviderCopy(context: Context, private val resources: Resources) 
         private val readingPhotos =
             Regex(" This happened while Orbit was reading (?:all (\\d+) photos|photos (\\d+) to (\\d+) of (\\d+))\\.$")
         private val serviceCopy = intArrayOf(
+            R.string.notice_photos_in_parts,
+            R.string.notice_photos_in_grids,
+            R.string.notice_photos_too_many,
+            R.string.notice_photos_older,
+            R.string.notice_photo_not_sendable,
+            R.string.notice_request_too_large,
             R.string.import_photos_failed_named,
             R.string.import_not_an_image,
             R.string.import_over_limit,
@@ -304,6 +315,7 @@ internal class ProviderCopy(context: Context, private val resources: Resources) 
         private val partialRecovery = Regex("""(?:(\d+) saved chats?(?: and (\d+) messages?)?|(\d+) messages?) couldn't be read and (?:was|were) left out\. A copy is kept on this phone\.""")
         private val triedBackup = Regex(""" Orbit also tried your (\d+) backup keys?\.$""")
         private val busyWait = Regex("""The provider is busy\. Trying again in (\d+) seconds?\.""")
+        private val longChat = Regex("""Long chat: the oldest (?:(\d+) messages aren't|message isn't) sent to this model\. (?:They stay|It stays) in the chat\.""")
         private val backupCount = Regex("""The first key is your main key\. The others \((\d+)\) are backup keys\. Turn on Use backup keys to try them\.""")
         private val backupChange = listOf(
             Regex("""Your main key for ([^\r\n]{1,256}) was briefly rate-limited, so Orbit used backup key (\d+) for this message\. Your main key was kept\.""") to R.string.locale_your_main_key_for_was_briefly_rate_limited,
