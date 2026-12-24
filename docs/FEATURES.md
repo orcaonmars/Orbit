@@ -23,4 +23,4 @@ Large batches are not unlimited: file sizes, memory, model support, context and 
 | Chat sync | Continue a chat on your phone or PC. Turn it on in both apps and choose the chats. Only their messages travel, straight between the two while Orbit is open. | `ChatSyncTest` runs both sides over the encrypted link; the tests of both apps read the same example |
 | Spoken names | Use a screen reader: icon buttons, switches and text fields say what they are for. | Checked by the screen tests; try TalkBack on your own phone |
 
-The latest published APK and current source build differ. Follow [installation](GETTING-STARTED.md); phone steering, newer photo navigation and result UI require current source. Fleet planning and Snip to Ask run in Orbit Desktop on Windows, not directly on Android.
+Fleet planning and Snip to Ask run in Orbit Desktop on Windows, not directly on Android.
