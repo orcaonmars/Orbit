@@ -1,0 +1,92 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="dark">
+  <meta name="description" content="一款开源安卓应用。一次询问数百张截图，比较不同模型的回答，也可连接自己的服务或电脑上的本地模型。">
+  <meta name="referrer" content="no-referrer">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'self'; font-src 'self'; img-src 'self'; base-uri 'none'; form-action 'none'">
+  <title>Orbit 安卓版 · 开源</title>
+  <link rel="icon" href="site/mark.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="site/android.css">
+</head>
+<body>
+  <a class="skip" href="#main">跳到正文</a>
+  <header>
+    <a class="brand" href="#main"><img alt="" src="site/mark.svg" width="28" height="28"> Orbit</a>
+    <nav aria-label="本页导航">
+      <a href="#photos">照片</a>
+      <a href="#models">模型</a>
+      <a href="#download">下载</a>
+    </nav>
+  </header>
+  <main id="main">
+    <section class="hero" aria-labelledby="title">
+      <h1 id="title">Orbit 安卓版</h1>
+      <p class="lead">一条消息可以询问 200 张截图。使用自己的在线服务，或连接电脑上的模型。Orbit 是开源的。</p>
+      <p>哪张火车票最便宜？把截图一起发过来。Orbit 会分批查看，并在回答里标出对应的照片。</p>
+      <div class="actions">
+        <a class="primary" href="https://github.com/orcaonmars/Orbit/releases/latest">下载 APK</a>
+        <a href="https://github.com/orcaonmars/Orbit">在 GitHub 查看源代码</a>
+      </div>
+    </section>
+
+    <div class="phones" id="screens">
+      <figure>
+        <a href="screenshots/showcase/start.png"><img alt="新对话页面：添加多张截图、查看最近的对话，以及与 Orbit Desktop 配对。" src="screenshots/showcase/start.png" width="1080" height="2400" fetchpriority="high"></a>
+        <figcaption>新对话里可以添加截图，也能接着聊最近的话题。</figcaption>
+      </figure>
+      <figure>
+        <a href="screenshots/showcase/compare.png"><img loading="lazy" alt="两个模型为同一组山脊照片拟标题。" src="screenshots/showcase/compare.png" width="1080" height="2400"></a>
+        <figcaption>一个问题，对比两个模型的回答。</figcaption>
+      </figure>
+      <figure>
+        <a href="screenshots/showcase/chat.png"><img loading="lazy" alt="从 Orbit Desktop 导入的夜拍参数对话，在手机上继续查看。" src="screenshots/showcase/chat.png" width="1080" height="2400"></a>
+        <figcaption>在手机上继续电脑里的对话。</figcaption>
+      </figure>
+    </div>
+
+    <section id="photos" class="feature" aria-labelledby="photos-title">
+      <h2 id="photos-title">一条消息，200 张截图</h2>
+      <p>一次选好所有截图。Orbit 会按模型能处理的数量分批发送，并保留照片编号。点开第 37 张，就能核对那张 17 欧元的车票。</p>
+      <dl class="facts">
+        <div><dt>每条消息</dt><dd>200 张截图</dd></div>
+        <div><dt>每次请求</dt><dd>由所选模型决定</dd></div>
+        <div><dt>回答</dt><dd>可查看原图</dd></div>
+      </dl>
+      <p class="note">需要支持读图的模型。大量截图会分成多次请求，服务提供方可能按次收费。</p>
+    </section>
+
+    <section id="models" class="feature" aria-labelledby="models-title">
+      <h2 id="models-title">连接自己的服务或电脑上的模型</h2>
+      <p>支持 OpenAI、Anthropic、Google Gemini、OpenRouter、Groq、Mistral、DeepSeek、xAI、LM Studio、Ollama、自托管中转以及兼容 OpenAI 或 Anthropic 的服务。在同一个对话里问另一个模型，就能对照回答。LM Studio 或 Ollama 可在电脑上离线运行，手机通过 USB 或局域网连接。 <a href="https://github.com/orcaonmars/Orbit/blob/main/docs/PROVIDERS.md">设置服务提供方</a>。</p>
+    </section>
+
+    <section id="desktop" class="feature" aria-labelledby="desktop-title">
+      <h2 id="desktop-title">用手机连接电脑</h2>
+      <p>与 <a href="https://github.com/orcaonmars/orbit-desktop">Orbit Desktop</a> 配对后，可在手机上启动、查看和停止电脑任务，也能回答任务提出的问题。Fleet 的文件改动在电脑上审核。 <a href="https://github.com/orcaonmars/Orbit/blob/main/docs/DESKTOP-PREVIEW.md#pair-a-pc">配对指南</a>。</p>
+    </section>
+
+    <section id="download" class="feature" aria-labelledby="download-title">
+      <h2 id="download-title">下载</h2>
+      <p>需要 Android 8.0 或更高版本。请到最新发布页的 <strong>Assets</strong> 下载已签名的 APK。</p>
+      <div class="actions">
+        <a class="button" href="https://github.com/orcaonmars/Orbit/releases/latest">最新版本</a>
+        <a href="https://github.com/orcaonmars/Orbit/blob/main/docs/BUILDING.md#build">从源代码构建</a>
+        <a href="https://github.com/orcaonmars/Orbit/blob/main/docs/README.md">使用指南与故障排查</a>
+      </div>
+      <p class="note">APK 包含哪些功能，请查看对应版本的发布说明。</p>
+    </section>
+  </main>
+  <footer>
+    <a class="brand" href="https://github.com/orcaonmars/Orbit"><img alt="" src="site/mark.svg" width="22" height="22"> Orbit</a>
+    <nav aria-label="了解 Orbit">
+      <a href="https://github.com/orcaonmars/Orbit/blob/main/docs/FAQ.md">常见问题</a>
+      <a href="index.html" lang="en" hreflang="en">English</a>
+      <a href="https://github.com/orcaonmars/orbit-desktop">Orbit Desktop</a>
+      <a href="https://github.com/orcaonmars/Orbit/blob/main/CONTRIBUTING.md">参与贡献</a>
+    </nav>
+  </footer>
+</body>
+</html>
