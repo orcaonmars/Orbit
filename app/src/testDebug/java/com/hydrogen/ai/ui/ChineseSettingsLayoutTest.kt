@@ -12,6 +12,10 @@ import com.hydrogen.ai.companion.CompanionCapabilities
 import com.hydrogen.ai.companion.CompanionHealthSnapshot
 import com.hydrogen.ai.companion.CompanionStatusText
 import com.hydrogen.ai.R
+import com.hydrogen.ai.network.PreflightValidator
+import com.hydrogen.ai.model.RelayConfig
+import com.hydrogen.ai.model.ChatMessage
+import com.hydrogen.ai.model.AttachmentManifestItem
 import com.hydrogen.ai.data.AttachmentImportResult
 import com.hydrogen.ai.data.ChatsLoadProblem
 import com.hydrogen.ai.data.LocalAttachmentStorage
@@ -135,6 +139,36 @@ class ChineseSettingsLayoutTest {
         assertEquals("手机未联网。请连接 Wi-Fi 或移动数据后重试。离开此次临时对话前，消息只保留在这里。",
             copy.message(appMessage, temporary = true))
         assertEquals("Vendor diagnostic text stays exact", copy.message("Vendor diagnostic text stays exact"))
+    }
+
+    @Test fun noticesAboutWhatIsSentAreInChinese() {
+        val app = RuntimeEnvironment.getApplication()
+        val copy = ProviderCopy(app, app.resources)
+        fun photos(from: Int, count: Int, bytes: Long = 64) = (from until from + count).map {
+            AttachmentManifestItem("photo-$it", "photo-$it.png", "image/png", bytes, "content://test/$it")
+        }
+        fun asked(id: String, photos: List<AttachmentManifestItem>, text: String = "?") =
+            ChatMessage(id, id, MessageRole.USER, text, 1L, attachments = photos)
+        fun said(config: RelayConfig, vararg messages: ChatMessage) = PreflightValidator.assess(messages.toList(), config).let {
+            it.warnings + listOfNotNull(it.blockingError?.userMessage)
+        }.map(copy::message)
+        val eight = RelayConfig(maxImagesPerRequest = 8)
+        assertEquals(listOf("这条消息有 40 张照片，一次请求放不下清晰的原图。Orbit 会先分 2 批读取，再回答。"), said(eight, asked("a", photos(1, 40))))
+        assertEquals(listOf("这条消息有 10 张照片，每次请求最多 8 张，因此其中 4 张会拼成带编号的网格图。").map { it.substringBefore("其中") },
+            said(eight, asked("a", photos(1, 10))).map { it.substringBefore("其中") })
+        assertEquals("本次请求未包含 1 张较早的照片，每次最多 8 张。照片仍保存在本机。",
+            said(eight, asked("a", photos(1, 1)), asked("b", photos(2, 8))).first())
+        assertEquals("无法发送“photo-1.png”：图片格式不受支持，或大小超过 1 MB。文件仍保存在本机。",
+            said(eight.copy(maxImageBytes = 1024 * 1024), asked("a", photos(1, 1, 5_000_000))).last())
+        val small = eight.copy(maxContextTokensBudget = 4_096)
+        val long = said(small, asked("a", emptyList(), "word ".repeat(9_000)))
+        assertTrue(long.last(), long.last().startsWith("这次请求太长，模型无法一次读完（约 "))
+        val old = said(small, asked("a", emptyList(), "word ".repeat(3_000)), asked("b", emptyList()))
+        assertEquals(listOf("对话较长，最早的 1 条消息不会发给此模型，但仍保留在对话中。"), old)
+        assertEquals("对话较长，最早的 12 条消息不会发给此模型，但仍保留在对话中。",
+            copy.message("Long chat: the oldest 12 messages aren't sent to this model. They stay in the chat."))
+        assertEquals("这条消息有 90 张照片。其中 3 张即使拼图也放不下，不会发送；照片仍保存在本机。",
+            copy.message("This message has 90 photos. 3 of them won't fit even in grids and will not be sent; they stay saved on this phone."))
     }
 
     @Test fun importErrorsAreInChineseAndKeepTheFileName() = runBlocking {
