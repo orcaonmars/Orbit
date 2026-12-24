@@ -48,6 +48,7 @@ internal enum class PrivacyPhrase(val id: Int, val english: String) {
     TOOLS_KEPT(R.string.privacy_card_tools_kept, "Tool server addresses, keys and sign-ins are encrypted on this phone. Chats keep the names of tools a reply used and what was sent to them."),
     MIC_VISIBLE(R.string.privacy_card_mic_visible, "Orbit uses the microphone only while the recording bar or voice chat is on screen."),
     MIC_RECOGNIZER(R.string.privacy_card_mic_recognizer, "Your phone's speech recognizer turns what you say into text, on the phone when it can. Orbit never saves the audio."),
+    MIC_LIVE(R.string.privacy_card_mic_live, "Live voice is different: while it is on, your voice goes straight to OpenAI with your key."),
     MIC_DRAFT(R.string.privacy_card_mic_draft, "Dictated words stay in the message box until you send them."),
     PC_NONE(R.string.privacy_card_pc_none, "No PC is paired, so Orbit doesn't talk to any computer."),
     PC_DESKTOP(R.string.privacy_card_pc_desktop, "Orbit Desktop is paired. Orbit contacts it only while you have it open, over an encrypted session."),

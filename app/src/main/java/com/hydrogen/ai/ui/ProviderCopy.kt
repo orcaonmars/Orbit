@@ -340,6 +340,8 @@ internal class ProviderCopy(context: Context, private val resources: Resources) 
             R.string.picture_not_saved,
             R.string.picture_no_service,
             R.string.picture_no_key,
+            R.string.live_dropped,
+            R.string.live_cap_first,
             R.string.connection_quota_caveat,
             R.string.connection_quota_only,
             R.string.connection_openrouter_free,

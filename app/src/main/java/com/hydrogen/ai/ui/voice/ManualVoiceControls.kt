@@ -33,7 +33,7 @@ import com.hydrogen.ai.ui.theme.OrbitTheme
 
 /** Choose before permission or capture. A new session never silently inherits an open microphone. */
 @Composable
-internal fun VoiceModeDialog(note: String, onSelect: (manual: Boolean) -> Unit, onDismiss: () -> Unit) {
+internal fun VoiceModeDialog(note: String, onSelect: (manual: Boolean) -> Unit, onDismiss: () -> Unit, onLive: (() -> Unit)? = null) {
     val uiResources = LocalResources.current
     val colors = OrbitTheme.colors
     AlertDialog(
@@ -49,6 +49,7 @@ internal fun VoiceModeDialog(note: String, onSelect: (manual: Boolean) -> Unit, 
                 VoiceChoice(uiResources.getString(R.string.ui_push_to_talk_03fc694), uiResources.getString(R.string.ui_hold_and_release_to_send_or_tap_the_center)) { onSelect(true) }
                 VoiceChoice(uiResources.getString(R.string.ui_hands_free_1209697), uiResources.getString(R.string.ui_listen_now_and_after_each_reply_pausing_sends_your)) { onSelect(false) }
                 Text(note, Modifier.fillMaxWidth(), color = colors.muted, style = OrbitTheme.type.bodySmall)
+                if (onLive != null) VoiceChoice(uiResources.getString(R.string.live_title), uiResources.getString(R.string.live_hint), onLive)
             }
         },
         confirmButton = { TextButton(onClick = onDismiss) { Text(uiResources.getString(R.string.saved_prompts_cancel)) } }
@@ -56,7 +57,7 @@ internal fun VoiceModeDialog(note: String, onSelect: (manual: Boolean) -> Unit, 
 }
 
 @Composable
-private fun VoiceChoice(title: String, detail: String, select: () -> Unit) {
+internal fun VoiceChoice(title: String, detail: String, select: () -> Unit) {
     Column(
         Modifier.fillMaxWidth().clip(OrbitTheme.shapes.l).background(OrbitTheme.colors.surface2)
             .clickable(role = Role.Button, onClick = select).padding(OrbitTheme.space.m)

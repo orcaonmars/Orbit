@@ -67,6 +67,7 @@ object AboutOrbit {
         ),
         Library(name = "ZXing core", by = "ZXing contributors", modules = listOf("zxing")),
         Library(name = "Noise-Java", by = "Signal and Noise-Java contributors", modules = listOf("noise"), license = MIT),
+        Library(name = "OkHttp and Okio", by = "Square", modules = listOf("okhttp")),
         Library(name = "Guava ListenableFuture", by = "Google and Guava contributors", modules = emptyList()),
         Library(name = "JetBrains annotations", by = "JetBrains", modules = emptyList()),
         Library(name = "Kotlin standard library", by = "JetBrains and Kotlin contributors", modules = emptyList()),

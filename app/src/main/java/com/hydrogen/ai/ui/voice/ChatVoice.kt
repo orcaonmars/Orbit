@@ -33,6 +33,7 @@ import androidx.lifecycle.compose.LifecycleEventEffect
 import com.hydrogen.ai.R
 import com.hydrogen.ai.companion.AskPcProposals
 import com.hydrogen.ai.model.Dictation
+import com.hydrogen.ai.model.LiveModel
 import com.hydrogen.ai.model.PdfMarkdown
 import com.hydrogen.ai.model.VoiceConversation
 import com.hydrogen.ai.ui.ChatUiState
@@ -55,9 +56,12 @@ internal class ChatVoice(
     val manualTurn: ManualVoiceTurn,
     private val resources: () -> Resources,
     /** Says why voice chat ended. */
-    private val tell: (String) -> Unit
+    private val tell: (String) -> Unit,
+    val live: LiveVoice = LiveVoice(context, viewModel, resources, tell)
 ) {
     val available = speech.available
+    /** The phone's own recognizer, or a live model when the service has one. */
+    val canChat get() = available || live.offered.isNotEmpty()
     var micNeeded by mutableStateOf(false)
     internal lateinit var askForMic: () -> Unit
     private var afterMicGranted by mutableStateOf<(() -> Unit)?>(null)
@@ -82,6 +86,7 @@ internal class ChatVoice(
 
     val phase: VoiceConversation.Phase?
         get() = when {
+            live.session != null -> live.session?.phase
             !chatting -> null
             speaker.speakingId != null -> VoiceConversation.Phase.SPEAKING
             awaitFrom != null -> VoiceConversation.Phase.THINKING
@@ -140,14 +145,26 @@ internal class ChatVoice(
     }
 
     fun startChat() {
-        if (available && !chatting && afterMicGranted == null) {
+        if (canChat && !chatting && live.session == null && afterMicGranted == null) {
             speaker.stop()
             speech.cancel()
-            choosingMode = true
+            if (available) choosingMode = true else live.choosing = true
         }
     }
 
     fun dismissModes() { choosingMode = false }
+
+    fun chooseLive() {
+        choosingMode = false
+        live.choosing = true
+    }
+
+    fun startLive(model: LiveModel) {
+        if (live.choosing) {
+            live.choosing = false
+            withMic { live.start(model) }
+        }
+    }
 
     fun chooseMode(manual: Boolean) {
         if (choosingMode) {
@@ -180,6 +197,7 @@ internal class ChatVoice(
     fun clearSession() {
         choosingMode = false
         afterMicGranted = null
+        live.end()
         endChat(null)
         // Runs before the recognizer's own stop observer, so cancelling here would throw dictated words away.
         speech.stopKeepingWords()
@@ -287,7 +305,9 @@ internal class ChatVoice(
     internal fun Effects(state: ChatUiState) {
         LaunchedEffect(state.activeConversationId) { dictationNote = null }
         DisposableEffect(manualTurn) { onDispose { manualTurn.cancel() } }
-        if (choosingMode) VoiceModeDialog(note = privacy, onDismiss = ::dismissModes, onSelect = ::chooseMode)
+        if (choosingMode) VoiceModeDialog(note = privacy, onDismiss = ::dismissModes, onSelect = ::chooseMode,
+            onLive = if (live.offered.isEmpty()) null else ::chooseLive)
+        if (live.choosing) LiveVoiceDialog(live.offered, onStart = ::startLive, onDismiss = { live.choosing = false })
         SideEffect { speaker.onFinished = { _, finished -> spokenReplyEnded(finished) } }
         // The caption keeps Orbit's last spoken sentence after it stops talking.
         LaunchedEffect(speaker.caption) {
@@ -309,7 +329,7 @@ internal class ChatVoice(
             }
         }
         LifecycleEventEffect(Lifecycle.Event.ON_PAUSE) {
-            if (chatting && manual) clearSession()
+            if ((chatting && manual) || live.session != null) clearSession()
         }
         LifecycleEventEffect(Lifecycle.Event.ON_STOP) {
             speech.stopForBackground()
@@ -327,7 +347,7 @@ internal fun rememberChatVoice(viewModel: ChatViewModel, state: ChatUiState, tel
     val speech = rememberInAppSpeech()
     val speaker = rememberMessageSpeaker()
     val voice = remember(speech, viewModel) {
-        ChatVoice(context, viewModel, speech, speaker, ManualVoiceTurn(context, speech), { resources }) { say(it) }
+        ChatVoice(context, viewModel, speech, speaker, ManualVoiceTurn(context, speech), { resources }, tell = { say(it) })
     }
     val microphone = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission(), voice::micAnswered)
     voice.askForMic = { microphone.launch(Manifest.permission.RECORD_AUDIO) }
@@ -344,7 +364,9 @@ internal fun VoiceChatOverlay(voice: ChatVoice) {
         enter = fadeIn(OrbitTheme.motion.enter()),
         exit = fadeOut(OrbitTheme.motion.tap())
     ) {
-        VoiceChatScreen(
+        val live = voice.live.session
+        if (live != null) LiveVoiceScreen(live, onEnd = voice.live::end)
+        else VoiceChatScreen(
             phase = phase ?: VoiceConversation.Phase.LISTENING,
             listening = voice.listening,
             level = voice.speech.level,

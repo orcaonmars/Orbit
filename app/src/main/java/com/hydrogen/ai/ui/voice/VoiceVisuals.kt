@@ -216,13 +216,14 @@ internal fun VoiceChatScreen(
     onEnd: () -> Unit,
     modifier: Modifier = Modifier,
     manual: ManualVoiceTurn? = null,
-    onHold: () -> ((Boolean) -> Unit)? = { null }
+    onHold: () -> ((Boolean) -> Unit)? = { null },
+    live: LiveLook? = null
 ) {
     val uiResources = LocalResources.current
     val colors = OrbitTheme.colors
     BackHandler(onBack = onEnd)
     val motion = OrbitTheme.motion
-    val status = when {
+    val status = live?.status ?: when {
         manual == null -> uiResources.getString(when (phase) {
             VoiceConversation.Phase.SPEAKING -> R.string.ui_speaking_tap_to_interrupt
             VoiceConversation.Phase.THINKING -> R.string.ui_thinking
@@ -258,7 +259,7 @@ internal fun VoiceChatScreen(
             verticalArrangement = Arrangement.Center
         ) {
             Text(
-                text = if (manual != null) uiResources.getString(R.string.ui_push_to_talk, note) else uiResources.getString(R.string.ui_hands_free, note),
+                text = live?.header ?: if (manual != null) uiResources.getString(R.string.ui_push_to_talk, note) else uiResources.getString(R.string.ui_hands_free, note),
                 color = colors.faint,
                 style = OrbitTheme.type.bodySmall,
                 textAlign = TextAlign.Center,
@@ -272,7 +273,7 @@ internal fun VoiceChatScreen(
                     .focusProperties { canFocus = false }
                     .semantics { hideFromAccessibility() }
                     .clickable(
-                        enabled = phase != VoiceConversation.Phase.THINKING &&
+                        enabled = phase != VoiceConversation.Phase.THINKING && (live == null || phase == VoiceConversation.Phase.SPEAKING) &&
                             (manual == null || phase == VoiceConversation.Phase.SPEAKING),
                         onClick = onOrbTap
                     ),
@@ -335,6 +336,8 @@ internal fun VoiceChatScreen(
                 Icon(if (muted) OrbitIcons.MicOff else OrbitIcons.Mic, contentDescription = null, tint = colors.text)
             }
             val action = when {
+                // A live model hears for itself when a turn is over.
+                live != null && phase == VoiceConversation.Phase.LISTENING && !muted -> null
                 manual == null -> orbActionLabel(phase, muted, listening)?.let { uiResources.getString(it) }
                 phase == VoiceConversation.Phase.SPEAKING -> uiResources.getString(R.string.reply_stop_reading)
                 phase == VoiceConversation.Phase.THINKING || muted || manual.held || manual.finishing -> null

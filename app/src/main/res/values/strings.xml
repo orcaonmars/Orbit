@@ -2570,4 +2570,24 @@
     <string name="provider_code_how">On the other phone, open Models and providers, then All providers, and tap Scan a provider code.</string>
     <string name="provider_code_copy">Copy as text</string>
     <string name="provider_code_done">Done</string>
+    <string name="live_title">Live with OpenAI</string>
+    <string name="live_hint">Talk back and forth with a speech model. Uses your API key.</string>
+    <string name="live_what_goes">Your voice goes straight to OpenAI while this is on, with your instructions and the latest messages of this chat as text. Orbit saves what was said as text, never the sound.</string>
+    <string name="live_mini">Standard</string>
+    <string name="live_full">Best</string>
+    <string name="live_price">About $%1$s a minute at first</string>
+    <string name="live_price_note">OpenAI charges your key. Long conversations cost more a minute. The cost so far stays on screen.</string>
+    <string name="live_connecting">Connecting</string>
+    <string name="live_spent">Live with OpenAI, about $%1$s so far</string>
+    <string name="live_headphones">With headphones you can interrupt by talking.</string>
+    <string name="live_ended_quiet">Nobody spoke for two minutes, so live voice ended.</string>
+    <string name="live_ended_cap">This chat reached its spending cap, so live voice ended.</string>
+    <string name="live_ended_sound">Another app or a call needed the sound or the microphone, so live voice ended.</string>
+    <string name="live_ended_no_answer">OpenAI didn\'t answer. Check your connection, then try again.</string>
+    <string name="live_ended_chat">This chat is gone, so live voice ended.</string>
+    <string name="live_ended_service">OpenAI ended the live conversation. You can start a new one.</string>
+    <string name="live_dropped">The live connection to OpenAI ended early. Try again.</string>
+    <string name="live_unwritten">(Spoken message without a transcript)</string>
+    <string name="live_cap_first">This chat has reached its spending cap. Raise it in Chat info first.</string>
+    <string name="privacy_card_mic_live">Live voice is different: while it is on, your voice goes straight to OpenAI with your key.</string>
 </resources>
