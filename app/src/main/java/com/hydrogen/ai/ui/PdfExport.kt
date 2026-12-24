@@ -23,19 +23,27 @@ import android.text.style.ReplacementSpan
 import android.text.style.StyleSpan
 import android.text.style.TypefaceSpan
 import android.text.style.UnderlineSpan
+import androidx.compose.ui.graphics.toArgb
 import androidx.core.graphics.createBitmap
 import androidx.core.graphics.withSave
-import com.hydrogen.ai.model.MarkdownParser
+import com.hydrogen.ai.model.CodeHighlighter
+import com.hydrogen.ai.model.CodeTokenKind
+import com.hydrogen.ai.model.DocumentText
 import com.hydrogen.ai.model.MdAlign
 import com.hydrogen.ai.model.MdBlock
 import com.hydrogen.ai.model.MdSpan
 import com.hydrogen.ai.model.PdfMarkdown
+import com.hydrogen.ai.ui.diagram.DiagramDrawer
+import com.hydrogen.ai.ui.document.DocumentFiles
+import com.hydrogen.ai.ui.document.DocumentPicture
+import com.hydrogen.ai.ui.document.DocumentPictures
 import com.hydrogen.ai.ui.math.MATH_SCALE
 import com.hydrogen.ai.ui.math.MathDrawing
 import com.hydrogen.ai.ui.math.MathDrawings
+import com.hydrogen.ai.ui.theme.OrbitPalettes
+import com.hydrogen.ai.ui.theme.codePaletteFor
 import java.io.File
 import java.io.OutputStream
-import java.security.MessageDigest
 import kotlin.math.ceil
 
 /**
@@ -46,25 +54,14 @@ object PdfExport {
 
     data class Preview(val bitmap: Bitmap, val pages: Int)
 
-    /**
-     * Writes the PDF into the app's cache (`documents/`, the only folder shared through the file provider) and
-     * returns it. The same document is written once; folders older than three days are cleared first.
-     */
-    fun writeToCache(context: Context, title: String, markdown: String): File {
-        val root = File(context.cacheDir, "documents")
-        clearOld(root)
+    /** Writes the PDF into the app's cache and returns it. The same document is written once. */
+    internal suspend fun writeToCache(context: Context, title: String, markdown: String, drawer: DiagramDrawer): File =
         // The layout version is part of the key, so an update that changes how PDFs look never reuses an old file.
-        val dir = File(root, digest("$LAYOUT_VERSION\u0000$title\u0000$markdown")).apply { mkdirs() }
-        val file = File(dir, PdfMarkdown.fileName(title))
-        if (file.isFile && file.length() > 0) return file
-        val partial = File(dir, "${file.name}.part")
-        partial.outputStream().use { render(title, markdown, it, context) }
-        if (!partial.renameTo(file)) {
-            partial.delete()
-            error("Couldn't save the PDF")
+        DocumentFiles.cached(context, "$LAYOUT_VERSION\u0000$title\u0000$markdown", PdfMarkdown.fileName(title)) { file ->
+            val pictures = DocumentPictures.draw(context, DocumentText.read(title, markdown), drawer)
+            file.outputStream().use { render(title, markdown, it, context, pictures) }
+            pictures.missing == 0
         }
-        return file
-    }
 
     /** The first page as a bitmap [widthPx] wide, plus the page count. */
     fun preview(file: File, widthPx: Int): Preview =
@@ -82,21 +79,17 @@ object PdfExport {
 
     /**
      * Renders [markdown] under [title] into [out] and returns the number of pages. Formulas are drawn with the fonts
-     * from [context]; without it, or when one can't be drawn, their source is printed.
+     * from [context], and diagrams and charts come from [pictures]; without them, or when one can't be drawn, their
+     * source is printed.
      */
-    fun render(title: String, markdown: String, out: OutputStream, context: Context? = null): Int {
+    internal fun render(
+        title: String, markdown: String, out: OutputStream, context: Context? = null, pictures: DocumentPictures = DocumentPictures.NONE
+    ): Int {
         val document = PdfDocument()
         try {
-            val pager = Pager(document, title, context)
-            val blocks = MarkdownParser.parse(markdown)
-            val first = blocks.firstOrNull()
-            val hasOwnTitle = first is MdBlock.Heading && first.level == 1
+            val pager = Pager(document, title, context, pictures)
             var previous: MdBlock? = null
-            if (!hasOwnTitle) {
-                pager.heading(MdBlock.Heading(1, listOf(MdSpan(title))))
-                previous = MdBlock.Heading(1, emptyList())
-            }
-            for (block in blocks) {
+            for (block in DocumentText.read(title, markdown)) {
                 if (pager.pageCount > MAX_PAGES) break
                 if (previous != null) pager.gap(gap(previous, block))
                 pager.block(block)
@@ -118,23 +111,15 @@ object PdfExport {
         else -> 9f
     }
 
-    private fun digest(text: String): String =
-        MessageDigest.getInstance("SHA-256").digest(text.toByteArray())
-            .take(10).joinToString("") { "%02x".format(it) }
-
-    private fun clearOld(root: File) {
-        val cutoff = System.currentTimeMillis() - 3L * 24 * 60 * 60 * 1000
-        root.listFiles()?.filter { it.lastModified() < cutoff }?.forEach { it.deleteRecursively() }
-    }
-
     private const val PAGE_WIDTH = 595
     private const val PAGE_HEIGHT = 842
     private const val MARGIN = 56f
     private const val CONTENT_WIDTH = PAGE_WIDTH - 2 * MARGIN
     private const val MAX_PAGES = 250
+    private const val POINTS_PER_PIXEL = 0.75f
 
     /** Raise when the PDF layout or the Markdown it reads changes, so cached files are made again. */
-    private const val LAYOUT_VERSION = 3
+    private const val LAYOUT_VERSION = 4
 
     private const val INK = 0xFF1C1C1F.toInt()
     private const val MUTED = 0xFF5D6068.toInt()
@@ -251,8 +236,36 @@ object PdfExport {
         return text
     }
 
+    /** The code with the colours it has in a chat on Paper. */
+    private fun coloured(block: MdBlock.CodeBlock): CharSequence {
+        val code = block.code.ifEmpty { return " " }
+        if (!shouldHighlightCode(code, block.closed)) return code
+        val tokens = runCatching { CodeHighlighter.tokenize(code, block.language) }.getOrDefault(emptyList())
+        val text = SpannableStringBuilder(code)
+        fun colour(from: Int, to: Int, color: Int) {
+            if (from < to) text.setSpan(ForegroundColorSpan(color), from, to, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+        }
+        for (token in tokens) {
+            val start = token.start.coerceIn(0, code.length)
+            val end = token.end.coerceIn(start, code.length)
+            colour(start, end, when (token.kind) {
+                CodeTokenKind.KEYWORD -> codeColours.keyword
+                CodeTokenKind.STRING -> codeColours.string
+                CodeTokenKind.COMMENT -> codeColours.comment
+                CodeTokenKind.NUMBER -> codeColours.number
+                CodeTokenKind.PLAIN -> continue
+            }.toArgb())
+        }
+        if (tokens.isNotEmpty()) for (run in punctuationRuns(code, tokens)) colour(run.first, run.last + 1, codeColours.punctuation.toArgb())
+        return text
+    }
+
+    private val codeColours = codePaletteFor(OrbitPalettes.Paper)
+
     /** Lays blocks top to bottom and starts a new page when one is full. */
-    private class Pager(private val document: PdfDocument, private val title: String, private val context: Context?) {
+    private class Pager(
+        private val document: PdfDocument, private val title: String, private val context: Context?, private val pictures: DocumentPictures
+    ) {
         private val top = MARGIN
         private val bottom = PAGE_HEIGHT - MARGIN
         private val left = MARGIN
@@ -274,6 +287,7 @@ object PdfExport {
         private val codeFill = fill(CODE_BACKGROUND)
         private val headerFill = fill(TABLE_HEADER_BACKGROUND)
         private val bar = fill(LINE)
+        private val smooth = Paint(Paint.FILTER_BITMAP_FLAG)
         private val bodyLine = body.fontSpacing * 1.32f
 
         init {
@@ -303,7 +317,8 @@ object PdfExport {
                     flow(text, left + 14f, decorate = { c, from, to -> c.drawRect(left, from, left + 2.5f, to, bar) })
                 }
                 is MdBlock.CodeBlock -> {
-                    val text = layout(block.code.ifEmpty { " " }, code, CONTENT_WIDTH - 20f, spacing = 1.25f)
+                    pictures[block]?.let { return picture(it) }
+                    val text = layout(coloured(block), code, CONTENT_WIDTH - 20f, spacing = 1.25f)
                     keep(minOf(text.height.toFloat() + 16f, code.fontSpacing * 3 + 16f))
                     flow(text, left + 10f, padTop = 8f, padBottom = 8f, decorate = { c, from, to ->
                         c.drawRoundRect(RectF(left, from, left + CONTENT_WIDTH, to), 4f, 4f, codeFill)
@@ -318,6 +333,17 @@ object PdfExport {
                 is MdBlock.Table -> table(block)
                 is MdBlock.Math -> math(block)
             }
+        }
+
+        /** A drawing in the middle of the line, on one page, and never larger than it was drawn. */
+        private fun picture(picture: DocumentPicture) {
+            val scale = minOf(POINTS_PER_PIXEL, CONTENT_WIDTH / picture.width, (bottom - top) / picture.height)
+            val width = picture.width * scale
+            val height = picture.height * scale
+            keep(height)
+            val x = left + (CONTENT_WIDTH - width) / 2
+            canvas.drawBitmap(picture.bitmap, null, RectF(x, y, x + width, y + height), smooth)
+            y += height
         }
 
         private fun math(block: MdBlock.Math) {
@@ -335,7 +361,7 @@ object PdfExport {
             flow(line, left)
         }
 
-        fun heading(block: MdBlock.Heading) {
+        private fun heading(block: MdBlock.Heading) {
             val (size, face) = when (block.level) {
                 1 -> 20f to SANS_BOLD
                 2 -> 15f to SANS_BOLD

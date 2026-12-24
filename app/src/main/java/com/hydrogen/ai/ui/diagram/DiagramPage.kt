@@ -46,6 +46,30 @@ internal object DiagramFiles {
     }
 }
 
+/** For the pages Orbit makes itself: scripts run, and the network, files, content providers, storage and pop-ups are off. */
+@SuppressLint("SetJavaScriptEnabled")
+internal fun WebSettings.closeOff() {
+    javaScriptEnabled = true
+    blockNetworkLoads = true
+    blockNetworkImage = true
+    allowFileAccess = false
+    allowContentAccess = false
+    @Suppress("DEPRECATION")
+    allowFileAccessFromFileURLs = false
+    @Suppress("DEPRECATION")
+    allowUniversalAccessFromFileURLs = false
+    domStorageEnabled = false
+    @Suppress("DEPRECATION")
+    databaseEnabled = false
+    setGeolocationEnabled(false)
+    javaScriptCanOpenWindowsAutomatically = false
+    setSupportMultipleWindows(false)
+    mixedContentMode = WebSettings.MIXED_CONTENT_NEVER_ALLOW
+    cacheMode = WebSettings.LOAD_NO_CACHE
+    // Safe Browsing would ask a Google service about addresses. These pages have none to ask about.
+    safeBrowsingEnabled = false
+}
+
 /**
  * The page that turns Mermaid text or a Vega-Lite chart into a picture. It holds only Orbit's bundled files: the network,
  * files, content providers, storage and navigation are all off, and every request but the known ones is refused. The
@@ -67,25 +91,7 @@ internal class DiagramPage(context: Context, onScreen: Boolean = false) {
 
     init {
         web.settings.apply {
-            javaScriptEnabled = true
-            blockNetworkLoads = true
-            blockNetworkImage = true
-            allowFileAccess = false
-            allowContentAccess = false
-            @Suppress("DEPRECATION")
-            allowFileAccessFromFileURLs = false
-            @Suppress("DEPRECATION")
-            allowUniversalAccessFromFileURLs = false
-            domStorageEnabled = false
-            @Suppress("DEPRECATION")
-            databaseEnabled = false
-            setGeolocationEnabled(false)
-            javaScriptCanOpenWindowsAutomatically = false
-            setSupportMultipleWindows(false)
-            mixedContentMode = WebSettings.MIXED_CONTENT_NEVER_ALLOW
-            cacheMode = WebSettings.LOAD_NO_CACHE
-            // Safe Browsing would ask a Google service about addresses. This page has none to ask about.
-            safeBrowsingEnabled = false
+            closeOff()
             textZoom = 100
             setSupportZoom(onScreen)
             builtInZoomControls = onScreen
@@ -146,11 +152,13 @@ internal class DiagramPage(context: Context, onScreen: Boolean = false) {
         val width = (drawn.width * job.density).toInt()
         val height = (drawn.height * job.density).toInt()
         if (width < 1 || height < 1 || width.toLong() * height > MAX_PIXELS * 11 / 10) return null
-        size(width, height)
+        // The page lays itself out in the screen's own pixels. A picture for paper has more, so the canvas is scaled.
+        val screen = web.resources.displayMetrics.density
+        size((drawn.width * screen).toInt(), (drawn.height * screen).toInt())
         // A pixel less, because the page rounds its own size down.
         ask(JSONObject().put("fits", JSONObject().put("width", drawn.width - 1).put("height", drawn.height - 1))) ?: return null
         val picture = createBitmap(width, height)
-        val canvas = Canvas(picture)
+        val canvas = Canvas(picture).apply { scale(job.density / screen, job.density / screen) }
         repeat(PAINT_TRIES) {
             painted()
             if (gone) return null

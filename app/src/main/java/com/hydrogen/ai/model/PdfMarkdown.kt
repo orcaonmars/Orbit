@@ -179,12 +179,12 @@ object PdfMarkdown {
         return (if (plain.length > 60) takeWhole(plain, 59).trimEnd() + "…" else plain).ifEmpty { "Document" }
     }
 
-    /** A safe file name for [title], ending in ".pdf". */
-    fun fileName(title: String): String {
+    /** A safe file name for [title], with [ending]. */
+    fun fileName(title: String, ending: String = ".pdf"): String {
         val clean = title.replace(Regex("[\\\\/:*?\"<>|\\p{Cntrl}…]"), " ")
             .replace(Regex("\\s+"), " ")
             .trim(' ', '.')
-        return takeWhole(clean, 60).trim(' ', '.').ifEmpty { "Document" } + ".pdf"
+        return takeWhole(clean, 60).trim(' ', '.').ifEmpty { "Document" } + ending
     }
 
     /** The first [max] chars of [text], one fewer when the cut would split an emoji's surrogate pair. */

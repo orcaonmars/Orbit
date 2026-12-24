@@ -61,7 +61,10 @@ import androidx.compose.ui.unit.dp
 import androidx.core.content.FileProvider
 import com.hydrogen.ai.model.PdfMarkdown
 import com.hydrogen.ai.model.ReplyPart
+import com.hydrogen.ai.ui.diagram.LocalDiagramDrawer
+import com.hydrogen.ai.ui.document.WordExport
 import com.hydrogen.ai.ui.theme.OrbitTheme
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -75,7 +78,7 @@ private sealed interface DocumentState {
 
 /**
  * A document the model wrote (a worksheet with its answers, notes, a letter) shown as a PDF: a first-page preview,
- * the page count, and Open, Share and Save. "Show text" reads it right in the chat.
+ * the page count, and Open, Share, Save and Save as Word. "Show text" reads it right in the chat.
  */
 @Composable
 fun DocumentCard(document: ReplyPart.Document, streaming: Boolean, showTextToggle: Boolean = true) {
@@ -83,6 +86,7 @@ fun DocumentCard(document: ReplyPart.Document, streaming: Boolean, showTextToggl
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val orbit = OrbitTheme.colors
+    val drawer = LocalDiagramDrawer.current
     val writing = streaming && !document.complete
     var state by remember(document.title, document.markdown) { mutableStateOf<DocumentState>(DocumentState.Working) }
     var showText by rememberSaveable { mutableStateOf(false) }
@@ -90,7 +94,7 @@ fun DocumentCard(document: ReplyPart.Document, streaming: Boolean, showTextToggl
         LaunchedEffect(document.title, document.markdown) {
             state = withContext(Dispatchers.IO) {
                 runCatching {
-                    val file = PdfExport.writeToCache(context, document.title, document.markdown)
+                    val file = PdfExport.writeToCache(context, document.title, document.markdown, drawer)
                     val preview = PdfExport.preview(file, widthPx = 300)
                     DocumentState.Ready(file, preview.bitmap.asImageBitmap(), preview.pages)
                 }.getOrElse { DocumentState.Failed }
@@ -103,12 +107,39 @@ fun DocumentCard(document: ReplyPart.Document, streaming: Boolean, showTextToggl
         if (uri == null) return@rememberLauncherForActivityResult
         scope.launch {
             val saved = withContext(Dispatchers.IO) {
-                runCatching {
-                    context.contentResolver.openOutputStream(uri)?.use { out -> file.inputStream().use { it.copyTo(out) } }
-                        ?: error("No output")
-                }.isSuccess
+                copyTo(context, file, uri)
             }
             OrbitNotices.show(if (saved) uiResources.getString(R.string.reply_code_saved) else uiResources.getString(R.string.ui_couldn_t_save_the_pdf))
+        }
+    }
+    var makingWord by remember { mutableStateOf(false) }
+    // Kept with the screen, because Android may end Orbit while the file picker is open.
+    var wordPath by rememberSaveable { mutableStateOf<String?>(null) }
+    val wordLauncher = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument(WordExport.MIME)) { uri ->
+        val file = wordPath?.let(::File)
+        wordPath = null
+        if (uri == null) return@rememberLauncherForActivityResult
+        scope.launch {
+            val saved = file != null && withContext(Dispatchers.IO) { copyTo(context, file, uri) }
+            OrbitNotices.show(uiResources.getString(if (saved) R.string.reply_code_saved else R.string.document_word_not_saved))
+        }
+    }
+    val saveWord: () -> Unit = {
+        makingWord = true
+        scope.launch {
+            try {
+                val file = WordExport.writeToCache(context, document.title, document.markdown, drawer)
+                wordPath = file.path
+                wordLauncher.launch(file.name)
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (_: ActivityNotFoundException) {
+                OrbitNotices.show(uiResources.getString(R.string.ui_no_file_picker_is_available_on_this_phone))
+            } catch (_: Exception) {
+                OrbitNotices.show(uiResources.getString(R.string.document_word_failed))
+            } finally {
+                makingWord = false
+            }
         }
     }
 
@@ -116,6 +147,7 @@ fun DocumentCard(document: ReplyPart.Document, streaming: Boolean, showTextToggl
         writing -> uiResources.getString(R.string.locale_writing_the_document)
         state is DocumentState.Failed -> if (showTextToggle) uiResources.getString(R.string.locale_couldn_t_make_the_pdf_tap_show_text)
             else uiResources.getString(R.string.locale_couldn_t_make_the_pdf_your_reply_is)
+        makingWord -> uiResources.getString(R.string.document_making_word)
         ready != null -> uiResources.getQuantityString(R.plurals.locale_pdf_pages, ready.pages, ready.pages)
         else -> uiResources.getString(R.string.locale_making_the_pdf)
     }
@@ -174,7 +206,8 @@ fun DocumentCard(document: ReplyPart.Document, streaming: Boolean, showTextToggl
             if (ready != null) {
                 Spacer(Modifier.height(OrbitTheme.space.s))
                 val compact = PaddingValues(horizontal = OrbitTheme.space.l, vertical = OrbitTheme.space.s)
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(OrbitTheme.space.s)) {
+                val apart = Arrangement.spacedBy(OrbitTheme.space.s)
+                FlowRow(horizontalArrangement = apart, verticalArrangement = apart) {
                     OrbitButton(
                         uiResources.getString(R.string.ui_open),
                         onClick = { openPdf(context, ready.file) },
@@ -200,6 +233,14 @@ fun DocumentCard(document: ReplyPart.Document, streaming: Boolean, showTextToggl
                                 OrbitNotices.show(uiResources.getString(R.string.ui_no_file_picker_is_available_try_share_instead))
                             }
                         },
+                        style = OrbitButtonStyle.Secondary
+                    )
+                    OrbitButton(
+                        uiResources.getString(R.string.document_save_word),
+                        onClick = saveWord,
+                        enabled = !makingWord,
+                        contentPadding = compact,
+                        modifier = Modifier.semantics { contentDescription = uiResources.getString(R.string.document_save_word_name, document.title) },
                         style = OrbitButtonStyle.Secondary
                     )
                 }
@@ -239,6 +280,10 @@ fun MakePdfOffer(content: String) {
         }
     }
 }
+
+private fun copyTo(context: Context, file: File, uri: Uri): Boolean = runCatching {
+    context.contentResolver.openOutputStream(uri)?.use { out -> file.inputStream().use { it.copyTo(out) } } ?: error("No output")
+}.isSuccess
 
 private fun pdfUri(context: Context, file: File): Uri =
     FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", file)

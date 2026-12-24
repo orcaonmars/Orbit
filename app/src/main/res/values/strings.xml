@@ -437,6 +437,11 @@
     <string name="ui_local_ai">Local AI</string>
     <string name="ui_look_at_files_on_your_pc">Look at files on your PC</string>
     <string name="ui_main_services">Providers</string>
+    <string name="document_save_word">Save as Word</string>
+    <string name="document_save_word_name">Save %1$s as Word</string>
+    <string name="document_making_word">Making the Word file…</string>
+    <string name="document_word_failed">Couldn’t make the Word file</string>
+    <string name="document_word_not_saved">Couldn’t save the Word file</string>
     <string name="ui_make_a_pdf">Make a PDF</string>
     <string name="ui_matching_messages">%1$d matching messages</string>
     <string name="ui_maximum_context_tokens">Maximum context tokens</string>

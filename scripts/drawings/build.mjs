@@ -29,13 +29,14 @@ const styleText = { name: 'style-text', setup(build) {
 } };
 const visuals = {};
 for (const name of ['chart', 'three', 'katex']) visuals[name] = await bundle(`visual/${name}.js`, { target: 'chrome88', plugins: [styleText] });
+const word = await bundle('word/word.js');
 // These scripts sit inside a page, so text that would end or hide their own tag is written with an escape. It only occurs in strings.
 const insidePage = (result) => Buffer.from(result.outputFiles[0].text.replaceAll('<!--', '<\\!--').replaceAll('</script', '<\\/script').trimEnd());
 
-/** The licence of every package with code in these files. */
-async function notices(intro, results) {
+/** The licence of every package with code in these files. [inside] names packages that another one already holds in its own files. */
+async function notices(intro, results, inside = []) {
   const inputs = results.flatMap((result) => Object.entries(Object.values(result.metafile.outputs)[0].inputs)).filter(([, part]) => part.bytesInOutput > 0);
-  const folders = new Set();
+  const folders = new Set(inside.map((name) => `node_modules/${name}`));
   for (const [file] of inputs) {
     const found = /^(.*node_modules\/(?:@[^/]+\/)?[^/]+)\//.exec(file);
     if (found) folders.add(found[1]);
@@ -58,6 +59,8 @@ const files = {
   'visual/three.js': insidePage(visuals.three),
   'visual/katex.js': insidePage(visuals.katex),
   'licenses/visuals.txt': Buffer.from(await notices('The libraries inside assets/visual. scripts/drawings builds those files.', Object.values(visuals))),
+  'document/word.js': Buffer.from(word.outputFiles[0].contents),
+  'licenses/word.txt': Buffer.from(await notices('The libraries inside assets/document/word.js. scripts/drawings builds that file.', [word], ['fflate', 'nanoid'])),
   'diagram/chart.js': Buffer.from(made.outputFiles[0].contents),
   'diagram/mermaid.min.js': await readFile(join(mermaid, 'dist/mermaid.min.js')),
   'licenses/charts.txt': Buffer.from(await notices('The libraries inside assets/diagram/chart.js. scripts/drawings builds that file.', [made])),

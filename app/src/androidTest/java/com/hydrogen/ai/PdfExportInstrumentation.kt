@@ -5,19 +5,47 @@ import android.app.Instrumentation
 import android.content.pm.ApplicationInfo
 import android.os.Build
 import android.os.Bundle
+import android.accessibilityservice.AccessibilityService
+import android.content.Intent
+import android.graphics.Bitmap
+import android.graphics.Color
+import android.graphics.pdf.PdfRenderer
+import android.os.ParcelFileDescriptor
+import androidx.activity.ComponentActivity
+import androidx.activity.compose.setContent
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawingPadding
+import androidx.compose.material3.Surface
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
+import com.hydrogen.ai.model.MdBlock
+import com.hydrogen.ai.model.ReplyPart
+import com.hydrogen.ai.ui.DocumentCard
+import com.hydrogen.ai.ui.theme.HydrogenAITheme
+import com.hydrogen.ai.ui.theme.OrbitTheme
 import com.hydrogen.ai.ui.PdfExport
+import com.hydrogen.ai.ui.diagram.HiddenPageDrawer
+import com.hydrogen.ai.ui.document.DocumentPictures
+import com.hydrogen.ai.ui.document.WordExport
 import java.io.ByteArrayOutputStream
 import java.io.File
+import java.util.zip.ZipFile
+import kotlinx.coroutines.runBlocking
 
 /**
- * PDF export on a disposable debug emulator, through the real PdfDocument and PdfRenderer. It checks:
+ * PDF and Word files on a disposable debug emulator, through the real PdfDocument, PdfRenderer and WebView. It checks:
  * 1. the bytes are a PDF (`%PDF-` header) and the document runs to more than one A4 page;
  * 2. a document with a table and a fenced code block renders without error (the text itself is not read back);
  * 3. writeToCache puts the file in the app's documents cache, and a second call returns the same file;
- * 4. preview renders the first page at the requested width, and reports the same page count as render.
+ * 4. preview renders the first page at the requested width, and reports the same page count as render;
+ * 5. a document with formulas, diagrams, a chart, code, a long table and Chinese text (assets/document.md) becomes a PDF
+ *    with the drawings and colours in it, and a Word file with equations, pictures and the same words.
  *
  * Run it with `gradlew :app:pdfExportDeviceTest` (see docs/BUILDING.md). The Gradle task clears the debug app's data
- * first, and only on an emulator. Receipt: files/pdf-export.json in the debug app.
+ * first, and only on an emulator. Receipt: files/pdf-export.json, and both
+ * files of the last check in files/documents, in the debug app.
  */
 class PdfExportInstrumentation : Instrumentation() {
     private var disposable = false
@@ -58,8 +86,8 @@ class PdfExportInstrumentation : Instrumentation() {
             check(pages > 1) { "A long document should span more than one page, got $pages" }
 
             // Cached once, reused on the second call.
-            val first = PdfExport.writeToCache(targetContext, TITLE, markdown)
-            val second = PdfExport.writeToCache(targetContext, TITLE, markdown)
+            val first = runBlocking { PdfExport.writeToCache(targetContext, TITLE, markdown, HiddenPageDrawer) }
+            val second = runBlocking { PdfExport.writeToCache(targetContext, TITLE, markdown, HiddenPageDrawer) }
             check(first.isFile && first.length() > 0) { "The cached PDF is missing or empty" }
             check(first.absolutePath == second.absolutePath) { "The second call wrote a new file" }
             check(first.absolutePath.contains("documents")) { "The PDF is not in the documents cache: ${first.absolutePath}" }
@@ -70,10 +98,12 @@ class PdfExportInstrumentation : Instrumentation() {
             check(preview.pages == pages) { "Preview reports ${preview.pages} pages, render reported $pages" }
             preview.bitmap.recycle()
 
+            val rich = richDocument()
+
             File(targetContext.filesDir, "pdf-export.json").writeText(
                 """{"bytes":${pdf.size},"pages":$pages,"cachedFile":"${first.name}","passed":true}"""
             )
-            report.putString("stream", "ORBIT_PDF_EXPORT_PASS: $pages pages, ${pdf.size} bytes, cached once, preview ${PREVIEW_WIDTH} px wide\n")
+            report.putString("stream", "ORBIT_PDF_EXPORT_PASS: $pages pages, ${pdf.size} bytes, cached once, preview ${PREVIEW_WIDTH} px wide; $rich\n")
             finish(Activity.RESULT_OK, report)
         } catch (failure: Throwable) {
             report.putString("stream", "ORBIT_PDF_EXPORT_FAIL: ${failure.message}\n${failure.stackTraceToString()}\n")
@@ -81,7 +111,107 @@ class PdfExportInstrumentation : Instrumentation() {
         }
     }
 
+    private fun richDocument(): String {
+        // Word has no equation for the last formula, but the phone can draw it.
+        val markdown = context.assets.open("document.md").use { it.readBytes().decodeToString() } + "\n\nThe best is $\\argmax_x f(x)$.\n"
+        val kept = File(targetContext.filesDir, "documents").apply { mkdirs() }
+        val start = System.nanoTime()
+        val pdf = runBlocking { PdfExport.writeToCache(targetContext, RICH_TITLE, markdown, HiddenPageDrawer) }
+        val pdfTime = (System.nanoTime() - start) / 1_000_000
+        pdf.copyTo(File(kept, "sample.pdf"), overwrite = true)
+        // Three drawings are in there as pictures. The fourth is broken, so its source is printed.
+        val pictures = Regex("/Subtype ?/Image").findAll(pdf.readBytes().toString(Charsets.ISO_8859_1)).count()
+        check(pictures >= 3) { "The PDF has $pictures pictures" }
+        // A drawing fills its picture, whatever the density of the screen.
+        val block = MdBlock.CodeBlock("mermaid", "flowchart LR\n  A[One] --> B[Two]", closed = true)
+        val drawn = checkNotNull(runBlocking { DocumentPictures.draw(targetContext, listOf(block), HiddenPageDrawer) }[block]).bitmap
+        val edge = IntArray(drawn.width / 4 * drawn.height)
+        drawn.getPixels(edge, 0, drawn.width / 4, drawn.width - drawn.width / 4, 0, drawn.width / 4, drawn.height)
+        check(edge.any { it != 0 }) { "The right side of a drawing is empty" }
+        val colours = colours(pdf)
+        for ((name, color) in listOf("keyword" to 0x8A5A00, "comment" to 0x5F666E)) {
+            check(color in colours) { "No $name in its colour" }
+        }
+
+        val again = System.nanoTime()
+        val word = runBlocking { WordExport.writeToCache(targetContext, RICH_TITLE, markdown, HiddenPageDrawer) }
+        val wordTime = (System.nanoTime() - again) / 1_000_000
+        check(word.name.endsWith(".docx")) { "The Word file is called ${word.name}" }
+        word.copyTo(File(kept, "sample.docx"), overwrite = true)
+        ZipFile(word).use { zip ->
+            val text = zip.getInputStream(zip.getEntry("word/document.xml")).readBytes().decodeToString()
+            for (part in listOf("潮池的水温在正午测量", "<m:oMath", "w:tblHeader", "Wait a minute", "This one is broken")) {
+                check(part in text) { "The Word file lacks $part" }
+            }
+            check("<br" !in text && "&lt;br" !in text) { "A line break is printed as its tag" }
+            val images = zip.entries().asSequence().count { it.name.startsWith("word/media/") && it.size > 500 }
+            check(images == 4) { "The Word file has $images pictures" }
+        }
+        // A file that lacks a drawing is made again, and one that has them all is kept.
+        check(File(word.parentFile, "incomplete").exists()) { "The broken drawing was not noticed" }
+        val whole = markdown.replace("A[This one is broken", "A[This one works]")
+        val kept1 = runBlocking { WordExport.writeToCache(targetContext, RICH_TITLE, whole, HiddenPageDrawer) }
+        val time = kept1.lastModified()
+        Thread.sleep(1_100)
+        val kept2 = runBlocking { WordExport.writeToCache(targetContext, RICH_TITLE, whole, HiddenPageDrawer) }
+        check(kept2 == kept1 && kept2.lastModified() == time) { "The whole Word file was made twice" }
+        showsTheCard(markdown)
+        return "rich PDF in $pdfTime ms with $pictures pictures, Word file in $wordTime ms"
+    }
+
+    /** The card in both themes, and Save as Word up to Android's own file picker. */
+    private fun showsTheCard(markdown: String) {
+        val ui = SyntheticUi(this, disposable)
+        declineUpdateChecks(targetContext)
+        val activity = startActivitySync(Intent(targetContext, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) as ComponentActivity
+        for ((theme, dark) in listOf("dark" to true, "light" to false)) {
+            runOnMainSync {
+                activity.setContent {
+                    HydrogenAITheme(darkTheme = dark) {
+                        Surface(Modifier.fillMaxSize(), color = OrbitTheme.colors.bg, contentColor = OrbitTheme.colors.text) {
+                            Box(Modifier.safeDrawingPadding().padding(16.dp)) {
+                                DocumentCard(ReplyPart.Document(RICH_TITLE, markdown, complete = true), streaming = false)
+                            }
+                        }
+                    }
+                }
+            }
+            ui.waitFor(targetContext.getString(R.string.document_save_word))
+            Thread.sleep(700)
+            File(targetContext.filesDir, "documents/card-$theme.png").outputStream().use {
+                uiAutomation.takeScreenshot().compress(Bitmap.CompressFormat.PNG, 100, it)
+            }
+        }
+        ui.click(targetContext.getString(R.string.document_save_word))
+        val end = System.nanoTime() + 15_000_000_000
+        while (uiAutomation.rootInActiveWindow?.packageName?.contains("documentsui") != true) {
+            check(System.nanoTime() < end) { "The file picker didn't open" }
+            Thread.sleep(100)
+        }
+        uiAutomation.performGlobalAction(AccessibilityService.GLOBAL_ACTION_BACK)
+    }
+
+    /** Every colour on the first pages, without alpha. */
+    private fun colours(pdf: File): Set<Int> {
+        val found = HashSet<Int>()
+        ParcelFileDescriptor.open(pdf, ParcelFileDescriptor.MODE_READ_ONLY).use { file ->
+            PdfRenderer(file).use { renderer ->
+                for (index in 0 until minOf(3, renderer.pageCount)) renderer.openPage(index).use { page ->
+                    val bitmap = Bitmap.createBitmap(page.width * 4, page.height * 4, Bitmap.Config.ARGB_8888)
+                    bitmap.eraseColor(Color.WHITE)
+                    page.render(bitmap, null, null, PdfRenderer.Page.RENDER_MODE_FOR_DISPLAY)
+                    val pixels = IntArray(bitmap.width * bitmap.height)
+                    bitmap.getPixels(pixels, 0, bitmap.width, 0, 0, bitmap.width, bitmap.height)
+                    for (pixel in pixels) found += pixel and 0xFFFFFF
+                    bitmap.recycle()
+                }
+            }
+        }
+        return found
+    }
+
     private companion object {
+        const val RICH_TITLE = "Tide pool report"
         const val TITLE = "Synthetic export"
         const val PARAGRAPHS = 120
         const val MIN_BYTES = 1024
