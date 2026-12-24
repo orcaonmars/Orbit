@@ -109,7 +109,7 @@ internal fun PlainChat(messages: List<ChatMessage>, selectedMessage: Int?, modif
                             MessageRole.ASSISTANT -> R.string.app_name
                             MessageRole.SYSTEM -> R.string.ui_chat_instructions
                         }),
-                        style = MaterialTheme.typography.labelLarge,
+                        style = MaterialTheme.typography.labelMedium,
                         modifier = Modifier.semantics { heading() }
                     )
                 }

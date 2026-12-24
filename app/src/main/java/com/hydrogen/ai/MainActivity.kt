@@ -128,6 +128,11 @@ class MainActivity : ComponentActivity() {
             // A forced Light/Dark theme must also flip the status and navigation bar icons, or they
             // turn invisible (e.g. light icons on the light theme while the phone itself is dark).
             DisposableEffect(dark) {
+                window.setBackgroundDrawableResource(if (dark) R.color.orbit_night_background else R.color.orbit_paper_background)
+                // Remembered by Android, so the next launch opens on the background this one closed with.
+                if (android.os.Build.VERSION.SDK_INT >= 31) {
+                    splashScreen.setSplashScreenTheme(if (dark) R.style.Theme_Orbit_Starting else R.style.Theme_Orbit_Starting_Paper)
+                }
                 enableEdgeToEdge(
                     statusBarStyle = SystemBarStyle.auto(AndroidColor.TRANSPARENT, AndroidColor.TRANSPARENT) { dark },
                     navigationBarStyle = SystemBarStyle.auto(LightNavScrim, DarkNavScrim) { dark }

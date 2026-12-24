@@ -230,7 +230,7 @@ internal fun MessageItem(
             if (isBeingEdited) {
                 Text(
                     text = uiResources.getString(R.string.ui_editing_below),
-                    style = MaterialTheme.typography.labelSmall,
+                    style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.tertiary
                 )
             }
@@ -328,7 +328,7 @@ internal fun MessageItem(
             }
             requestNote(LocalResources.current, message.requestProfile)?.let { note ->
                 // Lines up with the model name, past the 22 dp mark and its 8 dp gap.
-                Text(note, style = MaterialTheme.typography.labelSmall,
+                Text(note, style = MaterialTheme.typography.bodySmall,
                     color = OrbitTheme.colors.faint, modifier = Modifier.padding(start = OrbitTheme.space.xxxl))
             }
             if (message.picture != null) MadePicture(message.attachments) else MessageAttachments(message)
@@ -387,7 +387,7 @@ private fun ReplyHeader(
             Spacer(Modifier.width(OrbitTheme.space.s))
             Text(
                 text = name,
-                style = MaterialTheme.typography.labelSmall,
+                style = MaterialTheme.typography.bodySmall,
                 color = orbit.faint,
                 // One line: on a narrow phone a long model and service name would otherwise wrap beside the version arrows.
                 maxLines = 1,
@@ -428,7 +428,7 @@ private fun VersionSwitcher(message: ChatMessage, enabled: Boolean, onShowVersio
         Arrow(position - 1, OrbitIcons.ChevronLeft, uiResources.getString(R.string.ui_previous_version))
         Text(
             text = "${position + 1} / $count",
-            style = OrbitTheme.type.labelSmall,
+            style = OrbitTheme.type.bodySmall,
             color = orbit.faint,
             modifier = Modifier.semantics { contentDescription = uiResources.getString(R.string.ui_version_of, position + 1, count) }
         )
@@ -516,7 +516,7 @@ internal fun MessageAttachments(message: ChatMessage) {
             // A message is one item in the chat list. Composing all its thumbnails here would keep
             // hundreds of decoded bitmaps alive until the entire message leaves the viewport.
             Text(uiResources.getString(R.string.ui_photos, photos.size), modifier = Modifier.fillMaxWidth(),
-                style = OrbitTheme.type.labelLarge, color = OrbitTheme.colors.muted)
+                style = OrbitTheme.type.labelMedium, color = OrbitTheme.colors.muted)
             LazyRow(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(OrbitTheme.space.s)
@@ -542,10 +542,10 @@ private fun MissingFilesCard(files: List<AttachmentManifestItem>) {
         Column(Modifier.padding(OrbitTheme.space.s).semantics(mergeDescendants = true) {}) {
             Text(
                 text = uiResources.getString(R.string.missing_files_label),
-                style = MaterialTheme.typography.labelSmall,
+                style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
-            Text(files.joinToString("\n") { it.displayName.ifBlank { unnamed } }, style = OrbitTheme.type.labelLarge)
+            Text(files.joinToString("\n") { it.displayName.ifBlank { unnamed } }, style = OrbitTheme.type.bodyMedium)
         }
     }
 }
@@ -591,12 +591,12 @@ private fun MessageAttachmentCard(
                     Text(
                         text = attachment.displayName,
                         modifier = Modifier.fillMaxWidth(),
-                        style = OrbitTheme.type.labelLarge
+                        style = OrbitTheme.type.bodyMedium
                     )
                     Text(
                         text = attachmentCardDetail(uiResources, index + 1, photos.size, formatBytes(attachment.sizeBytes), attachment.omittedFromRemote),
                         modifier = Modifier.fillMaxWidth(),
-                        style = MaterialTheme.typography.labelSmall,
+                        style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }
@@ -717,7 +717,7 @@ private fun MessageStatusContent(
             Surface(
                 shape = OrbitTheme.shapes.m,
                 color = MaterialTheme.colorScheme.errorContainer,
-                modifier = Modifier.widthIn(max = 420.dp)
+                modifier = Modifier.widthIn(max = OrbitTheme.width.prose)
             ) {
                 Column(
                     modifier = Modifier.padding(horizontal = OrbitTheme.space.m, vertical = OrbitTheme.space.s),
@@ -859,7 +859,7 @@ private fun MessageStatusContent(
                         })
                     }
                 }.joinToString(", ")
-                Text(text = metaNotes, style = MaterialTheme.typography.labelSmall, color = muted)
+                Text(text = metaNotes, style = MaterialTheme.typography.bodySmall, color = muted)
             }
         }
     }

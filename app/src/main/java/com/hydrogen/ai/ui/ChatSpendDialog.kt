@@ -84,7 +84,7 @@ internal fun ChatSpendDialog(chat: Conversation, onSetCap: (Long?) -> Unit = {},
         usePlatformDefaultWidth = false, securePolicy = SecureFlagPolicy.SecureOn
     )) {
         Surface(
-            modifier = Modifier.widthIn(max = 520.dp).fillMaxWidth().padding(space.l)
+            modifier = Modifier.widthIn(max = OrbitTheme.width.sheet).fillMaxWidth().padding(space.l)
                 .onPreviewKeyEvent {
                     if (it.key == Key.Escape && it.type == KeyEventType.KeyDown) { onDismiss(); true } else false
                 },
@@ -105,7 +105,7 @@ internal fun ChatSpendDialog(chat: Conversation, onSetCap: (Long?) -> Unit = {},
                             times.forEach { Text(it, Modifier.fillMaxWidth(), style = type.bodyMedium) }
                         }
                     }
-                    item { Text(uiResources.getString(R.string.ui_spend), Modifier.fillMaxWidth().semantics { heading() }, style = type.labelLarge) }
+                    item { Text(uiResources.getString(R.string.ui_spend), Modifier.fillMaxWidth().semantics { heading() }, style = type.labelMedium) }
                     if (!chat.temporary) item { SpendCapRow(chat.costCapNanoUsd, onSetCap) }
                     if (spend.rows.isEmpty()) {
                         item { Text(uiResources.getString(R.string.ui_no_finished_requests_yet_check_again_after_a_reply), Modifier.fillMaxWidth(), style = type.bodyMedium) }
@@ -139,7 +139,7 @@ internal fun ChatSpendDialog(chat: Conversation, onSetCap: (Long?) -> Unit = {},
                                 if (chat.temporary) Text(uiResources.getString(R.string.ui_not_saved_after_this_temporary_chat_closes), Modifier.fillMaxWidth(), style = type.bodySmall)
                             }
                         }
-                        item { Text(uiResources.getString(R.string.ui_newest_first), Modifier.fillMaxWidth().semantics { heading() }, style = type.labelLarge) }
+                        item { Text(uiResources.getString(R.string.ui_newest_first), Modifier.fillMaxWidth().semantics { heading() }, style = type.labelMedium) }
                         items(spend.rows) { row ->
                             val receipt = row.receipt
                             Surface(color = colors.surface2, contentColor = colors.text, shape = OrbitTheme.shapes.m) {

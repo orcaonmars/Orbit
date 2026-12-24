@@ -119,7 +119,7 @@ fun PersonaEditorDialog(
         )
         Text(
             uiResources.getString(R.string.ui_conversation_starters_optional),
-            style = MaterialTheme.typography.labelLarge
+            style = MaterialTheme.typography.labelMedium
         )
         starters.forEachIndexed { index, value ->
             OrbitTextField(

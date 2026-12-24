@@ -117,7 +117,7 @@ fun OrbitSnackbarHost(modifier: Modifier = Modifier) {
     val space = OrbitTheme.space
     Box(modifier.fillMaxWidth().padding(horizontal = space.l, vertical = space.s), contentAlignment = Alignment.Center) {
         Surface(
-            modifier = Modifier.widthIn(max = 560.dp).fillMaxWidth()
+            modifier = Modifier.widthIn(max = OrbitTheme.width.sheet).fillMaxWidth()
                 .graphicsLayer { alpha = seen.value; translationY = drop.value * 8.dp.toPx() }
                 .semantics { liveRegion = LiveRegionMode.Polite },
             color = colors.surface2, contentColor = colors.text, shape = OrbitTheme.shapes.m,

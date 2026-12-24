@@ -119,9 +119,9 @@ internal fun DeskPairPanel(
                     if (onOpenPcFiles != null) DeskFileLink(onOpenPcFiles)
                     chatSync?.invoke()
                     DeskCard {
-                        Text(uiResources.getString(R.string.ui_pc_fingerprint), style = OrbitTheme.type.labelLarge)
+                        Text(uiResources.getString(R.string.ui_pc_fingerprint), style = OrbitTheme.type.labelMedium)
                         Text(saved.pcPrint, style = OrbitCodeStyle)
-                        Text(uiResources.getString(R.string.ui_phone_fingerprint), style = OrbitTheme.type.labelLarge)
+                        Text(uiResources.getString(R.string.ui_phone_fingerprint), style = OrbitTheme.type.labelMedium)
                         Text(saved.phonePrint, style = OrbitCodeStyle)
                     }
                 }
@@ -135,10 +135,10 @@ internal fun DeskPairPanel(
                 DeskIntro(OrbitIcons.Shield, "Step 2 of 2: Verify", uiResources.getString(R.string.ui_pair_with, preview.name),
                     uiResources.getString(R.string.ui_this_phone_can_review_and_approve_changes_in_shared))
                 DeskCard {
-                    Text(uiResources.getString(R.string.ui_pc_fingerprint), style = OrbitTheme.type.labelLarge)
+                    Text(uiResources.getString(R.string.ui_pc_fingerprint), style = OrbitTheme.type.labelMedium)
                     Text(preview.fingerprint.dropLast(4) + "••••", style = OrbitCodeStyle)
                     DeskHint(uiResources.getString(R.string.ui_check_that_the_first_three_groups_match_the_pc))
-                    Text(uiResources.getString(R.string.ui_last_four_characters), style = OrbitTheme.type.labelLarge)
+                    Text(uiResources.getString(R.string.ui_last_four_characters), style = OrbitTheme.type.labelMedium)
                     OrbitTextField(check, { value ->
                         if (value.length <= 4 && value.all { it in "0123456789abcdefABCDEF" }) check = value.uppercase()
                     }, label = null, Modifier.fillMaxWidth().semantics { contentDescription = uiResources.getString(R.string.ui_last_four_characters) },
@@ -149,7 +149,7 @@ internal fun DeskPairPanel(
                     if (check.length == 4 && !preview.matchesFingerprint(check)) {
                         DeskProblem(uiResources.getString(R.string.ui_those_characters_don_t_match_check_the_code_on))
                     }
-                    Text(uiResources.getString(R.string.ui_pc_address), style = OrbitTheme.type.labelLarge)
+                    Text(uiResources.getString(R.string.ui_pc_address), style = OrbitTheme.type.labelMedium)
                     Column(Modifier.selectableGroup()) {
                         for (address in preview.addresses) {
                             Row(

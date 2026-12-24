@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The launch mark on Paper. -->
+<animated-vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:drawable="@drawable/ic_splash_mark_paper_art">
+    <target android:name="sun" android:animation="@animator/splash_sun" />
+</animated-vector>

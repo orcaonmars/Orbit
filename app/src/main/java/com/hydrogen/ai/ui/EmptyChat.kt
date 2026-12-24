@@ -49,6 +49,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.graphics.drawOutline
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.platform.LocalContext
@@ -256,16 +257,16 @@ private fun PhotoDropRow(onPickImages: () -> Unit) {
     val uiResources = LocalResources.current
     val orbit = OrbitTheme.colors
     val spacing = LocalOrbitSpacing.current
-    val corner = 16.dp
+    val shape = LocalOrbitShapeTokens.current.l
     Row(
         modifier = Modifier
             .fillMaxWidth()
             .heightIn(min = spacing.touch)
-            .clip(LocalOrbitShapeTokens.current.l)
+            .clip(shape)
             .drawBehind {
-                drawRoundRect(
+                drawOutline(
+                    outline = shape.createOutline(size, layoutDirection, this),
                     color = orbit.line,
-                    cornerRadius = androidx.compose.ui.geometry.CornerRadius(corner.toPx()),
                     style = androidx.compose.ui.graphics.drawscope.Stroke(
                         width = 1.dp.toPx(),
                         pathEffect = androidx.compose.ui.graphics.PathEffect.dashPathEffect(floatArrayOf(6.dp.toPx(), 4.dp.toPx()))
@@ -468,14 +469,14 @@ internal fun EmptyChatPlaceholder(
                     style = MaterialTheme.typography.bodyLarge,
                     color = orbit.muted,
                     textAlign = TextAlign.Center,
-                    modifier = Modifier.padding(top = spacing.s).widthIn(max = 380.dp).fillMaxWidth()
+                    modifier = Modifier.padding(top = spacing.s).widthIn(max = OrbitTheme.width.prose).fillMaxWidth()
                 )
             }
             Spacer(Modifier.height(if (shortScreen) spacing.l else spacing.xxl))
             if (layout.showPromptCards) {
                 // A whole stack of screenshots first, then the chats you were in, then what one request can carry.
                 // Nothing here sends anything.
-                Column(modifier = Modifier.widthIn(max = 420.dp).fillMaxWidth()) {
+                Column(modifier = Modifier.widthIn(max = OrbitTheme.width.prose).fillMaxWidth()) {
                     if (onPickImages != null) PhotoDropRow(onPickImages)
                     if (recentChats.isNotEmpty() && onOpenChat != null) {
                         Spacer(Modifier.height(spacing.xl))
@@ -532,7 +533,7 @@ internal fun EmptyChatPlaceholder(
                     ) {
                         Text(
                             persona?.let { uiResources.getString(R.string.ui_assistant_dd4e519, personaDisplayName(uiResources, it.id, it.name)) } ?: uiResources.getString(R.string.ui_choose_an_assistant),
-                            style = MaterialTheme.typography.labelLarge
+                            style = MaterialTheme.typography.bodyMedium
                         )
                         Icon(
                             if (showAssistants) OrbitIcons.ChevronUp else OrbitIcons.ChevronDown,
@@ -585,7 +586,7 @@ internal fun EmptyChatPlaceholder(
                         if (!temporary) add(OnboardingChoice(uiResources.getString(R.string.setup_pc), uiResources.getString(R.string.setup_pc_detail), OrbitIcons.Computer, onOpenDesktop))
                         add(OnboardingChoice(uiResources.getString(R.string.ui_more_providers), uiResources.getString(R.string.ui_openai_anthropic_local_models_and_more), OrbitIcons.Cloud, onOpenSettings))
                     },
-                    modifier = Modifier.widthIn(max = 420.dp).fillMaxWidth()
+                    modifier = Modifier.widthIn(max = OrbitTheme.width.prose).fillMaxWidth()
                 )
                 if (!temporary) {
                     var showExample by rememberSaveable { mutableStateOf(false) }
@@ -594,7 +595,7 @@ internal fun EmptyChatPlaceholder(
                         modifier = Modifier.heightIn(min = spacing.touch),
                         colors = androidx.compose.material3.ButtonDefaults.textButtonColors(contentColor = orbit.muted)
                     ) {
-                        Text(uiResources.getString(R.string.example_see), style = MaterialTheme.typography.labelLarge)
+                        Text(uiResources.getString(R.string.example_see), style = MaterialTheme.typography.labelMedium)
                     }
                     if (showExample) FirstRunExample(onTry = { showExample = false; onTryPhotos() }, onDismiss = { showExample = false })
                 }
@@ -606,7 +607,7 @@ internal fun EmptyChatPlaceholder(
                     title = if (paired) uiResources.getString(R.string.studio_settings_desktop) else uiResources.getString(R.string.ui_pair_orbit_desktop),
                     detail = if (paired) uiResources.getString(R.string.ui_paired_continue_a_chat_or_check_a_task_from) else uiResources.getString(R.string.ui_scan_the_code_in_orbit_desktop_on_your_pc),
                     onClick = onOpenDesktop,
-                    modifier = Modifier.widthIn(max = 420.dp)
+                    modifier = Modifier.widthIn(max = OrbitTheme.width.prose)
                 )
             }
         }

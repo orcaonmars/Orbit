@@ -59,7 +59,7 @@ internal fun UsageDialog(chats: List<Conversation>, now: () -> Long = System::cu
         value = withContext(Dispatchers.Default) { Usage(snapshot, range.since(now(), ZoneId.systemDefault()), chatSpendLabels(resources)) }
     }
     Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false, securePolicy = SecureFlagPolicy.SecureOn)) {
-        Surface(Modifier.widthIn(max = 560.dp).fillMaxWidth().padding(space.l),
+        Surface(Modifier.widthIn(max = OrbitTheme.width.sheet).fillMaxWidth().padding(space.l),
             color = colors.surface, contentColor = colors.text, shape = OrbitTheme.shapes.xl) {
             Column {
                 Row(Modifier.fillMaxWidth().padding(start = space.l, end = space.s, top = space.s),
@@ -117,7 +117,7 @@ internal fun UsageDialog(chats: List<Conversation>, now: () -> Long = System::cu
 
 @Composable
 private fun Heading(text: Int) = Text(stringResource(text), Modifier.fillMaxWidth().padding(top = OrbitTheme.space.s).semantics { heading() },
-    style = OrbitTheme.type.labelLarge)
+    style = OrbitTheme.type.labelMedium)
 
 /** The same words and digits as in Chat info. */
 @Composable

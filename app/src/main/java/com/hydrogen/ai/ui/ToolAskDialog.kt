@@ -45,7 +45,7 @@ internal fun ToolAskDialog(ask: ToolAsk, onAnswer: (ToolPermit) -> Unit) {
     val sent = remember(ask) { shownArguments(ask.arguments) }
     // A stray tap beside the question must not answer it.
     Dialog({ onAnswer(ToolPermit.NO) }, DialogProperties(dismissOnClickOutside = false, usePlatformDefaultWidth = false)) {
-        Surface(Modifier.widthIn(max = 560.dp).fillMaxWidth().padding(space.l),
+        Surface(Modifier.widthIn(max = OrbitTheme.width.sheet).fillMaxWidth().padding(space.l),
             color = colors.surface, contentColor = colors.text, shape = OrbitTheme.shapes.xl) {
             Column {
                 Text(stringResource(R.string.tool_ask_title), Modifier.fillMaxWidth().padding(start = space.l, end = space.l, top = space.l)
@@ -85,7 +85,7 @@ internal fun ToolAskDialog(ask: ToolAsk, onAnswer: (ToolPermit) -> Unit) {
 @Composable
 internal fun ToolsUsedNote(calls: List<ToolCallRecord>) {
     val (used, other) = calls.filter { it.answered }.partition { it.executed }
-    val style = MaterialTheme.typography.labelSmall
+    val style = MaterialTheme.typography.bodySmall
     val color = MaterialTheme.colorScheme.onSurfaceVariant
     if (used.isNotEmpty()) {
         val names = used.map { call -> plain(call.name) + call.server?.let { " (${plain(it)})" }.orEmpty() }.distinct()

@@ -76,7 +76,7 @@ internal fun ToolServersDialog(servers: McpServers, onDismiss: () -> Unit) {
     var removing by remember { mutableStateOf<McpServer?>(null) }
     LaunchedEffect(servers) { servers.load() }
     Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
-        Surface(Modifier.widthIn(max = 560.dp).fillMaxWidth().padding(space.l).imePadding(),
+        Surface(Modifier.widthIn(max = OrbitTheme.width.sheet).fillMaxWidth().padding(space.l).imePadding(),
             color = colors.surface, contentColor = colors.text, shape = OrbitTheme.shapes.xl) {
             Column(Modifier.verticalScroll(rememberScrollState()).padding(bottom = space.l),
                 verticalArrangement = Arrangement.spacedBy(space.s)) {

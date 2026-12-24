@@ -84,7 +84,7 @@ internal fun ScheduledPromptsDialog(schedule: ScheduledPrompts, chosen: ChatConn
     val permission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { }
     LaunchedEffect(schedule) { schedule.load() }
     Dialog(onDismissRequest = { if (editing != null) editing = null else onDismiss() }, properties = DialogProperties(usePlatformDefaultWidth = false)) {
-        Surface(Modifier.widthIn(max = 560.dp).fillMaxWidth().padding(space.l).imePadding(),
+        Surface(Modifier.widthIn(max = OrbitTheme.width.sheet).fillMaxWidth().padding(space.l).imePadding(),
             color = colors.surface, contentColor = colors.text, shape = OrbitTheme.shapes.xl) {
             Column(Modifier.verticalScroll(rememberScrollState()).padding(bottom = space.l), verticalArrangement = Arrangement.spacedBy(space.s)) {
                 Row(Modifier.fillMaxWidth().padding(start = space.l, end = space.s, top = space.s), verticalAlignment = Alignment.CenterVertically) {
@@ -188,9 +188,9 @@ private fun PromptEditor(schedule: ScheduledPrompts, old: ScheduledPrompt?, chos
         supportingText = stringResource(R.string.schedule_text_note), singleLine = false)
     OrbitTextField(name, { name = it.take(ScheduledPrompts.MAX_NAME) }, stringResource(R.string.schedule_name), Modifier.fillMaxWidth(),
         supportingText = stringResource(R.string.schedule_name_note))
-    Text(stringResource(R.string.schedule_time), Modifier.semantics { heading() }, style = type.labelLarge)
+    Text(stringResource(R.string.schedule_time), Modifier.semantics { heading() }, style = type.labelMedium)
     TimeInput(time)
-    Text(stringResource(R.string.schedule_days), Modifier.semantics { heading() }, style = type.labelLarge)
+    Text(stringResource(R.string.schedule_days), Modifier.semantics { heading() }, style = type.labelMedium)
     FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(space.xs)) {
         val first = WeekFields.of(locale).firstDayOfWeek
         List(7) { first.plus(it.toLong()) }.forEach { day ->

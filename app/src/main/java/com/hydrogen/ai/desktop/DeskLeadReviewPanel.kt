@@ -81,14 +81,14 @@ internal fun DeskLeadReviewPanel(
     ) {
         Surface(Modifier.fillMaxSize(), color = colors.bg) {
             Column(Modifier.fillMaxSize().safeDrawingPadding().imePadding(), horizontalAlignment = Alignment.CenterHorizontally) {
-                Row(Modifier.widthIn(max = 720.dp).fillMaxWidth().padding(horizontal = space.s), verticalAlignment = Alignment.CenterVertically) {
+                Row(Modifier.widthIn(max = OrbitTheme.width.chat).fillMaxWidth().padding(horizontal = space.s), verticalAlignment = Alignment.CenterVertically) {
                     IconButton(onClick = dismiss) { Icon(OrbitIcons.ArrowBack, uiResources.getString(R.string.fleet_lead_review_close)) }
                     DeskHeading(uiResources.getString(R.string.fleet_lead_review_title))
                 }
                 if (problem != null) Text(deskProblemCopy(uiResources, problem),
-                    Modifier.widthIn(max = 720.dp).fillMaxWidth().padding(horizontal = space.l, vertical = space.s).semantics { liveRegion = LiveRegionMode.Polite },
+                    Modifier.widthIn(max = OrbitTheme.width.chat).fillMaxWidth().padding(horizontal = space.l, vertical = space.s).semantics { liveRegion = LiveRegionMode.Polite },
                     style = type.bodyMedium, color = colors.negative)
-                LazyColumn(Modifier.widthIn(max = 720.dp).fillMaxWidth().weight(1f), contentPadding = PaddingValues(space.l)) {
+                LazyColumn(Modifier.widthIn(max = OrbitTheme.width.chat).fillMaxWidth().weight(1f), contentPadding = PaddingValues(space.l)) {
                     item(key = "summary") {
                         Column(Modifier.padding(bottom = space.m), verticalArrangement = Arrangement.spacedBy(space.xs)) {
                             Text(run.goal, style = type.titleMedium, color = colors.text)
@@ -175,7 +175,7 @@ private fun DeskLeadComment(
     val uiResources = LocalResources.current
     val space = OrbitTheme.space
     Column(Modifier.fillMaxWidth().padding(vertical = space.s), verticalArrangement = Arrangement.spacedBy(space.s)) {
-        if (line != null) Text(uiResources.getString(R.string.fleet_lead_comment_line, line), style = OrbitTheme.type.labelLarge, color = OrbitTheme.colors.accent)
+        if (line != null) Text(uiResources.getString(R.string.fleet_lead_comment_line, line), style = OrbitTheme.type.labelMedium, color = OrbitTheme.colors.accent)
         DeskDraftField(session, DeskDraft.LeadComment, target, note, ready, change)
         DeskHint(uiResources.getString(R.string.fleet_lead_comment_help))
         FlowRow(horizontalArrangement = Arrangement.spacedBy(space.s), verticalArrangement = Arrangement.spacedBy(space.s)) {

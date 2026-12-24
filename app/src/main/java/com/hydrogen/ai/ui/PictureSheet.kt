@@ -86,7 +86,7 @@ internal fun PictureDialog(sheet: PictureSheet, quote: (String, PictureJob) -> P
     val offer = quote(prompt, job)
     // A stray tap beside the sheet must not lose a long description.
     Dialog(onDismiss, DialogProperties(dismissOnClickOutside = false, usePlatformDefaultWidth = false)) {
-        Surface(Modifier.widthIn(max = 560.dp).fillMaxWidth().padding(space.l).imePadding(),
+        Surface(Modifier.widthIn(max = OrbitTheme.width.sheet).fillMaxWidth().padding(space.l).imePadding(),
             color = colors.surface, contentColor = colors.text, shape = OrbitTheme.shapes.xl) {
             Column(Modifier.padding(space.l), verticalArrangement = Arrangement.spacedBy(space.m)) {
                 Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(space.m)) {
@@ -121,7 +121,7 @@ internal fun PictureDialog(sheet: PictureSheet, quote: (String, PictureJob) -> P
 private fun <T> Choices(label: String, all: List<T>, chosen: T, name: @Composable (T) -> String, onChoose: (T) -> Unit) {
     val space = OrbitTheme.space
     Column(verticalArrangement = Arrangement.spacedBy(space.xs)) {
-        Text(label, style = OrbitTheme.type.labelLarge, color = OrbitTheme.colors.muted)
+        Text(label, style = OrbitTheme.type.labelMedium, color = OrbitTheme.colors.muted)
         FlowRow(horizontalArrangement = Arrangement.spacedBy(space.xs), verticalArrangement = Arrangement.spacedBy(space.xs)) {
             all.forEach { item ->
                 OrbitButton(name(item), { onChoose(item) }, Modifier.semantics { selected = item == chosen },
@@ -157,7 +157,7 @@ internal fun MadePicture(photos: List<AttachmentManifestItem>) {
             if (bitmap != null) {
                 val ratio = bitmap.width.toFloat() / bitmap.height
                 Image(bitmap, stringResource(R.string.picture_made),
-                    Modifier.widthIn(max = 420.dp * ratio).fillMaxWidth().aspectRatio(ratio).clip(OrbitTheme.shapes.m))
+                    Modifier.widthIn(max = OrbitTheme.width.prose * ratio).fillMaxWidth().aspectRatio(ratio).clip(OrbitTheme.shapes.m))
             } else {
                 Text(stringResource(if (preview == null) R.string.ui_loading_photo else R.string.ui_this_photo_isn_t_available_on_this_phone),
                     style = OrbitTheme.type.bodyMedium, color = OrbitTheme.colors.muted)

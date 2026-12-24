@@ -37,7 +37,7 @@ internal fun DeskDraftField(
     val change: (String) -> Unit = { if (enabled && it.length <= field.limit) onValueChange(it) }
     Column(verticalArrangement = Arrangement.spacedBy(OrbitTheme.space.xs)) {
         // Keep the label outside the input so it never competes with the mic at large type.
-        Text(label, Modifier.fillMaxWidth(), style = OrbitTheme.type.labelLarge)
+        Text(label, Modifier.fillMaxWidth(), style = OrbitTheme.type.labelMedium)
         OrbitTextField(
             value, change, label = null, Modifier.fillMaxWidth().semantics { contentDescription = label },
             enabled = enabled, singleLine = false, minLines = 2, maxLines = 6,

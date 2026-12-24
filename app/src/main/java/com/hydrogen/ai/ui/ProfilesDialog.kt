@@ -177,7 +177,7 @@ private fun ProfilesDialog(switcher: ProfileSwitcher) {
     var deleting by remember { mutableStateOf<Profile?>(null) }
     val close = { switcher.managing = false }
     Dialog(onDismissRequest = close, properties = DialogProperties(usePlatformDefaultWidth = false)) {
-        Surface(Modifier.widthIn(max = 560.dp).fillMaxWidth().padding(space.l).imePadding(),
+        Surface(Modifier.widthIn(max = OrbitTheme.width.sheet).fillMaxWidth().padding(space.l).imePadding(),
             color = colors.surface, contentColor = colors.text, shape = OrbitTheme.shapes.xl) {
             Column(Modifier.verticalScroll(rememberScrollState()).padding(bottom = space.l),
                 verticalArrangement = Arrangement.spacedBy(space.s)) {

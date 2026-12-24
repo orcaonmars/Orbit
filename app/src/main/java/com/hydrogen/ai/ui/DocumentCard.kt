@@ -126,7 +126,7 @@ fun DocumentCard(document: ReplyPart.Document, streaming: Boolean, showTextToggl
         border = BorderStroke(1.dp, orbit.line),
         modifier = Modifier
             .fillMaxWidth()
-            .widthIn(max = 480.dp)
+            .widthIn(max = OrbitTheme.width.prose)
     ) {
         Column(modifier = Modifier.padding(OrbitTheme.space.m)) {
             Row(verticalAlignment = Alignment.CenterVertically) {

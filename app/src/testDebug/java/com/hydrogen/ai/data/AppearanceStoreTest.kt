@@ -10,6 +10,7 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
+import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 
 /** The default accent moved from Sun to Tide. Nobody who chose an accent may lose it. */
@@ -24,6 +25,35 @@ class AppearanceStoreTest {
         assertEquals(AppearancePrefs(accent = AccentId.TIDE), store.load())
         saved.edit().putString("theme_mode", "DARK").apply()
         assertEquals(AppearancePrefs(ThemeMode.DARK, AccentId.TIDE), store.load())
+    }
+
+    @Test fun aNewInstallIsNightAndStaysNightAfterItsFirstUpdate() {
+        installed(first = 1_000, updated = 1_000)
+        assertEquals(ThemeMode.DARK, store.load().themeMode)
+        installed(first = 1_000, updated = 9_000)
+        assertEquals(ThemeMode.DARK, AppearanceStore(context).load().themeMode)
+    }
+
+    @Test fun aPhoneUpdatedFromAnOlderVersionKeepsItsTheme() {
+        installed(first = 1_000, updated = 9_000)
+        assertEquals("Nobody chose a theme, so Orbit goes on following the phone", ThemeMode.SYSTEM, store.load().themeMode)
+        store.save(store.load().copy(haptics = false))
+        assertEquals(ThemeMode.SYSTEM, store.load().themeMode)
+    }
+
+    @Test fun aSavedThemeIsNeverReplaced() {
+        for (first in listOf(1_000L, 9_000L)) for (mode in ThemeMode.entries) {
+            installed(first, updated = 9_000)
+            saved.edit().clear().putString("theme_mode", mode.name).apply()
+            assertEquals(mode, store.load().themeMode)
+        }
+    }
+
+    private fun installed(first: Long, updated: Long) {
+        shadowOf(context.packageManager).getInternalMutablePackageInfo(context.packageName).apply {
+            firstInstallTime = first
+            lastUpdateTime = updated
+        }
     }
 
     @Test fun everySavedAccentStays() {

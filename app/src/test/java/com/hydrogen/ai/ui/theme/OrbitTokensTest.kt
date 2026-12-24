@@ -15,11 +15,18 @@ class OrbitTokensTest {
     @Test fun nightMatchesTheDesktopDeskAndTide() {
         val night = OrbitPalettes.of(dark = true)
         assertEquals(OrbitPalettes.Night, night)
-        assertEquals(Color(0xFF16181A), night.bg)
-        assertEquals(Color(0xFF191B1E), night.sidebar)
-        assertEquals(Color(0xFF222428), night.surface)
-        assertEquals(Color(0xFF25272B), night.raised)
-        assertEquals(Color(0xFFF3F0EA), night.text)
+        assertEquals(Color(0xFF111315), night.bg)
+        assertEquals(Color(0xFF15181B), night.sidebar)
+        assertEquals(Color(0xFF1B1E22), night.surface)
+        assertEquals(Color(0xFF202428), night.raised)
+        assertEquals(Color(0xFF272B30), night.surface2)
+        assertEquals(Color(0xFF343A40), night.line)
+        assertEquals(Color(0xFF6E747B), night.fieldLine)
+        assertEquals(Color(0xFFECEEF0), night.text)
+        assertEquals(Color(0xFFA6ADB4), night.muted)
+        assertEquals(Color(0xFF8E959D), night.faint)
+        assertEquals(Color(0xFFFF8A80), night.negative)
+        assertEquals(Color(0xFF6FCF8E), night.positive)
         assertEquals(Color(0xFF5FD0BF), night.accent)
         assertEquals(night.accent, night.accentFill)
         assertEquals(Color(0xFF04201C), night.onAccent)
@@ -38,8 +45,12 @@ class OrbitTokensTest {
         assertEquals(RoundedCornerShape(10.dp), tokens.m)
         assertEquals(RoundedCornerShape(16.dp), tokens.l)
         assertEquals(RoundedCornerShape(20.dp), tokens.xl)
-        assertEquals(RoundedCornerShape(28.dp), tokens.xxl)
+        assertEquals(tokens.xl, tokens.materialShapes().extraLarge)
         assertEquals(RoundedCornerShape(percent = 50), tokens.pill)
+    }
+
+    @Test fun columnsHaveFourWidths() {
+        assertEquals(listOf(420, 560, 640, 720).map { it.dp }, with(OrbitWidths()) { listOf(prose, sheet, page, chat) })
     }
 
     @Test fun shortMotionIsOrderedAndNeverOvershoots() {

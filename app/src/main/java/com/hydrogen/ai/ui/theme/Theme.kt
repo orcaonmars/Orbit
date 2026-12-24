@@ -55,7 +55,7 @@ internal fun orbitColorScheme(p: OrbitPalette): ColorScheme {
         onSurface = p.text,
         surfaceVariant = p.surface2,
         onSurfaceVariant = p.muted,
-        // Elevated surfaces get a warm neutral lift, never an accent tint.
+        // Elevated surfaces get a neutral lift, never an accent tint.
         surfaceTint = p.line,
         inverseSurface = p.text,
         inverseOnSurface = p.bg,
@@ -101,7 +101,8 @@ private val base = Typography().withFamily(OrbitFonts.Sans)
 /**
  * Bundled Geist throughout. Greetings, empty states and page titles are Geist 600.
  * Sizes are sp / line height. The reply style is bodyLarge (16/26), the UI style bodyMedium
- * (15/21), and the meta style labelSmall (12/16). Code uses [OrbitFonts.Mono] at 13.5/20.
+ * (15/21), labels are labelMedium (13/18) and captions bodySmall (12/16). labelLarge and
+ * labelSmall are not for screens: only stock Material components read them. Code uses [OrbitFonts.Mono] at 13.5/20.
  */
 internal val OrbitTypography = base.copy(
     displayLarge = base.displayLarge.copy(fontWeight = FontWeight.SemiBold),
@@ -135,9 +136,9 @@ internal val OrbitTypography = base.copy(
     titleSmall = base.titleSmall.copy(fontWeight = FontWeight.Medium, fontSize = 16.sp, lineHeight = 22.sp, letterSpacing = 0.sp),
     bodyLarge = base.bodyLarge.copy(fontWeight = FontWeight.Normal, fontSize = 16.sp, lineHeight = 26.sp, letterSpacing = 0.sp),
     bodyMedium = base.bodyMedium.copy(fontWeight = FontWeight.Normal, fontSize = 15.sp, lineHeight = 21.sp, letterSpacing = 0.sp),
-    bodySmall = base.bodySmall.copy(fontWeight = FontWeight.Normal, fontSize = 12.sp, lineHeight = 17.sp, letterSpacing = 0.sp),
+    bodySmall = base.bodySmall.copy(fontWeight = FontWeight.Normal, fontSize = 12.sp, lineHeight = 16.sp, letterSpacing = 0.sp),
     labelLarge = base.labelLarge.copy(fontWeight = FontWeight.Medium, fontSize = 15.sp, lineHeight = 21.sp, letterSpacing = 0.sp),
-    labelMedium = base.labelMedium.copy(fontWeight = FontWeight.Medium, fontSize = 13.sp, lineHeight = 17.sp, letterSpacing = 0.sp),
+    labelMedium = base.labelMedium.copy(fontWeight = FontWeight.Medium, fontSize = 13.sp, lineHeight = 18.sp, letterSpacing = 0.sp),
     labelSmall = base.labelSmall.copy(fontWeight = FontWeight.Medium, fontSize = 12.sp, lineHeight = 16.sp, letterSpacing = 0.1.sp)
 )
 

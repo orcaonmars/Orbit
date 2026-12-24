@@ -64,7 +64,7 @@ internal fun EmptyChatGreeting(hour: Int, name: String?, contextTitle: String?, 
     if (contextTitle != null) {
         Text(
             text = contextTitle,
-            style = type.labelLarge,
+            style = type.labelMedium,
             color = colors.muted,
             textAlign = TextAlign.Center,
             modifier = Modifier.fillMaxWidth().semantics { heading() }
