@@ -11,7 +11,7 @@ internal enum class RelayReason(val label: String, private val waitSeconds: Int)
     RATE("Request limit reached", 60),
     QUOTA("Daily quota reached", 86_400),
     CREDITS("Out of credits", 3_600),
-    OUTAGE("Service unavailable", 60),
+    OUTAGE("Provider unavailable", 60),
     CONTEXT("This chat needs a larger context window", 0);
 
     fun waitMillis(error: ProviderError): Long =

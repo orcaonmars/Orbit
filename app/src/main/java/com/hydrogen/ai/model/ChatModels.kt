@@ -123,7 +123,7 @@ data class RelayConfig(
             supportsThinking = true,
             maxContextTokens = maxContextTokensBudget,
             maxImagesPerRequest = ImageLimits.effectiveCap(this),
-            sharedQuotaNote = "Limits and billing come from your account with this service. Orbit never pays for anything."
+            sharedQuotaNote = "Limits and billing come from your account with this provider. Orbit never pays for anything."
         )
         ProviderRoute.GEMINI_HYDROGEN_RELAY -> ProviderCapabilities(
             supportsText = true,
@@ -243,7 +243,7 @@ enum class ProviderErrorCategory(val title: String) {
     MODEL_NOT_FOUND("Model not found"),
     CONTEXT_TOO_LONG("Chat too long for this model"),
     REQUEST_TOO_LARGE("Message too large"),
-    OVERLOADED("Service is busy"),
+    OVERLOADED("Provider is busy"),
     REGION_UNAVAILABLE("Not available in your region"),
     INTERRUPTED("Reply cut off")
 }

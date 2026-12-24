@@ -54,7 +54,7 @@ A standard Ollama server doesn’t need a key. Over USB, a blank field keeps any
 saved key. If Orbit shows one, make sure it belongs to this server before you
 look up models. The Wi-Fi route doesn’t show a key field.
 
-Tap **Find models**, choose the installed model and tap **Save and test connection**.
+Tap **Find models**, choose the installed model and tap **Save and test**.
 Send a short text question before attaching photos.
 
 If the list is empty, check `ollama ls`. If the PC can answer but the phone can’t,

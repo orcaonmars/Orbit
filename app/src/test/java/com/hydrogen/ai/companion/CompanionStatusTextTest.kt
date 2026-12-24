@@ -56,7 +56,7 @@ class CompanionStatusTextTest {
     @Test
     fun beforeTheFirstCheckOnlyAPairedPhoneIsToldToCheck() {
         assertEquals(emptyList<String>(), CompanionStatusText.summary(paired = false, health = null))
-        assertEquals(listOf("Not checked yet. Tap Check connection."), CompanionStatusText.summary(true, null))
+        assertEquals(listOf("Not checked yet. Tap Check pairing."), CompanionStatusText.summary(true, null))
     }
 
     @Test
@@ -178,7 +178,7 @@ class CompanionStatusTextTest {
         val disconnected = CompanionStatusText.approvalLine("DISCONNECTED", waiting = false)
         assertTrue(disconnected.contains("Disconnected from your PC."))
         assertTrue(disconnected.contains("Nothing ran."))
-        assertTrue(disconnected.contains("Check connection"))
+        assertTrue(disconnected.contains("Check pairing"))
 
         val expired = CompanionStatusText.approvalLine("EXPIRED", waiting = false)
         assertTrue(expired.contains("expired", ignoreCase = true))
@@ -207,7 +207,7 @@ class CompanionStatusTextTest {
             CompanionStatusText.approvalLine("expired", waiting = false)
         )
         assertEquals(
-            "Status on your PC is unavailable. Tap Check connection.",
+            "Status on your PC is unavailable. Tap Check pairing.",
             CompanionStatusText.approvalLine("   ", waiting = false)
         )
         assertEquals("Denied on your PC. Nothing ran.", CompanionStatusText.taskLine(" denied ", 0))
@@ -218,6 +218,6 @@ class CompanionStatusTextTest {
         assertEquals("Pending on your PC", CompanionStatusText.taskLine("PENDING", 0))
         assertEquals("Denied on your PC. Nothing ran.", CompanionStatusText.taskLine("DENIED", 0))
         assertEquals("Expired before finishing", CompanionStatusText.taskLine("EXPIRED", 0))
-        assertEquals("Disconnected from your PC. Tap Check connection.", CompanionStatusText.taskLine("DISCONNECTED", 50))
+        assertEquals("Disconnected from your PC. Tap Check pairing.", CompanionStatusText.taskLine("DISCONNECTED", 50))
     }
 }

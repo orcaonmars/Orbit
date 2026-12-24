@@ -208,23 +208,23 @@ object Dictation {
     )
 
     const val NO_SPEECH_MESSAGE = "Didn't catch that. Try again."
-    const val SERVICE_RETRY_MESSAGE = "On-device speech stopped. Tap to try your phone's speech service."
+    const val SERVICE_RETRY_MESSAGE = "On-device speech stopped. Tap to try your phone's speech recognition."
     const val MIC_PERMISSION_MESSAGE = "Orbit needs the microphone to hear you."
     const val ON_DEVICE_NOTE = "Speech is turned into text on this phone."
-    const val SERVICE_NOTE = "Your phone's speech service turns speech into text. Orbit doesn't keep the audio."
-    const val UNAVAILABLE_MESSAGE = "This phone has no speech service Orbit can use."
+    const val SERVICE_NOTE = "Your phone's speech recognition turns speech into text. Orbit doesn't keep the audio."
+    const val UNAVAILABLE_MESSAGE = "This phone has no speech recognition Orbit can use."
 
     /** What happened plus the fix, in Orbit's voice. */
     fun errorMessage(code: Int): String = when (code) {
         Error.NO_MATCH, Error.SPEECH_TIMEOUT -> NO_SPEECH_MESSAGE
         Error.NETWORK, Error.NETWORK_TIMEOUT ->
-            "Your phone's speech service needs a connection. Check it, then try again."
+            "Your phone's speech recognition needs the internet. Check your network, then try again."
         Error.AUDIO -> "Couldn't use the microphone. Close other apps that are using it, then try again."
         Error.INSUFFICIENT_PERMISSIONS -> MIC_PERMISSION_MESSAGE
         Error.RECOGNIZER_BUSY, Error.TOO_MANY_REQUESTS ->
-            "Your phone's speech service is busy. Wait a moment, then try again."
+            "Your phone's speech recognition is busy. Wait a moment, then try again."
         Error.LANGUAGE_NOT_SUPPORTED, Error.LANGUAGE_UNAVAILABLE ->
-            "Your phone's speech service doesn't have your language yet. Add it in the phone's settings, then try again."
+            "Your phone's speech recognition doesn't have your language yet. Add it in the phone's settings."
         else -> "Speech input stopped. Try again."
     }
 }

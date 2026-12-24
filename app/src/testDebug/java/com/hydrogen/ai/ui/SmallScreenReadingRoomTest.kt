@@ -159,7 +159,7 @@ class SmallScreenReadingRoomTest {
         compose.onNode(hasText(photoError) and hasClickAction()).assertIsDisplayed()
         // The standing hint waits behind the newer message. A notice with a button is never shortened. It scrolls, and all of its text comes before the button.
         compose.onNodeWithText("1 more").performScrollTo().performClick()
-        compose.onNodeWithText("Orbit isn't connected to a model yet. Pick a service to start chatting.", useUnmergedTree = true)
+        compose.onNodeWithText("Orbit isn't connected to a model yet. Choose a model to start chatting.", useUnmergedTree = true)
             .performScrollTo().assertTextFits()
         compose.onNodeWithText("Set up").performScrollTo().assertIsDisplayed()
     }
@@ -186,10 +186,10 @@ class SmallScreenReadingRoomTest {
 
     @Test fun aChangedModelIsNotHiddenBehindALongPhotoNotice() = whereItGoesIsInViewBeforeThePhotoNotice(
         ChatConnectionPreference(ProviderRoute.GEMINI_HYDROGEN_RELAY, "http://old.example", "old-model"),
-        "Your next message goes to scroll-fixture on 127.0.0.1 instead.")
+        "Your next message goes to scroll-fixture on 127.0.0.1.")
 
     @Test fun aChatWithNoSavedModelIsNotHiddenBehindALongPhotoNotice() = whereItGoesIsInViewBeforeThePhotoNotice(
-        null, "Your next message sends this chat to scroll-fixture on 127.0.0.1.")
+        null, "Your next message sends the chat to scroll-fixture on 127.0.0.1.")
 
     @Test fun tappingTheModelInUseAtTheTopSettlesAChatWithNoSavedModel() = tappingTheModelInUseSettles(null)
 

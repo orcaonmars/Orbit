@@ -1,5 +1,6 @@
 package com.hydrogen.ai.ui
 
+import com.hydrogen.ai.ui.components.OrbitNote
 import com.hydrogen.ai.ui.components.orbitChoice
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.platform.LocalContext
@@ -68,8 +69,9 @@ fun CompareModelsDialog(
         confirm = OrbitDialogAction(uiResources.getString(R.string.ui_ask), enabled = pick != null) { pick?.let(onAsk) },
         dismiss = OrbitDialogAction(uiResources.getString(R.string.saved_prompts_cancel)) { onDismiss() }
     ) {
-        Text(
+        OrbitNote(
             uiResources.getString(R.string.compare_models_disclosure),
+            uiResources.getString(R.string.compare_models_disclosure_details),
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant
         )

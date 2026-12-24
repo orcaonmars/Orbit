@@ -1,5 +1,6 @@
 package com.hydrogen.ai.ui
 
+import com.hydrogen.ai.ui.components.OrbitNote
 import com.hydrogen.ai.ui.components.OrbitFilterChip
 import com.hydrogen.ai.ui.components.OrbitSheet
 import com.hydrogen.ai.ui.components.OrbitButton
@@ -76,8 +77,9 @@ fun PersonalSheet(
                 style = MaterialTheme.typography.titleLarge,
                 modifier = Modifier.semantics { heading() }
             )
-            Text(
+            OrbitNote(
                 uiResources.getString(R.string.locale_orbit_saves_your_profile_on_this_phone_and),
+                uiResources.getString(R.string.locale_orbit_saves_your_profile_on_this_phone_and_details),
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )

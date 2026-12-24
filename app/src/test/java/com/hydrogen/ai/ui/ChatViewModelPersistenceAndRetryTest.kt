@@ -994,7 +994,7 @@ class ChatViewModelPersistenceAndRetryTest {
             advanceUntilIdle()
             assertEquals("Reopening must not resend", 0, calls)
             val interrupted = vm.uiState.value.activeConversation!!.messages[1]
-            assertTrue(interrupted.error!!.userMessage.contains("may still have finished and counted"))
+            assertTrue(interrupted.error!!.userMessage.contains("may still count it"))
 
             vm.retryMessage("a1")
             advanceUntilIdle()

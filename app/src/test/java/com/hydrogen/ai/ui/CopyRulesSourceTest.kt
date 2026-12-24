@@ -43,6 +43,53 @@ class CopyRulesSourceTest {
         assertTrue("Old screen or button names in visible strings: $offenders", offenders.isEmpty())
     }
 
+    /** Every text in strings.xml, plurals too, with its name. */
+    private fun texts(folder: String): List<Pair<String, String>> {
+        val xml = File("src/main/res/$folder/strings.xml").readText(Charsets.UTF_8)
+        val single = Regex("<string name=\"([^\"]+)\"[^>]*>(.*?)</string>", RegexOption.DOT_MATCHES_ALL)
+            .findAll(xml).map { it.groupValues[1] to it.groupValues[2] }
+        val plural = Regex("<plurals name=\"([^\"]+)\"[^>]*>(.*?)</plurals>", RegexOption.DOT_MATCHES_ALL).findAll(xml)
+            .flatMap { group -> Regex("<item[^>]*>(.*?)</item>").findAll(group.groupValues[2]).map { group.groupValues[1] to it.groupValues[1] } }
+        return (single + plural).toList().also { assertTrue("No texts in $folder", it.size > 1_000) }
+    }
+
+    /** One noun per idea: a provider runs models, and an assistant is a set of instructions. */
+    @Test
+    fun oneNounForEachIdea() {
+        val old = Regex("\\b(services?|connections?|personas?)\\b", RegexOption.IGNORE_CASE)
+        val inResources = texts("values").filter { (_, text) -> old.containsMatchIn(text) }
+        assertTrue("Say provider, model, network or assistant: $inResources", inResources.isEmpty())
+        // Sentences written in code. Lower-case notes to a model, protocol names and developer errors are not copy.
+        val sentence = Regex("^\"[A-Z][^\"]* [^\"]*\"$")
+        val inCode = literals().filter { (file, text) ->
+            sentence.matches(text) && old.containsMatchIn(text.replace(Regex("\\$\\{.*"), "")) && file !in setOf("OlderCopy.kt", "CustomPersonaLibrary.kt", "LanHttpTransport.kt")
+        }.toList()
+        assertTrue("Say provider, model, network or assistant: $inCode", inCode.isEmpty())
+    }
+
+    @Test
+    fun buttonsSayWhatTheyDo() {
+        val offenders = texts("values").filter { (_, text) -> Regex("\\b(OK|Okay)\\b", RegexOption.IGNORE_CASE).containsMatchIn(text) }
+        assertTrue("Use a verb, never OK: $offenders", offenders.isEmpty())
+    }
+
+    /** A longer explanation is one short sentence, with the rest in a "_details" text that OrbitNote folds away. */
+    @Test
+    fun longTextStandsBehindDetails() {
+        val all = texts("values")
+        val names = all.map { it.first }.toSet()
+        val offenders = all.filter { (name, text) ->
+            text.replace("\\", "").length > 120 && !(name.endsWith("_details") && name.removeSuffix("_details") in names)
+        }.map { it.first }
+        assertTrue("Over 120 characters: $offenders", offenders.isEmpty())
+        val missing = names.filter { it.endsWith("_details") }.filterNot { name -> usedInCode.contains("R.string.$name") }
+        assertTrue("Details that no screen shows: $missing", missing.isEmpty())
+    }
+
+    private val usedInCode by lazy {
+        File("src/main/java").walkTopDown().filter { it.extension == "kt" }.joinToString("\n") { it.readText() }
+    }
+
     @Test
     fun screensDoNotShipUnfinishedCopy() {
         val unfinished = listOf("coming soon", "work in progress", "under construction", "not implemented",

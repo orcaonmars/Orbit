@@ -127,7 +127,7 @@ class HttpGeminiHydrogenRelayBackend(
                             category = ProviderErrorCategory.UNKNOWN_PROTOCOL,
                             httpStatus = code,
                             userMessage = "${service ?: "The server at ${hostAndPort(baseUrl)}"} answered, but not in a way Orbit understands, so the " +
-                                "connection and key weren't checked. Check the address. For a server on another PC, use " +
+                                "address and key weren't checked. Check the address. For a server on another PC, use " +
                                 "https and add its key.",
                             technicalDetail = SecretRedactor.redact(
                                 "GET /v1/gemini/status -> $code; " + body.takeWhole(400), listOf(token)
@@ -664,7 +664,7 @@ class HttpGeminiHydrogenRelayBackend(
                     category = ProviderErrorCategory.UNKNOWN_PROTOCOL,
                     httpStatus = code,
                     userMessage = "${serviceNameOf(baseUrl) ?: hostAndPort(baseUrl)} answered, but not like an " +
-                        "OpenAI-format service. Check the address, or pick the Anthropic format if the service uses it.",
+                        "OpenAI-format server. Check the address, or pick the Anthropic format if the provider uses it.",
                     technicalDetail = SecretRedactor.redact("GET /v1/models -> $code; " + body.takeWhole(400), listOf(token)),
                     sourceLayer = "relay"
                 )
@@ -677,7 +677,7 @@ class HttpGeminiHydrogenRelayBackend(
             }
             return RelayHealthResult.Reachable(
                 authenticated = false,
-                detail = "Connected. The service lists ${modelCount(ids.size)}; $modelNote. " +
+                detail = "Connected. The provider lists ${modelCount(ids.size)}; $modelNote. " +
                     "Your key is confirmed by your first chat."
             )
         } finally {

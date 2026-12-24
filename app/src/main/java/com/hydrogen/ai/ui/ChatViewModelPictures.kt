@@ -74,7 +74,7 @@ fun ChatViewModel.makePicture(quote: PictureQuote) {
     val config = state.relayConfig
     val key = credentialStore.getToken(config)
     if (key.isNullOrBlank()) {
-        _uiState.update { it.copy(pictureSheet = null, notice = "Add your API key for this service first. Nothing was sent.") }
+        _uiState.update { it.copy(pictureSheet = null, notice = "Add your API key for this provider first. Nothing was sent.") }
         return
     }
     val now = clock()

@@ -150,8 +150,8 @@ fun ChatViewModel.saveRelaySettings(
                 cleaned.openAiProtocol == previous.openAiProtocol) it.readiness
                 else buildBaselineReadiness(cleaned, hasToken, computeWorkMode(it.companion)),
             notice = if (extraKeys.isEmpty()) it.notice
-            else "Saved the first key as your main key and kept the others as backup keys " +
-                "(${backupLabels(cleaned).size} now). Turn on Use backup keys to try them when the main key stops working."
+            else "The first key is your main key. The others (${backupLabels(cleaned).size}) are backup keys. " +
+                "Turn on Use backup keys to try them."
         )
     }
     rememberChatConnection(cleaned)
@@ -373,18 +373,18 @@ internal fun buildBaselineReadiness(
             "The on-device model isn't installed yet. Pick another way to run your AI."
         ProviderRoute.ANTHROPIC_MESSAGES -> when {
             !hasToken -> "Add your Anthropic-compatible API key to start chatting."
-            else -> "Set to ${config.modelId}. The Anthropic-format connection hasn't been tested yet."
+            else -> "Set to ${config.modelId} with the Anthropic format. Not tested yet."
         }
         ProviderRoute.GOOGLE_AI_STUDIO_DIRECT -> when {
             !hasToken -> "Add your Google AI Studio API key to start chatting."
-            else -> "Set to ${config.modelId} with Google AI Studio. The connection hasn't been tested yet."
+            else -> "Set to ${config.modelId} with Google AI Studio. Not tested yet."
         }
         ProviderRoute.GEMINI_HYDROGEN_RELAY -> when {
-            config.baseUrl.isBlank() -> "Orbit isn't connected to a model yet. Pick a service to start chatting."
+            config.baseUrl.isBlank() -> "Orbit isn't connected to a model yet. Choose a model to start chatting."
             !hasToken && isLocalRelay(config) ->
-                "Set to ${config.modelId} on your own computer. The connection hasn't been tested yet."
+                "Set to ${config.modelId} on your own computer. Not tested yet."
             !hasToken -> "Server address saved. Add its access token to start chatting."
-            else -> "Set to ${config.modelId}. The connection hasn't been tested yet."
+            else -> "Set to ${config.modelId}. Not tested yet."
         }
     }
     return ProviderReadiness(

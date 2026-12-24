@@ -93,7 +93,7 @@ class ConversationStoreTest {
         val store = FileConversationStore(root, clock = { now })
         assertTrue(store.loadConversations().isEmpty())
         assertEquals(ChatsLoadProblem(unreadable = true, preservationFailed = true), store.lastLoadProblem())
-        assertTrue(store.lastLoadProblem()!!.notice.contains("original is still"))
+        assertTrue(store.lastLoadProblem()!!.notice.contains("still on this phone"))
         var blocked = false
         try { store.saveConversations(listOf(conversation("new", 5L))) }
         catch (_: java.io.IOException) { blocked = true }

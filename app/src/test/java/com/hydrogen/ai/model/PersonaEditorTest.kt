@@ -39,8 +39,8 @@ class PersonaEditorTest {
 
     @Test
     fun missingNameOrInstructionsIsExplained() {
-        assertEquals("The persona needs a name.", PersonaEditor.build(chef.copy(name = " ")).exceptionOrNull()?.message)
-        assertEquals("The persona needs instructions.", PersonaEditor.build(chef.copy(instructions = "\n")).exceptionOrNull()?.message)
+        assertEquals("The assistant needs a name.", PersonaEditor.build(chef.copy(name = " ")).exceptionOrNull()?.message)
+        assertEquals("The assistant needs instructions.", PersonaEditor.build(chef.copy(instructions = "\n")).exceptionOrNull()?.message)
     }
 
     @Test

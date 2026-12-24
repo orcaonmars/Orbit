@@ -205,7 +205,7 @@ internal class DeskController(
                                 error is DeskRefusal -> error.reason
                                 error is DeskFailure && !error.network -> error.description
                                 network -> OFFLINE
-                                else -> "Couldn't verify this connection. Check the pairing on your PC."
+                                else -> "Orbit couldn't verify your PC. Check the pairing there."
                             }
                             problem = if (interrupted) "$reason $CHECK_TASK" else reason
                             break

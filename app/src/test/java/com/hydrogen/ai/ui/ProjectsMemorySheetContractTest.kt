@@ -36,7 +36,7 @@ class ProjectsMemorySheetContractTest {
         assertTrue(projectSource.contains("confirmDelete"))
         assertTrue(projectSource.contains("R.string.ui_delete_this_project"))
         assertTrue(projectSource.contains("confirmDiscard"))
-        usesCopy(projectSource, "ui_chats_in_a_project_share_its_instructions_and_files", "stay on this phone")
+        usesCopy(projectSource, "ui_chats_in_a_project_share_its_instructions_and_files", "only with this project\\'s chats")
     }
 
     @Test fun projectSheetHandlesFilePickerErrorsLoadingAndClearedNameValidation() {

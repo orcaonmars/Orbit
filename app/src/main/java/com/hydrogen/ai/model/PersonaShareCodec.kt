@@ -83,7 +83,7 @@ object PersonaShareCodec {
         val bytes = json.encodeToString(clean).toByteArray(Charsets.UTF_8)
         val token = Base64.getUrlEncoder().withoutPadding().encodeToString(bytes)
         // Never hand out a code that decode would refuse.
-        require(token.length <= MAX_TOKEN) { "The persona code is too long." }
+        require(token.length <= MAX_TOKEN) { "The assistant code is too long." }
         return PREFIX + token
     }
 
@@ -99,9 +99,9 @@ object PersonaShareCodec {
         if (starts.isEmpty()) {
             return failure(
                 if (text.contains("orbit-persona:") || text.contains("hydrogen-persona:")) {
-                    "This persona code is from a newer Orbit version."
+                    "This assistant code is from a newer Orbit version."
                 } else {
-                    "No Orbit persona code found."
+                    "No Orbit assistant code found."
                 }
             )
         }
@@ -113,7 +113,7 @@ object PersonaShareCodec {
             if (result.isSuccess) return result
             if (firstError == null) firstError = result
         }
-        return firstError ?: failure("The persona code is empty.")
+        return firstError ?: failure("The assistant code is empty.")
     }
 
     private fun occurrences(text: String, prefix: String): List<Int> {
@@ -141,7 +141,7 @@ object PersonaShareCodec {
         c in 'A'..'Z' || c in 'a'..'z' || c in '0'..'9' || c == '-' || c == '_' || c == '+' || c == '/'
 
     private fun decodeToken(token: String): Result<SharedPersona> {
-        if (token.length > MAX_TOKEN) return failure("The persona code is too long.")
+        if (token.length > MAX_TOKEN) return failure("The assistant code is too long.")
         val decoded = try {
             val bytes = Base64.getUrlDecoder().decode(token.trimEnd('=').replace('+', '-').replace('/', '_'))
             Charsets.UTF_8.newDecoder()
@@ -150,14 +150,14 @@ object PersonaShareCodec {
                 .decode(ByteBuffer.wrap(bytes))
                 .toString()
         } catch (e: IllegalArgumentException) {
-            return failure("The persona code is damaged.")
+            return failure("The assistant code is damaged.")
         } catch (e: CharacterCodingException) {
-            return failure("The persona code is damaged.")
+            return failure("The assistant code is damaged.")
         }
         val shared = try {
             json.decodeFromString<SharedPersona>(decoded)
         } catch (e: Exception) {
-            return failure("The persona code is damaged.")
+            return failure("The assistant code is damaged.")
         }
         return validate(shared)
     }
@@ -168,15 +168,15 @@ object PersonaShareCodec {
         val tagline = clean(persona.tagline).trim()
         val greeting = clean(persona.greeting).trim()
         val instructions = clean(persona.instructions).trim()
-        if (name.isEmpty()) return failure("The persona needs a name.")
+        if (name.isEmpty()) return failure("The assistant needs a name.")
         if (name.length > MAX_NAME) return failure("The name is longer than $MAX_NAME characters.")
         if (tagline.length > MAX_TAGLINE) return failure("The tagline is longer than $MAX_TAGLINE characters.")
-        if (instructions.isEmpty()) return failure("The persona needs instructions.")
+        if (instructions.isEmpty()) return failure("The assistant needs instructions.")
         if (instructions.length > MAX_INSTRUCTIONS) {
             return failure("The instructions are longer than $MAX_INSTRUCTIONS characters.")
         }
         if (greeting.length > MAX_GREETING) return failure("The greeting is longer than $MAX_GREETING characters.")
-        if (persona.starters.size > MAX_STARTERS) return failure("A persona can have at most $MAX_STARTERS starters.")
+        if (persona.starters.size > MAX_STARTERS) return failure("An assistant can have at most $MAX_STARTERS starters.")
         val starters = persona.starters.map { starter ->
             val title = clean(starter.title).trim()
             val hint = clean(starter.hint).trim()

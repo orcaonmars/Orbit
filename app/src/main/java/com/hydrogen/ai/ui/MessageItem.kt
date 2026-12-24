@@ -882,7 +882,7 @@ private fun MessageStatusContent(
                     }
                     if (meta.isTruncated) {
                         add(when (meta.finishReason) {
-                            "stream_interrupted" -> noteCopy.message("Connection ended early. Partial reply saved.", temporaryChat)
+                            "stream_interrupted" -> noteCopy.message("The reply was cut off. Partial reply saved.", temporaryChat)
                             "tool_call_incomplete" -> uiResources.getString(R.string.locale_an_incomplete_tool_request_was_discarded)
                             else -> uiResources.getString(R.string.locale_reply_reached_its_output_limit)
                         })

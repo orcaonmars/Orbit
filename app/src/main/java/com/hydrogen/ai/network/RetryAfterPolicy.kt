@@ -39,9 +39,9 @@ object RetryAfterPolicy {
      */
     /** Shown in place of Thinking during the wait. Text only: no codes, and no promise beyond one more try. */
     fun waitNotice(waitSeconds: Int): String = when {
-        waitSeconds <= 0 -> "The service is busy. Trying again."
-        waitSeconds == 1 -> "The service is busy. Trying again in 1 second."
-        else -> "The service is busy. Trying again in $waitSeconds seconds."
+        waitSeconds <= 0 -> "The provider is busy. Trying again."
+        waitSeconds == 1 -> "The provider is busy. Trying again in 1 second."
+        else -> "The provider is busy. Trying again in $waitSeconds seconds."
     }
 
     fun decide(error: ProviderError, outputStarted: Boolean): Decision {

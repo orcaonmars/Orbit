@@ -104,7 +104,7 @@ class ChatHistoryPickerTest {
         choose()
         compose.onNodeWithText("Import \u201cOld notes\u201d?").assertIsDisplayed().assertTextFits()
         compose.onNodeWithText("1 chat is already here and was left out.", substring = true).assertIsDisplayed().assertTextFits()
-        compose.onNodeWithText(".\n\nNothing is sent", substring = true).assertExists()
+        compose.onNodeWithText("Nothing is sent now.", substring = true).assertExists()
         compose.onNodeWithText("Private text", substring = true).assertDoesNotExist()
         compose.onNodeWithText("Cancel").assertIsDisplayed().assertHeightIsAtLeast(48.dp).performClick()
         assertEquals(0, saves)

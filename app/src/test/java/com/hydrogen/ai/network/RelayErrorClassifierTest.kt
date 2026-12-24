@@ -15,7 +15,7 @@ class RelayErrorClassifierTest {
             assertEquals(ProviderErrorCategory.PAYMENT_REQUIRED_402, error.category)
             assertEquals(402, error.httpStatus)
             assertEquals(RelayErrorClassifier.LAYER_BILLING, error.sourceLayer)
-            assertTrue(error.userMessage.contains("didn't confirm"))
+            assertTrue(error.userMessage.contains("didn't say why"))
             assertFalse(RelayErrorClassifier.isTransientError(error.category))
         }
     }
@@ -37,7 +37,7 @@ class RelayErrorClassifierTest {
         )
         assertEquals(ProviderErrorCategory.OUT_OF_CREDITS, error.category)
         assertEquals(RelayErrorClassifier.LAYER_BILLING, error.sourceLayer)
-        assertTrue(error.userMessage.contains("plan allowance and your balance are both used up"))
+        assertTrue(error.userMessage.contains("your plan allowance and balance are used up"))
     }
 
     @Test fun billingVerification402TakesPrecedenceOverCreditSignals() {
@@ -46,7 +46,7 @@ class RelayErrorClassifierTest {
         )
         assertEquals(ProviderErrorCategory.BILLING_NOT_VERIFIED, error.category)
         assertEquals(RelayErrorClassifier.LAYER_BILLING, error.sourceLayer)
-        assertTrue(error.userMessage.contains("This is not used-up usage"))
+        assertTrue(error.userMessage.contains("so nothing was used"))
     }
 
     @Test fun explicitContentFilter402TakesPrecedenceOverBilling() {
@@ -236,7 +236,7 @@ class RelayErrorClassifierTest {
     }
 
     @Test fun xingChi403ClientNotAllowedIsClassifiedClearly() {
-        val body = """{"error":{"type":"permission_error","code":"client_not_allowed","message":"Only supported coding clients are allowed."}}"""
+        val body = """{"error":{"type":"permission_error","code":"client_not_allowed","message":"Only supported coding appss are allowed."}}"""
         val error = RelayErrorClassifier.classifyHttpError(
             statusCode = 403,
             responseBody = body,
@@ -246,12 +246,12 @@ class RelayErrorClassifierTest {
         assertEquals(403, error.httpStatus)
         assertEquals("provider_client", error.sourceLayer)
         assertTrue(error.userMessage.contains("XingChi"))
-        assertTrue(error.userMessage.contains("coding client"))
+        assertTrue(error.userMessage.contains("coding apps"))
         assertFalse(RelayErrorClassifier.isTransientError(error.category))
     }
 
     @Test fun sseClientNotAllowedErrorEnvelopeIsClassified() {
-        val payload = """{"error":{"code":"client_not_allowed","message":"Only supported coding clients are allowed."}}"""
+        val payload = """{"error":{"code":"client_not_allowed","message":"Only supported coding appss are allowed."}}"""
         val error = RelayErrorClassifier.classifySseErrorPayload(
             dataPayload = payload,
             serviceName = "XingChi"

@@ -62,6 +62,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
@@ -504,7 +505,7 @@ fun ChatScreen(
     }
     state.toolAsk?.let { ask ->
         // Nobody may be looking at the screen during a voice chat.
-        LaunchedEffect(ask) { voice.endChat("A tool needs your OK first, so voice chat ended.") }
+        LaunchedEffect(ask) { voice.endChat("A tool needs your approval first, so voice chat ended.") }
         ToolAskDialog(ask) { viewModel.answerToolAsk(ask, it) }
     }
     ChatPagesHost(
@@ -684,6 +685,8 @@ internal fun ComposerBar(
     webSearch: Boolean = false,
     /** False until a provider works: the field is read-only and says where to start. */
     providerReady: Boolean = true,
+    /** The model that gets the message, named in the empty field. */
+    modelName: String = "",
     screenshotShelf: ScreenshotShelf? = null,
     photoReading: PhotoReadingStatus? = null,
     onScreenshotPreset: ((ScreenshotPreset) -> Unit)? = null,
@@ -980,7 +983,13 @@ internal fun ComposerBar(
                         Box {
                             if (draftText.isEmpty()) {
                                 Text(
-                                    text = if (providerReady) uiResources.getString(R.string.ui_ask_anything) else uiResources.getString(R.string.ui_pick_a_service_to_start),
+                                    text = when {
+                                        !providerReady -> uiResources.getString(R.string.ui_pick_a_service_to_start)
+                                        modelName.isBlank() -> uiResources.getString(R.string.ui_message_orbit)
+                                        else -> uiResources.getString(R.string.ui_message_model, modelName)
+                                    },
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
                                     style = fieldStyle.copy(color = orbit.faint)
                                 )
                             }
@@ -1225,7 +1234,7 @@ private fun StagedPhoto(photos: List<AttachmentManifestItem>, index: Int, remova
 
 /** What happens to staged photos beyond the service's per-message limit. */
 internal fun stagedOverLimitText(total: Int, cap: Int, singles: Int, sheets: Int, dropped: Int): String {
-    if (cap <= 0) return "This connection can't take photos."
+    if (cap <= 0) return "This model can't take photos."
     val grids = if (sheets == 1) "1 numbered grid" else "$sheets numbered grids"
     val lead = "$total photos. Each request fits up to $cap, so photos ${singles + 1} to " +
         "${total - dropped} will go in $grids."

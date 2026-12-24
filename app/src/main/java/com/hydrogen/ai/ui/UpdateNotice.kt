@@ -1,5 +1,6 @@
 package com.hydrogen.ai.ui
 
+import com.hydrogen.ai.ui.components.OrbitNote
 import com.hydrogen.ai.ui.components.OrbitNotices
 import android.Manifest
 import android.content.ActivityNotFoundException
@@ -74,7 +75,7 @@ internal fun UpdateQuestion(onAnswer: (Boolean) -> Unit) {
             }
         }
     ) {
-        Text(stringResource(R.string.update_question_body))
+        OrbitNote(stringResource(R.string.update_question_body), stringResource(R.string.update_question_body_details), style = OrbitTheme.type.bodyMedium)
     }
 }
 

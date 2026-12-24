@@ -281,7 +281,7 @@ class PhotoBatchReaderTest {
             if (stops) {
                 assertEquals(name, listOf(1, 2), parts(service))
                 val message = (first as PhotoBatchReader.Outcome.Failed).failure.error.userMessage
-                assertTrue(message, message.endsWith("The service may still count requests that didn't finish." +
+                assertTrue(message, message.endsWith("The provider may still count requests that didn't finish." +
                     " This happened while Orbit was reading photos 21 to 40 of 60."))
             } else {
                 assertEquals(name, listOf(1, 2, 3), parts(service))
@@ -584,7 +584,7 @@ class PhotoBatchReaderTest {
             val stopped = reader.prepare(source, 4, "service", {
                 calls++
                 ChatDispatchResult.Failure(ProviderError(ProviderErrorCategory.NETWORK_TIMEOUT,
-                    userMessage = "Check your connection.", sourceLayer = layer))
+                    userMessage = "Check your network.", sourceLayer = layer))
             })
             assertTrue(stopped is PhotoBatchReader.Outcome.Failed)
             assertEquals(layer, if (layer == NetworkErrorClassifier.TIMEOUT) 2 else 1, calls)

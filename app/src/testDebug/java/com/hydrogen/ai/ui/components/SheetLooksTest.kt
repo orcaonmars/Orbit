@@ -78,7 +78,7 @@ class SheetLooksTest {
     @Test fun appearanceDarkLarger() = appearance(true, 1.3f)
     @Test fun appearanceLightLarger() = appearance(false, 1.3f)
 
-    private fun diagnostics(dark: Boolean, scale: Float) = looks("diagnostics", "Connection diagnostics", dark, scale) {
+    private fun diagnostics(dark: Boolean, scale: Float) = looks("diagnostics", "Model reports", dark, scale) {
         DiagnosticsSheet(emptyList(), {}, {})
     }
     @Test fun diagnosticsDark() = diagnostics(true, 1f)

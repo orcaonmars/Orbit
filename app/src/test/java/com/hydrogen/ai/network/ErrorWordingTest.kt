@@ -62,7 +62,7 @@ class ErrorWordingTest {
     fun dailyQuotaPromisesNoPaidFallback() {
         val error = RelayErrorClassifier.classifyHttpError(429, "free_tier requests per day exhausted")
         assertEquals(ProviderErrorCategory.QUOTA_DAILY_429, error.category)
-        assertTrue(error.userMessage.contains("never switches to a paid service"))
+        assertTrue(error.userMessage.contains("pick another model"))
     }
 
     @Test

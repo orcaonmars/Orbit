@@ -1,5 +1,6 @@
 package com.hydrogen.ai.ui
 
+import com.hydrogen.ai.ui.components.OrbitNote
 import com.hydrogen.ai.ui.components.OrbitNotices
 import androidx.compose.ui.platform.LocalResources
 import com.hydrogen.ai.R
@@ -94,10 +95,12 @@ internal fun WebSearchButton(
             confirm = OrbitDialogAction(uiResources.getString(if (enabled) R.string.ui_turn_off else R.string.ui_allow_search)) { confirm = false; onChange(!enabled) },
             dismiss = OrbitDialogAction(uiResources.getString(R.string.saved_prompts_cancel)) { confirm = false }
         ) {
-            Text(
-                if (paused) uiResources.getString(R.string.ui_this_chat_has_images_start_a_new_text_chat)
-                else searchDisclosure(provider, uiResources) + "\n\n" + uiResources.getString(R.string.locale_this_choice_is_saved_for_this_connection_tap)
-            )
+            if (paused) Text(uiResources.getString(R.string.ui_this_chat_has_images_start_a_new_text_chat))
+            else {
+                OrbitNote(searchDisclosure(provider, uiResources), uiResources.getString(R.string.locale_can_use_this_chat_s_text_including_pasted_details),
+                    style = OrbitTheme.type.bodyMedium)
+                Text(uiResources.getString(R.string.locale_this_choice_is_saved_for_this_connection_tap))
+            }
         }
     }
 }

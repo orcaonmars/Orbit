@@ -116,7 +116,7 @@ class LiveTurnsTest {
         assertNotNull(act { vm.startLiveTalk() })
         keys.setToken(config, null)
         assertNull(act { vm.startLiveTalk() })
-        assertEquals("Add your API key for this service first. Nothing was sent.", vm.uiState.value.notice)
+        assertEquals("Add your API key for this provider first. Nothing was sent.", vm.uiState.value.notice)
     }
 
     @Test fun aDeletedChatTakesNoMoreTurns() {

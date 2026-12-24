@@ -1,5 +1,6 @@
 package com.hydrogen.ai.ui
 
+import com.hydrogen.ai.ui.components.OrbitNote
 import com.hydrogen.ai.ui.components.OrbitFilterChip
 import com.hydrogen.ai.ui.components.orbitToggle
 import android.Manifest
@@ -97,7 +98,7 @@ internal fun ScheduledPromptsDialog(schedule: ScheduledPrompts, chosen: ChatConn
                     val open = editing
                     if (!state.loaded) return@Column
                     if (open == null) {
-                        Text(stringResource(R.string.schedule_note), style = OrbitTheme.type.bodySmall, color = colors.muted)
+                        OrbitNote(stringResource(R.string.schedule_note), stringResource(R.string.schedule_note_details))
                         if (state.unreadable) Text(stringResource(R.string.schedule_unreadable), style = OrbitTheme.type.bodyMedium, color = colors.negative)
                         state.prompts.forEach { prompt ->
                             PromptCard(prompt, onSwitch = { on -> scope.launch { failed = !schedule.setOn(prompt.id, on) } },

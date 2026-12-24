@@ -1,5 +1,6 @@
 package com.hydrogen.ai.ui
 
+import com.hydrogen.ai.ui.components.OrbitNote
 import android.text.format.DateUtils
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -74,7 +75,7 @@ internal fun OnlineBackupDialog(
                     OrbitIconButton(OrbitIcons.Close, stringResource(R.string.ui_close), close)
                 }
                 Column(Modifier.fillMaxWidth().padding(horizontal = space.l), verticalArrangement = Arrangement.spacedBy(space.s)) {
-                    Text(stringResource(R.string.online_backup_note), style = OrbitTheme.type.bodySmall, color = colors.muted)
+                    OrbitNote(stringResource(R.string.online_backup_note), stringResource(R.string.online_backup_note_details))
                     state.note?.let { note ->
                         Text(noteText(note, resources), Modifier.semantics { liveRegion = LiveRegionMode.Polite },
                             style = OrbitTheme.type.bodyMedium, color = if (note == OnlineNote.Saved) colors.text else colors.negative)
@@ -91,6 +92,7 @@ internal fun OnlineBackupDialog(
         visible = true,
         title = stringResource(R.string.online_backup_replace_title),
         message = stringResource(R.string.online_backup_replace_note),
+        details = stringResource(R.string.online_backup_replace_note_details),
         confirmLabel = stringResource(R.string.online_backup_replace),
         dismissLabel = stringResource(R.string.saved_prompts_cancel),
         onConfirm = { backup.start { save(chats(), replace = true) } },

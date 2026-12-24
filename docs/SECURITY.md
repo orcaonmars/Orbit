@@ -21,7 +21,7 @@ Nothing syncs until you turn it on in both apps and choose a chat. Chosen chats 
 session, only while Orbit is on screen. Finished messages, their file names and the names of the models travel. Files, thinking, tool results,
 instructions, comparisons and temporary chats stay on this phone. The PC hides text that looks like a key before it sends a chat; this
 phone sends your messages as you wrote them. A chat that arrives from the PC asks you to choose a model before you can send from it, so
-nothing in it reaches a service by surprise. Deleting a chat on one device leaves the other copy alone. Another PC starts with sync off.
+nothing in it reaches a provider by surprise. Deleting a chat on one device leaves the other copy alone. Another PC starts with sync off.
 
 ## PC file sharing (Orbit PC Companion)
 
@@ -53,13 +53,13 @@ another address with your sign-in. The server can still see when you back up and
 ## Provider codes
 
 A QR code can come from anyone, so reading one only fills in the setup page, after a review that leads with the address.
-Orbit names a service by its address, never by the name in the code. It refuses the same addresses as the setup page,
+Orbit names a provider by its address, never by the name in the code. It refuses the same addresses as the setup page,
 and also ones with a user name, query or fragment. A key in a code is ignored unless you say it is yours. Codes that Orbit
 makes never hold a key.
 
 ## Scheduled prompts
 
-A scheduled prompt goes to the service you chose for it, at the times you set. It carries the message and Orbit's standard
+A scheduled prompt goes to the provider you chose for it, at the times you set. It carries the message and Orbit's standard
 instructions, not your personal details, memory, projects or tools. The key stays in the Android Keystore. A request that
 was cut off is never sent again by itself, because it may have been billed. The notification shows the prompt's name,
 never the answer.

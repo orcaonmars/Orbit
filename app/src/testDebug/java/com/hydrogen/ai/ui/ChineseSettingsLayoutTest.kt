@@ -174,7 +174,7 @@ class ChineseSettingsLayoutTest {
         val copy = ProviderCopy(app, app.resources)
         val count = PhotoBatchReader.MAY_STILL_COUNT
         val part = "This happened while Orbit was reading photos 21 to 40 of 60."
-        assertEquals("服务没有返回第 21–40 张照片的读取结果。服务商仍可能把未完成的请求计入用量。问题发生在 Orbit 读取第 21–40 张照片时（共 60 张）。",
+        assertEquals("服务商没有返回第 21–40 张照片的读取结果。服务商仍可能把未完成的请求计入用量。问题发生在 Orbit 读取第 21–40 张照片时（共 60 张）。",
             copy.message("The service sent back no notes for photos 21 to 40. $count $part"))
         val offline = copy.message("This phone is offline. Connect to Wi-Fi or mobile data, then try again. Your message is saved.")
         assertEquals(offline + "问题发生在 Orbit 读取全部 40 张照片时。", copy.message(
@@ -188,12 +188,12 @@ class ChineseSettingsLayoutTest {
         val app = RuntimeEnvironment.getApplication()
         val copy = ProviderCopy(app, app.resources)
         val counts = "服务商仍可能计算这次用量。"
-        val sent = "你的消息已发出，但连接在收到回复前中断了。"
+        val sent = "你的消息已发出，但没有收到回复。"
         fun lost(step: RequestStep, hosted: Boolean) = NetworkErrorClassifier.afterSending(
             NetworkErrorClassifier.classify(java.net.SocketException("Connection reset"), "https://api.example.com", null, forChat = true)
                 .copy(lastStep = step), hosted).userMessage
         val saved = app.getString(R.string.ui_your_message_is_saved)
-        for ((step, text) in listOf(RequestStep.SENT to sent, RequestStep.REPLY_STARTED to "回复已经开始，但连接在回复完成前中断了。")) {
+        for ((step, text) in listOf(RequestStep.SENT to sent, RequestStep.REPLY_STARTED to "回复已经开始，但在完成前中断了。")) {
             assertEquals(text + saved, copy.message(lost(step, hosted = false)))
             assertEquals(text + counts + saved, copy.message(lost(step, hosted = true)))
         }
@@ -226,7 +226,7 @@ class ChineseSettingsLayoutTest {
         val readiness = ProviderReadiness(configured = true, authenticated = VerificationState.FAIL,
             statusDetail = "Add your Anthropic-compatible API key to start chatting.")
         compose.atLargeType { ConnectionStatusRow(readiness, isCurrent = true) }
-        compose.onNodeWithText("连接出现问题", useUnmergedTree = true).assertIsDisplayed().assertTextFits()
+        compose.onNodeWithText("需要处理", useUnmergedTree = true).assertIsDisplayed().assertTextFits()
         compose.onNodeWithText("添加兼容 Anthropic 的 API 密钥后即可开始对话。", useUnmergedTree = true)
             .assertIsDisplayed().assertTextFits()
     }
@@ -243,8 +243,8 @@ class ChineseSettingsLayoutTest {
             copy.restoreResult("Restored 1 chat. 2 already on this phone. Added 3 copies from the backup."))
         assertEquals("已从备份添加 1 个副本。", copy.restoreResult("Added 1 copy from the backup."))
         assertEquals("文件过大，无法导入。", copy.restoreResult("The file is too large to import."))
-        assertEquals("已设为 Example:model。尚未测试连接。",
-            copy.message("Set to Example:model. The connection hasn't been tested yet."))
+        assertEquals("已设为 Example:model。尚未测试。",
+            copy.message("Set to Example:model. Not tested yet."))
         assertEquals("记忆中已有：Demo note", copy.message("Already in memory: Demo note"))
         assertEquals("PDF，共 6 页", app.resources.getQuantityString(R.plurals.locale_pdf_pages, 6, 6))
         assertEquals("无法打开笔记。", app.resources.getString(SavedPanel.MEMORY.statusResource(PanelProblem.UNREADABLE)))
@@ -272,7 +272,7 @@ class ChineseSettingsLayoutTest {
         val resources = RuntimeEnvironment.getApplication().resources
         assertEquals("Demo-A 是唯一已保存的模型。Orbit 需要一个模型才能对话，请先添加另一个模型，再删除此模型。",
             deleteModelText(resources, "Demo-A", inUse = true, replacement = null))
-        assertEquals("此操作将移除 3 个已保存的模型，以及此手机上为 Demo server 保存的 API 密钥。对话会保留，Orbit 将先切换到 Demo-B。",
+        assertEquals("这会移除 Demo server 的 3 个已保存模型和 API 密钥。对话会保留。Orbit 会先切换到 Demo-B。",
             deleteProviderText(resources, "Demo server", 3, inUse = true, replacement = "Demo-B"))
         assertEquals(listOf(
             "LIGHT" to "精简：发送最近 4 轮对话，以及更早内容的简要摘要",
@@ -287,7 +287,7 @@ class ChineseSettingsLayoutTest {
         fun classified(code: Int, body: String, wait: String? = null) =
             RelayErrorClassifier.classifyHttpError(code, body, retryAfterHeader = wait, serviceName = "Demo service")
         val auth = classified(401, """{"error":"opaque auth diagnostic"}""")
-        assertEquals("Demo service 未接受你的 API 密钥。请在「模型和服务商」中检查或更换密钥。", copy.message(auth.userMessage))
+        assertEquals("Demo service 未接受你的 API 密钥。请在「模型与服务商」中检查或更换密钥。", copy.message(auth.userMessage))
         assertEquals("opaque auth diagnostic", auth.technicalDetail)
         val rate = classified(429, """{"error":"Too many requests per minute"}""", "30")
         assertEquals("短时间内向 Demo service 发出的请求太多。请在 30 秒后重试。", copy.message(rate.userMessage))
@@ -295,12 +295,12 @@ class ChineseSettingsLayoutTest {
         assertEquals("Demo service 目前正在限制请求次数，但未确认你的额度是否已用完。请等一分钟后重试。",
             copy.message(unknown.userMessage))
         val region = classified(403, """{"error":"unsupported_country"}""")
-        assertEquals("Demo service 在你所在的国家或地区不可用。请选择其他服务。", copy.message(region.userMessage))
+        assertEquals("Demo service 在你所在的国家或地区不可用。请选择其他服务商。", copy.message(region.userMessage))
         val unavailable = RetryAfterPolicy.withWaitExplained(classified(503, "{}"), 130)
         assertEquals("Demo service 暂时出现故障，请稍后重试。服务器要求 Orbit 等待约 3 分钟后再重试。",
             copy.message(unavailable.userMessage))
         val billing = classified(402, """{"error":{"message":"Billing verification failed. Demo provider detail"}}""")
-        assertEquals("Demo service 无法验证此账号的账单或付款方式，因此请求在到达模型前就被拒绝了。额度并未用完，但验证通过前也无法使用免费额度。请在 Demo service 网站检查付款方式。Demo service 返回的消息：“Billing verification failed. Demo provider detail”",
+        assertEquals("Demo service 无法验证你的付款方式，因此没有产生用量。请在 Demo service 网站检查。Demo service 返回的消息：“Billing verification failed. Demo provider detail”",
             copy.message(billing.userMessage))
         val unrelated = "A provider diagnostic should not be translated even if it mentions Try again in 5 seconds."
         assertEquals(unrelated, copy.message(unrelated))
@@ -309,7 +309,7 @@ class ChineseSettingsLayoutTest {
     @Test fun AndroidFeedbackKeepsCountsPrivacyAndOpaqueNames() {
         val app = RuntimeEnvironment.getApplication()
         val copy = ProviderCopy(app, app.resources)
-        assertEquals("服务正忙，将在 22 秒后重试。", copy.message(RetryAfterPolicy.waitNotice(22)))
+        assertEquals("服务商正忙，将在 22 秒后重试。", copy.message(RetryAfterPolicy.waitNotice(22)))
         assertEquals("第 3 张，共 12 张，4 KB，仅保留在此设备", attachmentCardDetail(app.resources, 3, 12, "4 KB", local = true))
         assertEquals("第 3 张，共 12 张，4 KB", attachmentCardDetail(app.resources, 3, 12, "4 KB", local = false))
         assertEquals("已移至 Demo project。", copy.message("Moved to Demo project."))
@@ -319,8 +319,8 @@ class ChineseSettingsLayoutTest {
             copy.message("Shared: adding photos to the draft, 2 repeated photo(s) left out."))
         assertEquals("分享内容：正在将照片添加到草稿，已跳过超出 500 张上限的 3 张照片。",
             copy.message("Shared: adding photos to the draft, 3 photo(s) over the 500-photo limit skipped."))
-        assertEquals("部分本机数据无法删除：API 密钥、未发送的草稿、已保存的连接、提示词、助手或缓存文件。请在「隐私和数据」中重试。",
-            copy.message("Some local data couldn't be deleted: API keys, unsent drafts, saved connections, prompts, personas or cached files. Retry in Privacy and data."))
+        assertEquals("部分本机数据无法删除：API 密钥、未发送的草稿、已保存的模型、提示词、助手或缓存文件。请在「隐私和数据」中重试。",
+            copy.message("Some local data couldn't be deleted: API keys, unsent drafts, saved models, prompts, assistants or cached files. Retry in Privacy and data."))
         assertEquals("Demo service 的主密钥暂时受限，因此这条消息使用了备用密钥 3。主密钥保持不变。",
             copy.message("Your main key for Demo service was briefly rate-limited, so Orbit used backup key 3 for this message. Your main key was kept."))
     }
@@ -332,8 +332,8 @@ class ChineseSettingsLayoutTest {
             copy.message("Server found with 2 models; 'demo-model' is listed. The key isn't checked here. Send a message to test a reply."))
         assertEquals("已在你的 Wi-Fi 上找到模型服务器，列出 1 个模型。其中没有“demo-model”，请从列表中选择一个模型。不会通过未加密的 Wi-Fi 发送密钥。请先发送一条简短的文字消息来测试回复。",
             copy.message("Model server found on your Wi-Fi with 1 model; 'demo-model' isn't listed. No key is sent over plain Wi-Fi. Send a message to test a reply."))
-        assertEquals("已连接，服务列出 0 个模型。首次对话成功后才能确认密钥有效。",
-            copy.message("Connected. The service lists 0 models; model list is empty. Your key is confirmed by your first chat."))
+        assertEquals("已连接，服务商列出 0 个模型。首次对话成功后才能确认密钥有效。",
+            copy.message("Connected. The provider lists 0 models; model list is empty. Your key is confirmed by your first chat."))
         assertEquals("Google AI Studio 已接受用于“demo-model”的密钥（HTTP 200）。请发送一条消息来测试回复。",
             copy.message("Google AI Studio key accepted for 'demo-model' (HTTP 200). Send a message to test a reply."))
         assertEquals("此检查只确认能否访问，不确认剩余额度。请发送一条简短的文字消息来测试回复。",
@@ -346,7 +346,7 @@ class ChineseSettingsLayoutTest {
         val app = RuntimeEnvironment.getApplication()
         val copy = ProviderCopy(app, app.resources)
         val auth = RelayErrorClassifier.classifyHttpError(401, "demo diagnostic", serviceName = "Demo")
-        assertEquals("Demo 未接受你的 API 密钥。请在「模型和服务商」中检查或更换密钥。Orbit 还尝试了 2 个备用密钥。",
+        assertEquals("Demo 未接受你的 API 密钥。请在「模型与服务商」中检查或更换密钥。Orbit 还尝试了 2 个备用密钥。",
             copy.message(auth.userMessage + " Orbit also tried your 2 backup keys."))
         assertEquals("Unknown text. Orbit also tried your 1 backup key.",
             copy.message("Unknown text. Orbit also tried your 1 backup key."))

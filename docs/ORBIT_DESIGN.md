@@ -117,7 +117,10 @@ One mic: it dictates into the message box. Voice chat, photos, files and saved p
 ## Copy
 
 - Say what happens, in plain words. "Pair Orbit Desktop", not "Connect your companion experience".
-- Buttons are verbs: Save, Import, Try again. Not "OK" when a verb fits.
+- Buttons are verbs: Save, Import, Try again. Never "OK".
+- One word for one idea: a model is what you chat with, a provider hosts it, an assistant is saved instructions. The message box says "Message" and the model's name.
+- One short sentence at a time. A string over 120 characters goes behind Details: use `OrbitNote`, or `details` on `OrbitDialog`, with a second string named `…_details`. What costs money, deletes or shares something stays in the first sentence. `CopyRulesSourceTest` checks the words, the buttons and the length.
+- When you reword an error that is saved in chats, add the old English to `OlderCopy`, so older chats still read in the phone's language.
 - Errors say what went wrong and what is safe: "Your message is saved; tap Try again."
 - No filler: no "seamless", "powerful", "magic", "Oops", "Let's get started", no exclamation marks.
 - No middle dots or arrows in app strings, except in the telemetry line under the newest reply: model, tokens, cost and time in Commit Mono 12, faint, with unknown parts left out; `CopyRulesSourceTest` checks this.
@@ -126,7 +129,7 @@ One mic: it dictates into the message box. Voice chat, photos, files and saved p
 
 ## Screens
 
-- Empty chat: the mark and the name of the model that will answer, then a dashed row for adding a stack of screenshots, up to two recent chats, and one line with the photo limit of the chosen service. The assistant picker and the row for pairing Orbit Desktop come last; hiding that row, or pairing once, moves it to the foot of the chat list. "Answers can be wrong" shows before a model is set up and in About, not under the message box. A limit on screen must come from the code that enforces it. No generic prompt cards.
+- Empty chat: the mark and the name of the model that will answer, then a dashed row for adding a stack of screenshots, up to two recent chats, and one line with the photo limit of the chosen provider. The assistant picker and the row for pairing Orbit Desktop come last; hiding that row, or pairing once, moves it to the foot of the chat list. "Answers can be wrong" shows before a model is set up and in About, not under the message box. A limit on screen must come from the code that enforces it. No generic prompt cards.
 - First run: one filled button, "Get a free Gemini key", with its detail line under it. The other ways to start are plain rows with muted icons. A new key is tested with one short message to the chosen model, with room for one token of reply; a server without a key is only asked for its models.
 - Orbit Desktop is the phone's one PC entry. Reading files on the PC is a part of it, called PC files, not a second pairing.
 - An open chat keeps room to read. When the window is short for its text size (568 dp at 200%, for example), the context note takes one row that opens on tap. A warning that the prompt may not fit is never shortened. A notice above the chat that is too long for its half of the space ends in "…" and opens on tap, but a notice with a button always shows all of its text above the button; a problem that just happened comes before standing hints.

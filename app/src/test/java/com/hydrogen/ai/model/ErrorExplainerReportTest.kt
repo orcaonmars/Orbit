@@ -38,7 +38,7 @@ class ErrorExplainerReportTest {
         val expected = "Orbit error report\n" +
             "Time: 1970-01-01 00:00:00\n" +
             "Problem: Too many requests\n" +
-            "Service: OpenAI\n" +
+            "Provider: OpenAI\n" +
             "Model: gpt-x\n" +
             "Status: 429\n" +
             "Where: provider\n" +
@@ -80,7 +80,7 @@ class ErrorExplainerReportTest {
         val expected = "Orbit error report\n" +
             "Time: 2023-11-14 22:13:20\n" +
             "Problem: Can't reach the server\n" +
-            "Service: 192.168.1.5:1234\n" +
+            "Provider: 192.168.1.5:1234\n" +
             "Where: client\n" +
             "Message: No answer.\n" +
             "App: Orbit 0.9\n" +
@@ -99,7 +99,7 @@ class ErrorExplainerReportTest {
             detail = "  "
         )
         val report = ErrorExplainer.report(entry, "1.0", utc)
-        assertTrue(report.contains("\nService: Your server\n"))
+        assertTrue(report.contains("\nProvider: Your server\n"))
         assertTrue(report.contains("\nProblem: Server problem\n"))
         // Blank model and blank detail leave their lines out.
         assertFalse(report.contains("Model:"))
@@ -112,7 +112,7 @@ class ErrorExplainerReportTest {
     fun namedServiceWinsOverServerHost() {
         val entry = fullEntry().copy(serverHost = "10.0.0.2:8080")
         val report = ErrorExplainer.report(entry, "1.2.3", utc)
-        assertTrue(report.contains("\nService: OpenAI\n"))
+        assertTrue(report.contains("\nProvider: OpenAI\n"))
         assertFalse(report.contains("10.0.0.2"))
     }
 

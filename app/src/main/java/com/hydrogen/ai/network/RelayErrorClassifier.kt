@@ -132,7 +132,7 @@ object RelayErrorClassifier {
         ) {
             return error(
                 ProviderErrorCategory.CONTENT_FILTERED,
-                "The AI service's safety filter blocked this reply. Try rewording your message.",
+                "The provider's safety filter blocked this reply. Try rewording your message.",
                 "provider_policy"
             )
         }
@@ -142,10 +142,8 @@ object RelayErrorClassifier {
         if (looksBillingNotVerified(statusCode, bodyLower)) {
             return error(
                 ProviderErrorCategory.BILLING_NOT_VERIFIED,
-                "${svc ?: "This service"} couldn't verify the billing or payment method on your account, so it " +
-                    "turned this request away before it reached a model. This is not used-up usage, and free " +
-                    "allowance can't be used until the check passes. Check the payment method on the " +
-                    "${svc ?: "service"} website." + quotedServerText(responseBody, svc),
+                "${svc ?: "This provider"} couldn't verify your payment method, so nothing was used. " +
+                    "Check it on the ${svc ?: "provider"} website." + quotedServerText(responseBody, svc),
                 LAYER_BILLING
             )
         }
@@ -155,21 +153,17 @@ object RelayErrorClassifier {
         if (statusCode == 402 && bodyLower.contains("insufficient_funds")) {
             return error(
                 ProviderErrorCategory.OUT_OF_CREDITS,
-                "${svc ?: "The service"} reports that your plan allowance and your balance are both used up. A " +
-                    "zero balance alone doesn't cause this while allowance is left. Check usage on the " +
-                    "${svc ?: "service"} dashboard, wait for the allowance to reset, or add balance there. Orbit " +
-                    "never pays for anything." + quotedServerText(responseBody, svc),
+                "${svc ?: "The provider"} says your plan allowance and balance are used up. " +
+                    "Add balance on the ${svc ?: "provider"} website, or wait for the reset." + quotedServerText(responseBody, svc),
                 LAYER_BILLING, retryAfterSeconds
             )
         }
 
         if (looksOutOfCredits(statusCode, bodyLower)) {
             val message = if (svc != null) {
-                "Your $svc account is out of credits or has no billing set up. Add credits on the $svc website, or " +
-                    "pick another service. Orbit never pays for anything."
+                "Your $svc account is out of credits or has no billing set up. Add credits there, or pick another provider."
             } else {
-                "Your account with this service is out of credits or has no billing set up. Add credits on its " +
-                    "website, or pick another service. Orbit never pays for anything."
+                "Your account is out of credits or has no billing set up. Add credits, or pick another provider."
             }
             return error(ProviderErrorCategory.OUT_OF_CREDITS, message, LAYER_BILLING, retryAfterSeconds)
         }
@@ -177,8 +171,8 @@ object RelayErrorClassifier {
         if (statusCode == 402) {
             return error(
                 ProviderErrorCategory.PAYMENT_REQUIRED_402,
-                "${svc ?: "The service"} returned a payment-required response, but it didn't confirm that your credits " +
-                    "are exhausted. Check your plan, balance and payment status on its dashboard, or pick another model.",
+                "${svc ?: "The provider"} asked for payment but didn't say why. " +
+                    "Check your plan and balance there, or pick another model.",
                 LAYER_BILLING
             )
         }
@@ -188,14 +182,13 @@ object RelayErrorClassifier {
         // the model, so it says nothing about this key or account: another key hits the same wall.
         if (looksUpstreamSharedThrottle(statusCode, bodyLower)) {
             val tail = if (svc == "OpenRouter") {
-                " Try again shortly, or pick openrouter/free, which sends the chat to a free model that is available."
+                " Try again soon, or pick openrouter/free."
             } else {
-                " Try again shortly, or pick another model."
+                " Try again soon, or pick another model."
             }
             return error(
                 ProviderErrorCategory.OVERLOADED,
-                "The provider behind this model is rate-limited right now. That limit is shared by everyone using " +
-                    "the model, so it is not your key or your quota.$tail",
+                "This model is busy for everyone, so it isn't your key.$tail",
                 LAYER_UPSTREAM_SHARED,
                 retryAfterSeconds
             )
@@ -206,9 +199,8 @@ object RelayErrorClassifier {
         if (statusCode == 429 && ZERO_QUOTA.containsMatchIn(bodyLower)) {
             return error(
                 ProviderErrorCategory.FORBIDDEN_403,
-                "${svc ?: "The service"} gives this model no free quota on your plan (its limit is 0), so it is not " +
-                    "that your quota is used up. Pick a model the free tier includes, or turn on billing with " +
-                    "${svc ?: "the service"} yourself.",
+                "Your ${svc ?: "provider"} plan has no free use of this model. " +
+                    "Pick a free model, or turn on billing with ${svc ?: "the provider"}.",
                 LAYER_PLAN
             )
         }
@@ -216,7 +208,7 @@ object RelayErrorClassifier {
         if (REGION_WORDS.any { bodyLower.contains(it) }) {
             return error(
                 ProviderErrorCategory.REGION_UNAVAILABLE,
-                "${svc ?: "This service"} isn't available in your country or region. Pick another service.",
+                "${svc ?: "This provider"} isn't available in your country or region. Pick another provider.",
                 LAYER_REGION
             )
         }
@@ -224,8 +216,7 @@ object RelayErrorClassifier {
         if (statusCode in setOf(400, 413, 422) && CONTEXT_WORDS.any { bodyLower.contains(it) }) {
             return error(
                 ProviderErrorCategory.CONTEXT_TOO_LONG,
-                "This chat is longer than the model can read at once. Start a new chat, remove large attachments, " +
-                    "or pick a model that reads more.",
+                "This chat is longer than the model can read. Start a new chat, remove large files, or pick another model.",
                 LAYER_CONTEXT, retryAfterSeconds
             )
         }
@@ -236,7 +227,7 @@ object RelayErrorClassifier {
             listOf("unsupported", "not supported", "invalid", "not allowed", "unknown", "unrecognized", "not permitted")
                 .any { bodyLower.contains(it) }) {
             return error(ProviderErrorCategory.BAD_REQUEST_400,
-                "The model or provider rejected this reasoning setting. Select Automatic in the composer or Models and providers, then retry.",
+                "This model doesn't accept this reasoning setting. Choose Automatic, then try again.",
                 "provider_reasoning")
         }
 
@@ -247,9 +238,8 @@ object RelayErrorClassifier {
         ) {
             return error(
                 ProviderErrorCategory.MODEL_NOT_FOUND,
-                "${svc ?: "The service"} has no provider for this model that your account's privacy settings allow. " +
-                    "This is not a limit. Change the privacy or guardrail settings on the ${svc ?: "service"} " +
-                    "website, or pick another model.",
+                "Your ${svc ?: "provider"} privacy settings rule out this model. " +
+                    "Change them on the ${svc ?: "provider"} website, or pick another model.",
                 LAYER_MODEL
             )
         }
@@ -257,8 +247,8 @@ object RelayErrorClassifier {
         if (looksModelNotFound(statusCode, bodyLower, hosted = svc != null)) {
             return error(
                 ProviderErrorCategory.MODEL_NOT_FOUND,
-                "${svc ?: "The server"} doesn't have this model, or your key can't use it. Pick another model, or " +
-                    "tap Find models in Models and providers.",
+                "${svc ?: "The server"} doesn't have this model, or your key can't use it. " +
+                    "Tap Find models in Models and providers.",
                 LAYER_MODEL
             )
         }
@@ -295,7 +285,7 @@ object RelayErrorClassifier {
         val keyMessage = if (keyOwner != null) {
             "$keyOwner didn't accept your API key. Check or replace it in Models and providers."
         } else {
-            "The service didn't accept your API key. Check or replace it in Models and providers."
+            "The provider didn't accept your API key. Check or replace it in Models and providers."
         }
 
         return when (statusCode) {
@@ -304,8 +294,8 @@ object RelayErrorClassifier {
             } else {
                 error(
                     ProviderErrorCategory.BAD_REQUEST_400,
-                    "${svc ?: "The server"} couldn't handle this request, so retrying it unchanged won't help. " +
-                        "Try a shorter message, fewer attachments or another model.",
+                    "${svc ?: "The server"} couldn't handle this request, and retrying won't help. " +
+                        "Try a shorter message, fewer files or another model.",
                     if (svc != null) LAYER_KEY else "provider_or_relay"
                 )
             }
@@ -326,22 +316,21 @@ object RelayErrorClassifier {
             403 -> if (bodyLower.contains("verification_required") || bodyLower.contains("requires a verified account")) {
                 error(
                     ProviderErrorCategory.FORBIDDEN_403,
-                    "${svc ?: "This service"} requires a verified account for this model. Verify your account on " +
-                        "the ${svc ?: "service"} dashboard, then try again.",
+                    "${svc ?: "This provider"} requires a verified account for this model. Verify your account on " +
+                        "the ${svc ?: "provider"} dashboard, then try again.",
                     "provider_account"
                 )
             } else if (bodyLower.contains("client_not_allowed")) {
                 error(
                     ProviderErrorCategory.FORBIDDEN_403,
-                    "${svc ?: "This service"} doesn't allow Orbit to connect to this endpoint (it requires a " +
-                        "supported coding client). Pick another service.",
+                    "${svc ?: "This provider"} only lets certain coding apps use this address. Pick another provider.",
                     "provider_client"
                 )
             } else if (bodyLower.contains("insufficient_scope") || bodyLower.contains("missing_scope")) {
                 error(
                     ProviderErrorCategory.FORBIDDEN_403,
-                    "Your ${svc ?: "service"} key doesn't have permission to chat. Make a key with the inference " +
-                        "scope on the ${svc ?: "service"} website and paste it in Models and providers.",
+                    "Your ${svc ?: "provider"} key isn't allowed to chat. " +
+                        "On its website, make a key with the inference scope, then paste it in Orbit.",
                     LAYER_KEY
                 )
             } else if (keyWords) {
@@ -360,8 +349,8 @@ object RelayErrorClassifier {
             in 500..599 -> if (bodyLower.contains("provider_error")) {
                 error(
                     ProviderErrorCategory.SERVER_5XX,
-                    "The model provider behind ${svc ?: "this service"} failed on this request. That is not your " +
-                        "key or your allowance. Try again in a moment, or pick another model.",
+                    "The company running this model for ${svc ?: "this provider"} had a problem. " +
+                        "It isn't your key. Try again, or pick another model.",
                     LAYER_UPSTREAM_PROVIDER,
                     retryAfterSeconds
                 )
@@ -374,7 +363,7 @@ object RelayErrorClassifier {
 
             404 -> error(
                 ProviderErrorCategory.UNKNOWN_PROTOCOL,
-                "Orbit couldn't find a chat service at this address. Check the server address in Models and providers.",
+                "Nothing at this address answers chats. Check the server address in Models and providers.",
                 "relay"
             )
 
@@ -496,8 +485,8 @@ object RelayErrorClassifier {
             ProviderError(
                 category = ProviderErrorCategory.QUOTA_DAILY_429,
                 httpStatus = status,
-                userMessage = "The service reports a daily quota limit for this model or account. Check its reset time. Orbit never switches to a " +
-                    "paid service on its own.",
+                userMessage = "The provider reports a daily limit for this model or account. " +
+                    "Check when it resets, or pick another model.",
                 technicalDetail = detail,
                 retryAfterSeconds = retryAfter,
                 sourceLayer = "upstream_quota_daily"
@@ -508,7 +497,7 @@ object RelayErrorClassifier {
             val lead = if (isRate) {
                 if (svc != null) "Too many requests to $svc in a short time." else "Too many requests in a short time."
             } else {
-                "${svc ?: "The service"} is limiting requests right now. It has not confirmed that your quota is used up."
+                "${svc ?: "The provider"} is limiting requests right now. It has not confirmed that your quota is used up."
             }
             ProviderError(
                 category = ProviderErrorCategory.QUOTA_RATE_TPM_RPM_429,
@@ -560,7 +549,7 @@ object RelayErrorClassifier {
             ?: (root["message"] as? JsonPrimitive)?.contentOrNull
             ?: return ""
         val clean = takeWhole(SecretRedactor.redact(text).trim(), 200)
-        return if (clean.isEmpty()) "" else " ${svc ?: "The service"} says: \"$clean\""
+        return if (clean.isEmpty()) "" else " ${svc ?: "The provider"} says: \"$clean\""
     }
 
     /** At most [max] chars, never ending on the first half of an emoji's surrogate pair. */

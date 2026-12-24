@@ -106,7 +106,7 @@ class VoiceInputRegressionTest {
         val code = Dictation.Error.LANGUAGE_UNAVAILABLE
         assertFalse(Dictation.isNoSpeech(code))
         assertEquals(
-            "Your phone's speech service doesn't have your language yet. Add it in the phone's settings, then try again.",
+            "Your phone's speech recognition doesn't have your language yet. Add it in the phone's settings.",
             Dictation.errorMessage(code)
         )
     }

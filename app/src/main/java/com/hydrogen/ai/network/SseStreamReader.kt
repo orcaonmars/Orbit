@@ -30,7 +30,7 @@ internal data class AccumulatedStreamResult(
 internal object SseStreamReader {
 
     const val FILTERED_MESSAGE =
-        "The AI service's safety filter blocked this reply. Try rewording your message."
+        "The provider's safety filter blocked this reply. Try rewording your message."
     const val EMPTY_REPLY_MESSAGE =
         "The AI sent back an empty reply. Tap Try again, or pick another model."
 

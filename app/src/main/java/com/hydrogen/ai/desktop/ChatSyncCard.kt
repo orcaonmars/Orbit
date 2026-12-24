@@ -1,5 +1,6 @@
 package com.hydrogen.ai.desktop
 
+import com.hydrogen.ai.ui.components.OrbitNote
 import com.hydrogen.ai.ui.components.orbitToggle
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
@@ -61,7 +62,7 @@ internal fun ChatSyncCard(view: ChatSyncView, refused: List<String>, failed: Boo
             Text(resources.getString(R.string.chat_sync_title), Modifier.weight(1f), style = OrbitTheme.type.titleMedium)
             Switch(checked = view.on, onCheckedChange = null)
         }
-        DeskHint(resources.getString(R.string.chat_sync_detail))
+        OrbitNote(resources.getString(R.string.chat_sync_detail), resources.getString(R.string.chat_sync_detail_details), style = OrbitTheme.type.bodyMedium)
         val status = when (view.state) {
             SyncState.OFF -> null
             SyncState.CONNECTING -> resources.getString(R.string.chat_sync_connecting)

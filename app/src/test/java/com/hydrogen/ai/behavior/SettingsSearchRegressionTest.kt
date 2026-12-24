@@ -93,8 +93,8 @@ class SettingsSearchRegressionTest {
         val boldApi = "\uD835\uDC00\uD835\uDC0F\uD835\uDC08"
         val boldKeys = "\uD835\uDC24\uD835\uDC1E\uD835\uDC32\uD835\uDC2C"
 
-        assertTrue(SettingsSearch.matches(boldApi, "Connections", "Models and API keys"))
-        assertTrue(SettingsSearch.matches("$boldApi $boldKeys", "Connections", "Models and API keys"))
+        assertTrue(SettingsSearch.matches(boldApi, "Models", "Models and API keys"))
+        assertTrue(SettingsSearch.matches("$boldApi $boldKeys", "Models", "Models and API keys"))
         assertFalse(SettingsSearch.matches(boldApi, "Appearance", "Theme and text size"))
     }
 }

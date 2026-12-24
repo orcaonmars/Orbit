@@ -66,7 +66,7 @@ class PrivacySummaryTest {
         )
         for ((url, local) in urls) {
             val text = PrivacySummary.asText(facts(url = url))
-            assertEquals("for $url", local, text.contains("they continue to that PC"))
+            assertEquals("for $url", local, text.contains("then on to your PC"))
             // A USB port forward gives the PC a loopback address, so no address proves that nothing leaves.
             assertFalse("for $url", text.contains("stay on this phone."))
         }
@@ -150,7 +150,7 @@ class PrivacySummaryTest {
     @Test
     fun chatSyncReplacesTheClaimThatThePcIsOnlyContactedOnRequest() {
         val syncing = lines(facts().copy(desktopPaired = true, chatSync = true), "Your PC")
-        assertTrue(syncing.first().contains("the chats you chose are kept the same on that PC"))
+        assertTrue(syncing.first().contains("the chats you chose are kept the same on your PC"))
         assertFalse(syncing.any { it.contains("only while you have it open") })
         // Without a pairing there is nothing to sync with.
         assertTrue(lines(facts().copy(chatSync = true), "Your PC").single().contains("No PC is paired"))
@@ -159,7 +159,7 @@ class PrivacySummaryTest {
     @Test
     fun pageAlwaysStatesNoTracking() {
         val text = PrivacySummary.asText(facts())
-        assertTrue(text.contains("no analytics or ads, and sends nothing to Orbit's makers by itself"))
+        assertTrue(text.contains("no analytics or ads, and sends its makers nothing by itself"))
         assertEquals(
             listOf("Where your messages go", "What stays on this phone", "Your PC", "Microphone", "No tracking"),
             PrivacySummary.sections(facts()).map { it.title }
@@ -179,16 +179,16 @@ class PrivacySummaryTest {
         val stored = "What stays on this phone"
 
         val sent = lines(facts(profile = true), where)
-        assertTrue(sent.any { it.contains("personal profile") && it.contains("temporary chats") && it.contains("same place") })
+        assertTrue(sent.any { it.contains("Your profile goes there too") && it.contains("temporary chats") })
         val internet = lines(facts(url = "https://openrouter.ai/api/v1", profile = true), where)
-        assertTrue(internet.any { it.contains("personal profile") })
-        assertTrue(lines(facts(profile = true), stored).any { it.contains("personal profile") && it.contains("only on this phone") })
+        assertTrue(internet.any { it.contains("Your profile") })
+        assertTrue(lines(facts(profile = true), stored).any { it.contains("Your personal profile") && it.contains("only on this phone") })
 
         // Nothing is sent: no profile line may contradict "no messages are sent anywhere".
         assertEquals(listOf(lines(facts(url = ""), where).single()), lines(facts(url = "", profile = true), where))
         assertEquals(1, lines(facts(route = ProviderRoute.LOCAL_OFFLINE, url = "", profile = true), where).size)
         // The profile itself is still saved on the phone even when nothing is sent.
-        assertTrue(lines(facts(url = "", profile = true), stored).any { it.contains("personal profile") })
+        assertTrue(lines(facts(url = "", profile = true), stored).any { it.contains("Your personal profile") })
 
         // Callers that don't report a profile get exactly the previous page, with no profile claim either way.
         assertFalse(PrivacySummary.asText(facts()).contains("personal profile", ignoreCase = true))
@@ -201,6 +201,6 @@ class PrivacySummaryTest {
     fun onlineBackupIsNamedOnlyWhenAFolderIsSetUp() {
         assertFalse(PrivacySummary.asText(facts()).contains("Online backup"))
         val text = PrivacySummary.asText(facts().copy(onlineBackup = true))
-        assertTrue(text, text.contains("only when you tap Back up now. They are encrypted on this phone first."))
+        assertTrue(text, text.contains("sends encrypted chats to the folder you set up, only when you tap Back up now."))
     }
 }

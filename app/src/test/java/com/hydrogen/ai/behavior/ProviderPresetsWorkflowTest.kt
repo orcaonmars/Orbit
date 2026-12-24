@@ -25,7 +25,7 @@ class ProviderPresetsWorkflowTest {
 
     @Test
     fun sectionLabelSearchReturnsExactlyThatGroupsCards() {
-        assertEquals(ProviderPresets.inGroup(PresetGroup.HOSTED), cardsMatchingWithSection("Online services"))
+        assertEquals(ProviderPresets.inGroup(PresetGroup.HOSTED), cardsMatchingWithSection("Online"))
         assertEquals(ProviderPresets.inGroup(PresetGroup.PC), cardsMatchingWithSection("pc"))
         assertEquals(ProviderPresets.inGroup(PresetGroup.OTHER), cardsMatchingWithSection("CUSTOM"))
     }

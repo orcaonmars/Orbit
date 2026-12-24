@@ -53,7 +53,7 @@ internal class ProviderRelayDispatch(private val cooldowns: RelayCooldowns) {
             var result = if (turn.begin()) {
                 output.capture(onDelta) { receive -> primary({ notes = it }, receive) }
             } else {
-                blocked("This connection is still waiting. Try later or choose another connection.")
+                blocked("This provider is still waiting. Try later or choose another one.")
             }
             while (true) {
                 currentCoroutineContext().ensureActive()

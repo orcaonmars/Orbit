@@ -18,7 +18,7 @@ class ProviderPresetsContractTest {
     @Test
     fun presetGroupsPartitionCatalogInDeclarationOrderWithStableLabels() {
         assertEquals(
-            listOf("Online services", "On your PC", "Custom providers"),
+            listOf("Online", "On your PC", "Custom providers"),
             PresetGroup.entries.map { it.label }
         )
 

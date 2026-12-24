@@ -50,7 +50,7 @@ class ProviderPresetsKeyHintTest {
     @Test
     fun anthropicKeyInOpenAiCardNamesAnthropic() {
         assertEquals(
-            "This looks like a key for Anthropic. Check that you picked the right service.",
+            "This looks like a key for Anthropic. Check that you picked the right provider.",
             ProviderPresets.keyFormatHint(ProviderPreset.OPENAI, "sk-ant-api03-abcdef")
         )
     }
@@ -66,12 +66,12 @@ class ProviderPresetsKeyHintTest {
     fun longestMatchingPrefixDecidesTheOwner() {
         // "sk-or-" (OpenRouter) beats the shorter "sk-" that OpenAI and DeepSeek share.
         assertEquals(
-            "This looks like a key for OpenRouter. Check that you picked the right service.",
+            "This looks like a key for OpenRouter. Check that you picked the right provider.",
             ProviderPresets.keyFormatHint(ProviderPreset.OPENAI, "sk-or-v1-abcdef")
         )
         // "sk-proj-" belongs to OpenAI alone.
         assertEquals(
-            "This looks like a key for OpenAI. Check that you picked the right service.",
+            "This looks like a key for OpenAI. Check that you picked the right provider.",
             ProviderPresets.keyFormatHint(ProviderPreset.CUSTOM, "sk-proj-abcdef")
         )
     }
@@ -88,11 +88,11 @@ class ProviderPresetsKeyHintTest {
     @Test
     fun otherPrefixesNameTheirService() {
         assertEquals(
-            "This looks like a key for xAI. Check that you picked the right service.",
+            "This looks like a key for xAI. Check that you picked the right provider.",
             ProviderPresets.keyFormatHint(ProviderPreset.GROQ, "xai-abcdefgh")
         )
         assertEquals(
-            "This looks like a key for Groq. Check that you picked the right service.",
+            "This looks like a key for Groq. Check that you picked the right provider.",
             ProviderPresets.keyFormatHint(ProviderPreset.OPENAI, "gsk_abcdefgh")
         )
     }
@@ -108,7 +108,7 @@ class ProviderPresetsKeyHintTest {
     @Test
     fun hintLooksAtTheCleanedKey() {
         assertEquals(
-            "This looks like a key for Anthropic. Check that you picked the right service.",
+            "This looks like a key for Anthropic. Check that you picked the right provider.",
             ProviderPresets.keyFormatHint(ProviderPreset.OPENAI, "Bearer sk-ant-abc123")
         )
         assertNull(ProviderPresets.keyFormatHint(ProviderPreset.ANTHROPIC, "  \"sk-ant-abc123\"  "))

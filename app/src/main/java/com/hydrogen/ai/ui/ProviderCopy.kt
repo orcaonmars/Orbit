@@ -33,8 +33,7 @@ internal class ProviderCopy(context: Context, private val resources: Resources) 
     }
 
     private val serviceTemplates by lazy {
-        serviceCopy.map { id ->
-            val wording = english.getString(id)
+        (serviceCopy.map { it to english.getString(it) } + OlderCopy.named.map { (wording, id) -> id to wording }).map { (id, wording) ->
             val groupBySlot = mutableMapOf<Int, Int>()
             val regex = buildString {
                 var end = 0
@@ -56,14 +55,14 @@ internal class ProviderCopy(context: Context, private val resources: Resources) 
     }
 
     private fun serviceName(name: String): String = when (name.lowercase(Locale.ROOT)) {
-        "the service", "this service", "service" -> resources.getString(R.string.ui_the_service)
+        "the provider", "this provider", "provider", "the service", "this service", "service" -> resources.getString(R.string.ui_the_service)
         "the server" -> resources.getString(R.string.locale_the_server)
         "the ai server" -> resources.getString(R.string.locale_the_ai_server)
         else -> name
     }
 
     private fun known(body: String): String? {
-        literal[body]?.let { return resources.getString(it) }
+        (literal[body] ?: OlderCopy.messages[body])?.let { return resources.getString(it) }
         templates.firstNotNullOfOrNull { (id, regex) ->
             regex?.matchEntire(body)?.let { match -> resources.getString(id, match.groupValues[1]) }
         }?.let { return it }
@@ -115,7 +114,7 @@ internal class ProviderCopy(context: Context, private val resources: Resources) 
         if (body.startsWith(deletionPrefix) && body.endsWith(deletionSuffix)) {
             val names = body.removePrefix(deletionPrefix).removeSuffix(deletionSuffix)
             // One established category itself contains commas. Match it as one unit.
-            val combined = "saved connections, prompts, personas or cached files"
+            val combined = "saved models, prompts, assistants or cached files"
             val parts = if (names.endsWith(combined)) {
                 names.removeSuffix(combined).removeSuffix(", ").split(", ").filter(String::isNotEmpty) + combined
             } else names.split(", ")
@@ -143,8 +142,9 @@ internal class ProviderCopy(context: Context, private val resources: Resources) 
         if (body.length > 2_048) return null
         known(body)?.let { return it }
         localNotice(body)?.let { return it }
-        if (body.endsWith(NetworkErrorClassifier.MAY_COUNT_IT)) {
-            return explainKnown(body.removeSuffix(NetworkErrorClassifier.MAY_COUNT_IT))
+        val mayCount = listOf(NetworkErrorClassifier.MAY_COUNT_IT, OlderCopy.MAY_COUNT_IT).firstOrNull(body::endsWith)
+        if (mayCount != null) {
+            return explainKnown(body.removeSuffix(mayCount))
                 ?.let { it + resources.getString(R.string.error_may_count_it) }
         }
         triedBackup.find(body)?.let { retry ->
@@ -187,7 +187,7 @@ internal class ProviderCopy(context: Context, private val resources: Resources) 
     private fun photoReadingFailure(body: String, temporary: Boolean): String? {
         val where = readingPhotos.find(body) ?: return null
         val before = body.substring(0, where.range.first)
-        val cause = before.removeSuffix(" " + PhotoBatchReader.MAY_STILL_COUNT)
+        val cause = before.removeSuffix(" " + PhotoBatchReader.MAY_STILL_COUNT).removeSuffix(" " + OlderCopy.MAY_STILL_COUNT)
         val translated = message(cause, temporary)
         if (translated == temporaryFailureWording(cause, temporary)) return null
         val (all, first, last, total) = where.destructured
@@ -262,7 +262,7 @@ internal class ProviderCopy(context: Context, private val resources: Resources) 
         private val sentenceEnd = Regex("""\. """)
         private val reportedQuote = Regex(""" ([^\r\n]{1,256}?) says: "([\s\S]{1,200})""" + '"')
         /** What a connection test found on a server that lists its models, as the relay backend words it. */
-        private val foundServer = Regex("""(Server found|Model server found on your Wi-Fi|Connected\. The service lists)(?: with)? (\d+) models?; (no model picked(?: yet)?|model list is empty|'([^\r\n]{1,256})' (is listed|is available|isn't listed|is not in its list))\. (.*)""")
+        private val foundServer = Regex("""(Server found|Model server found on your Wi-Fi|Connected\. The provider lists)(?: with)? (\d+) models?; (no model picked(?: yet)?|model list is empty|'([^\r\n]{1,256})' (is listed|is available|isn't listed|is not in its list))\. (.*)""")
         private val connectionTails = mapOf(
             "The key isn't checked here. Send a message to test a reply." to
                 listOf(R.string.connection_key_unchecked, R.string.connection_send_test),
@@ -303,8 +303,8 @@ internal class ProviderCopy(context: Context, private val resources: Resources) 
         )
         private val partialRecovery = Regex("""(?:(\d+) saved chats?(?: and (\d+) messages?)?|(\d+) messages?) couldn't be read and (?:was|were) left out\. A copy is kept on this phone\.""")
         private val triedBackup = Regex(""" Orbit also tried your (\d+) backup keys?\.$""")
-        private val busyWait = Regex("""The service is busy\. Trying again in (\d+) seconds?\.""")
-        private val backupCount = Regex("""Saved the first key as your main key and kept the others as backup keys \((\d+) now\)\. Turn on Use backup keys to try them when the main key stops working\.""")
+        private val busyWait = Regex("""The provider is busy\. Trying again in (\d+) seconds?\.""")
+        private val backupCount = Regex("""The first key is your main key\. The others \((\d+)\) are backup keys\. Turn on Use backup keys to try them\.""")
         private val backupChange = listOf(
             Regex("""Your main key for ([^\r\n]{1,256}) was briefly rate-limited, so Orbit used backup key (\d+) for this message\. Your main key was kept\.""") to R.string.locale_your_main_key_for_was_briefly_rate_limited,
             Regex("""Your main key for ([^\r\n]{1,256}) hit a limit or stopped working, so Orbit used backup key (\d+)\. It is now your main key\.""") to R.string.locale_your_main_key_for_hit_a_limit_or,
@@ -314,7 +314,7 @@ internal class ProviderCopy(context: Context, private val resources: Resources) 
         private val privacyCategories = mapOf(
             "PC pairing" to R.string.locale_pc_pairing,
             "API keys" to R.string.locale_api_keys,
-            "connection settings" to R.string.locale_connection_settings,
+            "model settings" to R.string.locale_connection_settings,
             "unsent drafts" to R.string.locale_unsent_drafts,
             "recovery copies" to R.string.locale_recovery_copies,
             "memory" to R.string.locale_memory,
@@ -322,7 +322,7 @@ internal class ProviderCopy(context: Context, private val resources: Resources) 
             "projects" to R.string.locale_projects,
             "error log" to R.string.locale_error_log,
             "attachments" to R.string.locale_attachments,
-            "saved connections, prompts, personas or cached files" to R.string.locale_saved_connections_prompts_personas_or_cached_files,
+            "saved models, prompts, assistants or cached files" to R.string.locale_saved_connections_prompts_personas_or_cached_files,
         )
         private val omittedShare = Regex("""(\d+) unsupported item\(s\) skipped""")
         private val repeatedShare = Regex("""(\d+) repeated photo\(s\) left out""")

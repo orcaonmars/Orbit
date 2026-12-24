@@ -204,7 +204,7 @@ class PhotoBatchReader(
                     ChatDispatchResult.Failure(
                         ProviderError(
                             category = ProviderErrorCategory.UNKNOWN_PROTOCOL,
-                            userMessage = "The service sent back no notes for photos $first to $last.",
+                            userMessage = "The provider sent back no notes for photos $first to $last.",
                             sourceLayer = "client"
                         )
                     )
@@ -296,7 +296,7 @@ class PhotoBatchReader(
 
     companion object {
         /** Same words as the string photo_may_still_count, so the chat can show them in the app's language. */
-        internal const val MAY_STILL_COUNT = "The service may still count requests that didn't finish."
+        internal const val MAY_STILL_COUNT = "The provider may still count requests that didn't finish."
         private const val ATTEMPTS = 2
         private const val DEFAULT_WAIT_SECONDS = 2
         private const val MAX_WAIT_SECONDS = 30

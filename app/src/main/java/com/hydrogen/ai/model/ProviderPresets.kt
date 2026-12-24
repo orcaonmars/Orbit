@@ -2,7 +2,7 @@ package com.hydrogen.ai.model
 
 /** Where a provider card is listed in "Models and providers". */
 enum class PresetGroup(val label: String) {
-    HOSTED("Online services"),
+    HOSTED("Online"),
     PC("On your PC"),
     OTHER("Custom providers")
 }
@@ -163,7 +163,7 @@ enum class ProviderPreset(
     ),
     CUSTOM(
         title = "Custom (OpenAI-compatible)",
-        subtitle = "Any OpenAI-compatible service: its base URL, your key and a model",
+        subtitle = "Any OpenAI-compatible provider: its base URL, your key and a model",
         route = ProviderRoute.GEMINI_HYDROGEN_RELAY,
         baseUrlProvider = { "" },
         defaultModelId = "",
@@ -229,7 +229,7 @@ object ProviderPresets {
     const val HYDROGEN_RELAY_PORT_NUMBER = 18757
     private const val HYDROGEN_RELAY_PORT = ":18757"
 
-    /** Hosted cards shown before "More services". The rest of [PresetGroup.HOSTED] follows behind the expander. */
+    /** Hosted cards shown before "More providers". The rest of [PresetGroup.HOSTED] follows behind the expander. */
     val FEATURED_HOSTED: List<ProviderPreset> = listOf(
         ProviderPreset.GOOGLE_GEMINI,
         ProviderPreset.ANTHROPIC,
@@ -419,7 +419,7 @@ object ProviderPresets {
         val owners = matches.filter { it.second == best }.map { it.first }
         if (preset in owners) return null
         val owner = owners.singleOrNull() ?: return null
-        return "This looks like a key for ${owner.title}. Check that you picked the right service."
+        return "This looks like a key for ${owner.title}. Check that you picked the right provider."
     }
 
     /**

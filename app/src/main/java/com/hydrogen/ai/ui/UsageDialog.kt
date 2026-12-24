@@ -1,5 +1,6 @@
 package com.hydrogen.ai.ui
 
+import com.hydrogen.ai.ui.components.OrbitNote
 import com.hydrogen.ai.ui.components.OrbitFilterChip
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -105,7 +106,7 @@ internal fun UsageDialog(chats: List<Conversation>, now: () -> Long = System::cu
                                 items(report.chats, key = { "chat " + it.id }) { PartRow(it) }
                             }
                             item {
-                                Text(stringResource(R.string.usage_note), Modifier.fillMaxWidth().padding(top = space.s), style = type.bodySmall, color = colors.muted)
+                                OrbitNote(stringResource(R.string.usage_note), stringResource(R.string.usage_note_details), Modifier.padding(top = space.s))
                             }
                         }
                     }

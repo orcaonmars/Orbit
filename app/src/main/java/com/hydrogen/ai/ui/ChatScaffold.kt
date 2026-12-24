@@ -419,6 +419,7 @@ internal fun ChatScaffold(
             if (voiceChatPhase == null) ReplyPlaybackBar(speaker)
             ComposerBar(
                 providerReady = state.readiness.configured,
+                modelName = ModelDisplayName.friendly(state.relayConfig.modelId),
                 onStartVoiceChat = onStartVoiceChat,
                 dictation = dictation,
                 dictationNotice = dictationNotice,

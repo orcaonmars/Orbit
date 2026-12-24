@@ -197,6 +197,12 @@ internal fun TemporaryChatBanner(
                     else uiResources.getString(R.string.ui_orbit_will_stop_adding_it_to_requests_in_this)
                 else -> uiResources.getString(R.string.ui_orbit_will_send_your_saved_name_details_and_reply)
             },
+            details = when {
+                infoOnly -> null
+                included -> if (web) uiResources.getString(R.string.ui_web_search_already_pauses_your_profile_orbit_will_stop_details)
+                    else uiResources.getString(R.string.ui_orbit_will_stop_adding_it_to_requests_in_this_details)
+                else -> uiResources.getString(R.string.ui_orbit_will_send_your_saved_name_details_and_reply_details)
+            },
             confirmLabel = when {
                 infoOnly -> uiResources.getString(R.string.ui_close)
                 included -> uiResources.getString(R.string.ui_turn_off)

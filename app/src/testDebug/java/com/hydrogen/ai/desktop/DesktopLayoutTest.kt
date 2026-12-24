@@ -107,7 +107,7 @@ class DesktopLayoutTest {
         show { DeskConnectionProgress(reconnecting = true) { cancelled = true } }
         fits("Reconnecting to your PC…")
         fits("Check Wi-Fi or Tailscale and keep Orbit Desktop open. Orbit won’t resend any actions.")
-        press("Cancel connection")
+        press("Cancel pairing")
         compose.runOnIdle { assertEquals(true, cancelled) }
     }
 
@@ -599,9 +599,9 @@ class DesktopLayoutTest {
             .replaceFirst("\"state\":\"waiting\"", "\"state\":\"asking\",\"raise\":1")).leadRun())
         val run = mutableStateOf(asking("LM Studio", "OpenAI"))
         show { DeskLeadCard(run.value, "session", true) { _, _, _ -> } }
-        fits("This task failed twice. gpt-5.5, high reasoning is stronger, but it doesn’t run on your PC: OpenAI would receive the task’s files, and it can cost money.")
+        fits("This task failed twice. gpt-5.5, high reasoning is stronger, but OpenAI would receive its files, and it can cost money.")
         compose.runOnIdle { run.value = asking("LM Studio", "New service") }
-        fits("This task failed twice. gpt-5.5, high reasoning is stronger, but it may not run on your PC: New service could receive the task’s files, and it can cost money.")
+        fits("This task failed twice. gpt-5.5, high reasoning is stronger, but New service could receive its files, and it can cost money.")
         compose.runOnIdle { run.value = asking("Anthropic", "OpenAI") }
         fits("This task failed twice. gpt-5.5, high reasoning is stronger, but it could use more than this task’s share of the cap.")
     }

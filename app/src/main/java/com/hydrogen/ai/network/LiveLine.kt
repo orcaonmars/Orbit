@@ -71,7 +71,7 @@ class OpenAiLiveDial(private val address: String = "https://api.openai.com/v1/re
     private fun dropped() = ProviderError(ProviderErrorCategory.UNKNOWN_PROTOCOL, userMessage = DROPPED, sourceLayer = "upstream")
 
     companion object {
-        const val DROPPED = "The live connection to OpenAI ended early. Try again."
+        const val DROPPED = "OpenAI ended the live chat early. Try again."
         private const val SERVICE = "OpenAI"
         private const val MAX_ERROR = 64L * 1024
         /** About 15 seconds of speech that couldn't be sent. */

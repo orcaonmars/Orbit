@@ -63,9 +63,9 @@ class LostAfterSendingTest {
         assertTrue(today(own).startsWith("Nothing answered at 127.0.0.1."))
     }
 
-    private val sent = "Your message was sent, but the connection ended before a reply arrived."
-    private val begun = "The reply started, but the connection ended before it was complete."
-    private val counts = " The service may still count it."
+    private val sent = "Your message was sent, but no reply arrived."
+    private val begun = "The reply started, but was cut off before it was complete."
+    private val counts = " The provider may still count it."
 
     @Test fun afterTheRequestWasSentItSaysHowFarItGot() {
         for ((step, text) in listOf(RequestStep.SENT to sent, RequestStep.REPLY_STARTED to begun)) {
@@ -88,7 +88,7 @@ class LostAfterSendingTest {
         assertEquals(listOf(wait, "If it keeps failing, check that the server is still running."), advice(own, RequestStep.SENT))
         assertEquals(listOf(wait, "Or pick a smaller model."), advice(own, RequestStep.REPLY_STARTED))
         for (step in listOf(RequestStep.SENT, RequestStep.REPLY_STARTED)) {
-            assertEquals(listOf("Check your connection.", "Then tap Try again."), advice(hosted, step))
+            assertEquals(listOf("Check your network.", "Then tap Try again."), advice(hosted, step))
         }
         assertTrue(advice(own, RequestStep.CONNECTING).any { it.contains("server is running") })
     }

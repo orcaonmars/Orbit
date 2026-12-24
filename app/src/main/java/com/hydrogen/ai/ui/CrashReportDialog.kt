@@ -1,5 +1,6 @@
 package com.hydrogen.ai.ui
 
+import com.hydrogen.ai.ui.components.OrbitNote
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.LiveRegionMode
@@ -78,7 +79,7 @@ internal fun CrashReportDialog(reports: CrashReports) {
             }
         }
     ) {
-        Text(stringResource(R.string.crash_report_body))
+        OrbitNote(stringResource(R.string.crash_report_body), stringResource(R.string.crash_report_body_details), style = OrbitTheme.type.bodyMedium)
         SelectionContainer {
             Text(report, style = MaterialTheme.typography.bodySmall, color = OrbitTheme.colors.muted)
         }

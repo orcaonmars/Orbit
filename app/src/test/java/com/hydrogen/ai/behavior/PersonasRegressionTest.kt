@@ -78,7 +78,7 @@ class PersonasRegressionTest {
             CustomPersonaLibrary.update(library, "custom-gone", invalidEdit).exceptionOrNull()?.message
         )
         assertEquals(
-            "The persona needs a name.",
+            "The assistant needs a name.",
             CustomPersonaLibrary.update(library, "custom-1", invalidEdit).exceptionOrNull()?.message
         )
     }
@@ -92,7 +92,7 @@ class PersonasRegressionTest {
             CustomPersonaLibrary.create(full, saved("Fresh"), "custom-3").exceptionOrNull()?.message
         )
         assertEquals(
-            "The persona needs a name.",
+            "The assistant needs a name.",
             CustomPersonaLibrary.create(full, SharedPersona(name = "", instructions = "Be new."), "custom-new")
                 .exceptionOrNull()?.message
         )
