@@ -196,4 +196,11 @@ class PrivacySummaryTest {
             ProviderRoute.GEMINI_HYDROGEN_RELAY, "http://127.0.0.1:11434/v1", false, 3, 2, true, 1
         )))
     }
+
+    @Test
+    fun onlineBackupIsNamedOnlyWhenAFolderIsSetUp() {
+        assertFalse(PrivacySummary.asText(facts()).contains("Online backup"))
+        val text = PrivacySummary.asText(facts().copy(onlineBackup = true))
+        assertTrue(text, text.contains("only when you tap Back up now. They are encrypted on this phone first."))
+    }
 }

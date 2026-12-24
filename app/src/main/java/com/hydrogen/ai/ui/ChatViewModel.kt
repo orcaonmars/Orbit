@@ -1554,6 +1554,9 @@ class ChatViewModel(
             state.isDeletingLocalData || state.isSending) null else state.conversations
     }
 
+    /** The saved chats for an online backup, or null while they are changing. */
+    internal fun chatsForBackup(): List<Conversation>? = if (historyImport.active) null else historyForImport()
+
     private suspend fun saveImportedChats(batch: ChatHistoryImport.Batch): Boolean = historySaveLock.withLock {
         if (historyForImport() !== batch.before) return@withLock false
         if (!persistConversations(batch.merged) || _uiState.value.isDeletingLocalData) return@withLock false

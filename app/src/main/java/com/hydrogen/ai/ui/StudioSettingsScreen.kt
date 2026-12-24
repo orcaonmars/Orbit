@@ -117,6 +117,7 @@ fun StudioSettingsScreen(
     onAbout: () -> Unit,
     onBackup: () -> Unit,
     onRestore: () -> Unit,
+    onOnlineBackup: (() -> Unit)? = null,
     onImportHistory: (() -> Unit)? = null,
     onPasteChatCode: (() -> Unit)? = null,
     onExportMarkdown: () -> Unit,
@@ -171,6 +172,10 @@ fun StudioSettingsScreen(
             SettingsDestination(stringResource(R.string.studio_settings_restore),
                 stringResource(R.string.studio_settings_restore_hint), OrbitIcons.Unarchive, onRestore, actsHere = true,
                 searchKeywords = StudioSettingsSearchKeywords.RESTORE),
+            onOnlineBackup?.let {
+                SettingsDestination(stringResource(R.string.online_backup), stringResource(R.string.online_backup_hint), OrbitIcons.Web, it,
+                    searchKeywords = listOf("webdav", "nextcloud", "cloud", "encrypted", "restore"))
+            },
             onImportHistory?.let {
                 SettingsDestination(uiResources.getString(R.string.ui_import_chats), uiResources.getString(R.string.ui_choose_conversations_json_from_a_chatgpt_export_or_a),
                     OrbitIcons.Book, it, actsHere = true, searchKeywords = listOf("history", "transfer", "migrate", "zip"))

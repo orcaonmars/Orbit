@@ -42,6 +42,7 @@ internal enum class PrivacyPhrase(val id: Int, val english: String) {
     PROFILE_LOCAL(R.string.privacy_card_profile_local, "Your personal profile, saved only on this phone."),
     DRAFTS(R.string.privacy_card_drafts, "Unsent drafts in normal chats are saved on this phone. Temporary drafts are not saved, and drafts are not included in exports."),
     KEYS(R.string.privacy_card_keys, "API keys are encrypted with the Android Keystore and are never shown again after you save them."),
+    ONLINE_BACKUP(R.string.privacy_card_online_backup, "Online backup sends your chats to the folder you set up, only when you tap Back up now. They are encrypted on this phone first."),
     TOOLS_SENT(R.string.privacy_card_tools_sent, "Tool servers you added get what a model sends to their tools. What a tool answers goes to your model."),
     TOOLS_KEPT(R.string.privacy_card_tools_kept, "Tool server addresses, keys and sign-ins are encrypted on this phone. Chats keep the names of tools a reply used and what was sent to them."),
     MIC_VISIBLE(R.string.privacy_card_mic_visible, "Orbit uses the microphone only while the recording bar or voice chat is on screen."),

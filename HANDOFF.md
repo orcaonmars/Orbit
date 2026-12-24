@@ -220,6 +220,17 @@ listed by name under its message as missing, and the review counts files and too
 An archive is copied to `cache/chat_imports` while it is read and deleted right after. The layouts come from each project's public
 source on December 23, 2026, and the fixtures in `AppBackupsTest` are written by hand. No backup made by the real apps has been tried yet.
 
+## Online backup
+
+`backup/` holds `SealedBackup` (the file format), `WebDavFolder` (requests) and `OnlineBackup` (the steps). Android's HTTP client
+refuses WebDAV's own commands, so only `GET` and `PUT` are used: the folder must exist, and there are two fixed names,
+`orbit-chats.orbitbackup` and `orbit-chats-earlier.orbitbackup`. Each write is read back. The latest file is copied aside first,
+unless it is a broken upload. A file this phone didn't make is replaced only after a yes.
+
+The format is `ORBITBK1`, rounds (4 bytes), salt (16), nonce (12), then the gzipped chat backup under AES-256-GCM with that
+header as extra data. The key is PBKDF2-HMAC-SHA256 with 600,000 rounds. The phone keeps the key and the server sign-in encrypted
+with Android Keystore, never the backup password. Tested against a server written for the tests, not yet against Nextcloud.
+
 ## Merged
 
 | PR | What it did |

@@ -36,6 +36,13 @@ until you choose **Always allow**; when a server changes a tool, that choice end
 halfway, it may have run anyway. A tool's answer can hold text that tries to steer the model, so be careful with **Always allow** for tools that
 change or send something.
 
+## Online backup
+
+Online backup is off until you set up a folder on your own server, and nothing is sent until you tap **Back up now**. Your chats are
+encrypted on the phone with AES-256 and a key made from your backup password. The server never gets that password, and Orbit doesn't
+keep it. If you forget it, the backups can't be opened. Only `https://` addresses are accepted, and Orbit never follows the server to
+another address with your sign-in. The server can still see when you back up and how large the file is.
+
 ## Plain HTTP on your home Wi-Fi
 
 Orbit's network security config blocks plain HTTP everywhere except this phone (localhost) and the Android

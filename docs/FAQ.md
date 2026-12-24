@@ -82,6 +82,13 @@ A restored chat shows the names of its photos and files, marked **Not in the bac
 You can search for those names, but the files can’t be opened or sent.
 If you ask such a question again, Orbit first tells you they would be left out.
 
+**Can I keep backups on my own server?**
+
+Yes. Settings, **Online backup** saves chats to a WebDAV folder, such as one on Nextcloud.
+Orbit encrypts them on the phone with your backup password and sends them only when you tap
+**Back up now**. The folder keeps the latest backup and the one before. Orbit can’t reset
+the backup password, so write it down.
+
 **Why is a chat shown as plain text?**
 
 Orbit crashed while that chat was open. It reopens as plain text so you can still
