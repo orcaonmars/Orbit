@@ -5,6 +5,8 @@ import com.hydrogen.ai.R
 
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.runtime.LaunchedEffect
+import com.hydrogen.ai.ui.components.OrbitDialog
+import com.hydrogen.ai.ui.components.OrbitDialogAction
 import com.hydrogen.ai.ui.theme.OrbitCodeStyle
 import com.hydrogen.ai.ui.theme.OrbitIcons
 import androidx.compose.foundation.layout.Arrangement
@@ -17,7 +19,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
@@ -142,17 +143,18 @@ private fun DeskFolderPicker(folders: List<DeskFolder>, selected: DeskFolder?, e
     OutlinedButton(onClick = { picking = true }, enabled = enabled, shape = OrbitButtonShape) {
         Text(selected?.name ?: uiResources.getString(R.string.ui_select_a_folder))
     }
-    if (picking) AlertDialog(
-        onDismissRequest = { picking = false }, title = { Text(uiResources.getString(R.string.ui_select_a_folder)) },
-        text = {
-            LazyColumn {
-                items(folders, key = { it.id }) {
-                    TextButton({ choose(it); picking = false }, Modifier.fillMaxWidth()) { Text(it.name) }
-                }
+    if (picking) OrbitDialog(
+        title = uiResources.getString(R.string.ui_select_a_folder),
+        onDismiss = { picking = false },
+        dismiss = OrbitDialogAction(uiResources.getString(R.string.saved_prompts_cancel)) { picking = false },
+        scrolls = false
+    ) {
+        LazyColumn {
+            items(folders, key = { it.id }) {
+                TextButton({ choose(it); picking = false }, Modifier.fillMaxWidth()) { Text(it.name) }
             }
-        },
-        confirmButton = { TextButton({ picking = false }) { Text(uiResources.getString(R.string.saved_prompts_cancel)) } }
-    )
+        }
+    }
 }
 
 @Composable
@@ -301,20 +303,17 @@ internal fun DeskPlanReviewDialog(
 ) {
     val uiResources = LocalResources.current
     val unchanged = proposal == current
-    AlertDialog(
-        onDismissRequest = dismiss,
-        title = { Text(uiResources.getString(R.string.ui_work_on_this_plan)) },
-        text = {
-            val detail = if (unchanged) {
-                uiResources.getString(R.string.ui_orbit_desktop_switches_to_act_in_with_your_desktop, current.summary.folder)
-            } else {
-                uiResources.getString(R.string.locale_this_task_changed_review_its_latest_status)
-            }
-            Text(detail)
-        },
-        confirmButton = {
-            TextButton(confirm, enabled = !busy && unchanged) { Text(uiResources.getString(R.string.ui_switch_to_act)) }
-        },
-        dismissButton = { TextButton(dismiss) { Text(uiResources.getString(R.string.saved_prompts_cancel)) } }
-    )
+    OrbitDialog(
+        title = uiResources.getString(R.string.ui_work_on_this_plan),
+        onDismiss = dismiss,
+        confirm = OrbitDialogAction(uiResources.getString(R.string.ui_switch_to_act), enabled = !busy && unchanged) { confirm() },
+        dismiss = OrbitDialogAction(uiResources.getString(R.string.saved_prompts_cancel)) { dismiss() }
+    ) {
+        val detail = if (unchanged) {
+            uiResources.getString(R.string.ui_orbit_desktop_switches_to_act_in_with_your_desktop, current.summary.folder)
+        } else {
+            uiResources.getString(R.string.locale_this_task_changed_review_its_latest_status)
+        }
+        Text(detail)
+    }
 }

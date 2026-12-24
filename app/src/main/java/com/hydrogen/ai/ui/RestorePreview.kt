@@ -146,7 +146,7 @@ internal fun RestorePreviewDialog(review: RestoreReview) {
                     )
                 }
                 OrbitButton(
-                    resources.getString(if (offered) R.string.saved_prompts_cancel else R.string.ui_ok),
+                    resources.getString(if (offered) R.string.saved_prompts_cancel else R.string.ui_close),
                     close, Modifier.fillMaxWidth(), style = OrbitButtonStyle.Ghost
                 )
             }

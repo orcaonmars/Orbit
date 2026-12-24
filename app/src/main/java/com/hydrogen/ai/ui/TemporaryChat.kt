@@ -198,7 +198,7 @@ internal fun TemporaryChatBanner(
                 else -> uiResources.getString(R.string.ui_orbit_will_send_your_saved_name_details_and_reply)
             },
             confirmLabel = when {
-                infoOnly -> uiResources.getString(R.string.ui_ok)
+                infoOnly -> uiResources.getString(R.string.ui_close)
                 included -> uiResources.getString(R.string.ui_turn_off)
                 else -> uiResources.getString(R.string.ui_use_profile)
             },

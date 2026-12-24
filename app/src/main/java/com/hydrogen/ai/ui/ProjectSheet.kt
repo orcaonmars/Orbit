@@ -2,6 +2,9 @@ package com.hydrogen.ai.ui
 
 
 
+import com.hydrogen.ai.ui.components.OrbitDialog
+import com.hydrogen.ai.ui.components.OrbitDialogAction
+import com.hydrogen.ai.ui.components.OrbitDialogTitle
 import com.hydrogen.ai.ui.components.OrbitTextField
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.LiveRegionMode
@@ -40,7 +43,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -245,42 +247,34 @@ fun ProjectSheet(
     }
 
     if (confirmDiscard) {
-        AlertDialog(
-            onDismissRequest = { confirmDiscard = false },
-            title = { Text(stringResource(R.string.project_discard_title)) },
-            text = { Text(stringResource(R.string.project_discard_body)) },
-            confirmButton = {
-                TextButton(onClick = { confirmDiscard = false; onDismiss() }) {
-                    Text(stringResource(R.string.project_discard))
-                }
-            },
-            dismissButton = {
-                TextButton(onClick = { confirmDiscard = false }) { Text(stringResource(R.string.project_keep_editing)) }
-            }
-        )
+        OrbitDialog(
+            title = stringResource(R.string.project_discard_title),
+            onDismiss = { confirmDiscard = false },
+            confirm = OrbitDialogAction(stringResource(R.string.project_discard), destructive = true) { confirmDiscard = false; onDismiss() },
+            dismiss = OrbitDialogAction(stringResource(R.string.project_keep_editing)) { confirmDiscard = false }
+        ) {
+            Text(stringResource(R.string.project_discard_body))
+        }
     }
 
     if (confirmDelete && project != null) {
-        AlertDialog(
-            onDismissRequest = { confirmDelete = false },
-            title = { Text(uiResources.getString(R.string.ui_delete_this_project)) },
-            text = {
-                Text(
-                    if (chatCount > 0) {
-                        uiResources.getQuantityString(R.plurals.locale_project_delete_disclosure, chatCount, chatCount)
-                    } else {
-                        uiResources.getString(R.string.locale_its_instructions_and_files_are_deleted_from_this)
-                    }
-                )
+        OrbitDialog(
+            title = uiResources.getString(R.string.ui_delete_this_project),
+            onDismiss = { confirmDelete = false },
+            confirm = OrbitDialogAction(uiResources.getString(R.string.saved_prompts_delete), destructive = true) {
+                confirmDelete = false
+                onDelete(project.id)
             },
-            confirmButton = {
-                TextButton(onClick = {
-                    confirmDelete = false
-                    onDelete(project.id)
-                }) { Text(uiResources.getString(R.string.saved_prompts_delete), color = MaterialTheme.colorScheme.error) }
-            },
-            dismissButton = { TextButton(onClick = { confirmDelete = false }) { Text(uiResources.getString(R.string.saved_prompts_cancel)) } }
-        )
+            dismiss = OrbitDialogAction(uiResources.getString(R.string.saved_prompts_cancel)) { confirmDelete = false }
+        ) {
+            Text(
+                if (chatCount > 0) {
+                    uiResources.getQuantityString(R.plurals.locale_project_delete_disclosure, chatCount, chatCount)
+                } else {
+                    uiResources.getString(R.string.locale_its_instructions_and_files_are_deleted_from_this)
+                }
+            )
+        }
     }
 
     ModalBottomSheet(
@@ -625,34 +619,36 @@ private fun ProjectFilePreview(preview: ProjectFileContext, numbers: NumberForma
     // Bound each paragraph layout even for 60,000 lines at large font sizes.
     val included = remember(preview) { projectPreviewChunks(preview.includedText) }
     val excluded = remember(preview) { projectPreviewChunks(preview.file.text.drop(preview.sentChars)) }
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        text = {
-            LazyColumn(Modifier.fillMaxWidth()) {
-                item {
-                    Text(preview.file.name, Modifier.fillMaxWidth().semantics { heading() }, style = OrbitTheme.type.titleMedium)
-                    Text(
-                        stringResource(R.string.project_file_context_count, numbers.format(preview.sentChars), numbers.format(preview.storedChars)),
-                        Modifier.fillMaxWidth(),
-                        style = MaterialTheme.typography.labelMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                    if (preview.file.truncated) {
-                        Text(stringResource(R.string.project_file_import_truncated), style = MaterialTheme.typography.bodySmall)
-                    }
-                }
-                if (included.isNotEmpty()) {
-                    item { OrbitSectionHeader(label = uiResources.getString(R.string.ui_included_without_web_search)) }
-                    items(included) { text -> SelectionContainer { Text(text, Modifier.fillMaxWidth()) } }
-                }
-                if (preview.partial || preview.omitted) {
-                    item { OrbitSectionHeader(label = uiResources.getString(R.string.ui_text_left_out)) }
-                    items(excluded) { text -> SelectionContainer { Text(text, Modifier.fillMaxWidth()) } }
+    OrbitDialog(
+        title = null,
+        onDismiss = onDismiss,
+        dismiss = OrbitDialogAction(uiResources.getString(R.string.studio_settings_done)) { onDismiss() },
+        // The file name scrolls with the text, which is drawn a paragraph at a time.
+        scrolls = false
+    ) {
+        LazyColumn(Modifier.fillMaxWidth()) {
+            item {
+                OrbitDialogTitle(preview.file.name)
+                Text(
+                    stringResource(R.string.project_file_context_count, numbers.format(preview.sentChars), numbers.format(preview.storedChars)),
+                    Modifier.fillMaxWidth(),
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                if (preview.file.truncated) {
+                    Text(stringResource(R.string.project_file_import_truncated), style = MaterialTheme.typography.bodySmall)
                 }
             }
-        },
-        confirmButton = { TextButton(onClick = onDismiss) { Text(uiResources.getString(R.string.studio_settings_done)) } }
-    )
+            if (included.isNotEmpty()) {
+                item { OrbitSectionHeader(label = uiResources.getString(R.string.ui_included_without_web_search)) }
+                items(included) { text -> SelectionContainer { Text(text, Modifier.fillMaxWidth()) } }
+            }
+            if (preview.partial || preview.omitted) {
+                item { OrbitSectionHeader(label = uiResources.getString(R.string.ui_text_left_out)) }
+                items(excluded) { text -> SelectionContainer { Text(text, Modifier.fillMaxWidth()) } }
+            }
+        }
+    }
 }
 
 internal fun projectPreviewChunks(text: String): List<String> = buildList {

@@ -2,10 +2,8 @@ package com.hydrogen.ai.ui
 
 import android.content.res.Resources
 import android.widget.Toast
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -23,6 +21,8 @@ import com.hydrogen.ai.model.ModelDisplayName
 import com.hydrogen.ai.model.RelayConfig
 import com.hydrogen.ai.model.SavedConnection
 import com.hydrogen.ai.model.SavedConnections
+import com.hydrogen.ai.ui.components.OrbitDialog
+import com.hydrogen.ai.ui.components.OrbitDialogAction
 import java.io.File
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -166,28 +166,23 @@ internal fun SavedModelSwitcher(
 internal fun RenameSavedModelDialog(saved: SavedModels) {
     val uiResources = LocalResources.current
     saved.renaming?.let { target ->
-        AlertDialog(
-            onDismissRequest = { saved.renaming = null },
-            title = { Text(uiResources.getString(R.string.ui_name_this_connection)) },
-            text = {
-                OutlinedTextField(
-                    value = saved.newName,
-                    onValueChange = { saved.newName = it.take(SavedConnections.MAX_LABEL) },
-                    label = { Text(uiResources.getString(R.string.ui_nickname_optional)) },
-                    placeholder = { Text(ModelDisplayName.of(target.modelId)) },
-                    singleLine = true
-                )
+        OrbitDialog(
+            title = uiResources.getString(R.string.ui_name_this_connection),
+            onDismiss = { saved.renaming = null },
+            confirm = OrbitDialogAction(uiResources.getString(R.string.ui_save_name)) {
+                val label = saved.newName
+                saved.update({ SavedConnections.rename(it, target, label) })
+                saved.renaming = null
             },
-            confirmButton = {
-                TextButton(onClick = {
-                    val label = saved.newName
-                    saved.update({ SavedConnections.rename(it, target, label) })
-                    saved.renaming = null
-                }) { Text(uiResources.getString(R.string.ui_save_name)) }
-            },
-            dismissButton = {
-                TextButton(onClick = { saved.renaming = null }) { Text(uiResources.getString(R.string.saved_prompts_cancel)) }
-            }
-        )
+            dismiss = OrbitDialogAction(uiResources.getString(R.string.saved_prompts_cancel)) { saved.renaming = null }
+        ) {
+            OutlinedTextField(
+                value = saved.newName,
+                onValueChange = { saved.newName = it.take(SavedConnections.MAX_LABEL) },
+                label = { Text(uiResources.getString(R.string.ui_nickname_optional)) },
+                placeholder = { Text(ModelDisplayName.of(target.modelId)) },
+                singleLine = true
+            )
+        }
     }
 }

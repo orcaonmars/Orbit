@@ -35,7 +35,6 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.CenterAlignedTopAppBar
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -132,6 +131,8 @@ import com.hydrogen.ai.model.VerificationState
 import com.hydrogen.ai.model.VoiceConversation
 import com.hydrogen.ai.model.WebSearch
 import com.hydrogen.ai.model.allowsPcProposal
+import com.hydrogen.ai.ui.components.OrbitDialog
+import com.hydrogen.ai.ui.components.OrbitDialogAction
 import com.hydrogen.ai.ui.theme.OrbitIcons
 import com.hydrogen.ai.ui.theme.OrbitTheme
 import com.hydrogen.ai.ui.voice.DictationNotice
@@ -147,43 +148,34 @@ private fun ChatInstructionsDialog(
 ) {
     val uiResources = LocalResources.current
     var text by remember(initialText) { mutableStateOf(initialText) }
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text(uiResources.getString(R.string.ui_chat_instructions)) },
-        text = {
-            Column(verticalArrangement = Arrangement.spacedBy(OrbitTheme.space.s)) {
-                Text(
-                    text = uiResources.getString(R.string.ui_sent_as_a_system_prompt_with_every_message_in),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-                OutlinedTextField(
-                    value = text,
-                    onValueChange = { text = it.take(SystemPromptPolicy.MAX_LENGTH) },
-                    placeholder = { Text(uiResources.getString(R.string.ui_e_g_you_are_a_concise_coding_assistant_answer)) },
-                    minLines = 3,
-                    maxLines = 8,
-                    modifier = Modifier.fillMaxWidth().semantics {
-                        contentDescription = uiResources.getString(R.string.ui_chat_instructions)
-                    }
-                )
-                Text(
-                    text = "${text.length} / ${SystemPromptPolicy.MAX_LENGTH}",
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
+    OrbitDialog(
+        title = uiResources.getString(R.string.ui_chat_instructions),
+        onDismiss = onDismiss,
+        confirm = OrbitDialogAction(uiResources.getString(R.string.reply_code_save)) { onSave(text) },
+        dismiss = OrbitDialogAction(uiResources.getString(R.string.saved_prompts_cancel)) { onDismiss() },
+        extra = if (initialText.isBlank()) null else OrbitDialogAction(uiResources.getString(R.string.ui_clear)) { onSave("") }
+    ) {
+        Text(
+            text = uiResources.getString(R.string.ui_sent_as_a_system_prompt_with_every_message_in),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+        OutlinedTextField(
+            value = text,
+            onValueChange = { text = it.take(SystemPromptPolicy.MAX_LENGTH) },
+            placeholder = { Text(uiResources.getString(R.string.ui_e_g_you_are_a_concise_coding_assistant_answer)) },
+            minLines = 3,
+            maxLines = 8,
+            modifier = Modifier.fillMaxWidth().semantics {
+                contentDescription = uiResources.getString(R.string.ui_chat_instructions)
             }
-        },
-        confirmButton = { TextButton(onClick = { onSave(text) }) { Text(uiResources.getString(R.string.reply_code_save)) } },
-        dismissButton = {
-            Row {
-                if (initialText.isNotBlank()) {
-                    TextButton(onClick = { onSave("") }) { Text(uiResources.getString(R.string.ui_clear)) }
-                }
-                TextButton(onClick = onDismiss) { Text(uiResources.getString(R.string.saved_prompts_cancel)) }
-            }
-        }
-    )
+        )
+        Text(
+            text = "${text.length} / ${SystemPromptPolicy.MAX_LENGTH}",
+            style = MaterialTheme.typography.labelSmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+    }
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -430,7 +422,6 @@ internal fun ChatScaffold(
                             )
                         }
                     }
-
                 }
             )
         },

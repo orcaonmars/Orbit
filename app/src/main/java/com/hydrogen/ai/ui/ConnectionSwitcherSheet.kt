@@ -3,6 +3,8 @@ package com.hydrogen.ai.ui
 import android.content.res.Resources
 import androidx.compose.ui.platform.LocalResources
 
+import com.hydrogen.ai.ui.components.OrbitDialog
+import com.hydrogen.ai.ui.components.OrbitDialogAction
 import com.hydrogen.ai.ui.components.OrbitEmptyState
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.LiveRegionMode
@@ -29,7 +31,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -383,21 +384,14 @@ private fun DeleteDialog(
     onDismiss: () -> Unit
 ) {
     val uiResources = LocalResources.current
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text(title) },
-        text = { Text(body) },
-        confirmButton = {
-            if (canDelete) {
-                TextButton(onClick = onConfirm) { Text(uiResources.getString(R.string.saved_prompts_delete), color = MaterialTheme.colorScheme.error) }
-            } else {
-                TextButton(onClick = onDismiss) { Text(uiResources.getString(R.string.ui_ok)) }
-            }
-        },
-        dismissButton = if (canDelete) {
-            { TextButton(onClick = onDismiss) { Text(uiResources.getString(R.string.saved_prompts_cancel)) } }
-        } else null
-    )
+    OrbitDialog(
+        title = title,
+        onDismiss = onDismiss,
+        confirm = if (canDelete) OrbitDialogAction(uiResources.getString(R.string.saved_prompts_delete), destructive = true) { onConfirm() } else null,
+        dismiss = OrbitDialogAction(uiResources.getString(if (canDelete) R.string.saved_prompts_cancel else R.string.ui_close)) { onDismiss() }
+    ) {
+        Text(body)
+    }
 }
 
 @Composable

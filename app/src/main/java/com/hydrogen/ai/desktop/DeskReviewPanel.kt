@@ -3,6 +3,8 @@ package com.hydrogen.ai.desktop
 import androidx.compose.ui.platform.LocalResources
 import com.hydrogen.ai.R
 
+import com.hydrogen.ai.ui.components.OrbitDialog
+import com.hydrogen.ai.ui.components.OrbitDialogAction
 import com.hydrogen.ai.ui.theme.OrbitCodeStyle
 import com.hydrogen.ai.ui.theme.OrbitIcons
 import androidx.compose.foundation.layout.Arrangement
@@ -18,7 +20,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -26,7 +27,6 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -165,12 +165,13 @@ internal fun DeskStepPanel(
                 }
             }
         }
-        if (confirming && valid) AlertDialog(
-            onDismissRequest = { confirming = false },
-            title = { Text(uiResources.getString(R.string.ui_approve_this_risky_step)) },
-            text = { LazyColumn { item { Text(step.risks.joinToString("\n\n")) } } },
-            confirmButton = { TextButton({ decide(true, true, "") }, enabled = !busy) { Text(uiResources.getString(R.string.ui_approve_risky_step)) } },
-            dismissButton = { TextButton({ confirming = false }) { Text(uiResources.getString(R.string.saved_prompts_cancel)) } }
-        )
+        if (confirming && valid) OrbitDialog(
+            title = uiResources.getString(R.string.ui_approve_this_risky_step),
+            onDismiss = { confirming = false },
+            confirm = OrbitDialogAction(uiResources.getString(R.string.ui_approve_risky_step), enabled = !busy) { decide(true, true, "") },
+            dismiss = OrbitDialogAction(uiResources.getString(R.string.saved_prompts_cancel)) { confirming = false }
+        ) {
+            Text(step.risks.joinToString("\n\n"))
+        }
     }
 }

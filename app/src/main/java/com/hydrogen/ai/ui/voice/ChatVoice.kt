@@ -13,9 +13,7 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -40,6 +38,8 @@ import com.hydrogen.ai.ui.ChatUiState
 import com.hydrogen.ai.ui.ChatViewModel
 import com.hydrogen.ai.ui.MessageSpeaker
 import com.hydrogen.ai.ui.appendDictation
+import com.hydrogen.ai.ui.components.OrbitDialog
+import com.hydrogen.ai.ui.components.OrbitDialogAction
 import com.hydrogen.ai.ui.rememberMessageSpeaker
 import com.hydrogen.ai.ui.theme.OrbitTheme
 
@@ -388,30 +388,27 @@ internal fun MicrophoneOffDialog(voice: ChatVoice) {
     if (!voice.micNeeded) return
     val context = LocalContext.current
     val uiResources = LocalResources.current
-    AlertDialog(
-        onDismissRequest = { voice.micNeeded = false },
-        title = { Text(uiResources.getString(R.string.ui_microphone_is_off)) },
-        text = {
-            Text(
-                uiResources.getString(R.string.dictation_permission_and_privacy, speechNotice(uiResources, Dictation.MIC_PERMISSION_MESSAGE),
-                    voice.privacy)
-            )
-        },
-        confirmButton = {
-            TextButton(onClick = {
-                voice.micNeeded = false
-                try {
-                    context.startActivity(
-                        Intent(
-                            android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
-                            Uri.fromParts("package", context.packageName, null)
-                        )
+    OrbitDialog(
+        title = uiResources.getString(R.string.ui_microphone_is_off),
+        onDismiss = { voice.micNeeded = false },
+        confirm = OrbitDialogAction(uiResources.getString(R.string.ui_open_settings)) {
+            voice.micNeeded = false
+            try {
+                context.startActivity(
+                    Intent(
+                        android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                        Uri.fromParts("package", context.packageName, null)
                     )
-                } catch (_: ActivityNotFoundException) {
-                    Toast.makeText(context, uiResources.getString(R.string.ui_couldn_t_open_settings), Toast.LENGTH_SHORT).show()
-                }
-            }) { Text(uiResources.getString(R.string.ui_open_settings)) }
+                )
+            } catch (_: ActivityNotFoundException) {
+                Toast.makeText(context, uiResources.getString(R.string.ui_couldn_t_open_settings), Toast.LENGTH_SHORT).show()
+            }
         },
-        dismissButton = { TextButton(onClick = { voice.micNeeded = false }) { Text(uiResources.getString(R.string.ui_not_now)) } }
-    )
+        dismiss = OrbitDialogAction(uiResources.getString(R.string.ui_not_now)) { voice.micNeeded = false }
+    ) {
+        Text(
+            uiResources.getString(R.string.dictation_permission_and_privacy, speechNotice(uiResources, Dictation.MIC_PERMISSION_MESSAGE),
+                voice.privacy)
+        )
+    }
 }

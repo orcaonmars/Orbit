@@ -12,7 +12,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
@@ -35,6 +34,8 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import com.hydrogen.ai.model.PrivacyFacts
 import com.hydrogen.ai.model.PrivacySummary
+import com.hydrogen.ai.ui.components.OrbitDialog
+import com.hydrogen.ai.ui.components.OrbitDialogAction
 import com.hydrogen.ai.ui.theme.OrbitTheme
 
 /** The word the user must type before "Delete all local data" runs. */
@@ -123,43 +124,25 @@ fun PrivacySheet(
 
     if (confirming) {
         val matches = typed.trim() == DELETE_ALL_CONFIRM_WORD
-        AlertDialog(
-            onDismissRequest = { confirming = false },
-            // The heading sits in the scrolling body, not the title slot. At large text sizes the dialog runs out of
-            // height, and a fixed title squeezed the field until it vanished. The buttons stay pinned below.
-            text = {
-                Column(
-                    modifier = Modifier.verticalScroll(rememberScrollState()),
-                    verticalArrangement = Arrangement.spacedBy(OrbitTheme.space.s)
-                ) {
-                    Text(
-                        uiResources.getString(R.string.ui_delete_everything_on_this_phone),
-                        style = MaterialTheme.typography.headlineSmall,
-                        color = MaterialTheme.colorScheme.onSurface,
-                        modifier = Modifier.padding(bottom = OrbitTheme.space.s).semantics { heading() }
-                    )
-                    Text(uiResources.getString(R.string.ui_this_can_t_be_undone_export_any_chats_you, DELETE_ALL_CONFIRM_WORD))
-                    OutlinedTextField(
-                        value = typed,
-                        onValueChange = { typed = it.take(20) },
-                        singleLine = true,
-                        label = { Text(uiResources.getString(R.string.ui_type, DELETE_ALL_CONFIRM_WORD)) },
-                        // Done closes the keyboard, so the buttons it covered come back into view.
-                        keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Characters, imeAction = ImeAction.Done),
-                        modifier = Modifier.fillMaxWidth()
-                    )
-                }
+        OrbitDialog(
+            title = uiResources.getString(R.string.ui_delete_everything_on_this_phone),
+            onDismiss = { confirming = false },
+            confirm = OrbitDialogAction(uiResources.getString(R.string.ui_delete_everything), enabled = matches, destructive = true) {
+                confirming = false
+                onDeleteAll()
             },
-            confirmButton = {
-                TextButton(
-                    enabled = matches,
-                    onClick = {
-                        confirming = false
-                        onDeleteAll()
-                    }
-                ) { Text(uiResources.getString(R.string.ui_delete_everything), color = if (matches) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant) }
-            },
-            dismissButton = { TextButton(onClick = { confirming = false }) { Text(uiResources.getString(R.string.saved_prompts_cancel)) } }
-        )
+            dismiss = OrbitDialogAction(uiResources.getString(R.string.saved_prompts_cancel)) { confirming = false }
+        ) {
+            Text(uiResources.getString(R.string.ui_this_can_t_be_undone_export_any_chats_you, DELETE_ALL_CONFIRM_WORD))
+            OutlinedTextField(
+                value = typed,
+                onValueChange = { typed = it.take(20) },
+                singleLine = true,
+                label = { Text(uiResources.getString(R.string.ui_type, DELETE_ALL_CONFIRM_WORD)) },
+                // Done closes the keyboard, so the buttons it covered come back into view.
+                keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Characters, imeAction = ImeAction.Done),
+                modifier = Modifier.fillMaxWidth()
+            )
+        }
     }
 }

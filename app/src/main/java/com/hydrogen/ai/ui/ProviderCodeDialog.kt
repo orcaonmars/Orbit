@@ -10,11 +10,8 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
-import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -56,6 +53,8 @@ import com.hydrogen.ai.model.RelayConfig
 import com.hydrogen.ai.model.SavedConnection
 import com.hydrogen.ai.ui.components.OrbitButton
 import com.hydrogen.ai.ui.components.OrbitButtonStyle
+import com.hydrogen.ai.ui.components.OrbitDialog
+import com.hydrogen.ai.ui.components.OrbitDialogAction
 import com.hydrogen.ai.ui.theme.OrbitTheme
 
 /** "Scan a provider code" in the list of services. [onUse] fills in the setup page; nothing is saved or sent here. */
@@ -81,24 +80,20 @@ internal fun ProviderCodeImport(onUse: (ProviderCode, model: String, key: String
     val clipboard = androidx.compose.ui.platform.LocalClipboardManager.current
     OrbitButton(stringResource(R.string.provider_code_scan), { problem = null; asking = true }, Modifier.fillMaxWidth(),
         style = OrbitButtonStyle.Secondary)
-    if (asking) AlertDialog(
-        onDismissRequest = { asking = false },
-        title = { Text(stringResource(R.string.provider_code_scan)) },
-        text = {
-            Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(OrbitTheme.space.s)) {
-                Text(stringResource(R.string.provider_code_note))
-                OrbitButton(stringResource(R.string.provider_code_camera), camera, Modifier.fillMaxWidth(), style = OrbitButtonStyle.Tonal)
-                OrbitButton(stringResource(R.string.provider_code_picture), picture, Modifier.fillMaxWidth(), style = OrbitButtonStyle.Tonal)
-                OrbitButton(stringResource(R.string.provider_code_paste), { onText(clipboard.getText()?.text.orEmpty()) },
-                    Modifier.fillMaxWidth(), style = OrbitButtonStyle.Tonal)
-                problem?.let {
-                    Text(stringResource(it), Modifier.semantics { liveRegion = LiveRegionMode.Polite }, color = OrbitTheme.colors.negative)
-                }
-            }
-        },
-        confirmButton = {},
-        dismissButton = { TextButton(onClick = { asking = false }) { Text(stringResource(R.string.saved_prompts_cancel)) } }
-    )
+    if (asking) OrbitDialog(
+        title = stringResource(R.string.provider_code_scan),
+        onDismiss = { asking = false },
+        dismiss = OrbitDialogAction(stringResource(R.string.saved_prompts_cancel)) { asking = false }
+    ) {
+        Text(stringResource(R.string.provider_code_note))
+        OrbitButton(stringResource(R.string.provider_code_camera), camera, Modifier.fillMaxWidth(), style = OrbitButtonStyle.Tonal)
+        OrbitButton(stringResource(R.string.provider_code_picture), picture, Modifier.fillMaxWidth(), style = OrbitButtonStyle.Tonal)
+        OrbitButton(stringResource(R.string.provider_code_paste), { onText(clipboard.getText()?.text.orEmpty()) },
+            Modifier.fillMaxWidth(), style = OrbitButtonStyle.Tonal)
+        problem?.let {
+            Text(stringResource(it), Modifier.semantics { liveRegion = LiveRegionMode.Polite }, color = OrbitTheme.colors.negative)
+        }
+    }
     code?.let { found ->
         ProviderCodeReview(found, onDismiss = { code = null }) { model, key ->
             code = null
@@ -114,48 +109,43 @@ internal fun ProviderCodeReview(code: ProviderCode, onDismiss: () -> Unit, onUse
     var ownKey by remember(code) { mutableStateOf(false) }
     val service = ProviderPresets.serviceNameFor(code.route, code.baseUrl)
     val muted = OrbitTheme.colors.muted
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        properties = DialogProperties(securePolicy = if (code.key != null) SecureFlagPolicy.SecureOn else SecureFlagPolicy.Inherit),
-        title = { Text(stringResource(R.string.provider_code_review)) },
-        text = {
-            Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(OrbitTheme.space.s)) {
-                Text(stringResource(R.string.provider_code_goes_to))
-                Text(code.address, style = OrbitTheme.type.titleMedium, color = OrbitTheme.colors.text)
-                Text(when {
-                    service != null -> stringResource(R.string.provider_code_known, service)
-                    LocalServerPresets.isWifiServer(code.baseUrl) -> stringResource(R.string.provider_code_wifi)
-                    else -> stringResource(R.string.provider_code_trust)
-                })
-                if (code.name.isNotEmpty()) Text(stringResource(R.string.provider_code_name, code.name), color = muted)
-                if (code.models.isNotEmpty()) {
-                    Text(stringResource(R.string.provider_code_model), style = OrbitTheme.type.titleSmall)
-                    Column(Modifier.selectableGroup()) {
-                        code.models.forEach { id ->
-                            Row(
-                                Modifier.fillMaxWidth().heightIn(min = OrbitTheme.space.touch)
-                                    .selectable(id == model, role = Role.RadioButton, onClick = { model = id }),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(OrbitTheme.space.s)
-                            ) {
-                                RadioButton(selected = id == model, onClick = null)
-                                Text(id)
-                            }
-                        }
+    OrbitDialog(
+        title = stringResource(R.string.provider_code_review),
+        onDismiss = onDismiss,
+        confirm = OrbitDialogAction(stringResource(R.string.provider_code_use)) { onUse(model, code.key.takeIf { ownKey }) },
+        dismiss = OrbitDialogAction(stringResource(R.string.saved_prompts_cancel)) { onDismiss() },
+        properties = DialogProperties(securePolicy = if (code.key != null) SecureFlagPolicy.SecureOn else SecureFlagPolicy.Inherit)
+    ) {
+        Text(stringResource(R.string.provider_code_goes_to))
+        Text(code.address, style = OrbitTheme.type.titleMedium, color = OrbitTheme.colors.text)
+        Text(when {
+            service != null -> stringResource(R.string.provider_code_known, service)
+            LocalServerPresets.isWifiServer(code.baseUrl) -> stringResource(R.string.provider_code_wifi)
+            else -> stringResource(R.string.provider_code_trust)
+        })
+        if (code.name.isNotEmpty()) Text(stringResource(R.string.provider_code_name, code.name), color = muted)
+        if (code.models.isNotEmpty()) {
+            Text(stringResource(R.string.provider_code_model), style = OrbitTheme.type.titleSmall)
+            Column(Modifier.selectableGroup()) {
+                code.models.forEach { id ->
+                    Row(
+                        Modifier.fillMaxWidth().heightIn(min = OrbitTheme.space.touch)
+                            .selectable(id == model, role = Role.RadioButton, onClick = { model = id }),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(OrbitTheme.space.s)
+                    ) {
+                        RadioButton(selected = id == model, onClick = null)
+                        Text(id)
                     }
                 }
-                if (code.key != null) {
-                    Text(stringResource(R.string.provider_code_has_key), color = muted)
-                    SwitchRow(stringResource(R.string.provider_code_own_key), ownKey) { ownKey = it }
-                }
-                Text(stringResource(R.string.provider_code_nothing_yet), color = muted)
             }
-        },
-        confirmButton = {
-            TextButton(onClick = { onUse(model, code.key.takeIf { ownKey }) }) { Text(stringResource(R.string.provider_code_use)) }
-        },
-        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.saved_prompts_cancel)) } }
-    )
+        }
+        if (code.key != null) {
+            Text(stringResource(R.string.provider_code_has_key), color = muted)
+            SwitchRow(stringResource(R.string.provider_code_own_key), ownKey) { ownKey = it }
+        }
+        Text(stringResource(R.string.provider_code_nothing_yet), color = muted)
+    }
 }
 
 /** What "Show as QR code" shares about the saved service: the address and the models used with it. Never the key. */
@@ -186,24 +176,18 @@ internal fun ProviderCodeShare(config: RelayConfig, saved: List<SavedConnection>
     val context = LocalContext.current
     val haptics = LocalHapticFeedback.current
     val picture = remember(shared.text) { qrPicture(shared.text).asImageBitmap() }
-    AlertDialog(
-        onDismissRequest = { open = false },
-        title = { Text(stringResource(R.string.provider_code_show)) },
-        text = {
-            Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(OrbitTheme.space.s),
-                horizontalAlignment = Alignment.CenterHorizontally) {
-                // White around the squares in the dark theme too, or cameras can't find the code.
-                Image(picture, stringResource(R.string.provider_code_picture_of, config.effectiveBaseUrl),
-                    Modifier.background(Color.White, OrbitTheme.shapes.s).padding(OrbitTheme.space.m).size(232.dp), filterQuality = FilterQuality.None)
-                Text(resources.getQuantityString(R.plurals.provider_code_contains, shared.models, shared.models), Modifier.fillMaxWidth())
-                Text(stringResource(R.string.provider_code_how), Modifier.fillMaxWidth(), color = OrbitTheme.colors.muted)
-            }
-        },
-        confirmButton = { TextButton(onClick = { open = false }) { Text(stringResource(R.string.provider_code_done)) } },
-        dismissButton = {
-            TextButton(onClick = { copyOrbitText(context, "Orbit provider code", shared.text, haptics) }) { Text(stringResource(R.string.provider_code_copy)) }
-        }
-    )
+    OrbitDialog(
+        title = stringResource(R.string.provider_code_show),
+        onDismiss = { open = false },
+        confirm = OrbitDialogAction(stringResource(R.string.provider_code_copy)) { copyOrbitText(context, "Orbit provider code", shared.text, haptics) },
+        dismiss = OrbitDialogAction(stringResource(R.string.provider_code_done)) { open = false }
+    ) {
+        // White around the squares in the dark theme too, or cameras can't find the code.
+        Image(picture, stringResource(R.string.provider_code_picture_of, config.effectiveBaseUrl),
+            Modifier.background(Color.White, OrbitTheme.shapes.s).padding(OrbitTheme.space.m).size(232.dp).align(Alignment.CenterHorizontally), filterQuality = FilterQuality.None)
+        Text(resources.getQuantityString(R.plurals.provider_code_contains, shared.models, shared.models), Modifier.fillMaxWidth())
+        Text(stringResource(R.string.provider_code_how), Modifier.fillMaxWidth(), color = OrbitTheme.colors.muted)
+    }
 }
 
 /** One pixel per square; the screen scales it up without blur. */

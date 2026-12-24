@@ -3,6 +3,8 @@ package com.hydrogen.ai.ui
 import androidx.compose.ui.platform.LocalResources
 import com.hydrogen.ai.R
 
+import com.hydrogen.ai.ui.components.OrbitDialog
+import com.hydrogen.ai.ui.components.OrbitDialogAction
 import com.hydrogen.ai.ui.theme.OrbitIcons
 import android.widget.Toast
 import androidx.compose.foundation.ExperimentalFoundationApi
@@ -18,13 +20,9 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.sizeIn
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.withFrameNanos
@@ -90,23 +88,17 @@ internal fun WebSearchButton(
         }
     }
     if (confirm) {
-        AlertDialog(
-            onDismissRequest = { confirm = false },
-            title = { Text(if (paused) uiResources.getString(R.string.ui_web_search_paused) else uiResources.getString(R.string.ui_let_search_the_web, provider.provider)) },
-            text = {
-                Text(
-                    if (paused) uiResources.getString(R.string.ui_this_chat_has_images_start_a_new_text_chat)
-                    else searchDisclosure(provider, uiResources) + "\n\n" + uiResources.getString(R.string.locale_this_choice_is_saved_for_this_connection_tap),
-                    modifier = Modifier.verticalScroll(rememberScrollState())
-                )
-            },
-            confirmButton = {
-                TextButton(onClick = { confirm = false; onChange(!enabled) }) {
-                    Text(if (enabled) uiResources.getString(R.string.ui_turn_off) else uiResources.getString(R.string.ui_allow_search))
-                }
-            },
-            dismissButton = { TextButton(onClick = { confirm = false }) { Text(uiResources.getString(R.string.saved_prompts_cancel)) } }
-        )
+        OrbitDialog(
+            title = if (paused) uiResources.getString(R.string.ui_web_search_paused) else uiResources.getString(R.string.ui_let_search_the_web, provider.provider),
+            onDismiss = { confirm = false },
+            confirm = OrbitDialogAction(uiResources.getString(if (enabled) R.string.ui_turn_off else R.string.ui_allow_search)) { confirm = false; onChange(!enabled) },
+            dismiss = OrbitDialogAction(uiResources.getString(R.string.saved_prompts_cancel)) { confirm = false }
+        ) {
+            Text(
+                if (paused) uiResources.getString(R.string.ui_this_chat_has_images_start_a_new_text_chat)
+                else searchDisclosure(provider, uiResources) + "\n\n" + uiResources.getString(R.string.locale_this_choice_is_saved_for_this_connection_tap)
+            )
+        }
     }
 }
 
