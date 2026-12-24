@@ -377,6 +377,10 @@ internal class ProviderCopy(context: Context, private val resources: Resources) 
             R.string.locale_no_reply_came_back,
             R.string.locale_the_reply_failed_so_voice_chat_stopped,
             R.string.locale_voice_chat_stopped,
+            R.string.tools_voice,
+            R.string.tools_turned_down,
+            R.string.tools_cap_reached,
+            R.string.tools_never_answered,
             R.string.locale_the_reply_had_nothing_to_read_aloud,
             R.string.locale_couldn_t_save_changes_to_your_notes,
             R.string.locale_couldn_t_save_changes_to_your_profile,
@@ -453,6 +457,7 @@ internal class ProviderCopy(context: Context, private val resources: Resources) 
         val shaped = intArrayOf(
             R.string.connection_relay_up,
             R.string.locale_moved_to,
+            R.string.tools_running,
             R.string.locale_answered_this_message_your_chosen_model_is_unchanged,
             R.string.import_failed,
             R.string.import_photos_failed,

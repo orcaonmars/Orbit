@@ -2344,6 +2344,22 @@
     <string name="tools_sign_in_refused">登录未成功。请重试。</string>
     <string name="tools_sign_in_cancelled">登录已取消。</string>
     <string name="tools_sign_in_expired">登录用时过长。请重试。</string>
+    <string name="tool_ask_title">使用这个工具？</string>
+    <string name="tool_ask_body">模型想使用服务器“%2$s”上的 %1$s。</string>
+    <string name="tool_ask_sends">将会发送：</string>
+    <string name="tool_ask_nothing">除请求本身外，不会发送其他内容。</string>
+    <string name="tool_ask_repeat">这条回复之前的一次尝试已经用过工具，这次可能会把同一件事再做一遍。</string>
+    <string name="tool_ask_once">允许一次</string>
+    <string name="tool_ask_no">不允许</string>
+    <string name="tools_used">已使用工具：%1$s</string>
+    <string name="tools_not_used">未使用的工具：%1$s</string>
+    <string name="tools_running">正在运行工具 %1$s</string>
+    <string name="tools_voice">有工具需要你先确认，语音对话已结束。</string>
+    <string name="tools_turned_down">此模型不能使用工具，将直接回答。</string>
+    <string name="tools_cap_reached">此对话已达到花费上限，Orbit 在下一步之前停止了。</string>
+    <string name="tools_never_answered">模型一直请求使用工具，没有给出回答。请点按“重试”，或换一个更小的请求。</string>
+    <string name="privacy_card_tools_sent">你添加的工具服务器会收到模型发给其工具的内容。工具的回答会发送给你的模型。</string>
+    <string name="privacy_card_tools_kept">工具服务器的地址、密钥和登录信息在此手机上加密保存。对话会保留回复用过的工具名称以及发送给它们的内容。</string>
     <plurals name="tools_count">
         <item quantity="other">%1$d 个工具</item>
     </plurals>

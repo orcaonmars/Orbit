@@ -1136,6 +1136,11 @@ fun ChatScreen(
         )
     }
     state.relayReview?.let { prompt -> RelayHandoffDialog(prompt) { viewModel.answerRelayReview(it) } }
+    state.toolAsk?.let { ask ->
+        // Nobody may be looking at the screen during a voice chat.
+        LaunchedEffect(ask) { endVoiceChat("A tool needs your OK first, so voice chat ended.") }
+        ToolAskDialog(ask) { viewModel.answerToolAsk(ask, it) }
+    }
     // Settings stays drawn under its child sheets (they are composed after it, so they stack on top), so a sheet
     // opened from Settings sits over Settings rather than over the chat, and closing it lands back there.
     if (settingsSession && !state.whatsNew) {
@@ -1204,7 +1209,7 @@ fun ChatScreen(
         val unavailable = state.panelProblems.filterValues { it.read }
         PrivacySheet(
             facts = details?.getOrNull()?.takeIf { unavailable.isEmpty() }
-                ?.let { (count, paired) -> state.privacyFacts(count, paired) },
+                ?.let { (count, paired) -> state.privacyFacts(count, paired, toolServers?.state?.value?.servers?.size ?: 0) },
             loadFailed = details?.isFailure == true || unavailable.values.any { !it.busy },
             onRetry = {
                 unavailable.keys.forEach(viewModel::retryPanel)
@@ -4722,6 +4727,7 @@ private fun MessageStatusContent(
             if (showBody && message.content.isNotBlank()) {
                 MessageBody(message, bodyInLabel = bodyInLabel)
             }
+            if (showBody) ToolsUsedNote(message.turnMetadata?.toolCalls.orEmpty())
             val sentToOwnServer = failedRequest(message.requestProfile, FailedRequest(serviceName, keyPage, ownServer)).ownServer
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(
@@ -4740,6 +4746,7 @@ private fun MessageStatusContent(
             if (showBody && message.content.isNotBlank()) {
                 MessageBody(message)
             }
+            if (showBody) ToolsUsedNote(message.turnMetadata?.toolCalls.orEmpty())
             val err = message.error
             val onError = MaterialTheme.colorScheme.onErrorContainer
             // One card per failure: an icon, one plain sentence and one filled fix button. HTTP codes, server
@@ -4898,12 +4905,14 @@ private fun MessageStatusContent(
             if (showBody && message.content.isNotBlank()) {
                 MessageBody(message, replyPhotos, bodyInLabel)
             }
-            if (showBody && meta != null && (meta.toolCalls.isNotEmpty() || meta.isTruncated)) {
+            if (showBody && meta != null) ToolsUsedNote(meta.toolCalls)
+            val requested = meta?.toolCalls.orEmpty().filterNot { it.answered }
+            if (showBody && meta != null && (requested.isNotEmpty() || meta.isTruncated)) {
                 val noteContext = LocalContext.current
                 val noteCopy = remember(noteContext, uiResources.configuration) { ProviderCopy(noteContext, uiResources) }
                 val metaNotes = buildList {
-                    if (meta.toolCalls.isNotEmpty()) {
-                        add(uiResources.getString(R.string.locale_tools_requested, meta.toolCalls.joinToString(", ") { it.name }))
+                    if (requested.isNotEmpty()) {
+                        add(uiResources.getString(R.string.locale_tools_requested, requested.joinToString(", ") { it.name }))
                     }
                     if (meta.isTruncated) {
                         add(when (meta.finishReason) {

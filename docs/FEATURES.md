@@ -14,6 +14,7 @@ Large batches are not unlimited: file sizes, memory, model support, context and 
 | Compare answers | Ask up to four models in the same conversation. | [Comparison screen](screenshots/showcase/compare.png) |
 | Formulas and diagrams | Read LaTeX math and Mermaid diagrams as pictures, drawn on the phone with no network. Copy keeps the source. | Screen tests, and `:app:diagramDeviceTest` in [device tests](BUILDING.md#device-tests) |
 | Profiles | Keep work and private use apart: each profile has its own keys, chats, settings and paired PC. Add one in **Settings, Profiles**, then switch from the bottom of the chat list. | `ProfilesTest` checks that keys and chats never mix |
+| Tools (MCP) | Let a model use a remote tool server you trust. Add one in **Settings, Tools**. Orbit shows the tool and everything it would send, and asks first; you can set **Always allow** or **Deny** for each tool. Comparisons and web search offer no tools. | `ToolLoopTest` and `ToolChatFlowTest` run chats against a local tool server |
 | Spoken names | Use a screen reader: icon buttons, switches and text fields say what they are for. | Checked by the screen tests; try TalkBack on your own phone |
 
 The latest published APK and current source build differ. Follow [installation](GETTING-STARTED.md); phone steering, newer photo navigation and result UI require current source. Fleet planning and Snip to Ask run in Orbit Desktop on Windows, not directly on Android.

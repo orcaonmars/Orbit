@@ -17,7 +17,8 @@ data class PrivacyFacts(
     /** Whether Personal has saved details to disclose, not this chat’s sharing choice. */
     val hasPersonalProfile: Boolean = false,
     /** An Orbit Desktop pairing is saved on this phone (the newer link, separate from [companionPaired]). */
-    val desktopPaired: Boolean = false
+    val desktopPaired: Boolean = false,
+    val toolServers: Int = 0
 )
 
 data class PrivacySection(val title: String, val lines: List<String>)
@@ -95,7 +96,8 @@ object PrivacySummary {
             facts.memoryCount == 1 -> text(MEMORY_SINGLE)
             else -> text(MEMORY_MANY, facts.memoryCount)
         }
-        return listOfNotNull(first, text(CURRENT_ONLY), memory, if (facts.hasPersonalProfile) text(PROFILE_SENT) else null)
+        return listOfNotNull(first, text(CURRENT_ONLY), memory, if (facts.hasPersonalProfile) text(PROFILE_SENT) else null,
+            if (facts.toolServers > 0) text(TOOLS_SENT) else null)
     }
 
     private fun storedLines(facts: PrivacyFacts, text: PrivacyCardText): List<String> {
@@ -117,7 +119,7 @@ object PrivacySummary {
                 else -> text(MANY_PROMPTS, facts.savedPromptCount)
             },
             if (facts.hasPersonalProfile) text(PROFILE_LOCAL) else null,
-            text(DRAFTS), text(KEYS)
+            text(DRAFTS), text(KEYS), if (facts.toolServers > 0) text(TOOLS_KEPT) else null
         )
     }
 

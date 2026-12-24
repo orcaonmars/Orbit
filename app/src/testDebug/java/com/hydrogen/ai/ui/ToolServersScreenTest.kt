@@ -16,6 +16,8 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextInput
 import androidx.core.net.toUri
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 import com.hydrogen.ai.MainActivity
 import com.hydrogen.ai.ToolSignInActivity
 import com.hydrogen.ai.data.FakeAndroidKeyStore
@@ -93,6 +95,27 @@ class ToolServersScreenTest {
         until { shown("Remove Notes?") }
         compose.onAllNodesWithText("Remove").onLast().performClick()
         until { servers.state.value.servers.isEmpty() }
+    }
+
+    @Test fun theQuestionShowsEverythingThatWouldBeSent() {
+        val arguments = kotlinx.serialization.json.buildJsonObject {
+            put("folder", kotlinx.serialization.json.JsonPrimitive("Notes"))
+            put("text", kotlinx.serialization.json.JsonPrimitive("safe\u202Egnihton"))
+        }
+        var ask by androidx.compose.runtime.mutableStateOf(com.hydrogen.ai.mcp.ToolAsk("Notes", "write_note", "Write a note", arguments))
+        val answers = mutableListOf<com.hydrogen.ai.mcp.ToolPermit>()
+        compose.setContent { HydrogenAITheme(darkTheme = true) { ToolAskDialog(ask) { answers += it } } }
+        until { shown("Use this tool?") }
+        compose.onNodeWithText("The model wants to use Write a note (write_note) on the server Notes.").assertExists()
+        // A character that turns the text around is spelled out.
+        compose.onNodeWithText("\"text\": \"safe\\u202egnihton\"", substring = true).assertExists()
+        keep("ask")
+        listOf("Don’t allow", "Always allow", "Allow once").forEach { compose.onNodeWithText(it).performClick() }
+        assertEquals(listOf(com.hydrogen.ai.mcp.ToolPermit.NO, com.hydrogen.ai.mcp.ToolPermit.ALWAYS, com.hydrogen.ai.mcp.ToolPermit.ONCE), answers)
+
+        compose.runOnUiThread { ask = ask.copy(mayRepeat = true) }
+        until { shown("An earlier try at this reply already used tools. This could do the same thing a second time.") }
+        assertFalse(shown("Always allow"))
     }
 
     @Test fun aSecondProfileHasItsOwnEncryptedList() {
