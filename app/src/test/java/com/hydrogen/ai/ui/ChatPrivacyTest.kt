@@ -23,9 +23,8 @@ class ChatPrivacyTest {
         val facts = state.privacyFacts(promptCount = 0, desktopPaired = false)
         assertTrue(facts.hasPersonalProfile)
         val text = PrivacySummary.asText(facts)
-        assertTrue(text.contains("personal profile"))
-        assertTrue(text.contains("temporary chats"))
-        assertTrue(text.contains("off unless you turn it on"))
+        assertTrue(text.contains("Your profile goes there too in saved chats"))
+        assertTrue(text.contains("so do temporary chats by default"))
         assertTrue(text.contains("web search", ignoreCase = true))
         assertFalse(text.contains(profile.replyStyle))
     }
@@ -37,16 +36,18 @@ class ChatPrivacyTest {
         assertTrue(sheet.contains("getString(R.string.$resource)"))
         fun disclosure(folder: String): String {
             val catalogue = read("src/main/res/$folder/strings.xml")
-            return catalogue.substringAfter("<string name=\"$resource\">", "").substringBefore("</string>")
+            return listOf(resource, resource + "_details").joinToString(" ") {
+                catalogue.substringAfter("<string name=\"$it\">", "").substringBefore("</string>")
+            }
         }
         val english = disclosure("values")
         assertTrue(english.contains("off unless you turn it on"))
         assertTrue(english.contains("sends it to the model in saved chats"))
         assertTrue(english.contains("Web search always leaves it out."))
         val chinese = disclosure("values-zh-rCN")
-        assertTrue(chinese.contains("在已保存的对话中将其发送给模型"))
-        assertTrue(chinese.contains("临时对话默认不使用，除非你主动开启"))
-        assertTrue(chinese.contains("网页搜索始终不会发送这些资料"))
+        assertTrue(chinese.contains("在已保存的对话中发送给模型"))
+        assertTrue(chinese.contains("临时对话中默认关闭，除非你打开"))
+        assertTrue(chinese.contains("网页搜索始终不包含它"))
     }
 
     @Test
@@ -54,6 +55,6 @@ class ChatPrivacyTest {
         val state = ChatUiState(personal = PersonalProfile(about = "  "))
         val facts = state.privacyFacts(promptCount = 0, desktopPaired = false)
         assertFalse(facts.hasPersonalProfile)
-        assertFalse(PrivacySummary.asText(facts).contains("personal profile"))
+        assertFalse(PrivacySummary.asText(facts).contains("Your profile goes there"))
     }
 }

@@ -85,7 +85,7 @@ internal class DeskClient(
     var fileReads: DeskFileReads? = null
         private set
 
-    private fun disconnected() = DeskFailure("The connection closed. Check the task on your PC before sending again.", network = true)
+    private fun disconnected() = DeskFailure("Disconnected. Check the task on your PC before sending again.", network = true)
 
     private fun closeSocket() {
         try { socket.close() } catch (_: IOException) { }

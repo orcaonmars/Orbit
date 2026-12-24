@@ -108,7 +108,7 @@ class ScheduledPromptsScreenTest {
         until { shown("Add a prompt") }
         tap("Add a prompt")
         compose.onNode(hasText("Message") and hasSetTextAction()).performScrollTo().performTextInput("Hi")
-        compose.onNodeWithText("This service’s key isn’t saved", substring = true).performScrollTo()
+        compose.onNodeWithText("This provider’s key isn’t saved", substring = true).performScrollTo()
         compose.onNodeWithText("Save").performScrollTo().assertIsNotEnabled()
         keep("no-key")
     }

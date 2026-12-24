@@ -55,7 +55,7 @@ fun DiagnosticsSheet(
     val haptics = LocalHapticFeedback.current
     var copyProblem by remember { mutableStateOf(false) }
     fun copyReport(report: String) {
-        copyProblem = !copyOrbitText(context, "Orbit connection report", report, haptics)
+        copyProblem = !copyOrbitText(context, "Orbit model report", report, haptics)
     }
     var expandedId by remember { mutableStateOf<String?>(null) }
     var confirmClear by remember { mutableStateOf(false) }

@@ -113,7 +113,7 @@ private fun ExampleAnswer(onTry: () -> Unit, onOpen: (Int) -> Unit) {
     }
     val links = remember { PhotoLinks(exampleReceipts.size) { onOpen(it) } }
     CompositionLocalProvider(LocalPhotoLinks provides links) {
-        MarkdownMessage(res.getString(R.string.example_answer), Modifier.fillMaxWidth())
+        MarkdownMessage(res.getString(R.string.example_answer) + "\n" + res.getString(R.string.example_answer_unread), Modifier.fillMaxWidth())
     }
     Text(res.getString(R.string.example_sources), Modifier.fillMaxWidth().semantics { heading() }, style = OrbitTheme.type.labelMedium)
     FlowRow(horizontalArrangement = Arrangement.spacedBy(space.s), verticalArrangement = Arrangement.spacedBy(space.s)) {

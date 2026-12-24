@@ -54,7 +54,7 @@ class PersonaShareCodecTest {
 
     @Test
     fun missingOrNewerPrefixFails() {
-        assertEquals("No Orbit persona code found.", message(PersonaShareCodec.decode("hello")))
+        assertEquals("No Orbit assistant code found.", message(PersonaShareCodec.decode("hello")))
         val v2 = PersonaShareCodec.encode(chef).replace(":v1:", ":v2:")
         assertTrue(message(PersonaShareCodec.decode(v2)).contains("newer"))
     }
@@ -69,7 +69,7 @@ class PersonaShareCodecTest {
     @Test
     fun oversizedTokenIsRejectedBeforeDecoding() {
         val huge = PersonaShareCodec.PREFIX + "A".repeat(PersonaShareCodec.MAX_TOKEN + 1)
-        assertEquals("The persona code is too long.", message(PersonaShareCodec.decode(huge)))
+        assertEquals("The assistant code is too long.", message(PersonaShareCodec.decode(huge)))
     }
 
     @Test
@@ -184,9 +184,9 @@ class PersonaShareCodecTest {
     @Test
     fun firstNonEmptyErrorIsReportedWhenNothingDecodes() {
         val damaged = "${PersonaShareCodec.PREFIX} and ${PersonaShareCodec.PREFIX}bm90IGpzb24 and ${rawCode("""{"name":"","instructions":"x"}""")}"
-        assertEquals("The persona code is damaged.", message(PersonaShareCodec.decode(damaged)))
+        assertEquals("The assistant code is damaged.", message(PersonaShareCodec.decode(damaged)))
         val onlyEmpty = "${PersonaShareCodec.PREFIX} and ${PersonaShareCodec.LEGACY_PREFIX}."
-        assertEquals("The persona code is empty.", message(PersonaShareCodec.decode(onlyEmpty)))
+        assertEquals("The assistant code is empty.", message(PersonaShareCodec.decode(onlyEmpty)))
     }
 
     @Test
@@ -195,6 +195,6 @@ class PersonaShareCodecTest {
             Base64.getUrlEncoder().withoutPadding().encodeToString(
                 "{\"name\":\"a".toByteArray() + byteArrayOf(0xC3.toByte(), 0x28) + "\",\"instructions\":\"x\"}".toByteArray()
             )
-        assertEquals("The persona code is damaged.", message(PersonaShareCodec.decode(badUtf8)))
+        assertEquals("The assistant code is damaged.", message(PersonaShareCodec.decode(badUtf8)))
     }
 }

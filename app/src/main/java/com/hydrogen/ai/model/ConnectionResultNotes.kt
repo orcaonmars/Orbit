@@ -1,7 +1,7 @@
 package com.hydrogen.ai.model
 
 /**
- * The lines under the connection status row after "Save and test connection". A failed or not-set-up connection
+ * The lines under the connection status row after "Save and test". A failed or not-set-up connection
  * already prints its detail inside the status row, so nothing repeats it here and the quota note (which only makes
  * sense after a success) stays away.
  */

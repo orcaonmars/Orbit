@@ -71,7 +71,7 @@ class HttpAnthropicMessagesBackend(
                     response
                 }
                 val ids = HttpGeminiHydrogenRelayBackend.parseModelIds(body.text).orEmpty()
-                val who = service ?: "The service"
+                val who = service ?: "The provider"
                 val detail = when {
                     model.isEmpty() -> "$who accepted the key. Pick a model to finish setting up."
                     ids.isEmpty() || ids.any { it.equals(model, ignoreCase = true) } ->
@@ -440,8 +440,8 @@ class HttpAnthropicMessagesBackend(
                         category = ProviderErrorCategory.INTERRUPTED,
                         httpStatus = code,
                         userMessage = if (text.isBlank() && thinking.isBlank())
-                            "The reply from ${service ?: "the service"} ended before an answer was ready. Tap Try again."
-                        else "The reply from ${service ?: "the service"} was cut off before it finished. " +
+                            "The reply from ${service ?: "the provider"} ended before an answer was ready. Tap Try again."
+                        else "The reply from ${service ?: "the provider"} was cut off before it finished. " +
                             "What arrived is kept above. Tap Try again for a full answer.",
                         technicalDetail = detail,
                         sourceLayer = "provider"
@@ -581,7 +581,7 @@ class HttpAnthropicMessagesBackend(
             if (url == null || url.host.isNullOrBlank() || (scheme != "https" && scheme != "http")) {
                 return ProviderError(
                     category = ProviderErrorCategory.UNCONFIGURED,
-                    userMessage = "Enter the service's address, starting with https://, in Models and providers.",
+                    userMessage = "Enter the provider's address, starting with https://, in Models and providers.",
                     technicalDetail = "unusable address",
                     sourceLayer = "client"
                 )
@@ -598,7 +598,7 @@ class HttpAnthropicMessagesBackend(
             if (key.isEmpty() && !onThisDevice) {
                 return ProviderError(
                     category = ProviderErrorCategory.UNCONFIGURED,
-                    userMessage = "Add your ${service ?: "service's"} API key in Models and providers.",
+                    userMessage = "Add your ${service ?: "provider's"} API key in Models and providers.",
                     technicalDetail = "no key",
                     sourceLayer = "client"
                 )
@@ -631,7 +631,7 @@ class HttpAnthropicMessagesBackend(
 
         internal fun oversizedResponseError(service: String?, detail: String) = ProviderError(
             category = ProviderErrorCategory.UNKNOWN_PROTOCOL,
-            userMessage = "${service ?: "The service"} sent a response that was too large for Orbit to read. Tap Try again, or ask for something shorter.",
+            userMessage = "${service ?: "The provider"} sent a response that was too large for Orbit to read. Tap Try again, or ask for something shorter.",
             technicalDetail = detail,
             sourceLayer = "provider"
         )
@@ -644,7 +644,7 @@ class HttpAnthropicMessagesBackend(
                 val classified = RelayErrorClassifier.classifySseErrorPayload(body, ProviderRoute.ANTHROPIC_MESSAGES, service)
                     ?: ProviderError(
                         category = ProviderErrorCategory.UNKNOWN_PROTOCOL,
-                        userMessage = "${service ?: "The service"} returned an unreadable error. Tap Try again.",
+                        userMessage = "${service ?: "The provider"} returned an unreadable error. Tap Try again.",
                         technicalDetail = SecretRedactor.redact(body.takeWhole(400)),
                         sourceLayer = "provider"
                     )
@@ -778,7 +778,7 @@ class HttpAnthropicMessagesBackend(
                         error = RelayErrorClassifier.classifySseErrorPayload(payload, ProviderRoute.ANTHROPIC_MESSAGES, service)
                             ?: ProviderError(
                                 category = ProviderErrorCategory.UNKNOWN_PROTOCOL,
-                                userMessage = "${service ?: "The service"} returned an unreadable error while streaming. Tap Try again.",
+                                userMessage = "${service ?: "The provider"} returned an unreadable error while streaming. Tap Try again.",
                                 technicalDetail = SecretRedactor.redact(payload.takeWhole(400)),
                                 sourceLayer = "provider"
                             )

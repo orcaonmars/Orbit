@@ -259,7 +259,7 @@ internal object LanHttpTransport {
         var matched = 0 // progress through "\r\n\r\n"
         while (true) {
             val b = input.read()
-            if (b == -1) throw IOException("The PC closed the connection before replying.")
+            if (b == -1) throw IOException("The PC hung up before replying.")
             if (out.size() >= MAX_HEADER_BYTES) throw IOException("The PC's reply headers are too large.")
             out.write(b)
             matched = when {

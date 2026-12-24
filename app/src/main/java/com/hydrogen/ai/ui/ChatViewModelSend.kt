@@ -456,7 +456,7 @@ internal fun ChatViewModel.sendMessage(approved: PhotoJobPrompt?) {
             }
             val answeredBy = relayed?.config?.takeIf { it != turnConfig }
             if (answeredBy != null) {
-                _uiState.update { it.copy(notice = "${currentServiceName(answeredBy) ?: "Another service"} " +
+                _uiState.update { it.copy(notice = "${currentServiceName(answeredBy) ?: "Another provider"} " +
                     "answered this message. Your chosen model is unchanged for the next one.") }
             }
             applyDispatchResult(
@@ -656,7 +656,7 @@ private suspend fun ChatViewModel.sendWithKeyRotation(
                     maskedTokenLabel = maskSecretToken(order.first()),
                     backupKeyLabels = backupLabels(config),
             backupKeysEnabled = credentialStore.backupKeysEnabled(config),
-                    notice = "Your main key for ${currentServiceName(config) ?: "this service"} hit a limit or " +
+                    notice = "Your main key for ${currentServiceName(config) ?: "this provider"} hit a limit or " +
                         "stopped working, so Orbit used backup key $index. It is now your main key."
                 )
             }
@@ -718,7 +718,7 @@ internal fun ChatViewModel.retryMessage(
     val profile = state.requestProfileFor(turnConfig)
     if (comparison && previous != null && (previous.route != profile.route ||
         previous.endpointFingerprint != profile.endpointFingerprint || previous.openAiProtocol != profile.openAiProtocol)) {
-        _uiState.update { it.copy(notice = "Switch back to the service used for this comparison, then try again.") }
+        _uiState.update { it.copy(notice = "Switch back to the provider used for this comparison, then try again.") }
         return
     }
     val question = requestHistory.lastOrNull { it.role == MessageRole.USER }

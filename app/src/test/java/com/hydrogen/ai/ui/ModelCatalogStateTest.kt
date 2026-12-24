@@ -39,7 +39,7 @@ class ModelCatalogStateTest {
         val blank = loadCatalog(url) { ModelListResult.Failure(" ") }
         assertTrue(thrown.failed)
         assertFalse(thrown.isLoading)
-        assertEquals("Couldn’t load models. Check your connection and try again.", thrown.message)
+        assertEquals("Couldn’t load models. Check your network and try again.", thrown.message)
         assertEquals(thrown, blank)
     }
 

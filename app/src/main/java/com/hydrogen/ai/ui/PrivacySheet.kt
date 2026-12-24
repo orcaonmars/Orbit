@@ -1,5 +1,6 @@
 package com.hydrogen.ai.ui
 
+import com.hydrogen.ai.ui.components.OrbitNote
 import com.hydrogen.ai.ui.components.OrbitSheet
 import com.hydrogen.ai.ui.components.OrbitButtonStyle
 import com.hydrogen.ai.ui.components.OrbitButton
@@ -101,9 +102,10 @@ fun PrivacySheet(
                 style = MaterialTheme.typography.titleSmall,
                 modifier = Modifier.padding(top = OrbitTheme.space.s).semantics { heading() }
             )
-            Text(
+            OrbitNote(
                 uiResources.getString(R.string.privacy_delete_local_data_disclosure) +
                     if (otherProfiles) " " + uiResources.getString(R.string.profile_privacy_note) else "",
+                uiResources.getString(R.string.privacy_delete_local_data_disclosure_details),
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )

@@ -75,6 +75,7 @@ class ChatSyncScreenTest {
     @Test fun theSwitchStartsOffAndSaysWhatTravels() {
         val asked = mutableListOf<Boolean>()
         card { asked += it }
+        compose.onNodeWithText("Details").performScrollTo().performClick()
         compose.onNodeWithText("Only the messages travel", substring = true).performScrollTo().assertTextFits()
         compose.onNode(isToggleable()).performScrollTo().assertIsOff().performClick()
         compose.runOnIdle { assertEquals(listOf(true), asked); view = ChatSyncView(true, SyncState.CONNECTING) }

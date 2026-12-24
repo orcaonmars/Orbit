@@ -1,5 +1,6 @@
 package com.hydrogen.ai.ui.voice
 
+import com.hydrogen.ai.ui.components.OrbitNote
 import android.content.Context
 import android.content.res.Resources
 import android.os.Handler
@@ -88,7 +89,7 @@ internal fun LiveVoiceDialog(models: List<LiveModel>, onStart: (LiveModel) -> Un
         onDismiss = onDismiss,
         dismiss = OrbitDialogAction(uiResources.getString(R.string.saved_prompts_cancel)) { onDismiss() }
     ) {
-        Text(uiResources.getString(R.string.live_what_goes), Modifier.fillMaxWidth(), color = colors.text, style = OrbitTheme.type.bodyMedium)
+        OrbitNote(uiResources.getString(R.string.live_what_goes), uiResources.getString(R.string.live_what_goes_details), color = colors.text, style = OrbitTheme.type.bodyMedium)
         models.forEach { model ->
             VoiceChoice(uiResources.getString(if (model == LiveModel.MINI) R.string.live_mini else R.string.live_full),
                 uiResources.getString(R.string.live_price, centsUp(model.minuteNanoUsd))) { onStart(model) }

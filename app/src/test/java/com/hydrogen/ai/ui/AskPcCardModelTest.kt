@@ -214,7 +214,7 @@ class AskPcCardModelTest {
     @Test
     fun `connection hints show progress without turning all errors into connection failures`() {
         assertEquals(
-            "Checking connection to your PC…",
+            "Checking your PC…",
             CompanionPairingSheetHelper.connectionStatusHint(CompanionUiState(isCheckingHealth = true))
         )
         assertEquals(

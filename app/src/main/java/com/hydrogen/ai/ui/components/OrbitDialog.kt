@@ -1,5 +1,6 @@
 package com.hydrogen.ai.ui.components
 
+import com.hydrogen.ai.ui.components.OrbitNote
 import androidx.compose.ui.platform.LocalResources
 import com.hydrogen.ai.R
 
@@ -130,6 +131,7 @@ private fun DialogButton(action: OrbitDialogAction, color: Color) {
  * - The dialog is shown only while [visible] is true; the caller owns that state.
  * - [onDismiss] fires on the dismiss button, a tap outside and back. For the last two [onDismissRequest] runs first.
  * - [dismissLabel] is null when a single button is enough.
+ * - [details] stands behind **Details**, for what doesn't have to be read before answering.
  */
 @Composable
 fun OrbitDialog(
@@ -142,6 +144,7 @@ fun OrbitDialog(
     modifier: Modifier = Modifier,
     dismissLabel: String? = null,
     destructive: Boolean = false,
+    details: String? = null,
     onDismissRequest: (() -> Unit)? = null
 ) {
     if (!visible) return
@@ -154,7 +157,10 @@ fun OrbitDialog(
         modifier = modifier,
         confirm = OrbitDialogAction(confirmLabel, destructive = destructive, onClick = onConfirm),
         dismiss = dismissLabel?.let { OrbitDialogAction(it, onClick = onDismiss) }
-    ) { Text(message, style = OrbitTheme.type.bodyMedium) }
+    ) {
+        if (details == null) Text(message, style = OrbitTheme.type.bodyMedium)
+        else OrbitNote(message, details, style = OrbitTheme.type.bodyMedium)
+    }
 }
 
 @Preview(name = "Paper dialog", showBackground = true)

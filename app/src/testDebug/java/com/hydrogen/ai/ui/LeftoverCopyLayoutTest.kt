@@ -49,7 +49,8 @@ class LeftoverCopyLayoutTest {
             CompareModelsDialog(ModelListUiState(isLoading = true), emptySet(),
                 onLoadModels = { requests++ }, onDismiss = {}, onAsk = { requests++ })
         }
-        fits("Orbit 会把同一个问题发给你选择的模型，并把新回复放在原回复下方，方便对比。后续对话仍以原回复为准。")
+        fits("Orbit 会把同一个问题发给你选的模型，并在第一个回答下方显示它的回答。")
+        details("之后的消息会接着第一个回答继续。")
         compose.runOnIdle { assertEquals(0, requests) }
     }
 
@@ -59,7 +60,8 @@ class LeftoverCopyLayoutTest {
                 onUpdate = { _, _ -> false }, onRemove = {}, onSetPinned = { _, _ -> },
                 onClearAll = {}, onDismiss = {})
         }
-        fits("Orbit 会在对话中附上这些笔记，不用你重复说明。笔记保存在此手机上，只发送给当前对话使用的模型。要添加笔记，可以在对话中输入「remember that …」。")
+        fits("Orbit 会把这些笔记加入每个对话，你不用反复说明。")
+        details("笔记保存在此手机上，只发送给当前对话使用的模型。要添加笔记，可以在对话中输入「remember that …」。")
     }
 
     @Test fun privacySheetExplainsDeletionBeforeTheUserChoosesIt() {
@@ -67,7 +69,8 @@ class LeftoverCopyLayoutTest {
         compose.atLargeType {
             PrivacySheet(facts = null, loadFailed = false, onRetry = {}, onDeleteAll = { deletions++ }, onDismiss = {})
         }
-        fits("此操作会删除此手机上的所有对话、未发送的草稿、附件、记忆笔记、已保存的提示词、助手和连接，并清除服务器设置、已保存的 API 密钥和电脑配对。外观设置会保留。")
+        fits("从这部手机删除所有对话、草稿、文件、笔记和已保存的模型，以及 API 密钥和电脑配对。")
+        details("已保存的提示词、助手和服务器设置也会删除。外观设置会保留。")
         compose.runOnIdle { assertEquals(0, deletions) }
     }
 
@@ -140,12 +143,12 @@ class LeftoverCopyLayoutTest {
         var deletes = 0
         compose.atLargeType { PrivacySheet(facts, false, {}, { deletes++ }, {}) }
         fits("消息的发送去向")
-        fits("消息和随附的照片或文件会通过互联网发送到 museum.invalid，并适用该服务的隐私条款。")
+        fits("消息、照片和文件会通过互联网发送到 museum.invalid，并适用该服务商的隐私条款。")
         fits("只会发送当前对话，不会发送其他对话。")
         fits("已保存的对话在不使用网页搜索时会附上你的 2 条记忆笔记。")
-        fits("在已保存的对话中，你的个人资料也会发送到同一地方。临时对话默认不发送个人资料，除非你主动开启。使用网页搜索的消息不会附上个人资料。")
+        fits("在已保存的对话中，个人资料也会发送到那里。网页搜索不包含它，临时对话默认也不包含。")
         fits("未配对电脑，因此 Orbit 不会与任何电脑通信。")
-        fits("Orbit 不含使用情况分析或广告，也不会自行向 Orbit 开发者发送任何数据。崩溃后，一份简短的报告会留在这部手机上，直到你发送或删除它。")
+        fits("Orbit 没有分析统计或广告，也不会自行向开发者发送任何内容。崩溃报告会留在手机上，直到你发送或删除。")
         compose.onNodeWithText("public-demo", substring = true).assertDoesNotExist()
         compose.runOnIdle { assertEquals(0, deletes) }
     }
@@ -165,18 +168,18 @@ class LeftoverCopyLayoutTest {
         fun lines(facts: PrivacyFacts) = PrivacySummary.sections(facts, zh).also {
             assertEquals(PrivacySummary.sections(facts), PrivacySummary.sections(facts, en))
         }
-        assertEquals(listOf("尚未设置模型服务，因此不会向任何地方发送消息。"), lines(base).first().lines)
+        assertEquals(listOf("尚未设置模型服务商，因此不会向任何地方发送消息。"), lines(base).first().lines)
         assertEquals(listOf("尚未安装设备端模型，因此不会向任何地方发送消息。"),
             lines(base.copy(route = ProviderRoute.LOCAL_OFFLINE)).first().lines)
         val local = lines(base.copy(endpointUrl = "http://127.0.0.1", chatCount = 2))
-        assertTrue(local.first().lines.first().contains("消息会继续传到那台电脑"))
+        assertTrue(local.first().lines.first().contains("会继续发送到电脑"))
         assertTrue(local[1].lines.contains("2 个对话，包括附带的照片和文件。"))
         assertTrue(local[1].lines.contains("没有记忆笔记（记忆功能已关闭）。"))
         val emulator = lines(base.copy(endpointUrl = "http://10.0.2.2"))
-        assertTrue(emulator.first().lines.first().contains("运行模拟器的电脑"))
+        assertTrue(emulator.first().lines.first().contains("运行此模拟器的电脑"))
         val lanFacts = base.copy(endpointUrl = "http://192.168.1.20:11434/v1", companionPaired = true, desktopPaired = true)
         val lan = lines(lanFacts)
-        assertTrue(lan.first().lines.first().contains("除非该服务器转发消息"))
+        assertTrue(lan.first().lines.first().contains("除非该服务器转发"))
         assertTrue(lan.first().lines.first().contains("HTTP 明文传输不加密"))
         assertTrue(lan.first().lines.first().contains("不会向该地址发送访问密钥"))
         assertEquals(3, lan[2].lines.size)
@@ -187,6 +190,11 @@ class LeftoverCopyLayoutTest {
             endpointUrl = "https://example.invalid/demo", memoryCount = 1, memoryEnabled = false))
         assertTrue(google.first().lines.first().contains("Google（example.invalid）"))
         assertTrue(google.first().lines.contains("记忆功能已关闭，不会发送记忆笔记。"))
+    }
+
+    private fun details(rest: String) {
+        compose.onNodeWithText("详情").performScrollTo().performClick()
+        fits(rest)
     }
 
     private fun fits(label: String) {

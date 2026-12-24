@@ -1,5 +1,6 @@
 package com.hydrogen.ai.ui
 
+import com.hydrogen.ai.ui.components.OrbitNote
 import androidx.compose.ui.platform.LocalResources
 import com.hydrogen.ai.R
 
@@ -287,7 +288,9 @@ private fun ImportDialog(
                     .semantics { liveRegion = LiveRegionMode.Polite }, verticalArrangement = Arrangement.spacedBy(space.s)) {
                     Text(title, Modifier.fillMaxWidth().semantics { heading() }, style = OrbitTheme.type.titleMedium,
                         color = colors.text)
-                    if (body.isNotEmpty()) Text(body, Modifier.fillMaxWidth(), color = colors.muted)
+                    if (stage is ChatHistoryImport.Stage.Review) OrbitNote(body,
+                        uiResources.getString(R.string.ui_only_the_visible_text_is_added_no_files_or_details), style = OrbitTheme.type.bodyMedium)
+                    else if (body.isNotEmpty()) Text(body, Modifier.fillMaxWidth(), color = colors.muted)
                 }
                 if (stage is ChatHistoryImport.Stage.Review) {
                     OrbitButton(uiResources.getString(R.string.ui_import), { confirm(stage) }, Modifier.fillMaxWidth())

@@ -173,13 +173,13 @@ class VoiceInputContractTest {
         assertTrue(Dictation.shouldFallBackToService(language, onDevice = true))
         assertFalse(Dictation.shouldFallBackToService(language, onDevice = false))
         assertEquals(
-            "Your phone's speech service doesn't have your language yet. Add it in the phone's settings, then try again.",
+            "Your phone's speech recognition doesn't have your language yet. Add it in the phone's settings.",
             Dictation.errorMessage(language)
         )
 
         assertFalse(Dictation.shouldFallBackToService(Dictation.Error.NETWORK, onDevice = true))
         assertEquals(
-            "Your phone's speech service needs a connection. Check it, then try again.",
+            "Your phone's speech recognition needs the internet. Check your network, then try again.",
             Dictation.errorMessage(Dictation.Error.NETWORK)
         )
 
@@ -188,7 +188,7 @@ class VoiceInputContractTest {
 
         assertFalse(Dictation.shouldFallBackToService(Dictation.Error.RECOGNIZER_BUSY, onDevice = true))
         assertEquals(
-            "Your phone's speech service is busy. Wait a moment, then try again.",
+            "Your phone's speech recognition is busy. Wait a moment, then try again.",
             Dictation.errorMessage(Dictation.Error.RECOGNIZER_BUSY)
         )
 

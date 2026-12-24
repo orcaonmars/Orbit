@@ -8,7 +8,7 @@ Use the APK, not the source ZIP. Check the release notes for its SHA-256.
 
 **Do I need an account or subscription?**
 
-There’s no Orbit account. [Hosted services](PROVIDERS.md) need their own API key
+There’s no Orbit account. [Hosted providers](PROVIDERS.md) need their own API key
 and may charge for requests. A chat subscription isn’t an API key. For a model
 on your own computer, [connect Ollama](OLLAMA.md).
 
@@ -22,15 +22,15 @@ a finished answer, tap a photo number to open that exact photo. Lists such as
 
 **Does stopping a reply stop the charge?**
 
-Not always. Stop closes the connection on your phone, but a hosted service may
+Not always. Stop closes the connection on your phone, but a hosted provider may
 finish and count the reply anyway. The same goes for a reply cut off because
 Orbit closed. Orbit never resends either one by itself. If you tap Try again, any
 text that had already arrived stays as an earlier version of the reply.
 
 When Orbit reads a large photo set in parts, it sends a part again by itself only
-if the service turned it away as busy. If a part times out, loses its connection
+if the provider turned it away as busy. If a part times out, loses its connection
 or comes back empty, Orbit leaves it out, tells you which photos weren’t read, and
-says the service may still count it. Try again sends only the missing parts, then
+says the provider may still count it. Try again sends only the missing parts, then
 the overview. A model on your own server gets one more try, since that costs nothing.
 
 **Why can’t I tap a photo number or find Fleet?**
@@ -42,9 +42,9 @@ connection need a [build from the current source](BUILDING.md#build). For Fleet,
 **What stays on the phone?**
 
 Saved chats live on this device. Sending a message shares the question, relevant
-history and any included photos or context with the selected service. Orbit leaves
+history and any included photos or context with the selected provider. Orbit leaves
 out metadata such as place, time and camera from JPEG, PNG, WebP, GIF and HEIC photos it sends. Temporary
-chats stay out of saved history and backups; the service can still retain requests.
+chats stay out of saved history and backups; the provider can still retain requests.
 If Orbit closes while reading a large photo set, notes from the finished parts stay
 on the phone so Try again doesn’t pay for them twice. They are removed once the
 question is answered, or with the chat.
@@ -77,7 +77,7 @@ Nothing changes until you choose Restore, and chats already on the phone are kep
 If a chat on your phone lacks messages that the backup has, you can choose to add the
 backup’s version as a separate copy. Your own chat is never changed.
 A restored chat has no saved model. Before its first new message, Orbit says which model
-and service would get the chat. Keep that one or pick another; nothing is sent until you do.
+and provider would get the chat. Keep that one or pick another; nothing is sent until you do.
 A restored chat shows the names of its photos and files, marked **Not in the backup**.
 You can search for those names, but the files can’t be opened or sent.
 If you ask such a question again, Orbit first tells you they would be left out.
@@ -93,7 +93,7 @@ the backup password, so write it down.
 
 Android picks the exact moment to save battery. It waits while the battery is low or
 the phone is offline, and some phones hold back apps you rarely open. More than 6 hours
-late, that time is skipped. The service’s key must be saved on the phone, and only
+late, that time is skipped. The provider’s key must be saved on the phone, and only
 prompts of the profile that is open run.
 
 **Why is a chat shown as plain text?**

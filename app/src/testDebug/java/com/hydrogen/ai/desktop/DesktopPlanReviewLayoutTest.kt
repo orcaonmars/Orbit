@@ -23,7 +23,7 @@ class DesktopPlanReviewLayoutTest {
     @get:Rule val compose = createNamedComposeRule()
 
     @Test fun aChangedTaskExplainsWhyPlanConfirmationIsDisabled() = verifyReview(
-        original = "Orbit Desktop switches to Act in Demo, with your desktop permissions. Steps that need review wait for your OK.",
+        original = "Orbit Desktop switches to Act in Demo, with your desktop permissions. Steps that need review wait for you.",
         changed = "This task changed. Review its latest status.",
         act = "Switch to Act", cancel = "Cancel"
     )

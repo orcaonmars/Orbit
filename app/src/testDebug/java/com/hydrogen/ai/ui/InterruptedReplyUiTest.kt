@@ -55,7 +55,7 @@ class InterruptedReplyUiTest {
     private val question = "Where is the sundial?"
     private val partial = "The sundial is"
     private val complete = "The sundial is in Gallery Seven."
-    private val incompleteNote = "Connection ended early. Partial reply saved."
+    private val incompleteNote = "The reply was cut off. Partial reply saved."
     private val otherReply = "The other exhibit has a telescope."
     private val otherDraft = "Draft about the telescope"
     private val composer = hasContentDescription("Message") and hasSetTextAction()

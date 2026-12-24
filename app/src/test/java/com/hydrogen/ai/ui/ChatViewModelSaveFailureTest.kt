@@ -190,7 +190,7 @@ class ChatViewModelSaveFailureTest {
         assertTrue(model.uiState.value.conversations.any { it.id == "one" })
         assertEquals(
             "Couldn't delete your chats because they couldn't be saved. " +
-                "Saved keys and connection settings were cleared.",
+                "Saved keys and model settings were cleared.",
             model.uiState.value.notice
         )
         assertFalse(model.uiState.value.hasToken)

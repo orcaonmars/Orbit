@@ -946,7 +946,7 @@ private fun WorkTaskResultPreview(
 /** Maps only the phone's own messages. Keep genuine remote diagnostics and identifiers unchanged. */
 private fun companionNotice(resources: Resources, text: String, state: CompanionUiState): String {
     val fixed = when (text) {
-        "Checking connection to your PC…" -> R.string.locale_checking_connection_to_your_pc
+        "Checking your PC…" -> R.string.locale_checking_connection_to_your_pc
         "Completing encrypted pairing with your PC…" -> R.string.locale_completing_encrypted_pairing_with_your_pc
         "Unpairing from your PC…" -> R.string.locale_unpairing_from_your_pc
         "Couldn't save the PC pairing. Try pairing again." -> R.string.locale_couldn_t_save_the_pc_pairing_try_pairing
@@ -960,8 +960,8 @@ private fun companionNotice(resources: Resources, text: String, state: Companion
         "Target path on Windows PC is required." -> R.string.locale_target_path_on_windows_pc_is_required
         "Sent to your PC. Approve or deny it there." -> R.string.locale_sent_to_your_pc_approve_or_deny_it
         "Target path is missing for approved request." -> R.string.locale_target_path_is_missing_for_approved_request
-        "Can't reach your PC. This address only works over USB. To connect over Wi-Fi, turn on Wi-Fi mode on your PC and tap Pair again." -> R.string.locale_can_t_reach_your_pc_this_address_only
-        "Can't reach your PC. Check that your PC is sharing files and the address is right, then tap Check connection." -> R.string.locale_can_t_reach_your_pc_check_that_your
+        "Can't reach your PC. This address only works over USB. For Wi-Fi, turn on Wi-Fi mode there and pair again." -> R.string.locale_can_t_reach_your_pc_this_address_only
+        "Can't reach your PC. Check that it is sharing files and the address is right, then tap Check pairing." -> R.string.locale_can_t_reach_your_pc_check_that_your
         else -> null
     }
     if (fixed != null) return resources.getString(fixed)
@@ -1053,7 +1053,7 @@ internal object CompanionPairingSheetHelper {
         else state.copy(health = null, statusMessage = null, errorMessage = null)
 
     fun connectionStatusHint(state: CompanionUiState): String? = when {
-        state.isCheckingHealth -> "Checking connection to your PC…"
+        state.isCheckingHealth -> "Checking your PC…"
         state.isPairing -> "Completing encrypted pairing with your PC…"
         state.isRevoking -> "Unpairing from your PC…"
         // The operation already supplies a specific error. A wrong code doesn't mean the PC is offline.

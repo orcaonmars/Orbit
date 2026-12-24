@@ -1,5 +1,6 @@
 package com.hydrogen.ai.ui
 
+import com.hydrogen.ai.ui.components.OrbitNote
 import com.hydrogen.ai.ui.components.OrbitFilterChip
 import com.hydrogen.ai.ui.components.orbitToggle
 import com.hydrogen.ai.ui.components.OrbitSheet
@@ -376,7 +377,7 @@ internal fun RelaySettingsSheet(
     val detailsScroll = rememberScrollState()
     val resultRequester = remember { BringIntoViewRequester() }
     var awaitingTestResult by remember { mutableStateOf(false) }
-    // After "Save and test connection" the result lands below the button, often off screen: scroll to it.
+    // After "Save and test" the result lands below the button, often off screen: scroll to it.
     LaunchedEffect(isCheckingHealth, readiness.lastVerifiedAtEpochMs) {
         if (awaitingTestResult && !isCheckingHealth && readiness.lastVerifiedAtEpochMs != null) {
             awaitingTestResult = false
@@ -542,16 +543,18 @@ internal fun RelaySettingsSheet(
 
             SectionLabel(if (preset.showsBaseUrl) uiResources.getString(R.string.ui_1_server_address) else uiResources.getString(R.string.ui_1_api_key))
             if (preset.showsBaseUrl) {
+                val hint = urlHint(preset, baseUrl)
                 OrbitTextField(
                     value = baseUrl,
                     onValueChange = { baseUrl = it; validationError = null },
                     label = uiResources.getString(R.string.ui_server_url),
                     placeholder = if (preset == ProviderPreset.CUSTOM) "https://api.provider.com/v1" else preset.defaultBaseUrl,
-                    supportingText = urlHint(preset, baseUrl)?.text(uiResources).orEmpty(),
+                    supportingText = hint?.text(uiResources).orEmpty(),
                     isError = fieldStates.urlHasError,
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth()
                 )
+                hint?.details?.let { OrbitNote(null, uiResources.getString(it)) }
                 val pcServers = pcServerChoices(preset, pcWifiHost)
                 if (pcServers.isNotEmpty()) {
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(OrbitTheme.space.s)) {
@@ -580,10 +583,10 @@ internal fun RelaySettingsSheet(
             val offerPaste = keyPage != null && storedKeyLabel == null
             if (offerPaste) {
                 when {
-                    preset == ProviderPreset.GOOGLE_GEMINI -> R.string.setup_google_data
-                    preset == ProviderPreset.OPENROUTER && openRouterFreeOnly -> R.string.setup_openrouter_data
+                    preset == ProviderPreset.GOOGLE_GEMINI -> R.string.setup_google_data to R.string.setup_google_data_details
+                    preset == ProviderPreset.OPENROUTER && openRouterFreeOnly -> R.string.setup_openrouter_data to R.string.setup_openrouter_data_details
                     else -> null
-                }?.let { Text(uiResources.getString(it), style = OrbitTheme.type.bodySmall, color = OrbitTheme.colors.muted) }
+                }?.let { (text, details) -> OrbitNote(uiResources.getString(text), uiResources.getString(details)) }
                 Column(
                     Modifier.fillMaxWidth().onPlaced { pasteBottom = it.positionInParent().y.toInt() + it.size.height },
                     verticalArrangement = Arrangement.spacedBy(space.s)
@@ -668,8 +671,9 @@ internal fun RelaySettingsSheet(
                 }
                 if (showBackups) {
                     SwitchRow(uiResources.getString(R.string.backup_keys_use), backupKeysEnabled, onBackupKeysEnabled)
-                    Text(
+                    OrbitNote(
                         uiResources.getString(R.string.backup_keys_explain),
+                        uiResources.getString(R.string.backup_keys_explain_details),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -944,8 +948,7 @@ internal fun RelaySettingsSheet(
             if (searchProvider != null) {
                 Column {
                     SwitchRow(uiResources.getString(R.string.ui_search_the_web), webSearch) { webSearch = it }
-                    Text(searchDisclosure(searchProvider, uiResources), style = MaterialTheme.typography.bodySmall,
-                        color = OrbitTheme.colors.muted)
+                    OrbitNote(searchDisclosure(searchProvider, uiResources), uiResources.getString(R.string.locale_can_use_this_chat_s_text_including_pasted_details))
                 }
             } else if (preset == ProviderPreset.OPENAI || preset.route == ProviderRoute.GOOGLE_AI_STUDIO_DIRECT) {
                 Text(
@@ -984,9 +987,8 @@ internal fun RelaySettingsSheet(
                     )
                 }
             }
-            if (supportsEffort && cleanApisBudget) Text(uiResources.getString(R.string.ui_this_caps_how_long_each_reply_can_be_hidden), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            if (supportsEffort && !cleanApisBudget) Text(uiResources.getString(R.string.ui_automatic_uses_the_model_s_default_higher_effort_is),
-                style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            if (supportsEffort && cleanApisBudget) OrbitNote(uiResources.getString(R.string.ui_this_caps_how_long_each_reply_can_be_hidden), uiResources.getString(R.string.ui_this_caps_how_long_each_reply_can_be_hidden_details))
+            if (supportsEffort && !cleanApisBudget) OrbitNote(uiResources.getString(R.string.ui_automatic_uses_the_model_s_default_higher_effort_is), uiResources.getString(R.string.ui_automatic_uses_the_model_s_default_higher_effort_is_details))
             OrbitButton(
                 uiResources.getString(R.string.ui_connection_diagnostics),
                 onClick = onOpenDiagnostics,
@@ -1137,7 +1139,7 @@ internal fun pcServerChoices(preset: ProviderPreset, pcWifiHost: String?): List<
     return listOf("USB" to preset.defaultBaseUrl, "Wi-Fi" to wifi.baseUrl)
 }
 
-internal data class ProviderHint(val label: Int, val port: String? = null) {
+internal data class ProviderHint(val label: Int, val port: String? = null, val details: Int? = null) {
     fun text(resources: Resources): String = if (port == null) resources.getString(label) else resources.getString(label, port)
 }
 internal fun urlHint(preset: ProviderPreset, baseUrl: String = ""): ProviderHint? = when (preset) {
@@ -1147,13 +1149,13 @@ internal fun urlHint(preset: ProviderPreset, baseUrl: String = ""): ProviderHint
             ?.takeIf { it in 1..65535 }?.toString() ?: preset.defaultBaseUrl.substringAfterLast(':')
         when {
             LocalServerPresets.isWifiServer(ProviderPresets.normalizeBaseUrl(baseUrl)) -> if (preset == ProviderPreset.OLLAMA)
-                ProviderHint(R.string.ui_your_pc_over_wi_fi_ollama_must_listen_on) else ProviderHint(R.string.ui_your_pc_over_wi_fi_turn_on_serve_on)
+                ProviderHint(R.string.ui_your_pc_over_wi_fi_ollama_must_listen_on, details = R.string.ui_your_pc_over_wi_fi_ollama_must_listen_on_details) else ProviderHint(R.string.ui_your_pc_over_wi_fi_turn_on_serve_on)
             LocalServerPresets.pcHost == LocalServerPresets.EMULATOR_HOST -> ProviderHint(R.string.ui_emulator_address_for_the_pc_this_emulator_runs_on)
             else -> ProviderHint(R.string.ui_your_pc_over_usb_run_adb_reverse_tcp_tcp, port)
         }
     }
     ProviderPreset.HYDROGEN_RELAY -> ProviderHint(R.string.ui_your_relay_s_https_address_or_this_pc_s)
-    ProviderPreset.CUSTOM -> ProviderHint(R.string.ui_paste_the_address_from_the_service_s_docs_like)
+    ProviderPreset.CUSTOM -> ProviderHint(R.string.ui_paste_the_address_from_the_service_s_docs_like, details = R.string.ui_paste_the_address_from_the_service_s_docs_like_details)
     ProviderPreset.CUSTOM_ANTHROPIC -> ProviderHint(R.string.ui_the_service_s_https_anthropic_messages_api_address)
     else -> null
 }

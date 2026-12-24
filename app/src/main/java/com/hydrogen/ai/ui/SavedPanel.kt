@@ -15,7 +15,7 @@ import com.hydrogen.ai.ui.theme.OrbitTheme
 
 enum class SavedPanel(private val label: String) {
     MEMORY("your notes"), PERSONAL("your profile"), PROJECTS("your projects"),
-    DIAGNOSTICS("connection reports");
+    DIAGNOSTICS("model reports");
 
     val openError get() = "Couldn’t open $label."
     val saveError get() = "Couldn’t save changes to $label."

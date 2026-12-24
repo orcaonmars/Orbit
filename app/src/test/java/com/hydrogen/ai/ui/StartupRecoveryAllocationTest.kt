@@ -31,7 +31,7 @@ class StartupRecoveryAllocationTest {
                 .copy(requestProfile = ReplyRequestProfile.from(RelayConfig(baseUrl = address, modelId = "m")))
             val (result, _) = reconcileInterruptedConversations(listOf(chat("chat", listOf(reply))), 5L)
             val text = result.single().messages.single().error!!.userMessage
-            assertEquals(text, counted, text.contains("counted"))
+            assertEquals(text, counted, text.contains("may still count it"))
         }
     }
 

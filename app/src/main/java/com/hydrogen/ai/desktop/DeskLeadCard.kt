@@ -1,5 +1,6 @@
 package com.hydrogen.ai.desktop
 
+import com.hydrogen.ai.ui.components.OrbitNote
 import android.content.res.Resources
 import android.text.format.DateFormat
 import androidx.compose.foundation.background
@@ -160,7 +161,7 @@ internal fun DeskLeadCard(
             readers.forEach { (provider, local) ->
                 DeskHint(uiResources.getString(if (local) R.string.fleet_lead_shared_local else R.string.fleet_lead_shared, provider))
             }
-            DeskHint(uiResources.getString(R.string.fleet_lead_edits))
+            OrbitNote(uiResources.getString(R.string.fleet_lead_edits), uiResources.getString(R.string.fleet_lead_edits_details), style = OrbitTheme.type.bodyMedium)
             if (run.capUsd != null) DeskHint(uiResources.getString(R.string.fleet_lead_cap_help))
         }
         if (run.reviewOnPc) Text(uiResources.getString(R.string.fleet_lead_pc_only), style = type.bodyMedium, color = colors.warning)

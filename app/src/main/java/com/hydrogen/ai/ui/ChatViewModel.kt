@@ -87,7 +87,7 @@ internal val KEY_RELAY_CATEGORIES = setOf(
 )
 
 private const val DELETE_ALL_NOT_SAVED_NOTICE =
-    "Couldn't delete your chats because they couldn't be saved. Saved keys and connection settings were cleared."
+    "Couldn't delete your chats because they couldn't be saved. Saved keys and model settings were cleared."
 private const val SAVE_FAILED_NOTICE = "Couldn't save your chats. Free up storage and try again."
 private const val DRAFT_LOAD_FAILED_NOTICE = "Couldn't restore unsent drafts. Restart Orbit before saving new drafts."
 private const val DRAFT_SAVE_FAILED_NOTICE = "Couldn't save unsent drafts. Free up storage or shorten very large drafts and try again."
@@ -454,7 +454,7 @@ class ChatViewModel(
                 clearLocalCompanionState(resetConfig = true)
                 attempt("API keys") { credentialStore.clearAllTokensForPrivacy() }
                 attempt("tool servers") { toolServers?.clear() }
-                attempt("connection settings") { configStore.resetForPrivacy() }
+                attempt("model settings") { configStore.resetForPrivacy() }
                 val current = _uiState.value
                 val attachmentUris = (
                     current.conversations.flatMap { c ->
@@ -483,7 +483,7 @@ class ChatViewModel(
                             capabilities = freshConfig.capabilities(),
                             readiness = buildBaselineReadiness(freshConfig, false, computeWorkMode(it.companion)),
                             notice = if (failures.isEmpty()) DELETE_ALL_NOT_SAVED_NOTICE
-                            else "Couldn't delete your chats or clear all connection data. Free up storage and try again."
+                            else "Couldn't delete your chats or clear all model settings. Free up storage and try again."
                         )
                     }
                     onFinished(false)
@@ -528,7 +528,7 @@ class ChatViewModel(
                 attempt("projects") { projectSaveLock.withLock { projectStore.save(emptyList()) } }
                 attempt("error log") { errorLogLock.withLock { errorLogStore.save(emptyList()) } }
                 attachmentUris.forEach { uri -> attempt("attachments") { onDeleteLocalAttachment(uri) } }
-                attempt("saved connections, prompts, personas or cached files") { onDeleteScreenData() }
+                attempt("saved models, prompts, assistants or cached files") { onDeleteScreenData() }
                 val complete = failures.isEmpty()
                 val notice = if (complete) "All local data deleted."
                 else "Some local data couldn't be deleted: ${failures.distinct().joinToString(", ")}. Retry in Privacy and data."

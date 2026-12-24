@@ -70,7 +70,7 @@ fun ChatViewModel.checkCompanionHealth(baseUrl: String, deviceName: String) {
                             null
                         } else {
                             // The status card describes the PC in plain words; this only confirms the tap.
-                            "Connection checked."
+                            "Pairing checked."
                         },
                         errorMessage = if (staleLocalSession) {
                             "This phone is unpaired on your PC. Choose Pair again to use a new code."

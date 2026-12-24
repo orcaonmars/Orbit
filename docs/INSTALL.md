@@ -7,7 +7,7 @@ can change your mind later without losing your chats.
 
 1. On your phone, open the [latest release](https://github.com/orcaonmars/Orbit/releases/latest) and download the `.apk` file under **Assets**.
 2. Open the file. If Android asks, allow your browser to install apps.
-3. Open Orbit and [connect a service](PROVIDERS.md).
+3. Open Orbit and [connect a provider](PROVIDERS.md).
 
 To check the file first, follow [Verify a download](../SECURITY.md#verify-a-download).
 

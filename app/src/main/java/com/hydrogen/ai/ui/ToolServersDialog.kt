@@ -1,5 +1,6 @@
 package com.hydrogen.ai.ui
 
+import com.hydrogen.ai.ui.components.OrbitNote
 import com.hydrogen.ai.ui.components.orbitToggle
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -85,8 +86,8 @@ internal fun ToolServersDialog(servers: McpServers, onDismiss: () -> Unit) {
                     Text(stringResource(R.string.tools), Modifier.weight(1f).semantics { heading() }, style = OrbitTheme.type.titleMedium)
                     OrbitIconButton(OrbitIcons.Close, stringResource(R.string.ui_close), onDismiss)
                 }
-                Text(stringResource(R.string.tools_note), Modifier.padding(horizontal = space.l),
-                    style = OrbitTheme.type.bodySmall, color = colors.muted)
+                OrbitNote(stringResource(R.string.tools_note), stringResource(R.string.tools_note_details),
+                    Modifier.padding(horizontal = space.l))
                 state.servers.forEach { server ->
                     OrbitListRow(server.name, { open = if (open == server.id) null else server.id },
                         subtitle = serverStatus(server, state), leadingIcon = OrbitIcons.Web, selected = open == server.id)

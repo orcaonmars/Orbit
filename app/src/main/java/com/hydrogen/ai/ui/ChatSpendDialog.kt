@@ -1,5 +1,6 @@
 package com.hydrogen.ai.ui
 
+import com.hydrogen.ai.ui.components.OrbitNote
 import androidx.compose.ui.platform.LocalResources
 import com.hydrogen.ai.R
 import android.content.res.Resources
@@ -132,10 +133,10 @@ internal fun ChatSpendDialog(chat: Conversation, onSetCap: (Long?) -> Unit = {},
                                     Text(uiResources.getString(R.string.ui_reads_and_writes_priced_for_of_requests, spend.savingsKnown, spend.rows.size),
                                         Modifier.fillMaxWidth(), style = type.bodySmall, color = colors.muted)
                                 }
-                                Text(uiResources.getString(R.string.ui_this_is_a_snapshot_of_the_visible_chat_not),
-                                    Modifier.fillMaxWidth(), style = type.bodySmall, color = colors.muted)
-                                if (spend.estimated != null) Text(uiResources.getString(R.string.ui_estimates_use_standard_paid_rates_unreported_cache_reads_get),
-                                    Modifier.fillMaxWidth(), style = type.bodySmall, color = colors.muted)
+                                OrbitNote(uiResources.getString(R.string.ui_this_is_a_snapshot_of_the_visible_chat_not),
+                                    uiResources.getString(R.string.ui_this_is_a_snapshot_of_the_visible_chat_not_details))
+                                if (spend.estimated != null) OrbitNote(uiResources.getString(R.string.ui_estimates_use_standard_paid_rates_unreported_cache_reads_get),
+                                    uiResources.getString(R.string.ui_estimates_use_standard_paid_rates_unreported_cache_reads_get_details))
                                 if (chat.temporary) Text(uiResources.getString(R.string.ui_not_saved_after_this_temporary_chat_closes), Modifier.fillMaxWidth(), style = type.bodySmall)
                             }
                         }
@@ -192,6 +193,7 @@ private fun SpendCapRow(capNanoUsd: Long?, onSetCap: (Long?) -> Unit) {
             supportingText = res.getString(if (invalid) R.string.chat_spend_cap_invalid else R.string.chat_spend_cap_help),
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal)
         )
+        OrbitNote(null, res.getString(R.string.chat_spend_cap_help_details))
         if (!invalid && text.trim() != saved) {
             TextButton(onClick = { onSetCap(parsed) }) {
                 Text(res.getString(if (parsed == null) R.string.chat_spend_cap_clear else R.string.chat_spend_cap_save))

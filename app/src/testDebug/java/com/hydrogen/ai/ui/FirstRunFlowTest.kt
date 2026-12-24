@@ -175,7 +175,7 @@ class FirstRunFlowTest {
         assertEquals("Coming back must not read the clipboard", 0, CountingClipboard.reads.get())
 
         // What Google may do with free-tier chats is on the same page as the key, before anything is saved.
-        compose.onNodeWithText("On the free tier, Google may use your messages", substring = true).performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText("On the free tier, Google may use and review your messages", substring = true).performScrollTo().assertIsDisplayed()
         tap("Paste key")
         assertEquals(1, CountingClipboard.reads.get())
         shown("Key added and hidden. It is saved when you choose Save below.")
@@ -273,7 +273,7 @@ class FirstRunFlowTest {
         tap("OpenRouter: free models")
         shown("OpenRouter API key")
         assertNull(started())
-        compose.onNodeWithText("Services behind free models may log what you send", substring = true).performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText("Companies behind free models may keep what you send", substring = true).performScrollTo().assertIsDisplayed()
         compose.onNode(hasSetTextAction() and hasText("openrouter/free")).assertExists()
         tap("Get a key from OpenRouter")
         assertEquals("https://openrouter.ai/keys", started()?.dataString)
@@ -334,7 +334,7 @@ class FirstRunFlowTest {
             sendAndExpectSetup()
 
             tap(GEMINI)
-            for (button in listOf("Find models for this key", "Save and test connection", "Save and close")) tap(button)
+            for (button in listOf("Find models for this key", "Save and test", "Save and close")) tap(button)
             shown("Paste an API key for Google Gemini first.")
             assertTrue("Without a key nothing may leave the phone: $dialled", dialled.isEmpty())
             compose.onNode(SemanticsMatcher.keyIsDefined(SemanticsActions.Dismiss)).performSemanticsAction(SemanticsActions.Dismiss)

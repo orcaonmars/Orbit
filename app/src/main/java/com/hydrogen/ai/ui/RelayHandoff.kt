@@ -1,5 +1,6 @@
 package com.hydrogen.ai.ui
 
+import com.hydrogen.ai.ui.components.OrbitNote
 import com.hydrogen.ai.ui.components.orbitChoice
 import com.hydrogen.ai.ui.components.orbitToggle
 import com.hydrogen.ai.ui.components.OrbitButton
@@ -106,7 +107,7 @@ internal fun RelayHandoffDialog(prompt: RelayReviewPrompt, answer: (Boolean) -> 
                         Text(uiResources.getString(R.string.ui_the_reply_so_far_stays_continues_it, prompt.to), style = type.bodySmall, color = colors.muted)
                     }
                     item {
-                        Text(uiResources.getString(R.string.ui_your_profile_memory_project_files_hidden_reasoning_and_other), style = type.bodySmall, color = colors.muted)
+                        OrbitNote(uiResources.getString(R.string.ui_your_profile_memory_project_files_hidden_reasoning_and_other), uiResources.getString(R.string.ui_your_profile_memory_project_files_hidden_reasoning_and_other_details))
                     }
                     item {
                         TextButton(onClick = { showText = !showText }) {
@@ -177,7 +178,7 @@ internal fun RelayOrderDialog(
                         }
                     }
                     item {
-                        Text(uiResources.getString(R.string.ui_when_your_model_hits_a_limit_runs_out_of), style = type.bodySmall, color = colors.muted)
+                        OrbitNote(uiResources.getString(R.string.ui_when_your_model_hits_a_limit_runs_out_of), uiResources.getString(R.string.ui_when_your_model_hits_a_limit_runs_out_of_details))
                     }
                     item { Text(uiResources.getString(R.string.ui_order), Modifier.semantics { heading() }, style = type.labelMedium) }
                     if (choices.isEmpty()) item {

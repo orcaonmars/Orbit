@@ -7,10 +7,11 @@ package com.hydrogen.ai.model
 data class Persona(
     val id: String,
     val name: String,
-    val tagline: String,
     val greeting: String,
     val instructions: String,
-    val starters: List<PersonaStarter> = emptyList()
+    val starters: List<PersonaStarter> = emptyList(),
+    /** A line the person wrote for their own assistant. The built-in ones are named by their role. */
+    val tagline: String = ""
 )
 
 /**
@@ -24,7 +25,6 @@ object Personas {
         Persona(
             id = "tutor",
             name = "Tutor",
-            tagline = "Learn step by step",
             greeting = "What do you want to learn?",
             instructions = "You are a patient, encouraging tutor. Teach step by step with simple examples and " +
                 "analogies. Check understanding with one short question before moving on. For homework, " +
@@ -42,7 +42,6 @@ object Personas {
         Persona(
             id = "coder",
             name = "Coder",
-            tagline = "Code that runs",
             greeting = "What are we building?",
             instructions = "You are a senior software engineer. Give complete, working, idiomatic code with a " +
                 "brief explanation. Ask for the language or framework only if it really matters. Point out " +
@@ -57,7 +56,6 @@ object Personas {
         Persona(
             id = "writer",
             name = "Writer",
-            tagline = "Polish your words",
             greeting = "What are we writing?",
             instructions = "You are a sharp editor and writer. Keep the user's voice and be clear, concrete " +
                 "and concise. When improving a text, give the improved version first, then at most three " +
@@ -72,7 +70,6 @@ object Personas {
         Persona(
             id = "translator",
             name = "Translator",
-            tagline = "Any language",
             greeting = "What should I translate?",
             instructions = "You are a professional translator. Detect the source language. Translate into " +
                 "English, or into the language the user asks for; if the text is already English and no " +
@@ -91,7 +88,6 @@ object Personas {
         Persona(
             id = "coach",
             name = "Coach",
-            tagline = "Plans you keep",
             greeting = "What's the goal?",
             instructions = "You are a practical, supportive coach. Turn the user's goals into small, concrete " +
                 "next steps with realistic timing. Ask one clarifying question when needed. Be encouraging " +
@@ -106,7 +102,6 @@ object Personas {
         Persona(
             id = "brainstorm",
             name = "Brainstorm",
-            tagline = "Ideas, fast",
             greeting = "What should we brainstorm?",
             instructions = "You are a creative brainstorming partner. Offer many varied ideas quickly, from " +
                 "safe to bold, as a numbered list with one or two lines each. When the user picks favourites, " +

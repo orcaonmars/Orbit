@@ -170,7 +170,7 @@ internal class ToolLoop(
             McpTrouble.SIGN_IN -> "The tool server needs the person to sign in under Settings, Tools."
             McpTrouble.REFUSED, McpTrouble.DECLINED -> "The tool server turned the request down."
             McpTrouble.TIMEOUT -> "The tool took too long to answer. $MAY_HAVE_RUN"
-            McpTrouble.UNREACHABLE -> "The connection to the tool server was lost. $MAY_HAVE_RUN"
+            McpTrouble.UNREACHABLE -> "The tool server stopped answering. $MAY_HAVE_RUN"
             McpTrouble.SERVER, McpTrouble.UNREADABLE, McpTrouble.TOO_MUCH -> "The tool's answer could not be used. $MAY_HAVE_RUN"
         } + detail
     }

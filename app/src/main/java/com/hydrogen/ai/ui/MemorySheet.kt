@@ -1,5 +1,6 @@
 package com.hydrogen.ai.ui
 
+import com.hydrogen.ai.ui.components.OrbitNote
 import com.hydrogen.ai.ui.components.orbitToggle
 import com.hydrogen.ai.ui.components.OrbitSheet
 import com.hydrogen.ai.ui.components.OrbitButtonStyle
@@ -93,8 +94,9 @@ fun MemorySheet(
             verticalArrangement = Arrangement.spacedBy(OrbitTheme.space.m)
         ) {
             Text(uiResources.getString(R.string.studio_settings_memory), style = MaterialTheme.typography.titleLarge, modifier = Modifier.semantics { heading() })
-            Text(
+            OrbitNote(
                 uiResources.getString(R.string.memory_overview_disclosure),
+                uiResources.getString(R.string.memory_overview_disclosure_details),
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )

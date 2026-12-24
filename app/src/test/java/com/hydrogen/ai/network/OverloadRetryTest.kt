@@ -65,7 +65,7 @@ class OverloadRetryTest {
             assertEquals(route.name, listOf(3_000L), waits)
             assertEquals(route.name, listOf("Hello"), shown)
             // The quiet wait is explained in place of Thinking, never added to the reply.
-            assertEquals(route.name, listOf("The service is busy. Trying again in 3 seconds."), notices)
+            assertEquals(route.name, listOf("The provider is busy. Trying again in 3 seconds."), notices)
         }
     }
 

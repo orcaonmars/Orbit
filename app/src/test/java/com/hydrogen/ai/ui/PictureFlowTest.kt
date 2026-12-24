@@ -131,7 +131,7 @@ class PictureFlowTest {
         keys.setToken(config, null)
         make("A red kite")
         assertTrue(asked.isEmpty())
-        assertEquals("Add your API key for this service first. Nothing was sent.", vm.uiState.value.notice)
+        assertEquals("Add your API key for this provider first. Nothing was sent.", vm.uiState.value.notice)
     }
 
     @Test fun theCapCountsWhatThePictureWouldCost() {

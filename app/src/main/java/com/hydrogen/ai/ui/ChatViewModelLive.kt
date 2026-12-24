@@ -30,7 +30,7 @@ internal fun ChatViewModel.startLiveTalk(): LiveTalk? {
     if (state.needsConnectionChoice) return no("Choose a model for this chat first. Nothing was sent.")
     if (LiveModel.offered(config).isEmpty()) return null
     val key = credentialStore.getToken(config)
-    if (key.isNullOrBlank()) return no("Add your API key for this service first. Nothing was sent.")
+    if (key.isNullOrBlank()) return no("Add your API key for this provider first. Nothing was sent.")
     if (state.activeConversation != null && !state.acceptsVoiceTurn(state.activeConversationId)) return null
     val now = clock()
     val chat = (state.activeConversation ?: newBlankConversation(now)).let {
