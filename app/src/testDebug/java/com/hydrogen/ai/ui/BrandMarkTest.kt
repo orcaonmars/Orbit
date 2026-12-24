@@ -121,7 +121,7 @@ class BrandMarkTest {
         }
     }
 
-    @Test fun repliesShowTheOpenMarkAndItTurnsAsOnePieceWhileWorking() {
+    @Test fun repliesShowTheOpenMarkAndADotOnATiltedOrbitWhileWorking() {
         val spinning = mutableStateOf(false)
         val reduced = mutableStateOf(false)
         lateinit var view: android.view.View
@@ -133,16 +133,26 @@ class BrandMarkTest {
                 }
             }
         }
-        /** The colour on the ring's own line, [degrees] clockwise from 3 o'clock. */
-        fun at(degrees: Float): Int {
+        fun pixel(x: Float, y: Float): Int {
             val bounds = compose.onNodeWithTag("mark").fetchSemanticsNode().boundsInRoot
             return compose.runOnIdle {
                 val pixels = Bitmap.createBitmap(view.width, view.height, Bitmap.Config.ARGB_8888)
                 view.draw(Canvas(pixels))
-                val turn = Math.toRadians(degrees.toDouble())
-                val radius = 20.5f / 60f * bounds.width
-                pixels.getPixel((bounds.center.x + radius * cos(turn)).toInt(), (bounds.center.y + radius * sin(turn)).toInt())
+                pixels.getPixel((bounds.center.x + x * bounds.width).toInt(), (bounds.center.y + y * bounds.width).toInt())
             }
+        }
+        /** The colour on the mark's own ring, [degrees] clockwise from 3 o'clock. */
+        fun at(degrees: Float): Int {
+            val turn = Math.toRadians(degrees.toDouble())
+            return pixel((20.5 / 60 * cos(turn)).toFloat(), (20.5 / 60 * sin(turn)).toFloat())
+        }
+        /** The colour on the thinking orbit, where its dot is at [degrees]. */
+        fun onOrbit(degrees: Float): Int {
+            val turn = Math.toRadians(degrees.toDouble())
+            val tilt = Math.toRadians(ORBIT_TILT.toDouble())
+            val x = 0.4 * cos(turn)
+            val y = 0.4 * ORBIT_FLATNESS * sin(turn)
+            return pixel((x * cos(tilt) - y * sin(tilt)).toFloat(), (x * sin(tilt) + y * cos(tilt)).toFloat())
         }
         val dot = Color.Red.toArgb()
         val gap = Color.Black.toArgb()
@@ -157,10 +167,15 @@ class BrandMarkTest {
         compose.mainClock.autoAdvance = false
         compose.runOnUiThread { spinning.value = true; androidx.compose.runtime.snapshots.Snapshot.sendApplyNotifications() }
         compose.mainClock.advanceTimeBy(500)
-        assertFalse("The mark did not turn", at(REST_DEGREES) == dot)
+        // 500 of 1200 ms round the orbit, and the mark is gone.
+        assertEquals(gap, at(90f))
+        assertFalse("The dot did not move", onOrbit(REST_DEGREES) == dot)
+        assertTrue("The dot is not on its orbit", (0 until 360 step 5).any { onOrbit(it.toFloat()) == dot })
         compose.runOnUiThread { reduced.value = true; androidx.compose.runtime.snapshots.Snapshot.sendApplyNotifications() }
         compose.mainClock.advanceTimeBy(100)
         compose.mainClock.autoAdvance = true
+        assertEquals("With reduced motion the dot stays still on its orbit", dot, onOrbit(REST_DEGREES))
+        compose.runOnUiThread { spinning.value = false; androidx.compose.runtime.snapshots.Snapshot.sendApplyNotifications() }
         checkAtRest()
     }
 }

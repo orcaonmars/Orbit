@@ -83,7 +83,7 @@ One accent per theme; a new install has Signal (`#FFC53D`). Amber is too light t
 
 ## The mark
 
-One logo everywhere: a C that reads as a speech bubble, with a flat dot in its opening. It is flat: the text color with the dot in the accent. The launcher, the splash and the web page use the default accent (`orbit_mark_dot`), the app uses the chosen one, and where Android draws the icon itself it is one tint. The launcher tile is plain `#111315`. In the app use `OrbitMark` beside a title and `OrbitIndicator` beside a reply; it turns as one piece while Orbit works. The Stop button and the voice screen use the same C and dot as a thin line. `BrandMarkTest` keeps the copies and the store icons in step.
+One logo everywhere: a C that reads as a speech bubble, with a flat dot in its opening. It is flat: the text color with the dot in the accent. The launcher, the splash and the web page use the default accent (`orbit_mark_dot`), the app uses the chosen one, and where Android draws the icon itself it is one tint. The launcher tile is plain `#111315`. In the app use `OrbitMark` beside a title and `OrbitIndicator` beside a reply. While Orbit works, the indicator becomes one dot travelling a hairline ellipse tilted 20 degrees, once every 1200 ms with no glow; with reduced motion the dot stays still beside "Thinking". The Stop button and the voice screen use the same C and dot as a thin line. `BrandMarkTest` keeps the copies and the store icons in step.
 
 ## Icons
 
@@ -103,7 +103,7 @@ One mic: it dictates into the message box. Voice chat, photos, files and saved p
 - Buttons are verbs: Save, Import, Try again. Not "OK" when a verb fits.
 - Errors say what went wrong and what is safe: "Your message is saved; tap Try again."
 - No filler: no "seamless", "powerful", "magic", "Oops", "Let's get started", no exclamation marks.
-- No middle dots or arrows in app strings; `CopyRulesSourceTest` checks this.
+- No middle dots or arrows in app strings, except in the telemetry line under the newest reply: model, tokens, cost and time in Commit Mono 12, faint, with unknown parts left out; `CopyRulesSourceTest` checks this.
 - Examples use demo data only.
 - Screen readers hear each message once, in the phone's language. While a reply is being written they hear nothing new; when it ends they hear one line: ready, stopped, or failed and why.
 

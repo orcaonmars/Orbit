@@ -302,6 +302,10 @@ data class ChatMessage(
      * reply wasn't streamed, or the chat was saved before this existed.
      */
     val thinkingMs: Long? = null,
+    /** How long this reply took from sending to its last word, measured on this phone. Null until it finishes. */
+    @OptIn(kotlinx.serialization.ExperimentalSerializationApi::class)
+    @kotlinx.serialization.EncodeDefault(kotlinx.serialization.EncodeDefault.Mode.NEVER)
+    val replyMs: Long? = null,
     /**
      * Earlier and later versions of the turn that starts with this message (an edit, or a regenerated reply), each
      * holding this spot and everything after it. Empty for almost every message. See [MessageVersions].

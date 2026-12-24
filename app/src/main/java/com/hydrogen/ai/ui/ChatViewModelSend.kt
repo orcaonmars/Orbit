@@ -53,6 +53,7 @@ internal suspend fun ChatViewModel.checkpointSend(chatId: String, replyId: Strin
         pending?.status != MessageStatus.DISPATCHED) {
         throw CancellationException("The pending reply was removed.")
     }
+    replyStartedAt[replyId] = clock()
 }
 
 /** The current model first, then the saved backups on other services. Null keeps the ordinary single-service path. */
@@ -729,7 +730,8 @@ internal fun ChatViewModel.retryMessage(messageId: String, approved: PhotoJobPro
         content = "",
         turnMetadata = null,
         error = null,
-        thinkingMs = null
+        thinkingMs = null,
+        replyMs = null
     )
     val markedHistoryBeforeFailed = if (comparison) historyBeforeFailed else applyOmittedAttachmentMarks(historyBeforeFailed, preflight)
     if (preflight.blockingError != null) {

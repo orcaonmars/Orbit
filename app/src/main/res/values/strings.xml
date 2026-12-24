@@ -2596,4 +2596,8 @@
     <string name="live_unwritten">(Spoken message without a transcript)</string>
     <string name="live_cap_first">This chat has reached its spending cap. Raise it in Chat info first.</string>
     <string name="privacy_card_mic_live">Live voice is different: while it is on, your voice goes straight to OpenAI with your key.</string>
+    <string name="reply_tokens">%1$s tokens</string>
+    <string name="reply_credits">%1$s credits</string>
+    <string name="reply_seconds">%1$s s</string>
+    <string name="reply_minutes">%1$d min %2$d s</string>
 </resources>

@@ -347,6 +347,7 @@ internal fun MessageItem(
             }
             extra?.invoke()
             if (offerPdf) MakePdfOffer(PdfMarkdown.plainText(message.content))
+            if (newest && !screenshotResult) ReplyTelemetryLine(message)
             if (row) ReplyActionRow(message, actions)
             followUps?.invoke()
         }
@@ -361,8 +362,8 @@ internal fun MessageItem(
 }
 
 /**
- * Above each reply: the Orbit mark and, in small quiet type, the model that wrote it. The mark turns while the
- * reply is on its way (docs/ORBIT_DESIGN.md, "Messages"). Screen readers skip it unless [spokenState] is set,
+ * Above each reply: the Orbit mark and, in small quiet type, the model that wrote it. The mark gives way to a dot on
+ * an orbit while the reply is on its way (docs/ORBIT_DESIGN.md, "Messages"). Screen readers skip it unless [spokenState] is set,
  * since a finished reply already announces its model as part of the message.
  */
 @Composable
