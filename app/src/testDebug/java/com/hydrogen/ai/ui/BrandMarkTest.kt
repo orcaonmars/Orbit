@@ -148,6 +148,19 @@ class BrandMarkTest {
         assertEquals(OrbitPalettes.Night.bg.hex(), hex(R.color.orbit_night_background))
     }
 
+    @Test fun theReadmeLogosAreTheLockup() {
+        // Git for Windows may write other line ends into one of the files.
+        fun drawing(path: String) = File(root, "docs/brand/$path.svg").readText().replace("\r\n", "\n")
+        val lockup = drawing("source/lockup")
+        val signal = OrbitAccents.Signal
+        fun hex(color: Color) = "#%06X".format(Locale.ROOT, color.toArgb() and 0xFFFFFF)
+        assertEquals(lockup, drawing("logo-on-dark"))
+        assertEquals(lockup.replace("#ECEEF0", "#111315").replace("#FFC53D", hex(signal.paperAccent)), drawing("logo-on-light"))
+        assertTrue("viewBox=\"0 0 480 128\"" in lockup && lockup.length <= 10_000)
+        val button = drawing("get-it-on-github")
+        assertTrue("The button has the app's mark", master("app").orbit in button && "href" !in button && "<text" !in button)
+    }
+
     @Test fun notificationsUseTheMark() {
         val sources = File(root, "app/src/main/java").walkTopDown().filter { it.extension == "kt" }
             .flatMap { it.readLines() }.filter { ".setSmallIcon(" in it }.toList()

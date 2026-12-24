@@ -107,6 +107,12 @@ for file in [*readme.iterdir(), *store.glob("*/images/phoneScreenshots/*.png")]:
     check((width, height) == (1080, 2160), f"{file.name} is 1080 by 2160")
     check(file.stat().st_size <= 250_000, f"{file.name} is at most 250 KB")
     check(kinds <= {"IHDR", "PLTE", "sRGB", "sBIT", "IDAT", "IEND"}, f"{file.name} holds no notes about who made it")
+width, height, kinds = png(DOCS / "brand/social-preview.png")
+check((width, height) == (1280, 640) and kinds <= {"IHDR", "sRGB", "sBIT", "IDAT", "IEND"}, "the social preview is 1280 by 640")
+check((DOCS / "brand/social-preview.png").stat().st_size < 1_000_000, "the social preview is under 1 MB")
+for readme_file in ("README.md", "README.zh-CN.md"):
+    for name in ("logo-on-dark.svg", "logo-on-light.svg"):
+        check(f"docs/brand/{name}" in (ROOT / readme_file).read_text(encoding="utf-8"), f"{readme_file} shows {name}")
 for number, name in enumerate([name for name in NAMES if name.startswith("hero")], 1):
     check((readme / f"{name}.png").read_bytes() == (store / f"en-US/images/phoneScreenshots/{number}.png").read_bytes(),
           f"store picture {number} is {name}")

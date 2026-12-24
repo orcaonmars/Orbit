@@ -81,7 +81,6 @@ import com.hydrogen.ai.ui.theme.LocalAppearanceController
 import com.hydrogen.ai.ui.theme.LocalOrbitMotionTokens
 import com.hydrogen.ai.ui.theme.OrbitMotionTokens
 import com.hydrogen.ai.ui.theme.OrbitTheme
-import java.io.ByteArrayOutputStream
 import java.io.File
 import java.util.TimeZone
 import kotlinx.coroutines.Dispatchers
@@ -507,7 +506,7 @@ class DemoCaptures(private val shot: String, private val device: String, private
         write(sheet, "design-review/$shot.png")
     }
 
-    /** The mark, the line and the real empty chat on one flat colour. The social preview is the same picture. */
+    /** The social preview: the logo, the line and the real empty chat on one flat color. */
     private fun banner() {
         val picture = read("banner-screen").asImageBitmap()
         compose.setContent { HydrogenAITheme(darkTheme = true) { Banner(picture) } }
@@ -516,8 +515,7 @@ class DemoCaptures(private val shot: String, private val device: String, private
         compose.runOnIdle {
             val banner = Bitmap.createBitmap(view.width, view.height, Bitmap.Config.ARGB_8888).also { view.draw(Canvas(it)) }
             check(banner.width == 1280 && banner.height == 640)
-            write(banner, "publish/docs/social-preview.png")
-            write(banner, "publish/docs/brand/orbit-banner.jpg")
+            write(banner, "publish/docs/brand/social-preview.png")
         }
     }
 
@@ -551,25 +549,7 @@ class DemoCaptures(private val shot: String, private val device: String, private
     private fun write(picture: Bitmap, path: String) {
         // The pictures have no see-through parts, so they are stored without that channel.
         picture.setHasAlpha(false)
-        val jpeg = path.endsWith(".jpg")
-        val bytes = ByteArrayOutputStream().also {
-            picture.compress(if (jpeg) Bitmap.CompressFormat.JPEG else Bitmap.CompressFormat.PNG, 92, it)
-        }.toByteArray()
-        File(OUT, path).apply { parentFile!!.mkdirs() }.writeBytes(if (jpeg) withoutProfile(bytes) else bytes)
-    }
-
-    /** Drops the color profile a JPEG gets by default. It only says sRGB, which is assumed anyway. */
-    private fun withoutProfile(jpeg: ByteArray): ByteArray {
-        val kept = ByteArrayOutputStream().apply { write(jpeg, 0, 2) }
-        var at = 2
-        while (true) {
-            val marker = jpeg[at + 1].toInt() and 0xFF
-            if (marker == 0xDA) break
-            val length = 2 + ((jpeg[at + 2].toInt() and 0xFF) shl 8 or (jpeg[at + 3].toInt() and 0xFF))
-            if (marker !in 0xE1..0xEF) kept.write(jpeg, at, length)
-            at += length
-        }
-        return kept.apply { write(jpeg, at, jpeg.size - at) }.toByteArray()
+        File(OUT, path).apply { parentFile!!.mkdirs() }.outputStream().use { check(picture.compress(Bitmap.CompressFormat.PNG, 100, it)) }
     }
 
     companion object {
@@ -608,7 +588,7 @@ class DemoCaptures(private val shot: String, private val device: String, private
         private val FINISHED_RUN_ZH = FINISHED_RUN.replace("Add a CSV export to the receipts page", "为收据页添加 CSV 导出")
             .replace("Write the export", "编写导出").replace("Test the export", "测试导出")
 
-        /** In this order: the sheets and the banner read screens drawn before them. */
+        /** In this order: the sheets and the social preview read screens drawn before them. */
         @JvmStatic
         @ParameterizedRobolectricTestRunner.Parameters(name = "{0}")
         fun shots(): List<Array<Any>> = buildList {
