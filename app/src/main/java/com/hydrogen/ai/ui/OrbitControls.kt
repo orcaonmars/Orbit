@@ -72,7 +72,8 @@ internal fun rememberOrbitAngle(spinning: Boolean, reducedMotion: Boolean): andr
 }
 
 /**
- * The Orbit mark beside a reply. It turns while Orbit is thinking or writing and rests as the logo otherwise.
+ * The sign of life beside a reply. While Orbit is thinking or writing, one dot travels a tilted hairline orbit; at
+ * rest it is the logo. Reduced motion keeps the dot still.
  * Decorative; the caller gives screen readers the words.
  */
 @Composable
@@ -84,10 +85,14 @@ fun OrbitIndicator(
     dotColor: Color = OrbitTheme.colors.accent
 ) {
     val degrees by rememberOrbitAngle(spinning, rememberReducedMotion())
+    val orbit by animateFloatAsState(if (spinning) 1f else 0f, OrbitTheme.motion.enter(), label = "orbit")
     Canvas(modifier.size(size)) {
-        drawOrbitMark(ringColor, dotColor, degrees)
+        if (orbit < 1f) drawOrbitMark(ringColor.faded(1f - orbit), dotColor.faded(1f - orbit))
+        if (orbit > 0f) drawThinkingOrbit(ringColor.faded(orbit), dotColor.faded(orbit), degrees)
     }
 }
+
+private fun Color.faded(by: Float) = copy(alpha = alpha * by)
 
 /**
  * The sun button: Orbit's one filled accent circle. Send, voice chat and the dictation check use it. With

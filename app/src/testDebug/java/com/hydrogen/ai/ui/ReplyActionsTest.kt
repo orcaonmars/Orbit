@@ -35,7 +35,9 @@ import androidx.compose.ui.test.onNodeWithText
 import com.hydrogen.ai.model.ChatMessage
 import com.hydrogen.ai.model.Conversation
 import com.hydrogen.ai.model.MessageRole
+import com.hydrogen.ai.model.MessageStatus
 import com.hydrogen.ai.model.ProviderReadiness
+import com.hydrogen.ai.model.SpendReceipt
 import com.hydrogen.ai.ui.theme.HydrogenAITheme
 import com.hydrogen.ai.ui.theme.LocalOrbitMotionTokens
 import com.hydrogen.ai.ui.theme.OrbitMotionTokens
@@ -65,14 +67,16 @@ class ReplyActionsTest {
     private val chat = Conversation("tides", "Tides", 1, 2, messages = turns.flatMapIndexed { i, (ask, answer) ->
         listOf(
             ChatMessage("q$i", "turn$i", MessageRole.USER, ask, i * 2L),
-            ChatMessage("a$i", "turn$i", MessageRole.ASSISTANT, answer, i * 2L + 1)
+            ChatMessage("a$i", "turn$i", MessageRole.ASSISTANT, answer, i * 2L + 1, modelId = "gemini-2.5-flash",
+                spend = listOf(SpendReceipt("Google Gemini", input = 6_000, output = 1_200, estimatedNanoUsd = 4_000_000)),
+                replyMs = 3_100)
         )
     })
     private val branched = mutableListOf<String>()
     private val retried = mutableListOf<String>()
     private lateinit var input: InputModeManager
 
-    private fun show(dark: Boolean = true, scale: Float = 1f) {
+    private fun show(dark: Boolean = true, scale: Float = 1f, chat: Conversation = this.chat) {
         RuntimeEnvironment.setFontScale(scale)
         val state = ChatUiState(isLoading = false, conversations = listOf(chat),
             activeConversationId = chat.id, readiness = ProviderReadiness(configured = true))
@@ -133,12 +137,28 @@ class ReplyActionsTest {
             compose.onNodeWithContentDescription(name).assertHeightIsAtLeast(48.dp)
         }
         for (name in listOf("Read aloud", "Share")) compose.onAllNodesWithContentDescription(name).assertCountEquals(0)
+        // Only the newest reply says what it took.
+        compose.onAllNodesWithText("Gemini 2.5 Flash · 7,200 tokens · $0.004 · 3.1 s", useUnmergedTree = true).assertCountEquals(1)
     }
 
     @Test fun onlyTheNewestReplyHasButtons() { show(); keep("dark-100"); assertOneRow() }
     @Test fun theSameInLight() { show(dark = false); keep("light-100"); assertOneRow() }
     @Test fun theSameWithLargerTextInDark() { show(scale = 1.3f); keep("dark-130"); assertOneRow() }
     @Test fun theSameWithLargerTextInLight() { show(dark = false, scale = 1.3f); keep("light-130"); assertOneRow() }
+
+    /** Reduced motion is on here, so the dot is still and the word says what is happening. */
+    private fun working(name: String, dark: Boolean, scale: Float) {
+        show(dark, scale, chat.copy(messages = chat.messages.dropLast(1) + chat.messages.last()
+            .copy(content = "", status = MessageStatus.DISPATCHED, spend = emptyList(), replyMs = null)))
+        keep(name)
+        compose.onNodeWithContentDescription("Orbit is thinking", useUnmergedTree = true).assertIsDisplayed()
+        compose.onAllNodesWithText("3.1 s", substring = true, useUnmergedTree = true).assertCountEquals(0)
+    }
+
+    @Test fun aReplyOnItsWayInDark() = working("working-dark-100", dark = true, scale = 1f)
+    @Test fun aReplyOnItsWayInLight() = working("working-light-100", dark = false, scale = 1f)
+    @Test fun aReplyOnItsWayWithLargerTextInDark() = working("working-dark-130", dark = true, scale = 1.3f)
+    @Test fun aReplyOnItsWayWithLargerTextInLight() = working("working-light-130", dark = false, scale = 1.3f)
 
     @Test fun moreHoldsTheOtherActions() {
         show()

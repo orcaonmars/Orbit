@@ -164,6 +164,7 @@ class ChatViewModel(
     internal var activeSendTarget: Pair<String, String>? = null
     /** When each streaming reply's first thinking text arrived, for "Thought for N seconds". */
     internal val thinkingStartedAt = java.util.concurrent.ConcurrentHashMap<String, Long>()
+    internal val replyStartedAt = java.util.concurrent.ConcurrentHashMap<String, Long>()
     /** Last persisted stream checkpoint per in-flight assistant message, bounding disk writes during streaming. */
     internal val streamCheckpoints = java.util.concurrent.ConcurrentHashMap<String, StreamCheckpoint>()
     internal var approvalPollJob: Job? = null

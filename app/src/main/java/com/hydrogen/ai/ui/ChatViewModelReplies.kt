@@ -107,6 +107,7 @@ internal suspend fun ChatViewModel.markMessageCancelled(
 ) {
     val now = clock()
     thinkingStartedAt.remove(assistantMessageId)
+    replyStartedAt.remove(assistantMessageId)
     streamCheckpoints.remove(assistantMessageId)
     var changed = false
     _uiState.update { state ->
@@ -139,6 +140,7 @@ internal suspend fun ChatViewModel.applyDispatchResult(
 ) {
     val now = clock()
     val thoughtSince = thinkingStartedAt.remove(assistantMessageId)
+    val sentAt = replyStartedAt.remove(assistantMessageId)
     streamCheckpoints.remove(assistantMessageId)
     var completedConversation: Conversation? = null
     var completedModelId: String? = null
@@ -161,6 +163,7 @@ internal suspend fun ChatViewModel.applyDispatchResult(
                         photoCoverage = result.photoCoverage,
                         turnMetadata = result.turnMetadata,
                         error = null,
+                        replyMs = sentAt?.let { (now - it).coerceAtLeast(0) },
                         // A reply that thought but wrote no words (only tool calls) thought until the end.
                         thinkingMs = if (result.turnMetadata?.thinkingSummary.isNullOrBlank()) {
                             null

@@ -2547,4 +2547,8 @@
     <string name="live_unwritten">（没有文字记录的语音消息）</string>
     <string name="live_cap_first">此对话已达到费用上限。请先在对话信息中提高上限。</string>
     <string name="privacy_card_mic_live">实时对话有所不同：开启期间，你的声音会使用你的密钥直接发送给 OpenAI。</string>
+    <string name="reply_tokens">%1$s 个 token</string>
+    <string name="reply_credits">%1$s 点数</string>
+    <string name="reply_seconds">%1$s 秒</string>
+    <string name="reply_minutes">%1$d 分 %2$d 秒</string>
 </resources>

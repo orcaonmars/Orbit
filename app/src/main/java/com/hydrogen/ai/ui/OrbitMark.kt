@@ -14,6 +14,7 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.withTransform
 import androidx.compose.ui.graphics.vector.PathParser
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
 import com.hydrogen.ai.ui.theme.OrbitTheme
 import kotlin.math.cos
 import kotlin.math.sin
@@ -33,11 +34,10 @@ internal const val MARK_TAIL = "M33.35 67.62Q34.1 68.75 33.83 70.45L32.58 76.68Q
 
 private val tail by lazy { PathParser().parsePathString(MARK_TAIL).toPath() }
 
-/** The mark at the bolder weight of ic_orbit_glyph, turned so that its dot is at [degrees]. */
-internal fun DrawScope.drawOrbitMark(ringColor: Color, dotColor: Color, degrees: Float = REST_DEGREES) {
+/** The mark at the bolder weight of ic_orbit_glyph. */
+internal fun DrawScope.drawOrbitMark(ringColor: Color, dotColor: Color) {
     val unit = size.minDimension / 60f
     withTransform({
-        rotate(degrees - REST_DEGREES)
         translate(center.x - 54f * unit, center.y - 54f * unit)
         scale(unit, unit, Offset.Zero)
     }) {
@@ -45,6 +45,24 @@ internal fun DrawScope.drawOrbitMark(ringColor: Color, dotColor: Color, degrees:
         drawArc(ringColor, startAngle = 0f, sweepAngle = 270f, useCenter = false,
             topLeft = Offset(33.5f, 33.5f), size = Size(41f, 41f), style = Stroke(10f, cap = StrokeCap.Round))
         drawCircle(dotColor, radius = 6.5f, center = Offset(68.5f, 39.5f))
+    }
+}
+
+/** How far the thinking orbit leans, up to the right. */
+internal const val ORBIT_TILT = -20f
+
+/** The orbit's height for its width. */
+internal const val ORBIT_FLATNESS = 12.5f / 30f
+
+/** Orbit thinking: a flat dot at [degrees] of a tilted hairline ellipse. */
+internal fun DrawScope.drawThinkingOrbit(ringColor: Color, dotColor: Color, degrees: Float) {
+    val dot = size.minDimension * 0.1f
+    val a = size.minDimension / 2f - dot
+    val b = a * ORBIT_FLATNESS
+    val turn = Math.toRadians(degrees.toDouble())
+    withTransform({ rotate(ORBIT_TILT) }) {
+        drawOval(ringColor, center - Offset(a, b), Size(a * 2f, b * 2f), style = Stroke(1.dp.toPx()))
+        drawCircle(dotColor, dot, center + Offset(a * cos(turn).toFloat(), b * sin(turn).toFloat()))
     }
 }
 
