@@ -51,6 +51,8 @@ import kotlinx.coroutines.launch
 class OrbitNoticeAction(val label: String, val onClick: () -> Unit)
 
 internal class OrbitNotice(val text: String?, @StringRes val textId: Int, val action: OrbitNoticeAction?) {
+    /** The host that showed it first. */
+    var shownBy by mutableStateOf<Any?>(null)
     fun saysTheSameAs(other: OrbitNotice) = text == other.text && textId == other.textId && action == null && other.action == null
 }
 
@@ -64,6 +66,9 @@ object OrbitNotices {
 
     /** A sheet is a window over the chat, so the host that opened last is the one people can see. */
     internal val hosts = mutableStateListOf<Any>()
+
+    /** A notice stays where it began, so it never lands on the buttons of a sheet that opens after it. */
+    internal fun hostFor(notice: OrbitNotice) = notice.shownBy?.takeIf { it in hosts } ?: hosts.lastOrNull()
 
     fun show(text: String, action: OrbitNoticeAction? = null) = add(OrbitNotice(text, 0, action))
     fun show(@StringRes text: Int) = add(OrbitNotice(null, text, null))
@@ -85,7 +90,7 @@ fun OrbitSnackbarHost(modifier: Modifier = Modifier) {
         onDispose { OrbitNotices.hosts -= me }
     }
     val waiting by OrbitNotices.waiting.collectAsStateWithLifecycle()
-    val next = waiting.firstOrNull().takeIf { OrbitNotices.hosts.lastOrNull() === me }
+    val next = waiting.firstOrNull()?.takeIf { OrbitNotices.hostFor(it) === me }
     val motion = OrbitTheme.motion
     val lifecycle = LocalLifecycleOwner.current.lifecycle
     val timing = LocalAccessibilityManager.current
@@ -96,6 +101,7 @@ fun OrbitSnackbarHost(modifier: Modifier = Modifier) {
         if (drawn != null && drawn !== next) seen.animateTo(0f, motion.tap())
         drawn = next
         if (next == null) return@LaunchedEffect
+        next.shownBy = me
         drop.snapTo(1f)
         launch { drop.animateTo(0f, if (motion.reduced) snap() else spring(dampingRatio = 0.9f, stiffness = 1_400f)) }
         launch { seen.animateTo(1f, motion.enter()) }
