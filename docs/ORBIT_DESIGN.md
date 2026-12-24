@@ -83,7 +83,7 @@ One accent per theme; the default is Tide (`#5FD0BF`), and Sun, the warm gold, i
 
 ## The mark
 
-One logo everywhere: a C that reads as a speech bubble, with a flat dot in its opening. The dot is amber (`orbit_mark_dot`) on the launcher, splash and web page, the accent inside the app, and one tint where Android draws the icon itself. In the app use `OrbitMark` beside a title and `OrbitIndicator` beside a reply; it turns as one piece while Orbit works. The Stop button and the voice screen use the same C and dot as a thin line. `BrandMarkTest` keeps the copies and the store icons in step.
+One logo everywhere: a C that reads as a speech bubble, with a flat dot in its opening. It is flat: the text color with the dot in the accent. The launcher, the splash and the web page use the default accent (`orbit_mark_dot`), the app uses the chosen one, and where Android draws the icon itself it is one tint. The launcher tile is plain `#111315`. In the app use `OrbitMark` beside a title and `OrbitIndicator` beside a reply; it turns as one piece while Orbit works. The Stop button and the voice screen use the same C and dot as a thin line. `BrandMarkTest` keeps the copies and the store icons in step.
 
 ## Icons
 

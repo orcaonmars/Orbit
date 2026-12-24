@@ -648,16 +648,6 @@ object OrbitIcons {
         }
     }
 
-    /** Four-point spark. */
-    val Sparkle: ImageVector by lazy {
-        line("OrbitSparkle") {
-            moveTo(12f, 3f); curveTo(12.6f, 8.5f, 15.5f, 11.4f, 21f, 12f)
-            curveTo(15.5f, 12.6f, 12.6f, 15.5f, 12f, 21f)
-            curveTo(11.4f, 15.5f, 8.5f, 12.6f, 3f, 12f)
-            curveTo(8.5f, 11.4f, 11.4f, 8.5f, 12f, 3f); close()
-        }
-    }
-
     /** Head and shoulders. */
     val Person: ImageVector by lazy {
         line("OrbitPerson") {

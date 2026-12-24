@@ -125,7 +125,7 @@ fun AboutSheet(
             Spacer(Modifier.height(OrbitTheme.space.m))
 
             AboutCard {
-                AboutLinkRow(OrbitIcons.Sparkle, uiResources.getString(R.string.about_whats_new), onWhatsNew)
+                AboutLinkRow(OrbitIcons.Info, uiResources.getString(R.string.about_whats_new), onWhatsNew)
                 HorizontalDivider(color = orbit.line, modifier = Modifier.padding(start = OrbitTheme.space.l + OrbitTheme.space.xl + OrbitTheme.space.m))
                 AboutLinkRow(OrbitIcons.Shield, uiResources.getString(R.string.studio_settings_privacy), onPrivacy)
                 HorizontalDivider(color = orbit.line, modifier = Modifier.padding(start = OrbitTheme.space.l + OrbitTheme.space.xl + OrbitTheme.space.m))

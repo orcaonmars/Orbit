@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Splash mark on the paper background: the Orbit mark in ink with the flat amber dot. The sun is its own group so the
+<!-- Splash mark on the paper background: the Orbit mark in ink with the dot in Paper's accent. The sun is its own group so the
      splash animation (ic_splash_mark_paper.xml) can let it rise into place. -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="108dp"
@@ -8,19 +8,19 @@
     android:viewportHeight="108">
     <path
         android:pathData="M33.35 67.62Q34.1 68.75 33.83 70.45L32.58 76.68Q32.28 78.04 33.63 77.66L40.15 75.8Q41.52 75.42 42.76 76.05L43.5 72.2L37 66.25Z"
-        android:fillColor="#FF1F1E1B" />
+        android:fillColor="@color/orbit_mark_paper" />
     <path
         android:pathData="M54 33.5A20.5 20.5 0 1 0 74.5 54"
         android:strokeWidth="8.5"
         android:strokeLineCap="round"
         android:fillColor="#00000000"
-        android:strokeColor="#FF1F1E1B" />
+        android:strokeColor="@color/orbit_mark_paper" />
     <group
         android:name="sun"
         android:pivotX="68.5"
         android:pivotY="39.5">
         <path
             android:pathData="M68.5 33.65A5.85 5.85 0 0 1 68.5 45.35A5.85 5.85 0 0 1 68.5 33.65Z"
-            android:fillColor="@color/orbit_mark_dot" />
+            android:fillColor="@color/orbit_mark_paper_dot" />
     </group>
 </vector>

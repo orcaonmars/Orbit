@@ -36,7 +36,6 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.hydrogen.ai.ui.theme.OrbitTheme
-import com.hydrogen.ai.model.CustomPersonaLibrary
 import com.hydrogen.ai.model.Persona
 import com.hydrogen.ai.model.Personas
 
@@ -52,16 +51,14 @@ internal fun Modifier.bleedHorizontally(amount: Dp): Modifier = layout { measura
     layout(reported, placeable.height) { placeable.place((reported - placeable.width) / 2, 0) }
 }
 
-/** Icon for a persona chip; plain Orbit (no persona) uses the sparkle, imported personas a face. */
+/** Icon for a persona chip: its trade where there is one, a person for plain Orbit and everyone else. */
 internal fun personaIcon(persona: Persona?): ImageVector = when (persona?.id) {
-    null -> OrbitIcons.Sparkle
     "tutor" -> OrbitIcons.Book
     "coder" -> OrbitIcons.Terminal
     "writer" -> OrbitIcons.Edit
     "translator" -> OrbitIcons.Web
     "coach" -> OrbitIcons.Flag
-    "brainstorm" -> OrbitIcons.Sparkle
-    else -> if (CustomPersonaLibrary.isCustom(persona.id)) OrbitIcons.Person else OrbitIcons.Sparkle
+    else -> OrbitIcons.Person
 }
 
 /**

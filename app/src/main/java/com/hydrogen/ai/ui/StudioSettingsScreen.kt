@@ -281,7 +281,7 @@ private fun updateDestinations(updates: UpdateCheck): List<SettingsDestination> 
     return listOfNotNull(
         state.available?.takeIf { allowed }?.let {
             SettingsDestination(stringResource(R.string.update_available, it), stringResource(R.string.update_open_page),
-                OrbitIcons.Sparkle, { openReleasePage(context) }, searchKeywords = StudioSettingsSearchKeywords.UPDATES)
+                OrbitIcons.Info, { openReleasePage(context) }, searchKeywords = StudioSettingsSearchKeywords.UPDATES)
         },
         SettingsDestination(stringResource(R.string.update_setting), stringResource(R.string.update_setting_hint),
             OrbitIcons.Refresh, { answer(!allowed) }, searchKeywords = StudioSettingsSearchKeywords.UPDATES, checked = allowed)

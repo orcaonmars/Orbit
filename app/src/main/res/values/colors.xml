@@ -3,8 +3,12 @@
     <!-- Window colors before Compose draws: the Night and Paper `bg` tokens in ui/theme/OrbitPalette.kt. -->
     <color name="orbit_night_background">#FF111315</color>
     <color name="orbit_paper_background">#FFF6F7F8</color>
-    <!-- The one flat color of the logo's dot. It stays amber whatever accent the app uses. -->
-    <color name="orbit_mark_dot">#FFFFAC30</color>
+    <!-- The logo outside the app: the text color with a dot in the default accent, for the dark tile and the Night
+         splash, then for the Paper splash. BrandMarkTest compares them with the app's own tokens. -->
+    <color name="orbit_mark">#FFECEEF0</color>
+    <color name="orbit_mark_dot">#FF5FD0BF</color>
+    <color name="orbit_mark_paper">#FF15181B</color>
+    <color name="orbit_mark_paper_dot">#FF0F6B63</color>
     <!-- The shortcut glyphs sit on the dark launcher tile in either system theme. -->
     <color name="orbit_shortcut_accent">#FF5FD0BF</color>
     <!-- "Ask Orbit" home-screen widget (values-night has the dark pair): Paper surface, line and muted.
