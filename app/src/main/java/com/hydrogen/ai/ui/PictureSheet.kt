@@ -163,7 +163,10 @@ internal fun MadePicture(photos: List<AttachmentManifestItem>) {
                     style = OrbitTheme.type.bodyMedium, color = OrbitTheme.colors.muted)
             }
         }
-        if (preview?.bitmap != null) SavePictureButton(photo)
+        if (preview?.bitmap != null) {
+            Text(stringResource(R.string.picture_illustration), style = OrbitTheme.type.bodySmall, color = OrbitTheme.colors.muted)
+            SavePictureButton(photo)
+        }
     }
 }
 

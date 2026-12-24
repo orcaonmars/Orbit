@@ -92,6 +92,7 @@ class PictureSheetScreenTest {
         }
         until { shown("Save picture") }
         compose.onNodeWithContentDescription("Picture made from your description").assertExists()
+        compose.onNodeWithText("Illustration made by AI").assertExists()
         keep("made")
     }
 }
