@@ -183,6 +183,9 @@
     <string name="diagram_entity">Entity diagram</string>
     <string name="diagram_gantt">Gantt chart</string>
     <string name="diagram_pie">Pie chart</string>
+    <string name="diagram_mindmap">Mind map</string>
+    <string name="diagram_chart">Chart</string>
+    <string name="diagram_open">Open full screen</string>
     <string name="diagram_other">Diagram</string>
     <string name="diagram_show_source">Show source</string>
     <string name="diagram_show">Show diagram</string>

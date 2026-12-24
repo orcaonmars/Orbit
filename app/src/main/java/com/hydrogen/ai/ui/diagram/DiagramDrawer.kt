@@ -17,7 +17,7 @@ import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 
-/** Turns Mermaid text into a picture. */
+/** Turns Mermaid text or a Vega-Lite chart into a picture. */
 internal interface DiagramDrawer {
     /** The picture when it is already made. */
     fun ready(job: DiagramJob): Bitmap?

@@ -4,6 +4,7 @@ import android.graphics.Bitmap
 import android.util.Size
 import androidx.annotation.StringRes
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.Composable
@@ -18,6 +19,7 @@ import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.Dp
 import com.hydrogen.ai.R
 import com.hydrogen.ai.model.DiagramKind
@@ -26,7 +28,7 @@ import com.hydrogen.ai.model.MdBlock
 import com.hydrogen.ai.ui.theme.OrbitTheme
 
 /** A diagram that can be shown: its [picture], or only the [size] it had while it is drawn again. */
-internal class Diagram(val kind: DiagramKind, val source: String, val picture: Bitmap?, val size: Size)
+internal class Diagram(val kind: DiagramKind, val job: DiagramJob, val picture: Bitmap?, val size: Size)
 
 /** The diagram for [block], or null while the source has to do: other code, not drawn yet, or not drawable. */
 @Composable
@@ -36,9 +38,10 @@ internal fun rememberDiagram(block: MdBlock.CodeBlock): Diagram? {
     val context = LocalContext.current
     val density = LocalDensity.current
     val orbit = OrbitTheme.colors
-    val job = remember(block.code, orbit, density) {
+    val job = remember(block.code, kind, orbit, density) {
         DiagramJob(block.code, DiagramColors(orbit.dark, orbit.code.toArgb(), orbit.raised.toArgb(), orbit.surface2.toArgb(),
-            orbit.text.toArgb(), orbit.muted.toArgb(), orbit.muted.toArgb()), density.density, density.fontScale.coerceIn(1f, 2f))
+            orbit.text.toArgb(), orbit.muted.toArgb(), orbit.muted.toArgb()), density.density, density.fontScale.coerceIn(1f, 2f),
+            chart = kind == DiagramKind.CHART)
     }
     var picture by remember(job) { mutableStateOf(drawer.ready(job)) }
     var size by remember(job) { mutableStateOf(drawer.knownSize(job)) }
@@ -48,7 +51,7 @@ internal fun rememberDiagram(block: MdBlock.CodeBlock): Diagram? {
             size = picture?.let { Size(it.width, it.height) }
         }
     }
-    return size?.let { Diagram(kind, block.code, picture, it) }
+    return size?.let { Diagram(kind, job, picture, it) }
 }
 
 @StringRes
@@ -60,22 +63,26 @@ internal fun DiagramKind.label(): Int = when (this) {
     DiagramKind.ENTITY -> R.string.diagram_entity
     DiagramKind.GANTT -> R.string.diagram_gantt
     DiagramKind.PIE -> R.string.diagram_pie
+    DiagramKind.MINDMAP -> R.string.diagram_mindmap
+    DiagramKind.CHART -> R.string.diagram_chart
     DiagramKind.OTHER -> R.string.diagram_other
 }
 
 /**
  * The picture at its own size, or a little smaller when that is all it takes to fit into [room]; a wider one is for the
- * caller to scroll. A screen reader gets the kind of diagram and its source.
+ * caller to scroll. A screen reader gets the kind of diagram and its source. [onOpen] is for a tap on it.
  */
 @Composable
-internal fun DiagramImage(diagram: Diagram, room: Dp, modifier: Modifier = Modifier) {
+internal fun DiagramImage(diagram: Diagram, room: Dp, modifier: Modifier = Modifier, onOpen: (() -> Unit)? = null) {
     val (width, height) = with(LocalDensity.current) { diagram.size.width.toDp() to diagram.size.height.toDp() }
     val fit = (room / width).takeIf { it in SMALLEST_FIT..1f } ?: 1f
-    val place = modifier.size(width * fit, height * fit)
+    val open = stringResource(R.string.diagram_open)
+    val tap = if (onOpen == null) Modifier else Modifier.clickable(onClickLabel = open, role = Role.Button, onClick = onOpen)
+    val place = modifier.then(tap).size(width * fit, height * fit)
     val picture = diagram.picture
     if (picture == null) Box(place)
     else Image(remember(picture) { picture.asImageBitmap() },
-        contentDescription = stringResource(R.string.diagram_description, stringResource(diagram.kind.label()), diagram.source),
+        contentDescription = stringResource(R.string.diagram_description, stringResource(diagram.kind.label()), diagram.job.source),
         modifier = place)
 }
 

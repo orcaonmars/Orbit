@@ -110,6 +110,7 @@ import com.hydrogen.ai.model.MdBlock
 import com.hydrogen.ai.model.MdSpan
 import com.hydrogen.ai.model.TableCsv
 import com.hydrogen.ai.ui.diagram.DiagramImage
+import com.hydrogen.ai.ui.diagram.DiagramViewer
 import com.hydrogen.ai.ui.diagram.label
 import com.hydrogen.ai.ui.diagram.rememberDiagram
 import com.hydrogen.ai.ui.math.MathDrawing
@@ -487,6 +488,8 @@ private fun CodeBlockView(block: MdBlock.CodeBlock) {
     val diagram = rememberDiagram(block)
     val still = LocalStillPicture.current
     var showSource by rememberSaveable { mutableStateOf(false) }
+    var showLarge by rememberSaveable { mutableStateOf(false) }
+    if (diagram != null && showLarge) DiagramViewer(diagram, onClose = { showLarge = false })
     val scope = rememberCoroutineScope()
     var pendingExport by remember { mutableStateOf<CodeExportSnapshot?>(null) }
     var saving by remember { mutableStateOf(false) }
@@ -599,7 +602,8 @@ private fun CodeBlockView(block: MdBlock.CodeBlock) {
                 }
                 .then(inset)
             if (diagram != null && !showSource) {
-                BoxWithConstraints { DiagramImage(diagram, maxWidth - space.l * 2, if (still) inset.then(Modifier.shrinkToFit()) else frame) }
+                BoxWithConstraints { DiagramImage(diagram, maxWidth - space.l * 2,
+                    if (still) inset.then(Modifier.shrinkToFit()) else frame, onOpen = if (still) null else ({ showLarge = true })) }
             }
             else Text(text = highlighted, style = OrbitCodeStyle, color = orbit.text, softWrap = still, modifier = frame)
         }

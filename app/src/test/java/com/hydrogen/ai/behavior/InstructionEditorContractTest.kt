@@ -22,9 +22,10 @@ class InstructionEditorContractTest {
     )
 
     @Test
-    fun defaultStyleIsSixLinesStartingWithOrbitIdentity() {
+    fun defaultStyleIsSevenLinesStartingWithOrbitIdentity() {
         val lines = OrbitInstructions.DEFAULT_STYLE.split("\n")
-        assertEquals(6, lines.size)
+        assertEquals(7, lines.size)
+        assertTrue(lines.any { "```mermaid" in it && "```chart" in it })
         assertTrue(lines.first().startsWith("You are Orbit, a helpful assistant."))
         assertTrue(lines.none { it.isBlank() })
         assertFalse(OrbitInstructions.DEFAULT_STYLE.contains("\n\n"))

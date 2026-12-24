@@ -168,6 +168,9 @@
     <string name="diagram_entity">实体关系图</string>
     <string name="diagram_gantt">甘特图</string>
     <string name="diagram_pie">饼图</string>
+    <string name="diagram_mindmap">思维导图</string>
+    <string name="diagram_chart">统计图</string>
+    <string name="diagram_open">全屏打开</string>
     <string name="diagram_other">图表</string>
     <string name="diagram_show_source">查看源码</string>
     <string name="diagram_show">查看图表</string>

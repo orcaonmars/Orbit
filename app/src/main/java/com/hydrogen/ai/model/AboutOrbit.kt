@@ -77,9 +77,11 @@ object AboutOrbit {
             by = "JetBrains and Kotlin contributors",
             modules = listOf("kotlinx.serialization.json")
         ),
-        // Not a Gradle dependency: one file in assets/diagram. The full notices are in assets/licenses/mermaid.txt.
+        // Not Gradle dependencies: two files in assets/diagram. The full notices are in assets/licenses, mermaid.txt and charts.txt.
         Library(name = "Mermaid and the libraries inside it", by = "Knut Sveidqvist and Mermaid contributors",
-            modules = emptyList(), license = MIT)
+            modules = emptyList(), license = MIT),
+        Library(name = "Vega, Vega-Lite and the libraries inside them", by = "University of Washington Interactive Data Lab and Mike Bostock",
+            modules = emptyList(), license = "BSD 3-Clause License and ISC License")
     )
 
     /**

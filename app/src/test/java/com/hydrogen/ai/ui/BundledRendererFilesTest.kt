@@ -15,13 +15,19 @@ class BundledRendererFilesTest {
 
     private fun sha256(file: File) = MessageDigest.getInstance("SHA-256").digest(file.readBytes()).joinToString("") { "%02x".format(it) }
 
-    @Test fun mermaidIsThePublishedFile() {
-        val file = File(assets, "diagram/mermaid.tiny.js")
-        val published = "b600fd4cc8927eb4f8f0b2883bfcd864d3575a983d07a44e243c949bdd3ea27f"
-        assertEquals(published, sha256(file))
-        assertTrue(File(assets, "diagram/SOURCE.txt").readText().contains(published))
+    @Test fun mermaidIsThePublishedFileAndTheChartFileIsTheRecordedOne() {
+        val source = File(assets, "diagram/SOURCE.txt").readText()
+        for ((name, sum) in mapOf(
+            "mermaid.min.js" to "bf855332d909c8a5ec994c173e012110dea009ff1fc5d562cd736a76d4971bc5",
+            "chart.js" to "eb5947eadd6ef4b7e2fac421241684976dfd5f70a4888acdff3ef237248da8a8"
+        )) {
+            assertEquals(name, sum, sha256(File(assets, "diagram/$name")))
+            assertTrue(name, source.contains(sum))
+        }
         assertTrue(File(assets, "licenses/mermaid.txt").readText().contains("Permission is hereby granted"))
-        assertEquals(setOf("SOURCE.txt", "draw.js", "mermaid.tiny.js", "page.html"), File(assets, "diagram").list()!!.toSet())
+        val charts = File(assets, "licenses/charts.txt").readText()
+        for (name in listOf("vega 6.4.4", "vega-lite 6.5.0", "vega-interpreter 2.3.4", "d3-scale 4.0.3")) assertTrue(name, charts.contains("$name ("))
+        assertEquals(setOf("SOURCE.txt", "chart.js", "draw.js", "mermaid.min.js", "page.html"), File(assets, "diagram").list()!!.toSet())
     }
 
     @Test fun theMathFontsAreThePublishedFiles() {
@@ -33,10 +39,11 @@ class BundledRendererFilesTest {
         assertTrue(File(assets, "licenses/OFL-KaTeX.txt").readText().contains("SIL OPEN FONT LICENSE Version 1.1"))
     }
 
-    @Test fun thePageGetsItsThreeFilesAndNothingElse() {
+    @Test fun thePageGetsItsOwnFilesAndNothingElse() {
         assertEquals("page.html", DiagramFiles.forRequest("GET", "https://orbit-diagram.invalid/page.html")?.first)
         assertEquals("draw.js", DiagramFiles.forRequest("GET", "https://orbit-diagram.invalid/draw.js")?.first)
-        assertEquals("mermaid.tiny.js", DiagramFiles.forRequest("GET", "https://orbit-diagram.invalid/mermaid.tiny.js")?.first)
+        assertEquals("mermaid.min.js", DiagramFiles.forRequest("GET", "https://orbit-diagram.invalid/mermaid.min.js")?.first)
+        assertEquals("chart.js", DiagramFiles.forRequest("GET", "https://orbit-diagram.invalid/chart.js")?.first)
         for (url in listOf(
             "https://orbit-diagram.invalid/", "https://orbit-diagram.invalid/SOURCE.txt", "https://orbit-diagram.invalid/page.html?x",
             "https://orbit-diagram.invalid/../math/SOURCE.txt", "http://orbit-diagram.invalid/page.html", "https://orbit-diagram.invalid:444/page.html",
@@ -49,13 +56,17 @@ class BundledRendererFilesTest {
     @Test fun thePolicyAllowsOnlyThoseScripts() {
         val page = File(assets, "diagram/page.html").readText()
         val policy = page.substringAfter("Content-Security-Policy\" content=\"").substringBefore('"')
-        assertTrue(policy.startsWith("default-src 'none'; script-src https://orbit-diagram.invalid/draw.js https://orbit-diagram.invalid/mermaid.tiny.js; "))
+        assertTrue(policy.startsWith("default-src 'none'; script-src https://orbit-diagram.invalid/draw.js https://orbit-diagram.invalid/mermaid.min.js " +
+            "https://orbit-diagram.invalid/chart.js; "))
         assertFalse(policy.contains("unsafe-eval"))
         assertEquals(1, Regex("unsafe-inline").findAll(policy).count())
         assertTrue(policy.contains("style-src 'unsafe-inline'"))
         assertTrue(policy.contains("require-trusted-types-for 'script'"))
         val draw = File(assets, "diagram/draw.js").readText()
-        assertTrue(draw.contains("securityLevel: 'strict'"))
+        assertTrue(draw.contains("securityLevel: 'stricter'"))
         assertFalse(draw.contains("htmlLabels: true"))
+        // Charts can't load data, and their formulas go through an interpreter instead of eval.
+        val chart = File("../scripts/drawings/chart.js").readText()
+        assertTrue(chart.contains("ast: true") && chart.contains("expr: expressionInterpreter") && chart.contains("loader: CLOSED"))
     }
 }
