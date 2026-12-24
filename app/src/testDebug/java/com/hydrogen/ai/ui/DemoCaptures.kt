@@ -401,7 +401,7 @@ class DemoCaptures(private val shot: String, private val device: String, private
         dialog.layout(0, 0, dialog.measuredWidth, dialog.measuredHeight)
     }
 
-    /** Screens side by side on grey, each [width] pixels wide, for docs/design-review. */
+    /** Screens side by side on grey, each [width] pixels wide, for a pull request. */
     private fun beside(width: Int, vararg names: String) {
         val screens = names.map { read(it) }
         val height = screens.maxOf { it.height * width / it.width }
@@ -412,7 +412,7 @@ class DemoCaptures(private val shot: String, private val device: String, private
             val left = index * (width + 8)
             canvas.drawBitmap(picture, null, Rect(left, 0, left + width, picture.height * width / picture.width), smooth)
         }
-        write(sheet, "publish/docs/design-review/$shot.png")
+        write(sheet, "design-review/$shot.png")
     }
 
     /** The mark, the line and the real empty chat on one flat colour. The social preview is the same picture. */
