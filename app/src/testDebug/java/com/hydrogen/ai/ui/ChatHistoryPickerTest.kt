@@ -133,7 +133,7 @@ class ChatHistoryPickerTest {
             }
             choose()
             compose.onNodeWithText("Orbit can’t import this file", substring = true).assertIsDisplayed().assertTextFits()
-            compose.onNodeWithText("OK").performClick()
+            compose.onNodeWithText("Close").performClick()
         }
         assertEquals(0, reads)
         assertEquals(0, saves)

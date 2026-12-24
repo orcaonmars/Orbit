@@ -5,6 +5,8 @@ import com.hydrogen.ai.R
 
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import com.hydrogen.ai.ui.components.OrbitDialog
+import com.hydrogen.ai.ui.components.OrbitDialogAction
 import com.hydrogen.ai.ui.theme.OrbitCodeStyle
 import com.hydrogen.ai.ui.components.OrbitButton
 import com.hydrogen.ai.ui.components.OrbitButtonSize
@@ -23,7 +25,6 @@ import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
@@ -200,20 +201,19 @@ internal fun DeskPairPanel(
             }
         }
     }
-    if (forget) AlertDialog(
-        onDismissRequest = { forget = false },
-        title = { Text(uiResources.getString(R.string.ui_forget_this_pc_bf7bd0)) },
-        text = { Text(uiResources.getString(R.string.ui_this_deletes_the_pairing_key_on_this_phone_revoke)) },
-        confirmButton = {
-            TextButton({
-                forget = false
-                DesktopAlertService.stop(context, clearNotices = true)
-                onForget()
-                controller.forget()
-            }) { Text(uiResources.getString(R.string.ui_forget_pc)) }
+    if (forget) OrbitDialog(
+        title = uiResources.getString(R.string.ui_forget_this_pc_bf7bd0),
+        onDismiss = { forget = false },
+        confirm = OrbitDialogAction(uiResources.getString(R.string.ui_forget_pc), destructive = true) {
+            forget = false
+            DesktopAlertService.stop(context, clearNotices = true)
+            onForget()
+            controller.forget()
         },
-        dismissButton = { TextButton({ forget = false }) { Text(uiResources.getString(R.string.saved_prompts_cancel)) } }
-    )
+        dismiss = OrbitDialogAction(uiResources.getString(R.string.saved_prompts_cancel)) { forget = false }
+    ) {
+        Text(uiResources.getString(R.string.ui_this_deletes_the_pairing_key_on_this_phone_revoke))
+    }
 }
 
 @Composable

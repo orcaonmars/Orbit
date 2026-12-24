@@ -10,17 +10,11 @@ import android.net.Uri
 import android.provider.Settings
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -38,6 +32,8 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import com.hydrogen.ai.model.Dictation
 import com.hydrogen.ai.model.VoiceInputPolicy
+import com.hydrogen.ai.ui.components.OrbitDialog
+import com.hydrogen.ai.ui.components.OrbitDialogAction
 import com.hydrogen.ai.ui.theme.OrbitIcons
 import com.hydrogen.ai.ui.theme.OrbitTheme
 
@@ -130,39 +126,12 @@ private fun TaskDictationDialog(
         speech.release()
         dismiss()
     }
-    AlertDialog(
-        properties = DialogProperties(securePolicy = SecureFlagPolicy.SecureOn),
-        onDismissRequest = ::close,
-        title = { Text(uiResources.getString(R.string.ui_dictate_52520b, field), style = OrbitTheme.type.titleMedium) },
-        text = {
-            Column(
-                Modifier.fillMaxWidth().verticalScroll(rememberScrollState()),
-                verticalArrangement = Arrangement.spacedBy(OrbitTheme.space.s)
-            ) {
-                val status = when {
-                    speech.finishing -> uiResources.getString(R.string.ui_finishing)
-                    speech.active -> uiResources.getString(R.string.ui_listening)
-                    tooLong -> uiResources.getString(R.string.ui_this_won_t_fit_try_a_shorter_message)
-                    draft != null -> uiResources.getString(R.string.ui_check_your_words_nothing_has_been_sent)
-                    else -> error?.let { speechNotice(uiResources, it) }
-                        ?: uiResources.getString(R.string.ui_waiting_for_microphone_permission)
-                }
-                Text(status, Modifier.fillMaxWidth().semantics { liveRegion = LiveRegionMode.Polite })
-                if (speech.active) DictationWaveform(speech.levels)
-                val text = words ?: Dictation.transcript(speech.committed, speech.partial)
-                if (text != null) Text(text, Modifier.fillMaxWidth(), style = OrbitTheme.type.bodyLarge)
-                if (speech.active) Text(
-                    if (speech.usesOnDevice) uiResources.getString(R.string.ui_speech_is_turned_into_text_on_this_phone)
-                    else uiResources.getString(R.string.ui_your_phone_s_speech_service_turns_speech_into_text),
-                    modifier = Modifier.fillMaxWidth(),
-                    color = OrbitTheme.colors.muted,
-                    style = OrbitTheme.type.bodySmall
-                )
-            }
-        },
-        confirmButton = {
-            if (action != null) TextButton(onClick = {
-                if (!speech.inForeground) close() else when (action) {
+    OrbitDialog(
+        title = uiResources.getString(R.string.ui_dictate_52520b, field),
+        onDismiss = ::close,
+        confirm = action?.let {
+            OrbitDialogAction(uiResources.getString(it.label), enabled = !speech.finishing) {
+                if (!speech.inForeground) close() else when (it) {
                     DraftAction.FINISH -> speech.finish()
                     DraftAction.SETTINGS -> {
                         try {
@@ -176,8 +145,29 @@ private fun TaskDictationDialog(
                     DraftAction.ADD -> if (draft != null && !tooLong) add(draft)
                     DraftAction.RETRY -> record()
                 }
-            }, enabled = !speech.finishing) { Text(uiResources.getString(action.label)) }
+            }
         },
-        dismissButton = { TextButton(onClick = ::close) { Text(uiResources.getString(R.string.saved_prompts_cancel)) } }
-    )
+        dismiss = OrbitDialogAction(uiResources.getString(R.string.saved_prompts_cancel)) { close() },
+        properties = DialogProperties(securePolicy = SecureFlagPolicy.SecureOn)
+    ) {
+        val status = when {
+            speech.finishing -> uiResources.getString(R.string.ui_finishing)
+            speech.active -> uiResources.getString(R.string.ui_listening)
+            tooLong -> uiResources.getString(R.string.ui_this_won_t_fit_try_a_shorter_message)
+            draft != null -> uiResources.getString(R.string.ui_check_your_words_nothing_has_been_sent)
+            else -> error?.let { speechNotice(uiResources, it) }
+                ?: uiResources.getString(R.string.ui_waiting_for_microphone_permission)
+        }
+        Text(status, Modifier.fillMaxWidth().semantics { liveRegion = LiveRegionMode.Polite })
+        if (speech.active) DictationWaveform(speech.levels)
+        val text = words ?: Dictation.transcript(speech.committed, speech.partial)
+        if (text != null) Text(text, Modifier.fillMaxWidth(), style = OrbitTheme.type.bodyLarge)
+        if (speech.active) Text(
+            if (speech.usesOnDevice) uiResources.getString(R.string.ui_speech_is_turned_into_text_on_this_phone)
+            else uiResources.getString(R.string.ui_your_phone_s_speech_service_turns_speech_into_text),
+            modifier = Modifier.fillMaxWidth(),
+            color = OrbitTheme.colors.muted,
+            style = OrbitTheme.type.bodySmall
+        )
+    }
 }

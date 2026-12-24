@@ -26,9 +26,9 @@ class OrbitDialogTest {
         val src = source(component)
         assertTrue(src.contains("OrbitTheme.colors"))
         assertTrue(src.contains("OrbitTheme.shapes.xl"))
-        assertTrue(src.contains("containerColor = colors.surface"))
+        assertTrue(src.contains("containerColor = colors.raised"))
         assertTrue(src.contains("textContentColor = colors.muted"))
-        assertTrue(src.contains("dialogConfirmColor(destructive, colors.accent, colors.negative)"))
+        assertTrue(src.contains("dialogConfirmColor(confirm.destructive, colors.accent, colors.negative)"))
         assertFalse(src.contains("Icons.Default"))
     }
 

@@ -18,14 +18,12 @@ import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.selection.toggleable
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -48,6 +46,8 @@ import com.hydrogen.ai.ui.components.OrbitButton
 import com.hydrogen.ai.ui.components.OrbitButtonStyle
 import com.hydrogen.ai.ui.OrbitMenu
 import com.hydrogen.ai.ui.OrbitMenuItem
+import com.hydrogen.ai.ui.components.OrbitDialog
+import com.hydrogen.ai.ui.components.OrbitDialogAction
 import com.hydrogen.ai.ui.theme.OrbitCodeStyle
 import com.hydrogen.ai.ui.theme.OrbitIcons
 import com.hydrogen.ai.ui.theme.OrbitTheme
@@ -135,13 +135,14 @@ internal fun DeskLeadReviewPanel(
                 }
             }
         }
-        if (confirming) AlertDialog(
-            onDismissRequest = { confirming = false },
-            title = { Text(uiResources.getString(R.string.fleet_lead_review_confirm, review.branch)) },
-            text = { Text(uiResources.getString(R.string.fleet_lead_review_confirm_help)) },
-            confirmButton = { TextButton({ confirming = false; approve() }, enabled = ready) { Text(uiResources.getString(R.string.fleet_lead_review_apply)) } },
-            dismissButton = { TextButton({ confirming = false }) { Text(uiResources.getString(R.string.saved_prompts_cancel)) } }
-        )
+        if (confirming) OrbitDialog(
+            title = uiResources.getString(R.string.fleet_lead_review_confirm, review.branch),
+            onDismiss = { confirming = false },
+            confirm = OrbitDialogAction(uiResources.getString(R.string.fleet_lead_review_apply), enabled = ready) { confirming = false; approve() },
+            dismiss = OrbitDialogAction(uiResources.getString(R.string.saved_prompts_cancel)) { confirming = false }
+        ) {
+            Text(uiResources.getString(R.string.fleet_lead_review_confirm_help))
+        }
     }
 }
 

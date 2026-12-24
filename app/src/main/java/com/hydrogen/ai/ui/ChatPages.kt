@@ -6,7 +6,6 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.items
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -38,6 +37,7 @@ import com.hydrogen.ai.desktop.DesktopEntry
 import com.hydrogen.ai.model.ChatConnectionPreference
 import com.hydrogen.ai.model.PromptLibrary
 import com.hydrogen.ai.schedule.ScheduledPrompts
+import com.hydrogen.ai.ui.components.OrbitDialog
 import com.hydrogen.ai.ui.theme.LocalAppearanceController
 import com.hydrogen.ai.ui.theme.OrbitTheme
 import java.io.File
@@ -256,21 +256,19 @@ private fun PrivacyPage(
         )
     }
     if (state.isDeletingLocalData) {
-        AlertDialog(
-            onDismissRequest = {},
-            title = { Text(uiResources.getString(R.string.ui_deleting_local_data)) },
-            text = {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    CircularProgressIndicator(modifier = Modifier.size(24.dp), strokeWidth = 2.dp)
-                    Spacer(Modifier.width(OrbitTheme.space.l))
-                    Text(uiResources.getString(R.string.ui_clearing_orbit_s_private_storage_keep_the_app_open))
-                }
-            },
-            confirmButton = {},
+        OrbitDialog(
+            title = uiResources.getString(R.string.ui_deleting_local_data),
+            onDismiss = {},
             properties = androidx.compose.ui.window.DialogProperties(
                 dismissOnBackPress = false, dismissOnClickOutside = false
             )
-        )
+        ) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                CircularProgressIndicator(modifier = Modifier.size(24.dp), strokeWidth = 2.dp)
+                Spacer(Modifier.width(OrbitTheme.space.l))
+                Text(uiResources.getString(R.string.ui_clearing_orbit_s_private_storage_keep_the_app_open))
+            }
+        }
     }
 }
 

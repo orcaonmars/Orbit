@@ -31,7 +31,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.DrawerState
 import androidx.compose.material3.DrawerValue
 import androidx.compose.material3.HorizontalDivider
@@ -92,6 +91,8 @@ import com.hydrogen.ai.model.AdaptiveLayout
 import com.hydrogen.ai.model.Conversation
 import com.hydrogen.ai.model.ConversationListTools
 import com.hydrogen.ai.model.Project
+import com.hydrogen.ai.ui.components.OrbitDialog
+import com.hydrogen.ai.ui.components.OrbitDialogAction
 import com.hydrogen.ai.ui.components.OrbitEmptyState
 import com.hydrogen.ai.ui.theme.OrbitIcons
 import com.hydrogen.ai.ui.theme.OrbitTheme
@@ -251,50 +252,36 @@ internal fun ConversationDrawerContent(
     }
 
     renameTarget?.let { target ->
-        AlertDialog(
-            onDismissRequest = { renameTarget = null },
-            title = { Text(uiResources.getString(R.string.ui_rename_conversation)) },
-            text = {
-                OutlinedTextField(
-                    value = renameText,
-                    onValueChange = { renameText = it.take(ConversationListTools.MAX_TITLE_LENGTH) },
-                    singleLine = true,
-                    label = { Text(uiResources.getString(R.string.ui_title)) }
-                )
+        OrbitDialog(
+            title = uiResources.getString(R.string.ui_rename_conversation),
+            onDismiss = { renameTarget = null },
+            confirm = OrbitDialogAction(uiResources.getString(R.string.reply_code_save), enabled = ConversationListTools.normalizeTitle(renameText) != null) {
+                onRename(target.id, renameText)
+                renameTarget = null
             },
-            confirmButton = {
-                TextButton(
-                    onClick = {
-                        onRename(target.id, renameText)
-                        renameTarget = null
-                    },
-                    enabled = ConversationListTools.normalizeTitle(renameText) != null
-                ) { Text(uiResources.getString(R.string.reply_code_save)) }
-            },
-            dismissButton = {
-                TextButton(onClick = { renameTarget = null }) { Text(uiResources.getString(R.string.saved_prompts_cancel)) }
-            }
-        )
+            dismiss = OrbitDialogAction(uiResources.getString(R.string.saved_prompts_cancel)) { renameTarget = null }
+        ) {
+            OutlinedTextField(
+                value = renameText,
+                onValueChange = { renameText = it.take(ConversationListTools.MAX_TITLE_LENGTH) },
+                singleLine = true,
+                label = { Text(uiResources.getString(R.string.ui_title)) }
+            )
+        }
     }
 
     deleteTarget?.let { target ->
-        AlertDialog(
-            onDismissRequest = { deleteTarget = null },
-            title = { Text(uiResources.getString(R.string.ui_delete_conversation)) },
-            text = {
-                Text(uiResources.getString(R.string.ui_and_its_messages_will_be_removed_from_this_device, target.title, target.messages.size),
-                    modifier = Modifier.verticalScroll(rememberScrollState()))
+        OrbitDialog(
+            title = uiResources.getString(R.string.ui_delete_conversation),
+            onDismiss = { deleteTarget = null },
+            confirm = OrbitDialogAction(uiResources.getString(R.string.saved_prompts_delete), destructive = true) {
+                onDelete(target.id)
+                deleteTarget = null
             },
-            confirmButton = {
-                TextButton(onClick = {
-                    onDelete(target.id)
-                    deleteTarget = null
-                }) { Text(uiResources.getString(R.string.saved_prompts_delete), color = MaterialTheme.colorScheme.error) }
-            },
-            dismissButton = {
-                TextButton(onClick = { deleteTarget = null }) { Text(uiResources.getString(R.string.saved_prompts_cancel)) }
-            }
-        )
+            dismiss = OrbitDialogAction(uiResources.getString(R.string.saved_prompts_cancel)) { deleteTarget = null }
+        ) {
+            Text(uiResources.getString(R.string.ui_and_its_messages_will_be_removed_from_this_device, target.title, target.messages.size))
+        }
     }
 
     moveTarget?.let { target ->
@@ -308,46 +295,41 @@ internal fun ConversationDrawerContent(
             return@let
         }
         val current = target.projectId?.takeIf { it in projectIds }
-        AlertDialog(
-            onDismissRequest = { moveTarget = null },
-            title = { Text(uiResources.getString(R.string.ui_move_to_project)) },
-            text = {
-                Column(modifier = Modifier.verticalScroll(rememberScrollState())) {
-                    if (current != null) {
-                        DrawerNavRow(
-                            icon = OrbitIcons.FolderOff,
-                            label = uiResources.getString(R.string.ui_no_project),
-                            onClick = {
-                                onMoveToProject(target.id, null)
-                                moveTarget = null
-                            }
-                        )
+        OrbitDialog(
+            title = uiResources.getString(R.string.ui_move_to_project),
+            onDismiss = { moveTarget = null },
+            dismiss = OrbitDialogAction(uiResources.getString(R.string.saved_prompts_cancel)) { moveTarget = null }
+        ) {
+            if (current != null) {
+                DrawerNavRow(
+                    icon = OrbitIcons.FolderOff,
+                    label = uiResources.getString(R.string.ui_no_project),
+                    onClick = {
+                        onMoveToProject(target.id, null)
+                        moveTarget = null
                     }
-                    projects.forEach { project ->
-                        DrawerNavRow(
-                            icon = OrbitIcons.Folder,
-                            label = project.name,
-                            selected = project.id == current,
-                            onClick = {
-                                if (project.id != current) onMoveToProject(target.id, project.id)
-                                moveTarget = null
-                            }
-                        )
-                    }
-                    DrawerNavRow(
-                        icon = OrbitIcons.FolderAdd,
-                        label = uiResources.getString(R.string.ui_new_project),
-                        onClick = {
-                            moveTarget = null
-                            onNewProject(target.id)
-                        }
-                    )
-                }
-            },
-            confirmButton = {
-                TextButton(onClick = { moveTarget = null }) { Text(uiResources.getString(R.string.saved_prompts_cancel)) }
+                )
             }
-        )
+            projects.forEach { project ->
+                DrawerNavRow(
+                    icon = OrbitIcons.Folder,
+                    label = project.name,
+                    selected = project.id == current,
+                    onClick = {
+                        if (project.id != current) onMoveToProject(target.id, project.id)
+                        moveTarget = null
+                    }
+                )
+            }
+            DrawerNavRow(
+                icon = OrbitIcons.FolderAdd,
+                label = uiResources.getString(R.string.ui_new_project),
+                onClick = {
+                    moveTarget = null
+                    onNewProject(target.id)
+                }
+            )
+        }
     }
 
     val drawerMotion = OrbitTheme.motion

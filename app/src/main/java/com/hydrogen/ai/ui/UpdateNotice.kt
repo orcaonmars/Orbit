@@ -11,9 +11,6 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -28,6 +25,7 @@ import androidx.lifecycle.repeatOnLifecycle
 import com.hydrogen.ai.R
 import com.hydrogen.ai.ui.components.OrbitButton
 import com.hydrogen.ai.ui.components.OrbitButtonStyle
+import com.hydrogen.ai.ui.components.OrbitDialog
 import com.hydrogen.ai.ui.theme.OrbitTheme
 import com.hydrogen.ai.update.UpdateCheck
 import com.hydrogen.ai.update.releasePageIntent
@@ -63,12 +61,11 @@ internal fun rememberUpdateAnswer(updates: UpdateCheck): (Boolean) -> Unit {
 /** Two equal buttons and no default. Back means no, and Settings can change either answer. */
 @Composable
 internal fun UpdateQuestion(onAnswer: (Boolean) -> Unit) {
-    AlertDialog(
-        onDismissRequest = { onAnswer(false) },
+    OrbitDialog(
+        title = stringResource(R.string.update_question_title),
+        onDismiss = { onAnswer(false) },
         properties = DialogProperties(dismissOnClickOutside = false),
-        title = { Text(stringResource(R.string.update_question_title)) },
-        text = { Text(stringResource(R.string.update_question_body), Modifier.verticalScroll(rememberScrollState())) },
-        confirmButton = {
+        buttons = {
             Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(OrbitTheme.space.s)) {
                 OrbitButton(stringResource(R.string.update_question_yes), { onAnswer(true) },
                     Modifier.fillMaxWidth(), OrbitButtonStyle.Secondary)
@@ -76,7 +73,9 @@ internal fun UpdateQuestion(onAnswer: (Boolean) -> Unit) {
                     Modifier.fillMaxWidth(), OrbitButtonStyle.Secondary)
             }
         }
-    )
+    ) {
+        Text(stringResource(R.string.update_question_body))
+    }
 }
 
 internal fun openReleasePage(context: Context) {

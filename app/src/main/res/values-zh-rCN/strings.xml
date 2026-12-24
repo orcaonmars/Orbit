@@ -453,7 +453,6 @@
     <string name="ui_number">编号</string>
     <string name="ui_off">关闭</string>
     <string name="ui_offer_another_service_when_one_is_busy">服务繁忙时提示切换到其他服务</string>
-    <string name="ui_ok">确定</string>
     <string name="ui_on">开启</string>
     <string name="ui_on_your_network">在你的网络内</string>
     <string name="ui_open">打开</string>

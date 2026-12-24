@@ -7,10 +7,7 @@ import android.widget.Toast
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.selection.SelectionContainer
-import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -23,6 +20,7 @@ import com.hydrogen.ai.R
 import com.hydrogen.ai.data.CrashReports
 import com.hydrogen.ai.ui.components.OrbitButton
 import com.hydrogen.ai.ui.components.OrbitButtonStyle
+import com.hydrogen.ai.ui.components.OrbitDialog
 import com.hydrogen.ai.ui.theme.OrbitTheme
 
 private const val REPORT_TITLE = "Orbit for Android closed unexpectedly"
@@ -56,19 +54,11 @@ internal fun CrashReportDialog(reports: CrashReports) {
             Toast.makeText(context, missing, Toast.LENGTH_LONG).show()
         }
     }
-    AlertDialog(
-        onDismissRequest = reports::clear,
+    OrbitDialog(
+        title = stringResource(R.string.crash_report_title),
+        onDismiss = reports::clear,
         properties = DialogProperties(dismissOnClickOutside = false),
-        title = { Text(stringResource(R.string.crash_report_title)) },
-        text = {
-            Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(OrbitTheme.space.m)) {
-                Text(stringResource(R.string.crash_report_body))
-                SelectionContainer {
-                    Text(report, style = MaterialTheme.typography.bodySmall, color = OrbitTheme.colors.muted)
-                }
-            }
-        },
-        confirmButton = {
+        buttons = {
             Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(OrbitTheme.space.s)) {
                 OrbitButton(stringResource(R.string.crash_report_github), { open(crashIssueIntent(report)) },
                     Modifier.fillMaxWidth(), OrbitButtonStyle.Secondary)
@@ -78,5 +68,10 @@ internal fun CrashReportDialog(reports: CrashReports) {
                     Modifier.fillMaxWidth(), OrbitButtonStyle.Secondary)
             }
         }
-    )
+    ) {
+        Text(stringResource(R.string.crash_report_body))
+        SelectionContainer {
+            Text(report, style = MaterialTheme.typography.bodySmall, color = OrbitTheme.colors.muted)
+        }
+    }
 }

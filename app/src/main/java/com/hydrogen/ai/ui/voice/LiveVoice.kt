@@ -5,14 +5,8 @@ import android.content.res.Resources
 import android.os.Handler
 import android.os.Looper
 import android.os.SystemClock
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -21,8 +15,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalResources
-import androidx.compose.ui.semantics.heading
-import androidx.compose.ui.semantics.semantics
 import com.hydrogen.ai.R
 import com.hydrogen.ai.model.LiveModel
 import com.hydrogen.ai.model.PhotoJobCost
@@ -30,6 +22,8 @@ import com.hydrogen.ai.network.LiveDial
 import com.hydrogen.ai.network.OpenAiLiveDial
 import com.hydrogen.ai.ui.ChatViewModel
 import com.hydrogen.ai.ui.addLiveTurn
+import com.hydrogen.ai.ui.components.OrbitDialog
+import com.hydrogen.ai.ui.components.OrbitDialogAction
 import com.hydrogen.ai.ui.startLiveTalk
 import com.hydrogen.ai.ui.theme.OrbitTheme
 import kotlinx.coroutines.delay
@@ -85,25 +79,18 @@ internal class LiveVoice(
 internal fun LiveVoiceDialog(models: List<LiveModel>, onStart: (LiveModel) -> Unit, onDismiss: () -> Unit) {
     val uiResources = LocalResources.current
     val colors = OrbitTheme.colors
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        containerColor = colors.surface,
-        shape = OrbitTheme.shapes.xl,
-        title = {
-            Text(uiResources.getString(R.string.live_title), Modifier.fillMaxWidth().semantics { heading() }, style = OrbitTheme.type.titleMedium)
-        },
-        text = {
-            Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(OrbitTheme.space.m)) {
-                Text(uiResources.getString(R.string.live_what_goes), Modifier.fillMaxWidth(), color = colors.text, style = OrbitTheme.type.bodyMedium)
-                models.forEach { model ->
-                    VoiceChoice(uiResources.getString(if (model == LiveModel.MINI) R.string.live_mini else R.string.live_full),
-                        uiResources.getString(R.string.live_price, centsUp(model.minuteNanoUsd))) { onStart(model) }
-                }
-                Text(uiResources.getString(R.string.live_price_note), Modifier.fillMaxWidth(), color = colors.muted, style = OrbitTheme.type.bodySmall)
-            }
-        },
-        confirmButton = { TextButton(onClick = onDismiss) { Text(uiResources.getString(R.string.saved_prompts_cancel)) } }
-    )
+    OrbitDialog(
+        title = uiResources.getString(R.string.live_title),
+        onDismiss = onDismiss,
+        dismiss = OrbitDialogAction(uiResources.getString(R.string.saved_prompts_cancel)) { onDismiss() }
+    ) {
+        Text(uiResources.getString(R.string.live_what_goes), Modifier.fillMaxWidth(), color = colors.text, style = OrbitTheme.type.bodyMedium)
+        models.forEach { model ->
+            VoiceChoice(uiResources.getString(if (model == LiveModel.MINI) R.string.live_mini else R.string.live_full),
+                uiResources.getString(R.string.live_price, centsUp(model.minuteNanoUsd))) { onStart(model) }
+        }
+        Text(uiResources.getString(R.string.live_price_note), Modifier.fillMaxWidth(), color = colors.muted, style = OrbitTheme.type.bodySmall)
+    }
 }
 
 /** Rounds up to a whole cent, so the price shown is never too low because of rounding. */

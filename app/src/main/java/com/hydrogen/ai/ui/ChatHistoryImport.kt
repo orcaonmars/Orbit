@@ -293,7 +293,7 @@ private fun ImportDialog(
                     OrbitButton(uiResources.getString(R.string.ui_import), { confirm(stage) }, Modifier.fillMaxWidth())
                 }
                 if (stage !== ChatHistoryImport.Stage.Saving) {
-                    val label = if (stage is ChatHistoryImport.Stage.Notice) uiResources.getString(R.string.ui_ok) else uiResources.getString(R.string.saved_prompts_cancel)
+                    val label = if (stage is ChatHistoryImport.Stage.Notice) uiResources.getString(R.string.ui_close) else uiResources.getString(R.string.saved_prompts_cancel)
                     OrbitButton(label, cancel, Modifier.fillMaxWidth(), style = OrbitButtonStyle.Ghost)
                 }
             }
