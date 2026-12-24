@@ -1949,6 +1949,7 @@
     <string name="appearance_preview_system_black">System, dark, pure black</string>
     <string name="appearance_preview_dark_black">Dark, pure black</string>
     <string name="appearance_accent_wallpaper">Wallpaper</string>
+    <string name="appearance_accent_signal">Signal</string>
     <string name="appearance_accent_sun">Sun</string>
     <string name="appearance_accent_tide">Tide</string>
     <string name="appearance_accent_nebula">Nebula</string>

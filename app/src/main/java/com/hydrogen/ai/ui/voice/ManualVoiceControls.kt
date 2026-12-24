@@ -27,6 +27,7 @@ import androidx.compose.ui.text.style.TextAlign
 import com.hydrogen.ai.ui.components.OrbitDialog
 import com.hydrogen.ai.ui.components.OrbitDialogAction
 import com.hydrogen.ai.ui.theme.OrbitTheme
+import com.hydrogen.ai.ui.theme.accentEdge
 
 /** Choose before permission or capture. A new session never silently inherits an open microphone. */
 @Composable
@@ -65,6 +66,7 @@ internal fun HoldToTalk(held: Boolean, onHold: () -> ((Boolean) -> Unit)?) {
     Column(
         Modifier.fillMaxWidth().heightIn(min = OrbitTheme.space.touch)
             .clip(OrbitTheme.shapes.l).background(if (held) colors.accentFill else colors.surface2)
+            .then(if (held) Modifier.accentEdge(colors, OrbitTheme.shapes.l) else Modifier)
             .semantics(mergeDescendants = true) { hideFromAccessibility() }
             .pointerInput(Unit) {
                 awaitEachGesture {

@@ -1916,6 +1916,7 @@
     <string name="appearance_preview_system_black">跟随系统，深色，纯黑</string>
     <string name="appearance_preview_dark_black">深色，纯黑</string>
     <string name="appearance_accent_wallpaper">壁纸</string>
+    <string name="appearance_accent_signal">信号</string>
     <string name="appearance_accent_sun">暖阳</string>
     <string name="appearance_accent_tide">潮汐</string>
     <string name="appearance_accent_nebula">星云</string>

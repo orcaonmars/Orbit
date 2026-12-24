@@ -76,6 +76,8 @@ import com.hydrogen.ai.ui.theme.OrbitAccents
 import com.hydrogen.ai.ui.theme.OrbitPalette
 import com.hydrogen.ai.ui.theme.OrbitPalettes
 import com.hydrogen.ai.ui.theme.OrbitTheme
+import com.hydrogen.ai.ui.theme.accentEdge
+import com.hydrogen.ai.ui.theme.edgeFor
 import com.hydrogen.ai.ui.theme.fillFor
 import com.hydrogen.ai.ui.theme.onFillFor
 
@@ -193,6 +195,7 @@ internal fun AppearancePanel(controller: AppearanceController, modifier: Modifie
                                 label = uiResources.getString(accentLabel(id)),
                                 fill = accent.fillFor(themeDark),
                                 onFill = accent.onFillFor(themeDark),
+                                edge = accent.edgeFor(themeDark),
                                 selected = id == prefs.accent,
                                 onClick = {
                                     haptics.performHapticFeedback(HapticFeedbackType.SegmentTick)
@@ -345,6 +348,7 @@ internal fun themeLabel(mode: ThemeMode): Int = when (mode) {
 internal fun accentLabel(id: AccentId): Int = when (id) {
     AccentId.WALLPAPER -> R.string.appearance_accent_wallpaper
     AccentId.SUN -> R.string.appearance_accent_sun
+    AccentId.SIGNAL -> R.string.appearance_accent_signal
     AccentId.TIDE -> R.string.appearance_accent_tide
     AccentId.NEBULA -> R.string.appearance_accent_nebula
     AccentId.EMBER -> R.string.appearance_accent_ember
@@ -522,6 +526,7 @@ private fun ThemeSwatch(
                     .size(18.dp)
                     .clip(CircleShape)
                     .background(primary.accentFill)
+                    .accentEdge(primary, CircleShape)
             ) {
                 Icon(
                     OrbitIcons.Check,
@@ -582,7 +587,7 @@ private fun SwatchPane(palette: OrbitPalette, modifier: Modifier = Modifier) {
                 modifier = Modifier
                     .size(6.dp)
                     .clip(CircleShape)
-                    .background(palette.accentFill)
+                    .background(palette.accentEdge)
             )
         }
     }
@@ -649,6 +654,7 @@ private fun AppearancePreview() {
                         .size(space.xxxl)
                         .clip(CircleShape)
                         .background(orbit.accentFill)
+                        .accentEdge(orbit, CircleShape)
                 ) {
                     Icon(OrbitIcons.ArrowUpward, contentDescription = null, tint = orbit.onAccent, modifier = Modifier.size(space.l))
                 }
@@ -658,7 +664,7 @@ private fun AppearancePreview() {
 }
 
 @Composable
-private fun AccentSwatch(label: String, fill: Color, onFill: Color, selected: Boolean, onClick: () -> Unit) {
+private fun AccentSwatch(label: String, fill: Color, onFill: Color, edge: Color, selected: Boolean, onClick: () -> Unit) {
     val orbit = OrbitTheme.colors
     val ring by animateColorAsState(
         if (selected) orbit.text else Color.Transparent,
@@ -689,6 +695,7 @@ private fun AccentSwatch(label: String, fill: Color, onFill: Color, selected: Bo
                 .padding(OrbitTheme.space.xs)
                 .clip(CircleShape)
                 .background(fill)
+                .accentEdge(fill, edge, CircleShape)
         ) {
             Icon(
                 OrbitIcons.Check,

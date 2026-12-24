@@ -12,7 +12,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class OrbitTokensTest {
-    @Test fun nightMatchesTheDesktopDeskAndTide() {
+    @Test fun nightMatchesTheDesktopDeskAndSignal() {
         val night = OrbitPalettes.of(dark = true)
         assertEquals(OrbitPalettes.Night, night)
         assertEquals(Color(0xFF111315), night.bg)
@@ -27,9 +27,9 @@ class OrbitTokensTest {
         assertEquals(Color(0xFF8E959D), night.faint)
         assertEquals(Color(0xFFFF8A80), night.negative)
         assertEquals(Color(0xFF6FCF8E), night.positive)
-        assertEquals(Color(0xFF5FD0BF), night.accent)
+        assertEquals(Color(0xFFFFC53D), night.accent)
         assertEquals(night.accent, night.accentFill)
-        assertEquals(Color(0xFF04201C), night.onAccent)
+        assertEquals(Color(0xFF111315), night.onAccent)
     }
 
     @Test fun spacingFollowsStudioScale() {
