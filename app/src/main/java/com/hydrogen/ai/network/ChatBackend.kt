@@ -28,7 +28,9 @@ data class ChatDispatchRequest(
     /** Tools offered with this request. Orbit runs none of them here; a reply only says which it wants. */
     internal val tools: List<ModelTool> = emptyList(),
     /** Steps of this same reply that already used tools. They follow the last message. */
-    internal val toolRounds: List<ToolRound> = emptyList()
+    internal val toolRounds: List<ToolRound> = emptyList(),
+    /** The tools are only named so earlier steps make sense. The model must answer now. */
+    internal val toolsClosed: Boolean = false
 ) {
     /**
      * The text sent right before an image, so the model cites the person's own photo numbers instead of counting

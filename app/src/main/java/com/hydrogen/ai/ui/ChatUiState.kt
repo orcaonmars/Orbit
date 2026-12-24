@@ -133,6 +133,8 @@ data class ChatUiState(
     internal val temporaryProfileGrant: String? = null,
     /** A provider handoff waiting for the person to read what would be sent. */
     val relayReview: RelayReviewPrompt? = null,
+    /** A tool a model wants to use, waiting for a yes or no. */
+    val toolAsk: com.hydrogen.ai.mcp.ToolAsk? = null,
     val relayOrder: com.hydrogen.ai.data.RelayOrder = com.hydrogen.ai.data.RelayOrder()
 ) {
     val importingPhotos: Boolean
@@ -173,7 +175,7 @@ data class ChatUiState(
     internal val activeTemporaryGrant: String?
         get() = temporaryProfileGrant?.takeIf { isTemporaryChat && !personal.isEmpty && !relayConfig.webSearchEnabled }
 
-    internal fun privacyFacts(promptCount: Int, desktopPaired: Boolean) = PrivacyFacts(
+    internal fun privacyFacts(promptCount: Int, desktopPaired: Boolean, toolServers: Int = 0) = PrivacyFacts(
         route = relayConfig.route,
         endpointUrl = relayConfig.effectiveBaseUrl,
         companionPaired = companion.isPaired,
@@ -182,7 +184,8 @@ data class ChatUiState(
         memoryEnabled = memoryEnabled,
         savedPromptCount = promptCount,
         hasPersonalProfile = !personal.isEmpty,
-        desktopPaired = desktopPaired
+        desktopPaired = desktopPaired,
+        toolServers = toolServers
     )
 }
 

@@ -191,7 +191,16 @@ data class ToolCallRecord(
     val name: String,
     val argumentsJson: String = "{}",
     val thoughtSignature: String? = null,
-    val executed: Boolean = false
+    /** Saved before a tool is started, so it means "ran, or may have run". */
+    val executed: Boolean = false,
+    /** Orbit gave the model an answer for this request, by running the tool or by saying no. */
+    @OptIn(kotlinx.serialization.ExperimentalSerializationApi::class)
+    @kotlinx.serialization.EncodeDefault(kotlinx.serialization.EncodeDefault.Mode.NEVER)
+    val answered: Boolean = false,
+    /** The tool server's name when the tool was used. */
+    @OptIn(kotlinx.serialization.ExperimentalSerializationApi::class)
+    @kotlinx.serialization.EncodeDefault(kotlinx.serialization.EncodeDefault.Mode.NEVER)
+    val server: String? = null
 )
 
 @Serializable

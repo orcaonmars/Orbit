@@ -20,6 +20,14 @@ the phone can approve only a request it shows in full, and only that one. Every 
 Use a current version of Orbit PC Companion. Both USB and Wi-Fi pairing verify that the PC knows
 the code without sending the code itself. Subsequent requests use authenticated encryption.
 
+## Tool servers
+
+A tool server (MCP) is someone else's computer: it gets what a model sends to its tools, and its answers go to your model. Add only servers you
+trust. Orbit connects to them over HTTPS, and encrypts their addresses, keys and sign-ins on the phone. Each tool asks before every use, showing all it would send,
+until you choose **Always allow**; when a server changes a tool, that choice ends. A tool is never repeated by itself. If a connection is lost
+halfway, it may have run anyway. A tool's answer can hold text that tries to steer the model, so be careful with **Always allow** for tools that
+change or send something.
+
 ## Plain HTTP on your home Wi-Fi
 
 Orbit's network security config blocks plain HTTP everywhere except this phone (localhost) and the Android

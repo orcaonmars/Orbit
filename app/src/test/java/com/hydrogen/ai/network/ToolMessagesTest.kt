@@ -130,6 +130,28 @@ class ToolMessagesTest {
         assertFalse("tools" in runBlocking { HttpGoogleAiStudioBackend().buildPayload(request.copy(tools = emptyList())) }.body!!)
     }
 
+    /** Earlier steps still name the tools, so they stay in the request, but the model may only answer. */
+    @Test fun aClosedRequestAsksForAnAnswerInEveryFormat() {
+        fun body(backend: ChatBackend, config: RelayConfig): JsonObject = runBlocking {
+            replies += events("[DONE]")
+            backend.sendChat(ChatDispatchRequest("c", config.modelId, listOf(question), emptyList(), tools = listOf(tool), toolsClosed = true), config, "key-0123456789abcdef")
+            bodies.last().also { assertTrue("tools" in it) }
+        }
+        val relay = RelayConfig(route = ProviderRoute.GEMINI_HYDROGEN_RELAY, baseUrl = url, modelId = "local-model")
+        assertEquals("\"none\"", body(HttpGeminiHydrogenRelayBackend(), relay)["tool_choice"].toString())
+        assertEquals("\"none\"", body(HttpGeminiHydrogenRelayBackend(), relay.copy(openAiProtocol = OpenAiProtocol.RESPONSES))["tool_choice"].toString())
+        assertEquals("""{"type":"none"}""", body(HttpAnthropicMessagesBackend(),
+            RelayConfig(route = ProviderRoute.ANTHROPIC_MESSAGES, baseUrl = url, modelId = "claude-sonnet-4-6"))["tool_choice"].toString())
+        val google = ChatDispatchRequest("c", messages = listOf(question), attachments = emptyList(), tools = listOf(tool), toolsClosed = true)
+        assertEquals("""{"functionCallingConfig":{"mode":"NONE"}}""", runBlocking { HttpGoogleAiStudioBackend().buildPayload(google) }.body!!["toolConfig"].toString())
+    }
+
+    @Test fun aRequestThatCouldNotBeReadIsLeftOutOfTheNextStep() {
+        fun call(id: String) = Json.parseToJsonElement("""{"type":"function_call","call_id":"$id","name":"x","arguments":"{}"}""")
+        val round = ToolRound("", listOf(ToolCallRecord("a", "x", "{}")), JsonArray(listOf(call("a"), call("b"))), listOf(ToolAnswer("ok")))
+        assertEquals(listOf("function_call", "function_call_output"), ToolMessages.responsesRound(round).map { it["type"]!!.jsonPrimitive.content })
+    }
+
     @Test fun brokenRequestsAreNeverGuessedAt() {
         val items = listOf("""{"type":"function_call","call_id":"a","name":"x","arguments":"{\"q\":"}""", """{"type":"function_call","name":"x","arguments":"{}"}""",
             """{"type":"function_call","call_id":"b","name":"x","arguments":""}""").map { Json.parseToJsonElement(it).jsonObject }

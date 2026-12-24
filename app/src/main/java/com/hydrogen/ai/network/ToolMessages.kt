@@ -81,7 +81,9 @@ internal object ToolMessages {
         val sent = round.native.orEmpty().filterIsInstance<JsonObject>().mapNotNull { item ->
             when (item.text("type")) {
                 "reasoning" -> item.takeIf { it.text("encrypted_content") != null }?.let { JsonObject(it - "status") }
-                "message", "function_call" -> JsonObject(item - "id" - "status")
+                "message" -> JsonObject(item - "id" - "status")
+                // One that couldn't be read has no answer, and the service refuses a request without one.
+                "function_call" -> JsonObject(item - "id" - "status").takeIf { round.calls.any { call -> call.id == item.text("call_id") } }
                 else -> null
             }
         }

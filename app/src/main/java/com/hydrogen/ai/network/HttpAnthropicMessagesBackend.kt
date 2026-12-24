@@ -385,7 +385,10 @@ class HttpAnthropicMessagesBackend(
                     })
                 }
             })
-            if (request.tools.isNotEmpty()) put("tools", ToolMessages.messagesTools(request.tools))
+            if (request.tools.isNotEmpty()) {
+                put("tools", ToolMessages.messagesTools(request.tools))
+                if (request.toolsClosed) put("tool_choice", buildJsonObject { put("type", "none") })
+            }
             if (thinking) {
                 put("thinking", buildJsonObject {
                     put("type", "adaptive")

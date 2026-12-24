@@ -334,8 +334,8 @@ class HttpGoogleAiStudioBackend(
                         }
                     }
                 }
-                // A tool Orbit ran already has its answer in the text. A bare request without one would be refused.
-                meta?.toolCalls?.filterNot { it.executed }?.forEach { call ->
+                // A request Orbit answered already has its result in the text. A bare request without one would be refused.
+                meta?.toolCalls?.filterNot { it.answered || it.executed }?.forEach { call ->
                     parts += buildJsonObject {
                         put(
                             "functionCall",
@@ -426,6 +426,9 @@ class HttpGoogleAiStudioBackend(
                 put("tools", buildJsonArray { add(buildJsonObject { put("google_search", buildJsonObject {}) }) })
             } else if (request.tools.isNotEmpty()) {
                 put("tools", ToolMessages.googleTools(request.tools))
+                if (request.toolsClosed) put("toolConfig", buildJsonObject {
+                    put("functionCallingConfig", buildJsonObject { put("mode", "NONE") })
+                })
             }
         }
         return PayloadBuildResult(body = root, usedVision = usedVision)

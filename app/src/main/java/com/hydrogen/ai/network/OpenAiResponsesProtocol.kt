@@ -82,7 +82,8 @@ internal object OpenAiResponsesProtocol {
         maxOutputTokens: Int?,
         reasoningEffort: String?,
         webSearch: Boolean = false,
-        tools: List<ModelTool> = emptyList()
+        tools: List<ModelTool> = emptyList(),
+        toolsClosed: Boolean = false
     ): JsonObject = buildJsonObject {
         put("model", model)
         put("input", input)
@@ -93,6 +94,7 @@ internal object OpenAiResponsesProtocol {
             put("tool_choice", "auto")
         } else if (tools.isNotEmpty()) {
             put("tools", ToolMessages.responsesTools(tools))
+            if (toolsClosed) put("tool_choice", "none")
             // Reasoning goes back with the tool's answer, sealed, because nothing is stored. Other models refuse this field.
             if (reasoningEffort != null || reasons.containsMatchIn(model)) put("include", JsonArray(listOf(JsonPrimitive("reasoning.encrypted_content"))))
         }

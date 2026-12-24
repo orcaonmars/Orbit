@@ -181,6 +181,9 @@ class ChatViewModel(
     // The dispatcher compares plans by identity, so one plan lives until the order, carry or model changes.
     private var relayPlanCache: Pair<Any, com.hydrogen.ai.network.RelayPlan>? = null
     private var relayAnswer: kotlinx.coroutines.CompletableDeferred<Boolean>? = null
+    private var toolAnswer: kotlinx.coroutines.CompletableDeferred<com.hydrogen.ai.mcp.ToolPermit>? = null
+    /** Services and models that turned tools down since Orbit started. */
+    private val withoutTools = mutableSetOf<String>()
 
     private val imagePacker = com.hydrogen.ai.network.DispatchImagePacker(imageSheetComposer)
 
@@ -755,6 +758,49 @@ class ChatViewModel(
 
     fun answerRelayReview(approved: Boolean) {
         relayAnswer?.complete(approved)
+    }
+
+    /** Shows what a model wants to do with a tool and waits. Stop, or removing the chat, takes the question away. */
+    private suspend fun askAboutTool(chatId: String, ask: com.hydrogen.ai.mcp.ToolAsk): com.hydrogen.ai.mcp.ToolPermit {
+        val answer = kotlinx.coroutines.CompletableDeferred<com.hydrogen.ai.mcp.ToolPermit>()
+        toolAnswer?.cancel()
+        toolAnswer = answer
+        _uiState.update { it.copy(toolAsk = ask) }
+        return try {
+            answer.await().takeIf { _uiState.value.conversations.any { it.id == chatId } } ?: com.hydrogen.ai.mcp.ToolPermit.NO
+        } finally {
+            if (toolAnswer === answer) toolAnswer = null
+            _uiState.update { if (it.toolAsk === ask) it.copy(toolAsk = null) else it }
+        }
+    }
+
+    /** [ask] is the question that was on screen, so a late tap can't answer the next one. */
+    fun answerToolAsk(ask: com.hydrogen.ai.mcp.ToolAsk, permit: com.hydrogen.ai.mcp.ToolPermit) {
+        if (_uiState.value.toolAsk === ask) toolAnswer?.complete(permit)
+    }
+
+    /** How one reply may use tools. [askAll]: an earlier attempt already ran one. [pastCap]: the person agreed to go over the cap. */
+    private class ToolTurn(val askAll: Boolean, val pastCap: Boolean)
+
+    private fun toolLoop(target: Pair<String, String>, config: RelayConfig, turn: ToolTurn): com.hydrogen.ai.mcp.ToolLoop? {
+        // A hosted web search and tools can't share a request on every service.
+        val servers = toolServers.takeUnless { config.webSearchEnabled } ?: return null
+        return com.hydrogen.ai.mcp.ToolLoop(
+            servers = servers,
+            ask = { askAboutTool(target.first, it) },
+            keep = { persistLiveHistory() },
+            paid = { step ->
+                recordRequest(target, ReplyPricing.capture(config, step, clock()))
+                viewModelScope.launch { persistLiveHistory() }
+            },
+            mayGoOn = {
+                val chat = _uiState.value.conversations.firstOrNull { it.id == target.first }
+                turn.pastCap || chat == null || !com.hydrogen.ai.model.PhotoJobCost.run { reachesCap(spentNanoUsd(chat.messages), null, chat.costCapNanoUsd) }
+            },
+            askAll = turn.askAll,
+            without = withoutTools,
+            turnedDown = { _uiState.update { it.copy(notice = "This model can't use tools, so it answers without them.") } }
+        )
     }
 
     /** The hosted service the current connection talks to ("Anthropic"), or null for your own server. */
@@ -3423,6 +3469,7 @@ class ChatViewModel(
                         delta = delta
                     )
                 }
+                val tools = ToolTurn(askAll = false, pastCap = approved?.review?.reachesCap == true)
                 // With backup services turned on, a busy or exhausted service can offer the next one after a review.
                 var backupReply: Pair<RelayConfig, ChatDispatchResult.Success>? = null
                 val relayed = relayDispatch.send(
@@ -3430,13 +3477,13 @@ class ChatViewModel(
                     // The handoff carries the history up to this question, not the empty reply placeholder.
                     chat = stagedConversation.copy(messages = markedHistoryWithUser),
                     currentPlan = { relayPlanFor(turnConfig) },
-                    primary = { notes, receive -> sendWithKeyRelay(request, turnConfig, receive, notes) },
+                    primary = { notes, receive -> sendWithKeyRelay(request, turnConfig, receive, notes, tools) },
                     review = { preview -> reviewHandoff(stagedConversation.id, preview) },
                     alternate = { _, next, nextConfig, receive -> sendWithKeyRotation(next, nextConfig, onStreamDelta = receive)
                         .also { if (it is ChatDispatchResult.Success) backupReply = nextConfig to it } },
                     onDelta = forward
                 )
-                val result = relayed?.result ?: sendWithKeyRelay(request, turnConfig, forward)
+                val result = relayed?.result ?: sendWithKeyRelay(request, turnConfig, forward, tools = tools)
                 // A full reply that couldn't be joined to the first part is shown as a failure, but it was paid for.
                 if (result is ChatDispatchResult.Failure) backupReply?.let { (paidConfig, reply) ->
                     activeSendTarget?.let { recordRequest(it, ReplyPricing.capture(paidConfig, reply, clock())) }
@@ -3518,7 +3565,9 @@ class ChatViewModel(
         request: ChatDispatchRequest,
         config: RelayConfig,
         onStreamDelta: suspend (StreamDelta) -> Unit,
-        onPhotoNotes: (com.hydrogen.ai.network.PhotoBatchReader.Outcome.Ready) -> Unit = {}
+        onPhotoNotes: (com.hydrogen.ai.network.PhotoBatchReader.Outcome.Ready) -> Unit = {},
+        /** Null when this reply may not use tools. The requests that only read photos never do. */
+        tools: ToolTurn? = null
     ): ChatDispatchResult {
         val cap = com.hydrogen.ai.model.ImageLimits.batchCap(config)
         // Too many photos to send readably in one request: read them in parts first, each part its own request,
@@ -3571,12 +3620,16 @@ class ChatViewModel(
             photoReader.nothingToAnswerFrom(reading, packed)?.let { return it }
             val rounds = (reading as? com.hydrogen.ai.network.PhotoBatchReader.Outcome.Ready)?.notes
             var pending = packed.coverage(null, rounds)
-            val result = sendWithKeyRotation(packed.request, config) { delta ->
+            val receive: suspend (StreamDelta) -> Unit = { delta ->
                 if (pending != null && delta.textDelta.isNotBlank()) {
                     onStreamDelta(delta.copy(photoCoverage = pending))
                     pending = null
                 } else onStreamDelta(delta)
             }
+            val loop = if (tools != null && target != null) toolLoop(target, config, tools) else null
+            val result = loop?.run(packed.request, "${config.route}|${config.effectiveBaseUrl}|${config.modelId}", receive) { step, each ->
+                sendWithKeyRotation(step, config, onStreamDelta = each)
+            } ?: sendWithKeyRotation(packed.request, config, onStreamDelta = receive)
             return if (result is ChatDispatchResult.Success)
                 result.copy(photoCoverage = packed.coverage(result, rounds)) else result
         } finally {
@@ -3695,8 +3748,10 @@ class ChatViewModel(
         val mode = RegeneratePolicy.modeFor(active.messages, messageId) ?: return
         val now = clock()
         val regenerating = mode == RegeneratePolicy.Mode.REGENERATE
-        val preservePartial = !regenerating && failedMessage.role == MessageRole.ASSISTANT &&
-            failedMessage.content.isNotBlank() && failedMessage.turnMetadata?.toolCalls.isNullOrEmpty()
+        // What a stopped attempt did with tools stays readable as an earlier version, and is asked about from now on.
+        val usedTools = failedMessage.usedTools()
+        val preservePartial = !regenerating && failedMessage.role == MessageRole.ASSISTANT && (usedTools ||
+            failedMessage.content.isNotBlank() && failedMessage.turnMetadata?.toolCalls.isNullOrEmpty())
         val historyBeforeFailed = active.messages.take(targetIndex)
         // A comparison can be retried long after its question. Never append it to a newer turn or
         // send the other answers as context. Keep the chat's own model and attachment marks intact.
@@ -3732,8 +3787,8 @@ class ChatViewModel(
             correlationId = if (regenerating || changedTarget) UUID.randomUUID().toString() else failedMessage.correlationId,
             modelId = targetConfig.modelId,
             requestProfile = profile,
-            // A new version has its own requests. Retrying in place keeps finished reads and failed requests that may be charged.
-            spend = if (regenerating || preservePartial) emptyList() else failedMessage.spend.filter { it.photoRead || it.unfinished },
+            // A new version has its own requests. Retrying in place keeps what the failed attempt cost.
+            spend = if (regenerating || preservePartial) emptyList() else failedMessage.spend,
             photoCoverage = null,
             createdAtEpochMs = if (regenerating) now else failedMessage.createdAtEpochMs,
             status = MessageStatus.DISPATCHED,
@@ -3794,7 +3849,11 @@ class ChatViewModel(
                             assistantMessageId = retryingAssistant.id,
                             delta = delta
                         )
-                    }
+                    },
+                    tools = if (comparison) null else ToolTurn(
+                        askAll = MessageVersions.everyMessage(listOf(failedMessage)).any { it.usedTools() },
+                        pastCap = approved?.review?.reachesCap == true
+                    )
                 )
                 applyDispatchResult(
                     conversationId = stagedConversation.id,
@@ -4427,3 +4486,5 @@ class ChatViewModel(
         }
     }
 }
+
+private fun ChatMessage.usedTools() = turnMetadata?.toolCalls.orEmpty().any { it.executed }

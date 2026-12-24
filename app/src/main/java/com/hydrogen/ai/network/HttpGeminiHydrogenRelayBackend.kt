@@ -342,7 +342,8 @@ class HttpGeminiHydrogenRelayBackend(
             maxOutputTokens = request.completionTokenBudget,
             reasoningEffort = request.reasoningEffort,
             webSearch = webSearch,
-            tools = request.tools
+            tools = request.tools,
+            toolsClosed = request.toolsClosed
         )
         val service = serviceNameOf(baseUrl)
         var conn: HttpURLConnection? = null
@@ -486,7 +487,10 @@ class HttpGeminiHydrogenRelayBackend(
             put("model", model)
             put("stream", stream)
             put("messages", JsonArray(messagesJson + request.toolRounds.flatMap(ToolMessages::chatRound)))
-            if (request.tools.isNotEmpty()) put("tools", ToolMessages.chatTools(request.tools))
+            if (request.tools.isNotEmpty()) {
+                put("tools", ToolMessages.chatTools(request.tools))
+                if (request.toolsClosed) put("tool_choice", "none")
+            }
             request.completionTokenBudget?.let { put("max_tokens", it) }
             request.reasoningEffort?.let { put("reasoning_effort", it) }
             request.openRouterReasoningEffort?.let { effort ->

@@ -8,6 +8,12 @@ Where Orbit for Android stands after the December 2026 integration work. Nothing
 - Register for [Android developer verification](docs/DEVELOPER-VERIFICATION.md).
 - Test on a real phone: TalkBack, Wi-Fi pairing with Orbit Desktop, and updating the signed 1.1.0 app.
 - After profiles are merged: on a real phone, save a key in a second profile, switch back and forth, and check that each keeps its own.
+- After tools are merged: on a real phone, add a public tool server that has a sign-in page, sign in, and check that the browser returns to Orbit.
+
+## Tools
+
+`mcp/ToolLoop.kt` runs the tools of one reply; `ChatViewModel.toolLoop` connects it to the chat. A tool is saved as used before it is started, and
+nothing repeats one by itself: after a stopped attempt that used tools, **Try again** asks about each. Signatures that some OpenAI-format gateways add for reasoning models are not sent back.
 
 ## Formulas and diagrams
 

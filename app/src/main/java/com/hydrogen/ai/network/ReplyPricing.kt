@@ -92,7 +92,7 @@ internal object ReplyPricing {
             reportedNanoCredits = u.reportedNanoCredits.takeIf { service == ProviderPreset.OPENROUTER }
         )
         if (!u.standardTier || config.webSearchEnabled || result.turnMetadata?.webSearch != null ||
-            !result.turnMetadata?.toolCalls.isNullOrEmpty() || result.modelId != config.modelId
+            result.turnMetadata?.toolCalls?.any { !it.answered } == true || result.modelId != config.modelId
         ) return receipt
         val price = rate(service, result.modelId, nowMs) ?: return receipt
         // Exclude tier boundaries and incomplete write lifetimes instead of guessing the cheaper tier.
