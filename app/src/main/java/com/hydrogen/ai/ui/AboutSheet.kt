@@ -136,6 +136,13 @@ fun AboutSheet(
             Spacer(Modifier.height(OrbitTheme.space.xl))
 
             Text(
+                uiResources.getString(R.string.ui_answers_can_be_wrong_double_check_anything_important),
+                style = MaterialTheme.typography.bodySmall,
+                color = orbit.muted,
+                textAlign = TextAlign.Center
+            )
+            Spacer(Modifier.height(OrbitTheme.space.xs))
+            Text(
                 uiResources.getString(R.string.about_backup_reminder),
                 style = MaterialTheme.typography.bodySmall,
                 color = orbit.muted,

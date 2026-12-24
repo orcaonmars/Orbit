@@ -113,7 +113,6 @@ import com.hydrogen.ai.model.MessageStatus
 import com.hydrogen.ai.model.ModelDisplayName
 import com.hydrogen.ai.model.PdfMarkdown
 import com.hydrogen.ai.model.Persona
-import com.hydrogen.ai.model.Personal
 import com.hydrogen.ai.model.PhotoReadingPlan
 import com.hydrogen.ai.model.PromptLibrary
 import com.hydrogen.ai.model.ProviderErrorCategory
@@ -201,6 +200,7 @@ internal fun ChatScaffold(
     onOpenChat: ((String) -> Unit)? = null,
     onTryPhotos: () -> Unit,
     onOpenDesktop: () -> Unit,
+    onHidePairing: (() -> Unit)? = null,
     onOpenSettings: () -> Unit,
     onSwitchModel: () -> Unit,
     onSetupProvider: (ProviderPreset) -> Unit,
@@ -470,6 +470,7 @@ internal fun ChatScaffold(
             onSetupProvider = onSetupProvider,
             onTryPhotos = onTryPhotos,
             onOpenDesktop = onOpenDesktop,
+            onHidePairing = onHidePairing,
             onRetryMessage = onRetryMessage,
             onContinueMessage = onContinueMessage,
             onShowVersion = onShowVersion,
@@ -515,6 +516,7 @@ internal fun ChatBodyContent(
     onSetupProvider: (ProviderPreset) -> Unit,
     onTryPhotos: () -> Unit = {},
     onOpenDesktop: () -> Unit,
+    onHidePairing: (() -> Unit)? = null,
     onRetryMessage: (String) -> Unit,
     onContinueMessage: (String) -> Unit,
     onShowVersion: (messageId: String, target: Int) -> Unit,
@@ -956,7 +958,8 @@ internal fun ChatBodyContent(
                         systemPrompt = state.activeConversation?.systemPrompt.orEmpty(),
                         temporary = state.isTemporaryChat,
                         project = state.activeProject,
-                        firstName = Personal.greetingName(state.personal),
+                        modelId = state.relayConfig.modelId,
+                        onHidePairing = onHidePairing,
                         onPickPersona = state.activeConversationId?.let { id ->
                             { persona: Persona? -> onSetSystemPrompt(id, persona?.instructions.orEmpty()) }
                         },

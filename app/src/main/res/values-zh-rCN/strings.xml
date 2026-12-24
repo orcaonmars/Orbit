@@ -18,6 +18,8 @@
     <string name="memory_no_matches">没有匹配的笔记。</string>
     <string name="switcher_title">模型</string>
     <string name="switcher_back_services">返回服务提供方列表</string>
+    <string name="start_recent">最近对话</string>
+    <string name="start_hide_pairing">隐藏配对</string>
     <string name="switcher_recent">最近使用</string>
     <string name="switcher_services">服务提供方</string>
     <string name="memory_pin">置顶笔记</string>
@@ -492,7 +494,6 @@
     <string name="ui_photo_preview">照片预览</string>
     <string name="ui_photos">%1$d 张照片</string>
     <string name="ui_pick_a_service_to_start">选择服务以开始</string>
-    <string name="ui_pick_up_where_you_left_off">继续上次的对话</string>
     <string name="ui_pinned">已置顶</string>
     <string name="ui_playback_speed">播放速度：%1$s</string>
     <string name="ui_preview_unavailable">%1$s，无法预览</string>
@@ -809,7 +810,6 @@
     <string name="ui_pair_only_with_a_pc_you_control_you_can">请只与你能控制的电脑配对。随时可以断开连接或撤销访问权限。</string>
     <string name="ui_pair_pc_files">配对电脑文件</string>
     <string name="ui_pair_with">与 %1$s 配对？</string>
-    <string name="ui_paired_continue_a_chat_or_check_a_task_from">已配对。可以继续对话，也可以查看电脑上的任务。</string>
     <string name="ui_pairing">正在配对…</string>
     <string name="ui_paste_a_share_code">粘贴分享码</string>
     <string name="ui_pc_work_mode">电脑工作模式</string>
@@ -921,12 +921,8 @@
     <string name="ui_choose_a_model_for_this_temporary_chat">为这次临时对话选择模型。</string>
     <string name="ui_choose_a_model_or_pair_your_pc">选择模型，或与电脑配对。</string>
     <string name="ui_couldn_t_save_this_assistant">没能保存这个助手。</string>
-    <string name="ui_good_afternoon">下午好</string>
-    <string name="ui_good_evening">晚上好</string>
-    <string name="ui_good_morning">早上好</string>
     <string name="ui_just_now">刚刚</string>
     <string name="ui_orbit_won_t_save_this_chat_or_use_memory">Orbit 不会保存这次对话，也不会使用记忆。服务提供商可能会保留消息。</string>
-    <string name="ui_still_up">还没睡？</string>
     <string name="ui_temporary_chat">临时对话</string>
     <string name="ui_untitled_chat">未命名对话</string>
     <string name="ui_welcome_to_orbit">欢迎使用 Orbit</string>

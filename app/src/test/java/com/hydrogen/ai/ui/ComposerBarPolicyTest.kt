@@ -38,7 +38,8 @@ class ComposerBarPolicyTest {
         val composerSection = src.substring(composerStart, stagedStart)
         assertTrue(composerSection.contains(".navigationBarsPadding()"))
         assertTrue(composerSection.contains(".imePadding()"))
-        assertTrue(composerSection.contains("WindowInsets.isImeVisible"))
+        // Controls only: the reminder about wrong answers is in first run and About.
+        assertTrue(!composerSection.contains("ui_answers_can_be_wrong"))
         assertTrue(composerSection.contains("DictationToolbar("))
         assertTrue(composerSection.contains("onCancelEdit"))
         assertTrue(composerSection.contains("short && largeFont -> 1"))

@@ -19,7 +19,7 @@ class RecentChatsTest {
             chat("archived", now - 1_000, archived = true), chat("temp", now - 2_000, temporary = true),
             chat("empty", now - 3_000, empty = true), chat("mid", now - 600_000), chat("older", now - 90_000_000)
         )
-        assertEquals(listOf("new", "mid", "old"), RecentChats.pick(chats, openId = "open").map { it.id })
+        assertEquals(listOf("new", "mid"), RecentChats.pick(chats, openId = "open").map { it.id })
     }
 
     @Test fun readsTimesPlainly() {

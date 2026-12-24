@@ -21,6 +21,8 @@
     <string name="memory_no_matches">No notes match that.</string>
     <string name="switcher_title">Models</string>
     <string name="switcher_back_services">Back to providers</string>
+    <string name="start_recent">Recent</string>
+    <string name="start_hide_pairing">Hide pairing</string>
     <string name="switcher_recent">Recent</string>
     <string name="switcher_services">Providers</string>
     <string name="memory_pin">Pin note</string>
@@ -509,7 +511,6 @@
     <string name="ui_photo_preview">Photo preview</string>
     <string name="ui_photos">%1$d photos</string>
     <string name="ui_pick_a_service_to_start">Pick a service to start</string>
-    <string name="ui_pick_up_where_you_left_off">Pick up where you left off</string>
     <string name="ui_pinned">Pinned</string>
     <string name="ui_playback_speed">Playback speed: %1$s</string>
     <string name="ui_preview_unavailable">%1$s, preview unavailable</string>
@@ -827,7 +828,6 @@
     <string name="ui_pair_only_with_a_pc_you_control_you_can">Pair only with a PC you control. You can disconnect or revoke access at any time.</string>
     <string name="ui_pair_pc_files">Pair PC files</string>
     <string name="ui_pair_with">Pair with %1$s?</string>
-    <string name="ui_paired_continue_a_chat_or_check_a_task_from">Paired. Continue a chat or check a task from your PC.</string>
     <string name="ui_pairing">Pairing…</string>
     <string name="ui_paste_a_share_code">Paste a share code</string>
     <string name="ui_pc_work_mode">PC Work mode</string>
@@ -940,12 +940,8 @@
     <string name="ui_choose_a_model_for_this_temporary_chat">Choose a model for this temporary chat.</string>
     <string name="ui_choose_a_model_or_pair_your_pc">Choose a model or pair your PC.</string>
     <string name="ui_couldn_t_save_this_assistant">Couldn\'t save this assistant.</string>
-    <string name="ui_good_afternoon">Good afternoon</string>
-    <string name="ui_good_evening">Good evening</string>
-    <string name="ui_good_morning">Good morning</string>
     <string name="ui_just_now">Just now</string>
     <string name="ui_orbit_won_t_save_this_chat_or_use_memory">Orbit won’t save this chat or use memory. Your provider may keep messages.</string>
-    <string name="ui_still_up">Still up?</string>
     <string name="ui_temporary_chat">Temporary chat</string>
     <string name="ui_untitled_chat">Untitled chat</string>
     <string name="ui_welcome_to_orbit">Welcome to Orbit</string>

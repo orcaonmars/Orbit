@@ -92,9 +92,9 @@ class ChineseSettingsLayoutTest {
         compose.onNodeWithText("粘贴分享码").performScrollTo().performClick()
         compose.runOnIdle { assertEquals(1, opened); assertEquals(1, imported); assertEquals(1, pasted) }
     }
-    @Test fun morningGreetingKeepsTheNameAtDoubleTextSize() {
-        compose.atLargeType { EmptyChatGreeting(8, "Demo", null, 100.dp) }
-        compose.onNodeWithText("早上好，Demo", useUnmergedTree = true).assertIsDisplayed().assertTextFits()
+    @Test fun aLongModelNameFitsAtDoubleTextSize() {
+        compose.atLargeType { EmptyChatTitle("Harbour Atlas 4.5 Large", "临时对话", 36.dp) }
+        compose.onNodeWithText("Harbour Atlas 4.5 Large", useUnmergedTree = true).assertIsDisplayed().assertTextFits()
     }
 
     @Test fun voiceStatusAndScreenReaderActionRespectThePhoneLanguage() {

@@ -1,7 +1,6 @@
 package com.hydrogen.ai.behavior
 
 import com.hydrogen.ai.model.AboutOrbit
-import com.hydrogen.ai.model.StartGreeting
 import com.hydrogen.ai.model.StartIdeas
 import com.hydrogen.ai.model.WhatsNew
 import org.junit.Assert.assertEquals
@@ -10,41 +9,6 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class OnboardingContractTest {
-
-    private val lateNight = "Still up?"
-
-    @Test
-    fun greetingPartitionsTheDayIntoFourContiguousPhrases() {
-        val byHour = (0..23).map { StartGreeting.greeting(it) }
-        assertEquals(6, byHour.count { it == lateNight })
-        assertEquals(7, byHour.count { it == "Good morning" })
-        assertEquals(6, byHour.count { it == "Good afternoon" })
-        assertEquals(5, byHour.count { it == "Good evening" })
-
-        // Going once around the clock from 05:00 and back to 05:00 changes phrase exactly four times.
-        val fromDawn = (5..28).map { StartGreeting.greeting(it) }
-        val cyclic = fromDawn + fromDawn.first()
-        val changes = cyclic.zipWithNext().count { (a, b) -> a != b }
-        assertEquals(4, changes)
-        assertEquals(listOf("Good morning", "Good afternoon", "Good evening", lateNight), fromDawn.distinct())
-
-        for (h in 0..23) {
-            for (k in -3..3) {
-                assertEquals("hour $h, day offset $k", byHour[h], StartGreeting.greeting(h + 24 * k))
-            }
-        }
-    }
-
-    @Test
-    fun greetingAddsTheTrimmedNameOnlyWhenTheBaseIsNotLateNight() {
-        for (h in 0..23) {
-            val base = StartGreeting.greeting(h)
-            val expected = if (base == lateNight) base else "$base, Mary Ann"
-            assertEquals("hour $h", expected, StartGreeting.greeting(h, "\t Mary Ann \n"))
-            assertEquals("hour $h", base, StartGreeting.greeting(h, ""))
-            assertEquals("hour $h", base, StartGreeting.greeting(h, "\n\t "))
-        }
-    }
 
     @Test
     fun pickReturnsTheRequestedNumberOfDistinctIdeasStablyForOneSeed() {
@@ -109,9 +73,7 @@ class OnboardingContractTest {
 
     @Test
     fun emptyChatCopyFollowsTheSharedHouseRules() {
-        val greetings = (0..23).flatMap { listOf(StartGreeting.greeting(it), StartGreeting.greeting(it, "Sam")) }
-        val copy = greetings + StartGreeting.SUBLINES +
-            StartIdeas.ALL.flatMap { listOf(it.title, it.detail) }
+        val copy = StartIdeas.ALL.flatMap { listOf(it.title, it.detail) }
         copy.forEach { line ->
             assertTrue(line, line.isNotEmpty())
             assertEquals(line, line.trim(), line)
@@ -121,8 +83,6 @@ class OnboardingContractTest {
             assertFalse(line, line.contains("ChatGPT", ignoreCase = true))
             assertFalse(line, line.contains("Claude", ignoreCase = true))
         }
-        assertEquals(StartGreeting.SUBLINES.size, StartGreeting.SUBLINES.toSet().size)
-        StartGreeting.SUBLINES.forEach { assertTrue(it, it.endsWith("?") || it.endsWith(".")) }
     }
 
     @Test
