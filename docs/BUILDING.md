@@ -74,7 +74,7 @@ Two companion tests skip unless you point them at the external Orbit PC Companio
 
 ## App pictures
 
-The README, page, store and banner pictures are drawn from the real screens, with made-up chats and a fixed clock.
+The README, page, store and social preview pictures are drawn from the real screens, with made-up chats and a fixed clock.
 After a change to a screen, draw them again with Python 3.9 or newer. No phone or emulator is needed:
 
 ```sh
