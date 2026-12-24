@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
-<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
 
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
 
@@ -13,6 +14,10 @@
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_CONNECTED_DEVICE" />
     <!-- The connectedDevice foreground service type needs this on Android 14 and later. -->
     <uses-permission android:name="android.permission.CHANGE_NETWORK_STATE" />
+
+    <!-- WorkManager needs these two for scheduled prompts: to finish a run, and to keep the times after a restart. -->
+    <uses-permission android:name="android.permission.WAKE_LOCK" />
+    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
 
     <!-- Dictation and voice chat listen inside the app. Asked for the first time you tap the mic, only used
          while the recording bar or voice chat is on screen, and the audio is never saved. -->
@@ -138,6 +143,17 @@
             android:exported="false"
             android:foregroundServiceType="connectedDevice"
             android:stopWithTask="true" />
+        <!-- WorkManager starts when a scheduled prompt needs it (OrbitApp), not with every start of Orbit. -->
+        <provider
+            android:name="androidx.startup.InitializationProvider"
+            android:authorities="${applicationId}.androidx-startup"
+            android:exported="false"
+            tools:node="merge">
+            <meta-data
+                android:name="androidx.work.WorkManagerInitializer"
+                android:value="androidx.startup"
+                tools:node="remove" />
+        </provider>
         <!-- Hands the phone's camera app one temporary file to save a photo into ("Camera" in the
              attach menu). Orbit never opens the camera itself, so it needs no CAMERA permission. -->
         <provider

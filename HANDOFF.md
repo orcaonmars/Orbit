@@ -10,6 +10,7 @@ Where Orbit for Android stands after the December 2026 integration work. Nothing
 - After profiles are merged: on a real phone, save a key in a second profile, switch back and forth, and check that each keeps its own.
 - After tools are merged: on a real phone, add a public tool server that has a sign-in page, sign in, and check that the browser returns to Orbit.
 - After pictures are merged: make one picture with an OpenAI key and one with a Google key (a few cents), and compare the shown price with the bill.
+- After scheduled prompts are merged: on a real phone, save one a few minutes ahead, close Orbit, and check the notification and the new chat. Try it once more after a restart of the phone.
 - After chat sync is merged in both apps: on a real phone and PC, turn it on in both, choose one chat, write on each side, then write on both with Wi-Fi off.
 
 ## Tools
@@ -22,6 +23,12 @@ nothing repeats one by itself: after a stopped attempt that used tools, **Try ag
 `desktop/ChatSyncRules.kt` decides what travels and how the PC's version joins a chat; `ChatSync.kt` decides when. A chat has the same id on both devices.
 The rules are in the desktop repository's `docs/PROTOCOL.md`, and `chat-sync-v1.json` in the test resources is a copy of its fixture: change both or
 neither. The phone never removes a message because of the PC. Sync runs only while Orbit is on screen.
+
+## Scheduled prompts
+
+`schedule/ScheduledPrompts.kt` decides what is sent and when, with an injected clock. `PromptWorker.kt` is the only part that knows WorkManager.
+The list notes a request on disk before it goes out, so a run that was cut off is reported and never sent twice. Answers wait in the same file
+until `ChatScreen` hands them to `syncChats`, because only the open app writes the chats. Only the open profile's prompts run.
 
 ## Usage
 

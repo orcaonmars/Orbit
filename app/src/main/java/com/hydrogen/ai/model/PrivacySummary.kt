@@ -22,7 +22,9 @@ data class PrivacyFacts(
     /** Chosen chats are kept the same on the paired PC. */
     val chatSync: Boolean = false,
     /** A folder for online backups is set up. */
-    val onlineBackup: Boolean = false
+    val onlineBackup: Boolean = false,
+    /** At least one scheduled prompt is on. */
+    val scheduledPrompts: Boolean = false
 )
 
 data class PrivacySection(val title: String, val lines: List<String>)
@@ -101,7 +103,7 @@ object PrivacySummary {
             else -> text(MEMORY_MANY, facts.memoryCount)
         }
         return listOfNotNull(first, text(CURRENT_ONLY), memory, if (facts.hasPersonalProfile) text(PROFILE_SENT) else null,
-            if (facts.toolServers > 0) text(TOOLS_SENT) else null)
+            if (facts.toolServers > 0) text(TOOLS_SENT) else null, if (facts.scheduledPrompts) text(SCHEDULED) else null)
     }
 
     private fun storedLines(facts: PrivacyFacts, text: PrivacyCardText): List<String> {

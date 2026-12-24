@@ -35,6 +35,7 @@ import androidx.compose.ui.input.key.isShiftPressed
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
+import com.hydrogen.ai.model.ChatConnectionPreference
 import com.hydrogen.ai.model.ChatKeyboardAction
 import com.hydrogen.ai.model.ChatKeyboardShortcuts
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
@@ -431,6 +432,17 @@ fun ChatScreen(
     val onlineBackup = (LocalContext.current.applicationContext as? com.hydrogen.ai.OrbitApp)?.onlineBackup
     var showOnlineBackup by rememberSaveable { mutableStateOf(false) }
     var showUsage by rememberSaveable { mutableStateOf(false) }
+    val schedule = (LocalContext.current.applicationContext as? com.hydrogen.ai.OrbitApp)?.scheduledPrompts
+    var showSchedule by rememberSaveable { mutableStateOf(false) }
+    val scheduleState = schedule?.state?.collectAsStateWithLifecycle()?.value
+    LaunchedEffect(schedule) { schedule?.load() }
+    // Answers that came while Orbit was closed become chats once the chats are open and nothing else is changing them.
+    LaunchedEffect(schedule, scheduleState?.waiting, state.isLoading, state.isSending) {
+        while (schedule != null && schedule.state.value.waiting > 0 && !state.isLoading) {
+            schedule.deliver(viewModel.syncChats)
+            delay(5_000)
+        }
+    }
     var requestedFind by remember { mutableStateOf<Pair<String, String>?>(null) }
     var projectSheet by remember { mutableStateOf<String?>(null) }
     // A chat waiting to go into the project being created from "Move to project".
@@ -1196,6 +1208,7 @@ fun ChatScreen(
             onBackup = backupExporter,
             onOnlineBackup = onlineBackup?.let { { showOnlineBackup = true } },
             onUsage = { showUsage = true },
+            onSchedule = schedule?.let { { showSchedule = true } },
             onImportHistory = importHistory,
             onPasteChatCode = pasteChatCode,
             onRestore = {
@@ -1212,6 +1225,7 @@ fun ChatScreen(
     ProfileDialogs(profiles)
     if (showTools && toolServers != null) ToolServersDialog(toolServers) { showTools = false }
     if (showUsage) UsageDialog(state.conversations) { showUsage = false }
+    if (showSchedule && schedule != null) ScheduledPromptsDialog(schedule, ChatConnectionPreference.capture(state.relayConfig)) { showSchedule = false }
     // The privacy page names the folder's use, also when Online backup was not opened since Orbit started.
     val backupFolder = onlineBackup?.state?.collectAsStateWithLifecycle()?.value?.address
     LaunchedEffect(showPrivacy) { if (showPrivacy) onlineBackup?.load() }
@@ -1260,7 +1274,7 @@ fun ChatScreen(
         PrivacySheet(
             facts = details?.getOrNull()?.takeIf { unavailable.isEmpty() }
                 ?.let { (count, paired) -> state.privacyFacts(count, paired, toolServers?.state?.value?.servers?.size ?: 0, syncView.on,
-                    backupFolder != null) },
+                    backupFolder != null, scheduleState?.prompts.orEmpty().any { it.on }) },
             loadFailed = details?.isFailure == true || unavailable.values.any { !it.busy },
             onRetry = {
                 unavailable.keys.forEach(viewModel::retryPanel)
@@ -1277,6 +1291,7 @@ fun ChatScreen(
                         // Its file goes with the others below, also when this write fails.
                         try { chatSync.clear() } catch (_: java.io.IOException) { }
                         onlineBackup?.clear()
+                        try { schedule?.clear() } catch (_: java.io.IOException) { }
                         withContext(Dispatchers.IO) {
                             val attempts = DeletionAttempts()
                             attempts.run { DesktopEntry.forget(context) }

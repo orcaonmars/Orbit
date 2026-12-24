@@ -51,7 +51,8 @@ object AboutOrbit {
                 "androidx.activity.compose",
                 "androidx.lifecycle.runtime.ktx",
                 "androidx.lifecycle.runtime.compose",
-                "androidx.lifecycle.viewmodel.compose"
+                "androidx.lifecycle.viewmodel.compose",
+                "androidx.work.runtime"
             )
         ),
         Library(

@@ -177,7 +177,8 @@ data class ChatUiState(
         get() = temporaryProfileGrant?.takeIf { isTemporaryChat && !personal.isEmpty && !relayConfig.webSearchEnabled }
 
     internal fun privacyFacts(promptCount: Int, desktopPaired: Boolean, toolServers: Int = 0, chatSync: Boolean = false,
-        onlineBackup: Boolean = false) = PrivacyFacts(
+        onlineBackup: Boolean = false, scheduled: Boolean = false) = PrivacyFacts(
+        scheduledPrompts = scheduled,
         onlineBackup = onlineBackup,
         chatSync = chatSync,
         route = relayConfig.route,
