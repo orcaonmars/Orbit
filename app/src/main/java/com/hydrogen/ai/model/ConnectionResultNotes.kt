@@ -25,6 +25,8 @@ object ConnectionResultNotes {
 
     fun of(r: ProviderReadiness): List<String> = buildList {
         if (!statusRowShowsDetail(r) && r.statusDetail.isNotBlank()) add(r.statusDetail)
+        // A model that has just replied needs no hint to try one.
+        if (r.textGeneration == VerificationState.PASS) return@buildList
         // Most success details already end with the "send a message" hint, so don't say it twice.
         if (succeeded(r)) add(if (r.statusDetail.trimEnd().endsWith(TEST_HINT)) QUOTA_ONLY else QUOTA_CAVEAT)
     }

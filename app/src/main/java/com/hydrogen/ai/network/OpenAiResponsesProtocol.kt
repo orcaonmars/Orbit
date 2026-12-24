@@ -98,7 +98,8 @@ internal object OpenAiResponsesProtocol {
             // Reasoning goes back with the tool's answer, sealed, because nothing is stored. Other models refuse this field.
             if (reasoningEffort != null || reasons.containsMatchIn(model)) put("include", JsonArray(listOf(JsonPrimitive("reasoning.encrypted_content"))))
         }
-        maxOutputTokens?.let { put("max_output_tokens", it) }
+        // The service refuses less than 16.
+        maxOutputTokens?.let { put("max_output_tokens", it.coerceAtLeast(16)) }
         reasoningEffort?.let { effort -> put("reasoning", buildJsonObject { put("effort", effort) }) }
     }
 
@@ -375,6 +376,7 @@ internal object OpenAiResponsesProtocol {
                 )
             } else {
                 emptyReply(serviceName, "status=${stringOf(response?.get("status")) ?: "completed"}; no output text")
+                    .copy(cutShort = finished.incomplete && (reason == null || reason == "max_output_tokens"))
             }
         }
         val truncated = finished.incomplete

@@ -19,6 +19,7 @@ data class ChatDispatchRequest(
     val stream: Boolean = true,
     internal val reasoningEffort: String? = null,
     internal val openRouterReasoningEffort: String? = null,
+    /** The most tokens the reply may use. Null leaves it to the service, or to Orbit's own limit for it. */
     internal val completionTokenBudget: Int? = null,
     internal val hostedSearch: WebSearch? = null,
     /** Attachment ID to the photo numbers it shows, when they differ from its place in its message. */
@@ -107,7 +108,9 @@ sealed interface ChatDispatchResult {
         val error: ProviderError,
         internal val unsafeToRepeat: Boolean,
         internal val started: Boolean = false,
-        internal val mayBeCharged: Boolean = false
+        internal val mayBeCharged: Boolean = false,
+        /** The model did reply, but reached the length limit before it wrote anything. */
+        internal val cutShort: Boolean = false
     ) : ChatDispatchResult {
         constructor(error: ProviderError) : this(error, false)
     }

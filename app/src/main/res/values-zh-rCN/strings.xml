@@ -982,7 +982,7 @@
     <string name="ui_push_to_talk_mic_off">按住说话。麦克风现已关闭。</string>
     <string name="ui_relay_api_key">中继 API 密钥</string>
     <string name="ui_runs_on_your_pc_no_key_needed">在你的电脑上运行，无需密钥</string>
-    <string name="ui_save_and_test_checks_the_connection_now_save_and">「保存并测试」会立即检查连接。「保存并关闭」会跳过测试。</string>
+    <string name="ui_save_and_test_checks_the_connection_now_save_and">新密钥会用一条短消息测试，约消耗一个 token。「保存并关闭」会在后台测试。</string>
     <string name="ui_saved_key_leave_blank_to_keep_it">已保存密钥（%1$s）。留空即可保留。</string>
     <string name="ui_self_hosted_relay">自建中继</string>
     <string name="ui_something_went_wrong_your_message_is_saved">出了点问题。你的消息已保存。</string>
@@ -1404,8 +1404,10 @@
     <string name="example_open_photo">打开照片 %1$d</string>
     <string name="example_check">真实回答可能会看错照片。重要内容请打开回答中提到的照片核对。</string>
     <string name="example_try">用自己的照片试试</string>
-    <string name="setup_gemini">Gemini：免费密钥，无需银行卡</string>
-    <string name="setup_gemini_detail">打开 Google 的密钥页面。有用量限制。</string>
+    <string name="setup_gemini">获取免费的 Gemini 密钥</string>
+    <string name="setup_gemini_detail">打开 Google 的密钥页面。无需银行卡。有用量限制。</string>
+    <string name="model_test_answered">模型已回复测试消息。</string>
+    <string name="model_test_slow">模型一分钟内没有回复。请重新测试，或换一个模型。</string>
     <string name="setup_openrouter">OpenRouter：免费模型</string>
     <string name="setup_openrouter_detail">使用你自己的 OpenRouter 密钥。每天有用量限制。</string>
     <string name="setup_pc">电脑上的模型</string>

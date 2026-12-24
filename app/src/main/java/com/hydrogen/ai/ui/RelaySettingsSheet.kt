@@ -151,7 +151,8 @@ internal fun RelaySettingsSheet(
         discoveredReasoningModels: Set<String>?,
         openAiProtocol: com.hydrogen.ai.model.OpenAiProtocol
     ) -> Unit,
-    onCheckHealth: () -> Unit,
+    /** Tests what was just saved. True when the sheet closes at once, so a problem has to show in the chat. */
+    onCheckHealth: (closing: Boolean) -> Unit,
     onDeleteCredential: () -> Unit = {},
     onOpenDiagnostics: () -> Unit = {},
     onBrowseModels: suspend (ProviderRoute, String, String, String?) -> ModelListUiState = { _, _, _, _ -> ModelListUiState() },
@@ -881,13 +882,19 @@ internal fun RelaySettingsSheet(
             )
             OrbitButton(
                 if (isCheckingHealth) uiResources.getString(R.string.ui_checking_connection) else uiResources.getString(R.string.ui_save_and_test_connection),
-                onClick = { if (persistDraftIfValid()) { awaitingTestResult = true; onCheckHealth() } },
+                onClick = { if (persistDraftIfValid()) { awaitingTestResult = true; onCheckHealth(false) } },
                 enabled = !isCheckingHealth && !modelList.isLoading,
                 modifier = Modifier.fillMaxWidth().heightIn(min = OrbitTheme.space.touch)
             )
             OrbitButton(
                 uiResources.getString(R.string.ui_save_and_close),
-                onClick = { if (persistDraftIfValid()) onDismiss() },
+                onClick = {
+                    val newKey = tokenInput.isNotBlank()
+                    if (persistDraftIfValid()) {
+                        if (newKey) onCheckHealth(true)
+                        onDismiss()
+                    }
+                },
                 enabled = !isCheckingHealth && !modelList.isLoading,
                 modifier = Modifier.fillMaxWidth(),
                 style = OrbitButtonStyle.Secondary

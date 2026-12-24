@@ -181,7 +181,7 @@ class HttpGeminiHydrogenRelayBackend(
             hostedSearch = request.searchFor(config),
             reasoningEffort = com.hydrogen.ai.model.ReasoningPolicy.compatibleEffort(baseUrl, model, config.reasoningMode),
             openRouterReasoningEffort = com.hydrogen.ai.model.ReasoningPolicy.openRouterEffort(baseUrl, model, config.reasoningMode, config.openRouterReasoningModels),
-            completionTokenBudget = com.hydrogen.ai.model.ReasoningPolicy.cleanApisBudget(baseUrl, config.reasoningMode)
+            completionTokenBudget = request.completionTokenBudget ?: com.hydrogen.ai.model.ReasoningPolicy.cleanApisBudget(baseUrl, config.reasoningMode)
         )
         val hasSystem = request.messages.any { it.role == MessageRole.SYSTEM }
         val foldKey = "$baseUrl|$model"
@@ -287,7 +287,7 @@ class HttpGeminiHydrogenRelayBackend(
             }
             val live: HttpURLConnection = conn
             withCancellableConnection(live) {
-                val payload = withStreamUsage(payloadBuild.body!!, baseUrl, useStream)
+                val payload = withStreamUsage(withReplyLimit(payloadBuild.body!!, baseUrl), baseUrl, useStream)
                 val code = live.postOnce(payload.toString().toByteArray(Charsets.UTF_8), steps)
                 if (code !in 200..299) {
                     val body = readStream(live, true)
@@ -397,6 +397,13 @@ class HttpGeminiHydrogenRelayBackend(
         val usedVision: Boolean = false,
         val error: ProviderError? = null
     )
+
+    /** OpenAI's newer models only take the limit under its newer name; compatible servers mostly know the older one. */
+    internal fun withReplyLimit(body: JsonObject, baseUrl: String): JsonObject {
+        val limit = body["max_tokens"] ?: return body
+        if (ProviderPresets.hostedPresetFor(baseUrl) != com.hydrogen.ai.model.ProviderPreset.OPENAI) return body
+        return JsonObject(body - "max_tokens" + ("max_completion_tokens" to limit))
+    }
 
     /** Only the official chat endpoint needs this opt-in. Do not change requests to compatible servers. */
     internal fun withStreamUsage(body: JsonObject, baseUrl: String, stream: Boolean): JsonObject {

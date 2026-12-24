@@ -333,6 +333,8 @@ internal class ProviderCopy(context: Context, private val resources: Resources) 
             "adding photos to the draft" to R.string.locale_adding_photos_to_the_draft,
         )
         val fixed = intArrayOf(
+            R.string.model_test_answered,
+            R.string.model_test_slow,
             R.string.picture_refused,
             R.string.picture_none,
             R.string.picture_too_large,

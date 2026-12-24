@@ -1,6 +1,6 @@
 # Connect a model on Android
 
-On a new install, tap **Gemini: free key, no card** on the first screen. Google’s key page opens; copy the key, come back and
+On a new install, tap **Get a free Gemini key** on the first screen. Google’s key page opens; copy the key, come back and
 tap **Paste key**. For any other service, use the steps below.
 
 1. Open **Settings → Models and providers**. If a connection is open, tap
@@ -10,7 +10,9 @@ tap **Paste key**. For any other service, use the steps below.
    never in a message, address or issue. The built-in online cards set the server
    address for you. The **Get a key** link opens that service’s website.
 3. Choose a chat model from the list or enter its exact **Model ID**. For photos,
-   check that this model accepts images. Choose **Save and test connection**.
+   check that this model accepts images. Choose **Save and test connection**. Orbit sends the
+   model one short message with room for one token of reply. Nothing from your chats goes along. A server without a key is
+   only asked for its model list.
 4. Return to chat and send a short, non-sensitive question. A successful connection
    check alone doesn’t mean the model can answer. The provider may charge for use.
 

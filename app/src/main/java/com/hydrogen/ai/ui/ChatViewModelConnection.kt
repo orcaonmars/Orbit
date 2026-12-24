@@ -15,6 +15,7 @@ import com.hydrogen.ai.model.RelayConfig
 import com.hydrogen.ai.model.VerificationState
 import com.hydrogen.ai.model.WebSearch
 import com.hydrogen.ai.network.HttpGeminiHydrogenRelayBackend
+import com.hydrogen.ai.network.ModelTest
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
@@ -154,6 +155,44 @@ fun ChatViewModel.saveRelaySettings(
         )
     }
     rememberChatConnection(cleaned)
+}
+
+/**
+ * Tests the saved connection. With a key, the chosen model gets one real message with room for one token, because a
+ * key can pass a list check and still not chat. A server without a key is only asked for its models: a message could
+ * make it load one. [tell] shows a problem as a notice, for when the page that started the test has closed.
+ */
+fun ChatViewModel.testConnection(tell: Boolean = false) {
+    val config = _uiState.value.relayConfig
+    val key = credentialStore.getToken(config)
+    if (key.isNullOrBlank() || HttpGeminiHydrogenRelayBackend.isWifiModelHost(config.effectiveBaseUrl)) return checkRelayHealth()
+    if (_uiState.value.isCheckingHealth) return
+    _uiState.update { it.copy(isCheckingHealth = true) }
+    viewModelScope.launch {
+        val problem = ModelTest.run(backend, config, key, clock())
+        // Another connection or key was saved meanwhile. This answer isn't about it.
+        val stale = _uiState.value.relayConfig != config || credentialStore.getToken(config) != key
+        if (stale) {
+            _uiState.update { it.copy(isCheckingHealth = false) }
+            return@launch
+        }
+        val now = clock()
+        val baseline = buildBaselineReadiness(config, true, computeWorkMode(_uiState.value.companion))
+        val readiness = if (problem == null) baseline.copy(
+            relayReachable = VerificationState.PASS,
+            authenticated = VerificationState.PASS,
+            textGeneration = VerificationState.PASS,
+            lastVerifiedAtEpochMs = now,
+            statusDetail = ModelTest.ANSWERED
+        ) else updateReadinessForError(baseline, config, hasToken = true, error = problem, now = now).let {
+            // Busy or over a limit says nothing about the model. Anything else means this model won't chat.
+            if (it.authenticated == VerificationState.PASS || problem.category == ProviderErrorCategory.SERVER_5XX) it
+            else it.copy(textGeneration = VerificationState.FAIL)
+        }
+        _uiState.update {
+            it.copy(isCheckingHealth = false, readiness = readiness, notice = if (tell && problem != null) problem.userMessage else it.notice)
+        }
+    }
 }
 
 /**
