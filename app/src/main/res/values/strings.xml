@@ -2012,6 +2012,7 @@
     <string name="top_bar_not_connected">Not connected</string>
     <string name="notices_more">%1$d more</string>
     <string name="notices_fewer">Show fewer</string>
+    <string name="sheet_handle">Drag handle</string>
     <string name="compare_models_disclosure">Orbit sends the same question to the model you pick and shows its answer below the first, so you can compare. Later messages build on the first answer.</string>
     <string name="memory_overview_disclosure">Orbit adds these notes to every chat, so you don\'t have to repeat yourself. They stay on this phone and are sent only to the model you\'re chatting with. Tip: type \"remember that …\" in any chat to add one.</string>
     <string name="privacy_delete_local_data_disclosure">Removes every chat, unsent draft, attachment, memory note, saved prompt, persona and saved connection from this phone, and forgets your server settings, saved API keys and any PC pairing. Your appearance settings stay.</string>

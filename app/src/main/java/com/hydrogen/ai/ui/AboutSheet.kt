@@ -327,7 +327,7 @@ private fun AboutCard(content: @Composable () -> Unit) {
         modifier = Modifier
             .fillMaxWidth()
             .clip(OrbitTheme.shapes.l)
-            .background(OrbitTheme.colors.surface)
+            .background(OrbitTheme.colors.surface2)
     ) {
         content()
     }

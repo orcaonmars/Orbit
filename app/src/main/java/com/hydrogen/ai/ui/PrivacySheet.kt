@@ -80,7 +80,7 @@ fun PrivacySheet(
             } else PrivacySummary.sections(facts, uiResources).forEach { section ->
                 Surface(
                     shape = OrbitTheme.shapes.m,
-                    color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                    color = MaterialTheme.colorScheme.surfaceVariant,
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     Column(modifier = Modifier.padding(OrbitTheme.space.m), verticalArrangement = Arrangement.spacedBy(OrbitTheme.space.xs)) {

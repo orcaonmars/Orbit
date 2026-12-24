@@ -614,15 +614,12 @@ internal fun ModelRow(
     val name = ModelDisplayName.friendly(connection.modelId)
     val title = displayName(connection)
     var menuOpen by remember { mutableStateOf(false) }
-    // The sheet sits on the sidebar color. In Paper, surface-2 is within a shade of it, so the selected row uses the
-    // lighter surface there; in Night and Midnight surface-2 is the step up.
-    val selectedBand = if (orbit.dark) orbit.surface2 else orbit.surface
     Row(
         verticalAlignment = Alignment.CenterVertically,
         modifier = Modifier
             .fillMaxWidth()
             .clip(OrbitTheme.shapes.m)
-            .background(if (selected) selectedBand else Color.Transparent)
+            .background(if (selected) orbit.surface2 else Color.Transparent)
             .selectable(selected = selected, role = Role.RadioButton, onClick = onClick)
             .heightIn(min = OrbitTheme.space.row)
             .padding(start = OrbitTheme.space.m)
