@@ -157,7 +157,8 @@ class SmallScreenReadingRoomTest {
         val opened = open(rows, largeType = true, address = "")
         compose.runOnIdle { opened.reportAttachmentImportFailure(photoError) }
         compose.onNode(hasText(photoError) and hasClickAction()).assertIsDisplayed()
-        // A notice with a button is never shortened. It scrolls, and all of its text comes before the button.
+        // The standing hint waits behind the newer message. A notice with a button is never shortened. It scrolls, and all of its text comes before the button.
+        compose.onNodeWithText("1 more").performScrollTo().performClick()
         compose.onNodeWithText("Orbit isn't connected to a model yet. Pick a service to start chatting.", useUnmergedTree = true)
             .performScrollTo().assertTextFits()
         compose.onNodeWithText("Set up").performScrollTo().assertIsDisplayed()
@@ -172,7 +173,10 @@ class SmallScreenReadingRoomTest {
         }
         val text = compose.onNodeWithText(notice, substring = true, useUnmergedTree = true)
         text.assertIsDisplayed().assertTextFits()
+        // The photo message is one tap away, below the notice that matters more.
         val photo = compose.onNodeWithText(photoError)
+        photo.assertDoesNotExist()
+        compose.onNodeWithText("1 more").performScrollTo().assertIsDisplayed().performClick()
         assertTrue(text.getUnclippedBoundsInRoot().bottom <= photo.getUnclippedBoundsInRoot().top)
         compose.onNodeWithText("Keep scroll-fixture for this chat").performScrollTo().assertIsDisplayed().performClick()
         compose.onNodeWithText(notice, substring = true).assertDoesNotExist()

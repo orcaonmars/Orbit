@@ -747,6 +747,24 @@ object OrbitIcons {
         }
     }
 
+    /** Triangle with an exclamation mark, for a warning. */
+    val Warning: ImageVector by lazy {
+        line("OrbitWarning") {
+            moveTo(12f, 4f); lineTo(21f, 19.5f); lineTo(3f, 19.5f); close()
+            moveTo(12f, 10f); lineTo(12f, 14f)
+            moveTo(12f, 16.7f); lineTo(12f, 16.8f)
+        }
+    }
+
+    /** Circle with an exclamation mark, for something that went wrong. */
+    val Error: ImageVector by lazy {
+        line("OrbitError") {
+            circle(12f, 12f, 9f)
+            moveTo(12f, 7.5f); lineTo(12f, 13f)
+            moveTo(12f, 16.4f); lineTo(12f, 16.5f)
+        }
+    }
+
     /** Triangle pointing right, for play. */
     val Play: ImageVector by lazy {
         line("OrbitPlay") {

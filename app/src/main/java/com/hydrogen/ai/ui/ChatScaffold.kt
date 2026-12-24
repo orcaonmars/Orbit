@@ -18,7 +18,6 @@ import androidx.compose.foundation.gestures.animateScrollBy
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -36,7 +35,6 @@ import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.CenterAlignedTopAppBar
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -48,12 +46,9 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SmallFloatingActionButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
@@ -89,15 +84,13 @@ import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.hideFromAccessibility
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.zIndex
 import com.hydrogen.ai.R
@@ -315,28 +308,12 @@ internal fun ChatScaffold(
                             .heightIn(min = OrbitTheme.space.touch)
                             .padding(horizontal = OrbitTheme.space.s, vertical = OrbitTheme.space.xs)
                     ) {
-                        if (!state.readiness.configured ||
-                            state.readiness.relayReachable == VerificationState.FAIL ||
-                            state.readiness.authenticated == VerificationState.FAIL
-                        ) {
-                            Box(
-                                modifier = Modifier
-                                    .size(7.dp)
-                                    .clip(CircleShape)
-                                    .background(readinessColor(state.readiness))
-                            )
-                            Spacer(Modifier.width(OrbitTheme.space.xs))
-                        }
-                        Text(
-                            // ORBIT_DESIGN "Header": the model name in 15 at weight 600, then a muted chevron.
+                        TopBarModel(
                             // Before a provider works, the default id is an internal placeholder, so the pill asks instead.
-                            text = if (state.readiness.configured) ModelDisplayName.friendly(state.relayConfig.modelId)
-                            else LocalResources.current.getString(R.string.top_bar_choose_model),
-                            style = MaterialTheme.typography.bodyMedium,
-                            fontWeight = FontWeight.SemiBold,
-                            maxLines = 1,
+                            name = if (state.readiness.configured) ModelDisplayName.friendly(state.relayConfig.modelId)
+                            else uiResources.getString(R.string.top_bar_choose_model),
+                            readiness = state.readiness,
                             modifier = Modifier.weight(1f, fill = false)
-                                .horizontalScroll(rememberScrollState())
                         )
                         Spacer(Modifier.width(OrbitTheme.space.xxs))
                         Icon(
@@ -665,50 +642,43 @@ internal fun ChatBodyContent(
             if (project != null && messages.isNotEmpty()) {
                 ProjectChatBanner(name = project.name, onClick = { onOpenProject(project.id) })
             }
-            // First of all, where the next message goes. On a small screen only the first notice may be in view.
-            val unavailable = state.unavailableConnection
-            if (unavailable != null && state.readiness.configured) {
+            // One notice at a time, the most important first: where the next message goes, then what the next message
+            // leaves out, then the standing hints.
+            val notices = buildList {
                 val current = state.relayConfig
-                NoticeCard(
-                    text = uiResources.getString(R.string.chat_connection_unavailable,
+                val place = connectionPlace(current.route, current.effectiveBaseUrl, uiResources)
+                val keep = ChatNoticeAction(uiResources.getString(R.string.chat_connection_keep, current.modelId), onKeepConnection)
+                val unavailable = state.unavailableConnection
+                if (unavailable != null && state.readiness.configured) {
+                    add(ChatNotice(NoticeKind.WARNING, uiResources.getString(R.string.chat_connection_unavailable,
                         unavailable.modelId.take(80), connectionPlace(unavailable.route, unavailable.baseUrl, uiResources),
-                        current.modelId, connectionPlace(current.route, current.effectiveBaseUrl, uiResources)),
-                    actionLabel = uiResources.getString(R.string.chat_connection_keep, current.modelId),
-                    onAction = onKeepConnection
-                )
+                        current.modelId, place), keep))
+                }
+                if (state.needsConnectionChoice) {
+                    add(ChatNotice(NoticeKind.WARNING,
+                        uiResources.getString(R.string.chat_connection_missing, current.modelId, place), keep))
+                }
+                if (state.preflightWarnings.isNotEmpty()) {
+                    add(ChatNotice(NoticeKind.WARNING, state.preflightWarnings.joinToString("\n") { readinessCopy.message(it) }))
+                }
+                // On an empty chat the start screen already offers "Connect a model"; only nag mid-conversation,
+                // and not when the newest message's own error card already says the same thing with a Set up button.
+                val lastSaysNotConnected = messages.lastOrNull()?.let {
+                    it.status == MessageStatus.FAILED && it.error?.category == ProviderErrorCategory.UNCONFIGURED
+                } == true
+                if (!state.readiness.configured && messages.isNotEmpty() && !lastSaysNotConnected) {
+                    add(ChatNotice(if (state.readiness.failed) NoticeKind.ERROR else NoticeKind.WARNING,
+                        readinessCopy.message(state.readiness.statusDetail),
+                        ChatNoticeAction(uiResources.getString(R.string.ui_set_up), onOpenSettings)))
+                }
+                if (plain) {
+                    add(ChatNotice(NoticeKind.INFO, uiResources.getString(R.string.plain_chat_notice),
+                        ChatNoticeAction(uiResources.getString(R.string.plain_chat_show_normally)) {
+                            chat?.id?.let { crashGuard?.showNormally(it) }
+                        }))
+                }
             }
-            if (state.needsConnectionChoice) {
-                val current = state.relayConfig
-                NoticeCard(
-                    text = uiResources.getString(R.string.chat_connection_missing, current.modelId,
-                        connectionPlace(current.route, current.effectiveBaseUrl, uiResources)),
-                    actionLabel = uiResources.getString(R.string.chat_connection_keep, current.modelId),
-                    onAction = onKeepConnection
-                )
-            }
-            // Before the standing hints below, for the same reason.
-            if (state.preflightWarnings.isNotEmpty()) {
-                NoticeCard(text = state.preflightWarnings.joinToString("\n") { readinessCopy.message(it) }, room = room)
-            }
-            // On an empty chat the start screen already offers "Connect a model"; only nag mid-conversation,
-            // and not when the newest message's own error card already says the same thing with a Set up button.
-            val lastSaysNotConnected = messages.lastOrNull()?.let {
-                it.status == MessageStatus.FAILED && it.error?.category == ProviderErrorCategory.UNCONFIGURED
-            } == true
-            if (!state.readiness.configured && messages.isNotEmpty() && !lastSaysNotConnected) {
-                NoticeCard(
-                    text = readinessCopy.message(state.readiness.statusDetail),
-                    actionLabel = uiResources.getString(R.string.ui_set_up),
-                    onAction = onOpenSettings
-                )
-            }
-            if (plain) {
-                NoticeCard(
-                    text = uiResources.getString(R.string.plain_chat_notice),
-                    actionLabel = uiResources.getString(R.string.plain_chat_show_normally),
-                    onAction = { chat?.id?.let { crashGuard?.showNormally(it) } }
-                )
-            }
+            NoticeStack(notices, room)
         }
 
         if (messages.isEmpty()) {
@@ -972,73 +942,6 @@ private fun displayMessage(message: ChatMessage): ChatMessage {
     return if (shown == message.content) message else message.copy(content = shown)
 }
 
-/** The height a closed notice may use, and the text of the notice the reader opened. */
-internal class NoticeRoom(val height: Dp, private val opened: MutableState<String?>) {
-    var open by opened
-}
-
-/** Leave at least half of the available height to the conversation, even with a keyboard. An opened notice may use it all. */
-@Composable
-private fun ChatNotices(content: @Composable (NoticeRoom) -> Unit) {
-    val opened = remember { mutableStateOf<String?>(null) }
-    BoxWithConstraints(Modifier.fillMaxWidth()) {
-        val height = maxHeight / 2
-        val room = remember(height) { NoticeRoom(height, opened) }
-        Column(Modifier.fillMaxWidth().heightIn(max = if (opened.value == null) height else maxHeight).verticalScroll(rememberScrollState())) {
-            content(room)
-        }
-    }
-}
-
-/**
- * Small rounded notice used for setup hints and preflight warnings instead of full-width coloured slabs. A text too
- * long for [room] ends in whole lines and opens on tap. Screen readers always get all of it. A notice with an action is
- * never shortened: the reader must be able to see what they agree to before the button.
- */
-@Composable
-internal fun NoticeCard(text: String, actionLabel: String? = null, room: NoticeRoom? = null, onAction: () -> Unit = {}) {
-    require(actionLabel == null || room == null) { "A notice with an action must show all of its text" }
-    val uiResources = LocalResources.current
-    val space = OrbitTheme.space
-    val style = MaterialTheme.typography.bodySmall
-    val open = room != null && room.open == text
-    val lines = if (room == null || open) Int.MAX_VALUE else with(LocalDensity.current) {
-        ((room.height - (space.xs + space.s) * 2) / style.lineHeight.toDp()).toInt().coerceAtLeast(1)
-    }
-    var cut by remember(text, lines) { mutableStateOf(false) }
-    if (room != null) DisposableEffect(room, text) { onDispose { if (room.open == text) room.open = null } }
-    Surface(
-        shape = OrbitTheme.shapes.m,
-        color = MaterialTheme.colorScheme.surfaceVariant,
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(horizontal = OrbitTheme.space.m, vertical = OrbitTheme.space.xs)
-    ) {
-        Column(
-            Modifier
-                .then(
-                    if (!cut && !open) Modifier else Modifier
-                        .clickable(role = Role.Button) { room?.open = if (open) null else text }
-                        .semantics { stateDescription = uiResources.getString(if (open) R.string.ui_expanded else R.string.ui_collapsed) }
-                )
-                .padding(horizontal = space.m, vertical = space.s)
-        ) {
-            Text(
-                text = text,
-                maxLines = lines,
-                overflow = TextOverflow.Ellipsis,
-                onTextLayout = { cut = it.hasVisualOverflow },
-                style = style,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite }
-            )
-            if (actionLabel != null) {
-                TextButton(onClick = onAction) { Text(actionLabel) }
-            }
-        }
-    }
-}
-
 /** The service's name, or only the host of a server that isn't a known service. A saved address can hold more. */
 private fun connectionPlace(route: ProviderRoute, baseUrl: String, resources: Resources): String =
     ProviderPresets.serviceNameFor(route, baseUrl) ?: com.hydrogen.ai.model.PrivacySummary.hostOf(baseUrl)
@@ -1050,11 +953,41 @@ internal const val LARGE_FONT_SCALE = 1.3f
 /** Messages never stretch wider than this (landscape, tablets, foldables): ~80 characters per line. */
 internal val MESSAGE_COLUMN_MAX_WIDTH = 720.dp
 
+/** A check of the address or the key came back wrong, as opposed to nothing being set up yet. */
+internal val ProviderReadiness.failed: Boolean
+    get() = relayReachable == VerificationState.FAIL || authenticated == VerificationState.FAIL
+
+/**
+ * ORBIT_DESIGN "Header": the model name in 15 at weight 600. When nothing is connected, a warning mark and the words say
+ * so under the name, or instead of it where large text leaves no room for two lines.
+ */
 @Composable
-private fun readinessColor(readiness: ProviderReadiness) = when {
-    readiness.textGeneration == VerificationState.PASS -> MaterialTheme.colorScheme.tertiary
-    readiness.authenticated == VerificationState.FAIL || readiness.relayReachable == VerificationState.FAIL ->
-        MaterialTheme.colorScheme.error
-    !readiness.configured -> OrbitTheme.colors.warning
-    else -> MaterialTheme.colorScheme.onSurfaceVariant
+internal fun TopBarModel(name: String, readiness: ProviderReadiness, modifier: Modifier = Modifier) {
+    val offline = !readiness.configured || readiness.failed
+    val roomForBoth = LocalDensity.current.fontScale <= 1.5f
+    Column(modifier, horizontalAlignment = Alignment.CenterHorizontally) {
+        if (!offline || roomForBoth) Text(
+            text = name,
+            color = OrbitTheme.colors.text,
+            style = MaterialTheme.typography.bodyMedium,
+            fontWeight = FontWeight.SemiBold,
+            maxLines = 1,
+            modifier = Modifier.horizontalScroll(rememberScrollState())
+        )
+        if (offline) {
+            val words = LocalResources.current.getString(R.string.top_bar_not_connected)
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(OrbitTheme.space.xs),
+                modifier = Modifier.clearAndSetSemantics {
+                    contentDescription = if (roomForBoth) words else "$words, $name"
+                }
+            ) {
+                Icon(OrbitIcons.Warning, contentDescription = null, modifier = Modifier.size(16.dp),
+                    tint = if (readiness.failed) OrbitTheme.colors.negative else OrbitTheme.colors.warning)
+                Text(words, style = if (roomForBoth) MaterialTheme.typography.bodySmall else MaterialTheme.typography.bodyMedium,
+                    color = OrbitTheme.colors.muted, maxLines = 1)
+            }
+        }
+    }
 }

@@ -1967,6 +1967,9 @@
     <string name="reply_note_limit">已请求将回复上限设为 %1$d 个 token</string>
     <string name="reply_note_effort">已请求%1$s推理强度</string>
     <string name="top_bar_choose_model">选择模型</string>
+    <string name="top_bar_not_connected">未连接</string>
+    <string name="notices_more">还有 %1$d 条</string>
+    <string name="notices_fewer">收起</string>
     <string name="sheet_handle">拖动手柄</string>
     <string name="compare_models_disclosure">Orbit 会把同一个问题发给你选择的模型，并把新回复放在原回复下方，方便对比。后续对话仍以原回复为准。</string>
     <string name="memory_overview_disclosure">Orbit 会在对话中附上这些笔记，不用你重复说明。笔记保存在此手机上，只发送给当前对话使用的模型。要添加笔记，可以在对话中输入「remember that …」。</string>
