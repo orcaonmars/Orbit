@@ -62,20 +62,20 @@ CSS --ease-spring-hero (410ms): linear(0, 0.078, 0.246, 0.433, 0.604, 0.744, 0.8
 | Greeting and page titles | `displaySmall`, `headlineMedium`, `headlineSmall`, `titleLarge` (600) | 34, 28, 24, 20 sp |
 | Section titles | `titleMedium` (600), `titleSmall` (500) | 18/24, 16/22 |
 | Reply text | `bodyLarge` | 16/26 |
-| Interface text | `bodyMedium`, `labelLarge` (500) | 15/21 |
-| Secondary | `labelMedium` (500) | 13/17 |
-| Meta and captions | `bodySmall`, `labelSmall` (500) | 12/17, 12/16 |
+| Interface text | `bodyMedium` | 15/21 |
+| Labels and small headings | `labelMedium` (500) | 13/18 |
+| Meta and captions | `bodySmall` | 12/16 |
 | Code | `OrbitCodeStyle`, Geist Mono | 13.5/20 |
 
-Three weights only: 400, 500, 600. No letter spacing except the 0.1 sp on `labelSmall`. Large titles are 600, never a second typeface.
+Three weights only: 400, 500, 600. `labelLarge` and `labelSmall` belong to stock Material components; screens don't use them (`ThemeTokenTest`). Large titles are 600, never a second typeface.
 
 ## Space
 
-`OrbitTheme.space`: 2, 4, 6, 8, 12, 16, 20, 24, 32, 48 dp. Screen edges are 16 dp; rows inside a card are 12 dp apart; a card's padding is 16 dp. 2 and 6 dp are for nudges inside a control. Tap targets are at least 48 dp (`touch`), list rows 56 dp (`row`).
+`OrbitTheme.space`: 2, 4, 6, 8, 12, 16, 20, 24, 32, 48 dp. Screen edges are 16 dp; rows inside a card are 12 dp apart; a card's padding is 16 dp. 2 and 6 dp are for nudges inside a control. Tap targets are at least 48 dp (`touch`), list rows 56 dp (`row`). `OrbitTheme.width` caps a column: 420 dp for text to read, 560 for a dialog, 640 for a settings page, 720 for the chat.
 
 ## Shape
 
-`OrbitTheme.shapes`: 6 dp for small details, 8 and 10 dp for controls, 16 dp for cards, 20 dp for panels and the drawer, 28 dp for sheet tops, pill for chips. These match the desktop's 6, 10, 16 and 20 px. Your own message bubble keeps one sharp 6 dp corner so it reads as yours. Photo thumbnails use 14 dp.
+`OrbitTheme.shapes`: 6 dp for small details, 8 and 10 dp for controls, 16 dp for cards, 20 dp for panels, the composer, sheet tops and the drawer, pill for chips. These match the desktop's 6, 10, 16 and 20 px. Your own message bubble keeps one sharp 6 dp corner so it reads as yours. Photo thumbnails use 14 dp.
 
 ## Colour and elevation
 
