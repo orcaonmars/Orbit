@@ -1,12 +1,12 @@
 package com.hydrogen.ai.desktop
 
+import com.hydrogen.ai.ui.components.OrbitTextField
 import androidx.compose.ui.platform.LocalResources
 import com.hydrogen.ai.R
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
@@ -38,9 +38,9 @@ internal fun DeskDraftField(
     Column(verticalArrangement = Arrangement.spacedBy(OrbitTheme.space.xs)) {
         // Keep the label outside the input so it never competes with the mic at large type.
         Text(label, Modifier.fillMaxWidth(), style = OrbitTheme.type.labelLarge)
-        OutlinedTextField(
-            value, change, Modifier.fillMaxWidth().semantics { contentDescription = label },
-            enabled = enabled, shape = OrbitTheme.shapes.m, minLines = 2, maxLines = 6,
+        OrbitTextField(
+            value, change, label = null, Modifier.fillMaxWidth().semantics { contentDescription = label },
+            enabled = enabled, singleLine = false, minLines = 2, maxLines = 6,
             trailingIcon = {
                 TaskDictation(
                     Triple(session, field, target), field.spokenLabel, value, field.limit,
@@ -48,7 +48,7 @@ internal fun DeskDraftField(
                 )
             },
             supportingText = if (field == DeskDraft.Guidance) {
-                { Text(uiResources.getString(R.string.ui_for_example_keep_the_public_api_as_it_is)) }
+                uiResources.getString(R.string.ui_for_example_keep_the_public_api_as_it_is)
             } else null
         )
     }

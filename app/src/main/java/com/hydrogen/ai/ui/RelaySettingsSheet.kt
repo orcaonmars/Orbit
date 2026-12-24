@@ -1279,7 +1279,7 @@ private fun ModelChoiceList(ids: List<String>, selectedId: String, onPick: (Stri
                                 imageVector = OrbitIcons.Check,
                                 contentDescription = null,
                                 tint = MaterialTheme.colorScheme.primary,
-                                modifier = Modifier.size(18.dp)
+                                modifier = Modifier.size(OrbitTheme.icon.m)
                             )
                         }
                     }

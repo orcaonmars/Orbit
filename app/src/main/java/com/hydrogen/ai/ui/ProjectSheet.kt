@@ -133,7 +133,7 @@ fun ProjectChatBanner(name: String, onClick: () -> Unit, modifier: Modifier = Mo
                     OrbitIcons.Folder,
                     contentDescription = null,
                     tint = orbit.muted,
-                    modifier = Modifier.size(14.dp)
+                    modifier = Modifier.size(OrbitTheme.icon.s)
                 )
                 Spacer(Modifier.width(OrbitTheme.space.s))
                 Text(
@@ -410,7 +410,7 @@ private fun ProjectFilesSection(
                 enabled = project.files.size < Projects.MAX_FILES,
                 modifier = Modifier.heightIn(min = OrbitTheme.space.touch)
             ) {
-                Icon(OrbitIcons.Add, contentDescription = null, modifier = Modifier.size(18.dp))
+                Icon(OrbitIcons.Add, contentDescription = null, modifier = Modifier.size(OrbitTheme.icon.m))
                 Spacer(Modifier.size(OrbitTheme.space.xs))
                 Text(uiResources.getString(R.string.ui_add_files))
             }
@@ -459,7 +459,7 @@ private fun ProjectFilesSection(
                         OrbitIcons.Close,
                         contentDescription = uiResources.getString(R.string.ui_dismiss_import_error),
                         tint = MaterialTheme.colorScheme.onErrorContainer,
-                        modifier = Modifier.size(18.dp)
+                        modifier = Modifier.size(OrbitTheme.icon.m)
                     )
                 }
             }
@@ -573,7 +573,7 @@ private fun ProjectFileRow(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(OrbitTheme.space.s)
             ) {
-                Icon(OrbitIcons.File, null, tint = OrbitTheme.colors.muted, modifier = Modifier.size(20.dp))
+                Icon(OrbitIcons.File, null, tint = OrbitTheme.colors.muted, modifier = Modifier.size(OrbitTheme.icon.m))
                 Column(Modifier.weight(1f)) {
                     Text(name, Modifier.fillMaxWidth(), style = MaterialTheme.typography.bodyLarge)
                     Text(
@@ -609,7 +609,7 @@ private fun ProjectFileRow(
                     }
                 }
                 IconButton(onClick = onRemove, modifier = target, enabled = !reading) {
-                    Icon(OrbitIcons.Close, uiResources.getString(R.string.ui_remove_file, name, position), modifier = Modifier.size(18.dp))
+                    Icon(OrbitIcons.Close, uiResources.getString(R.string.ui_remove_file, name, position), modifier = Modifier.size(OrbitTheme.icon.m))
                 }
             }
         }

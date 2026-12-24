@@ -1,5 +1,6 @@
 package com.hydrogen.ai.desktop
 
+import com.hydrogen.ai.ui.components.OrbitTextField
 import androidx.compose.ui.platform.LocalResources
 import com.hydrogen.ai.R
 
@@ -28,7 +29,6 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.Button
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -43,7 +43,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.unit.dp
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.ui.text.input.KeyboardType
 import com.hydrogen.ai.ui.OrbitButtonShape
@@ -261,7 +260,7 @@ internal fun DeskWatchBadge(watch: WatchView, modifier: Modifier = Modifier) {
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(OrbitTheme.space.xs)
     ) {
-        Icon(icon, null, Modifier.size(16.dp), tint = tint)
+        Icon(icon, null, Modifier.size(OrbitTheme.icon.s), tint = tint)
         Text(label, style = OrbitTheme.type.labelLarge, color = tint)
     }
 }
@@ -371,17 +370,17 @@ internal fun DeskFleetPanel(controller: DeskController) {
                             modifier = Modifier.heightIn(min = space.touch))
                     }
                 }
-                OutlinedTextField(model, { if (it.length <= 256) model = it }, Modifier.fillMaxWidth(),
-                    enabled = ready, label = { Text(uiResources.getString(R.string.ui_model_id)) }, shape = OrbitTheme.shapes.m, singleLine = true)
+                OrbitTextField(model, { if (it.length <= 256) model = it }, uiResources.getString(R.string.ui_model_id),
+                    Modifier.fillMaxWidth(), enabled = ready)
                 val target = Triple(provider, model, review to review?.selected)
                 DeskDraftField(session, DeskDraft.Goal, target, goal, ready) { goal = it }
                 val cap = FleetSpendCap.parse(spendCap)
                 val capValid = spendCap.isBlank() || cap != null
-                OutlinedTextField(spendCap, { if (it.length <= 12) spendCap = it }, Modifier.fillMaxWidth(),
-                    enabled = ready, label = { Text(uiResources.getString(R.string.fleet_spend_cap_label)) },
-                    placeholder = { Text(uiResources.getString(R.string.chat_spend_cap_none)) },
-                    supportingText = { Text(uiResources.getString(if (capValid) R.string.fleet_spend_cap_help else R.string.fleet_spend_cap_invalid)) },
-                    isError = !capValid, singleLine = true, shape = OrbitTheme.shapes.m,
+                OrbitTextField(spendCap, { if (it.length <= 12) spendCap = it }, uiResources.getString(R.string.fleet_spend_cap_label),
+                    Modifier.fillMaxWidth(), enabled = ready,
+                    placeholder = uiResources.getString(R.string.chat_spend_cap_none),
+                    supportingText = uiResources.getString(if (capValid) R.string.fleet_spend_cap_help else R.string.fleet_spend_cap_invalid),
+                    isError = !capValid,
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal))
                 val sent = { goal = ""; spendCap = ""; creating = false }
                 FleetStartActions(

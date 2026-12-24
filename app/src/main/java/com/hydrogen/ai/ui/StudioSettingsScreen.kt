@@ -302,7 +302,7 @@ private fun SettingsSwitchRow(row: SettingsDestination, checked: Boolean) {
     ) {
         row.icon?.let {
             Box(Modifier.size(36.dp).clip(CircleShape).background(colors.surface2), contentAlignment = Alignment.Center) {
-                Icon(it, contentDescription = null, modifier = Modifier.size(20.dp), tint = colors.muted)
+                Icon(it, contentDescription = null, modifier = Modifier.size(OrbitTheme.icon.m), tint = colors.muted)
             }
         }
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(space.xxs)) {

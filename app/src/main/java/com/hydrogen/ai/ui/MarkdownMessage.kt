@@ -326,7 +326,7 @@ private fun TableView(table: MdBlock.Table) {
                 contentPadding = PaddingValues(horizontal = space.s),
                 modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite }
             ) {
-                Icon(if (tableCopied.on) OrbitIcons.Check else OrbitIcons.Copy, contentDescription = null, modifier = Modifier.size(14.dp))
+                Icon(if (tableCopied.on) OrbitIcons.Check else OrbitIcons.Copy, contentDescription = null, modifier = Modifier.size(OrbitTheme.icon.s))
                 Spacer(Modifier.width(OrbitTheme.space.xs))
                 Text(stringResource(if (tableCopied.on) R.string.reply_code_copied else R.string.reply_table_copy), style = MaterialTheme.typography.labelMedium)
             }
@@ -337,7 +337,7 @@ private fun TableView(table: MdBlock.Table) {
                 modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite }
             ) {
                 if (csvCopied.on) {
-                    Icon(OrbitIcons.Check, contentDescription = null, modifier = Modifier.size(14.dp))
+                    Icon(OrbitIcons.Check, contentDescription = null, modifier = Modifier.size(OrbitTheme.icon.s))
                     Spacer(Modifier.width(OrbitTheme.space.xs))
                 }
                 Text(stringResource(if (csvCopied.on) R.string.reply_code_copied else R.string.reply_csv_copy), style = MaterialTheme.typography.labelMedium)
@@ -569,7 +569,7 @@ private fun CodeHeaderActions(
     TextButton(onClick = onCopy, colors = quietActionColors(), contentPadding = PaddingValues(horizontal = space.s),
         modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite }) {
         Icon(if (copied) OrbitIcons.Check else OrbitIcons.Copy,
-            contentDescription = null, modifier = Modifier.size(16.dp))
+            contentDescription = null, modifier = Modifier.size(OrbitTheme.icon.s))
         Spacer(Modifier.width(space.xs))
         Text(stringResource(if (copied) R.string.reply_code_copied else R.string.reply_code_copy),
             style = MaterialTheme.typography.labelMedium)

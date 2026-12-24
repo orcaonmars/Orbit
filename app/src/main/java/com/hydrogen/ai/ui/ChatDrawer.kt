@@ -388,7 +388,7 @@ internal fun ConversationDrawerContent(
                             OrbitIcons.Search,
                             contentDescription = null,
                             tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.size(20.dp)
+                            modifier = Modifier.size(OrbitTheme.icon.m)
                         )
                         Box(
                             contentAlignment = Alignment.CenterStart,
@@ -414,7 +414,7 @@ internal fun ConversationDrawerContent(
                         }
                         if (query.isNotEmpty()) {
                             IconButton(onClick = { query = "" }, modifier = Modifier.size(OrbitTheme.space.touch)) {
-                                Icon(OrbitIcons.Close, contentDescription = uiResources.getString(R.string.ui_clear_search), modifier = Modifier.size(18.dp))
+                                Icon(OrbitIcons.Close, contentDescription = uiResources.getString(R.string.ui_clear_search), modifier = Modifier.size(OrbitTheme.icon.m))
                             }
                         }
                     }
@@ -654,7 +654,7 @@ private fun DrawerSettingsFooter(name: String, onClick: () -> Unit, menu: List<D
                         Text(initials, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold,
                             color = colors.text)
                     } else {
-                        Icon(OrbitIcons.Person, contentDescription = null, tint = colors.muted, modifier = Modifier.size(18.dp))
+                        Icon(OrbitIcons.Person, contentDescription = null, tint = colors.muted, modifier = Modifier.size(OrbitTheme.icon.m))
                     }
                 }
                 Column(Modifier.weight(1f)) {
@@ -671,7 +671,7 @@ private fun DrawerSettingsFooter(name: String, onClick: () -> Unit, menu: List<D
                 }
                 Icon(
                     if (menu.isEmpty()) OrbitIcons.ChevronRight else OrbitIcons.MoreHorizontal,
-                    contentDescription = null, tint = colors.muted, modifier = Modifier.size(18.dp)
+                    contentDescription = null, tint = colors.muted, modifier = Modifier.size(OrbitTheme.icon.m)
                 )
             }
         }
@@ -730,7 +730,7 @@ private fun DrawerActionButton(icon: ImageVector, label: String, onClick: () -> 
             verticalAlignment = Alignment.CenterVertically,
             modifier = Modifier.padding(horizontal = OrbitTheme.space.m, vertical = OrbitTheme.space.m)
         ) {
-            Icon(icon, contentDescription = null, modifier = Modifier.size(20.dp))
+            Icon(icon, contentDescription = null, modifier = Modifier.size(OrbitTheme.icon.m))
             Spacer(Modifier.width(OrbitTheme.space.s))
             Text(
                 text = label,
@@ -777,7 +777,7 @@ private fun ProjectSummaryCard(project: Project, onClick: () -> Unit) {
                     OrbitIcons.File,
                     contentDescription = null,
                     tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.size(16.dp)
+                    modifier = Modifier.size(OrbitTheme.icon.s)
                 )
                 Spacer(Modifier.width(OrbitTheme.space.xs))
                 Text(
@@ -828,7 +828,7 @@ private fun DrawerNavRow(
                 icon,
                 contentDescription = null,
                 tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.size(20.dp)
+                modifier = Modifier.size(OrbitTheme.icon.m)
             )
             Spacer(Modifier.width(OrbitTheme.space.m))
             Text(
@@ -851,7 +851,7 @@ private fun DrawerNavRow(
                     tint = MaterialTheme.colorScheme.primary,
                     modifier = Modifier
                         .padding(start = OrbitTheme.space.s)
-                        .size(18.dp)
+                        .size(OrbitTheme.icon.m)
                 )
             }
         }
@@ -1003,7 +1003,7 @@ private fun DrawerConversationRow(
                         // Named for its chat, so a list of them doesn't read as the same button over and over.
                         contentDescription = uiResources.getString(R.string.ui_options_for, conversation.title),
                         tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.size(18.dp)
+                        modifier = Modifier.size(OrbitTheme.icon.m)
                     )
                 }
                 OrbitMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {

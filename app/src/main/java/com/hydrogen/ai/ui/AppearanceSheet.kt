@@ -527,7 +527,7 @@ private fun ThemeSwatch(
                     OrbitIcons.Check,
                     contentDescription = null,
                     tint = primary.onAccent,
-                    modifier = Modifier.size(12.dp)
+                    modifier = Modifier.size(OrbitTheme.icon.s)
                 )
             }
         }
@@ -695,7 +695,7 @@ private fun AccentSwatch(label: String, fill: Color, onFill: Color, selected: Bo
                 contentDescription = null,
                 tint = onFill,
                 modifier = Modifier
-                    .size(18.dp)
+                    .size(OrbitTheme.icon.m)
                     .graphicsLayer { scaleX = check; scaleY = check; alpha = check }
             )
         }

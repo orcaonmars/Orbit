@@ -90,7 +90,7 @@ internal fun AttachSheet(
                     subtitle = uiResources.getString(R.string.picture_hint))
             }
             TextButton(onClick = onSavedPrompts, modifier = Modifier.fillMaxWidth()) {
-                Icon(OrbitIcons.Bookmark, contentDescription = null, modifier = Modifier.size(18.dp))
+                Icon(OrbitIcons.Bookmark, contentDescription = null, modifier = Modifier.size(OrbitTheme.icon.m))
                 Spacer(Modifier.width(OrbitTheme.space.xs))
                 Text(uiResources.getString(R.string.ui_saved_prompts), style = MaterialTheme.typography.labelLarge)
             }
@@ -136,7 +136,7 @@ private fun AttachTile(icon: ImageVector, label: String, onClick: () -> Unit, mo
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center
     ) {
-        Icon(icon, contentDescription = null, tint = orbit.accent, modifier = Modifier.size(28.dp))
+        Icon(icon, contentDescription = null, tint = orbit.accent, modifier = Modifier.size(OrbitTheme.icon.l))
         Spacer(Modifier.height(OrbitTheme.space.s))
         Text(label, style = MaterialTheme.typography.labelLarge, color = orbit.text)
     }

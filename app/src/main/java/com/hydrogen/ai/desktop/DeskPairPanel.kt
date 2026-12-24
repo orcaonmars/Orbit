@@ -1,5 +1,6 @@
 package com.hydrogen.ai.desktop
 
+import com.hydrogen.ai.ui.components.OrbitTextField
 import androidx.compose.ui.platform.LocalResources
 import com.hydrogen.ai.R
 
@@ -27,7 +28,6 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -139,13 +139,12 @@ internal fun DeskPairPanel(
                     Text(preview.fingerprint.dropLast(4) + "••••", style = OrbitCodeStyle)
                     DeskHint(uiResources.getString(R.string.ui_check_that_the_first_three_groups_match_the_pc))
                     Text(uiResources.getString(R.string.ui_last_four_characters), style = OrbitTheme.type.labelLarge)
-                    OutlinedTextField(check, { value ->
+                    OrbitTextField(check, { value ->
                         if (value.length <= 4 && value.all { it in "0123456789abcdefABCDEF" }) check = value.uppercase()
-                    }, Modifier.fillMaxWidth().semantics { contentDescription = uiResources.getString(R.string.ui_last_four_characters) }, singleLine = true,
+                    }, label = null, Modifier.fillMaxWidth().semantics { contentDescription = uiResources.getString(R.string.ui_last_four_characters) },
                         keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Characters, imeAction = ImeAction.Done),
                         // Keep focus here: with a hardware keyboard, clearing it let the same Enter press reach Close.
                         keyboardActions = KeyboardActions(onDone = { keyboard?.hide() }),
-                        shape = OrbitTheme.shapes.m,
                         isError = check.length == 4 && !preview.matchesFingerprint(check))
                     if (check.length == 4 && !preview.matchesFingerprint(check)) {
                         DeskProblem(uiResources.getString(R.string.ui_those_characters_don_t_match_check_the_code_on))
@@ -175,7 +174,7 @@ internal fun DeskPairPanel(
             else -> {
                 val cameraAvailable = LocalContext.current.packageManager.hasSystemFeature(PackageManager.FEATURE_CAMERA_ANY)
                 PairingStart(cameraAvailable, camera, pickImage)
-                OutlinedTextField(
+                OrbitTextField(
                     value = input,
                     onValueChange = {
                         if (it.length <= DeskOffer.MAX_LENGTH) {
@@ -185,13 +184,11 @@ internal fun DeskPairPanel(
                     },
                     // A hidden code has no readable text, so name the field for TalkBack the way the fingerprint check is.
                     modifier = Modifier.fillMaxWidth().semantics { contentDescription = uiResources.getString(R.string.ui_pairing_code) },
-                    label = { Text(uiResources.getString(R.string.ui_pairing_code)) },
-                    singleLine = true,
+                    label = uiResources.getString(R.string.ui_pairing_code),
                     // Enter reviews the code, so the keyboard never has to close to reach the button below it.
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password, imeAction = ImeAction.Go),
                     keyboardActions = KeyboardActions(onGo = { if (input.isNotBlank()) review(input) }),
-                    visualTransformation = PasswordVisualTransformation(),
-                    shape = OrbitTheme.shapes.m
+                    visualTransformation = PasswordVisualTransformation()
                 )
                 issue?.let { DeskProblem(deskProblemCopy(uiResources, it)) }
                 Button({ review(input) }, Modifier.fillMaxWidth(), enabled = input.isNotBlank(), shape = OrbitButtonShape) {

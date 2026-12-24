@@ -180,7 +180,7 @@ internal fun ReplyActionRow(message: ChatMessage, actions: ReplyActions) {
                             contentDescription = stringResource(if (showCheck) R.string.markdown_copied else actions.label(action)),
                             tint = if (speaking || showCheck) OrbitTheme.colors.accent else tint,
                             // Live only while it says "Copied", so going back to "Copy" is not read out.
-                            modifier = Modifier.size(20.dp)
+                            modifier = Modifier.size(OrbitTheme.icon.m)
                                 .then(if (showCheck) Modifier.semantics { liveRegion = LiveRegionMode.Polite } else Modifier)
                         )
                     }
@@ -193,7 +193,7 @@ internal fun ReplyActionRow(message: ChatMessage, actions: ReplyActions) {
                             OrbitIcons.MoreHorizontal,
                             contentDescription = stringResource(R.string.reply_more_actions),
                             tint = tint,
-                            modifier = Modifier.size(20.dp)
+                            modifier = Modifier.size(OrbitTheme.icon.m)
                         )
                     }
                     OrbitMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
