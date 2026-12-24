@@ -428,6 +428,8 @@ fun ChatScreen(
     }
     val toolServers = viewModel.toolServers
     var showTools by rememberSaveable { mutableStateOf(false) }
+    val onlineBackup = (LocalContext.current.applicationContext as? com.hydrogen.ai.OrbitApp)?.onlineBackup
+    var showOnlineBackup by rememberSaveable { mutableStateOf(false) }
     var requestedFind by remember { mutableStateOf<Pair<String, String>?>(null) }
     var projectSheet by remember { mutableStateOf<String?>(null) }
     // A chat waiting to go into the project being created from "Move to project".
@@ -1191,6 +1193,7 @@ fun ChatScreen(
             onDesktop = { showDesktop = true },
             onAbout = { showAbout = true },
             onBackup = backupExporter,
+            onOnlineBackup = onlineBackup?.let { { showOnlineBackup = true } },
             onImportHistory = importHistory,
             onPasteChatCode = pasteChatCode,
             onRestore = {
@@ -1206,6 +1209,16 @@ fun ChatScreen(
     }
     ProfileDialogs(profiles)
     if (showTools && toolServers != null) ToolServersDialog(toolServers) { showTools = false }
+    // The privacy page names the folder's use, also when Online backup was not opened since Orbit started.
+    val backupFolder = onlineBackup?.state?.collectAsStateWithLifecycle()?.value?.address
+    LaunchedEffect(showPrivacy) { if (showPrivacy) onlineBackup?.load() }
+    if (showOnlineBackup && onlineBackup != null) OnlineBackupDialog(onlineBackup, viewModel::chatsForBackup, onOpened = { bytes ->
+        // The restore preview is drawn under Settings' own pages, so this one makes room for it.
+        showOnlineBackup = false
+        viewModel.importBackup({ bytes.inputStream() }) { message ->
+            Toast.makeText(context.applicationContext, appNoticeCopy.restoreResult(message), Toast.LENGTH_LONG).show()
+        }
+    }) { showOnlineBackup = false }
     if (showAppearance && appearanceController != null) {
         AppearanceSheet(controller = appearanceController, onDismiss = { showAppearance = false })
     }
@@ -1243,7 +1256,8 @@ fun ChatScreen(
         val unavailable = state.panelProblems.filterValues { it.read }
         PrivacySheet(
             facts = details?.getOrNull()?.takeIf { unavailable.isEmpty() }
-                ?.let { (count, paired) -> state.privacyFacts(count, paired, toolServers?.state?.value?.servers?.size ?: 0, syncView.on) },
+                ?.let { (count, paired) -> state.privacyFacts(count, paired, toolServers?.state?.value?.servers?.size ?: 0, syncView.on,
+                    backupFolder != null) },
             loadFailed = details?.isFailure == true || unavailable.values.any { !it.busy },
             onRetry = {
                 unavailable.keys.forEach(viewModel::retryPanel)
@@ -1259,6 +1273,7 @@ fun ChatScreen(
                     try {
                         // Its file goes with the others below, also when this write fails.
                         try { chatSync.clear() } catch (_: java.io.IOException) { }
+                        onlineBackup?.clear()
                         withContext(Dispatchers.IO) {
                             val attempts = DeletionAttempts()
                             attempts.run { DesktopEntry.forget(context) }

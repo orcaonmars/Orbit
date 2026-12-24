@@ -20,7 +20,9 @@ data class PrivacyFacts(
     val desktopPaired: Boolean = false,
     val toolServers: Int = 0,
     /** Chosen chats are kept the same on the paired PC. */
-    val chatSync: Boolean = false
+    val chatSync: Boolean = false,
+    /** A folder for online backups is set up. */
+    val onlineBackup: Boolean = false
 )
 
 data class PrivacySection(val title: String, val lines: List<String>)
@@ -61,7 +63,7 @@ object PrivacySummary {
             PrivacySection(text(STORE_TITLE), storedLines(facts, text)),
             PrivacySection(text(PC_TITLE), pcLines(facts, text)),
             PrivacySection(text(MIC_TITLE), listOf(text(MIC_VISIBLE), text(MIC_RECOGNIZER), text(MIC_DRAFT))),
-            PrivacySection(text(TRACKING_TITLE), listOf(text(NO_TRACKING), text(UPDATES), text(NO_BACKUP)))
+            PrivacySection(text(TRACKING_TITLE), listOfNotNull(text(NO_TRACKING), text(UPDATES), text(NO_BACKUP), if (facts.onlineBackup) text(ONLINE_BACKUP) else null))
         )
     }
 

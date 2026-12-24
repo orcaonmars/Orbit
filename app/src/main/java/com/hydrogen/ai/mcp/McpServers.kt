@@ -254,9 +254,9 @@ class McpServers internal constructor(
     }
 }
 
-internal class KeystoreMcpVault(context: Context) : McpVault {
-    private val prefs = context.getSharedPreferences("orbit_tool_servers", Context.MODE_PRIVATE)
-    private val alias = context.profileKeyAlias("orbit_tool_servers_key")
+internal class KeystoreMcpVault(context: Context, name: String = "orbit_tool_servers") : McpVault {
+    private val prefs = context.getSharedPreferences(name, Context.MODE_PRIVATE)
+    private val alias = context.profileKeyAlias("${name}_key")
 
     override fun read(): String? = try {
         prefs.getString(LIST, null)?.split(':')?.let { (iv, data) ->
@@ -276,7 +276,7 @@ internal class KeystoreMcpVault(context: Context) : McpVault {
         } catch (error: GeneralSecurityException) {
             throw IOException(error)
         }
-        if (!prefs.edit().putString(LIST, packed).commit()) throw IOException("Could not save the tool servers")
+        if (!prefs.edit().putString(LIST, packed).commit()) throw IOException("Could not save the encrypted settings")
     }
 
     override fun clear() {
@@ -285,7 +285,7 @@ internal class KeystoreMcpVault(context: Context) : McpVault {
         } catch (error: GeneralSecurityException) {
             throw IOException(error)
         } finally {
-            if (!prefs.edit().clear().commit()) throw IOException("Could not delete the tool servers")
+            if (!prefs.edit().clear().commit()) throw IOException("Could not delete the encrypted settings")
         }
     }
 
