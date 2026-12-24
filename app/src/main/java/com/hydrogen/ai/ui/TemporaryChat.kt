@@ -76,7 +76,7 @@ internal fun temporaryFailureWording(sentence: String, temporary: Boolean): Stri
         .replace("Partial reply saved", TemporaryChatCopy.PARTIAL_KEPT)
 
 /**
- * The temporary chat mark: the Orbit mark's C and dot, with the C broken into dashes, an orbit that leaves no trace.
+ * The temporary chat mark: a dashed ring with a dot in its opening, an orbit that leaves no trace.
  * Off, the dot is an empty outline; [on], both take the accent and the dot fills in. Decorative; callers
  * give screen readers the words.
  */
@@ -94,11 +94,11 @@ fun TemporaryChatGlyph(
         val ringWidth = s * 0.085f
         val dotRadius = s * 0.14f
         val radius = s / 2f - dotRadius
-        // Nine dashes and eight gaps along the C, whatever the size.
+        // Nine dashes and eight gaps along the ring, whatever the size.
         val step = (1.5 * PI * radius).toFloat() / 17f
         drawArc(
             tint,
-            startAngle = 0f,
+            startAngle = REST_DEGREES + 45f,
             sweepAngle = 270f,
             useCenter = false,
             topLeft = center - Offset(radius, radius),

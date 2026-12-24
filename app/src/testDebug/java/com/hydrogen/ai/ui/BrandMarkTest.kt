@@ -23,8 +23,10 @@ import com.hydrogen.ai.ui.theme.OrbitMotionTokens
 import com.hydrogen.ai.ui.theme.OrbitPalettes
 import com.hydrogen.ai.ui.theme.OrbitTheme
 import java.io.File
+import java.util.Locale
 import kotlin.math.abs
 import kotlin.math.cos
+import kotlin.math.hypot
 import kotlin.math.sin
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -37,7 +39,7 @@ import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 
-/** One logo everywhere: the C with its tail, and a flat dot in the opening. */
+/** One logo everywhere: the drawings in docs/brand/source, a tilted orbit with a flat dot in its gap. */
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 @Config(sdk = [35], qualifiers = "w320dp-h568dp-mdpi")
@@ -46,29 +48,66 @@ class BrandMarkTest {
 
     private val root = File("..").takeIf { File(it, "fastlane").isDirectory } ?: File(".")
     private val res = File(root, "app/src/main/res")
-    private val ring = "M54 33.5A20.5 20.5 0 1 0 74.5 54"
 
-    @Test fun everyVectorCopyHasTheSameShapesAndAFlatDot() {
-        val copies = listOf("drawable/ic_launcher_foreground", "drawable/ic_launcher_monochrome", "drawable/ic_orbit_glyph",
-            "drawable/ic_splash_mark_art", "drawable/ic_splash_mark_paper_art").associateWith { File(res, "$it.xml").readText() }
-        for ((name, xml) in copies) {
-            assertTrue("$name has another tail", MARK_TAIL in xml)
-            assertTrue("$name has another ring", ring in xml)
-            val dot = Regex("<path\\s[^>]*android:pathData=\"M68\\.5 [^>]*>").findAll(xml).single().value
-            val dotColour = when (name) {
-                "drawable/ic_launcher_monochrome", "drawable/ic_orbit_glyph" -> "#FFFFFFFF"
-                "drawable/ic_splash_mark_paper_art" -> "@color/orbit_mark_paper_dot"
-                else -> "@color/orbit_mark_dot"
+    /** A drawing in docs/brand/source: its orbit, the width of the line, and the dot. */
+    private class Master(val orbit: String, val line: String, val x: Float, val y: Float, val radius: Float) {
+        /** The dot as Android vectors draw it, from its top round to the bottom and back. */
+        val dotPath: String
+            get() {
+                fun Float.short() = "%.2f".format(Locale.ROOT, this).trimEnd('0').trimEnd('.')
+                val r = radius.short()
+                return "M${x.short()} ${(y - radius).short()}A$r $r 0 0 1 ${x.short()} ${(y + radius).short()}" +
+                    "A$r $r 0 0 1 ${x.short()} ${(y - radius).short()}Z"
             }
+    }
+
+    private fun master(name: String): Master {
+        val svg = File(root, "docs/brand/source/$name.svg").readText()
+        fun value(pattern: String) = Regex(pattern).findAll(svg).single().groupValues[1]
+        return Master(value(" d=\"([^\"]+)\""), value("stroke-width=\"([^\"]+)\""),
+            value("cx=\"([^\"]+)\"").toFloat(), value("cy=\"([^\"]+)\"").toFloat(), value(" r=\"([^\"]+)\"").toFloat())
+    }
+
+    @Test fun everyCopyIsAMasterDrawingWithAFlatDot() {
+        val app = master("app")
+        val micro = master("micro")
+        assertEquals(app.orbit, MARK_ORBIT)
+        assertEquals(micro.orbit, SMALL_MARK_ORBIT)
+        val copies = mapOf("ic_launcher_foreground" to "@color/orbit_mark", "ic_launcher_monochrome" to "#FFFFFFFF",
+            "ic_orbit_glyph" to "#FFFFFFFF", "ic_splash_mark_art" to "@color/orbit_mark",
+            "ic_splash_mark_paper_art" to "@color/orbit_mark_paper")
+        for ((name, colour) in copies) {
+            val xml = File(res, "drawable/$name.xml").readText()
+            val drawing = if (name == "ic_orbit_glyph") micro else app
+            val (orbit, dot) = Regex("<path\\s[^>]*>").findAll(xml).map { it.value }.toList().also { assertEquals(name, 2, it.size) }
+            assertTrue("$name has another orbit: $orbit", "android:pathData=\"${drawing.orbit}\"" in orbit)
+            assertTrue("$name has another line: $orbit", "android:strokeWidth=\"${drawing.line}\"" in orbit)
+            assertTrue("The line in $name must be $colour: $orbit", "android:strokeColor=\"$colour\"" in orbit)
+            assertTrue("$name has another dot: $dot", "android:pathData=\"${drawing.dotPath}\"" in dot)
+            val dotColour = if (colour.startsWith("@")) "${colour}_dot" else colour
             assertTrue("The dot in $name must be $dotColour: $dot", "android:fillColor=\"$dotColour\"" in dot)
             assertFalse("$name must be flat", "gradient" in xml)
         }
         assertFalse("The launcher tile must be flat", "gradient" in File(res, "drawable/ic_launcher_background.xml").readText())
-        val page = File(root, "docs/site/mark.svg").readText()
-        assertTrue(MARK_TAIL in page && ring in page)
-        assertTrue("The page's dot must be the default accent",
-            "<circle cx=\"68.5\" cy=\"39.5\" r=\"6.5\" fill=\"#${hex(R.color.orbit_mark_dot)}\"/>" in page)
-        assertEquals("The page's mark", 2, Regex("\"#${hex(R.color.orbit_mark)}\"").findAll(page).count())
+        val shapes = Regex("<(path|circle) [^>]+>")
+        val drawn = shapes.findAll(File(root, "docs/brand/source/app.svg").readText()).map { it.value }.toList()
+        assertEquals("The page's mark", drawn, shapes.findAll(File(root, "docs/site/mark.svg").readText()).map { it.value }.toList())
+        assertTrue("The orbit has the logo's colour", "#${hex(R.color.orbit_mark)}".uppercase() in drawn[0])
+        assertTrue("The dot has the default accent", "#${hex(R.color.orbit_mark_dot)}".uppercase() in drawn[1])
+    }
+
+    @Test fun theLauncherMarkStaysInTheSafeZone() {
+        val bitmap = Bitmap.createBitmap(1080, 1080, Bitmap.Config.ARGB_8888)
+        RuntimeEnvironment.getApplication().getDrawable(R.drawable.ic_launcher_foreground)!!
+            .apply { setBounds(0, 0, 1080, 1080) }.draw(Canvas(bitmap))
+        var drawn = 0
+        for (x in 0 until 1080 step 2) for (y in 0 until 1080 step 2) if (bitmap.getPixel(x, y) ushr 24 > 8) {
+            drawn++
+            val far = hypot(x - 540f, y - 540f)
+            assertTrue("Something is drawn $far tenths of a dp from the middle", far <= 330f)
+        }
+        assertTrue(drawn > 5000)
+        assertEquals("Nothing in the middle", 0, bitmap.getPixel(540, 540) ushr 24)
     }
 
     private fun hex(id: Int) = Integer.toHexString(RuntimeEnvironment.getApplication().getColor(id)).takeLast(6)
@@ -121,7 +160,7 @@ class BrandMarkTest {
         }
     }
 
-    @Test fun repliesShowTheOpenMarkAndADotOnATiltedOrbitWhileWorking() {
+    @Test fun repliesShowTheMarkAndADotOnATiltedOrbitWhileWorking() {
         val spinning = mutableStateOf(false)
         val reduced = mutableStateOf(false)
         lateinit var view: android.view.View
@@ -141,34 +180,33 @@ class BrandMarkTest {
                 pixels.getPixel((bounds.center.x + x * bounds.width).toInt(), (bounds.center.y + y * bounds.width).toInt())
             }
         }
-        /** The colour on the mark's own ring, [degrees] clockwise from 3 o'clock. */
-        fun at(degrees: Float): Int {
-            val turn = Math.toRadians(degrees.toDouble())
-            return pixel((20.5 / 60 * cos(turn)).toFloat(), (20.5 / 60 * sin(turn)).toFloat())
-        }
-        /** The colour on the thinking orbit, where its dot is at [degrees]. */
-        fun onOrbit(degrees: Float): Int {
+        /** A point of a tilted ellipse, [degrees] clockwise from its right end. */
+        fun onEllipse(a: Double, b: Double, degrees: Float): Int {
             val turn = Math.toRadians(degrees.toDouble())
             val tilt = Math.toRadians(ORBIT_TILT.toDouble())
-            val x = 0.4 * cos(turn)
-            val y = 0.4 * ORBIT_FLATNESS * sin(turn)
+            val x = a * cos(turn)
+            val y = b * sin(turn)
             return pixel((x * cos(tilt) - y * sin(tilt)).toFloat(), (x * sin(tilt) + y * cos(tilt)).toFloat())
         }
+        /** The colour on the mark's own orbit. */
+        fun at(degrees: Float) = onEllipse(30 / 60.0, 12.5 / 60, degrees)
+        /** The colour on the thinking orbit, where its dot is at [degrees]. */
+        fun onOrbit(degrees: Float) = onEllipse(0.4, 0.4 * ORBIT_FLATNESS, degrees)
         val dot = Color.Red.toArgb()
         val gap = Color.Black.toArgb()
         fun checkAtRest() {
             assertEquals(dot, at(REST_DEGREES))
-            // The old ring was closed here, on both sides of the dot.
-            assertEquals(gap, at(REST_DEGREES - 24.5f))
-            assertEquals(gap, at(REST_DEGREES + 24.5f))
-            for (degrees in listOf(5f, 90f, 180f, 265f)) assertEquals(Color.White.toArgb(), at(degrees))
+            // The gap on both sides of the dot.
+            assertEquals(gap, at(REST_DEGREES - 23f))
+            assertEquals(gap, at(REST_DEGREES + 23f))
+            for (degrees in listOf(0f, 60f, 120f, 180f, 230f)) assertEquals(Color.White.toArgb(), at(degrees))
         }
         checkAtRest()
         compose.mainClock.autoAdvance = false
         compose.runOnUiThread { spinning.value = true; androidx.compose.runtime.snapshots.Snapshot.sendApplyNotifications() }
         compose.mainClock.advanceTimeBy(500)
         // 500 of 1200 ms round the orbit, and the mark is gone.
-        assertEquals(gap, at(90f))
+        assertEquals(gap, at(180f))
         assertFalse("The dot did not move", onOrbit(REST_DEGREES) == dot)
         assertTrue("The dot is not on its orbit", (0 until 360 step 5).any { onOrbit(it.toFloat()) == dot })
         compose.runOnUiThread { reduced.value = true; androidx.compose.runtime.snapshots.Snapshot.sendApplyNotifications() }

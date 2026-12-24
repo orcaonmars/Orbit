@@ -20,36 +20,40 @@ import kotlin.math.cos
 import kotlin.math.sin
 
 /*
- * Orbit's one mark: a C that reads as a speech bubble, with a flat dot in its opening. The system surfaces use
- * vector copies of it (res/drawable/ic_launcher_*, ic_splash_mark_art, ic_orbit_glyph) and the web page has
- * docs/site/mark.svg. BrandMarkTest checks that they all share these shapes.
+ * Orbit's one mark: a tilted orbit with a flat dot in its gap. The drawings are the files in docs/brand/source. The
+ * system surfaces use vector copies of them (res/drawable/ic_launcher_*, ic_splash_mark_art, ic_orbit_glyph) and the
+ * web page has docs/site/mark.svg. BrandMarkTest checks that they all share these shapes.
  */
 
-/** Where the dot rests when nothing is happening: in the middle of the C's opening, as in the logo. */
-internal const val REST_DEGREES = -45f
+/** Where the dot rests when nothing is happening: in the orbit's gap, as in the logo. */
+internal const val REST_DEGREES = -65f
 
-/** The bubble's tail, in the 108-unit launcher grid. */
-internal const val MARK_TAIL = "M33.35 67.62Q34.1 68.75 33.83 70.45L32.58 76.68Q32.28 78.04 33.63 77.66L40.15 75.8Q41.52 75.42 " +
-    "42.76 76.05L43.5 72.2L37 66.25Z"
+/** The orbit in app.svg, in the 108-unit launcher grid. */
+internal const val MARK_ORBIT = "M46.44 43.95A30 12.5 -30 1 0 73.39 35.6"
 
-private val tail by lazy { PathParser().parsePathString(MARK_TAIL).toPath() }
+/** The orbit in micro.svg, in a 16-unit grid: rounder and heavier, for less than 24 dp. */
+internal const val SMALL_MARK_ORBIT = "M5.57 6.57A6.5 2.9 -28 1 0 12.75 4.69"
 
-/** The mark at the bolder weight of ic_orbit_glyph. */
+private val orbit by lazy { PathParser().parsePathString(MARK_ORBIT).toPath() }
+private val smallOrbit by lazy { PathParser().parsePathString(SMALL_MARK_ORBIT).toPath() }
+
 internal fun DrawScope.drawOrbitMark(ringColor: Color, dotColor: Color) {
-    val unit = size.minDimension / 60f
+    val small = size.minDimension < 24.dp.toPx()
+    val unit = size.minDimension / if (small) 16f else 60f
+    val middle = if (small) 8f else 54f
     withTransform({
-        translate(center.x - 54f * unit, center.y - 54f * unit)
+        translate(center.x - middle * unit, center.y - middle * unit)
         scale(unit, unit, Offset.Zero)
     }) {
-        drawPath(tail, ringColor)
-        drawArc(ringColor, startAngle = 0f, sweepAngle = 270f, useCenter = false,
-            topLeft = Offset(33.5f, 33.5f), size = Size(41f, 41f), style = Stroke(10f, cap = StrokeCap.Round))
-        drawCircle(dotColor, radius = 6.5f, center = Offset(68.5f, 39.5f))
+        drawPath(if (small) smallOrbit else orbit, ringColor,
+            style = Stroke(if (small) 1.5f else 4.5f, cap = StrokeCap.Round))
+        if (small) drawCircle(dotColor, radius = 2f, center = Offset(9f, 5f))
+        else drawCircle(dotColor, radius = 6f, center = Offset(59.32f, 37.85f))
     }
 }
 
 /** How far the thinking orbit leans, up to the right. */
-internal const val ORBIT_TILT = -20f
+internal const val ORBIT_TILT = -30f
 
 /** The orbit's height for its width. */
 internal const val ORBIT_FLATNESS = 12.5f / 30f
@@ -67,9 +71,8 @@ internal fun DrawScope.drawThinkingOrbit(ringColor: Color, dotColor: Color, degr
 }
 
 /**
- * The mark as a thin line, for the Stop button's edge and the voice screen, where the full weight would cover
- * what is inside it. It leaves out the tail but keeps the C and the dot. The opening is as wide as it looks in
- * the full mark, where the round ends of the heavy C take up a third of it.
+ * A thin ring with a dot in its gap, for the Stop button's edge and the voice screen, where a tilted orbit would
+ * cross what is inside it.
  */
 internal fun DrawScope.drawThinOrbitMark(
     ringColor: Color, dotColor: Color, degrees: Float, radius: Float, ringWidth: Float, dotRadius: Float
