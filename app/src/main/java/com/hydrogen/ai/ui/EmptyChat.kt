@@ -514,12 +514,13 @@ internal fun EmptyChatPlaceholder(
             if (configured) {
                 if (onPickPersona != null) {
                     when {
-                        loadingAssistants -> if (showAssistants) NoticeCard(uiResources.getString(R.string.ui_loading_assistants))
+                        loadingAssistants -> if (showAssistants) NoticeCard(NoticeKind.INFO, uiResources.getString(R.string.ui_loading_assistants))
                         assistantLoadFailed -> NoticeCard(
-                            uiResources.getString(R.string.ui_couldn_t_open_your_saved_assistants_nothing_was_changed), uiResources.getString(R.string.reply_try_again)
-                        ) { assistantAttempt++ }
-                        !showEditor && !showImport && savingAssistant -> NoticeCard(uiResources.getString(R.string.ui_saving_assistants))
-                        !showEditor && !showImport -> assistantSaveError?.let { NoticeCard(it) }
+                            NoticeKind.ERROR, uiResources.getString(R.string.ui_couldn_t_open_your_saved_assistants_nothing_was_changed),
+                            ChatNoticeAction(uiResources.getString(R.string.reply_try_again)) { assistantAttempt++ }
+                        )
+                        !showEditor && !showImport && savingAssistant -> NoticeCard(NoticeKind.INFO, uiResources.getString(R.string.ui_saving_assistants))
+                        !showEditor && !showImport -> assistantSaveError?.let { NoticeCard(NoticeKind.ERROR, it) }
                     }
                 }
                 // A persona never overwrites instructions the user wrote; those are edited in Chat instructions.
