@@ -16,6 +16,7 @@ import android.content.ClipData
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
+import androidx.annotation.StringRes
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.BorderStroke
@@ -70,6 +71,8 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.File
 
+private const val PDF = "application/pdf"
+
 private sealed interface DocumentState {
     data object Working : DocumentState
     data class Ready(val file: File, val preview: ImageBitmap, val pages: Int) : DocumentState
@@ -102,7 +105,7 @@ fun DocumentCard(document: ReplyPart.Document, streaming: Boolean, showTextToggl
         }
     }
     val ready = state as? DocumentState.Ready
-    val saveLauncher = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/pdf")) { uri ->
+    val saveLauncher = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument(PDF)) { uri ->
         val file = ready?.file ?: return@rememberLauncherForActivityResult
         if (uri == null) return@rememberLauncherForActivityResult
         scope.launch {
@@ -210,14 +213,14 @@ fun DocumentCard(document: ReplyPart.Document, streaming: Boolean, showTextToggl
                 FlowRow(horizontalArrangement = apart, verticalArrangement = apart) {
                     OrbitButton(
                         uiResources.getString(R.string.ui_open),
-                        onClick = { openPdf(context, ready.file) },
+                        onClick = { openFile(context, ready.file, PDF, R.string.ui_no_app_here_opens_pdfs_use_share_or_save) },
                         contentPadding = compact,
                         modifier = Modifier.semantics { contentDescription = uiResources.getString(R.string.ui_open_e19306, document.title) },
                         style = OrbitButtonStyle.Tonal
                     )
                     OrbitButton(
                         uiResources.getString(R.string.reply_share),
-                        onClick = { sharePdf(context, ready.file) },
+                        onClick = { shareFile(context, ready.file, PDF, R.string.ui_share_pdf, R.string.ui_no_app_can_share_this_pdf) },
                         contentPadding = compact,
                         modifier = Modifier.semantics { contentDescription = uiResources.getString(R.string.ui_share, document.title) },
                         style = OrbitButtonStyle.Secondary
@@ -281,30 +284,29 @@ fun MakePdfOffer(content: String) {
     }
 }
 
-private fun copyTo(context: Context, file: File, uri: Uri): Boolean = runCatching {
+internal fun copyTo(context: Context, file: File, uri: Uri): Boolean = runCatching {
     context.contentResolver.openOutputStream(uri)?.use { out -> file.inputStream().use { it.copyTo(out) } } ?: error("No output")
 }.isSuccess
 
-private fun pdfUri(context: Context, file: File): Uri =
+private fun fileUri(context: Context, file: File): Uri =
     FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", file)
 
-private fun openPdf(context: Context, file: File) {
+/** Shows [file] in another app, or [noApp] when there is none. */
+internal fun openFile(context: Context, file: File, mime: String, @StringRes noApp: Int) {
     val view = Intent(Intent.ACTION_VIEW)
-        .setDataAndType(pdfUri(context, file), "application/pdf")
+        .setDataAndType(fileUri(context, file), mime)
         .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-    runCatching { context.startActivity(view) }.onFailure {
-        OrbitNotices.show(context.getString(R.string.ui_no_app_here_opens_pdfs_use_share_or_save))
-    }
+    runCatching { context.startActivity(view) }.onFailure { OrbitNotices.show(context.getString(noApp)) }
 }
 
-private fun sharePdf(context: Context, file: File) {
-    val uri = pdfUri(context, file)
+internal fun shareFile(context: Context, file: File, mime: String, @StringRes heading: Int, @StringRes noApp: Int) {
+    val uri = fileUri(context, file)
     val send = Intent(Intent.ACTION_SEND)
-        .setType("application/pdf")
+        .setType(mime)
         .putExtra(Intent.EXTRA_STREAM, uri)
         .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
     send.clipData = ClipData.newRawUri(file.name, uri)
-    runCatching { context.startActivity(Intent.createChooser(send, context.getString(R.string.ui_share_pdf))) }.onFailure {
-        OrbitNotices.show(context.getString(R.string.ui_no_app_can_share_this_pdf))
+    runCatching { context.startActivity(Intent.createChooser(send, context.getString(heading))) }.onFailure {
+        OrbitNotices.show(context.getString(noApp))
     }
 }

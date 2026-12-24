@@ -896,7 +896,7 @@ private fun MessageStatusContent(
 
 /**
  * User text is shown verbatim; model replies are rendered as Markdown with copyable code blocks, and a document the
- * model wrote between `<pdf>` tags becomes a PDF card.
+ * model wrote between `<pdf>` tags becomes a PDF card, and a deck or a workbook a card of its own.
  */
 @Composable
 private fun MessageBody(
@@ -922,6 +922,7 @@ private fun MessageBody(
                 when (part) {
                     is ReplyPart.Text -> WithAnswerPhotos(replyPhotos) { MarkdownMessage(content = part.markdown, selectable = selectable, writing = streaming) }
                     is ReplyPart.Document -> DocumentCard(document = part, streaming = streaming)
+                    is ReplyPart.Office -> OfficeCard(part, streaming)
                 }
             }
         }

@@ -4,7 +4,13 @@ License:  MIT, see assets/licenses/word.txt
 Built by: scripts/drawings, with every package version and checksum in its package-lock.json
 SHA-256 of the file:     4f791ef80cf46adf71c22273ec3a18eb3355400da20d9e1980c984ce0b7afb0b
 
-To check or update it, see assets/diagram/SOURCE.txt. After an update, change the versions and checksum here and in
+office.js
+Made of:  pptxgenjs 4.0.1, exceljs 4.4.0 and fflate 0.8.4, and scripts/drawings/office
+License:  MIT, see assets/licenses/office.txt
+Built by: scripts/drawings, as above
+SHA-256 of the file:     9f3267172b342df5e242e0c8ba561c79793fdec72a2956cc0b015f1eafaf6240
+
+To check or update them, see assets/diagram/SOURCE.txt. After an update, change the versions and checksums here and in
 BundledRendererFilesTest.
 
-page.html and scripts/drawings/word/word.js are Orbit's own and are under Orbit's MIT License.
+page.html, office.html, scripts/drawings/word/word.js and scripts/drawings/office are Orbit's own and are under Orbit's MIT License.

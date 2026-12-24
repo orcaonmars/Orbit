@@ -49,6 +49,7 @@ internal object ChatHistoryFile {
 
     private class Turn(val role: MessageRole, val text: String, val time: Long?)
     private class Node(val parent: String?, val turn: Turn?)
+    private val fileTag = Regex("<(?=pdf|slides|sheets)", RegexOption.IGNORE_CASE)
     private val address = Regex("""[\p{L}\p{N}._%+\-]{1,128}@[\p{L}\p{N}.\-]{1,255}""")
 
     /** Stream one mapping at a time. The caller owns the stream and runs this on an I/O dispatcher. */
@@ -471,7 +472,7 @@ internal object ChatHistoryFile {
                 ) line.replace("orbit-pc", "text", ignoreCase = true) else line
             }
         } else clean
-        return passive.replace("<pdf", "&lt;pdf", ignoreCase = true)
+        return fileTag.replace(passive, "&lt;")
     }
 
     internal fun limit(valid: Boolean) { if (!valid) throw TooLarge() }

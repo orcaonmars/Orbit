@@ -13,21 +13,28 @@ import android.graphics.pdf.PdfRenderer
 import android.os.ParcelFileDescriptor
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.material3.Surface
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.hydrogen.ai.model.MdBlock
+import com.hydrogen.ai.model.OfficeKind
 import com.hydrogen.ai.model.ReplyPart
 import com.hydrogen.ai.ui.DocumentCard
+import com.hydrogen.ai.ui.OfficeCard
+import com.hydrogen.ai.ui.visual.LocalVisualMessage
 import com.hydrogen.ai.ui.theme.HydrogenAITheme
 import com.hydrogen.ai.ui.theme.OrbitTheme
 import com.hydrogen.ai.ui.PdfExport
 import com.hydrogen.ai.ui.diagram.HiddenPageDrawer
 import com.hydrogen.ai.ui.document.DocumentPictures
+import com.hydrogen.ai.ui.document.OfficeExport
 import com.hydrogen.ai.ui.document.WordExport
 import java.io.ByteArrayOutputStream
 import java.io.File
@@ -35,20 +42,27 @@ import java.util.zip.ZipFile
 import kotlinx.coroutines.runBlocking
 
 /**
- * PDF and Word files on a disposable debug emulator, through the real PdfDocument, PdfRenderer and WebView. It checks:
+ * PDF, Word, PowerPoint and Excel files on a disposable debug emulator, through the real PdfDocument, PdfRenderer and WebView. It checks:
  * 1. the bytes are a PDF (`%PDF-` header) and the document runs to more than one A4 page;
  * 2. a document with a table and a fenced code block renders without error (the text itself is not read back);
  * 3. writeToCache puts the file in the app's documents cache, and a second call returns the same file;
  * 4. preview renders the first page at the requested width, and reports the same page count as render;
  * 5. a document with formulas, diagrams, a chart, code, a long table and Chinese text (assets/document.md) becomes a PDF
- *    with the drawings and colours in it, and a Word file with equations, pictures and the same words.
+ *    with the drawings and colours in it, and a Word file with equations, pictures and the same words;
+ * 6. a deck of 10 slides and a workbook of 3 sheets (the samples Orbit Desktop's tests use) become files with charts and
+ *    formulas, and JSON with a mistake says where it is.
  *
  * Run it with `gradlew :app:pdfExportDeviceTest` (see docs/BUILDING.md). The Gradle task clears the debug app's data
- * first, and only on an emulator. Receipt: files/pdf-export.json, and both
- * files of the last check in files/documents, in the debug app.
+ * first, and only on an emulator. Receipt: files/pdf-export.json, and the
+ * files of the last two checks in files/documents, in the debug app.
  */
 class PdfExportInstrumentation : Instrumentation() {
     private var disposable = false
+
+    /** Opened once: Android would only bring it back a second time, and startActivitySync waits for a new one. */
+    private val opened by lazy {
+        startActivitySync(Intent(targetContext, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) as ComponentActivity
+    }
 
     override fun onCreate(arguments: Bundle?) {
         super.onCreate(arguments)
@@ -99,11 +113,12 @@ class PdfExportInstrumentation : Instrumentation() {
             preview.bitmap.recycle()
 
             val rich = richDocument()
+            val office = officeFiles()
 
             File(targetContext.filesDir, "pdf-export.json").writeText(
                 """{"bytes":${pdf.size},"pages":$pages,"cachedFile":"${first.name}","passed":true}"""
             )
-            report.putString("stream", "ORBIT_PDF_EXPORT_PASS: $pages pages, ${pdf.size} bytes, cached once, preview ${PREVIEW_WIDTH} px wide; $rich\n")
+            report.putString("stream", "ORBIT_PDF_EXPORT_PASS: $pages pages, ${pdf.size} bytes, cached once, preview ${PREVIEW_WIDTH} px wide; $rich; $office\n")
             finish(Activity.RESULT_OK, report)
         } catch (failure: Throwable) {
             report.putString("stream", "ORBIT_PDF_EXPORT_FAIL: ${failure.message}\n${failure.stackTraceToString()}\n")
@@ -159,11 +174,69 @@ class PdfExportInstrumentation : Instrumentation() {
         return "rich PDF in $pdfTime ms with $pictures pictures, Word file in $wordTime ms"
     }
 
+    private fun officeFiles(): String {
+        fun sample(name: String) = context.assets.open(name).use { it.readBytes().decodeToString() }
+        val kept = File(targetContext.filesDir, "documents")
+        val start = System.nanoTime()
+        val deck = runBlocking { OfficeExport.writeToCache(targetContext, OfficeKind.SLIDES, "Tide pools", sample("office-slides.json"), "Chart") }
+        val time = (System.nanoTime() - start) / 1_000_000
+        check(deck.count == 10 && deck.file.name.endsWith(".pptx") && deck.contents.isNotBlank()) { "${deck.file.name} has ${deck.count} slides" }
+        deck.file.copyTo(File(kept, "sample.pptx"), overwrite = true)
+        ZipFile(deck.file).use { zip ->
+            val names = zip.entries().asSequence().map { it.name }.toList()
+            check(names.count { Regex("ppt/slides/slide\\d+\\.xml").matches(it) } == 10) { "The deck has $names" }
+            check(names.any { it.startsWith("ppt/charts/chart") }) { "The deck has no chart" }
+        }
+        val book = runBlocking { OfficeExport.writeToCache(targetContext, OfficeKind.SHEETS, "Budget", sample("office-sheets.json"), "Chart") }
+        check(book.count == 3 && book.file.name.endsWith(".xlsx")) { "${book.file.name} has ${book.count} sheets" }
+        book.file.copyTo(File(kept, "sample.xlsx"), overwrite = true)
+        ZipFile(book.file).use { zip ->
+            val sheets = (1..3).map { zip.getInputStream(zip.getEntry("xl/worksheets/sheet$it.xml")).readBytes().decodeToString() }
+            check(sheets.any { "<f>" in it }) { "The workbook has no formulas" }
+        }
+        val again = runBlocking { OfficeExport.writeToCache(targetContext, OfficeKind.SHEETS, "Budget", sample("office-sheets.json"), "Chart") }
+        check(again.file == book.file && again.contents == book.contents) { "The workbook was not kept" }
+        val mistake = runCatching {
+            runBlocking { OfficeExport.writeToCache(targetContext, OfficeKind.SHEETS, "Plan", BROKEN, "Chart") }
+        }.exceptionOrNull()
+        check(mistake is OfficeExport.Mistake && mistake.message.isNotBlank()) { "A broken formula gave $mistake" }
+        showsTheOfficeCards(sample("office-slides.json"), sample("office-sheets.json"))
+        return "a deck in $time ms and a workbook"
+    }
+
+    private fun showsTheOfficeCards(slides: String, sheets: String) {
+        val ui = SyntheticUi(this, disposable)
+        val activity = opened
+        for ((theme, dark) in listOf("dark" to true, "light" to false)) {
+            runOnMainSync {
+                activity.setContent {
+                    HydrogenAITheme(darkTheme = dark) {
+                        Surface(Modifier.fillMaxSize(), color = OrbitTheme.colors.bg, contentColor = OrbitTheme.colors.text) {
+                            CompositionLocalProvider(LocalVisualMessage provides {}) {
+                                Column(Modifier.safeDrawingPadding().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                                    OfficeCard(ReplyPart.Office(OfficeKind.SLIDES, "Tide pools", slides, complete = true), streaming = false)
+                                    OfficeCard(ReplyPart.Office(OfficeKind.SHEETS, "", sheets, complete = true), streaming = false)
+                                    OfficeCard(ReplyPart.Office(OfficeKind.SHEETS, "Plan", BROKEN, complete = true), streaming = false)
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+            ui.waitFor(targetContext.getString(R.string.office_fix_sheets))
+            ui.waitFor(targetContext.resources.getQuantityString(R.plurals.office_slides, 10, 10))
+            Thread.sleep(700)
+            File(targetContext.filesDir, "documents/office-$theme.png").outputStream().use {
+                uiAutomation.takeScreenshot().compress(Bitmap.CompressFormat.PNG, 100, it)
+            }
+        }
+    }
+
     /** The card in both themes, and Save as Word up to Android's own file picker. */
     private fun showsTheCard(markdown: String) {
         val ui = SyntheticUi(this, disposable)
+        val activity = opened
         declineUpdateChecks(targetContext)
-        val activity = startActivitySync(Intent(targetContext, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) as ComponentActivity
         for ((theme, dark) in listOf("dark" to true, "light" to false)) {
             runOnMainSync {
                 activity.setContent {
@@ -211,6 +284,7 @@ class PdfExportInstrumentation : Instrumentation() {
     }
 
     private companion object {
+        const val BROKEN = """{"sheets":[{"name":"Plan","columns":[{"header":"Cost"}],"rows":[["=SUM(B2"]]}]}"""
         const val RICH_TITLE = "Tide pool report"
         const val TITLE = "Synthetic export"
         const val PARAGRAPHS = 120

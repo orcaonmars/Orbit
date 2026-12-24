@@ -1,11 +1,22 @@
 package com.hydrogen.ai.model
 
-/** A reply split into ordinary text and the documents the model wrote between `<pdf>` tags. */
+import java.util.Locale
+
+/** A reply split into ordinary text and the files the model wrote between `<pdf>`, `<slides>` or `<sheets>` tags. */
 sealed class ReplyPart {
     data class Text(val markdown: String) : ReplyPart()
 
     /** [complete] is false while the closing tag has not arrived yet (still streaming, or the reply was cut off). */
     data class Document(val title: String, val markdown: String, val complete: Boolean) : ReplyPart()
+
+    /** A deck or a workbook. [json] is checked by the page that makes the file. [title] is empty when the model gave none. */
+    data class Office(val kind: OfficeKind, val title: String, val json: String, val complete: Boolean) : ReplyPart()
+}
+
+/** The tag a model writes for a deck or a workbook, and the file it becomes. */
+enum class OfficeKind(val tag: String, val ending: String, val mime: String) {
+    SLIDES("slides", ".pptx", "application/vnd.openxmlformats-officedocument.presentationml.presentation"),
+    SHEETS("sheets", ".xlsx", "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")
 }
 
 /**
@@ -16,10 +27,10 @@ sealed class ReplyPart {
 object PdfMarkdown {
 
     private val OPEN_TAG = Regex(
-        "<pdf(?:\\s+title\\s*=\\s*[\"“'](.{0,160}?)[\"”'])?\\s*>",
+        "<(pdf|slides|sheets)(?:\\s+title\\s*=\\s*[\"“'](.{0,160}?)[\"”'])?\\s*>",
         RegexOption.IGNORE_CASE
     )
-    private val CLOSE_TAG = Regex("</pdf\\s*>", RegexOption.IGNORE_CASE)
+    private val CLOSE_TAG = Regex("</(pdf|slides|sheets)\\s*>", RegexOption.IGNORE_CASE)
 
     /** A whole document wrapped in one code fence would print as code, so a lone outer fence is removed. */
     private val OUTER_FENCE = Regex("^\\s*```[a-zA-Z]*[ \\t]*\\n(.*)\\n\\s*```\\s*$", RegexOption.DOT_MATCHES_ALL)
@@ -40,7 +51,7 @@ object PdfMarkdown {
             val open = tag.match
             val before = content.substring(cursor, open.range.first)
             if (before.isNotBlank()) parts += ReplyPart.Text(before.trim())
-            while (i < tags.size && tags[i].open) i++
+            while (i < tags.size && (tags[i].open || tags[i].name != tag.name)) i++
             val close = tags.getOrNull(i)?.match
             val rawBody = content.substring(open.range.last + 1, close?.range?.first ?: content.length)
             val body = OUTER_FENCE.find(rawBody)?.groupValues?.get(1)?.takeUnless { inner ->
@@ -50,8 +61,11 @@ object PdfMarkdown {
                     candidate.length >= 3 && candidate.all { it == '`' }
                 }
             } ?: rawBody
-            val title = open.groupValues[1].trim().ifEmpty { titleOf(body) }
-            parts += ReplyPart.Document(title, body.trim('\n', '\r', ' '), complete = close != null)
+            val title = open.groupValues[2].trim()
+            val text = body.trim('\n', '\r', ' ')
+            val office = OfficeKind.entries.firstOrNull { it.tag == tag.name }
+            parts += if (office == null) ReplyPart.Document(title.ifEmpty { titleOf(body) }, text, complete = close != null)
+                else ReplyPart.Office(office, title, text, complete = close != null)
             if (close == null) return parts
             cursor = close.range.last + 1
             i++
@@ -64,24 +78,34 @@ object PdfMarkdown {
     /** True only for actual document markup, not examples inside code. */
     fun hasDocument(content: String): Boolean = documentTags(content).any { it.open }
 
-    /** Remove actual document wrappers while preserving literal code and unmatched closing tags. */
-    fun plainText(content: String): String {
+    /**
+     * Remove actual document wrappers while preserving literal code and unmatched closing tags. A deck or a workbook is
+     * JSON, which nobody wants to read or hear, so [office] says what stands in for it.
+     */
+    fun plainText(content: String, office: (title: String, json: String) -> String = { title, _ -> title }): String {
         val tags = documentTags(content)
         if (tags.none { it.open }) return content
         val out = StringBuilder(content.length)
         var cursor = 0
-        var inside = false
-        for (tag in tags) {
-            if (tag.open == inside) continue
-            out.append(content, cursor, tag.match.range.first)
-            cursor = tag.match.range.last + 1
-            inside = tag.open
+        var inside: DocumentTag? = null
+        fun close(end: Int) {
+            val open = inside
+            if (open == null || open.name == "pdf") out.append(content, cursor, end)
+            else out.append(office(open.match.groupValues[2].trim(), content.substring(cursor, end).trim()))
         }
-        out.append(content, cursor, content.length)
+        for (tag in tags) {
+            if (if (inside == null) !tag.open else tag.open || tag.name != inside.name) continue
+            close(tag.match.range.first)
+            cursor = tag.match.range.last + 1
+            inside = tag.takeIf { it.open }
+        }
+        close(content.length)
         return out.toString().trim()
     }
 
-    private data class DocumentTag(val match: MatchResult, val open: Boolean)
+    private data class DocumentTag(val match: MatchResult, val open: Boolean) {
+        val name = match.groupValues[1].lowercase(Locale.ROOT)
+    }
     private val FENCE_LINE = Regex("(?m)^[ \t]{0,3}(`{3,}|~{3,})([^\r\n]*)")
     private val BACKTICK_RUN = Regex("`+")
 

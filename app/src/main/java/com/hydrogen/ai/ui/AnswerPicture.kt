@@ -96,6 +96,7 @@ internal object AnswerPicture {
             when (it) {
                 is ReplyPart.Text -> it.markdown
                 is ReplyPart.Document -> it.markdown
+                is ReplyPart.Office -> it.title
             }
         }.trim().takeIf { it.isNotEmpty() }
     }

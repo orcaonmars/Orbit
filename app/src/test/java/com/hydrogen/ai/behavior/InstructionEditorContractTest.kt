@@ -22,9 +22,10 @@ class InstructionEditorContractTest {
     )
 
     @Test
-    fun defaultStyleIsSevenLinesStartingWithOrbitIdentity() {
+    fun defaultStyleIsNineLinesStartingWithOrbitIdentity() {
         val lines = OrbitInstructions.DEFAULT_STYLE.split("\n")
-        assertEquals(7, lines.size)
+        assertEquals(9, lines.size)
+        for (tag in listOf("pdf", "slides", "sheets")) assertTrue(lines.any { "<$tag title=" in it && "</$tag>" in it })
         assertTrue(lines.any { "```mermaid" in it && "```chart" in it })
         assertTrue(lines.first().startsWith("You are Orbit, a helpful assistant."))
         assertTrue(lines.none { it.isBlank() })

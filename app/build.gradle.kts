@@ -293,7 +293,7 @@ registerDeviceTask(
     name = "pdfExportDeviceTest",
     runnerClass = PDF_EXPORT_RUNNER,
     passMarker = "ORBIT_PDF_EXPORT_PASS",
-    what = "Makes PDF and Word files with formulas, drawings, code and tables in the real WebView, on a disposable emulator."
+    what = "Makes PDF, Word, PowerPoint and Excel files with formulas, drawings, code and tables in the real WebView, on a disposable emulator."
 )
 
 registerDeviceTask(

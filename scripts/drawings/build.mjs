@@ -30,6 +30,21 @@ const styleText = { name: 'style-text', setup(build) {
 const visuals = {};
 for (const name of ['chart', 'three', 'katex']) visuals[name] = await bundle(`visual/${name}.js`, { target: 'chrome88', plugins: [styleText] });
 const word = await bundle('word/word.js');
+// exceljs and pptxgenjs come with code for Node: files, streams, downloads, CSV and passwords. Orbit only writes files in a
+// page without a network, so each of those is swapped for a small part of its own, and none of their packages is needed.
+const swaps = [
+  [/^jszip$/, 'zip.ts'],
+  [/(?:^|\/)utils\/zip-stream$/, 'zip-writer.ts'],
+  [/^(?:node:)?(?:fs|fs\/promises|https|crypto|buffer|events|stream)$|^(?:uuid|saxes|readable-stream|image-size)$|\/csv\/csv$|\/utils\/(?:stream-buf|parse-sax|encryptor)$|^\.\/parse-sax$/, 'left-out.ts'],
+];
+const officeParts = { name: 'office-parts', setup(build) {
+  build.onResolve({ filter: /./ }, ({ path, importer }) => {
+    if (!/[\\/]node_modules[\\/](?:exceljs|pptxgenjs)[\\/]/.test(importer)) return undefined;
+    const found = swaps.find(([name]) => name.test(path));
+    return found && { path: join(here, 'office', found[1]) };
+  });
+} };
+const office = await bundle('office/page.ts', { plugins: [officeParts], define: { global: 'globalThis' } });
 // These scripts sit inside a page, so text that would end or hide their own tag is written with an escape. It only occurs in strings.
 const insidePage = (result) => Buffer.from(result.outputFiles[0].text.replaceAll('<!--', '<\\!--').replaceAll('</script', '<\\/script').trimEnd());
 
@@ -61,6 +76,8 @@ const files = {
   'licenses/visuals.txt': Buffer.from(await notices('The libraries inside assets/visual. scripts/drawings builds those files.', Object.values(visuals))),
   'document/word.js': Buffer.from(word.outputFiles[0].contents),
   'licenses/word.txt': Buffer.from(await notices('The libraries inside assets/document/word.js. scripts/drawings builds that file.', [word], ['fflate', 'nanoid'])),
+  'document/office.js': Buffer.from(office.outputFiles[0].contents),
+  'licenses/office.txt': Buffer.from(await notices('The libraries inside assets/document/office.js. scripts/drawings builds that file.', [office])),
   'diagram/chart.js': Buffer.from(made.outputFiles[0].contents),
   'diagram/mermaid.min.js': await readFile(join(mermaid, 'dist/mermaid.min.js')),
   'licenses/charts.txt': Buffer.from(await notices('The libraries inside assets/diagram/chart.js. scripts/drawings builds that file.', [made])),
