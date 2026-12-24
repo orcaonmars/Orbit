@@ -104,7 +104,7 @@ it without signing variables. Then leave the signature out of the comparison:
 python scripts/reproducible_build.py compare --ignore-signature Orbit-Android-X.Y.Z.apk app/build/outputs/apk/release/app-release-unsigned.apk
 ```
 
-This does not check who signed the file; use `apksigner` for [that](#3-check-the-signature). Releases up to 1.1.0 came
+This does not check who signed the file; use `apksigner` for [that](#3-check-the-signature). Releases before 1.2.0 came
 before this setup and are not expected to match.
 
 ## Device tests

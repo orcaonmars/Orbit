@@ -24,8 +24,6 @@ To add it by hand, choose **Add app** and fill in:
 | App source URL | `https://github.com/orcaonmars/Orbit` |
 | Filter APKs by regular expression | `Orbit-Android-.*\.apk` |
 
-The filter fits version 1.2.0 and later. Version 1.1.0 has another file name, so leave the filter empty for that one.
-
 ## If Android stops the install
 
 Google is starting to check who makes the apps you install, country by country from January 2027. Orbit's developer isn't
