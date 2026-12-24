@@ -332,15 +332,17 @@ class HttpGeminiHydrogenRelayBackend(
         onStreamDelta: suspend (StreamDelta) -> Unit,
         steps: RequestSteps
     ): ChatDispatchResult {
-        val chatMessages = payloadBuild.body?.get("messages") as? JsonArray ?: JsonArray(emptyList())
+        // This format has its own way to say what tools did, so only the chat itself is converted.
+        val chatMessages = JsonArray((payloadBuild.body?.get("messages") as? JsonArray).orEmpty().take(request.messages.size))
         val webSearch = request.hostedSearch == WebSearch.OPENAI
         val body = OpenAiResponsesProtocol.requestBody(
             model = model,
             stream = useStream,
-            input = OpenAiResponsesProtocol.inputItems(chatMessages),
+            input = JsonArray(OpenAiResponsesProtocol.inputItems(chatMessages) + request.toolRounds.flatMap(ToolMessages::responsesRound)),
             maxOutputTokens = request.completionTokenBudget,
             reasoningEffort = request.reasoningEffort,
-            webSearch = webSearch
+            webSearch = webSearch,
+            tools = request.tools
         )
         val service = serviceNameOf(baseUrl)
         var conn: HttpURLConnection? = null
@@ -375,6 +377,7 @@ class HttpGeminiHydrogenRelayBackend(
                         usedVision = payloadBuild.usedVision,
                         serviceName = service,
                         webSearch = webSearch,
+                        tools = request.tools.isNotEmpty(),
                         onStreamDelta = onStreamDelta
                     )
                 }
@@ -482,7 +485,8 @@ class HttpGeminiHydrogenRelayBackend(
         val root = buildJsonObject {
             put("model", model)
             put("stream", stream)
-            put("messages", JsonArray(messagesJson))
+            put("messages", JsonArray(messagesJson + request.toolRounds.flatMap(ToolMessages::chatRound)))
+            if (request.tools.isNotEmpty()) put("tools", ToolMessages.chatTools(request.tools))
             request.completionTokenBudget?.let { put("max_tokens", it) }
             request.reasoningEffort?.let { put("reasoning_effort", it) }
             request.openRouterReasoningEffort?.let { effort ->

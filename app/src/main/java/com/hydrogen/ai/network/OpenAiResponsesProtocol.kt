@@ -81,7 +81,8 @@ internal object OpenAiResponsesProtocol {
         input: JsonArray,
         maxOutputTokens: Int?,
         reasoningEffort: String?,
-        webSearch: Boolean = false
+        webSearch: Boolean = false,
+        tools: List<ModelTool> = emptyList()
     ): JsonObject = buildJsonObject {
         put("model", model)
         put("input", input)
@@ -90,10 +91,16 @@ internal object OpenAiResponsesProtocol {
         if (webSearch) {
             put("tools", JsonArray(listOf(buildJsonObject { put("type", "web_search") })))
             put("tool_choice", "auto")
+        } else if (tools.isNotEmpty()) {
+            put("tools", ToolMessages.responsesTools(tools))
+            // Reasoning goes back with the tool's answer, sealed, because nothing is stored. Other models refuse this field.
+            if (reasoningEffort != null || reasons.containsMatchIn(model)) put("include", JsonArray(listOf(JsonPrimitive("reasoning.encrypted_content"))))
         }
         maxOutputTokens?.let { put("max_output_tokens", it) }
         reasoningEffort?.let { effort -> put("reasoning", buildJsonObject { put("effort", effort) }) }
     }
+
+    private val reasons = Regex("(^|/)(o\\d|gpt-([5-9]|\\d\\d))")
 
     /** One event from the stream, or the whole body of a non-streamed reply, reduced to what Orbit uses. */
     internal sealed interface ResponsesEvent {
@@ -230,7 +237,9 @@ internal object OpenAiResponsesProtocol {
     fun usageOf(response: JsonObject?): TokenUsage? = ReportedUsage.responses(response)
 
     /** What a stream or whole reply has produced so far. Mutated only by [apply]. */
-    internal class Accumulator(webSearch: Boolean = false) {
+    internal class Accumulator(webSearch: Boolean = false, val tools: Boolean = false) {
+        /** Finished output items as they arrive. Some services leave them out of the last event. */
+        val items = mutableListOf<JsonObject>()
         val citations = if (webSearch) ResponseCitations() else null
         val text = StringBuilder()
         val thinking = StringBuilder()
@@ -272,6 +281,8 @@ internal object OpenAiResponsesProtocol {
                 val payload = data.joinToString("\n")
                 data.clear()
                 val event = parseEvent(payload, eventName, serviceName, acc.citations) { acc.nonText = true }
+                if (acc.tools && "output_item.done" in payload) runCatching { json.parseToJsonElement(payload) as? JsonObject }.getOrNull()
+                    ?.takeIf { stringOf(it["type"]) == "response.output_item.done" }?.let { (it["item"] as? JsonObject)?.let(acc.items::add) }
                 eventName = null
                 return when (event) {
                     is ResponsesEvent.Text -> {
@@ -336,6 +347,19 @@ internal object OpenAiResponsesProtocol {
                 wasStreamed = streamed
             )
         }
+        if (acc.tools && !finished.incomplete) {
+            val items = outputItems(response).ifEmpty { acc.items }
+            val calls = ToolMessages.responsesCalls(items)
+            if (calls.isNotEmpty()) return ChatDispatchResult.Success(
+                assistantText = text,
+                modelId = model,
+                turnMetadata = GeminiTurnMetadata(thinkingSummary = thinking, toolCalls = calls, finishReason = "tool_calls"),
+                usedVision = usedVision,
+                wasStreamed = streamed,
+                usage = usageOf(response),
+                toolReply = JsonArray(items)
+            )
+        }
         val reason = (response?.get("incomplete_details") as? JsonObject)?.let { stringOf(it["reason"]) }
         if (text.isBlank()) {
             return if (reason == "content_filter") {
@@ -373,7 +397,7 @@ internal object OpenAiResponsesProtocol {
 
     /** A whole (non-streamed) reply body. A JSON error envelope or a failed status is an error, never empty text. */
     fun finishJsonBody(
-        body: String, model: String, usedVision: Boolean, serviceName: String?, webSearch: Boolean = false
+        body: String, model: String, usedVision: Boolean, serviceName: String?, webSearch: Boolean = false, tools: Boolean = false
     ): ChatDispatchResult {
         val root = runCatching { json.parseToJsonElement(body) as? JsonObject }.getOrNull()
             ?: return emptyReply(serviceName, SecretRedactor.redact(body.takeWhole(400)).ifBlank { "(empty reply)" })
@@ -388,7 +412,7 @@ internal object OpenAiResponsesProtocol {
         if (status == "queued" || status == "in_progress" || status == "cancelled") {
             return emptyReply(serviceName, "status=$status; response did not complete")
         }
-        val acc = Accumulator(webSearch)
+        val acc = Accumulator(webSearch, tools)
         acc.accept(ResponsesEvent.Finished(root, incomplete = status == "incomplete"))
         return finish(acc, model, usedVision, streamed = false, serviceName = serviceName)
     }
@@ -402,15 +426,16 @@ internal object OpenAiResponsesProtocol {
         usedVision: Boolean,
         serviceName: String?,
         webSearch: Boolean = false,
+        tools: Boolean = false,
         onStreamDelta: suspend (StreamDelta) -> Unit
     ): ChatDispatchResult {
         if (useStream && contentType?.lowercase().orEmpty().contains("text/event-stream")) {
-            val acc = Accumulator(webSearch)
+            val acc = Accumulator(webSearch, tools)
             readEventStream(openBody() ?: ByteArrayInputStream(ByteArray(0)), serviceName, acc, onStreamDelta)
             return finish(acc, model, usedVision, streamed = true, serviceName = serviceName)
         }
         val body = openBody()?.bufferedReader(Charsets.UTF_8)?.use { it.readText() }.orEmpty()
-        return finishJsonBody(body, model, usedVision, serviceName, webSearch)
+        return finishJsonBody(body, model, usedVision, serviceName, webSearch, tools)
     }
 
     /** [take] that never ends on half of an emoji's surrogate pair, so a cut detail stays valid text. */
