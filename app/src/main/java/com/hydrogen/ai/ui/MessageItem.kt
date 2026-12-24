@@ -5,12 +5,15 @@ import android.widget.Toast
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.focusable
 import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.indication
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -260,6 +263,7 @@ internal fun MessageItem(
         var menuAt by remember(message.id) { mutableStateOf<IntOffset?>(null) }
         val haptics = LocalHapticFeedback.current
         val options = uiResources.getString(R.string.ui_message_options)
+        val focus = remember { MutableInteractionSource() }
         // For TalkBack and a keyboard, on whichever part of the reply is announced.
         val menuKeys = if (row) Modifier else Modifier
             .semantics { onLongClick(options) { menuAt = IntOffset.Zero; true } }
@@ -268,7 +272,9 @@ internal fun MessageItem(
                 if (opens && it.type == KeyEventType.KeyUp) menuAt = IntOffset.Zero
                 opens
             }
-            .focusable()
+            // Shows where the keyboard is, like the ripple on a button does.
+            .indication(focus, LocalIndication.current)
+            .focusable(interactionSource = focus)
         Box(modifier) {
         Column(
             modifier = Modifier
