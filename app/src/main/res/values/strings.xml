@@ -2515,6 +2515,7 @@
     <string name="picture_cost">About $%1$s, charged by %2$s to your API key. Only this description is sent.</string>
     <string name="picture_cap">This chat has used about $%1$s. This picture would reach its $%2$s cap.</string>
     <string name="picture_make">Make picture</string>
+    <string name="picture_illustration">Illustration made by AI</string>
     <string name="picture_made">Picture made from your description</string>
     <string name="picture_save">Save picture</string>
     <string name="picture_refused">The provider refused to make this picture. Describe it differently, then try again.</string>
