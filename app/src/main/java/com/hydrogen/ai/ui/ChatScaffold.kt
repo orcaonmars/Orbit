@@ -857,7 +857,9 @@ internal fun ChatBodyContent(
                         isSending = state.isSending,
                         temporaryChat = state.isTemporaryChat || chat?.temporary == true,
                         onRetry = { onRetryMessage(message.id) },
-                        followUps = if (onFollowUp == null || chat == null || chat.temporary ||
+                        // One row, under the newest reply, and only while the message box is empty.
+                        followUps = if (onFollowUp == null || !isLast || state.draftText.isNotEmpty() ||
+                            chat == null || chat.temporary ||
                             message.role != MessageRole.ASSISTANT || message.status != MessageStatus.COMPLETED
                         ) null else {
                             { FollowUpChips(chat, index, state.canDraftFollowUp, onFollowUp) }
