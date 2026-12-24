@@ -35,8 +35,7 @@ the overview. A model on your own server gets one more try, since that costs not
 
 **Why can’t I tap a photo number or find Fleet?**
 
-The 1.1.0 APK supports chat and photos. The demo’s photo links and the desktop
-connection need a [build from the current source](BUILDING.md#build). For Fleet,
+Photo links and Fleet need Orbit 1.2.0 or later, so [update Orbit](INSTALL.md) first. For Fleet,
 [pair your own Windows PC](DESKTOP-PREVIEW.md#pair-a-pc) and keep it reachable.
 
 **What stays on the phone?**
