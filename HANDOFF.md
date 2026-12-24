@@ -11,6 +11,7 @@ Where Orbit for Android stands after the December 2026 integration work. Nothing
 - After tools are merged: on a real phone, add a public tool server that has a sign-in page, sign in, and check that the browser returns to Orbit.
 - After pictures are merged: make one picture with an OpenAI key and one with a Google key (a few cents), and compare the shown price with the bill.
 - After scheduled prompts are merged: on a real phone, save one a few minutes ahead, close Orbit, and check the notification and the new chat. Try it once more after a restart of the phone.
+- After provider codes are merged: on two real phones, show a service as a QR code on one and scan it with the other.
 - After chat sync is merged in both apps: on a real phone and PC, turn it on in both, choose one chat, write on each side, then write on both with Wi-Fi off.
 
 ## Tools
@@ -30,6 +31,11 @@ neither. The phone never removes a message because of the PC. Sync runs only whi
 `ChatScaffold`, `EmptyChat`, `MessageItem`, `AttachSheet`, `PromptDialogs`, `ChatPages` (Settings and its pages), `ProjectPages`, `ChatPickers`,
 `SavedModels` and `voice/ChatVoice`. `ChatViewModel.kt` keeps the state, startup, saving and the calls other packages use; the rest is in
 `ChatViewModel*.kt` by subject, as extensions. Keep every source file under 1,500 lines.
+
+## Provider codes
+
+`model/ProviderCode.kt` reads and writes `orbit-provider:v1:` codes; the format is in `docs/PROVIDERS.md`. `write` has no way to take a key: keep it so.
+The camera and picture reading is the one from pairing (`DeskQr.kt`).
 
 ## Scheduled prompts
 

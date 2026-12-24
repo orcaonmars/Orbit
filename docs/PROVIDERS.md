@@ -44,6 +44,28 @@ web dashboard. Check it before entering a key.
 - **Custom (Anthropic-compatible):** Choose this card for a Messages endpoint.
   Use its HTTPS API address, key and model ID, not a Chat Completions address.
 
+## Set up from a QR code
+
+In **Models and providers → All providers**, tap **Scan a provider code**. Take a
+photo of the code, choose a picture of it or paste it as text. Orbit shows the
+address and the models, then fills in the page. Nothing is saved or sent until
+you save there.
+
+To make a code for another phone, open the service you use and tap **Show as QR
+code**. Your API key is never in it. You can also make one with any QR tool:
+
+```
+orbit-provider:v1:{"url":"https://llm.example.com","name":"Team server","models":["model-a","model-b"]}
+```
+
+| Field | Meaning |
+| --- | --- |
+| `url` | The base address. `https://`, or `http://` for a server on your own network. |
+| `name` | Optional, up to 40 characters. Shown, but never used to recognize a service. |
+| `models` | Optional, up to 40 model IDs. |
+| `format` | Optional: `openai` (the default), `openai-responses` or `anthropic`. |
+| `key` | Optional, for a code you make for yourself. Everyone who sees the code can read it. Orbit ignores it unless you turn on **The key is mine, use it**. |
+
 ## Choose which models show
 
 Tap the model name above a chat to open **Models**. A model you have used stays

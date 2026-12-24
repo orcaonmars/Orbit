@@ -43,6 +43,13 @@ encrypted on the phone with AES-256 and a key made from your backup password. Th
 keep it. If you forget it, the backups can't be opened. Only `https://` addresses are accepted, and Orbit never follows the server to
 another address with your sign-in. The server can still see when you back up and how large the file is.
 
+## Provider codes
+
+A QR code can come from anyone, so reading one only fills in the setup page, after a review that leads with the address.
+Orbit names a service by its address, never by the name in the code. It refuses the same addresses as the setup page,
+and also ones with a user name, query or fragment. A key in a code is ignored unless you say it is yours. Codes that Orbit
+makes never hold a key.
+
 ## Scheduled prompts
 
 A scheduled prompt goes to the service you chose for it, at the times you set. It carries the message and Orbit's standard

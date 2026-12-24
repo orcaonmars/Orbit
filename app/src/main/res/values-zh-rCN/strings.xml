@@ -2493,4 +2493,32 @@
     <string name="schedule_ready">回答好了。</string>
     <string name="schedule_not_answered">没有完整的回答。打开 Orbit 查看详情。</string>
     <string name="privacy_card_scheduled">定时消息会在你设定的时间发送，Orbit 关闭时也会。</string>
+    <string name="provider_code_scan">扫描服务码</string>
+    <string name="provider_code_note">服务码是一个二维码，里面有服务的地址和模型。在做任何更改之前，你会先看到里面的内容。</string>
+    <string name="provider_code_camera">拍一张照片</string>
+    <string name="provider_code_picture">选择图片</string>
+    <string name="provider_code_paste">以文字粘贴</string>
+    <string name="provider_code_not_one">这不是 Orbit 的服务码。</string>
+    <string name="provider_code_newer">这个服务码需要更新版本的 Orbit。</string>
+    <string name="provider_code_address">这个服务码里的地址不能用。它必须以 https:// 开头，或者是你自己网络里的服务器。</string>
+    <string name="provider_code_unreadable">没有读出二维码。请让整个方块填满画面，或者以文字粘贴。</string>
+    <string name="provider_code_review">检查这个服务</string>
+    <string name="provider_code_goes_to">你的消息会发到：</string>
+    <string name="provider_code_known">这是 %1$s 的地址。</string>
+    <string name="provider_code_wifi">这是本地网络里的一台电脑。发给它的消息没有加密。</string>
+    <string name="provider_code_trust">Orbit 不认识这个地址。运营它的人能看到你发送的内容，所以只在信任对方时使用。</string>
+    <string name="provider_code_name">服务码里的名称：「%1$s」</string>
+    <string name="provider_code_model">选择模型</string>
+    <string name="provider_code_has_key">这个服务码里还有一个 API 密钥。看到过它的人都能使用这个密钥。</string>
+    <string name="provider_code_own_key">这是我的密钥，使用它</string>
+    <string name="provider_code_nothing_yet">这里只会填好下一页。在那里保存之前，不会保存或发送任何内容。</string>
+    <string name="provider_code_use">填入</string>
+    <string name="provider_code_show">显示为二维码</string>
+    <string name="provider_code_picture_of">%1$s 的二维码</string>
+    <plurals name="provider_code_contains">
+        <item quantity="other">里面有地址和 %1$d 个模型，没有你的 API 密钥。</item>
+    </plurals>
+    <string name="provider_code_how">在另一部手机上打开「模型与服务提供方」，点「所有服务提供方」，再点「扫描服务码」。</string>
+    <string name="provider_code_copy">复制为文字</string>
+    <string name="provider_code_done">完成</string>
 </resources>
