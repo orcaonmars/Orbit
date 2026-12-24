@@ -1,0 +1,118 @@
+# Orbit design system
+
+Orbit on Android and [Orbit Desktop](https://github.com/orcaonmars/orbit-desktop/blob/main/docs/DESIGN.md) share one look: Geist for all text, one mark, a dark theme first and one accent, Tide. This page records the rules the Android code already follows, so new screens match. The values live in `ui/theme`; use the tokens, not raw numbers.
+
+We aim for the restraint of tools like Linear, Raycast, Arc and Things 3: few sizes, quiet surfaces, one accent, and copy that says what happens.
+
+## Guardrails
+
+The guardrails and tokens come first when they differ from a later section. Code that still differs moves to them step by step.
+
+1. One accent, one job: the single primary action, links, focus ring, progress, and the logo dot. Never selection, tabs, icons, section marks, eyebrows or decoration.
+2. Color means state. Warning, error and success always come with an icon and a word. No color-only dots. Nothing blinks.
+3. Colors only from theme tokens. No raw hex outside theme files. No #000 except Midnight. No gradients, glow, blur, glass, grids or starfields. Allowed: the composer fade and the code-scroll edge fade.
+4. Two typefaces: the UI face and one mono. Weights 400/500/600. Mono only for code, numbers and telemetry. No serif titles, italic accent words or all-caps eyebrows.
+5. Sizes only from tokens: type scale, space, radius, icon sizes, widths. Child radius <= parent.
+6. No card unless it holds an interaction. Never nest cards. No icon tiles on section headers. At most one primary button per screen or section.
+7. Android uses OrbitDialog, OrbitTextField, OrbitButton, OrbitSnackbarHost, OrbitIndicator, OrbitListRow, OrbitSearchField, OrbitDivider. Never AlertDialog, OutlinedTextField, Toast, CircularProgressIndicator or raw icon dp sizes outside ui/components and ui/theme. Desktop uses the single .primary/.secondary, input and .modal rules.
+8. Icons from the app's own set. No sparkle, robot, rocket, emoji, or stock orbit icon as the logo. The orbit motif is one tilted hairline ellipse with one dot: logo, thinking indicator, and at most one empty state.
+9. Motion: keyboard and 100+/day actions don't animate. Routine UI <= 200 ms, transform and opacity only, ease-out. Standard springs (damping 0.9) for routine UI; hero spring only for send, reply finished, Fleet task done, first run done. Honor reduced motion and the in-app setting. Never block input. Never transition: all.
+10. Every view designs empty, loading (nothing under 1 s, then the orbit dot; elapsed time after 3 s), error (what happened + a fix button, input kept) and long-run (step list + elapsed time, never a fake percent) states.
+11. Copy: verb + object buttons, never "OK". Sentence case. No time-of-day greeting, no "Still up?", no "we" voice, no exclamation marks, no em dashes, no "seamless", "powerful", "unleash". One noun per concept: model (what you chat with), provider (who hosts it), assistant (saved persona). Strings over 120 characters need a Details disclosure. Whole interpolated strings, never glued fragments. Curly apostrophes.
+12. Every visual PR shows before/after screenshots, dark and light. Text >= 4.5:1, control borders >= 3:1, checked by test.
+
+## Shared tokens
+
+The same values on Android and desktop.
+
+```text
+Night (default for new installs; never change a saved choice):
+ bg #111315, sidebar #15181B, surface #1B1E22, raised #202428, surface2 and bubble #272B30, code #0C0E10,
+ line #343A40 (dividers only), fieldLine #6E747B (borders of inputs and controls, >=3:1 on every surface),
+ text #ECEEF0, muted #A6ADB4, faint #8E959D, scrim #080A0C at 68%.
+Paper (light): bg #F6F7F8, sidebar #EFF1F3, surface/raised #FFFFFF, surface2/bubble #ECEEF0, code #F1F3F5, line #DADDE1,
+ fieldLine #7B828A, text #15181B, muted #4A5158, faint #5F666E, scrim #15181B at 38%.
+Midnight (OLED option): bg #000000, sidebar #0B0C0D, surface #111315, raised #15181B, surface2 #1B1E22, line #2A2F34, Night text tiers.
+State (Night / Paper): negative #FF8A80 / #B3261E, positive #6FCF8E / #2F6B3A. Warning: yellow while Tide is the accent, #FF9548 / #A34A00 with an amber accent. Always with an icon and a word.
+Accent: Tide (Night #5FD0BF, on-accent #04201C; Paper #0F6B63, fill #0F766E, white text).
+Type scale (size/line, weight): caption 12/16 400; label 13/18 500; UI 14/20 desktop, 15/21 Android, 400; reading 16/26 400;
+ subtitle 16/22 500 (Android titleSmall); title 18/24 600 (-0.01em); large title 20/26 600 (Android titleLarge);
+ headline 24/30 600 (-0.015em); display 32/38 desktop, 34/40 Android, 600 (-0.02em), first run only; code 13/20.
+ Weights 400/500/600 only. Tabular figures for numbers (CSS font-variant-numeric: tabular-nums; Compose fontFeatureSettings "tnum").
+Space: 2, 4, 8, 12, 16, 20, 24, 32, 48. No new uses of 6.
+Radius: small 6 (inline code, tags, kbd); control 10 (buttons, inputs, rows, notices, snackbar); card 16 (cards, menus, popovers, tiles);
+ panel 20 (dialogs, composer, sheet tops, side panels); pill (chips, segment tracks); circle (avatars, Send). Child radius <= parent.
+Icons: the apps' own sets only, 24 grid, 1.75 stroke; sizes 16, 20, 24.
+Elevation: lighter surface + 1px line hairline. Shadows only on desktop menus, popovers, dialogs:
+ 0 1px 0 rgba(0,0,0,.12), 0 2px 3px rgba(0,0,0,.12), 0 6px 12px rgba(0,0,0,.08).
+Desktop z-index: --z-bar 10, --z-popover 20, --z-scrim 21, --z-overlay 30, --z-toast 40.
+Motion durations: instant 0, tap 100, follow 128, enter 150, panel 200, sheet 300, cycle 1200 ms. Exits about 70% of enter.
+Easing: default cubic-bezier(.22,.75,.24,1); strong out (.23,1,.32,1); move (.2,0,0,1); exit (.3,0,1,1); drawer (.32,.72,0,1).
+Springs (Compose spring(dampingRatio, stiffness)): fast 0.9/1400, default 0.9/700, slow 0.9/300; effects 1.0/3800, 1600, 800;
+ hero 0.8/380 (send bubble, first-run mark only).
+CSS --ease-spring: linear(0, 0.043, 0.142, 0.265, 0.392, 0.51, 0.615, 0.704, 0.776, 0.835, 0.88, 0.915, 0.941, 0.961, 0.974, 0.984, 0.991, 0.995, 1)
+CSS --ease-spring-hero (410ms): linear(0, 0.078, 0.246, 0.433, 0.604, 0.744, 0.848, 0.92, 0.967, 0.994, 1.008, 1.014, 1.015, 1.013, 1.011, 1.008, 1.005, 1.003, 1)
+ Wrap linear() in @supports with a cubic-bezier fallback; transform only.
+```
+
+## Type
+
+| Role | Style | Size / line |
+| --- | --- | --- |
+| Greeting and page titles | `displaySmall`, `headlineMedium`, `headlineSmall`, `titleLarge` (600) | 34, 28, 24, 20 sp |
+| Section titles | `titleMedium` (600), `titleSmall` (500) | 18/24, 16/22 |
+| Reply text | `bodyLarge` | 16/26 |
+| Interface text | `bodyMedium`, `labelLarge` (500) | 15/21 |
+| Secondary | `labelMedium` (500) | 13/17 |
+| Meta and captions | `bodySmall`, `labelSmall` (500) | 12/17, 12/16 |
+| Code | `OrbitCodeStyle`, Geist Mono | 13.5/20 |
+
+Three weights only: 400, 500, 600. No letter spacing except the 0.1 sp on `labelSmall`. Large titles are 600, never a second typeface.
+
+## Space
+
+`OrbitTheme.space`: 2, 4, 6, 8, 12, 16, 20, 24, 32, 48 dp. Screen edges are 16 dp; rows inside a card are 12 dp apart; a card's padding is 16 dp. 2 and 6 dp are for nudges inside a control. Tap targets are at least 48 dp (`touch`), list rows 56 dp (`row`).
+
+## Shape
+
+`OrbitTheme.shapes`: 6 dp for small details, 8 and 10 dp for controls, 16 dp for cards, 20 dp for panels and the drawer, 28 dp for sheet tops, pill for chips. These match the desktop's 6, 10, 16 and 20 px. Your own message bubble keeps one sharp 6 dp corner so it reads as yours. Photo thumbnails use 14 dp.
+
+## Colour and elevation
+
+One accent per theme; the default is Tide (`#5FD0BF`), and Sun, the warm gold, is one of the other choices. Tide is too light to read on Paper, so there it is `#0F6B63` for text and `#0F766E` for fills. The accent marks the single primary action on a screen (send, save), links, progress and focus. Selection, new chat, avatars and secondary buttons stay neutral: a step up in surface and full-strength text. The accent is never a background for a whole card. Surfaces step up by lightness (`bg`, `surface`, `surface2`, `raised`), not by shadow. Only sheets, menus and dialogs float.
+
+## The mark
+
+One logo everywhere: a C that reads as a speech bubble, with a flat dot in its opening. The dot is amber (`orbit_mark_dot`) on the launcher, splash and web page, the accent inside the app, and one tint where Android draws the icon itself. In the app use `OrbitMark` beside a title and `OrbitIndicator` beside a reply; it turns as one piece while Orbit works. The Stop button and the voice screen use the same C and dot as a thin line. `BrandMarkTest` keeps the copies and the store icons in step.
+
+## Icons
+
+`OrbitIcons`: one original outline family on a 24 dp grid with 1.75 dp rounded strokes. Every icon in the app comes from it; there is no Material icon set. One symbol per idea, the same everywhere (copy is always `Copy`, a disclosure is always a chevron). Draw a new icon in the same style rather than borrowing one.
+
+## Composer
+
+One mic: it dictates into the message box. Voice chat, photos, files and saved prompts are in the + menu. The accent button is Send, or Stop while a reply is on its way, and never anything else.
+
+## Motion
+
+`OrbitTheme.motion`: 100 ms for taps, 150 ms for things that enter, 200 ms for panels, with one easing curve. Springs only for things the finger moves. Reduced motion turns all of it into an instant change.
+
+## Copy
+
+- Say what happens, in plain words. "Pair Orbit Desktop", not "Connect your companion experience".
+- Buttons are verbs: Save, Import, Try again. Not "OK" when a verb fits.
+- Errors say what went wrong and what is safe: "Your message is saved; tap Try again."
+- No filler: no "seamless", "powerful", "magic", "Oops", "Let's get started", no exclamation marks.
+- No middle dots or arrows in app strings; `CopyRulesSourceTest` checks this.
+- Examples use demo data only.
+- Screen readers hear each message once, in the phone's language. While a reply is being written they hear nothing new; when it ends they hear one line: ready, stopped, or failed and why.
+
+## Screens
+
+- Empty chat: the mark and a quiet greeting, then a dashed row for adding a stack of screenshots, up to three recent chats, and one line with the photo limit of the chosen service. The assistant picker and the Orbit Desktop row come last. A limit on screen must come from the code that enforces it. No generic prompt cards.
+- Orbit Desktop is the phone's one PC entry. Reading files on the PC is a part of it, called PC files, not a second pairing.
+- An open chat keeps room to read. When the window is short for its text size (568 dp at 200%, for example), the "Answers can be wrong" reminder stays on the start screen only, and the context note takes one row that opens on tap. A warning that the prompt may not fit is never shortened. A notice above the chat that is too long for its half of the space ends in "…" and opens on tap, but a notice with a button always shows all of its text above the button; a problem that just happened comes before standing hints.
+
+## Review
+
+Screenshots for design review are taken on a headless emulator at 1080 × 2400, 420 dpi, night mode, with the demo status bar. Before and after pairs go in the pull request.
