@@ -120,6 +120,7 @@ connected, set `ANDROID_SERIAL` to the emulator first.
 | `:app:securityDeviceTest` | FileProvider access, key hiding, and PDF import limits |
 | `:app:pdfExportDeviceTest` | PDF export of a multi-page reply, with a table and code |
 | `:app:diagramDeviceTest` | Diagrams and charts in the real WebView, the full-screen view, and that no network request leaves the page |
+| `:app:visualDeviceTest` | Interactive visuals in the real WebView, and that no script, frame or call gets out of one |
 
 Run each one on its own, for example:
 

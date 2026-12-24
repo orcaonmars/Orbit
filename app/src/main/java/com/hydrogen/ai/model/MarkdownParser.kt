@@ -21,8 +21,8 @@ sealed interface MdBlock {
     data class ListItem(val marker: String, val indent: Int, val spans: List<MdSpan>) : MdBlock
     data class Quote(val spans: List<MdSpan>) : MdBlock
 
-    /** [closed] is false while a streaming reply has opened a fence but not yet closed it. */
-    data class CodeBlock(val language: String, val code: String, val closed: Boolean) : MdBlock
+    /** [closed] is false while a streaming reply has opened a fence but not yet closed it. [meta] is what follows the language. */
+    data class CodeBlock(val language: String, val code: String, val closed: Boolean, val meta: String = "") : MdBlock
     data object Rule : MdBlock
 
     /**
@@ -49,7 +49,7 @@ enum class MdAlign { START, CENTER, END }
 object MarkdownParser {
     const val MAX_INPUT_CHARS = 200_000
 
-    private val FENCE = Regex("""^(`{3,}|~{3,})\s*([^\s`]*).*$""")
+    private val FENCE = Regex("""^(`{3,}|~{3,})\s*([^\s`]*)(.*)$""")
     private val HEADING = Regex("""^(#{1,6})\s+(.*)$""")
     private val RULE = Regex("""^(?:(?:\*\s*){3,}|(?:-\s*){3,}|(?:_\s*){3,})$""")
     private val LIST_ITEM = Regex("""^(\s*)([-*+]|\d{1,9}[.)])\s+(.*)$""")
@@ -144,7 +144,7 @@ object MarkdownParser {
                     codeLines += stripIndent(lines[i], fenceIndent)
                     i++
                 }
-                blocks += MdBlock.CodeBlock(fence.groupValues[2], codeLines.joinToString("\n"), closed)
+                blocks += MdBlock.CodeBlock(fence.groupValues[2], codeLines.joinToString("\n"), closed, fence.groupValues[3].trim())
                 continue
             }
 

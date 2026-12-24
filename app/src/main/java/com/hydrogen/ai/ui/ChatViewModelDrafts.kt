@@ -47,6 +47,10 @@ internal fun ChatViewModel.stageFollowUp(choice: FollowUp): Boolean {
     return _uiState.compareAndSet(state, state.copy(draftText = draft))
 }
 
+/** Adds [text] below what is in the message box. Nothing is sent. */
+internal fun ChatViewModel.addToDraft(text: String) =
+    updateDraft(listOf(_uiState.value.draftText.trimEnd(), text).filter { it.isNotEmpty() }.joinToString("\n\n"))
+
 /**
  * Receive the selection once, outside the Activity's lifetime. Keep only file references in
  * the draft; if the process dies, a fresh screen restores completed copies without reusing

@@ -52,7 +52,8 @@ object AboutOrbit {
                 "androidx.lifecycle.runtime.ktx",
                 "androidx.lifecycle.runtime.compose",
                 "androidx.lifecycle.viewmodel.compose",
-                "androidx.work.runtime"
+                "androidx.work.runtime",
+                "androidx.webkit"
             )
         ),
         Library(
@@ -81,7 +82,9 @@ object AboutOrbit {
         Library(name = "Mermaid and the libraries inside it", by = "Knut Sveidqvist and Mermaid contributors",
             modules = emptyList(), license = MIT),
         Library(name = "Vega, Vega-Lite and the libraries inside them", by = "University of Washington Interactive Data Lab and Mike Bostock",
-            modules = emptyList(), license = "BSD 3-Clause License and ISC License")
+            modules = emptyList(), license = "BSD 3-Clause License and ISC License"),
+        // In assets/visual, with the notices in visuals.txt.
+        Library(name = "Chart.js, three.js and KaTeX", by = "Chart.js, three.js and KaTeX contributors", modules = emptyList(), license = MIT)
     )
 
     /**

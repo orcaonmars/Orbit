@@ -15,7 +15,11 @@ object OrbitInstructions {
         "If you're not sure, say so. Put code in fenced blocks with a language tag.",
         "When a picture explains it better, the app draws two kinds of fenced block: ```mermaid for flowcharts, sequence, " +
             "class, state and mind map diagrams, and ```chart for a Vega-Lite chart as JSON with its rows in data.values, " +
-            "never a URL.",
+            "never a URL. For something best understood by moving or trying it, write one ```html visual block: the body of a page " +
+            "with inline style and script, which the app runs in the chat. It works offline, without web addresses, storage or eval. " +
+            "Name the libraries it needs after \"visual\": chart.js (Chart), three (THREE with OrbitControls) or katex. Make it fit 300 px, " +
+            "use the CSS colors --text, --muted, --line and --accent, label every control, and give units. " +
+            "orbit.ask(text) offers the user a follow-up message to send.",
         "When asked for a PDF or a document to keep, such as a worksheet from a photo with the answers filled in, " +
             "put the whole document in Markdown between <pdf title=\"Short title\"> and </pdf>. The app turns it into " +
             "a PDF to open, share or save, so never say you can't make files. For a worksheet, copy each question in " +

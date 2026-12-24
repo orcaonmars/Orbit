@@ -12,14 +12,29 @@ const sha256 = (data) => createHash('sha256').update(data).digest('hex');
 const text = async (path) => (await readFile(path, 'utf8')).replace(/\r\n/g, '\n').trimEnd();
 const allowed = new Set(['MIT', 'ISC', 'BSD-3-Clause', 'BSD-2-Clause', 'Apache-2.0', '0BSD']);
 
-const made = await build({
-  absWorkingDir: here, entryPoints: ['chart.js'], bundle: true, minify: true, write: false, metafile: true,
-  format: 'iife', platform: 'browser', target: 'chrome80', charset: 'ascii', legalComments: 'none', logLevel: 'warning'
+const bundle = (entry, more) => build({
+  absWorkingDir: here, entryPoints: [entry], bundle: true, minify: true, write: false, metafile: true,
+  format: 'iife', platform: 'browser', target: 'chrome80', charset: 'ascii', legalComments: 'none', logLevel: 'warning', ...more
 });
+const made = await bundle('chart.js');
 
-/** The licence of every package with code in the chart file. */
-async function chartNotices() {
-  const inputs = Object.entries(Object.values(made.metafile.outputs)[0].inputs).filter(([, part]) => part.bytesInOutput > 0);
+// The style sheet goes in as text, with its fonts inside. Every WebView reads WOFF2, so the older font files stay out.
+const styleText = { name: 'style-text', setup(build) {
+  build.onLoad({ filter: /katex\.min\.css$/ }, async ({ path }) => {
+    const css = (await readFile(path, 'utf8')).replace(/,url\([^)]*\.(?:woff|ttf)\) format\("(?:woff|truetype)"\)/g, '');
+    const fonts = new Map();
+    for (const [, name] of css.matchAll(/url\(([^)]*\.woff2)\)/g)) fonts.set(name, (await readFile(join(dirname(path), name))).toString('base64'));
+    return { loader: 'text', contents: css.replace(/url\(([^)]*\.woff2)\)/g, (_, name) => `url(data:font/woff2;base64,${fonts.get(name)})`) };
+  });
+} };
+const visuals = {};
+for (const name of ['chart', 'three', 'katex']) visuals[name] = await bundle(`visual/${name}.js`, { target: 'chrome88', plugins: [styleText] });
+// These scripts sit inside a page, so text that would end or hide their own tag is written with an escape. It only occurs in strings.
+const insidePage = (result) => Buffer.from(result.outputFiles[0].text.replaceAll('<!--', '<\\!--').replaceAll('</script', '<\\/script').trimEnd());
+
+/** The licence of every package with code in these files. */
+async function notices(intro, results) {
+  const inputs = results.flatMap((result) => Object.entries(Object.values(result.metafile.outputs)[0].inputs)).filter(([, part]) => part.bytesInOutput > 0);
   const folders = new Set();
   for (const [file] of inputs) {
     const found = /^(.*node_modules\/(?:@[^/]+\/)?[^/]+)\//.exec(file);
@@ -33,15 +48,19 @@ async function chartNotices() {
     if (!file) throw new Error(`${about.name} has no licence file`);
     parts.push(`${about.name} ${about.version} (${about.license})\n${'='.repeat(60)}\n\n${await text(join(here, folder, file))}`);
   }
-  return 'The libraries inside assets/diagram/chart.js. scripts/drawings builds that file.\n\n' + parts.join('\n\n\n') + '\n';
+  return intro + '\n\n' + parts.join('\n\n\n') + '\n';
 }
 
 const mermaid = join(here, 'node_modules/mermaid');
 const version = JSON.parse(await readFile(join(mermaid, 'package.json'), 'utf8')).version;
 const files = {
+  'visual/chart.js': insidePage(visuals.chart),
+  'visual/three.js': insidePage(visuals.three),
+  'visual/katex.js': insidePage(visuals.katex),
+  'licenses/visuals.txt': Buffer.from(await notices('The libraries inside assets/visual. scripts/drawings builds those files.', Object.values(visuals))),
   'diagram/chart.js': Buffer.from(made.outputFiles[0].contents),
   'diagram/mermaid.min.js': await readFile(join(mermaid, 'dist/mermaid.min.js')),
-  'licenses/charts.txt': Buffer.from(await chartNotices()),
+  'licenses/charts.txt': Buffer.from(await notices('The libraries inside assets/diagram/chart.js. scripts/drawings builds that file.', [made])),
   'licenses/mermaid.txt': Buffer.from(`Mermaid ${version}\nhttps://github.com/mermaid-js/mermaid\n\n` +
     'Orbit packs dist/mermaid.min.js from the npm package unchanged, as assets/diagram/mermaid.min.js.\n\n' +
     await text(join(mermaid, 'LICENSE')) + '\n\n\n' + await text(join(mermaid, 'THIRD_PARTY_NOTICES')) + '\n')

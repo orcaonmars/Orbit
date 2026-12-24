@@ -1,6 +1,7 @@
 package com.hydrogen.ai.ui
 
 import com.hydrogen.ai.ui.diagram.DiagramFiles
+import com.hydrogen.ai.ui.visual.VisualFiles
 import java.io.File
 import java.security.MessageDigest
 import org.junit.Assert.assertEquals
@@ -28,6 +29,39 @@ class BundledRendererFilesTest {
         val charts = File(assets, "licenses/charts.txt").readText()
         for (name in listOf("vega 6.4.4", "vega-lite 6.5.0", "vega-interpreter 2.3.4", "d3-scale 4.0.3")) assertTrue(name, charts.contains("$name ("))
         assertEquals(setOf("SOURCE.txt", "chart.js", "draw.js", "mermaid.min.js", "page.html"), File(assets, "diagram").list()!!.toSet())
+    }
+
+    @Test fun theLibrariesOfAVisualAreTheRecordedOnes() {
+        val folder = File(assets, "visual")
+        val source = File(folder, "SOURCE.txt").readText()
+        for ((name, sum) in mapOf(
+            "chart.js" to "25a30833765dbf96f1d805ce9d6c23fc2d0f3fa2d209b0985e9053816e37eac7",
+            "three.js" to "fbd3da371e934eddeac136d6cfafe8773ad50b7ac9a9cc4f38f523cc10741cc9",
+            "katex.js" to "260c569770744afe4d167907f79621516a6f70d339880b4ba533e365780f49dd"
+        )) {
+            assertEquals(name, sum, sha256(File(folder, name)))
+            assertTrue(name, source.contains(sum))
+            // Each sits inside a page, where these would end or hide its own tag.
+            val text = File(folder, name).readText()
+            assertFalse(name, text.contains("</script", ignoreCase = true) || text.contains("<!--"))
+        }
+        assertFalse(File(folder, "frame.js").readText().contains("</script"))
+        assertEquals(setOf("SOURCE.txt", "chart.js", "three.js", "katex.js", "frame.js"), folder.list()!!.toSet())
+        val notices = File(assets, "licenses/visuals.txt").readText()
+        for (name in listOf("chart.js 4.6.3", "three 0.187.0", "katex 0.19.1", "@kurkle/color 0.6.6")) assertTrue(name, notices.contains("$name (MIT)"))
+    }
+
+    @Test fun aVisualHasNoAddressAndNoCalls() {
+        val policy = VisualFiles.policy("abc")
+        val rules = policy.split("; ").associate { it.substringBefore(' ') to it.substringAfter(' ') }
+        assertEquals("allow-scripts", rules["sandbox"])
+        assertEquals("'none'", rules["default-src"])
+        assertEquals("'none'", rules["connect-src"])
+        // Not 'unsafe-inline': a javascript: address in a frame would run before WebRTC is taken out of that frame.
+        assertEquals("'nonce-abc'", rules["script-src"])
+        assertFalse(Regex("https?:|\\*|unsafe-eval|'self'|allow-same-origin").containsMatchIn(policy))
+        assertTrue(VisualFiles.NO_CALLS.contains("'RTCPeerConnection'"))
+        assertTrue(VisualFiles.code() != VisualFiles.code())
     }
 
     @Test fun theMathFontsAreThePublishedFiles() {

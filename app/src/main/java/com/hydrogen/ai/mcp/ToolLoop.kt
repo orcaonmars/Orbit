@@ -4,6 +4,7 @@ import com.hydrogen.ai.model.GeminiTurnMetadata
 import com.hydrogen.ai.model.ProviderError
 import com.hydrogen.ai.model.ProviderErrorCategory
 import com.hydrogen.ai.model.ToolCallRecord
+import com.hydrogen.ai.model.VisualSource
 import com.hydrogen.ai.network.ChatDispatchRequest
 import com.hydrogen.ai.network.ChatDispatchResult
 import com.hydrogen.ai.network.ModelTool
@@ -11,6 +12,7 @@ import com.hydrogen.ai.network.StreamDelta
 import com.hydrogen.ai.network.ToolAnswer
 import com.hydrogen.ai.network.ToolRound
 import java.io.IOException
+import kotlinx.serialization.SerializationException
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
 
@@ -133,6 +135,12 @@ internal class ToolLoop(
         }
         suspend fun refuse(why: String): ToolAnswer { note(executed = false); return ToolAnswer("$why The tool was not used.", failed = true) }
 
+        if (offer?.server == OWN) {
+            // It only shows a page that can't reach anything, so nobody is asked.
+            val problem = visualProblem(call.argumentsJson)
+            note(executed = problem == null)
+            return if (problem == null) ToolAnswer("The visual is on show in the chat.") else ToolAnswer("$problem Nothing was shown.", failed = true)
+        }
         if (offer == null || found == null) return refuse("There is no tool with this name.")
         val (server, tool) = found
         val arguments = runCatching { Json.parseToJsonElement(call.argumentsJson.ifBlank { "{}" }) }.getOrNull() as? JsonObject
@@ -187,17 +195,32 @@ internal class ToolLoop(
         internal const val CAP_REACHED = "This chat reached its spending cap, so Orbit stopped before the next step."
         internal const val NEVER_ANSWERED = "The model kept asking for tools and never answered. Tap Try again, or ask for something smaller."
 
+        /** Stands for a server's ID in Orbit's own tool. */
+        private const val OWN = ""
+
+        private fun visualProblem(argumentsJson: String): String? = try {
+            VisualSource.read(Json.parseToJsonElement(argumentsJson) as? JsonObject ?: throw VisualSource.Problem("The arguments were not a JSON object."))
+            null
+        } catch (problem: VisualSource.Problem) {
+            problem.message
+        } catch (_: SerializationException) {
+            "The arguments were not a JSON object."
+        }
+
         /** Services accept only short plain names, so tools go by one of those. Two servers can have a tool with the same name. */
         private fun offers(servers: List<McpServer>): List<Offer> {
-            val used = mutableSetOf<String>()
-            return servers.filter { it.enabled }.flatMap { server -> server.tools.filter { it.choice != ToolChoice.DENY }.map { server to it } }
-                .take(MAX_OFFERS).map { (server, tool) ->
+            val used = mutableSetOf(VisualSource.TOOL)
+            val offers = servers.filter { it.enabled }.flatMap { server -> server.tools.filter { it.choice != ToolChoice.DENY }.map { server to it } }
+                .take(MAX_OFFERS - 1).map { (server, tool) ->
                     val plain = tool.name.replace(Regex("[^a-zA-Z0-9_-]"), "_").let { if (it.firstOrNull()?.isLetter() == true) it else "t_$it" }.take(MAX_NAME)
                     val name = generateSequence(1) { it + 1 }.map { if (it == 1) plain else plain.take(MAX_NAME - 5) + "_$it" }
                         .first { used.add(it.lowercase()) }
                     val about = "From ${server.name}. " + tool.description.ifBlank { tool.title.orEmpty() }
                     Offer(ModelTool(name, whole(about.trim(), MAX_DESCRIPTION), tool.inputSchema), server.id, tool.name)
                 }
+            // A chat without tools keeps its plain requests. Its model can still write a visual as a code block.
+            return if (offers.isEmpty()) offers
+                else offers + Offer(ModelTool(VisualSource.TOOL, VisualSource.TOOL_DESCRIPTION, VisualSource.TOOL_PARAMETERS), OWN, VisualSource.TOOL)
         }
 
         private val noTools = Regex("""(?:not|n't) support.{0,60}\b(?:tool|function)|\b(?:tool|function).{0,60}(?:not|n't) (?:supported|enabled|available)|no endpoints found that support tool""",
