@@ -166,6 +166,7 @@
     <string name="reply_share_failed">No app here can share text.</string>
     <string name="reply_compare">Ask another model</string>
     <string name="reply_branch">Branch from here</string>
+    <string name="reply_select_text">Select text</string>
     <string name="reply_more_actions">More reply actions</string>
     <string name="reply_code_label">Code</string>
     <string name="reply_code_copy">Copy</string>
