@@ -24,7 +24,11 @@ data class ChatDispatchRequest(
     /** Attachment ID to the photo numbers it shows, when they differ from its place in its message. */
     internal val photoLabels: Map<String, String> = emptyMap(),
     /** False when the caller sends a refused request again itself, so two layers never both do. */
-    internal val resendWhenBusy: Boolean = true
+    internal val resendWhenBusy: Boolean = true,
+    /** Tools offered with this request. Orbit runs none of them here; a reply only says which it wants. */
+    internal val tools: List<ModelTool> = emptyList(),
+    /** Steps of this same reply that already used tools. They follow the last message. */
+    internal val toolRounds: List<ToolRound> = emptyList()
 ) {
     /**
      * The text sent right before an image, so the model cites the person's own photo numbers instead of counting
@@ -86,7 +90,9 @@ sealed interface ChatDispatchResult {
         val wasStreamed: Boolean = false,
         /** Last reported totals for this successful request, if available. */
         val usage: TokenUsage? = null,
-        val photoCoverage: PhotoCoverage? = null
+        val photoCoverage: PhotoCoverage? = null,
+        /** For [ToolRound.native] when the reply asks for tools. */
+        internal val toolReply: kotlinx.serialization.json.JsonArray? = null
     ) : ChatDispatchResult
 
     /**

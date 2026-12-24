@@ -242,7 +242,8 @@ class HttpAnthropicMessagesBackend(
                         parseCompleteReply(body.text, service)
                     }
                 }
-                Attempt.Done(outcome.toResult(code, model, built.usedVision, wasStreamed = stream && type.contains("text/event-stream"), service).at(steps))
+                Attempt.Done(outcome.toResult(code, model, built.usedVision, wasStreamed = stream && type.contains("text/event-stream"), service,
+                    tools = "tools" in built.body.orEmpty()).at(steps))
             }
         } catch (ce: CancellationException) {
             throw ce
@@ -350,6 +351,11 @@ class HttpAnthropicMessagesBackend(
         }
         while (turns.isNotEmpty() && turns.first().first == "assistant") turns.removeAt(0)
         while (turns.isNotEmpty() && turns.last().first == "assistant") turns.removeAt(turns.lastIndex)
+        if (turns.isNotEmpty()) request.toolRounds.forEach { round ->
+            val (said, answers) = ToolMessages.messagesRound(round)
+            turns += "assistant" to said.toMutableList()
+            turns += "user" to answers.toMutableList()
+        }
         if (turns.isEmpty()) {
             return PayloadBuildResult(
                 error = ProviderError(
@@ -379,6 +385,7 @@ class HttpAnthropicMessagesBackend(
                     })
                 }
             })
+            if (request.tools.isNotEmpty()) put("tools", ToolMessages.messagesTools(request.tools))
             if (thinking) {
                 put("thinking", buildJsonObject {
                     put("type", "adaptive")
@@ -407,9 +414,11 @@ class HttpAnthropicMessagesBackend(
         /** The stream closed before the service said the reply was finished. */
         val interrupted: Boolean = false,
         val unsafeToRepeat: Boolean = false,
-        val usage: TokenUsage? = null
+        val usage: TokenUsage? = null,
+        /** The reply's own blocks, for sending back with a tool's answer. */
+        val blocks: JsonArray? = null
     ) {
-        fun toResult(code: Int, model: String, usedVision: Boolean, wasStreamed: Boolean, service: String?): ChatDispatchResult {
+        fun toResult(code: Int, model: String, usedVision: Boolean, wasStreamed: Boolean, service: String?, tools: Boolean = false): ChatDispatchResult {
             if (error != null) return ChatDispatchResult.Failure(error, unsafeToRepeat)
             if (interrupted && unreadable == null) {
                 // Never pass a cut-off reply off as complete. The chat keeps what arrived.
@@ -433,6 +442,16 @@ class HttpAnthropicMessagesBackend(
                     )
                 )
             }
+            val calls = if (tools && stopReason == "tool_use") ToolMessages.messagesCalls(blocks ?: JsonArray(emptyList())) else emptyList()
+            if (calls.isNotEmpty()) return ChatDispatchResult.Success(
+                assistantText = text,
+                modelId = model,
+                turnMetadata = RelayResponseParser.toMetadata(null, thinking, calls, stopReason, isTruncated = false),
+                usedVision = usedVision,
+                wasStreamed = wasStreamed,
+                usage = usage,
+                toolReply = blocks
+            )
             if (text.isBlank()) {
                 val (category, message) = when {
                     stopReason == "refusal" ->
@@ -637,6 +656,7 @@ class HttpAnthropicMessagesBackend(
                 thinking = thinking.toString(),
                 stopReason = root["stop_reason"].str(),
                 usage = ReportedUsage.messages(root["usage"] as? JsonObject),
+                blocks = root["content"] as? JsonArray,
                 unreadable = if (root["content"] == null) SecretRedactor.redact(body.takeWhole(400)) else null
             )
         }
@@ -664,6 +684,8 @@ class HttpAnthropicMessagesBackend(
             var usage: TokenUsage? = null
             var nonText = false
             var firstMalformed: String? = null
+            val blocks = ToolMessages.Blocks()
+            var hidden = 0L
             val totalLimit = maxTotalChars.coerceAtLeast(0)
             val eventLimit = maxEventChars.coerceAtLeast(0)
 
@@ -678,6 +700,15 @@ class HttpAnthropicMessagesBackend(
                 if (event == null) {
                     if (firstMalformed == null) firstMalformed = SecretRedactor.redact(payload.takeWhole(400))
                     return true
+                }
+                if (event["type"].str() in setOf("content_block_start", "content_block_delta")) {
+                    blocks.observe(event)
+                    val delta = event["delta"] as? JsonObject
+                    hidden += delta?.get("partial_json").str().orEmpty().length + delta?.get("signature").str().orEmpty().length
+                    if (hidden > totalLimit) {
+                        error = oversizedResponseError(service, "stream exceeded $totalLimit characters")
+                        return false
+                    }
                 }
                 when (event["type"].str()) {
                     "content_block_start" -> {
@@ -804,6 +835,7 @@ class HttpAnthropicMessagesBackend(
                 unreadable = if (text.isEmpty() && thinking.isEmpty() && error == null) firstMalformed else null,
                 interrupted = error == null && !sawStop && stopReason == null,
                 usage = usage,
+                blocks = blocks.finish(),
                 unsafeToRepeat = nonText || firstMalformed != null || stopReason != null || thinking.isNotEmpty()
             )
         }
