@@ -179,8 +179,8 @@ a destination.
 
 ## Imported chat text
 
-Unzip the export, then open **Settings → Data controls → Import from ChatGPT**. Choose
-`conversations.json` or one numbered file in the system picker. Review the count and tap
+Open **Settings → Data controls → Import chats**. Choose a ChatGPT export (zipped, or its
+`conversations.json`), or a backup from RikkaHub, Kelivo, Chatbox or Cherry Studio. Review the count and tap
 **Import** to save, or cancel without any copies. Nothing is sent during import. Continuing
 a saved chat later can share its history with the selected provider. The open draft stays put.
 If the history changes before confirmation, choose the file again to refresh the count.
@@ -203,6 +203,22 @@ hidden instructions do not. Recognizable credentials and email addresses are mas
 a transcript can still contain private information. The reader processes one chat at a time
 and rejects oversized input, including files over 128 MB, more than 5,000 chats, more than
 50,000 new messages or more than 10 million characters of retained message text.
+
+### Backups from other apps
+
+`AppBackups` opens the archive and `AppChats` reads each app's messages. Both only pick named fields, so settings, keys,
+reasoning, tool results and system prompts are never kept. Only the shown version or branch of a reply comes across. A file is
+listed by name under its message as missing, and the review counts files and tool steps before anything is saved.
+
+| App | Read | Refused, with a message |
+| --- | --- | --- |
+| RikkaHub | `rikka_hub.db` with its log, new and old layout | |
+| Kelivo | `database/kelivo.db`, older `chats.json` | encrypted `.kbackup` |
+| Chatbox | JSON export, ZIP versions 2 and 3 | later versions |
+| Cherry Studio | version 1 `data.json` and `.bak`, version 2 `cherrystudio.sqlite` | version 1 "direct" backups |
+
+An archive is copied to `cache/chat_imports` while it is read and deleted right after. The layouts come from each project's public
+source on December 23, 2026, and the fixtures in `AppBackupsTest` are written by hand. No backup made by the real apps has been tried yet.
 
 ## Merged
 

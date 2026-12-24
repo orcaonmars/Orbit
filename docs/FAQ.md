@@ -62,6 +62,12 @@ Yes. The chat list’s search also looks through earlier versions. If only an ea
 version has your words, opening the result switches the chat to that version. Use
 the arrows under the message to switch back.
 
+**Can I bring chats from another app?**
+
+Yes. Settings, **Import chats** reads a ChatGPT export and backups from RikkaHub, Kelivo,
+Chatbox and Cherry Studio. You see how many chats are new and what stays behind before
+anything is saved. Only shown text comes across, never keys, settings or files.
+
 **What does a chat backup hold?**
 
 Settings, **Back up chats** saves chat text and reply versions as one file. It never

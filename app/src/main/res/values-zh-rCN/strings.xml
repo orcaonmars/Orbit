@@ -379,7 +379,7 @@
     <string name="ui_prompt_pack_code">提示词包分享码</string>
     <string name="ui_import_a_persona">导入角色</string>
     <string name="ui_import_a_prompt_pack">导入提示词包</string>
-    <string name="ui_import_chats_from_chatgpt_or_orbit_desktop">从 ChatGPT 或 Orbit Desktop 导入对话</string>
+    <string name="ui_import_chats_from_chatgpt_or_orbit_desktop">从其他应用导入对话</string>
     <string name="ui_import_pack">导入提示词包</string>
     <string name="ui_imported">已导入 %1$s</string>
     <string name="ui_included_without_web_search">未使用联网搜索时会包含</string>
@@ -743,7 +743,7 @@
     <string name="ui_checking_your_pc">正在检查电脑…</string>
     <string name="ui_choose_a_project_in_phone_on_your_pc_then">请先在电脑的“手机”面板中选择项目，然后刷新此列表。</string>
     <string name="ui_choose_again">重新选择</string>
-    <string name="ui_choose_conversations_json_from_a_chatgpt_export_or_a">选择 ChatGPT 导出包中的 conversations.json，或 Orbit Desktop 导出的对话 JSON 文件。仅导入文本。</string>
+    <string name="ui_choose_conversations_json_from_a_chatgpt_export_or_a">支持 ChatGPT、RikkaHub、Kelivo、Chatbox、Cherry Studio 和 Orbit Desktop。选择导出文件或备份文件，仅导入文字。</string>
     <string name="ui_choose_one_folder_you_ll_see_its_name_again">选择一个文件夹，开始前会再次显示其名称。</string>
     <string name="ui_choose_qr_image">选择二维码图片</string>
     <string name="ui_choose_share_once_in_orbit_desktop_then_check_here">请在 Orbit Desktop 中选择“仅分享一次”，然后回到这里查询。请求在一分钟内有效。</string>
@@ -1209,12 +1209,12 @@
     <string name="ui_no_new_chats_to_import">没有新的对话可导入。%1$s</string>
     <string name="ui_not_enough_memory_try_a_smaller_conversation_file">内存不足，请改用更小的对话文件。</string>
     <string name="ui_only_the_visible_text_is_added_no_files_or">只会导入可见的文字，不含文件或其他版本的回复。现有对话不会改变。%1$s\n\n现在不会发送任何内容。继续对话时，之前的消息可能会发给你选择的服务提供商。</string>
-    <string name="ui_orbit_can_t_import_this_file_choose_conversations_json">Orbit 无法导入这个文件。请选择解压后的 ChatGPT 导出中的 conversations.json 或其中一个带编号的分卷，也可以选择 Orbit Desktop 导出的对话 JSON。</string>
+    <string name="ui_orbit_can_t_import_this_file_choose_conversations_json">Orbit 无法导入这个文件。请选择 ChatGPT 的导出文件，RikkaHub、Kelivo、Chatbox 或 Cherry Studio 的备份，或 Orbit Desktop 导出的对话 JSON。</string>
     <string name="ui_reading_the_selected_file">正在读取所选文件…</string>
     <string name="ui_saving_chats">正在保存对话…</string>
     <string name="ui_there_s_no_share_code_to_paste_in_orbit">没有可粘贴的分享码。在 Orbit Desktop 中打开对话菜单，选择「复制分享码」，再把它发到此手机并复制。</string>
     <string name="ui_this_export_is_too_large_choose_a_smaller_conversation">导出文件太大，请选择更小的对话文件。</string>
-    <string name="ui_this_file_stops_partway_through_so_it_may_not">文件不完整，可能还没下载完。请重新下载导出文件，解压后选择 conversations.json。</string>
+    <string name="ui_this_file_stops_partway_through_so_it_may_not">文件不完整，可能还没下载完。请重新下载或导出，然后再试一次。</string>
     <string name="ui_this_share_code_is_from_a_newer_orbit_update">此分享码来自较新版本的 Orbit。请先更新手机上的 Orbit，再重试。</string>
     <string name="ui_this_share_code_is_incomplete_in_orbit_desktop_choose">分享码不完整。请在 Orbit Desktop 中重新选择「复制分享码」，并复制全部内容。</string>
     <string name="ui_your_chats_changed_choose_the_file_again_to_review">对话已有变化。请重新选择文件，以核对最新数量。</string>
@@ -1642,6 +1642,15 @@
     <string name="import_no_room">无法在这部手机上为附件腾出空间。</string>
     <string name="import_too_large_or_unreadable">此文件过大，无法附加，或无法读取。</string>
     <string name="import_screenshot_gone">这张截图已更改或不再可用。请重新选择。</string>
+    <plurals name="import_files_left">
+        <item quantity="other">%1$d 个文件留在 %2$s 的备份里，对应的消息会标明缺少文件。</item>
+    </plurals>
+    <plurals name="import_steps_left">
+        <item quantity="other">有 %1$d 个工具步骤不会导入。</item>
+    </plurals>
+    <string name="import_encrypted">这份 %1$s 备份已加密，只有 %1$s 能打开。请在那里重新做一份不设密码的备份，再导入。</string>
+    <string name="import_no_chats_inside">Orbit 读不出这份 %1$s 备份里的对话。请更新 %1$s，重新做一份完整备份再试。</string>
+    <string name="import_archive_no_room">手机空间不够，打不开这份备份。请先清理一些空间，再试一次。</string>
     <string name="import_failed">无法导入「%1$s」。请检查文件访问权限和可用存储空间。</string>
     <string name="import_photos_failed_named">有 %1$s 张照片未能添加：%2$s。请检查文件访问权限和可用存储空间。</string>
     <string name="import_photos_failed">有 %1$s 张照片未能添加。请检查文件访问权限和可用存储空间。</string>

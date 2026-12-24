@@ -98,7 +98,7 @@ class ChatHistoryPickerTest {
     @Test fun thePickerPreviewsCountsAtLargeTypeAndRequiresAnExplicitImport() {
         setup()
         compose.onNodeWithText("Import chats", useUnmergedTree = true).performScrollTo().assertTextFits()
-        compose.onNodeWithText("Choose conversations.json", substring = true, useUnmergedTree = true)
+        compose.onNodeWithText("Choose the export or backup file", substring = true, useUnmergedTree = true)
             .performScrollTo().assertTextFits()
         assertEquals(0, reads)
         choose()

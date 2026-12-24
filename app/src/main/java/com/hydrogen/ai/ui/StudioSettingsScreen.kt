@@ -173,7 +173,7 @@ fun StudioSettingsScreen(
                 searchKeywords = StudioSettingsSearchKeywords.RESTORE),
             onImportHistory?.let {
                 SettingsDestination(uiResources.getString(R.string.ui_import_chats), uiResources.getString(R.string.ui_choose_conversations_json_from_a_chatgpt_export_or_a),
-                    OrbitIcons.Book, it, actsHere = true, searchKeywords = listOf("history", "transfer"))
+                    OrbitIcons.Book, it, actsHere = true, searchKeywords = listOf("history", "transfer", "migrate", "zip"))
             },
             onPasteChatCode?.let {
                 SettingsDestination(uiResources.getString(R.string.ui_paste_a_share_code), uiResources.getString(R.string.ui_add_a_chat_copied_from_orbit_desktop_text_only),

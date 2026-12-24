@@ -4,5 +4,9 @@ package com.hydrogen.ai.model
 internal object ImportedChats {
     const val CHATGPT = "ChatGPT"
     const val DESKTOP = "Orbit Desktop"
-    val SOURCES = setOf(CHATGPT, DESKTOP)
+    const val RIKKAHUB = "RikkaHub"
+    const val KELIVO = "Kelivo"
+    const val CHATBOX = "Chatbox"
+    const val CHERRY = "Cherry Studio"
+    val SOURCES = setOf(CHATGPT, DESKTOP, RIKKAHUB, KELIVO, CHATBOX, CHERRY)
 }
