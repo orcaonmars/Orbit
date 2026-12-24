@@ -1,5 +1,6 @@
 package com.hydrogen.ai.ui
 
+import com.hydrogen.ai.ui.components.OrbitTextField
 import androidx.compose.ui.platform.LocalResources
 import com.hydrogen.ai.R
 
@@ -13,7 +14,6 @@ import com.hydrogen.ai.ui.theme.OrbitIcons
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -74,46 +74,45 @@ fun PersonaEditorDialog(
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant
         )
-        OutlinedTextField(
+        OrbitTextField(
             enabled = !saving,
             value = name,
             onValueChange = { name = it.take(PersonaShareCodec.MAX_NAME); error = null },
-            label = { Text(uiResources.getString(R.string.ui_name)) },
-            placeholder = { Text(uiResources.getString(R.string.ui_chef)) },
+            label = uiResources.getString(R.string.ui_name),
+            placeholder = uiResources.getString(R.string.ui_chef),
             singleLine = true,
             keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Words),
             modifier = Modifier.fillMaxWidth()
         )
-        OutlinedTextField(
+        OrbitTextField(
             enabled = !saving,
             value = instructions,
             onValueChange = { instructions = it.take(PersonaShareCodec.MAX_INSTRUCTIONS); error = null },
-            label = { Text(uiResources.getString(R.string.ui_instructions)) },
-            placeholder = { Text(uiResources.getString(R.string.ui_you_are_a_friendly_chef_suggest_simple_recipes_with)) },
+            label = uiResources.getString(R.string.ui_instructions),
+            placeholder = uiResources.getString(R.string.ui_you_are_a_friendly_chef_suggest_simple_recipes_with),
             minLines = 3,
             maxLines = 8,
             keyboardOptions = sentence,
-            supportingText = {
-                Text("${instructions.length} / ${PersonaShareCodec.MAX_INSTRUCTIONS}")
-            },
-            modifier = Modifier.fillMaxWidth()
+            supportingText = "${instructions.length} / ${PersonaShareCodec.MAX_INSTRUCTIONS}",
+            modifier = Modifier.fillMaxWidth(),
+            singleLine = false
         )
-        OutlinedTextField(
+        OrbitTextField(
             enabled = !saving,
             value = tagline,
             onValueChange = { tagline = it.take(PersonaShareCodec.MAX_TAGLINE); error = null },
-            label = { Text(uiResources.getString(R.string.ui_short_description_optional)) },
-            placeholder = { Text(uiResources.getString(R.string.ui_recipes_from_your_fridge)) },
+            label = uiResources.getString(R.string.ui_short_description_optional),
+            placeholder = uiResources.getString(R.string.ui_recipes_from_your_fridge),
             singleLine = true,
             keyboardOptions = sentence,
             modifier = Modifier.fillMaxWidth()
         )
-        OutlinedTextField(
+        OrbitTextField(
             enabled = !saving,
             value = greeting,
             onValueChange = { greeting = it.take(PersonaShareCodec.MAX_GREETING); error = null },
-            label = { Text(uiResources.getString(R.string.ui_greeting_optional)) },
-            placeholder = { Text(uiResources.getString(R.string.ui_what_s_in_your_fridge)) },
+            label = uiResources.getString(R.string.ui_greeting_optional),
+            placeholder = uiResources.getString(R.string.ui_what_s_in_your_fridge),
             singleLine = true,
             keyboardOptions = sentence,
             modifier = Modifier.fillMaxWidth()
@@ -123,8 +122,9 @@ fun PersonaEditorDialog(
             style = MaterialTheme.typography.labelLarge
         )
         starters.forEachIndexed { index, value ->
-            OutlinedTextField(
+            OrbitTextField(
                 enabled = !saving,
+                label = null,
                 value = value,
                 onValueChange = { text ->
                     starters = starters.toMutableList().also {
@@ -132,7 +132,7 @@ fun PersonaEditorDialog(
                     }
                     error = null
                 },
-                placeholder = { Text(if (index == 0) uiResources.getString(R.string.ui_suggest_a_dinner_with) else uiResources.getString(R.string.ui_starter, index + 1)) },
+                placeholder = if (index == 0) uiResources.getString(R.string.ui_suggest_a_dinner_with) else uiResources.getString(R.string.ui_starter, index + 1),
                 singleLine = true,
                 keyboardOptions = sentence,
                 modifier = Modifier.fillMaxWidth().semantics {

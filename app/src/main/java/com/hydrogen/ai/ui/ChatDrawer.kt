@@ -1,5 +1,6 @@
 package com.hydrogen.ai.ui
 
+import com.hydrogen.ai.ui.components.OrbitTextField
 import android.content.res.Resources
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.BorderStroke
@@ -39,7 +40,6 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalDrawerSheet
 import androidx.compose.material3.ModalNavigationDrawer
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.PermanentDrawerSheet
 import androidx.compose.material3.PermanentNavigationDrawer
 import androidx.compose.material3.Surface
@@ -261,11 +261,11 @@ internal fun ConversationDrawerContent(
             },
             dismiss = OrbitDialogAction(uiResources.getString(R.string.saved_prompts_cancel)) { renameTarget = null }
         ) {
-            OutlinedTextField(
+            OrbitTextField(
                 value = renameText,
                 onValueChange = { renameText = it.take(ConversationListTools.MAX_TITLE_LENGTH) },
                 singleLine = true,
-                label = { Text(uiResources.getString(R.string.ui_title)) }
+                label = uiResources.getString(R.string.ui_title)
             )
         }
     }

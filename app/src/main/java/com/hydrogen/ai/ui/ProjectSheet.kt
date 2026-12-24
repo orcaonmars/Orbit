@@ -2,6 +2,7 @@ package com.hydrogen.ai.ui
 
 
 
+import com.hydrogen.ai.ui.components.OrbitButton
 import com.hydrogen.ai.ui.components.OrbitDialog
 import com.hydrogen.ai.ui.components.OrbitDialogAction
 import com.hydrogen.ai.ui.components.OrbitDialogTitle
@@ -43,7 +44,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
@@ -52,7 +52,6 @@ import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.SheetValue
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -325,19 +324,18 @@ fun ProjectSheet(
                 ),
                 modifier = Modifier.fillMaxWidth()
             )
-            OutlinedTextField(
+            val numbers = remember { NumberFormat.getIntegerInstance() }
+            OrbitTextField(
                 value = instructions,
                 onValueChange = { instructions = it.take(Projects.MAX_INSTRUCTIONS) },
-                label = { Text(uiResources.getString(R.string.ui_instructions)) },
-                placeholder = { Text(uiResources.getString(R.string.ui_how_orbit_should_help_here_for_example_i_m)) },
+                label = uiResources.getString(R.string.ui_instructions),
+                placeholder = uiResources.getString(R.string.ui_how_orbit_should_help_here_for_example_i_m),
                 minLines = 3,
                 maxLines = 10,
-                supportingText = {
-                    val numbers = remember { NumberFormat.getIntegerInstance() }
-                    Text("${numbers.format(instructions.length)} / ${numbers.format(Projects.MAX_INSTRUCTIONS)}")
-                },
+                supportingText = "${numbers.format(instructions.length)} / ${numbers.format(Projects.MAX_INSTRUCTIONS)}",
                 keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
-                modifier = Modifier.fillMaxWidth()
+                modifier = Modifier.fillMaxWidth(),
+                singleLine = false
             )
 
             if (project != null) {
@@ -374,9 +372,17 @@ fun ProjectSheet(
                     }
                 }
                 if (project == null) {
-                    Button(shape = com.hydrogen.ai.ui.OrbitButtonShape, onClick = { onCreate(name, instructions) }, enabled = nameOk) { Text(uiResources.getString(R.string.ui_create_project)) }
+                    OrbitButton(
+                        uiResources.getString(R.string.ui_create_project),
+                        onClick = { onCreate(name, instructions) },
+                        enabled = nameOk
+                    )
                 } else {
-                    Button(shape = com.hydrogen.ai.ui.OrbitButtonShape, onClick = saveAndClose, enabled = nameOk && !reading) { Text(uiResources.getString(R.string.studio_settings_done)) }
+                    OrbitButton(
+                        uiResources.getString(R.string.studio_settings_done),
+                        onClick = saveAndClose,
+                        enabled = nameOk && !reading
+                    )
                 }
             }
         }

@@ -1,5 +1,7 @@
 package com.hydrogen.ai.ui
 
+import com.hydrogen.ai.ui.components.OrbitButtonStyle
+import com.hydrogen.ai.ui.components.OrbitButton
 import androidx.compose.ui.platform.LocalResources
 import com.hydrogen.ai.R
 
@@ -19,12 +21,10 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -87,9 +87,13 @@ fun DiagnosticsSheet(
                 }
             } else {
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(OrbitTheme.space.s)) {
-                    OutlinedButton(shape = com.hydrogen.ai.ui.OrbitButtonShape, onClick = {
+                    OrbitButton(
+                        uiResources.getString(R.string.ui_copy_report),
+                        onClick = {
                         copyReport(ErrorExplainer.reportAll(entries, BuildConfig.VERSION_NAME))
-                    }) { Text(uiResources.getString(R.string.ui_copy_report)) }
+                    },
+                        style = OrbitButtonStyle.Secondary
+                    )
                     TextButton(onClick = { confirmClear = true }) { Text(uiResources.getString(R.string.ui_clear_history)) }
                 }
                 if (copyProblem) {
@@ -143,7 +147,11 @@ fun DiagnosticsSheet(
                 }
             }
             Spacer(Modifier.height(OrbitTheme.space.s))
-            Button(shape = com.hydrogen.ai.ui.OrbitButtonShape, onClick = onDismiss, modifier = Modifier.fillMaxWidth()) { Text(uiResources.getString(R.string.studio_settings_done)) }
+            OrbitButton(
+                uiResources.getString(R.string.studio_settings_done),
+                onClick = onDismiss,
+                modifier = Modifier.fillMaxWidth()
+            )
         }
     }
     OrbitDialog(

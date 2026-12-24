@@ -1,5 +1,6 @@
 package com.hydrogen.ai.ui
 
+import com.hydrogen.ai.ui.components.OrbitTextField
 import android.content.Context
 import android.content.Intent
 import androidx.compose.foundation.layout.Arrangement
@@ -15,7 +16,6 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -101,19 +101,21 @@ internal fun ImportPromptPackDialog(onDismiss: () -> Unit, onImport: (List<Promp
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant
         )
-        OutlinedTextField(
+        OrbitTextField(
             value = text,
+            label = null,
             onValueChange = { text = it; error = null },
-            placeholder = { Text("orbit-prompts:v1:…") },
+            placeholder = "orbit-prompts:v1:…",
             isError = error != null,
-            supportingText = (error?.let { copy.message(it) } ?: preview?.let {
+            supportingText = error?.let { copy.message(it) } ?: preview?.let {
                 uiResources.getQuantityString(R.plurals.locale_prompt_pack_preview, it.size, it.size, it.joinToString { p -> p.title })
-            })
-                ?.let { { Text(it, Modifier.semantics { liveRegion = LiveRegionMode.Polite }) } },
+            },
+            announceSupportingText = true,
             maxLines = 4,
             modifier = Modifier.fillMaxWidth().semantics {
                 contentDescription = uiResources.getString(R.string.ui_prompt_pack_code)
-            }
+            },
+            singleLine = false
         )
     }
 }
@@ -146,19 +148,19 @@ internal fun ImportPersonaDialog(
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant
         )
-        OutlinedTextField(
+        OrbitTextField(
             value = text,
+            label = null,
             enabled = !saving,
             onValueChange = { text = it; error = null },
-            placeholder = { Text("orbit-persona:v1:…") },
+            placeholder = "orbit-persona:v1:…",
             isError = error != null || saveError != null,
-            supportingText = (error ?: saveError)?.let { message ->
-                { Text(copy.message(message), Modifier.semantics { liveRegion = LiveRegionMode.Polite }) }
-            },
+            supportingText = (error ?: saveError)?.let { copy.message(it) },
             maxLines = 4,
             modifier = Modifier.fillMaxWidth().semantics {
                 contentDescription = uiResources.getString(R.string.ui_persona_code)
-            }
+            },
+            singleLine = false
         )
     }
 }

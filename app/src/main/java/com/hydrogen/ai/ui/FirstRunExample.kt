@@ -1,5 +1,6 @@
 package com.hydrogen.ai.ui
 
+import com.hydrogen.ai.ui.components.OrbitButtonStyle
 import androidx.annotation.StringRes
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
@@ -17,7 +18,6 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -118,10 +118,12 @@ private fun ExampleAnswer(onTry: () -> Unit, onOpen: (Int) -> Unit) {
     Text(res.getString(R.string.example_sources), Modifier.fillMaxWidth().semantics { heading() }, style = OrbitTheme.type.labelLarge)
     FlowRow(horizontalArrangement = Arrangement.spacedBy(space.s), verticalArrangement = Arrangement.spacedBy(space.s)) {
         exampleReceipts.indices.forEach { index ->
-            OutlinedButton(onClick = { onOpen(index) }, modifier = Modifier.heightIn(min = space.touch),
-                border = BorderStroke(1.dp, colors.line)) {
-                Text(res.getString(R.string.example_open_photo, index + 1), color = colors.text)
-            }
+            OrbitButton(
+                res.getString(R.string.example_open_photo, index + 1),
+                onClick = { onOpen(index) },
+                modifier = Modifier.heightIn(min = space.touch),
+                style = OrbitButtonStyle.Secondary
+            )
         }
     }
     Text(res.getString(R.string.example_check), Modifier.fillMaxWidth(), style = OrbitTheme.type.bodySmall, color = colors.muted)

@@ -1,5 +1,6 @@
 package com.hydrogen.ai.ui
 
+import com.hydrogen.ai.ui.components.OrbitButton
 import androidx.compose.ui.platform.LocalResources
 import com.hydrogen.ai.R
 
@@ -15,7 +16,6 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.selection.toggleable
-import androidx.compose.material3.Button
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -129,7 +129,7 @@ internal fun RelayHandoffDialog(prompt: RelayReviewPrompt, answer: (Boolean) -> 
                 Row(Modifier.fillMaxWidth().padding(horizontal = space.l, vertical = space.m),
                     horizontalArrangement = Arrangement.spacedBy(space.s, Alignment.End)) {
                     TextButton(onClick = { answer(false) }) { Text(uiResources.getString(R.string.ui_not_now)) }
-                    Button(onClick = { answer(true) }) { Text(uiResources.getString(R.string.ui_send_to, prompt.to)) }
+                    OrbitButton(uiResources.getString(R.string.ui_send_to, prompt.to), onClick = { answer(true) })
                 }
             }
         }

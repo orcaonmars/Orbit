@@ -1,5 +1,7 @@
 package com.hydrogen.ai.ui
 
+import com.hydrogen.ai.ui.components.OrbitButtonStyle
+import com.hydrogen.ai.ui.components.OrbitButton
 import androidx.compose.ui.platform.LocalResources
 import com.hydrogen.ai.R
 
@@ -33,10 +35,8 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -180,18 +180,23 @@ fun DocumentCard(document: ReplyPart.Document, streaming: Boolean, showTextToggl
                 Spacer(Modifier.height(OrbitTheme.space.s))
                 val compact = PaddingValues(horizontal = OrbitTheme.space.l, vertical = OrbitTheme.space.s)
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(OrbitTheme.space.s)) {
-                    FilledTonalButton(
-                        shape = com.hydrogen.ai.ui.OrbitButtonShape,
+                    OrbitButton(
+                        uiResources.getString(R.string.ui_open),
                         onClick = { openPdf(context, ready.file) },
                         contentPadding = compact,
-                        modifier = Modifier.semantics { contentDescription = uiResources.getString(R.string.ui_open_e19306, document.title) }
-                    ) { Text(uiResources.getString(R.string.ui_open)) }
-                    OutlinedButton(
-                        shape = OrbitButtonShape, onClick = { sharePdf(context, ready.file) }, contentPadding = compact,
-                        modifier = Modifier.semantics { contentDescription = uiResources.getString(R.string.ui_share, document.title) }
-                    ) { Text(uiResources.getString(R.string.reply_share)) }
-                    OutlinedButton(
-                        shape = OrbitButtonShape, contentPadding = compact,
+                        modifier = Modifier.semantics { contentDescription = uiResources.getString(R.string.ui_open_e19306, document.title) },
+                        style = OrbitButtonStyle.Tonal
+                    )
+                    OrbitButton(
+                        uiResources.getString(R.string.reply_share),
+                        onClick = { sharePdf(context, ready.file) },
+                        contentPadding = compact,
+                        modifier = Modifier.semantics { contentDescription = uiResources.getString(R.string.ui_share, document.title) },
+                        style = OrbitButtonStyle.Secondary
+                    )
+                    OrbitButton(
+                        uiResources.getString(R.string.reply_code_save),
+                        contentPadding = compact,
                         modifier = Modifier.semantics { contentDescription = uiResources.getString(R.string.ui_save, document.title) },
                         onClick = {
                             try {
@@ -200,8 +205,9 @@ fun DocumentCard(document: ReplyPart.Document, streaming: Boolean, showTextToggl
                                 Toast.makeText(context, uiResources.getString(R.string.ui_no_file_picker_is_available_try_share_instead),
                                     Toast.LENGTH_LONG).show()
                             }
-                        }
-                    ) { Text(uiResources.getString(R.string.reply_code_save)) }
+                        },
+                        style = OrbitButtonStyle.Secondary
+                    )
                 }
             }
             if (showTextToggle && !writing) {

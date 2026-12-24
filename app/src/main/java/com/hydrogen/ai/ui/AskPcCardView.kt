@@ -1,5 +1,7 @@
 package com.hydrogen.ai.ui
 
+import com.hydrogen.ai.ui.components.OrbitButtonStyle
+import com.hydrogen.ai.ui.components.OrbitButton
 import androidx.compose.ui.platform.LocalResources
 import com.hydrogen.ai.companion.WorkActionType
 import com.hydrogen.ai.R
@@ -13,11 +15,9 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.text.selection.SelectionContainer
-import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -117,9 +117,14 @@ internal fun AskPcSuggestionCard(
             if (action != null && label != null) {
                 when (action) {
                     AskPcCardAction.SEND, AskPcCardAction.SEND_AGAIN, AskPcCardAction.RUN, AskPcCardAction.ADD_RESULT ->
-                        Button(shape = com.hydrogen.ai.ui.OrbitButtonShape, onClick = { onAction(action) }, enabled = model.actionEnabled) { Text(label) }
+                        OrbitButton(label, onClick = { onAction(action) }, enabled = model.actionEnabled)
                     AskPcCardAction.OPEN_COMPANION, AskPcCardAction.CHECK_APPROVAL, AskPcCardAction.CHECK_TASK ->
-                        OutlinedButton(shape = com.hydrogen.ai.ui.OrbitButtonShape, onClick = { onAction(action) }, enabled = model.actionEnabled) { Text(label) }
+                        OrbitButton(
+                            label,
+                            onClick = { onAction(action) },
+                            enabled = model.actionEnabled,
+                            style = OrbitButtonStyle.Secondary
+                        )
                 }
             }
         }

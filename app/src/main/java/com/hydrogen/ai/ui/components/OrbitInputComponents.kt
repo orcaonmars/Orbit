@@ -106,7 +106,7 @@ fun OrbitSearchField(
         colors = OutlinedTextFieldDefaults.colors(
             // Filled like the drawer's search. The outline stays: an input's edge must reach 3:1.
             focusedBorderColor = colors.accent,
-            unfocusedBorderColor = MaterialTheme.colorScheme.outline,
+            unfocusedBorderColor = colors.fieldLine,
             disabledBorderColor = colors.line.copy(alpha = 0.5f),
             focusedContainerColor = MaterialTheme.colorScheme.surfaceVariant,
             unfocusedContainerColor = MaterialTheme.colorScheme.surfaceVariant,
@@ -163,7 +163,7 @@ fun OrbitSearchField(
         colors = OutlinedTextFieldDefaults.colors(
             // Filled like the drawer's search. The outline stays: an input's edge must reach 3:1.
             focusedBorderColor = colors.accent,
-            unfocusedBorderColor = MaterialTheme.colorScheme.outline,
+            unfocusedBorderColor = colors.fieldLine,
             disabledBorderColor = colors.line.copy(alpha = 0.5f),
             focusedContainerColor = MaterialTheme.colorScheme.surfaceVariant,
             unfocusedContainerColor = MaterialTheme.colorScheme.surfaceVariant,

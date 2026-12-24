@@ -10,6 +10,7 @@ import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.compositeOver
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.toArgb
 import com.hydrogen.ai.model.AccentId
 import com.hydrogen.ai.model.ContrastPolicy
@@ -55,7 +56,10 @@ data class OrbitPalette(
     /** Setup-needed status text. Amber on Paper is too faint for text, so Paper uses a darker amber. */
     val warning: Color,
     val scrim: Color
-)
+) {
+    /** Borders of text fields and other controls: 3:1 against every surface, unlike [line]. */
+    val fieldLine: Color get() = lerp(line, muted, 0.63f)
+}
 
 /** One accent choice: the accent, its fill and the color drawn on it, for Night and for Paper. */
 @Immutable

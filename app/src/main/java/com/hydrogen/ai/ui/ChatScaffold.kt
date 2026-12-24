@@ -1,5 +1,6 @@
 package com.hydrogen.ai.ui
 
+import com.hydrogen.ai.ui.components.OrbitTextField
 import android.content.res.Resources
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
@@ -42,7 +43,6 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SmallFloatingActionButton
 import androidx.compose.material3.Surface
@@ -160,15 +160,17 @@ private fun ChatInstructionsDialog(
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant
         )
-        OutlinedTextField(
+        OrbitTextField(
             value = text,
+            label = null,
             onValueChange = { text = it.take(SystemPromptPolicy.MAX_LENGTH) },
-            placeholder = { Text(uiResources.getString(R.string.ui_e_g_you_are_a_concise_coding_assistant_answer)) },
+            placeholder = uiResources.getString(R.string.ui_e_g_you_are_a_concise_coding_assistant_answer),
             minLines = 3,
             maxLines = 8,
             modifier = Modifier.fillMaxWidth().semantics {
                 contentDescription = uiResources.getString(R.string.ui_chat_instructions)
-            }
+            },
+            singleLine = false
         )
         Text(
             text = "${text.length} / ${SystemPromptPolicy.MAX_LENGTH}",
@@ -616,14 +618,13 @@ internal fun ChatBodyContent(
                 Surface(color = MaterialTheme.colorScheme.surface, modifier = Modifier.fillMaxWidth()) {
                     Column(Modifier.padding(horizontal = OrbitTheme.space.m, vertical = OrbitTheme.space.xs)) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
-                            OutlinedTextField(
+                            OrbitTextField(
                                 value = findQuery,
                                 onValueChange = {
                                     findQuery = com.hydrogen.ai.model.ChatFind.boundQuery(it)
                                     findPosition = 0
                                 },
-                                singleLine = true, label = { Text(uiResources.getString(R.string.ui_find_in_chat)) },
-                                shape = OrbitTheme.shapes.l, modifier = Modifier.weight(1f).focusRequester(focus)
+                                singleLine = true, label = uiResources.getString(R.string.ui_find_in_chat), modifier = Modifier.weight(1f).focusRequester(focus)
                             )
                             IconButton(onClick = onCloseFind) { Icon(OrbitIcons.Close, contentDescription = uiResources.getString(R.string.ui_close_search)) }
                         }

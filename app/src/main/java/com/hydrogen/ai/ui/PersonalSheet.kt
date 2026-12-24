@@ -1,5 +1,6 @@
 package com.hydrogen.ai.ui
 
+import com.hydrogen.ai.ui.components.OrbitButton
 import com.hydrogen.ai.ui.components.OrbitTextField
 import com.hydrogen.ai.ui.theme.OrbitIcons
 import androidx.compose.foundation.layout.Arrangement
@@ -12,14 +13,12 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberModalBottomSheetState
@@ -102,16 +101,17 @@ fun PersonalSheet(
                 modifier = Modifier.fillMaxWidth()
             )
 
-            OutlinedTextField(
+            OrbitTextField(
                 value = about,
                 onValueChange = { about = it.take(Personal.MAX_FIELD) },
-                label = { Text(uiResources.getString(R.string.locale_what_should_orbit_know_about_you)) },
-                placeholder = { Text(uiResources.getString(R.string.locale_your_work_what_you_re_learning_anything_that)) },
+                label = uiResources.getString(R.string.locale_what_should_orbit_know_about_you),
+                placeholder = uiResources.getString(R.string.locale_your_work_what_you_re_learning_anything_that),
                 minLines = 3,
                 maxLines = 8,
-                supportingText = { FieldCount(about.length) },
+                supportingText = fieldCount(about.length),
                 keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
-                modifier = Modifier.fillMaxWidth()
+                modifier = Modifier.fillMaxWidth(),
+                singleLine = false
             )
 
             Text(
@@ -161,17 +161,19 @@ fun PersonalSheet(
                     )
                 }
             }
-            OutlinedTextField(
+            OrbitTextField(
                 value = style,
+                label = null,
                 onValueChange = { style = it.take(Personal.MAX_FIELD) },
-                placeholder = { Text(uiResources.getString(R.string.locale_or_write_your_own)) },
+                placeholder = uiResources.getString(R.string.locale_or_write_your_own),
                 minLines = 3,
                 maxLines = 8,
-                supportingText = { FieldCount(style.length) },
+                supportingText = fieldCount(style.length),
                 keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
                 modifier = Modifier.fillMaxWidth().semantics {
                     contentDescription = uiResources.getString(R.string.locale_how_should_orbit_reply)
-                }
+                },
+                singleLine = false
             )
 
             FlowRow(
@@ -187,20 +189,17 @@ fun PersonalSheet(
                     },
                     enabled = anything
                 ) { Text(uiResources.getString(R.string.ui_clear_all)) }
-                Button(
-                    shape = com.hydrogen.ai.ui.OrbitButtonShape,
+                OrbitButton(
+                    uiResources.getString(R.string.reply_code_save),
                     onClick = { onSave(Personal.clean(draft)) },
                     enabled = changed
-                ) { Text(uiResources.getString(R.string.reply_code_save)) }
+                )
             }
         }
     }
 }
 
-@Composable
-private fun FieldCount(length: Int) {
-    Text("$length / ${Personal.MAX_FIELD}")
-}
+private fun fieldCount(length: Int) = "$length / ${Personal.MAX_FIELD}"
 
 /** Labels only. The chip's saved instructions and the user's own text are never translated. */
 internal fun personalChipLabel(resources: android.content.res.Resources, chip: Personal.StyleChip): String =

@@ -1,5 +1,8 @@
 package com.hydrogen.ai.ui
 
+import com.hydrogen.ai.ui.components.OrbitButtonStyle
+import com.hydrogen.ai.ui.components.OrbitButton
+import com.hydrogen.ai.ui.components.OrbitTextField
 import androidx.compose.ui.platform.LocalResources
 import com.hydrogen.ai.R
 
@@ -16,8 +19,6 @@ import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
-import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -113,12 +114,12 @@ fun PrivacySheet(
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
-            OutlinedButton(
-                shape = com.hydrogen.ai.ui.OrbitButtonShape,
+            OrbitButton(
+                uiResources.getString(R.string.ui_delete_all_local_data),
                 onClick = { typed = ""; confirming = true },
-                colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.error),
-                modifier = Modifier.fillMaxWidth()
-            ) { Text(uiResources.getString(R.string.ui_delete_all_local_data)) }
+                modifier = Modifier.fillMaxWidth(),
+                style = OrbitButtonStyle.Danger
+            )
         }
     }
 
@@ -134,11 +135,11 @@ fun PrivacySheet(
             dismiss = OrbitDialogAction(uiResources.getString(R.string.saved_prompts_cancel)) { confirming = false }
         ) {
             Text(uiResources.getString(R.string.ui_this_can_t_be_undone_export_any_chats_you, DELETE_ALL_CONFIRM_WORD))
-            OutlinedTextField(
+            OrbitTextField(
                 value = typed,
                 onValueChange = { typed = it.take(20) },
                 singleLine = true,
-                label = { Text(uiResources.getString(R.string.ui_type, DELETE_ALL_CONFIRM_WORD)) },
+                label = uiResources.getString(R.string.ui_type, DELETE_ALL_CONFIRM_WORD),
                 // Done closes the keyboard, so the buttons it covered come back into view.
                 keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Characters, imeAction = ImeAction.Done),
                 modifier = Modifier.fillMaxWidth()

@@ -1,8 +1,8 @@
 package com.hydrogen.ai.ui
 
+import com.hydrogen.ai.ui.components.OrbitTextField
 import android.content.res.Resources
 import android.widget.Toast
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -176,11 +176,11 @@ internal fun RenameSavedModelDialog(saved: SavedModels) {
             },
             dismiss = OrbitDialogAction(uiResources.getString(R.string.saved_prompts_cancel)) { saved.renaming = null }
         ) {
-            OutlinedTextField(
+            OrbitTextField(
                 value = saved.newName,
                 onValueChange = { saved.newName = it.take(SavedConnections.MAX_LABEL) },
-                label = { Text(uiResources.getString(R.string.ui_nickname_optional)) },
-                placeholder = { Text(ModelDisplayName.of(target.modelId)) },
+                label = uiResources.getString(R.string.ui_nickname_optional),
+                placeholder = ModelDisplayName.of(target.modelId),
                 singleLine = true
             )
         }

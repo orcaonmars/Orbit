@@ -1,5 +1,7 @@
 package com.hydrogen.ai.ui
 
+import com.hydrogen.ai.ui.components.OrbitButtonStyle
+import com.hydrogen.ai.ui.components.OrbitButton
 import android.content.res.Resources
 import android.widget.Toast
 import androidx.compose.foundation.BorderStroke
@@ -34,7 +36,6 @@ import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Button
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -755,15 +756,12 @@ private fun MessageStatusContent(
                         }
                         if (fixLabel != null) {
                             val fixEnabled = needsSetup || !isSending
-                            Button(
+                            OrbitButton(
+                                fixLabel,
                                 onClick = if (needsSetup) onOpenSettings else onRetry,
                                 enabled = fixEnabled,
-                                colors = androidx.compose.material3.ButtonDefaults.buttonColors(
-                                    containerColor = onError,
-                                    contentColor = MaterialTheme.colorScheme.errorContainer
-                                ),
-                                shape = OrbitTheme.shapes.m
-                            ) { Text(fixLabel) }
+                                style = OrbitButtonStyle.Secondary
+                            )
                         }
                         // After the key, credits or model is fixed, the same message still needs a way to go again.
                         if (needsSetup && !message.hasSideEffectsInProgress) {

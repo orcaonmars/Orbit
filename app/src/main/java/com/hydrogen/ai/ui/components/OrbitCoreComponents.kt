@@ -13,6 +13,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -71,7 +72,8 @@ fun OrbitButton(
     text: String, onClick: () -> Unit, modifier: Modifier = Modifier,
     style: OrbitButtonStyle = OrbitButtonStyle.Primary,
     size: OrbitButtonSize = OrbitButtonSize.M,
-    enabled: Boolean = true, loading: Boolean = false, leadingIcon: ImageVector? = null
+    enabled: Boolean = true, loading: Boolean = false, leadingIcon: ImageVector? = null,
+    contentPadding: PaddingValues = ButtonDefaults.ContentPadding
 ) {
     val colors = OrbitTheme.colors
     val paint = buttonPaint(style, colors.accentFill, colors.onAccent, colors.surface2,
@@ -87,7 +89,8 @@ fun OrbitButton(
             contentColor = paint.foreground,
             disabledContainerColor = disabled.background,
             disabledContentColor = disabled.foreground
-        )
+        ),
+        contentPadding = contentPadding
     ) {
         Row(verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(OrbitTheme.space.s)) {
