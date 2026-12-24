@@ -43,6 +43,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.hydrogen.ai.ui.theme.OrbitTheme
 import com.hydrogen.ai.ui.theme.OrbitIcons
+import com.hydrogen.ai.ui.theme.accentEdge
 import kotlin.math.round
 
 /** True when the phone's animations are turned off (Settings > Accessibility > Remove animations). */
@@ -117,6 +118,7 @@ fun SunButton(
             .size(size)
             .clip(CircleShape)
             .background(fill)
+            .then(if (enabled) Modifier.accentEdge(colors, CircleShape) else Modifier)
             .pointerInput(Unit) {
                 awaitEachGesture {
                     awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)

@@ -70,6 +70,7 @@ import com.hydrogen.ai.ui.drawThinOrbitMark
 import com.hydrogen.ai.ui.rememberOrbitAngle
 import com.hydrogen.ai.ui.rememberReducedMotion
 import com.hydrogen.ai.ui.theme.OrbitTheme
+import com.hydrogen.ai.ui.theme.accentEdge
 
 private val BarWidth = 3.dp
 private val BarGap = 3.dp
@@ -177,7 +178,7 @@ fun VoiceOrb(
     } else {
         null
     }
-    val dotColor = colors.accentFill
+    val dotColor = colors.accentEdge
     // Room around the ring for the ripples.
     Canvas(modifier.size(OrbSize * 1.5f)) {
         val ringRadius = size.minDimension / 3f
@@ -348,7 +349,8 @@ internal fun VoiceChatScreen(
                 VoiceRoundButton(
                     onClick = onOrbTap,
                     label = action,
-                    background = colors.accentFill
+                    background = colors.accentFill,
+                    edge = colors.accentEdge
                 ) {
                     val icon = when {
                         phase == VoiceConversation.Phase.SPEAKING -> OrbitIcons.Stop
@@ -384,6 +386,7 @@ private fun VoiceRoundButton(
     onClick: () -> Unit,
     label: String,
     background: Color,
+    edge: Color = background,
     content: @Composable () -> Unit
 ) {
     Box(
@@ -391,6 +394,7 @@ private fun VoiceRoundButton(
             .size(64.dp)
             .clip(CircleShape)
             .background(background)
+            .accentEdge(background, edge, CircleShape)
             .clickable(role = Role.Button, onClick = onClick)
             .semantics { contentDescription = label },
         contentAlignment = Alignment.Center

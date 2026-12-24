@@ -54,7 +54,7 @@ data class OrbitPalette(
     val accentSoft: Color,
     val positive: Color,
     val negative: Color,
-    /** Setup-needed status text. Amber on Paper is too faint for text, so Paper uses a darker amber. */
+    /** Setup-needed status text. Orange, because amber is the accent. */
     val warning: Color,
     val scrim: Color
 )
@@ -72,6 +72,8 @@ data class OrbitAccent(
 )
 
 object OrbitAccents {
+    // Amber text would be 1.5:1 on Paper, so text there is #8A5A00. The fill stays amber, with an edge (accentEdge).
+    val Signal = OrbitAccent("Signal", Color(0xFFFFC53D), Color(0xFFFFC53D), Color(0xFF111315), Color(0xFF8A5A00), Color(0xFFFFC53D), Color(0xFF15181B))
     // Paper Sun text accent is #9A520A (not the first draft's #A65A0A) so links also pass 4.5:1 on surface-2, and
     // its on-accent is dark like Night's: white on #C46F12 was only 3.73:1, #1D1405 is 4.88:1.
     val Sun = OrbitAccent("Sun", Color(0xFFDDA77F), Color(0xFFDDA77F), Color(0xFF24160C), Color(0xFF9A520A), Color(0xFFC46F12), Color(0xFF1D1405))
@@ -81,7 +83,7 @@ object OrbitAccents {
     val Ember = OrbitAccent("Ember", Color(0xFFFF8F70), Color(0xFFFF8F70), Color(0xFF2A0C04), Color(0xFFA8401F), Color(0xFFB4472A), Color.White)
     val Glacier = OrbitAccent("Glacier", Color(0xFF8DBDFF), Color(0xFF8DBDFF), Color(0xFF06182F), Color(0xFF2457B5), Color(0xFF2F64C9), Color.White)
 
-    val all: List<OrbitAccent> = listOf(Tide, Sun, Nebula, Ember, Glacier)
+    val all: List<OrbitAccent> = listOf(Signal, Tide, Sun, Nebula, Ember, Glacier)
 
     /** The accent of a new install. */
     val Default: OrbitAccent = of(AccentId.DEFAULT)
@@ -89,6 +91,7 @@ object OrbitAccents {
     /** The static accent for [id]. Wallpaper has no fixed colour, so it is Sun here; [resolve] reads the wallpaper. */
     fun of(id: AccentId): OrbitAccent = when (id) {
         AccentId.WALLPAPER -> Sun
+        AccentId.SIGNAL -> Signal
         AccentId.TIDE -> Tide
         AccentId.SUN -> Sun
         AccentId.NEBULA -> Nebula
@@ -158,7 +161,7 @@ object OrbitPalettes {
         accentSoft = OrbitAccents.Default.nightFill.copy(alpha = 0.14f),
         positive = Color(0xFF6FCF8E),
         negative = Color(0xFFFF8A80),
-        warning = Color(0xFFE8A317),
+        warning = Color(0xFFFF9548),
         scrim = Color(0xFF080A0C).copy(alpha = 0.68f)
     )
 
@@ -182,7 +185,7 @@ object OrbitPalettes {
         accentSoft = OrbitAccents.Default.paperFill.copy(alpha = 0.07f),
         positive = Color(0xFF2F6B3A),
         negative = Color(0xFFB3261E),
-        warning = Color(0xFF8A5A00),
+        warning = Color(0xFFA34A00),
         scrim = Color(0xFF15181B).copy(alpha = 0.38f)
     )
 

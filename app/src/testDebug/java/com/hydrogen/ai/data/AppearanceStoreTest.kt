@@ -13,7 +13,7 @@ import org.robolectric.RuntimeEnvironment
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 
-/** The default accent moved from Sun to Tide. Nobody who chose an accent may lose it. */
+/** The default accent moved from Sun to Signal. Nobody who chose an accent, or was used to one, may lose it. */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [35])
 class AppearanceStoreTest {
@@ -21,10 +21,19 @@ class AppearanceStoreTest {
     private val saved = context.getSharedPreferences("hydrogen_appearance", Context.MODE_PRIVATE)
     private val store = AppearanceStore(context)
 
-    @Test fun aPhoneThatNeverSavedAnAccentGetsTide() {
-        assertEquals(AppearancePrefs(accent = AccentId.TIDE), store.load())
-        saved.edit().putString("theme_mode", "DARK").apply()
-        assertEquals(AppearancePrefs(ThemeMode.DARK, AccentId.TIDE), store.load())
+    @Test fun aNewInstallGetsSignalAndKeepsItAfterItsFirstUpdate() {
+        installed(first = 1_000, updated = 1_000)
+        assertEquals(AppearancePrefs(accent = AccentId.SIGNAL), store.load())
+        installed(first = 1_000, updated = 9_000)
+        assertEquals(AppearancePrefs(ThemeMode.DARK, AccentId.SIGNAL), AppearanceStore(context).load())
+    }
+
+    @Test fun aPhoneUpdatedFromAnOlderVersionKeepsTheAccentItShowed() {
+        installed(first = 1_000, updated = 9_000)
+        assertEquals("Nobody chose an accent, and 1.1 showed Sun", AccentId.SUN, store.load().accent)
+        store.save(store.load().copy(haptics = false))
+        assertFalse(saved.contains("accent"))
+        assertEquals(AccentId.SUN, store.load().accent)
     }
 
     @Test fun aNewInstallIsNightAndStaysNightAfterItsFirstUpdate() {

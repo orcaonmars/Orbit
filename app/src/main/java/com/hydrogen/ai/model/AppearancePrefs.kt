@@ -14,6 +14,7 @@ enum class ThemeMode(val label: String) {
 enum class AccentId(val label: String) {
     /** Android 12+ only: the system's wallpaper colour, or Sun when it cannot be read as text on Orbit's backgrounds. */
     WALLPAPER("Wallpaper"),
+    SIGNAL("Signal"),
     TIDE("Tide"),
     SUN("Sun"),
     NEBULA("Nebula"),
@@ -21,8 +22,11 @@ enum class AccentId(val label: String) {
     GLACIER("Glacier");
 
     companion object {
-        /** What someone who never chose an accent sees. A saved choice always wins. */
-        val DEFAULT = TIDE
+        /** The accent of a new install. A saved choice always wins, and an updated phone keeps [BEFORE] (AppearanceStore). */
+        val DEFAULT = SIGNAL
+
+        /** What Orbit 1.1 and older showed someone who never chose an accent. */
+        val BEFORE = SUN
 
         /** Accents saved by builds before the Orbit redesign, mapped to the closest new one. */
         internal val LEGACY: Map<String, AccentId> = mapOf(

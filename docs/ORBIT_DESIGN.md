@@ -1,6 +1,6 @@
 # Orbit design system
 
-Orbit on Android and [Orbit Desktop](https://github.com/orcaonmars/orbit-desktop/blob/main/docs/DESIGN.md) share one look: Geist for all text, one mark, a dark theme first and one accent, Tide. This page records the rules the Android code already follows, so new screens match. The values live in `ui/theme`; use the tokens, not raw numbers.
+Orbit on Android and [Orbit Desktop](https://github.com/orcaonmars/orbit-desktop/blob/main/docs/DESIGN.md) share one look: Geist for all text, one mark, a dark theme first and one accent, Signal. This page records the rules the Android code already follows, so new screens match. The values live in `ui/theme`; use the tokens, not raw numbers.
 
 We aim for the restraint of tools like Linear, Raycast, Arc and Things 3: few sizes, quiet surfaces, one accent, and copy that says what happens.
 
@@ -33,8 +33,8 @@ Night (default for new installs; never change a saved choice):
 Paper (light): bg #F6F7F8, sidebar #EFF1F3, surface/raised #FFFFFF, surface2/bubble #ECEEF0, code #F1F3F5, line #DADDE1,
  fieldLine #7B828A, text #15181B, muted #4A5158, faint #5F666E, scrim #15181B at 38%.
 Midnight (OLED option): bg #000000, sidebar #0B0C0D, surface #111315, raised #15181B, surface2 #1B1E22, line #2A2F34, Night text tiers.
-State (Night / Paper): negative #FF8A80 / #B3261E, positive #6FCF8E / #2F6B3A. Warning: yellow while Tide is the accent, #FF9548 / #A34A00 with an amber accent. Always with an icon and a word.
-Accent: Tide (Night #5FD0BF, on-accent #04201C; Paper #0F6B63, fill #0F766E, white text).
+State (Night / Paper): negative #FF8A80 / #B3261E, positive #6FCF8E / #2F6B3A. Warning: orange, #FF9548 / #A34A00, because amber is the accent. Always with an icon and a word.
+Accent: Signal (Night #FFC53D, hover #FFD36B, on-accent #111315; Paper text #8A5A00, fill #FFC53D with a 1px #8A5A00 edge, on-accent #15181B).
 Type scale (size/line, weight): caption 12/16 400; label 13/18 500; UI 14/20 desktop, 15/21 Android, 400; reading 16/26 400;
  subtitle 16/22 500 (Android titleSmall); title 18/24 600 (-0.01em); large title 20/26 600 (Android titleLarge);
  headline 24/30 600 (-0.015em); display 32/38 desktop, 34/40 Android, 600 (-0.02em), first run only; code 13/20.
@@ -79,7 +79,7 @@ Three weights only: 400, 500, 600. `labelLarge` and `labelSmall` belong to stock
 
 ## Colour and elevation
 
-One accent per theme; the default is Tide (`#5FD0BF`), and Sun, the warm gold, is one of the other choices. Tide is too light to read on Paper, so there it is `#0F6B63` for text and `#0F766E` for fills. The accent marks the single primary action on a screen (send, save), links, progress and focus. Selection, new chat, avatars and secondary buttons stay neutral: a step up in surface and full-strength text. The accent is never a background for a whole card. Surfaces step up by lightness (`bg`, `surface`, `surface2`, `raised`), not by shadow. Only sheets, menus and dialogs float.
+One accent per theme; a new install has Signal (`#FFC53D`). Amber is too light to read on Paper, so text there is `#8A5A00`, and a fill has an edge in that color (`accentEdge`). Tide, Sun, Nebula, Ember, Glacier and the wallpaper color are the other choices. A phone updated from 1.1 or older keeps the accent it showed. The accent marks the single primary action on a screen (send, save), links, progress and focus. Selection, new chat, avatars and secondary buttons stay neutral: a step up in surface and full-strength text. The accent is never a background for a whole card. Surfaces step up by lightness (`bg`, `surface`, `surface2`, `raised`), not by shadow. Only sheets, menus and dialogs float.
 
 ## The mark
 

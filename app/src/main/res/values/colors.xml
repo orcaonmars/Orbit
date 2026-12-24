@@ -6,11 +6,11 @@
     <!-- The logo outside the app: the text color with a dot in the default accent, for the dark tile and the Night
          splash, then for the Paper splash. BrandMarkTest compares them with the app's own tokens. -->
     <color name="orbit_mark">#FFECEEF0</color>
-    <color name="orbit_mark_dot">#FF5FD0BF</color>
+    <color name="orbit_mark_dot">#FFFFC53D</color>
     <color name="orbit_mark_paper">#FF15181B</color>
-    <color name="orbit_mark_paper_dot">#FF0F6B63</color>
+    <color name="orbit_mark_paper_dot">#FF8A5A00</color>
     <!-- The shortcut glyphs sit on the dark launcher tile in either system theme. -->
-    <color name="orbit_shortcut_accent">#FF5FD0BF</color>
+    <color name="orbit_shortcut_accent">#FFFFC53D</color>
     <!-- "Ask Orbit" home-screen widget (values-night has the dark pair): Paper surface, line and muted.
          Muted on surface is above 4.5:1 (ThemeContrastTest). -->
     <color name="widget_surface">#FFFFFFFF</color>

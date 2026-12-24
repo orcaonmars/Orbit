@@ -164,10 +164,23 @@ class ThemeContrastTest {
 
     @Test fun filledAccentControlsMeetNonTextContrastOnPage() {
         val bad = everyPalette.mapNotNull { (label, p) ->
-            val ratio = ContrastPolicy.contrastRatio(p.accentFill.toArgb(), p.bg.toArgb())
-            if (ratio >= 3.0) null else "$label accentFill/bg=$ratio"
+            // The outline is the fill's own colour unless the fill is too close to the page.
+            val ratio = ContrastPolicy.contrastRatio(p.accentEdge.toArgb(), p.bg.toArgb())
+            if (ratio >= 3.0) null else "$label accentEdge/bg=$ratio"
         }
         assertTrue("Below 3:1 -> $bad", bad.isEmpty())
+    }
+
+    @Test fun onlySignalOnPaperNeedsAnOutline() {
+        assertEquals(listOf("Paper Signal"), everyPalette.filter { (_, p) -> p.accentEdge != p.accentFill }.map { it.first })
+        assertEquals(OrbitAccents.Signal.paperAccent, OrbitAccents.Signal.edgeFor(dark = false))
+        assertEquals(OrbitAccents.Signal.nightFill, OrbitAccents.Signal.edgeFor(dark = true))
+    }
+
+    @Test fun amberIsNeverAWarning() {
+        assertEquals(Color(0xFFFF9548), OrbitPalettes.Night.warning)
+        assertEquals(Color(0xFFA34A00), OrbitPalettes.Paper.warning)
+        for ((label, p) in everyPalette) assertTrue(label, p.warning != p.accent && p.warning != p.accentFill)
     }
 
     @Test
@@ -239,14 +252,14 @@ class ThemeContrastTest {
     }
 
     @Test
-    fun everyAccentIdHasItsOwnAccentAndTideIsTheDefault() {
+    fun everyAccentIdHasItsOwnAccentAndSignalIsTheDefault() {
         // Wallpaper has no fixed colour: it resolves from the system at runtime and is Sun here.
         assertEquals(OrbitAccents.all, AccentId.values().filter { it != AccentId.WALLPAPER }.map(OrbitAccents::of))
         assertEquals(OrbitAccents.Sun, OrbitAccents.of(AccentId.WALLPAPER))
         assertEquals(OrbitAccents.all.size, OrbitAccents.all.map { it.nightFill }.toSet().size)
-        assertEquals(OrbitAccents.Tide, OrbitAccents.of(com.hydrogen.ai.model.AppearancePrefs().accent))
-        assertEquals(OrbitPalettes.of(dark = true, accent = OrbitAccents.Tide), OrbitPalettes.Night)
-        assertEquals(OrbitPalettes.of(dark = false, accent = OrbitAccents.Tide), OrbitPalettes.Paper)
+        assertEquals(OrbitAccents.Signal, OrbitAccents.of(com.hydrogen.ai.model.AppearancePrefs().accent))
+        assertEquals(OrbitPalettes.of(dark = true, accent = OrbitAccents.Signal), OrbitPalettes.Night)
+        assertEquals(OrbitPalettes.of(dark = false, accent = OrbitAccents.Signal), OrbitPalettes.Paper)
     }
 
     @Test

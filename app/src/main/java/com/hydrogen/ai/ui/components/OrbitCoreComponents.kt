@@ -46,6 +46,8 @@ import androidx.compose.ui.unit.dp
 import com.hydrogen.ai.ui.theme.LocalOrbitPalette
 import com.hydrogen.ai.ui.theme.OrbitPalettes
 import com.hydrogen.ai.ui.theme.OrbitTheme
+import androidx.compose.foundation.BorderStroke
+import com.hydrogen.ai.ui.theme.accentEdge
 
 /** Shared action, divider and empty-state components. */
 enum class OrbitButtonStyle { Primary, Secondary, Tonal, Ghost, Danger }
@@ -91,6 +93,8 @@ fun OrbitButton(
         enabled = enabled && !loading,
         modifier = modifier.heightIn(min = size.minimumHeight(OrbitTheme.space)),
         shape = OrbitTheme.shapes.m,
+        border = BorderStroke(1.dp, colors.accentEdge)
+            .takeIf { style == OrbitButtonStyle.Primary && enabled && !loading && colors.accentEdge != colors.accentFill },
         colors = ButtonDefaults.buttonColors(
             containerColor = paint.background,
             contentColor = paint.foreground,
