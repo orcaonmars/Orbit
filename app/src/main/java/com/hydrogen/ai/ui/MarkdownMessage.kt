@@ -113,6 +113,8 @@ import com.hydrogen.ai.ui.diagram.DiagramImage
 import com.hydrogen.ai.ui.diagram.DiagramViewer
 import com.hydrogen.ai.ui.diagram.label
 import com.hydrogen.ai.ui.diagram.rememberDiagram
+import com.hydrogen.ai.ui.visual.VisualView
+import com.hydrogen.ai.model.VisualSource
 import com.hydrogen.ai.ui.math.MathDrawing
 import com.hydrogen.ai.ui.math.formulaId
 import com.hydrogen.ai.ui.math.formulaRows
@@ -471,8 +473,9 @@ private fun highlight(code: String, language: String, palette: CodePalette): Ann
 }
 
 @OptIn(ExperimentalLayoutApi::class)
+/** [name] stands in the header instead of the language or the visual's own title. */
 @Composable
-private fun CodeBlockView(block: MdBlock.CodeBlock) {
+internal fun CodeBlockView(block: MdBlock.CodeBlock, name: String? = null) {
     val context = LocalContext.current
     val haptics = LocalHapticFeedback.current
     val orbit = OrbitTheme.colors
@@ -486,6 +489,7 @@ private fun CodeBlockView(block: MdBlock.CodeBlock) {
         }
     }
     val diagram = rememberDiagram(block)
+    val visual = remember(block) { VisualSource.fence(block) }
     val still = LocalStillPicture.current
     var showSource by rememberSaveable { mutableStateOf(false) }
     var showLarge by rememberSaveable { mutableStateOf(false) }
@@ -536,7 +540,8 @@ private fun CodeBlockView(block: MdBlock.CodeBlock) {
     ) {
         Column {
             val space = OrbitTheme.space
-            val codeLabel = if (diagram != null) stringResource(diagram.kind.label())
+            val codeLabel = if (visual != null) name ?: visual.title ?: stringResource(R.string.visual_label)
+                else if (diagram != null) stringResource(diagram.kind.label())
                 else block.language.ifBlank { stringResource(R.string.reply_code_label) }
             val onCopy: () -> Unit = {
                 copyMark.after(copyOrbitText(context, "Orbit code", block.code, haptics))
@@ -561,10 +566,10 @@ private fun CodeBlockView(block: MdBlock.CodeBlock) {
                         modifier = modifier)
                 }
                 val actions: @Composable () -> Unit = {
-                    if (!still && diagram != null) {
+                    if (!still && (diagram != null || visual != null)) {
                         TextButton(onClick = { showSource = !showSource }, colors = quietActionColors(),
                             contentPadding = PaddingValues(horizontal = space.s)) {
-                            Text(stringResource(if (showSource) R.string.diagram_show else R.string.diagram_show_source),
+                            Text(stringResource(if (!showSource) R.string.diagram_show_source else if (visual != null) R.string.visual_show else R.string.diagram_show),
                                 style = MaterialTheme.typography.labelMedium)
                         }
                     }
@@ -601,7 +606,8 @@ private fun CodeBlockView(block: MdBlock.CodeBlock) {
                     }
                 }
                 .then(inset)
-            if (diagram != null && !showSource) {
+            if (visual != null && !showSource && !still) VisualView(visual)
+            else if (diagram != null && !showSource) {
                 BoxWithConstraints { DiagramImage(diagram, maxWidth - space.l * 2,
                     if (still) inset.then(Modifier.shrinkToFit()) else frame, onOpen = if (still) null else ({ showLarge = true })) }
             }

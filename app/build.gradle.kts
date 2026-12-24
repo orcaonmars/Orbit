@@ -38,7 +38,10 @@ val pdfExportRequested = gradle.startParameter.taskNames.any { it.substringAfter
 /** The device test for diagrams (androidTest/DiagramInstrumentation.kt). */
 val DIAGRAM_RUNNER = "com.hydrogen.ai.DiagramInstrumentation"
 val diagramRequested = gradle.startParameter.taskNames.any { it.substringAfterLast(':') == "diagramDeviceTest" }
-if (listOf(photoFlowRequested, securityRequested, pdfExportRequested, diagramRequested).count { it } > 1) {
+/** The device test for interactive visuals (androidTest/VisualInstrumentation.kt). */
+val VISUAL_RUNNER = "com.hydrogen.ai.VisualInstrumentation"
+val visualRequested = gradle.startParameter.taskNames.any { it.substringAfterLast(':') == "visualDeviceTest" }
+if (listOf(photoFlowRequested, securityRequested, pdfExportRequested, diagramRequested, visualRequested).count { it } > 1) {
     throw GradleException("Run the device tests one at a time: each installs its own test runner.")
 }
 
@@ -76,6 +79,7 @@ android {
                 securityRequested -> SECURITY_RUNNER
                 pdfExportRequested -> PDF_EXPORT_RUNNER
                 diagramRequested -> DIAGRAM_RUNNER
+                visualRequested -> VISUAL_RUNNER
                 else -> "com.hydrogen.ai.CredentialStoreInstrumentation"
             }
         )
@@ -204,6 +208,7 @@ dependencies {
     implementation(libs.androidx.lifecycle.viewmodel.compose)
     implementation(libs.androidx.activity.compose)
     implementation(libs.androidx.work.runtime)
+    implementation(libs.androidx.webkit)
 
     implementation(libs.androidx.compose.ui)
     implementation(libs.androidx.compose.ui.tooling.preview)
@@ -296,6 +301,13 @@ registerDeviceTask(
     runnerClass = DIAGRAM_RUNNER,
     passMarker = "ORBIT_DIAGRAM_PASS",
     what = "Draws diagrams in the real WebView and checks that nothing leaves it, on a disposable emulator."
+)
+
+registerDeviceTask(
+    name = "visualDeviceTest",
+    runnerClass = VISUAL_RUNNER,
+    passMarker = "ORBIT_VISUAL_PASS",
+    what = "Runs interactive visuals in the real WebView and checks that nothing leaves them, on a disposable emulator."
 )
 
 /**

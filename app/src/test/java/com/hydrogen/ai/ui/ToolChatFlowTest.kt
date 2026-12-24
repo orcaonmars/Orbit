@@ -205,7 +205,7 @@ class ToolChatFlowTest {
         reply = { said("Hi") }
         send("Hello")
         idle()
-        assertEquals(1, requests.last().tools.size)
+        assertEquals(listOf("echo", "render_visualization"), requests.last().tools.map { it.name })
         act { vm.compareWith("gpt-4o-mini") }
         idle()
         assertTrue(requests.last().tools.isEmpty())

@@ -49,6 +49,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.material3.rememberDrawerState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -129,6 +130,7 @@ import com.hydrogen.ai.ui.voice.MicrophoneOffDialog
 import com.hydrogen.ai.ui.voice.VoiceChatOverlay
 import com.hydrogen.ai.ui.voice.rememberChatVoice
 import com.hydrogen.ai.ui.voice.speechNotice
+import com.hydrogen.ai.ui.visual.LocalVisualMessage
 import java.io.File
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
@@ -495,7 +497,9 @@ fun ChatScreen(
         )
     }
     Box(Modifier.fillMaxSize()) {
-        ChatPanes(twoPane, drawerState, drawerOpenerFocus, chatList, chatPane)
+        CompositionLocalProvider(LocalVisualMessage provides viewModel::addToDraft) {
+            ChatPanes(twoPane, drawerState, drawerOpenerFocus, chatList, chatPane)
+        }
         VoiceChatOverlay(voice)
     }
     MicrophoneOffDialog(voice)

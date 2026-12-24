@@ -80,6 +80,19 @@ class ToolLoopTest {
         assertTrue(deltas.first { it.toolCalls.isNotEmpty() }.toolCalls.single().executed)
     }
 
+    @Test fun aVisualIsShownWithoutAQuestionAndAMistakeGoesBackToTheModel() {
+        add()
+        val result = run(wants("render_visualization" to """{"title":"a"}""", "render_visualization" to """{"title":"a","html":"x"}"""),
+            wants("render_visualization" to "{\"a\":"), Success("Try it.", "m")) as Success
+        assertTrue(asked.isEmpty() && fake.calls().isEmpty())
+        assertEquals("render_visualization", requests.first().tools.last().name)
+        assertEquals(listOf(true, false, true), answers().map { it.failed })
+        assertEquals("Send the visual as text in html. Nothing was shown.", answers().first().text)
+        assertEquals("The arguments were not a JSON object. Nothing was shown.", answers().last().text)
+        assertEquals(listOf(false, true, false), result.turnMetadata!!.toolCalls.map { it.executed })
+        assertTrue(result.turnMetadata!!.toolCalls.all { it.server == null && it.answered })
+    }
+
     @Test fun aNoRunsNothingAndTheModelIsTold() {
         add()
         permit = ToolPermit.NO
@@ -166,7 +179,7 @@ class ToolLoopTest {
         val refusal = Failure(ProviderError(ProviderErrorCategory.BAD_REQUEST_400, 400, "The server couldn't use this request.",
             "registry.ollama.ai/library/gemma:2b does not support tools"))
         assertEquals("Hi", (run(refusal, Success("Hi", "m"), without = without) as Success).assistantText)
-        assertEquals(listOf(1, 0), requests.map { it.tools.size })
+        assertEquals(listOf(listOf("echo", "render_visualization"), emptyList()), requests.map { step -> step.tools.map { it.name } })
         run(Success("Hi", "m"), without = without)
         assertTrue(requests.last().tools.isEmpty())
         val other = Failure(ProviderError(ProviderErrorCategory.BAD_REQUEST_400, 400, "Bad request", "messages: too long"))
@@ -191,7 +204,7 @@ class ToolLoopTest {
             runBlocking { servers.add(fake.url, "One", ""); servers.add(second.url, "Two", "") }
             run(wants("t__cho_1_2" to "{}"), Success("ok", "m"))
             val offered = requests.first().tools
-            assertEquals(listOf("t__cho_1", "t__cho_1_2"), offered.map { it.name })
+            assertEquals(listOf("t__cho_1", "t__cho_1_2", "render_visualization"), offered.map { it.name })
             assertTrue(offered.all { it.description.length <= 1_000 && it.name.matches(Regex("[a-zA-Z0-9_-]{1,64}")) })
             assertEquals("second", answers().single().text)
             assertEquals("Two", asked.single().server)
@@ -208,6 +221,6 @@ class ToolLoopTest {
         add()
         val plain = Success("Hi", "m")
         assertNull((run(plain) as Success).turnMetadata)
-        assertEquals(1, requests.single().tools.size)
+        assertEquals(listOf("echo", "render_visualization"), requests.single().tools.map { it.name })
     }
 }

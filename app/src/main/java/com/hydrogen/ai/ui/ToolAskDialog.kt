@@ -14,6 +14,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.key
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -27,7 +28,9 @@ import androidx.compose.ui.window.DialogProperties
 import com.hydrogen.ai.R
 import com.hydrogen.ai.mcp.ToolAsk
 import com.hydrogen.ai.mcp.ToolPermit
+import com.hydrogen.ai.model.MdBlock
 import com.hydrogen.ai.model.ToolCallRecord
+import com.hydrogen.ai.model.VisualSource
 import com.hydrogen.ai.ui.components.OrbitButton
 import com.hydrogen.ai.ui.components.OrbitButtonSize
 import com.hydrogen.ai.ui.components.OrbitButtonStyle
@@ -84,7 +87,15 @@ internal fun ToolAskDialog(ask: ToolAsk, onAnswer: (ToolPermit) -> Unit) {
 /** Which tools this reply used, and which it asked for in vain. Shown for stopped and failed replies too. */
 @Composable
 internal fun ToolsUsedNote(calls: List<ToolCallRecord>) {
-    val (used, other) = calls.filter { it.answered }.partition { it.executed }
+    // A visual is on show itself. One that couldn't be shown is the model's to correct.
+    val (visuals, tools) = calls.filter { it.answered }.partition(VisualSource::isTool)
+    for (call in visuals) key(call.id) {
+        val visual = remember(call) { VisualSource.shown(call) }
+        if (visual != null) CodeBlockView(remember(visual) {
+            MdBlock.CodeBlock("html", visual.html, closed = true, meta = "visual " + visual.libraries.joinToString(" "))
+        }, visual.title?.let(::plain))
+    }
+    val (used, other) = tools.partition { it.executed }
     val style = MaterialTheme.typography.bodySmall
     val color = MaterialTheme.colorScheme.onSurfaceVariant
     if (used.isNotEmpty()) {

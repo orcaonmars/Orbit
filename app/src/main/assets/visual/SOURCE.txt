@@ -1,0 +1,20 @@
+The libraries an interactive visual can ask for. Each is one script that scripts/drawings builds.
+
+chart.js
+Made of:  chart.js 4.6.3 and @kurkle/color 0.6.6
+SHA-256 of the file:     25a30833765dbf96f1d805ce9d6c23fc2d0f3fa2d209b0985e9053816e37eac7
+
+three.js
+Made of:  three 0.187.0 with its OrbitControls
+SHA-256 of the file:     fbd3da371e934eddeac136d6cfafe8773ad50b7ac9a9cc4f38f523cc10741cc9
+
+katex.js
+Made of:  katex 0.19.1 with its auto-render extension, style sheet and fonts
+SHA-256 of the file:     260c569770744afe4d167907f79621516a6f70d339880b4ba533e365780f49dd
+
+License:  MIT, see assets/licenses/visuals.txt, and OFL 1.1 for the KaTeX fonts, see assets/licenses/OFL-KaTeX.txt
+
+To check or update them, see assets/diagram/SOURCE.txt. After an update, change the versions and checksums here and in
+BundledRendererFilesTest.
+
+frame.js is Orbit's own and is under Orbit's MIT License.
