@@ -9,4 +9,4 @@
 - [Photo benchmark](PHOTO-BENCHMARK.md): check photo handling offline, or score a model.
 - [Google's developer verification](DEVELOPER-VERIFICATION.md): installing Orbit from GitHub or Obtainium in 2027.
 - [FAQ](FAQ.md) and [troubleshooting](TROUBLESHOOTING.md).
-- [Security](SECURITY.md), [contributing](../CONTRIBUTING.md) and [bug hunt log](BUG-HUNT.md).
+- [Security](SECURITY.md) and [contributing](../CONTRIBUTING.md).
