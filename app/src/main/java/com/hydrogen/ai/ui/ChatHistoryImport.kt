@@ -25,6 +25,7 @@ import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.window.Dialog
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.hydrogen.ai.data.AppBackups
 import com.hydrogen.ai.data.ChatBackupCodec
 import com.hydrogen.ai.data.ChatHistoryFile
 import com.hydrogen.ai.model.Conversation
@@ -32,6 +33,7 @@ import com.hydrogen.ai.model.ShareIntentParser
 import com.hydrogen.ai.ui.components.OrbitButton
 import com.hydrogen.ai.ui.components.OrbitButtonStyle
 import com.hydrogen.ai.ui.theme.OrbitTheme
+import java.io.File
 import java.io.InputStream
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
@@ -44,7 +46,10 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runInterruptible
 
-/** Kept by the chat ViewModel. No URI or transcript in saved state, logs, temporary files or the preview UI. */
+/**
+ * Kept by the chat ViewModel. No URI or transcript in saved state, logs or the preview UI. Only a zipped backup is copied
+ * to a private folder while it is read; see [AppBackups].
+ */
 internal class ChatHistoryImport(
     private val scope: CoroutineScope,
     private val snapshot: () -> List<Conversation>?,
@@ -60,17 +65,28 @@ internal class ChatHistoryImport(
                 ?: if (count == 1) resources.getString(R.string.ui_1_chat) else resources.getString(R.string.ui_1_d_chats, count)
         }
         data object Saving : Stage
-        class Notice(val label: Int, val details: Details? = null, val imported: Review? = null) : Stage {
+        class Notice(val label: Int, val details: Details? = null, val imported: Review? = null, val app: String? = null) : Stage {
             fun text(resources: Resources): String = when {
                 details != null -> resources.getString(label, details.text(resources))
                 imported != null -> resources.getString(label, imported.label(resources))
+                app != null -> resources.getString(label, app)
                 else -> resources.getString(label)
             }
         }
     }
 
-    internal data class Details(val duplicates: Int, val skipped: Int) {
+    internal data class Details(
+        val duplicates: Int, val skipped: Int, val files: Int = 0, val steps: Int = 0, val app: String? = null
+    ) {
         fun text(resources: Resources): String = buildString {
+            if (files > 0) {
+                append(' ')
+                append(resources.getQuantityString(R.plurals.import_files_left, files, files, app))
+            }
+            if (steps > 0) {
+                append(' ')
+                append(resources.getQuantityString(R.plurals.import_steps_left, steps, steps))
+            }
             if (duplicates > 0) {
                 append(' ')
                 append(if (duplicates == 1) resources.getString(R.string.ui_1_chat_is_already_here_and_was_left_out)
@@ -114,8 +130,13 @@ internal class ChatHistoryImport(
         selected { code.byteInputStream() }
     }
 
-    /** No outstanding request after process death means no authority to open a returned document. */
-    fun selected(open: (() -> InputStream?)?) {
+    fun selected(open: (() -> InputStream?)?) = selected(null, open)
+
+    /**
+     * No outstanding request after process death means no authority to open a returned document.
+     * [workspace] is an empty private folder for a zipped backup; without one, only text files can be read.
+     */
+    fun selected(workspace: File?, open: (() -> InputStream?)?) {
         val before = picking ?: return
         picking = null
         if (open == null) return
@@ -127,13 +148,13 @@ internal class ChatHistoryImport(
                 val context = currentCoroutineContext()
                 val (result, merged) = runInterruptible(Dispatchers.IO) {
                     val result = open()?.use { stream ->
-                        ChatHistoryFile.read(stream, before, clock()) { context.ensureActive() }
+                        AppBackups.read(stream, workspace, before, clock()) { context.ensureActive() }
                     } ?: throw java.io.IOException()
                     result to ChatBackupCodec.merge(before, result.chats)
                 }
                 if (progress.value !== reading) return@launch
                 if (snapshot() !== before) return@launch notice(CHANGED)
-                val details = Details(result.duplicates, result.skipped)
+                val details = Details(result.duplicates, result.skipped, result.files, result.steps, result.app)
                 if (merged.added == 0) return@launch notice(R.string.ui_no_new_chats_to_import, details = details)
                 pending = Batch(before, result.chats, merged.conversations)
                 // One chat, such as a pasted share code, is named so you can tell it is the one you meant.
@@ -142,6 +163,12 @@ internal class ChatHistoryImport(
             } catch (cancelled: CancellationException) {
                 if (progress.value === reading) progress.value = null
                 throw cancelled
+            } catch (error: AppBackups.Encrypted) {
+                if (progress.value === reading) notice(R.string.import_encrypted, app = error.app)
+            } catch (error: AppBackups.Unsupported) {
+                if (progress.value === reading) notice(R.string.import_no_chats_inside, app = error.app)
+            } catch (_: AppBackups.NoRoom) {
+                if (progress.value === reading) notice(R.string.import_archive_no_room)
             } catch (_: ChatHistoryFile.TooLarge) {
                 if (progress.value === reading) notice(R.string.ui_this_export_is_too_large_choose_a_smaller_conversation)
             } catch (_: ChatHistoryFile.DamagedCode) {
@@ -196,14 +223,19 @@ internal class ChatHistoryImport(
         reader = null
     }
 
-    private fun notice(label: Int, details: Details? = null, imported: Stage.Review? = null) {
-        progress.value = Stage.Notice(label, details, imported)
+    private fun notice(label: Int, details: Details? = null, imported: Stage.Review? = null, app: String? = null) {
+        progress.value = Stage.Notice(label, details, imported, app)
     }
 
     private companion object {
         val CHANGED = R.string.ui_your_chats_changed_choose_the_file_again_to_review
     }
 }
+
+/** File managers call the other apps' backups many things: Cherry Studio's `.bak` and Kelivo's `.kbackup` have no type. */
+internal val IMPORT_TYPES = arrayOf(
+    "application/json", "text/plain", "application/zip", "application/x-zip-compressed", "application/octet-stream"
+)
 
 private object LocalConversationFile : ActivityResultContracts.OpenDocument() {
     override fun createIntent(context: Context, input: Array<String>): Intent =
@@ -214,7 +246,7 @@ private object LocalConversationFile : ActivityResultContracts.OpenDocument() {
 internal fun rememberHistoryImporter(session: ChatHistoryImport): () -> Unit {
     val app = LocalContext.current.applicationContext
     val picker = rememberLauncherForActivityResult(LocalConversationFile) { uri ->
-        session.selected(if (uri == null) null else ({
+        session.selected(File(app.cacheDir, AppBackups.FOLDER), if (uri == null) null else ({
             if (isExternalDocument(uri, app.packageName) && ShareIntentParser.isAcceptableStream(uri.toString(), app.packageName)) {
                 app.contentResolver.openInputStream(uri)
             } else null
@@ -223,7 +255,7 @@ internal fun rememberHistoryImporter(session: ChatHistoryImport): () -> Unit {
     session.stage.collectAsStateWithLifecycle().value?.let { stage ->
         ImportDialog(stage, session::confirm, session::cancel)
     }
-    return { session.choose { picker.launch(arrayOf("application/json", "text/plain")) } }
+    return { session.choose { picker.launch(IMPORT_TYPES) } }
 }
 
 /** Keep both actions reachable at 200% text. The counts and explanation scroll as one. */

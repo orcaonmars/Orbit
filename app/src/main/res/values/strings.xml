@@ -396,7 +396,7 @@
     <string name="ui_prompt_pack_code">Prompt pack code</string>
     <string name="ui_import_a_persona">Import a persona</string>
     <string name="ui_import_a_prompt_pack">Import a prompt pack</string>
-    <string name="ui_import_chats_from_chatgpt_or_orbit_desktop">Import chats from ChatGPT or Orbit Desktop</string>
+    <string name="ui_import_chats_from_chatgpt_or_orbit_desktop">Import chats from another app</string>
     <string name="ui_import_pack">Import pack</string>
     <string name="ui_imported">Imported %1$s</string>
     <string name="ui_included_without_web_search">Included without web search</string>
@@ -761,7 +761,7 @@
     <string name="ui_checking_your_pc">Checking your PC…</string>
     <string name="ui_choose_a_project_in_phone_on_your_pc_then">Choose a project in Phone on your PC, then refresh this list.</string>
     <string name="ui_choose_again">Choose again</string>
-    <string name="ui_choose_conversations_json_from_a_chatgpt_export_or_a">Choose conversations.json from a ChatGPT export, or a chat that Orbit Desktop exported as JSON. Text only.</string>
+    <string name="ui_choose_conversations_json_from_a_chatgpt_export_or_a">From ChatGPT, RikkaHub, Kelivo, Chatbox, Cherry Studio or Orbit Desktop. Choose the export or backup file. Text only.</string>
     <string name="ui_choose_one_folder_you_ll_see_its_name_again">Choose one folder. You’ll see its name again before starting.</string>
     <string name="ui_choose_qr_image">Choose QR image</string>
     <string name="ui_choose_share_once_in_orbit_desktop_then_check_here">Choose Share once in Orbit Desktop, then check here. The request lasts one minute.</string>
@@ -1229,12 +1229,12 @@
     <string name="ui_no_new_chats_to_import">No new chats to import.%1$s</string>
     <string name="ui_not_enough_memory_try_a_smaller_conversation_file">Not enough memory. Try a smaller conversation file.</string>
     <string name="ui_only_the_visible_text_is_added_no_files_or">Only the visible text is added. No files or alternate replies. Existing chats stay as they are.%1$s\n\nNothing is sent now. Continuing a chat can share earlier messages with your chosen provider.</string>
-    <string name="ui_orbit_can_t_import_this_file_choose_conversations_json">Orbit can’t import this file. Choose conversations.json from an unzipped ChatGPT export (or one of its numbered parts), or a chat that Orbit Desktop exported as JSON.</string>
+    <string name="ui_orbit_can_t_import_this_file_choose_conversations_json">Orbit can’t import this file. Choose a ChatGPT export, a backup from RikkaHub, Kelivo, Chatbox or Cherry Studio, or a chat that Orbit Desktop exported as JSON.</string>
     <string name="ui_reading_the_selected_file">Reading the selected file…</string>
     <string name="ui_saving_chats">Saving chats…</string>
     <string name="ui_there_s_no_share_code_to_paste_in_orbit">There’s no share code to paste. In Orbit Desktop, open the chat’s menu, choose Copy share code, then send it to this phone and copy it here.</string>
     <string name="ui_this_export_is_too_large_choose_a_smaller_conversation">This export is too large. Choose a smaller conversation file.</string>
-    <string name="ui_this_file_stops_partway_through_so_it_may_not">This file stops partway through, so it may not have finished downloading. Download the export again, unzip it and choose conversations.json.</string>
+    <string name="ui_this_file_stops_partway_through_so_it_may_not">This file stops partway through, so it may not have finished downloading. Download or export it again, then try once more.</string>
     <string name="ui_this_share_code_is_from_a_newer_orbit_update">This share code is from a newer Orbit. Update Orbit on this phone, then try again.</string>
     <string name="ui_this_share_code_is_incomplete_in_orbit_desktop_choose">This share code is incomplete. In Orbit Desktop, choose Copy share code again and copy all of it.</string>
     <string name="ui_your_chats_changed_choose_the_file_again_to_review">Your chats changed. Choose the file again to review the latest count.</string>
@@ -1664,6 +1664,17 @@
     <string name="import_no_room">Couldn\'t make room for attachments on this phone.</string>
     <string name="import_too_large_or_unreadable">This file is too large to attach, or it can\'t be read.</string>
     <string name="import_screenshot_gone">That screenshot changed or is no longer available. Choose it again.</string>
+    <plurals name="import_files_left">
+        <item quantity="one">%1$d file stays in the %2$s backup. Its message shows that it is missing.</item>
+        <item quantity="other">%1$d files stay in the %2$s backup. Their messages show what is missing.</item>
+    </plurals>
+    <plurals name="import_steps_left">
+        <item quantity="one">%1$d tool step is left out.</item>
+        <item quantity="other">%1$d tool steps are left out.</item>
+    </plurals>
+    <string name="import_encrypted">This %1$s backup is encrypted, so only %1$s can open it. Make a new one there without a password, then import that.</string>
+    <string name="import_no_chats_inside">Orbit can’t read the chats in this %1$s backup. Update %1$s, make a new full backup there and try that one.</string>
+    <string name="import_archive_no_room">There isn’t enough free space on this phone to open this backup. Free some space, then try again.</string>
     <string name="import_failed">Could not import \'%1$s\'. Check file access and available storage.</string>
     <string name="import_photos_failed_named">Couldn’t add %1$s photos: %2$s. Check file access and available storage.</string>
     <string name="import_photos_failed">Couldn’t add %1$s photos. Check file access and available storage.</string>

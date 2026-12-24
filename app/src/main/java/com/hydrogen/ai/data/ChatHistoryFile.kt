@@ -2,6 +2,7 @@ package com.hydrogen.ai.data
 
 import android.util.JsonReader
 import android.util.JsonToken
+import com.hydrogen.ai.model.AttachmentManifestItem
 import com.hydrogen.ai.model.ChatMessage
 import com.hydrogen.ai.model.Conversation
 import com.hydrogen.ai.model.ConversationListTools
@@ -17,7 +18,11 @@ import java.util.Base64
 
 /** A foreign archive is not an Orbit backup. Only explicitly selected text fields enter a new chat. */
 internal object ChatHistoryFile {
-    class Preview(val chats: List<Conversation>, val duplicates: Int, val skipped: Int)
+    /** [files] and [steps] are what the new chats had and a text import leaves behind: attachments and tool steps. */
+    class Preview(
+        val chats: List<Conversation>, val duplicates: Int, val skipped: Int,
+        val files: Int = 0, val steps: Int = 0, val app: String? = null
+    )
     class TooLarge : IOException()
     /** The file ended inside an open array, object or string: the right kind of file, but cut short. */
     class CutShort(cause: Throwable) : IOException(cause)
@@ -31,6 +36,10 @@ internal object ChatHistoryFile {
     private const val MAX_CODE = 27_000_000
 
     private const val MAX_BYTES = 128_000_000
+    /** Chatbox and Cherry Studio keep pictures inside one JSON object. They are skipped, but have to be read past. */
+    private const val MAX_OBJECT_BYTES = 512_000_000
+    private const val MAX_OBJECT_STRING = 48_000_000
+    private const val MAX_FIELDS = 200_000
     private const val MAX_CHATS = 5_000
     private const val MAX_MESSAGES = 50_000
     private const val MAX_TEXT = 10_000_000
@@ -96,13 +105,37 @@ internal object ChatHistoryFile {
     }
 
     private fun read(reader: JsonReader, existing: List<Conversation>, now: Long, checkActive: () -> Unit): Preview {
-        val seen = existing.mapTo(hashSetOf()) { it.id }
-        val chats = mutableListOf<Conversation>()
-        var skipped = 0
-        var duplicates = 0
-        var messages = 0
-        var chars = 0
-        fun add(chat: Conversation?) {
+        val found = Found(existing, now)
+        if (reader.peek() == JsonToken.BEGIN_OBJECT) {
+            // Orbit Desktop: one chat from "Export as JSON", or the chats in a share code. Same filters and limits.
+            // Chatbox and Cherry Studio also write one object, with names of their own.
+            reader.objectChats(found, now, checkActive)
+        } else {
+            reader.beginArray()
+            while (reader.hasNext()) {
+                checkActive()
+                found.add(reader.chat(now, checkActive))
+            }
+            reader.endArray()
+        }
+        require(reader.peek() == JsonToken.END_DOCUMENT)
+        return found.preview()
+    }
+
+    /** The chats found so far, checked against those already here and against the limits every import shares. */
+    internal class Found(existing: List<Conversation>, private val now: Long) {
+        private val seen = existing.mapTo(hashSetOf()) { it.id }
+        private val chats = mutableListOf<Conversation>()
+        private var skipped = 0
+        private var duplicates = 0
+        private var messages = 0
+        private var chars = 0
+        private var files = 0
+        private var steps = 0
+        var app: String? = null
+
+        fun add(chat: Conversation?, toolSteps: Int = 0) {
+            limit(chats.size + skipped + duplicates < MAX_CHATS)
             when {
                 chat == null -> skipped++
                 !seen.add(chat.id) -> duplicates++
@@ -110,24 +143,42 @@ internal object ChatHistoryFile {
                     messages += chat.messages.size
                     chars += chat.messages.sumOf { it.content.length }
                     limit(messages <= MAX_MESSAGES && chars <= MAX_TEXT)
+                    files += chat.messages.sumOf { it.missingFiles.size }
+                    steps += toolSteps
                     chats += chat
                 }
             }
         }
-        if (reader.peek() == JsonToken.BEGIN_OBJECT) {
-            // Orbit Desktop: one chat from "Export as JSON", or the chats in a share code. Same filters and limits.
-            reader.desktopChats(now, checkActive).forEach(::add)
-        } else {
-            reader.beginArray()
-            while (reader.hasNext()) {
-                checkActive()
-                limit(chats.size + skipped + duplicates < MAX_CHATS)
-                add(reader.chat(now, checkActive))
-            }
-            reader.endArray()
+
+        fun add(chat: AppChat?) = add(chat?.let { appConversation(it, checkNotNull(app), now) }, chat?.turns.orEmpty().sumOf { it.steps })
+
+        fun preview() = Preview(chats, duplicates, skipped, files, steps, app)
+    }
+
+    /** A chat from another app: its shown text, and the names of files that stay in that app's backup. */
+    private fun appConversation(chat: AppChat, app: String, now: Long): Conversation? {
+        limit(chat.turns.size <= MAX_NODES)
+        val shown = chat.turns.filter { it.role != null && (it.text.isNotBlank() || it.files.isNotEmpty()) }
+        if (shown.isEmpty()) return null
+        limit(shown.all { it.text.length <= 256_000 } && shown.sumOf { it.text.length } <= MAX_CHAT_TEXT)
+        fun known(time: Long?) = time?.takeIf { it in 1..now }
+        val chatId = opaque(app, chat.key)
+        val start = known(chat.created) ?: shown.firstNotNullOfOrNull { known(it.time) } ?: 0L
+        val fallback = start.takeIf { it > 0 } ?: known(chat.updated) ?: now
+        var question: String? = null
+        val messages = shown.mapIndexed { index, turn ->
+            val messageId = opaque(chatId, "$index:${turn.key}")
+            if (turn.role == MessageRole.USER) question = messageId
+            ChatMessage(messageId, question ?: messageId, checkNotNull(turn.role), safeText(whole(turn.text).trim()),
+                known(turn.time) ?: fallback, modelId = app,
+                missingFiles = turn.files.mapIndexed { at, file ->
+                    val name = safeText(whole(file.name).substringAfterLast('/').substringAfterLast('\\').trim()).take(120)
+                    AttachmentManifestItem(opaque(messageId, "file:$at"), name, file.type.take(100), 0L, "")
+                })
         }
-        require(reader.peek() == JsonToken.END_DOCUMENT)
-        return Preview(chats, duplicates, skipped)
+        val label = ConversationListTools.normalizeTitle(safeText(whole(chat.title.orEmpty()))) ?: "Imported chat"
+        return Conversation(chatId, label, start, maxOf(start, known(chat.updated) ?: messages.last().createdAtEpochMs),
+            modelId = app, messages = messages)
     }
 
     private fun JsonReader.chat(now: Long, checkActive: () -> Unit): Conversation? {
@@ -201,15 +252,16 @@ internal object ChatHistoryFile {
      * or the backup inside its share code: {format: "hydrogen-chat-backup", version: 1,
      * conversations: [{id, title, updatedAtEpochMs, messages: [{role, content, status}]}]}. A null entry had nothing readable.
      */
-    private fun JsonReader.desktopChats(now: Long, checkActive: () -> Unit): List<Conversation?> {
+    private fun JsonReader.objectChats(found: Found, now: Long, checkActive: () -> Unit) {
+        val other = AppBackupJson(found, checkActive)
         var format: String? = null
         var version: Int? = null
         var title: String? = null
         var updated: Long? = null
         var turns: List<Turn> = emptyList()
         val backup = mutableListOf<Conversation?>()
-        fields { name ->
-            when (name) {
+        fields(MAX_FIELDS) { name ->
+            if (!other.take(name, this)) when (name) {
                 "format" -> format = string()
                 "version" -> version = if (peek() == JsonToken.NUMBER) nextInt() else { skipValue(); null }
                 "title" -> title = string()?.also { limit(it.length <= 4096) }
@@ -242,15 +294,16 @@ internal object ChatHistoryFile {
                 else -> skipValue()
             }
         }
-        return when {
+        when {
+            other.finish() -> Unit
             format == "orbit-chat-export" && version == 1 -> {
                 // The export carries no ID, so the same file imported twice is recognised by its title and ordered turns.
                 val digest = MessageDigest.getInstance("SHA-256")
                 digest.update("${title.orEmpty()}\u0000".toByteArray())
                 for (turn in turns) digest.update("${turn.role}:${turn.text.length}:${turn.text}".toByteArray())
-                listOf(desktopConversation(opaque("desktop", digest.digest().toHexString()), title, updated, turns, now))
+                found.add(desktopConversation(opaque("desktop", digest.digest().toHexString()), title, updated, turns, now))
             }
-            format == "hydrogen-chat-backup" && (version ?: 1) == 1 -> backup
+            format == "hydrogen-chat-backup" && (version ?: 1) == 1 -> backup.forEach { found.add(it) }
             format == "hydrogen-chat-backup" && (version ?: 1) > 1 -> throw NewerCode()
             else -> throw IllegalArgumentException()
         }
@@ -371,7 +424,7 @@ internal object ChatHistoryFile {
         return Turn(role ?: return null, text, time)
     }
 
-    private inline fun JsonReader.fields(max: Int = 512, field: (String) -> Unit) {
+    internal inline fun JsonReader.fields(max: Int = 512, field: (String) -> Unit) {
         if (peek() == JsonToken.NULL) return nextNull()
         require(peek() == JsonToken.BEGIN_OBJECT)
         val names = hashSetOf<String>()
@@ -385,7 +438,7 @@ internal object ChatHistoryFile {
         endObject()
     }
 
-    private fun JsonReader.string(): String? = if (peek() == JsonToken.NULL) { nextNull(); null }
+    internal fun JsonReader.string(): String? = if (peek() == JsonToken.NULL) { nextNull(); null }
         else { require(peek() == JsonToken.STRING); nextString() }
 
     private fun JsonReader.identifier(): String? = string()?.also {
@@ -400,6 +453,9 @@ internal object ChatHistoryFile {
     private fun opaque(namespace: String, key: String): String =
         MessageDigest.getInstance("SHA-256").digest("orbit-history:$namespace:$key".encodeToByteArray(
             throwOnInvalidSequence = true)).toHexString()
+
+    /** Half of an emoji, left by an app that cut a title short, must not fail the whole import. */
+    private fun whole(raw: String): String = String(raw.toByteArray(Charsets.UTF_8), Charsets.UTF_8)
 
     private fun safeText(raw: String): String {
         raw.encodeToByteArray(throwOnInvalidSequence = true)
@@ -418,11 +474,13 @@ internal object ChatHistoryFile {
         return passive.replace("<pdf", "&lt;pdf", ignoreCase = true)
     }
 
-    private fun limit(valid: Boolean) { if (!valid) throw TooLarge() }
+    internal fun limit(valid: Boolean) { if (!valid) throw TooLarge() }
 
     /** Bound the input before the parser can allocate for a single huge string or nested metadata. */
-    private class Limited(val source: InputStream, val checkActive: () -> Unit) : InputStream() {
+    internal class Limited(val source: InputStream, val checkActive: () -> Unit) : InputStream() {
         private var remaining = MAX_BYTES
+        private var longest = 2_000_000
+        private var started = false
         private var depth = 0
         private var quoted = false
         private var escaped = false
@@ -445,6 +503,13 @@ internal object ChatHistoryFile {
             limit(remaining >= 0)
             for (i in offset until offset + n) {
                 val ch = buffer[i].toInt().toChar()
+                if (!started && (ch == '{' || ch == '[')) {
+                    started = true
+                    if (ch == '{') {
+                        remaining += MAX_OBJECT_BYTES - MAX_BYTES
+                        longest = MAX_OBJECT_STRING
+                    }
+                }
                 when {
                     escaped -> escaped = false
                     quoted && ch == '\\' -> escaped = true
@@ -452,7 +517,7 @@ internal object ChatHistoryFile {
                     !quoted && (ch == '[' || ch == '{') -> limit(++depth <= 64)
                     !quoted && (ch == ']' || ch == '}') -> depth--
                 }
-                if (quoted) limit(++length <= 2_000_000)
+                if (quoted) limit(++length <= longest)
             }
             return n
         }

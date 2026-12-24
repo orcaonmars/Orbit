@@ -48,7 +48,8 @@ internal object LocalDataCleanup {
             File(filesDir, "hydrogen_attachments"),
             File(cacheDir, "camera"),
             File(cacheDir, "documents"),
-            File(cacheDir, "orbit_grids")
+            File(cacheDir, "orbit_grids"),
+            File(cacheDir, AppBackups.FOLDER)
         ).forEach { root -> attempts.run { deleteContents(root.toPath()) } }
         attempts.finish()
     }
