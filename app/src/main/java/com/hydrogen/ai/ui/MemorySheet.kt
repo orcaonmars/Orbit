@@ -215,7 +215,7 @@ fun MemorySheet(
             visible.forEach { item ->
                 Surface(
                     shape = OrbitTheme.shapes.m,
-                    color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                    color = MaterialTheme.colorScheme.surfaceVariant,
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     if (editingId == item.id) {

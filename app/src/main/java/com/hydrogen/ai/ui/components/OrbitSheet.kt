@@ -23,7 +23,11 @@ import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.platform.LocalResources
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
+import com.hydrogen.ai.R
 import com.hydrogen.ai.ui.orbitLift
 import com.hydrogen.ai.ui.theme.OrbitTheme
 
@@ -42,6 +46,7 @@ fun OrbitSheet(
     val colors = OrbitTheme.colors
     val space = OrbitTheme.space
     val insets = BottomSheetDefaults.windowInsets
+    val handle = LocalResources.current.getString(R.string.sheet_handle)
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         modifier = Modifier.orbitLift(),
@@ -56,7 +61,8 @@ fun OrbitSheet(
         contentWindowInsets = { WindowInsets(0, 0, 0, 0) },
         dragHandle = {
             Box(
-                Modifier.fillMaxWidth().topHairline(colors.line).windowInsetsPadding(insets.only(WindowInsetsSides.Top)),
+                Modifier.fillMaxWidth().topHairline(colors.line).windowInsetsPadding(insets.only(WindowInsetsSides.Top))
+                    .semantics { contentDescription = handle },
                 contentAlignment = Alignment.Center
             ) {
                 Box(Modifier.padding(vertical = space.m).size(width = 32.dp, height = 4.dp)
