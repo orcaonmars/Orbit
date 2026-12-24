@@ -151,6 +151,7 @@
     <string name="reply_share_failed">没有可分享文本的应用。</string>
     <string name="reply_compare">询问其他模型</string>
     <string name="reply_branch">从这里创建分支</string>
+    <string name="reply_select_text">选择文字</string>
     <string name="reply_more_actions">更多回复操作</string>
     <string name="reply_code_label">代码</string>
     <string name="reply_code_copy">复制</string>

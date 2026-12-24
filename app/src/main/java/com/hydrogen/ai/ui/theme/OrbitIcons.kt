@@ -848,6 +848,17 @@ object OrbitIcons {
         }
     }
 
+    /** A text cursor between the two ends of a line. */
+    val SelectText: ImageVector by lazy {
+        line("OrbitSelectText") {
+            moveTo(9f, 4f); lineTo(15f, 4f)
+            moveTo(12f, 4f); lineTo(12f, 20f)
+            moveTo(9f, 20f); lineTo(15f, 20f)
+            moveTo(4f, 12f); lineTo(8f, 12f)
+            moveTo(16f, 12f); lineTo(20f, 12f)
+        }
+    }
+
     val Checklist: ImageVector by lazy {
         line("OrbitChecklist") {
             for (y in listOf(8f, 16f)) {

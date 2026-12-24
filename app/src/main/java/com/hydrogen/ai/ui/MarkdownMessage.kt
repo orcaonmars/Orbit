@@ -24,6 +24,7 @@ import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.runtime.movableContentOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.semantics.heading
 import com.hydrogen.ai.model.CodeExportSnapshot
@@ -42,6 +43,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.appendInlineContent
+import androidx.compose.foundation.text.selection.DisableSelection
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -124,7 +126,7 @@ import androidx.activity.result.contract.ActivityResultContracts
  * colored as docs/ORBIT_DESIGN.md ("Markdown") describes.
  */
 @Composable
-fun MarkdownMessage(content: String, modifier: Modifier = Modifier) {
+fun MarkdownMessage(content: String, modifier: Modifier = Modifier, selectable: Boolean = true) {
     val blocks = remember(content) { MarkdownParser.parse(content) }
     // Model-written link text can hide where a link goes, so a tap shows the real host before anything opens.
     var pendingLink by remember { mutableStateOf<String?>(null) }
@@ -143,15 +145,21 @@ fun MarkdownMessage(content: String, modifier: Modifier = Modifier) {
     }
     val onTap = remember { { link: String -> pendingLink = link } }
     androidx.compose.runtime.CompositionLocalProvider(LocalLinkTap provides onTap) {
-    SelectionContainer(modifier = modifier) {
-        Column {
-            blocks.forEachIndexed { i, block ->
-                if (i > 0) Spacer(Modifier.height(markdownBlockGap(blocks[i - 1], block, OrbitTheme.space).dp))
-                key(markdownBlockKey(i, block)) {
-                    MarkdownBlock(block)
+    // Moved, not rebuilt, when selecting is switched: formulas and diagrams keep their drawings.
+    val body = remember {
+        movableContentOf<List<MdBlock>> { shown ->
+            Column {
+                shown.forEachIndexed { i, block ->
+                    if (i > 0) Spacer(Modifier.height(markdownBlockGap(shown[i - 1], block, OrbitTheme.space).dp))
+                    key(markdownBlockKey(i, block)) {
+                        MarkdownBlock(block)
+                    }
                 }
             }
         }
+    }
+    SelectionContainer(modifier = modifier) {
+        if (selectable) body(blocks) else DisableSelection { body(blocks) }
     }
     }
 }

@@ -871,6 +871,7 @@ internal fun ChatBodyContent(
                             followingLatest = false
                             onShowVersion(message.id, target)
                         },
+                        newest = isLast,
                         canRegenerate = isLast &&
                             RegeneratePolicy.modeFor(messages, message.id) == RegeneratePolicy.Mode.REGENERATE,
                         modelLabel = if (CompareModelsPolicy.showsModelLabel(messages, index)) {

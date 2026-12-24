@@ -226,6 +226,7 @@ class EveryControlHasANameTest {
 
     @Test fun readingAloudAndASecondVersion() = chat {
         send()
+        tap(R.string.reply_more_actions)
         tap(R.string.reply_read_aloud)
         tap(R.string.reply_play_pause)
         tap(R.string.reply_play_resume)

@@ -106,8 +106,8 @@ class AccessibilityLayoutWorkflowTest {
 
     @Test
     fun chatColumnBesideTheListPaneKeepsEveryPrimaryReplyActionInline() {
-        val primary = listOf(ReplyAction.COPY, ReplyAction.READ, ReplyAction.RETRY, ReplyAction.SHARE)
-        val secondary = listOf(ReplyAction.PICTURE, ReplyAction.COMPARE, ReplyAction.BRANCH)
+        val primary = listOf(ReplyAction.COPY, ReplyAction.RETRY)
+        val secondary = listOf(ReplyAction.READ, ReplyAction.SHARE, ReplyAction.PICTURE, ReplyAction.COMPARE, ReplyAction.BRANCH)
 
         // Narrowest two-pane screen: the chat column is what remains after the list pane.
         assertTrue(AdaptiveLayout.isTwoPane(840, 480))
@@ -120,11 +120,11 @@ class AccessibilityLayoutWorkflowTest {
         assertFalse(AdaptiveLayout.isTwoPane(839, 480))
         assertEquals(twoPanePlan, ReplyActionLayout.plan(allActions, 839f))
 
-        // Split-screen phone: single pane, 4 slots, one reserved for the menu.
+        // Split-screen phone: single pane, 4 slots, and still both common actions and the menu.
         assertFalse(AdaptiveLayout.isTwoPane(200, 800))
         val split = ReplyActionLayout.plan(allActions, 200f)
-        assertEquals(listOf(ReplyAction.COPY, ReplyAction.READ, ReplyAction.RETRY), split.inline)
-        assertEquals(listOf(ReplyAction.SHARE, ReplyAction.PICTURE, ReplyAction.COMPARE, ReplyAction.BRANCH), split.overflow)
+        assertEquals(primary, split.inline)
+        assertEquals(secondary, split.overflow)
         assertTrue((split.inline.size + 1) * 48 <= 200)
     }
 

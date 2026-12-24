@@ -5,10 +5,15 @@ import android.widget.Toast
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.focusable
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.indication
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -19,6 +24,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -49,7 +55,12 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onKeyEvent
 import androidx.compose.ui.input.key.type
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalHapticFeedback
@@ -58,10 +69,12 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.hideFromAccessibility
+import androidx.compose.ui.semantics.onLongClick
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import com.hydrogen.ai.BuildConfig
 import com.hydrogen.ai.R
@@ -79,6 +92,7 @@ import com.hydrogen.ai.ui.theme.LocalOrbitShapeTokens
 import com.hydrogen.ai.ui.theme.OrbitIcons
 import com.hydrogen.ai.ui.theme.OrbitTheme
 import java.util.Locale
+import kotlin.math.roundToInt
 
 /** What was asked of the model beyond the defaults, in the phone's language; null when nothing was. */
 internal fun requestNote(resources: Resources, profile: com.hydrogen.ai.model.ReplyRequestProfile?): String? = when {
@@ -107,6 +121,8 @@ internal fun MessageItem(
     versionsEnabled: Boolean = false,
     onShowVersion: (Int) -> Unit = {},
     canRegenerate: Boolean = false,
+    /** The last message of the chat keeps a row of buttons. Older replies open the same actions with a long press. */
+    newest: Boolean = true,
     canEdit: () -> Boolean,
     isBeingEdited: Boolean = false,
     onEdit: () -> Unit = {},
@@ -239,10 +255,38 @@ internal fun MessageItem(
             remember(message.content) {
                 !PdfMarkdown.hasDocument(message.content) && !MessageA11y.hasStops(message.content)
             }
+        val actions = rememberReplyActions(message, isSending, onRetry, canRegenerate, isSpeaking, onToggleSpeak, onCompare, onBranch, shareText,
+            pictureText = if (screenshotResult || shareText == null) null else AnswerPicture.markdown(message, temporaryChat))
+        // Choosing words by hand needs the long press for itself, so the reply gets its row back meanwhile.
+        var selecting by remember(message.id) { mutableStateOf(false) }
+        val row = newest || isSpeaking || selecting || actions.available.isEmpty()
+        var menuAt by remember(message.id) { mutableStateOf<IntOffset?>(null) }
+        val haptics = LocalHapticFeedback.current
+        val options = uiResources.getString(R.string.ui_message_options)
+        val focus = remember { MutableInteractionSource() }
+        // For TalkBack and a keyboard, on whichever part of the reply is announced.
+        val menuKeys = if (row) Modifier else Modifier
+            .semantics { onLongClick(options) { menuAt = IntOffset.Zero; true } }
+            .onKeyEvent {
+                val opens = it.key == Key.Menu || it.key == Key.Enter || it.key == Key.DirectionCenter
+                if (opens && it.type == KeyEventType.KeyUp) menuAt = IntOffset.Zero
+                opens
+            }
+            // Shows where the keyboard is, like the ripple on a button does.
+            .indication(focus, LocalIndication.current)
+            .focusable(interactionSource = focus)
+        Box(modifier) {
         Column(
-            modifier = modifier
+            modifier = Modifier
                 .fillMaxWidth()
+                .then(if (row) Modifier else Modifier.pointerInput(message.id) {
+                    detectTapGestures(onLongPress = {
+                        haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+                        menuAt = IntOffset(it.x.roundToInt(), it.y.roundToInt())
+                    })
+                })
                 .padding(horizontal = OrbitTheme.space.xs)
+                .then(if (announceAsOne) menuKeys else Modifier)
                 .then(
                     if (announceAsOne) {
                         Modifier.semantics(mergeDescendants = true) {
@@ -281,6 +325,7 @@ internal fun MessageItem(
                     // While words are arriving the spinning mark is the only sign of life, so it speaks for itself.
                     // Before the first word, the "Thinking" line below says it instead.
                     spokenState = if (working && message.content.isNotBlank()) LocalResources.current.getString(R.string.reply_still_writing) else null,
+                    menu = if (announceAsOne || row) null else menuKeys,
                     modifier = Modifier.weight(1f)
                 )
                 // A regenerated reply's versions sit at the end of its header line: the action row under the
@@ -301,16 +346,22 @@ internal fun MessageItem(
                 message, isSending, onRetry, showBody = !screenshotResult, onOpenSettings = onOpenSettings,
                 serviceName = serviceName, keyPage = keyPage, ownServer = ownServer,
                 readingPhotos = readingPhotos, waitLabel = waitLabel, replyPhotos = replyPhotos,
-                temporaryChat = temporaryChat, bodyInLabel = textInLabel
+                temporaryChat = temporaryChat, bodyInLabel = textInLabel, selectable = row
             )
             if (!screenshotResult && message.status == MessageStatus.COMPLETED && message.requestProfile?.webSearchEnabled == true) {
                 WebSearchSources(message.turnMetadata?.webSearch)
             }
             extra?.invoke()
             if (offerPdf) MakePdfOffer(PdfMarkdown.plainText(message.content))
-            MessageActions(message, isSending, onRetry, canRegenerate, isSpeaking, onToggleSpeak, onCompare, onBranch, shareText,
-                pictureText = if (screenshotResult || shareText == null) null else AnswerPicture.markdown(message, temporaryChat))
+            if (row) ReplyActionRow(message, actions)
             followUps?.invoke()
+        }
+        // Stands where the finger was, so the menu of a long reply opens beside it.
+        Box(Modifier.offset { menuAt ?: IntOffset.Zero }.size(0.dp)) {
+            ReplyMenu(actions, expanded = menuAt != null,
+                onSelectText = if (screenshotResult || message.content.isBlank()) null else ({ selecting = true }),
+                onClose = { menuAt = null })
+        }
         }
     }
 }
@@ -321,12 +372,20 @@ internal fun MessageItem(
  * since a finished reply already announces its model as part of the message.
  */
 @Composable
-private fun ReplyHeader(name: String, working: Boolean, modifier: Modifier = Modifier, spokenState: String? = null) {
+private fun ReplyHeader(
+    name: String,
+    working: Boolean,
+    modifier: Modifier = Modifier,
+    spokenState: String? = null,
+    /** Opens the reply's menu from here, when the reply is not read as one piece. */
+    menu: Modifier? = null
+) {
     val orbit = OrbitTheme.colors
     Row(
         verticalAlignment = Alignment.CenterVertically,
-        modifier = modifier.clearAndSetSemantics {
+        modifier = modifier.then(menu ?: Modifier).clearAndSetSemantics {
             if (spokenState != null) contentDescription = spokenState
+            else if (menu != null) contentDescription = name.ifBlank { "Orbit" }
         }
     ) {
         OrbitIndicator(spinning = working, size = 22.dp)
@@ -568,7 +627,8 @@ private fun MessageStatusContent(
     replyPhotos: AnswerPhotos? = null,
     temporaryChat: Boolean = false,
     /** The label around this reply already says its text, so screen readers skip the text itself. */
-    bodyInLabel: Boolean = false
+    bodyInLabel: Boolean = false,
+    selectable: Boolean = true
 ) {
     val uiResources = LocalResources.current
     val muted = MaterialTheme.colorScheme.onSurfaceVariant
@@ -610,7 +670,7 @@ private fun MessageStatusContent(
                 ThoughtLine(messageId = message.id, thinking = thinking, live = false, thinkingMs = message.thinkingMs)
             }
             if (showBody && message.content.isNotBlank()) {
-                MessageBody(message, bodyInLabel = bodyInLabel)
+                MessageBody(message, bodyInLabel = bodyInLabel, selectable = selectable)
             }
             if (showBody) ToolsUsedNote(message.turnMetadata?.toolCalls.orEmpty())
             val sentToOwnServer = failedRequest(message.requestProfile, FailedRequest(serviceName, keyPage, ownServer)).ownServer
@@ -788,7 +848,7 @@ private fun MessageStatusContent(
                 ThoughtLine(messageId = message.id, thinking = thinking, live = false, thinkingMs = message.thinkingMs)
             }
             if (showBody && message.content.isNotBlank()) {
-                MessageBody(message, replyPhotos, bodyInLabel)
+                MessageBody(message, replyPhotos, bodyInLabel, selectable)
             }
             if (showBody && meta != null) ToolsUsedNote(meta.toolCalls)
             val requested = meta?.toolCalls.orEmpty().filterNot { it.answered }
@@ -818,7 +878,9 @@ private fun MessageStatusContent(
  * model wrote between `<pdf>` tags becomes a PDF card.
  */
 @Composable
-private fun MessageBody(message: ChatMessage, replyPhotos: AnswerPhotos? = null, bodyInLabel: Boolean = false) {
+private fun MessageBody(
+    message: ChatMessage, replyPhotos: AnswerPhotos? = null, bodyInLabel: Boolean = false, selectable: Boolean = true
+) {
     if (message.role == MessageRole.USER) {
         Text(text = message.content, style = MaterialTheme.typography.bodyLarge)
     } else if (!PdfMarkdown.hasDocument(message.content)) {
@@ -829,7 +891,7 @@ private fun MessageBody(message: ChatMessage, replyPhotos: AnswerPhotos? = null,
             else search?.inlineMarkdown(message.content) ?: message.content
         }
         WithAnswerPhotos(replyPhotos) {
-            MarkdownMessage(body, if (bodyInLabel) Modifier.semantics { hideFromAccessibility() } else Modifier)
+            MarkdownMessage(body, if (bodyInLabel) Modifier.semantics { hideFromAccessibility() } else Modifier, selectable)
         }
     } else {
         val streaming = message.status == MessageStatus.DISPATCHED || message.status == MessageStatus.STREAMING
@@ -837,7 +899,7 @@ private fun MessageBody(message: ChatMessage, replyPhotos: AnswerPhotos? = null,
         Column(verticalArrangement = Arrangement.spacedBy(OrbitTheme.space.m)) {
             parts.forEach { part ->
                 when (part) {
-                    is ReplyPart.Text -> WithAnswerPhotos(replyPhotos) { MarkdownMessage(content = part.markdown) }
+                    is ReplyPart.Text -> WithAnswerPhotos(replyPhotos) { MarkdownMessage(content = part.markdown, selectable = selectable) }
                     is ReplyPart.Document -> DocumentCard(document = part, streaming = streaming)
                 }
             }
