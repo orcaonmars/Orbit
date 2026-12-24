@@ -1,7 +1,7 @@
 {
   "name": "orbit-drawings",
   "private": true,
-  "description": "Builds the drawing libraries in app/src/main/assets/diagram. The app itself never runs npm.",
+  "description": "Builds the libraries in app/src/main/assets that draw pictures and write Word files. The app itself never runs npm.",
   "license": "MIT",
   "type": "module",
   "scripts": {
@@ -10,6 +10,7 @@
   },
   "devDependencies": {
     "chart.js": "4.6.3",
+    "docx": "9.17.0",
     "esbuild": "0.25.12",
     "katex": "0.19.1",
     "mermaid": "13.0.0",

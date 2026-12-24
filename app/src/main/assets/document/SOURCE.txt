@@ -1,0 +1,10 @@
+word.js
+Made of:  docx 9.17.0 with fflate 0.8.4 and nanoid 6.0.2 inside it, and scripts/drawings/word/word.js
+License:  MIT, see assets/licenses/word.txt
+Built by: scripts/drawings, with every package version and checksum in its package-lock.json
+SHA-256 of the file:     4f791ef80cf46adf71c22273ec3a18eb3355400da20d9e1980c984ce0b7afb0b
+
+To check or update it, see assets/diagram/SOURCE.txt. After an update, change the versions and checksum here and in
+BundledRendererFilesTest.
+
+page.html and scripts/drawings/word/word.js are Orbit's own and are under Orbit's MIT License.

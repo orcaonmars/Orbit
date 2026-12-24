@@ -293,7 +293,7 @@ registerDeviceTask(
     name = "pdfExportDeviceTest",
     runnerClass = PDF_EXPORT_RUNNER,
     passMarker = "ORBIT_PDF_EXPORT_PASS",
-    what = "Renders a multi-page PDF with a table and code, caches it and previews the first page, on a disposable emulator."
+    what = "Makes PDF and Word files with formulas, drawings, code and tables in the real WebView, on a disposable emulator."
 )
 
 registerDeviceTask(

@@ -84,7 +84,9 @@ object AboutOrbit {
         Library(name = "Vega, Vega-Lite and the libraries inside them", by = "University of Washington Interactive Data Lab and Mike Bostock",
             modules = emptyList(), license = "BSD 3-Clause License and ISC License"),
         // In assets/visual, with the notices in visuals.txt.
-        Library(name = "Chart.js, three.js and KaTeX", by = "Chart.js, three.js and KaTeX contributors", modules = emptyList(), license = MIT)
+        Library(name = "Chart.js, three.js and KaTeX", by = "Chart.js, three.js and KaTeX contributors", modules = emptyList(), license = MIT),
+        // In assets/document, with the notices in word.txt.
+        Library(name = "docx and the libraries inside it", by = "Dolan Miu and docx contributors", modules = emptyList(), license = MIT)
     )
 
     /**

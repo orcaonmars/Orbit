@@ -1,6 +1,7 @@
 package com.hydrogen.ai.ui
 
 import com.hydrogen.ai.ui.diagram.DiagramFiles
+import com.hydrogen.ai.ui.document.WordFiles
 import com.hydrogen.ai.ui.visual.VisualFiles
 import java.io.File
 import java.security.MessageDigest
@@ -49,6 +50,25 @@ class BundledRendererFilesTest {
         assertEquals(setOf("SOURCE.txt", "chart.js", "three.js", "katex.js", "frame.js"), folder.list()!!.toSet())
         val notices = File(assets, "licenses/visuals.txt").readText()
         for (name in listOf("chart.js 4.6.3", "three 0.187.0", "katex 0.19.1", "@kurkle/color 0.6.6")) assertTrue(name, notices.contains("$name (MIT)"))
+    }
+
+    @Test fun theWordScriptIsTheRecordedOneAndItsPageCanGetNothingElse() {
+        val folder = File(assets, "document")
+        val sum = "4f791ef80cf46adf71c22273ec3a18eb3355400da20d9e1980c984ce0b7afb0b"
+        assertEquals(sum, sha256(File(folder, "word.js")))
+        assertTrue(File(folder, "SOURCE.txt").readText().contains(sum))
+        assertEquals(setOf("SOURCE.txt", "page.html", "word.js"), folder.list()!!.toSet())
+        val notices = File(assets, "licenses/word.txt").readText()
+        for (name in listOf("docx 9.17.0", "fflate 0.8.4", "nanoid 6.0.2")) assertTrue(name, notices.contains("$name (MIT)"))
+        val policy = File(folder, "page.html").readText().substringAfter("Content-Security-Policy\" content=\"").substringBefore('"')
+        assertEquals("default-src 'none'; script-src https://orbit-document.invalid/word.js; base-uri 'none'; form-action 'none'; " +
+            "require-trusted-types-for 'script'", policy)
+        assertEquals("page.html", WordFiles.forRequest("GET", "https://orbit-document.invalid/page.html")?.first)
+        assertEquals("word.js", WordFiles.forRequest("GET", "https://orbit-document.invalid/word.js")?.first)
+        for (url in listOf("https://orbit-document.invalid/", "https://orbit-document.invalid/SOURCE.txt", "https://orbit-document.invalid/page.html?x",
+            "http://orbit-document.invalid/page.html", "https://example.com/word.js", "file:///android_asset/document/word.js", ""
+        )) assertNull(url, WordFiles.forRequest("GET", url))
+        assertNull(WordFiles.forRequest("POST", "https://orbit-document.invalid/page.html"))
     }
 
     @Test fun aVisualHasNoAddressAndNoCalls() {

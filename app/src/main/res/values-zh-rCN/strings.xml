@@ -420,6 +420,11 @@
     <string name="ui_local_ai">本地模型</string>
     <string name="ui_look_at_files_on_your_pc">查看电脑上的文件</string>
     <string name="ui_main_services">服务商</string>
+    <string name="document_save_word">存为 Word</string>
+    <string name="document_save_word_name">将 %1$s 存为 Word</string>
+    <string name="document_making_word">正在生成 Word 文件…</string>
+    <string name="document_word_failed">无法生成 Word 文件</string>
+    <string name="document_word_not_saved">无法保存 Word 文件</string>
     <string name="ui_make_a_pdf">生成 PDF</string>
     <string name="ui_matching_messages">%1$d 条匹配的消息</string>
     <string name="ui_maximum_context_tokens">最大上下文 token 数</string>
