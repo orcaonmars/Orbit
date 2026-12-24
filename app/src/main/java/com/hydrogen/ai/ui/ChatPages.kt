@@ -1,5 +1,13 @@
 package com.hydrogen.ai.ui
 
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.EnterExitState
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.foundation.layout.Box
+import androidx.compose.ui.platform.LocalDensity
 import com.hydrogen.ai.ui.components.OrbitNotices
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -70,8 +78,8 @@ internal class ChatPages(
     }
 
     fun closeSettings() {
+        // The search stays while the page slides away; opening Settings again clears it.
         settings = false
-        query = TextFieldValue()
     }
 
     fun closePrivacy() {
@@ -118,29 +126,39 @@ internal fun ChatPagesHost(
     val backupExporter = rememberBackupExporter(viewModel.backupExport)
     val restoreBackup = rememberBackupPicker(viewModel, copy)
     val clipboard = androidx.compose.ui.platform.LocalClipboardManager.current
-    if (pages.settings && !state.whatsNew) {
-        StudioSettingsScreen(
-            query = pages.query, onQueryChange = { pages.query = it },
-            onProfiles = { profiles.managing = true },
-            onTools = toolServers?.let { { pages.open(ChatPage.TOOLS) } },
-            onPersonal = { pages.open(ChatPage.PERSONAL) },
-            onMemory = { pages.open(ChatPage.MEMORY) },
-            onModels = onModels,
-            onBackups = { pages.open(ChatPage.BACKUPS) },
-            onAppearance = if (appearance != null) ({ pages.open(ChatPage.APPEARANCE) }) else null,
-            onPrivacy = { pages.privacyFromAbout = false; pages.open(ChatPage.PRIVACY) },
-            onDesktop = onDesktop,
-            onAbout = { pages.open(ChatPage.ABOUT) },
-            onBackup = backupExporter,
-            onOnlineBackup = onlineBackup?.let { { pages.open(ChatPage.ONLINE_BACKUP) } },
-            onUsage = { pages.open(ChatPage.USAGE) },
-            onSchedule = schedule?.let { { pages.open(ChatPage.SCHEDULE) } },
-            onImportHistory = onImportHistory,
-            onPasteChatCode = { viewModel.historyImport.pasted(clipboard.getText()?.text) },
-            onRestore = restoreBackup,
-            onExportMarkdown = onExportMarkdown,
-            onDismiss = pages::closeSettings
-        )
+    val motion = OrbitTheme.motion
+    val slide = with(LocalDensity.current) { OrbitTheme.space.xxl.roundToPx() }
+    AnimatedVisibility(
+        visible = pages.settings && !state.whatsNew,
+        enter = slideInHorizontally(motion.panel()) { slide } + fadeIn(motion.panel()),
+        exit = slideOutHorizontally(motion.panel()) { slide } + fadeOut(motion.panel())
+    ) {
+        val leaving = transition.targetState == EnterExitState.PostExit
+        Box(Modifier.leaving(leaving)) {
+            StudioSettingsScreen(
+                query = pages.query, onQueryChange = { pages.query = it },
+                onProfiles = { profiles.managing = true },
+                onTools = toolServers?.let { { pages.open(ChatPage.TOOLS) } },
+                onPersonal = { pages.open(ChatPage.PERSONAL) },
+                onMemory = { pages.open(ChatPage.MEMORY) },
+                onModels = onModels,
+                onBackups = { pages.open(ChatPage.BACKUPS) },
+                onAppearance = if (appearance != null) ({ pages.open(ChatPage.APPEARANCE) }) else null,
+                onPrivacy = { pages.privacyFromAbout = false; pages.open(ChatPage.PRIVACY) },
+                onDesktop = onDesktop,
+                onAbout = { pages.open(ChatPage.ABOUT) },
+                onBackup = backupExporter,
+                onOnlineBackup = onlineBackup?.let { { pages.open(ChatPage.ONLINE_BACKUP) } },
+                onUsage = { pages.open(ChatPage.USAGE) },
+                onSchedule = schedule?.let { { pages.open(ChatPage.SCHEDULE) } },
+                onImportHistory = onImportHistory,
+                onPasteChatCode = { viewModel.historyImport.pasted(clipboard.getText()?.text) },
+                onRestore = restoreBackup,
+                onExportMarkdown = onExportMarkdown,
+                backEnabled = !leaving,
+                onDismiss = pages::closeSettings
+            )
+        }
     }
     ProfileDialogs(profiles)
     if (ChatPage.TOOLS in pages && toolServers != null) ToolServersDialog(toolServers) { pages.close(ChatPage.TOOLS) }
