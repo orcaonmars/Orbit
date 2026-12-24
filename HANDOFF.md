@@ -10,6 +10,7 @@ Where Orbit for Android stands after the December 2026 integration work. Nothing
 - After profiles are merged: on a real phone, save a key in a second profile, switch back and forth, and check that each keeps its own.
 - After tools are merged: on a real phone, add a public tool server that has a sign-in page, sign in, and check that the browser returns to Orbit.
 - After pictures are merged: make one picture with an OpenAI key and one with a Google key (a few cents), and compare the shown price with the bill.
+- After live voice is merged: on a real phone with an OpenAI key (a few cents), talk for a minute with the speaker and with headphones, interrupt an answer both ways, take a call, and compare the shown cost with the bill.
 - After scheduled prompts are merged: on a real phone, save one a few minutes ahead, close Orbit, and check the notification and the new chat. Try it once more after a restart of the phone.
 - After provider codes are merged: on two real phones, show a service as a QR code on one and scan it with the other.
 - After chat sync is merged in both apps: on a real phone and PC, turn it on in both, choose one chat, write on each side, then write on both with Wi-Fi off.
@@ -36,6 +37,12 @@ neither. The phone never removes a message because of the PC. Sync runs only whi
 
 `model/ProviderCode.kt` reads and writes `orbit-provider:v1:` codes; the format is in `docs/PROVIDERS.md`. `write` has no way to take a key: keep it so.
 The camera and picture reading is the one from pairing (`DeskQr.kt`).
+
+## Live voice
+
+`model/LiveVoice.kt` holds the speech models, their prices (read on 2026-12-23) and every message of OpenAI's Realtime API that Orbit uses.
+`voice/LiveSession.kt` runs one conversation without Android, so its tests need no phone. `LiveAudio.kt` is the microphone and speaker and has only been
+compiled. `network/LiveLine.kt` is the connection. OkHttp stays at 5.4.0 until the app compiles against Android 37.
 
 ## Scheduled prompts
 

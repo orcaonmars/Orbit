@@ -388,7 +388,7 @@ fun ChatScreen(
     val drawerOpenerFocus = remember { FocusRequester() }
     val openDrawer: () -> Unit = { scope.launch { drawerState.open() } }
     val followUpsOn by rememberUpdatedState(
-        appearanceController?.prefs?.followUpQuestions != false && !voice.chatting && !voice.dictating
+        appearanceController?.prefs?.followUpQuestions != false && voice.phase == null && !voice.dictating
     )
     val chatPane: @Composable () -> Unit = {
         ChatScaffold(
@@ -449,7 +449,7 @@ fun ChatScreen(
             },
             speaker = voice.speaker,
             voiceChatPhase = voice.phase,
-            onStartVoiceChat = if (voice.available) voice::startChat else null,
+            onStartVoiceChat = if (voice.canChat) voice::startChat else null,
             composerFocus = composerFocus,
             onRemoveAttachment = viewModel::removeStagedAttachment,
             onClearAttachments = viewModel::clearStagedAttachments,

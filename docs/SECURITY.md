@@ -28,6 +28,13 @@ nothing in it reaches a service by surprise. Deleting a chat on one device leave
 Use a current version of Orbit PC Companion. Both USB and Wi-Fi pairing verify that the PC knows
 the code without sending the code itself. Subsequent requests use authenticated encryption.
 
+## Live voice
+
+Off until you start it, each time. While it is on, your voice goes straight from the phone to OpenAI with your key, together with your
+instructions and up to 30 recent messages of the chat as text. Photos and files stay on the phone. Orbit keeps the words and never the sound. It ends when
+you leave the screen, after two quiet minutes, when another app needs the sound, or at the chat's spending cap. Without headphones the microphone sends silence while
+the model speaks.
+
 ## Tool servers
 
 A tool server (MCP) is someone else's computer: it gets what a model sends to its tools, and its answers go to your model. Add only servers you

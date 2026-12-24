@@ -64,7 +64,7 @@ object PrivacySummary {
             PrivacySection(text(DEST_TITLE), messageLines(facts, text)),
             PrivacySection(text(STORE_TITLE), storedLines(facts, text)),
             PrivacySection(text(PC_TITLE), pcLines(facts, text)),
-            PrivacySection(text(MIC_TITLE), listOf(text(MIC_VISIBLE), text(MIC_RECOGNIZER), text(MIC_DRAFT))),
+            PrivacySection(text(MIC_TITLE), listOf(text(MIC_VISIBLE), text(MIC_RECOGNIZER), text(MIC_LIVE), text(MIC_DRAFT))),
             PrivacySection(text(TRACKING_TITLE), listOfNotNull(text(NO_TRACKING), text(UPDATES), text(NO_BACKUP), if (facts.onlineBackup) text(ONLINE_BACKUP) else null))
         )
     }

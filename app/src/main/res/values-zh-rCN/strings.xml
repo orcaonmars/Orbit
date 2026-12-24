@@ -2521,4 +2521,24 @@
     <string name="provider_code_how">在另一部手机上打开「模型与服务提供方」，点「所有服务提供方」，再点「扫描服务码」。</string>
     <string name="provider_code_copy">复制为文字</string>
     <string name="provider_code_done">完成</string>
+    <string name="live_title">与 OpenAI 实时对话</string>
+    <string name="live_hint">直接和语音模型对话，使用你的 API 密钥。</string>
+    <string name="live_what_goes">开启期间，你的声音会直接发送给 OpenAI，同时以文字发送你的指令和此对话最近的消息。Orbit 只保存对话的文字，不保存声音。</string>
+    <string name="live_mini">标准</string>
+    <string name="live_full">最佳</string>
+    <string name="live_price">刚开始时每分钟约 $%1$s</string>
+    <string name="live_price_note">费用由 OpenAI 从你的密钥扣取。对话越长，每分钟越贵。屏幕上会一直显示已用费用。</string>
+    <string name="live_connecting">正在连接</string>
+    <string name="live_spent">与 OpenAI 实时对话，已用约 $%1$s</string>
+    <string name="live_headphones">戴上耳机后，直接说话就能打断。</string>
+    <string name="live_ended_quiet">两分钟没有人说话，实时对话已结束。</string>
+    <string name="live_ended_cap">此对话已达到费用上限，实时对话已结束。</string>
+    <string name="live_ended_sound">其他应用或来电需要使用声音或麦克风，实时对话已结束。</string>
+    <string name="live_ended_no_answer">OpenAI 没有响应。请检查网络后重试。</string>
+    <string name="live_ended_chat">此对话已不存在，实时对话已结束。</string>
+    <string name="live_ended_service">OpenAI 结束了这次实时对话。你可以重新开始。</string>
+    <string name="live_dropped">与 OpenAI 的实时连接提前断开。请重试。</string>
+    <string name="live_unwritten">（没有文字记录的语音消息）</string>
+    <string name="live_cap_first">此对话已达到费用上限。请先在对话信息中提高上限。</string>
+    <string name="privacy_card_mic_live">实时对话有所不同：开启期间，你的声音会使用你的密钥直接发送给 OpenAI。</string>
 </resources>

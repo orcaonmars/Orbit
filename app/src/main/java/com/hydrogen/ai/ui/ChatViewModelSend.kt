@@ -161,7 +161,7 @@ internal fun ChatUiState.requestProfileFor(config: RelayConfig): ReplyRequestPro
 }
 
 /** Saved profile is opt-in per temporary chat. Memory and projects are never attached to one. */
-private fun ChatViewModel.instructionsFor(conversation: Conversation, state: ChatUiState): String {
+internal fun ChatViewModel.instructionsFor(conversation: Conversation, state: ChatUiState): String {
     val personal = if (conversation.temporary &&
         (conversation.id != state.activeConversationId || state.activeTemporaryGrant == null)
     ) PersonalProfile() else state.personal
