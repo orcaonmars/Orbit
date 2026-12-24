@@ -577,7 +577,7 @@ internal fun EmptyChatPlaceholder(
             if (!configured) {
                 OnboardingChoiceRows(
                     choices = buildList {
-                        add(OnboardingChoice(uiResources.getString(R.string.setup_gemini), uiResources.getString(R.string.setup_gemini_detail), OrbitIcons.Sparkle) {
+                        add(OnboardingChoice(uiResources.getString(R.string.setup_gemini), uiResources.getString(R.string.setup_gemini_detail), OrbitIcons.Key) {
                             onSetupProvider(ProviderPreset.GOOGLE_GEMINI)
                         })
                         add(OnboardingChoice(uiResources.getString(R.string.setup_openrouter), uiResources.getString(R.string.setup_openrouter_detail), OrbitIcons.Key) {
