@@ -157,6 +157,7 @@ class ChatViewModel(
     private val onDeleteLocalAttachment: (String) -> Unit = {},
     private val companionPollConfig: CompanionPollConfig = CompanionPollConfig(),
     private val memoryStore: UserMemoryStore = InMemoryUserMemoryStore(),
+    val toolServers: com.hydrogen.ai.mcp.McpServers? = null,
     private val personalStore: PersonalStore = InMemoryPersonalStore(),
     private val projectStore: ProjectStore = InMemoryProjectStore(),
     private val appVersionStore: AppVersionStore = InMemoryAppVersionStore(),
@@ -577,6 +578,7 @@ class ChatViewModel(
                 attempt("PC pairing") { companionSessionStore.clearSessionForPrivacy() }
                 clearLocalCompanionState(resetConfig = true)
                 attempt("API keys") { credentialStore.clearAllTokensForPrivacy() }
+                attempt("tool servers") { toolServers?.clear() }
                 attempt("connection settings") { configStore.resetForPrivacy() }
                 val current = _uiState.value
                 val attachmentUris = (
@@ -4385,6 +4387,7 @@ class ChatViewModel(
         private val onDeleteLocalAttachment: (String) -> Unit = {},
         private val companionPollConfig: CompanionPollConfig = CompanionPollConfig(),
         private val memoryStore: UserMemoryStore = InMemoryUserMemoryStore(),
+        private val toolServers: com.hydrogen.ai.mcp.McpServers? = null,
         private val personalStore: PersonalStore = InMemoryPersonalStore(),
         private val projectStore: ProjectStore = InMemoryProjectStore(),
         private val appVersionStore: AppVersionStore = InMemoryAppVersionStore(),
@@ -4409,6 +4412,7 @@ class ChatViewModel(
                     companionPollConfig = companionPollConfig,
                     clock = clock,
                     memoryStore = memoryStore,
+                    toolServers = toolServers,
                     personalStore = personalStore,
                     projectStore = projectStore,
                     appVersionStore = appVersionStore,

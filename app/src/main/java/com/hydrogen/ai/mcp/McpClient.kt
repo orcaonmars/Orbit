@@ -380,7 +380,7 @@ private fun message(id: Long?, method: String, params: JsonObject) = buildJsonOb
     put("params", params)
 }
 
-private fun JsonObject.text(name: String): String? = (this[name] as? JsonPrimitive)?.takeIf { it.isString }?.contentOrNull
+internal fun JsonObject.text(name: String): String? = (this[name] as? JsonPrimitive)?.takeIf { it.isString }?.contentOrNull
 
 private class ServerEvent(val name: String, val data: String)
 
@@ -399,7 +399,7 @@ private fun readEvent(reader: BufferedReader): ServerEvent? {
 }
 
 /** Refuses to read more than [limit] bytes, so a server can't fill the phone's memory. */
-private class Capped(input: InputStream, private var limit: Long) : FilterInputStream(input) {
+internal class Capped(input: InputStream, private var limit: Long) : FilterInputStream(input) {
     override fun read(): Int = super.read().also { if (it >= 0) count(1) }
     override fun read(bytes: ByteArray, offset: Int, length: Int): Int = super.read(bytes, offset, length).also { if (it > 0) count(it) }
     private fun count(bytes: Int) {

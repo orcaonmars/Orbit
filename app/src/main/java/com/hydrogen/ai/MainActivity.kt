@@ -159,6 +159,7 @@ class MainActivity : ComponentActivity() {
                         companionSessionStore = companionSessionStore,
                         onDeleteLocalAttachment = { uri -> attachmentStorage.deleteIfOwned(uri) },
                         memoryStore = com.hydrogen.ai.data.FileUserMemoryStore(filesDir),
+                        toolServers = (application as OrbitApp).toolServers,
                         personalStore = com.hydrogen.ai.data.FilePersonalStore(filesDir),
                         projectStore = com.hydrogen.ai.data.FileProjectStore(filesDir),
                         appVersionStore = com.hydrogen.ai.data.SharedPrefsAppVersionStore(applicationContext),

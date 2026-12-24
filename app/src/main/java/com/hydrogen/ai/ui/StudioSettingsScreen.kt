@@ -73,6 +73,7 @@ internal object StudioSettingsSearchKeywords {
     val MODELS = listOf("provider", "providers", "api", "key", "openai", "anthropic", "claude", "gemini", "ollama", "local")
     val DESKTOP = listOf("pc", "pair", "qr", "computer", "fleet", "tasks", "review", "plan", "approvals",
         "companion", "sharing", "lan", "local", "server", "address", "browse", "files", "folders")
+    val TOOLS = listOf("mcp", "server", "servers", "plugins", "connectors", "permissions", "allow")
     val PRIVACY = listOf("data", "delete", "clear", "security")
     val BACKUP = listOf("save", "archive", "zip")
     val RESTORE = listOf("import", "recover", "unarchive")
@@ -111,6 +112,7 @@ fun StudioSettingsScreen(
     onBackups: (() -> Unit)? = null,
     onAppearance: (() -> Unit)?,
     onPrivacy: () -> Unit,
+    onTools: (() -> Unit)? = null,
     onDesktop: () -> Unit,
     onAbout: () -> Unit,
     onBackup: () -> Unit,
@@ -150,6 +152,10 @@ fun StudioSettingsScreen(
                 SettingsDestination(stringResource(R.string.studio_settings_backups),
                     stringResource(R.string.studio_settings_backups_hint), OrbitIcons.Refresh, it,
                     searchKeywords = listOf("fallback", "relay", "switch", "busy", "quota", "rate limit"))
+            },
+            onTools?.let {
+                SettingsDestination(stringResource(R.string.tools), stringResource(R.string.tools_hint), OrbitIcons.Tune, it,
+                    searchKeywords = StudioSettingsSearchKeywords.TOOLS)
             },
             SettingsDestination(stringResource(R.string.studio_settings_desktop),
                 stringResource(R.string.studio_settings_desktop_hint), OrbitIcons.Computer, onDesktop,

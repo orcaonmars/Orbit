@@ -19,6 +19,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.tooling.preview.Preview
 import com.hydrogen.ai.ui.theme.LocalOrbitPalette
 import com.hydrogen.ai.ui.theme.OrbitPalettes
@@ -45,7 +46,8 @@ fun OrbitTextField(
     placeholder: String? = null,
     isError: Boolean = false,
     supportingText: String? = null,
-    keyboardOptions: KeyboardOptions = KeyboardOptions.Default
+    keyboardOptions: KeyboardOptions = KeyboardOptions.Default,
+    visualTransformation: VisualTransformation = VisualTransformation.None
 ) {
     val colors = OrbitTheme.colors
     val errorColor = MaterialTheme.colorScheme.error
@@ -56,6 +58,7 @@ fun OrbitTextField(
         enabled = enabled,
         singleLine = singleLine,
         keyboardOptions = keyboardOptions,
+        visualTransformation = visualTransformation,
         isError = isError,
         label = { Text(label) },
         placeholder = if (placeholder != null) ({ Text(placeholder) }) else null,
