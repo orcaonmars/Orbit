@@ -29,6 +29,7 @@ import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.pressKey
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.isRoot
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithText
@@ -87,7 +88,7 @@ class ReplyActionsTest {
                     Surface(Modifier.fillMaxSize(), color = OrbitTheme.colors.bg, contentColor = OrbitTheme.colors.text) {
                         ChatBodyContent(
                             modifier = Modifier.fillMaxSize(), speaker = rememberMessageSpeaker(), state = state,
-                            onOpenSettings = {}, onSetupProvider = {}, onOpenDesktop = {}, onRetryMessage = { retried += it },
+                            onOpenSettings = {}, onSetupProvider = {}, onOpenDesktop = {}, onRetryMessage = { retried += it }, onContinueMessage = {},
                             onShowVersion = { _, _ -> }, onCompare = {}, onBranch = { branched += it }, onLoadModels = {},
                             onDraftChange = {}, onEditMessage = {}, onSetSystemPrompt = { _, _ -> },
                             onAskPcAction = { _, _ -> }
@@ -150,10 +151,25 @@ class ReplyActionsTest {
     private fun working(name: String, dark: Boolean, scale: Float) {
         show(dark, scale, chat.copy(messages = chat.messages.dropLast(1) + chat.messages.last()
             .copy(content = "", status = MessageStatus.DISPATCHED, spend = emptyList(), replyMs = null)))
+        compose.mainClock.advanceTimeBy(1_100)
         keep(name)
         compose.onNodeWithContentDescription("Orbit is thinking", useUnmergedTree = true).assertIsDisplayed()
         compose.onAllNodesWithText("3.1 s", substring = true, useUnmergedTree = true).assertCountEquals(0)
     }
+
+    /** Half an answer stays, with a way to get the rest. */
+    private fun stopped(name: String, dark: Boolean, scale: Float) {
+        show(dark, scale, chat.copy(messages = chat.messages.dropLast(1) + chat.messages.last().copy(status = MessageStatus.CANCELLED)))
+        keep(name)
+        for (action in listOf("Continue", "Try again")) {
+            compose.onNodeWithText(action).assertIsDisplayed().assertIsEnabled()
+        }
+    }
+
+    @Test fun aStoppedReplyInDark() = stopped("stopped-dark-100", dark = true, scale = 1f)
+    @Test fun aStoppedReplyInLight() = stopped("stopped-light-100", dark = false, scale = 1f)
+    @Test fun aStoppedReplyWithLargerTextInDark() = stopped("stopped-dark-130", dark = true, scale = 1.3f)
+    @Test fun aStoppedReplyWithLargerTextInLight() = stopped("stopped-light-130", dark = false, scale = 1.3f)
 
     @Test fun aReplyOnItsWayInDark() = working("working-dark-100", dark = true, scale = 1f)
     @Test fun aReplyOnItsWayInLight() = working("working-light-100", dark = false, scale = 1f)

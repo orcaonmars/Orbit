@@ -40,7 +40,7 @@ class UnavailableConnectionNoticeTest {
         compose.atLargeType {
             ChatBodyContent(
                 modifier = Modifier.fillMaxSize(), speaker = rememberMessageSpeaker(), state = shown.value,
-                onOpenSettings = {}, onSetupProvider = {}, onOpenDesktop = {}, onRetryMessage = {},
+                onOpenSettings = {}, onSetupProvider = {}, onOpenDesktop = {}, onRetryMessage = {}, onContinueMessage = {},
                 onShowVersion = { _, _ -> }, onCompare = {}, onBranch = {}, onLoadModels = {},
                 onDraftChange = {}, onEditMessage = {}, onSetSystemPrompt = { _, _ -> }, onAskPcAction = { _, _ -> },
                 onKeepConnection = { shown.value = state(ChatConnectionPreference.capture(now)) }
@@ -66,7 +66,7 @@ class UnavailableConnectionNoticeTest {
     private fun show(shown: androidx.compose.runtime.MutableState<ChatUiState>) = compose.atLargeType {
         ChatBodyContent(
             modifier = Modifier.fillMaxSize(), speaker = rememberMessageSpeaker(), state = shown.value,
-            onOpenSettings = {}, onSetupProvider = {}, onOpenDesktop = {}, onRetryMessage = {},
+            onOpenSettings = {}, onSetupProvider = {}, onOpenDesktop = {}, onRetryMessage = {}, onContinueMessage = {},
             onShowVersion = { _, _ -> }, onCompare = {}, onBranch = {}, onLoadModels = {},
             onDraftChange = {}, onEditMessage = {}, onSetSystemPrompt = { _, _ -> }, onAskPcAction = { _, _ -> },
             onKeepConnection = { shown.value = undecided(ChatConnectionPreference.capture(shown.value.relayConfig)) }

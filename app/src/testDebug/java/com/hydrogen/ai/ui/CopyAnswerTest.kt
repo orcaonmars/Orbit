@@ -44,7 +44,7 @@ class CopyAnswerTest {
             HydrogenAITheme {
                 ChatBodyContent(
                     modifier = Modifier.fillMaxSize(), speaker = rememberMessageSpeaker(), state = state,
-                    onOpenSettings = {}, onSetupProvider = {}, onOpenDesktop = {}, onRetryMessage = {},
+                    onOpenSettings = {}, onSetupProvider = {}, onOpenDesktop = {}, onRetryMessage = {}, onContinueMessage = {},
                     onShowVersion = { _, _ -> }, onCompare = {}, onBranch = {}, onLoadModels = {},
                     onDraftChange = {}, onEditMessage = {}, onSetSystemPrompt = { _, _ -> }, onAskPcAction = { _, _ -> }
                 )

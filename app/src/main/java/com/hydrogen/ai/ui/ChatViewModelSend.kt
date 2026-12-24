@@ -6,7 +6,9 @@ import com.hydrogen.ai.data.maskSecretToken
 import com.hydrogen.ai.model.ChatConnectionPreference
 import com.hydrogen.ai.model.ChatMessage
 import com.hydrogen.ai.model.CompareModelsPolicy
+import com.hydrogen.ai.model.ContinuePolicy
 import com.hydrogen.ai.model.Conversation
+import com.hydrogen.ai.model.ImageLimits
 import com.hydrogen.ai.model.MessageRole
 import com.hydrogen.ai.model.MessageStatus
 import com.hydrogen.ai.model.MessageVersions
@@ -26,6 +28,7 @@ import com.hydrogen.ai.model.WebSearch
 import com.hydrogen.ai.network.ChatDispatchRequest
 import com.hydrogen.ai.network.ChatDispatchResult
 import com.hydrogen.ai.network.PreflightValidator
+import com.hydrogen.ai.network.ReplyContinuation
 import com.hydrogen.ai.network.ReplyPricing
 import com.hydrogen.ai.network.SecretRedactor
 import com.hydrogen.ai.network.StreamDelta
@@ -53,7 +56,9 @@ internal suspend fun ChatViewModel.checkpointSend(chatId: String, replyId: Strin
         pending?.status != MessageStatus.DISPATCHED) {
         throw CancellationException("The pending reply was removed.")
     }
-    replyStartedAt[replyId] = clock()
+    val now = clock()
+    replyStartedAt[replyId] = now
+    _uiState.update { it.copy(replyAsked = ReplyAsked(replyId, now)) }
 }
 
 /** The current model first, then the saved backups on other services. Null keeps the ordinary single-service path. */
@@ -671,7 +676,9 @@ private suspend fun ChatViewModel.sendWithKeyRotation(
     }
 }
 
-internal fun ChatViewModel.retryMessage(messageId: String, approved: PhotoJobPrompt?) {
+internal fun ChatViewModel.retryMessage(
+    messageId: String, approved: PhotoJobPrompt?, continuing: Boolean = false
+) {
     val state = _uiState.value
     if (state.isLoading || state.isSending || state.isDeletingLocalData) return
     val active = state.activeConversation ?: return
@@ -681,11 +688,12 @@ internal fun ChatViewModel.retryMessage(messageId: String, approved: PhotoJobPro
     // A picture has its own price, so asking again goes through the same question as the first time.
     if (failedMessage.picture != null) return openPictures(messageId)
     val mode = RegeneratePolicy.modeFor(active.messages, messageId) ?: return
+    if (continuing && !ContinuePolicy.canContinue(active.messages, messageId, ImageLimits.batchCap(state.relayConfig))) return
     val now = clock()
     val regenerating = mode == RegeneratePolicy.Mode.REGENERATE
     // What a stopped attempt did with tools stays readable as an earlier version, and is asked about from now on.
     val usedTools = failedMessage.usedTools()
-    val preservePartial = !regenerating && failedMessage.role == MessageRole.ASSISTANT && (usedTools ||
+    val preservePartial = !regenerating && !continuing && failedMessage.role == MessageRole.ASSISTANT && (usedTools ||
         failedMessage.content.isNotBlank() && failedMessage.turnMetadata?.toolCalls.isNullOrEmpty())
     val historyBeforeFailed = active.messages.take(targetIndex)
     // A comparison can be retried long after its question. Never append it to a newer turn or
@@ -701,7 +709,12 @@ internal fun ChatViewModel.retryMessage(messageId: String, approved: PhotoJobPro
         if (model.isEmpty()) return
         normalizeReasoning(state.relayConfig.copy(modelId = model, webSearchEnabled = false))
     } else state.relayConfig
-    val turnConfig = if (comparison) targetConfig else WebSearch.forTurn(targetConfig, requestHistory)
+    val turnConfig = when {
+        comparison -> targetConfig
+        // The rest of an answer is written from the same knowledge as its start, without a new search.
+        continuing -> targetConfig.copy(webSearchEnabled = false)
+        else -> WebSearch.forTurn(targetConfig, requestHistory)
+    }
     val profile = state.requestProfileFor(turnConfig)
     if (comparison && previous != null && (previous.route != profile.route ||
         previous.endpointFingerprint != profile.endpointFingerprint || previous.openAiProtocol != profile.openAiProtocol)) {
@@ -712,14 +725,15 @@ internal fun ChatViewModel.retryMessage(messageId: String, approved: PhotoJobPro
     val photos = question?.attachments.orEmpty()
     val recovery = failedMessage.photoCoverage != null
     if (recovery && photos.isEmpty()) return
-    if (!canDispatch(state, ChatSend.Retry(messageId), turnConfig, photos.size, approved, recovery, question)) return
-    val preflight = PreflightValidator.assess(withInstructions(requestHistory, active, turnConfig), turnConfig)
+    if (!canDispatch(state, ChatSend.Retry(messageId, continuing), turnConfig, photos.size, approved, recovery, question)) return
+    val sentHistory = if (continuing) requestHistory + ReplyContinuation.turns(failedMessage) else requestHistory
+    val preflight = PreflightValidator.assess(withInstructions(sentHistory, active, turnConfig), turnConfig)
     val changedTarget = failedMessage.requestProfile?.let { !it.sameRequestTarget(profile) } ?: false
     val retryingAssistant = failedMessage.copy(
         // A stopped job may still be closing its socket. Give each attempt a distinct local target
         // so late output and cleanup cannot reach its retry. Only the wire id is reused for a retry.
         id = UUID.randomUUID().toString(),
-        correlationId = if (regenerating || changedTarget) UUID.randomUUID().toString() else failedMessage.correlationId,
+        correlationId = if (regenerating || continuing || changedTarget) UUID.randomUUID().toString() else failedMessage.correlationId,
         modelId = targetConfig.modelId,
         requestProfile = profile,
         // A new version has its own requests. Retrying in place keeps what the failed attempt cost.
@@ -727,10 +741,10 @@ internal fun ChatViewModel.retryMessage(messageId: String, approved: PhotoJobPro
         photoCoverage = null,
         createdAtEpochMs = if (regenerating) now else failedMessage.createdAtEpochMs,
         status = MessageStatus.DISPATCHED,
-        content = "",
-        turnMetadata = null,
+        content = if (continuing) failedMessage.content else "",
+        turnMetadata = if (continuing) failedMessage.turnMetadata else null,
         error = null,
-        thinkingMs = null,
+        thinkingMs = if (continuing) failedMessage.thinkingMs else null,
         replyMs = null
     )
     val markedHistoryBeforeFailed = if (comparison) historyBeforeFailed else applyOmittedAttachmentMarks(historyBeforeFailed, preflight)
@@ -786,7 +800,7 @@ internal fun ChatViewModel.retryMessage(messageId: String, approved: PhotoJobPro
                         delta = delta
                     )
                 },
-                tools = if (comparison) null else ToolTurn(
+                tools = if (comparison || continuing) null else ToolTurn(
                     askAll = MessageVersions.everyMessage(listOf(failedMessage)).any { it.usedTools() },
                     pastCap = approved?.review?.reachesCap == true
                 )
@@ -795,7 +809,7 @@ internal fun ChatViewModel.retryMessage(messageId: String, approved: PhotoJobPro
                 conversationId = stagedConversation.id,
                 assistantMessageId = retryingAssistant.id,
                 dispatchConfig = targetConfig,
-                result = result,
+                result = if (continuing) ReplyContinuation.join(failedMessage, result) else result,
                 hadAttachments = requestHistory.lastOrNull()?.attachments?.isNotEmpty() == true
             )
         } catch (_: CancellationException) {

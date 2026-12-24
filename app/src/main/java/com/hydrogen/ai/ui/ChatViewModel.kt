@@ -166,6 +166,7 @@ class ChatViewModel(
     internal val thinkingStartedAt = java.util.concurrent.ConcurrentHashMap<String, Long>()
     internal val replyStartedAt = java.util.concurrent.ConcurrentHashMap<String, Long>()
     /** Last persisted stream checkpoint per in-flight assistant message, bounding disk writes during streaming. */
+    internal val streamBuffers = java.util.concurrent.ConcurrentHashMap<String, StreamBuffer>()
     internal val streamCheckpoints = java.util.concurrent.ConcurrentHashMap<String, StreamCheckpoint>()
     internal var approvalPollJob: Job? = null
     internal var workTaskPollJob: Job? = null
@@ -823,7 +824,7 @@ class ChatViewModel(
         if (state.photoJobPrompt !== prompt || !prompt.matches(state)) return
         when (val action = prompt.action) {
             ChatSend.Draft -> sendMessage(prompt)
-            is ChatSend.Retry -> retryMessage(action.messageId, prompt)
+            is ChatSend.Retry -> retryMessage(action.messageId, prompt, action.continuing)
             is ChatSend.Compare -> compareWith(action.modelId, prompt)
         }
     }
@@ -854,6 +855,9 @@ class ChatViewModel(
 
     /** Retries the selected reply in place, or keeps the previous version when regenerating it. */
     fun retryMessage(messageId: String) = retryMessage(messageId, null)
+
+    /** Asks for the rest of a stopped reply and adds it to what is already written. */
+    fun continueMessage(messageId: String) = retryMessage(messageId, null, continuing = true)
 
     class Factory(
         private val conversationStore: ConversationStore,

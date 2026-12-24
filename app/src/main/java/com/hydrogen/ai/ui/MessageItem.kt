@@ -50,6 +50,8 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.State
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -124,6 +126,10 @@ internal fun MessageItem(
     isSending: Boolean,
     onRetry: () -> Unit,
     modifier: Modifier = Modifier,
+    /** Set for a stopped reply that can be picked up where it ended. */
+    onContinue: (() -> Unit)? = null,
+    /** When this reply was asked for, while it is on its way. */
+    askedAtEpochMs: Long? = null,
     followUps: (@Composable () -> Unit)? = null,
     versionsEnabled: Boolean = false,
     onShowVersion: (Int) -> Unit = {},
@@ -302,7 +308,7 @@ internal fun MessageItem(
                                     nowMs = now, attachmentCount = message.attachments.size, words = spokenWords
                                 )
                             }
-                            // A stopped reply shows "Stopped" below its text, which TalkBack reads with this label.
+                            // A stopped reply shows "Stopped early" below its text, which TalkBack reads with this label.
                             contentDescription = (modelLabel?.let { "$it. " } ?: "") + spoken
                         }
                     } else {
@@ -312,6 +318,9 @@ internal fun MessageItem(
             verticalArrangement = Arrangement.spacedBy(OrbitTheme.space.xs)
         ) {
             val working = message.status == MessageStatus.DISPATCHED || message.status == MessageStatus.STREAMING
+            val waiting = working && message.content.isBlank()
+            val waited = rememberWaited(message.id, waiting, askedAtEpochMs)
+            val waitShown by remember(waited) { derivedStateOf { waited.value >= WAIT_SHOWN_AFTER_S } }
             Row(verticalAlignment = Alignment.CenterVertically) {
                 ReplyHeader(
                     // Compared answers pass their own label; everything else names the model that wrote it.
@@ -320,7 +329,8 @@ internal fun MessageItem(
                         ModelDisplayName.friendly(message.modelId),
                         message.requestProfile?.providerLabel?.takeIf { it.isNotBlank() }
                     ).joinToString(", "),
-                    working = working && !readingPhotos,
+                    working = working && !readingPhotos && (!waiting || waitShown || waitLabel != null ||
+                        !message.turnMetadata?.thinkingSummary.isNullOrBlank()),
                     // While words are arriving the spinning mark is the only sign of life, so it speaks for itself.
                     // Before the first word, the "Thinking" line below says it instead.
                     spokenState = if (working && message.content.isNotBlank()) LocalResources.current.getString(R.string.reply_still_writing) else null,
@@ -345,7 +355,8 @@ internal fun MessageItem(
                 message, isSending, onRetry, showBody = !screenshotResult, onOpenSettings = onOpenSettings,
                 serviceName = serviceName, keyPage = keyPage, ownServer = ownServer,
                 readingPhotos = readingPhotos, waitLabel = waitLabel, replyPhotos = replyPhotos,
-                temporaryChat = temporaryChat, bodyInLabel = textInLabel, selectable = row
+                temporaryChat = temporaryChat, bodyInLabel = textInLabel, selectable = row,
+                onContinue = onContinue, waited = waited
             )
             if (!screenshotResult && message.status == MessageStatus.COMPLETED && message.requestProfile?.webSearchEnabled == true) {
                 WebSearchSources(message.turnMetadata?.webSearch)
@@ -448,12 +459,12 @@ private fun VersionSwitcher(message: ChatMessage, enabled: Boolean, onShowVersio
  * 320 dp tall with their own scroll, so a long chain of thought never pushes the answer off screen.
  */
 @Composable
-private fun ThoughtLine(messageId: String, thinking: String, live: Boolean, thinkingMs: Long?) {
+private fun ThoughtLine(messageId: String, thinking: String, live: Boolean, thinkingMs: Long?, waited: State<Int>? = null) {
     val uiResources = LocalResources.current
     val orbit = OrbitTheme.colors
     var open by rememberSaveable(messageId) { mutableStateOf(false) }
     val label = when {
-        live -> uiResources.getString(R.string.ui_thinking)
+        live -> thinkingWords(uiResources, waited?.value ?: 0)
         thinkingMs == null -> uiResources.getString(R.string.ui_show_thinking)
         thinkingMs < 2_000 -> uiResources.getString(R.string.ui_thought_for_a_moment)
         thinkingMs < 99_500 -> uiResources.getString(R.string.ui_thought_for_1_d_seconds, (thinkingMs + 500) / 1_000)
@@ -628,7 +639,10 @@ private fun MessageStatusContent(
     temporaryChat: Boolean = false,
     /** The label around this reply already says its text, so screen readers skip the text itself. */
     bodyInLabel: Boolean = false,
-    selectable: Boolean = true
+    selectable: Boolean = true,
+    onContinue: (() -> Unit)? = null,
+    /** Seconds without a word of the answer. */
+    waited: State<Int>? = null
 ) {
     val uiResources = LocalResources.current
     val muted = MaterialTheme.colorScheme.onSurfaceVariant
@@ -657,7 +671,8 @@ private fun MessageStatusContent(
                     messageId = message.id,
                     thinking = thinking,
                     live = message.content.isBlank(),
-                    thinkingMs = message.thinkingMs
+                    thinkingMs = message.thinkingMs,
+                    waited = waited
                 )
             }
             if (showBody && message.content.isNotBlank()) {
@@ -667,7 +682,7 @@ private fun MessageStatusContent(
             // header keeps turning instead, so the text isn't followed by a second spinner.
             if (!readingPhotos && message.content.isBlank() && (thinking == null || !showBody)) {
                 if (waitLabel != null) TypingIndicator(modifier = Modifier.padding(vertical = OrbitTheme.space.xs), label = waitLabel)
-                else TypingIndicator(modifier = Modifier.padding(vertical = OrbitTheme.space.xs))
+                else TypingIndicator(modifier = Modifier.padding(vertical = OrbitTheme.space.xs), waited = waited?.value ?: 0)
             }
         }
         MessageStatus.CANCELLED -> {
@@ -680,14 +695,16 @@ private fun MessageStatusContent(
             }
             if (showBody) ToolsUsedNote(message.turnMetadata?.toolCalls.orEmpty())
             val sentToOwnServer = failedRequest(message.requestProfile, FailedRequest(serviceName, keyPage, ownServer)).ownServer
-            Row(verticalAlignment = Alignment.CenterVertically) {
+            FlowRow(itemVerticalAlignment = Alignment.CenterVertically) {
                 Text(
                     // Stopping closes the connection here. It can't prove that a hosted service stopped too.
-                    text = uiResources.getString(if (sentToOwnServer) R.string.ui_stopped else R.string.reply_stopped_here),
+                    text = uiResources.getString(if (sentToOwnServer) R.string.reply_stopped_early else R.string.reply_stopped_here),
                     style = MaterialTheme.typography.labelMedium,
-                    color = OrbitTheme.colors.faint,
-                    modifier = Modifier.weight(1f, fill = false)
+                    color = OrbitTheme.colors.faint
                 )
+                if (onContinue != null) {
+                    TextButton(onClick = onContinue, enabled = !isSending) { Text(uiResources.getString(R.string.ui_continue)) }
+                }
                 if (!message.hasSideEffectsInProgress) {
                     TextButton(onClick = onRetry, enabled = !isSending) { Text(uiResources.getString(R.string.reply_try_again)) }
                 }

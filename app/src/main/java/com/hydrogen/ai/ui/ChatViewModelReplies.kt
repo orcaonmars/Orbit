@@ -12,6 +12,7 @@ import com.hydrogen.ai.network.ChatDispatchResult
 import com.hydrogen.ai.network.PreflightAssessment
 import com.hydrogen.ai.network.ReplyPricing
 import com.hydrogen.ai.network.StreamDelta
+import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
@@ -25,7 +26,22 @@ internal data class StreamCheckpoint(
     val contentLength: Int
 )
 
+/** What the service sent, shown at most once a frame however fast it comes. */
 internal suspend fun ChatViewModel.applyStreamDelta(
+    conversationId: String,
+    assistantMessageId: String,
+    delta: StreamDelta
+) {
+    // Late words after Stop have nowhere to go.
+    val reply = _uiState.value.conversations.firstOrNull { it.id == conversationId }
+        ?.messages?.firstOrNull { it.id == assistantMessageId }
+    if (reply?.status != MessageStatus.DISPATCHED && reply?.status != MessageStatus.STREAMING) return
+    streamBuffers.getOrPut(assistantMessageId) {
+        StreamBuffer(viewModelScope, clock) { showStreamDelta(conversationId, assistantMessageId, it) }
+    }.add(delta)
+}
+
+private suspend fun ChatViewModel.showStreamDelta(
     conversationId: String,
     assistantMessageId: String,
     delta: StreamDelta
@@ -105,6 +121,7 @@ internal suspend fun ChatViewModel.markMessageCancelled(
     conversationId: String,
     assistantMessageId: String
 ) {
+    streamBuffers.remove(assistantMessageId)?.finish()
     val now = clock()
     thinkingStartedAt.remove(assistantMessageId)
     replyStartedAt.remove(assistantMessageId)
@@ -138,6 +155,7 @@ internal suspend fun ChatViewModel.applyDispatchResult(
     result: ChatDispatchResult,
     hadAttachments: Boolean
 ) {
+    streamBuffers.remove(assistantMessageId)?.finish()
     val now = clock()
     val thoughtSince = thinkingStartedAt.remove(assistantMessageId)
     val sentAt = replyStartedAt.remove(assistantMessageId)

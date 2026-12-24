@@ -637,7 +637,9 @@
     <string name="ui_stop_task">Stop task</string>
     <string name="ui_stop_waiting">Stop waiting</string>
     <string name="ui_stopped">Stopped</string>
-    <string name="reply_stopped_here">Stopped on this phone. The service may still count this reply.</string>
+    <string name="reply_stopped_here">Stopped early. The service may still count this reply.</string>
+    <string name="reply_stopped_early">Stopped early</string>
+    <string name="reply_thinking_for">Thinking for %1$d s</string>
     <string name="ui_suggest_a_dinner_with">"Suggest a dinner with "</string>
     <string name="ui_switch_to_act">Switch to Act</string>
     <string name="ui_takes_effect_whenever_the_dark_theme_is_on">Takes effect whenever the dark theme is on.</string>

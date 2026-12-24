@@ -620,7 +620,9 @@
     <string name="ui_stop_task">停止任务</string>
     <string name="ui_stop_waiting">停止等待</string>
     <string name="ui_stopped">已停止</string>
-    <string name="reply_stopped_here">已在这部手机上停止。服务商仍可能计算这次用量。</string>
+    <string name="reply_stopped_here">已提前停止。服务商仍可能计算这次用量。</string>
+    <string name="reply_stopped_early">已提前停止</string>
+    <string name="reply_thinking_for">已思考 %1$d 秒</string>
     <string name="ui_suggest_a_dinner_with">请用这些食材推荐一顿晚餐：</string>
     <string name="ui_switch_to_act">切换到执行模式</string>
     <string name="ui_takes_effect_whenever_the_dark_theme_is_on">使用深色主题时生效。</string>

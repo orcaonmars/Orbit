@@ -79,6 +79,8 @@ data class PhotoReadingStatus(val replyId: String, val first: Int, val last: Int
 /** A reply that is waiting before it tries again, with the line to show in place of Thinking. */
 data class ReplyWait(val replyId: String, val label: String)
 
+data class ReplyAsked(val replyId: String, val atEpochMs: Long)
+
 data class ChatUiState(
     val isLoading: Boolean = true,
     val isSending: Boolean = false,
@@ -127,6 +129,8 @@ data class ChatUiState(
     val photoJobPrompt: PhotoJobPrompt? = null,
     /** Set while a reply waits out a busy service before one more try; null otherwise. Never saved. */
     val replyWait: ReplyWait? = null,
+    /** When the newest reply was asked for, so a long wait can say how long it has been. Never saved. */
+    val replyAsked: ReplyAsked? = null,
     /** Picker work lives only for this screen's ViewModel, never in a saved state bundle. */
     val importingPhotoChats: Set<String> = emptySet(),
     /** A fresh opaque, in-memory opt-in for the current temporary chat. Never contains profile text. */
@@ -214,7 +218,8 @@ data class RelayReviewPrompt(
 
 internal sealed interface ChatSend {
     data object Draft : ChatSend
-    data class Retry(val messageId: String) : ChatSend
+    /** [continuing] asks only for the rest of a stopped reply. */
+    data class Retry(val messageId: String, val continuing: Boolean = false) : ChatSend
     data class Compare(val modelId: String) : ChatSend
 }
 

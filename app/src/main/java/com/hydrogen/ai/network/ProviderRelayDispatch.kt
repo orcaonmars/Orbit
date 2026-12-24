@@ -130,33 +130,10 @@ internal class ProviderRelayDispatch(private val cooldowns: RelayCooldowns) {
             metadata?.isTruncated == true || !metadata?.toolCalls.isNullOrEmpty() ||
             metadata?.webSearch != null || metadata?.thoughtSignature != null || metadata?.thinkingSummary != null ||
             AskPcProposals.displayText(answer) != answer) return interrupted()
-        val suffix = when {
-            answer.startsWith(prefix) -> answer.drop(prefix.length)
-            prefix.endsWith(answer) -> ""
-            else -> answer.drop(overlap(prefix, answer))
-        }
+        val suffix = ReplyContinuation.rest(prefix, answer)
         val joined = prefix + suffix
         if (suffix.isBlank() || AskPcProposals.displayText(joined) != joined) return interrupted()
         return result.copy(assistantText = joined)
-    }
-
-    // Linear suffix/prefix overlap. Never eat an incidental shared letter at a word boundary.
-    private fun overlap(prefix: String, answer: String): Int {
-        val size = minOf(prefix.length, answer.length)
-        if (size < 8) return 0
-        val matched = IntArray(size)
-        var count = 0
-        for (i in 1 until size) {
-            while (count > 0 && answer[i] != answer[count]) count = matched[count - 1]
-            if (answer[i] == answer[count]) count++
-            matched[i] = count
-        }
-        count = 0
-        for (i in prefix.length - size until prefix.length) {
-            while (count > 0 && prefix[i] != answer[count]) count = matched[count - 1]
-            if (prefix[i] == answer[count]) count++
-        }
-        return if (count >= 8) count else 0
     }
 
     private fun interrupted() = ChatDispatchResult.Failure(ProviderError(ProviderErrorCategory.INTERRUPTED,

@@ -122,7 +122,7 @@ class SpokenMessagesTest {
                             modifier = Modifier.fillMaxSize(), speaker = rememberMessageSpeaker(),
                             state = ChatUiState(isLoading = false, conversations = listOf(chat), activeConversationId = chat.id,
                                 readiness = ProviderReadiness(configured = true)),
-                            onOpenSettings = {}, onSetupProvider = {}, onOpenDesktop = {}, onRetryMessage = {},
+                            onOpenSettings = {}, onSetupProvider = {}, onOpenDesktop = {}, onRetryMessage = {}, onContinueMessage = {},
                             onShowVersion = { _, _ -> }, onCompare = {}, onBranch = {}, onLoadModels = {},
                             onDraftChange = {}, onEditMessage = {}, onSetSystemPrompt = { _, _ -> }, onAskPcAction = { _, _ -> }
                         )

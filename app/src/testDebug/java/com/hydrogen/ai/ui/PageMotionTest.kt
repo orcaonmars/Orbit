@@ -113,7 +113,7 @@ class PageMotionTest {
                 modifier = Modifier.fillMaxSize(), speaker = rememberMessageSpeaker(),
                 state = ChatUiState(isLoading = false, conversations = listOf(chat.value), activeConversationId = "a",
                     isSending = chat.value.messages.isNotEmpty(), readiness = ProviderReadiness(configured = true)),
-                onOpenSettings = {}, onSetupProvider = {}, onOpenDesktop = {}, onRetryMessage = {}, onShowVersion = { _, _ -> },
+                onOpenSettings = {}, onSetupProvider = {}, onOpenDesktop = {}, onRetryMessage = {}, onContinueMessage = {}, onShowVersion = { _, _ -> },
                 onCompare = {}, onBranch = {}, onLoadModels = {}, onDraftChange = {}, onEditMessage = {},
                 onSetSystemPrompt = { _, _ -> }, onAskPcAction = { _, _ -> }
             )
