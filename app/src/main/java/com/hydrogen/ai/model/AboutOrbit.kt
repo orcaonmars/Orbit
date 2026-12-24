@@ -84,15 +84,22 @@ object AboutOrbit {
 
     /**
      * Typefaces bundled in res/font, and in assets/math for formulas. Their OFL 1.1 texts ship in assets/licenses
-     * (OFL-Geist.txt, OFL-KaTeX.txt).
+     * (OFL-SchibstedGrotesk.txt, OFL-CommitMono.txt, OFL-KaTeX.txt).
      */
     const val OFL_1_1 = "SIL Open Font License 1.1"
     const val TYPEFACES_HEADING = "Typefaces"
 
     val TYPEFACES: List<Library> = listOf(
-        Library(name = "Geist and Geist Mono", by = "The Geist Project Authors", modules = emptyList(), license = OFL_1_1),
+        Library(name = "Schibsted Grotesk", by = "The Schibsted-Grotesk Project Authors", modules = emptyList(), license = OFL_1_1),
+        Library(name = "Commit Mono", by = "Eigil Nikolajsen", modules = emptyList(), license = OFL_1_1),
         Library(name = "KaTeX fonts, for formulas", by = "Design Science and Khan Academy", modules = emptyList(), license = OFL_1_1)
     )
+
+    /** The license file of each of [TYPEFACES], in the same order. */
+    val FONT_LICENSES: List<String> = listOf("licenses/OFL-SchibstedGrotesk.txt", "licenses/OFL-CommitMono.txt", "licenses/OFL-KaTeX.txt")
+
+    /** One license text for several fonts: the copyright notice each file starts with, then the text they share. */
+    fun fontLicense(files: List<String>): List<String> = files.map { reflow(it).first() } + reflow(files.first()).drop(1)
 
     /**
      * A plain-text license file as paragraphs for a phone screen: blank lines split paragraphs, the hard line breaks

@@ -2095,6 +2095,7 @@
     <string name="about_app_license">Orbit 是采用 MIT 许可证发布的自由软件。</string>
     <string name="about_licenses_intro">Orbit 使用了以下开源库。感谢开发和维护这些库的每一位贡献者。</string>
     <string name="about_typefaces">字体</string>
+    <string name="about_read_font_license">查看 SIL 开放字体许可证 1.1</string>
     <string name="about_read_apache_license">查看 Apache 许可证 2.0</string>
     <string name="fleet_spend_cap_label">花费上限（美元，选填）</string>
     <string name="fleet_spend_cap_help">电脑会在每轮结束后核算费用。最后一轮可能会让总费用超出这个金额。</string>

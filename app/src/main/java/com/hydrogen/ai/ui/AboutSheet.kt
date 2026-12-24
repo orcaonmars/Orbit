@@ -37,11 +37,13 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -151,28 +153,15 @@ fun AboutSheet(
 }
 
 /**
- * Open source licenses: who made each library Orbit ships, and the full Apache License 2.0 text, reflowed so it
- * reads like a page instead of a fixed-width file. Back returns to About.
+ * Open source licenses: who made each library Orbit ships, and the full Apache License 2.0 and SIL Open Font
+ * License texts, reflowed so they read like a page instead of a fixed-width file. Back returns to About.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun LicensesSheet(onDismiss: () -> Unit, onBack: () -> Unit) {
     val uiResources = LocalResources.current
     val orbit = OrbitTheme.colors
-    val resources = LocalResources.current
-    var showLicense by rememberSaveable { mutableStateOf(false) }
-    // The full license text is a raw resource, read off the main thread only once someone opens it. The row that
-    // opens it never waits for the read.
-    var licenseAttempt by rememberSaveable { mutableIntStateOf(0) }
-    val licenseText by androidx.compose.runtime.produceState<List<String>?>(null, resources, licenseAttempt, showLicense) {
-        if (!showLicense) return@produceState
-        value = null
-        value = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
-            runCatching {
-                resources.openRawResource(R.raw.apache_license_2_0).bufferedReader().use { it.readText() }
-            }.map(AboutOrbit::reflow).getOrDefault(emptyList())
-        }
-    }
+    val assets = LocalContext.current.assets
 
     OrbitSheet(onDismiss = onDismiss) {
         Column(
@@ -250,54 +239,77 @@ fun LicensesSheet(onDismiss: () -> Unit, onBack: () -> Unit) {
             }
             Spacer(Modifier.height(OrbitTheme.space.m))
 
-            AboutCard {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .heightIn(min = OrbitTheme.space.row)
-                        .clickable(role = Role.Button) { showLicense = !showLicense }
-                        .semantics { stateDescription = if (showLicense) uiResources.getString(R.string.ui_shown) else uiResources.getString(R.string.ui_hidden) }
-                        .padding(horizontal = OrbitTheme.space.l),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Text(
-                        uiResources.getString(R.string.about_read_apache_license),
-                        style = MaterialTheme.typography.bodyLarge,
-                        color = orbit.text,
-                        modifier = Modifier.weight(1f)
-                    )
-                    Icon(
-                        if (showLicense) OrbitIcons.ChevronUp else OrbitIcons.ChevronDown,
-                        contentDescription = null,
-                        tint = orbit.muted
-                    )
-                }
-                if (showLicense) {
-                    HorizontalDivider(color = orbit.line)
-                    Column(
-                        modifier = Modifier.padding(OrbitTheme.space.l),
-                        verticalArrangement = Arrangement.spacedBy(OrbitTheme.space.s)
-                    ) {
-                        val paragraphs = licenseText
-                        when {
-                            paragraphs == null -> Text(uiResources.getString(R.string.ui_opening_the_license),
-                                Modifier.semantics { liveRegion = LiveRegionMode.Polite },
-                                style = OrbitTheme.type.bodyMedium, color = orbit.muted)
-                            paragraphs.isEmpty() -> {
-                                Text(uiResources.getString(R.string.ui_couldn_t_open_the_license_on_this_phone),
-                                    Modifier.semantics { liveRegion = LiveRegionMode.Polite },
-                                    style = OrbitTheme.type.bodyMedium, color = orbit.negative)
-                                TextButton(onClick = { licenseAttempt++ }) { Text(uiResources.getString(R.string.reply_try_again)) }
-                            }
-                            else -> paragraphs.forEach { paragraph ->
-                                Text(paragraph, style = MaterialTheme.typography.bodySmall, color = orbit.muted)
-                            }
-                        }
-                    }
-                }
+            LicenseText(uiResources.getString(R.string.about_read_font_license)) {
+                AboutOrbit.fontLicense(AboutOrbit.FONT_LICENSES.map { name -> assets.open(name).bufferedReader().use { it.readText() } })
+            }
+            Spacer(Modifier.height(OrbitTheme.space.m))
+            LicenseText(uiResources.getString(R.string.about_read_apache_license)) {
+                AboutOrbit.reflow(uiResources.openRawResource(R.raw.apache_license_2_0).bufferedReader().use { it.readText() })
             }
             Spacer(Modifier.height(OrbitTheme.space.l))
             Text(uiResources.getString(R.string.about_app_license), style = MaterialTheme.typography.bodySmall, color = orbit.muted)
+        }
+    }
+}
+
+/** A row that opens one full license text below itself. */
+@Composable
+private fun LicenseText(title: String, read: () -> List<String>) {
+    val uiResources = LocalResources.current
+    val orbit = OrbitTheme.colors
+    var showLicense by rememberSaveable { mutableStateOf(false) }
+    // The text is read off the main thread only once someone opens it. The row that opens it never waits for the read.
+    var licenseAttempt by rememberSaveable { mutableIntStateOf(0) }
+    val currentRead by rememberUpdatedState(read)
+    val licenseText by androidx.compose.runtime.produceState<List<String>?>(null, uiResources, licenseAttempt, showLicense) {
+        if (!showLicense) return@produceState
+        value = null
+        value = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { runCatching { currentRead() }.getOrDefault(emptyList()) }
+    }
+    AboutCard {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .heightIn(min = OrbitTheme.space.row)
+                .clickable(role = Role.Button) { showLicense = !showLicense }
+                .semantics { stateDescription = if (showLicense) uiResources.getString(R.string.ui_shown) else uiResources.getString(R.string.ui_hidden) }
+                .padding(horizontal = OrbitTheme.space.l),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text(
+                title,
+                style = MaterialTheme.typography.bodyLarge,
+                color = orbit.text,
+                modifier = Modifier.weight(1f)
+            )
+            Icon(
+                if (showLicense) OrbitIcons.ChevronUp else OrbitIcons.ChevronDown,
+                contentDescription = null,
+                tint = orbit.muted
+            )
+        }
+        if (showLicense) {
+            HorizontalDivider(color = orbit.line)
+            Column(
+                modifier = Modifier.padding(OrbitTheme.space.l),
+                verticalArrangement = Arrangement.spacedBy(OrbitTheme.space.s)
+            ) {
+                val paragraphs = licenseText
+                when {
+                    paragraphs == null -> Text(uiResources.getString(R.string.ui_opening_the_license),
+                        Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+                        style = OrbitTheme.type.bodyMedium, color = orbit.muted)
+                    paragraphs.isEmpty() -> {
+                        Text(uiResources.getString(R.string.ui_couldn_t_open_the_license_on_this_phone),
+                            Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+                            style = OrbitTheme.type.bodyMedium, color = orbit.negative)
+                        TextButton(onClick = { licenseAttempt++ }) { Text(uiResources.getString(R.string.reply_try_again)) }
+                    }
+                    else -> paragraphs.forEach { paragraph ->
+                        Text(paragraph, style = MaterialTheme.typography.bodySmall, color = orbit.muted)
+                    }
+                }
+            }
         }
     }
 }

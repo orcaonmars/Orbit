@@ -109,7 +109,7 @@ class OrbitTokensTest {
         }
     }
 
-    @Test fun everyTitleIsSemiBoldGeistAndCodeIsGeistMono() {
+    @Test fun everyTitleIsSemiBoldSchibstedGroteskAndCodeIsCommitMono() {
         assertEquals((-0.3).sp, OrbitTypography.headlineSmall.letterSpacing)
         assertTrue(OrbitTypography.headlineSmall.letterSpacing.isSpecified)
         assertTrue(OrbitTypography.headlineMedium.letterSpacing.isSpecified)

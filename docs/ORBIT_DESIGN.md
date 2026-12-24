@@ -1,6 +1,6 @@
 # Orbit design system
 
-Orbit on Android and [Orbit Desktop](https://github.com/orcaonmars/orbit-desktop/blob/main/docs/DESIGN.md) share one look: Geist for all text, one mark, a dark theme first and one accent, Signal. This page records the rules the Android code already follows, so new screens match. The values live in `ui/theme`; use the tokens, not raw numbers.
+Orbit on Android and [Orbit Desktop](https://github.com/orcaonmars/orbit-desktop/blob/main/docs/DESIGN.md) share one look: Schibsted Grotesk for all text, Commit Mono for code, one mark, a dark theme first and one accent, Signal. This page records the rules the Android code already follows, so new screens match. The values live in `ui/theme`; use the tokens, not raw numbers.
 
 We aim for the restraint of tools like Linear, Raycast, Arc and Things 3: few sizes, quiet surfaces, one accent, and copy that says what happens.
 
@@ -65,7 +65,7 @@ CSS --ease-spring-hero (410ms): linear(0, 0.078, 0.246, 0.433, 0.604, 0.744, 0.8
 | Interface text | `bodyMedium` | 15/21 |
 | Labels and small headings | `labelMedium` (500) | 13/18 |
 | Meta and captions | `bodySmall` | 12/16 |
-| Code | `OrbitCodeStyle`, Geist Mono | 13.5/20 |
+| Code | `OrbitCodeStyle`, Commit Mono | 13.5/20 |
 
 Three weights only: 400, 500, 600. `labelLarge` and `labelSmall` belong to stock Material components; screens don't use them (`ThemeTokenTest`). Large titles are 600, never a second typeface.
 
