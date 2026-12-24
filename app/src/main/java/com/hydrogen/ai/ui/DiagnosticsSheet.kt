@@ -1,5 +1,6 @@
 package com.hydrogen.ai.ui
 
+import com.hydrogen.ai.ui.components.OrbitSheet
 import com.hydrogen.ai.ui.components.OrbitButtonStyle
 import com.hydrogen.ai.ui.components.OrbitButton
 import androidx.compose.ui.platform.LocalResources
@@ -24,7 +25,6 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -59,11 +59,7 @@ fun DiagnosticsSheet(
     }
     var expandedId by remember { mutableStateOf<String?>(null) }
     var confirmClear by remember { mutableStateOf(false) }
-    ModalBottomSheet(
-        modifier = Modifier.orbitLift(),
-        onDismissRequest = onDismiss,
-        containerColor = MaterialTheme.colorScheme.surface
-    ) {
+    OrbitSheet(onDismiss = onDismiss) {
         Column(
             modifier = Modifier.fillMaxWidth().verticalScroll(rememberScrollState())
                 .padding(horizontal = OrbitTheme.space.xl).padding(bottom = OrbitTheme.space.xxl),

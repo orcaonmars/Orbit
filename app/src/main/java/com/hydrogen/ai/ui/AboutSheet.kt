@@ -2,6 +2,7 @@ package com.hydrogen.ai.ui
 
 
 
+import com.hydrogen.ai.ui.components.OrbitSheet
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.material3.TextButton
 import androidx.compose.ui.semantics.liveRegion
@@ -31,9 +32,7 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Text
-import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -71,12 +70,7 @@ fun AboutSheet(
 ) {
     val uiResources = LocalResources.current
     val orbit = OrbitTheme.colors
-    ModalBottomSheet(
-        modifier = Modifier.orbitLift(),
-        onDismissRequest = onDismiss,
-        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
-        containerColor = MaterialTheme.colorScheme.surfaceContainerLow
-    ) {
+    OrbitSheet(onDismiss = onDismiss) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
@@ -180,12 +174,7 @@ fun LicensesSheet(onDismiss: () -> Unit, onBack: () -> Unit) {
         }
     }
 
-    ModalBottomSheet(
-        modifier = Modifier.orbitLift(),
-        onDismissRequest = onDismiss,
-        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
-        containerColor = MaterialTheme.colorScheme.surfaceContainerLow
-    ) {
+    OrbitSheet(onDismiss = onDismiss) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()

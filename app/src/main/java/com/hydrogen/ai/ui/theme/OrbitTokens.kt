@@ -16,7 +16,7 @@ import androidx.compose.ui.unit.dp
 
 /**
  * Shared Orbit design tokens. Use the same 6, 10, 16 and 20 dp corners as the desktop
- * app for small details, controls, cards and panels. Sheets retain Android's larger corners.
+ * app for small details, controls, cards and panels.
  *
  * Used by both the Material defaults and Orbit components.
  */
@@ -52,7 +52,7 @@ data class OrbitShapeTokens(
     val thumb: RoundedCornerShape = RoundedCornerShape(14.dp),
     val drawer: RoundedCornerShape = RoundedCornerShape(topEnd = 20.dp, bottomEnd = 20.dp),
     /** Top corners of bottom sheets. */
-    val sheet: RoundedCornerShape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp)
+    val sheet: RoundedCornerShape = RoundedCornerShape(topStart = 20.dp, topEnd = 20.dp)
 )
 
 internal fun OrbitShapeTokens.materialShapes() = Shapes(

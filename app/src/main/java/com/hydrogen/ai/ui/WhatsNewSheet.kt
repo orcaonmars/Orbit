@@ -1,5 +1,6 @@
 package com.hydrogen.ai.ui
 
+import com.hydrogen.ai.ui.components.OrbitSheet
 import com.hydrogen.ai.ui.components.OrbitButton
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -16,9 +17,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Text
-import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.platform.LocalResources
 import com.hydrogen.ai.R
@@ -39,12 +38,7 @@ import com.hydrogen.ai.ui.theme.OrbitTheme
 @Composable
 fun WhatsNewSheet(onDismiss: () -> Unit) {
     val uiResources = LocalResources.current
-    ModalBottomSheet(
-        modifier = Modifier.orbitLift(),
-        onDismissRequest = onDismiss,
-        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
-        containerColor = MaterialTheme.colorScheme.surfaceContainerLow
-    ) {
+    OrbitSheet(onDismiss = onDismiss) {
         // The list scrolls; the button stays pinned under it, so it is in reach on short screens too.
         Column(modifier = Modifier.fillMaxWidth().padding(horizontal = OrbitTheme.space.xl).padding(bottom = OrbitTheme.space.xxl)) {
             Column(

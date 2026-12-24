@@ -1,6 +1,6 @@
 package com.hydrogen.ai.ui
 
-import com.hydrogen.ai.ui.components.OrbitNoticesOver
+import com.hydrogen.ai.ui.components.OrbitSheet
 import android.content.res.Resources
 import androidx.compose.ui.platform.LocalResources
 
@@ -37,10 +37,8 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -126,12 +124,7 @@ fun ConnectionSwitcherSheet(
         groups.count { isLocalConnection(it.second.first()) } > 1
     }
     val goBack = { selectedServer = null; query = "" }
-    ModalBottomSheet(
-        modifier = Modifier.orbitLift(),
-        onDismissRequest = { if (chosen != null) goBack() else onDismiss() },
-        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
-        containerColor = MaterialTheme.colorScheme.surfaceContainerLow
-    ) { OrbitNoticesOver {
+    OrbitSheet(onDismiss = { if (chosen != null) goBack() else onDismiss() }) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
@@ -298,7 +291,7 @@ fun ConnectionSwitcherSheet(
                     modifier = Modifier.size(18.dp))
             }
         }
-    } }
+    }
 
     deletingModel?.let { target ->
         val inUse = SavedConnections.isCurrent(target, current)
