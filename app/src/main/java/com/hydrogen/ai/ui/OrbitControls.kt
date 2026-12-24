@@ -4,6 +4,7 @@ import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
@@ -58,9 +59,8 @@ internal fun rememberOrbitAngle(spinning: Boolean, reducedMotion: Boolean): andr
     val angle = remember { Animatable(REST_DEGREES) }
     LaunchedEffect(spinning, reducedMotion) {
         if (spinning && !reducedMotion) {
-            while (true) {
-                angle.animateTo(angle.value + 360f, tween(motion.cycleMs, easing = LinearEasing))
-            }
+            // An endless spec, so the system (and tests) know there is nothing to wait for.
+            angle.animateTo(angle.value + 360f, infiniteRepeatable(tween(motion.cycleMs, easing = LinearEasing)))
         } else {
             val turns = round((angle.value - REST_DEGREES) / 360f)
             val target = REST_DEGREES + turns * 360f
