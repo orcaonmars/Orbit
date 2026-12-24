@@ -41,9 +41,9 @@ class ChatContextDispatchContractTest {
     }
 
     @Test fun previewDroppedCountMatchesConfiguredTokenLimitOnActualSend() = runTest(dispatcher) {
-        val config = RelayConfig(baseUrl = "http://localhost:1234", modelId = "synthetic", maxContextTokensBudget = 500)
+        val config = RelayConfig(baseUrl = "http://localhost:1234", modelId = "synthetic", maxContextTokensBudget = HydrogenDefaults.MIN_CONTEXT_BUDGET_TOKENS)
         val captures = mutableListOf<ChatDispatchRequest>()
-        val vm = vm(config, listOf(msg("old", "x".repeat(2000)), msg("answer", "y".repeat(2000), MessageRole.ASSISTANT)), captured = captures)
+        val vm = vm(config, listOf(msg("old", "x".repeat(16_000)), msg("answer", "y".repeat(16_000), MessageRole.ASSISTANT)), captured = captures)
         advanceUntilIdle()
         vm.updateDraft("Latest")
         val preview = vm.contextUsage()
@@ -52,7 +52,7 @@ class ChatContextDispatchContractTest {
         assertEquals(1, captures.size)
         assertEquals(1, captures.single().messages.count { it.role != MessageRole.SYSTEM })
         assertEquals(2, preview.droppedMessages)
-        assertEquals(500L, preview.budgetTokens)
+        assertEquals(HydrogenDefaults.MIN_CONTEXT_BUDGET_TOKENS.toLong(), preview.budgetTokens)
     }
 
     @Test fun previewAccountsForComposedInstructionsAndBlocksOversizedCurrentTurn() = runTest(dispatcher) {

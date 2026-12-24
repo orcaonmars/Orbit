@@ -18,13 +18,16 @@ import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
-/** The only files the Word page can get. They come from the APK; the address does not exist on any network. */
+/** The only files the pages that make Word, PowerPoint and Excel files can get. They come from the APK; the address does not exist on any network. */
 internal object WordFiles {
     const val ORIGIN = "https://orbit-document.invalid"
     const val PAGE = "$ORIGIN/page.html"
+    const val OFFICE_PAGE = "$ORIGIN/office.html"
     private val files = mapOf(
         PAGE to ("page.html" to "text/html"),
-        "$ORIGIN/word.js" to ("word.js" to "text/javascript")
+        "$ORIGIN/word.js" to ("word.js" to "text/javascript"),
+        OFFICE_PAGE to ("office.html" to "text/html"),
+        "$ORIGIN/office.js" to ("office.js" to "text/javascript")
     )
 
     /** The asset and its type for exactly one of the known addresses, or null for everything else. */
@@ -38,11 +41,11 @@ internal object WordFiles {
 }
 
 /**
- * The hidden page that puts a Word file together. It holds only Orbit's bundled script. The document goes in as data
+ * The hidden page that puts a Word file together, or with [address] a deck or a workbook. It holds only Orbit's bundled script. The document goes in as data
  * through a message port and the file comes back the same way; nothing written in the document can run here.
  */
 @SuppressLint("SetJavaScriptEnabled")
-internal class WordPage(context: Context) {
+internal class WordPage(context: Context, address: String = WordFiles.PAGE) {
     val web = WebView(context.applicationContext)
     private val loaded = CompletableDeferred<Unit>()
     private val port: WebMessagePort
@@ -60,7 +63,7 @@ internal class WordPage(context: Context) {
             override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest) = true
 
             override fun onPageFinished(view: WebView, url: String) {
-                if (url == WordFiles.PAGE) loaded.complete(Unit)
+                if (url == address) loaded.complete(Unit)
             }
 
             override fun onRenderProcessGone(view: WebView, detail: RenderProcessGoneDetail): Boolean {
@@ -78,7 +81,7 @@ internal class WordPage(context: Context) {
                 answer?.complete(message.data)
             }
         })
-        web.loadUrl(WordFiles.PAGE)
+        web.loadUrl(address)
     }
 
     suspend fun open() = withContext(Dispatchers.Main) {

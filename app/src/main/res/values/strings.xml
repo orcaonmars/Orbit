@@ -437,6 +437,33 @@
     <string name="ui_local_ai">Local AI</string>
     <string name="ui_look_at_files_on_your_pc">Look at files on your PC</string>
     <string name="ui_main_services">Providers</string>
+    <string name="office_presentation">Presentation</string>
+    <string name="office_spreadsheet">Spreadsheet</string>
+    <string name="office_chart">Chart</string>
+    <string name="office_writing_slides">Writing the presentation…</string>
+    <string name="office_writing_sheets">Writing the spreadsheet…</string>
+    <string name="office_making">Making the file…</string>
+    <string name="office_failed">Couldn’t make this file</string>
+    <string name="office_not_saved">Couldn’t save the file</string>
+    <string name="office_share">Share file</string>
+    <string name="office_no_app_opens">No app here opens this file. Use Share or Save.</string>
+    <string name="office_no_app_shares">No app can share this file</string>
+    <string name="office_show_contents">Show contents</string>
+    <string name="office_hide_contents">Hide contents</string>
+    <string name="office_slides_mistake">This presentation has a mistake.</string>
+    <string name="office_sheets_mistake">This spreadsheet has a mistake.</string>
+    <string name="office_fix_slides">Fix presentation</string>
+    <string name="office_fix_sheets">Fix spreadsheet</string>
+    <string name="office_fix_slides_request">The presentation “%1$s” has a mistake. %2$s Send a corrected version.</string>
+    <string name="office_fix_sheets_request">The spreadsheet “%1$s” has a mistake. %2$s Send a corrected version.</string>
+    <plurals name="office_slides">
+        <item quantity="one">%1$d slide</item>
+        <item quantity="other">%1$d slides</item>
+    </plurals>
+    <plurals name="office_sheets">
+        <item quantity="one">%1$d sheet</item>
+        <item quantity="other">%1$d sheets</item>
+    </plurals>
     <string name="document_save_word">Save as Word</string>
     <string name="document_save_word_name">Save %1$s as Word</string>
     <string name="document_making_word">Making the Word file…</string>

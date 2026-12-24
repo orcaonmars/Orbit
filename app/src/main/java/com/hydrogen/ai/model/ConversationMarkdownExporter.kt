@@ -66,7 +66,7 @@ object ConversationMarkdownExporter {
         MessageRole.SYSTEM -> ""
         MessageRole.USER -> message.content.trim()
         MessageRole.ASSISTANT -> {
-            val text = PdfMarkdown.plainText(AskPcProposals.displayText(message.content).trim()).trim()
+            val text = PdfMarkdown.plainText(AskPcProposals.displayText(message.content).trim()) { title, json -> "$title\n\n```json\n$json\n```" }.trim()
             val sources = message.turnMetadata?.webSearch?.safeSources().orEmpty()
             // Use the validated host as the Markdown label. Source titles can contain arbitrary markup.
             text + GroundingSources.toMarkdownFooter(sources.map { it.copy(title = it.domain) }, words.sources)

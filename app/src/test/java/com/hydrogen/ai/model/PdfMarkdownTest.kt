@@ -250,4 +250,29 @@ class PdfMarkdownTest {
         assertEquals(listOf(ReplyPart.Text("\\\\"), ReplyPart.Document("Real", "Real", complete = true)), parts)
         assertEquals("\\\\Real", PdfMarkdown.plainText(evenEscape))
     }
+
+    @Test fun aDeckAndAWorkbookAreTheirOwnParts() {
+        val json = """{"slides":[{"title":"Tides"}]}"""
+        val parts = PdfMarkdown.splitReply("Here:\n<slides title=\"Tides\">\n```json\n$json\n```\n</slides>\n<SHEETS>{}</SHEETS>\nDone")
+        assertEquals(listOf(
+            ReplyPart.Text("Here:"),
+            ReplyPart.Office(OfficeKind.SLIDES, "Tides", json, complete = true),
+            ReplyPart.Office(OfficeKind.SHEETS, "", "{}", complete = true),
+            ReplyPart.Text("Done")
+        ), parts)
+    }
+
+    @Test fun anotherKindOfTagDoesNotEndADeck() {
+        val part = PdfMarkdown.splitReply("<slides>{\"slides\":[{\"title\":\"The </pdf> tag\"}]}").single() as ReplyPart.Office
+        assertFalse(part.complete)
+        assertTrue(part.json.contains("</pdf>"))
+    }
+
+    @Test fun plainTextHasTheTitleOfADeckAndNotItsJson() {
+        val reply = "Ready.\n<slides title=\"Tides\">{\"slides\":[]}</slides>\n<pdf title=\"A\">Kept words</pdf>"
+        assertEquals("Ready.\nTides\nKept words", PdfMarkdown.plainText(reply))
+        assertEquals("Ready.\n[Tides {\"slides\":[]}]\nKept words", PdfMarkdown.plainText(reply) { title, json -> "[$title $json]" })
+        val code = "Write `<slides>` and `</slides>`."
+        assertEquals(code, PdfMarkdown.plainText(code))
+    }
 }

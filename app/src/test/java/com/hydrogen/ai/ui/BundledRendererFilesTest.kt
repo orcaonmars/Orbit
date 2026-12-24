@@ -60,7 +60,7 @@ class BundledRendererFilesTest {
         val sum = "4f791ef80cf46adf71c22273ec3a18eb3355400da20d9e1980c984ce0b7afb0b"
         assertEquals(sum, sha256(File(folder, "word.js")))
         assertTrue(File(folder, "SOURCE.txt").readText().contains(sum))
-        assertEquals(setOf("SOURCE.txt", "page.html", "word.js"), folder.list()!!.toSet())
+        assertEquals(setOf("SOURCE.txt", "page.html", "word.js", "office.html", "office.js"), folder.list()!!.toSet())
         val notices = File(assets, "licenses/word.txt").readText()
         for (name in listOf("docx 9.17.0", "fflate 0.8.4", "nanoid 6.0.2")) assertTrue(name, notices.contains("$name (MIT)"))
         val policy = File(folder, "page.html").readText().substringAfter("Content-Security-Policy\" content=\"").substringBefore('"')
@@ -72,6 +72,20 @@ class BundledRendererFilesTest {
             "http://orbit-document.invalid/page.html", "https://example.com/word.js", "file:///android_asset/document/word.js", ""
         )) assertNull(url, WordFiles.forRequest("GET", url))
         assertNull(WordFiles.forRequest("POST", "https://orbit-document.invalid/page.html"))
+    }
+
+    @Test fun theOfficeScriptIsTheRecordedOneAndItsPageCanGetNothingElse() {
+        val folder = File(assets, "document")
+        val sum = "9f3267172b342df5e242e0c8ba561c79793fdec72a2956cc0b015f1eafaf6240"
+        assertEquals(sum, sha256(File(folder, "office.js")))
+        assertTrue(File(folder, "SOURCE.txt").readText().contains(sum))
+        val notices = File(assets, "licenses/office.txt").readText()
+        for (name in listOf("exceljs 4.4.0", "pptxgenjs 4.0.1", "fflate 0.8.4")) assertTrue(name, notices.contains("$name (MIT)"))
+        val policy = File(folder, "office.html").readText().substringAfter("Content-Security-Policy\" content=\"").substringBefore('"')
+        assertEquals("default-src 'none'; script-src https://orbit-document.invalid/office.js; base-uri 'none'; form-action 'none'; " +
+            "require-trusted-types-for 'script'", policy)
+        assertEquals("office.html", WordFiles.forRequest("GET", "https://orbit-document.invalid/office.html")?.first)
+        assertEquals("office.js", WordFiles.forRequest("GET", "https://orbit-document.invalid/office.js")?.first)
     }
 
     @Test fun aVisualHasNoAddressAndNoCalls() {

@@ -86,7 +86,9 @@ object AboutOrbit {
         // In assets/visual, with the notices in visuals.txt.
         Library(name = "Chart.js, three.js and KaTeX", by = "Chart.js, three.js and KaTeX contributors", modules = emptyList(), license = MIT),
         // In assets/document, with the notices in word.txt.
-        Library(name = "docx and the libraries inside it", by = "Dolan Miu and docx contributors", modules = emptyList(), license = MIT)
+        Library(name = "docx and the libraries inside it", by = "Dolan Miu and docx contributors", modules = emptyList(), license = MIT),
+        // Also there, with the notices in office.txt.
+        Library(name = "PptxGenJS, ExcelJS and fflate", by = "Brent Ely, Guyon Roche, Arjun Barrett and contributors", modules = emptyList(), license = MIT)
     )
 
     /**

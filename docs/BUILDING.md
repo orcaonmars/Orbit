@@ -118,7 +118,7 @@ connected, set `ANDROID_SERIAL` to the emulator first.
 | `:app:photoFlowDeviceTest` | Reading 40 photos in parts, Stop, Retry, and the final answer |
 | `:app:photoCancelDeviceTest` | Stopping during the first part leaves nothing else read or answered |
 | `:app:securityDeviceTest` | FileProvider access, key hiding, and PDF import limits |
-| `:app:pdfExportDeviceTest` | PDF and Word files of a reply with formulas, diagrams, a chart, code, a long table and Chinese text |
+| `:app:pdfExportDeviceTest` | PDF and Word files of a reply with formulas, diagrams, a chart, code, a long table and Chinese text, then a 10-slide PowerPoint file and a 3-sheet Excel file with formulas |
 | `:app:diagramDeviceTest` | Diagrams and charts in the real WebView, the full-screen view, and that no network request leaves the page |
 | `:app:visualDeviceTest` | Interactive visuals in the real WebView, and that no script, frame or call gets out of one |
 
