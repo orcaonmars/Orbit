@@ -101,17 +101,22 @@ class ChatNoticesTest {
                     TopBarModel("Gemini 2.5 Flash", ProviderReadiness(configured = true, authenticated = VerificationState.FAIL),
                         Modifier.fillMaxWidth().padding(OrbitTheme.space.s))
                     ChatNotices { room -> NoticeStack(notices, room) }
-                    ChatNotices { room -> room.all = true; NoticeStack(notices, room) }
                 }
             }
         }
+        save("closed", dark, scale)
+        compose.onNodeWithText("2 more").performClick()
+        save("open", dark, scale)
+    }
+
+    private fun save(name: String, dark: Boolean, scale: Float) {
         compose.waitForIdle()
         val view = (compose.onNode(isRoot()).fetchSemanticsNode().root as ViewRootForTest).view
         compose.runOnIdle {
             val picture = Bitmap.createBitmap(view.width, view.height, Bitmap.Config.ARGB_8888)
             view.draw(Canvas(picture))
             System.getenv("ORBIT_CAPTURE_DIR")?.let { File(it, "chat-notices").apply { mkdirs() } }?.let { out ->
-                File(out, "${if (dark) "dark" else "light"}-${(scale * 100).toInt()}.png").outputStream()
+                File(out, "$name-${if (dark) "dark" else "light"}-${(scale * 100).toInt()}.png").outputStream()
                     .use { picture.compress(Bitmap.CompressFormat.PNG, 100, it) }
             }
         }

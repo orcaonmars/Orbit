@@ -968,6 +968,7 @@ internal fun TopBarModel(name: String, readiness: ProviderReadiness, modifier: M
     Column(modifier, horizontalAlignment = Alignment.CenterHorizontally) {
         if (!offline || roomForBoth) Text(
             text = name,
+            color = OrbitTheme.colors.text,
             style = MaterialTheme.typography.bodyMedium,
             fontWeight = FontWeight.SemiBold,
             maxLines = 1,
