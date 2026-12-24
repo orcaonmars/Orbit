@@ -30,6 +30,7 @@ h2 { font-size: clamp(1.375rem, 2.2vw, 1.75rem); font-weight: 600; line-height: 
 .facts dt { color: var(--muted); font-size: .8125rem; }
 .facts dd { margin: .25rem 0 0; font-weight: 500; }
 .facts + .note { margin-top: 1.5rem; }
+.phones + .note { margin-top: 2rem; }
 p { max-width: 40rem; font-size: clamp(1.0625rem, 1.3vw, 1.1875rem); color: var(--muted); text-wrap: pretty; }
 h1 + p, h2 + p, p + p, .actions + p { margin-top: 1rem; }
 strong { color: var(--text); font-weight: 500; }
@@ -64,7 +65,7 @@ footer { margin-top: clamp(4rem, 10vw, 8rem); border-top: 1px solid var(--line);
 .button:hover { border-color: var(--muted); }
 .hero { padding-block: clamp(3.5rem, 9vw, 7rem) clamp(2.5rem, 5vw, 4rem); }
 .feature { padding-block: clamp(4rem, 9vw, 7rem) clamp(1.5rem, 3vw, 2.5rem); }
-.phones img { border: 1px solid var(--line); border-radius: 1.5rem; aspect-ratio: 1080 / 2400; width: 100%; object-fit: cover; object-position: top; }
+.phones img { border: 1px solid var(--line); border-radius: 1.5rem; aspect-ratio: 1 / 2; width: 100%; object-fit: cover; object-position: top; }
 .phones a { display: block; }
 .phones a:hover img { border-color: var(--muted); }
 .phones { display: grid; gap: 3rem; justify-content: center; grid-template-columns: minmax(0, 22rem); }
