@@ -1,5 +1,7 @@
 package com.hydrogen.ai.ui
 
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.liveRegion
 import com.hydrogen.ai.ui.components.OrbitButtonStyle
 import com.hydrogen.ai.ui.components.OrbitButton
 import android.content.res.Resources

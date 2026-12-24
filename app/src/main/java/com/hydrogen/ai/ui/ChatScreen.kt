@@ -2,14 +2,11 @@ package com.hydrogen.ai.ui
 
 import com.hydrogen.ai.ui.components.OrbitNotices
 import android.app.Activity
-import android.content.Intent
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
-import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
-import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -73,9 +70,6 @@ import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
-import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.type
@@ -87,12 +81,10 @@ import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.isTraversalGroup
-import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.traversalIndex
@@ -111,11 +103,7 @@ import com.hydrogen.ai.desktop.DeskModelDraft
 import com.hydrogen.ai.desktop.DesktopEntry
 import com.hydrogen.ai.model.AdaptiveLayout
 import com.hydrogen.ai.model.AttachmentManifestItem
-import com.hydrogen.ai.model.ChatMessage
 import com.hydrogen.ai.model.ContextUsage
-import com.hydrogen.ai.model.ConversationMarkdownExporter
-import com.hydrogen.ai.model.MessageRole
-import com.hydrogen.ai.model.MessageStatus
 import com.hydrogen.ai.model.PhotoReadingPlan
 import com.hydrogen.ai.model.PromptLibrary
 import com.hydrogen.ai.model.PromptPackCodec

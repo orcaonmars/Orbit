@@ -3,9 +3,12 @@ package com.hydrogen.ai.ui.components
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.CompositionLocalProvider
@@ -122,10 +125,10 @@ class OrbitSnackbarTest {
         compose.setContent {
             HydrogenAITheme(darkTheme = dark) {
                 Scaffold(snackbarHost = { OrbitSnackbarHost() }) { room ->
-                    Column(Modifier.fillMaxSize().background(OrbitTheme.colors.bg)) {
+                    Column(Modifier.fillMaxSize().background(OrbitTheme.colors.bg).padding(16.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         OrbitIndicator(spinning = false, size = 24.dp)
-                        OrbitProgressRing({ 0.4f })
-                        Text("Chat", Modifier.background(OrbitTheme.colors.bg))
+                        OrbitProgressRing({ 0.4f }, Modifier.size(40.dp))
                     }
                     room.calculateTopPadding()
                 }

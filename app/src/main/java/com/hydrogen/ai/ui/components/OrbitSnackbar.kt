@@ -126,6 +126,7 @@ fun OrbitSnackbarHost(modifier: Modifier = Modifier) {
                 notice.action?.let { action ->
                     TextButton(
                         onClick = { OrbitNotices.done(notice); action.onClick() },
+                        modifier = Modifier.heightIn(min = space.touch),
                         colors = ButtonDefaults.textButtonColors(contentColor = colors.accent)
                     ) { Text(action.label) }
                 }

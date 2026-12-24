@@ -3,7 +3,6 @@ package com.hydrogen.ai.ui
 import com.hydrogen.ai.ui.components.OrbitNotices
 import com.hydrogen.ai.ui.components.OrbitTextField
 import android.content.res.Resources
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
