@@ -7,20 +7,17 @@
     android:viewportWidth="108"
     android:viewportHeight="108">
     <path
-        android:pathData="M33.35 67.62Q34.1 68.75 33.83 70.45L32.58 76.68Q32.28 78.04 33.63 77.66L40.15 75.8Q41.52 75.42 42.76 76.05L43.5 72.2L37 66.25Z"
-        android:fillColor="@color/orbit_mark" />
-    <path
-        android:pathData="M54 33.5A20.5 20.5 0 1 0 74.5 54"
-        android:strokeWidth="8.5"
+        android:pathData="M46.44 43.95A30 12.5 -30 1 0 73.39 35.6"
+        android:strokeWidth="4.5"
         android:strokeLineCap="round"
         android:fillColor="#00000000"
         android:strokeColor="@color/orbit_mark" />
     <group
         android:name="sun"
-        android:pivotX="68.5"
-        android:pivotY="39.5">
+        android:pivotX="59.32"
+        android:pivotY="37.85">
         <path
-            android:pathData="M68.5 33.65A5.85 5.85 0 0 1 68.5 45.35A5.85 5.85 0 0 1 68.5 33.65Z"
+            android:pathData="M59.32 31.85A6 6 0 0 1 59.32 43.85A6 6 0 0 1 59.32 31.85Z"
             android:fillColor="@color/orbit_mark_dot" />
     </group>
 </vector>

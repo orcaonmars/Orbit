@@ -1,22 +1,18 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- The Orbit mark, shared with the desktop icon: an orbit ring that reads as a speech bubble, a tail at the
-     lower left and a dot in the accent colour in the opening. BrandMarkTest keeps every copy of these paths the same.
-     Everything stays within radius 32 of the centre, inside the 66dp adaptive-icon safe zone. -->
+<!-- The Orbit mark, docs/brand/source/app.svg: a tilted orbit with a dot in its gap. BrandMarkTest keeps every
+     copy the same. Everything stays within radius 32.3 of the centre, inside the 66dp adaptive-icon safe zone. -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="108dp"
     android:height="108dp"
     android:viewportWidth="108"
     android:viewportHeight="108">
     <path
-        android:pathData="M33.35 67.62Q34.1 68.75 33.83 70.45L32.58 76.68Q32.28 78.04 33.63 77.66L40.15 75.8Q41.52 75.42 42.76 76.05L43.5 72.2L37 66.25Z"
-        android:fillColor="@color/orbit_mark" />
-    <path
-        android:pathData="M54 33.5A20.5 20.5 0 1 0 74.5 54"
-        android:strokeWidth="8.5"
+        android:pathData="M46.44 43.95A30 12.5 -30 1 0 73.39 35.6"
+        android:strokeWidth="4.5"
         android:strokeLineCap="round"
         android:fillColor="#00000000"
         android:strokeColor="@color/orbit_mark" />
     <path
-        android:pathData="M68.5 33.65A5.85 5.85 0 0 1 68.5 45.35A5.85 5.85 0 0 1 68.5 33.65Z"
+        android:pathData="M59.32 31.85A6 6 0 0 1 59.32 43.85A6 6 0 0 1 59.32 31.85Z"
         android:fillColor="@color/orbit_mark_dot" />
 </vector>
