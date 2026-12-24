@@ -1,18 +1,22 @@
 package com.hydrogen.ai.ui
 
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.test.assertHasClickAction
 import androidx.compose.ui.test.assertHeightIsAtLeast
 import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.unit.dp
+import androidx.test.core.app.ApplicationProvider
 import com.hydrogen.ai.BuildConfig
 import com.hydrogen.ai.data.ConversationStore
 import com.hydrogen.ai.data.InMemoryAppVersionStore
 import com.hydrogen.ai.data.InMemoryRelayCredentialStore
 import com.hydrogen.ai.data.RelayConfigStore
+import com.hydrogen.ai.data.StartScreenStore
 import com.hydrogen.ai.model.ChatMessage
 import com.hydrogen.ai.model.Conversation
 import com.hydrogen.ai.model.ImageLimits
@@ -37,7 +41,7 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 
-/** The empty chat at 200% text: the screenshot stack, three recent chats, then a limits line that is true. */
+/** The empty chat at 200% text: the screenshot stack, two recent chats, then a limits line that is true. */
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 @Config(sdk = [35], qualifiers = "w320dp-h568dp-mdpi")
@@ -54,20 +58,20 @@ class EmptyChatActionsTest {
 
     private fun top(text: String) = compose.onNodeWithText(text).fetchSemanticsNode().positionInRoot.y
 
-    @Test fun theStackComesFirstThenThreeRecentChatsThenTheLimit() {
+    @Test fun theStackComesFirstThenRecentChatsThenTheLimit() {
         val events = mutableListOf<String>()
         compose.atLargeType {
             CompositionLocalProvider(LocalOrbitMotionTokens provides OrbitMotionTokens(reduced = true)) {
                 EmptyChatPlaceholder(
                     configured = true, onOpenSettings = {}, onSetupProvider = {}, onOpenDesktop = {}, onUsePrompt = {},
-                    onPickPersona = {}, localHour = 9,
-                    recentChats = listOf(chat("one", 3L), chat("two", 2L), chat("three", 1L)),
+                    onPickPersona = {}, modelId = "gemini-2.5-flash", onHidePairing = { events += "hidden" },
+                    recentChats = listOf(chat("one", 3L), chat("two", 2L)),
                     onOpenChat = { events += it }, onPickImages = { events += "photos" }, photosPerRequest = 32
                 )
             }
         }
         val order = listOf(
-            "Good morning", action, "Pick up where you left off", "Chat one", "Chat two", "Chat three", limit(32),
+            "Gemini 2.5 Flash", action, "Recent", "Chat one", "Chat two", limit(32),
             "Choose an assistant", "Pair Orbit Desktop"
         ).map(::top)
         assertEquals(order.sorted(), order)
@@ -76,6 +80,8 @@ class EmptyChatActionsTest {
             compose.onNodeWithText(title).performScrollTo().assertHasClickAction().assertHeightIsAtLeast(48.dp).performClick()
         }
         compose.runOnIdle { assertEquals(listOf("photos", "two"), events) }
+        compose.onNodeWithContentDescription("Hide pairing").performScrollTo().assertHeightIsAtLeast(48.dp).performClick()
+        compose.runOnIdle { assertEquals("hidden", events.last()) }
     }
 
     @Test fun theLimitOnScreenIsTheOneUsedWhenSending() {
@@ -109,7 +115,7 @@ class EmptyChatActionsTest {
         val recent = (1..4).map { "Chat $it" }.filter { title ->
             compose.onAllNodesWithText(title).fetchSemanticsNodes().any { it.positionInRoot.x >= 0f }
         }
-        assertEquals(listOf("Chat 2", "Chat 3", "Chat 4"), recent)
+        assertEquals(listOf("Chat 3", "Chat 4"), recent)
         val cap = ImageLimits.batchCap(config)
         assertFalse(PhotoReadingPlan.needsReading(12, cap))
         assertTrue(PhotoReadingPlan.needsReading(13, cap))
@@ -119,7 +125,7 @@ class EmptyChatActionsTest {
         assertTrue(parts.all { it.count() <= 12 })
     }
 
-    @Test fun oneClockSetsTheGreetingAndTheTimes() {
+    @Test fun theClockSetsTheTimes() {
         val now = LocalDateTime.of(2026, 6, 10, 9, 14).atZone(ZoneId.systemDefault()).toInstant().toEpochMilli()
         compose.atLargeType {
             CompositionLocalProvider(LocalNow provides { now }, LocalOrbitMotionTokens provides OrbitMotionTokens(reduced = true)) {
@@ -129,8 +135,29 @@ class EmptyChatActionsTest {
                 )
             }
         }
-        compose.onNodeWithText("Good morning").assertExists()
         for (age in listOf("12 min ago", "3 h ago")) compose.onNodeWithText(age, useUnmergedTree = true).assertExists()
+    }
+
+    @Test fun pairingMovesToTheChatListForGood() {
+        val store = StartScreenStore(ApplicationProvider.getApplicationContext())
+        assertTrue(store.offersPairing())
+        store.stopOfferingPairing()
+        assertFalse(StartScreenStore(ApplicationProvider.getApplicationContext()).offersPairing())
+        compose.atLargeType {
+            EmptyChatPlaceholder(configured = true, onOpenSettings = {}, onSetupProvider = {}, onOpenDesktop = {}, onUsePrompt = {})
+        }
+        compose.onNodeWithText("Pair Orbit Desktop").assertDoesNotExist()
+    }
+
+    @Test fun theReminderShowsOnlyBeforeAModelIsSetUp() {
+        val reminder = "Answers can be wrong. Double-check anything important."
+        val configured = mutableStateOf(false)
+        compose.atLargeType {
+            EmptyChatPlaceholder(configured = configured.value, onOpenSettings = {}, onSetupProvider = {}, onOpenDesktop = {}, onUsePrompt = {})
+        }
+        compose.onNodeWithText(reminder).performScrollTo().assertTextFits()
+        compose.runOnIdle { configured.value = true }
+        compose.onNodeWithText(reminder).assertDoesNotExist()
     }
 
     @Test fun noLimitIsShownWhenNothingCanTakePhotos() {

@@ -6,7 +6,6 @@ import com.hydrogen.ai.model.Conversation
 import com.hydrogen.ai.model.ConversationMarkdownExporter
 import com.hydrogen.ai.model.MessageRole
 import com.hydrogen.ai.model.MessageStatus
-import com.hydrogen.ai.model.StartGreeting
 import com.hydrogen.ai.model.StartIdea
 import com.hydrogen.ai.model.StartIdeas
 import com.hydrogen.ai.model.WhatsNew
@@ -113,16 +112,12 @@ class OnboardingWorkflowTest {
     @Test
     fun onboardingCopyUsedAsAChatTitleExportsWithoutMarkdownEscapes() {
         val lines = listOf(
-            StartGreeting.greeting(9, "  Sam  "),
-            StartGreeting.greeting(20, "Sam"),
-            StartGreeting.greeting(2, "Sam"),
             WhatsNew.TITLE,
             AboutOrbit.WHATS_NEW,
             AboutOrbit.PRIVACY,
             AboutOrbit.LICENSES
-        ) + StartGreeting.SUBLINES + StartIdeas.ALL.map { it.title } + WhatsNew.ITEMS.map { it.title }
+        ) + StartIdeas.ALL.map { it.title } + WhatsNew.ITEMS.map { it.title }
 
-        assertEquals("Good morning, Sam", lines[0])
         for (line in lines) {
             val conversation = chat("t", line, 2L, listOf(sent("u", "Hello")))
             assertEquals(line, header(line) + "\n## You\n\nHello\n", ConversationMarkdownExporter.export(conversation))

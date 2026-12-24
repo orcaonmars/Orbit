@@ -57,10 +57,6 @@ object Personal {
         return parts.takeIf { it.isNotEmpty() }?.joinToString("\n\n")
     }
 
-    /** First name for the start screen ("Good evening, Sam"); null when no name is set. */
-    fun greetingName(profile: PersonalProfile): String? =
-        clean(profile).name.substringBefore(' ').takeIf { it.isNotEmpty() }
-
     /** A one-tap reply style. Picking one drops its [opposite] (by label), so "Short" and "Detailed" never clash. */
     data class StyleChip(val label: String, val sentence: String, val opposite: String? = null)
 

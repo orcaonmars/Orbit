@@ -21,13 +21,11 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
-import androidx.compose.foundation.layout.isImeVisible
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -92,7 +90,6 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.traversalIndex
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import androidx.core.net.toUri
@@ -101,6 +98,7 @@ import com.hydrogen.ai.R
 import com.hydrogen.ai.data.DocumentImporter
 import com.hydrogen.ai.data.LocalAttachmentStorage
 import com.hydrogen.ai.data.PromptLibraryStore
+import com.hydrogen.ai.data.StartScreenStore
 import com.hydrogen.ai.desktop.DeskModelDraft
 import com.hydrogen.ai.desktop.DesktopEntry
 import com.hydrogen.ai.model.AdaptiveLayout
@@ -230,6 +228,16 @@ fun ChatScreen(
     var browseProvidersOnOpen by remember { mutableStateOf(false) }
     var showCompanionSheet by remember(state.companion.canManagePcFiles) { mutableStateOf(false) }
     var showDesktop by rememberSaveable { mutableStateOf(false) }
+    val startScreen = remember(app) { StartScreenStore(app) }
+    // Null until read, so the pairing row never shows in one place and then jumps to the other.
+    var offersPairing by remember { mutableStateOf<Boolean?>(null) }
+    LaunchedEffect(showDesktop) {
+        if (!DesktopEntry.enabled || showDesktop || offersPairing == false) return@LaunchedEffect
+        offersPairing = withContext(Dispatchers.IO) {
+            if (startScreen.offersPairing() && runCatching { DesktopEntry.isPaired(app) }.getOrDefault(false)) startScreen.stopOfferingPairing()
+            startScreen.offersPairing()
+        }
+    }
     var desktopModelDraft by remember(desktopAlertToken) { mutableStateOf<DeskModelDraft?>(null) }
     val context = LocalContext.current
     var showSwitcher by remember { mutableStateOf(false) }
@@ -356,6 +364,10 @@ fun ChatScreen(
                 pages.openSettings()
             },
             openProfile = profiles.openName(),
+            onOpenDesktop = if (offersPairing == false) ({
+                if (!twoPane) scope.launch { drawerState.close() }
+                showDesktop = true
+            }) else null,
             profileMenu = run {
                 val closeThen: (() -> Unit) -> () -> Unit = { open ->
                     { if (!twoPane) scope.launch { drawerState.close() }; open() }
@@ -368,8 +380,9 @@ fun ChatScreen(
                     },
                     DrawerMenuAction(uiResources.getString(R.string.studio_settings_models), OrbitIcons.Key,
                         closeThen { settingsPreset = null; showSettings = true }),
-                    if (DesktopEntry.enabled) DrawerMenuAction(uiResources.getString(R.string.studio_settings_desktop), OrbitIcons.Computer,
-                        closeThen { showDesktop = true }) else null,
+                    // Once it has its own row above this menu, one way in is enough.
+                    if (DesktopEntry.enabled && offersPairing != false) DrawerMenuAction(uiResources.getString(R.string.studio_settings_desktop),
+                        OrbitIcons.Computer, closeThen { showDesktop = true }) else null,
                     DrawerMenuAction(uiResources.getString(R.string.studio_settings), OrbitIcons.Settings, closeThen { pages.openSettings() })
                 )
             }
@@ -401,6 +414,10 @@ fun ChatScreen(
             onOpenProject = { projects.sheet = it },
             onOpenChat = { id -> viewModel.selectConversation(id) },
             onOpenDesktop = { showDesktop = true },
+            onHidePairing = if (offersPairing == true) ({
+                offersPairing = false
+                startScreen.stopOfferingPairing()
+            }) else null,
             onOpenSettings = {
                 settingsPreset = null
                 showSettings = true
@@ -1137,17 +1154,6 @@ internal fun ComposerBar(
                     }
                 )
             }
-        }
-        // Keep actions in view instead of requiring a scroll past the reminder on short windows. Large text on a
-        // small phone is as tight: the reminder stays on the start screen and gives way once there are replies.
-        if (photoReading == null && !short && !(tight && chatOpen) && !WindowInsets.isImeVisible) {
-            Text(
-                text = uiResources.getString(R.string.ui_answers_can_be_wrong_double_check_anything_important),
-                style = OrbitTheme.type.bodySmall,
-                color = orbit.faint,
-                textAlign = TextAlign.Center,
-                modifier = Modifier.fillMaxWidth()
-            )
         }
     }
 }

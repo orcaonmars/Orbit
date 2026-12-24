@@ -188,6 +188,8 @@ internal fun ConversationDrawerContent(
     onImportHistory: (() -> Unit)? = null,
     profileMenu: List<DrawerMenuAction> = emptyList(),
     openProfile: String? = null,
+    /** Set once the start screen no longer offers to pair a PC. */
+    onOpenDesktop: (() -> Unit)? = null,
     /** The chats kept the same on a paired PC, or null while sync is off. */
     synced: Set<String>? = null,
     onSync: (String, Boolean) -> Unit = { _, _ -> }
@@ -633,6 +635,12 @@ internal fun ConversationDrawerContent(
                 }
                 if (inMain) {
                     HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                    if (onOpenDesktop != null) DrawerNavRow(
+                        icon = OrbitIcons.Computer,
+                        label = uiResources.getString(R.string.studio_settings_desktop),
+                        onClick = onOpenDesktop,
+                        modifier = Modifier.padding(horizontal = OrbitTheme.space.s).padding(top = OrbitTheme.space.xs)
+                    )
                     DrawerSettingsFooter(state.personal.name, onOpenSettings, profileMenu, openProfile)
                 }
             }

@@ -59,7 +59,7 @@ CSS --ease-spring-hero (410ms): linear(0, 0.078, 0.246, 0.433, 0.604, 0.744, 0.8
 
 | Role | Style | Size / line |
 | --- | --- | --- |
-| Greeting and page titles | `displaySmall`, `headlineMedium`, `headlineSmall`, `titleLarge` (600) | 34, 28, 24, 20 sp |
+| Page titles | `displaySmall`, `headlineMedium`, `headlineSmall`, `titleLarge` (600) | 34, 28, 24, 20 sp |
 | Section titles | `titleMedium` (600), `titleSmall` (500) | 18/24, 16/22 |
 | Reply text | `bodyLarge` | 16/26 |
 | Interface text | `bodyMedium` | 15/21 |
@@ -126,9 +126,9 @@ One mic: it dictates into the message box. Voice chat, photos, files and saved p
 
 ## Screens
 
-- Empty chat: the mark and a quiet greeting, then a dashed row for adding a stack of screenshots, up to three recent chats, and one line with the photo limit of the chosen service. The assistant picker and the Orbit Desktop row come last. A limit on screen must come from the code that enforces it. No generic prompt cards.
+- Empty chat: the mark and the name of the model that will answer, then a dashed row for adding a stack of screenshots, up to two recent chats, and one line with the photo limit of the chosen service. The assistant picker and the row for pairing Orbit Desktop come last; hiding that row, or pairing once, moves it to the foot of the chat list. "Answers can be wrong" shows before a model is set up and in About, not under the message box. A limit on screen must come from the code that enforces it. No generic prompt cards.
 - Orbit Desktop is the phone's one PC entry. Reading files on the PC is a part of it, called PC files, not a second pairing.
-- An open chat keeps room to read. When the window is short for its text size (568 dp at 200%, for example), the "Answers can be wrong" reminder stays on the start screen only, and the context note takes one row that opens on tap. A warning that the prompt may not fit is never shortened. A notice above the chat that is too long for its half of the space ends in "…" and opens on tap, but a notice with a button always shows all of its text above the button; a problem that just happened comes before standing hints.
+- An open chat keeps room to read. When the window is short for its text size (568 dp at 200%, for example), the context note takes one row that opens on tap. A warning that the prompt may not fit is never shortened. A notice above the chat that is too long for its half of the space ends in "…" and opens on tap, but a notice with a button always shows all of its text above the button; a problem that just happened comes before standing hints.
 
 ## Review
 

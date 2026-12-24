@@ -85,7 +85,6 @@ class EmptyChatBrandTest {
         val configured = mutableStateOf(false)
         val temporary = mutableStateOf(false)
         val project = mutableStateOf<Project?>(null)
-        val hour = mutableStateOf(23)
         val dark = mutableStateOf(true)
         lateinit var host: View
         lateinit var palette: OrbitPalette
@@ -99,7 +98,7 @@ class EmptyChatBrandTest {
                         EmptyChatPlaceholder(
                             configured = configured.value, temporary = temporary.value, project = project.value,
                             onOpenSettings = {}, onSetupProvider = {}, onOpenDesktop = {}, onUsePrompt = {},
-                            firstName = "TestProfile", localHour = hour.value
+                            modelId = "gemini-2.5-flash"
                         )
                     }
                 }
@@ -123,29 +122,25 @@ class EmptyChatBrandTest {
             }
         }
         checkMark()
-        verifyTitle("Still up?")
+        verifyTitle("Welcome to Orbit")
         val heading = SemanticsMatcher.keyIsDefined(SemanticsProperties.Heading)
         compose.onNodeWithText("Welcome to Orbit").assert(heading)
-        compose.runOnIdle { hour.value = 5; dark.value = false }
-        verifyTitle("Good morning")
+        compose.runOnIdle { dark.value = false }
         checkMark()
-        compose.runOnIdle { configured.value = true; temporary.value = true; hour.value = 12 }
+        compose.runOnIdle { configured.value = true; temporary.value = true }
         checkMark()
         compose.onNodeWithText(TemporaryChatCopy.TITLE).assert(heading)
-        verifyTitle("Good afternoon")
+        verifyTitle("Gemini 2.5 Flash")
         compose.onNodeWithText(TemporaryChatCopy.START_LINE).performScrollTo().assertTextFits()
-        compose.onNodeWithText("TestProfile", substring = true).assertDoesNotExist()
         val projectName = "Project layout notes for a long workshop"
-        compose.runOnIdle { temporary.value = false; project.value = Project("p", projectName); hour.value = 18 }
+        compose.runOnIdle { temporary.value = false; project.value = Project("p", projectName) }
         checkMark()
         compose.onNodeWithText(projectName).assert(heading).performScrollTo().assertTextFits()
-        verifyTitle("Good evening")
+        verifyTitle("Gemini 2.5 Flash")
         compose.runOnIdle { project.value = null }
         checkMark()
-        compose.onNodeWithText("Good evening, TestProfile").assert(heading)
-        verifyTitle("Good evening, TestProfile")
-        compose.runOnIdle { hour.value = 23 }
-        verifyTitle("Still up?")
+        compose.onNodeWithText("Gemini 2.5 Flash").assert(heading)
+        verifyTitle("Gemini 2.5 Flash")
     }
 
     @Test fun emptyResultsUseASemiBoldTitleAndKeepBodyCopyDistinct() {

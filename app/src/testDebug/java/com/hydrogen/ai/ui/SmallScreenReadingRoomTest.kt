@@ -85,7 +85,7 @@ class SmallScreenReadingRoomTest {
         open(rows, largeType = true)
         compose.onNodeWithText(latestText, useUnmergedTree = true).assertIsDisplayed()
         compose.onNodeWithContentDescription("Message").assertIsDisplayed()
-        // The reminder gives way to the conversation; the composer keeps its controls.
+        // The composer holds controls only. The reminder is in first run and About.
         compose.onNodeWithText(reminder).assertDoesNotExist()
         val room = transcript().getUnclippedBoundsInRoot().height
         assertTrue("Only $room of 568 dp is left for messages", room >= 260.dp)
@@ -244,17 +244,12 @@ class SmallScreenReadingRoomTest {
         compose.onNode(hasText(photoError) and hasClickAction()).assertDoesNotExist()
     }
 
-    @Test fun theReminderStaysAtTheUsualTextSize() {
+    @Test fun theContextNoteIsWholeAtTheUsualTextSize() {
         open(rows, largeType = false)
         compose.onNodeWithText(latestText, useUnmergedTree = true).assertIsDisplayed()
-        compose.onNodeWithText(reminder).assertIsDisplayed()
+        compose.onNodeWithText(reminder).assertDoesNotExist()
         // The whole note fits as before, so it has nothing to open.
         compose.onNode(hasText(contextNote, substring = true) and hasClickAction()).assertDoesNotExist()
-    }
-
-    @Test fun theReminderStaysOnTheStartScreenWithLargeText() {
-        open(emptyList(), largeType = true)
-        compose.onNodeWithText(reminder).assertExists()
     }
 
     private fun transcript() = compose.onNode(

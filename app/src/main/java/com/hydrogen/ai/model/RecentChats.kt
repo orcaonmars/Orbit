@@ -8,7 +8,7 @@ import java.util.Locale
 /** The few chats the empty chat offers to pick up again, and how long ago each one changed. */
 object RecentChats {
     /** The newest saved chats with something in them, not archived, without the one already open. */
-    fun pick(conversations: List<Conversation>, openId: String?, limit: Int = 3): List<Conversation> =
+    fun pick(conversations: List<Conversation>, openId: String?, limit: Int = 2): List<Conversation> =
         ConversationListTools.searchable(conversations)
             .filter { !it.archived && it.id != openId }
             .sortedByDescending { it.updatedAtEpochMs }

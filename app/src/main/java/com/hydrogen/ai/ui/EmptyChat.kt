@@ -31,6 +31,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -39,7 +40,6 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -71,9 +71,9 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.hydrogen.ai.R
 import com.hydrogen.ai.data.CustomPersonaStore
-import com.hydrogen.ai.desktop.DesktopEntry
 import com.hydrogen.ai.model.Conversation
 import com.hydrogen.ai.model.CustomPersonaLibrary
+import com.hydrogen.ai.model.ModelDisplayName
 import com.hydrogen.ai.model.Persona
 import com.hydrogen.ai.model.Personas
 import com.hydrogen.ai.model.Project
@@ -194,7 +194,7 @@ internal object EmptyChatLayoutPolicy {
         val heroSizeDp = when {
             !configured && (maxHeightDp < 580f || largeFont) -> 40
             !configured -> 56
-            // Once a model is set up the screen is for starting work, so the mark only sits above the greeting.
+            // Once a model is set up the screen is for starting work, so the mark only sits above the title.
             compactHeight || largeFont -> 28
             else -> 36
         }
@@ -303,20 +303,21 @@ internal fun EmptyChatPlaceholder(
     /** From the example: your own photos, after setup if no model is ready. */
     onTryPhotos: () -> Unit = onOpenSettings,
     systemPrompt: String = "",
-    /** A temporary chat keeps its privacy label and never greets by name. */
+    /** A temporary chat keeps its privacy label. */
     temporary: Boolean = false,
-    /** A new chat in a project keeps its project label above the greeting. */
+    /** A new chat in a project keeps its project label above the title. */
     project: Project? = null,
-    /** From Settings → Personal, only in a configured, ordinary chat. */
-    firstName: String? = null,
+    /** The model that answers this chat. Its name is the title once a model is set up. */
+    modelId: String = "",
     onPickPersona: ((Persona?) -> Unit)? = null,
-    localHour: Int = rememberLocalHour(),
-    /** Saved chats to pick up again; the empty chat lists the newest three. */
+    /** Saved chats to pick up again; the empty chat lists the newest two. */
     recentChats: List<Conversation> = emptyList(),
     onOpenChat: ((String) -> Unit)? = null,
     onPickImages: (() -> Unit)? = null,
     /** How many photos the chosen service gets in one request before Orbit reads them in parts; 0 hides the line. */
-    photosPerRequest: Int = 0
+    photosPerRequest: Int = 0,
+    /** Set while this screen still offers to pair a PC. Hiding the row moves it to the chat list. */
+    onHidePairing: (() -> Unit)? = null
 ) {
     val uiResources = LocalResources.current
     val context = LocalContext.current
@@ -432,13 +433,15 @@ internal fun EmptyChatPlaceholder(
         ) {
             if (layout.topSpacerDp > 0) Spacer(Modifier.height(layout.topSpacerDp.dp))
             val contextTitle = when {
-                !configured -> uiResources.getString(R.string.ui_welcome_to_orbit)
+                !configured -> null
                 temporary -> uiResources.getString(R.string.ui_temporary_chat)
                 else -> project?.name
             }
-            EmptyChatGreeting(
-                hour = localHour,
-                name = firstName.takeIf { contextTitle == null },
+            EmptyChatTitle(
+                title = when {
+                    !configured -> uiResources.getString(R.string.ui_welcome_to_orbit)
+                    else -> ModelDisplayName.friendly(modelId).ifBlank { "Orbit" }
+                },
                 contextTitle = contextTitle,
                 heroSize = layout.heroSizeDp.dp
             )
@@ -461,7 +464,7 @@ internal fun EmptyChatPlaceholder(
                     }
                     customInstructions -> uiResources.getString(R.string.ui_your_own_chat_instructions_are_on)
                     project != null -> ProjectStartLine.from(project).text(uiResources)
-                    // An ordinary chat goes straight from the greeting to what you can do.
+                    // An ordinary chat goes straight from the title to what you can do.
                     else -> ""
                 }
                 if (subline.isNotEmpty()) Text(
@@ -481,7 +484,7 @@ internal fun EmptyChatPlaceholder(
                     if (recentChats.isNotEmpty() && onOpenChat != null) {
                         Spacer(Modifier.height(spacing.xl))
                         Text(
-                            text = uiResources.getString(R.string.ui_pick_up_where_you_left_off),
+                            text = uiResources.getString(R.string.start_recent),
                             style = MaterialTheme.typography.labelMedium,
                             color = orbit.faint,
                             modifier = Modifier.padding(start = spacing.s, bottom = spacing.xs).semantics { heading() }
@@ -599,16 +602,28 @@ internal fun EmptyChatPlaceholder(
                     }
                     if (showExample) FirstRunExample(onTry = { showExample = false; onTryPhotos() }, onDismiss = { showExample = false })
                 }
-            } else if (!temporary) {
-                val paired by produceState(false) { value = withContext(Dispatchers.IO) { runCatching { DesktopEntry.isPaired(context) }.getOrDefault(false) } }
-                Spacer(Modifier.height(spacing.m))
-                EmptyRow(
-                    icon = OrbitIcons.Computer,
-                    title = if (paired) uiResources.getString(R.string.studio_settings_desktop) else uiResources.getString(R.string.ui_pair_orbit_desktop),
-                    detail = if (paired) uiResources.getString(R.string.ui_paired_continue_a_chat_or_check_a_task_from) else uiResources.getString(R.string.ui_scan_the_code_in_orbit_desktop_on_your_pc),
-                    onClick = onOpenDesktop,
-                    modifier = Modifier.widthIn(max = OrbitTheme.width.prose)
+                Text(
+                    text = uiResources.getString(R.string.ui_answers_can_be_wrong_double_check_anything_important),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = orbit.muted,
+                    textAlign = TextAlign.Center,
+                    modifier = Modifier.padding(top = spacing.s).fillMaxWidth()
                 )
+            } else if (!temporary && onHidePairing != null) {
+                Spacer(Modifier.height(spacing.m))
+                Row(Modifier.widthIn(max = OrbitTheme.width.prose), verticalAlignment = Alignment.CenterVertically) {
+                    EmptyRow(
+                        icon = OrbitIcons.Computer,
+                        title = uiResources.getString(R.string.ui_pair_orbit_desktop),
+                        detail = uiResources.getString(R.string.ui_scan_the_code_in_orbit_desktop_on_your_pc),
+                        onClick = onOpenDesktop,
+                        modifier = Modifier.weight(1f)
+                    )
+                    IconButton(onClick = onHidePairing, modifier = Modifier.size(spacing.touch)) {
+                        Icon(OrbitIcons.Close, contentDescription = uiResources.getString(R.string.start_hide_pairing),
+                            tint = orbit.muted, modifier = Modifier.size(OrbitTheme.icon.s))
+                    }
+                }
             }
         }
     }
