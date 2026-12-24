@@ -135,9 +135,10 @@ internal fun NoticeCard(kind: NoticeKind, text: String, action: ChatNoticeAction
             horizontalArrangement = Arrangement.spacedBy(space.s)
         ) {
             // Beside the first line, whatever the text size.
-            val firstLine = with(LocalDensity.current) { style.lineHeight.toDp() }
+            val mark = 16.dp
+            val drop = ((with(LocalDensity.current) { style.lineHeight.toDp() } - mark) / 2).coerceAtLeast(0.dp)
             Icon(kind.icon, contentDescription = null, tint = kind.color,
-                modifier = Modifier.padding(top = ((firstLine - 16.dp) / 2).coerceAtLeast(0.dp)).size(16.dp))
+                modifier = Modifier.padding(top = drop).size(mark))
             Column(Modifier.weight(1f)) {
                 Text(
                     text = text,
