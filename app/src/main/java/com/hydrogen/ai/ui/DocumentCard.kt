@@ -233,7 +233,7 @@ fun MakePdfOffer(content: String) {
         )
     } else {
         TextButton(onClick = { made = true }, contentPadding = PaddingValues(horizontal = OrbitTheme.space.xs)) {
-            Icon(OrbitIcons.File, contentDescription = null, modifier = Modifier.size(18.dp))
+            Icon(OrbitIcons.File, contentDescription = null, modifier = Modifier.size(OrbitTheme.icon.m))
             Spacer(Modifier.width(OrbitTheme.space.s))
             Text(uiResources.getString(R.string.ui_make_a_pdf))
         }

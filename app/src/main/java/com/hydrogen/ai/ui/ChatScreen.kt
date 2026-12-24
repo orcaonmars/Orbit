@@ -860,7 +860,7 @@ internal fun ComposerBar(
                     OrbitIcons.Edit,
                     contentDescription = null,
                     tint = orbit.accent,
-                    modifier = Modifier.size(16.dp)
+                    modifier = Modifier.size(OrbitTheme.icon.s)
                 )
                 Spacer(Modifier.width(space.s))
                 Text(
@@ -976,7 +976,7 @@ internal fun ComposerBar(
                             }
                             Text(if (cleanApisBudget) uiResources.getString(R.string.ui_length, effortName) else uiResources.getString(R.string.ui_think, effortName), color = orbit.text, style = MaterialTheme.typography.labelMedium)
                             Icon(OrbitIcons.ChevronDown, contentDescription = null, tint = orbit.muted,
-                                modifier = Modifier.size(16.dp))
+                                modifier = Modifier.size(OrbitTheme.icon.s))
                         }
                         OrbitMenu(expanded = showReasoningMenu, onDismissRequest = { showReasoningMenu = false }) {
                             Text(if (cleanApisBudget) uiResources.getString(R.string.ui_reply_length) else uiResources.getString(R.string.ui_reasoning_effort),
@@ -1049,7 +1049,7 @@ internal fun ComposerBar(
                             OrbitIcons.Add,
                             contentDescription = null,
                             tint = if (isSending) orbit.faint else orbit.text,
-                            modifier = Modifier.size(20.dp)
+                            modifier = Modifier.size(OrbitTheme.icon.m)
                         )
                     }
                     if (showAttachMenu) {

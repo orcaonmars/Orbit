@@ -144,7 +144,7 @@ private fun OnboardingChoiceRows(
                         .background(orbit.accent.copy(alpha = if (orbit.dark) 0.16f else 0.10f)),
                     contentAlignment = Alignment.Center
                 ) {
-                    Icon(choice.icon, contentDescription = null, tint = orbit.accent, modifier = Modifier.size(18.dp))
+                    Icon(choice.icon, contentDescription = null, tint = orbit.accent, modifier = Modifier.size(OrbitTheme.icon.m))
                 }
                 Spacer(Modifier.width(OrbitTheme.space.m))
                 Column(modifier = Modifier.weight(1f)) {
@@ -165,7 +165,7 @@ private fun OnboardingChoiceRows(
                     OrbitIcons.ChevronRight,
                     contentDescription = null,
                     tint = orbit.faint,
-                    modifier = Modifier.size(16.dp)
+                    modifier = Modifier.size(OrbitTheme.icon.s)
                 )
             }
         }
@@ -236,7 +236,7 @@ private fun EmptyRow(
         verticalAlignment = Alignment.CenterVertically
     ) {
         if (icon != null) {
-            Icon(icon, contentDescription = null, tint = orbit.muted, modifier = Modifier.size(20.dp))
+            Icon(icon, contentDescription = null, tint = orbit.muted, modifier = Modifier.size(OrbitTheme.icon.m))
             Spacer(Modifier.width(spacing.m))
         }
         Column(Modifier.weight(1f)) {
@@ -277,7 +277,7 @@ private fun PhotoDropRow(onPickImages: () -> Unit) {
             .padding(spacing.l),
         verticalAlignment = Alignment.Top
     ) {
-        Icon(OrbitIcons.Image, contentDescription = null, tint = orbit.muted, modifier = Modifier.size(20.dp))
+        Icon(OrbitIcons.Image, contentDescription = null, tint = orbit.muted, modifier = Modifier.size(OrbitTheme.icon.m))
         Spacer(Modifier.width(spacing.m))
         Column(Modifier.weight(1f)) {
             Text(uiResources.getString(R.string.ui_add_a_stack_of_screenshots), style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Medium), color = orbit.text)
@@ -537,7 +537,7 @@ internal fun EmptyChatPlaceholder(
                         Icon(
                             if (showAssistants) OrbitIcons.ChevronUp else OrbitIcons.ChevronDown,
                             contentDescription = null,
-                            modifier = Modifier.size(16.dp)
+                            modifier = Modifier.size(OrbitTheme.icon.s)
                         )
                     }
                     if (showAssistants && !loadingAssistants && !savingAssistant) PersonaPicker(
@@ -553,7 +553,7 @@ internal fun EmptyChatPlaceholder(
                     if (showAssistants && !savingAssistant && persona != null) {
                         FlowRow(horizontalArrangement = Arrangement.spacedBy(spacing.xs, Alignment.CenterHorizontally)) {
                             TextButton(onClick = { sharePersona(context, persona) }) {
-                                Icon(OrbitIcons.Share, contentDescription = null, modifier = Modifier.size(16.dp))
+                                Icon(OrbitIcons.Share, contentDescription = null, modifier = Modifier.size(OrbitTheme.icon.s))
                                 Spacer(Modifier.width(OrbitTheme.space.xs))
                                 Text(uiResources.getString(R.string.ui_share, persona.name), style = MaterialTheme.typography.labelMedium)
                             }

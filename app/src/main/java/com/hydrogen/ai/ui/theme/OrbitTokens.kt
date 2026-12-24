@@ -85,6 +85,10 @@ data class OrbitMotionTokens(val reduced: Boolean = false) {
     fun <T> panel() = tween<T>(panelMs, easing = standardEasing)
 }
 
+/** The three icon sizes: beside small text, in rows and buttons, and on its own. */
+@Immutable
+data class OrbitIconSizes(val s: Dp = 16.dp, val m: Dp = 20.dp, val l: Dp = 24.dp)
+
 internal val LocalOrbitSpacing = staticCompositionLocalOf { OrbitSpacing() }
 internal val LocalOrbitShapeTokens = staticCompositionLocalOf { OrbitShapeTokens() }
 internal val LocalOrbitMotionTokens = staticCompositionLocalOf { OrbitMotionTokens() }

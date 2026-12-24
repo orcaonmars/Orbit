@@ -320,7 +320,7 @@ internal fun ChatScaffold(
                             OrbitIcons.ChevronDown,
                             contentDescription = null,
                             tint = OrbitTheme.colors.muted,
-                            modifier = Modifier.size(18.dp)
+                            modifier = Modifier.size(OrbitTheme.icon.m)
                         )
                     }
                 },
@@ -983,7 +983,7 @@ internal fun TopBarModel(name: String, readiness: ProviderReadiness, modifier: M
                     contentDescription = if (roomForBoth) words else "$words, $name"
                 }
             ) {
-                Icon(OrbitIcons.Warning, contentDescription = null, modifier = Modifier.size(16.dp),
+                Icon(OrbitIcons.Warning, contentDescription = null, modifier = Modifier.size(OrbitTheme.icon.s),
                     tint = if (readiness.failed) OrbitTheme.colors.negative else OrbitTheme.colors.warning)
                 Text(words, style = if (roomForBoth) MaterialTheme.typography.bodySmall else MaterialTheme.typography.bodyMedium,
                     color = OrbitTheme.colors.muted, maxLines = 1)

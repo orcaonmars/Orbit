@@ -115,7 +115,7 @@ fun AboutSheet(
                             icons.getOrElse(index) { OrbitIcons.Lock },
                             contentDescription = null,
                             tint = orbit.accent,
-                            modifier = Modifier.size(20.dp)
+                            modifier = Modifier.size(OrbitTheme.icon.m)
                         )
                         Spacer(Modifier.width(OrbitTheme.space.m))
                         Text(line, style = MaterialTheme.typography.bodyMedium, color = orbit.text)
@@ -344,7 +344,7 @@ private fun AboutLinkRow(icon: ImageVector, label: String, onClick: () -> Unit) 
             .padding(horizontal = OrbitTheme.space.l),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        Icon(icon, contentDescription = null, tint = orbit.muted, modifier = Modifier.size(20.dp))
+        Icon(icon, contentDescription = null, tint = orbit.muted, modifier = Modifier.size(OrbitTheme.icon.m))
         Spacer(Modifier.width(OrbitTheme.space.m))
         Text(label, style = MaterialTheme.typography.bodyLarge, color = orbit.text, modifier = Modifier.weight(1f))
         Icon(OrbitIcons.ChevronRight, contentDescription = null, tint = orbit.faint)

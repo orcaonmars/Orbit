@@ -143,7 +143,7 @@ fun ConnectionSwitcherSheet(
                             OrbitIcons.ArrowBack,
                             contentDescription = stringResource(R.string.switcher_back_services),
                             tint = orbit.text,
-                            modifier = Modifier.size(20.dp)
+                            modifier = Modifier.size(OrbitTheme.icon.m)
                         )
                     }
                 }
@@ -279,7 +279,7 @@ fun ConnectionSwitcherSheet(
                     .heightIn(min = OrbitTheme.space.row)
                     .padding(horizontal = OrbitTheme.space.m)
             ) {
-                Icon(OrbitIcons.Tune, contentDescription = null, tint = orbit.muted, modifier = Modifier.size(20.dp))
+                Icon(OrbitIcons.Tune, contentDescription = null, tint = orbit.muted, modifier = Modifier.size(OrbitTheme.icon.m))
                 Spacer(Modifier.width(OrbitTheme.space.m))
                 Text(
                     stringResource(R.string.switcher_manage),
@@ -288,7 +288,7 @@ fun ConnectionSwitcherSheet(
                     modifier = Modifier.weight(1f)
                 )
                 Icon(OrbitIcons.ChevronRight, contentDescription = null, tint = orbit.faint,
-                    modifier = Modifier.size(18.dp))
+                    modifier = Modifier.size(OrbitTheme.icon.m))
             }
         }
     }
@@ -395,7 +395,7 @@ private fun ProviderMenu(name: String, onDelete: () -> Unit) {
     Box {
         IconButton(modifier = Modifier.size(OrbitTheme.space.touch), onClick = { open = true }) {
             Icon(OrbitIcons.MoreHorizontal, contentDescription = uiResources.getString(R.string.ui_options_for, name), tint = OrbitTheme.colors.muted,
-                modifier = Modifier.size(20.dp))
+                modifier = Modifier.size(OrbitTheme.icon.m))
         }
         OrbitMenu(expanded = open, onDismissRequest = { open = false }) {
             DeleteMenuItem(uiResources.getString(R.string.ui_delete_provider), uiResources.getString(R.string.ui_delete_6f9c757, name)) { open = false; onDelete() }
@@ -409,7 +409,7 @@ private fun DeleteMenuItem(label: String, description: String, onClick: () -> Un
         text = { Text(label, color = MaterialTheme.colorScheme.error) },
         leadingIcon = {
             Icon(OrbitIcons.Delete, contentDescription = description, tint = MaterialTheme.colorScheme.error,
-                modifier = Modifier.size(18.dp))
+                modifier = Modifier.size(OrbitTheme.icon.m))
         },
         onClick = onClick
     )
@@ -505,7 +505,7 @@ private fun ServerLabel(server: String, local: Boolean) {
             if (local) OrbitIcons.Computer else OrbitIcons.Cloud,
             contentDescription = if (local) uiResources.getString(R.string.ui_on_your_network) else uiResources.getString(R.string.ui_remote_server),
             tint = orbit.faint,
-            modifier = Modifier.size(14.dp)
+            modifier = Modifier.size(OrbitTheme.icon.s)
         )
         Spacer(Modifier.width(OrbitTheme.space.s))
         Text(
@@ -550,7 +550,7 @@ private fun ProviderRow(
                 if (local) OrbitIcons.Computer else OrbitIcons.Cloud,
                 contentDescription = if (local) uiResources.getString(R.string.ui_on_your_network) else uiResources.getString(R.string.ui_remote_server),
                 tint = orbit.muted,
-                modifier = Modifier.size(18.dp)
+                modifier = Modifier.size(OrbitTheme.icon.m)
             )
         }
         Spacer(Modifier.width(OrbitTheme.space.m))
@@ -586,7 +586,7 @@ internal fun HiddenModelsRow(count: Int, open: Boolean, onToggle: () -> Unit) {
             .padding(horizontal = OrbitTheme.space.m)
     ) {
         Icon(if (open) OrbitIcons.EyeOff else OrbitIcons.Eye, contentDescription = null, tint = orbit.muted,
-            modifier = Modifier.size(18.dp))
+            modifier = Modifier.size(OrbitTheme.icon.m))
         Spacer(Modifier.width(OrbitTheme.space.m))
         Text(
             if (open) stringResource(R.string.switcher_hide_hidden)
@@ -636,12 +636,12 @@ internal fun ModelRow(
                 if (connection.pinned) {
                     Spacer(Modifier.width(OrbitTheme.space.xs))
                     Icon(OrbitIcons.StarFilled, contentDescription = uiResources.getString(R.string.ui_favorite), tint = orbit.faint,
-                        modifier = Modifier.size(12.dp))
+                        modifier = Modifier.size(OrbitTheme.icon.s))
                 }
                 if (connection.needsKey) {
                     Spacer(Modifier.width(OrbitTheme.space.xs))
                     Icon(OrbitIcons.Key, contentDescription = uiResources.getString(R.string.ui_uses_a_key), tint = orbit.faint,
-                        modifier = Modifier.size(12.dp))
+                        modifier = Modifier.size(OrbitTheme.icon.s))
                 }
             }
             val detail = listOfNotNull(
@@ -656,12 +656,12 @@ internal fun ModelRow(
         }
         if (selected) {
             Icon(OrbitIcons.Check, contentDescription = uiResources.getString(R.string.switcher_in_use), tint = orbit.accent,
-                modifier = Modifier.size(18.dp))
+                modifier = Modifier.size(OrbitTheme.icon.m))
         }
         Box {
             IconButton(modifier = Modifier.size(OrbitTheme.space.touch), onClick = { menuOpen = true }) {
                 Icon(OrbitIcons.MoreHorizontal, contentDescription = uiResources.getString(R.string.ui_options_for, title), tint = orbit.muted,
-                    modifier = Modifier.size(20.dp))
+                    modifier = Modifier.size(OrbitTheme.icon.m))
             }
             OrbitMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
                 OrbitMenuItem(
@@ -670,7 +670,7 @@ internal fun ModelRow(
                         Icon(
                             if (connection.pinned) OrbitIcons.StarFilled else OrbitIcons.StarOutline,
                             contentDescription = null,
-                            modifier = Modifier.size(18.dp)
+                            modifier = Modifier.size(OrbitTheme.icon.m)
                         )
                     },
                     onClick = { menuOpen = false; onPin() }
@@ -678,7 +678,7 @@ internal fun ModelRow(
                 OrbitMenuItem(
                     text = { Text(uiResources.getString(R.string.ui_rename)) },
                     leadingIcon = {
-                        Icon(OrbitIcons.Edit, contentDescription = uiResources.getString(R.string.ui_rename_9b09e0, title), modifier = Modifier.size(18.dp))
+                        Icon(OrbitIcons.Edit, contentDescription = uiResources.getString(R.string.ui_rename_9b09e0, title), modifier = Modifier.size(OrbitTheme.icon.m))
                     },
                     onClick = { menuOpen = false; onRename() }
                 )
@@ -686,7 +686,7 @@ internal fun ModelRow(
                     text = { Text(uiResources.getString(if (connection.hidden) R.string.switcher_show_model else R.string.switcher_hide_model)) },
                     leadingIcon = {
                         Icon(if (connection.hidden) OrbitIcons.Eye else OrbitIcons.EyeOff, contentDescription = null,
-                            modifier = Modifier.size(18.dp))
+                            modifier = Modifier.size(OrbitTheme.icon.m))
                     },
                     onClick = { menuOpen = false; onHide() }
                 )

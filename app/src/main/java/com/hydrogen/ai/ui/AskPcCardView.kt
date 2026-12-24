@@ -66,7 +66,7 @@ internal fun AskPcSuggestionCard(
                     imageVector = OrbitIcons.Computer,
                     contentDescription = null,
                     tint = MaterialTheme.colorScheme.primary,
-                    modifier = Modifier.size(18.dp)
+                    modifier = Modifier.size(OrbitTheme.icon.m)
                 )
                 Text(
                     text = uiResources.getString(AskPcCard.title),

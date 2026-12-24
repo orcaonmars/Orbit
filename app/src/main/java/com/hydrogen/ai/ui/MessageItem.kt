@@ -421,7 +421,7 @@ private fun VersionSwitcher(message: ChatMessage, enabled: Boolean, onShowVersio
             enabled = active,
             modifier = Modifier.size(OrbitTheme.space.touch)
         ) {
-            Icon(icon, contentDescription = label, tint = if (active) orbit.muted else orbit.faint.copy(alpha = 0.5f), modifier = Modifier.size(24.dp))
+            Icon(icon, contentDescription = label, tint = if (active) orbit.muted else orbit.faint.copy(alpha = 0.5f), modifier = Modifier.size(OrbitTheme.icon.l))
         }
     }
     Row(verticalAlignment = Alignment.CenterVertically) {
@@ -728,7 +728,7 @@ private fun MessageStatusContent(
                             OrbitIcons.Info,
                             contentDescription = null,
                             tint = onError,
-                            modifier = Modifier.size(20.dp)
+                            modifier = Modifier.size(OrbitTheme.icon.m)
                         )
                         Spacer(Modifier.width(OrbitTheme.space.s))
                         Text(
@@ -823,7 +823,7 @@ private fun MessageStatusContent(
                                 copyMark.after(copyOrbitText(cardContext, "Orbit error", report, haptics))
                             }, colors = errorActionColors, modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite }) {
                                 if (copyMark.on) {
-                                    Icon(OrbitIcons.Check, contentDescription = null, tint = onError, modifier = Modifier.size(16.dp))
+                                    Icon(OrbitIcons.Check, contentDescription = null, tint = onError, modifier = Modifier.size(OrbitTheme.icon.s))
                                     Spacer(Modifier.width(OrbitTheme.space.xs))
                                 }
                                 Text(uiResources.getString(if (copyMark.on) R.string.reply_code_copied else R.string.ui_copy_details), color = onError.copy(alpha = 0.85f))
@@ -929,7 +929,7 @@ internal fun AttachmentThumbnail(
                 contentDescription = if (preview == null) uiResources.getString(R.string.ui_loading_preview_for, contentDescription)
                     else uiResources.getString(R.string.ui_preview_unavailable_for, contentDescription),
                 tint = OrbitTheme.colors.muted,
-                modifier = Modifier.size(20.dp)
+                modifier = Modifier.size(OrbitTheme.icon.m)
             )
         }
     }

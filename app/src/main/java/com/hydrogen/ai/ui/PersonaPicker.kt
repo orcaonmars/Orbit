@@ -147,7 +147,7 @@ private fun PersonaChip(
             icon,
             contentDescription = null,
             tint = if (selected) orbit.accent else orbit.muted,
-            modifier = Modifier.size(18.dp)
+            modifier = Modifier.size(OrbitTheme.icon.m)
         )
         Spacer(Modifier.width(OrbitTheme.space.xs))
         Text(

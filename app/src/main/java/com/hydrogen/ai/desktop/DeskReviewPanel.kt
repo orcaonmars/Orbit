@@ -1,5 +1,6 @@
 package com.hydrogen.ai.desktop
 
+import com.hydrogen.ai.ui.components.OrbitTextField
 import androidx.compose.ui.platform.LocalResources
 import com.hydrogen.ai.R
 
@@ -24,7 +25,6 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -139,10 +139,10 @@ internal fun DeskStepPanel(
                                 color = OrbitTheme.colors.warning)
                         }
                         if (rejecting) item {
-                            OutlinedTextField(
+                            OrbitTextField(
                                 value = note, onValueChange = { if (it.length <= 2000) note = it },
-                                modifier = Modifier.fillMaxWidth(), maxLines = 5,
-                                label = { Text(uiResources.getString(R.string.ui_reason_for_rejection_optional)) }, shape = OrbitTheme.shapes.l
+                                modifier = Modifier.fillMaxWidth(), singleLine = false, maxLines = 5,
+                                label = uiResources.getString(R.string.ui_reason_for_rejection_optional)
                             )
                         }
                         item {

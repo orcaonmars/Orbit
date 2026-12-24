@@ -135,7 +135,7 @@ internal fun NoticeCard(kind: NoticeKind, text: String, action: ChatNoticeAction
             horizontalArrangement = Arrangement.spacedBy(space.s)
         ) {
             // Beside the first line, whatever the text size.
-            val mark = 16.dp
+            val mark = OrbitTheme.icon.s
             val drop = ((with(LocalDensity.current) { style.lineHeight.toDp() } - mark) / 2).coerceAtLeast(0.dp)
             Icon(kind.icon, contentDescription = null, tint = kind.color,
                 modifier = Modifier.padding(top = drop).size(mark))
