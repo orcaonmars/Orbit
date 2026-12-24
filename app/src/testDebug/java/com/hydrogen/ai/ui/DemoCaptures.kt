@@ -1,8 +1,5 @@
 package com.hydrogen.ai.ui
 
-import android.content.ClipData
-import android.content.ClipboardManager
-import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.graphics.Canvas
@@ -27,6 +24,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -42,12 +40,15 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.ViewRootForTest
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.hasClickAction
+import androidx.compose.ui.test.hasScrollToIndexAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isRoot
 import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performScrollToIndex
 import androidx.compose.ui.text.LinkAnnotation
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -58,6 +59,12 @@ import com.hydrogen.ai.data.ConversationStore
 import com.hydrogen.ai.data.InMemoryAppVersionStore
 import com.hydrogen.ai.data.InMemoryRelayCredentialStore
 import com.hydrogen.ai.data.RelayConfigStore
+import com.hydrogen.ai.desktop.DeskController
+import com.hydrogen.ai.desktop.DeskFleetPanel
+import com.hydrogen.ai.desktop.DeskPair
+import com.hydrogen.ai.desktop.DeskStorage
+import com.hydrogen.ai.desktop.DeskTestPeer
+import com.hydrogen.ai.desktop.DeskTopBar
 import com.hydrogen.ai.model.ChatConnectionPreference
 import com.hydrogen.ai.model.ChatMessage
 import com.hydrogen.ai.model.Conversation
@@ -76,8 +83,11 @@ import com.hydrogen.ai.ui.theme.OrbitMotionTokens
 import com.hydrogen.ai.ui.theme.OrbitTheme
 import java.io.ByteArrayOutputStream
 import java.io.File
-import java.util.Base64
 import java.util.TimeZone
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.runBlocking
 import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.ExternalResource
@@ -92,8 +102,8 @@ import org.robolectric.annotation.GraphicsMode
  * Draws every picture of the app that the README, the project page and the store listing use, from the real screens.
  * Run it with `python scripts/capture_screens.py`; Gradle leaves this class out of every other run.
  *
- * The chats are made up, the clock is fixed and nothing is sent anywhere. "Demo Model" is not a real model, so no
- * picture says that a real one wrote these replies.
+ * The chats are made up, the clock is fixed and nothing is sent anywhere. The models have their real names, so the
+ * replies stay plain and never rank or praise a model, and the pages that show them say the chats are examples.
  */
 @RunWith(ParameterizedRobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
@@ -113,6 +123,9 @@ class DemoCaptures(private val shot: String, private val device: String, private
     private val chinese get() = app.resources.configuration.locales[0].language == "zh"
 
     @Test fun capture() = draw()
+
+    /** How far the app's clock has moved while a demo reply was on its way. */
+    private var later = 0L
 
     private fun say(english: String, chineseText: String) = if (chinese) chineseText else english
 
@@ -170,9 +183,9 @@ class DemoCaptures(private val shot: String, private val device: String, private
         "titles", say("Name my ridge photos", "给山脊照片起名"), 55,
         asked("titles", say("Give my ridge photo series a three-word title.", "给我的山脊组照起个四字标题。"), 55),
         answered("titles", say("**Ridge After Dark**\n\nPlain and clear: it says where and when.", "**夜色山脊**\n\n简单明白：地点和时间都有了。"),
-            55, "Demo Model A"),
+            55, CLAUDE),
         answered("titles", say("**Stars Over Stone**\n\nA little rhythm, and the ridge stays in the picture.",
-            "**星落石脊**\n\n有一点节奏，山脊也还在画面里。"), 54, "Demo Model B", compared = true)
+            "**星落石脊**\n\n有一点节奏，山脊也还在画面里。"), 54, GPT, compared = true)
     )
 
     private fun settle() = repeat(5) {
@@ -197,7 +210,7 @@ class DemoCaptures(private val shot: String, private val device: String, private
             // Not a key. It only makes a hosted address count as set up.
             InMemoryRelayCredentialStore().apply { if (config !== CONFIG) setToken(config, "demo") },
             backend,
-            appVersionStore = InMemoryAppVersionStore(BuildConfig.VERSION_CODE), clock = { NOW }, imageSheetComposer = DemoSheets
+            appVersionStore = InMemoryAppVersionStore(BuildConfig.VERSION_CODE), clock = { NOW + later }, imageSheetComposer = DemoSheets
         )
         compose.setContent {
             HydrogenAITheme(darkTheme = dark) {
@@ -223,22 +236,90 @@ class DemoCaptures(private val shot: String, private val device: String, private
     private fun start(dark: Boolean) = screen { app(null, dark) }
     private fun chat(dark: Boolean) = screen { app(nightShoot(), dark) }
     private fun compare(dark: Boolean) = screen { app(titles(), dark) }
-    private fun settings(dark: Boolean) = screen { app(null, dark); openSettings() }
 
-    private fun import(dark: Boolean) = screen {
-        val title = say("Packing list for the ridge", "山脊夜拍装备清单")
-        val history = """{"format":"orbit-chat-export","version":1,"title":"$title","updated":$NOW,"messages":[""" +
-            """{"role":"user","text":"What should I pack?"},{"role":"assistant","text":"A tripod and a red head torch."}]}"""
+    /** Three made-up receipts in a table, each row with the photo it came from. */
+    private fun receipts(dark: Boolean) = screen {
+        val photos = DemoReceipts.photos(app.filesDir, chinese)
+        app(chat("receipts", say("Trip receipts", "出差小票"), 8,
+            asked("receipts", say("Put these receipts in a table and add them up.", "把这些小票做成表格，并算出总额。"), 8).copy(attachments = photos),
+            answered("receipts", say("| Shop | Total | Source |\n|---|---|---|\n| Harbor Café | €17.50 | photo 1 |\n" +
+                "| Corner Books | €6.25 | photo 2 |\n| Station Taxi | €21.00 | photo 3 |\n\n**Total: €44.75**",
+                "| 商店 | 金额 | 来源 |\n|---|---|---|\n| 海港咖啡 | ¥42.50 | photo 1 |\n" +
+                    "| 街角书店 | ¥36.00 | photo 2 |\n| 车站出租 | ¥58.00 | photo 3 |\n\n**总计：¥136.50**"), 8)), dark)
+        // Thumbnails load on their own thread.
+        Thread.sleep(1_500)
+    }
+
+    /** The providers to choose from, on a phone with none saved yet. */
+    private fun models(dark: Boolean) = screen {
+        app(null, dark, ready = false)
+        openSettings()
+        compose.onNode(hasText(app.getString(R.string.studio_settings_models), substring = true) and hasClickAction()).performScrollTo().performClick()
+        settle()
+        val all = hasText(app.getString(R.string.ui_all_providers))
+        if (compose.onAllNodes(all).fetchSemanticsNodes().isNotEmpty()) compose.onNode(all).performScrollTo().performClick()
+    }
+
+    private fun importList(dark: Boolean) = screen {
         app(null, dark)
         openSettings()
-        val code = "orbit-chat:v1:" + Base64.getUrlEncoder().withoutPadding().encodeToString(history.toByteArray())
-        (app.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager).setPrimaryClip(ClipData.newPlainText("Demo", code))
-        compose.onNode(hasText(app.getString(R.string.ui_paste_a_share_code), substring = true) and hasClickAction())
-            .performScrollTo().performClick()
-        val question = app.getString(R.string.ui_import_71572e5, "").trim().take(3)
-        compose.waitUntil(15_000) {
-            settle()
-            compose.onAllNodes(hasText(title, substring = true) and hasText(question, substring = true)).fetchSemanticsNodes().isNotEmpty()
+        for (row in listOf(R.string.ui_paste_a_share_code, R.string.studio_settings_privacy)) {
+            compose.onNode(hasText(app.getString(row), substring = true) and hasClickAction()).performScrollTo()
+        }
+    }
+
+    /** The finished answer about 200 photos. */
+    private fun photos(dark: Boolean) = screen {
+        val model = readFares(dark) {}
+        // Opened again later: the note about how the photos were sent belongs to the moment they went.
+        val id = checkNotNull(model.uiState.value.activeConversationId)
+        compose.runOnIdle { model.createNewConversation() }
+        settle()
+        compose.runOnIdle { model.selectConversation(id) }
+        settle()
+        Thread.sleep(1_000)
+    }
+
+    /** A finished run on a paired PC, from a stand-in PC on this computer. */
+    private fun fleet(dark: Boolean) = runBlocking {
+        val tasks = say(FLEET_TASK, FLEET_TASK_ZH)
+        val run = say(FINISHED_RUN, FINISHED_RUN_ZH)
+        DeskTestPeer().use { pc ->
+            val controller = DeskController(this, object : DeskStorage {
+                override val generation = 0L
+                override fun load(): DeskPair? = null
+                override fun save(pair: DeskPair, expectedGeneration: Long) = Unit
+                override fun forget() = Unit
+            }, fleetRefreshMs = 60_000)
+            suspend fun ready() { while (controller.busy) delay(10); check(controller.problem == null) { controller.problem.orEmpty() } }
+            val host = async(Dispatchers.IO) {
+                pc.accept(fleetLead = true, leadPicks = true) {
+                    answerHeartbeats = true
+                    read("tasks.list"); reply("[]")
+                    read("fleet.list"); reply(tasks)
+                    read("fleet.lead.get"); reply(run)
+                    expectClose()
+                }
+            }
+            try {
+                controller.load(); ready()
+                controller.connect(pc.offer, pc.target.address); ready()
+                controller.showFleet(true); ready()
+                compose.setContent {
+                    HydrogenAITheme(darkTheme = dark) {
+                        Surface(Modifier.fillMaxSize(), color = OrbitTheme.colors.bg) {
+                            Column {
+                                DeskTopBar(controller, {}, {})
+                                DeskFleetPanel(controller)
+                            }
+                        }
+                    }
+                }
+                settle()
+                compose.onAllNodes(hasScrollToIndexAction()).onFirst().performScrollToIndex(3)
+                photograph(shot)
+            } finally { controller.disconnect() }
+            host.await()
         }
     }
 
@@ -268,39 +349,50 @@ class DemoCaptures(private val shot: String, private val device: String, private
 
     /** The README's ten-second demo. The real chat reads 200 tickets in five parts, one step at a time. */
     private fun fares() {
-        val backend = DemoFaresBackend(PARTS)
-        val model = app(null, dark = true, backend = backend, config = CONFIG.copy(baseUrl = "https://api.openai.com/v1", maxImagesPerRequest = 10),
+        readFares(dark = true) { photograph(it) }
+        openPhoto("photo 37")
+        compose.waitUntil(30_000) {
+            shadowOf(Looper.getMainLooper()).idle()
+            compose.onAllNodes(hasText("Photo 37 of 200", substring = true), useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty()
+        }
+        Thread.sleep(1_000)
+        photograph("fares-${PARTS + 3}")
+    }
+
+    /** Asks about 200 tickets and answers every part. [keep] gets a name for each step. */
+    private fun readFares(dark: Boolean, keep: (String) -> Unit): ChatViewModel {
+        val backend = DemoFaresBackend(PARTS, say(DemoFares.ANSWER, DemoFares.ANSWER_ZH))
+        val model = app(null, dark, backend = backend, config = CONFIG.copy(baseUrl = "https://api.openai.com/v1", modelId = GPT, maxImagesPerRequest = 10),
             others = false)
         fun wait(ready: () -> Boolean) = compose.waitUntil(30_000) { shadowOf(Looper.getMainLooper()).idle(); ready() }
         fun words(text: String) = compose.onAllNodes(hasText(text, substring = true), useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty()
         val photos = DemoFares.photos(app.filesDir)
         compose.runOnIdle {
             photos.forEach { check(model.addStagedAttachment(it)) }
-            model.updateDraft(DemoFares.QUESTION)
+            model.updateDraft(say(DemoFares.QUESTION, DemoFares.QUESTION_ZH))
         }
         settle()
         // Thumbnails load on their own thread.
         Thread.sleep(1_000)
-        photograph("fares-0")
+        keep("fares-0")
         compose.onNodeWithContentDescription(app.getString(R.string.ui_send_message)).performClick()
         wait { model.uiState.value.photoJobPrompt != null }
-        photograph("fares-1")
+        keep("fares-1")
         compose.runOnIdle { model.confirmPhotoJob() }
         for (part in 0 until PARTS) {
             val first = part * DemoFares.COUNT / PARTS + 1
-            wait { model.uiState.value.photoReading?.first == first && words("Reading $first to") }
+            wait { model.uiState.value.photoReading?.first == first && (chinese || words("Reading $first to")) }
             if (part == 0) Thread.sleep(1_000)
-            photograph("fares-${part + 2}")
+            keep("fares-${part + 2}")
+            later += 3_100
             backend.next()
         }
+        later += 3_100
         backend.next()
-        wait { !model.uiState.value.isSending && words("Lyon") }
+        wait { !model.uiState.value.isSending && words("photo 164") }
         compose.onNode(hasText("photo 164", substring = true), useUnmergedTree = true).performScrollTo()
-        photograph("fares-${PARTS + 2}")
-        openPhoto("photo 37")
-        wait { words("Photo 37 of 200") }
-        Thread.sleep(1_000)
-        photograph("fares-${PARTS + 3}")
+        keep("fares-${PARTS + 2}")
+        return model
     }
 
     private fun openPhoto(link: String) {
@@ -333,7 +425,7 @@ class DemoCaptures(private val shot: String, private val device: String, private
     private fun FaresFrame(title: String, note: String, screen: androidx.compose.ui.graphics.ImageBitmap) {
         val colors = OrbitTheme.colors
         val type = OrbitTheme.type
-        Box(Modifier.fillMaxSize().background(Color(0xFF0B0C0D))) {
+        Box(Modifier.fillMaxSize().background(Color(0xFF111315))) {
             Row(Modifier.padding(start = 40.dp, top = 32.dp), verticalAlignment = Alignment.CenterVertically) {
                 val dot = Color(app.getColor(R.color.orbit_mark_dot))
                 DrawCanvas(Modifier.size(30.dp)) { drawOrbitMark(colors.text, dot) }
@@ -433,7 +525,7 @@ class DemoCaptures(private val shot: String, private val device: String, private
     private fun Banner(screen: androidx.compose.ui.graphics.ImageBitmap) {
         val colors = OrbitTheme.colors
         val type = OrbitTheme.type
-        Box(Modifier.fillMaxSize().background(Color(0xFF0B0C0D))) {
+        Box(Modifier.fillMaxSize().background(Color(0xFF111315))) {
             Column(Modifier.align(Alignment.CenterStart).padding(start = 88.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     val dot = Color(app.getColor(R.color.orbit_mark_dot))
@@ -484,7 +576,9 @@ class DemoCaptures(private val shot: String, private val device: String, private
         private val OUT = File(checkNotNull(System.getenv("ORBIT_CAPTURE_DIR")) { "Run scripts/capture_screens.py" })
         private const val MINUTE = 60_000L
         private const val NOW = 1_781_082_840_000L
-        private const val MODEL = "Demo Model"
+        private const val MODEL = "gemini-3.8-flash"
+        private const val CLAUDE = "claude-sonnet-5-5"
+        private const val GPT = "gpt-5.5"
 
         /** An address on this computer that nothing listens on. The demo backend never opens a connection. */
         private val CONFIG = RelayConfig(baseUrl = "http://127.0.0.1:11434", modelId = MODEL)
@@ -499,16 +593,20 @@ class DemoCaptures(private val shot: String, private val device: String, private
         private const val PARTS = 5
 
         /** Where a screen goes in the repository. Everything else stays in the output folder. */
-        private val PUBLISHED = mapOf(
-            "start-en-dark" to listOf("docs/screenshots/showcase/start.png"),
-            "chat-en-dark" to listOf("docs/screenshots/showcase/chat.png"),
-            "compare-en-dark" to listOf("docs/screenshots/showcase/compare.png"),
-            "import-en-dark" to listOf("docs/screenshots/showcase/import.png"),
-            "store-chat-en-dark" to listOf("fastlane/metadata/android/en-US/images/phoneScreenshots/1.png"),
-            "store-settings-en-light" to listOf("fastlane/metadata/android/en-US/images/phoneScreenshots/2.png"),
-            "store-chat-zh-dark" to listOf("fastlane/metadata/android/zh-CN/images/phoneScreenshots/1.png"),
-            "store-settings-zh-light" to listOf("fastlane/metadata/android/zh-CN/images/phoneScreenshots/2.png")
-        )
+        private val PUBLISHED = buildMap {
+            for (name in listOf("hero-1-answer", "hero-2-photos", "hero-3-compare", "hero-4-models", "receipts", "import", "fleet-remote", "light")) {
+                val number = Regex("hero-(\\d)").find(name)?.groupValues?.get(1)
+                fun store(language: String) = listOfNotNull(number?.let { "fastlane/metadata/android/$language/images/phoneScreenshots/$it.png" })
+                put(name, listOf("docs/screenshots/readme/$name.png") + store("en-US"))
+                put("$name-zh", store("zh-CN"))
+            }
+        }
+
+        private const val FLEET_TASK = """[{"id":"docs","title":"Check the docs links","status":"running","turns":4,"maxTurns":12,"healthNote":"On track","updated":1}]"""
+        private val FLEET_TASK_ZH = FLEET_TASK.replace("Check the docs links", "检查文档链接")
+        private const val FINISHED_RUN = """{"run":{"run":"run-1","phase":"ready","canReview":true,"goal":"Add a CSV export to the receipts page","folder":"receipts-app","commit":"4f2a9c1","provider":"Anthropic","model":"claude-sonnet-5-5","capUsd":2,"spentUsd":0.31,"parallel":2,"turns":20,"minutes":30,"full":false,"check":"passed","branch":"orbit/csv-export","tasks":[{"number":1,"name":"Write the export","scope":"src","after":[],"state":"done","attempt":1},{"number":2,"name":"Test the export","scope":"test","after":[1],"state":"done","attempt":1}],"log":[]}}"""
+        private val FINISHED_RUN_ZH = FINISHED_RUN.replace("Add a CSV export to the receipts page", "为收据页添加 CSV 导出")
+            .replace("Write the export", "编写导出").replace("Test the export", "测试导出")
 
         /** In this order: the sheets and the banner read screens drawn before them. */
         @JvmStatic
@@ -520,20 +618,15 @@ class DemoCaptures(private val shot: String, private val device: String, private
                 shot("fares-frames", "en-rUS-w1000dp-h512dp-night-mdpi") { faresFrames() }
                 return@buildList
             }
-            val scenes = listOf<Pair<String, DemoCaptures.(Boolean) -> Unit>>(
-                "start" to { start(it) }, "chat" to { chat(it) }, "compare" to { compare(it) },
-                "import" to { import(it) }, "settings" to { settings(it) }
+            // 1080 by 2160: Google Play takes nothing taller than twice its width.
+            val scenes = listOf<Triple<String, Boolean, DemoCaptures.(Boolean) -> Unit>>(
+                Triple("hero-1-answer", true) { chat(it) }, Triple("hero-2-photos", true) { photos(it) },
+                Triple("hero-3-compare", true) { compare(it) }, Triple("hero-4-models", true) { models(it) },
+                Triple("receipts", true) { receipts(it) }, Triple("import", true) { importList(it) },
+                Triple("fleet-remote", true) { fleet(it) }, Triple("light", false) { reply(it) }
             )
-            for ((language, locale) in listOf("en" to "en-rUS", "zh" to "zh-rCN")) for (theme in listOf("dark", "light")) {
-                val dark = theme == "dark"
-                val night = if (dark) "night" else "notnight"
-                for ((name, draw) in scenes) {
-                    shot("$name-$language-$theme", "$locale-w360dp-h800dp-$night-xxhdpi") { draw(dark) }
-                    // Google Play takes nothing taller than twice its width.
-                    if (name == "chat" || name == "settings") {
-                        shot("store-$name-$language-$theme", "$locale-w400dp-h800dp-$night-xxhdpi") { draw(dark) }
-                    }
-                }
+            for ((suffix, locale) in listOf("" to "en-rUS", "-zh" to "zh-rCN")) for ((name, dark, draw) in scenes) {
+                shot(name + suffix, "$locale-w360dp-h720dp-${if (dark) "night" else "notnight"}-xxhdpi") { draw(dark) }
             }
             val review = "en-rUS-w360dp-h780dp"
             shot("reply-light", "$review-notnight-xhdpi") { reply(false) }

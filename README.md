@@ -25,10 +25,12 @@
   - Steer [Orbit Desktop](https://github.com/orcaonmars/orbit-desktop) from your phone. Start a Fleet task, answer a question or stop a run.
 
 <p align="center">
-  <a href="docs/screenshots/showcase/chat.png"><img width="32%" alt="A night-photography answer with lens, shutter, ISO and focus settings, the second of two versions" src="docs/screenshots/showcase/chat.png"></a>
-  <a href="docs/screenshots/showcase/compare.png"><img width="32%" alt="Two models title a ridge photo series: Ridge After Dark and Stars Over Stone" src="docs/screenshots/showcase/compare.png"></a>
-  <a href="docs/screenshots/showcase/import.png"><img width="32%" alt="Import Packing list for the ridge? A chat pasted from Orbit Desktop as a share code" src="docs/screenshots/showcase/import.png"></a>
+  <a href="docs/screenshots/readme/hero-1-answer.png"><img width="32%" alt="A night-photography answer with lens, shutter, ISO and focus settings, the second of two versions" src="docs/screenshots/readme/hero-1-answer.png"></a>
+  <a href="docs/screenshots/readme/hero-3-compare.png"><img width="32%" alt="Two models title a ridge photo series: Ridge After Dark and Stars Over Stone" src="docs/screenshots/readme/hero-3-compare.png"></a>
+  <a href="docs/screenshots/readme/import.png"><img width="32%" alt="Settings with Import chats, from ChatGPT, RikkaHub, Kelivo, Chatbox, Cherry Studio or Orbit Desktop" src="docs/screenshots/readme/import.png"></a>
 </p>
+
+*Real app screens. The chats are examples.*
 
 ## Download · Android 8.0 or later
 

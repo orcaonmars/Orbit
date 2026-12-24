@@ -84,6 +84,33 @@ for link in page.links:
     else:
         local(DOCS, link, DOCS)
 
+def png(path):
+    """The size of a picture and the kinds of data in it, straight from the file."""
+    data = path.read_bytes()
+    kinds, at = set(), 8
+    while at < len(data):
+        length = int.from_bytes(data[at:at + 4], "big")
+        kinds.add(data[at + 4:at + 8].decode("ascii"))
+        at += 12 + length
+    return int.from_bytes(data[16:20], "big"), int.from_bytes(data[20:24], "big"), kinds
+
+
+NAMES = ["fleet-remote", "hero-1-answer", "hero-2-photos", "hero-3-compare", "hero-4-models", "import", "light", "receipts"]
+readme = DOCS / "screenshots/readme"
+check(sorted(file.stem for file in readme.iterdir()) == NAMES, "one set of app pictures")
+store = ROOT / "fastlane/metadata/android"
+for language in ("en-US", "zh-CN"):
+    check(sorted(file.name for file in (store / language / "images/phoneScreenshots").iterdir()) == ["1.png", "2.png", "3.png", "4.png"],
+          f"four store pictures in {language}")
+for file in [*readme.iterdir(), *store.glob("*/images/phoneScreenshots/*.png")]:
+    width, height, kinds = png(file)
+    check((width, height) == (1080, 2160), f"{file.name} is 1080 by 2160")
+    check(file.stat().st_size <= 250_000, f"{file.name} is at most 250 KB")
+    check(kinds <= {"IHDR", "PLTE", "sRGB", "sBIT", "IDAT", "IEND"}, f"{file.name} holds no notes about who made it")
+for number, name in enumerate([name for name in NAMES if name.startswith("hero")], 1):
+    check((readme / f"{name}.png").read_bytes() == (store / f"en-US/images/phoneScreenshots/{number}.png").read_bytes(),
+          f"store picture {number} is {name}")
+
 css = (DOCS / "site/android.css").read_text(encoding="utf-8")
 check("@import" not in css, "self-contained CSS")
 check(not re.search(r"gradient|box-shadow|text-shadow|blur\(", css), "no glow or gradients")

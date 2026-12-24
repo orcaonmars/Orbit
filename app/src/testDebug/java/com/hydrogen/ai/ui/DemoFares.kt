@@ -24,6 +24,8 @@ internal object DemoFares {
     const val COUNT = 200
     const val QUESTION = "Which three train fares are cheapest?"
     const val ANSWER = "**Three lowest fares**\n\n1. **Lyon** · €17 · photo 37\n2. **Nice** · €21 · photo 98\n3. **Paris** · €26 · photo 164"
+    const val QUESTION_ZH = "哪三张车票最便宜？"
+    const val ANSWER_ZH = "**最便宜的三张**\n\n1. **里昂** · €17 · photo 37\n2. **尼斯** · €21 · photo 98\n3. **巴黎** · €26 · photo 164"
 
     private val picks = mapOf(37 to ("Lyon" to 17), 98 to ("Nice" to 21), 164 to ("Paris" to 26))
     private val cities = listOf("Annecy", "Milan", "Turin", "Dijon", "Basel", "Genoa")
@@ -85,7 +87,7 @@ internal object DemoFares {
 }
 
 /** Never opens a connection. It answers one request each time the demo calls [next]: the parts first, then the answer. */
-internal class DemoFaresBackend(private val parts: Int) : ChatBackend {
+internal class DemoFaresBackend(private val parts: Int, private val answer: String) : ChatBackend {
     private val steps = Channel<Unit>(Channel.UNLIMITED)
     private var sent = 0
 
@@ -96,7 +98,7 @@ internal class DemoFaresBackend(private val parts: Int) : ChatBackend {
     override suspend fun sendChat(request: ChatDispatchRequest, config: RelayConfig, bearerToken: String?,
         onStreamDelta: suspend (StreamDelta) -> Unit): ChatDispatchResult {
         steps.receive()
-        return ChatDispatchResult.Success(if (++sent <= parts) "Fares noted." else DemoFares.ANSWER, config.modelId, usedVision = true)
+        return ChatDispatchResult.Success(if (++sent <= parts) "Fares noted." else answer, config.modelId, usedVision = true)
     }
 }
 
@@ -105,4 +107,36 @@ internal object DemoSheets : ImageSheetComposer {
     override suspend fun compose(items: List<AttachmentManifestItem>, firstNumber: Int, onUnreadable: (String) -> Unit) =
         items.first().copy(id = "sheet-$firstNumber")
     override fun discard(item: AttachmentManifestItem) = Unit
+}
+
+/** Three made-up receipts, drawn as plain slips. */
+internal object DemoReceipts {
+    fun photos(filesDir: File, chinese: Boolean): List<AttachmentManifestItem> {
+        val folder = File(filesDir, "hydrogen_attachments").apply { mkdirs() }
+        val slips = if (chinese) listOf(Triple("海港咖啡", "6月3日", "¥42.50"), Triple("街角书店", "6月4日", "¥36.00"), Triple("车站出租", "6月4日", "¥58.00"))
+            else listOf(Triple("Harbor Café", "3 June", "€17.50"), Triple("Corner Books", "4 June", "€6.25"), Triple("Station Taxi", "4 June", "€21.00"))
+        return slips.mapIndexed { index, (shop, date, total) ->
+            val picture = Bitmap.createBitmap(360, 480, Bitmap.Config.ARGB_8888)
+            val canvas = Canvas(picture).apply { drawColor(Color.parseColor("#8d8478")) }
+            val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.parseColor("#fbf8f1") }
+            canvas.drawRect(36f, 24f, 324f, 456f, paint)
+            fun words(text: String, y: Float, size: Float, bold: Boolean = false) {
+                paint.color = Color.parseColor("#2b2220")
+                paint.textSize = size
+                paint.typeface = if (bold) Typeface.DEFAULT_BOLD else Typeface.DEFAULT
+                canvas.drawText(text, 60f, y, paint)
+            }
+            words(shop, 86f, 34f, bold = true)
+            words(date, 124f, 22f)
+            for (line in 0 until 5) {
+                paint.color = Color.parseColor("#c9c2b6")
+                canvas.drawRect(60f, 168f + line * 34, if (line % 2 == 0) 250f else 210f, 178f + line * 34, paint)
+            }
+            words(total, 416f, 48f, bold = true)
+            val file = File(folder, "receipt-$index.png")
+            file.outputStream().use { check(picture.compress(Bitmap.CompressFormat.PNG, 100, it)) }
+            picture.recycle()
+            AttachmentManifestItem("receipt-$index", file.name, "image/png", file.length(), file.toURI().toString())
+        }
+    }
 }

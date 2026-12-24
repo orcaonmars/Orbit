@@ -33,6 +33,15 @@ object ModelDisplayName {
         return cap(raw)
     }
 
+    /**
+     * The [friendly] name for answers shown one under the other, unless a different model among [others] would get the
+     * same one ("qwen2.5:7b-q4_0" and "qwen2.5:7b-q8_0"). Then it is the longer [of] name, which tells them apart.
+     */
+    fun friendlyAmong(modelId: String, others: Collection<String>): String {
+        val name = friendly(modelId)
+        return if (others.any { it != modelId && friendly(it) == name }) of(modelId) else name
+    }
+
     /** Friendly name computed from the untruncated id; [cap] is applied only by the callers. */
     private fun friendlyRaw(modelId: String): String? {
         val base = lastName(modelId) ?: return null

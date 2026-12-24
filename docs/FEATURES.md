@@ -11,7 +11,7 @@ Large batches are not unlimited: file sizes, memory, model support, context and 
 | A tidy model list | Hide models you rarely use from the picker. They stay saved and searchable. | [Choose which models show](PROVIDERS.md#choose-which-models-show) |
 | Downloads you can check | Confirm who signed an APK and that this repository built it. | [Verify a download](../SECURITY.md#verify-a-download) |
 | Builds you can check | Build the release APK yourself and compare it with your own second build or a later release. | [Reproducible release builds](BUILDING.md#reproducible-release-builds) |
-| Compare answers | Ask up to four models in the same conversation. | [Comparison screen](screenshots/showcase/compare.png) |
+| Compare answers | Ask up to four models in the same conversation. | [Comparison screen](screenshots/readme/hero-3-compare.png) |
 | Formulas and diagrams | Read LaTeX math and Mermaid diagrams as pictures, drawn on the phone with no network. Copy keeps the source. | Screen tests, and `:app:diagramDeviceTest` in [device tests](BUILDING.md#device-tests) |
 | Profiles | Keep work and private use apart: each profile has its own keys, chats, settings and paired PC. Add one in **Settings, Profiles**, then switch from the bottom of the chat list. | `ProfilesTest` checks that keys and chats never mix |
 | Tools (MCP) | Let a model use a remote tool server you trust. Add one in **Settings, Tools**. Orbit shows the tool and everything it would send, and asks first; you can set **Always allow** or **Deny** for each tool. Comparisons and web search offer no tools. | `ToolLoopTest` and `ToolChatFlowTest` run chats against a local tool server |

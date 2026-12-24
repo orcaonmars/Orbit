@@ -853,7 +853,7 @@ internal fun ChatBodyContent(
                         canRegenerate = isLast &&
                             RegeneratePolicy.modeFor(messages, message.id) == RegeneratePolicy.Mode.REGENERATE,
                         modelLabel = if (CompareModelsPolicy.showsModelLabel(messages, index)) {
-                            ModelDisplayName.of(message.modelId)
+                            ModelDisplayName.friendlyAmong(message.modelId, messages.map { it.modelId })
                         } else {
                             null
                         },

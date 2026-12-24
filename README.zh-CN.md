@@ -25,10 +25,12 @@
   - 用手机操控 [Orbit Desktop](https://github.com/orcaonmars/orbit-desktop)，启动 Fleet 任务、回答任务中的问题或随时叫停。
 
 <p align="center">
-  <a href="docs/screenshots/showcase/chat.png"><img width="32%" alt="夜景拍摄建议：镜头、快门、ISO 和对焦，这是两个版本中的第二个" src="docs/screenshots/showcase/chat.png"></a>
-  <a href="docs/screenshots/showcase/compare.png"><img width="32%" alt="两个模型为山脊摄影系列拟的标题：Ridge After Dark 和 Stars Over Stone" src="docs/screenshots/showcase/compare.png"></a>
-  <a href="docs/screenshots/showcase/import.png"><img width="32%" alt="导入从 Orbit Desktop 粘贴的分享码对话" src="docs/screenshots/showcase/import.png"></a>
+  <a href="docs/screenshots/readme/hero-1-answer.png"><img width="32%" alt="夜景拍摄建议：镜头、快门、ISO 和对焦，这是两个版本中的第二个" src="docs/screenshots/readme/hero-1-answer.png"></a>
+  <a href="docs/screenshots/readme/hero-3-compare.png"><img width="32%" alt="两个模型为山脊摄影系列拟的标题：Ridge After Dark 和 Stars Over Stone" src="docs/screenshots/readme/hero-3-compare.png"></a>
+  <a href="docs/screenshots/readme/import.png"><img width="32%" alt="设置中的导入对话，支持 ChatGPT、RikkaHub、Kelivo、Chatbox、Cherry Studio 和 Orbit Desktop" src="docs/screenshots/readme/import.png"></a>
 </p>
+
+*以上是真实的应用界面，对话内容为示例。*
 
 ## 安装（Android 8.0 及以上）
 

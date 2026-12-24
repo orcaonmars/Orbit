@@ -152,24 +152,7 @@ internal object DesktopEntry {
                     Modifier.fillMaxSize().safeDrawingPadding().imePadding(),
                     horizontalAlignment = Alignment.CenterHorizontally
                 ) {
-                    Row(
-                        Modifier.widthIn(max = OrbitTheme.width.chat).fillMaxWidth().padding(horizontal = space.xs, vertical = space.xs),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        if (task != null || files != null) {
-                            IconButton(onClick = back, enabled = !controller.busy) {
-                                Icon(OrbitIcons.ArrowBack, if (files != null) uiResources.getString(R.string.ui_return_to_projects) else uiResources.getString(R.string.ui_all_desktop_tasks))
-                            }
-                        } else {
-                            Icon(OrbitIcons.Computer, null, Modifier.padding(space.m), tint = OrbitTheme.colors.accent)
-                        }
-                        Text(uiResources.getString(R.string.studio_settings_desktop), Modifier.weight(1f).semantics { heading() },
-                            style = OrbitTheme.type.titleMedium)
-                        if (info != null && files == null) IconButton(onClick = controller::refresh, enabled = !controller.busy) {
-                            Icon(OrbitIcons.Refresh, uiResources.getString(R.string.ui_refresh_desktop))
-                        }
-                        IconButton(onClick = close) { Icon(OrbitIcons.Close, uiResources.getString(R.string.ui_close_desktop)) }
-                    }
+                    DeskTopBar(controller, back, close)
                     // A refresh must not push the entire task or pairing form down.
                     androidx.compose.foundation.layout.Box(Modifier.widthIn(max = OrbitTheme.width.chat).fillMaxWidth().height(space.xs)) {
                         if (controller.busy && info != null) {
@@ -213,6 +196,34 @@ internal object DesktopEntry {
                 }
             }
         }
+    }
+}
+
+/** The title of the PC window, with Back on a task or a file page. */
+@Composable
+internal fun DeskTopBar(controller: DeskController, back: () -> Unit, close: () -> Unit) {
+    val uiResources = LocalResources.current
+    val space = OrbitTheme.space
+    val task = controller.task
+    val info = controller.info
+    val files = controller.filePage
+    Row(
+        Modifier.widthIn(max = OrbitTheme.width.chat).fillMaxWidth().padding(horizontal = space.xs, vertical = space.xs),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        if (task != null || files != null) {
+            IconButton(onClick = back, enabled = !controller.busy) {
+                Icon(OrbitIcons.ArrowBack, if (files != null) uiResources.getString(R.string.ui_return_to_projects) else uiResources.getString(R.string.ui_all_desktop_tasks))
+            }
+        } else {
+            Icon(OrbitIcons.Computer, null, Modifier.padding(space.m), tint = OrbitTheme.colors.accent)
+        }
+        Text(uiResources.getString(R.string.studio_settings_desktop), Modifier.weight(1f).semantics { heading() },
+            style = OrbitTheme.type.titleMedium)
+        if (info != null && files == null) IconButton(onClick = controller::refresh, enabled = !controller.busy) {
+            Icon(OrbitIcons.Refresh, uiResources.getString(R.string.ui_refresh_desktop))
+        }
+        IconButton(onClick = close) { Icon(OrbitIcons.Close, uiResources.getString(R.string.ui_close_desktop)) }
     }
 }
 
