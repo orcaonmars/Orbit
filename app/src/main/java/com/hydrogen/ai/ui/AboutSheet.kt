@@ -8,6 +8,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.foundation.Image
+import androidx.compose.ui.res.colorResource
 import androidx.compose.ui.res.painterResource
 import androidx.compose.foundation.layout.fillMaxSize
 import com.hydrogen.ai.ui.theme.OrbitIcons
@@ -331,10 +332,10 @@ private fun AppMarkTile() {
         modifier = Modifier
             .size(76.dp)
             .clip(shape)
+            .background(colorResource(R.color.orbit_night_background))
             .border(1.dp, OrbitTheme.colors.line, shape),
         contentAlignment = Alignment.Center
     ) {
-        Image(painterResource(R.drawable.ic_launcher_background), contentDescription = null, modifier = Modifier.fillMaxSize())
         // The adaptive foreground includes the launcher safe zone. Fill the tile, keeping that margin.
         Image(painterResource(R.drawable.ic_launcher_foreground), contentDescription = null, modifier = Modifier.fillMaxSize())
     }

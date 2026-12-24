@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Splash mark on the paper background: the Orbit mark in ink with the dot in Paper's accent. The sun is its own group so the
-     splash animation (ic_splash_mark_paper.xml) can let it rise into place. -->
+<!-- Splash mark on Paper. The dot is its own group, so the splash animation can let it grow into place.
+     Made by scripts/build-icons.mjs in the desktop repository from docs/brand/source. -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="108dp"
     android:height="108dp"
@@ -13,7 +13,7 @@
         android:fillColor="#00000000"
         android:strokeColor="@color/orbit_mark_paper" />
     <group
-        android:name="sun"
+        android:name="dot"
         android:pivotX="59.32"
         android:pivotY="37.85">
         <path

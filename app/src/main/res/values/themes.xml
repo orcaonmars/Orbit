@@ -7,7 +7,7 @@
         <item name="android:windowLightStatusBar">false</item>
     </style>
 
-    <!-- Launch theme: the Orbit mark turns a quarter on the background, then the app theme takes over. -->
+    <!-- Launch theme: the dot of the Orbit mark grows into place, then the app theme takes over. -->
     <style name="Theme.Orbit.Starting" parent="Theme.SplashScreen">
         <item name="windowSplashScreenBackground">@color/orbit_night_background</item>
         <item name="android:windowLightStatusBar">false</item>

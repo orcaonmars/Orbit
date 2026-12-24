@@ -3,7 +3,7 @@ package com.hydrogen.ai.ui
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.graphics.Canvas
-import android.graphics.Path
+import android.graphics.Paint
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.size
@@ -11,7 +11,9 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.asAndroidPath
 import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.graphics.vector.PathParser
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.test.onNodeWithTag
@@ -80,15 +82,25 @@ class BrandMarkTest {
             val xml = File(res, "drawable/$name.xml").readText()
             val drawing = if (name == "ic_orbit_glyph") micro else app
             val (orbit, dot) = Regex("<path\\s[^>]*>").findAll(xml).map { it.value }.toList().also { assertEquals(name, 2, it.size) }
-            assertTrue("$name has another orbit: $orbit", "android:pathData=\"${drawing.orbit}\"" in orbit)
-            assertTrue("$name has another line: $orbit", "android:strokeWidth=\"${drawing.line}\"" in orbit)
-            assertTrue("The line in $name must be $colour: $orbit", "android:strokeColor=\"$colour\"" in orbit)
+            if (name == "ic_launcher_monochrome") {
+                // Filled shapes only. theThemedIconHasTheLaunchersShape compares it with the launcher icon.
+                assertFalse(name, "stroke" in orbit)
+                assertTrue("The orbit in $name must be $colour: $orbit", "android:fillColor=\"$colour\"" in orbit)
+            } else {
+                assertTrue("$name has another orbit: $orbit", "android:pathData=\"${drawing.orbit}\"" in orbit)
+                assertTrue("$name has another line: $orbit", "android:strokeWidth=\"${drawing.line}\"" in orbit)
+                assertTrue("The line in $name must be $colour: $orbit", "android:strokeColor=\"$colour\"" in orbit)
+            }
             assertTrue("$name has another dot: $dot", "android:pathData=\"${drawing.dotPath}\"" in dot)
             val dotColour = if (colour.startsWith("@")) "${colour}_dot" else colour
             assertTrue("The dot in $name must be $dotColour: $dot", "android:fillColor=\"$dotColour\"" in dot)
             assertFalse("$name must be flat", "gradient" in xml)
         }
-        assertFalse("The launcher tile must be flat", "gradient" in File(res, "drawable/ic_launcher_background.xml").readText())
+        for (icon in listOf("mipmap-anydpi/ic_launcher", "mipmap-anydpi/ic_launcher_round", "drawable/ic_shortcut_new_chat",
+            "drawable/ic_shortcut_photo", "drawable/ic_shortcut_voice")) {
+            assertTrue("$icon must be on the flat tile",
+                "<background android:drawable=\"@color/orbit_night_background\" />" in File(res, "$icon.xml").readText())
+        }
         val shapes = Regex("<(path|circle) [^>]+>")
         val drawn = shapes.findAll(File(root, "docs/brand/source/app.svg").readText()).map { it.value }.toList()
         assertEquals("The page's mark", drawn, shapes.findAll(File(root, "docs/site/mark.svg").readText()).map { it.value }.toList())
@@ -96,10 +108,25 @@ class BrandMarkTest {
         assertTrue("The dot has the default accent", "#${hex(R.color.orbit_mark_dot)}".uppercase() in drawn[1])
     }
 
+    private fun draw(icon: Int, size: Int): Bitmap {
+        val bitmap = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
+        RuntimeEnvironment.getApplication().getDrawable(icon)!!.apply { setBounds(0, 0, size, size) }.draw(Canvas(bitmap))
+        return bitmap
+    }
+
+    @Test fun theThemedIconHasTheLaunchersShape() {
+        val themed = draw(R.drawable.ic_launcher_monochrome, 540)
+        val launcher = draw(R.drawable.ic_launcher_foreground, 540)
+        var off = 0
+        for (x in 0 until 540) for (y in 0 until 540) {
+            if (abs((themed.getPixel(x, y) ushr 24) - (launcher.getPixel(x, y) ushr 24)) > 96) off++
+        }
+        // Edges may be smoothed a little differently, never by half a pixel.
+        assertEquals("Pixels that differ", 0, off)
+    }
+
     @Test fun theLauncherMarkStaysInTheSafeZone() {
-        val bitmap = Bitmap.createBitmap(1080, 1080, Bitmap.Config.ARGB_8888)
-        RuntimeEnvironment.getApplication().getDrawable(R.drawable.ic_launcher_foreground)!!
-            .apply { setBounds(0, 0, 1080, 1080) }.draw(Canvas(bitmap))
+        val bitmap = draw(R.drawable.ic_launcher_foreground, 1080)
         var drawn = 0
         for (x in 0 until 1080 step 2) for (y in 0 until 1080 step 2) if (bitmap.getPixel(x, y) ushr 24 > 8) {
             drawn++
@@ -129,23 +156,29 @@ class BrandMarkTest {
     }
 
     /**
-     * The store icons are the launcher icon's visible 72 dp with rounded corners. To write them again after a change,
-     * run this test with ORBIT_WRITE_ICONS=1 in the environment.
+     * The store icons are the launcher icon's visible 72 dp in the drawing for large sizes, as a full square, because
+     * each store rounds the corners.
+     * scripts/build-icons.mjs in the desktop repository writes them, with --android and the path of this one.
      */
-    @Test fun storeIconsMatchTheLauncherIcon() {
+    @Test fun storeIconsAreTheLargeDrawingOnTheLaunchersTile() {
         val expected = Bitmap.createBitmap(512, 512, Bitmap.Config.ARGB_8888)
         val context = RuntimeEnvironment.getApplication()
         Canvas(expected).apply {
-            clipPath(Path().apply { addRoundRect(0f, 0f, 512f, 512f, 44f, 44f, Path.Direction.CW) })
-            for (layer in listOf(R.drawable.ic_launcher_background, R.drawable.ic_launcher_foreground)) {
-                context.getDrawable(layer)!!.apply { setBounds(-128, -128, 640, 640) }.draw(this)
-            }
+            drawColor(context.getColor(R.color.orbit_night_background))
+            scale(512 / 72f, 512 / 72f)
+            translate(-18f, -18f)
+            val hero = master("hero")
+            drawPath(PathParser().parsePathString(hero.orbit).toPath().asAndroidPath(), Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                style = Paint.Style.STROKE
+                strokeCap = Paint.Cap.ROUND
+                strokeWidth = hero.line.toFloat()
+                color = context.getColor(R.color.orbit_mark)
+            })
+            drawCircle(hero.x, hero.y, hero.radius, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = context.getColor(R.color.orbit_mark_dot) })
         }
         for (language in listOf("en-US", "zh-CN")) {
             val file = File(root, "fastlane/metadata/android/$language/images/icon.png")
-            if (System.getenv("ORBIT_WRITE_ICONS") == "1") {
-                file.outputStream().use { expected.compress(Bitmap.CompressFormat.PNG, 100, it) }
-            }
+            assertTrue("Google Play takes at most 1024 KB", file.length() <= 1024 * 1024)
             val actual = BitmapFactory.decodeFile(file.path)
             assertEquals(512, actual.width)
             assertEquals(512, actual.height)
