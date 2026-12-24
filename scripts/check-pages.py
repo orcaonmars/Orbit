@@ -1,5 +1,6 @@
 """Offline checks for the Android project page. Run from any directory with Python 3.9+."""
 
+import json
 import re
 from html.parser import HTMLParser
 from pathlib import Path
@@ -64,6 +65,10 @@ page = Page()
 page.feed((DOCS / "index.html").read_text(encoding="utf-8"))
 page.close()
 check((DOCS / ".nojekyll").exists(), "plain static hosting")
+icons = json.loads((DOCS / "site/manifest.webmanifest").read_text(encoding="utf-8"))["icons"]
+for icon in icons:
+    local(DOCS / "site", icon["src"], DOCS)
+check(any(icon.get("purpose") == "maskable" for icon in icons), "an icon that phones may crop")
 check(not page.videos, "real screens, not a promo clip")
 check(page.primaries == 1, "one primary action")
 check(len(page.screens) >= 3 and page.screens.issubset(page.links), "full-size screenshots")

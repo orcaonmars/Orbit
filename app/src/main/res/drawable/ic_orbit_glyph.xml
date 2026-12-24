@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- The Orbit mark as a 24dp monochrome glyph that the system tints: the Quick Settings tile and every notification.
-     docs/brand/source/micro.svg, the drawing for small sizes. -->
+<!-- The mark for small sizes, which the system tints: the Quick Settings tile and every notification.
+     Made by scripts/build-icons.mjs in the desktop repository from docs/brand/source. -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="24dp"
     android:height="24dp"

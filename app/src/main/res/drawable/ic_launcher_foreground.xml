@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- The Orbit mark, docs/brand/source/app.svg: a tilted orbit with a dot in its gap. BrandMarkTest keeps every
-     copy the same. Everything stays within radius 32.3 of the centre, inside the 66dp adaptive-icon safe zone. -->
+<!-- The Orbit mark. Everything stays within radius 32.3 of the middle, inside the 66dp safe zone.
+     Made by scripts/build-icons.mjs in the desktop repository from docs/brand/source. -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="108dp"
     android:height="108dp"
