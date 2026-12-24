@@ -404,6 +404,8 @@ fun ChatScreen(
     // The chat list's view (all chats, archived, or a project) and the project sheet: "" is a new project, else its id.
     var drawerView by rememberSaveable { mutableStateOf(DrawerView.MAIN) }
     val profiles = rememberProfileSwitcher(viewModel)
+    val toolServers = viewModel.toolServers
+    var showTools by rememberSaveable { mutableStateOf(false) }
     var requestedFind by remember { mutableStateOf<Pair<String, String>?>(null) }
     var projectSheet by remember { mutableStateOf<String?>(null) }
     // A chat waiting to go into the project being created from "Move to project".
@@ -1140,6 +1142,7 @@ fun ChatScreen(
         StudioSettingsScreen(
             query = settingsQuery, onQueryChange = { settingsQuery = it },
             onProfiles = { profiles.managing = true },
+            onTools = toolServers?.let { { showTools = true } },
             onPersonal = { showPersonal = true },
             onMemory = { showMemory = true },
             onModels = { settingsPreset = null; showSettings = true },
@@ -1163,6 +1166,7 @@ fun ChatScreen(
         )
     }
     ProfileDialogs(profiles)
+    if (showTools && toolServers != null) ToolServersDialog(toolServers) { showTools = false }
     if (showAppearance && appearanceController != null) {
         AppearanceSheet(controller = appearanceController, onDismiss = { showAppearance = false })
     }
