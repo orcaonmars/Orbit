@@ -118,6 +118,7 @@ fun StudioSettingsScreen(
     onBackup: () -> Unit,
     onRestore: () -> Unit,
     onOnlineBackup: (() -> Unit)? = null,
+    onUsage: (() -> Unit)? = null,
     onImportHistory: (() -> Unit)? = null,
     onPasteChatCode: (() -> Unit)? = null,
     onExportMarkdown: () -> Unit,
@@ -166,6 +167,10 @@ fun StudioSettingsScreen(
             SettingsDestination(stringResource(R.string.studio_settings_privacy),
                 stringResource(R.string.studio_settings_privacy_hint), OrbitIcons.Shield, onPrivacy,
                 searchKeywords = StudioSettingsSearchKeywords.PRIVACY),
+            onUsage?.let {
+                SettingsDestination(stringResource(R.string.usage), stringResource(R.string.usage_hint), OrbitIcons.Info, it,
+                    searchKeywords = listOf("cost", "spend", "money", "tokens", "bill", "price"))
+            },
             SettingsDestination(stringResource(R.string.studio_settings_backup),
                 stringResource(R.string.studio_settings_backup_hint), OrbitIcons.Archive, onBackup, actsHere = true,
                 searchKeywords = StudioSettingsSearchKeywords.BACKUP),

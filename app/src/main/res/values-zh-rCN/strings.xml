@@ -2452,4 +2452,13 @@
     <string name="online_backup_wrong_secret">这个密码打不开备份，或者文件已损坏。</string>
     <string name="online_backup_storage">没能在手机上保存。请检查存储空间后再试。</string>
     <string name="privacy_card_online_backup">只有在你点「立即备份」时，在线备份才会把对话发到你设置的文件夹，并且会先在手机上加密。</string>
+    <string name="usage">用量</string>
+    <string name="usage_hint">按模型和对话查看费用</string>
+    <string name="usage_days">%1$d 天</string>
+    <string name="usage_all">全部时间</string>
+    <string name="usage_empty">这段时间没有请求。</string>
+    <string name="usage_by_model">按模型</string>
+    <string name="usage_by_chat">按对话</string>
+    <string name="usage_earlier">被编辑或重新生成替换掉的回复，不含在上面的总数里：</string>
+    <string name="usage_note">根据已保存的对话在这部手机上统计，不含已删除的对话和临时对话。这不是账单：费用未知不等于零，免费额度、折扣和其他费用都可能影响实际支付金额。</string>
 </resources>
