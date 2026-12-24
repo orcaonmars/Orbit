@@ -1,5 +1,7 @@
 package com.hydrogen.ai.ui
 
+import com.hydrogen.ai.ui.components.OrbitFilterChip
+import com.hydrogen.ai.ui.components.orbitToggle
 import android.Manifest
 import android.content.pm.PackageManager
 import android.os.Build
@@ -17,10 +19,8 @@ import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
@@ -145,7 +145,7 @@ private fun PromptCard(prompt: ScheduledPrompt, onSwitch: (Boolean) -> Unit, onE
         DateUtils.FORMAT_ABBREV_ALL or DateUtils.FORMAT_SHOW_TIME)
     Surface(color = colors.surface2, contentColor = colors.text, shape = OrbitTheme.shapes.m) {
         Column(Modifier.fillMaxWidth().padding(space.m), verticalArrangement = Arrangement.spacedBy(space.xs)) {
-            Row(Modifier.fillMaxWidth().toggleable(prompt.on, role = Role.Switch, onValueChange = onSwitch), verticalAlignment = Alignment.CenterVertically) {
+            Row(Modifier.fillMaxWidth().orbitToggle(prompt.on, role = Role.Switch, onValueChange = onSwitch), verticalAlignment = Alignment.CenterVertically) {
                 Text(prompt.name, Modifier.weight(1f).padding(end = space.s), style = type.titleSmall)
                 Switch(prompt.on, null)
             }
@@ -195,7 +195,7 @@ private fun PromptEditor(schedule: ScheduledPrompts, old: ScheduledPrompt?, chos
         val first = WeekFields.of(locale).firstDayOfWeek
         List(7) { first.plus(it.toLong()) }.forEach { day ->
             val digit = day.value.digitToChar()
-            FilterChip(selected = digit in days, onClick = { days = if (digit in days) days.filter { it != digit } else days + digit },
+            OrbitFilterChip(selected = digit in days, onClick = { days = if (digit in days) days.filter { it != digit } else days + digit },
                 label = { Text(DayOfWeek.from(day).getDisplayName(TextStyle.SHORT, locale)) })
         }
     }

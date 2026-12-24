@@ -1,5 +1,7 @@
 package com.hydrogen.ai.ui
 
+import com.hydrogen.ai.ui.theme.lightTick
+import androidx.compose.ui.platform.LocalHapticFeedback
 import com.hydrogen.ai.R
 
 import androidx.compose.animation.core.animateFloatAsState
@@ -44,6 +46,7 @@ internal fun FollowUpChips(chat: Conversation, index: Int, enabled: Boolean, onP
     val shape = OrbitTheme.shapes.l
     val colors = OrbitTheme.colors
     val motion = OrbitTheme.motion
+    val haptics = LocalHapticFeedback.current
     FlowRow(
         horizontalArrangement = Arrangement.spacedBy(space.xs),
         verticalArrangement = Arrangement.spacedBy(space.xs)
@@ -55,7 +58,7 @@ internal fun FollowUpChips(chat: Conversation, index: Int, enabled: Boolean, onP
             Box(
                 Modifier.graphicsLayer { scaleX = scale.value; scaleY = scale.value }.clip(shape).border(1.dp, colors.line, shape)
                     .clickable(presses, LocalIndication.current, enabled = enabled, role = Role.Button,
-                        onClickLabel = uiResources.getString(R.string.ui_add_to_draft)) { onPick(item) }
+                        onClickLabel = uiResources.getString(R.string.ui_add_to_draft)) { haptics.lightTick(); onPick(item) }
                     .heightIn(min = space.touch)
                     .padding(horizontal = space.m, vertical = space.s),
                 contentAlignment = Alignment.Center

@@ -1,5 +1,6 @@
 package com.hydrogen.ai.ui
 
+import com.hydrogen.ai.ui.components.orbitToggle
 import com.hydrogen.ai.ui.components.OrbitSheet
 import com.hydrogen.ai.ui.components.OrbitButtonStyle
 import com.hydrogen.ai.ui.components.OrbitButton
@@ -19,7 +20,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
@@ -109,7 +109,7 @@ fun MemorySheet(
                     modifier = Modifier
                         .fillMaxWidth()
                         .heightIn(min = OrbitTheme.space.row)
-                        .toggleable(value = enabled, role = Role.Switch, onValueChange = onSetEnabled)
+                        .orbitToggle(value = enabled, role = Role.Switch, onValueChange = onSetEnabled)
                         .padding(horizontal = OrbitTheme.space.m, vertical = OrbitTheme.space.s),
                     verticalAlignment = Alignment.CenterVertically
                 ) {

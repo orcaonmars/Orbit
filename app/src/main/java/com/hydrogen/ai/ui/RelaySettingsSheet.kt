@@ -1,5 +1,7 @@
 package com.hydrogen.ai.ui
 
+import com.hydrogen.ai.ui.components.OrbitFilterChip
+import com.hydrogen.ai.ui.components.orbitToggle
 import com.hydrogen.ai.ui.components.OrbitSheet
 import com.hydrogen.ai.ui.components.OrbitListRow
 import com.hydrogen.ai.ui.components.OrbitTextField
@@ -36,11 +38,9 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -556,7 +556,7 @@ internal fun RelaySettingsSheet(
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(OrbitTheme.space.s)) {
                         pcServers.forEach { (label, url) ->
                             val chosen = ProviderPresets.normalizeBaseUrl(baseUrl).equals(url, ignoreCase = true)
-                            FilterChip(
+                            OrbitFilterChip(
                                 selected = chosen,
                                 onClick = { baseUrl = url; validationError = null },
                                 label = { Text(label) }
@@ -716,7 +716,7 @@ internal fun RelaySettingsSheet(
 
             SectionLabel(uiResources.getString(R.string.ui_2_choose_a_model))
             if (preset == ProviderPreset.OPENROUTER) {
-                FilterChip(
+                OrbitFilterChip(
                     selected = openRouterFreeOnly,
                     onClick = {
                         openRouterFreeOnly = !openRouterFreeOnly
@@ -916,7 +916,7 @@ internal fun RelaySettingsSheet(
                 Text(uiResources.getString(R.string.ui_api_format), style = MaterialTheme.typography.titleSmall)
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(OrbitTheme.space.s)) {
                     com.hydrogen.ai.model.OpenAiProtocol.entries.forEach { protocol ->
-                        FilterChip(
+                        OrbitFilterChip(
                             selected = openAiProtocol == protocol,
                             onClick = { openAiProtocol = protocol },
                             label = { Text(protocol.label) },
@@ -965,7 +965,7 @@ internal fun RelaySettingsSheet(
                     val budget = if (cleanApisBudget && mode != ReasoningMode.AUTO) {
                         com.hydrogen.ai.model.ReasoningPolicy.cleanApisBudget(effectiveUrl, mode)
                     } else null
-                    FilterChip(
+                    OrbitFilterChip(
                         selected = effectiveMode == mode,
                         enabled = mode in availableModes,
                         onClick = { reasoningMode = mode },
@@ -1342,7 +1342,7 @@ internal fun SwitchRow(label: String, checked: Boolean, onChange: (Boolean) -> U
         modifier = Modifier
             .fillMaxWidth()
             .heightIn(min = OrbitTheme.space.touch)
-            .toggleable(
+            .orbitToggle(
                 value = checked,
                 role = Role.Switch,
                 onValueChange = onChange

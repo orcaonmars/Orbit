@@ -1,5 +1,8 @@
 package com.hydrogen.ai.desktop
 
+import com.hydrogen.ai.ui.theme.RunStage
+import com.hydrogen.ai.ui.theme.RunFeedback
+import com.hydrogen.ai.ui.components.OrbitFilterChip
 import androidx.compose.ui.platform.LocalResources
 import com.hydrogen.ai.R
 
@@ -20,7 +23,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.Button
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
@@ -72,7 +74,7 @@ internal fun DeskTasks(
                 if (info.folders.size <= 8) {
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(space.s)) {
                         info.folders.forEach { item ->
-                            FilterChip(
+                            OrbitFilterChip(
                                 selected = item == folder, onClick = { folder = item }, enabled = !controller.busy,
                                 label = { Text(item.name) }
                             )
@@ -157,6 +159,16 @@ private fun DeskFolderPicker(folders: List<DeskFolder>, selected: DeskFolder?, e
     }
 }
 
+/** Steps waiting for a review hold the task up, whatever its state says. */
+internal val DeskTask.stage get() = when {
+    summary.pending > 0 -> RunStage.WAITING
+    summary.state == "working" -> RunStage.RUNNING
+    error != null -> RunStage.FAILED
+    summary.state == "finished" -> RunStage.DONE
+    summary.state == "waiting" -> RunStage.WAITING
+    else -> RunStage.STOPPED
+}
+
 @Composable
 private fun DeskStatus(summary: DeskSummary, detailed: Boolean = false) {
     val uiResources = LocalResources.current
@@ -199,6 +211,7 @@ internal fun DeskTaskPanel(controller: DeskController, task: DeskTask) {
     val pending = task.steps.filter { it.pending }
     val busy = controller.busy
     val list = rememberLazyListState()
+    RunFeedback(mapOf(task.summary.id to task.stage))
     LaunchedEffect(controller.problem) { if (controller.problem != null) list.scrollToItem(0) }
     LazyColumn(state = list, contentPadding = PaddingValues(space.l), verticalArrangement = Arrangement.spacedBy(space.m)) {
         item { DeskNavigation(controller) }

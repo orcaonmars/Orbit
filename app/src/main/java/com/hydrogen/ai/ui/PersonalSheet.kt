@@ -1,5 +1,6 @@
 package com.hydrogen.ai.ui
 
+import com.hydrogen.ai.ui.components.OrbitFilterChip
 import com.hydrogen.ai.ui.components.OrbitSheet
 import com.hydrogen.ai.ui.components.OrbitButton
 import com.hydrogen.ai.ui.components.OrbitTextField
@@ -15,7 +16,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -128,7 +128,7 @@ fun PersonalSheet(
                     // The theme's secondaryContainer sits close to the sheet colour, so a picked
                     // chip used to look like it had lost its outline. Accent fill, accent edge and
                     // a check mark make "on" read at a glance, and not by colour alone.
-                    FilterChip(
+                    OrbitFilterChip(
                         selected = selected,
                         onClick = { style = Personal.toggleChip(style, chip) },
                         label = { Text(personalChipLabel(uiResources, chip)) },

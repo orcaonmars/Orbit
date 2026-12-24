@@ -1,5 +1,6 @@
 package com.hydrogen.ai.ui
 
+import com.hydrogen.ai.ui.components.orbitChoice
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.platform.LocalContext
 import com.hydrogen.ai.R
@@ -17,7 +18,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.selection.selectable
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Text
@@ -103,7 +103,7 @@ fun CompareModelsDialog(
                     modifier = Modifier
                         .fillMaxWidth()
                         .clip(OrbitTheme.shapes.m)
-                        .selectable(
+                        .orbitChoice(
                             selected = isSelected,
                             onClick = { selected = id; typed = "" },
                             role = Role.RadioButton

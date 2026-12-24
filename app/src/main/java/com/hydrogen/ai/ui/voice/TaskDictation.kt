@@ -1,5 +1,7 @@
 package com.hydrogen.ai.ui.voice
 
+import com.hydrogen.ai.ui.theme.lightTick
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalResources
 import com.hydrogen.ai.R
 
@@ -80,6 +82,7 @@ private fun TaskDictationDialog(
     val uiResources = LocalResources.current
     val context = LocalContext.current
     val speech = rememberInAppSpeech()
+    val haptics = LocalHapticFeedback.current
     var error by remember { mutableStateOf<String?>(null) }
     var words by remember { mutableStateOf<String?>(null) }
 
@@ -90,10 +93,12 @@ private fun TaskDictationDialog(
         speech.start(
             InAppSpeech.Mode.DICTATION,
             onResult = { heard ->
+                if (speech.inForeground) haptics.lightTick()
                 if (heard == null) error = Dictation.NO_SPEECH_MESSAGE else words = heard
             },
             onFailure = { error = it }
         )
+        if (speech.active) haptics.lightTick()
     }
 
     val permission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {

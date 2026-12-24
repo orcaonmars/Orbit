@@ -1,5 +1,6 @@
 package com.hydrogen.ai.ui
 
+import com.hydrogen.ai.ui.components.orbitToggle
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -12,7 +13,6 @@ import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Icon
@@ -135,7 +135,7 @@ private fun ServerPanel(server: McpServer, state: McpState, servers: McpServers,
         problem?.let {
             Text(it, Modifier.semantics { liveRegion = LiveRegionMode.Polite }, style = OrbitTheme.type.bodyMedium, color = colors.negative)
         }
-        Row(Modifier.fillMaxWidth().heightIn(min = space.row).toggleable(server.enabled, enabled = idle, role = Role.Switch) { on ->
+        Row(Modifier.fillMaxWidth().heightIn(min = space.row).orbitToggle(server.enabled, enabled = idle, role = Role.Switch) { on ->
             servers.start { setEnabled(server.id, on) }
         }, verticalAlignment = Alignment.CenterVertically) {
             Text(stringResource(R.string.tools_use_server), Modifier.weight(1f), style = OrbitTheme.type.bodyLarge)

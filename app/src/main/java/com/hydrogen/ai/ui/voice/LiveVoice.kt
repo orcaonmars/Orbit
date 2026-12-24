@@ -36,10 +36,12 @@ internal class LiveVoice(
     private val dial: LiveDial,
     private val audio: () -> LiveAudio,
     private val now: () -> Long = SystemClock::elapsedRealtime,
-    private val post: (() -> Unit) -> Unit = Handler(Looper.getMainLooper()).let { main -> { work -> main.post(work) } }
+    private val post: (() -> Unit) -> Unit = Handler(Looper.getMainLooper()).let { main -> { work -> main.post(work) } },
+    /** Felt when a conversation starts and when it ends. */
+    private val tick: () -> Unit = {}
 ) {
-    constructor(context: Context, viewModel: ChatViewModel, resources: () -> Resources, tell: (String) -> Unit) :
-        this(viewModel, resources, tell, OpenAiLiveDial(), { PhoneLiveAudio(context) })
+    constructor(context: Context, viewModel: ChatViewModel, resources: () -> Resources, tell: (String) -> Unit, tick: () -> Unit) :
+        this(viewModel, resources, tell, OpenAiLiveDial(), { PhoneLiveAudio(context) }, tick = tick)
 
     var choosing by mutableStateOf(false)
     var session by mutableStateOf<LiveSession?>(null)
@@ -54,6 +56,7 @@ internal class LiveVoice(
         session = LiveSession(model, talk, dial, audio(), now, post, resources().getString(R.string.live_unwritten),
             { viewModel.addLiveTurn(talk.chatId, model, it) }) { reason, error ->
             session = null
+            tick()
             val words = when (reason) {
                 LiveEnd.PERSON -> null
                 LiveEnd.QUIET -> R.string.live_ended_quiet
@@ -66,6 +69,7 @@ internal class LiveVoice(
             }
             (error?.userMessage ?: words?.let { resources().getString(it) })?.let(tell)
         }
+        tick()
     }
 
     fun end() {

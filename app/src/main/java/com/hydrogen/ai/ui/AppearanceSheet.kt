@@ -1,5 +1,12 @@
 package com.hydrogen.ai.ui
 
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.LaunchedEffect
+import com.hydrogen.ai.ui.theme.toggled
+import com.hydrogen.ai.ui.components.orbitChoice
+import com.hydrogen.ai.ui.components.orbitToggle
 import com.hydrogen.ai.ui.components.OrbitSheet
 import androidx.compose.ui.platform.LocalResources
 import com.hydrogen.ai.R
@@ -34,9 +41,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
-import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -52,7 +57,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.semantics.Role
@@ -110,6 +114,12 @@ internal fun AppearancePanel(controller: AppearanceController, modifier: Modifie
     val uiResources = LocalResources.current
     val prefs = controller.prefs
     val haptics = LocalHapticFeedback.current
+    // Turning haptics on is felt once they are on: until then the switch's own tap is still silent.
+    var turnedOn by remember { mutableStateOf(false) }
+    LaunchedEffect(prefs.haptics) {
+        if (prefs.haptics && turnedOn) haptics.toggled(true)
+        turnedOn = false
+    }
     val systemDark = isSystemInDarkTheme()
     val dark = prefs.isDark(systemDark)
     val space = OrbitTheme.space
@@ -155,7 +165,6 @@ internal fun AppearancePanel(controller: AppearanceController, modifier: Modifie
                 prefs = prefs,
                 systemDark = systemDark,
                 onSelect = { mode ->
-                    haptics.performHapticFeedback(HapticFeedbackType.SegmentTick)
                     controller.onChange(prefs.copy(themeMode = mode))
                 }
             )
@@ -198,7 +207,6 @@ internal fun AppearancePanel(controller: AppearanceController, modifier: Modifie
                                 edge = accent.edgeFor(themeDark),
                                 selected = id == prefs.accent,
                                 onClick = {
-                                    haptics.performHapticFeedback(HapticFeedbackType.SegmentTick)
                                     controller.onChange(prefs.copy(accent = id))
                                 }
                             )
@@ -220,11 +228,10 @@ internal fun AppearancePanel(controller: AppearanceController, modifier: Modifie
                     modifier = Modifier
                         .fillMaxWidth()
                         .heightIn(min = space.touch)
-                        .toggleable(
+                        .orbitToggle(
                             value = prefs.pureBlack,
                             role = Role.Switch,
                             onValueChange = {
-                                haptics.performHapticFeedback(HapticFeedbackType.SegmentTick)
                                 controller.onChange(prefs.copy(pureBlack = it))
                             }
                         )
@@ -260,12 +267,11 @@ internal fun AppearancePanel(controller: AppearanceController, modifier: Modifie
                     modifier = Modifier
                         .fillMaxWidth()
                         .heightIn(min = space.touch)
-                        .toggleable(
+                        .orbitToggle(
                             value = prefs.haptics,
                             role = Role.Switch,
                             onValueChange = { on ->
-                                // Enabling buzzes once so the change can be felt; the gate is still off until it lands.
-                                if (on) haptics.performHapticFeedback(HapticFeedbackType.SegmentTick)
+                                turnedOn = on
                                 controller.onChange(prefs.copy(haptics = on))
                             }
                         )
@@ -297,7 +303,7 @@ internal fun AppearancePanel(controller: AppearanceController, modifier: Modifie
         ) {
             Row(
                 modifier = Modifier.fillMaxWidth().heightIn(min = space.touch)
-                    .toggleable(value = prefs.followUpQuestions, role = Role.Switch) {
+                    .orbitToggle(value = prefs.followUpQuestions, role = Role.Switch) {
                         controller.onChange(prefs.copy(followUpQuestions = it))
                     }
                     .padding(horizontal = space.l, vertical = space.m),
@@ -467,7 +473,7 @@ private fun ThemeChoiceCard(
         border = BorderStroke(if (selected) 2.dp else 1.dp, borderColor),
         modifier = modifier
             .clip(shape)
-            .selectable(selected = selected, role = Role.RadioButton, onClick = onClick)
+            .orbitChoice(selected = selected, role = Role.RadioButton, onClick = onClick)
             .semantics(mergeDescendants = true) { }
     ) {
         Column(
@@ -683,7 +689,7 @@ private fun AccentSwatch(label: String, fill: Color, onFill: Color, edge: Color,
             .widthIn(min = 52.dp)
             .heightIn(min = OrbitTheme.space.touch)
             .clip(OrbitTheme.shapes.m)
-            .selectable(selected = selected, role = Role.RadioButton, onClick = onClick)
+            .orbitChoice(selected = selected, role = Role.RadioButton, onClick = onClick)
             .semantics(mergeDescendants = true) { }
             .padding(horizontal = OrbitTheme.space.xxs, vertical = OrbitTheme.space.xs)
     ) {

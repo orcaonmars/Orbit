@@ -1,5 +1,6 @@
 package com.hydrogen.ai.ui
 
+import com.hydrogen.ai.ui.components.orbitToggle
 import com.hydrogen.ai.ui.components.OrbitNoticesOver
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalResources
@@ -7,7 +8,6 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Switch
@@ -297,7 +297,7 @@ private fun SettingsSwitchRow(row: SettingsDestination, checked: Boolean) {
     val colors = OrbitTheme.colors
     Row(
         Modifier.fillMaxWidth().heightIn(min = space.row)
-            .toggleable(value = checked, role = Role.Switch) { row.open() }
+            .orbitToggle(value = checked, role = Role.Switch) { row.open() }
             .padding(horizontal = space.l, vertical = space.m),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(space.m)

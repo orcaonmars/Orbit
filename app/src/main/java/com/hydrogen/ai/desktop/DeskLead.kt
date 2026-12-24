@@ -1,5 +1,6 @@
 package com.hydrogen.ai.desktop
 
+import com.hydrogen.ai.ui.theme.RunStage
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
@@ -98,6 +99,14 @@ internal data class DeskLeadRun(
 
     val plan get() = DeskLeadPlan(revision, goal, folder, commit, provider, model, capUsd, listOf(parallel, turns, minutes),
         tasks.map { listOf(it.number, it.name, it.scope, it.after, it.role, it.model, it.why) }, models)
+
+    val stage get() = when (phase) {
+        "planning", "running" -> RunStage.RUNNING
+        "ready", "applied" -> RunStage.DONE
+        "failed" -> RunStage.FAILED
+        "stopped" -> RunStage.STOPPED
+        else -> RunStage.WAITING
+    }
 
     /** The plan waits, but it could not be shown in full here. */
     val reviewOnPc get() = phase == "plan-review" && revision == null

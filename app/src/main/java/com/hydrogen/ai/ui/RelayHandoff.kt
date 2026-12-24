@@ -1,5 +1,7 @@
 package com.hydrogen.ai.ui
 
+import com.hydrogen.ai.ui.components.orbitChoice
+import com.hydrogen.ai.ui.components.orbitToggle
 import com.hydrogen.ai.ui.components.OrbitButton
 import androidx.compose.ui.platform.LocalResources
 import com.hydrogen.ai.R
@@ -13,9 +15,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
-import androidx.compose.foundation.selection.toggleable
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -169,7 +169,7 @@ internal fun RelayOrderDialog(
                     contentPadding = androidx.compose.foundation.layout.PaddingValues(space.l),
                     verticalArrangement = Arrangement.spacedBy(space.s)) {
                     item {
-                        Row(Modifier.fillMaxWidth().toggleable(value = order.enabled, role = Role.Switch,
+                        Row(Modifier.fillMaxWidth().orbitToggle(value = order.enabled, role = Role.Switch,
                             onValueChange = { save(order.copy(enabled = it)) }),
                             verticalAlignment = Alignment.CenterVertically) {
                             Text(uiResources.getString(R.string.ui_offer_another_service_when_one_is_busy), Modifier.weight(1f), style = type.bodyLarge)
@@ -191,7 +191,7 @@ internal fun RelayOrderDialog(
                             ProviderPresets.serviceNameFor(saved.route, saved.baseUrl) ?: saved.baseUrl
                         }
                         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                            Row(Modifier.weight(1f).toggleable(value = chosen, enabled = !full, role = Role.Checkbox,
+                            Row(Modifier.weight(1f).orbitToggle(value = chosen, enabled = !full, role = Role.Checkbox,
                                 onValueChange = { on ->
                                     save(order.copy(backups = if (on) order.backups + preference else order.backups - preference))
                                 }), verticalAlignment = Alignment.CenterVertically) {
@@ -215,7 +215,7 @@ internal fun RelayOrderDialog(
                     item {
                         Column(Modifier.selectableGroup()) {
                             relayCarryChoices(uiResources).forEach { (value, label) ->
-                                Row(Modifier.fillMaxWidth().selectable(selected = order.carry == value, role = Role.RadioButton,
+                                Row(Modifier.fillMaxWidth().orbitChoice(selected = order.carry == value, role = Role.RadioButton,
                                     onClick = { save(order.copy(carry = value)) }).padding(vertical = space.xs),
                                     verticalAlignment = Alignment.CenterVertically) {
                                     RadioButton(selected = order.carry == value, onClick = null)

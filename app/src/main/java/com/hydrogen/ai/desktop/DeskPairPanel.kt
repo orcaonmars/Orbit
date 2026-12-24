@@ -1,5 +1,6 @@
 package com.hydrogen.ai.desktop
 
+import com.hydrogen.ai.ui.components.orbitChoice
 import com.hydrogen.ai.ui.components.OrbitTextField
 import androidx.compose.ui.platform.LocalResources
 import com.hydrogen.ai.R
@@ -21,7 +22,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
@@ -153,7 +153,7 @@ internal fun DeskPairPanel(
                     Column(Modifier.selectableGroup()) {
                         for (address in preview.addresses) {
                             Row(
-                                Modifier.fillMaxWidth().heightIn(min = space.touch).selectable(
+                                Modifier.fillMaxWidth().heightIn(min = space.touch).orbitChoice(
                                     selected = selected == address, role = Role.RadioButton, onClick = { selected = address }
                                 ), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(space.s)
                             ) {

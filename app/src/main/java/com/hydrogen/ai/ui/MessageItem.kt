@@ -1,5 +1,10 @@
 package com.hydrogen.ai.ui
 
+import com.hydrogen.ai.ui.theme.reject
+import com.hydrogen.ai.ui.theme.confirm
+import com.hydrogen.ai.ui.theme.LONG_RUN_MS
+import androidx.lifecycle.compose.LifecycleEventEffect
+import androidx.lifecycle.Lifecycle
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.liveRegion
 import com.hydrogen.ai.ui.components.OrbitButtonStyle
@@ -628,13 +633,19 @@ private fun MessageStatusContent(
     val uiResources = LocalResources.current
     val muted = MaterialTheme.colorScheme.onSurfaceVariant
     val haptics = LocalHapticFeedback.current
-    // Only a live failure gets error feedback. Streamed words must not double the send tick.
+    // Only a reply that ends on screen is felt: a failure, a batch of photos or a long wait. Streamed words must not
+    // double the send tick, and a reply that ended while Orbit was in the background stays quiet.
     val wasLive = remember(message.id) { booleanArrayOf(false) }
-    if (message.status == MessageStatus.DISPATCHED || message.status == MessageStatus.STREAMING) wasLive[0] = true
+    val readInParts = remember(message.id) { booleanArrayOf(false) }
+    if (message.status == MessageStatus.DISPATCHED || message.status == MessageStatus.STREAMING) {
+        wasLive[0] = true
+        if (readingPhotos) readInParts[0] = true
+        LifecycleEventEffect(Lifecycle.Event.ON_STOP) { wasLive[0] = false }
+    }
     LaunchedEffect(message.id, message.status) {
-        if (wasLive[0] && message.status == MessageStatus.FAILED) {
-            haptics.performHapticFeedback(HapticFeedbackType.Reject)
-        }
+        if (!wasLive[0]) return@LaunchedEffect
+        if (message.status == MessageStatus.FAILED) haptics.reject()
+        else if (message.status == MessageStatus.COMPLETED && (readInParts[0] || (message.replyMs ?: 0) > LONG_RUN_MS)) haptics.confirm()
     }
     when (message.status) {
         MessageStatus.DISPATCHED, MessageStatus.STREAMING -> {

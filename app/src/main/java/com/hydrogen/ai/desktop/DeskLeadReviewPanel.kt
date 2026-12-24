@@ -1,5 +1,6 @@
 package com.hydrogen.ai.desktop
 
+import com.hydrogen.ai.ui.components.orbitToggle
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -17,7 +18,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.selection.toggleable
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -218,7 +218,7 @@ private fun DeskLeadBack(run: DeskLeadRun, session: Any, ready: Boolean, draft: 
             }
         }
         DeskDraftField(session, DeskDraft.LeadBack, run.id to task.number, draft.note, ready) { draft.note = it }
-        if (failed) Row(Modifier.fillMaxWidth().heightIn(min = space.touch).toggleable(draft.output, ready, Role.Checkbox) { draft.output = it },
+        if (failed) Row(Modifier.fillMaxWidth().heightIn(min = space.touch).orbitToggle(draft.output, ready, Role.Checkbox) { draft.output = it },
             verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(space.s)) {
             Checkbox(draft.output, null, enabled = ready)
             Text(uiResources.getString(R.string.fleet_lead_back_output), Modifier.weight(1f), style = OrbitTheme.type.bodyMedium, color = OrbitTheme.colors.text)

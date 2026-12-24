@@ -5,13 +5,16 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-/** Screens use Orbit's own dialogs, fields, notices, indicators and icon sizes. Only `ui/components` and `ui/theme` build on the stock ones. */
+/** Screens use Orbit's own dialogs, fields, notices, indicators, choices and icon sizes. Only `ui/components` and `ui/theme` build on the stock ones. */
 class SharedComponentsSourceTest {
     private val stock = mapOf(
         Regex("""\bAlertDialog\(""") to "OrbitDialog",
         Regex("""\bOutlinedTextField\(""") to "OrbitTextField or OrbitSearchField",
         Regex("""\bToast\.makeText""") to "OrbitNotices.show",
-        Regex("""\bCircularProgressIndicator\(""") to "OrbitIndicator or OrbitProgressRing"
+        Regex("""\bCircularProgressIndicator\(""") to "OrbitIndicator or OrbitProgressRing",
+        Regex("""\.toggleable\(""") to "orbitToggle",
+        Regex("""\.selectable\(""") to "orbitChoice",
+        Regex("""\bFilterChip\(""") to "OrbitFilterChip"
     )
     private val icon = Regex("""(?<![A-Za-z.])Icon\(""")
     private val rawSize = Regex("""\b(?:size|width|height|requiredSize)\([^()]*\d\.dp""")
@@ -41,7 +44,7 @@ class SharedComponentsSourceTest {
 
     @Test fun eachRuleCatchesItsStockComponent() {
         val bad = listOf("AlertDialog(onDismissRequest = {})", "OutlinedTextField(value, {})", "Toast.makeText(context, text, 0).show()",
-            "CircularProgressIndicator()", "Icon(OrbitIcons.Add, null, Modifier.padding(space.s).size(18.dp))")
+            "CircularProgressIndicator()", "Modifier.toggleable(on) {}", "Modifier.selectable(on) {}", "FilterChip(on, {}, {})", "Icon(OrbitIcons.Add, null, Modifier.padding(space.s).size(18.dp))")
         assertEquals(bad.map { 1 }, bad.map { problems("Sample.kt", it).size })
         assertEquals(emptyList<String>(), problems("Sample.kt", "OrbitDialog(a) OrbitTextField(b) OrbitIndicator(c) Icon(d, null, Modifier.size(OrbitTheme.icon.m))"))
     }

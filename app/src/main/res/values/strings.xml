@@ -406,7 +406,7 @@
     <string name="ui_leave_empty_to_use_the_provider_s_own_limit">Leave empty to use the provider\'s own limit. Extra photos are combined into numbered grids.</string>
     <string name="ui_length">Length: %1$s</string>
     <string name="ui_let_search_the_web">Let %1$s search the web?</string>
-    <string name="ui_light_taps_when_you_send_pick_something_or_a">Light taps when you send, pick something or a reply fails.</string>
+    <string name="ui_light_taps_when_you_send_pick_something_or_a">Light taps when you send or pick something, and when a long reply finishes or a reply fails.</string>
     <string name="ui_link_blocked">%1$s, link blocked</string>
     <string name="ui_listening">Listening</string>
     <string name="ui_live_chat_preview">Live chat preview</string>

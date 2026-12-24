@@ -1,5 +1,6 @@
 package com.hydrogen.ai.ui
 
+import com.hydrogen.ai.ui.components.OrbitFilterChip
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
@@ -12,7 +13,6 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.selection.selectableGroup
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -73,7 +73,7 @@ internal fun UsageDialog(chats: List<Conversation>, now: () -> Long = System::cu
                     item {
                         FlowRow(Modifier.fillMaxWidth().selectableGroup(), horizontalArrangement = Arrangement.spacedBy(space.s)) {
                             UsageRange.entries.forEach { choice ->
-                                FilterChip(selected = range == choice, onClick = { range = choice }, label = {
+                                OrbitFilterChip(selected = range == choice, onClick = { range = choice }, label = {
                                     Text(choice.days?.let { stringResource(R.string.usage_days, it.toInt()) } ?: stringResource(R.string.usage_all))
                                 })
                             }

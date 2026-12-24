@@ -1,5 +1,7 @@
 package com.hydrogen.ai.ui.voice
 
+import com.hydrogen.ai.ui.theme.lightTick
+import androidx.compose.ui.platform.LocalHapticFeedback
 import com.hydrogen.ai.ui.components.OrbitNotices
 import android.Manifest
 import android.content.ActivityNotFoundException
@@ -57,7 +59,9 @@ internal class ChatVoice(
     private val resources: () -> Resources,
     /** Says why voice chat ended. */
     private val tell: (String) -> Unit,
-    val live: LiveVoice = LiveVoice(context, viewModel, resources, tell)
+    /** Felt when dictation or voice chat starts and when it ends. */
+    private val tick: () -> Unit = {},
+    val live: LiveVoice = LiveVoice(context, viewModel, resources, tell, tick)
 ) {
     val available = speech.available
     /** The phone's own recognizer, or a live model when the service has one. */
@@ -133,6 +137,7 @@ internal class ChatVoice(
             speech.start(
                 InAppSpeech.Mode.DICTATION,
                 onResult = { heard ->
+                    tick()
                     // Words stay with the chat they were spoken in, even if another one is open by now.
                     if (heard != null) viewModel.appendDictation(target, heard)
                     else if (sameChat()) dictationNote = Dictation.NO_SPEECH_MESSAGE to true
@@ -141,6 +146,7 @@ internal class ChatVoice(
                 onInterrupted = { message -> if (sameChat()) dictationNote = message to true },
                 onNotice = { message -> if (sameChat()) dictationNote = message to false }
             )
+            if (dictating) tick()
         }
     }
 
@@ -173,6 +179,7 @@ internal class ChatVoice(
                 target = viewModel.uiState.value.activeConversationId
                 this.manual = manual
                 chatting = true
+                tick()
                 if (!manual) listenTurn()
             }
         }
@@ -189,6 +196,7 @@ internal class ChatVoice(
             manualTurn.cancel()
             if (speech.mode == InAppSpeech.Mode.TURN) speech.cancel()
             speaker.stop()
+            tick()
             reason?.let(tell)
         }
     }
@@ -344,10 +352,12 @@ internal fun rememberChatVoice(viewModel: ChatViewModel, state: ChatUiState, tel
     val context = LocalContext.current
     val resources by rememberUpdatedState(LocalResources.current)
     val say by rememberUpdatedState(tell)
+    val haptics by rememberUpdatedState(LocalHapticFeedback.current)
     val speech = rememberInAppSpeech()
     val speaker = rememberMessageSpeaker()
     val voice = remember(speech, viewModel) {
-        ChatVoice(context, viewModel, speech, speaker, ManualVoiceTurn(context, speech), { resources }, tell = { say(it) })
+        ChatVoice(context, viewModel, speech, speaker, ManualVoiceTurn(context, speech), { resources }, tell = { say(it) },
+            tick = { if (speech.inForeground) haptics.lightTick() })
     }
     val microphone = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission(), voice::micAnswered)
     voice.askForMic = { microphone.launch(Manifest.permission.RECORD_AUDIO) }

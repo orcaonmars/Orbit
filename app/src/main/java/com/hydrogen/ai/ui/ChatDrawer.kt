@@ -1,5 +1,7 @@
 package com.hydrogen.ai.ui
 
+import com.hydrogen.ai.ui.theme.lightTick
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -190,6 +192,7 @@ internal fun ConversationDrawerContent(
     synced: Set<String>? = null,
     onSync: (String, Boolean) -> Unit = { _, _ -> }
 ) {
+    val haptics = LocalHapticFeedback.current
     val uiResources = LocalResources.current
     // Saveable: rotating, unfolding or a light/dark switch recreates the screen and would otherwise clear the search.
     var query by rememberSaveable { mutableStateOf("") }
@@ -487,7 +490,7 @@ internal fun ConversationDrawerContent(
                                 icon = OrbitIcons.Folder,
                                 label = project.name,
                                 trailing = if (count > 0) count.toString() else null,
-                                onClick = { onViewChange(DrawerView.project(project.id)) },
+                                onClick = { haptics.lightTick(); onViewChange(DrawerView.project(project.id)) },
                                 modifier = Modifier.animateItem(fadeInSpec = null, placementSpec = drawerMotion.enter(), fadeOutSpec = null)
                             )
                         }
@@ -590,6 +593,7 @@ internal fun ConversationDrawerContent(
                                     else -> null
                                 },
                                 onSelect = {
+                                    haptics.lightTick()
                                     if ((previews[conversation.id]?.matchingMessages ?: 0) > 0) {
                                         onSelectMatch(conversation.id, query.trim())
                                     } else onSelect(conversation.id)
@@ -619,7 +623,7 @@ internal fun ConversationDrawerContent(
                                 icon = OrbitIcons.Archive,
                                 label = uiResources.getString(R.string.ui_archived_chats),
                                 trailing = archivedCount.toString(),
-                                onClick = { onViewChange(DrawerView.ARCHIVED) },
+                                onClick = { haptics.lightTick(); onViewChange(DrawerView.ARCHIVED) },
                                 modifier = Modifier
                                     .animateItem(fadeInSpec = null, placementSpec = drawerMotion.enter(), fadeOutSpec = null)
                                     .padding(top = OrbitTheme.space.s)

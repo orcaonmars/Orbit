@@ -1131,13 +1131,8 @@ internal fun ComposerBar(
                         (!importingPhotos && (draftText.isNotBlank() || stagedAttachments.isNotEmpty())),
                     size = 44.dp,
                     onClick = {
-                        when {
-                            isSending -> onCancelSend()
-                            else -> {
-                                haptics.lightTick()
-                                onSend()
-                            }
-                        }
+                        haptics.lightTick()
+                        if (isSending) onCancelSend() else onSend()
                     }
                 )
             }
