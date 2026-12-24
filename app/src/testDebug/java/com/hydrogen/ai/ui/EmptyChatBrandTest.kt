@@ -73,7 +73,7 @@ class EmptyChatBrandTest {
             val resolver = LocalFontFamilyResolver.current
             val resources = LocalContext.current.resources
             for ((family, resource) in listOf(
-                OrbitFonts.Sans to R.font.geist_variable, OrbitFonts.Mono to R.font.geist_mono_variable
+                OrbitFonts.Sans to R.font.schibsted_grotesk_variable, OrbitFonts.Mono to R.font.commit_mono_regular
             )) {
                 val resolved = resolver.resolve(family).value as Typeface
                 assertEquals(width(resources.getFont(resource)), width(resolved), 0.1f)

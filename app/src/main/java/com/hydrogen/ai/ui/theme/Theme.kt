@@ -99,7 +99,7 @@ private fun Typography.withFamily(family: FontFamily): Typography = copy(
 private val base = Typography().withFamily(OrbitFonts.Sans)
 
 /**
- * Bundled Geist throughout. Greetings, empty states and page titles are Geist 600.
+ * Bundled Schibsted Grotesk throughout. Greetings, empty states and page titles are at weight 600.
  * Sizes are sp / line height. The reply style is bodyLarge (16/26), the UI style bodyMedium
  * (15/21), labels are labelMedium (13/18) and captions bodySmall (12/16). labelLarge and
  * labelSmall are not for screens: only stock Material components read them. Code uses [OrbitFonts.Mono] at 13.5/20.

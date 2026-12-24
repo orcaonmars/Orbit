@@ -5,6 +5,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -35,6 +36,7 @@ class AboutSheetLocalizationTest {
         attribution = "Orbit itself is free software under the MIT License.",
         intro = "Orbit is built on these open source libraries. Thank you to the people who make them.",
         fonts = "Typefaces",
+        readFontLicense = "Read the SIL Open Font License 1.1",
         readLicense = "Read the Apache License 2.0",
         back = "Back to About Orbit"
     )
@@ -51,6 +53,7 @@ class AboutSheetLocalizationTest {
         attribution = "Orbit 是采用 MIT 许可证发布的自由软件。",
         intro = "Orbit 使用了以下开源库。感谢开发和维护这些库的每一位贡献者。",
         fonts = "字体",
+        readFontLicense = "查看 SIL 开放字体许可证 1.1",
         readLicense = "查看 Apache 许可证 2.0",
         back = "返回“关于 Orbit”"
     )
@@ -65,6 +68,7 @@ class AboutSheetLocalizationTest {
         attribution: String,
         intro: String,
         fonts: String,
+        readFontLicense: String,
         readLicense: String,
         back: String
     ) {
@@ -92,6 +96,9 @@ class AboutSheetLocalizationTest {
         compose.onNodeWithText(fonts).performScrollTo().assertIsDisplayed()
         // The row is a label and never waits for the license text, which loads only once it's opened.
         compose.onNodeWithText(readLicense).performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText(readFontLicense).performScrollTo().assertIsDisplayed().performClick()
+        compose.waitUntil(5_000) { compose.onAllNodesWithText("Schibsted-Grotesk Project Authors", substring = true).fetchSemanticsNodes().isNotEmpty() }
+        compose.onNodeWithText("Eigil Nikolajsen", substring = true).performScrollTo().assertIsDisplayed()
         compose.onNodeWithContentDescription(back).performScrollTo().assertIsDisplayed().performClick()
         compose.onNodeWithText(tagline).performScrollTo().assertIsDisplayed()
     }

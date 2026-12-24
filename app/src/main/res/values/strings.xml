@@ -2141,6 +2141,7 @@
     <string name="about_app_license">Orbit itself is free software under the MIT License.</string>
     <string name="about_licenses_intro">Orbit is built on these open source libraries. Thank you to the people who make them.</string>
     <string name="about_typefaces">Typefaces</string>
+    <string name="about_read_font_license">Read the SIL Open Font License 1.1</string>
     <string name="about_read_apache_license">Read the Apache License 2.0</string>
     <string name="fleet_spend_cap_label">Spending cap (US$, optional)</string>
     <string name="fleet_spend_cap_help">Your PC checks the cost after each turn. The last turn can take the total over this amount.</string>

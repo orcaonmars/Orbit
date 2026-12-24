@@ -86,15 +86,15 @@ for asset in re.findall(r"""url\(\s*['"]?([^'")]+)""", css):
     local(DOCS / "site", asset, DOCS)
 app = ROOT / "app/src/main"
 fonts = DOCS / "site/fonts"
-check((fonts / "geist_variable.ttf").read_bytes() == (app / "res/font/geist_variable.ttf").read_bytes(), "Geist")
-check(sorted(file.name for file in fonts.iterdir()) == ["OFL-Geist.txt", "geist_variable.ttf"], "one typeface, like the app")
+check((fonts / "schibsted_grotesk_variable.ttf").read_bytes() == (app / "res/font/schibsted_grotesk_variable.ttf").read_bytes(), "Schibsted Grotesk")
+check(sorted(file.name for file in fonts.iterdir()) == ["OFL-SchibstedGrotesk.txt", "schibsted_grotesk_variable.ttf"], "one typeface, like the app")
 
 
 def lines(file):
     return [line.rstrip() for line in file.read_text(encoding="utf-8").strip().splitlines()]
 
 
-check(lines(fonts / "OFL-Geist.txt") == lines(app / "assets/licenses/OFL-Geist.txt"), "Geist license")
+check(lines(fonts / "OFL-SchibstedGrotesk.txt") == lines(app / "assets/licenses/OFL-SchibstedGrotesk.txt"), "Schibsted Grotesk license")
 
 guide = (DOCS / "PROVIDERS.md").read_text(encoding="utf-8")
 cards = (app / "java/com/hydrogen/ai/model/ProviderPresets.kt").read_text(encoding="utf-8")
