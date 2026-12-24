@@ -16,7 +16,7 @@ class OrbitFormComponentsTest {
         assertTrue(source.contains("value: String"))
         assertTrue(source.contains("onValueChange: (String) -> Unit"))
         assertTrue(source.contains("onValueChange = onValueChange"))
-        assertTrue(source.contains("label = { Text(label) }"))
+        assertTrue(source.contains("label = if (label != null) ({ Text(label) }) else null"))
     }
 
     @Test fun textFieldSupportsDisabledSingleLineAndThemedBorders() {
@@ -26,7 +26,7 @@ class OrbitFormComponentsTest {
         assertTrue(source.contains("enabled = enabled"))
         assertTrue(source.contains("singleLine = singleLine"))
         assertTrue(source.contains("focusedBorderColor = colors.accent"))
-        assertTrue(source.contains("unfocusedBorderColor = MaterialTheme.colorScheme.outline"))
+        assertTrue(source.contains("unfocusedBorderColor = colors.fieldLine"))
     }
 
     @Test fun disabledTextFieldStaysVisibleWithOrbitMutedColors() {
