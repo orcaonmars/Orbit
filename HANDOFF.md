@@ -10,11 +10,18 @@ Where Orbit for Android stands after the December 2026 integration work. Nothing
 - After profiles are merged: on a real phone, save a key in a second profile, switch back and forth, and check that each keeps its own.
 - After tools are merged: on a real phone, add a public tool server that has a sign-in page, sign in, and check that the browser returns to Orbit.
 - After pictures are merged: make one picture with an OpenAI key and one with a Google key (a few cents), and compare the shown price with the bill.
+- After chat sync is merged in both apps: on a real phone and PC, turn it on in both, choose one chat, write on each side, then write on both with Wi-Fi off.
 
 ## Tools
 
 `mcp/ToolLoop.kt` runs the tools of one reply; `ChatViewModel.toolLoop` connects it to the chat. A tool is saved as used before it is started, and
 nothing repeats one by itself: after a stopped attempt that used tools, **Try again** asks about each. Signatures that some OpenAI-format gateways add for reasoning models are not sent back.
+
+## Chat sync
+
+`desktop/ChatSyncRules.kt` decides what travels and how the PC's version joins a chat; `ChatSync.kt` decides when. A chat has the same id on both devices.
+The rules are in the desktop repository's `docs/PROTOCOL.md`, and `chat-sync-v1.json` in the test resources is a copy of its fixture: change both or
+neither. The phone never removes a message because of the PC. Sync runs only while Orbit is on screen.
 
 ## Pictures
 

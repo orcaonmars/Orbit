@@ -18,7 +18,9 @@ data class PrivacyFacts(
     val hasPersonalProfile: Boolean = false,
     /** An Orbit Desktop pairing is saved on this phone (the newer link, separate from [companionPaired]). */
     val desktopPaired: Boolean = false,
-    val toolServers: Int = 0
+    val toolServers: Int = 0,
+    /** Chosen chats are kept the same on the paired PC. */
+    val chatSync: Boolean = false
 )
 
 data class PrivacySection(val title: String, val lines: List<String>)
@@ -57,7 +59,7 @@ object PrivacySummary {
         return listOf(
             PrivacySection(text(DEST_TITLE), messageLines(facts, text)),
             PrivacySection(text(STORE_TITLE), storedLines(facts, text)),
-            PrivacySection(text(PC_TITLE), pcLines(facts.companionPaired, facts.desktopPaired, text)),
+            PrivacySection(text(PC_TITLE), pcLines(facts, text)),
             PrivacySection(text(MIC_TITLE), listOf(text(MIC_VISIBLE), text(MIC_RECOGNIZER), text(MIC_DRAFT))),
             PrivacySection(text(TRACKING_TITLE), listOf(text(NO_TRACKING), text(UPDATES), text(NO_BACKUP)))
         )
@@ -123,10 +125,10 @@ object PrivacySummary {
         )
     }
 
-    private fun pcLines(companionPaired: Boolean, desktopPaired: Boolean, text: PrivacyCardText): List<String> {
-        if (!companionPaired && !desktopPaired) return listOf(text(PC_NONE))
-        return listOfNotNull(if (desktopPaired) text(PC_DESKTOP) else null,
-            if (companionPaired) text(PC_FILE) else null, text(PC_APPROVE))
+    private fun pcLines(facts: PrivacyFacts, text: PrivacyCardText): List<String> {
+        if (!facts.companionPaired && !facts.desktopPaired) return listOf(text(PC_NONE))
+        return listOfNotNull(if (facts.desktopPaired) text(if (facts.chatSync) PC_SYNC else PC_DESKTOP) else null,
+            if (facts.companionPaired) text(PC_FILE) else null, text(PC_APPROVE))
     }
 
     private fun isLoopback(host: String): Boolean =

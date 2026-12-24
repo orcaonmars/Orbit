@@ -15,6 +15,14 @@ or file change needs a complete, unchanged preview. Risky commands require a sec
 Fleet guidance and replies do not approve actions. When an agent program on the PC asks for permission,
 the phone can approve only a request it shows in full, and only that one. Every command needs a second yes. You can revoke a phone from the PC.
 
+## Chat sync with your PC
+
+Nothing syncs until you turn it on in both apps and choose a chat. Chosen chats go straight to the paired PC over the same encrypted
+session, only while Orbit is on screen. Finished messages, their file names and the names of the models travel. Files, thinking, tool results,
+instructions, comparisons and temporary chats stay on this phone. The PC hides text that looks like a key before it sends a chat; this
+phone sends your messages as you wrote them. A chat that arrives from the PC asks you to choose a model before you can send from it, so
+nothing in it reaches a service by surprise. Deleting a chat on one device leaves the other copy alone. Another PC starts with sync off.
+
 ## PC file sharing (Orbit PC Companion)
 
 Use a current version of Orbit PC Companion. Both USB and Wi-Fi pairing verify that the PC knows

@@ -75,7 +75,7 @@ internal data class DeskReview(val task: String, val step: DeskStep) {
 internal class DeskClient(
     private val timeoutMs: Long = 15_000,
     private val pingMs: Long = 30_000
-) : AutoCloseable {
+) : AutoCloseable, SyncPc {
     private val socket = Socket(Proxy.NO_PROXY)
     @Volatile private var wire: DeskWire? = null
     private val gate = Mutex()
@@ -433,6 +433,19 @@ internal class DeskClient(
             }
         }
     }
+
+    /** The chats the owner chose. The PC then sends an event whenever one changes. */
+    override suspend fun follow() = request("chats.follow").jsonObject.getValue("chats").syncedChats()
+
+    override suspend fun read(chat: String) = request("chats.get") { put("chat", chat.checkedId()) }.syncedView(chat)
+
+    /** Sends the whole conversation, built on the [base] version. Without one it offers a new chat. */
+    override suspend fun save(chat: String, base: String?, title: String, messages: JsonArray) = request("chats.put") {
+        put("chat", chat.checkedId())
+        if (base != null) put("base", base)
+        put("title", title)
+        put("messages", messages)
+    }.syncReceipt()
 
     suspend fun folders() = request("folders.list").folders()
     suspend fun tasks() = request("tasks.list").summaries()

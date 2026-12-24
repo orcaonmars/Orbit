@@ -1567,6 +1567,31 @@ class ChatViewModel(
         true
     }
 
+    /** The chats as sync with a paired PC sees them. It waits while a chat is being answered or edited. */
+    internal val syncChats = object : com.hydrogen.ai.desktop.SyncChats {
+        override fun all(): List<Conversation>? = _uiState.value
+            .takeUnless { it.isLoading || it.isDeletingLocalData || conversationStore.lastLoadProblem() != null }?.conversations
+
+        override fun busy(chat: String): Boolean {
+            val state = _uiState.value
+            return activeSendTarget?.first == chat || restoringBackup || historyImport.active ||
+                (state.editingMessageId != null && state.activeConversationId == chat)
+        }
+
+        override suspend fun save(seen: Conversation?, next: Conversation): Boolean = historySaveLock.withLock {
+            fun current() = all() != null && !busy(next.id) && _uiState.value.conversations.firstOrNull { it.id == next.id } === seen
+            if (!current() || !persistConversations(upsertConversation(_uiState.value.conversations, next))) return@withLock false
+            if (!current()) {
+                // A new message was sent during the write. Its own save puts the live chat back.
+                persistConversations(_uiState.value.conversations)
+                return@withLock false
+            }
+            discardedDraftIds.remove(next.id)
+            _uiState.update { it.copy(conversations = upsertConversation(it.conversations, next)) }
+            true
+        }
+    }
+
     /** Every saved chat as one readable Markdown file (newest first); empty when there is nothing to export. */
     fun exportAllMarkdown(): String =
         com.hydrogen.ai.model.ConversationMarkdownExporter.exportAll(_uiState.value.savedConversations)

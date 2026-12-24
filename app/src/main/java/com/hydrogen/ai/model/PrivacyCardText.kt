@@ -49,6 +49,7 @@ internal enum class PrivacyPhrase(val id: Int, val english: String) {
     MIC_DRAFT(R.string.privacy_card_mic_draft, "Dictated words stay in the message box until you send them."),
     PC_NONE(R.string.privacy_card_pc_none, "No PC is paired, so Orbit doesn't talk to any computer."),
     PC_DESKTOP(R.string.privacy_card_pc_desktop, "Orbit Desktop is paired. Orbit contacts it only while you have it open, over an encrypted session."),
+    PC_SYNC(R.string.privacy_card_pc_sync, "Orbit Desktop is paired and chat sync is on. While Orbit is open, the chats you chose are kept the same on that PC, over an encrypted session. Only their messages and file names travel."),
     PC_FILE(R.string.privacy_card_pc_file, "Your PC is paired for file sharing. Orbit contacts it only when you ask, over an encrypted session."),
     PC_APPROVE(R.string.privacy_card_pc_approve, "Nothing happens on the PC until it's approved there.")
 }

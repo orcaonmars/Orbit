@@ -62,6 +62,9 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.hydrogen.ai.ui.orbitArrival
 import com.hydrogen.ai.ui.theme.OrbitTheme
 import androidx.compose.ui.unit.dp
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 internal object DesktopEntry {
     const val enabled = true
@@ -73,12 +76,25 @@ internal object DesktopEntry {
     /** Whether an Orbit Desktop pairing is saved. Used by the privacy page, which must not decrypt anything. */
     fun isPaired(context: Context): Boolean = DeskVault(context).hasPairing()
 
+    /** Names the saved pairing without keeping its keys. Null when no PC is paired. */
+    suspend fun pairingId(context: Context): String? = withContext(Dispatchers.IO) {
+        DeskVault(context).load()?.use { it.alertPairingId() }
+    }
+
+    /** Runs while Orbit is on screen. Nothing connects until the owner turned sync on. */
+    suspend fun syncChats(context: Context, sync: ChatSync) {
+        val vault = DeskVault(context)
+        sync.run({ pairingId(context) }) { events, use -> ChatSync.connect(vault, events, use) }
+    }
+
     @Composable
     fun Panel(
         onClose: () -> Unit,
         alertToken: String? = null,
         onOpenPcFiles: (() -> Unit)? = null,
-        onModelDraft: ((DeskModelDraft) -> Unit)? = null
+        onModelDraft: ((DeskModelDraft) -> Unit)? = null,
+        chatSync: ChatSync? = null,
+        chatTitle: (String) -> String? = { null }
     ) {
         val uiResources = LocalResources.current
         val context = LocalContext.current.applicationContext
@@ -182,6 +198,8 @@ internal object DesktopEntry {
                             else -> DeskPairPanel(
                                 controller, active,
                                 onOpenPcFiles = onOpenPcFiles,
+                                onForget = { if (chatSync != null) scope.launch { runCatching { chatSync.clear() } } },
+                                chatSync = chatSync?.let { sync -> { ChatSyncSection(sync, chatTitle) { pairingId(context) } } },
                                 alertHint = when {
                                     alertToken == null -> null
                                     alert == null -> "This alert expired. Open the task list to see the latest status."

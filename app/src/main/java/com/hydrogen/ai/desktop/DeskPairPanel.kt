@@ -53,7 +53,8 @@ import kotlinx.coroutines.delay
 
 @Composable
 internal fun DeskPairPanel(
-    controller: DeskController, active: Boolean, alertHint: String? = null, onOpenPcFiles: (() -> Unit)? = null
+    controller: DeskController, active: Boolean, alertHint: String? = null, onOpenPcFiles: (() -> Unit)? = null,
+    onForget: () -> Unit = {}, chatSync: (@Composable () -> Unit)? = null
 ) {
     val uiResources = LocalResources.current
     val context = LocalContext.current
@@ -115,6 +116,7 @@ internal fun DeskPairPanel(
                     }
                     DeskHint(uiResources.getString(R.string.ui_to_set_up_a_local_model_connect_over_your))
                     if (onOpenPcFiles != null) DeskFileLink(onOpenPcFiles)
+                    chatSync?.invoke()
                     DeskCard {
                         Text(uiResources.getString(R.string.ui_pc_fingerprint), style = OrbitTheme.type.labelLarge)
                         Text(saved.pcPrint, style = OrbitCodeStyle)
@@ -206,6 +208,7 @@ internal fun DeskPairPanel(
             TextButton({
                 forget = false
                 DesktopAlertService.stop(context, clearNotices = true)
+                onForget()
                 controller.forget()
             }) { Text(uiResources.getString(R.string.ui_forget_pc)) }
         },
