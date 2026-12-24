@@ -30,3 +30,10 @@ signing.properties
 # Compiled Python files hold local paths.
 __pycache__/
 *.pyc
+
+# Working notes and review pictures stay outside the repository.
+/HANDOFF.md
+/docs/OVERNIGHT-LOG.md
+/docs/BUG-HUNT.md
+/docs/FLEET-TCM-PLAN.md
+/docs/design-review/
