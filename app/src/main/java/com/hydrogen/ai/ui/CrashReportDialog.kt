@@ -1,9 +1,15 @@
 package com.hydrogen.ai.ui
 
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.getValue
 import android.content.ActivityNotFoundException
 import android.content.Intent
 import android.net.Uri
-import android.widget.Toast
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -45,13 +51,13 @@ internal fun crashEmailIntent(report: String): Intent = Intent(
 internal fun CrashReportDialog(reports: CrashReports) {
     val report = reports.pending ?: return
     val context = LocalContext.current
-    val missing = stringResource(R.string.crash_report_no_app)
+    var noApp by remember { mutableStateOf(false) }
     fun open(intent: Intent) {
         try {
             context.startActivity(intent)
             reports.clear()
         } catch (_: ActivityNotFoundException) {
-            Toast.makeText(context, missing, Toast.LENGTH_LONG).show()
+            noApp = true
         }
     }
     OrbitDialog(
@@ -60,6 +66,9 @@ internal fun CrashReportDialog(reports: CrashReports) {
         properties = DialogProperties(dismissOnClickOutside = false),
         buttons = {
             Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(OrbitTheme.space.s)) {
+                if (noApp) Text(stringResource(R.string.crash_report_no_app),
+                    Modifier.fillMaxWidth().semantics { liveRegion = LiveRegionMode.Polite },
+                    style = OrbitTheme.type.bodyMedium, color = OrbitTheme.colors.negative)
                 OrbitButton(stringResource(R.string.crash_report_github), { open(crashIssueIntent(report)) },
                     Modifier.fillMaxWidth(), OrbitButtonStyle.Secondary)
                 OrbitButton(stringResource(R.string.crash_report_email), { open(crashEmailIntent(report)) },

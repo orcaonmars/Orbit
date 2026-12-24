@@ -1,12 +1,12 @@
 package com.hydrogen.ai.ui
 
+import com.hydrogen.ai.ui.components.OrbitNotices
 import androidx.compose.ui.platform.LocalResources
 import com.hydrogen.ai.R
 
 import com.hydrogen.ai.ui.components.OrbitDialog
 import com.hydrogen.ai.ui.components.OrbitDialogAction
 import com.hydrogen.ai.ui.theme.OrbitIcons
-import android.widget.Toast
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.relocation.BringIntoViewRequester
@@ -162,7 +162,7 @@ internal fun WebSearchSources(result: WebSearchResult?) {
                         try {
                             handler.openUri(source.url)
                         } catch (_: IllegalArgumentException) {
-                            Toast.makeText(context, uiResources.getString(R.string.ui_no_browser_could_open_this_source), Toast.LENGTH_SHORT).show()
+                            OrbitNotices.show(uiResources.getString(R.string.ui_no_browser_could_open_this_source))
                         }
                     }
                     .padding(horizontal = space.m, vertical = space.s),

@@ -1,7 +1,7 @@
 package com.hydrogen.ai.ui
 
+import com.hydrogen.ai.ui.components.OrbitNotices
 import android.content.res.Resources
-import android.widget.Toast
 import androidx.compose.animation.Crossfade
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
@@ -375,7 +375,7 @@ internal fun EmptyChatPlaceholder(
                     val imported = Personas.matching(shared.instructions, updated)
                     if (imported != null) {
                         onPickPersona(imported)
-                        Toast.makeText(context, uiResources.getString(R.string.ui_imported, imported.name), Toast.LENGTH_SHORT).show()
+                        OrbitNotices.show(uiResources.getString(R.string.ui_imported, imported.name))
                     }
                 }
                 if (updated === customPersonas) select() else updateCustomPersonas(updated, select)
@@ -400,10 +400,7 @@ internal fun EmptyChatPlaceholder(
                         updateCustomPersonas(updated) {
                             showEditor = false
                             updated.firstOrNull { it.id == id }?.let(onPickPersona)
-                            Toast.makeText(
-                                context, if (editing == null) uiResources.getString(R.string.ui_created, shared.name) else uiResources.getString(R.string.ui_saved, shared.name),
-                                Toast.LENGTH_SHORT
-                            ).show()
+                            OrbitNotices.show(if (editing == null) uiResources.getString(R.string.ui_created, shared.name) else uiResources.getString(R.string.ui_saved, shared.name))
                         }
                         null
                     },

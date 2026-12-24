@@ -1,5 +1,6 @@
 package com.hydrogen.ai.ui
 
+import com.hydrogen.ai.ui.components.OrbitNoticesOver
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.foundation.background
@@ -231,7 +232,7 @@ fun StudioSettingsScreen(
         color = colors.bg,
         contentColor = colors.text
     ) {
-        SettingsViewport { results ->
+        OrbitNoticesOver { SettingsViewport { results ->
             Row(Modifier.widthIn(max = 640.dp).fillMaxWidth().padding(horizontal = space.l, vertical = space.s),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(space.s)) {
@@ -267,7 +268,7 @@ fun StudioSettingsScreen(
                     }
                 }
             }
-        }
+        } }
     }
 }
 

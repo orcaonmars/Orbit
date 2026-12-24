@@ -19,7 +19,6 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.selection.selectable
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Text
@@ -80,7 +79,7 @@ fun CompareModelsDialog(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(OrbitTheme.space.s)
             ) {
-                CircularProgressIndicator(modifier = Modifier.size(18.dp), strokeWidth = 2.dp)
+                OrbitIndicator(spinning = true, size = 18.dp)
                 Text(uiResources.getString(R.string.ui_loading_models), Modifier.weight(1f).semantics { liveRegion = LiveRegionMode.Polite },
                     style = OrbitTheme.type.bodyMedium)
             }

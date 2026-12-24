@@ -2,6 +2,8 @@ package com.hydrogen.ai.ui
 
 
 
+import com.hydrogen.ai.ui.components.OrbitNotices
+import com.hydrogen.ai.ui.components.OrbitNoticesOver
 import com.hydrogen.ai.ui.components.OrbitButton
 import com.hydrogen.ai.ui.components.OrbitDialog
 import com.hydrogen.ai.ui.components.OrbitDialogAction
@@ -13,7 +15,6 @@ import androidx.compose.foundation.layout.FlowRow
 import com.hydrogen.ai.ui.theme.OrbitIcons
 import android.content.ActivityNotFoundException
 import android.net.Uri
-import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.BorderStroke
@@ -44,7 +45,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -185,7 +185,7 @@ fun ProjectSheet(
 
     val saveAndClose: () -> Unit = {
         if (reading) {
-            Toast.makeText(context, R.string.project_import_in_progress, Toast.LENGTH_SHORT).show()
+            OrbitNotices.show(R.string.project_import_in_progress)
         } else if ((project == null && (name.isNotBlank() || instructions.isNotBlank())) ||
             (project != null && changed && !nameOk)) {
             confirmDiscard = true
@@ -241,7 +241,7 @@ fun ProjectSheet(
                 }
             }.joinToString("\n")
             importError = if (problems.isNotEmpty() || unprocessed > 0) summary else null
-            Toast.makeText(context, summary, Toast.LENGTH_LONG).show()
+            OrbitNotices.show(summary)
         }
     }
 
@@ -292,7 +292,7 @@ fun ProjectSheet(
             }
         ),
         containerColor = MaterialTheme.colorScheme.surfaceContainerLow
-    ) {
+    ) { OrbitNoticesOver {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
@@ -386,7 +386,7 @@ fun ProjectSheet(
                 }
             }
         }
-    }
+    } }
 }
 
 @Composable
@@ -430,7 +430,7 @@ private fun ProjectFilesSection(
                 verticalAlignment = Alignment.CenterVertically,
                 modifier = Modifier.padding(horizontal = OrbitTheme.space.m, vertical = OrbitTheme.space.m)
             ) {
-                CircularProgressIndicator(strokeWidth = 2.dp, modifier = Modifier.size(16.dp))
+                OrbitIndicator(spinning = true, size = 16.dp)
                 Spacer(Modifier.width(OrbitTheme.space.s))
                 Text(
                     uiResources.getString(R.string.ui_reading_selected_files),

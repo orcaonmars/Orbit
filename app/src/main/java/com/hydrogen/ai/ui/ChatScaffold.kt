@@ -1,5 +1,6 @@
 package com.hydrogen.ai.ui
 
+import com.hydrogen.ai.ui.components.OrbitSnackbarHost
 import com.hydrogen.ai.ui.components.OrbitTextField
 import android.content.res.Resources
 import androidx.activity.compose.BackHandler
@@ -427,6 +428,7 @@ internal fun ChatScaffold(
                 }
             )
         },
+        snackbarHost = { OrbitSnackbarHost() },
         bottomBar = {
             // Search normally has the room to itself. Keep the live photo controls reachable during a read.
             if (!findOpen || photoReading != null) Column {

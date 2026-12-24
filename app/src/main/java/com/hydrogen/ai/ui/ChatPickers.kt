@@ -1,8 +1,8 @@
 package com.hydrogen.ai.ui
 
+import com.hydrogen.ai.ui.components.OrbitNotices
 import android.content.ActivityNotFoundException
 import android.content.pm.PackageManager
-import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.size
@@ -112,7 +112,7 @@ internal fun rememberChatPickers(
             pendingCameraPath = null
             pendingCameraChat = null
             file.delete()
-            Toast.makeText(context, uiResources.getString(R.string.ui_no_camera_app_found), Toast.LENGTH_SHORT).show()
+            OrbitNotices.show(uiResources.getString(R.string.ui_no_camera_app_found))
         }
     }
     // Selected documents stay on this device until the user taps Send.
@@ -163,7 +163,7 @@ internal fun rememberChatPickers(
                     notices.add(0, uiResources.getString(R.string.locale_document_s_added_to_the_draft_review_before, importedCount))
                 }
                 if (notices.isNotEmpty()) {
-                    Toast.makeText(context, notices.take(3).joinToString("\n"), Toast.LENGTH_LONG).show()
+                    OrbitNotices.show(notices.take(3).joinToString("\n"))
                 }
             }
         }
@@ -185,10 +185,10 @@ internal fun rememberBackupPicker(viewModel: ChatViewModel, copy: ProviderCopy):
         if (uri != null) {
             val app = context.applicationContext
             if (!isExternalDocument(uri, app.packageName)) {
-                Toast.makeText(app, uiResources.getString(R.string.ui_choose_an_orbit_backup_from_your_files), Toast.LENGTH_LONG).show()
+                OrbitNotices.show(uiResources.getString(R.string.ui_choose_an_orbit_backup_from_your_files))
             } else {
                 viewModel.importBackup({ app.contentResolver.openInputStream(uri) }) { message ->
-                    Toast.makeText(app, copy.restoreResult(message), Toast.LENGTH_LONG).show()
+                    OrbitNotices.show(copy.restoreResult(message))
                 }
             }
         }
@@ -197,7 +197,7 @@ internal fun rememberBackupPicker(viewModel: ChatViewModel, copy: ProviderCopy):
         try {
             backupImporter.launch(arrayOf("application/json", "text/plain"))
         } catch (_: RuntimeException) {
-            Toast.makeText(context, uiResources.getString(R.string.ui_couldn_t_open_the_file_picker_try_again), Toast.LENGTH_LONG).show()
+            OrbitNotices.show(uiResources.getString(R.string.ui_couldn_t_open_the_file_picker_try_again))
         }
     }
 }

@@ -1,8 +1,8 @@
 package com.hydrogen.ai.ui
 
+import com.hydrogen.ai.ui.components.OrbitNotices
 import android.app.Activity
 import android.content.Intent
-import android.widget.Toast
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
@@ -255,7 +255,7 @@ fun ChatScreen(
     val appNoticeCopy = remember(context, uiResources.configuration) { ProviderCopy(context, uiResources) }
     LaunchedEffect(state.notice) {
         state.notice?.let {
-            Toast.makeText(context, appNoticeCopy.message(it), Toast.LENGTH_SHORT).show()
+            OrbitNotices.show(appNoticeCopy.message(it))
             viewModel.clearNotice()
         }
     }
@@ -272,7 +272,7 @@ fun ChatScreen(
         }
     }
     val voice = rememberChatVoice(viewModel, state) { reason ->
-        Toast.makeText(context, appNoticeCopy.message(reason), Toast.LENGTH_SHORT).show()
+        OrbitNotices.show(appNoticeCopy.message(reason))
     }
     val composerFocus = remember { FocusRequester() }
     val keyboard = LocalSoftwareKeyboardController.current
@@ -350,7 +350,7 @@ fun ChatScreen(
             onSync = { id, on ->
                 scope.launch {
                     try { chatSync.choose(id, on) } catch (_: java.io.IOException) {
-                        Toast.makeText(context, uiResources.getString(R.string.chat_sync_save_failed), Toast.LENGTH_SHORT).show()
+                        OrbitNotices.show(uiResources.getString(R.string.chat_sync_save_failed))
                     }
                 }
             },
@@ -525,7 +525,7 @@ fun ChatScreen(
         if (target.needsKey && !viewModel.uiState.value.hasToken) {
             settingsPreset = null
             showSettings = true
-            Toast.makeText(context, uiResources.getString(R.string.ui_enter_the_api_key_for_this_server), Toast.LENGTH_LONG).show()
+            OrbitNotices.show(uiResources.getString(R.string.ui_enter_the_api_key_for_this_server))
         }
     }
 

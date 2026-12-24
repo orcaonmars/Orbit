@@ -1,11 +1,11 @@
 package com.hydrogen.ai.ui
 
+import com.hydrogen.ai.ui.components.OrbitNotices
 import android.Manifest
 import android.content.ActivityNotFoundException
 import android.content.Context
 import android.content.pm.PackageManager
 import android.os.Build
-import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
@@ -82,6 +82,6 @@ internal fun openReleasePage(context: Context) {
     try {
         context.startActivity(releasePageIntent())
     } catch (_: ActivityNotFoundException) {
-        Toast.makeText(context, context.getString(R.string.update_no_browser), Toast.LENGTH_LONG).show()
+        OrbitNotices.show(context.getString(R.string.update_no_browser))
     }
 }
