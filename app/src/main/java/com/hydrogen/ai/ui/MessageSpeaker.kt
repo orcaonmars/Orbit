@@ -1,5 +1,6 @@
 package com.hydrogen.ai.ui
 
+import com.hydrogen.ai.ui.components.OrbitNotices
 import androidx.compose.runtime.mutableFloatStateOf
 import android.content.Context
 import androidx.annotation.StringRes
@@ -8,7 +9,6 @@ import android.os.Handler
 import android.os.Looper
 import android.speech.tts.TextToSpeech
 import android.speech.tts.UtteranceProgressListener
-import android.widget.Toast
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
@@ -141,7 +141,7 @@ class MessageSpeaker(context: Context) {
         val id = speakingId
         shutdown()
         if (id != null) {
-            Toast.makeText(appContext, reason, Toast.LENGTH_LONG).show()
+            OrbitNotices.show(reason)
             onFinished?.invoke(id, false)
         }
     }

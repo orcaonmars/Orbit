@@ -1,5 +1,6 @@
 package com.hydrogen.ai.ui
 
+import com.hydrogen.ai.ui.components.OrbitNotices
 import com.hydrogen.ai.ui.theme.CodePalette
 import com.hydrogen.ai.ui.theme.OrbitCodeStyle
 import com.hydrogen.ai.ui.theme.codePaletteFor
@@ -53,10 +54,8 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
-import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
@@ -65,7 +64,6 @@ import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.em
-import kotlinx.coroutines.delay
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
@@ -117,7 +115,6 @@ import com.hydrogen.ai.ui.math.rememberFormulaContent
 import com.hydrogen.ai.ui.math.rememberFormulas
 import com.hydrogen.ai.ui.theme.OrbitFonts
 import com.hydrogen.ai.ui.theme.OrbitTheme
-import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 
@@ -297,13 +294,10 @@ private fun TableView(table: MdBlock.Table) {
     val naturalWidth = widths.fold(0.dp) { a, b -> a + b }
     val context = LocalContext.current
     val haptics = LocalHapticFeedback.current
+    val tableCopied = rememberCopyMark()
+    val csvCopied = rememberCopyMark()
     fun copy(label: String, text: String) {
-        if (!copyOrbitText(context, label, text, haptics)) {
-            Toast.makeText(context, R.string.markdown_copy_failed, Toast.LENGTH_SHORT).show()
-        } else if (android.os.Build.VERSION.SDK_INT < 33) {
-            // Android 13+ shows its own clipboard confirmation.
-            Toast.makeText(context, R.string.markdown_copied, Toast.LENGTH_SHORT).show()
-        }
+        (if (label == "CSV") csvCopied else tableCopied).after(copyOrbitText(context, label, text, haptics))
     }
     val space = OrbitTheme.space
     Column {
@@ -329,18 +323,24 @@ private fun TableView(table: MdBlock.Table) {
             TextButton(
                 onClick = { copy("Table", TableCsv.toTsv(table)) },
                 colors = quietActionColors(),
-                contentPadding = PaddingValues(horizontal = space.s)
+                contentPadding = PaddingValues(horizontal = space.s),
+                modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite }
             ) {
-                Icon(OrbitIcons.Copy, contentDescription = null, modifier = Modifier.size(14.dp))
+                Icon(if (tableCopied.on) OrbitIcons.Check else OrbitIcons.Copy, contentDescription = null, modifier = Modifier.size(14.dp))
                 Spacer(Modifier.width(OrbitTheme.space.xs))
-                Text(stringResource(R.string.reply_table_copy), style = MaterialTheme.typography.labelMedium)
+                Text(stringResource(if (tableCopied.on) R.string.reply_code_copied else R.string.reply_table_copy), style = MaterialTheme.typography.labelMedium)
             }
             TextButton(
                 onClick = { copy("CSV", TableCsv.toCsv(table)) },
                 colors = quietActionColors(),
-                contentPadding = PaddingValues(horizontal = space.s)
+                contentPadding = PaddingValues(horizontal = space.s),
+                modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite }
             ) {
-                Text(stringResource(R.string.reply_csv_copy), style = MaterialTheme.typography.labelMedium)
+                if (csvCopied.on) {
+                    Icon(OrbitIcons.Check, contentDescription = null, modifier = Modifier.size(14.dp))
+                    Spacer(Modifier.width(OrbitTheme.space.xs))
+                }
+                Text(stringResource(if (csvCopied.on) R.string.reply_code_copied else R.string.reply_csv_copy), style = MaterialTheme.typography.labelMedium)
             }
         }
     }
@@ -452,7 +452,7 @@ private fun CodeBlockView(block: MdBlock.CodeBlock) {
         pendingExport = null
         if (uri != null) {
             if (snapshot == null) {
-                Toast.makeText(context, failedMessage, Toast.LENGTH_SHORT).show()
+                OrbitNotices.show(failedMessage)
             } else {
                 saving = true
                 scope.launch {
@@ -464,7 +464,7 @@ private fun CodeBlockView(block: MdBlock.CodeBlock) {
                                 } ?: error("no stream")
                             }.isSuccess
                         }
-                        Toast.makeText(context, if (saved) savedMessage else failedMessage, Toast.LENGTH_SHORT).show()
+                        OrbitNotices.show(if (saved) savedMessage else failedMessage)
                     } finally {
                         saving = false
                     }
@@ -473,14 +473,8 @@ private fun CodeBlockView(block: MdBlock.CodeBlock) {
         }
     }
     // "Copy" reads "Copied" for 1.5 s after a tap (docs/ORBIT_DESIGN.md, "Code block").
-    var copiedAt by remember { mutableLongStateOf(0L) }
-    LaunchedEffect(copiedAt) {
-        if (copiedAt != 0L) {
-            delay(COPIED_LABEL_MS)
-            copiedAt = 0L
-        }
-    }
-    val copied = copiedAt != 0L
+    val copyMark = rememberCopyMark()
+    val copied = copyMark.on
     Surface(
         color = background,
         contentColor = orbit.text,
@@ -493,12 +487,7 @@ private fun CodeBlockView(block: MdBlock.CodeBlock) {
             val codeLabel = if (diagram != null) stringResource(diagram.kind.label())
                 else block.language.ifBlank { stringResource(R.string.reply_code_label) }
             val onCopy: () -> Unit = {
-                if (copyOrbitText(context, "Orbit code", block.code, haptics)) {
-                    copiedAt = System.nanoTime().coerceAtLeast(1L)
-                } else {
-                    copiedAt = 0L
-                    Toast.makeText(context, R.string.markdown_copy_failed, Toast.LENGTH_SHORT).show()
-                }
+                copyMark.after(copyOrbitText(context, "Orbit code", block.code, haptics))
             }
             val onSave: () -> Unit = {
                 val snapshot = CodeExportSnapshot.capture(block)
@@ -508,7 +497,7 @@ private fun CodeBlockView(block: MdBlock.CodeBlock) {
                         saveLauncher.launch(snapshot.fileName)
                     } catch (_: android.content.ActivityNotFoundException) {
                         pendingExport = null
-                        Toast.makeText(context, failedMessage, Toast.LENGTH_SHORT).show()
+                        OrbitNotices.show(failedMessage)
                     }
                 }
             }
@@ -675,8 +664,6 @@ internal fun copyOrbitText(context: Context, label: String, text: String, haptic
         val clipboard = context.getSystemService(ClipboardManager::class.java) ?: return false
         clipboard.setPrimaryClip(ClipData.newPlainText(label, text))
     }.onSuccess { haptics.lightTick() }.isSuccess
-
-private const val COPIED_LABEL_MS = 1_500L
 
 internal fun isSafeLinkUrl(url: String?): Boolean {
     val trimmed = url?.trim() ?: return false

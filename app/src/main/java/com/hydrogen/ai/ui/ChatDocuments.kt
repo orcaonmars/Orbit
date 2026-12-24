@@ -1,5 +1,6 @@
 package com.hydrogen.ai.ui
 
+import com.hydrogen.ai.ui.components.OrbitNotices
 import androidx.compose.ui.platform.LocalResources
 import com.hydrogen.ai.R
 
@@ -7,7 +8,6 @@ import android.content.ClipData
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
-import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -129,7 +129,7 @@ internal fun rememberChatDocuments(
     // Use the platform queue for system UI, even when the composition uses a custom frame dispatcher.
     val main = remember(context) { ContextCompat.getMainExecutor(context).asCoroutineDispatcher() }
     fun notify(text: String) {
-        scope.launch(main) { Toast.makeText(context.applicationContext, text, Toast.LENGTH_LONG).show() }
+        scope.launch(main) { OrbitNotices.show(text) }
     }
 
     LaunchedEffect(Unit) {

@@ -1,5 +1,6 @@
 package com.hydrogen.ai.ui.voice
 
+import com.hydrogen.ai.ui.components.OrbitNotices
 import android.Manifest
 import android.content.ActivityNotFoundException
 import android.content.Context
@@ -7,7 +8,6 @@ import android.content.Intent
 import android.content.pm.PackageManager
 import android.content.res.Resources
 import android.net.Uri
-import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedVisibility
@@ -401,7 +401,7 @@ internal fun MicrophoneOffDialog(voice: ChatVoice) {
                     )
                 )
             } catch (_: ActivityNotFoundException) {
-                Toast.makeText(context, uiResources.getString(R.string.ui_couldn_t_open_settings), Toast.LENGTH_SHORT).show()
+                OrbitNotices.show(uiResources.getString(R.string.ui_couldn_t_open_settings))
             }
         },
         dismiss = OrbitDialogAction(uiResources.getString(R.string.ui_not_now)) { voice.micNeeded = false }

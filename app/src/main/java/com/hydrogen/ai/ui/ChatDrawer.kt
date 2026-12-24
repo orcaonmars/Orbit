@@ -1,5 +1,6 @@
 package com.hydrogen.ai.ui
 
+import com.hydrogen.ai.ui.components.OrbitNoticesOver
 import com.hydrogen.ai.ui.components.OrbitTextField
 import android.content.res.Resources
 import androidx.activity.compose.BackHandler
@@ -1116,7 +1117,7 @@ internal fun ChatPanes(
         ModalNavigationDrawer(drawerState = drawerState, drawerContent = {
             Box(Modifier.focusRequester(drawerEntry).onFocusChanged { drawerHasFocus = it.hasFocus }.focusProperties {
                 onEnter = { if (drawerState.isClosed && drawerState.targetValue == DrawerValue.Closed) cancelFocusChange() }
-            }.focusGroup()) { chatList() }
+            }.focusGroup()) { OrbitNoticesOver(shown = drawerState.isOpen) { chatList() } }
         }) {
             Box(Modifier.focusProperties {
                 onEnter = { if (modalOnTop) cancelFocusChange() }

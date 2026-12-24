@@ -1,9 +1,8 @@
 package com.hydrogen.ai.ui
 
+import com.hydrogen.ai.ui.components.OrbitNotices
 import com.hydrogen.ai.ui.components.OrbitTextField
 import android.content.res.Resources
-import android.widget.Toast
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -144,7 +143,7 @@ internal fun SavedModelSwitcher(
             // The view model refuses to clear the key of the service in use, so this only runs after the switch.
             viewModel.deleteProviderCredential(server.route, server.baseUrl)
             saved.update({ SavedConnections.removeServer(it, server) }) {
-                Toast.makeText(context, uiResources.getString(R.string.ui_provider_deleted), Toast.LENGTH_SHORT).show()
+                OrbitNotices.show(uiResources.getString(R.string.ui_provider_deleted))
             }
         },
         onPin = { target ->

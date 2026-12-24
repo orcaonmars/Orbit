@@ -1,5 +1,6 @@
 package com.hydrogen.ai.ui
 
+import com.hydrogen.ai.ui.components.OrbitNoticesOver
 import com.hydrogen.ai.ui.components.OrbitListRow
 import com.hydrogen.ai.ui.components.OrbitTextField
 import androidx.compose.ui.platform.LocalResources
@@ -403,7 +404,7 @@ internal fun RelaySettingsSheet(
             if (initialPcServer != null) SecureFlagPolicy.SecureOn else SecureFlagPolicy.Inherit),
         sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
         containerColor = MaterialTheme.colorScheme.surface
-    ) {
+    ) { OrbitNoticesOver {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
@@ -1036,7 +1037,7 @@ internal fun RelaySettingsSheet(
             }
             Spacer(modifier = Modifier.height(OrbitTheme.space.s))
         }
-    }
+    } }
 }
 
 internal data class ConnectionFieldStates(

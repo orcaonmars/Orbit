@@ -1,5 +1,6 @@
 package com.hydrogen.ai.ui
 
+import com.hydrogen.ai.ui.components.OrbitNotices
 import com.hydrogen.ai.ui.components.OrbitButtonStyle
 import com.hydrogen.ai.ui.components.OrbitButton
 import androidx.compose.ui.platform.LocalResources
@@ -15,7 +16,6 @@ import android.content.ClipData
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
-import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.BorderStroke
@@ -34,7 +34,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -109,7 +108,7 @@ fun DocumentCard(document: ReplyPart.Document, streaming: Boolean, showTextToggl
                         ?: error("No output")
                 }.isSuccess
             }
-            Toast.makeText(context, if (saved) uiResources.getString(R.string.reply_code_saved) else uiResources.getString(R.string.ui_couldn_t_save_the_pdf), Toast.LENGTH_SHORT).show()
+            OrbitNotices.show(if (saved) uiResources.getString(R.string.reply_code_saved) else uiResources.getString(R.string.ui_couldn_t_save_the_pdf))
         }
     }
 
@@ -146,11 +145,7 @@ fun DocumentCard(document: ReplyPart.Document, streaming: Boolean, showTextToggl
                             contentScale = ContentScale.Crop,
                             alignment = Alignment.TopCenter
                         )
-                        writing || state is DocumentState.Working -> CircularProgressIndicator(
-                            strokeWidth = 2.dp,
-                            color = orbit.accent,
-                            modifier = Modifier.size(20.dp)
-                        )
+                        writing || state is DocumentState.Working -> OrbitIndicator(spinning = true, size = 20.dp)
                         else -> Icon(OrbitIcons.File, contentDescription = null, tint = orbit.muted)
                     }
                 }
@@ -202,8 +197,7 @@ fun DocumentCard(document: ReplyPart.Document, streaming: Boolean, showTextToggl
                             try {
                                 saveLauncher.launch(ready.file.name)
                             } catch (_: ActivityNotFoundException) {
-                                Toast.makeText(context, uiResources.getString(R.string.ui_no_file_picker_is_available_try_share_instead),
-                                    Toast.LENGTH_LONG).show()
+                                OrbitNotices.show(uiResources.getString(R.string.ui_no_file_picker_is_available_try_share_instead))
                             }
                         },
                         style = OrbitButtonStyle.Secondary
@@ -254,7 +248,7 @@ private fun openPdf(context: Context, file: File) {
         .setDataAndType(pdfUri(context, file), "application/pdf")
         .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
     runCatching { context.startActivity(view) }.onFailure {
-        Toast.makeText(context, context.getString(R.string.ui_no_app_here_opens_pdfs_use_share_or_save), Toast.LENGTH_LONG).show()
+        OrbitNotices.show(context.getString(R.string.ui_no_app_here_opens_pdfs_use_share_or_save))
     }
 }
 
@@ -266,6 +260,6 @@ private fun sharePdf(context: Context, file: File) {
         .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
     send.clipData = ClipData.newRawUri(file.name, uri)
     runCatching { context.startActivity(Intent.createChooser(send, context.getString(R.string.ui_share_pdf))) }.onFailure {
-        Toast.makeText(context, context.getString(R.string.ui_no_app_can_share_this_pdf), Toast.LENGTH_SHORT).show()
+        OrbitNotices.show(context.getString(R.string.ui_no_app_can_share_this_pdf))
     }
 }

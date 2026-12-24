@@ -1,9 +1,10 @@
 package com.hydrogen.ai.ui
 
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.liveRegion
 import com.hydrogen.ai.ui.components.OrbitButtonStyle
 import com.hydrogen.ai.ui.components.OrbitButton
 import android.content.res.Resources
-import android.widget.Toast
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.Image
@@ -209,17 +210,9 @@ internal fun MessageItem(
                         )
                     }
                     OrbitMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
-                        OrbitMenuItem(
-                            text = { Text(uiResources.getString(R.string.reply_code_copy)) },
-                            leadingIcon = { Icon(OrbitIcons.Copy, contentDescription = null) },
-                            onClick = {
-                                menuOpen = false
-                                val copied = copyOrbitText(context, "Orbit message", message.content, haptics)
-                                if (!copied || android.os.Build.VERSION.SDK_INT < 33) {
-                                    Toast.makeText(context, if (copied) R.string.markdown_copied else R.string.markdown_copy_failed, Toast.LENGTH_SHORT).show()
-                                }
-                            }
-                        )
+                        val copyMark = rememberCopyMark()
+                        CloseAfterCopy(copyMark.on) { menuOpen = false }
+                        CopyMenuItem(copyMark.on) { copyMark.after(copyOrbitText(context, "Orbit message", message.content, haptics)) }
                         if (canEdit()) {
                             OrbitMenuItem(
                                 text = { Text(uiResources.getString(R.string.ui_edit_and_resend)) },
@@ -719,6 +712,7 @@ private fun MessageStatusContent(
                     err.category == ProviderErrorCategory.UNAUTHORIZED_UPSTREAM_401
                 )
             val cardContext = LocalContext.current
+            val copyMark = rememberCopyMark(message.id)
             val errorActionColors = androidx.compose.material3.ButtonDefaults.textButtonColors(contentColor = onError)
             Surface(
                 shape = OrbitTheme.shapes.m,
@@ -826,13 +820,13 @@ private fun MessageStatusContent(
                                     ),
                                     com.hydrogen.ai.BuildConfig.VERSION_NAME
                                 )
-                                val copied = copyOrbitText(cardContext, "Orbit error", report, haptics)
-                                if (!copied || android.os.Build.VERSION.SDK_INT < 33) {
-                                    val label = if (copied) R.string.markdown_copied else R.string.markdown_copy_failed
-                                    Toast.makeText(cardContext, label, Toast.LENGTH_SHORT).show()
+                                copyMark.after(copyOrbitText(cardContext, "Orbit error", report, haptics))
+                            }, colors = errorActionColors, modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite }) {
+                                if (copyMark.on) {
+                                    Icon(OrbitIcons.Check, contentDescription = null, tint = onError, modifier = Modifier.size(16.dp))
+                                    Spacer(Modifier.width(OrbitTheme.space.xs))
                                 }
-                            }, colors = errorActionColors) {
-                                Text(uiResources.getString(R.string.ui_copy_details), color = onError.copy(alpha = 0.85f))
+                                Text(uiResources.getString(if (copyMark.on) R.string.reply_code_copied else R.string.ui_copy_details), color = onError.copy(alpha = 0.85f))
                             }
                         }
                     }

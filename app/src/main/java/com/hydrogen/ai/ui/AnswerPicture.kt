@@ -1,10 +1,11 @@
 package com.hydrogen.ai.ui
 
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.LiveRegionMode
 import android.content.ClipData
 import android.content.Context
 import android.content.Intent
 import android.graphics.Bitmap
-import android.widget.Toast
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -164,15 +165,17 @@ internal fun AnswerPictureDialog(
     val main = remember(context) { ContextCompat.getMainExecutor(context).asCoroutineDispatcher() }
     val taker = remember { PictureTaker() }
     var working by remember { mutableStateOf(false) }
+    var problem by remember { mutableStateOf<Int?>(null) }
 
     fun share() {
         if (working) return
         working = true
+        problem = null
         scope.launch(main) {
             try {
                 val picture = taker.take()
                 if (picture == null) {
-                    Toast.makeText(context, res.getString(R.string.answer_picture_too_long), Toast.LENGTH_LONG).show()
+                    problem = R.string.answer_picture_too_long
                     return@launch
                 }
                 val send = withContext(Dispatchers.IO) { prepare(context, picture) }
@@ -181,7 +184,7 @@ internal fun AnswerPictureDialog(
             } catch (e: CancellationException) {
                 throw e
             } catch (_: Exception) {
-                Toast.makeText(context, res.getString(R.string.answer_picture_failed), Toast.LENGTH_LONG).show()
+                problem = R.string.answer_picture_failed
             } finally {
                 working = false
             }
@@ -205,6 +208,11 @@ internal fun AnswerPictureDialog(
                 Column(Modifier.weight(1f, fill = false).fillMaxWidth().padding(start = space.l, end = space.l, top = space.s)
                     .verticalScroll(rememberScrollState())) {
                     AnswerPictureCard(markdown, modelId, taker.modifier())
+                }
+                problem?.let {
+                    Text(res.getString(it), Modifier.fillMaxWidth().padding(start = space.l, end = space.l, top = space.m)
+                        .semantics { liveRegion = LiveRegionMode.Polite },
+                        style = OrbitTheme.type.bodyMedium, color = colors.negative)
                 }
                 OrbitButton(res.getString(R.string.answer_picture_share), ::share,
                     Modifier.fillMaxWidth().padding(space.l), enabled = !working)

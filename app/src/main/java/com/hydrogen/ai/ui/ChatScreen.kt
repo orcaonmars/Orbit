@@ -1,15 +1,12 @@
 package com.hydrogen.ai.ui
 
+import com.hydrogen.ai.ui.components.OrbitNotices
 import android.app.Activity
-import android.content.Intent
-import android.widget.Toast
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
-import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
-import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -73,9 +70,6 @@ import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
-import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.type
@@ -87,12 +81,10 @@ import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.isTraversalGroup
-import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.traversalIndex
@@ -111,11 +103,7 @@ import com.hydrogen.ai.desktop.DeskModelDraft
 import com.hydrogen.ai.desktop.DesktopEntry
 import com.hydrogen.ai.model.AdaptiveLayout
 import com.hydrogen.ai.model.AttachmentManifestItem
-import com.hydrogen.ai.model.ChatMessage
 import com.hydrogen.ai.model.ContextUsage
-import com.hydrogen.ai.model.ConversationMarkdownExporter
-import com.hydrogen.ai.model.MessageRole
-import com.hydrogen.ai.model.MessageStatus
 import com.hydrogen.ai.model.PhotoReadingPlan
 import com.hydrogen.ai.model.PromptLibrary
 import com.hydrogen.ai.model.PromptPackCodec
@@ -255,7 +243,7 @@ fun ChatScreen(
     val appNoticeCopy = remember(context, uiResources.configuration) { ProviderCopy(context, uiResources) }
     LaunchedEffect(state.notice) {
         state.notice?.let {
-            Toast.makeText(context, appNoticeCopy.message(it), Toast.LENGTH_SHORT).show()
+            OrbitNotices.show(appNoticeCopy.message(it))
             viewModel.clearNotice()
         }
     }
@@ -272,7 +260,7 @@ fun ChatScreen(
         }
     }
     val voice = rememberChatVoice(viewModel, state) { reason ->
-        Toast.makeText(context, appNoticeCopy.message(reason), Toast.LENGTH_SHORT).show()
+        OrbitNotices.show(appNoticeCopy.message(reason))
     }
     val composerFocus = remember { FocusRequester() }
     val keyboard = LocalSoftwareKeyboardController.current
@@ -350,7 +338,7 @@ fun ChatScreen(
             onSync = { id, on ->
                 scope.launch {
                     try { chatSync.choose(id, on) } catch (_: java.io.IOException) {
-                        Toast.makeText(context, uiResources.getString(R.string.chat_sync_save_failed), Toast.LENGTH_SHORT).show()
+                        OrbitNotices.show(uiResources.getString(R.string.chat_sync_save_failed))
                     }
                 }
             },
@@ -525,7 +513,7 @@ fun ChatScreen(
         if (target.needsKey && !viewModel.uiState.value.hasToken) {
             settingsPreset = null
             showSettings = true
-            Toast.makeText(context, uiResources.getString(R.string.ui_enter_the_api_key_for_this_server), Toast.LENGTH_LONG).show()
+            OrbitNotices.show(uiResources.getString(R.string.ui_enter_the_api_key_for_this_server))
         }
     }
 

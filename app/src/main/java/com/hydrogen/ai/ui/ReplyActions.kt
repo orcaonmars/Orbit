@@ -1,7 +1,7 @@
 package com.hydrogen.ai.ui
 
+import com.hydrogen.ai.ui.components.OrbitNotices
 import android.content.Intent
-import android.widget.Toast
 import androidx.compose.animation.core.Animatable
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
@@ -49,15 +49,15 @@ import com.hydrogen.ai.ui.theme.OrbitTheme
 internal class ReplyActions(
     val available: List<ReplyAction>,
     val speaking: Boolean,
-    /** True for a moment after a copy, while the row shows a check instead of a toast. */
+    /** True for a moment after a copy, while the button or menu row shows a check. */
     val justCopied: Boolean,
     private val sending: Boolean,
-    private val onPerform: (ReplyAction, fromMenu: Boolean) -> Unit
+    private val onPerform: (ReplyAction) -> Unit
 ) {
     fun enabled(action: ReplyAction): Boolean =
         !sending || action !in setOf(ReplyAction.RETRY, ReplyAction.COMPARE, ReplyAction.BRANCH)
 
-    fun perform(action: ReplyAction, fromMenu: Boolean) = onPerform(action, fromMenu)
+    fun perform(action: ReplyAction) = onPerform(action)
 
     fun label(action: ReplyAction): Int = when (action) {
         ReplyAction.COPY -> R.string.markdown_copy
@@ -102,13 +102,7 @@ internal fun rememberReplyActions(
     val shareTitle = stringResource(R.string.reply_share_title)
     val shareFailed = stringResource(R.string.reply_share_failed)
     val haptics = LocalHapticFeedback.current
-    var justCopied by remember(message.id) { mutableStateOf(false) }
-    LaunchedEffect(justCopied) {
-        if (justCopied) {
-            kotlinx.coroutines.delay(1500)
-            justCopied = false
-        }
-    }
+    val copyMark = rememberCopyMark(message.id)
     val working = message.status == MessageStatus.DISPATCHED || message.status == MessageStatus.STREAMING
     val copyText = if (working) "" else ConversationMarkdownExporter.messageText(message, copyWords)
     val available = if (working) emptyList() else buildList {
@@ -123,18 +117,9 @@ internal fun rememberReplyActions(
     var picturing by rememberSaveable(message.id) { mutableStateOf(false) }
     if (picturing && pictureText != null) AnswerPictureDialog(pictureText, message.modelId) { picturing = false }
 
-    return ReplyActions(available, isSpeaking, justCopied, isSending) { action, fromMenu ->
+    return ReplyActions(available, isSpeaking, copyMark.on, isSending) { action ->
         when (action) {
-            ReplyAction.COPY -> {
-                val copied = copyOrbitText(context, "Orbit message", copyText, haptics)
-                when {
-                    !copied -> Toast.makeText(context, R.string.markdown_copy_failed, Toast.LENGTH_SHORT).show()
-                    !fromMenu -> justCopied = true
-                    // A closed menu has no icon left to swap. Android 13 and newer say it themselves.
-                    android.os.Build.VERSION.SDK_INT < 33 ->
-                        Toast.makeText(context, R.string.markdown_copied, Toast.LENGTH_SHORT).show()
-                }
-            }
+            ReplyAction.COPY -> copyMark.after(copyOrbitText(context, "Orbit message", copyText, haptics))
             ReplyAction.READ -> onToggleSpeak()
             ReplyAction.RETRY -> onRetry()
             ReplyAction.SHARE -> {
@@ -142,7 +127,7 @@ internal fun rememberReplyActions(
                     .setType("text/plain")
                     .putExtra(Intent.EXTRA_TEXT, shareText.orEmpty())
                 runCatching { context.startActivity(Intent.createChooser(send, shareTitle)) }
-                    .onFailure { Toast.makeText(context, shareFailed, Toast.LENGTH_SHORT).show() }
+                    .onFailure { OrbitNotices.show(shareFailed) }
             }
             ReplyAction.PICTURE -> picturing = true
             ReplyAction.COMPARE -> onCompare?.invoke()
@@ -181,7 +166,7 @@ internal fun ReplyActionRow(message: ChatMessage, actions: ReplyActions) {
                 val speaking = action == ReplyAction.READ && actions.speaking
                 val showCheck = action == ReplyAction.COPY && actions.justCopied
                 IconButton(
-                    onClick = { actions.perform(action, fromMenu = false) },
+                    onClick = { actions.perform(action) },
                     enabled = actions.enabled(action),
                     modifier = Modifier.size(OrbitTheme.space.touch)
                 ) {
@@ -222,12 +207,14 @@ internal fun ReplyActionRow(message: ChatMessage, actions: ReplyActions) {
 
 @Composable
 private fun ReplyMenuItems(actions: ReplyActions, shown: List<ReplyAction>, onClose: () -> Unit) {
+    CloseAfterCopy(actions.justCopied && ReplyAction.COPY in shown, onClose)
     for (action in shown) {
-        OrbitMenuItem(
+        if (action == ReplyAction.COPY) CopyMenuItem(actions.justCopied) { actions.perform(action) }
+        else OrbitMenuItem(
             text = { Text(stringResource(actions.label(action))) },
             leadingIcon = { Icon(actions.icon(action), contentDescription = null) },
             enabled = actions.enabled(action),
-            onClick = { onClose(); actions.perform(action, fromMenu = true) }
+            onClick = { onClose(); actions.perform(action) }
         )
     }
 }

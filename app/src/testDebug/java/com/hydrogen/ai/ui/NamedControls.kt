@@ -15,8 +15,10 @@ import androidx.compose.ui.test.junit4.ComposeContentTestRule
 import androidx.compose.ui.test.junit4.ComposeTestRule
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.junit4.createEmptyComposeRule
+import com.hydrogen.ai.ui.components.OrbitNotices
 import org.junit.runner.Description
 import org.junit.runners.model.Statement
+import org.robolectric.RuntimeEnvironment
 
 /*
  * Every control on screen needs a name a screen reader can say.
@@ -30,6 +32,10 @@ internal fun createNamedComposeRule(): ComposeContentTestRule = NamedContentRule
 
 /** For tests that launch their own activity. */
 internal fun createNamedEmptyComposeRule(): ComposeTestRule = NamedRule(createEmptyComposeRule())
+
+/** What the newest waiting or visible notice says. */
+internal fun latestNotice(): String? = OrbitNotices.waiting.value.lastOrNull()
+    ?.let { it.text ?: RuntimeEnvironment.getApplication().getString(it.textId) }
 
 /** Fails now if anything on [screen] can be pressed, switched, chosen or typed in but has no name. */
 internal fun SemanticsNodeInteractionsProvider.assertEveryControlHasAName(screen: String) =
@@ -110,6 +116,8 @@ private open class NamedRule(private val rule: ComposeTestRule) : ComposeTestRul
     override fun apply(base: Statement, description: Description): Statement = rule.apply(object : Statement() {
         override fun evaluate() {
             val named = { failFor(problems.map { "${description.testClass.simpleName}.${description.methodName}: $it" }) }
+            // The queue outlives a test's screen, so a message must not turn up in the next one.
+            OrbitNotices.clear()
             try {
                 base.evaluate()
                 look()

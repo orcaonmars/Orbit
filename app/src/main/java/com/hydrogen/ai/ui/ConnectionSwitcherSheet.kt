@@ -1,5 +1,6 @@
 package com.hydrogen.ai.ui
 
+import com.hydrogen.ai.ui.components.OrbitNoticesOver
 import android.content.res.Resources
 import androidx.compose.ui.platform.LocalResources
 
@@ -130,7 +131,7 @@ fun ConnectionSwitcherSheet(
         onDismissRequest = { if (chosen != null) goBack() else onDismiss() },
         sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
         containerColor = MaterialTheme.colorScheme.surfaceContainerLow
-    ) {
+    ) { OrbitNoticesOver {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
@@ -297,7 +298,7 @@ fun ConnectionSwitcherSheet(
                     modifier = Modifier.size(18.dp))
             }
         }
-    }
+    } }
 
     deletingModel?.let { target ->
         val inUse = SavedConnections.isCurrent(target, current)

@@ -1,12 +1,11 @@
 package com.hydrogen.ai.ui
 
-import android.widget.Toast
+import com.hydrogen.ai.ui.components.OrbitNotices
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.items
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -153,7 +152,7 @@ internal fun ChatPagesHost(
         // The restore preview is drawn under Settings' own pages, so this one makes room for it.
         pages.close(ChatPage.ONLINE_BACKUP)
         viewModel.importBackup({ bytes.inputStream() }) { message ->
-            Toast.makeText(context.applicationContext, copy.restoreResult(message), Toast.LENGTH_LONG).show()
+            OrbitNotices.show(copy.restoreResult(message))
         }
     }) { pages.close(ChatPage.ONLINE_BACKUP) }
     if (ChatPage.APPEARANCE in pages && appearance != null) {
@@ -264,7 +263,7 @@ private fun PrivacyPage(
             )
         ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                CircularProgressIndicator(modifier = Modifier.size(24.dp), strokeWidth = 2.dp)
+                OrbitIndicator(spinning = true, size = 24.dp)
                 Spacer(Modifier.width(OrbitTheme.space.l))
                 Text(uiResources.getString(R.string.ui_clearing_orbit_s_private_storage_keep_the_app_open))
             }

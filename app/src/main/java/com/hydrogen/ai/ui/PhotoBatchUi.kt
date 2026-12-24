@@ -1,5 +1,6 @@
 package com.hydrogen.ai.ui
 
+import com.hydrogen.ai.ui.components.OrbitProgressRing
 import androidx.compose.ui.platform.LocalResources
 import com.hydrogen.ai.R
 
@@ -17,7 +18,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -28,7 +28,6 @@ import androidx.compose.runtime.key
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.rotate
-import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
@@ -127,13 +126,9 @@ internal fun PhotoReadingIndicator(status: PhotoReadingStatus, modifier: Modifie
     }
     Row(modifier, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(space.m)) {
         Box(contentAlignment = Alignment.Center) {
-            CircularProgressIndicator(
-                progress = { fraction },
-                color = MaterialTheme.colorScheme.primary,
-                trackColor = MaterialTheme.colorScheme.outline,
-                strokeWidth = space.xs,
-                strokeCap = StrokeCap.Round,
-                modifier = Modifier.size(space.xxxl + space.s)
+            OrbitProgressRing(
+                { fraction },
+                Modifier.size(space.xxxl + space.s)
                     .semantics { contentDescription = uiResources.getString(R.string.ui_photo_reading_progress) }
             )
             Icon(OrbitIcons.Image, null, Modifier.size(space.xl), tint = OrbitTheme.colors.text)

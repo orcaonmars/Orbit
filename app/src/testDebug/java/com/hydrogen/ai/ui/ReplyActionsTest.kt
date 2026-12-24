@@ -116,6 +116,16 @@ class ReplyActionsTest {
         compose.waitForIdle()
     }
 
+    /** The row answers with a check, then the menu closes by itself. */
+    private fun copyFromMenu() {
+        compose.onNodeWithText("Copy").performClick()
+        compose.onNodeWithText("Copied").assertIsDisplayed()
+        compose.mainClock.advanceTimeBy(1_600)
+        compose.waitForIdle()
+        for (name in listOf("Copied", "Copy", "Read aloud")) compose.onNodeWithText(name).assertDoesNotExist()
+        assertEquals("Only a failed copy needs a notice", null, latestNotice())
+    }
+
     private fun assertOneRow() {
         compose.onNodeWithText(older, useUnmergedTree = true).assertIsDisplayed()
         for (name in listOf("Copy", "Try again", "More reply actions")) {
@@ -150,7 +160,7 @@ class ReplyActionsTest {
             compose.onNodeWithText(name).assertIsDisplayed()
         // These belong to the newest reply.
         for (name in listOf("Try again", "Ask another model")) compose.onNodeWithText(name).assertDoesNotExist()
-        compose.onNodeWithText("Copy").performClick()
+        copyFromMenu()
         val clipboard = RuntimeEnvironment.getApplication().getSystemService(ClipboardManager::class.java)
         assertEquals(older, clipboard.primaryClip!!.getItemAt(0).text.toString())
         hold(older)
@@ -178,7 +188,7 @@ class ReplyActionsTest {
         }
         replies[0].performSemanticsAction(SemanticsActions.OnLongClick)
         compose.onNodeWithText("Read aloud").assertIsDisplayed()
-        compose.onNodeWithText("Copy").performClick()
+        copyFromMenu()
         compose.runOnIdle { input.requestInputMode(InputMode.Keyboard) }
         replies[1].performSemanticsAction(SemanticsActions.RequestFocus)
         replies[1].performKeyInput { pressKey(Key.Enter) }

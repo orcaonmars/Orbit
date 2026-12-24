@@ -1,9 +1,9 @@
 package com.hydrogen.ai.ui
 
+import com.hydrogen.ai.ui.components.OrbitNotices
 import com.hydrogen.ai.R
 
 import android.content.res.Resources
-import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.runtime.Composable
@@ -125,7 +125,7 @@ internal fun rememberBackupExporter(session: ChatBackupExport): () -> Unit {
     val scope = rememberCoroutineScope()
     // Picker launches and toast delivery need the platform queue, not a custom Compose frame dispatcher.
     val main = remember(context) { ContextCompat.getMainExecutor(context).asCoroutineDispatcher() }
-    fun notify(notice: BackupNotice) = Toast.makeText(context.applicationContext, notice.localizedText(context.resources), Toast.LENGTH_LONG).show()
+    fun notify(notice: BackupNotice) = OrbitNotices.show(notice.localizedText(context.resources))
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { uri ->
         when {
             uri == null -> session.cancel()
