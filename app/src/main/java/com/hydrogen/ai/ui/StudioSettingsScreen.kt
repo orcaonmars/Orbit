@@ -67,6 +67,7 @@ import com.hydrogen.ai.ui.theme.OrbitTheme
 
 internal object StudioSettingsSearchKeywords {
     val PERSONAL = listOf("profile", "instructions", "prompt", "name")
+    val PROFILES = listOf("work", "private", "account", "switch", "separate")
     val MEMORY = listOf("remember", "facts", "context")
     val APPEARANCE = listOf("theme", "dark", "light", "font", "text", "follow-up questions", "followup", "suggestions", "chips")
     val MODELS = listOf("provider", "providers", "api", "key", "openai", "anthropic", "claude", "gemini", "ollama", "local")
@@ -105,6 +106,7 @@ fun StudioSettingsScreen(
     onQueryChange: (TextFieldValue) -> Unit,
     onPersonal: () -> Unit,
     onMemory: () -> Unit,
+    onProfiles: (() -> Unit)? = null,
     onModels: () -> Unit,
     onBackups: (() -> Unit)? = null,
     onAppearance: (() -> Unit)?,
@@ -132,7 +134,11 @@ fun StudioSettingsScreen(
             searchKeywords = StudioSettingsSearchKeywords.MEMORY),
         if (onAppearance != null) SettingsDestination(stringResource(R.string.studio_settings_appearance),
             stringResource(R.string.studio_settings_appearance_hint), OrbitIcons.Contrast, onAppearance,
-            searchKeywords = StudioSettingsSearchKeywords.APPEARANCE) else null
+            searchKeywords = StudioSettingsSearchKeywords.APPEARANCE) else null,
+        onProfiles?.let {
+            SettingsDestination(stringResource(R.string.profiles), stringResource(R.string.profiles_hint), OrbitIcons.Folder, it,
+                searchKeywords = StudioSettingsSearchKeywords.PROFILES)
+        }
     )
     val sections = listOf(
         stringResource(R.string.studio_settings_preferences) to preferences,

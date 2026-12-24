@@ -1,6 +1,7 @@
 # How Orbit protects your data
 
 Orbit encrypts saved provider credentials and desktop pairing records with keys held by Android Keystore.
+Each profile has its own keys there. Profiles keep data apart; they are not a lock, and anyone who can open Orbit can open each of them.
 Connection diagnostics hide known credential values before they reach the error log.
 
 ## Pairing with Orbit Desktop

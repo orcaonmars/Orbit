@@ -53,6 +53,12 @@ internal object LocalDataCleanup {
         attempts.finish()
     }
 
+    /** One folder and everything in it. */
+    fun deleteTree(root: File) {
+        deleteContents(root.toPath())
+        Files.deleteIfExists(root.toPath())
+    }
+
     private fun deleteContents(root: Path) {
         if (Files.notExists(root, NOFOLLOW_LINKS)) return
         val attempts = DeletionAttempts()

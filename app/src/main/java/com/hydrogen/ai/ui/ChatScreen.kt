@@ -403,6 +403,7 @@ fun ChatScreen(
     }
     // The chat list's view (all chats, archived, or a project) and the project sheet: "" is a new project, else its id.
     var drawerView by rememberSaveable { mutableStateOf(DrawerView.MAIN) }
+    val profiles = rememberProfileSwitcher(viewModel)
     var requestedFind by remember { mutableStateOf<Pair<String, String>?>(null) }
     var projectSheet by remember { mutableStateOf<String?>(null) }
     // A chat waiting to go into the project being created from "Move to project".
@@ -929,11 +930,12 @@ fun ChatScreen(
                 if (!twoPane) scope.launch { drawerState.close() }
                 openSettingsHome()
             },
+            openProfile = profiles.openName(),
             profileMenu = run {
                 val closeThen: (() -> Unit) -> () -> Unit = { open ->
                     { if (!twoPane) scope.launch { drawerState.close() }; open() }
                 }
-                listOfNotNull(
+                profiles.menu() + listOfNotNull(
                     DrawerMenuAction(uiResources.getString(R.string.studio_settings_personal), OrbitIcons.Person, closeThen { showPersonal = true }),
                     DrawerMenuAction(uiResources.getString(R.string.studio_settings_memory), OrbitIcons.Memory, closeThen { showMemory = true }),
                     appearanceController?.let {
@@ -1137,6 +1139,7 @@ fun ChatScreen(
     if (settingsSession && !state.whatsNew) {
         StudioSettingsScreen(
             query = settingsQuery, onQueryChange = { settingsQuery = it },
+            onProfiles = { profiles.managing = true },
             onPersonal = { showPersonal = true },
             onMemory = { showMemory = true },
             onModels = { settingsPreset = null; showSettings = true },
@@ -1159,6 +1162,7 @@ fun ChatScreen(
             onDismiss = { settingsSession = false; settingsQuery = TextFieldValue() }
         )
     }
+    ProfileDialogs(profiles)
     if (showAppearance && appearanceController != null) {
         AppearanceSheet(controller = appearanceController, onDismiss = { showAppearance = false })
     }
@@ -1225,6 +1229,7 @@ fun ChatScreen(
                     }
                 })
             },
+            otherProfiles = profiles.list.size > 1,
             onDismiss = closePrivacy
         )
     }
@@ -1616,7 +1621,8 @@ internal fun ConversationDrawerContent(
     onExportProject: (String) -> Unit = {},
     /** Offered from the empty list, so someone moving from ChatGPT finds it without digging into Settings. */
     onImportHistory: (() -> Unit)? = null,
-    profileMenu: List<DrawerMenuAction> = emptyList()
+    profileMenu: List<DrawerMenuAction> = emptyList(),
+    openProfile: String? = null
 ) {
     val uiResources = LocalResources.current
     // Saveable: rotating, unfolding or a light/dark switch recreates the screen and would otherwise clear the search.
@@ -2062,13 +2068,13 @@ internal fun ConversationDrawerContent(
         }
         if (inMain) {
             HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-            DrawerSettingsFooter(state.personal.name, onOpenSettings, profileMenu)
+            DrawerSettingsFooter(state.personal.name, onOpenSettings, profileMenu, openProfile)
         }
     }
 }
 
 /** One entry in the sidebar's profile menu. */
-internal data class DrawerMenuAction(val label: String, val icon: ImageVector, val onClick: () -> Unit)
+internal data class DrawerMenuAction(val label: String, val icon: ImageVector, val onClick: () -> Unit, val selected: Boolean = false)
 
 /** Up to two initials from the name in Settings, Personal. Blank when no name is set. */
 internal fun profileInitials(name: String): String =
@@ -2080,7 +2086,7 @@ internal fun profileInitials(name: String): String =
  * look for from here (personalization, memory, appearance, models) with Settings last; with no menu it opens Settings.
  */
 @Composable
-private fun DrawerSettingsFooter(name: String, onClick: () -> Unit, menu: List<DrawerMenuAction> = emptyList()) {
+private fun DrawerSettingsFooter(name: String, onClick: () -> Unit, menu: List<DrawerMenuAction> = emptyList(), openProfile: String? = null) {
     val colors = OrbitTheme.colors
     val space = OrbitTheme.space
     val title = name.trim().ifBlank { stringResource(com.hydrogen.ai.R.string.studio_profile_and_settings) }
@@ -2113,7 +2119,7 @@ private fun DrawerSettingsFooter(name: String, onClick: () -> Unit, menu: List<D
                     Text(title, maxLines = 1, modifier = Modifier.horizontalScroll(rememberScrollState()),
                         style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold, color = colors.text)
                     Text(
-                        stringResource(
+                        openProfile ?: stringResource(
                             if (name.isNotBlank()) com.hydrogen.ai.R.string.studio_settings
                             else com.hydrogen.ai.R.string.studio_settings_local_profile
                         ),
@@ -2132,6 +2138,7 @@ private fun DrawerSettingsFooter(name: String, onClick: () -> Unit, menu: List<D
                 OrbitMenuItem(
                     text = { Text(action.label) },
                     leadingIcon = { Icon(action.icon, contentDescription = null) },
+                    modifier = if (action.selected) Modifier.semantics { selected = true } else Modifier,
                     onClick = { menuOpen = false; action.onClick() }
                 )
             }

@@ -13,6 +13,7 @@ Large batches are not unlimited: file sizes, memory, model support, context and 
 | Builds you can check | Build the release APK yourself and compare it with your own second build or a later release. | [Reproducible release builds](BUILDING.md#reproducible-release-builds) |
 | Compare answers | Ask up to four models in the same conversation. | [Comparison screen](screenshots/showcase/compare.png) |
 | Formulas and diagrams | Read LaTeX math and Mermaid diagrams as pictures, drawn on the phone with no network. Copy keeps the source. | Screen tests, and `:app:diagramDeviceTest` in [device tests](BUILDING.md#device-tests) |
+| Profiles | Keep work and private use apart: each profile has its own keys, chats, settings and paired PC. Add one in **Settings, Profiles**, then switch from the bottom of the chat list. | `ProfilesTest` checks that keys and chats never mix |
 | Spoken names | Use a screen reader: icon buttons, switches and text fields say what they are for. | Checked by the screen tests; try TalkBack on your own phone |
 
 The latest published APK and current source build differ. Follow [installation](GETTING-STARTED.md); phone steering, newer photo navigation and result UI require current source. Fleet planning and Snip to Ask run in Orbit Desktop on Windows, not directly on Android.

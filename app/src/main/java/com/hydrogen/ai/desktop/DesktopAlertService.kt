@@ -11,6 +11,7 @@ import android.os.IBinder
 import androidx.core.content.ContextCompat
 import com.hydrogen.ai.MainActivity
 import com.hydrogen.ai.R
+import com.hydrogen.ai.inOpenProfile
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -24,6 +25,8 @@ import kotlinx.coroutines.launch
 class DesktopAlertService : Service() {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private var active: Job? = null
+
+    override fun attachBaseContext(newBase: Context) = super.attachBaseContext(newBase.inOpenProfile())
 
     override fun onBind(intent: Intent?): IBinder? = null
 
