@@ -2500,4 +2500,13 @@
     <string name="online_backup_wrong_secret">This password doesn’t open the backup, or the file is damaged.</string>
     <string name="online_backup_storage">Couldn’t save this on your phone. Check your storage, then try again.</string>
     <string name="privacy_card_online_backup">Online backup sends your chats to the folder you set up, only when you tap Back up now. They are encrypted on this phone first.</string>
+    <string name="usage">Usage</string>
+    <string name="usage_hint">What your chats cost, by model and by chat</string>
+    <string name="usage_days">%1$d days</string>
+    <string name="usage_all">All time</string>
+    <string name="usage_empty">No requests in this time.</string>
+    <string name="usage_by_model">By model</string>
+    <string name="usage_by_chat">By chat</string>
+    <string name="usage_earlier">Replies you edited away or regenerated, on top of the total:</string>
+    <string name="usage_note">Counted on this phone from your saved chats. Deleted and temporary chats are missing. This isn’t a bill: unknown costs aren’t zero, and free tiers, discounts and other fees can change what you pay.</string>
 </resources>

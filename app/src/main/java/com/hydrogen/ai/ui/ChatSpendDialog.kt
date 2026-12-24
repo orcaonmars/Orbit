@@ -58,7 +58,7 @@ internal fun chatTimeWords(resources: Resources) = ChatTimes.Words(
     locale = resources.configuration.locales[0]
 )
 
-private fun chatSpendLabels(resources: Resources) = ChatSpend.Labels(
+internal fun chatSpendLabels(resources: Resources) = ChatSpend.Labels(
     photoRead = resources.getString(R.string.chat_spend_photo_read),
     comparison = resources.getString(R.string.chat_spend_comparison),
     reply = resources.getString(R.string.chat_spend_reply),
@@ -66,7 +66,7 @@ private fun chatSpendLabels(resources: Resources) = ChatSpend.Labels(
     locale = resources.configuration.locales[0]
 )
 
-private fun BigDecimal.shown() = stripTrailingZeros().toPlainString()
+internal fun BigDecimal.shown() = stripTrailingZeros().toPlainString()
 private fun Long.shown() = BigDecimal.valueOf(this, 9).shown()
 
 @Composable

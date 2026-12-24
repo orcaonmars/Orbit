@@ -430,6 +430,7 @@ fun ChatScreen(
     var showTools by rememberSaveable { mutableStateOf(false) }
     val onlineBackup = (LocalContext.current.applicationContext as? com.hydrogen.ai.OrbitApp)?.onlineBackup
     var showOnlineBackup by rememberSaveable { mutableStateOf(false) }
+    var showUsage by rememberSaveable { mutableStateOf(false) }
     var requestedFind by remember { mutableStateOf<Pair<String, String>?>(null) }
     var projectSheet by remember { mutableStateOf<String?>(null) }
     // A chat waiting to go into the project being created from "Move to project".
@@ -1194,6 +1195,7 @@ fun ChatScreen(
             onAbout = { showAbout = true },
             onBackup = backupExporter,
             onOnlineBackup = onlineBackup?.let { { showOnlineBackup = true } },
+            onUsage = { showUsage = true },
             onImportHistory = importHistory,
             onPasteChatCode = pasteChatCode,
             onRestore = {
@@ -1209,6 +1211,7 @@ fun ChatScreen(
     }
     ProfileDialogs(profiles)
     if (showTools && toolServers != null) ToolServersDialog(toolServers) { showTools = false }
+    if (showUsage) UsageDialog(state.conversations) { showUsage = false }
     // The privacy page names the folder's use, also when Online backup was not opened since Orbit started.
     val backupFolder = onlineBackup?.state?.collectAsStateWithLifecycle()?.value?.address
     LaunchedEffect(showPrivacy) { if (showPrivacy) onlineBackup?.load() }
