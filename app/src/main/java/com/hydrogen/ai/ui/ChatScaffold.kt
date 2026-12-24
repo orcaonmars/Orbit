@@ -5,6 +5,8 @@ import com.hydrogen.ai.ui.components.OrbitTextField
 import android.content.res.Resources
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.EnterExitState
+import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.expandVertically
@@ -236,6 +238,7 @@ internal fun ChatScaffold(
 ) {
     val uiResources = LocalResources.current
     var findOpen by rememberSaveable(state.activeConversationId) { mutableStateOf(false) }
+    var picks by remember { mutableIntStateOf(0) }
     val photoReading = if (!state.isSending) null else state.photoReading?.takeIf { reading ->
         val messages = state.activeConversation?.messages.orEmpty()
         remember(messages, reading.replyId) {
@@ -423,6 +426,7 @@ internal fun ChatScaffold(
                 isSending = state.isSending,
                 photoReading = photoReading,
                 chatOpen = state.activeConversation?.messages?.isNotEmpty() == true,
+                picks = picks,
                 onDraftChange = onDraftChange,
                 onPickImages = onPickImages,
                 screenshotShelf = screenshotShelf,
@@ -472,6 +476,7 @@ internal fun ChatScaffold(
             onDraftChange = onDraftChange,
             onFollowUp = if (onFollowUp == null || findOpen || requestedFind != null) null else { choice ->
                 if (!findOpen && onFollowUp(choice)) {
+                    picks++
                     // A pane change can detach the field. The draft still belongs to this chat.
                     runCatching { composerFocus.requestFocus() }
                 }
@@ -493,6 +498,8 @@ internal fun ChatScaffold(
         )
     }
 }
+
+private fun flippedLately(at: LongArray) = android.os.SystemClock.uptimeMillis() - at[0] < 1_000
 
 @Composable
 internal fun ChatBodyContent(
@@ -674,40 +681,17 @@ internal fun ChatBodyContent(
                 if (plain) {
                     add(ChatNotice(NoticeKind.INFO, uiResources.getString(R.string.plain_chat_notice),
                         ChatNoticeAction(uiResources.getString(R.string.plain_chat_show_normally)) {
-                            chat?.id?.let { crashGuard?.showNormally(it) }
+                            crashGuard.showNormally(chat.id)
                         }))
                 }
             }
             NoticeStack(notices, room)
         }
 
-        if (messages.isEmpty()) {
-            EmptyChatPlaceholder(
-                configured = state.readiness.configured,
-                onOpenSettings = onOpenSettings,
-                onSetupProvider = onSetupProvider,
-                onTryPhotos = onTryPhotos,
-                onOpenDesktop = onOpenDesktop,
-                onUsePrompt = { onDraftChange(PromptLibrary.insertIntoDraft(state.draftText, it)) },
-                systemPrompt = state.activeConversation?.systemPrompt.orEmpty(),
-                temporary = state.isTemporaryChat,
-                project = state.activeProject,
-                firstName = Personal.greetingName(state.personal),
-                onPickPersona = state.activeConversationId?.let { id ->
-                    { persona: Persona? -> onSetSystemPrompt(id, persona?.instructions.orEmpty()) }
-                },
-                recentChats = remember(state.conversations, state.activeConversationId) {
-                    RecentChats.pick(state.conversations, state.activeConversationId)
-                },
-                onOpenChat = onOpenChat,
-                onPickImages = onPickImages,
-                photosPerRequest = PhotoReadingPlan.perRequest(
-                    com.hydrogen.ai.model.ImageLimits.batchCap(state.relayConfig)
-                )
-            )
-        } else if (plain) {
-            key(chat?.id) { PlainChat(messages, selectedMatch.takeIf { findOpen }) }
-        } else {
+        Box(Modifier.fillMaxSize()) {
+        if (messages.isNotEmpty() && plain) {
+            key(chat.id) { PlainChat(messages, selectedMatch.takeIf { findOpen }) }
+        } else if (messages.isNotEmpty()) {
             val chatId = state.activeConversationId
             val listState = key(chatId) { rememberLazyListState(initialFirstVisibleItemIndex = messages.size) }
             var followingLatest by rememberSaveable(chatId) { mutableStateOf(true) }
@@ -743,7 +727,7 @@ internal fun ChatBodyContent(
             LaunchedEffect(chatId, latestUserId, lastIndex, followingLatest, findOpen, motion) {
                 val sent = latestUserId != null && latestUserId != observedUserId
                 observedUserId = latestUserId
-                val flipped = android.os.SystemClock.uptimeMillis() - flippedAt[0] < 1_000
+                val flipped = flippedLately(flippedAt)
                 if (findOpen || !ChatScrollPolicy.shouldFollow(followingLatest, sent, flipped)) return@LaunchedEffect
                 if (sent) {
                     followingLatest = true
@@ -813,7 +797,12 @@ internal fun ChatBodyContent(
                     // Landscape and tablets: keep lines at a readable length, centred, instead of
                     // stretching replies edge to edge. Phones in portrait are narrower than the cap.
                     Box(
-                        modifier = Modifier.fillMaxWidth().turnArrival(incoming, index),
+                        // Another version of a turn fades in over the one it replaces. Nothing else fades in here.
+                        modifier = Modifier.fillMaxWidth().animateItem(
+                            fadeInSpec = if (motion.reduced || !flippedLately(flippedAt)) null else motion.enter(),
+                            placementSpec = null,
+                            fadeOutSpec = if (motion.reduced) null else motion.enter()
+                        ).turnArrival(incoming, index),
                         contentAlignment = Alignment.TopCenter
                     ) {
                     MessageItem(
@@ -928,6 +917,39 @@ internal fun ChatBodyContent(
                 }
             }
             }
+        }
+        // The start screen fades while the first turn lifts in. Another chat replaces it at once.
+        key(state.activeConversationId) {
+            androidx.compose.animation.AnimatedVisibility(
+                visible = messages.isEmpty(), enter = EnterTransition.None, exit = fadeOut(motion.tap())
+            ) {
+                Box(Modifier.leaving(transition.targetState == EnterExitState.PostExit)) {
+                    EmptyChatPlaceholder(
+                        configured = state.readiness.configured,
+                        onOpenSettings = onOpenSettings,
+                        onSetupProvider = onSetupProvider,
+                        onTryPhotos = onTryPhotos,
+                        onOpenDesktop = onOpenDesktop,
+                        onUsePrompt = { onDraftChange(PromptLibrary.insertIntoDraft(state.draftText, it)) },
+                        systemPrompt = state.activeConversation?.systemPrompt.orEmpty(),
+                        temporary = state.isTemporaryChat,
+                        project = state.activeProject,
+                        firstName = Personal.greetingName(state.personal),
+                        onPickPersona = state.activeConversationId?.let { id ->
+                            { persona: Persona? -> onSetSystemPrompt(id, persona?.instructions.orEmpty()) }
+                        },
+                        recentChats = remember(state.conversations, state.activeConversationId) {
+                            RecentChats.pick(state.conversations, state.activeConversationId)
+                        },
+                        onOpenChat = onOpenChat,
+                        onPickImages = onPickImages,
+                        photosPerRequest = PhotoReadingPlan.perRequest(
+                            com.hydrogen.ai.model.ImageLimits.batchCap(state.relayConfig)
+                        )
+                    )
+                }
+            }
+        }
         }
     }
 }

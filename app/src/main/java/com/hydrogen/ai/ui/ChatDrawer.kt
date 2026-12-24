@@ -1,5 +1,12 @@
 package com.hydrogen.ai.ui
 
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.layout.fillMaxSize
 import com.hydrogen.ai.ui.components.OrbitNoticesOver
 import com.hydrogen.ai.ui.components.OrbitTextField
 import android.content.res.Resources
@@ -195,62 +202,11 @@ internal fun ConversationDrawerContent(
     val projects = state.projects
     val projectIds = remember(projects) { projects.mapTo(HashSet()) { it.id } }
     val projectNames = remember(projects) { projects.associate { it.id to it.name } }
-    val openProject = DrawerView.projectId(view)?.let { id -> projects.firstOrNull { it.id == id } }
-    val openProjectId = openProject?.id
-    val inArchive = view == DrawerView.ARCHIVED
-    val inMain = !inArchive && openProject == null
     // A deleted project (or one gone since the view was saved) falls back to all chats.
-    LaunchedEffect(view, openProjectId) {
-        if (view != DrawerView.MAIN && !inArchive && openProjectId == null) onViewChange(DrawerView.MAIN)
-    }
+    val page = view.takeIf { v -> v == DrawerView.ARCHIVED || projects.any { DrawerView.project(it.id) == v } } ?: DrawerView.MAIN
+    LaunchedEffect(view, page) { if (view != page) onViewChange(page) }
     // Back inside the archive or a project returns to all chats before it closes the drawer.
-    BackHandler(enabled = backEnabled && !inMain) { onViewChange(DrawerView.MAIN) }
-
-    val searching = inMain && query.isNotBlank()
-    var searchAttempt by remember { mutableIntStateOf(0) }
-    val search = if (searching && (permanent || backEnabled)) {
-        rememberLibrarySearch(query.trim(), state.conversations, projects, searchAttempt)
-    } else null
-    val results = search?.results
-    val chats = remember(state.conversations, projectIds, inArchive, openProjectId, searching, results) {
-        when {
-            inArchive -> ConversationListTools.archived(state.conversations)
-            openProjectId != null -> ConversationListTools.inProject(state.conversations, openProjectId)
-            searching -> results?.currentChats(state.conversations).orEmpty()
-            // No temporary chats, no empty new chat until its first message, no archived or project chats.
-            else -> ConversationListTools.forDrawer(state.conversations, projectIds)
-        }
-    }
-    val archivedCount = remember(state.conversations) { ConversationListTools.archived(state.conversations).size }
-    val projectChatCounts = remember(state.conversations) {
-        ConversationListTools.searchable(state.conversations)
-            .mapNotNull { c -> c.projectId?.takeIf { !c.archived } }
-            .groupingBy { it }
-            .eachCount()
-    }
-    val previews = results?.previews.orEmpty()
-    // Search shows one flat "Results" list and the archive one flat list; otherwise pinned chats, then by date.
-    val sections: List<Pair<String, List<Conversation>>> = remember(chats, searching, inArchive) {
-        when {
-            searching -> if (chats.isEmpty()) emptyList() else listOf("Chats (" + chats.size + ")" to chats)
-            inArchive -> if (chats.isEmpty()) emptyList() else listOf("" to chats)
-            else -> groupForDrawer(chats)
-        }
-    }
-    val mainList = inMain && !searching
-    val shownProjects = when {
-        searching -> results?.projects.orEmpty()
-        showAllProjects || projects.size <= DRAWER_PROJECTS_SHOWN -> projects
-        else -> projects.take(DRAWER_PROJECTS_SHOWN - 1)
-    }
-    val showProjects = mainList || searching && shownProjects.isNotEmpty()
-    val hiddenProjects = if (mainList) projects.size - shownProjects.size else 0
-    // Index of the first chat section, so a newly pinned chat can be scrolled into view below the projects.
-    val firstChatIndex = when {
-        showProjects -> 2 + shownProjects.size + (if (hiddenProjects > 0) 1 else 0)
-        openProject != null || inArchive -> 1 // The scrollable project or archive introduction.
-        else -> 0
-    }
+    BackHandler(enabled = backEnabled && page != DrawerView.MAIN) { onViewChange(DrawerView.MAIN) }
 
     renameTarget?.let { target ->
         OrbitDialog(
@@ -334,283 +290,348 @@ internal fun ConversationDrawerContent(
     }
 
     val drawerMotion = OrbitTheme.motion
-    val listState = rememberLazyListState()
+    val slide = with(LocalDensity.current) { OrbitTheme.space.l.roundToPx() }
     val scope = rememberCoroutineScope()
-    // Each list starts at its top.
-    LaunchedEffect(view, query) { listState.scrollToItem(0) }
 
     ChatListSheet(permanent = permanent) {
-        when {
-            openProject != null -> {
-                DrawerSubHeader(title = openProject.name, onBack = { onViewChange(DrawerView.MAIN) }) {
-                    IconButton(onClick = { onEditProject(openProject.id) }) {
-                        Icon(OrbitIcons.Edit, contentDescription = uiResources.getString(R.string.ui_edit_project))
+        // Going into a project or the archive moves forward, and Back moves the other way.
+        AnimatedContent(
+            targetState = page,
+            transitionSpec = {
+                val way = if (targetState == DrawerView.MAIN) -slide else slide
+                (slideInHorizontally(drawerMotion.panel()) { way } + fadeIn(drawerMotion.panel()))
+                    .togetherWith(slideOutHorizontally(drawerMotion.panel()) { -way } + fadeOut(drawerMotion.tap()))
+            },
+            modifier = Modifier.fillMaxWidth().weight(1f),
+            label = "drawer-page"
+        ) { shown ->
+            Column(Modifier.fillMaxSize().leaving(shown != page)) {
+                val openProject = DrawerView.projectId(shown)?.let { id -> projects.firstOrNull { it.id == id } }
+                val openProjectId = openProject?.id
+                val inArchive = shown == DrawerView.ARCHIVED
+                val inMain = !inArchive && openProject == null
+                val searching = inMain && query.isNotBlank()
+                var searchAttempt by remember { mutableIntStateOf(0) }
+                val search = if (searching && (permanent || backEnabled)) {
+                    rememberLibrarySearch(query.trim(), state.conversations, projects, searchAttempt)
+                } else null
+                val results = search?.results
+                val chats = remember(state.conversations, projectIds, inArchive, openProjectId, searching, results) {
+                    when {
+                        inArchive -> ConversationListTools.archived(state.conversations)
+                        openProjectId != null -> ConversationListTools.inProject(state.conversations, openProjectId)
+                        searching -> results?.currentChats(state.conversations).orEmpty()
+                        // No temporary chats, no empty new chat until its first message, no archived or project chats.
+                        else -> ConversationListTools.forDrawer(state.conversations, projectIds)
                     }
                 }
-            }
-            inArchive -> {
-                DrawerSubHeader(title = uiResources.getString(R.string.ui_archived_chats), onBack = { onViewChange(DrawerView.MAIN) })
-            }
-            else -> {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(start = OrbitTheme.space.xl, end = OrbitTheme.space.s, top = OrbitTheme.space.m, bottom = OrbitTheme.space.xs),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    OrbitMark(size = OrbitTheme.space.xxl)
-                    Spacer(Modifier.width(OrbitTheme.space.s))
-                    Text(
-                        text = uiResources.getString(R.string.app_name),
-                        style = MaterialTheme.typography.titleSmall,
-                        modifier = Modifier.weight(1f)
-                    )
-                    IconButton(onClick = onNewChat) {
-                        Icon(OrbitIcons.NewChat, contentDescription = uiResources.getString(R.string.shortcut_new_chat_short))
+                val archivedCount = remember(state.conversations) { ConversationListTools.archived(state.conversations).size }
+                val projectChatCounts = remember(state.conversations) {
+                    ConversationListTools.searchable(state.conversations)
+                        .mapNotNull { c -> c.projectId?.takeIf { !c.archived } }
+                        .groupingBy { it }
+                        .eachCount()
+                }
+                val previews = results?.previews.orEmpty()
+                // Search shows one flat "Results" list and the archive one flat list; otherwise pinned chats, then by date.
+                val sections: List<Pair<String, List<Conversation>>> = remember(chats, searching, inArchive) {
+                    when {
+                        searching -> if (chats.isEmpty()) emptyList() else listOf("Chats (" + chats.size + ")" to chats)
+                        inArchive -> if (chats.isEmpty()) emptyList() else listOf("" to chats)
+                        else -> groupForDrawer(chats)
                     }
                 }
-                // The pencil in the header is the one New chat control here, as in other chat apps; a second
-                // full-width "New chat" button under it only pushed the chat list down.
-                Surface(
-                    shape = OrbitTheme.shapes.m,
-                    color = MaterialTheme.colorScheme.surfaceVariant,
-                    // The same filled, outlined field as OrbitSearchField.
-                    border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = OrbitTheme.space.m, vertical = OrbitTheme.space.xs)
-                ) {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        modifier = Modifier.padding(start = OrbitTheme.space.m, end = OrbitTheme.space.xs)
-                    ) {
-                        Icon(
-                            OrbitIcons.Search,
-                            contentDescription = null,
-                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.size(OrbitTheme.icon.m)
-                        )
-                        Box(
-                            contentAlignment = Alignment.CenterStart,
+                val mainList = inMain && !searching
+                val shownProjects = when {
+                    searching -> results?.projects.orEmpty()
+                    showAllProjects || projects.size <= DRAWER_PROJECTS_SHOWN -> projects
+                    else -> projects.take(DRAWER_PROJECTS_SHOWN - 1)
+                }
+                val showProjects = mainList || searching && shownProjects.isNotEmpty()
+                val hiddenProjects = if (mainList) projects.size - shownProjects.size else 0
+                // Index of the first chat section, so a newly pinned chat can be scrolled into view below the projects.
+                val firstChatIndex = when {
+                    showProjects -> 2 + shownProjects.size + (if (hiddenProjects > 0) 1 else 0)
+                    openProject != null || inArchive -> 1 // The scrollable project or archive introduction.
+                    else -> 0
+                }
+                val listState = rememberLazyListState()
+                // Each list starts at its top.
+                LaunchedEffect(query) { listState.scrollToItem(0) }
+
+                when {
+                    openProject != null -> {
+                        DrawerSubHeader(title = openProject.name, onBack = { onViewChange(DrawerView.MAIN) }) {
+                            IconButton(onClick = { onEditProject(openProject.id) }) {
+                                Icon(OrbitIcons.Edit, contentDescription = uiResources.getString(R.string.ui_edit_project))
+                            }
+                        }
+                    }
+                    inArchive -> {
+                        DrawerSubHeader(title = uiResources.getString(R.string.ui_archived_chats), onBack = { onViewChange(DrawerView.MAIN) })
+                    }
+                    else -> {
+                        Row(
                             modifier = Modifier
-                                .weight(1f)
-                                .padding(horizontal = OrbitTheme.space.s, vertical = OrbitTheme.space.m)
+                                .fillMaxWidth()
+                                .padding(start = OrbitTheme.space.xl, end = OrbitTheme.space.s, top = OrbitTheme.space.m, bottom = OrbitTheme.space.xs),
+                            verticalAlignment = Alignment.CenterVertically
                         ) {
-                            if (query.isEmpty()) {
-                                Text(
-                                    uiResources.getString(R.string.ui_search_chats_and_projects),
-                                    style = MaterialTheme.typography.bodyLarge,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                            OrbitMark(size = OrbitTheme.space.xxl)
+                            Spacer(Modifier.width(OrbitTheme.space.s))
+                            Text(
+                                text = uiResources.getString(R.string.app_name),
+                                style = MaterialTheme.typography.titleSmall,
+                                modifier = Modifier.weight(1f)
+                            )
+                            IconButton(onClick = onNewChat) {
+                                Icon(OrbitIcons.NewChat, contentDescription = uiResources.getString(R.string.shortcut_new_chat_short))
+                            }
+                        }
+                        // The pencil in the header is the one New chat control here, as in other chat apps; a second
+                        // full-width "New chat" button under it only pushed the chat list down.
+                        Surface(
+                            shape = OrbitTheme.shapes.m,
+                            color = MaterialTheme.colorScheme.surfaceVariant,
+                            // The same filled, outlined field as OrbitSearchField.
+                            border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = OrbitTheme.space.m, vertical = OrbitTheme.space.xs)
+                        ) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                modifier = Modifier.padding(start = OrbitTheme.space.m, end = OrbitTheme.space.xs)
+                            ) {
+                                Icon(
+                                    OrbitIcons.Search,
+                                    contentDescription = null,
+                                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    modifier = Modifier.size(OrbitTheme.icon.m)
+                                )
+                                Box(
+                                    contentAlignment = Alignment.CenterStart,
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .padding(horizontal = OrbitTheme.space.s, vertical = OrbitTheme.space.m)
+                                ) {
+                                    if (query.isEmpty()) {
+                                        Text(
+                                            uiResources.getString(R.string.ui_search_chats_and_projects),
+                                            style = MaterialTheme.typography.bodyLarge,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                                        )
+                                    }
+                                    BasicTextField(
+                                        value = query,
+                                        onValueChange = { query = com.hydrogen.ai.model.ChatFind.boundQuery(it) },
+                                        singleLine = true,
+                                        textStyle = MaterialTheme.typography.bodyLarge.copy(color = MaterialTheme.colorScheme.onSurface),
+                                        cursorBrush = SolidColor(MaterialTheme.colorScheme.onSurface),
+                                        modifier = Modifier.fillMaxWidth().semantics { contentDescription = uiResources.getString(R.string.ui_search_chats) }
+                                    )
+                                }
+                                if (query.isNotEmpty()) {
+                                    IconButton(onClick = { query = "" }, modifier = Modifier.size(OrbitTheme.space.touch)) {
+                                        Icon(OrbitIcons.Close, contentDescription = uiResources.getString(R.string.ui_clear_search), modifier = Modifier.size(OrbitTheme.icon.m))
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+                LazyColumn(
+                    state = listState,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .weight(1f),
+                    contentPadding = PaddingValues(horizontal = OrbitTheme.space.m, vertical = OrbitTheme.space.xs),
+                    verticalArrangement = Arrangement.spacedBy(OrbitTheme.space.xxs)
+                ) {
+                    // Scroll instructions and archive hints with the list. A large system font must
+                    // never leave a zero-height viewport for the user's chats.
+                    if (openProject != null) {
+                        item(key = "project-introduction", contentType = "introduction") {
+                            DrawerActionButton(
+                                icon = OrbitIcons.Add,
+                                label = uiResources.getString(R.string.ui_new_chat_in_this_project),
+                                onClick = { onNewChatInProject(openProject.id) }
+                            )
+                            if (chats.isNotEmpty()) {
+                                DrawerNavRow(
+                                    icon = OrbitIcons.File,
+                                    label = uiResources.getString(R.string.ui_export_project_chats),
+                                    trailing = chats.size.toString(),
+                                    onClick = { onExportProject(openProject.id) }
                                 )
                             }
-                            BasicTextField(
-                                value = query,
-                                onValueChange = { query = com.hydrogen.ai.model.ChatFind.boundQuery(it) },
-                                singleLine = true,
-                                textStyle = MaterialTheme.typography.bodyLarge.copy(color = MaterialTheme.colorScheme.onSurface),
-                                cursorBrush = SolidColor(MaterialTheme.colorScheme.onSurface),
-                                modifier = Modifier.fillMaxWidth().semantics { contentDescription = uiResources.getString(R.string.ui_search_chats) }
+                            ProjectSummaryCard(project = openProject, onClick = { onEditProject(openProject.id) })
+                        }
+                    } else if (inArchive) {
+                        item(key = "archive-introduction", contentType = "introduction") {
+                            Text(
+                                text = uiResources.getString(R.string.ui_archived_chats_stay_on_this_phone_sending_a_message),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.padding(horizontal = OrbitTheme.space.xxl, vertical = OrbitTheme.space.xs)
                             )
                         }
-                        if (query.isNotEmpty()) {
-                            IconButton(onClick = { query = "" }, modifier = Modifier.size(OrbitTheme.space.touch)) {
-                                Icon(OrbitIcons.Close, contentDescription = uiResources.getString(R.string.ui_clear_search), modifier = Modifier.size(OrbitTheme.icon.m))
+                    }
+                    if (showProjects) {
+                        item(key = "section-projects", contentType = "header") {
+                            DrawerSectionTitle(uiResources.getString(R.string.ui_projects), Modifier.animateItem(fadeInSpec = null, placementSpec = drawerMotion.enter(), fadeOutSpec = null))
+                        }
+                        items(shownProjects, key = { "project-${it.id}" }, contentType = { "nav" }) { project ->
+                            val count = projectChatCounts[project.id] ?: 0
+                            DrawerNavRow(
+                                icon = OrbitIcons.Folder,
+                                label = project.name,
+                                trailing = if (count > 0) count.toString() else null,
+                                onClick = { onViewChange(DrawerView.project(project.id)) },
+                                modifier = Modifier.animateItem(fadeInSpec = null, placementSpec = drawerMotion.enter(), fadeOutSpec = null)
+                            )
+                        }
+                        if (hiddenProjects > 0) {
+                            item(key = "projects-more", contentType = "nav") {
+                                DrawerNavRow(
+                                    icon = OrbitIcons.ChevronDown,
+                                    label = uiResources.getString(R.string.ui_show_all_projects, projects.size),
+                                    onClick = { showAllProjects = true },
+                                    modifier = Modifier.animateItem(fadeInSpec = null, placementSpec = drawerMotion.enter(), fadeOutSpec = null)
+                                )
                             }
                         }
+                        if (mainList) item(key = "project-new", contentType = "nav") {
+                            val problem = state.panelProblems[SavedPanel.PROJECTS]
+                            if (problem != null) {
+                                val panel = SavedPanel.PROJECTS
+                                OrbitEmptyState(
+                                    title = panel.status(problem),
+                                    description = if (problem.read) uiResources.getString(R.string.ui_your_chats_are_still_available)
+                                        else uiResources.getString(R.string.ui_check_your_phone_s_storage),
+                                    modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+                                    actionLabel = if (problem.busy) null else uiResources.getString(R.string.reply_try_again),
+                                    onAction = onRetryProjects
+                                )
+                            } else DrawerNavRow(
+                                icon = OrbitIcons.FolderAdd,
+                                label = uiResources.getString(R.string.ui_new_project),
+                                onClick = { onNewProject(null) },
+                                modifier = Modifier.animateItem(fadeInSpec = null, placementSpec = drawerMotion.enter(), fadeOutSpec = null)
+                            )
+                        }
                     }
-                }
-            }
-        }
-        LazyColumn(
-            state = listState,
-            modifier = Modifier
-                .fillMaxWidth()
-                .weight(1f),
-            contentPadding = PaddingValues(horizontal = OrbitTheme.space.m, vertical = OrbitTheme.space.xs),
-            verticalArrangement = Arrangement.spacedBy(OrbitTheme.space.xxs)
-        ) {
-            // Scroll instructions and archive hints with the list. A large system font must
-            // never leave a zero-height viewport for the user's chats.
-            if (openProject != null) {
-                item(key = "project-introduction", contentType = "introduction") {
-                    DrawerActionButton(
-                        icon = OrbitIcons.Add,
-                        label = uiResources.getString(R.string.ui_new_chat_in_this_project),
-                        onClick = { onNewChatInProject(openProject.id) }
-                    )
-                    if (chats.isNotEmpty()) {
-                        DrawerNavRow(
-                            icon = OrbitIcons.File,
-                            label = uiResources.getString(R.string.ui_export_project_chats),
-                            trailing = chats.size.toString(),
-                            onClick = { onExportProject(openProject.id) }
-                        )
+                    if (searching && (results == null || chats.isEmpty() && shownProjects.isEmpty())) {
+                        item(key = "search-status", contentType = "empty") {
+                            val status = Modifier.semantics { liveRegion = LiveRegionMode.Polite }
+                            when {
+                                search?.failed == true -> OrbitEmptyState(
+                                    uiResources.getString(R.string.ui_couldn_t_search_your_chats), uiResources.getString(R.string.ui_try_again_or_change_your_search), status,
+                                    actionLabel = uiResources.getString(R.string.reply_try_again), onAction = { searchAttempt++ }
+                                )
+                                results == null -> Text(
+                                    uiResources.getString(R.string.ui_searching_chats), modifier = status.padding(OrbitTheme.space.m),
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                                else -> OrbitEmptyState(
+                                    uiResources.getString(R.string.ui_no_matches), uiResources.getString(R.string.ui_try_a_chat_title_project_message_or_attachment_name), status,
+                                    actionLabel = uiResources.getString(R.string.ui_show_all_chats), onAction = { query = "" }
+                                )
+                            }
+                        }
+                    } else if (chats.isEmpty() && mainList) {
+                        item(key = "empty", contentType = "empty") {
+                            Column(
+                                horizontalAlignment = Alignment.CenterHorizontally,
+                                modifier = Modifier.fillMaxWidth().padding(vertical = OrbitTheme.space.xl)
+                            ) {
+                                OrbitMark(size = OrbitTheme.space.huge)
+                                Spacer(Modifier.height(OrbitTheme.space.m))
+                                val filed = archivedCount > 0 || projectChatCounts.isNotEmpty()
+                                OrbitEmptyState(
+                                    if (filed) uiResources.getString(R.string.ui_your_chats_are_filed) else uiResources.getString(R.string.ui_no_chats_yet),
+                                    if (filed) uiResources.getString(R.string.ui_search_above_to_find_a_saved_chat) else uiResources.getString(R.string.ui_your_saved_conversations_will_appear_here),
+                                    actionLabel = uiResources.getString(R.string.shortcut_new_chat_short), onAction = onNewChat
+                                )
+                                if (!filed && onImportHistory != null) {
+                                    TextButton(onClick = onImportHistory) { Text(uiResources.getString(R.string.ui_import_chats_from_chatgpt_or_orbit_desktop)) }
+                                }
+                            }
+                        }
+                    } else if (chats.isEmpty() && !searching) {
+                        item(key = "empty", contentType = "empty") {
+                            Text(
+                                text = when {
+                                    inArchive -> uiResources.getString(R.string.ui_no_archived_chats_archive_a_chat_from_its_options)
+                                    openProject != null -> uiResources.getString(R.string.ui_chats_you_start_here_use_this_project_s_instructions)
+                                    else -> uiResources.getString(R.string.ui_your_chats_will_show_up_here)
+                                },
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.padding(horizontal = OrbitTheme.space.m, vertical = OrbitTheme.space.m)
+                            )
+                        }
                     }
-                    ProjectSummaryCard(project = openProject, onClick = { onEditProject(openProject.id) })
-                }
-            } else if (inArchive) {
-                item(key = "archive-introduction", contentType = "introduction") {
-                    Text(
-                        text = uiResources.getString(R.string.ui_archived_chats_stay_on_this_phone_sending_a_message),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.padding(horizontal = OrbitTheme.space.xxl, vertical = OrbitTheme.space.xs)
-                    )
-                }
-            }
-            if (showProjects) {
-                item(key = "section-projects", contentType = "header") {
-                    DrawerSectionTitle(uiResources.getString(R.string.ui_projects), Modifier.animateItem(fadeInSpec = null, placementSpec = drawerMotion.enter(), fadeOutSpec = null))
-                }
-                items(shownProjects, key = { "project-${it.id}" }, contentType = { "nav" }) { project ->
-                    val count = projectChatCounts[project.id] ?: 0
-                    DrawerNavRow(
-                        icon = OrbitIcons.Folder,
-                        label = project.name,
-                        trailing = if (count > 0) count.toString() else null,
-                        onClick = { onViewChange(DrawerView.project(project.id)) },
-                        modifier = Modifier.animateItem(fadeInSpec = null, placementSpec = drawerMotion.enter(), fadeOutSpec = null)
-                    )
-                }
-                if (hiddenProjects > 0) {
-                    item(key = "projects-more", contentType = "nav") {
-                        DrawerNavRow(
-                            icon = OrbitIcons.ChevronDown,
-                            label = uiResources.getString(R.string.ui_show_all_projects, projects.size),
-                            onClick = { showAllProjects = true },
-                            modifier = Modifier.animateItem(fadeInSpec = null, placementSpec = drawerMotion.enter(), fadeOutSpec = null)
-                        )
+                    sections.forEach { (title, sectionChats) ->
+                        if (title.isNotEmpty()) {
+                            item(key = "section-$title", contentType = "header") {
+                                DrawerSectionTitle(drawerGroupTitle(uiResources, title), Modifier.animateItem(fadeInSpec = null, placementSpec = drawerMotion.enter(), fadeOutSpec = null))
+                            }
+                        }
+                        items(sectionChats, key = { it.id }, contentType = { "chat" }) { conversation ->
+                            DrawerConversationRow(
+                                conversation = conversation,
+                                selected = conversation.id == state.activeConversationId,
+                                preview = previews[conversation.id],
+                                contextLabel = when {
+                                    searching -> searchContextLabel(conversation, projectNames, uiResources)
+                                    inArchive -> conversation.projectId?.let { projectNames[it] }
+                                    else -> null
+                                },
+                                onSelect = {
+                                    if ((previews[conversation.id]?.matchingMessages ?: 0) > 0) {
+                                        onSelectMatch(conversation.id, query.trim())
+                                    } else onSelect(conversation.id)
+                                },
+                                onRename = {
+                                    renameText = conversation.title
+                                    renameTarget = conversation
+                                },
+                                onTogglePin = {
+                                    val pinning = !conversation.pinned
+                                    onTogglePin(conversation.id)
+                                    // A newly pinned chat jumps to the top section; follow it so the change is visible.
+                                    if (pinning && !searching) scope.launch { listState.scrollToItem(firstChatIndex) }
+                                },
+                                onArchive = { onArchive(conversation.id, !conversation.archived) },
+                                onMove = { moveTarget = conversation },
+                                synced = synced?.takeUnless { conversation.temporary }?.contains(conversation.id),
+                                onSync = { onSync(conversation.id, it) },
+                                onDelete = { deleteTarget = conversation },
+                                modifier = Modifier.animateItem(fadeInSpec = null, placementSpec = drawerMotion.enter(), fadeOutSpec = null)
+                            )
+                        }
                     }
-                }
-                if (mainList) item(key = "project-new", contentType = "nav") {
-                    val problem = state.panelProblems[SavedPanel.PROJECTS]
-                    if (problem != null) {
-                        val panel = SavedPanel.PROJECTS
-                        OrbitEmptyState(
-                            title = panel.status(problem),
-                            description = if (problem.read) uiResources.getString(R.string.ui_your_chats_are_still_available)
-                                else uiResources.getString(R.string.ui_check_your_phone_s_storage),
-                            modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
-                            actionLabel = if (problem.busy) null else uiResources.getString(R.string.reply_try_again),
-                            onAction = onRetryProjects
-                        )
-                    } else DrawerNavRow(
-                        icon = OrbitIcons.FolderAdd,
-                        label = uiResources.getString(R.string.ui_new_project),
-                        onClick = { onNewProject(null) },
-                        modifier = Modifier.animateItem(fadeInSpec = null, placementSpec = drawerMotion.enter(), fadeOutSpec = null)
-                    )
-                }
-            }
-            if (searching && (results == null || chats.isEmpty() && shownProjects.isEmpty())) {
-                item(key = "search-status", contentType = "empty") {
-                    val status = Modifier.semantics { liveRegion = LiveRegionMode.Polite }
-                    when {
-                        search?.failed == true -> OrbitEmptyState(
-                            uiResources.getString(R.string.ui_couldn_t_search_your_chats), uiResources.getString(R.string.ui_try_again_or_change_your_search), status,
-                            actionLabel = uiResources.getString(R.string.reply_try_again), onAction = { searchAttempt++ }
-                        )
-                        results == null -> Text(
-                            uiResources.getString(R.string.ui_searching_chats), modifier = status.padding(OrbitTheme.space.m),
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                        else -> OrbitEmptyState(
-                            uiResources.getString(R.string.ui_no_matches), uiResources.getString(R.string.ui_try_a_chat_title_project_message_or_attachment_name), status,
-                            actionLabel = uiResources.getString(R.string.ui_show_all_chats), onAction = { query = "" }
-                        )
-                    }
-                }
-            } else if (chats.isEmpty() && mainList) {
-                item(key = "empty", contentType = "empty") {
-                    Column(
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                        modifier = Modifier.fillMaxWidth().padding(vertical = OrbitTheme.space.xl)
-                    ) {
-                        OrbitMark(size = OrbitTheme.space.huge)
-                        Spacer(Modifier.height(OrbitTheme.space.m))
-                        val filed = archivedCount > 0 || projectChatCounts.isNotEmpty()
-                        OrbitEmptyState(
-                            if (filed) uiResources.getString(R.string.ui_your_chats_are_filed) else uiResources.getString(R.string.ui_no_chats_yet),
-                            if (filed) uiResources.getString(R.string.ui_search_above_to_find_a_saved_chat) else uiResources.getString(R.string.ui_your_saved_conversations_will_appear_here),
-                            actionLabel = uiResources.getString(R.string.shortcut_new_chat_short), onAction = onNewChat
-                        )
-                        if (!filed && onImportHistory != null) {
-                            TextButton(onClick = onImportHistory) { Text(uiResources.getString(R.string.ui_import_chats_from_chatgpt_or_orbit_desktop)) }
+                    if (mainList && archivedCount > 0) {
+                        item(key = "archived-link", contentType = "nav") {
+                            DrawerNavRow(
+                                icon = OrbitIcons.Archive,
+                                label = uiResources.getString(R.string.ui_archived_chats),
+                                trailing = archivedCount.toString(),
+                                onClick = { onViewChange(DrawerView.ARCHIVED) },
+                                modifier = Modifier
+                                    .animateItem(fadeInSpec = null, placementSpec = drawerMotion.enter(), fadeOutSpec = null)
+                                    .padding(top = OrbitTheme.space.s)
+                            )
                         }
                     }
                 }
-            } else if (chats.isEmpty() && !searching) {
-                item(key = "empty", contentType = "empty") {
-                    Text(
-                        text = when {
-                            inArchive -> uiResources.getString(R.string.ui_no_archived_chats_archive_a_chat_from_its_options)
-                            openProject != null -> uiResources.getString(R.string.ui_chats_you_start_here_use_this_project_s_instructions)
-                            else -> uiResources.getString(R.string.ui_your_chats_will_show_up_here)
-                        },
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.padding(horizontal = OrbitTheme.space.m, vertical = OrbitTheme.space.m)
-                    )
+                if (inMain) {
+                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                    DrawerSettingsFooter(state.personal.name, onOpenSettings, profileMenu, openProfile)
                 }
             }
-            sections.forEach { (title, sectionChats) ->
-                if (title.isNotEmpty()) {
-                    item(key = "section-$title", contentType = "header") {
-                        DrawerSectionTitle(drawerGroupTitle(uiResources, title), Modifier.animateItem(fadeInSpec = null, placementSpec = drawerMotion.enter(), fadeOutSpec = null))
-                    }
-                }
-                items(sectionChats, key = { it.id }, contentType = { "chat" }) { conversation ->
-                    DrawerConversationRow(
-                        conversation = conversation,
-                        selected = conversation.id == state.activeConversationId,
-                        preview = previews[conversation.id],
-                        contextLabel = when {
-                            searching -> searchContextLabel(conversation, projectNames, uiResources)
-                            inArchive -> conversation.projectId?.let { projectNames[it] }
-                            else -> null
-                        },
-                        onSelect = {
-                            if ((previews[conversation.id]?.matchingMessages ?: 0) > 0) {
-                                onSelectMatch(conversation.id, query.trim())
-                            } else onSelect(conversation.id)
-                        },
-                        onRename = {
-                            renameText = conversation.title
-                            renameTarget = conversation
-                        },
-                        onTogglePin = {
-                            val pinning = !conversation.pinned
-                            onTogglePin(conversation.id)
-                            // A newly pinned chat jumps to the top section; follow it so the change is visible.
-                            if (pinning && !searching) scope.launch { listState.scrollToItem(firstChatIndex) }
-                        },
-                        onArchive = { onArchive(conversation.id, !conversation.archived) },
-                        onMove = { moveTarget = conversation },
-                        synced = synced?.takeUnless { conversation.temporary }?.contains(conversation.id),
-                        onSync = { onSync(conversation.id, it) },
-                        onDelete = { deleteTarget = conversation },
-                        modifier = Modifier.animateItem(fadeInSpec = null, placementSpec = drawerMotion.enter(), fadeOutSpec = null)
-                    )
-                }
-            }
-            if (mainList && archivedCount > 0) {
-                item(key = "archived-link", contentType = "nav") {
-                    DrawerNavRow(
-                        icon = OrbitIcons.Archive,
-                        label = uiResources.getString(R.string.ui_archived_chats),
-                        trailing = archivedCount.toString(),
-                        onClick = { onViewChange(DrawerView.ARCHIVED) },
-                        modifier = Modifier
-                            .animateItem(fadeInSpec = null, placementSpec = drawerMotion.enter(), fadeOutSpec = null)
-                            .padding(top = OrbitTheme.space.s)
-                    )
-                }
-            }
-        }
-        if (inMain) {
-            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-            DrawerSettingsFooter(state.personal.name, onOpenSettings, profileMenu, openProfile)
         }
     }
 }

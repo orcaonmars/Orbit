@@ -58,13 +58,17 @@ class TurnMotionTest {
         compose.mainClock.advanceTimeBy(ms)
     }
 
-    @Test fun expressiveSpringsAreSpatialOnlyAndDisabledTogether() {
+    @Test fun springsAreCalmOutsideTheSentMessageAndDisabledTogether() {
         for (fast in listOf(false, true)) {
             val spec = OrbitMotionTokens().spatial(fast) as SpringSpec<Float>
-            assertEquals(if (fast) .6f else .8f, spec.dampingRatio, 0f)
-            assertEquals(if (fast) 800f else 380f, spec.stiffness, 0f)
+            assertEquals(.9f, spec.dampingRatio, 0f)
+            assertEquals(if (fast) 1_400f else 700f, spec.stiffness, 0f)
             assertTrue(OrbitMotionTokens(reduced = true).spatial(fast) is SnapSpec<*>)
         }
+        val sent = OrbitMotionTokens().arrival() as SpringSpec<Float>
+        assertEquals(.8f, sent.dampingRatio, 0f)
+        assertEquals(380f, sent.stiffness, 0f)
+        assertTrue(OrbitMotionTokens(reduced = true).arrival() is SnapSpec<*>)
     }
 
     @OptIn(ExperimentalTestApi::class)

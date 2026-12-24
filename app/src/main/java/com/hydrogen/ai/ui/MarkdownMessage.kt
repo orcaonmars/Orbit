@@ -1,5 +1,9 @@
 package com.hydrogen.ai.ui
 
+import androidx.compose.animation.core.Animatable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.rememberUpdatedState
 import com.hydrogen.ai.ui.components.OrbitNotices
 import com.hydrogen.ai.ui.theme.CodePalette
 import com.hydrogen.ai.ui.theme.OrbitCodeStyle
@@ -124,8 +128,15 @@ import androidx.activity.result.contract.ActivityResultContracts
  * colored as docs/ORBIT_DESIGN.md ("Markdown") describes.
  */
 @Composable
-fun MarkdownMessage(content: String, modifier: Modifier = Modifier, selectable: Boolean = true) {
+fun MarkdownMessage(
+    content: String, modifier: Modifier = Modifier, selectable: Boolean = true,
+    /** The reply is still being written: each new paragraph fades in once. */
+    writing: Boolean = false
+) {
     val blocks = remember(content) { MarkdownParser.parse(content) }
+    // How many blocks have been on screen. Text that turns into a list or grows by a word does not fade again.
+    val seen = remember { intArrayOf(blocks.size) }
+    val latestWriting by rememberUpdatedState(writing)
     // Model-written link text can hide where a link goes, so a tap shows the real host before anything opens.
     var pendingLink by remember { mutableStateOf<String?>(null) }
     val uriHandler = androidx.compose.ui.platform.LocalUriHandler.current
@@ -150,16 +161,34 @@ fun MarkdownMessage(content: String, modifier: Modifier = Modifier, selectable: 
                 shown.forEachIndexed { i, block ->
                     if (i > 0) Spacer(Modifier.height(markdownBlockGap(shown[i - 1], block, OrbitTheme.space).dp))
                     key(markdownBlockKey(i, block)) {
-                        MarkdownBlock(block)
+                        val arriving = remember { latestWriting && i >= seen[0] }
+                        if (arriving && fadesIn(block)) Box(Modifier.paragraphArrival()) { MarkdownBlock(block) }
+                        else MarkdownBlock(block)
                     }
                 }
             }
+            SideEffect { seen[0] = maxOf(seen[0], shown.size) }
         }
     }
     SelectionContainer(modifier = modifier) {
         if (selectable) body(blocks) else DisableSelection { body(blocks) }
     }
     }
+}
+
+/** Code, tables and formulas change shape while they are written, so they appear at once. */
+private fun fadesIn(block: MdBlock) = when (block) {
+    is MdBlock.Paragraph -> block.spans.none { it.math != null }
+    is MdBlock.Heading, is MdBlock.ListItem, is MdBlock.Quote -> true
+    else -> false
+}
+
+@Composable
+private fun Modifier.paragraphArrival(): Modifier {
+    val motion = OrbitTheme.motion
+    val shown = remember { Animatable(if (motion.reduced) 1f else 0f) }
+    LaunchedEffect(shown) { shown.animateTo(1f, motion.paragraph()) }
+    return graphicsLayer { alpha = shown.value }
 }
 
 /** Set by [MarkdownMessage]: a link tap asks first. Without it (previews, tests) links open as before. */

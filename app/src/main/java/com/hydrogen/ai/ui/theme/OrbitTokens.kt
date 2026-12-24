@@ -71,16 +71,20 @@ data class OrbitMotionTokens(val reduced: Boolean = false) {
     val followMs = if (reduced) 0 else 128
     val cycleMs = 1_200
     val standardEasing: Easing = CubicBezierEasing(0.22f, 0.75f, 0.24f, 1f)
-    // Material 3 Expressive spatial tokens. Our pinned Material 1.4.0 keeps MotionScheme internal;
-    // use Compose's public springs rather than accessing that API or changing the BOM.
+    // Material's standard motion for moving things. Material 1.4 already gives its own components that scheme and
+    // keeps the API for naming it internal, so these springs carry the same numbers.
     fun spatial(fast: Boolean = false): FiniteAnimationSpec<Float> = when {
         reduced -> snap()
-        fast -> spring(dampingRatio = .60f, stiffness = 800f)
-        else -> spring(dampingRatio = .80f, stiffness = 380f)
+        fast -> spring(dampingRatio = .90f, stiffness = 1_400f)
+        else -> spring(dampingRatio = .90f, stiffness = 700f)
     }
+
+    /** A livelier settle, for the message you send and nothing routine. */
+    fun arrival(): FiniteAnimationSpec<Float> = if (reduced) snap() else spring(dampingRatio = .80f, stiffness = 380f)
 
     fun <T> tap() = tween<T>(fastMs, easing = standardEasing)
     fun <T> enter() = tween<T>(standardMs, easing = standardEasing)
+    fun <T> paragraph() = tween<T>(if (reduced) 0 else 120, easing = standardEasing)
     fun <T> panel() = tween<T>(panelMs, easing = standardEasing)
 }
 

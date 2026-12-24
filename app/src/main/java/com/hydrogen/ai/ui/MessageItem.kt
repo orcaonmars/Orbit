@@ -884,7 +884,7 @@ private fun MessageBody(
             else search?.inlineMarkdown(message.content) ?: message.content
         }
         WithAnswerPhotos(replyPhotos) {
-            MarkdownMessage(body, if (bodyInLabel) Modifier.semantics { hideFromAccessibility() } else Modifier, selectable)
+            MarkdownMessage(body, if (bodyInLabel) Modifier.semantics { hideFromAccessibility() } else Modifier, selectable, writing = streaming)
         }
     } else {
         val streaming = message.status == MessageStatus.DISPATCHED || message.status == MessageStatus.STREAMING
@@ -892,7 +892,7 @@ private fun MessageBody(
         Column(verticalArrangement = Arrangement.spacedBy(OrbitTheme.space.m)) {
             parts.forEach { part ->
                 when (part) {
-                    is ReplyPart.Text -> WithAnswerPhotos(replyPhotos) { MarkdownMessage(content = part.markdown, selectable = selectable) }
+                    is ReplyPart.Text -> WithAnswerPhotos(replyPhotos) { MarkdownMessage(content = part.markdown, selectable = selectable, writing = streaming) }
                     is ReplyPart.Document -> DocumentCard(document = part, streaming = streaming)
                 }
             }

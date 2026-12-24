@@ -124,6 +124,8 @@ fun StudioSettingsScreen(
     onImportHistory: (() -> Unit)? = null,
     onPasteChatCode: (() -> Unit)? = null,
     onExportMarkdown: () -> Unit,
+    /** Off while the page slides away, so a second Back reaches what is under it. */
+    backEnabled: Boolean = true,
     onDismiss: () -> Unit
 ) {
     val uiResources = LocalResources.current
@@ -213,7 +215,7 @@ fun StudioSettingsScreen(
     // edge-to-edge) was sized to the display while its frame started below the status bar, clipping the last rows.
     // Predictive back: the page shrinks and fades with the swipe, and a cancelled swipe springs it back.
     var backProgress by remember { mutableFloatStateOf(0f) }
-    PredictiveBackHandler { progress: Flow<BackEventCompat> ->
+    PredictiveBackHandler(backEnabled) { progress: Flow<BackEventCompat> ->
         try {
             progress.collect { backProgress = it.progress }
             onDismiss()
@@ -317,7 +319,7 @@ private fun SettingsSwitchRow(row: SettingsDestination, checked: Boolean) {
 @Composable
 private fun SettingsViewport(content: @Composable (Modifier) -> Unit) {
     BoxWithConstraints(
-        Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().imePadding().orbitArrival()
+        Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().imePadding()
     ) {
         val pinnedHeight = (OrbitTheme.space.touch + OrbitTheme.space.row) * 2 * LocalDensity.current.fontScale
         val short = maxHeight < pinnedHeight

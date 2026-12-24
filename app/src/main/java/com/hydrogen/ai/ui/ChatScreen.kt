@@ -1,5 +1,7 @@
 package com.hydrogen.ai.ui
 
+import androidx.compose.animation.core.Animatable
+import androidx.compose.ui.graphics.graphicsLayer
 import com.hydrogen.ai.ui.components.OrbitNotices
 import android.app.Activity
 import androidx.activity.compose.BackHandler
@@ -668,7 +670,9 @@ internal fun ComposerBar(
     photoReading: PhotoReadingStatus? = null,
     onScreenshotPreset: ((ScreenshotPreset) -> Unit)? = null,
     /** True once there are messages to read above: on a tight window, notes around the composer give way to them. */
-    chatOpen: Boolean = false
+    chatOpen: Boolean = false,
+    /** Goes up by one with each suggestion picked, whose words then fade in. */
+    picks: Int = 0
 ) {
     val uiResources = LocalResources.current
     val context = LocalContext.current
@@ -896,6 +900,16 @@ internal fun ComposerBar(
             val fieldModifier = Modifier
                 .fillMaxWidth()
                 .padding(horizontal = OrbitTheme.space.l, vertical = OrbitTheme.space.xs)
+            val words = remember { Animatable(1f) }
+            val seenPicks = remember { intArrayOf(picks) }
+            // Hidden before the first frame with the new words, not after it.
+            val unseen = picks != seenPicks[0]
+            LaunchedEffect(picks) {
+                if (!unseen) return@LaunchedEffect
+                seenPicks[0] = picks
+                words.snapTo(0f)
+                words.animateTo(1f, motion.enter())
+            }
             if (dictation != null) {
                 // Read-only while listening: what you already typed, the words heard so far, and the guess for the
                 // word being said now in a softer color. Done keeps it all; X throws the new words away.
@@ -940,6 +954,7 @@ internal fun ComposerBar(
                         else -> 6
                     },
                     modifier = fieldModifier
+                        .graphicsLayer { alpha = if (seenPicks[0] == picks) words.value else 0f }
                         .semantics { contentDescription = uiResources.getString(R.string.ui_message) }
                         .focusRequester(composerFocus)
                         .onFocusChanged { composerFocused = it.isFocused },

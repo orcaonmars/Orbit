@@ -39,6 +39,6 @@ internal fun rememberIncomingTurn(chatId: String?, messages: List<ChatMessage>, 
         tail.id = id
     }
     if (first == null) return IncomingTurn.None
-    val layer = key(chatId, count, id) { Modifier.orbitLift() }
+    val layer = key(chatId, count, id) { Modifier.orbitLift(spec = motion.arrival()) }
     return if (layer === Modifier) IncomingTurn.None else remember(first, layer) { IncomingTurn(first, layer) }
 }

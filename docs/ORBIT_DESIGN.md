@@ -95,7 +95,12 @@ One mic: it dictates into the message box. Voice chat, photos, files and saved p
 
 ## Motion
 
-`OrbitTheme.motion`: 100 ms for taps, 150 ms for things that enter, 200 ms for panels, with one easing curve. Springs only for things the finger moves. Reduced motion turns all of it into an instant change.
+`OrbitTheme.motion`: 100 ms for taps, 150 ms for things that enter, 200 ms for panels, with one easing curve. Springs only for things the finger moves and for what rises into place; they are calm (`spatial()`), and only the message you send settles with a little more life (`arrival()`). Reduced motion turns all of it into an instant change.
+
+- Settings slides 24 dp and fades, in and out. The chat list slides 16 dp between all chats, a project and the archive.
+- The start screen fades out while the first turn lifts in. Another version of a turn fades over the one it replaces. A new paragraph of a reply fades in once; code, tables and formulas appear at once.
+- A picked suggestion shrinks slightly under the finger and its words fade into the message box.
+- A page on its way out gets `Modifier.leaving`, so nobody can tap it or hear it. Read animated values inside `graphicsLayer {}`.
 
 ## Copy
 
