@@ -24,6 +24,9 @@ import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertHeightIsAtLeast
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.hasAnyDescendant
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.test.hasAnyAncestor
+import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isRoot
 import androidx.compose.ui.test.onAllNodesWithText
@@ -95,6 +98,27 @@ class OrbitSnackbarTest {
         compose.runOnIdle { sheet = false }
         compose.onNodeWithText("Provider deleted").assertIsDisplayed()
         assertEquals(1, compose.runOnIdle { OrbitNotices.hosts.size })
+    }
+
+    @Test fun aMessageStaysBehindASheetThatOpensAfterIt() {
+        var sheet by mutableStateOf(false)
+        compose.setContent {
+            HydrogenAITheme {
+                Column {
+                    Box(Modifier.testTag("chat")) { OrbitSnackbarHost() }
+                    if (sheet) OrbitNoticesOver(Modifier.testTag("sheet")) { Text("Sheet", Modifier.fillMaxSize()) }
+                }
+            }
+        }
+        compose.runOnIdle { OrbitNotices.show("Chat saved") }
+        compose.onNodeWithText("Chat saved").assertIsDisplayed()
+        compose.runOnIdle { sheet = true }
+        compose.onNode(hasText("Chat saved") and hasAnyAncestor(hasTestTag("chat"))).assertExists()
+        compose.onAllNodesWithText("Chat saved").assertCountEquals(1)
+        // The next message belongs to the sheet.
+        compose.runOnIdle { OrbitNotices.show("Provider deleted") }
+        compose.mainClock.advanceTimeBy(5_000)
+        compose.onNode(hasText("Provider deleted") and hasAnyAncestor(hasTestTag("sheet"))).assertExists()
     }
 
     @Test fun aMessageWaitsWhileOrbitIsInTheBackground() {

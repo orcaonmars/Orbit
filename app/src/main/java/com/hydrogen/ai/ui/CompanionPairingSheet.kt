@@ -1,5 +1,6 @@
 package com.hydrogen.ai.ui
 
+import com.hydrogen.ai.ui.components.OrbitSheet
 import com.hydrogen.ai.ui.components.OrbitTextField
 import android.content.res.Resources
 import androidx.compose.ui.platform.LocalResources
@@ -31,7 +32,6 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.ModalBottomSheetProperties
 import androidx.compose.ui.window.SecureFlagPolicy
 import com.hydrogen.ai.ui.components.OrbitDialog
@@ -40,7 +40,6 @@ import com.hydrogen.ai.ui.components.OrbitButtonStyle
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -95,7 +94,6 @@ fun CompanionPairingSheet(
     var pairingId by remember(savedLink, editing) { mutableStateOf("") }
     var pairingCode by remember(savedLink, editing) { mutableStateOf("") }
     var submitted by remember(savedLink, editing, baseUrl, pairingId, pairingCode) { mutableStateOf(false) }
-    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     val pairingBusy = companionState.isCheckingHealth || companionState.isPairing || companionState.isRevoking
     val busy = pairingBusy || companionState.isWorkBusy
     val baseUrlError = CompanionPairingSheetHelper.validateBaseUrl(baseUrl)
@@ -109,10 +107,8 @@ fun CompanionPairingSheet(
         }
     }
 
-    ModalBottomSheet(
-        modifier = Modifier.orbitLift(),
-        onDismissRequest = onDismiss,
-        sheetState = sheetState,
+    OrbitSheet(
+        onDismiss = onDismiss,
         properties = ModalBottomSheetProperties(securePolicy = SecureFlagPolicy.SecureOn)
     ) {
         Column(

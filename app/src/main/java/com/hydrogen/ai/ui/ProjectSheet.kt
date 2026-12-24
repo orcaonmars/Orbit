@@ -2,8 +2,8 @@ package com.hydrogen.ai.ui
 
 
 
+import com.hydrogen.ai.ui.components.OrbitSheet
 import com.hydrogen.ai.ui.components.OrbitNotices
-import com.hydrogen.ai.ui.components.OrbitNoticesOver
 import com.hydrogen.ai.ui.components.OrbitButton
 import com.hydrogen.ai.ui.components.OrbitDialog
 import com.hydrogen.ai.ui.components.OrbitDialogAction
@@ -50,7 +50,6 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.SheetValue
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -276,9 +275,8 @@ fun ProjectSheet(
         }
     }
 
-    ModalBottomSheet(
-        modifier = Modifier.orbitLift(),
-        onDismissRequest = saveAndClose,
+    OrbitSheet(
+        onDismiss = saveAndClose,
         sheetState = rememberModalBottomSheetState(
             skipPartiallyExpanded = true,
             confirmValueChange = { next ->
@@ -290,9 +288,8 @@ fun ProjectSheet(
                     false
                 } else true
             }
-        ),
-        containerColor = MaterialTheme.colorScheme.surfaceContainerLow
-    ) { OrbitNoticesOver {
+        )
+    ) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
@@ -386,7 +383,7 @@ fun ProjectSheet(
                 }
             }
         }
-    } }
+    }
 }
 
 @Composable
