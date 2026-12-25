@@ -28,7 +28,6 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalResources
@@ -42,6 +41,7 @@ import com.hydrogen.ai.model.ChatMessage
 import com.hydrogen.ai.model.ConversationMarkdownExporter
 import com.hydrogen.ai.model.MessageRole
 import com.hydrogen.ai.model.MessageStatus
+import com.hydrogen.ai.ui.theme.longPress
 import com.hydrogen.ai.ui.theme.OrbitIcons
 import com.hydrogen.ai.ui.theme.OrbitTheme
 
@@ -134,7 +134,7 @@ internal fun rememberReplyActions(
             ReplyAction.PICTURE -> picturing = true
             ReplyAction.COMPARE -> onCompare?.invoke()
             ReplyAction.BRANCH -> {
-                haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+                haptics.longPress()
                 onBranch?.invoke()
             }
         }

@@ -16,7 +16,8 @@ class SharedComponentsSourceTest {
         Regex("""\.selectable\(""") to "orbitChoice",
         Regex("""\bFilterChip\(""") to "OrbitFilterChip",
         Regex("""(?<!\w)Switch\(""") to "OrbitSwitch",
-        Regex("""\bwidth\.sheet\b""") to "OrbitPanel"
+        Regex("""\bwidth\.sheet\b""") to "OrbitPanel",
+        Regex("""\bperformHapticFeedback\(""") to "OrbitHaptics"
     )
     private val icon = Regex("""(?<![A-Za-z.])Icon\(""")
     private val rawSize = Regex("""\b(?:size|width|height|requiredSize)\([^()]*\d\.dp""")
@@ -52,7 +53,7 @@ class SharedComponentsSourceTest {
 
     @Test fun eachRuleCatchesItsStockComponent() {
         val bad = listOf("AlertDialog(onDismissRequest = {})", "OutlinedTextField(value, {})", "Toast.makeText(context, text, 0).show()",
-            "CircularProgressIndicator()", "Modifier.toggleable(on) {}", "Modifier.selectable(on) {}", "FilterChip(on, {}, {})", "Switch(on, null)", "Icon(OrbitIcons.Add, null, Modifier.padding(space.s).size(18.dp))",
+            "CircularProgressIndicator()", "Modifier.toggleable(on) {}", "Modifier.selectable(on) {}", "FilterChip(on, {}, {})", "Switch(on, null)", "haptics.performHapticFeedback(HapticFeedbackType.LongPress)", "Icon(OrbitIcons.Add, null, Modifier.padding(space.s).size(18.dp))",
             "Surface(Modifier.widthIn(max = OrbitTheme.width.sheet))", "Text(it, Modifier.semantics { liveRegion = LiveRegionMode.Polite }, color = OrbitTheme.colors.negative)")
         assertEquals(bad.map { 1 }, bad.map { problems("Sample.kt", it).size })
         assertEquals(emptyList<String>(), problems("Sample.kt", "OrbitDialog(a) OrbitTextField(b) OrbitIndicator(c) OrbitSwitch(on) onSwitch(e) Icon(d, null, Modifier.size(OrbitTheme.icon.m))"))

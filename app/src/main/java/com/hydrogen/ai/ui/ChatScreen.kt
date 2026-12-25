@@ -3,7 +3,6 @@ package com.hydrogen.ai.ui
 import androidx.compose.animation.core.Animatable
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import com.hydrogen.ai.ui.components.OrbitNotices
 import android.app.Activity
 import androidx.activity.compose.BackHandler
@@ -122,6 +121,7 @@ import com.hydrogen.ai.model.ScreenshotPreset
 import com.hydrogen.ai.model.SharedContent
 import com.hydrogen.ai.model.VoiceInputPolicy
 import com.hydrogen.ai.model.WebSearch
+import com.hydrogen.ai.ui.theme.longPress
 import com.hydrogen.ai.ui.theme.LocalAppearanceController
 import com.hydrogen.ai.ui.theme.OrbitIcons
 import com.hydrogen.ai.ui.theme.OrbitTheme
@@ -398,7 +398,8 @@ fun ChatScreen(
         )
     }
     val drawerOpenerFocus = remember { FocusRequester() }
-    val openDrawer: () -> Unit = { scope.launch { drawerState.open() } }
+    val haptics = LocalHapticFeedback.current
+    val openDrawer: () -> Unit = { haptics.lightTick(); scope.launch { drawerState.open() } }
     val followUpsOn by rememberUpdatedState(
         appearanceController?.prefs?.followUpQuestions != false && voice.phase == null && !voice.dictating
     )
@@ -1157,7 +1158,7 @@ internal fun ComposerBar(
                 if (onQueue != null && isSending && !isEditing && photoReading == null && draftText.isNotBlank()) {
                     RoundToolButton(OrbitIcons.ArrowUpward, uiResources.getString(R.string.queue_add),
                         onLongClickLabel = uiResources.getString(R.string.queue_send_now_label),
-                        onLongClick = { haptics.performHapticFeedback(HapticFeedbackType.LongPress); onQueue(true) }
+                        onLongClick = { haptics.longPress(); onQueue(true) }
                     ) { haptics.lightTick(); onQueue(false) }
                 }
                 // One live button, whether it sends or stops. Stop never waits for an outgoing

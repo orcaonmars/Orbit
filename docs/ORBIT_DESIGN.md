@@ -114,9 +114,11 @@ What you write during a reply gets its own Send button beside Stop. It waits in 
 
 `OrbitHaptics.kt` holds every cue, and the Haptics switch silences them all. Use `Modifier.orbitToggle`, `Modifier.orbitChoice` and `OrbitFilterChip`, which play theirs by themselves.
 
-- `lightTick()`: send, stop, copy, a picked suggestion, an opened chat, dictation and voice chat starting and ending.
-- `toggled(on)` for switches, `segmentTick()` for one choice out of several.
-- `confirm()` when a batch of photos or a run over a minute finishes on screen, `reject()` when a send or a run fails there.
+- `lightTick()`: send, stop, copy, a picked suggestion, an opened chat, the menu button that opens the chat list, dictation and voice chat starting and ending.
+- `toggled(on)` for switches, `segmentTick()` for one choice out of several. Both need Android 14; older phones stay still.
+- `longPress()` for a long press.
+- `confirm()` when a batch of photos or a run over a minute finishes on screen, `reject()` when a send or a run fails there. `reject()` needs Android 11.
+- Screens never call `performHapticFeedback` themselves; `SharedComponentsSourceTest` checks this.
 - Nothing on tokens, scrolling or typing.
 
 ## Copy

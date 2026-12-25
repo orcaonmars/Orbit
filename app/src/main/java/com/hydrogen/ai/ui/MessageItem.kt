@@ -1,5 +1,7 @@
 package com.hydrogen.ai.ui
 
+import com.hydrogen.ai.ui.theme.lightTick
+import com.hydrogen.ai.ui.theme.longPress
 import com.hydrogen.ai.ui.theme.reject
 import com.hydrogen.ai.ui.theme.confirm
 import com.hydrogen.ai.ui.theme.LONG_RUN_MS
@@ -62,7 +64,6 @@ import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.key
@@ -209,7 +210,7 @@ internal fun MessageItem(
                             onLongClickLabel = uiResources.getString(R.string.ui_message_options),
                             onClick = { sheetOpen = true },
                             onLongClick = {
-                                haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+                                haptics.longPress()
                                 sheetOpen = true
                             }
                         ).messageActions { choices(false) }.semantics {
@@ -295,7 +296,7 @@ internal fun MessageItem(
                 .fillMaxWidth()
                 .then(if (!held) Modifier else Modifier.pointerInput(message.id) {
                     detectTapGestures(onLongPress = {
-                        haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+                        haptics.longPress()
                         sheetOpen = true
                     })
                 })
@@ -444,7 +445,7 @@ private fun VersionSwitcher(message: ChatMessage, enabled: Boolean, onShowVersio
         val active = enabled && target in 0 until count
         IconButton(
             onClick = {
-                haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                haptics.lightTick()
                 onShowVersion(target)
             },
             enabled = active,
