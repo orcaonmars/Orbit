@@ -134,7 +134,7 @@ class ManualVoiceLayoutTest {
         compose.runOnIdle { engine.triggerOnResults(words("one message")) }
         compose.onNodeWithText("Release to send", useUnmergedTree = true).assertIsDisplayed().assertTextFits()
         compose.runOnIdle { assertTrue(sent.isEmpty()) }
-        compose.onNodeWithText("Release to send").performTouchInput { up() }
+        compose.onNodeWithText("Release to send").performTouchInput { advanceEventTime(300); up() }
         compose.runOnIdle { assertEquals(listOf("one message"), sent) }
     }
 

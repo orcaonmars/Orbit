@@ -94,11 +94,6 @@ internal fun VoiceBar(
                     style = type.bodyMedium
                 )
             }
-            if (manual != null && !muted && phase == VoiceConversation.Phase.LISTENING &&
-                !manual.finishing && (!manual.active || manual.held)
-            ) {
-                HoldToTalk(manual.held, onHold)
-            }
             Surface(
                 color = colors.raised,
                 contentColor = colors.text,
@@ -142,6 +137,12 @@ internal fun VoiceBar(
                         Icon(OrbitIcons.Close, contentDescription = uiResources.getString(R.string.ui_end_voice_chat), tint = colors.negative)
                     }
                 }
+            }
+            // Last, so a shorter status or a new caption never moves it away from the finger that holds it.
+            if (manual != null && !muted && phase == VoiceConversation.Phase.LISTENING &&
+                !manual.finishing && (!manual.active || manual.held)
+            ) {
+                HoldToTalk(manual.held, onHold)
             }
         }
     }

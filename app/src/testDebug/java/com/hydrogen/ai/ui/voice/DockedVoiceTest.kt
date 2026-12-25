@@ -16,9 +16,7 @@ import com.hydrogen.ai.data.ConversationStore
 import com.hydrogen.ai.data.InMemoryRelayCredentialStore
 import com.hydrogen.ai.data.RelayConfigStore
 import com.hydrogen.ai.model.AppearancePrefs
-import com.hydrogen.ai.model.ChatMessage
 import com.hydrogen.ai.model.Conversation
-import com.hydrogen.ai.model.MessageRole
 import com.hydrogen.ai.model.RelayConfig
 import com.hydrogen.ai.network.ChatBackend
 import com.hydrogen.ai.network.ChatDispatchRequest
@@ -35,7 +33,6 @@ import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.cancel
 import org.junit.After
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
@@ -66,10 +63,7 @@ class DockedVoiceTest {
         ShadowSpeechRecognizer.setIsOnDeviceRecognitionAvailable(true)
         vm = ChatViewModel(
             object : ConversationStore {
-                override suspend fun loadConversations() = listOf(Conversation("chat", "Moon", 1L, 1L, messages = listOf(
-                    ChatMessage("q", "one", MessageRole.USER, "How far away is the moon?", 1L),
-                    ChatMessage("a", "one", MessageRole.ASSISTANT, "About 384,000 kilometres. That is thirty Earths in a row.", 2L)
-                )))
+                override suspend fun loadConversations() = listOf(Conversation("chat", "Moon", 1L, 1L))
                 override suspend fun saveConversations(conversations: List<Conversation>) = Unit
             },
             object : RelayConfigStore {
@@ -82,7 +76,7 @@ class DockedVoiceTest {
                 override suspend fun sendChat(request: ChatDispatchRequest, config: RelayConfig, bearerToken: String?,
                     onStreamDelta: suspend (StreamDelta) -> Unit): ChatDispatchResult {
                     sent += request.messages.last().content
-                    return ChatDispatchResult.Success(assistantText = reply.await(), modelId = "local", wasStreamed = false)
+                    return ChatDispatchResult.Success(assistantText = if (sent.size == 1) MOON else reply.await(), modelId = "local", wasStreamed = false)
                 }
             }
         )
@@ -96,6 +90,8 @@ class DockedVoiceTest {
         compose.setContent { HydrogenAITheme(darkTheme = dark) {
             CompositionLocalProvider(LocalAppearanceController provides AppearanceController(prefs) {}) { ChatScreen(vm) }
         } }
+        compose.runOnIdle { vm.updateDraft("How far away is the moon?"); vm.sendMessage() }
+        compose.onNodeWithText(MOON).assertExists()
         button("Start voice chat").performClick()
         compose.onNodeWithText(mode).performScrollTo().performClick()
     }
@@ -116,8 +112,10 @@ class DockedVoiceTest {
         start()
         compose.onNodeWithText("thirty Earths", substring = true).assertIsDisplayed()
         button("Message").assertDoesNotExist()
+        listOf("Mute mic", "End voice chat").forEach { button(it).assertTouchHeightIsEqualTo(48.dp).assertTouchWidthIsEqualTo(48.dp) }
+        button("Done talking").assertHeightIsAtLeast(48.dp).assertWidthIsAtLeast(48.dp)
         listOf("Done talking", "Mute mic", "End voice chat").forEach {
-            button(it).assertIsDisplayed().assertHeightIsAtLeast(48.dp).assertWidthIsAtLeast(48.dp).assertHasClickAction()
+            button(it).assertIsDisplayed().assertHasClickAction()
         }
         talk()
         compose.onNodeWithText("And how long would it take to drive there").assertIsDisplayed()
@@ -125,24 +123,30 @@ class DockedVoiceTest {
         // Once: as the message in the chat, not above the bar as well.
         compose.onAllNodesWithText("And how long would it take to drive there").assertCountEquals(1)
         compose.onNodeWithText("Thinking").assertExists()
-        compose.runOnIdle { assertEquals(1, sent.size) }
+        compose.runOnIdle { assertEquals(2, sent.size) }
         button("End voice chat").performClick()
         button("Message").assertExists()
     }
 
     @Test fun backEndsItAndKeepsTheChatOpen() {
         start()
-        compose.runOnUiThread { compose.activity.onBackPressedDispatcher.onBackPressed() }
+        compose.runOnIdle { compose.activity.onBackPressedDispatcher.onBackPressed() }
         button("End voice chat").assertDoesNotExist()
         compose.onNodeWithText("thirty Earths", substring = true).assertIsDisplayed()
     }
 
+    @Test fun backEndsTheFullScreenToo() {
+        start(fullScreen = true)
+        compose.runOnIdle { compose.activity.onBackPressedDispatcher.onBackPressed() }
+        button("End voice chat").assertDoesNotExist()
+    }
+
     @Test fun changingAMessageEndsItSoTheMicIsNotLeftOn() {
         start()
-        compose.runOnIdle { vm.startEditingMessage("q") }
+        compose.runOnIdle { vm.startEditingMessage(vm.uiState.value.activeConversation!!.messages.first().id) }
         button("End voice chat").assertDoesNotExist()
         button("Message").assertExists()
-        compose.runOnIdle { engine.triggerOnResults(words("late")); assertTrue(sent.isEmpty()) }
+        compose.runOnIdle { engine.triggerOnResults(words("late")); assertEquals(1, sent.size) }
     }
 
     @Test fun openingSettingsEndsIt() {
@@ -150,7 +154,7 @@ class DockedVoiceTest {
         button("Open conversations").performClick()
         compose.onNodeWithText("Profile and settings").performClick()
         compose.onNodeWithText("Settings").performClick()
-        compose.runOnIdle { engine.triggerOnResults(words("late")); assertTrue(sent.isEmpty()) }
+        compose.runOnIdle { engine.triggerOnResults(words("late")); assertEquals(1, sent.size) }
         button("End voice chat").assertDoesNotExist()
     }
 
@@ -158,7 +162,7 @@ class DockedVoiceTest {
         start(fullScreen = true)
         button("End voice chat").assertIsDisplayed()
         compose.onNodeWithText("Hands-free", substring = true).assertIsDisplayed()
-        compose.onNodeWithText("Your phone", substring = true).assertExists()
+        compose.onNodeWithText("Speech is turned into text", substring = true).assertExists()
     }
 
     @Test @Config(qualifiers = "en-rUS-w320dp-h568dp-xhdpi") fun everythingFitsAtTwiceTheTextSize() {
@@ -173,4 +177,6 @@ class DockedVoiceTest {
     @Test fun largerPicture() { start(scale = 1.3f, mode = "Push to talk"); keep("docked-1.3") }
     @Test fun fullPicture() { start(fullScreen = true); talk(); keep("full-dark") }
     @Test fun fullLightPicture() { start(fullScreen = true, dark = false); talk(); keep("full-light") }
+
+    private companion object { const val MOON = "About 384,000 kilometres. That is thirty Earths in a row." }
 }
