@@ -2717,6 +2717,5 @@
     <string name="desk_instead">Tell Orbit what to do instead (optional)</string>
     <string name="desk_receipt_allowed">Allowed once: %1$s</string>
     <string name="desk_receipt_refused">Not allowed: %1$s</string>
-    <string name="desk_needs_you">Needs you</string>
     <string name="desk_two">%1$s, %2$s</string>
 </resources>

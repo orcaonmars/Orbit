@@ -64,7 +64,7 @@ internal fun DeskTasks(
     ) {
         item { DeskNavigation(controller) }
         if (waiting.isNotEmpty()) {
-            item { DeskHeading(uiResources.getString(R.string.desk_needs_you)) }
+            item { DeskHeading(uiResources.getString(R.string.ui_needs_you)) }
             items(waiting, key = { it.id }) { DeskTaskRow(it, controller) }
         }
         item {

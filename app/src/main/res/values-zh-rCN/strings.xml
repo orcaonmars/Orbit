@@ -2663,6 +2663,5 @@
     <string name="desk_instead">告诉 Orbit 该怎么做（选填）</string>
     <string name="desk_receipt_allowed">已允许一次：%1$s</string>
     <string name="desk_receipt_refused">未允许：%1$s</string>
-    <string name="desk_needs_you">需要你处理</string>
     <string name="desk_two">%1$s，%2$s</string>
 </resources>
