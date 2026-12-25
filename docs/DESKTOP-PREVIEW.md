@@ -60,6 +60,8 @@ The app never resends a write or an approval on its own.
 
 Choose **Watch for an hour** in Fleet to get a notification when a Fleet plan is ready, a task needs you, or a task or run
 finishes. Tapping it opens the current plan or task; it never approves anything. Notifications don't show task details.
+While someone types or moves the mouse on the PC, new notifications wait, because the PC shows them there. What still needs
+you arrives about a minute after the last input. This needs a PC that can tell; Linux with Wayland can't.
 
 ## Sync chosen chats
 

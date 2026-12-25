@@ -76,6 +76,33 @@ class DesktopAlertTransitionsTest {
         assertTrue(transitions.update(rows(pending)).alerts.isEmpty())
     }
 
+    @Test fun alertsWaitWhileThePcIsInUseAndOnlyWhatStillMattersFollows() {
+        val transitions = DesktopAlertTransitions()
+        val project = DesktopAlertRow(projectTask, "working")
+        val newcomer = question.copy(key = DesktopTaskKey(AlertArea.FLEET, "new-task"))
+        transitions.update(listOf(working, project))
+        repeat(2) {
+            val held = transitions.update(listOf(question, project.copy(state = "finished"), newcomer), hold = true)
+            assertEquals(DesktopAlertChanges(emptyList(), emptySet()), held)
+        }
+        // The question was answered at the PC, so only the finished task and the new question are still news.
+        val after = transitions.update(listOf(working, project.copy(state = "finished"), newcomer))
+        assertEquals(listOf(DesktopAlert(projectTask, AlertKind.FINISHED), DesktopAlert(newcomer.key, AlertKind.QUESTION)), after.news)
+        assertTrue(transitions.update(listOf(working, project.copy(state = "finished"), newcomer)).alerts.isEmpty())
+        // A notice that is already on the phone still goes away once it is settled at the PC.
+        assertEquals(setOf(newcomer.key), transitions.update(listOf(working, newcomer.copy(state = "running", questionMark = null)), hold = true)
+            .clear.intersect(setOf(newcomer.key)))
+    }
+
+    @Test fun theWatchHoldsBackOnThePcsWord() = runTest {
+        val seen = mutableListOf<AlertKind>()
+        watchDesktopAlerts(
+            read = { emit -> emit(pair, listOf(working)); emit(pair, listOf(question), pcInUse = true); seen += AlertKind.PLAN; emit(pair, listOf(question)) },
+            status = {}, changes = { _, change -> seen += change.alerts.map { it.kind } }
+        )
+        assertEquals("The question comes after the PC was left", listOf(AlertKind.PLAN, AlertKind.QUESTION), seen)
+    }
+
     private fun lead(phase: String, revision: String = "plan-1") =
         Json.parseToJsonElement(LEAD_REPLY.replace("plan-review", phase).replace("plan-1", revision)).leadRun()
     private val run = DesktopTaskKey(AlertArea.LEAD, "run-1")

@@ -752,7 +752,7 @@
     <string name="ui_view_details">View details</string>
     <string name="ui_voice_chat">Voice chat</string>
     <string name="ui_wait_for_pc">Wait for PC</string>
-    <string name="ui_watch_this_pc_for_an_hour_even_while_you">Watch this PC for an hour, even while you use other apps. Task details stay inside Orbit.</string>
+    <string name="ui_watch_this_pc_for_an_hour_even_while_you">Watch this PC for an hour. Alerts wait while you use it, and task details stay inside Orbit.</string>
     <string name="ui_watching_for_questions_and_finished_tasks">Watching for plans, questions, problems and finished tasks.</string>
     <string name="ui_web">Web</string>
     <string name="ui_web_search_didn_t_finish_check_the_answer_before">Web search didn’t finish. Check the reply before relying on it.</string>

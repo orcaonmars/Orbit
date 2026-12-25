@@ -90,7 +90,11 @@ internal class DesktopAlertTransitions {
     private var notified = mutableMapOf<DesktopTaskKey, AlertKind>()
     private var seeded = false
 
-    fun update(rows: List<DesktopAlertRow>): DesktopAlertChanges {
+    /**
+     * With [hold], nothing new is announced and what would have been stays unseen. The first read without it announces
+     * whatever still matters then. Notices that are out of date go away either way.
+     */
+    fun update(rows: List<DesktopAlertRow>, hold: Boolean = false): DesktopAlertChanges {
         val next = rows.associateBy { it.key }
         val clear = notified.filter { (key, kind) ->
             val row = next[key]
@@ -114,6 +118,10 @@ internal class DesktopAlertTransitions {
                     if (row.key.area == AlertArea.LEAD) AlertKind.RUN_READY else AlertKind.FINISHED
                 else -> return@mapNotNull null
             }
+            if (hold) {
+                if (old == null) seen.remove(row.key) else seen[row.key] = old
+                return@mapNotNull null
+            }
             notified[row.key] = kind
             DesktopAlert(row.key, kind, row.title)
         }
@@ -134,7 +142,11 @@ internal const val ALERT_WATCH_MS = 60 * 60 * 1000L
 internal const val ALERT_POLL_MS = 20_000L
 
 internal class StopDesktopAlerts(val status: DesktopAlertStatus) : RuntimeException()
-internal typealias DesktopAlertSnapshot = (pairing: String, rows: List<DesktopAlertRow>) -> Unit
+
+/** Takes one read of the PC. [pcInUse] is the PC's word that someone is typing or moving the mouse there. */
+internal class DesktopAlertSnapshot(private val take: (String, List<DesktopAlertRow>, Boolean) -> Unit) {
+    operator fun invoke(pairing: String, rows: List<DesktopAlertRow>, pcInUse: Boolean = false) = take(pairing, rows, pcInUse)
+}
 
 /** Authenticate the saved pairing and read only the two rosters and the lead's run, never task output or a write action. */
 internal suspend fun readDesktopAlertSnapshots(
@@ -161,8 +173,9 @@ internal suspend fun readDesktopAlertSnapshots(
                 val fleet = client.fleet()
                 val lead = if (info.fleetLead) client.leadRun(info.fleetLeadPicks) else null
                 val projects = client.tasks()
+                val inUse = client.inUse()
                 allowed()
-                emit(identity, alertRows(fleet, projects, lead))
+                emit(identity, alertRows(fleet, projects, lead), inUse)
                 delay(pollMs)
             }
         }
@@ -188,13 +201,13 @@ internal suspend fun watchDesktopAlerts(
     return withTimeoutOrNull(budgetMs) {
         while (true) {
             try {
-                read { pairing, rows ->
+                read(DesktopAlertSnapshot { pairing, rows, pcInUse ->
                     if (paired != null && pairing != paired) throw StopDesktopAlerts(DesktopAlertStatus.PAIR_CHANGED)
                     paired = pairing
                     attempt = 0
-                    changes(pairing, transitions.update(rows))
+                    changes(pairing, transitions.update(rows, hold = pcInUse))
                     status(DesktopAlertStatus.WATCHING)
-                }
+                })
                 break
             } catch (cancel: CancellationException) {
                 throw cancel

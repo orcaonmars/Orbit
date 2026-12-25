@@ -20,6 +20,7 @@ import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonObjectBuilder
+import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.put
@@ -189,6 +190,9 @@ internal class DeskClient(
                 pending.compareAndSet(reply, null)
             }
         }
+
+    /** True while someone uses the PC. A PC that can't tell, or an older one, says nothing, which counts as no. */
+    suspend fun inUse() = (request("ping") as? JsonObject)?.get("inUse") == JsonPrimitive(true)
 
     suspend fun fleet() = request("fleet.list").fleetItems()
 
