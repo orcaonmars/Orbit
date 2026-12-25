@@ -1248,14 +1248,18 @@ private fun RoundToolButton(
 
 private const val TRAY_PHOTOS = 4
 
-/** The first photos, then one tile that opens the rest. A photo still being added turns in a tile of its own. */
+/** The first photos, then one tile that opens the rest and never scrolls away. A photo still being added turns in a tile. */
 @Composable
 private fun StagedPhotos(photos: List<AttachmentManifestItem>, adding: Boolean, removal: DraftPhotoRemoval?) {
     val uiResources = LocalResources.current
     val colors = OrbitTheme.colors
-    val tile = Modifier.size(OrbitTheme.space.row).clip(OrbitTheme.shapes.thumb).background(colors.surface2)
-    Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(OrbitTheme.space.s)) {
-        for (index in 0 until minOf(photos.size, TRAY_PHOTOS)) key(index, photos[index].id) { StagedPhoto(photos, index, removal) }
+    val space = OrbitTheme.space
+    val tile = Modifier.size(space.row).clip(OrbitTheme.shapes.thumb).background(colors.surface2)
+    Row(horizontalArrangement = Arrangement.spacedBy(space.s)) {
+        Row(Modifier.weight(1f, fill = false).horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(space.s)) {
+            for (index in 0 until minOf(photos.size, TRAY_PHOTOS)) key(index, photos[index].id) { StagedPhoto(photos, index, removal) }
+        }
+        if (adding) Box(tile, contentAlignment = Alignment.Center) { OrbitIndicator(spinning = true, size = OrbitTheme.icon.m) }
         val more = photos.size - TRAY_PHOTOS
         if (more > 0) PhotoTarget(photos, TRAY_PHOTOS, Modifier.clip(OrbitTheme.shapes.thumb), removal) {
             Box(tile.clearAndSetSemantics { contentDescription = uiResources.getString(R.string.staged_photos_more, more) },
@@ -1263,7 +1267,6 @@ private fun StagedPhotos(photos: List<AttachmentManifestItem>, adding: Boolean, 
                 Text("+$more", style = OrbitTheme.type.labelMedium, color = colors.text, maxLines = 1)
             }
         }
-        if (adding) Box(tile, contentAlignment = Alignment.Center) { OrbitIndicator(spinning = true, size = OrbitTheme.icon.m) }
     }
 }
 
