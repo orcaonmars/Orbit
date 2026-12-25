@@ -1,5 +1,8 @@
 package com.hydrogen.ai.ui
 
+import androidx.compose.runtime.produceState
+import kotlinx.coroutines.delay
+import com.hydrogen.ai.ui.components.OrbitDisclosure
 import com.hydrogen.ai.ui.components.OrbitNotices
 import com.hydrogen.ai.ui.components.OrbitButtonStyle
 import com.hydrogen.ai.ui.components.OrbitButton
@@ -36,10 +39,8 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.material3.Icon
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -57,7 +58,6 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.core.content.FileProvider
 import com.hydrogen.ai.model.PdfMarkdown
@@ -181,7 +181,7 @@ fun DocumentCard(document: ReplyPart.Document, streaming: Boolean, showTextToggl
                             contentScale = ContentScale.Crop,
                             alignment = Alignment.TopCenter
                         )
-                        writing || state is DocumentState.Working -> OrbitIndicator(spinning = true, size = 20.dp)
+                        writing || state is DocumentState.Working -> WorkingMark()
                         else -> Icon(OrbitIcons.File, contentDescription = null, tint = orbit.muted)
                     }
                 }
@@ -189,8 +189,7 @@ fun DocumentCard(document: ReplyPart.Document, streaming: Boolean, showTextToggl
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
                         text = document.title,
-                        style = MaterialTheme.typography.titleSmall,
-                        fontWeight = FontWeight.SemiBold,
+                        style = OrbitTheme.type.titleSmall,
                         modifier = Modifier.fillMaxWidth().semantics { heading() }
                     )
                     Spacer(Modifier.height(OrbitTheme.space.xxs))
@@ -201,7 +200,7 @@ fun DocumentCard(document: ReplyPart.Document, streaming: Boolean, showTextToggl
                     if (!document.complete && !streaming) {
                         Text(
                             text = uiResources.getString(R.string.ui_the_reply_stopped_early_so_the_end_may_be),
-                            style = MaterialTheme.typography.bodySmall,
+                            style = OrbitTheme.type.bodySmall,
                             color = orbit.muted
                         )
                     }
@@ -217,7 +216,7 @@ fun DocumentCard(document: ReplyPart.Document, streaming: Boolean, showTextToggl
                         onClick = { openFile(context, ready.file, PDF, R.string.ui_no_app_here_opens_pdfs_use_share_or_save) },
                         contentPadding = compact,
                         modifier = Modifier.semantics { contentDescription = uiResources.getString(R.string.ui_open_e19306, document.title) },
-                        style = OrbitButtonStyle.Tonal
+                        style = OrbitButtonStyle.Secondary
                     )
                     OrbitButton(
                         uiResources.getString(R.string.reply_share),
@@ -250,14 +249,22 @@ fun DocumentCard(document: ReplyPart.Document, streaming: Boolean, showTextToggl
                 }
             }
             if (showTextToggle && !writing) {
-                TextButton(onClick = { showText = !showText }, contentPadding = PaddingValues(horizontal = OrbitTheme.space.xs)) {
-                    Text(if (showText) uiResources.getString(R.string.ui_hide_text) else uiResources.getString(R.string.ui_show_text))
-                }
+                OrbitDisclosure(uiResources.getString(if (showText) R.string.ui_hide_text else R.string.ui_show_text), showText,
+                    Modifier.padding(horizontal = OrbitTheme.space.xs)) { showText = !showText }
                 if (showText) {
                     MarkdownMessage(content = document.markdown, modifier = Modifier.padding(horizontal = OrbitTheme.space.xs))
                 }
             }
         }
+    }
+}
+
+/** Most files are ready before anyone could read "working", so the mark waits a moment. */
+@Composable
+internal fun WorkingMark() {
+    val slow by produceState(false) { delay(300); value = true }
+    Box(Modifier.size(OrbitTheme.icon.m), contentAlignment = Alignment.Center) {
+        if (slow) OrbitIndicator(spinning = true, size = OrbitTheme.icon.m)
     }
 }
 
@@ -277,11 +284,8 @@ fun MakePdfOffer(content: String) {
             showTextToggle = false
         )
     } else {
-        TextButton(onClick = { made = true }, contentPadding = PaddingValues(horizontal = OrbitTheme.space.xs)) {
-            Icon(OrbitIcons.File, contentDescription = null, modifier = Modifier.size(OrbitTheme.icon.m))
-            Spacer(Modifier.width(OrbitTheme.space.s))
-            Text(uiResources.getString(R.string.ui_make_a_pdf))
-        }
+        OrbitButton(uiResources.getString(R.string.ui_make_a_pdf), { made = true }, style = OrbitButtonStyle.Ghost,
+            leadingIcon = OrbitIcons.File, contentPadding = PaddingValues(horizontal = OrbitTheme.space.xs))
     }
 }
 

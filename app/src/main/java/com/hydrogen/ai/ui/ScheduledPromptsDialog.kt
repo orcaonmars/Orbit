@@ -1,5 +1,6 @@
 package com.hydrogen.ai.ui
 
+import com.hydrogen.ai.ui.components.OrbitDivider
 import com.hydrogen.ai.ui.components.OrbitSwitch
 import com.hydrogen.ai.ui.components.OrbitNote
 import com.hydrogen.ai.ui.components.OrbitFilterChip
@@ -21,9 +22,9 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TimeInput
+import androidx.compose.material3.TimePickerDefaults
 import androidx.compose.material3.rememberTimePickerState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -88,7 +89,8 @@ internal fun ScheduledPromptsDialog(schedule: ScheduledPrompts, chosen: ChatConn
                 if (open == null) {
                     OrbitNote(stringResource(R.string.schedule_note), stringResource(R.string.schedule_note_details))
                     if (state.unreadable) OrbitProblem(stringResource(R.string.schedule_unreadable))
-                    state.prompts.forEach { prompt ->
+                    state.prompts.forEachIndexed { index, prompt ->
+                        if (index > 0) OrbitDivider()
                         PromptCard(prompt, onSwitch = { on -> scope.launch { failed = !schedule.setOn(prompt.id, on) } },
                             onEdit = { failed = false; editing = prompt.id }, onRemove = { removing = prompt })
                     }
@@ -131,31 +133,29 @@ internal fun PromptCard(prompt: ScheduledPrompt, onSwitch: (Boolean) -> Unit, on
     val context = LocalContext.current
     fun moment(at: Long) = DateUtils.formatDateTime(context, at, DateUtils.FORMAT_SHOW_DATE or DateUtils.FORMAT_SHOW_WEEKDAY or
         DateUtils.FORMAT_ABBREV_ALL or DateUtils.FORMAT_SHOW_TIME)
-    Surface(color = colors.surface2, contentColor = colors.text, shape = OrbitTheme.shapes.m) {
-        Column(Modifier.fillMaxWidth().padding(space.m), verticalArrangement = Arrangement.spacedBy(space.xs)) {
-            Row(Modifier.fillMaxWidth().orbitToggle(prompt.on, role = Role.Switch, onValueChange = onSwitch), verticalAlignment = Alignment.CenterVertically) {
-                Text(prompt.name, Modifier.weight(1f).padding(end = space.s), style = type.titleSmall)
-                OrbitSwitch(prompt.on)
-            }
-            Text(prompt.tryAt?.let { stringResource(R.string.schedule_next, moment(it)) } ?: stringResource(R.string.schedule_off), style = type.bodyMedium)
-            Text(ModelDisplayName.of(prompt.connection.modelId), style = type.bodySmall, color = colors.muted)
-            val last = prompt.last
-            val at = prompt.lastAt
-            if (last != null && at != null) {
-                val words = stringResource(when (last) {
-                    RunNote.ANSWERED -> R.string.schedule_last_answered
-                    RunNote.FAILED -> R.string.schedule_last_failed
-                    RunNote.MISSED -> R.string.schedule_last_missed
-                    RunNote.NO_KEY -> R.string.schedule_last_no_key
-                    RunNote.NO_CONNECTION -> R.string.schedule_last_no_connection
-                }, moment(at))
-                if (last == RunNote.ANSWERED) Text(words, style = type.bodySmall, color = colors.muted)
-                else OrbitProblem(words, warning = last == RunNote.MISSED, style = type.bodySmall)
-            }
-            Row(horizontalArrangement = Arrangement.spacedBy(space.s)) {
-                OrbitButton(stringResource(R.string.schedule_edit), onEdit, style = OrbitButtonStyle.Secondary)
-                OrbitButton(stringResource(R.string.schedule_remove), onRemove, style = OrbitButtonStyle.Ghost)
-            }
+    Column(Modifier.fillMaxWidth().padding(vertical = space.s), verticalArrangement = Arrangement.spacedBy(space.xs)) {
+        Row(Modifier.fillMaxWidth().orbitToggle(prompt.on, role = Role.Switch, onValueChange = onSwitch), verticalAlignment = Alignment.CenterVertically) {
+            Text(prompt.name, Modifier.weight(1f).padding(end = space.s), style = type.titleSmall)
+            OrbitSwitch(prompt.on)
+        }
+        Text(prompt.tryAt?.let { stringResource(R.string.schedule_next, moment(it)) } ?: stringResource(R.string.schedule_off), style = type.bodyMedium)
+        Text(ModelDisplayName.of(prompt.connection.modelId), style = type.bodySmall, color = colors.muted)
+        val last = prompt.last
+        val at = prompt.lastAt
+        if (last != null && at != null) {
+            val words = stringResource(when (last) {
+                RunNote.ANSWERED -> R.string.schedule_last_answered
+                RunNote.FAILED -> R.string.schedule_last_failed
+                RunNote.MISSED -> R.string.schedule_last_missed
+                RunNote.NO_KEY -> R.string.schedule_last_no_key
+                RunNote.NO_CONNECTION -> R.string.schedule_last_no_connection
+            }, moment(at))
+            if (last == RunNote.ANSWERED) Text(words, style = type.bodySmall, color = colors.muted)
+            else OrbitProblem(words, warning = last == RunNote.MISSED, style = type.bodySmall)
+        }
+        Row(horizontalArrangement = Arrangement.spacedBy(space.s)) {
+            OrbitButton(stringResource(R.string.schedule_edit), onEdit, style = OrbitButtonStyle.Secondary)
+            OrbitButton(stringResource(R.string.schedule_remove), onRemove, style = OrbitButtonStyle.Ghost)
         }
     }
 }
@@ -181,7 +181,13 @@ private fun PromptEditor(schedule: ScheduledPrompts, old: ScheduledPrompt?, chos
     OrbitTextField(name, { name = it.take(ScheduledPrompts.MAX_NAME) }, stringResource(R.string.schedule_name), Modifier.fillMaxWidth(),
         supportingText = stringResource(R.string.schedule_name_note))
     Text(stringResource(R.string.schedule_time), Modifier.semantics { heading() }, style = type.labelMedium)
-    TimeInput(time)
+    // The stock colors tint the chosen field with the accent.
+    TimeInput(time, colors = TimePickerDefaults.colors(
+        timeSelectorSelectedContainerColor = colors.surface2, timeSelectorSelectedContentColor = colors.text,
+        timeSelectorUnselectedContainerColor = colors.surface2, timeSelectorUnselectedContentColor = colors.text,
+        periodSelectorSelectedContainerColor = colors.surface2, periodSelectorSelectedContentColor = colors.text,
+        periodSelectorUnselectedContentColor = colors.muted, periodSelectorBorderColor = colors.fieldLine
+    ))
     Text(stringResource(R.string.schedule_days), Modifier.semantics { heading() }, style = type.labelMedium)
     FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(space.xs)) {
         val first = WeekFields.of(locale).firstDayOfWeek

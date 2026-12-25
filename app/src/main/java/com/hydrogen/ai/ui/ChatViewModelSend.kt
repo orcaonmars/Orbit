@@ -156,7 +156,7 @@ private fun ChatViewModel.toolLoop(target: Pair<String, String>, config: RelayCo
         },
         askAll = turn.askAll,
         without = withoutTools,
-        turnedDown = { _uiState.update { it.copy(notice = "This model can't use tools, so it answers without them.") } }
+        turnedDown = { _uiState.update { it.copy(notice = "This model can’t use tools, so it answers without them.") } }
     )
 }
 
