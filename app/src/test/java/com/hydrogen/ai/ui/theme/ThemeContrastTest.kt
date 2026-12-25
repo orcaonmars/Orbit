@@ -77,6 +77,12 @@ class ThemeContrastTest {
         listOf("bg" to p.bg, "sidebar" to p.sidebar, "surface" to p.surface, "surface2" to p.surface2,
             "raised" to p.raised, "code" to p.code, "accentSoft" to soft)
             .forEach { (name, bg) -> pairs += Triple("accent/$name", p.accent, bg) }
+        listOf("bg" to p.bg, "surface" to p.surface, "raised" to p.raised, "surface2" to p.surface2)
+            .forEach { (name, bg) -> pairs += Triple("textReading/$name", p.textReading, bg) }
+        listOf("diffAdd" to p.diffAdd, "diffRemove" to p.diffRemove).forEach { (name, bg) ->
+            pairs += Triple("text/$name", p.text, bg)
+            pairs += Triple("muted/$name (line numbers)", p.muted, bg)
+        }
         pairs += Triple("text/code", p.text, p.code)
         pairs += Triple("muted/code", p.muted, p.code)
         pairs += Triple("text/accentSoft (selected chips)", p.text, soft)

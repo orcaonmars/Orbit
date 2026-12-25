@@ -65,9 +65,11 @@ internal fun OrbitShapeTokens.materialShapes() = Shapes(
 /** Central durations and easing for UI animation. Consumers must respect reduced motion. */
 @Immutable
 data class OrbitMotionTokens(val reduced: Boolean = false) {
+    val instantMs = 0
     val fastMs = if (reduced) 0 else 100
     val standardMs = if (reduced) 0 else 150
     val panelMs = if (reduced) 0 else 200
+    val sheetMs = if (reduced) 0 else 300
     val followMs = if (reduced) 0 else 128
     val cycleMs = 1_200
     val standardEasing: Easing = CubicBezierEasing(0.22f, 0.75f, 0.24f, 1f)

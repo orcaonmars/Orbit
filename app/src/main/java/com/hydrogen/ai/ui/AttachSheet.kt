@@ -97,7 +97,8 @@ internal fun AttachChoices(onCamera: (() -> Unit)?, onPhotos: () -> Unit, onFile
     val space = OrbitTheme.space
     BoxWithConstraints(Modifier.fillMaxWidth()) {
         val columns = if (onCamera == null) 2 else 3
-        val minTile = 84.dp * LocalDensity.current.fontScale
+        // Room for the longest label, which grows with the reader's text size.
+        val minTile = with(LocalDensity.current) { OrbitTheme.type.labelMedium.fontSize.toDp() } * 6.5f
         if (maxWidth < minTile * columns + space.m * (columns - 1)) {
             Column(verticalArrangement = Arrangement.spacedBy(space.xs)) {
                 onCamera?.let { OrbitListRow(uiResources.getString(R.string.ui_camera), it, leadingIcon = OrbitIcons.Camera) }
