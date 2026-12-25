@@ -16,6 +16,7 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.ViewRootForTest
 import androidx.compose.ui.test.assertHeightIsAtLeast
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertTouchHeightIsEqualTo
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.isRoot
 import androidx.compose.ui.test.onAllNodesWithContentDescription
@@ -191,7 +192,7 @@ class ComposerLooksTest {
     @Test fun sendWaitsAndALongPressGoesNow() {
         val now = mutableListOf<Boolean>()
         show(dark = true, scale = 1f, draft = "Next", sending = true, queue = { now += it })
-        compose.onNodeWithContentDescription("Send after this reply").assertHeightIsAtLeast(48.dp).performClick()
+        compose.onNodeWithContentDescription("Send after this reply").assertTouchHeightIsEqualTo(48.dp).performClick()
         compose.onNodeWithContentDescription("Send after this reply").performTouchInput { longClick() }
         assertEquals(listOf(false, true), now)
     }
