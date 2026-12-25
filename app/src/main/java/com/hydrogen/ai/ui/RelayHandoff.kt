@@ -1,5 +1,6 @@
 package com.hydrogen.ai.ui
 
+import com.hydrogen.ai.ui.components.OrbitSwitch
 import com.hydrogen.ai.ui.components.OrbitNote
 import com.hydrogen.ai.ui.components.orbitChoice
 import com.hydrogen.ai.ui.components.orbitToggle
@@ -22,7 +23,6 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Surface
-import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -174,7 +174,7 @@ internal fun RelayOrderDialog(
                             onValueChange = { save(order.copy(enabled = it)) }),
                             verticalAlignment = Alignment.CenterVertically) {
                             Text(uiResources.getString(R.string.ui_offer_another_service_when_one_is_busy), Modifier.weight(1f), style = type.bodyLarge)
-                            Switch(checked = order.enabled, onCheckedChange = null)
+                            OrbitSwitch(order.enabled)
                         }
                     }
                     item {

@@ -24,6 +24,7 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
@@ -63,6 +64,7 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.asCoroutineDispatcher
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
@@ -167,6 +169,8 @@ internal fun AnswerPictureDialog(
     val taker = remember { PictureTaker() }
     var working by remember { mutableStateOf(false) }
     var problem by remember { mutableStateOf<Int?>(null) }
+    // A picture is usually ready at once, and a mark that only flashes says nothing.
+    val slow by produceState(false, working) { value = false; if (working) { delay(300); value = true } }
 
     fun share() {
         if (working) return
@@ -195,7 +199,7 @@ internal fun AnswerPictureDialog(
     Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
         Surface(
             modifier = Modifier.widthIn(max = OrbitTheme.width.sheet).fillMaxWidth().padding(space.l),
-            color = colors.surface, contentColor = colors.text, shape = OrbitTheme.shapes.xl
+            color = colors.raised, contentColor = colors.text, shape = OrbitTheme.shapes.xl
         ) {
             Column {
                 Row(Modifier.fillMaxWidth().padding(start = space.l, end = space.s, top = space.s),
@@ -216,7 +220,7 @@ internal fun AnswerPictureDialog(
                         style = OrbitTheme.type.bodyMedium, color = colors.negative)
                 }
                 OrbitButton(res.getString(R.string.answer_picture_share), ::share,
-                    Modifier.fillMaxWidth().padding(space.l), enabled = !working)
+                    Modifier.fillMaxWidth().padding(space.l), enabled = !working, loading = slow)
             }
         }
     }
@@ -235,7 +239,7 @@ internal fun AnswerPictureCard(markdown: String, modelId: String?, modifier: Mod
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(space.s)) {
                 OrbitMark(18.dp)
                 val model = modelId?.let { ModelDisplayName.of(it) }?.takeIf { it.isNotBlank() }
-                Text(listOfNotNull("Orbit", model).joinToString(", "), style = OrbitTheme.type.bodySmall, color = colors.muted,
+                Text(if (model == null) LocalResources.current.getString(R.string.app_name) else LocalResources.current.getString(R.string.answer_picture_footer, model), style = OrbitTheme.type.bodySmall, color = colors.muted,
                     maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
         }

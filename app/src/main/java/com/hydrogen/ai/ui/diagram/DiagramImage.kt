@@ -3,6 +3,7 @@ package com.hydrogen.ai.ui.diagram
 import android.graphics.Bitmap
 import android.util.Size
 import androidx.annotation.StringRes
+import androidx.compose.animation.core.Animatable
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
@@ -11,9 +12,13 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.unit.dp
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalContext
@@ -25,10 +30,15 @@ import com.hydrogen.ai.R
 import com.hydrogen.ai.model.DiagramKind
 import com.hydrogen.ai.model.DiagramSource
 import com.hydrogen.ai.model.MdBlock
+import com.hydrogen.ai.ui.LocalStillPicture
+import com.hydrogen.ai.ui.OrbitIndicator
 import com.hydrogen.ai.ui.theme.OrbitTheme
+import kotlinx.coroutines.delay
 
 /** A diagram that can be shown: its [picture], or only the [size] it had while it is drawn again. */
-internal class Diagram(val kind: DiagramKind, val job: DiagramJob, val picture: Bitmap?, val size: Size)
+internal class Diagram(val kind: DiagramKind, val job: DiagramJob, val picture: Bitmap?, val size: Size,
+    /** Drawn while the reader looked on, so it fades in. */
+    val fresh: Boolean = false)
 
 /** The diagram for [block], or null while the source has to do: other code, not drawn yet, or not drawable. */
 @Composable
@@ -44,6 +54,7 @@ internal fun rememberDiagram(block: MdBlock.CodeBlock): Diagram? {
             chart = kind == DiagramKind.CHART)
     }
     var picture by remember(job) { mutableStateOf(drawer.ready(job)) }
+    val fresh = remember(job) { picture == null }
     var size by remember(job) { mutableStateOf(drawer.knownSize(job)) }
     if (picture == null) {
         LaunchedEffect(job) {
@@ -51,7 +62,7 @@ internal fun rememberDiagram(block: MdBlock.CodeBlock): Diagram? {
             size = picture?.let { Size(it.width, it.height) }
         }
     }
-    return size?.let { Diagram(kind, job, picture, it) }
+    return size?.let { Diagram(kind, job, picture, it, fresh) }
 }
 
 @StringRes
@@ -80,10 +91,18 @@ internal fun DiagramImage(diagram: Diagram, room: Dp, modifier: Modifier = Modif
     val tap = if (onOpen == null) Modifier else Modifier.clickable(onClickLabel = open, role = Role.Button, onClick = onOpen)
     val place = modifier.then(tap).size(width * fit, height * fit)
     val picture = diagram.picture
-    if (picture == null) Box(place)
-    else Image(remember(picture) { picture.asImageBitmap() },
+    if (picture == null) Box(place, contentAlignment = Alignment.Center) {
+        val slow by produceState(false) { delay(300); value = true }
+        if (slow) OrbitIndicator(spinning = true, size = 20.dp)
+        return
+    }
+    val motion = OrbitTheme.motion
+    val still = LocalStillPicture.current
+    val shown = remember(picture) { Animatable(if (diagram.fresh && !still) 0f else 1f) }
+    LaunchedEffect(shown) { shown.animateTo(1f, motion.enter()) }
+    Image(remember(picture) { picture.asImageBitmap() },
         contentDescription = stringResource(R.string.diagram_description, stringResource(diagram.kind.label()), diagram.job.source),
-        modifier = place)
+        modifier = place.graphicsLayer { alpha = shown.value })
 }
 
 private const val SMALLEST_FIT = 0.75f

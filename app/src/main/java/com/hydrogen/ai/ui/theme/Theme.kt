@@ -147,6 +147,9 @@ internal val OrbitCodeStyle = OrbitTypography.bodyMedium.copy(
     fontFamily = OrbitFonts.Mono, fontSize = 13.5.sp, lineHeight = 20.sp
 )
 
+/** For a technical report that is read once. */
+internal val OrbitCodeSmall = OrbitCodeStyle.copy(fontSize = 12.sp, lineHeight = 18.sp)
+
 /** Current appearance plus a way to change it, for the Appearance sheet. Null in previews and tests. */
 @Immutable
 data class AppearanceController(

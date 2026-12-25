@@ -2723,4 +2723,5 @@
     <string name="channel_needs_you">Questions, plans, reviews and problems from your paired PC.</string>
     <string name="channel_finished_name">Finished</string>
     <string name="channel_finished">Tasks and goals that finished on your paired PC.</string>
+    <string name="answer_picture_footer">Orbit, %1$s</string>
 </resources>

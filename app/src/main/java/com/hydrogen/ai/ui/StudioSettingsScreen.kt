@@ -1,5 +1,6 @@
 package com.hydrogen.ai.ui
 
+import com.hydrogen.ai.ui.components.OrbitSwitch
 import com.hydrogen.ai.ui.components.orbitToggle
 import com.hydrogen.ai.ui.components.OrbitNoticesOver
 import androidx.compose.ui.platform.LocalContext
@@ -10,7 +11,6 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Icon
-import androidx.compose.material3.Switch
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.semantics.Role
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -310,7 +310,7 @@ private fun SettingsSwitchRow(row: SettingsDestination, checked: Boolean) {
             Text(row.title, Modifier.fillMaxWidth(), style = MaterialTheme.typography.bodyLarge)
             row.subtitle?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = colors.muted) }
         }
-        Switch(checked = checked, onCheckedChange = null)
+        OrbitSwitch(checked)
     }
 }
 

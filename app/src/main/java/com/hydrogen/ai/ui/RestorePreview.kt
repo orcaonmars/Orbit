@@ -1,5 +1,6 @@
 package com.hydrogen.ai.ui
 
+import com.hydrogen.ai.ui.components.OrbitSwitch
 import com.hydrogen.ai.ui.components.orbitToggle
 import android.content.res.Resources
 import androidx.compose.foundation.layout.Arrangement
@@ -10,7 +11,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Surface
-import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -134,7 +134,7 @@ internal fun RestorePreviewDialog(review: RestoreReview) {
                                 Text(resources.getString(R.string.restore_copy_hint, suffix.trim()),
                                     style = OrbitTheme.type.bodyMedium, color = colors.muted)
                             }
-                            Switch(checked = review.addCopies, onCheckedChange = null)
+                            OrbitSwitch(review.addCopies)
                         }
                     }
                 }
