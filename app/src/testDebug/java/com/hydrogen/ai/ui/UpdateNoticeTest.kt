@@ -28,6 +28,7 @@ import com.hydrogen.ai.data.FileConversationStore
 import com.hydrogen.ai.data.InMemoryAppVersionStore
 import com.hydrogen.ai.data.InMemoryRelayCredentialStore
 import com.hydrogen.ai.data.RelayConfigStore
+import com.hydrogen.ai.model.ChatConnectionPreference
 import com.hydrogen.ai.model.ChatMessage
 import com.hydrogen.ai.model.Conversation
 import com.hydrogen.ai.model.MessageRole
@@ -92,6 +93,7 @@ class UpdateNoticeTest {
         val store = FileConversationStore(folder.root)
         if (replies > 0) kotlinx.coroutines.runBlocking { store.saveConversations(listOf(Conversation(
             id = "chat", title = "Tea", createdAtEpochMs = 1, updatedAtEpochMs = 1,
+            preferredConnection = ChatConnectionPreference.capture(gemini),
             messages = (1..replies).flatMap {
                 listOf(
                     ChatMessage("q$it", "q$it", MessageRole.USER, "Question $it", it * 2L),

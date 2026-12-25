@@ -702,7 +702,8 @@ internal fun ChatBodyContent(
                             crashGuard.showNormally(chat.id)
                         }))
                 }
-                updateNotice?.let(::add)
+                // Never on top of something that needs attention first.
+                if (isEmpty()) updateNotice?.let(::add)
             }
             NoticeStack(notices, room)
         }
