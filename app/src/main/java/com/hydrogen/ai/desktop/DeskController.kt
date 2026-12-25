@@ -42,6 +42,9 @@ internal class FleetFolderReview(folders: List<DeskFolder>) {
     }
 }
 
+/** Held in memory while the screen turns, never saved. */
+internal data class DeskResume(val pairing: Long, val task: String?, val fleet: Boolean, val draft: String)
+
 private fun DeskPair.display() = SavedDesktop(target.name, target.address.host, target.fingerprint, identity.fingerprint)
 private typealias Operation = suspend DeskClient.() -> Unit
 
@@ -121,7 +124,7 @@ internal class DeskController(
     var alertFocus by mutableStateOf<String?>(null)
         private set
     private var reviewAlert = initialAlert
-    private data class ReconnectDraft(val task: String, val pairing: Long, val text: String)
+    private data class ReconnectDraft(val task: String?, val pairing: Long, val text: String)
 
     private var resumeTask: String? = null
     private var reconnectDraft: ReconnectDraft? = null
@@ -134,6 +137,19 @@ internal class DeskController(
     private var resync = false
     private var generation = 0
     private var uncertain = false
+
+    /** What to open again after the screen turns. Null when nothing is connected, or when a write may not have arrived. */
+    fun resumePoint(): DeskResume? = if (info == null || uncertain) null
+        else DeskResume(pairingVersion, task?.summary?.id, showingFleet, draft)
+
+    /** Connects again after the screen turned. It only reads, and never sends the draft. */
+    fun resume(point: DeskResume) {
+        if (busy || info != null || saved == null || point.pairing != vault.generation) return
+        resumeTask = point.task
+        resumeFleet = point.fleet
+        reconnectDraft = point.draft.takeIf { it.isNotEmpty() }?.let { ReconnectDraft(point.task, point.pairing, it) }
+        connect()
+    }
 
     fun load() {
         if (job?.isActive == true) return
@@ -304,16 +320,13 @@ internal class DeskController(
                             if (tasks.any { it.id == id }) {
                                 openSnapshot(id)
                                 // The session authenticated the current pinned PC before opening this exact task.
-                                reconnectDraft?.let { retained ->
-                                    if (retained.task == task?.summary?.id && retained.pairing == expected &&
-                                        expected == vault.generation) draft = retained.text
-                                }
+                                restoreDraft(expected)
                             } else {
                                 // The recent list is capped; absence doesn't mean access was revoked.
                                 resumeTask = null
                                 previousTaskNotListed = true
                             }
-                        }
+                        } else restoreDraft(expected)
                         reconnectDraft = null
                         if (resumeFleet) {
                             showingFleet = true
@@ -412,6 +425,12 @@ internal class DeskController(
         opening = null
         uncertain = false
         busy = false
+    }
+
+    /** Only for the same pairing, and only where it was typed. */
+    private fun restoreDraft(pairing: Long) {
+        val retained = reconnectDraft ?: return
+        if (retained.task == task?.summary?.id && retained.pairing == pairing && pairing == vault.generation) draft = retained.text
     }
 
     private fun clearConnection() {

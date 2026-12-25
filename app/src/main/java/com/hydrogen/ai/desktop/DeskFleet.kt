@@ -43,6 +43,7 @@ import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -283,17 +284,21 @@ internal fun DeskWatchBadge(watch: WatchView, modifier: Modifier = Modifier) {
 internal fun DeskFleetPanel(controller: DeskController, wide: Boolean = false) {
     val uiResources = LocalResources.current
     val space = OrbitTheme.space
-    var creating by remember { mutableStateOf(false) }
-    var model by remember { mutableStateOf("") }
-    var goal by remember { mutableStateOf("") }
-    var provider by remember { mutableStateOf("any") }
-    var spendCap by remember { mutableStateOf("") }
-    var steering by remember { mutableStateOf<String?>(null) }
-    var guidance by remember { mutableStateOf("") }
+    var creating by rememberSaveable { mutableStateOf(false) }
+    var model by rememberSaveable { mutableStateOf("") }
+    var goal by rememberSaveable { mutableStateOf("") }
+    var provider by rememberSaveable { mutableStateOf("any") }
+    var spendCap by rememberSaveable { mutableStateOf("") }
+    var steering by rememberSaveable { mutableStateOf<String?>(null) }
+    var guidance by rememberSaveable { mutableStateOf("") }
     var sentTo by remember { mutableStateOf<String?>(null) }
     var sentNote by remember { mutableStateOf("") }
     val session = controller.draftSession
-    var asking by remember(session) { mutableStateOf<FleetAsk?>(null) }
+    var askedAbout by rememberSaveable { mutableStateOf<String?>(null) }
+    var asking by remember(session) {
+        mutableStateOf(controller.fleetItems.firstNotNullOfOrNull { item -> item.ask?.takeIf { it.approval == askedAbout } })
+    }
+    LaunchedEffect(asking) { askedAbout = asking?.approval }
     val review = controller.fleetFolderReview
     val answers = rememberFleetAnswers(session, controller.fleetItems)
     LaunchedEffect(controller.fleetItems) {
@@ -453,7 +458,7 @@ internal fun DeskFleetPanel(controller: DeskController, wide: Boolean = false) {
         }
     }
     if (wide) {
-        var picked by remember(session) { mutableStateOf<String?>(null) }
+        var picked by rememberSaveable { mutableStateOf<String?>(null) }
         LaunchedEffect(requestedFocus) { if (requestedFocus != null) picked = requestedFocus }
         val shown = ordered.shownInDetail(picked, leadRun?.id)
         DeskPanes(list = {
