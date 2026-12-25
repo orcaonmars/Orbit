@@ -107,6 +107,7 @@ class ComposerLooksTest {
         show(dark, scale, staged = 7, draft = "What are these leaves?")
         keep(name)
         inOrder("Add photos", "Web search", "Dictate", "Send message")
+        compose.onNodeWithContentDescription("3 more photos").assertIsDisplayed()
         compose.onNodeWithContentDescription("Start voice chat").assertDoesNotExist()
     }
 
