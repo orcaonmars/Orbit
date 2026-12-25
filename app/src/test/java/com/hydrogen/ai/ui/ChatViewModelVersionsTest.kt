@@ -211,4 +211,37 @@ class ChatViewModelVersionsTest {
         assertEquals("Unsent draft", vm.uiState.value.draftText)
         assertEquals(ChatBackAction.BACKGROUND_APP, resolveChatBackAction(drawerOpen = false, isEditing = vm.uiState.value.editingMessageId != null))
     }
+
+    @Test
+    fun deletingAMessageRemovesItsTurnEverywhereAndKeepsTheRest() = runTest(testDispatcher) {
+        val clock = longArrayOf(1_000)
+        val store = MemoryStore()
+        val backend = CountingBackend()
+        val vm = ChatViewModel(store, FixedConfig(config), creds, backend) { clock[0]++ }
+        advanceUntilIdle()
+        for (question in listOf("First", "Second")) {
+            vm.updateDraft(question)
+            vm.sendMessage()
+            advanceUntilIdle()
+        }
+
+        vm.startEditingMessage(shown(vm)[2].id)
+        vm.deleteMessage(shown(vm)[0].id)
+        advanceUntilIdle()
+        assertEquals("Not while a message is being edited", 4, shown(vm).size)
+        vm.cancelEditing()
+
+        vm.deleteMessage(shown(vm)[3].id)
+        advanceUntilIdle()
+        assertEquals(listOf("First", "Answer 1", "Second"), shown(vm).map { it.content })
+        vm.deleteMessage(shown(vm)[0].id)
+        advanceUntilIdle()
+        assertEquals(listOf("Second"), shown(vm).map { it.content })
+        assertEquals(listOf("Second"), store.saved.first().messages.map { it.content })
+
+        vm.updateDraft("Third")
+        vm.sendMessage()
+        advanceUntilIdle()
+        assertTrue("A deleted message is never sent again", backend.requests.last().none { it == "First" || it == "Answer 1" })
+    }
 }

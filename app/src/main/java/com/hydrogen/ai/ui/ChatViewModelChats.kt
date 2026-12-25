@@ -280,6 +280,38 @@ fun ChatViewModel.branchFrom(messageId: String) {
     }
 }
 
+/** Deletes one message of the open chat, and what [com.hydrogen.ai.model.DeleteMessagePolicy] says goes with it. The chat stays. */
+fun ChatViewModel.deleteMessage(messageId: String) {
+    if (_uiState.value.isSending || _uiState.value.editingMessageId != null) return
+    val chatId = _uiState.value.activeConversationId ?: return
+    launchHistoryChange {
+        val current = _uiState.value
+        if (current.isSending || current.editingMessageId != null) return@launchHistoryChange
+        val chat = current.conversations.firstOrNull { it.id == chatId } ?: return@launchHistoryChange
+        val removed = com.hydrogen.ai.model.DeleteMessagePolicy.removed(chat.messages, messageId)
+        if (removed.isEmpty()) return@launchHistoryChange
+        val ids = removed.mapTo(HashSet()) { it.id }
+        fun without(chats: List<Conversation>) = chats.map { chat ->
+            if (chat.id == chatId) chat.copy(messages = chat.messages.filterNot { it.id in ids }) else chat
+        }
+        // On failure the message and its files are still on disk. Keep them in memory too.
+        if (!persistConversations(without(current.conversations))) return@launchHistoryChange
+        _uiState.update { live ->
+            live.copy(
+                conversations = without(live.conversations),
+                unsentEdits = live.unsentEdits[chatId]?.let { live.unsentEdits + (chatId to it.copy(edits = it.edits - ids)) } ?: live.unsentEdits
+            )
+        }
+        removed.filter { it.role == com.hydrogen.ai.model.MessageRole.USER }.forEach { photoNotes?.forgetQuestion(chatId, it.id) }
+        persistDrafts()
+        val after = _uiState.value
+        val unsent = current.unsentEdits[chatId]?.edits.orEmpty().filterKeys { it in ids }.values.flatMap { it.attachments }
+        (MessageVersions.everyMessage(removed).flatMap { it.attachments.asSequence() } + unsent.asSequence()).map { it.localUri }.distinct()
+            .filterNot { uri -> isAttachmentUriReferenced(uri, after.conversations, after.stagedAttachments) }
+            .toList().forEach(onDeleteLocalAttachment)
+    }
+}
+
 /** Renames a conversation locally; blank titles are ignored and list order is unchanged. */
 fun ChatViewModel.renameConversation(conversationId: String, newTitle: String) {
     val title = ConversationListTools.normalizeTitle(newTitle) ?: return

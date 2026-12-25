@@ -154,6 +154,17 @@
     <string name="reply_compare">询问其他模型</string>
     <string name="reply_branch">从这里创建分支</string>
     <string name="reply_select_text">选择文字</string>
+    <string name="message_copy_text">复制文字</string>
+    <string name="message_copy_markdown">复制为 Markdown</string>
+    <string name="message_select_done">完成选择</string>
+    <string name="message_delete_title">删除这条消息？</string>
+    <string name="message_delete_reply_title">删除这条回复？</string>
+    <string name="message_delete_text">这条消息将从对话中移除，此操作无法撤销。</string>
+    <string name="message_delete_reply_text">你的问题会保留。此操作无法撤销。</string>
+    <string name="message_delete_versions">它的早期版本也会一并删除。</string>
+    <plurals name="message_delete_with_replies">
+        <item quantity="other">它的 %1$d 条回复也会一并删除。此操作无法撤销。</item>
+    </plurals>
     <string name="reply_more_actions">更多回复操作</string>
     <string name="reply_code_label">代码</string>
     <string name="reply_code_copy">复制</string>

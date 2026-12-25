@@ -24,6 +24,7 @@ import androidx.compose.ui.test.onLast
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performKeyInput
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.pressKey
@@ -54,7 +55,7 @@ import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 
-/** The newest reply keeps its buttons; older ones open the same actions with a long press. ORBIT_CAPTURE_DIR keeps the pictures. */
+/** The newest reply keeps its buttons; a long press on any message opens a sheet with the same actions. ORBIT_CAPTURE_DIR keeps the pictures. */
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 @Config(sdk = [35], qualifiers = "en-rUS-w360dp-h1000dp-xhdpi")
@@ -75,6 +76,7 @@ class ReplyActionsTest {
     })
     private val branched = mutableListOf<String>()
     private val retried = mutableListOf<String>()
+    private val deleted = mutableListOf<String>()
     private lateinit var input: InputModeManager
 
     private fun show(dark: Boolean = true, scale: Float = 1f, chat: Conversation = this.chat) {
@@ -90,7 +92,7 @@ class ReplyActionsTest {
                             modifier = Modifier.fillMaxSize(), speaker = rememberMessageSpeaker(), state = state,
                             onOpenSettings = {}, onSetupProvider = {}, onOpenDesktop = {}, onRetryMessage = { retried += it }, onContinueMessage = {},
                             onShowVersion = { _, _ -> }, onCompare = {}, onBranch = { branched += it }, onLoadModels = {},
-                            onDraftChange = {}, onEditMessage = {}, onSetSystemPrompt = { _, _ -> },
+                            onDraftChange = {}, onEditMessage = {}, onDeleteMessage = { deleted += it }, onSetSystemPrompt = { _, _ -> },
                             onAskPcAction = { _, _ -> }
                         )
                     }
@@ -193,7 +195,7 @@ class ReplyActionsTest {
         hold(older)
         keep("menu")
         for (name in listOf("Copy", "Read aloud", "Share", "Share as image", "Branch from here", "Select text"))
-            compose.onNodeWithText(name).assertIsDisplayed()
+            compose.onNodeWithText(name).performScrollTo().assertIsDisplayed()
         // These belong to the newest reply.
         for (name in listOf("Try again", "Ask another model")) compose.onNodeWithText(name).assertDoesNotExist()
         copyFromMenu()
@@ -204,23 +206,75 @@ class ReplyActionsTest {
         assertEquals(listOf("a0"), branched)
     }
 
-    @Test fun selectingTextGivesTheReplyItsButtonsBack() {
+    @Test fun selectingTextLastsUntilDone() {
         show()
         hold(older)
         compose.onNodeWithText("Select text").performClick()
         compose.waitForIdle()
-        compose.onAllNodesWithContentDescription("Copy").assertCountEquals(2)
         // The long press now belongs to the text. (Pressing it here would need a real screen for the magnifier.)
-        compose.onAllNodes(menuOnly).assertCountEquals(1)
+        compose.onAllNodes(menuOnly).assertCountEquals(2)
+        compose.onNodeWithText("Done selecting").performClick()
+        compose.onAllNodes(menuOnly).assertCountEquals(3)
+    }
+
+    private fun sheetOf(name: String, dark: Boolean, scale: Float) {
+        show(dark, scale)
+        hold(newest)
+        keep(name)
+        for (row in listOf("Copy", "Select text", "Try again", "Read aloud", "Branch from here", "Share", "Delete"))
+            compose.onNodeWithText(row).performScrollTo().assertIsDisplayed().assertHeightIsAtLeast(48.dp)
+    }
+
+    @Test fun theSheetInDark() = sheetOf("sheet-dark-100", dark = true, scale = 1f)
+    @Test fun theSheetInLight() = sheetOf("sheet-light-100", dark = false, scale = 1f)
+    @Test fun theSheetWithLargerTextInDark() = sheetOf("sheet-dark-130", dark = true, scale = 1.3f)
+    @Test fun theSheetWithLargerTextInLight() = sheetOf("sheet-light-130", dark = false, scale = 1.3f)
+
+    @Test fun aReplyWithMarkdownCanBeCopiedBothWays() {
+        show()
+        val clipboard = RuntimeEnvironment.getApplication().getSystemService(ClipboardManager::class.java)
+        fun copy(row: String): String {
+            // The words with a link are a stop of their own, so the menu opens from the name above them.
+            compose.onAllNodes(menuOnly)[1].performSemanticsAction(SemanticsActions.OnLongClick)
+            compose.onNodeWithText(row).performClick()
+            compose.onNodeWithText("Copied").assertIsDisplayed()
+            compose.mainClock.advanceTimeBy(1_600)
+            compose.waitForIdle()
+            return clipboard.primaryClip!!.getItemAt(0).text.toString()
+        }
+        assertEquals("See the tide pages (https://example.com/tides) for your port.", copy("Copy text"))
+        assertEquals(linked, copy("Copy as Markdown"))
+    }
+
+    @Test fun deletingAsksFirstAndSaysWhatGoes() {
+        show()
+        hold(older)
+        compose.onNodeWithText("Delete").performScrollTo().performClick()
+        compose.onNodeWithText("Delete this reply?").assertIsDisplayed()
+        compose.onNodeWithText("Your question stays. You can’t undo this.").assertIsDisplayed()
+        compose.onNodeWithText("Cancel").performClick()
+        assertEquals(emptyList<String>(), deleted)
+        hold("Where do I find one?")
+        keep("sheet-own")
+        compose.onNodeWithText("Edit and resend").assertIsDisplayed()
+        compose.onNodeWithText("Delete").performScrollTo().performClick()
+        compose.onNodeWithText("Its reply is deleted too. You can’t undo this.").assertIsDisplayed()
+        keep("delete")
+        compose.onNodeWithText("Delete").performClick()
+        assertEquals(listOf("q1"), deleted)
     }
 
     @OptIn(ExperimentalTestApi::class)
     @Test fun screenReadersAndKeyboardsReachTheMenuToo() {
         show()
         val replies = compose.onAllNodes(menuOnly)
-        replies.assertCountEquals(2)
+        replies.assertCountEquals(3)
         replies.fetchSemanticsNodes().forEach {
             assertTrue(it.config.getOrElseNullable(SemanticsProperties.ContentDescription) { null }.orEmpty().isNotEmpty())
+        }
+        replies.fetchSemanticsNodes().forEach { reply ->
+            val actions = reply.config.getOrElseNullable(SemanticsActions.CustomActions) { null }.orEmpty().map { it.label }
+            assertTrue(actions.toString(), actions.containsAll(listOf("Select text", "Read aloud", "Share", "Delete")))
         }
         replies[0].performSemanticsAction(SemanticsActions.OnLongClick)
         compose.onNodeWithText("Read aloud").assertIsDisplayed()

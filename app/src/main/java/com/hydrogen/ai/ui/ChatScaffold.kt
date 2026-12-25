@@ -106,6 +106,7 @@ import com.hydrogen.ai.model.ContextUsage
 import com.hydrogen.ai.model.ContinuePolicy
 import com.hydrogen.ai.model.Conversation
 import com.hydrogen.ai.model.ConversationMarkdownExporter
+import com.hydrogen.ai.model.DeleteMessagePolicy
 import com.hydrogen.ai.model.EditResendPolicy
 import com.hydrogen.ai.model.ImageLimits
 import com.hydrogen.ai.model.MessageRole
@@ -230,6 +231,7 @@ internal fun ChatScaffold(
     onShowVersion: (messageId: String, target: Int) -> Unit = { _, _ -> },
     onCompare: (String) -> Unit = {},
     onBranch: (String) -> Unit = {},
+    onDeleteMessage: (String) -> Unit = {},
     onLoadModels: () -> Unit = {},
     onSetSystemPrompt: (conversationId: String, text: String) -> Unit = { _, _ -> },
     onSetSpendCap: (conversationId: String, nanoUsd: Long?) -> Unit = { _, _ -> },
@@ -478,6 +480,7 @@ internal fun ChatScaffold(
             onCompare = onCompare,
             onTemporaryProfile = onTemporaryProfile,
             onBranch = onBranch,
+            onDeleteMessage = onDeleteMessage,
             // Hidden during voice chat: that loop sends what you say, not taps.
             onLoadModels = onLoadModels,
             onDraftChange = onDraftChange,
@@ -529,6 +532,7 @@ internal fun ChatBodyContent(
     onSetSystemPrompt: (conversationId: String, text: String) -> Unit,
     onAskPcAction: (messageId: String, action: AskPcCardAction) -> Unit,
     onOpenProject: (String) -> Unit = {},
+    onDeleteMessage: (String) -> Unit = {},
     readingPhotoReplyId: String? = null,
     replyWait: ReplyWait? = null,
     findOpen: Boolean = false,
@@ -798,6 +802,9 @@ internal fun ChatBodyContent(
                 color = OrbitTheme.colors.line,
                 thickness = 1.dp
             )
+            val lastBusy = remember(messages) {
+                lazy(LazyThreadSafetyMode.NONE) { messages.indexOfLast { it.hasSideEffectsInProgress } }
+            }
             LazyColumn(
                 state = listState,
                 modifier = Modifier.fillMaxSize().nestedScroll(userScroll).orbitArrival(chatId),
@@ -872,12 +879,23 @@ internal fun ChatBodyContent(
                         },
                         shareText = if (message.role == MessageRole.ASSISTANT) ShareAnswer.text(shownMessages, index, sharedWords) else null,
                         offerPdf = preset == null && PdfMarkdown.offersPdf(shownMessages, index),
-                        // The edit policy scans the transcript. Only an open menu needs that check.
-                        canEdit = {
-                            !state.importingPhotos && EditResendPolicy.canEdit(messages, message.id, state.isSending)
+                        // The edit policy scans the transcript, so only an open sheet asks it. The actions a screen
+                        // reader lists are read for every row on screen.
+                        canEdit = { opened ->
+                            !state.importingPhotos && !state.isSending && message.role == MessageRole.USER &&
+                                lastBusy.value < index &&
+                                (!opened || EditResendPolicy.canEdit(messages, message.id, state.isSending))
                         },
                         isBeingEdited = message.id == state.editingMessageId,
                         onEdit = { onEditMessage(message.id) },
+                        removedWith = {
+                            if (state.isSending || state.editingMessageId != null) emptyList()
+                            else DeleteMessagePolicy.removedAt(messages, index)
+                        },
+                        onDelete = {
+                            if (speaker.speakingId == message.id) speaker.stop()
+                            onDeleteMessage(message.id)
+                        },
                         isSpeaking = speaker.speakingId == message.id,
                         onToggleSpeak = { speaker.toggle(message.id, PdfMarkdown.plainText(message.content)) },
                         onOpenSettings = onOpenSettings,
