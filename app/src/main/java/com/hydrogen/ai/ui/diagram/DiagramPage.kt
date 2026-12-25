@@ -2,7 +2,6 @@ package com.hydrogen.ai.ui.diagram
 
 import android.annotation.SuppressLint
 import android.content.Context
-import android.content.res.AssetManager
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Color
@@ -18,6 +17,7 @@ import android.webkit.WebView
 import android.webkit.WebViewClient
 import androidx.core.graphics.createBitmap
 import androidx.core.net.toUri
+import com.hydrogen.ai.R
 import java.io.ByteArrayInputStream
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.delay
@@ -29,20 +29,24 @@ import org.json.JSONObject
 internal object DiagramFiles {
     const val ORIGIN = "https://orbit-diagram.invalid"
     const val PAGE = "$ORIGIN/page.html"
+    /** The app's own typeface, so words in a drawing look like the words around it. */
+    const val FONT = "$ORIGIN/orbit.ttf"
     private val files = mapOf(
         PAGE to ("page.html" to "text/html"),
         "$ORIGIN/draw.js" to ("draw.js" to "text/javascript"),
         "$ORIGIN/mermaid.min.js" to ("mermaid.min.js" to "text/javascript"),
-        "$ORIGIN/chart.js" to ("chart.js" to "text/javascript")
+        "$ORIGIN/chart.js" to ("chart.js" to "text/javascript"),
+        FONT to ("orbit.ttf" to "font/ttf")
     )
 
     /** The asset and its type for exactly one of the known addresses, or null for everything else. */
     fun forRequest(method: String, url: String): Pair<String, String>? = if (method == "GET") files[url] else null
 
-    fun answer(assets: AssetManager, method: String, url: String): WebResourceResponse {
+    fun answer(context: Context, method: String, url: String): WebResourceResponse {
         val (name, type) = forRequest(method, url)
             ?: return WebResourceResponse("text/plain", "utf-8", 403, "Refused", emptyMap(), ByteArrayInputStream(ByteArray(0)))
-        return WebResourceResponse(type, "utf-8", assets.open("diagram/$name"))
+        if (url == FONT) return WebResourceResponse(type, null, context.resources.openRawResource(R.font.schibsted_grotesk_variable))
+        return WebResourceResponse(type, "utf-8", context.assets.open("diagram/$name"))
     }
 }
 
@@ -98,10 +102,10 @@ internal class DiagramPage(context: Context, onScreen: Boolean = false) {
             displayZoomControls = false
         }
         web.setBackgroundColor(Color.TRANSPARENT)
-        val assets = context.applicationContext.assets
+        val app = context.applicationContext
         web.webViewClient = object : WebViewClient() {
             override fun shouldInterceptRequest(view: WebView, request: WebResourceRequest) =
-                DiagramFiles.answer(assets, request.method, request.url.toString())
+                DiagramFiles.answer(app, request.method, request.url.toString())
 
             override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest) = true
 

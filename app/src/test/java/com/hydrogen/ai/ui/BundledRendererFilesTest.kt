@@ -21,7 +21,7 @@ class BundledRendererFilesTest {
         val source = File(assets, "diagram/SOURCE.txt").readText()
         for ((name, sum) in mapOf(
             "mermaid.min.js" to "bf855332d909c8a5ec994c173e012110dea009ff1fc5d562cd736a76d4971bc5",
-            "chart.js" to "eb5947eadd6ef4b7e2fac421241684976dfd5f70a4888acdff3ef237248da8a8"
+            "chart.js" to "88110dcb62718125ff98badd27c58531ac8bba7e700966868c81ac33843c1a89"
         )) {
             assertEquals(name, sum, sha256(File(assets, "diagram/$name")))
             assertTrue(name, source.contains(sum))
@@ -115,6 +115,7 @@ class BundledRendererFilesTest {
         assertEquals("draw.js", DiagramFiles.forRequest("GET", "https://orbit-diagram.invalid/draw.js")?.first)
         assertEquals("mermaid.min.js", DiagramFiles.forRequest("GET", "https://orbit-diagram.invalid/mermaid.min.js")?.first)
         assertEquals("chart.js", DiagramFiles.forRequest("GET", "https://orbit-diagram.invalid/chart.js")?.first)
+        assertEquals("font/ttf", DiagramFiles.forRequest("GET", DiagramFiles.FONT)?.second)
         for (url in listOf(
             "https://orbit-diagram.invalid/", "https://orbit-diagram.invalid/SOURCE.txt", "https://orbit-diagram.invalid/page.html?x",
             "https://orbit-diagram.invalid/../math/SOURCE.txt", "http://orbit-diagram.invalid/page.html", "https://orbit-diagram.invalid:444/page.html",
@@ -132,12 +133,16 @@ class BundledRendererFilesTest {
         assertFalse(policy.contains("unsafe-eval"))
         assertEquals(1, Regex("unsafe-inline").findAll(policy).count())
         assertTrue(policy.contains("style-src 'unsafe-inline'"))
+        assertTrue(policy.contains("; font-src https://orbit-diagram.invalid/orbit.ttf; "))
         assertTrue(policy.contains("require-trusted-types-for 'script'"))
         val draw = File(assets, "diagram/draw.js").readText()
         assertTrue(draw.contains("securityLevel: 'stricter'"))
         assertFalse(draw.contains("htmlLabels: true"))
         // Charts can't load data, and their formulas go through an interpreter instead of eval.
         val chart = File("../scripts/drawings/chart.js").readText()
+        // Both kinds are measured and drawn in the app's own typeface.
+        assertTrue(draw.contains("fontFamily: 'Orbit, sans-serif'") && draw.contains("document.fonts.load('14px Orbit')"))
+        assertTrue(chart.contains("const FONT = 'Orbit, sans-serif'"))
         assertTrue(chart.contains("ast: true") && chart.contains("expr: expressionInterpreter") && chart.contains("loader: CLOSED"))
     }
 }

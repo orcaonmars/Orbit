@@ -85,7 +85,7 @@
       secure: ['theme', 'themeVariables', 'themeCSS', 'fontFamily', 'altFontFamily', 'look', 'htmlLabels'],
       limits: { maxSourceLength: job.maxChars, maxEdges: job.maxEdges, maxNodes: 500, maxDepth: 30, maxOutputLength: 2000000 },
       gantt: { useWidth: 900 },
-      fontFamily: 'sans-serif',
+      fontFamily: 'Orbit, sans-serif',
       theme: 'base',
       themeVariables: {
         darkMode: job.dark, background: c.background, mainBkg: c.fill,
@@ -135,6 +135,8 @@
       while (window.innerWidth < 100 || window.innerHeight < 100) await new Promise((next) => setTimeout(next, 10));
       Object.assign(job, { width: window.innerWidth - 32, zoom: 1, minZoom: 0 });
     }
+    // Words are measured while drawing, so the typeface has to be here first. Without it the phone's own is used.
+    await document.fonts.load('14px Orbit').catch(() => {});
     const text = await (job.chart ? chartSvg(job) : mermaidSvg(job));
     // Parsed into a document that runs and loads nothing, checked, and only then shown.
     const svg = new DOMParser().parseFromString(text, 'text/html').querySelector('svg');

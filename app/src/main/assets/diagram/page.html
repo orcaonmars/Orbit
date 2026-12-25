@@ -2,12 +2,12 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src https://orbit-diagram.invalid/draw.js https://orbit-diagram.invalid/mermaid.min.js https://orbit-diagram.invalid/chart.js; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'; require-trusted-types-for 'script'; trusted-types default dompurify">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src https://orbit-diagram.invalid/draw.js https://orbit-diagram.invalid/mermaid.min.js https://orbit-diagram.invalid/chart.js; style-src 'unsafe-inline'; font-src https://orbit-diagram.invalid/orbit.ttf; base-uri 'none'; form-action 'none'; require-trusted-types-for 'script'; trusted-types default dompurify">
 <meta http-equiv="x-dns-prefetch-control" content="off">
 <meta name="referrer" content="no-referrer">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Diagram</title>
-<style>html, body { margin: 0; background: transparent; overflow: hidden } svg { display: block }</style>
+<style>@font-face { font-family: Orbit; src: url(orbit.ttf); font-weight: 400 900 } html, body { margin: 0; background: transparent; overflow: hidden } svg { display: block }</style>
 <script src="draw.js"></script>
 </head>
 <body></body>

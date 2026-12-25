@@ -8,7 +8,7 @@ const SERIES = {
   light: ['#257DE0', '#F47230', '#00B894', '#F2A600', '#EE7FAC', '#008A17', '#6A4CE2', '#EC4647']
 };
 const GRID = { dark: '#33383E', light: '#DDE0E3' };
-const FONT = 'sans-serif';
+const FONT = 'Orbit, sans-serif';
 
 function config({ dark, colors }) {
   const theme = dark ? 'dark' : 'light';

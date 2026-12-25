@@ -10,7 +10,7 @@ chart.js
 Made of:  vega 6.4.4, vega-lite 6.5.0, vega-interpreter 2.3.4 and their dependencies, with scripts/drawings/chart.js
 License:  BSD-3-Clause, ISC and MIT, see assets/licenses/charts.txt
 Built by: scripts/drawings, with every package version and checksum in its package-lock.json
-SHA-256 of the file:     eb5947eadd6ef4b7e2fac421241684976dfd5f70a4888acdff3ef237248da8a8
+SHA-256 of the file:     88110dcb62718125ff98badd27c58531ac8bba7e700966868c81ac33843c1a89
 
 To check both files, or to update them (Node 22 or later):
 
@@ -19,5 +19,7 @@ To check both files, or to update them (Node 22 or later):
     npm run check        (or "npm run build" to write them)
 
 After an update, change the versions and checksums here and in BundledRendererFilesTest.
+
+The page also gets orbit.ttf. That is the app's own typeface, res/font/schibsted_grotesk_variable.ttf, not a copy of it.
 
 page.html and draw.js are Orbit's own and are under Orbit's MIT License.
