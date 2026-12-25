@@ -808,6 +808,9 @@ internal fun ChatBodyContent(
                 color = OrbitTheme.colors.line,
                 thickness = 1.dp
             )
+            val lastBusy = remember(messages) {
+                lazy(LazyThreadSafetyMode.NONE) { messages.indexOfLast { it.hasSideEffectsInProgress } }
+            }
             LazyColumn(
                 state = listState,
                 modifier = Modifier.fillMaxSize().nestedScroll(userScroll).orbitArrival(chatId),
@@ -882,15 +885,18 @@ internal fun ChatBodyContent(
                         },
                         shareText = if (message.role == MessageRole.ASSISTANT) ShareAnswer.text(shownMessages, index, sharedWords) else null,
                         offerPdf = preset == null && PdfMarkdown.offersPdf(shownMessages, index),
-                        // The edit policy scans the transcript. Only an open menu needs that check.
-                        canEdit = {
-                            !state.importingPhotos && EditResendPolicy.canEdit(messages, message.id, state.isSending)
+                        // The edit policy scans the transcript, so only an open sheet asks it. The actions a screen
+                        // reader lists are read for every row on screen.
+                        canEdit = { opened ->
+                            !state.importingPhotos && !state.isSending && message.role == MessageRole.USER &&
+                                lastBusy.value < index &&
+                                (!opened || EditResendPolicy.canEdit(messages, message.id, state.isSending))
                         },
                         isBeingEdited = message.id == state.editingMessageId,
                         onEdit = { onEditMessage(message.id) },
                         removedWith = {
                             if (state.isSending || state.editingMessageId != null) emptyList()
-                            else DeleteMessagePolicy.removed(messages, message.id)
+                            else DeleteMessagePolicy.removedAt(messages, index)
                         },
                         onDelete = {
                             if (speaker.speakingId == message.id) speaker.stop()
