@@ -14,7 +14,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -84,10 +83,10 @@ internal fun ProviderCodeImport(onUse: (ProviderCode, model: String, key: String
         dismiss = OrbitDialogAction(stringResource(R.string.saved_prompts_cancel)) { asking = false }
     ) {
         Text(stringResource(R.string.provider_code_note))
-        OrbitButton(stringResource(R.string.provider_code_camera), camera, Modifier.fillMaxWidth(), style = OrbitButtonStyle.Tonal)
-        OrbitButton(stringResource(R.string.provider_code_picture), picture, Modifier.fillMaxWidth(), style = OrbitButtonStyle.Tonal)
+        OrbitButton(stringResource(R.string.provider_code_camera), camera, Modifier.fillMaxWidth(), style = OrbitButtonStyle.Secondary)
+        OrbitButton(stringResource(R.string.provider_code_picture), picture, Modifier.fillMaxWidth(), style = OrbitButtonStyle.Secondary)
         OrbitButton(stringResource(R.string.provider_code_paste), { onText(clipboard.getText()?.text.orEmpty()) },
-            Modifier.fillMaxWidth(), style = OrbitButtonStyle.Tonal)
+            Modifier.fillMaxWidth(), style = OrbitButtonStyle.Secondary)
         problem?.let {
             OrbitProblem(stringResource(it))
         }
@@ -116,11 +115,8 @@ internal fun ProviderCodeReview(code: ProviderCode, onDismiss: () -> Unit, onUse
     ) {
         Text(stringResource(R.string.provider_code_goes_to))
         Text(code.address, style = OrbitTheme.type.titleMedium, color = OrbitTheme.colors.text)
-        Text(when {
-            service != null -> stringResource(R.string.provider_code_known, service)
-            LocalServerPresets.isWifiServer(code.baseUrl) -> stringResource(R.string.provider_code_wifi)
-            else -> stringResource(R.string.provider_code_trust)
-        })
+        if (service != null) Text(stringResource(R.string.provider_code_known, service))
+        else OrbitProblem(stringResource(if (LocalServerPresets.isWifiServer(code.baseUrl)) R.string.provider_code_wifi else R.string.provider_code_trust), warning = true)
         if (code.name.isNotEmpty()) Text(stringResource(R.string.provider_code_name, code.name), color = muted)
         if (code.models.isNotEmpty()) {
             Text(stringResource(R.string.provider_code_model), style = OrbitTheme.type.titleSmall)
@@ -139,7 +135,7 @@ internal fun ProviderCodeReview(code: ProviderCode, onDismiss: () -> Unit, onUse
             }
         }
         if (code.key != null) {
-            Text(stringResource(R.string.provider_code_has_key), color = muted)
+            OrbitProblem(stringResource(R.string.provider_code_has_key), warning = true)
             SwitchRow(stringResource(R.string.provider_code_own_key), ownKey) { ownKey = it }
         }
         Text(stringResource(R.string.provider_code_nothing_yet), color = muted)
@@ -169,7 +165,7 @@ internal fun ProviderCodeShare(config: RelayConfig, saved: List<SavedConnection>
         sharedProviderCode(config, saved, name)
     } ?: return
     var open by rememberSaveable { mutableStateOf(false) }
-    TextButton(onClick = { open = true }, Modifier.fillMaxWidth()) { Text(stringResource(R.string.provider_code_show)) }
+    OrbitButton(stringResource(R.string.provider_code_show), { open = true }, Modifier.fillMaxWidth(), style = OrbitButtonStyle.Ghost)
     if (!open) return
     val context = LocalContext.current
     val haptics = LocalHapticFeedback.current

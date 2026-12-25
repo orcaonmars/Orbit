@@ -44,21 +44,26 @@ fun OrbitNote(
     color: Color = OrbitTheme.colors.muted
 ) {
     val resources = LocalResources.current
-    val space = OrbitTheme.space
     var open by rememberSaveable(details) { mutableStateOf(false) }
-    val state = resources.getString(if (open) R.string.ui_shown else R.string.ui_hidden)
     Column(modifier.fillMaxWidth()) {
         if (text != null) Text(text, style = style, color = color)
-        Row(
-            Modifier.clip(OrbitTheme.shapes.s).clickable(role = Role.Button) { open = !open }
-                .semantics { stateDescription = state }.heightIn(min = 48.dp),
-            horizontalArrangement = Arrangement.spacedBy(space.xs),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Text(resources.getString(R.string.ui_details), style = OrbitTheme.type.labelMedium, color = OrbitTheme.colors.text)
-            Icon(OrbitIcons.ChevronDown, null, Modifier.size(OrbitTheme.icon.s).graphicsLayer { rotationZ = if (open) 180f else 0f },
-                tint = OrbitTheme.colors.muted)
-        }
+        OrbitDisclosure(resources.getString(R.string.ui_details), open) { open = !open }
         if (open) Text(details, style = style, color = color)
+    }
+}
+
+/** A quiet line that opens what is below it, always with a chevron. */
+@Composable
+fun OrbitDisclosure(label: String, open: Boolean, modifier: Modifier = Modifier, onToggle: () -> Unit) {
+    val state = LocalResources.current.getString(if (open) R.string.ui_shown else R.string.ui_hidden)
+    Row(
+        modifier.clip(OrbitTheme.shapes.s).clickable(role = Role.Button, onClick = onToggle)
+            .semantics { stateDescription = state }.heightIn(min = OrbitTheme.space.touch),
+        horizontalArrangement = Arrangement.spacedBy(OrbitTheme.space.xs),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Text(label, style = OrbitTheme.type.labelMedium, color = OrbitTheme.colors.text)
+        Icon(OrbitIcons.ChevronDown, null, Modifier.size(OrbitTheme.icon.s).graphicsLayer { rotationZ = if (open) 180f else 0f },
+            tint = OrbitTheme.colors.muted)
     }
 }

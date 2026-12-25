@@ -52,7 +52,7 @@ internal fun VoiceChoice(title: String, detail: String, select: () -> Unit) {
         Modifier.fillMaxWidth().clip(OrbitTheme.shapes.l).background(OrbitTheme.colors.surface2)
             .clickable(role = Role.Button, onClick = select).padding(OrbitTheme.space.m)
     ) {
-        Text(title, Modifier.fillMaxWidth(), color = OrbitTheme.colors.accent, style = OrbitTheme.type.titleMedium)
+        Text(title, Modifier.fillMaxWidth(), color = OrbitTheme.colors.text, style = OrbitTheme.type.titleSmall)
         Text(detail, Modifier.fillMaxWidth(), color = OrbitTheme.colors.text, style = OrbitTheme.type.bodyMedium)
     }
 }

@@ -1,5 +1,6 @@
 package com.hydrogen.ai.ui
 
+import com.hydrogen.ai.ui.components.OrbitDisclosure
 import android.content.ActivityNotFoundException
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -16,7 +17,6 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -118,7 +118,7 @@ internal fun OfficeCardBody(part: ReplyPart.Office, title: String, state: Office
         modifier = Modifier.fillMaxWidth().widthIn(max = OrbitTheme.width.prose)) {
         Column(Modifier.padding(OrbitTheme.space.m), verticalArrangement = Arrangement.spacedBy(OrbitTheme.space.s)) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(OrbitTheme.space.m)) {
-                if (writing || state is OfficeState.Working) OrbitIndicator(spinning = true, size = 20.dp)
+                if (writing || state is OfficeState.Working) WorkingMark()
                 else Icon(OrbitIcons.File, contentDescription = null, tint = orbit.muted, modifier = Modifier.size(OrbitTheme.icon.m))
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(OrbitTheme.space.xxs)) {
                     Text(title, Modifier.semantics { heading() }, style = OrbitTheme.type.titleSmall)
@@ -132,7 +132,7 @@ internal fun OfficeCardBody(part: ReplyPart.Office, title: String, state: Office
             val apart = Arrangement.spacedBy(OrbitTheme.space.s)
             if (made != null) FlowRow(horizontalArrangement = apart, verticalArrangement = apart) {
                 OrbitButton(stringResource(R.string.ui_open), { openFile(context, made.file, part.kind.mime, R.string.office_no_app_opens) },
-                    contentPadding = compact, style = OrbitButtonStyle.Tonal,
+                    contentPadding = compact, style = OrbitButtonStyle.Secondary,
                     modifier = Modifier.semantics { contentDescription = resources.getString(R.string.ui_open_e19306, title) })
                 OrbitButton(stringResource(R.string.reply_share), { shareFile(context, made.file, part.kind.mime, R.string.office_share, R.string.office_no_app_shares) },
                     contentPadding = compact, style = OrbitButtonStyle.Secondary,
@@ -153,9 +153,8 @@ internal fun OfficeCardBody(part: ReplyPart.Office, title: String, state: Office
                     contentPadding = compact, style = OrbitButtonStyle.Secondary)
             }
             if (made != null) {
-                TextButton(onClick = { showContents = !showContents }, contentPadding = PaddingValues(horizontal = OrbitTheme.space.xs)) {
-                    Text(stringResource(if (showContents) R.string.office_hide_contents else R.string.office_show_contents))
-                }
+                OrbitDisclosure(stringResource(if (showContents) R.string.office_hide_contents else R.string.office_show_contents), showContents,
+                    Modifier.padding(horizontal = OrbitTheme.space.xs)) { showContents = !showContents }
                 if (showContents) MarkdownMessage(content = made.contents, modifier = Modifier.padding(horizontal = OrbitTheme.space.xs))
             }
         }

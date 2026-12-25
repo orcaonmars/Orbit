@@ -110,6 +110,10 @@ class ToolServersScreenTest {
         // A character that turns the text around is spelled out.
         compose.onNodeWithText("\"text\": \"safe\\u202egnihton\"", substring = true).assertExists()
         keep("ask")
+        // One under the other, as wide as each other, in the order of a question from the PC.
+        val answered = listOf("Allow once", "Always allow", "Don’t allow").map { compose.onNodeWithText(it).fetchSemanticsNode().boundsInRoot }
+        assertEquals(answered, answered.sortedBy { it.top })
+        assertEquals(1, answered.map { it.width }.distinct().size)
         listOf("Don’t allow", "Always allow", "Allow once").forEach { compose.onNodeWithText(it).performClick() }
         assertEquals(listOf(com.hydrogen.ai.mcp.ToolPermit.NO, com.hydrogen.ai.mcp.ToolPermit.ALWAYS, com.hydrogen.ai.mcp.ToolPermit.ONCE), answers)
 

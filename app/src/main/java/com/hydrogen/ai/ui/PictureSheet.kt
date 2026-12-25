@@ -1,5 +1,6 @@
 package com.hydrogen.ai.ui
 
+import com.hydrogen.ai.ui.components.OrbitFilterChip
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.Image
@@ -114,11 +115,10 @@ internal fun PictureDialog(sheet: PictureSheet, quote: (String, PictureJob) -> P
 private fun <T> Choices(label: String, all: List<T>, chosen: T, name: @Composable (T) -> String, onChoose: (T) -> Unit) {
     val space = OrbitTheme.space
     Column(verticalArrangement = Arrangement.spacedBy(space.xs)) {
-        Text(label, style = OrbitTheme.type.labelMedium, color = OrbitTheme.colors.muted)
+        Text(label, Modifier.semantics { heading() }, style = OrbitTheme.type.labelMedium)
         FlowRow(horizontalArrangement = Arrangement.spacedBy(space.xs), verticalArrangement = Arrangement.spacedBy(space.xs)) {
             all.forEach { item ->
-                OrbitButton(name(item), { onChoose(item) }, Modifier.semantics { selected = item == chosen },
-                    style = if (item == chosen) OrbitButtonStyle.Tonal else OrbitButtonStyle.Ghost, size = OrbitButtonSize.M)
+                OrbitFilterChip(selected = item == chosen, onClick = { onChoose(item) }, label = { Text(name(item)) })
             }
         }
     }
@@ -170,6 +170,7 @@ private fun SavePictureButton(photo: AttachmentManifestItem) {
     val scope = rememberCoroutineScope()
     var busy by remember(photo.id) { mutableStateOf(false) }
     var notice by remember(photo.id) { mutableStateOf<String?>(null) }
+    var kept by remember(photo.id) { mutableStateOf(false) }
     val contract = remember(photo.mimeType) { ActivityResultContracts.CreateDocument(photo.mimeType) }
     val picker = rememberLauncherForActivityResult(contract) { uri ->
         if (uri == null) { busy = false; return@rememberLauncherForActivityResult }
@@ -195,18 +196,23 @@ private fun SavePictureButton(photo: AttachmentManifestItem) {
             } finally {
                 busy = false
             }
+            kept = saved
             notice = resources.getString(if (saved) R.string.ui_file_saved else R.string.ui_couldn_t_verify_the_file_try_another_location)
         }
     }
     OrbitButton(stringResource(R.string.picture_save), {
         busy = true
         notice = null
+        kept = false
         try {
             picker.launch(photo.displayName)
         } catch (_: RuntimeException) {
             busy = false
             notice = resources.getString(R.string.ui_couldn_t_open_the_file_picker)
         }
-    }, enabled = !busy, style = OrbitButtonStyle.Tonal, size = OrbitButtonSize.M)
-    notice?.let { Text(it, Modifier.semantics { liveRegion = LiveRegionMode.Polite }, style = OrbitTheme.type.bodySmall) }
+    }, enabled = !busy, style = OrbitButtonStyle.Secondary, size = OrbitButtonSize.M)
+    notice?.let {
+        if (kept) Text(it, Modifier.semantics { liveRegion = LiveRegionMode.Polite }, style = OrbitTheme.type.bodySmall)
+        else OrbitProblem(it, style = OrbitTheme.type.bodySmall)
+    }
 }
