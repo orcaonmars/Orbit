@@ -578,6 +578,7 @@ class DeskControllerTest {
         withTimeout(12_000) {
             DeskTestPeer().use { peer ->
                 val vault = TestStorage()
+                val answers = AtomicInteger()
                 val host = async(Dispatchers.IO) {
                     peer.accept {
                         read("tasks.list")
@@ -589,10 +590,18 @@ class DeskControllerTest {
                         reply("[$running]")
                         read("tasks.list")
                         reply("[{$TEST_SUMMARY}]")
-                        read("fleet.list")
-                        reply("[$question]")
-                        read("tasks.list")
-                        reply("[{$TEST_SUMMARY}]")
+                        read("ping")
+                        reply()
+                        // The question waits for as long as the PC says it is in use.
+                        for (inUse in listOf("{\"inUse\":true}", "{}")) {
+                            read("fleet.list")
+                            reply("[$question]")
+                            read("tasks.list")
+                            reply("[{$TEST_SUMMARY}]")
+                            read("ping")
+                            answers.incrementAndGet()
+                            reply(inUse)
+                        }
                         expectClose()
                     }
                 }
@@ -614,6 +623,7 @@ class DeskControllerTest {
                 }
                 val posted = alert.await()
                 assertEquals(AlertKind.QUESTION, posted.kind)
+                assertEquals("Posted only after the PC was left", 2, answers.get())
                 assertEquals(DesktopTaskKey(AlertArea.FLEET, "run-1"), posted.key)
                 watch.cancelAndJoin()
                 host.await()
@@ -1566,6 +1576,8 @@ class DeskControllerTest {
                             leadList(LEAD_REPLY.replace("plan-review", phase))
                             read("tasks.list")
                             reply("[]")
+                            read("ping")
+                            reply()
                         }
                         expectClose()
                     }
