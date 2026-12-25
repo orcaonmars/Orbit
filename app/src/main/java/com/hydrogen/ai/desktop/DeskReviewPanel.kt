@@ -157,18 +157,17 @@ internal fun DeskStepPanel(
                         if (step.command != null) item { DeskCode(step.command.take(16_000)) }
                         if (step.diff != null) item { DeskCode(step.diff.take(60_000), diff = true) }
                         if (!step.reviewable) item { DeskWarning(uiResources.getString(R.string.ui_there_s_no_full_preview_of_this_step_here)) }
-                        if (rejecting) item {
-                            OrbitTextField(
-                                value = note, onValueChange = { if (it.length <= 2000) note = it },
-                                modifier = Modifier.fillMaxWidth(), singleLine = false, maxLines = 5,
-                                label = uiResources.getString(R.string.desk_instead)
-                            )
-                        }
                     }
                 }
                 if (valid) Column(wide.padding(horizontal = space.l, vertical = space.s), verticalArrangement = Arrangement.spacedBy(space.xs)) {
                     val full = Modifier.fillMaxWidth()
                     if (rejecting) {
+                        // Beside the answers, so a long diff never hides it.
+                        OrbitTextField(
+                            value = note, onValueChange = { if (it.length <= 2000) note = it },
+                            modifier = full, singleLine = false, maxLines = 3,
+                            label = uiResources.getString(R.string.desk_instead)
+                        )
                         OrbitButton(uiResources.getString(answers.no), no, full, enabled = !busy)
                         OrbitButton(uiResources.getString(R.string.saved_prompts_cancel), { rejecting = false }, full, OrbitButtonStyle.Ghost)
                     } else {
