@@ -86,6 +86,8 @@ internal class ChatVoice(
     var muted by mutableStateOf(false)
         private set
     private var spoken by mutableStateOf<String?>(null)
+    /** [spoken] is already a message in the chat, so the bar under it need not repeat it. */
+    private var spokenInChat by mutableStateOf(false)
     private var quietTurns by mutableIntStateOf(0)
 
     val phase: VoiceConversation.Phase?
@@ -100,6 +102,9 @@ internal class ChatVoice(
     val dictating get() = speech.active && speech.mode == InAppSpeech.Mode.DICTATION
     val caption: String?
         get() = if (listening) Dictation.transcript(speech.committed, speech.partial) ?: spoken else manualTurn.preview ?: spoken
+    /** What the bar shows above itself: words that are not in the chat yet, or why the microphone stopped. */
+    val pendingCaption: String?
+        get() = caption?.takeIf { phase == VoiceConversation.Phase.LISTENING && (it != spoken || !spokenInChat) }
     val privacy get() = speechPrivacy(resources(), speech.usesOnDevice)
 
     fun micAnswered(granted: Boolean) {
@@ -223,6 +228,7 @@ internal class ChatVoice(
         }
         quietTurns = 0
         spoken = heard
+        spokenInChat = true
         val before = viewModel.uiState.value.activeConversation?.messages?.size ?: 0
         viewModel.updateDraft(heard)
         viewModel.sendMessage()
@@ -244,6 +250,7 @@ internal class ChatVoice(
         spoken = null
         return manualTurn.begin(held, ::receiveTurn) { error ->
             spoken = error
+            spokenInChat = false
             if (error == Dictation.MIC_PERMISSION_MESSAGE) micNeeded = true
         }
     }
@@ -261,11 +268,24 @@ internal class ChatVoice(
                 else if (chatting && !muted && !manual && speech.inForeground) {
                     // Two quiet turns in a row leave the mic off.
                     quietTurns++
-                    if (quietTurns < 2) listenTurn() else spoken = speechNotice(resources(), Dictation.NO_SPEECH_MESSAGE)
+                    if (quietTurns < 2) listenTurn() else notice(Dictation.NO_SPEECH_MESSAGE)
                 }
             },
-            onFailure = { message -> if (chatting) spoken = speechNotice(resources(), message) }
+            onFailure = { message -> if (chatting) notice(message) }
         )
+    }
+
+    private fun notice(message: String) {
+        spoken = speechNotice(resources(), message)
+        spokenInChat = false
+    }
+
+    /** The person moved on to something else in the chat, or a page covers it. The microphone must not stay on unseen. */
+    fun leave(reason: String? = null) {
+        if (live.session != null) reason?.let(tell)
+        live.end()
+        choosingMode = false
+        endChat(reason)
     }
 
     /** Only hands-free turns may request a new microphone session here. */
@@ -320,7 +340,11 @@ internal class ChatVoice(
         // The caption keeps Orbit's last spoken sentence after it stops talking.
         LaunchedEffect(speaker.caption) {
             val said = speaker.caption ?: return@LaunchedEffect
-            if (chatting) spoken = said
+            if (chatting) { spoken = said; spokenInChat = true }
+        }
+        // The message being changed is in the message box, which the bar covers.
+        LaunchedEffect(state.editingMessageId) {
+            if (state.editingMessageId != null && phase != null) leave("The chat changed. Check your draft before sending.")
         }
         val messages = state.activeConversation?.messages.orEmpty()
         LaunchedEffect(awaitFrom, messages, state.isSending) {
@@ -388,6 +412,28 @@ internal fun VoiceChatOverlay(voice: ChatVoice) {
             onOrbTap = voice::tapOrb,
             onToggleMute = voice::toggleMute,
             onEnd = { voice.endChat(null) }
+        )
+    }
+}
+
+/** Voice chat under the chat, in place of the message box. */
+@Composable
+internal fun VoiceDock(voice: ChatVoice, backEnabled: Boolean) {
+    val live = voice.live.session
+    if (live != null) LiveVoiceScreen(live, docked = true, backEnabled = backEnabled, onEnd = voice.live::end)
+    else voice.phase?.let { phase ->
+        VoiceBar(
+            phase = phase,
+            listening = voice.listening,
+            level = voice.speech.level,
+            muted = voice.muted,
+            manual = voice.manualTurn.takeIf { voice.manual },
+            onHold = { voice.startManualTurn(held = true) },
+            caption = voice.pendingCaption,
+            onRingTap = voice::tapOrb,
+            onToggleMute = voice::toggleMute,
+            onEnd = { voice.endChat(null) },
+            backEnabled = backEnabled
         )
     }
 }

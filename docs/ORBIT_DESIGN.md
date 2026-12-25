@@ -94,6 +94,8 @@ One logo everywhere: a C that reads as a speech bubble, with a flat dot in its o
 
 From the left: + (camera, photos, files, saved prompts), thinking and web search. On the right: voice chat, only while nothing is waiting to be sent, then the mic, which dictates into the message box, then the accent button. The tray above shows four photos and one tile for the rest. A paste over 1,000 characters or 20 lines becomes a card with its first words and its length; a tap turns it back into words. The accent button is Send, or Stop while a reply is on its way, and never anything else.
 
+Voice chat takes the place of the message box with one 64 dp bar: the ring with its one action, what Orbit is doing, Mute and End. The chat stays readable, your words appear above the bar until they are a message, and replies stream into the chat. Opening a page or changing a message ends it, so the microphone is never on unseen. "Full-screen voice chat" in Appearance brings back the large ring over the chat (`AppearancePrefs.VOICE_FULL_SCREEN`).
+
 What you write during a reply gets its own Send button beside Stop. It waits in a strip above the message box and goes when the reply has finished, one message per reply; a long press sends it now. The strip shows three messages with Edit, Remove and Send now, then how many more. After Stop, a failure or a restart, nothing goes until you tap.
 
 ## Motion

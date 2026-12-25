@@ -373,6 +373,8 @@
     <string name="ui_find_models">查找模型</string>
     <string name="ui_find_models_for_this_key">查找此密钥可用的模型</string>
     <string name="ui_folder">文件夹：%1$s</string>
+    <string name="appearance_voice_full">全屏语音聊天</string>
+    <string name="appearance_voice_full_details">用大圆环覆盖整个聊天。关闭后，语音聊天显示为消息下方的一栏。</string>
     <string name="ui_follow_up_questions">后续问题</string>
     <string name="ui_for_example_keep_the_public_api_as_it_is">例如：保留现有的公共 API。</string>
     <string name="ui_for_web_search_select_responses_api_and_a_supported">要使用联网搜索，请选择 Responses API 和支持搜索的模型。</string>

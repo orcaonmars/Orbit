@@ -84,4 +84,11 @@ class AppearancePrefsTest {
             AppearancePrefs.parseStoredValues(1, "EMBER", true)
         )
     }
+
+    @Test
+    fun voiceChatIsABarUntilSomeoneAsksForTheFullScreen() {
+        assertFalse(AppearancePrefs().voiceFullScreen)
+        assertFalse(AppearancePrefs.parseStoredValues(null, null, null, voiceFullScreen = "yes").voiceFullScreen)
+        assertTrue(AppearancePrefs.parseStoredValues(null, null, null, voiceFullScreen = true).voiceFullScreen)
+    }
 }

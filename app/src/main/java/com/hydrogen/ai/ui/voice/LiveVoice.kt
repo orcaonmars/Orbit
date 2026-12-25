@@ -102,7 +102,7 @@ internal fun LiveVoiceDialog(models: List<LiveModel>, onStart: (LiveModel) -> Un
 internal fun centsUp(nanoUsd: Long): String = PhotoJobCost.dollars((nanoUsd + 9_999_999) / 10_000_000 * 10_000_000)
 
 @Composable
-internal fun LiveVoiceScreen(session: LiveSession, onEnd: () -> Unit) {
+internal fun LiveVoiceScreen(session: LiveSession, docked: Boolean = false, backEnabled: Boolean = true, onEnd: () -> Unit) {
     val uiResources = LocalResources.current
     LaunchedEffect(session) {
         while (true) {
@@ -112,22 +112,36 @@ internal fun LiveVoiceScreen(session: LiveSession, onEnd: () -> Unit) {
     }
     val spent = uiResources.getString(R.string.live_spent, PhotoJobCost.dollars(session.costNanoUsd))
     val hint = remember(session.headphones, uiResources) { if (session.headphones) null else uiResources.getString(R.string.live_headphones) }
-    VoiceChatScreen(
+    val look = LiveLook(spent, hint, if (session.connecting) uiResources.getString(R.string.live_connecting) else null)
+    val tapRing = { if (session.speaking) session.interrupt() else if (session.muted) session.toggleMute() }
+    if (docked) VoiceBar(
+        phase = session.phase,
+        listening = !session.muted,
+        level = session.level,
+        muted = session.muted,
+        caption = session.caption ?: hint,
+        onRingTap = tapRing,
+        onToggleMute = session::toggleMute,
+        onEnd = onEnd,
+        backEnabled = backEnabled,
+        live = look
+    ) else VoiceChatScreen(
         phase = session.phase,
         listening = !session.muted,
         level = session.level,
         muted = session.muted,
         caption = session.caption,
         note = "",
-        onOrbTap = { if (session.speaking) session.interrupt() else if (session.muted) session.toggleMute() },
+        onOrbTap = tapRing,
         onToggleMute = session::toggleMute,
         onEnd = onEnd,
-        live = LiveLook(listOfNotNull(spent, hint).joinToString("\n"),
-            if (session.connecting) uiResources.getString(R.string.live_connecting) else null)
+        live = look
     )
 }
 
 /** How the voice screen differs in a live conversation: the line at the top, and a status of its own while connecting. */
-internal class LiveLook(val header: String, val status: String?)
+internal class LiveLook(val spent: String, hint: String?, val status: String?) {
+    val header = listOfNotNull(spent, hint).joinToString("\n")
+}
 
 private const val TICK_MS = 80L
