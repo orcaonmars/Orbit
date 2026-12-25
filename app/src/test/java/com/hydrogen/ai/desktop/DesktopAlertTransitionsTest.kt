@@ -218,7 +218,7 @@ class DesktopAlertTransitionsTest {
         assertEquals(
             listOf(
                 DesktopAlertChanges(emptyList(), emptySet()),
-                DesktopAlertChanges(listOf(DesktopAlert(projectTask, AlertKind.REVIEW)), emptySet()),
+                DesktopAlertChanges(listOf(DesktopAlert(projectTask, AlertKind.REVIEW, "Fixture task")), emptySet()),
                 DesktopAlertChanges(emptyList(), setOf(projectTask)),
                 DesktopAlertChanges(emptyList(), emptySet())
             ),
