@@ -107,7 +107,7 @@ class ReplyWaitTest {
         message = message.copy(content = "Half an answer", status = MessageStatus.CANCELLED)
         show(canContinue = true)
         shown("Half an answer", 1)
-        shown("Stopped early", 1)
+        shown("Stopped", 1)
         compose.onNodeWithText("Try again").assertIsDisplayed()
         compose.onNodeWithText("Continue").performClick()
         compose.mainClock.advanceTimeByFrame()
@@ -117,7 +117,7 @@ class ReplyWaitTest {
     @Test fun aReplyStoppedBeforeItsFirstWordHasNothingToContinue() {
         message = message.copy(status = MessageStatus.CANCELLED)
         show()
-        shown("Stopped early", 1)
+        shown("Stopped", 1)
         shown("Continue", 0)
     }
 

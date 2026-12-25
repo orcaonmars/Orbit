@@ -141,6 +141,16 @@ class ChineseSettingsLayoutTest {
         assertEquals("Vendor diagnostic text stays exact", copy.message("Vendor diagnostic text stays exact"))
     }
 
+    @Test fun aReplyThatWasCutOffIsExplainedInChineseAlsoInOlderChats() {
+        val app = RuntimeEnvironment.getApplication()
+        val copy = ProviderCopy(app, app.resources)
+        for (word in listOf("reply", "answer")) assertEquals(
+            "DeepSeek的回复在完成前中断了。已收到的部分保留在上方。点按“重试”可获取完整回复。",
+            copy.message("The reply from DeepSeek was cut off before it finished. What arrived is kept above. Tap Try again for a full $word."))
+        assertEquals("DeepSeek的回复在给出答案前就结束了。请点按“重试”。",
+            copy.message("The reply from DeepSeek ended before an answer was ready. Tap Try again."))
+    }
+
     @Test fun noticesAboutWhatIsSentAreInChinese() {
         val app = RuntimeEnvironment.getApplication()
         val copy = ProviderCopy(app, app.resources)

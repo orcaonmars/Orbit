@@ -82,7 +82,7 @@ class ChatLayoutTest {
                 }
             }
         }
-        for ((action, order) in listOf("Send message" to null, "Stop response" to -1f)) {
+        for ((action, order) in listOf("Send message" to null, "Stop reply" to -1f)) {
             val button = compose.onNodeWithContentDescription(action).assertIsDisplayed().assertHasClickAction()
             val node = button.fetchSemanticsNode()
             // Stop comes first in the composer; the group keeps it from jumping ahead of the rest of the screen.

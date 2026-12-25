@@ -168,7 +168,7 @@ class AnswerPictureTest {
     }
 
     private companion object {
-        const val TOO_LONG = "This answer is too long for one image. Share it as text instead."
+        const val TOO_LONG = "This reply is too long for one image. Share it as text instead."
         val ANSWER = """
             ## Two ways to total it
 

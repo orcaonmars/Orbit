@@ -43,6 +43,8 @@ internal object OlderCopy {
 
     /** The same with a provider's name in it. */
     val named: List<Pair<String, Int>> = listOf(
+        "The reply from %1\$s was cut off before it finished. What arrived is kept above. Tap Try again for a " +
+            "full answer." to R.string.error_reply_cut_off,
         "Orbit couldn't reach %1\$s. Check your connection, then try again." to R.string.ui_orbit_couldn_t_reach_check_your_connection_then_try,
         "%1\$s refused the connection. Check the address, or try again in a moment." to R.string.ui_refused_the_connection_check_the_address_or_try_again,
         "The secure connection to %1\$s failed. Check the phone's date and time, and try another network." to R.string.ui_the_secure_connection_to_failed_check_the_phone_s,

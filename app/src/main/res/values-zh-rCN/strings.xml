@@ -670,8 +670,8 @@
     <string name="ui_stop_task">停止任务</string>
     <string name="ui_stop_waiting">停止等待</string>
     <string name="ui_stopped">已停止</string>
-    <string name="reply_stopped_here">已提前停止。服务商仍可能计算这次用量。</string>
-    <string name="reply_stopped_early">已提前停止</string>
+    <string name="reply_stopped_here">已停止。服务商仍可能计算这次用量。</string>
+    <string name="reply_stopped_early">已停止</string>
     <string name="reply_thinking_for">已思考 %1$d 秒</string>
     <string name="ui_suggest_a_dinner_with">请用这些食材推荐一顿晚餐：</string>
     <string name="ui_switch_to_act">切换到执行模式</string>
@@ -991,6 +991,8 @@
     <string name="error_step_reply_started">最后一步：服务商已开始回应。</string>
     <string name="error_lost_sent">你的消息已发出，但没有收到回复。</string>
     <string name="error_lost_reply_started">回复已经开始，但在完成前中断了。</string>
+    <string name="error_reply_cut_off">%1$s的回复在完成前中断了。已收到的部分保留在上方。点按“重试”可获取完整回复。</string>
+    <string name="error_reply_no_answer">%1$s的回复在给出答案前就结束了。请点按“重试”。</string>
     <string name="error_may_count_it">服务商仍可能计算这次用量。</string>
     <string name="error_step_server_still_running">如果仍然失败，请检查服务器是否还在运行。</string>
     <string name="error_card_asked">服务商：%1$s。模型：%2$s。</string>

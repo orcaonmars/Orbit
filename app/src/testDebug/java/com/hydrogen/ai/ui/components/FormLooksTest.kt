@@ -103,7 +103,7 @@ class FormLooksTest {
     @Test fun assistantDarkLarger() = assistant(true, 1.3f)
     @Test fun assistantLightLarger() = assistant(false, 1.3f)
 
-    private fun example(dark: Boolean, scale: Float) = looks("example", "Example answer", dark, scale) { FirstRunExample({}, {}) }
+    private fun example(dark: Boolean, scale: Float) = looks("example", "Example reply", dark, scale) { FirstRunExample({}, {}) }
     @Test fun exampleDark() = example(true, 1f)
     @Test fun exampleLight() = example(false, 1f)
     @Test fun exampleDarkLarger() = example(true, 1.3f)

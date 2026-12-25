@@ -20,7 +20,7 @@ internal object ModelTest {
     const val FALLBACK_TOKENS = 16
     const val LIMIT_MS = 60_000L
     const val ANSWERED = "The model answered a test message."
-    const val SLOW = "The model gave no answer within a minute. Test again, or pick another model."
+    const val SLOW = "The model gave no reply within a minute. Test again, or pick another model."
 
     private val limitRefused = Regex("max_(?:completion_|output_)?tokens|maxOutputTokens")
 

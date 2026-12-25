@@ -14,6 +14,6 @@ data class ShareWords(
     val separator: String = ", ",
     val failed: String = "(request failed)",
     val cancelled: String = "(cancelled; partial output)",
-    val inProgress: String = "(response still in progress)",
+    val inProgress: String = "(reply still in progress)",
     val sources: String = "Sources"
 )
