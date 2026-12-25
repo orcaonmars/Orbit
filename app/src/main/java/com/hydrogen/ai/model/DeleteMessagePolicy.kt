@@ -7,12 +7,22 @@ package com.hydrogen.ai.model
 object DeleteMessagePolicy {
 
     /** What deleting [messageId] removes from the chat on screen. Empty when it can't be deleted. */
-    fun removed(messages: List<ChatMessage>, messageId: String): List<ChatMessage> {
-        val index = messages.indexOfFirst { it.id == messageId }
-        if (index < 0) return emptyList()
-        val first = messages[index]
-        val removed = if (first.role != MessageRole.USER) listOf(first)
-        else listOf(first) + messages.drop(index + 1).takeWhile { it.role != MessageRole.USER }
+    fun removed(messages: List<ChatMessage>, messageId: String): List<ChatMessage> =
+        removedAt(messages, messages.indexOfFirst { it.id == messageId })
+
+    /** For a caller that knows the place. Reads only up to the next question, however long the chat is. */
+    fun removedAt(messages: List<ChatMessage>, index: Int): List<ChatMessage> {
+        val first = messages.getOrNull(index) ?: return emptyList()
+        val removed = buildList {
+            add(first)
+            if (first.role == MessageRole.USER) {
+                for (next in index + 1..messages.lastIndex) {
+                    val message = messages[next]
+                    if (message.role == MessageRole.USER) break
+                    add(message)
+                }
+            }
+        }
         // Work on the PC or a reply on its way still writes to its message.
         val busy = MessageVersions.everyMessage(removed).any {
             it.hasSideEffectsInProgress || it.status == MessageStatus.DISPATCHED || it.status == MessageStatus.STREAMING

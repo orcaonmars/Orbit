@@ -136,7 +136,8 @@ internal fun MessageItem(
     canRegenerate: Boolean = false,
     /** The last message of the chat keeps a row of buttons. Older replies open the same actions with a long press. */
     newest: Boolean = true,
-    canEdit: () -> Boolean,
+    /** False means only a quick look, for the actions a screen reader lists for every row. */
+    canEdit: (opened: Boolean) -> Boolean,
     isBeingEdited: Boolean = false,
     onEdit: () -> Unit = {},
     /** What Delete would remove, this message first; empty when it can't be deleted now. Asked for when the sheet opens. */
@@ -178,10 +179,10 @@ internal fun MessageItem(
     if (message.role == MessageRole.USER) {
         val context = LocalContext.current
         val haptics = LocalHapticFeedback.current
-        val choices = {
+        val choices = { opened: Boolean ->
             copyChoices(message.content, message.content.trim()) { copyOrbitText(context, "Orbit message", it, haptics) } + listOfNotNull(
                 MessageChoice(R.string.reply_select_text, OrbitIcons.SelectText) { selecting = true },
-                if (canEdit()) MessageChoice(R.string.ui_edit_and_resend, OrbitIcons.Edit, onPick = onEdit) else null,
+                if (canEdit(opened)) MessageChoice(R.string.ui_edit_and_resend, OrbitIcons.Edit, onPick = onEdit) else null,
                 if (removedWith().isEmpty()) null else delete()
             )
         }
@@ -211,7 +212,7 @@ internal fun MessageItem(
                                 haptics.performHapticFeedback(HapticFeedbackType.LongPress)
                                 sheetOpen = true
                             }
-                        ).messageActions(choices).semantics {
+                        ).messageActions { choices(false) }.semantics {
                             // "You, 2 minutes ago: …" — the whole text, since this node replaces it for TalkBack.
                             contentDescription = MessageA11y.label(
                                 role = message.role,
@@ -237,7 +238,7 @@ internal fun MessageItem(
                     if (selecting) SelectionContainer { words() } else words()
                 }
                 if (selecting) SelectingDone { selecting = false }
-                if (sheetOpen) MessageSheet(message.content.trim(), choices(), onClose = { sheetOpen = false })
+                if (sheetOpen) MessageSheet(message.content.trim(), choices(true), onClose = { sheetOpen = false })
             }
             VersionSwitcher(message, versionsEnabled, onShowVersion)
             if (isBeingEdited) {
