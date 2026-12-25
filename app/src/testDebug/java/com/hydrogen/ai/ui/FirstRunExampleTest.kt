@@ -89,7 +89,7 @@ class FirstRunExampleTest {
                 onTryPhotos = { tried++ })
         }
         compose.onNodeWithText("See an example").performScrollTo().performClick()
-        val check = compose.onNodeWithText("A real answer can misread a photo", substring = true).fetchSemanticsNode().positionInRoot.y
+        val check = compose.onNodeWithText("A real reply can misread a photo", substring = true).fetchSemanticsNode().positionInRoot.y
         val own = compose.onNodeWithText("Try it with your own photos")
         assertTrue(own.fetchSemanticsNode().positionInRoot.y > check)
         own.performScrollTo().assertIsDisplayed().assertHeightIsAtLeast(48.dp).performClick()
