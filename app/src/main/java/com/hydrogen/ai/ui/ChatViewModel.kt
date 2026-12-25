@@ -38,6 +38,7 @@ import com.hydrogen.ai.model.EditResendPolicy
 import com.hydrogen.ai.model.MessageRole
 import com.hydrogen.ai.model.MessageStatus
 import com.hydrogen.ai.model.MessageVersions
+import com.hydrogen.ai.model.PastedText
 import com.hydrogen.ai.model.PersonalProfile
 import com.hydrogen.ai.model.ProviderErrorCategory
 import com.hydrogen.ai.model.ProviderReadiness
@@ -53,9 +54,12 @@ import com.hydrogen.ai.network.RelayHealthResult
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.first
@@ -66,6 +70,7 @@ import kotlinx.coroutines.job
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
 
 data class CompanionPollConfig(
     val approvalPollIntervalMs: Long = 1_500L,
@@ -86,6 +91,7 @@ internal val KEY_RELAY_CATEGORIES = setOf(
     ProviderErrorCategory.UNAUTHORIZED_RELAY_401
 )
 
+private const val TYPING_PAUSE_MS = 300L
 private const val DELETE_ALL_NOT_SAVED_NOTICE =
     "Couldn't delete your chats because they couldn't be saved. Saved keys and model settings were cleared."
 private const val SAVE_FAILED_NOTICE = "Couldn't save your chats. Free up storage and try again."
@@ -183,12 +189,19 @@ class ChatViewModel(
 
     private fun observeDrafts() {
         viewModelScope.launch {
+            var saved: DraftInput? = null
             _uiState.filter { !it.isLoading && !it.isDeletingLocalData }
                 .map { DraftInput(it.activeConversationId,
                     it.draftBeforeEdit ?: ParkedChatDraft(it.draftText, it.stagedAttachments), it.parkedDrafts, it.isSending,
                     listOf(it.unsentEdits, it.activeConversationId?.let(it::editsOf))) }
                 .distinctUntilChanged()
-                .collect { persistDrafts() }
+                .collectLatest { next ->
+                    val typing = saved?.let { it.current.text != next.current.text && it == next.copy(current = next.current.copy(text = it.current.text)) }
+                    // Each letter would write the file again. A write that has begun is always finished.
+                    if (typing == true) delay(TYPING_PAUSE_MS)
+                    withContext(NonCancellable) { persistDrafts() }
+                    saved = next
+                }
         }
     }
 
@@ -500,6 +513,7 @@ class ChatViewModel(
                         conversations = fresh,
                         activeConversationId = fresh.first().id,
                         draftText = "",
+                        pastes = emptyList(),
                         parkedDrafts = emptyMap(),
                         draftBeforeEdit = null,
                         editingMessageId = null,
@@ -608,6 +622,21 @@ class ChatViewModel(
         if (_uiState.value.isDeletingLocalData) return
         _uiState.update { it.copy(draftText = text) }
     }
+
+    /** Puts long pasted text at the end of the draft, behind a card. */
+    internal fun paste(typed: String, text: String) {
+        if (_uiState.value.isDeletingLocalData) return
+        _uiState.update {
+            val before = PastedText.fold(it.draftText, it.pastes).pastes
+            it.copy(draftText = PastedText.join(typed, before + text), pastes = (it.pastes - text + text).takeLast(PastedText.MAX_KEPT))
+        }
+    }
+
+    /** Shows a pasted text as ordinary words in the message box again. */
+    internal fun unfoldPaste(text: String) = _uiState.update { it.copy(pastes = it.pastes - text) }
+
+    /** Called when Orbit leaves the screen, so the last words don't wait for the pause in typing. */
+    internal fun saveDraftNow() { viewModelScope.launch { persistDrafts() } }
 
     /** Accept the share before the first screen can rotate, but apply it only after restoring history. */
     internal fun receiveShare(shared: SharedContent, read: suspend (Int) -> AttachmentImportResult) {

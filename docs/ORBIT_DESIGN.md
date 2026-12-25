@@ -91,7 +91,7 @@ One logo everywhere: a C that reads as a speech bubble, with a flat dot in its o
 
 ## Composer
 
-From the left: + (camera, photos, files, saved prompts), thinking and web search. On the right: voice chat, only while nothing is waiting to be sent, then the mic, which dictates into the message box, then the accent button. The tray above shows four photos and one tile for the rest. The accent button is Send, or Stop while a reply is on its way, and never anything else.
+From the left: + (camera, photos, files, saved prompts), thinking and web search. On the right: voice chat, only while nothing is waiting to be sent, then the mic, which dictates into the message box, then the accent button. The tray above shows four photos and one tile for the rest. A paste over 1,000 characters or 20 lines becomes a card with its first words and its length; a tap turns it back into words. The accent button is Send, or Stop while a reply is on its way, and never anything else.
 
 ## Motion
 

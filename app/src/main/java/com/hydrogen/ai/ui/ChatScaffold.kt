@@ -208,6 +208,8 @@ internal fun ChatScaffold(
     onSwitchModel: () -> Unit,
     onSetupProvider: (ProviderPreset) -> Unit,
     onDraftChange: (String) -> Unit,
+    onPaste: (typed: String, text: String) -> Unit,
+    onUnfoldPaste: (String) -> Unit,
     onFollowUp: ((FollowUp) -> Boolean)?,
     screenshotShelf: ScreenshotShelf?,
     onScreenshotPreset: (ChatUiState, ScreenshotPreset) -> Unit,
@@ -437,6 +439,9 @@ internal fun ChatScaffold(
                 chatOpen = state.activeConversation?.messages?.isNotEmpty() == true,
                 picks = picks,
                 onDraftChange = onDraftChange,
+                pastes = state.pastes,
+                onPaste = onPaste,
+                onUnfoldPaste = onUnfoldPaste,
                 onPickImages = onPickImages,
                 screenshotShelf = screenshotShelf,
                 onScreenshotPreset = if (dictation != null || voiceChatPhase != null) null else {

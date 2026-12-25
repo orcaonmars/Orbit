@@ -88,6 +88,8 @@ data class ChatUiState(
     val conversations: List<Conversation> = emptyList(),
     val activeConversationId: String? = null,
     val draftText: String = "",
+    /** Long pastes of this session, which the message box shows as cards. Never saved: the draft has every word. */
+    val pastes: List<String> = emptyList(),
     val parkedDrafts: Map<String, ParkedChatDraft> = emptyMap(),
     val stagedAttachments: List<AttachmentManifestItem> = emptyList(),
     val preflightWarnings: List<String> = emptyList(),
