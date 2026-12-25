@@ -91,16 +91,19 @@ internal fun DiagramImage(diagram: Diagram, room: Dp, modifier: Modifier = Modif
     val tap = if (onOpen == null) Modifier else Modifier.clickable(onClickLabel = open, role = Role.Button, onClick = onOpen)
     val place = modifier.then(tap).size(width * fit, height * fit)
     val picture = diagram.picture
-    if (picture == null) Box(place, contentAlignment = Alignment.Center) {
-        val slow by produceState(false) { delay(300); value = true }
-        if (slow) OrbitIndicator(spinning = true, size = 20.dp)
+    if (picture == null) {
+        Box(place, contentAlignment = Alignment.Center) {
+            val slow by produceState(false) { delay(300); value = true }
+            if (slow) OrbitIndicator(spinning = true, size = 20.dp)
+        }
         return
     }
     val motion = OrbitTheme.motion
     val still = LocalStillPicture.current
     val shown = remember(picture) { Animatable(if (diagram.fresh && !still) 0f else 1f) }
     LaunchedEffect(shown) { shown.animateTo(1f, motion.enter()) }
-    Image(remember(picture) { picture.asImageBitmap() },
+    val image = remember(picture) { picture.asImageBitmap() }
+    Image(image,
         contentDescription = stringResource(R.string.diagram_description, stringResource(diagram.kind.label()), diagram.job.source),
         modifier = place.graphicsLayer { alpha = shown.value })
 }
