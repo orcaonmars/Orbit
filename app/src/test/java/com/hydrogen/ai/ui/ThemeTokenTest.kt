@@ -21,7 +21,10 @@ class ThemeTokenTest {
             Regex("""(?:padding|spacedBy)\([^)]*\b[1-9]\d*\.dp\b"""),
             // Stock Material components read these two. Screens use labelMedium and bodySmall.
             Regex("""\.label(?:Large|Small)\b"""),
-            Regex("""widthIn\(max = \d+\.dp\)""")
+            Regex("""widthIn\(max = \d+\.dp\)"""),
+            // Text grows by less than fontScale on Android 14 and up. Measure it with sp.toDp() instead.
+            Regex("""\* \w*(?:LocalDensity\.current\.|density\.)?fontScale\b"""),
+            Regex("""\bfontScale \* """)
         )
         val root = File("src/main/java/com/hydrogen/ai")
         val screens = listOf("ui", "desktop").flatMap { folder ->

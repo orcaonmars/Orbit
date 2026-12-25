@@ -58,6 +58,8 @@ class OrbitTokensTest {
         assertTrue(motion.fastMs in 1 until motion.followMs)
         assertTrue(motion.followMs <= motion.standardMs)
         assertTrue(motion.standardMs < motion.panelMs && motion.panelMs <= 220)
+        assertEquals(listOf(0, 100, 128, 150, 200, 300), listOf(motion.instantMs, motion.fastMs, motion.followMs,
+            motion.standardMs, motion.panelMs, motion.sheetMs))
         val samples = (0..100).map { motion.standardEasing.transform(it / 100f) }
         assertTrue(samples.all { it in 0f..1f })
         assertTrue(samples.zipWithNext().all { (a, b) -> a <= b })
@@ -69,6 +71,7 @@ class OrbitTokensTest {
         assertEquals(0, motion.enter<Float>().durationMillis)
         assertEquals(0, motion.panel<Float>().durationMillis)
         assertEquals(0, motion.followMs)
+        assertEquals(0, motion.sheetMs)
     }
 
     @Test fun typographyReusesExistingAccessibleScale() {

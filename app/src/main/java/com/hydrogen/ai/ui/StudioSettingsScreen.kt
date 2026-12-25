@@ -320,7 +320,8 @@ private fun SettingsViewport(content: @Composable (Modifier) -> Unit) {
     BoxWithConstraints(
         Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().imePadding()
     ) {
-        val pinnedHeight = (OrbitTheme.space.touch + OrbitTheme.space.row) * 2 * LocalDensity.current.fontScale
+        // The title, the search field and about five rows of text, at the reader's text size.
+        val pinnedHeight = with(LocalDensity.current) { OrbitTheme.type.bodyLarge.lineHeight.toDp() } * 8
         val short = maxHeight < pinnedHeight
         val page = rememberScrollState()
         val list = rememberScrollState()

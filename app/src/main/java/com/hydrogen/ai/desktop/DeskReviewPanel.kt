@@ -37,36 +37,60 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import androidx.compose.ui.window.SecureFlagPolicy
 import com.hydrogen.ai.ui.components.OrbitProblem
+import com.hydrogen.ai.ui.theme.OrbitPalette
 import com.hydrogen.ai.ui.theme.OrbitTheme
 
 /** Untrusted program output is shown literally, never interpreted as Markdown, a link or an app action. */
 @Composable
 internal fun DeskCode(text: String, diff: Boolean = false) {
     val colors = OrbitTheme.colors
+    // The two lines that name the file start with --- and +++ without being a change.
+    val first = remember(text, diff) { if (diff && text.startsWith("--- ")) text.indexOf("\n@@") else -1 }
     val lines = remember(text, diff, colors) {
         buildAnnotatedString {
+            var at = 0
             text.splitToSequence('\n').forEachIndexed { index, line ->
                 if (index != 0) append('\n')
-                val color = when {
-                    diff && line.startsWith("+") -> colors.positive
-                    diff && line.startsWith("-") -> colors.negative
-                    diff && line.startsWith("@@") -> colors.faint
-                    else -> colors.text
-                }
-                withStyle(SpanStyle(color)) { append(line) }
+                withStyle(SpanStyle(if (diff && (at < first || line.startsWith("@@"))) colors.faint else colors.text)) { append(line) }
+                at += line.length + 1
             }
         }
     }
-    Surface(Modifier.fillMaxWidth(), shape = OrbitTheme.shapes.m, color = colors.code) {
-        Text(lines, Modifier.padding(OrbitTheme.space.m), style = OrbitCodeStyle)
+    var layout by remember { mutableStateOf<TextLayoutResult?>(null) }
+    // One text, so a long change stays quick to scroll and can be read in one go. The bands are drawn behind it.
+    val bands = if (!diff) Modifier else Modifier.drawBehind {
+        val shown = layout ?: return@drawBehind
+        val words = shown.layoutInput.text.text
+        for (row in 0 until shown.lineCount) {
+            val from = words.lastIndexOf('\n', shown.getLineStart(row) - 1) + 1
+            val tint = words.getOrNull(from)?.takeIf { from > first }?.let(colors::changed) ?: continue
+            val top = shown.getLineTop(row)
+            drawRect(tint, Offset(0f, top), Size(size.width, shown.getLineBottom(row) - top))
+        }
     }
+    Surface(Modifier.fillMaxWidth(), shape = OrbitTheme.shapes.m, color = colors.code) {
+        Text(lines, Modifier.padding(vertical = OrbitTheme.space.m).then(bands).padding(horizontal = OrbitTheme.space.m),
+            style = OrbitCodeStyle, onTextLayout = { layout = it })
+    }
+}
+
+/** What lies behind a line of a change that starts with [mark], or null when nothing changed there. */
+internal fun OrbitPalette.changed(mark: Char): Color? = when (mark) {
+    '+' -> diffAdd
+    '-' -> diffRemove
+    else -> null
 }
 
 @Composable

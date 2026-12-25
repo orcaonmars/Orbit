@@ -232,7 +232,7 @@ private fun MarkdownBlock(block: MdBlock) {
     val body = MaterialTheme.typography.bodyLarge
     val orbit = OrbitTheme.colors
     when (block) {
-        is MdBlock.Paragraph -> ReplyText(block.spans, style = body)
+        is MdBlock.Paragraph -> ReplyText(block.spans, style = body, color = orbit.textReading)
         is MdBlock.Heading -> ReplyText(
             block.spans,
             style = when (block.level) {
@@ -250,7 +250,7 @@ private fun MarkdownBlock(block: MdBlock) {
                 color = orbit.muted,
                 modifier = Modifier.widthIn(min = OrbitTheme.space.xl).padding(end = OrbitTheme.space.s)
             )
-            ReplyText(block.spans, style = body, modifier = Modifier.weight(1f))
+            ReplyText(block.spans, style = body, color = orbit.textReading, modifier = Modifier.weight(1f))
         }
         // Text with formulas measures itself to its width, which rules out asking for its height first.
         is MdBlock.Quote -> if (block.spans.any { it.math != null }) {
@@ -275,7 +275,7 @@ private fun MarkdownBlock(block: MdBlock) {
         is MdBlock.Math -> if (block.latex == null) {
             Text(block.source, style = OrbitCodeStyle, color = orbit.muted)
         } else {
-            ReplyText(listOf(MdSpan(block.source, math = block.latex, displayMath = true)), style = body)
+            ReplyText(listOf(MdSpan(block.source, math = block.latex, displayMath = true)), style = body, color = orbit.textReading)
         }
     }
 }

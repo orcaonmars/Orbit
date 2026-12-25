@@ -40,6 +40,8 @@ data class OrbitPalette(
     /** Borders of text fields and other controls: 3:1 against every surface, unlike [line]. */
     val fieldLine: Color,
     val text: Color,
+    /** Long replies and documents: a touch softer than [text] at night, the same on Paper. */
+    val textReading: Color,
     /** Secondary text and icons. */
     val muted: Color,
     /** Hints, timestamps, placeholders, the footer. */
@@ -56,6 +58,9 @@ data class OrbitPalette(
     val negative: Color,
     /** Setup-needed status text. Orange, because amber is the accent. */
     val warning: Color,
+    /** Behind added and removed lines of a change. The words on them stay [text], and each line keeps its + or -. */
+    val diffAdd: Color,
+    val diffRemove: Color,
     val scrim: Color
 )
 
@@ -153,6 +158,7 @@ object OrbitPalettes {
         line = Color(0xFF343A40),
         fieldLine = Color(0xFF6E747B),
         text = Color(0xFFECEEF0),
+        textReading = Color(0xFFDCDFE3),
         muted = Color(0xFFA6ADB4),
         faint = Color(0xFF8E959D),
         accent = OrbitAccents.Default.nightAccent,
@@ -162,6 +168,8 @@ object OrbitPalettes {
         positive = Color(0xFF6FCF8E),
         negative = Color(0xFFFF8A80),
         warning = Color(0xFFFF9548),
+        diffAdd = Color(0xFF213A2B),
+        diffRemove = Color(0xFF4A221D),
         scrim = Color(0xFF080A0C).copy(alpha = 0.68f)
     )
 
@@ -177,6 +185,7 @@ object OrbitPalettes {
         line = Color(0xFFDADDE1),
         fieldLine = Color(0xFF7B828A),
         text = Color(0xFF15181B),
+        textReading = Color(0xFF15181B),
         muted = Color(0xFF4A5158),
         faint = Color(0xFF5F666E),
         accent = OrbitAccents.Default.paperAccent,
@@ -186,6 +195,8 @@ object OrbitPalettes {
         positive = Color(0xFF2F6B3A),
         negative = Color(0xFFB3261E),
         warning = Color(0xFFA34A00),
+        diffAdd = Color(0xFFDAFBE1),
+        diffRemove = Color(0xFFFFEBE9),
         scrim = Color(0xFF15181B).copy(alpha = 0.38f)
     )
 

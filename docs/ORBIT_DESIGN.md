@@ -29,11 +29,12 @@ The same values on Android and desktop.
 Night (default for new installs; never change a saved choice):
  bg #111315, sidebar #15181B, surface #1B1E22, raised #202428, surface2 and bubble #272B30, code #0C0E10,
  line #343A40 (dividers only), fieldLine #6E747B (borders of inputs and controls, >=3:1 on every surface),
- text #ECEEF0, muted #A6ADB4, faint #8E959D, scrim #080A0C at 68%.
+ text #ECEEF0, textReading #DCDFE3 (long replies), muted #A6ADB4, faint #8E959D, scrim #080A0C at 68%.
 Paper (light): bg #F6F7F8, sidebar #EFF1F3, surface/raised #FFFFFF, surface2/bubble #ECEEF0, code #F1F3F5, line #DADDE1,
- fieldLine #7B828A, text #15181B, muted #4A5158, faint #5F666E, scrim #15181B at 38%.
+ fieldLine #7B828A, text and textReading #15181B, muted #4A5158, faint #5F666E, scrim #15181B at 38%.
 Midnight (OLED option): bg #000000, sidebar #0B0C0D, surface #111315, raised #15181B, surface2 #1B1E22, line #2A2F34, Night text tiers.
 State (Night / Paper): negative #FF8A80 / #B3261E, positive #6FCF8E / #2F6B3A. Warning: orange, #FF9548 / #A34A00, because amber is the accent. Always with an icon and a word.
+Changed lines (Night / Paper), behind text-colored words: diffAdd #213A2B / #DAFBE1, diffRemove #4A221D / #FFEBE9. Keep the + and -.
 Accent: Signal (Night #FFC53D, hover #FFD36B, on-accent #111315; Paper text #8A5A00, fill #FFC53D with a 1px #8A5A00 edge, on-accent #15181B).
 Type scale (size/line, weight): caption 12/16 400; label 13/18 500; UI 14/20 desktop, 15/21 Android, 400; reading 16/26 400;
  subtitle 16/22 500 (Android titleSmall); title 18/24 600 (-0.01em); large title 20/26 600 (Android titleLarge);
