@@ -97,14 +97,15 @@ class DesktopAlertAndroidTest {
         assertNull(store.knownToken(redirect))
     }
 
-    private fun assertProjectReviewNotification(title: String, text: String, channelDescription: String) {
+    private fun assertProjectReviewNotification(title: String, text: String, channelName: String) {
         val store = setupAlerts()
         val project = DesktopTaskKey(AlertArea.PROJECT, "private-project-task")
         store.apply(pair, DesktopAlertChanges(listOf(DesktopAlert(project, AlertKind.REVIEW)), emptySet()))
         val notice = posted()
         assertEquals(title, notice.extras.getCharSequence(Notification.EXTRA_TITLE))
         assertEquals(text, notice.extras.getCharSequence(Notification.EXTRA_TEXT))
-        assertEquals(channelDescription, notifications.getNotificationChannel(DESKTOP_ALERT_CHANNEL).description)
+        assertEquals(NEEDS_YOU_CHANNEL, notice.channelId)
+        assertEquals(channelName, notifications.getNotificationChannel(NEEDS_YOU_CHANNEL).name)
         assertEquals(Notification.VISIBILITY_PRIVATE, notice.visibility)
         assertEquals(0, notice.actions.orEmpty().size)
         assertTrue(notice.contentIntent.isImmutable)
@@ -123,14 +124,14 @@ class DesktopAlertAndroidTest {
     @Test fun anEnglishProjectReviewNotificationOnlyOpensTheCurrentTask() = assertProjectReviewNotification(
         "A desktop task needs review",
         "Open Orbit to review on your phone.",
-        "Plans, questions, reviews, problems and completed tasks from the PC you paired."
+        "Needs you"
     )
 
     @Config(qualifiers = "zh-rCN-w320dp-h568dp-mdpi")
     @Test fun aChineseProjectReviewNotificationOnlyOpensTheCurrentTask() = assertProjectReviewNotification(
         "有一项电脑任务待审核",
         "打开手机上的 Orbit 查看详情。",
-        "已配对电脑上的计划、提问、审核、异常和完成提醒。"
+        "等你处理"
     )
 
     @Config(qualifiers = "zh-rCN-w320dp-h568dp-mdpi")
@@ -140,10 +141,61 @@ class DesktopAlertAndroidTest {
         val notice = posted()
         assertEquals("桌面任务需要你的回答", notice.extras.getCharSequence(Notification.EXTRA_TITLE))
         assertEquals("打开手机上的 Orbit 查看详情。", notice.extras.getCharSequence(Notification.EXTRA_TEXT))
-        assertEquals("桌面任务动态", notifications.getNotificationChannel(DESKTOP_ALERT_CHANNEL).name)
+        assertEquals("已完成", notifications.getNotificationChannel(FINISHED_CHANNEL).name)
         assertEquals("正在跟踪桌面任务", notifications.getNotificationChannel(DESKTOP_WATCH_CHANNEL).name)
         assertEquals(Notification.VISIBILITY_PRIVATE, notice.visibility)
         assertTrue(notice.contentIntent.isImmutable)
+    }
+
+    private fun named(id: String, kind: AlertKind, title: String) = DesktopAlert(DesktopTaskKey(AlertArea.FLEET, id), kind, title)
+    private fun title(notice: Notification) = notice.extras.getCharSequence(Notification.EXTRA_TITLE).toString()
+
+    @Test fun aNoticeNamesItsTaskButNotOnTheLockScreen() {
+        val store = setupAlerts()
+        for ((kind, title, channel) in listOf(
+            Triple(AlertKind.QUESTION, "Needs you: Fix the clock", NEEDS_YOU_CHANNEL),
+            Triple(AlertKind.FAILED, "Failed: Fix the clock", NEEDS_YOU_CHANNEL),
+            Triple(AlertKind.FINISHED, "Done: Fix the clock", FINISHED_CHANNEL)
+        )) {
+            store.apply(pair, DesktopAlertChanges(listOf(named("t1", kind, "Fix the clock\nin src/clock.ts")), emptySet()))
+            val notice = posted()
+            assertEquals(title, title(notice)); assertEquals(channel, notice.channelId)
+            assertEquals(Notification.VISIBILITY_PRIVATE, notice.visibility)
+            val locked = notice.publicVersion
+            assertFalse(title(locked).contains("clock"))
+            assertFalse(locked.extras.getCharSequence(Notification.EXTRA_TEXT).toString().contains("clock"))
+        }
+        assertEquals(NotificationManager.IMPORTANCE_HIGH, notifications.getNotificationChannel(NEEDS_YOU_CHANNEL).importance)
+        assertEquals(NotificationManager.IMPORTANCE_DEFAULT, notifications.getNotificationChannel(FINISHED_CHANNEL).importance)
+    }
+
+    @Test fun twoNoticesFromOnePcFoldTogether() {
+        val store = setupAlerts()
+        store.apply(pair, DesktopAlertChanges(listOf(named("t1", AlertKind.QUESTION, "One"), named("t2", AlertKind.FINISHED, "Two")), emptySet()))
+        val shown = notifications.activeNotifications.map { it.notification }
+        assertEquals(3, shown.size)
+        assertEquals(setOf(pair), shown.map { it.group }.toSet())
+        assertEquals(1, shown.count { it.flags and Notification.FLAG_GROUP_SUMMARY != 0 })
+        store.apply(pair, DesktopAlertChanges(emptyList(), setOf(DesktopTaskKey(AlertArea.FLEET, "t1"))))
+        assertEquals("Done: Two", title(posted()))
+        store.forgetAll()
+        assertTrue(notifications.activeNotifications.isEmpty())
+    }
+
+    @Test fun aTaskOnScreenIsSilentAndItsOldNoticeGoesAway() {
+        val store = setupAlerts()
+        post(store)
+        store.apply(pair, DesktopAlertChanges(listOf(DesktopAlert(task, AlertKind.FINISHED)), emptySet()).without { it == task })
+        assertTrue(notifications.activeNotifications.isEmpty())
+        store.apply(pair, DesktopAlertChanges(listOf(DesktopAlert(task, AlertKind.FINISHED)), emptySet()).without { false })
+        assertEquals("A desktop task finished", title(posted()))
+    }
+
+    @Test fun alertsTurnedOffBeforeStayOff() {
+        notifications.createNotificationChannel(android.app.NotificationChannel(OLD_ALERT_CHANNEL, "Old", NotificationManager.IMPORTANCE_NONE))
+        val store = setupAlerts()
+        assertNull(notifications.getNotificationChannel(OLD_ALERT_CHANNEL))
+        assertFalse(store.canNotify())
     }
 
     @Test fun completionReplacesTheSameTaskAndForgetInvalidatesTheOldLink() {

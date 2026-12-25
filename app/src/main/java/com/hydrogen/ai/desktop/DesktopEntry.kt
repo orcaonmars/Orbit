@@ -130,6 +130,15 @@ internal object DesktopEntry {
                 controller.disconnect()
             }
         }
+        AskAfterPairing(controller)
+        val shownTask = controller.task?.summary?.id
+        val fleetShown = controller.showingFleet && shownTask == null
+        DisposableEffect(active, shownTask, fleetShown) {
+            DesktopAlertService.onScreen = { key ->
+                active && if (key.area == AlertArea.PROJECT) key.id == shownTask else fleetShown
+            }
+            onDispose { DesktopAlertService.onScreen = { false } }
+        }
         val close = { controller.disconnect(); onClose() }
         val task = controller.task
         val info = controller.info

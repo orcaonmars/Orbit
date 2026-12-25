@@ -77,7 +77,7 @@ class DesktopAlertService : Service() {
                     readDesktopAlertSnapshots(vault, ::allowed, emit)
                 },
                 status = { watch.value = it },
-                changes = { pairing, updates -> allowed(); alerts.apply(pairing, updates) }
+                changes = { pairing, updates -> allowed(); alerts.apply(pairing, updates.without(onScreen)) }
             )
             if (result == DesktopAlertStatus.PAIR_CHANGED || result == DesktopAlertStatus.NO_PERMISSION ||
                 result == DesktopAlertStatus.NOT_AVAILABLE) alerts.forgetAll()
@@ -122,6 +122,9 @@ class DesktopAlertService : Service() {
         const val STOP = "com.hydrogen.ai.action.STOP_WATCHING_DESKTOP_TASKS"
         private val watch = MutableStateFlow(DesktopAlertStatus.IDLE)
         val status = watch.asStateFlow()
+
+        /** What the open PC screen shows right now. Nothing while Orbit is in the background. */
+        @Volatile var onScreen: (DesktopTaskKey) -> Boolean = { false }
 
         fun start(context: Context) {
             if (watch.value.active) return
