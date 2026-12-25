@@ -100,6 +100,7 @@ class DeskApprovalLooksTest {
     @Test fun aNoCanSayWhatToDoInstead() {
         show(edit)
         compose.onNodeWithText("Don't edit").performClick()
+        compose.onNodeWithText("Tell Orbit what to do instead (optional)").assertIsDisplayed()
         compose.onNodeWithText("Tell Orbit what to do instead (optional)").performTextInput("Use a setting")
         compose.onNodeWithText("Don't edit").performClick()
         compose.runOnIdle { assertEquals(listOf(Triple(false, false, "Use a setting")), answers) }
