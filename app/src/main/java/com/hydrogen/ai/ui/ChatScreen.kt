@@ -13,6 +13,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
@@ -31,8 +32,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.lazy.LazyRow
-import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.BasicTextField
@@ -647,8 +646,8 @@ internal fun PinIcon(contentDescription: String?, modifier: Modifier = Modifier,
 
 /**
  * Orbit's composer (docs/ORBIT_DESIGN.md, "Composer"): one raised card with the message on top and a toolbar
- * underneath. Toolbar: + (photos, camera, files, voice chat, saved prompts) on the left; the one mic, for
- * dictation, and the sun button on the right. While dictating, the words appear in the card as they are heard and the toolbar becomes the
+ * underneath. Toolbar: + (photos, camera, files, saved prompts), thinking and web search on the left; voice chat
+ * while nothing is waiting to be sent, the mic for dictation, and the sun button on the right. While dictating, the words appear in the card as they are heard and the toolbar becomes the
  * recording bar.
  */
 @OptIn(ExperimentalLayoutApi::class)
@@ -752,42 +751,11 @@ internal fun ComposerBar(
             // The preview and the remove action have separate targets in the photo tray.
             val overLimit = stagedAttachments.size > maxImagesPerRequest
             Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                if (importingPhotos) {
-                    Text(
-                        text = if (stagedAttachments.isEmpty()) uiResources.getString(R.string.ui_adding_photos_137e59) else uiResources.getString(R.string.ui_adding_photos, stagedAttachments.size),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.weight(1f).padding(horizontal = OrbitTheme.space.xs)
-                    )
-                } else {
-                    val uniqueIds = remember(stagedAttachments) {
-                        stagedAttachments.groupingBy { it.id }.eachCount().filterValues { it == 1 }.keys
-                    }
-                    val remove = if (!isSending) DraftPhotoRemoval(uniqueIds, onRemoveAttachment) else null
-                    var expanded by remember { mutableStateOf(false) }
-                    if (stagedAttachments.size > 1 && !expanded) {
-                        Box(Modifier.weight(1f)) { DraftPhotoStack(stagedAttachments, remove) }
-                    } else {
-                        LazyRow(
-                            modifier = Modifier.weight(1f),
-                            horizontalArrangement = Arrangement.spacedBy(OrbitTheme.space.xs),
-                            contentPadding = PaddingValues(horizontal = OrbitTheme.space.xxs)
-                        ) {
-                            itemsIndexed(stagedAttachments,
-                                key = { index, item -> if (item.id in uniqueIds) item.id else index },
-                                contentType = { _, _ -> "attachment" }
-                            ) { index, _ ->
-                                StagedPhoto(stagedAttachments, index, remove)
-                            }
-                        }
-                    }
-                    if (stagedAttachments.size > 1) {
-                        IconButton(onClick = { expanded = !expanded }, modifier = Modifier.size(space.touch)) {
-                            if (expanded) Icon(OrbitIcons.ChevronUp, uiResources.getString(R.string.ui_stack_photos))
-                            else Icon(OrbitIcons.ChevronDown, uiResources.getString(R.string.ui_show_individual_photos))
-                        }
-                    }
+                val uniqueIds = remember(stagedAttachments) {
+                    stagedAttachments.groupingBy { it.id }.eachCount().filterValues { it == 1 }.keys
                 }
+                val remove = if (!isSending && !importingPhotos) DraftPhotoRemoval(uniqueIds, onRemoveAttachment) else null
+                StagedPhotos(stagedAttachments, importingPhotos, remove, Modifier.weight(1f))
                 if (stagedAttachments.size > 1 || importingPhotos) {
                     TextButton(
                         onClick = onClearAttachments,
@@ -799,6 +767,14 @@ internal fun ComposerBar(
                         Text(uiResources.getString(R.string.ui_clear_all), style = MaterialTheme.typography.bodySmall)
                     }
                 }
+            }
+            if (importingPhotos) {
+                Text(
+                    text = if (stagedAttachments.isEmpty()) uiResources.getString(R.string.ui_adding_photos_137e59) else uiResources.getString(R.string.ui_adding_photos, stagedAttachments.size),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(horizontal = OrbitTheme.space.xs)
+                )
             }
             if (!importingPhotos && !isSending && providerReady && maxImagesPerRequest > 0) {
                 onScreenshotPreset?.let { ScreenshotActions(draftText, it) }
@@ -1002,7 +978,6 @@ internal fun ComposerBar(
             }
             val modelControls: @Composable RowScope.() -> Unit = {
                 // The model lives in the header pill only; one place to read it, one place to change it.
-                Spacer(Modifier.weight(1f))
                 if (reasoningChoices.size > 1 && !isSending) {
                     val effectiveMode = reasoningMode.takeIf { it in reasoningChoices } ?: com.hydrogen.ai.model.ReasoningMode.AUTO
                     val effortName = reasoningLabel(uiResources, effectiveMode)
@@ -1072,30 +1047,8 @@ internal fun ComposerBar(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 if (photoReading == null) Box {
-                    Box(
-                        modifier = Modifier
-                            .minimumInteractiveComponentSize()
-                            .size(36.dp)
-                            .clip(CircleShape)
-                            .background(orbit.surface2)
-                            .border(1.dp, orbit.line, CircleShape)
-                            .clickable(
-                                enabled = !isSending,
-                                role = Role.Button,
-                                onClickLabel = uiResources.getString(R.string.ui_open_the_attach_menu)
-                            ) { showAttachMenu = true }
-                            .semantics { contentDescription = uiResources.getString(
-                                if (onStartVoiceChat != null) R.string.ui_add_photos_files_or_voice_chat else R.string.ui_add_photos_and_files
-                            ) },
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Icon(
-                            OrbitIcons.Add,
-                            contentDescription = null,
-                            tint = if (isSending) orbit.faint else orbit.text,
-                            modifier = Modifier.size(OrbitTheme.icon.m)
-                        )
-                    }
+                    RoundToolButton(OrbitIcons.Add, uiResources.getString(R.string.ui_add_photos_and_files), enabled = !isSending,
+                        onClickLabel = uiResources.getString(R.string.ui_open_the_attach_menu)) { showAttachMenu = true }
                     if (showAttachMenu) {
                         AttachSheet(
                             onDismiss = { showAttachMenu = false },
@@ -1103,32 +1056,41 @@ internal fun ComposerBar(
                             onPhotos = { showAttachMenu = false; onPickImages() },
                             onScreenshots = screenshotShelf?.let { shelf -> { showAttachMenu = false; shelf.choose() } },
                             onFiles = { showAttachMenu = false; onPickFile() },
-                            onVoiceChat = onStartVoiceChat?.let { start -> { showAttachMenu = false; keyboardController?.hide(); start() } },
-                            voiceChatReady = !importingPhotos && VoiceInputPolicy.canStartVoiceChat(
-                                voiceAvailable, isSending, draftText, stagedAttachments.isNotEmpty()
-                            ),
                             onPictures = onPictures?.let { open -> { showAttachMenu = false; keyboardController?.hide(); open() } },
                             onSavedPrompts = { showAttachMenu = false; showPrompts = true }
                         )
                     }
                 }
-                if (searchProvider != null && !isSending) {
-                    WebSearchButton(
-                        provider = searchProvider,
-                        enabled = webSearch,
-                        paused = contextUsage?.webSearchPaused == true,
-                        iconOnly = largeFont || !compactControls || reasoningChoices.size > 1,
-                        onChange = onWebSearch
-                    )
-                }
                 if (photoReading != null) {
                     // Unlike the reply row, this stays visible when notices or the keyboard take space.
                     PhotoReadingIndicator(photoReading, Modifier.weight(1f))
                     Spacer(Modifier.width(space.s))
-                } else if (compactControls && !isSending && reasoningChoices.size > 1) {
-                    modelControls()
                 } else {
+                    if (compactControls && !isSending && reasoningChoices.size > 1) modelControls()
+                    if (searchProvider != null && !isSending) {
+                        WebSearchButton(
+                            provider = searchProvider,
+                            enabled = webSearch,
+                            paused = contextUsage?.webSearchPaused == true,
+                            iconOnly = largeFont || !compactControls || reasoningChoices.size > 1,
+                            onChange = onWebSearch
+                        )
+                    }
                     Spacer(Modifier.weight(1f))
+                    onStartVoiceChat?.let { start ->
+                        androidx.compose.animation.AnimatedVisibility(
+                            visible = !importingPhotos && !isEditing && VoiceInputPolicy.canStartVoiceChat(
+                                voiceAvailable, isSending, draftText, stagedAttachments.isNotEmpty()
+                            ),
+                            enter = fadeIn(motion.enter()),
+                            exit = fadeOut(motion.tap())
+                        ) {
+                            RoundToolButton(OrbitIcons.VoiceChat, uiResources.getString(R.string.ui_start_voice_chat)) {
+                                keyboardController?.hide()
+                                start()
+                            }
+                        }
+                    }
                 }
                 androidx.compose.animation.AnimatedVisibility(
                     visible = voiceAvailable && !isSending,
@@ -1186,7 +1148,7 @@ private fun ComposerViewport(
         val largeFont = fontScale > LARGE_FONT_SCALE
         // The same limit measured in lines of text: 568 dp at 200% holds as little as 284 dp at the usual size.
         val tight = maxHeight / fontScale.coerceAtLeast(1f) < 380.dp
-        val compactControls = maxWidth >= 420.dp && !largeFont
+        val compactControls = maxWidth >= 460.dp && !largeFont
         val scroll = rememberScrollState()
         LaunchedEffect(readingReplyId) {
             if (readingReplyId != null) scroll.scrollTo(0)
@@ -1202,6 +1164,48 @@ private fun ComposerViewport(
                 .padding(start = space.m, end = space.m, top = space.xs, bottom = space.s),
             verticalArrangement = Arrangement.spacedBy(space.s)
         ) { content(short, largeFont, compactControls, tight) }
+    }
+}
+
+/** A quiet round button in the toolbar: 36 dp to see, 48 dp to touch. */
+@Composable
+private fun RoundToolButton(
+    icon: ImageVector, label: String, enabled: Boolean = true, onClickLabel: String? = null, onClick: () -> Unit
+) {
+    val colors = OrbitTheme.colors
+    Box(
+        modifier = Modifier
+            .minimumInteractiveComponentSize()
+            .size(36.dp)
+            .clip(CircleShape)
+            .background(colors.surface2)
+            .border(1.dp, colors.line, CircleShape)
+            .clickable(enabled = enabled, role = Role.Button, onClickLabel = onClickLabel, onClick = onClick)
+            .semantics { contentDescription = label },
+        contentAlignment = Alignment.Center
+    ) {
+        Icon(icon, contentDescription = null, tint = if (enabled) colors.text else colors.faint, modifier = Modifier.size(OrbitTheme.icon.m))
+    }
+}
+
+private const val TRAY_PHOTOS = 4
+
+/** The first photos, then one tile that opens the rest. A photo still being added turns in a tile of its own. */
+@Composable
+private fun StagedPhotos(photos: List<AttachmentManifestItem>, adding: Boolean, removal: DraftPhotoRemoval?, modifier: Modifier) {
+    val uiResources = LocalResources.current
+    val colors = OrbitTheme.colors
+    val tile = Modifier.size(OrbitTheme.space.row).clip(OrbitTheme.shapes.thumb).background(colors.surface2)
+    Row(modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(OrbitTheme.space.s)) {
+        for (index in 0 until minOf(photos.size, TRAY_PHOTOS)) key(index, photos[index].id) { StagedPhoto(photos, index, removal) }
+        val more = photos.size - TRAY_PHOTOS
+        if (more > 0) PhotoTarget(photos, TRAY_PHOTOS, Modifier.clip(OrbitTheme.shapes.thumb), removal) {
+            Box(tile.clearAndSetSemantics { contentDescription = uiResources.getString(R.string.staged_photos_more, more) },
+                contentAlignment = Alignment.Center) {
+                Text("+$more", style = OrbitTheme.type.labelMedium, color = colors.text, maxLines = 1)
+            }
+        }
+        if (adding) Box(tile, contentAlignment = Alignment.Center) { OrbitIndicator(spinning = true, size = OrbitTheme.icon.m) }
     }
 }
 

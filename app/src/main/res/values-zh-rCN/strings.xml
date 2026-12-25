@@ -226,7 +226,7 @@
     <string name="ui_add_guidance">补充指引：%1$s</string>
     <string name="ui_add_note">添加笔记</string>
     <string name="ui_add_photos_and_files">添加照片和文件</string>
-    <string name="ui_add_photos_files_or_voice_chat">添加照片、文件或语音对话</string>
+    <string name="ui_start_voice_chat">开始语音对话</string>
     <string name="ui_add_to_favorites">加入收藏</string>
     <string name="ui_add_to_message">添加到消息</string>
     <string name="ui_add_to_your_message">添加到你的消息</string>
@@ -549,6 +549,7 @@
     <string name="ui_phone_fingerprint">手机指纹</string>
     <string name="ui_photo">照片 %1$d</string>
     <string name="staged_photo_label">第 %1$d 张照片，共 %2$d 张，%3$s</string>
+    <string name="staged_photos_more">还有 %1$d 张照片</string>
     <string name="ui_photo_of">第 %1$d 张照片，共 %2$d 张</string>
     <string name="ui_photo_preview">照片预览</string>
     <string name="ui_photos">%1$d 张照片</string>
@@ -600,7 +601,6 @@
     <string name="ui_return_to_projects">返回项目列表</string>
     <string name="ui_return_to_task">返回任务</string>
     <string name="ui_review_code">审核代码</string>
-    <string name="ui_review_photos">查看 %1$d 张照片</string>
     <string name="ui_review_plan">审核计划</string>
     <string name="ui_review_risks">查看风险</string>
     <string name="ui_review_step">审核步骤</string>
@@ -660,7 +660,6 @@
     <string name="ui_show_fewer_saved_connections">收起部分已保存的模型</string>
     <string name="ui_show_fewer_services">收起部分服务商</string>
     <string name="ui_show_fixes_and_details">查看解决办法和详情</string>
-    <string name="ui_show_individual_photos">逐张显示照片</string>
     <string name="ui_show_suggestions_under_replies_pick_one_to_draft_it">在回复下方显示建议问题。点选后只会填入草稿，不会发送。</string>
     <string name="ui_show_text">显示文本</string>
     <string name="ui_show_the_exact_text_messages">查看将发送的原文（%1$d 条消息）</string>
@@ -670,7 +669,6 @@
     <string name="ui_shown_on_your_pc_when_you_approve">批准时会显示在你的电脑上</string>
     <string name="ui_sources">%1$d 个来源</string>
     <string name="ui_spend">费用</string>
-    <string name="ui_stack_photos">叠放照片</string>
     <string name="ui_start_from_the_beginning">从头开始</string>
     <string name="ui_starter">开场问题 %1$d</string>
     <string name="ui_starting_at_byte">从第 %1$d 字节开始</string>
@@ -739,8 +737,6 @@
     <string name="ui_version_of">第 %1$d 个版本，共 %2$d 个</string>
     <string name="ui_view_details">查看详情</string>
     <string name="ui_voice_chat">语音对话</string>
-    <string name="ui_voice_chat_hint">用语音和 Orbit 对话，并听它回答</string>
-    <string name="ui_voice_chat_after_message">请先发送或清空消息</string>
     <string name="ui_wait_for_pc">等待电脑</string>
     <string name="ui_watch_this_pc_for_an_hour_even_while_you">在接下来一小时内接收这台电脑的动态，切换到其他应用也不影响。任务详情只会显示在 Orbit 内。</string>
     <string name="ui_watching_for_questions_and_finished_tasks">正在等待计划、问题、异常和任务完成通知。</string>

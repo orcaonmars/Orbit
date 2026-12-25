@@ -326,7 +326,7 @@ class DemoCaptures(private val shot: String, private val device: String, private
 
     private fun menu(dark: Boolean, scale: Float = 1f) = screen {
         app(phonePlans(), dark, scale)
-        compose.onNodeWithContentDescription(app.getString(R.string.ui_add_photos_files_or_voice_chat)).performClick()
+        compose.onNodeWithContentDescription(app.getString(R.string.ui_add_photos_and_files)).performClick()
         settle()
         if (scale > 1f) compose.onNodeWithText(app.getString(R.string.ui_saved_prompts)).performScrollTo()
     }

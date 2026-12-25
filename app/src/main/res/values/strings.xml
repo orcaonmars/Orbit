@@ -244,7 +244,7 @@
     <string name="ui_add_guidance">Add guidance: %1$s</string>
     <string name="ui_add_note">Add note</string>
     <string name="ui_add_photos_and_files">Add photos and files</string>
-    <string name="ui_add_photos_files_or_voice_chat">Add photos, files or voice chat</string>
+    <string name="ui_start_voice_chat">Start voice chat</string>
     <string name="ui_add_to_favorites">Add to favorites</string>
     <string name="ui_add_to_message">Add to message</string>
     <string name="ui_add_to_your_message">Add to your message</string>
@@ -569,6 +569,7 @@
     <string name="ui_phone_fingerprint">Phone fingerprint</string>
     <string name="ui_photo">Photo %1$d</string>
     <string name="staged_photo_label">photo %1$d of %2$d, %3$s</string>
+    <string name="staged_photos_more">%1$d more photos</string>
     <string name="ui_photo_of">Photo %1$d of %2$d</string>
     <string name="ui_photo_preview">Photo preview</string>
     <string name="ui_photos">%1$d photos</string>
@@ -620,7 +621,6 @@
     <string name="ui_return_to_projects">Return to projects</string>
     <string name="ui_return_to_task">Return to task</string>
     <string name="ui_review_code">Review code</string>
-    <string name="ui_review_photos">Review %1$d photos</string>
     <string name="ui_review_plan">Review plan</string>
     <string name="ui_review_risks">Review risks</string>
     <string name="ui_review_step">Review step</string>
@@ -680,7 +680,6 @@
     <string name="ui_show_fewer_saved_connections">Show fewer saved models</string>
     <string name="ui_show_fewer_services">Show fewer providers</string>
     <string name="ui_show_fixes_and_details">Show fixes and details</string>
-    <string name="ui_show_individual_photos">Show individual photos</string>
     <string name="ui_show_suggestions_under_replies_pick_one_to_draft_it">Show suggestions under replies. Pick one to draft it without sending.</string>
     <string name="ui_show_text">Show text</string>
     <string name="ui_show_the_exact_text_messages">Show the exact text (%1$d messages)</string>
@@ -690,7 +689,6 @@
     <string name="ui_shown_on_your_pc_when_you_approve">Shown on your PC when you approve</string>
     <string name="ui_sources">%1$d sources</string>
     <string name="ui_spend">Spend</string>
-    <string name="ui_stack_photos">Stack photos</string>
     <string name="ui_start_from_the_beginning">Start from the beginning</string>
     <string name="ui_starter">Starter %1$d</string>
     <string name="ui_starting_at_byte">Starting at byte %1$d</string>
@@ -759,8 +757,6 @@
     <string name="ui_version_of">Version %1$d of %2$d</string>
     <string name="ui_view_details">View details</string>
     <string name="ui_voice_chat">Voice chat</string>
-    <string name="ui_voice_chat_hint">Talk with Orbit and hear the replies</string>
-    <string name="ui_voice_chat_after_message">Send or clear your message first</string>
     <string name="ui_wait_for_pc">Wait for PC</string>
     <string name="ui_watch_this_pc_for_an_hour_even_while_you">Watch this PC for an hour, even while you use other apps. Task details stay inside Orbit.</string>
     <string name="ui_watching_for_questions_and_finished_tasks">Watching for plans, questions, problems and finished tasks.</string>

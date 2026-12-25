@@ -5,19 +5,12 @@ import androidx.compose.ui.platform.LocalResources
 import com.hydrogen.ai.R
 
 import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.offset
-import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.layout.widthIn
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -27,14 +20,10 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.semantics.LiveRegionMode
-import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.unit.dp
-import com.hydrogen.ai.model.AttachmentManifestItem
 import com.hydrogen.ai.model.PhotoCoverage
 import com.hydrogen.ai.ui.theme.OrbitIcons
 import com.hydrogen.ai.ui.theme.OrbitTheme
@@ -70,46 +59,6 @@ internal fun PhotoCoverageNotice(coverage: PhotoCoverage, canRetry: Boolean, sen
             TextButton(onClick = onRetry, enabled = !sending, modifier = Modifier.heightIn(min = space.touch)) {
                 Text(res.getString(R.string.photo_retry_batches))
             }
-        }
-    }
-}
-
-/** One touch target for the whole batch. Only the first three private thumbnails are requested. */
-@Composable
-internal fun DraftPhotoStack(photos: List<AttachmentManifestItem>, removal: DraftPhotoRemoval?) {
-    val uiResources = LocalResources.current
-    val space = OrbitTheme.space
-    val colors = OrbitTheme.colors
-    val thumb = OrbitTheme.shapes.thumb
-    PhotoTarget(photos, 0, removal = removal) {
-        Box(
-            Modifier.widthIn(min = space.huge + space.xxxl + space.m).heightIn(min = space.row + space.s)
-                .clearAndSetSemantics { contentDescription = uiResources.getString(R.string.ui_review_photos, photos.size) }
-        ) {
-            // The front cover opens at the first photo. Its neighbours fan out symmetrically.
-            for (i in minOf(photos.lastIndex, 2) downTo 0) {
-                val side = when (i) {
-                    2 -> 1
-                    1 -> -1
-                    else -> 0
-                }
-                Box(
-                    Modifier.align(Alignment.Center)
-                        .offset(x = space.l * side, y = if (side == 0) -space.xs else 0.dp)
-                        .rotate(12f * side)
-                        .background(colors.raised, thumb)
-                        .border(space.xxs, colors.raised, thumb)
-                ) {
-                    AttachmentThumbnail(photos[i].localUri, "", 160, Modifier.size(space.touch))
-                }
-            }
-            Text(
-                text = photos.size.toString(),
-                style = OrbitTheme.type.labelMedium,
-                color = colors.onAccent,
-                modifier = Modifier.align(Alignment.BottomEnd).background(colors.accentFill, OrbitTheme.shapes.pill)
-                    .padding(horizontal = space.s, vertical = space.xxs).width(IntrinsicSize.Max)
-            )
         }
     }
 }

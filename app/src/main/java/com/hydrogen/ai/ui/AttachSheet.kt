@@ -46,9 +46,8 @@ import com.hydrogen.ai.ui.theme.OrbitTheme
 import java.io.File
 
 /**
- * The + in the composer: three large tiles (Camera, Photos, Files), then recent screenshots, voice chat and a quiet
- * row for saved prompts. [voiceChatReady] is false while something is waiting to be sent. Camera is
- * left out on devices without a camera app to take photos with.
+ * The + in the composer: three large tiles (Camera, Photos, Files), then recent screenshots and a quiet row for saved
+ * prompts. Camera is left out on devices without a camera app to take photos with.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -58,8 +57,6 @@ internal fun AttachSheet(
     onPhotos: () -> Unit,
     onFiles: () -> Unit,
     onScreenshots: (() -> Unit)?,
-    onVoiceChat: (() -> Unit)?,
-    voiceChatReady: Boolean,
     onPictures: (() -> Unit)?,
     onSavedPrompts: () -> Unit
 ) {
@@ -80,10 +77,6 @@ internal fun AttachSheet(
             if (onScreenshots != null) {
                 OrbitListRow(uiResources.getString(R.string.ui_recent_screenshots), onScreenshots, leadingIcon = OrbitIcons.Phone,
                     subtitle = uiResources.getString(R.string.ui_choose_screenshots_in_albums_only_your_recent_picks_appear))
-            }
-            if (onVoiceChat != null) {
-                OrbitListRow(uiResources.getString(R.string.ui_voice_chat), onVoiceChat, leadingIcon = OrbitIcons.Waveform, enabled = voiceChatReady,
-                    subtitle = uiResources.getString(if (voiceChatReady) R.string.ui_voice_chat_hint else R.string.ui_voice_chat_after_message))
             }
             if (onPictures != null) {
                 OrbitListRow(uiResources.getString(R.string.picture_title), onPictures, leadingIcon = OrbitIcons.Image,
