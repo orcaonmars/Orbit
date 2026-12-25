@@ -226,6 +226,8 @@ internal fun ChatScaffold(
     dictationNotice: DictationNotice? = null,
     speaker: MessageSpeaker,
     voiceChatPhase: VoiceConversation.Phase?,
+    /** Voice chat as a bar in place of the message box. Null while it covers the screen or is off. */
+    voiceDock: (@Composable () -> Unit)? = null,
     onStartVoiceChat: (() -> Unit)?,
     composerFocus: FocusRequester,
     onRemoveAttachment: (String) -> Unit,
@@ -277,7 +279,7 @@ internal fun ChatScaffold(
     }
     Scaffold(
         modifier = Modifier.semantics {
-            if (voiceChatPhase != null) hideFromAccessibility()
+            if (voiceChatPhase != null && voiceDock == null) hideFromAccessibility()
         }.onPreviewKeyEvent { event ->
             if (event.type != KeyEventType.KeyDown) {
                 false
@@ -422,8 +424,10 @@ internal fun ChatScaffold(
         },
         snackbarHost = { OrbitSnackbarHost() },
         bottomBar = {
+            // The microphone may be on, so this stays in reach even during a search.
+            if (voiceDock != null) voiceDock()
             // Search normally has the room to itself. Keep the live photo controls reachable during a read.
-            if (!findOpen || photoReading != null) Column {
+            else if (!findOpen || photoReading != null) Column {
             if (voiceChatPhase == null) ReplyPlaybackBar(speaker)
             ComposerBar(
                 providerReady = state.readiness.configured,

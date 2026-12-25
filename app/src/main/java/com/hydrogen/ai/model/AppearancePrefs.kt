@@ -56,7 +56,9 @@ data class AppearancePrefs(
     /** Light taps on send, selection and errors. On by default; the switch turns every tap off. */
     val haptics: Boolean = true,
     /** Show local questions under completed replies. This is never a provider setting. */
-    val followUpQuestions: Boolean = true
+    val followUpQuestions: Boolean = true,
+    /** Voice chat covers the screen with the ring. Off, it is a bar under the chat. */
+    val voiceFullScreen: Boolean = VOICE_FULL_SCREEN
 ) {
     fun isDark(systemDark: Boolean): Boolean = when (themeMode) {
         ThemeMode.SYSTEM -> systemDark
@@ -65,22 +67,28 @@ data class AppearancePrefs(
     }
 
     companion object {
+        const val VOICE_FULL_SCREEN = false
+
         /** Recover each malformed preference independently, preserving valid saved choices. */
         internal fun parseStoredValues(
-            themeMode: Any?, accent: Any?, pureBlack: Any?, haptics: Any? = null, followUpQuestions: Any? = null
+            themeMode: Any?, accent: Any?, pureBlack: Any?, haptics: Any? = null, followUpQuestions: Any? = null,
+            voiceFullScreen: Any? = null
         ): AppearancePrefs = parse(
             themeMode as? String, accent as? String, pureBlack as? Boolean ?: false,
-            haptics as? Boolean ?: true, followUpQuestions as? Boolean ?: true
+            haptics as? Boolean ?: true, followUpQuestions as? Boolean ?: true,
+            voiceFullScreen as? Boolean ?: VOICE_FULL_SCREEN
         )
 
         fun parse(
-            themeMode: String?, accent: String?, pureBlack: Boolean, haptics: Boolean = true, followUpQuestions: Boolean = true
+            themeMode: String?, accent: String?, pureBlack: Boolean, haptics: Boolean = true, followUpQuestions: Boolean = true,
+            voiceFullScreen: Boolean = VOICE_FULL_SCREEN
         ): AppearancePrefs = AppearancePrefs(
             themeMode = ThemeMode.values().firstOrNull { it.name == themeMode } ?: ThemeMode.DARK,
             accent = AccentId.fromStored(accent) ?: AccentId.DEFAULT,
             pureBlack = pureBlack,
             haptics = haptics,
-            followUpQuestions = followUpQuestions
+            followUpQuestions = followUpQuestions,
+            voiceFullScreen = voiceFullScreen
         )
     }
 }

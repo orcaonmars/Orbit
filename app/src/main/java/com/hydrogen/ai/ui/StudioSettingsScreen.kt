@@ -70,7 +70,7 @@ internal object StudioSettingsSearchKeywords {
     val PERSONAL = listOf("profile", "instructions", "prompt", "name")
     val PROFILES = listOf("work", "private", "account", "switch", "separate")
     val MEMORY = listOf("remember", "facts", "context")
-    val APPEARANCE = listOf("theme", "dark", "light", "font", "text", "follow-up questions", "followup", "suggestions", "chips")
+    val APPEARANCE = listOf("theme", "dark", "light", "font", "text", "follow-up questions", "followup", "suggestions", "chips", "voice", "full-screen")
     val MODELS = listOf("provider", "providers", "api", "key", "openai", "anthropic", "claude", "gemini", "ollama", "local")
     val DESKTOP = listOf("pc", "pair", "qr", "computer", "fleet", "tasks", "review", "plan", "approvals",
         "companion", "sharing", "lan", "local", "server", "address", "browse", "files", "folders")

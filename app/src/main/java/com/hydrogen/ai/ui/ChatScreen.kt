@@ -106,6 +106,7 @@ import com.hydrogen.ai.data.StartScreenStore
 import com.hydrogen.ai.desktop.DeskModelDraft
 import com.hydrogen.ai.desktop.DesktopEntry
 import com.hydrogen.ai.model.AdaptiveLayout
+import com.hydrogen.ai.model.AppearancePrefs
 import com.hydrogen.ai.model.AttachmentManifestItem
 import com.hydrogen.ai.model.ContextUsage
 import com.hydrogen.ai.model.PastedText
@@ -131,6 +132,7 @@ import com.hydrogen.ai.ui.voice.DictationToolbar
 import com.hydrogen.ai.ui.voice.InAppSpeech
 import com.hydrogen.ai.ui.voice.MicrophoneOffDialog
 import com.hydrogen.ai.ui.voice.VoiceChatOverlay
+import com.hydrogen.ai.ui.voice.VoiceDock
 import com.hydrogen.ai.ui.voice.rememberChatVoice
 import com.hydrogen.ai.ui.voice.speechNotice
 import com.hydrogen.ai.ui.visual.LocalVisualMessage
@@ -400,6 +402,9 @@ fun ChatScreen(
     val followUpsOn by rememberUpdatedState(
         appearanceController?.prefs?.followUpQuestions != false && voice.phase == null && !voice.dictating
     )
+    val voiceFullScreen = appearanceController?.prefs?.voiceFullScreen ?: AppearancePrefs.VOICE_FULL_SCREEN
+    val chatCovered = pages.any || showSettings || showDesktop || showCompanionSheet
+    LaunchedEffect(chatCovered) { if (chatCovered) voice.leave() }
     val chatPane: @Composable () -> Unit = {
         ChatScaffold(
             state = state,
@@ -471,6 +476,9 @@ fun ChatScreen(
             },
             speaker = voice.speaker,
             voiceChatPhase = voice.phase,
+            voiceDock = if (voiceFullScreen || voice.phase == null) null else {
+                { VoiceDock(voice, backEnabled = !drawerState.isOpen) }
+            },
             onStartVoiceChat = if (voice.canChat) voice::startChat else null,
             composerFocus = composerFocus,
             onRemoveAttachment = viewModel::removeStagedAttachment,
@@ -513,7 +521,7 @@ fun ChatScreen(
         CompositionLocalProvider(LocalVisualMessage provides viewModel::addToDraft) {
             ChatPanes(twoPane, drawerState, drawerOpenerFocus, chatList, chatPane)
         }
-        VoiceChatOverlay(voice)
+        if (voiceFullScreen) VoiceChatOverlay(voice)
     }
     MicrophoneOffDialog(voice)
     state.relayReview?.let { prompt -> RelayHandoffDialog(prompt) { viewModel.answerRelayReview(it) } }

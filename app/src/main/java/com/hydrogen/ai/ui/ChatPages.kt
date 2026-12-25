@@ -68,6 +68,9 @@ internal class ChatPages(
     private var pages by open
     var privacyFromAbout by privacyFromAbout
 
+    /** Something covers the chat. */
+    val any get() = settings || pages.isNotEmpty()
+
     operator fun contains(page: ChatPage) = page in pages
     fun open(page: ChatPage) { if (page !in pages) pages = pages + page }
     fun close(page: ChatPage) { pages = pages - page }

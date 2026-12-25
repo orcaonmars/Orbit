@@ -322,6 +322,33 @@ internal fun AppearancePanel(controller: AppearanceController, modifier: Modifie
             }
         }
 
+        Surface(
+            shape = shapes.l,
+            color = OrbitTheme.colors.surface,
+            border = BorderStroke(1.dp, OrbitTheme.colors.line),
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth().heightIn(min = space.touch)
+                    .orbitToggle(value = prefs.voiceFullScreen, role = Role.Switch) {
+                        controller.onChange(prefs.copy(voiceFullScreen = it))
+                    }
+                    .padding(horizontal = space.l, vertical = space.m),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(space.xxs)) {
+                    Text(uiResources.getString(R.string.appearance_voice_full), style = MaterialTheme.typography.titleSmall)
+                    Text(
+                        uiResources.getString(R.string.appearance_voice_full_details),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = OrbitTheme.colors.muted
+                    )
+                }
+                Spacer(Modifier.width(space.m))
+                OrbitSwitch(prefs.voiceFullScreen)
+            }
+        }
+
         Spacer(Modifier.height(space.s))
     }
 }

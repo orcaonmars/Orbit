@@ -17,7 +17,8 @@ class AppearanceStore(private val context: Context) {
             accent = values[KEY_ACCENT] ?: values[KEY_FIRST_ACCENT] ?: firstAccent(),
             pureBlack = values[KEY_PURE_BLACK],
             haptics = values[KEY_HAPTICS],
-            followUpQuestions = values[KEY_FOLLOW_UPS]
+            followUpQuestions = values[KEY_FOLLOW_UPS],
+            voiceFullScreen = values[KEY_VOICE_FULL_SCREEN]
         )
     }
 
@@ -52,6 +53,7 @@ class AppearanceStore(private val context: Context) {
             putBoolean(KEY_PURE_BLACK, value.pureBlack)
             putBoolean(KEY_HAPTICS, value.haptics)
             putBoolean(KEY_FOLLOW_UPS, value.followUpQuestions)
+            putBoolean(KEY_VOICE_FULL_SCREEN, value.voiceFullScreen)
         }
     }
 
@@ -63,5 +65,6 @@ class AppearanceStore(private val context: Context) {
         const val KEY_PURE_BLACK = "pure_black"
         const val KEY_HAPTICS = "haptics"
         const val KEY_FOLLOW_UPS = "follow_up_questions"
+        const val KEY_VOICE_FULL_SCREEN = "voice_full_screen"
     }
 }
