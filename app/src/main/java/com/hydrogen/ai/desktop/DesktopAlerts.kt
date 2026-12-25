@@ -9,7 +9,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.withTimeoutOrNull
 
 internal enum class AlertArea { FLEET, PROJECT, LEAD }
-internal enum class AlertKind { QUESTION, REVIEW, FINISHED, PLAN, ATTENTION, RUN_READY }
+internal enum class AlertKind { QUESTION, REVIEW, FINISHED, PLAN, ATTENTION, RUN_READY, FAILED }
 
 /** Only opaque identifiers are retained for navigation; a fresh paired read verifies them on tap. */
 internal data class DesktopAlertTarget(val area: AlertArea, val id: String, val pairing: String)
@@ -17,18 +17,24 @@ internal data class DesktopTaskKey(val area: AlertArea, val id: String) {
     val tag: String get() = "desktop-" + alertDigest(area.name + ":" + id)
 }
 
-internal data class DesktopAlert(val key: DesktopTaskKey, val kind: AlertKind)
+internal data class DesktopAlert(val key: DesktopTaskKey, val kind: AlertKind, val title: String = "")
 internal data class DesktopAlertRow(
     val key: DesktopTaskKey,
     val state: String,
     val questionMark: String? = null,
     val hasPendingSteps: Boolean = false,
     /** One mark for each thing the owner must decide. A new mark alerts, and a mark that goes away does not. */
-    val decisionMarks: Set<String> = emptySet()
+    val decisionMarks: Set<String> = emptySet(),
+    /** The task's name, for the notice only. */
+    val title: String = ""
 ) {
     /** An applied run has nothing left to review, so its notice goes away. */
     val finished get() = if (key.area == AlertArea.LEAD) state == "ready" else state == "done" || state == "finished"
-    val decisionKind get() = if (state == "plan-review") AlertKind.PLAN else AlertKind.ATTENTION
+    val decisionKind get() = when (state) {
+        "plan-review" -> AlertKind.PLAN
+        "failed" -> AlertKind.FAILED
+        else -> AlertKind.ATTENTION
+    }
     val needsReview get() = key.area == AlertArea.PROJECT && state == "waiting" && hasPendingSteps
 }
 
@@ -37,7 +43,7 @@ internal fun alertDigest(value: String): String =
 
 internal fun DeskPair.alertPairingId(): String = alertDigest(deviceId(target.key) + ":" + identity.id)
 
-/** The watch never holds titles, output, prompts, or questions across reads. */
+/** A task's name goes into its notice. Between reads the watch keeps only states and opaque marks. */
 internal fun alertRows(fleet: List<FleetItem>, projects: List<DeskSummary>, lead: DeskLeadRun? = null): List<DesktopAlertRow> =
     // The lead answers for its own workers, so only the run itself alerts.
     fleet.filter { lead == null || it.plan?.id != lead.id }.map { item ->
@@ -46,10 +52,11 @@ internal fun alertRows(fleet: List<FleetItem>, projects: List<DeskSummary>, lead
             item.question.takeIf { item.answerable }?.let(::alertDigest),
             // Each request of an agent is its own decision.
             decisionMarks = setOfNotNull(item.ask?.let { alertDigest("ask:" + it.approval) }
-                ?: item.status.takeIf { it == "needs-attention" && !item.answerable })
+                ?: item.status.takeIf { it == "needs-attention" && !item.answerable }),
+            title = item.title
         )
     } + projects.take(150).map {
-        DesktopAlertRow(DesktopTaskKey(AlertArea.PROJECT, it.id), it.state, hasPendingSteps = it.pending > 0)
+        DesktopAlertRow(DesktopTaskKey(AlertArea.PROJECT, it.id), it.state, hasPendingSteps = it.pending > 0, title = it.title)
     } + listOfNotNull(lead).map {
         DesktopAlertRow(DesktopTaskKey(AlertArea.LEAD, it.id), it.phase, decisionMarks = when (it.phase) {
             "plan-review" -> setOf(alertDigest("plan:" + it.revision.orEmpty()))
@@ -58,7 +65,7 @@ internal fun alertRows(fleet: List<FleetItem>, projects: List<DeskSummary>, lead
             "interrupted" -> it.tasks.waitingMarks() + it.phase
             "running" -> it.tasks.waitingMarks()
             else -> emptySet()
-        })
+        }, title = it.goal)
     }
 
 private fun List<DeskLeadTask>.waitingMarks() = mapNotNull { task ->
@@ -69,7 +76,13 @@ private fun List<DeskLeadTask>.waitingMarks() = mapNotNull { task ->
     }
 }.toSet()
 
-internal data class DesktopAlertChanges(val alerts: List<DesktopAlert>, val clear: Set<DesktopTaskKey>)
+internal data class DesktopAlertChanges(val alerts: List<DesktopAlert>, val clear: Set<DesktopTaskKey>) {
+    /** Nothing to announce about a task that is on screen, and an older notice about it goes away. */
+    fun without(onScreen: (DesktopTaskKey) -> Boolean): DesktopAlertChanges {
+        val (seen, news) = alerts.partition { onScreen(it.key) }
+        return if (seen.isEmpty()) this else DesktopAlertChanges(news, clear + seen.map { it.key })
+    }
+}
 
 /** The first read establishes a baseline; reconnects keep it within the same opted-in session. */
 internal class DesktopAlertTransitions {
@@ -85,13 +98,13 @@ internal class DesktopAlertTransitions {
                 AlertKind.QUESTION -> row.questionMark == null
                 AlertKind.REVIEW -> !row.needsReview
                 AlertKind.FINISHED, AlertKind.RUN_READY -> !row.finished
-                AlertKind.PLAN, AlertKind.ATTENTION -> row.decisionMarks.isEmpty() || row.decisionKind != kind
+                AlertKind.PLAN, AlertKind.ATTENTION, AlertKind.FAILED -> row.decisionMarks.isEmpty() || row.decisionKind != kind
             }
         }.keys.toSet()
         clear.forEach(notified::remove)
         val alerts = rows.mapNotNull { row ->
             val old = seen.remove(row.key)
-            seen[row.key] = row
+            seen[row.key] = row.copy(title = "")
             if (!seeded) return@mapNotNull null
             val kind = when {
                 row.questionMark != null && row.questionMark != old?.questionMark -> AlertKind.QUESTION
@@ -102,7 +115,7 @@ internal class DesktopAlertTransitions {
                 else -> return@mapNotNull null
             }
             notified[row.key] = kind
-            DesktopAlert(row.key, kind)
+            DesktopAlert(row.key, kind, row.title)
         }
         seeded = true
         // Bound de-duplication history even if tasks are created or removed rapidly during the watch.

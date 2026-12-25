@@ -1588,7 +1588,7 @@ class DeskControllerTest {
                         changes = { _, update -> update.alerts.forEach { alert.complete(it) } }
                     )
                 }
-                assertEquals(DesktopAlert(DesktopTaskKey(AlertArea.LEAD, "run-1"), AlertKind.PLAN), alert.await())
+                assertEquals(DesktopAlert(DesktopTaskKey(AlertArea.LEAD, "run-1"), AlertKind.PLAN, "Add a receipt column"), alert.await())
                 watch.cancelAndJoin()
 
                 val target = DesktopAlertTarget(AlertArea.LEAD, "run-1", pairing)

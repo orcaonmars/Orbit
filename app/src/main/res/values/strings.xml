@@ -1176,7 +1176,6 @@
 
     <string name="ui_a_desktop_task_finished">A desktop task finished</string>
     <string name="ui_a_desktop_task_has_a_question">A desktop task has a question</string>
-    <string name="ui_desktop_task_updates">Desktop task updates</string>
     <string name="ui_open_orbit_to_review_on_your_phone">Open Orbit to review on your phone.</string>
     <string name="ui_orbit_checks_your_paired_pc_for_up_to_an">Orbit checks your paired PC for up to an hour.</string>
     <string name="ui_orbit_is_replying">Orbit is replying</string>
@@ -2718,4 +2717,10 @@
     <string name="desk_receipt_allowed">Allowed once: %1$s</string>
     <string name="desk_receipt_refused">Not allowed: %1$s</string>
     <string name="desk_two">%1$s, %2$s</string>
+    <string name="notice_needs_you">Needs you: %1$s</string>
+    <string name="notice_done">Done: %1$s</string>
+    <string name="notice_failed">Failed: %1$s</string>
+    <string name="channel_needs_you">Questions, plans, reviews and problems from your paired PC.</string>
+    <string name="channel_finished_name">Finished</string>
+    <string name="channel_finished">Tasks and goals that finished on your paired PC.</string>
 </resources>

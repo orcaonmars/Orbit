@@ -73,6 +73,8 @@ internal class DeskController(
         private set
     var tasks by mutableStateOf(emptyList<DeskSummary>())
         private set
+    /** True from the moment a new pairing is saved until the screen has asked about notifications. */
+    var justPaired by mutableStateOf(false)
     /** Answers given here, by task, until this phone disconnects. */
     var receipts by mutableStateOf(emptyMap<String, List<DeskReceipt>>())
         private set
@@ -273,6 +275,7 @@ internal class DeskController(
                         throw DeskFailure("Couldn't save this pairing. Remove this phone on your PC, then pair again.")
                     }
                     pairingVersion = vault.generation
+                    justPaired = true
                 }
                 pair.close()
                 saved = pair.display()
