@@ -5,7 +5,7 @@ import android.graphics.Canvas
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.Surface
-import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.SideEffect
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.ViewRootForTest
@@ -18,7 +18,6 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextInput
-import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import com.hydrogen.ai.ui.createNamedComposeRule
 import com.hydrogen.ai.ui.theme.HydrogenAITheme
@@ -30,6 +29,7 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 
@@ -47,12 +47,17 @@ class DeskApprovalLooksTest {
             (1..40).joinToString("\n") { " // line $it" }, false, emptyList(), null, null)
     private val answers = mutableListOf<Triple<Boolean, Boolean, String>>()
     private var left = 0
+    private var textScale = 0f
 
-    private fun show(step: DeskStep, dark: Boolean = true, scale: Float = 1f) = compose.setContent {
-        CompositionLocalProvider(LocalDensity provides Density(LocalDensity.current.density, scale)) {
+    private fun show(step: DeskStep, dark: Boolean = true, scale: Float = 1f) {
+        // The system's setting, since a dialog takes its text size from its own window.
+        RuntimeEnvironment.setFontScale(scale)
+        compose.setContent {
             HydrogenAITheme(darkTheme = dark) {
                 DeskStepPanel(step, valid = true, heading = "Orbit Desktop", about = "clock-app", busy = false, withNote = true,
                     dismiss = { left++ }) { yes, risk, note -> answers += Triple(yes, risk, note) }
+                val density = LocalDensity.current
+                SideEffect { textScale = density.fontScale }
             }
         }
     }
@@ -71,6 +76,7 @@ class DeskApprovalLooksTest {
     private fun question(step: DeskStep, dark: Boolean, scale: Float, name: String, yes: String, no: String) {
         show(step, dark, scale)
         keep(name)
+        assertEquals(scale, textScale)
         for (label in listOf(yes, no)) compose.onNodeWithText(label).assertIsDisplayed().assertHeightIsAtLeast(48.dp)
     }
 
