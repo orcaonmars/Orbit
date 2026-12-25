@@ -2,7 +2,7 @@
 
 Orbit on Android and [Orbit Desktop](https://github.com/orcaonmars/orbit-desktop/blob/main/docs/DESIGN.md) share one look: Schibsted Grotesk for all text, Commit Mono for code, one mark, a dark theme first and one accent, Signal. This page records the rules the Android code already follows, so new screens match. The values live in `ui/theme`; use the tokens, not raw numbers.
 
-We aim for the restraint of tools like Linear, Raycast, Arc and Things 3: few sizes, quiet surfaces, one accent, and copy that says what happens.
+We aim for restraint: few sizes, quiet surfaces, one accent, and copy that says what happens.
 
 ## Guardrails
 
@@ -71,11 +71,11 @@ Three weights only: 400, 500, 600. `labelLarge` and `labelSmall` belong to stock
 
 ## Space
 
-`OrbitTheme.space`: 2, 4, 6, 8, 12, 16, 20, 24, 32, 48 dp. Screen edges are 16 dp; rows inside a card are 12 dp apart; a card's padding is 16 dp. 2 and 6 dp are for nudges inside a control. Tap targets are at least 48 dp (`touch`), list rows 56 dp (`row`). `OrbitTheme.width` caps a column: 420 dp for text to read, 560 for a dialog, 640 for a settings page, 720 for the chat.
+`OrbitTheme.space`: 2, 4, 8, 12, 16, 20, 24, 32, 48 dp. Screen edges are 16 dp; rows inside a card are 12 dp apart; a card's padding is 16 dp. 2 dp is for nudges inside a control. A few old places still use 6; new ones don't. Tap targets are at least 48 dp (`touch`), list rows 56 dp (`row`). `OrbitTheme.width` caps a column: 420 dp for text to read, 560 for a dialog, 640 for a settings page, 720 for the chat.
 
 ## Shape
 
-`OrbitTheme.shapes`: 6 dp for small details, 8 and 10 dp for controls, 16 dp for cards, 20 dp for panels, the composer, sheet tops and the drawer, pill for chips. These match the desktop's 6, 10, 16 and 20 px. Your own message bubble keeps one sharp 6 dp corner so it reads as yours. Photo thumbnails use 10 dp.
+`OrbitTheme.shapes`: 6 dp for small details, 10 dp for controls, 16 dp for cards, 20 dp for panels, the composer, sheet tops and the drawer, pill for chips. These match the desktop's 6, 10, 16 and 20 px. Your own message bubble keeps one sharp 6 dp corner so it reads as yours. Photo thumbnails use 10 dp.
 
 ## Colour and elevation
 
