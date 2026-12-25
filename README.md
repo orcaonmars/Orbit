@@ -21,30 +21,30 @@
   <a href="docs/screenshots/readme/hero-4-models.png"><img width="24%" alt="Choose a provider: Google Gemini, Anthropic, OpenAI, OpenRouter, Groq and Mistral" src="docs/screenshots/readme/hero-4-models.png"></a>
 </p>
 
-Orbit is a chat app for the AI models you choose. Use your own API key, a free Gemini key, or a model running on your PC. There is no Orbit account and no telemetry: chats are saved on your phone, and go only to the services you set up or choose to use.
+Orbit is a chat app for the AI models you choose. Use your own API key, a free Gemini key, or a model running on your PC. There is no Orbit account and no telemetry: chats are saved on your phone, and go only to the services you choose.
 
 ## Download
 
-Orbit needs Android 8.0 or later. On your phone, open the [latest release](https://github.com/orcaonmars/Orbit/releases/latest), download the `.apk` file under **Assets** and open it. If Android asks, allow your browser to install apps. To hear about updates, add Orbit to [Obtainium](docs/INSTALL.md#with-obtainium) instead. Both give you the same file, so you can change your mind later without losing your chats. If Android stops the install, the [install guide](docs/INSTALL.md) explains why and what to do.
+On a phone with Android 8.0 or later, open the [latest release](https://github.com/orcaonmars/Orbit/releases/latest), then download and open the `.apk` file. To hear about updates, add Orbit to [Obtainium](docs/INSTALL.md#with-obtainium) instead. The [install guide](docs/INSTALL.md) helps if Android stops you.
 
-**Verify your download.** With the [GitHub CLI](https://cli.github.com), run `gh attestation verify <file> -R orcaonmars/Orbit` to see that this repository built the file. You can also compare its SHA-256 with the release notes and [check who signed it](SECURITY.md#verify-a-download).
+To see that this repository built your file, run `gh attestation verify <file> -R orcaonmars/Orbit` with the [GitHub CLI](https://cli.github.com). [Other checks](SECURITY.md#verify-a-download)
 
 ## What it does
 
-- **Reads 200 screenshots in one message.** Orbit asks first, reads them in parts and names the photos it used. Tap **photo 37** in the answer to open that exact photo and check it.
-- **Compares answers.** Ask up to four models in the same chat, without typing your question again.
-- **Turns receipts into a table.** Check the table against your photos, then save it as CSV for a spreadsheet.
-- **Steers your PC.** [Pair Orbit Desktop](docs/DESKTOP-PREVIEW.md#pair-a-pc) over your own network, then start Fleet tasks, answer their questions, approve plans and review finished work.
-- **Draws formulas and diagrams.** LaTeX math and Mermaid diagrams appear as pictures, drawn on the phone without internet.
-- **Brings your chats along.** Import them from ChatGPT, RikkaHub, Kelivo, Chatbox, Cherry Studio or Orbit Desktop, and back up the text of your chats as one file.
+- **Reads 200 screenshots in one message.** Tap **photo 37** in the answer to open that exact photo and check it.
+- **Compares answers.** Ask up to four models in the same chat.
+- **Turns receipts into a table.** Check it against your photos, then save it as CSV.
+- **Steers your PC.** [Pair Orbit Desktop](docs/DESKTOP-PREVIEW.md#pair-a-pc) to start Fleet tasks, approve plans and review finished work.
+- **Draws formulas and diagrams** on the phone, without internet.
+- **Brings your chats along** from ChatGPT, RikkaHub, Kelivo, Chatbox, Cherry Studio or Orbit Desktop.
 
 <picture><source media="(prefers-reduced-motion: reduce)" srcset="docs/brand/photo-fares.png"><img width="100%" src="docs/brand/photo-fares.gif" alt="Orbit reads 200 train fares in five parts, after asking first. The three cheapest are Lyon (€17), Nice (€21) and Paris (€26). Tapping photo 37 opens the Lyon fare."></picture>
 
-*The real app with fictional fares and a simulated reply. Waits are shortened.* [Still image](docs/brand/photo-fares.png)
+*The real app with fictional fares and a simulated reply. Waits are shortened.*
 
 ## Start free
 
-Orbit is free, and you can look at a made-up example before you set anything up. Get a [Google Gemini key](https://aistudio.google.com/apikey) without a card, choose a free model on OpenRouter, or connect [LM Studio or Ollama on your PC](docs/OLLAMA.md). OpenAI, Anthropic, Groq, Mistral, DeepSeek, xAI and [your own server](docs/PROVIDERS.md) work too, and hosted services may charge for each request.
+Look at a made-up example first, without setting anything up. Then get a [Google Gemini key](https://aistudio.google.com/apikey) without a card, choose a free model on OpenRouter, or connect [LM Studio or Ollama on your PC](docs/OLLAMA.md). [Many other providers](docs/PROVIDERS.md) and your own server work too. Hosted services may charge for each request.
 
 ## Screenshots
 
@@ -59,8 +59,8 @@ Orbit is free, and you can look at a made-up example before you set anything up.
 
 ## Help and contributing
 
-Start with the [documentation](docs/README.md), the [FAQ](docs/FAQ.md) or [troubleshooting](docs/TROUBLESHOOTING.md). If something still goes wrong, [report a bug](https://github.com/orcaonmars/Orbit/issues/new/choose) without keys, pairing codes or private messages. Report a security problem privately, as described in [Security](SECURITY.md). To work on Orbit, read [Contributing](CONTRIBUTING.md) and pick a [good first issue](docs/GOOD-FIRST-ISSUES.md). The tests run on your computer and need no phone, model account or key.
+Read the [documentation](docs/README.md), the [FAQ](docs/FAQ.md) or [troubleshooting](docs/TROUBLESHOOTING.md). [Report a bug](https://github.com/orcaonmars/Orbit/issues/new/choose) without keys or private messages, and a security problem [privately](SECURITY.md). To help out, read [Contributing](CONTRIBUTING.md) and pick a [good first issue](docs/GOOD-FIRST-ISSUES.md).
 
 ## License
 
-Orbit is released under the [MIT License](LICENSE). Orbit is made by [Orcaonmars](https://github.com/orcaonmars).
+[MIT License](LICENSE). Made by [Orcaonmars](https://github.com/orcaonmars).
