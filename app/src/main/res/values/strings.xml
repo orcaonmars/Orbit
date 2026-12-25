@@ -169,6 +169,18 @@
     <string name="reply_compare">Ask another model</string>
     <string name="reply_branch">Branch from here</string>
     <string name="reply_select_text">Select text</string>
+    <string name="message_copy_text">Copy text</string>
+    <string name="message_copy_markdown">Copy as Markdown</string>
+    <string name="message_select_done">Done selecting</string>
+    <string name="message_delete_title">Delete this message?</string>
+    <string name="message_delete_reply_title">Delete this reply?</string>
+    <string name="message_delete_text">It is removed from this chat. You can’t undo this.</string>
+    <string name="message_delete_reply_text">Your question stays. You can’t undo this.</string>
+    <string name="message_delete_versions">Its earlier versions go too.</string>
+    <plurals name="message_delete_with_replies">
+        <item quantity="one">Its reply is deleted too. You can’t undo this.</item>
+        <item quantity="other">Its %1$d replies are deleted too. You can’t undo this.</item>
+    </plurals>
     <string name="reply_more_actions">More reply actions</string>
     <string name="reply_code_label">Code</string>
     <string name="reply_code_copy">Copy</string>

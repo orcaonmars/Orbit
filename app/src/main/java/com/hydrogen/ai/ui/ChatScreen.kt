@@ -470,6 +470,7 @@ fun ChatScreen(
             onShowVersion = viewModel::showVersion,
             onCompare = viewModel::compareWith,
             onBranch = viewModel::branchFrom,
+            onDeleteMessage = viewModel::deleteMessage,
             onLoadModels = viewModel::loadModelList,
             onSetSystemPrompt = viewModel::setSystemPrompt,
             onSetSpendCap = viewModel::setSpendCap,

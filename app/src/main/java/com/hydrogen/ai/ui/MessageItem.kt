@@ -32,7 +32,6 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -83,8 +82,10 @@ import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
+import androidx.activity.compose.BackHandler
+import androidx.compose.ui.res.stringResource
+import com.hydrogen.ai.model.PlainReply
 import com.hydrogen.ai.BuildConfig
 import com.hydrogen.ai.R
 import com.hydrogen.ai.model.AttachmentManifestItem
@@ -101,7 +102,6 @@ import com.hydrogen.ai.ui.theme.LocalOrbitShapeTokens
 import com.hydrogen.ai.ui.theme.OrbitIcons
 import com.hydrogen.ai.ui.theme.OrbitTheme
 import java.util.Locale
-import kotlin.math.roundToInt
 
 /** What was asked of the model beyond the defaults, in the phone's language; null when nothing was. */
 internal fun requestNote(resources: Resources, profile: com.hydrogen.ai.model.ReplyRequestProfile?): String? = when {
@@ -139,6 +139,9 @@ internal fun MessageItem(
     canEdit: () -> Boolean,
     isBeingEdited: Boolean = false,
     onEdit: () -> Unit = {},
+    /** What Delete would remove, this message first; empty when it can't be deleted now. Asked for when the sheet opens. */
+    removedWith: () -> List<ChatMessage> = { emptyList() },
+    onDelete: () -> Unit = {},
     isSpeaking: Boolean = false,
     onToggleSpeak: () -> Unit = {},
     modelLabel: String? = null,
@@ -166,10 +169,22 @@ internal fun MessageItem(
 ) {
     val uiResources = LocalResources.current
     val spokenWords = remember(uiResources, uiResources.configuration) { SpokenMessageWords(uiResources) }
+    var sheetOpen by remember(message.id) { mutableStateOf(false) }
+    // Choosing words by hand needs the long press for itself.
+    var selecting by remember(message.id) { mutableStateOf(false) }
+    var deleting by remember(message.id) { mutableStateOf(false) }
+    if (deleting) DeleteMessageDialog(remember(message) { removedWith() }, onDelete, onDismiss = { deleting = false })
+    val delete = { MessageChoice(R.string.saved_prompts_delete, OrbitIcons.Delete, negative = true) { deleting = true } }
     if (message.role == MessageRole.USER) {
         val context = LocalContext.current
         val haptics = LocalHapticFeedback.current
-        var menuOpen by remember { mutableStateOf(false) }
+        val choices = {
+            copyChoices(message.content, message.content.trim()) { copyOrbitText(context, "Orbit message", it, haptics) } + listOfNotNull(
+                MessageChoice(R.string.reply_select_text, OrbitIcons.SelectText) { selecting = true },
+                if (canEdit()) MessageChoice(R.string.ui_edit_and_resend, OrbitIcons.Edit, onPick = onEdit) else null,
+                if (removedWith().isEmpty()) null else delete()
+            )
+        }
         val orbit = OrbitTheme.colors
         Column(
             modifier = modifier
@@ -180,62 +195,49 @@ internal fun MessageItem(
         ) {
             MessageAttachments(message)
             if (message.content.isNotBlank()) {
-                Box {
-                    // Your own words sit in a soft bubble with one sharp corner toward you; tap or long-press for
-                    // Copy / Edit (docs/ORBIT_DESIGN.md, "Messages").
-                    Box(
-                        modifier = Modifier
-                            .widthIn(max = USER_BUBBLE_MAX_WIDTH)
-                            .alpha(if (isBeingEdited) 0.45f else 1f)
-                            .clip(LocalOrbitShapeTokens.current.bubble)
-                            .background(orbit.bubble)
-                            .combinedClickable(
-                                onClickLabel = uiResources.getString(R.string.ui_message_options),
-                                onLongClickLabel = uiResources.getString(R.string.ui_message_options),
-                                onClick = { menuOpen = true },
-                                onLongClick = {
-                                    haptics.performHapticFeedback(HapticFeedbackType.LongPress)
-                                    menuOpen = true
-                                }
-                            )
-                            .semantics {
-                                // "You, 2 minutes ago: …" — the whole text, since this node replaces it for TalkBack.
-                                contentDescription = MessageA11y.label(
-                                    role = message.role,
-                                    content = message.content,
-                                    createdAtMs = message.createdAtEpochMs,
-                                    nowMs = System.currentTimeMillis(),
-                                    attachmentCount = message.attachments.size,
-                                    maxBodyChars = Int.MAX_VALUE,
-                                    words = spokenWords
-                                )
+                // Your own words sit in a soft bubble with one sharp corner toward you; tap or long-press for
+                // what can be done with them (docs/ORBIT_DESIGN.md, "Messages").
+                Box(
+                    modifier = Modifier
+                        .widthIn(max = USER_BUBBLE_MAX_WIDTH)
+                        .alpha(if (isBeingEdited) 0.45f else 1f)
+                        .clip(LocalOrbitShapeTokens.current.bubble)
+                        .background(orbit.bubble)
+                        .then(if (selecting) Modifier else Modifier.combinedClickable(
+                            onClickLabel = uiResources.getString(R.string.ui_message_options),
+                            onLongClickLabel = uiResources.getString(R.string.ui_message_options),
+                            onClick = { sheetOpen = true },
+                            onLongClick = {
+                                haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+                                sheetOpen = true
                             }
-                    ) {
+                        ).messageActions(choices).semantics {
+                            // "You, 2 minutes ago: …" — the whole text, since this node replaces it for TalkBack.
+                            contentDescription = MessageA11y.label(
+                                role = message.role,
+                                content = message.content,
+                                createdAtMs = message.createdAtEpochMs,
+                                nowMs = System.currentTimeMillis(),
+                                attachmentCount = message.attachments.size,
+                                maxBodyChars = Int.MAX_VALUE,
+                                words = spokenWords
+                            )
+                        })
+                ) {
+                    val words = @Composable {
                         Text(
                             text = message.content,
                             style = MaterialTheme.typography.bodyLarge,
                             color = orbit.text,
                             // The bubble's label already holds these words. Left visible, TalkBack says them twice.
-                            modifier = Modifier.semantics { hideFromAccessibility() }
+                            modifier = (if (selecting) Modifier else Modifier.semantics { hideFromAccessibility() })
                                 .padding(horizontal = OrbitTheme.space.m, vertical = OrbitTheme.space.s)
                         )
                     }
-                    OrbitMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
-                        val copyMark = rememberCopyMark()
-                        CloseAfterCopy(copyMark.on) { menuOpen = false }
-                        CopyMenuItem(copyMark.on) { copyMark.after(copyOrbitText(context, "Orbit message", message.content, haptics)) }
-                        if (canEdit()) {
-                            OrbitMenuItem(
-                                text = { Text(uiResources.getString(R.string.ui_edit_and_resend)) },
-                                leadingIcon = { Icon(OrbitIcons.Edit, contentDescription = null) },
-                                onClick = {
-                                    menuOpen = false
-                                    onEdit()
-                                }
-                            )
-                        }
-                    }
+                    if (selecting) SelectionContainer { words() } else words()
                 }
+                if (selecting) SelectingDone { selecting = false }
+                if (sheetOpen) MessageSheet(message.content.trim(), choices(), onClose = { sheetOpen = false })
             }
             VersionSwitcher(message, versionsEnabled, onShowVersion)
             if (isBeingEdited) {
@@ -262,19 +264,25 @@ internal fun MessageItem(
             }
         val actions = rememberReplyActions(message, isSending, onRetry, canRegenerate, isSpeaking, onToggleSpeak, onCompare, onBranch, shareText,
             pictureText = if (screenshotResult || shareText == null) null else AnswerPicture.markdown(message, temporaryChat))
-        // Choosing words by hand needs the long press for itself, so the reply gets its row back meanwhile.
-        var selecting by remember(message.id) { mutableStateOf(false) }
-        val row = newest || isSpeaking || selecting || actions.available.isEmpty()
-        var menuAt by remember(message.id) { mutableStateOf<IntOffset?>(null) }
+        val row = newest || isSpeaking || actions.available.isEmpty()
+        val held = actions.available.isNotEmpty() && !selecting
         val haptics = LocalHapticFeedback.current
+        val context = LocalContext.current
+        val plain = remember(actions.text) { lazy(LazyThreadSafetyMode.NONE) { PlainReply.of(actions.text) } }
+        val choices = {
+            actions.choices(plain.value, if (screenshotResult || message.content.isBlank()) null else ({ selecting = true })) {
+                copyOrbitText(context, "Orbit message", it, haptics)
+            } + listOfNotNull(if (removedWith().isEmpty()) null else delete())
+        }
         val options = uiResources.getString(R.string.ui_message_options)
         val focus = remember { MutableInteractionSource() }
         // For TalkBack and a keyboard, on whichever part of the reply is announced.
-        val menuKeys = if (row) Modifier else Modifier
-            .semantics { onLongClick(options) { menuAt = IntOffset.Zero; true } }
+        val menuKeys = if (!held) Modifier else Modifier
+            .semantics { onLongClick(options) { sheetOpen = true; true } }
+            .messageActions(choices)
             .onKeyEvent {
                 val opens = it.key == Key.Menu || it.key == Key.Enter || it.key == Key.DirectionCenter
-                if (opens && it.type == KeyEventType.KeyUp) menuAt = IntOffset.Zero
+                if (opens && it.type == KeyEventType.KeyUp) sheetOpen = true
                 opens
             }
             // Shows where the keyboard is, like the ripple on a button does.
@@ -284,10 +292,10 @@ internal fun MessageItem(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .then(if (row) Modifier else Modifier.pointerInput(message.id) {
+                .then(if (!held) Modifier else Modifier.pointerInput(message.id) {
                     detectTapGestures(onLongPress = {
                         haptics.performHapticFeedback(HapticFeedbackType.LongPress)
-                        menuAt = IntOffset(it.x.roundToInt(), it.y.roundToInt())
+                        sheetOpen = true
                     })
                 })
                 .padding(horizontal = OrbitTheme.space.xs)
@@ -334,7 +342,7 @@ internal fun MessageItem(
                     // While words are arriving the spinning mark is the only sign of life, so it speaks for itself.
                     // Before the first word, the "Thinking" line below says it instead.
                     spokenState = if (working && message.content.isNotBlank()) LocalResources.current.getString(R.string.reply_still_writing) else null,
-                    menu = if (announceAsOne || row) null else menuKeys,
+                    menu = if (announceAsOne || !held) null else menuKeys,
                     modifier = Modifier.weight(1f)
                 )
                 // A regenerated reply's versions sit at the end of its header line: the action row under the
@@ -355,7 +363,7 @@ internal fun MessageItem(
                 message, isSending, onRetry, showBody = !screenshotResult, onOpenSettings = onOpenSettings,
                 serviceName = serviceName, keyPage = keyPage, ownServer = ownServer,
                 readingPhotos = readingPhotos, waitLabel = waitLabel, replyPhotos = replyPhotos,
-                temporaryChat = temporaryChat, bodyInLabel = textInLabel, selectable = row,
+                temporaryChat = temporaryChat, bodyInLabel = textInLabel, selectable = !held,
                 onContinue = onContinue, waited = waited
             )
             if (!screenshotResult && message.status == MessageStatus.COMPLETED && message.requestProfile?.webSearchEnabled == true) {
@@ -364,17 +372,20 @@ internal fun MessageItem(
             extra?.invoke()
             if (offerPdf) MakePdfOffer(PdfMarkdown.plainText(message.content))
             if (newest && !screenshotResult) ReplyTelemetryLine(message)
+            if (selecting) SelectingDone { selecting = false }
             if (row) ReplyActionRow(message, actions)
             followUps?.invoke()
         }
-        // Stands where the finger was, so the menu of a long reply opens beside it.
-        Box(Modifier.offset { menuAt ?: IntOffset.Zero }.size(0.dp)) {
-            ReplyMenu(actions, expanded = menuAt != null,
-                onSelectText = if (screenshotResult || message.content.isBlank()) null else ({ selecting = true }),
-                onClose = { menuAt = null })
-        }
+        if (sheetOpen) MessageSheet(plain.value, choices(), onClose = { sheetOpen = false })
         }
     }
+}
+
+/** Ends choosing words by hand, so a long press opens the message's options again. */
+@Composable
+private fun SelectingDone(onDone: () -> Unit) {
+    BackHandler(onBack = onDone)
+    TextButton(onClick = onDone) { Text(stringResource(R.string.message_select_done)) }
 }
 
 /**

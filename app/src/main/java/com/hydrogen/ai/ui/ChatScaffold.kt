@@ -106,6 +106,7 @@ import com.hydrogen.ai.model.ContextUsage
 import com.hydrogen.ai.model.ContinuePolicy
 import com.hydrogen.ai.model.Conversation
 import com.hydrogen.ai.model.ConversationMarkdownExporter
+import com.hydrogen.ai.model.DeleteMessagePolicy
 import com.hydrogen.ai.model.EditResendPolicy
 import com.hydrogen.ai.model.ImageLimits
 import com.hydrogen.ai.model.MessageRole
@@ -230,6 +231,7 @@ internal fun ChatScaffold(
     onShowVersion: (messageId: String, target: Int) -> Unit = { _, _ -> },
     onCompare: (String) -> Unit = {},
     onBranch: (String) -> Unit = {},
+    onDeleteMessage: (String) -> Unit = {},
     onLoadModels: () -> Unit = {},
     onSetSystemPrompt: (conversationId: String, text: String) -> Unit = { _, _ -> },
     onSetSpendCap: (conversationId: String, nanoUsd: Long?) -> Unit = { _, _ -> },
@@ -478,6 +480,7 @@ internal fun ChatScaffold(
             onCompare = onCompare,
             onTemporaryProfile = onTemporaryProfile,
             onBranch = onBranch,
+            onDeleteMessage = onDeleteMessage,
             // Hidden during voice chat: that loop sends what you say, not taps.
             onLoadModels = onLoadModels,
             onDraftChange = onDraftChange,
@@ -529,6 +532,7 @@ internal fun ChatBodyContent(
     onSetSystemPrompt: (conversationId: String, text: String) -> Unit,
     onAskPcAction: (messageId: String, action: AskPcCardAction) -> Unit,
     onOpenProject: (String) -> Unit = {},
+    onDeleteMessage: (String) -> Unit = {},
     readingPhotoReplyId: String? = null,
     replyWait: ReplyWait? = null,
     findOpen: Boolean = false,
@@ -878,6 +882,14 @@ internal fun ChatBodyContent(
                         },
                         isBeingEdited = message.id == state.editingMessageId,
                         onEdit = { onEditMessage(message.id) },
+                        removedWith = {
+                            if (state.isSending || state.editingMessageId != null) emptyList()
+                            else DeleteMessagePolicy.removed(messages, message.id)
+                        },
+                        onDelete = {
+                            if (speaker.speakingId == message.id) speaker.stop()
+                            onDeleteMessage(message.id)
+                        },
                         isSpeaking = speaker.speakingId == message.id,
                         onToggleSpeak = { speaker.toggle(message.id, PdfMarkdown.plainText(message.content)) },
                         onOpenSettings = onOpenSettings,

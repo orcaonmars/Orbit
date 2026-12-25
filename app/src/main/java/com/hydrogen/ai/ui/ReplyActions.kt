@@ -45,12 +45,14 @@ import com.hydrogen.ai.model.MessageStatus
 import com.hydrogen.ai.ui.theme.OrbitIcons
 import com.hydrogen.ai.ui.theme.OrbitTheme
 
-/** What can be done with one reply, shared by the row under the newest reply and the long-press menu of the others. */
+/** What can be done with one reply, shared by the row under the newest reply and the long-press sheet. */
 internal class ReplyActions(
     val available: List<ReplyAction>,
     val speaking: Boolean,
     /** True for a moment after a copy, while the button or menu row shows a check. */
     val justCopied: Boolean,
+    /** What Copy copies, Markdown included. */
+    val text: String,
     private val sending: Boolean,
     private val onPerform: (ReplyAction) -> Unit
 ) {
@@ -117,7 +119,7 @@ internal fun rememberReplyActions(
     var picturing by rememberSaveable(message.id) { mutableStateOf(false) }
     if (picturing && pictureText != null) AnswerPictureDialog(pictureText, message.modelId) { picturing = false }
 
-    return ReplyActions(available, isSpeaking, copyMark.on, isSending) { action ->
+    return ReplyActions(available, isSpeaking, copyMark.on, copyText, isSending) { action ->
         when (action) {
             ReplyAction.COPY -> copyMark.after(copyOrbitText(context, "Orbit message", copyText, haptics))
             ReplyAction.READ -> onToggleSpeak()
@@ -205,6 +207,14 @@ internal fun ReplyActionRow(message: ChatMessage, actions: ReplyActions) {
     }
 }
 
+/** Rows for the long-press sheet. Copying is a choice of its own there, see [copyChoices]. */
+internal fun ReplyActions.choices(plain: String, onSelectText: (() -> Unit)?, copy: (String) -> Boolean): List<MessageChoice> {
+    val order = listOf(ReplyAction.RETRY, ReplyAction.READ, ReplyAction.BRANCH, ReplyAction.SHARE, ReplyAction.PICTURE, ReplyAction.COMPARE)
+    return copyChoices(text, plain, copy) +
+        listOfNotNull(onSelectText?.let { MessageChoice(R.string.reply_select_text, OrbitIcons.SelectText, onPick = it) }) +
+        order.filter { it in available }.map { MessageChoice(label(it), icon(it), enabled(it)) { perform(it) } }
+}
+
 @Composable
 private fun ReplyMenuItems(actions: ReplyActions, shown: List<ReplyAction>, onClose: () -> Unit) {
     CloseAfterCopy(actions.justCopied && ReplyAction.COPY in shown, onClose)
@@ -215,20 +225,6 @@ private fun ReplyMenuItems(actions: ReplyActions, shown: List<ReplyAction>, onCl
             leadingIcon = { Icon(actions.icon(action), contentDescription = null) },
             enabled = actions.enabled(action),
             onClick = { onClose(); actions.perform(action) }
-        )
-    }
-}
-
-/** Everything an older reply can do, opened by a long press on it. */
-@Composable
-internal fun ReplyMenu(actions: ReplyActions, expanded: Boolean, onSelectText: (() -> Unit)?, onClose: () -> Unit) {
-    OrbitMenu(expanded = expanded, onDismissRequest = onClose) {
-        ReplyMenuItems(actions, actions.available, onClose)
-        // The long press opens this menu, so picking out a few words is asked for here.
-        if (onSelectText != null) OrbitMenuItem(
-            text = { Text(stringResource(R.string.reply_select_text)) },
-            leadingIcon = { Icon(OrbitIcons.SelectText, contentDescription = null) },
-            onClick = { onClose(); onSelectText() }
         )
     }
 }
