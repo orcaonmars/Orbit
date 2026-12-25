@@ -52,6 +52,7 @@ internal fun DeskTasks(
     val uiResources = LocalResources.current
     val space = OrbitTheme.space
     var folder by remember(info.folders) { mutableStateOf(info.folders.singleOrNull()) }
+    val (waiting, rest) = remember(controller.tasks) { controller.tasks.partition { it.pending > 0 } }
     val list = rememberLazyListState()
     LaunchedEffect(controller.problem, controller.previousTaskNotListed) {
         if (controller.problem != null || controller.previousTaskNotListed) list.scrollToItem(0)
@@ -62,6 +63,10 @@ internal fun DeskTasks(
         verticalArrangement = Arrangement.spacedBy(space.m)
     ) {
         item { DeskNavigation(controller) }
+        if (waiting.isNotEmpty()) {
+            item { DeskHeading(uiResources.getString(R.string.desk_needs_you)) }
+            items(waiting, key = { it.id }) { DeskTaskRow(it, controller) }
+        }
         item {
             if (info.folders.isEmpty()) {
                 DeskCard {
@@ -114,26 +119,30 @@ internal fun DeskTasks(
             if (controller.busy) DeskLoading(uiResources.getString(R.string.ui_getting_projects_from_your_pc))
             else DeskHint(uiResources.getString(R.string.ui_tasks_in_shared_folders_will_appear_here_after_you))
         }
-        items(controller.tasks, key = { it.id }) { item ->
-            Surface(
-                onClick = { controller.open(item.id) }, enabled = !controller.busy,
-                shape = OrbitTheme.shapes.l, color = OrbitTheme.colors.surface
-            ) {
-                Row(
-                    Modifier.fillMaxWidth().padding(space.l), verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(space.s)
-                ) {
-                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(space.xs)) {
-                        Text(item.title.ifBlank { "Untitled task" }, style = OrbitTheme.type.titleMedium)
-                        DeskStatus(item)
-                    }
-                    Icon(OrbitIcons.ChevronRight, null, tint = OrbitTheme.colors.muted)
-                }
-            }
-        }
+        items(rest, key = { it.id }) { DeskTaskRow(it, controller) }
         item {
             DeskHint(uiResources.getString(R.string.ui_tasks_keep_running_on_your_pc_after_you_disconnect))
             TextButton(onClick = controller::disconnect) { Text(uiResources.getString(R.string.ui_disconnect_from_pc)) }
+        }
+    }
+}
+
+@Composable
+private fun DeskTaskRow(item: DeskSummary, controller: DeskController) {
+    val space = OrbitTheme.space
+    Surface(
+        onClick = { controller.open(item.id) }, enabled = !controller.busy,
+        shape = OrbitTheme.shapes.l, color = OrbitTheme.colors.surface
+    ) {
+        Row(
+            Modifier.fillMaxWidth().padding(space.l), verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(space.s)
+        ) {
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(space.xs)) {
+                Text(item.title.ifBlank { "Untitled task" }, style = OrbitTheme.type.titleMedium)
+                DeskStatus(item)
+            }
+            Icon(OrbitIcons.ChevronRight, null, tint = OrbitTheme.colors.muted)
         }
     }
 }
@@ -179,7 +188,7 @@ private fun DeskStatus(summary: DeskSummary, detailed: Boolean = false) {
     ) {
         DeskWatchBadge(watch)
         Text(
-            "${summary.folder}  /  ${summary.mode.replaceFirstChar { it.uppercase() }}",
+            uiResources.getString(R.string.desk_two, summary.folder, summary.mode.replaceFirstChar { it.uppercase() }),
             style = OrbitTheme.type.bodySmall, color = OrbitTheme.colors.muted
         )
     }
@@ -231,15 +240,14 @@ internal fun DeskTaskPanel(controller: DeskController, task: DeskTask) {
         if (task.error != null) item { DeskProblem(task.error) }
         items(pending, key = { "pending-" + it.id }) { step ->
             DeskCard {
-                Text(if (step.risks.isNotEmpty()) uiResources.getString(R.string.ui_risky_step) else step.kind.replace('_', ' ').replaceFirstChar { it.uppercase() },
-                    style = OrbitTheme.type.labelMedium,
-                    color = if (step.risks.isNotEmpty()) OrbitTheme.colors.warning else OrbitTheme.colors.muted)
-                Text(step.title.ifBlank { step.kind }, style = OrbitTheme.type.titleMedium)
-                Button({ review = DeskReview(task.summary.id, step) }, enabled = !busy, shape = OrbitButtonShape) {
-                    Text(uiResources.getString(R.string.ui_review_step))
-                }
+                Text(uiResources.getString(DeskAnswers.of(step).question), style = OrbitTheme.type.titleMedium)
+                DeskHint(step.command?.take(200) ?: step.title.ifBlank { step.kind.replace('_', ' ') })
+                if (step.risks.isNotEmpty()) DeskWarning(step.risks.joinToString("\n"))
+                OrbitButton(uiResources.getString(R.string.ui_review_step), { review = DeskReview(task.summary.id, step) },
+                    Modifier.fillMaxWidth(), enabled = !busy)
             }
         }
+        controller.receipts[task.summary.id]?.let { item(key = "receipts") { DeskReceipts(it) } }
         if (task.summary.pending > pending.size) item { DeskHint(uiResources.getString(R.string.ui_open_this_task_on_the_pc_to_review_earlier)) }
         if (task.summary.pending == 0 && task.steps.isEmpty() && task.messages.isEmpty() &&
             task.todos.isEmpty() && task.output.isBlank() && task.error == null && !task.thinking
@@ -278,7 +286,7 @@ internal fun DeskTaskPanel(controller: DeskController, task: DeskTask) {
         items(task.steps.filterNot { it.pending }.asReversed(), key = { "step-" + it.id }) { step ->
             var expanded by remember { mutableStateOf(false) }
             DeskCard {
-                DeskHint("${step.kind.replace('_', ' ')}  /  ${step.status}")
+                DeskHint(uiResources.getString(R.string.desk_two, step.kind.replace('_', ' ').replaceFirstChar { it.uppercase() }, step.status))
                 Text(step.title.ifBlank { step.kind })
                 if (step.output != null || step.diff != null) {
                     TextButton({ expanded = !expanded }) { Text(if (expanded) uiResources.getString(R.string.ui_hide_details) else uiResources.getString(R.string.ui_view_details)) }

@@ -431,6 +431,7 @@ internal fun DeskFleetPanel(controller: DeskController) {
                 if (controller.info?.fleetDecide == true) FleetAskReview(item, ready, review = { asking = it }) { ask ->
                     if (session === controller.draftSession) controller.decideFleet(ask, approve = false, confirmedRisk = false)
                 }
+                controller.receipts[item.id]?.let { DeskReceipts(it) }
                 if (steering == item.id && item.steerable) {
                     DeskDraftField(controller.draftSession, DeskDraft.Guidance, item.id, guidance, ready) {
                         guidance = it
