@@ -4,6 +4,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -54,7 +55,9 @@ internal enum class NoticeKind(val icon: ImageVector) {
 
 internal class ChatNoticeAction(val label: String, val run: () -> Unit)
 
-internal class ChatNotice(val kind: NoticeKind, val text: String, val action: ChatNoticeAction? = null)
+internal class ChatNotice(val kind: NoticeKind, val text: String, val action: ChatNoticeAction? = null,
+    /** A second way to answer, beside [action]. */
+    val other: ChatNoticeAction? = null)
 
 /** The height closed notices may use, the text of the notice the reader opened, and whether all notices show. */
 internal class NoticeRoom(val height: Dp, opened: MutableState<String?>, all: MutableState<Boolean>) {
@@ -85,7 +88,7 @@ internal fun NoticeStack(notices: List<ChatNotice>, room: NoticeRoom) {
     if (notices.isEmpty()) return
     val uiResources = LocalResources.current
     val shown = if (room.all) notices else notices.take(1)
-    shown.forEach { NoticeCard(it.kind, it.text, it.action, room, below = if (more > 0) OrbitTheme.space.touch else 0.dp) }
+    shown.forEach { NoticeCard(it.kind, it.text, it.action, room, other = it.other, below = if (more > 0) OrbitTheme.space.touch else 0.dp) }
     if (more > 0) {
         TextButton(
             onClick = { room.all = !room.all },
@@ -106,7 +109,8 @@ internal fun NoticeStack(notices: List<ChatNotice>, room: NoticeRoom) {
  * of it. A notice with an action is never shortened: the reader must be able to see what they agree to before the button.
  */
 @Composable
-internal fun NoticeCard(kind: NoticeKind, text: String, action: ChatNoticeAction? = null, room: NoticeRoom? = null, below: Dp = 0.dp) {
+internal fun NoticeCard(kind: NoticeKind, text: String, action: ChatNoticeAction? = null, room: NoticeRoom? = null, below: Dp = 0.dp,
+    other: ChatNoticeAction? = null) {
     val uiResources = LocalResources.current
     val space = OrbitTheme.space
     val style = MaterialTheme.typography.bodySmall
@@ -150,7 +154,11 @@ internal fun NoticeCard(kind: NoticeKind, text: String, action: ChatNoticeAction
                     modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite }
                 )
                 if (action != null) {
-                    TextButton(onClick = action.run, contentPadding = PaddingValues(end = space.m)) { Text(action.label) }
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(space.s)) {
+                        listOfNotNull(action, other).forEach {
+                            TextButton(onClick = it.run, contentPadding = PaddingValues(end = space.m)) { Text(it.label) }
+                        }
+                    }
                 }
             }
         }

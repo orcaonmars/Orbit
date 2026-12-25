@@ -50,6 +50,28 @@ class UpdateCheckTest {
         assertTrue(shown.isEmpty())
     }
 
+    @Test fun theQuestionWaitsForThreeRepliesAndASecondOpening() {
+        updates().opened()
+        assertFalse(updates().mayAsk(3))
+        updates().opened()
+        assertFalse(updates().mayAsk(2))
+        assertTrue(updates().mayAsk(3))
+        repeat(9) { updates().opened() }
+        // Only what the question needs is kept.
+        assertEquals(2, prefs.getInt("opens", 0))
+        updates().allow(false)
+        assertFalse(updates().mayAsk(3))
+    }
+
+    @Test fun androidIsAskedForNotificationsOnceAndOnlyAboutANewVersion() = runBlocking {
+        assertFalse(updates().takePermissionRequest())
+        updates().allow(true)
+        assertFalse(updates().takePermissionRequest())
+        updates().checkIfDue()
+        assertTrue(updates().takePermissionRequest())
+        assertFalse(updates().takePermissionRequest())
+    }
+
     @Test fun turningItOffStopsLaterChecks() = runBlocking {
         updates().apply { allow(true); checkIfDue() }
         now += DAY

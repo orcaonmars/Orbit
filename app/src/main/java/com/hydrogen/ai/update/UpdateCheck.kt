@@ -49,6 +49,24 @@ class UpdateCheck(
     )
     val state: StateFlow<UpdateState> = _state.asStateFlow()
 
+    /** Counts how often Orbit was opened, and only as far as the question needs. */
+    fun opened() {
+        val opens = prefs.getInt(OPENS, 0)
+        if (opens < OPENS_BEFORE_ASKING) prefs.edit { putInt(OPENS, opens + 1) }
+    }
+
+    /** Nobody is asked while they are still finding out what Orbit is. */
+    fun mayAsk(repliesDone: Int): Boolean =
+        _state.value.allowed == null && repliesDone >= REPLIES_BEFORE_ASKING && prefs.getInt(OPENS, 0) >= OPENS_BEFORE_ASKING
+
+    /** True once, when there is a first new version to tell about and Android has not been asked for notifications yet. */
+    fun takePermissionRequest(): Boolean {
+        val (allowed, version) = _state.value
+        if (allowed != true || version == null || prefs.getBoolean(ASKED_PERMISSION, false)) return false
+        prefs.edit { putBoolean(ASKED_PERMISSION, true) }
+        return true
+    }
+
     fun allow(allowed: Boolean) {
         prefs.edit { putBoolean(ALLOWED, allowed) }
         _state.update { it.copy(allowed = allowed) }
@@ -87,7 +105,11 @@ class UpdateCheck(
     companion object {
         const val PREFS = "orbit_updates"
         const val ALLOWED = "allowed"
+        const val REPLIES_BEFORE_ASKING = 3
+        const val OPENS_BEFORE_ASKING = 2
         const val RELEASE_PAGE = "https://github.com/orcaonmars/Orbit/releases/latest"
+        private const val OPENS = "opens"
+        private const val ASKED_PERMISSION = "asked_permission"
         private const val CHECKED_AT = "checked_at"
         private const val NEWEST = "newest"
         private const val ANNOUNCED = "announced"

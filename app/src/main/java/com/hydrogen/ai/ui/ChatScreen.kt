@@ -412,6 +412,7 @@ fun ChatScreen(
             },
             onTemporaryProfile = viewModel::setTemporaryProfile,
             onKeepConnection = viewModel::keepCurrentConnection,
+            onUpdateAnswer = rememberUpdateQuestion(updates.takeUnless { openedForATask }, state.readiness.configured, state.conversations),
             onTemporaryChat = { on -> if (on) viewModel.startTemporaryChat() else viewModel.leaveTemporaryChat() },
             onOpenSettingsHome = pages::openSettings,
             onOpenProject = { projects.sheet = it },
@@ -524,10 +525,6 @@ fun ChatScreen(
         WhatsNewSheet(onDismiss = viewModel::dismissWhatsNew)
     } else if (crashReports?.pending != null) {
         CrashReportDialog(crashReports)
-    } else if (updates != null && !openedForATask) {
-        val updateState by updates.state.collectAsStateWithLifecycle()
-        val answer = rememberUpdateAnswer(updates)
-        if (updateState.allowed == null) UpdateQuestion(answer)
     }
     if (ChatPage.PERSONAL in pages) PersonalPage(pages, viewModel, state)
     ProjectSheetHost(projects, viewModel, state, documentImporter)
