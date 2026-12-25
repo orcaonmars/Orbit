@@ -143,6 +143,16 @@ class ComposerLooksTest {
     @Test fun pastedLight() = pasted(false, 1f, "pasted-light-100")
     @Test fun pastedAtTheLargestType() = pasted(true, 2f, "pasted-dark-200")
 
+    private fun words(dark: Boolean, scale: Float, name: String) {
+        show(dark, scale, draft = "Why does this fail?\n\n$log")
+        keep(name)
+        compose.onNodeWithText("Pasted text", substring = true).assertDoesNotExist()
+    }
+
+    @Test fun openedAgainItIsOrdinaryWords() = words(true, 1f, "words-dark-100")
+    @Test fun openedAgainItIsOrdinaryWordsInLight() = words(false, 1f, "words-light-100")
+    @Test fun openedAgainItIsOrdinaryWordsAtTheLargestType() = words(true, 2f, "words-dark-200")
+
     @Test fun aPastedTextCanBeTakenOut() {
         val drafts = mutableListOf<String>()
         show(dark = true, scale = 1f, draft = "Why?\n\n$log", pastes = listOf(log), changed = { drafts += it })

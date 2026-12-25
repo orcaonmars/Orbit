@@ -245,7 +245,7 @@ class ChatDraftPersistenceTest {
                 backing.save(drafts)
             }
         }
-        val vm = model(root, delayed); advanceUntilIdle(); vm.updateDraft("PRIVATE_DRAFT"); runCurrent(); assertTrue(entered.isCompleted)
+        val vm = model(root, delayed); advanceUntilIdle(); vm.updateDraft("PRIVATE_DRAFT"); advanceTimeBy(301); runCurrent(); assertTrue(entered.isCompleted)
         vm.deleteAllLocalData(); runCurrent(); release.complete(Unit); advanceUntilIdle()
         assertTrue(backing.load().isEmpty()); assertEquals("", vm.uiState.value.draftText)
         assertTrue(root.walkTopDown().filter { it.isFile }.none { it.readText().contains("PRIVATE_DRAFT") })
