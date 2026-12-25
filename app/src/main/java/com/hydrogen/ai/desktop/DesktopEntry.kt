@@ -5,6 +5,7 @@ import androidx.compose.ui.platform.LocalResources
 import com.hydrogen.ai.R
 
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.VerticalDivider
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
@@ -18,13 +19,16 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.text.style.TextAlign
+import com.hydrogen.ai.model.AdaptiveLayout
 import com.hydrogen.ai.ui.OrbitIndicator
 import com.hydrogen.ai.ui.theme.OrbitIcons
 import android.content.Context
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -48,6 +52,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
@@ -156,14 +162,16 @@ internal object DesktopEntry {
             )
         ) {
             val space = OrbitTheme.space
+            val wide = info != null && files == null && isDeskWide()
+            val widest = if (wide) Modifier.fillMaxWidth() else Modifier.widthIn(max = OrbitTheme.width.chat).fillMaxWidth()
             Surface(Modifier.fillMaxSize(), color = OrbitTheme.colors.bg) {
                 Column(
                     Modifier.fillMaxSize().safeDrawingPadding().imePadding(),
                     horizontalAlignment = Alignment.CenterHorizontally
                 ) {
-                    DeskTopBar(controller, back, close)
+                    DeskTopBar(controller, back, close, wide)
                     // A refresh must not push the entire task or pairing form down.
-                    androidx.compose.foundation.layout.Box(Modifier.widthIn(max = OrbitTheme.width.chat).fillMaxWidth().height(space.xs)) {
+                    androidx.compose.foundation.layout.Box(widest.height(space.xs)) {
                         if (controller.busy && info != null) {
                             LinearProgressIndicator(Modifier.fillMaxWidth().semantics {
                                 contentDescription = if (files != null) uiResources.getString(R.string.ui_checking_files) else uiResources.getString(R.string.ui_updating_desktop)
@@ -171,16 +179,19 @@ internal object DesktopEntry {
                         }
                     }
                     val page = when {
+                        wide -> if (controller.showingFleet) "fleet" else "tasks"
                         task != null -> task.summary.id
                         files != null -> "shared-files"
                         info == null -> "pair"
                         controller.showingFleet -> "fleet"
                         else -> "tasks"
                     }
-                    Column(Modifier.widthIn(max = OrbitTheme.width.chat).fillMaxWidth().weight(1f).orbitArrival(page)) {
+                    Column(widest.weight(1f).orbitArrival(page)) {
                         when {
+                            info != null && controller.showingFleet -> DeskFleetPanel(controller, wide)
+                            info != null && wide -> DeskProjects(controller, info, onOpenPcFiles, onModelDraft,
+                                offerFileReview = alertToken == null)
                             task != null -> DeskTaskPanel(controller, task)
-                            info != null && controller.showingFleet -> DeskFleetPanel(controller)
                             info != null && files != null -> DeskFilePanel(
                                 info.name, files, controller.busy, back, { controller.rootFolders(files) },
                                 controller::requestFile, controller::checkFile
@@ -210,17 +221,19 @@ internal object DesktopEntry {
 
 /** The title of the PC window, with Back on a task or a file page. */
 @Composable
-internal fun DeskTopBar(controller: DeskController, back: () -> Unit, close: () -> Unit) {
+internal fun DeskTopBar(controller: DeskController, back: () -> Unit, close: () -> Unit, wide: Boolean = false) {
     val uiResources = LocalResources.current
     val space = OrbitTheme.space
     val task = controller.task
     val info = controller.info
     val files = controller.filePage
     Row(
-        Modifier.widthIn(max = OrbitTheme.width.chat).fillMaxWidth().padding(horizontal = space.xs, vertical = space.xs),
+        (if (wide) Modifier else Modifier.widthIn(max = OrbitTheme.width.chat)).fillMaxWidth()
+            .padding(horizontal = space.xs, vertical = space.xs),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        if (task != null || files != null) {
+        // With the list beside it, a task has nothing to go back to.
+        if ((task != null && !wide) || files != null) {
             IconButton(onClick = back, enabled = !controller.busy) {
                 Icon(OrbitIcons.ArrowBack, if (files != null) uiResources.getString(R.string.ui_return_to_projects) else uiResources.getString(R.string.ui_all_desktop_tasks))
             }
@@ -234,6 +247,38 @@ internal fun DeskTopBar(controller: DeskController, back: () -> Unit, close: () 
         }
         IconButton(onClick = close) { Icon(OrbitIcons.Close, uiResources.getString(R.string.ui_close_desktop)) }
     }
+}
+
+/** The same rule as for the chat list: wide enough for both, and tall enough for the keyboard. */
+@Composable
+internal fun isDeskWide(): Boolean {
+    val window = LocalWindowInfo.current.containerDpSize
+    return AdaptiveLayout.isTwoPane(window.width.value.toInt(), window.height.value.toInt(), LocalDensity.current.fontScale)
+}
+
+/** A list with what is chosen in it beside it, each scrolling on its own. */
+@Composable
+internal fun DeskPanes(list: @Composable () -> Unit, detail: @Composable () -> Unit) {
+    Row(Modifier.fillMaxSize()) {
+        Box(Modifier.width(AdaptiveLayout.CHAT_LIST_PANE_WIDTH_DP.dp).fillMaxHeight()) { list() }
+        VerticalDivider(color = OrbitTheme.colors.line)
+        Box(Modifier.weight(1f).fillMaxHeight(), contentAlignment = Alignment.TopCenter) {
+            Box(Modifier.widthIn(max = OrbitTheme.width.chat).fillMaxSize()) { detail() }
+        }
+    }
+}
+
+/** One row of a list beside its detail. The chosen one is filled, and read out as chosen. */
+@Composable
+internal fun DeskPaneRow(selected: Boolean, enabled: Boolean, choose: () -> Unit, content: @Composable ColumnScope.() -> Unit) {
+    val space = OrbitTheme.space
+    Column(
+        Modifier.fillMaxWidth().clip(OrbitTheme.shapes.m)
+            .background(if (selected) OrbitTheme.colors.surface2 else Color.Transparent)
+            .orbitChoice(selected, enabled = enabled, role = Role.Tab, onClick = choose)
+            .heightIn(min = space.touch).padding(space.m),
+        verticalArrangement = Arrangement.spacedBy(space.xs), content = content
+    )
 }
 
 @Composable
@@ -256,7 +301,7 @@ internal fun DeskHint(text: String) {
 
 /** Keep changing content in the scrolling pane, not above it. This also leaves space for the keyboard. */
 @Composable
-internal fun DeskNavigation(controller: DeskController) {
+internal fun DeskNavigation(controller: DeskController, tabs: Boolean = controller.task == null) {
     val uiResources = LocalResources.current
     val space = OrbitTheme.space
     val colors = OrbitTheme.colors
@@ -266,7 +311,7 @@ internal fun DeskNavigation(controller: DeskController) {
             Icon(OrbitIcons.Lock, null, Modifier.size(space.l), tint = colors.positive)
             Text(uiResources.getString(R.string.ui_connected_to, name), style = OrbitTheme.type.bodySmall, color = colors.muted)
         }
-        if (controller.task == null) {
+        if (tabs) {
             Row(
                 Modifier.fillMaxWidth().selectableGroup().background(colors.surface2, OrbitTheme.shapes.l)
                     .padding(space.xs),

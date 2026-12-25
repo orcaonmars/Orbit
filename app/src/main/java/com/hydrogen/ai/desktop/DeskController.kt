@@ -73,6 +73,11 @@ internal class DeskController(
         private set
     var tasks by mutableStateOf(emptyList<DeskSummary>())
         private set
+    /** The list with the open task as it is now. The PC sends changes only for that one. */
+    val listedTasks: List<DeskSummary> get() {
+        val open = task?.summary ?: return tasks
+        return if (tasks.any { it.id == open.id }) tasks.map { if (it.id == open.id) open else it } else listOf(open) + tasks
+    }
     /** True from the moment a new pairing is saved until the screen has asked about notifications. */
     var justPaired by mutableStateOf(false)
     /** Answers given here, by task, until this phone disconnects. */
@@ -94,6 +99,9 @@ internal class DeskController(
     var filePage by mutableStateOf<DeskFilePage?>(null)
         private set
     var task by mutableStateOf<DeskTask?>(null)
+        private set
+    /** The task being fetched in place of the open one, so a list beside it can mark the choice. */
+    var opening by mutableStateOf<String?>(null)
         private set
     var problem by mutableStateOf<String?>(null)
         private set
@@ -401,11 +409,13 @@ internal class DeskController(
                 client.unsubscribe(lost)
             }
         }
+        opening = null
         uncertain = false
         busy = false
     }
 
     private fun clearConnection() {
+        opening = null
         operations = null
         info = null
         task = null
@@ -515,8 +525,9 @@ internal class DeskController(
     }
 
     fun showFleet(open: Boolean) {
-        if (task != null || showingFleet == open) return
+        if (showingFleet == open) return
         submit {
+            leaveTask()
             resumeFleet = open
             showingFleet = open
             if (!open) alertFocus = null
@@ -823,19 +834,30 @@ internal class DeskController(
     }
 
     fun open(id: String) {
-        if (task != null || tasks.none { it.id == id }) return
-        submit { openSnapshot(id) }
+        if (task?.summary?.id == id || tasks.none { it.id == id }) return
+        submit {
+            opening = id
+            leaveTask()
+            openSnapshot(id)
+        }
     }
 
     fun backToTasks() {
-        val id = task?.summary?.id ?: return
+        if (task == null) return
         submit {
-            task = null
-            draft = ""
-            resumeTask = null
-            unsubscribe(id)
+            leaveTask()
             tasks = tasks()
         }
+    }
+
+    /** What was typed for a task never moves on to the next one. */
+    private suspend fun DeskClient.leaveTask() {
+        val id = task?.summary?.id ?: return
+        tasks = listedTasks
+        task = null
+        draft = ""
+        resumeTask = null
+        unsubscribe(id)
     }
 
     fun startTask(folder: String) {

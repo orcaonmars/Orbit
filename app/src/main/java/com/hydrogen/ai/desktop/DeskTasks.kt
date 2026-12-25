@@ -6,6 +6,9 @@ import com.hydrogen.ai.ui.components.OrbitFilterChip
 import androidx.compose.ui.platform.LocalResources
 import com.hydrogen.ai.R
 
+import android.content.res.Resources
+import androidx.compose.foundation.lazy.LazyListScope
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.runtime.LaunchedEffect
 import com.hydrogen.ai.ui.components.OrbitDialog
@@ -40,7 +43,6 @@ import com.hydrogen.ai.ui.components.OrbitButton
 import com.hydrogen.ai.ui.orbitArrival
 import com.hydrogen.ai.ui.theme.OrbitTheme
 
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 internal fun DeskTasks(
     controller: DeskController,
@@ -53,12 +55,8 @@ internal fun DeskTasks(
     val space = OrbitTheme.space
     var folder by remember(info.folders) { mutableStateOf(info.folders.singleOrNull()) }
     val (waiting, rest) = remember(controller.tasks) { controller.tasks.partition { it.pending > 0 } }
-    val list = rememberLazyListState()
-    LaunchedEffect(controller.problem, controller.previousTaskNotListed) {
-        if (controller.problem != null || controller.previousTaskNotListed) list.scrollToItem(0)
-    }
     LazyColumn(
-        state = list,
+        state = rememberTopOnProblem(controller),
         contentPadding = PaddingValues(space.l),
         verticalArrangement = Arrangement.spacedBy(space.m)
     ) {
@@ -67,62 +65,140 @@ internal fun DeskTasks(
             item { DeskHeading(uiResources.getString(R.string.ui_needs_you)) }
             items(waiting, key = { it.id }) { DeskTaskRow(it, controller) }
         }
-        item {
-            if (info.folders.isEmpty()) {
-                DeskCard {
-                    DeskHeading(uiResources.getString(R.string.ui_share_a_folder_first))
-                    DeskHint(uiResources.getString(R.string.ui_choose_a_project_in_phone_on_your_pc_then))
+        startItems(controller, info, uiResources, folder, { folder = it }, onOpenPcFiles, onModelDraft, offerFileReview)
+        item { DeskHeading(uiResources.getString(R.string.ui_recent_tasks)) }
+        noTasksItem(controller, uiResources)
+        items(rest, key = { it.id }) { DeskTaskRow(it, controller) }
+        disconnectItem(controller, uiResources)
+    }
+}
+
+/** The task list beside the open task, or beside the form for a new plan. */
+@Composable
+internal fun DeskProjects(
+    controller: DeskController,
+    info: DeskInfo,
+    onOpenPcFiles: (() -> Unit)?,
+    onModelDraft: ((DeskModelDraft) -> Unit)?,
+    offerFileReview: Boolean
+) {
+    val uiResources = LocalResources.current
+    val space = OrbitTheme.space
+    val open = controller.task
+    val chosen = controller.opening ?: open?.summary?.id
+    val (waiting, rest) = controller.listedTasks.partition { it.pending > 0 }
+    var folder by remember(info.folders) { mutableStateOf(info.folders.singleOrNull()) }
+    val row: @Composable (DeskSummary) -> Unit = { item ->
+        DeskPaneRow(item.id == chosen, !controller.busy, { controller.open(item.id) }) {
+            Text(item.title.ifBlank { uiResources.getString(R.string.ui_untitled_task) }, style = OrbitTheme.type.titleSmall)
+            DeskStatus(item)
+        }
+    }
+    DeskPanes(list = {
+        LazyColumn(state = rememberTopOnProblem(controller), contentPadding = PaddingValues(space.m), verticalArrangement = Arrangement.spacedBy(space.s)) {
+            item { DeskNavigation(controller, tabs = true) }
+            item {
+                DeskPaneRow(chosen == null, !controller.busy, controller::backToTasks) {
+                    Text(uiResources.getString(R.string.ui_start_a_plan), style = OrbitTheme.type.titleSmall)
+                }
+            }
+            if (waiting.isNotEmpty()) item { DeskHeading(uiResources.getString(R.string.ui_needs_you)) }
+            items(waiting, key = { it.id }) { row(it) }
+            item { DeskHeading(uiResources.getString(R.string.ui_recent_tasks)) }
+            noTasksItem(controller, uiResources)
+            items(rest, key = { it.id }) { row(it) }
+            disconnectItem(controller, uiResources)
+        }
+    }) {
+        when {
+            open != null -> DeskTaskPanel(controller, open, navigation = false)
+            controller.opening != null -> Column(Modifier.padding(space.l)) { DeskLoading(uiResources.getString(R.string.ui_updating_desktop)) }
+            else -> LazyColumn(contentPadding = PaddingValues(space.l), verticalArrangement = Arrangement.spacedBy(space.m)) {
+                startItems(controller, info, uiResources, folder, { folder = it }, onOpenPcFiles, onModelDraft, offerFileReview)
+            }
+        }
+    }
+}
+
+/** A problem is written at the top of the list, so the list goes there. */
+@Composable
+private fun rememberTopOnProblem(controller: DeskController): LazyListState {
+    val list = rememberLazyListState()
+    LaunchedEffect(controller.problem, controller.previousTaskNotListed) {
+        if (controller.problem != null || controller.previousTaskNotListed) list.scrollToItem(0)
+    }
+    return list
+}
+
+private fun LazyListScope.noTasksItem(controller: DeskController, uiResources: Resources) {
+    if (controller.listedTasks.isEmpty() && controller.problem == null) item {
+        if (controller.busy) DeskLoading(uiResources.getString(R.string.ui_getting_projects_from_your_pc))
+        else DeskHint(uiResources.getString(R.string.ui_tasks_in_shared_folders_will_appear_here_after_you))
+    }
+}
+
+private fun LazyListScope.disconnectItem(controller: DeskController, uiResources: Resources) = item {
+    DeskHint(uiResources.getString(R.string.ui_tasks_keep_running_on_your_pc_after_you_disconnect))
+    TextButton(onClick = controller::disconnect) { Text(uiResources.getString(R.string.ui_disconnect_from_pc)) }
+}
+
+/** What can be started from the phone: a plan, a look at shared files, a file link or a model on the PC. */
+@OptIn(ExperimentalLayoutApi::class)
+private fun LazyListScope.startItems(
+    controller: DeskController,
+    info: DeskInfo,
+    uiResources: Resources,
+    folder: DeskFolder?,
+    choose: (DeskFolder) -> Unit,
+    onOpenPcFiles: (() -> Unit)?,
+    onModelDraft: ((DeskModelDraft) -> Unit)?,
+    offerFileReview: Boolean
+) {
+    item {
+        if (info.folders.isEmpty()) {
+            DeskCard {
+                DeskHeading(uiResources.getString(R.string.ui_share_a_folder_first))
+                DeskHint(uiResources.getString(R.string.ui_choose_a_project_in_phone_on_your_pc_then))
+            }
+        } else {
+            DeskHeading(uiResources.getString(R.string.ui_start_a_plan))
+            DeskHint(uiResources.getString(R.string.ui_pick_a_shared_folder_your_pc_will_propose_a))
+            if (info.folders.size <= 8) {
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(OrbitTheme.space.s)) {
+                    info.folders.forEach { item ->
+                        OrbitFilterChip(
+                            selected = item == folder, onClick = { choose(item) }, enabled = !controller.busy,
+                            label = { Text(item.name) }
+                        )
+                    }
                 }
             } else {
-                DeskHeading(uiResources.getString(R.string.ui_start_a_plan))
-                DeskHint(uiResources.getString(R.string.ui_pick_a_shared_folder_your_pc_will_propose_a))
-                if (info.folders.size <= 8) {
-                    FlowRow(horizontalArrangement = Arrangement.spacedBy(space.s)) {
-                        info.folders.forEach { item ->
-                            OrbitFilterChip(
-                                selected = item == folder, onClick = { folder = item }, enabled = !controller.busy,
-                                label = { Text(item.name) }
-                            )
-                        }
-                    }
-                } else {
-                    DeskFolderPicker(info.folders, folder, !controller.busy) { folder = it }
-                }
-                DeskPrompt(controller, DeskDraft.Plan, folder?.id, "Create plan") {
-                    folder?.let { controller.startTask(it.id) }
-                }
+                DeskFolderPicker(info.folders, folder, !controller.busy, choose)
+            }
+            DeskPrompt(controller, DeskDraft.Plan, folder?.id, "Create plan") {
+                folder?.let { controller.startTask(it.id) }
             }
         }
-        if (offerFileReview && info.fileReview && controller.fileViewAllowed) item {
-            DeskCard {
-                DeskHeading(uiResources.getString(R.string.ui_shared_files))
-                if (info.folders.any { it.browse }) {
-                    DeskHint(uiResources.getString(R.string.ui_ask_this_pc_for_a_folder_list_or_a))
-                    OrbitButton(uiResources.getString(R.string.ui_browse_shared_files), { controller.openFiles(info) },
-                        Modifier.fillMaxWidth(), enabled = !controller.busy, leadingIcon = OrbitIcons.Folder)
-                } else {
-                    DeskHint(uiResources.getString(R.string.ui_share_a_folder_in_phone_on_your_pc_then))
-                }
+    }
+    if (offerFileReview && info.fileReview && controller.fileViewAllowed) item {
+        DeskCard {
+            DeskHeading(uiResources.getString(R.string.ui_shared_files))
+            if (info.folders.any { it.browse }) {
+                DeskHint(uiResources.getString(R.string.ui_ask_this_pc_for_a_folder_list_or_a))
+                OrbitButton(uiResources.getString(R.string.ui_browse_shared_files), { controller.openFiles(info) },
+                    Modifier.fillMaxWidth(), enabled = !controller.busy, leadingIcon = OrbitIcons.Folder)
+            } else {
+                DeskHint(uiResources.getString(R.string.ui_share_a_folder_in_phone_on_your_pc_then))
             }
         }
-        if (onOpenPcFiles != null) item {
-            DeskFileLink(onOpenPcFiles, hasDesktopFiles = offerFileReview && info.fileReview)
-        }
-        if (onModelDraft != null) item {
-            DeskModelServers(controller.connectedHost(info)) { draft ->
-                // A reconnect or revocation between display and tap invalidates the choice.
-                if (controller.connectedHost(info) == draft.host) onModelDraft(draft)
-            }
-        }
-        item { DeskHeading(uiResources.getString(R.string.ui_recent_tasks)) }
-        if (controller.tasks.isEmpty() && controller.problem == null) item {
-            if (controller.busy) DeskLoading(uiResources.getString(R.string.ui_getting_projects_from_your_pc))
-            else DeskHint(uiResources.getString(R.string.ui_tasks_in_shared_folders_will_appear_here_after_you))
-        }
-        items(rest, key = { it.id }) { DeskTaskRow(it, controller) }
-        item {
-            DeskHint(uiResources.getString(R.string.ui_tasks_keep_running_on_your_pc_after_you_disconnect))
-            TextButton(onClick = controller::disconnect) { Text(uiResources.getString(R.string.ui_disconnect_from_pc)) }
+    }
+    if (onOpenPcFiles != null) item {
+        DeskFileLink(onOpenPcFiles, hasDesktopFiles = offerFileReview && info.fileReview)
+    }
+    if (onModelDraft != null) item {
+        DeskModelServers(controller.connectedHost(info)) { draft ->
+            // A reconnect or revocation between display and tap invalidates the choice.
+            if (controller.connectedHost(info) == draft.host) onModelDraft(draft)
         }
     }
 }
@@ -212,7 +288,7 @@ private fun DeskPrompt(
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-internal fun DeskTaskPanel(controller: DeskController, task: DeskTask) {
+internal fun DeskTaskPanel(controller: DeskController, task: DeskTask, navigation: Boolean = true) {
     val uiResources = LocalResources.current
     val space = OrbitTheme.space
     var review by remember(task.summary.id) { mutableStateOf<DeskReview?>(null) }
@@ -223,7 +299,7 @@ internal fun DeskTaskPanel(controller: DeskController, task: DeskTask) {
     RunFeedback(mapOf(task.summary.id to task.stage))
     LaunchedEffect(controller.problem) { if (controller.problem != null) list.scrollToItem(0) }
     LazyColumn(state = list, contentPadding = PaddingValues(space.l), verticalArrangement = Arrangement.spacedBy(space.m)) {
-        item { DeskNavigation(controller) }
+        if (navigation) item { DeskNavigation(controller) }
         item {
             DeskHeading(task.summary.title.ifBlank { "Untitled task" })
             DeskStatus(task.summary, detailed = true)
