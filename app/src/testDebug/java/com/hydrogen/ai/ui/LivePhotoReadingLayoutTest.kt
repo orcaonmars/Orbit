@@ -178,9 +178,9 @@ class LivePhotoReadingLayoutTest {
                 photos.forEach { check(model.addStagedAttachment(it)) }
                 model.updateDraft("Find the cheapest item")
             }
-            val stack = compose.onNodeWithContentDescription("Review 200 photos")
+            val stack = compose.onNodeWithContentDescription("196 more photos")
             stack.performScrollTo().activateByKeyboard()
-            compose.onNodeWithText("Photo 1 of 200").assertIsDisplayed()
+            compose.onNodeWithText("Photo 5 of 200").assertIsDisplayed()
             compose.onNodeWithContentDescription("Close preview").performClick()
             assertEquals("Reviewing the private copies does not send", 0, requests.get())
             assertEquals(200, model.uiState.value.stagedAttachments.size)
