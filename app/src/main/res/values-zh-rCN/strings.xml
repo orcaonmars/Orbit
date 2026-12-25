@@ -2355,13 +2355,11 @@
     <string name="fleet_lead_problem_denied">电脑没有接受此操作。请刷新后查看最新计划，或在电脑上检查本次运行。</string>
     <string name="fleet_lead_problem_gone">该运行已不在电脑上，或其文件夹未共享。</string>
     <string name="fleet_lead_problem_unconfirmed">电脑没有确认此操作。请先在电脑上检查本次运行，再重试。</string>
-    <string name="update_question_title">要在 GitHub 上检查新版本吗？</string>
-    <string name="update_question_body">Orbit 每天最多向 GitHub 查询一次最新版本号。不会下载或安装任何内容。</string>
-    <string name="update_question_body_details">GitHub 会看到你的 IP 地址，与任何网站一样。不会发送其他个人信息。你可以在设置中更改。</string>
-    <string name="update_question_yes">检查新版本</string>
-    <string name="update_question_no">不检查</string>
+    <string name="update_question">每天在 GitHub 上检查一次 Orbit 新版本吗？</string>
+    <string name="update_question_yes">每天检查</string>
+    <string name="update_question_no">暂不</string>
     <string name="update_setting">检查新版本</string>
-    <string name="update_setting_hint">每天最多向 GitHub 查询一次，不会下载任何内容。</string>
+    <string name="update_setting_hint">每天最多向 GitHub 查询一次。GitHub 会看到你的 IP 地址。不会下载任何内容。</string>
     <string name="update_available">Orbit %1$s 已发布</string>
     <string name="update_open_page">打开 GitHub 上的发布页面</string>
     <string name="update_channel">新版本</string>

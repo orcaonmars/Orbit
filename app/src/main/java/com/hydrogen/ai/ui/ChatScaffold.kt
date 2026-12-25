@@ -195,6 +195,8 @@ internal fun ChatScaffold(
     onTemporaryChat: (Boolean) -> Unit = {},
     onTemporaryProfile: (String, Boolean) -> Unit,
     onKeepConnection: () -> Unit = {},
+    /** Null unless this is a good moment to ask about checking for new versions. */
+    onUpdateAnswer: ((Boolean) -> Unit)? = null,
     onOpenSettingsHome: () -> Unit,
     /** Opens the project sheet for a project id (from the pill above a project chat). */
     onOpenProject: (String) -> Unit = {},
@@ -504,7 +506,8 @@ internal fun ChatScaffold(
             onCloseFind = { findOpen = false },
             onOpenChat = onOpenChat,
             onPickImages = onPickImages,
-            onKeepConnection = onKeepConnection
+            onKeepConnection = onKeepConnection,
+            onUpdateAnswer = onUpdateAnswer
         )
     }
 }
@@ -543,7 +546,8 @@ internal fun ChatBodyContent(
     onFollowUp: ((FollowUp) -> Unit)? = null,
     onOpenChat: ((String) -> Unit)? = null,
     onPickImages: (() -> Unit)? = null,
-    onKeepConnection: () -> Unit = {}
+    onKeepConnection: () -> Unit = {},
+    onUpdateAnswer: ((Boolean) -> Unit)? = null
 ) {
     val uiResources = LocalResources.current
     val readinessContext = LocalContext.current
@@ -664,6 +668,7 @@ internal fun ChatBodyContent(
             }
             // One notice at a time, the most important first: where the next message goes, then what the next message
             // leaves out, then the standing hints.
+            val updateNotice = onUpdateAnswer?.let { updateNotice(it) }
             val notices = buildList {
                 val current = state.relayConfig
                 val place = connectionPlace(current.route, current.effectiveBaseUrl, uiResources)
@@ -697,6 +702,8 @@ internal fun ChatBodyContent(
                             crashGuard.showNormally(chat.id)
                         }))
                 }
+                // Never on top of something that needs attention first.
+                if (isEmpty()) updateNotice?.let(::add)
             }
             NoticeStack(notices, room)
         }

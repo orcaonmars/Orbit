@@ -122,6 +122,7 @@ class MainActivity : ComponentActivity() {
         val appearanceStore = AppearanceStore(applicationContext)
         appearance = appearanceStore.load()
         val updates = com.hydrogen.ai.update.UpdateCheck(applicationContext)
+        if (savedInstanceState == null) updates.opened()
 
         setContent {
             val dark = appearance.isDark(isSystemInDarkTheme())

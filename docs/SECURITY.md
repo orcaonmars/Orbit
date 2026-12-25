@@ -83,9 +83,10 @@ Public hosts always need HTTPS.
 
 ## Checking for new versions
 
-Orbit asks once whether it may check GitHub for new versions, and does nothing before a yes. It then asks for the newest
-version number at most once a day. GitHub sees your IP address and the word "Orbit". The app never downloads or installs
-an update. Settings turns the check on or off.
+Orbit asks once, after your first few replies, whether it may check GitHub for new versions, and does nothing before a yes.
+It then asks for the newest version number at most once a day. GitHub sees your IP address and the word "Orbit". The app
+never downloads or installs an update. Android is asked for notifications only when the first new version is found.
+Settings turns the check on or off.
 
 ## Crash reports
 

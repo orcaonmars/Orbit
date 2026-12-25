@@ -278,7 +278,6 @@ fun StudioSettingsScreen(
 private fun updateDestinations(updates: UpdateCheck): List<SettingsDestination> {
     val context = LocalContext.current
     val state by updates.state.collectAsStateWithLifecycle()
-    val answer = rememberUpdateAnswer(updates)
     val allowed = state.allowed == true
     return listOfNotNull(
         state.available?.takeIf { allowed }?.let {
@@ -286,7 +285,7 @@ private fun updateDestinations(updates: UpdateCheck): List<SettingsDestination> 
                 OrbitIcons.Info, { openReleasePage(context) }, searchKeywords = StudioSettingsSearchKeywords.UPDATES)
         },
         SettingsDestination(stringResource(R.string.update_setting), stringResource(R.string.update_setting_hint),
-            OrbitIcons.Refresh, { answer(!allowed) }, searchKeywords = StudioSettingsSearchKeywords.UPDATES, checked = allowed)
+            OrbitIcons.Refresh, { updates.allow(!allowed) }, searchKeywords = StudioSettingsSearchKeywords.UPDATES, checked = allowed)
     )
 }
 
