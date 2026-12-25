@@ -103,7 +103,7 @@ What you write during a reply gets its own Send button beside Stop. It waits in 
 - The start screen fades out while the first turn lifts in. Another version of a turn fades over the one it replaces. A new paragraph of a reply fades in once; code, tables and formulas appear at once.
 - Words are shown at most once a frame, however fast they arrive (`StreamBuffer`). The list follows a reply until you scroll up, and again once you scroll back to within 60 dp of its end.
 - Waiting for the first word shows nothing for a second, then the turning mark and "Thinking", and from three seconds how long it has been. Screen readers don't hear the seconds.
-- A stopped reply keeps its words and says "Stopped early". Continue adds the rest to the same reply; Try again starts over (`ContinuePolicy`).
+- A stopped reply keeps its words and says "Stopped". Continue adds the rest to the same reply; Try again starts over (`ContinuePolicy`).
 - A picked suggestion shrinks slightly under the finger and its words fade into the message box.
 - A page on its way out gets `Modifier.leaving`, so nobody can tap it or hear it. Read animated values inside `graphicsLayer {}`.
 

@@ -317,7 +317,7 @@ internal fun MessageItem(
                                     nowMs = now, attachmentCount = message.attachments.size, words = spokenWords
                                 )
                             }
-                            // A stopped reply shows "Stopped early" below its text, which TalkBack reads with this label.
+                            // A stopped reply shows "Stopped" below its text, which TalkBack reads with this label.
                             contentDescription = (modelLabel?.let { "$it. " } ?: "") + spoken
                         }
                     } else {

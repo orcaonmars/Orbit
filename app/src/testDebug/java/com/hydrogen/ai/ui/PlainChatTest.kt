@@ -113,7 +113,7 @@ class PlainChatTest {
         compose.onNodeWithText("The service had a problem.").assertIsDisplayed()
 
         send(MessageStatus.CANCELLED)
-        compose.onNodeWithText("Stopped early").assertIsDisplayed()
+        compose.onNodeWithText("Stopped").assertIsDisplayed()
     }
 
     @Test fun aRestoredFileIsNamedAsMissingInBothViews() {

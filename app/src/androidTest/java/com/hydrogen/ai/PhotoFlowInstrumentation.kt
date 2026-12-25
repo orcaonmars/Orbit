@@ -258,7 +258,7 @@ class PhotoFlowInstrumentation : Instrumentation() {
             capture("part-2")
 
             // 3. Stop while the second part is out, then Retry.
-            click(waitFor("Stop") { all -> all.firstOrNull { it.contentDescription?.toString() == "Stop response" } }, "Stop")
+            click(waitFor("Stop") { all -> all.firstOrNull { it.contentDescription?.toString() == "Stop reply" } }, "Stop")
             val retry = waitFor("Retry after stopping") { all -> all.firstOrNull { it.text?.toString() == "Try again" } }
             check(screen().none { it.contentDescription?.toString()?.startsWith("Orbit is reading photos") == true }) {
                 "The reading label stayed after Stop"
@@ -323,7 +323,7 @@ class PhotoFlowInstrumentation : Instrumentation() {
      * connection to land on.
      */
     private fun stopDuringFirstPartAndLeave(fake: FakeProvider, firstPart: CountDownLatch) {
-        click(waitFor("Stop") { all -> all.firstOrNull { it.contentDescription?.toString() == "Stop response" } }, "Stop")
+        click(waitFor("Stop") { all -> all.firstOrNull { it.contentDescription?.toString() == "Stop reply" } }, "Stop")
         waitFor("Retry after stopping") { all -> all.firstOrNull { it.text?.toString() == "Try again" } }
         check(screen().none { it.contentDescription?.toString()?.startsWith("Orbit is reading photos") == true }) {
             "The reading label stayed after Stop"

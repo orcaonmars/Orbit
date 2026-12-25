@@ -76,13 +76,13 @@ class FailureCardTest {
 
     @Test fun aStoppedHostedReplySaysItMayStillCountEvenAfterMovingToAnOwnServer() {
         show(error = null, now = ownServer)
-        compose.onNodeWithText("Stopped early. The provider may still count this reply.").performScrollTo().assertTextFits()
+        compose.onNodeWithText("Stopped. The provider may still count this reply.").performScrollTo().assertTextFits()
         compose.onNodeWithText("Try again").performScrollTo().assertIsEnabled()
     }
 
     @Test fun aStoppedReplyFromAnOwnServerOnlySaysStoppedEarly() {
         show(error = null, sentTo = ownServer)
-        compose.onNodeWithText("Stopped early").performScrollTo()
+        compose.onNodeWithText("Stopped").performScrollTo()
         compose.onNodeWithText("may still count", substring = true).assertDoesNotExist()
     }
 

@@ -152,7 +152,7 @@ object ErrorExplainer {
             )
             ProviderErrorCategory.INTERRUPTED -> listOf(
                 wording(resources, R.string.ui_the_part_that_arrived_is_kept_but_it_may, "The part that arrived is kept, but it may stop mid-sentence."),
-                wording(resources, R.string.ui_tap_try_again_for_a_full_answer, "Tap Try again for a full answer."),
+                wording(resources, R.string.ui_tap_try_again_for_a_full_answer, "Tap Try again for a full reply."),
                 wording(resources, R.string.ui_if_it_keeps_happening_check_your_connection_or_pick, "If it keeps happening, check your network or pick another model.")
             )
         }

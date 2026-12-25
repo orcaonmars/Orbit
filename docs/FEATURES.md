@@ -7,7 +7,7 @@ Large batches are not unlimited: file sizes, memory, model support, context and 
 | Hundreds of screenshots | Attach a batch to a vision model and inspect its numbered sources. | [Photo demo and disclosure](../README.md) |
 | Phone steering | Start, watch, answer and stop a reachable paired PC task; review edits on the PC. | [Pairing walkthrough](DESKTOP-PREVIEW.md), [illustrative desktop Fleet UI](https://github.com/orcaonmars/orbit-desktop/blob/main/docs/screenshots/showcase/fleet.png) |
 | Screenshot results | Choose receipts, a chat timeline or notes; review before saving CSV or text. | Offered after a photo batch finishes |
-| Example answer | See a made-up answer and open its photos before adding a key; nothing is sent. | **See an example** on the first screen, before setup |
+| Example reply | See a made-up reply and open its photos before adding a key; nothing is sent. | **See an example** on the first screen, before setup |
 | A tidy model list | Hide models you rarely use from the picker. They stay saved and searchable. | [Choose which models show](PROVIDERS.md#choose-which-models-show) |
 | Downloads you can check | Confirm who signed an APK and that this repository built it. | [Verify a download](../SECURITY.md#verify-a-download) |
 | Builds you can check | Build the release APK yourself and compare it with your own second build or a later release. | [Reproducible release builds](BUILDING.md#reproducible-release-builds) |

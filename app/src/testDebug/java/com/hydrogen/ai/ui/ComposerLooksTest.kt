@@ -180,7 +180,7 @@ class ComposerLooksTest {
         compose.onNodeWithText(lines[2].text).assertExists()
         compose.onNodeWithText(lines[3].text).assertDoesNotExist()
         compose.onNodeWithText("2 more waiting").assertExists()
-        inOrder("Send after this reply", "Stop response")
+        inOrder("Send after this reply", "Stop reply")
     }
 
     @Test fun waitingDark() = waiting(true, 1f, "waiting-dark-100")
@@ -198,7 +198,7 @@ class ComposerLooksTest {
 
     @Test fun nothingWrittenLeavesOnlyStop() {
         show(dark = true, scale = 1f, sending = true)
-        compose.onNodeWithContentDescription("Stop response").assertIsDisplayed()
+        compose.onNodeWithContentDescription("Stop reply").assertIsDisplayed()
         compose.onNodeWithContentDescription("Send after this reply").assertDoesNotExist()
     }
 

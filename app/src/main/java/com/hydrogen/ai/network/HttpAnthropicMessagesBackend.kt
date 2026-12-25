@@ -442,7 +442,7 @@ class HttpAnthropicMessagesBackend(
                         userMessage = if (text.isBlank() && thinking.isBlank())
                             "The reply from ${service ?: "the provider"} ended before an answer was ready. Tap Try again."
                         else "The reply from ${service ?: "the provider"} was cut off before it finished. " +
-                            "What arrived is kept above. Tap Try again for a full answer.",
+                            "What arrived is kept above. Tap Try again for a full reply.",
                         technicalDetail = detail,
                         sourceLayer = "provider"
                     )

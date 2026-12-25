@@ -199,7 +199,7 @@ class LivePhotoReadingLayoutTest {
             assertEquals(200, status.total)
             val caption = compose.onNodeWithText("Reading 1 to 40 of 200", useUnmergedTree = true)
             val ring = compose.onNodeWithContentDescription("Photo reading progress", useUnmergedTree = true)
-            val stop = compose.onNodeWithContentDescription("Stop response")
+            val stop = compose.onNodeWithContentDescription("Stop reply")
             fun assertVisibleProgress(): Float {
                 caption.assertIsDisplayed().assertTextFits()
                 ring.assertIsDisplayed()

@@ -278,6 +278,8 @@ internal class ProviderCopy(context: Context, private val resources: Resources) 
         private val readingPhotos =
             Regex(" This happened while Orbit was reading (?:all (\\d+) photos|photos (\\d+) to (\\d+) of (\\d+))\\.$")
         private val serviceCopy = intArrayOf(
+            R.string.error_reply_cut_off,
+            R.string.error_reply_no_answer,
             R.string.notice_photos_in_parts,
             R.string.notice_photos_in_grids,
             R.string.notice_photos_too_many,

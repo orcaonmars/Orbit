@@ -98,7 +98,7 @@ class TurnMotionTest {
         }
         compose.runOnIdle { inputMode.requestInputMode(InputMode.Keyboard) }
         val send = compose.onNodeWithContentDescription("Send message")
-        val stop = compose.onNodeWithContentDescription("Stop response")
+        val stop = compose.onNodeWithContentDescription("Stop reply")
         send.performSemanticsAction(SemanticsActions.RequestFocus).assertIsFocused()
         val original = send.assertIsDisplayed().fetchSemanticsNode().id
         compose.mainClock.autoAdvance = false

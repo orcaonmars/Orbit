@@ -117,7 +117,7 @@ class RenderExportRegressionTest {
             )
         )
 
-        assertTrue(md.contains("still open\n````\n\n_(response still in progress)_\n\n## You\n\nnext question\n"))
+        assertTrue(md.contains("still open\n````\n\n_(reply still in progress)_\n\n## You\n\nnext question\n"))
         assertEquals(2, Regex("^## ", RegexOption.MULTILINE).findAll(md).count())
     }
 

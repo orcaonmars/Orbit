@@ -46,14 +46,14 @@ class FirstRunExampleTest {
             compose.onNodeWithText(shop).performScrollTo().assertIsDisplayed().assertTextFits()
             // The label stays with the receipt, so a screenshot of it is not mistaken for a real one.
             compose.onNodeWithText(label).assertExists()
-            compose.onNodeWithText("Back to the answer").performScrollTo().performClick()
+            compose.onNodeWithText("Back to the reply").performScrollTo().performClick()
         }
         compose.onNodeWithContentDescription("Close example").performClick()
         compose.onNodeWithText(label).assertDoesNotExist()
     }
 
     @Test fun everyPhotoNumberInTheAnswerOpensItsReceipt() {
-        checkAnswerLinks(listOf("Photo 1", "Photo 2", "Photo 3"), listOf("Riverside Café", "Corner Books", "Station Taxi"), "Back to the answer")
+        checkAnswerLinks(listOf("Photo 1", "Photo 2", "Photo 3"), listOf("Riverside Café", "Corner Books", "Station Taxi"), "Back to the reply")
     }
 
     @Config(qualifiers = "zh-rCN-w320dp-h568dp-mdpi")
