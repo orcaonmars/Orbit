@@ -100,4 +100,4 @@ private fun ChatViewModel.deliver(id: String) {
 }
 
 internal const val QUEUE_FULL = "20 messages are waiting. Send or remove one first."
-internal const val QUEUE_NEEDS_REVIEW = "A waiting message needs your OK first. Tap Edit and send it from the message box."
+internal const val QUEUE_NEEDS_REVIEW = "A waiting message needs a review first. Tap Edit and send it from the message box."
