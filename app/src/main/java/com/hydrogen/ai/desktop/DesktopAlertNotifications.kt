@@ -65,11 +65,12 @@ internal class DesktopAlertNotifications(
     fun ensureChannels() {
         // Whoever had turned the one old channel off keeps both new ones off.
         val off = manager.getNotificationChannel(OLD_ALERT_CHANNEL)?.importance == NotificationManager.IMPORTANCE_NONE
-        fun level(normal: Int) = if (off) NotificationManager.IMPORTANCE_NONE else normal
         manager.createNotificationChannels(listOf(
-            NotificationChannel(NEEDS_YOU_CHANNEL, context.getString(R.string.ui_needs_you), level(NotificationManager.IMPORTANCE_HIGH))
+            NotificationChannel(NEEDS_YOU_CHANNEL, context.getString(R.string.ui_needs_you),
+                if (off) NotificationManager.IMPORTANCE_NONE else NotificationManager.IMPORTANCE_HIGH)
                 .apply { description = context.getString(R.string.channel_needs_you) },
-            NotificationChannel(FINISHED_CHANNEL, context.getString(R.string.channel_finished_name), level(NotificationManager.IMPORTANCE_DEFAULT))
+            NotificationChannel(FINISHED_CHANNEL, context.getString(R.string.channel_finished_name),
+                if (off) NotificationManager.IMPORTANCE_NONE else NotificationManager.IMPORTANCE_DEFAULT)
                 .apply { description = context.getString(R.string.channel_finished) },
             NotificationChannel(DESKTOP_WATCH_CHANNEL, context.getString(R.string.ui_watching_desktop_tasks), NotificationManager.IMPORTANCE_LOW)
                 .apply { description = context.getString(R.string.ui_shown_while_orbit_is_watching_your_paired_pc) }
