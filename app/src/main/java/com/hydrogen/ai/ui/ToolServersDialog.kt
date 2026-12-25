@@ -1,5 +1,6 @@
 package com.hydrogen.ai.ui
 
+import com.hydrogen.ai.ui.components.OrbitSwitch
 import com.hydrogen.ai.ui.components.OrbitNote
 import com.hydrogen.ai.ui.components.orbitToggle
 import androidx.compose.foundation.layout.Arrangement
@@ -18,7 +19,6 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Surface
-import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -140,7 +140,7 @@ private fun ServerPanel(server: McpServer, state: McpState, servers: McpServers,
             servers.start { setEnabled(server.id, on) }
         }, verticalAlignment = Alignment.CenterVertically) {
             Text(stringResource(R.string.tools_use_server), Modifier.weight(1f), style = OrbitTheme.type.bodyLarge)
-            Switch(server.enabled, onCheckedChange = null, enabled = idle)
+            OrbitSwitch(server.enabled, enabled = idle)
         }
         FlowRow(horizontalArrangement = Arrangement.spacedBy(space.s), verticalArrangement = Arrangement.spacedBy(space.s)) {
             val asked = note == McpNote.Server(McpTrouble.SIGN_IN) || note is McpNote.SignIn

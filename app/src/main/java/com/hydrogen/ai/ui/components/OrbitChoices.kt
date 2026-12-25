@@ -6,10 +6,14 @@ import androidx.compose.foundation.selection.toggleable
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.SelectableChipColors
+import androidx.compose.material3.Switch
+import androidx.compose.material3.SwitchDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.semantics.Role
+import com.hydrogen.ai.ui.theme.OrbitTheme
+import com.hydrogen.ai.ui.theme.accentEdge
 import com.hydrogen.ai.ui.theme.segmentTick
 import com.hydrogen.ai.ui.theme.toggled
 
@@ -23,6 +27,16 @@ internal fun Modifier.orbitToggle(
         haptics.toggled(on)
         onValueChange(on)
     }
+}
+
+/** The switch at the end of a row. It only shows the state: the row takes the tap, with [orbitToggle]. */
+@Composable
+internal fun OrbitSwitch(checked: Boolean, enabled: Boolean = true) {
+    val colors = OrbitTheme.colors
+    Switch(checked, onCheckedChange = null, enabled = enabled, colors = SwitchDefaults.colors(
+        checkedTrackColor = colors.accentFill, checkedThumbColor = colors.onAccent, checkedBorderColor = colors.accentEdge,
+        uncheckedTrackColor = colors.surface2, uncheckedThumbColor = colors.fieldLine, uncheckedBorderColor = colors.fieldLine
+    ))
 }
 
 /** One choice out of several: a radio row, a tab or a swatch. Tapping the current choice again changes nothing, so it stays still. */

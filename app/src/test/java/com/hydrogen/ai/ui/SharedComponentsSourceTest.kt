@@ -14,7 +14,8 @@ class SharedComponentsSourceTest {
         Regex("""\bCircularProgressIndicator\(""") to "OrbitIndicator or OrbitProgressRing",
         Regex("""\.toggleable\(""") to "orbitToggle",
         Regex("""\.selectable\(""") to "orbitChoice",
-        Regex("""\bFilterChip\(""") to "OrbitFilterChip"
+        Regex("""\bFilterChip\(""") to "OrbitFilterChip",
+        Regex("""(?<!\w)Switch\(""") to "OrbitSwitch"
     )
     private val icon = Regex("""(?<![A-Za-z.])Icon\(""")
     private val rawSize = Regex("""\b(?:size|width|height|requiredSize)\([^()]*\d\.dp""")
@@ -44,8 +45,8 @@ class SharedComponentsSourceTest {
 
     @Test fun eachRuleCatchesItsStockComponent() {
         val bad = listOf("AlertDialog(onDismissRequest = {})", "OutlinedTextField(value, {})", "Toast.makeText(context, text, 0).show()",
-            "CircularProgressIndicator()", "Modifier.toggleable(on) {}", "Modifier.selectable(on) {}", "FilterChip(on, {}, {})", "Icon(OrbitIcons.Add, null, Modifier.padding(space.s).size(18.dp))")
+            "CircularProgressIndicator()", "Modifier.toggleable(on) {}", "Modifier.selectable(on) {}", "FilterChip(on, {}, {})", "Switch(on, null)", "Icon(OrbitIcons.Add, null, Modifier.padding(space.s).size(18.dp))")
         assertEquals(bad.map { 1 }, bad.map { problems("Sample.kt", it).size })
-        assertEquals(emptyList<String>(), problems("Sample.kt", "OrbitDialog(a) OrbitTextField(b) OrbitIndicator(c) Icon(d, null, Modifier.size(OrbitTheme.icon.m))"))
+        assertEquals(emptyList<String>(), problems("Sample.kt", "OrbitDialog(a) OrbitTextField(b) OrbitIndicator(c) OrbitSwitch(on) onSwitch(e) Icon(d, null, Modifier.size(OrbitTheme.icon.m))"))
     }
 }

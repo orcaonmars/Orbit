@@ -15,7 +15,6 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.text.selection.SelectionContainer
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
@@ -28,6 +27,7 @@ import com.hydrogen.ai.data.CrashReports
 import com.hydrogen.ai.ui.components.OrbitButton
 import com.hydrogen.ai.ui.components.OrbitButtonStyle
 import com.hydrogen.ai.ui.components.OrbitDialog
+import com.hydrogen.ai.ui.theme.OrbitCodeSmall
 import com.hydrogen.ai.ui.theme.OrbitTheme
 
 private const val REPORT_TITLE = "Orbit for Android closed unexpectedly"
@@ -81,7 +81,7 @@ internal fun CrashReportDialog(reports: CrashReports) {
     ) {
         OrbitNote(stringResource(R.string.crash_report_body), stringResource(R.string.crash_report_body_details), style = OrbitTheme.type.bodyMedium)
         SelectionContainer {
-            Text(report, style = MaterialTheme.typography.bodySmall, color = OrbitTheme.colors.muted)
+            Text(report, style = OrbitCodeSmall, color = OrbitTheme.colors.muted)
         }
     }
 }

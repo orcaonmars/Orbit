@@ -1,12 +1,12 @@
 package com.hydrogen.ai.desktop
 
+import com.hydrogen.ai.ui.components.OrbitSwitch
 import com.hydrogen.ai.ui.components.OrbitNote
 import com.hydrogen.ai.ui.components.orbitToggle
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -60,7 +60,7 @@ internal fun ChatSyncCard(view: ChatSyncView, refused: List<String>, failed: Boo
             horizontalArrangement = Arrangement.spacedBy(OrbitTheme.space.m)
         ) {
             Text(resources.getString(R.string.chat_sync_title), Modifier.weight(1f), style = OrbitTheme.type.titleMedium)
-            Switch(checked = view.on, onCheckedChange = null)
+            OrbitSwitch(view.on)
         }
         OrbitNote(resources.getString(R.string.chat_sync_detail), resources.getString(R.string.chat_sync_detail_details), style = OrbitTheme.type.bodyMedium)
         val status = when (view.state) {

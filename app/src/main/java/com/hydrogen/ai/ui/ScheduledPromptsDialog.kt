@@ -1,5 +1,6 @@
 package com.hydrogen.ai.ui
 
+import com.hydrogen.ai.ui.components.OrbitSwitch
 import com.hydrogen.ai.ui.components.OrbitNote
 import com.hydrogen.ai.ui.components.OrbitFilterChip
 import com.hydrogen.ai.ui.components.orbitToggle
@@ -23,7 +24,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Surface
-import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TimeInput
 import androidx.compose.material3.rememberTimePickerState
@@ -148,7 +148,7 @@ private fun PromptCard(prompt: ScheduledPrompt, onSwitch: (Boolean) -> Unit, onE
         Column(Modifier.fillMaxWidth().padding(space.m), verticalArrangement = Arrangement.spacedBy(space.xs)) {
             Row(Modifier.fillMaxWidth().orbitToggle(prompt.on, role = Role.Switch, onValueChange = onSwitch), verticalAlignment = Alignment.CenterVertically) {
                 Text(prompt.name, Modifier.weight(1f).padding(end = space.s), style = type.titleSmall)
-                Switch(prompt.on, null)
+                OrbitSwitch(prompt.on)
             }
             Text(prompt.tryAt?.let { stringResource(R.string.schedule_next, moment(it)) } ?: stringResource(R.string.schedule_off), style = type.bodyMedium)
             Text(ModelDisplayName.of(prompt.connection.modelId), style = type.bodySmall, color = colors.muted)

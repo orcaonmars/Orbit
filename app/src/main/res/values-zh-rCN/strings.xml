@@ -2669,4 +2669,5 @@
     <string name="channel_needs_you">已配对电脑上的提问、计划、审核和问题。</string>
     <string name="channel_finished_name">已完成</string>
     <string name="channel_finished">已配对电脑上完成的任务和目标。</string>
+    <string name="answer_picture_footer">Orbit，%1$s</string>
 </resources>

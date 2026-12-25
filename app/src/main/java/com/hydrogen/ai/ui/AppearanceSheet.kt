@@ -1,5 +1,6 @@
 package com.hydrogen.ai.ui
 
+import com.hydrogen.ai.ui.components.OrbitSwitch
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -48,7 +49,6 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
-import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -251,7 +251,7 @@ internal fun AppearancePanel(controller: AppearanceController, modifier: Modifie
                         )
                     }
                     Spacer(Modifier.width(space.m))
-                    Switch(checked = prefs.pureBlack, onCheckedChange = null)
+                    OrbitSwitch(prefs.pureBlack)
                 }
             }
         }
@@ -290,7 +290,7 @@ internal fun AppearancePanel(controller: AppearanceController, modifier: Modifie
                         )
                     }
                     Spacer(Modifier.width(space.m))
-                    Switch(checked = prefs.haptics, onCheckedChange = null)
+                    OrbitSwitch(prefs.haptics)
                 }
             }
         }
@@ -318,7 +318,7 @@ internal fun AppearancePanel(controller: AppearanceController, modifier: Modifie
                     )
                 }
                 Spacer(Modifier.width(space.m))
-                Switch(checked = prefs.followUpQuestions, onCheckedChange = null)
+                OrbitSwitch(prefs.followUpQuestions)
             }
         }
 
