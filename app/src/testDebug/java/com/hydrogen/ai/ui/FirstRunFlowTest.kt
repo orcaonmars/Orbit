@@ -404,8 +404,7 @@ class FirstRunFlowTest {
     @Test fun theMicrophoneIsAskedForOnlyAfterVoiceChatIsChosen() {
         addRecognizer()
         launch()
-        compose.onNodeWithContentDescription("Add photos, files or voice chat").performClick()
-        tap("Voice chat")
+        compose.onNodeWithContentDescription("Start voice chat").performClick()
         shown("Hands-free")
         assertTrue("Opening the choice asked for ${askedFor()}", askedFor().isEmpty())
         tap("Hands-free")

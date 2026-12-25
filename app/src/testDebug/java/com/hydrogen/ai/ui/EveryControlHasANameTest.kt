@@ -260,7 +260,7 @@ class EveryControlHasANameTest {
     }
 
     @Test fun attachmentsAndSavedPrompts() = chat {
-        tap(R.string.ui_add_photos_files_or_voice_chat)
+        tap(R.string.ui_add_photos_and_files)
         tap(R.string.ui_saved_prompts)
         fill()
         tap(R.string.saved_prompts_clear_search)

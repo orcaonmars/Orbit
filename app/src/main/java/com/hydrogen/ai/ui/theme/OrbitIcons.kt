@@ -708,7 +708,7 @@ object OrbitIcons {
         }
     }
 
-    /** Five bars of a sound wave, for voice chat. */
+    /** Five bars of a sound wave, for work that is going on. */
     val Waveform: ImageVector by lazy {
         line("OrbitWaveform") {
             moveTo(4f, 10.5f); lineTo(4f, 13.5f)
@@ -716,6 +716,14 @@ object OrbitIcons {
             moveTo(12f, 4f); lineTo(12f, 20f)
             moveTo(16f, 7f); lineTo(16f, 17f)
             moveTo(20f, 10.5f); lineTo(20f, 13.5f)
+        }
+    }
+
+    /** A ring with a dot at its heart, for voice chat. */
+    val VoiceChat: ImageVector by lazy {
+        line("OrbitVoiceChat") {
+            circle(12f, 12f, 8.5f)
+            circle(12f, 12f, 2f)
         }
     }
 

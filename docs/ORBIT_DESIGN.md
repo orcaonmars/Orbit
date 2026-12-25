@@ -75,7 +75,7 @@ Three weights only: 400, 500, 600. `labelLarge` and `labelSmall` belong to stock
 
 ## Shape
 
-`OrbitTheme.shapes`: 6 dp for small details, 8 and 10 dp for controls, 16 dp for cards, 20 dp for panels, the composer, sheet tops and the drawer, pill for chips. These match the desktop's 6, 10, 16 and 20 px. Your own message bubble keeps one sharp 6 dp corner so it reads as yours. Photo thumbnails use 14 dp.
+`OrbitTheme.shapes`: 6 dp for small details, 8 and 10 dp for controls, 16 dp for cards, 20 dp for panels, the composer, sheet tops and the drawer, pill for chips. These match the desktop's 6, 10, 16 and 20 px. Your own message bubble keeps one sharp 6 dp corner so it reads as yours. Photo thumbnails use 10 dp.
 
 ## Colour and elevation
 
@@ -91,7 +91,7 @@ One logo everywhere: a C that reads as a speech bubble, with a flat dot in its o
 
 ## Composer
 
-One mic: it dictates into the message box. Voice chat, photos, files and saved prompts are in the + menu. The accent button is Send, or Stop while a reply is on its way, and never anything else.
+From the left: + (camera, photos, files, saved prompts), thinking and web search. On the right: voice chat, only while nothing is waiting to be sent, then the mic, which dictates into the message box, then the accent button. The tray above shows four photos and one tile for the rest. The accent button is Send, or Stop while a reply is on its way, and never anything else.
 
 ## Motion
 

@@ -48,7 +48,7 @@ data class OrbitShapeTokens(
     /** Your own message: 20 dp, with the top-end corner sharp (6 dp) so it reads as yours. */
     val bubble: RoundedCornerShape = RoundedCornerShape(topStart = 20.dp, topEnd = 6.dp, bottomEnd = 20.dp, bottomStart = 20.dp),
     /** Photo thumbnails in a grid and the reading strip. */
-    val thumb: RoundedCornerShape = RoundedCornerShape(14.dp),
+    val thumb: RoundedCornerShape = RoundedCornerShape(10.dp),
     val drawer: RoundedCornerShape = RoundedCornerShape(topEnd = 20.dp, bottomEnd = 20.dp),
     /** Top corners of bottom sheets. */
     val sheet: RoundedCornerShape = RoundedCornerShape(topStart = 20.dp, topEnd = 20.dp)

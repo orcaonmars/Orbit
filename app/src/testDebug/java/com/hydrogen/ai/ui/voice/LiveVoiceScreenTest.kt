@@ -68,8 +68,7 @@ class LiveVoiceScreenTest {
         ShadowSpeechRecognizer.setIsOnDeviceRecognitionAvailable(true)
         val vm = chat(address)
         compose.setContent { HydrogenAITheme(darkTheme = false) { ChatScreen(vm) } }
-        compose.onNodeWithContentDescription("Add photos, files or voice chat").performClick()
-        compose.onNodeWithText("Voice chat").performScrollTo().performClick()
+        compose.onNodeWithContentDescription("Start voice chat").performClick()
         compose.onNodeWithText("Hands-free").assertExists()
         return vm
     }
