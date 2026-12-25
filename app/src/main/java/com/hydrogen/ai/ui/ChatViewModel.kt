@@ -167,6 +167,10 @@ class ChatViewModel(
     internal val projectSaveLock = Mutex()
     internal val errorLogLock = Mutex()
     internal var activeSendJob: Job? = null
+    /** The waiting message that goes as soon as the stopped reply has ended. */
+    internal var sendNext: String? = null
+    /** False until the first look at the queue, so messages kept from an earlier run wait for a tap. */
+    internal var queueStarted = false
     internal var activeSendTarget: Pair<String, String>? = null
     /** When each streaming reply's first thinking text arrived, for "Thought for N seconds". */
     internal val thinkingStartedAt = java.util.concurrent.ConcurrentHashMap<String, Long>()
@@ -182,6 +186,7 @@ class ChatViewModel(
     init {
         loadInitialState()
         observeDrafts()
+        observeQueue()
     }
 
     private data class DraftInput(val activeId: String?, val current: ParkedChatDraft,
@@ -193,7 +198,7 @@ class ChatViewModel(
             _uiState.filter { !it.isLoading && !it.isDeletingLocalData }
                 .map { DraftInput(it.activeConversationId,
                     it.draftBeforeEdit ?: ParkedChatDraft(it.draftText, it.stagedAttachments), it.parkedDrafts, it.isSending,
-                    listOf(it.unsentEdits, it.activeConversationId?.let(it::editsOf))) }
+                    listOf(it.unsentEdits, it.queued, it.activeConversationId?.let(it::editsOf))) }
                 .distinctUntilChanged()
                 .collectLatest { next ->
                     val typing = saved?.let { it.current.text != next.current.text && it == next.copy(current = next.current.copy(text = it.current.text)) }
@@ -235,7 +240,8 @@ class ChatViewModel(
             candidates[id] = state.draftBeforeEdit ?: ParkedChatDraft(state.draftText, state.stagedAttachments)
         }
         val changed = state.conversations.filter { it.messages !== durableConversations[it.id]?.messages }.map { it.id }
-        val ids = candidates.keys + state.unsentEdits.keys + lastSavedDrafts.orEmpty().keys + changed
+        val queued = state.queued.groupBy({ it.chatId }, { it.text })
+        val ids = candidates.keys + queued.keys + state.unsentEdits.keys + lastSavedDrafts.orEmpty().keys + changed
         return buildMap {
             for (id in ids) {
                 if (id in discardedDraftIds) continue
@@ -257,8 +263,10 @@ class ChatViewModel(
                         .map { PendingDraftMessage(it.id, it.content, it.attachments.toList()) }
                 }
                 val edits = state.editsOf(id).stored()
-                if (current.text.isNotEmpty() || current.attachments.isNotEmpty() || pending.isNotEmpty() || edits.isNotEmpty()) {
-                    put(id, StoredChatDraft(current.text, current.attachments.toList(), pending, edits))
+                if (current.text.isNotEmpty() || current.attachments.isNotEmpty() || pending.isNotEmpty() || edits.isNotEmpty() ||
+                    id in queued
+                ) {
+                    put(id, StoredChatDraft(current.text, current.attachments.toList(), pending, edits, queued[id].orEmpty()))
                 }
             }
         }
@@ -357,6 +365,9 @@ class ChatViewModel(
                     stagedAttachments = it.stagedAttachments.ifEmpty { initialDraft?.attachments.orEmpty() },
                     parkedDrafts = restoredDrafts - initialActive,
                     unsentEdits = restoredEdits,
+                    queued = restoredDrafts.keys.flatMap { id ->
+                        loadedDrafts.getValue(id).queued.map { text -> QueuedMessage(java.util.UUID.randomUUID().toString(), id, text) }
+                    },
                     relayConfig = initialConfig,
                     hasToken = hasToken,
                     maskedTokenLabel = maskSecretToken(token),
@@ -514,6 +525,7 @@ class ChatViewModel(
                         activeConversationId = fresh.first().id,
                         draftText = "",
                         pastes = emptyList(),
+                        queued = emptyList(),
                         parkedDrafts = emptyMap(),
                         draftBeforeEdit = null,
                         editingMessageId = null,

@@ -364,6 +364,8 @@ internal class ProviderCopy(context: Context, private val resources: Resources) 
             R.string.locale_couldn_t_restore_unsent_drafts_restart_orbit_before,
             R.string.locale_couldn_t_save_unsent_drafts_free_up_storage,
             R.string.locale_an_unsaved_message_was_recovered_in_its_chat,
+            R.string.queue_full,
+            R.string.queue_needs_review,
             R.string.locale_your_saved_chats_came_from_a_newer_version,
             R.string.locale_your_chats_file_is_too_large_to_read,
             R.string.locale_orbit_couldn_t_back_up_the_damaged_chats,

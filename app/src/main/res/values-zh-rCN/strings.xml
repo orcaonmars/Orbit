@@ -2647,4 +2647,14 @@
     <plurals name="paste_size">
         <item quantity="other">粘贴的文本，%d 行</item>
     </plurals>
+    <string name="queue_add">在这条回复之后发送</string>
+    <string name="queue_send_now_label">立即发送</string>
+    <string name="queue_full">有 20 条消息在等待。请先发送或移除一条。</string>
+    <string name="queue_needs_review">有一条等待的消息需要你先确认。请点按“编辑”，再从输入框发送。</string>
+    <string name="queue_edit">编辑“%1$s”</string>
+    <string name="queue_remove">移除“%1$s”</string>
+    <string name="queue_send_now">立即发送“%1$s”</string>
+    <plurals name="queue_more">
+        <item quantity="other">还有 %d 条在等待</item>
+    </plurals>
 </resources>

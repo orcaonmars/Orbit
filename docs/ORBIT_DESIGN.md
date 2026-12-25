@@ -93,6 +93,8 @@ One logo everywhere: a C that reads as a speech bubble, with a flat dot in its o
 
 From the left: + (camera, photos, files, saved prompts), thinking and web search. On the right: voice chat, only while nothing is waiting to be sent, then the mic, which dictates into the message box, then the accent button. The tray above shows four photos and one tile for the rest. A paste over 1,000 characters or 20 lines becomes a card with its first words and its length; a tap turns it back into words. The accent button is Send, or Stop while a reply is on its way, and never anything else.
 
+What you write during a reply gets its own Send button beside Stop. It waits in a strip above the message box and goes when the reply has finished, one message per reply; a long press sends it now. The strip shows three messages with Edit, Remove and Send now, then how many more. After Stop, a failure or a restart, nothing goes until you tap.
+
 ## Motion
 
 `OrbitTheme.motion`: 100 ms for taps, 150 ms for things that enter, 200 ms for panels, with one easing curve. Springs only for things the finger moves and for what rises into place; they are calm (`spatial()`), and only the message you send settles with a little more life (`arrival()`). Reduced motion turns all of it into an instant change.

@@ -16,6 +16,7 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.ViewRootForTest
 import androidx.compose.ui.test.assertHeightIsAtLeast
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertTouchHeightIsEqualTo
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.isRoot
 import androidx.compose.ui.test.onAllNodesWithContentDescription
@@ -23,6 +24,8 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextReplacement
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.longClick
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import com.hydrogen.ai.model.AttachmentManifestItem
@@ -62,13 +65,15 @@ class ComposerLooksTest {
     }
 
     private fun show(dark: Boolean, scale: Float, staged: Int = 0, draft: String = "", adding: Boolean = false,
-        pastes: List<String> = emptyList(), changed: (String) -> Unit = {}) = compose.setContent {
+        pastes: List<String> = emptyList(), queued: List<QueuedMessage> = emptyList(), sending: Boolean = false,
+        queue: (Boolean) -> Unit = {}, acts: QueueActions = QueueActions({}, {}, {}), changed: (String) -> Unit = {}) = compose.setContent {
         CompositionLocalProvider(LocalDensity provides Density(LocalDensity.current.density, scale)) {
             HydrogenAITheme(darkTheme = dark) {
                 Surface(Modifier.fillMaxSize(), color = OrbitTheme.colors.bg) {
                     Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.BottomCenter) {
                         ComposerBar(
-                            maxImagesPerRequest = 8, draftText = draft, stagedAttachments = photos.take(staged), isSending = false,
+                            maxImagesPerRequest = 8, draftText = draft, stagedAttachments = photos.take(staged), isSending = sending,
+                            queued = queued, queueActions = acts, onQueue = queue,
                             onDraftChange = changed, pastes = pastes, onPickImages = {}, onTakePhoto = {}, onPickFile = {}, voiceAvailable = true,
                             onVoiceInput = {}, composerFocus = remember { FocusRequester() }, onRemoveAttachment = {},
                             onClearAttachments = {}, onSend = {}, onCancelSend = {}, importingPhotos = adding,
@@ -165,5 +170,45 @@ class ComposerLooksTest {
         show(dark = true, scale = 1f, draft = "Why? ", changed = { drafts += it })
         compose.onNode(hasSetTextAction()).performTextReplacement("Why? $log")
         assertEquals(listOf("Why? \n\n$log"), drafts)
+    }
+
+    private val lines = listOf("Then compare it with last week's log", "Write the fix as a patch", "Add a test for it", "And update the notes", "Thanks")
+        .mapIndexed { index, text -> QueuedMessage("q$index", "a", text) }
+
+    private fun waiting(dark: Boolean, scale: Float, name: String) {
+        show(dark, scale, draft = "One more thing", queued = lines, sending = true)
+        keep(name)
+        compose.onNodeWithText(lines[2].text).assertExists()
+        compose.onNodeWithText(lines[3].text).assertDoesNotExist()
+        compose.onNodeWithText("2 more waiting").assertExists()
+        inOrder("Send after this reply", "Stop response")
+    }
+
+    @Test fun waitingDark() = waiting(true, 1f, "waiting-dark-100")
+    @Test fun waitingLight() = waiting(false, 1f, "waiting-light-100")
+    @Test fun waitingAtLargeType() = waiting(true, 1.3f, "waiting-dark-130")
+    @Test fun waitingAtTheLargestType() = waiting(true, 2f, "waiting-dark-200")
+
+    @Test fun sendWaitsAndALongPressGoesNow() {
+        val now = mutableListOf<Boolean>()
+        show(dark = true, scale = 1f, draft = "Next", sending = true, queue = { now += it })
+        compose.onNodeWithContentDescription("Send after this reply").assertTouchHeightIsEqualTo(48.dp).performClick()
+        compose.onNodeWithContentDescription("Send after this reply").performTouchInput { longClick() }
+        assertEquals(listOf(false, true), now)
+    }
+
+    @Test fun nothingWrittenLeavesOnlyStop() {
+        show(dark = true, scale = 1f, sending = true)
+        compose.onNodeWithContentDescription("Stop response").assertIsDisplayed()
+        compose.onNodeWithContentDescription("Send after this reply").assertDoesNotExist()
+    }
+
+    @Test fun eachWaitingMessageCanBeEditedRemovedOrSent() {
+        val done = mutableListOf<String>()
+        show(dark = true, scale = 1f, queued = lines.take(1), acts = QueueActions({ done += "edit $it" }, { done += "remove $it" }, { done += "send $it" }))
+        for (name in listOf("Edit", "Remove", "Send")) {
+            compose.onNodeWithContentDescription("$name “Then compare", substring = true).assertHeightIsAtLeast(48.dp).performClick()
+        }
+        assertEquals(listOf("edit q0", "remove q0", "send q0"), done)
     }
 }
