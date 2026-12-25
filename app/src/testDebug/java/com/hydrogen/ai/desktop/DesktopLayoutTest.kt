@@ -29,6 +29,7 @@ import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.junit4.StateRestorationTester
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onLast
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
@@ -281,20 +282,20 @@ class DesktopLayoutTest {
         }
         compose.onNodeWithText("Agent request").assertIsDisplayed()
         compose.onNodeWithText("npm test").assertIsDisplayed()
-        compose.onNodeWithText("Approve step").assertDoesNotExist()
-        compose.onNodeWithText("Review risks").performClick()
+        compose.onNodeWithText("Edit once").assertDoesNotExist()
+        compose.onNodeWithText("Run once").performClick()
         compose.runOnIdle { assertTrue(answers.isEmpty()) }
-        compose.onNodeWithText("Approve risky step").performClick()
+        compose.onAllNodesWithText("Run once").onLast().performClick()
         compose.onNodeWithText("Cancel").performClick()
-        compose.onNodeWithText("Reject").performClick()
-        compose.onNodeWithText("Send rejection").assertDoesNotExist()
+        compose.onNodeWithText("Don't run").performClick()
+        compose.onNodeWithText("Tell Orbit what to do instead (optional)").assertDoesNotExist()
         compose.runOnIdle {
             assertEquals(listOf(Triple(true, true, ""), Triple(false, false, "")), answers.toList())
             valid.value = false
         }
         compose.onNodeWithText("npm test").assertDoesNotExist()
-        compose.onNodeWithText("Review risks").assertDoesNotExist()
-        compose.onNodeWithText("Reject").assertDoesNotExist()
+        compose.onNodeWithText("Run once").assertDoesNotExist()
+        compose.onNodeWithText("Don't run").assertDoesNotExist()
     }
 
     @Test fun privateAnswerDoesNotSurviveSavedStateRecreationOrSubmitItself() {

@@ -241,9 +241,6 @@
     <string name="ui_answers_can_be_wrong_double_check_anything_important">回答可能有误，重要信息请再核实。</string>
     <string name="ui_api_format">API 格式</string>
     <string name="ui_approve_on_your_pc">在电脑上批准</string>
-    <string name="ui_approve_risky_step">批准高风险操作</string>
-    <string name="ui_approve_step">批准此步骤</string>
-    <string name="ui_approve_this_risky_step">批准这项高风险操作？</string>
     <string name="ui_archived_chats">已归档的对话</string>
     <string name="ui_archived_chats_stay_on_this_phone_sending_a_message">归档的对话仍保存在这部手机上。发送消息后，这个对话就会回到列表里。</string>
     <string name="ui_ask">提问</string>
@@ -566,7 +563,6 @@
     <string name="ui_pure_black">纯黑</string>
     <string name="ui_push_to_talk">按住说话，%1$s</string>
     <string name="ui_reads_and_writes_priced_for_of_requests">共 %2$d 次请求，其中 %1$d 次有缓存读写价格。</string>
-    <string name="ui_reason_for_rejection_optional">拒绝原因（选填）</string>
     <string name="ui_reasoning_effort">思考强度</string>
     <string name="ui_recent_conversations">最近的对话</string>
     <string name="ui_recipes_from_your_fridge">用冰箱里的食材做菜</string>
@@ -575,7 +571,6 @@
     <string name="ui_refresh_desktop">刷新电脑状态</string>
     <string name="ui_refresh_task">刷新任务</string>
     <string name="ui_refresh_tasks">刷新任务列表</string>
-    <string name="ui_reject">拒绝</string>
     <string name="ui_release_to_send">松开发送</string>
     <string name="ui_reload_saved_models">重新加载已保存的模型</string>
     <string name="ui_remote_server">远程服务器</string>
@@ -602,9 +597,7 @@
     <string name="ui_return_to_task">返回任务</string>
     <string name="ui_review_code">审核代码</string>
     <string name="ui_review_plan">审核计划</string>
-    <string name="ui_review_risks">查看风险</string>
     <string name="ui_review_step">审核步骤</string>
-    <string name="ui_risky_step">高风险操作</string>
     <string name="ui_run_task">运行任务</string>
     <string name="ui_running">正在运行…</string>
     <string name="ui_save">保存 %1$s</string>
@@ -637,7 +630,6 @@
     <string name="ui_send_answer">发送回答：%1$s</string>
     <string name="ui_send_edited_message">发送编辑后的消息</string>
     <string name="ui_send_message">发送消息</string>
-    <string name="ui_send_rejection">拒绝此步骤</string>
     <string name="ui_send_to">发送给 %1$s</string>
     <string name="ui_send_your_saved_profile">发送已保存的个人资料？</string>
     <string name="ui_sent_as_a_system_prompt_with_every_message_in">仅在本次对话中随每条消息作为系统指令一并发送。无需指令时请留空。</string>
@@ -2657,4 +2649,19 @@
     <plurals name="queue_more">
         <item quantity="other">还有 %d 条在等待</item>
     </plurals>
+    <string name="desk_ask_run">运行这条命令？</string>
+    <string name="desk_ask_edit">编辑这个文件？</string>
+    <string name="desk_ask_allow">允许这一步？</string>
+    <string name="desk_run_once">运行一次</string>
+    <string name="desk_dont_run">不运行</string>
+    <string name="desk_edit_once">编辑一次</string>
+    <string name="desk_dont_edit">不编辑</string>
+    <string name="desk_allow_once">允许一次</string>
+    <string name="desk_dont_allow">不允许</string>
+    <string name="desk_decide_later">返回，稍后决定</string>
+    <string name="desk_cant_undo">无法撤销</string>
+    <string name="desk_instead">告诉 Orbit 该怎么做（选填）</string>
+    <string name="desk_receipt_allowed">已允许一次：%1$s</string>
+    <string name="desk_receipt_refused">未允许：%1$s</string>
+    <string name="desk_two">%1$s，%2$s</string>
 </resources>

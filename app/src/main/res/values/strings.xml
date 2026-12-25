@@ -259,9 +259,6 @@
     <string name="ui_answers_can_be_wrong_double_check_anything_important">Answers can be wrong. Double-check anything important.</string>
     <string name="ui_api_format">API format</string>
     <string name="ui_approve_on_your_pc">Approve on your PC</string>
-    <string name="ui_approve_risky_step">Approve risky step</string>
-    <string name="ui_approve_step">Approve step</string>
-    <string name="ui_approve_this_risky_step">Approve this risky step?</string>
     <string name="ui_archived_chats">Archived chats</string>
     <string name="ui_archived_chats_stay_on_this_phone_sending_a_message">Archived chats stay on this phone. Sending a message moves a chat back to your list.</string>
     <string name="ui_ask">Ask</string>
@@ -586,7 +583,6 @@
     <string name="ui_pure_black">Pure black</string>
     <string name="ui_push_to_talk">Push to talk, %1$s</string>
     <string name="ui_reads_and_writes_priced_for_of_requests">Reads and writes priced for %1$d of %2$d requests.</string>
-    <string name="ui_reason_for_rejection_optional">Reason for rejection (optional)</string>
     <string name="ui_reasoning_effort">Reasoning effort</string>
     <string name="ui_recent_conversations">Recent conversations</string>
     <string name="ui_recipes_from_your_fridge">Recipes from your fridge</string>
@@ -595,7 +591,6 @@
     <string name="ui_refresh_desktop">Refresh desktop</string>
     <string name="ui_refresh_task">Refresh task</string>
     <string name="ui_refresh_tasks">Refresh tasks</string>
-    <string name="ui_reject">Reject</string>
     <string name="ui_release_to_send">Release to send</string>
     <string name="ui_reload_saved_models">Reload saved models</string>
     <string name="ui_remote_server">Remote server</string>
@@ -622,9 +617,7 @@
     <string name="ui_return_to_task">Return to task</string>
     <string name="ui_review_code">Review code</string>
     <string name="ui_review_plan">Review plan</string>
-    <string name="ui_review_risks">Review risks</string>
     <string name="ui_review_step">Review step</string>
-    <string name="ui_risky_step">Risky step</string>
     <string name="ui_run_task">Run task</string>
     <string name="ui_running">Running…</string>
     <string name="ui_save">Save %1$s</string>
@@ -657,7 +650,6 @@
     <string name="ui_send_answer">Send answer: %1$s</string>
     <string name="ui_send_edited_message">Send edited message</string>
     <string name="ui_send_message">Send message</string>
-    <string name="ui_send_rejection">Send rejection</string>
     <string name="ui_send_to">Send to %1$s</string>
     <string name="ui_send_your_saved_profile">Send your saved profile?</string>
     <string name="ui_sent_as_a_system_prompt_with_every_message_in">Sent as a system prompt with every message in this chat only. Leave blank for none.</string>
@@ -2711,4 +2703,19 @@
         <item quantity="one">%d more waiting</item>
         <item quantity="other">%d more waiting</item>
     </plurals>
+    <string name="desk_ask_run">Run this command?</string>
+    <string name="desk_ask_edit">Edit this file?</string>
+    <string name="desk_ask_allow">Allow this step?</string>
+    <string name="desk_run_once">Run once</string>
+    <string name="desk_dont_run">Don\'t run</string>
+    <string name="desk_edit_once">Edit once</string>
+    <string name="desk_dont_edit">Don\'t edit</string>
+    <string name="desk_allow_once">Allow once</string>
+    <string name="desk_dont_allow">Don\'t allow</string>
+    <string name="desk_decide_later">Back, decide later</string>
+    <string name="desk_cant_undo">Can\'t be undone</string>
+    <string name="desk_instead">Tell Orbit what to do instead (optional)</string>
+    <string name="desk_receipt_allowed">Allowed once: %1$s</string>
+    <string name="desk_receipt_refused">Not allowed: %1$s</string>
+    <string name="desk_two">%1$s, %2$s</string>
 </resources>

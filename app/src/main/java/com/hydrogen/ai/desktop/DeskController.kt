@@ -73,6 +73,9 @@ internal class DeskController(
         private set
     var tasks by mutableStateOf(emptyList<DeskSummary>())
         private set
+    /** Answers given here, by task, until this phone disconnects. */
+    var receipts by mutableStateOf(emptyMap<String, List<DeskReceipt>>())
+        private set
     var fleetItems by mutableStateOf(emptyList<FleetItem>())
         private set
     var lead by mutableStateOf<DeskLeadRun?>(null)
@@ -416,6 +419,7 @@ internal class DeskController(
         resync = false
         uncertain = false
         previousTaskNotListed = false
+        receipts = emptyMap()
         connecting = false
         reconnecting = false
         busy = false
@@ -664,6 +668,7 @@ internal class DeskController(
             uncertain = true
             try {
                 decideFleet(ask, approve, confirmedRisk)
+                ask.step?.let { answered(ask.task, it, approve) }
             } catch (refused: DeskRefusal) {
                 // The PC or another phone may have answered after our read.
                 fleetItems = fleetItems.map { if (it.ask == ask) it.copy(ask = null) else it }
@@ -873,7 +878,12 @@ internal class DeskController(
         }
         uncertain = true
         decide(review, latest, approve, confirmedRisk, note)
+        answered(review.task, review.step, approve)
         openSnapshot(review.task)
+    }
+
+    private fun answered(task: String, step: DeskStep, allowed: Boolean) {
+        receipts = receipts + (task to receipts[task].orEmpty() + DeskReceipt.of(step, allowed))
     }
 
     fun stop() {

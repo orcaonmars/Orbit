@@ -268,23 +268,23 @@ class DesktopInstrumentation : Instrumentation() {
                 ui.click("Review step")
                 ui.waitFor("diff") { it.text?.contains("+Visit on Friday evening") == true }
                 screen("diff")
-                ui.click("Approve step", true)
+                ui.click("Edit once", true)
                 stage = "reject with note"
                 ui.waitFor("notes.md")
                 ui.click("Review step")
-                ui.click("Reject", true)
+                ui.click("Don't edit", true)
                 ui.text("Keep this file")
                 screen("reject")
-                ui.click("Send rejection", true)
+                ui.click("Don't edit", true)
                 stage = "explicit risk confirmation"
-                ui.waitFor("Risky step")
+                ui.waitFor("Run this command?")
                 ui.click("Review step")
                 ui.waitFor("display example")
                 screen("risk-review")
-                ui.click("Review risks", true)
-                ui.waitFor("Approve this risky step?")
+                ui.click("Run once", true)
+                ui.waitFor("Cancel")
                 screen("risk")
-                ui.click("Approve risky step")
+                ui.click("Run once")
                 stage = "stop"
                 ui.waitFor("working state") { it.text?.contains("Working") == true }
                 ui.waitFor("Running on your PC")
