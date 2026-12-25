@@ -36,6 +36,7 @@ import com.hydrogen.ai.model.PrivacyFacts
 import com.hydrogen.ai.model.PrivacySummary
 import com.hydrogen.ai.ui.components.OrbitDialog
 import com.hydrogen.ai.ui.components.OrbitDialogAction
+import com.hydrogen.ai.ui.components.OrbitProblem
 import com.hydrogen.ai.ui.theme.OrbitTheme
 
 /** The word the user must type before "Delete all local data" runs. */
@@ -71,10 +72,11 @@ fun PrivacySheet(
             Text(uiResources.getString(R.string.studio_settings_privacy), style = MaterialTheme.typography.titleLarge, modifier = Modifier.semantics { heading() })
 
             if (facts == null) {
-                Text(
-                    if (loadFailed) uiResources.getString(R.string.ui_couldn_t_check_what_s_saved_on_this_phone) else uiResources.getString(R.string.ui_checking_what_s_saved_on_this_phone),
+                if (loadFailed) OrbitProblem(uiResources.getString(R.string.ui_couldn_t_check_what_s_saved_on_this_phone))
+                else Text(
+                    uiResources.getString(R.string.ui_checking_what_s_saved_on_this_phone),
                     modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
-                    color = if (loadFailed) OrbitTheme.colors.negative else OrbitTheme.colors.muted,
+                    color = OrbitTheme.colors.muted,
                     style = OrbitTheme.type.bodyMedium
                 )
                 if (loadFailed) TextButton(onClick = onRetry) { Text(uiResources.getString(R.string.reply_try_again)) }

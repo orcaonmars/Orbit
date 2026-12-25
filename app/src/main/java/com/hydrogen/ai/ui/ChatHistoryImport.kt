@@ -15,7 +15,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
@@ -24,7 +23,6 @@ import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.window.Dialog
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.hydrogen.ai.data.AppBackups
 import com.hydrogen.ai.data.ChatBackupCodec
@@ -33,6 +31,7 @@ import com.hydrogen.ai.model.Conversation
 import com.hydrogen.ai.model.ShareIntentParser
 import com.hydrogen.ai.ui.components.OrbitButton
 import com.hydrogen.ai.ui.components.OrbitButtonStyle
+import com.hydrogen.ai.ui.components.OrbitPanel
 import com.hydrogen.ai.ui.theme.OrbitTheme
 import java.io.File
 import java.io.InputStream
@@ -261,7 +260,7 @@ internal fun rememberHistoryImporter(session: ChatHistoryImport): () -> Unit {
 
 /** Keep both actions reachable at 200% text. The counts and explanation scroll as one. */
 @Composable
-private fun ImportDialog(
+internal fun ImportDialog(
     stage: ChatHistoryImport.Stage,
     confirm: (ChatHistoryImport.Stage.Review) -> Unit,
     cancel: () -> Unit
@@ -281,24 +280,22 @@ private fun ImportDialog(
     }
     val space = OrbitTheme.space
     val colors = OrbitTheme.colors
-    Dialog(onDismissRequest = cancel) {
-        Surface(shape = OrbitTheme.shapes.xl, color = colors.surface) {
-            Column(Modifier.fillMaxWidth().padding(space.l), verticalArrangement = Arrangement.spacedBy(space.s)) {
-                Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState())
-                    .semantics { liveRegion = LiveRegionMode.Polite }, verticalArrangement = Arrangement.spacedBy(space.s)) {
-                    Text(title, Modifier.fillMaxWidth().semantics { heading() }, style = OrbitTheme.type.titleMedium,
-                        color = colors.text)
-                    if (stage is ChatHistoryImport.Stage.Review) OrbitNote(body,
-                        uiResources.getString(R.string.ui_only_the_visible_text_is_added_no_files_or_details), style = OrbitTheme.type.bodyMedium)
-                    else if (body.isNotEmpty()) Text(body, Modifier.fillMaxWidth(), color = colors.muted)
-                }
-                if (stage is ChatHistoryImport.Stage.Review) {
-                    OrbitButton(uiResources.getString(R.string.ui_import), { confirm(stage) }, Modifier.fillMaxWidth())
-                }
-                if (stage !== ChatHistoryImport.Stage.Saving) {
-                    val label = if (stage is ChatHistoryImport.Stage.Notice) uiResources.getString(R.string.ui_close) else uiResources.getString(R.string.saved_prompts_cancel)
-                    OrbitButton(label, cancel, Modifier.fillMaxWidth(), style = OrbitButtonStyle.Ghost)
-                }
+    OrbitPanel(cancel) {
+        Column(Modifier.fillMaxWidth().padding(space.l), verticalArrangement = Arrangement.spacedBy(space.s)) {
+            Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState())
+                .semantics { liveRegion = LiveRegionMode.Polite }, verticalArrangement = Arrangement.spacedBy(space.s)) {
+                Text(title, Modifier.fillMaxWidth().semantics { heading() }, style = OrbitTheme.type.titleMedium,
+                    color = colors.text)
+                if (stage is ChatHistoryImport.Stage.Review) OrbitNote(body,
+                    uiResources.getString(R.string.ui_only_the_visible_text_is_added_no_files_or_details), style = OrbitTheme.type.bodyMedium)
+                else if (body.isNotEmpty()) Text(body, Modifier.fillMaxWidth(), color = colors.muted)
+            }
+            if (stage is ChatHistoryImport.Stage.Review) {
+                OrbitButton(uiResources.getString(R.string.ui_import), { confirm(stage) }, Modifier.fillMaxWidth())
+            }
+            if (stage !== ChatHistoryImport.Stage.Saving) {
+                val label = if (stage is ChatHistoryImport.Stage.Notice) uiResources.getString(R.string.ui_close) else uiResources.getString(R.string.saved_prompts_cancel)
+                OrbitButton(label, cancel, Modifier.fillMaxWidth(), style = OrbitButtonStyle.Ghost)
             }
         }
     }

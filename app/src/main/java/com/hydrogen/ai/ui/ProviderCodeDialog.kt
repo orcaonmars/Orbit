@@ -30,10 +30,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.liveRegion
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.DialogProperties
 import androidx.compose.ui.window.SecureFlagPolicy
@@ -55,6 +52,7 @@ import com.hydrogen.ai.ui.components.OrbitButton
 import com.hydrogen.ai.ui.components.OrbitButtonStyle
 import com.hydrogen.ai.ui.components.OrbitDialog
 import com.hydrogen.ai.ui.components.OrbitDialogAction
+import com.hydrogen.ai.ui.components.OrbitProblem
 import com.hydrogen.ai.ui.theme.OrbitTheme
 
 /** "Scan a provider code" in the list of services. [onUse] fills in the setup page; nothing is saved or sent here. */
@@ -91,7 +89,7 @@ internal fun ProviderCodeImport(onUse: (ProviderCode, model: String, key: String
         OrbitButton(stringResource(R.string.provider_code_paste), { onText(clipboard.getText()?.text.orEmpty()) },
             Modifier.fillMaxWidth(), style = OrbitButtonStyle.Tonal)
         problem?.let {
-            Text(stringResource(it), Modifier.semantics { liveRegion = LiveRegionMode.Polite }, color = OrbitTheme.colors.negative)
+            OrbitProblem(stringResource(it))
         }
     }
     code?.let { found ->

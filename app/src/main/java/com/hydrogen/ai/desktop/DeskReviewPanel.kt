@@ -43,6 +43,7 @@ import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import androidx.compose.ui.window.SecureFlagPolicy
+import com.hydrogen.ai.ui.components.OrbitProblem
 import com.hydrogen.ai.ui.theme.OrbitTheme
 
 /** Untrusted program output is shown literally, never interpreted as Markdown, a link or an app action. */
@@ -142,7 +143,7 @@ internal fun DeskStepPanel(
                     verticalArrangement = Arrangement.spacedBy(space.m)
                 ) {
                     if (!valid) item {
-                        Text(uiResources.getString(R.string.ui_this_step_changed_go_back_to_the_task_and), color = OrbitTheme.colors.warning)
+                        OrbitProblem(uiResources.getString(R.string.ui_this_step_changed_go_back_to_the_task_and), warning = true)
                     } else {
                         item {
                             DeskHeading(uiResources.getString(answers.question))

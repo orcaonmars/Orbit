@@ -5,12 +5,9 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -26,13 +23,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.LiveRegionMode
-import androidx.compose.ui.semantics.heading
-import androidx.compose.ui.semantics.liveRegion
-import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.unit.dp
-import androidx.compose.ui.window.Dialog
-import androidx.compose.ui.window.DialogProperties
 import com.hydrogen.ai.R
 import com.hydrogen.ai.data.Profile
 import com.hydrogen.ai.data.ProfileContext
@@ -47,6 +37,9 @@ import com.hydrogen.ai.ui.components.OrbitIconButton
 import com.hydrogen.ai.ui.components.OrbitListRow
 import com.hydrogen.ai.ui.components.OrbitTextField
 import com.hydrogen.ai.ui.theme.OrbitIcons
+import com.hydrogen.ai.ui.components.OrbitProblem
+import com.hydrogen.ai.ui.components.OrbitPanel
+import com.hydrogen.ai.ui.components.OrbitPanelTitle
 import com.hydrogen.ai.ui.theme.OrbitTheme
 import java.io.IOException
 import kotlinx.coroutines.CoroutineScope
@@ -176,34 +169,26 @@ private fun ProfilesDialog(switcher: ProfileSwitcher) {
     var renaming by rememberSaveable { mutableStateOf<String?>(null) }
     var deleting by remember { mutableStateOf<Profile?>(null) }
     val close = { switcher.managing = false }
-    Dialog(onDismissRequest = close, properties = DialogProperties(usePlatformDefaultWidth = false)) {
-        Surface(Modifier.widthIn(max = OrbitTheme.width.sheet).fillMaxWidth().padding(space.l).imePadding(),
-            color = colors.surface, contentColor = colors.text, shape = OrbitTheme.shapes.xl) {
-            Column(Modifier.verticalScroll(rememberScrollState()).padding(bottom = space.l),
-                verticalArrangement = Arrangement.spacedBy(space.s)) {
-                Row(Modifier.fillMaxWidth().padding(start = space.l, end = space.s, top = space.s),
-                    verticalAlignment = Alignment.CenterVertically) {
-                    Text(stringResource(R.string.profiles), Modifier.weight(1f).semantics { heading() }, style = OrbitTheme.type.titleMedium)
-                    OrbitIconButton(OrbitIcons.Close, stringResource(R.string.ui_close), close)
-                }
-                Text(stringResource(R.string.profiles_note), Modifier.padding(horizontal = space.l),
-                    style = OrbitTheme.type.bodySmall, color = colors.muted)
-                switcher.problem?.let {
-                    Text(stringResource(it), Modifier.padding(horizontal = space.l).semantics { liveRegion = LiveRegionMode.Polite },
-                        style = OrbitTheme.type.bodyMedium, color = colors.negative)
-                }
-                switcher.list.forEach { profile ->
-                    if (renaming == profile.id) {
-                        NameField(stringResource(R.string.profile_name), profile.name, stringResource(R.string.reply_code_save),
-                            !switcher.working, onCancel = { renaming = null }) { name ->
-                            switcher.change({ renaming = null }) { rename(profile.id, name) }
-                        }
-                    } else ProfileRow(profile, switcher, { renaming = profile.id }, { deleting = profile })
-                }
-                if (switcher.list.size < Profiles.MAX_PROFILES) NameField(stringResource(R.string.profile_new), newName,
-                    stringResource(R.string.profile_add), !switcher.working, onChange = { newName = it }) { name ->
-                    switcher.change({ newName = "" }) { create(name) }
-                }
+    OrbitPanel(close) {
+        Column(Modifier.verticalScroll(rememberScrollState()).padding(bottom = space.l),
+            verticalArrangement = Arrangement.spacedBy(space.s)) {
+            OrbitPanelTitle(stringResource(R.string.profiles), stringResource(R.string.ui_close), close)
+            Text(stringResource(R.string.profiles_note), Modifier.padding(horizontal = space.l),
+                style = OrbitTheme.type.bodySmall, color = colors.muted)
+            switcher.problem?.let {
+                OrbitProblem(stringResource(it), Modifier.padding(horizontal = space.l))
+            }
+            switcher.list.forEach { profile ->
+                if (renaming == profile.id) {
+                    NameField(stringResource(R.string.profile_name), profile.name, stringResource(R.string.reply_code_save),
+                        !switcher.working, onCancel = { renaming = null }) { name ->
+                        switcher.change({ renaming = null }) { rename(profile.id, name) }
+                    }
+                } else ProfileRow(profile, switcher, { renaming = profile.id }, { deleting = profile })
+            }
+            if (switcher.list.size < Profiles.MAX_PROFILES) NameField(stringResource(R.string.profile_new), newName,
+                stringResource(R.string.profile_add), !switcher.working, onChange = { newName = it }) { name ->
+                switcher.change({ newName = "" }) { create(name) }
             }
         }
     }

@@ -33,6 +33,7 @@ import com.hydrogen.ai.ui.OrbitMenuItem
 import com.hydrogen.ai.ui.components.OrbitButton
 import com.hydrogen.ai.ui.components.OrbitButtonStyle
 import com.hydrogen.ai.ui.theme.OrbitIcons
+import com.hydrogen.ai.ui.components.OrbitProblem
 import com.hydrogen.ai.ui.theme.OrbitTheme
 import java.math.BigDecimal
 import java.math.RoundingMode
@@ -124,7 +125,7 @@ internal fun DeskLeadCard(
         DeskHeading(run.goal)
         Text(if (run.canReview) uiResources.getString(R.string.fleet_lead_phase_ready_here) else uiResources.word(phaseText, run.phase),
             Modifier.semantics { liveRegion = LiveRegionMode.Polite }, style = type.bodyLarge, color = colors.text)
-        if (run.shownProblem.isNotBlank()) Text(run.shownProblem, style = type.bodyMedium, color = colors.negative)
+        if (run.shownProblem.isNotBlank()) OrbitProblem(run.shownProblem)
         DeskHint(uiResources.getString(R.string.fleet_lead_project, run.folder))
         DeskHint(uiResources.getString(R.string.fleet_lead_model, run.provider, run.model))
         val spent = run.spentUsd ?: 0.0
@@ -164,7 +165,7 @@ internal fun DeskLeadCard(
             OrbitNote(uiResources.getString(R.string.fleet_lead_edits), uiResources.getString(R.string.fleet_lead_edits_details), style = OrbitTheme.type.bodyMedium)
             if (run.capUsd != null) DeskHint(uiResources.getString(R.string.fleet_lead_cap_help))
         }
-        if (run.reviewOnPc) Text(uiResources.getString(R.string.fleet_lead_pc_only), style = type.bodyMedium, color = colors.warning)
+        if (run.reviewOnPc) OrbitProblem(uiResources.getString(R.string.fleet_lead_pc_only), warning = true)
         // A new plan starts with an empty note, never the one written about the previous plan.
         key(session, run.id, run.revision) {
             var note by remember { mutableStateOf("") }
@@ -216,9 +217,7 @@ private fun DeskLeadPick(
         val capped = task.capped
         if (capped != null && task.atCap && run.canLeaveOut(task)) {
             val raise = run.raiseFor(task)
-            Text(if (capped.capMicros > 0) uiResources.getString(R.string.fleet_lead_capped, dollars(capped.spentMicros), dollars(capped.capMicros))
-                else uiResources.getString(R.string.fleet_lead_capped_start),
-                Modifier.semantics { liveRegion = LiveRegionMode.Polite }, style = OrbitTheme.type.bodyMedium, color = OrbitTheme.colors.warning)
+            OrbitProblem(if (capped.capMicros > 0) uiResources.getString(R.string.fleet_lead_capped, dollars(capped.spentMicros), dollars(capped.capMicros)) else uiResources.getString(R.string.fleet_lead_capped_start), warning = true)
             if (raise == null) DeskHint(uiResources.getString(R.string.fleet_lead_capped_most))
             FlowRow(horizontalArrangement = Arrangement.spacedBy(space.s), verticalArrangement = Arrangement.spacedBy(space.s)) {
                 if (raise != null) OrbitButton(
@@ -232,8 +231,7 @@ private fun DeskLeadPick(
         if (task.asking) {
             val stronger = checkNotNull(task.raise)
             val leaving = run.leavingPc(task)
-            Text(if (leaving == null) uiResources.getString(R.string.fleet_lead_raise, name(run.models[stronger]))
-                else uiResources.getString(if (leaving.hosted) R.string.fleet_lead_raise_hosted else R.string.fleet_lead_raise_unknown, name(leaving), leaving.provider), style = OrbitTheme.type.bodyMedium, color = OrbitTheme.colors.warning)
+            OrbitProblem(if (leaving == null) uiResources.getString(R.string.fleet_lead_raise, name(run.models[stronger])) else uiResources.getString(if (leaving.hosted) R.string.fleet_lead_raise_hosted else R.string.fleet_lead_raise_unknown, name(leaving), leaving.provider), warning = true)
             FlowRow(horizontalArrangement = Arrangement.spacedBy(space.s), verticalArrangement = Arrangement.spacedBy(space.s)) {
                 OrbitButton(uiResources.getString(R.string.fleet_lead_raise_use, name(run.models[stronger])), { assign(task, stronger) }, enabled = ready)
                 OrbitButton(uiResources.getString(R.string.fleet_lead_raise_leave), { assign(task, null) }, enabled = ready, style = OrbitButtonStyle.Secondary)

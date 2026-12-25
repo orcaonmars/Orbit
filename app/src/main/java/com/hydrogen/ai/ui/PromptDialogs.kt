@@ -49,6 +49,7 @@ import com.hydrogen.ai.ui.components.OrbitDialog
 import com.hydrogen.ai.ui.components.OrbitDialogAction
 import com.hydrogen.ai.ui.components.OrbitSearchField
 import com.hydrogen.ai.ui.theme.OrbitIcons
+import com.hydrogen.ai.ui.components.OrbitProblem
 import com.hydrogen.ai.ui.theme.OrbitTheme
 
 /** Opens the share sheet with a one-line persona code anyone can paste into Hydrogen's Import. */
@@ -207,8 +208,7 @@ internal fun PromptLibraryDialog(
                     if (busy) Text(stringResource(if (ready) R.string.saved_prompts_saving else R.string.saved_prompts_loading),
                         modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
                         style = MaterialTheme.typography.bodySmall)
-                    error?.let { Text(it, Modifier.semantics { liveRegion = LiveRegionMode.Polite },
-                        color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall) }
+                    error?.let { OrbitProblem(it, style = MaterialTheme.typography.bodySmall) }
                     if ((!ready || error != null) && !busy) TextButton(onClick = onReload) { Text(stringResource(R.string.saved_prompts_retry)) }
                     if (prompts.isNotEmpty() || search.isNotBlank()) {
                         OrbitSearchField(search, { search = it }, stringResource(R.string.saved_prompts_search),

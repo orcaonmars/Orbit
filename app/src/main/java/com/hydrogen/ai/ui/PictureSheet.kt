@@ -9,12 +9,10 @@ import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -33,9 +31,6 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.unit.dp
-import androidx.compose.ui.window.Dialog
-import androidx.compose.ui.window.DialogProperties
 import com.hydrogen.ai.R
 import com.hydrogen.ai.data.ChatBackupFile
 import com.hydrogen.ai.data.resolveLocalAttachmentFile
@@ -50,6 +45,8 @@ import com.hydrogen.ai.ui.components.OrbitButton
 import com.hydrogen.ai.ui.components.OrbitButtonSize
 import com.hydrogen.ai.ui.components.OrbitButtonStyle
 import com.hydrogen.ai.ui.components.OrbitTextField
+import com.hydrogen.ai.ui.components.OrbitProblem
+import com.hydrogen.ai.ui.components.OrbitPanel
 import com.hydrogen.ai.ui.theme.OrbitTheme
 import java.math.BigDecimal
 import java.math.RoundingMode
@@ -85,32 +82,28 @@ internal fun PictureDialog(sheet: PictureSheet, quote: (String, PictureJob) -> P
     val model = sheet.models.first { it.id == job.model }
     val offer = quote(prompt, job)
     // A stray tap beside the sheet must not lose a long description.
-    Dialog(onDismiss, DialogProperties(dismissOnClickOutside = false, usePlatformDefaultWidth = false)) {
-        Surface(Modifier.widthIn(max = OrbitTheme.width.sheet).fillMaxWidth().padding(space.l).imePadding(),
-            color = colors.surface, contentColor = colors.text, shape = OrbitTheme.shapes.xl) {
-            Column(Modifier.padding(space.l), verticalArrangement = Arrangement.spacedBy(space.m)) {
-                Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(space.m)) {
-                    Text(stringResource(R.string.picture_title), Modifier.semantics { heading() }, style = type.titleMedium)
-                    OrbitTextField(prompt, { prompt = it.take(PictureModel.MAX_PROMPT) }, stringResource(R.string.picture_prompt), singleLine = false)
-                    Choices(stringResource(R.string.picture_model), sheet.models, model, { ModelDisplayName.friendly(it.id) }) { chosen ->
-                        job = job.copy(model = chosen.id, detail = job.detail.takeIf { it in chosen.details } ?: chosen.details.keys.first())
-                    }
-                    Choices(stringResource(R.string.picture_shape), PictureShape.entries, job.shape, { shapeName(it) }) { job = job.copy(shape = it) }
-                    if (model.details.size > 1) {
-                        Choices(stringResource(R.string.picture_detail), model.details.keys.toList(), job.detail, { detailName(it) }) { job = job.copy(detail = it) }
-                    }
+    OrbitPanel(onDismiss, strayTaps = false) {
+        Column(Modifier.padding(space.l), verticalArrangement = Arrangement.spacedBy(space.m)) {
+            Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(space.m)) {
+                Text(stringResource(R.string.picture_title), Modifier.semantics { heading() }, style = type.titleMedium)
+                OrbitTextField(prompt, { prompt = it.take(PictureModel.MAX_PROMPT) }, stringResource(R.string.picture_prompt), singleLine = false)
+                Choices(stringResource(R.string.picture_model), sheet.models, model, { ModelDisplayName.friendly(it.id) }) { chosen ->
+                    job = job.copy(model = chosen.id, detail = job.detail.takeIf { it in chosen.details } ?: chosen.details.keys.first())
                 }
-                if (offer != null) {
-                    Text(stringResource(R.string.picture_cost, pictureDollars(offer.nanoUsd), offer.service),
-                        Modifier.semantics { liveRegion = LiveRegionMode.Polite }, style = type.bodyMedium)
-                    if (offer.reachesCap) Text(stringResource(R.string.picture_cap, PhotoJobCost.dollars(offer.spentNanoUsd),
-                        PhotoJobCost.capText(offer.capNanoUsd ?: 0)), style = type.bodyMedium, color = colors.negative)
+                Choices(stringResource(R.string.picture_shape), PictureShape.entries, job.shape, { shapeName(it) }) { job = job.copy(shape = it) }
+                if (model.details.size > 1) {
+                    Choices(stringResource(R.string.picture_detail), model.details.keys.toList(), job.detail, { detailName(it) }) { job = job.copy(detail = it) }
                 }
-                FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(space.s, Alignment.End),
-                    verticalArrangement = Arrangement.spacedBy(space.s)) {
-                    OrbitButton(stringResource(R.string.photo_job_not_now), onDismiss, style = OrbitButtonStyle.Ghost, size = OrbitButtonSize.M)
-                    OrbitButton(stringResource(R.string.picture_make), { offer?.let(onMake) }, enabled = offer != null, size = OrbitButtonSize.M)
-                }
+            }
+            if (offer != null) {
+                Text(stringResource(R.string.picture_cost, pictureDollars(offer.nanoUsd), offer.service),
+                    Modifier.semantics { liveRegion = LiveRegionMode.Polite }, style = type.bodyMedium)
+                if (offer.reachesCap) OrbitProblem(stringResource(R.string.picture_cap, PhotoJobCost.dollars(offer.spentNanoUsd), PhotoJobCost.capText(offer.capNanoUsd ?: 0)), warning = true)
+            }
+            FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(space.s, Alignment.End),
+                verticalArrangement = Arrangement.spacedBy(space.s)) {
+                OrbitButton(stringResource(R.string.photo_job_not_now), onDismiss, style = OrbitButtonStyle.Ghost, size = OrbitButtonSize.M)
+                OrbitButton(stringResource(R.string.picture_make), { offer?.let(onMake) }, enabled = offer != null, size = OrbitButtonSize.M)
             }
         }
     }

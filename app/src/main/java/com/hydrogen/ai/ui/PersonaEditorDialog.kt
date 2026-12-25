@@ -6,8 +6,6 @@ import com.hydrogen.ai.R
 
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.semantics.liveRegion
-import androidx.compose.ui.semantics.LiveRegionMode
 import com.hydrogen.ai.ui.components.OrbitDialog
 import com.hydrogen.ai.ui.components.OrbitDialogAction
 import com.hydrogen.ai.ui.theme.OrbitIcons
@@ -28,6 +26,7 @@ import com.hydrogen.ai.model.PersonaDraft
 import com.hydrogen.ai.model.PersonaEditor
 import com.hydrogen.ai.model.PersonaShareCodec
 import com.hydrogen.ai.model.SharedPersona
+import com.hydrogen.ai.ui.components.OrbitProblem
 import com.hydrogen.ai.ui.theme.OrbitTheme
 
 /**
@@ -141,8 +140,7 @@ fun PersonaEditorDialog(
             )
         }
         (error ?: saveError)?.let {
-            Text(it, Modifier.semantics { liveRegion = LiveRegionMode.Polite },
-                color = OrbitTheme.colors.negative, style = OrbitTheme.type.bodyMedium)
+            OrbitProblem(it)
         }
         if (onImportInstead != null) {
             TextButton(onClick = onImportInstead, enabled = !saving) { Text(uiResources.getString(R.string.ui_have_a_code_import_an_assistant)) }

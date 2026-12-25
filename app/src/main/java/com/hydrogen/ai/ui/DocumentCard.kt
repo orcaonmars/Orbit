@@ -64,6 +64,7 @@ import com.hydrogen.ai.model.PdfMarkdown
 import com.hydrogen.ai.model.ReplyPart
 import com.hydrogen.ai.ui.diagram.LocalDiagramDrawer
 import com.hydrogen.ai.ui.document.WordExport
+import com.hydrogen.ai.ui.components.OrbitProblem
 import com.hydrogen.ai.ui.theme.OrbitTheme
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
@@ -193,10 +194,10 @@ fun DocumentCard(document: ReplyPart.Document, streaming: Boolean, showTextToggl
                         modifier = Modifier.fillMaxWidth().semantics { heading() }
                     )
                     Spacer(Modifier.height(OrbitTheme.space.xxs))
-                    Text(text = subtitle, modifier = Modifier.fillMaxWidth().semantics {
+                    if (state is DocumentState.Failed && !writing) OrbitProblem(subtitle, style = OrbitTheme.type.bodySmall)
+                    else Text(text = subtitle, modifier = Modifier.fillMaxWidth().semantics {
                         liveRegion = LiveRegionMode.Polite
-                    }, style = OrbitTheme.type.bodySmall,
-                        color = if (state is DocumentState.Failed) orbit.negative else orbit.muted)
+                    }, style = OrbitTheme.type.bodySmall, color = orbit.muted)
                     if (!document.complete && !streaming) {
                         Text(
                             text = uiResources.getString(R.string.ui_the_reply_stopped_early_so_the_end_may_be),

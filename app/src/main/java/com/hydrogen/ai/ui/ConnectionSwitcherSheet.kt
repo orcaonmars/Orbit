@@ -67,6 +67,7 @@ import com.hydrogen.ai.model.RelayConfig
 import com.hydrogen.ai.model.SavedConnection
 import com.hydrogen.ai.model.SavedConnections
 import com.hydrogen.ai.ui.components.OrbitSearchField
+import com.hydrogen.ai.ui.components.OrbitProblem
 import com.hydrogen.ai.ui.theme.OrbitTheme
 
 /**
@@ -331,7 +332,7 @@ internal fun SwitcherStatus(loading: Boolean, problem: String?, empty: Boolean, 
         loading -> Text(uiResources.getString(R.string.ui_opening_saved_models), status, style = OrbitTheme.type.bodyMedium,
             color = OrbitTheme.colors.muted)
         problem != null -> {
-            Text(problem, status, style = OrbitTheme.type.bodyMedium, color = OrbitTheme.colors.negative)
+            OrbitProblem(problem)
             TextButton(onClick = onRetry) { Text(uiResources.getString(R.string.ui_reload_saved_models)) }
         }
         empty -> OrbitEmptyState(uiResources.getString(R.string.ui_no_saved_models), uiResources.getString(R.string.ui_connect_a_service_to_start_you_can_switch_between))

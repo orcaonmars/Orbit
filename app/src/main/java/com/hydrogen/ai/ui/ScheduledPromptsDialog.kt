@@ -17,9 +17,7 @@ import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -40,14 +38,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
-import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.unit.dp
-import androidx.compose.ui.window.Dialog
-import androidx.compose.ui.window.DialogProperties
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.hydrogen.ai.R
@@ -59,9 +52,10 @@ import com.hydrogen.ai.schedule.ScheduledPrompts
 import com.hydrogen.ai.ui.components.OrbitButton
 import com.hydrogen.ai.ui.components.OrbitButtonStyle
 import com.hydrogen.ai.ui.components.OrbitDialog
-import com.hydrogen.ai.ui.components.OrbitIconButton
 import com.hydrogen.ai.ui.components.OrbitTextField
-import com.hydrogen.ai.ui.theme.OrbitIcons
+import com.hydrogen.ai.ui.components.OrbitProblem
+import com.hydrogen.ai.ui.components.OrbitPanel
+import com.hydrogen.ai.ui.components.OrbitPanelTitle
 import com.hydrogen.ai.ui.theme.OrbitTheme
 import java.time.DayOfWeek
 import java.time.format.TextStyle
@@ -84,38 +78,31 @@ internal fun ScheduledPromptsDialog(schedule: ScheduledPrompts, chosen: ChatConn
     // The prompt also runs without this. Then the answer just waits in the chats.
     val permission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { }
     LaunchedEffect(schedule) { schedule.load() }
-    Dialog(onDismissRequest = { if (editing != null) editing = null else onDismiss() }, properties = DialogProperties(usePlatformDefaultWidth = false)) {
-        Surface(Modifier.widthIn(max = OrbitTheme.width.sheet).fillMaxWidth().padding(space.l).imePadding(),
-            color = colors.surface, contentColor = colors.text, shape = OrbitTheme.shapes.xl) {
-            Column(Modifier.verticalScroll(rememberScrollState()).padding(bottom = space.l), verticalArrangement = Arrangement.spacedBy(space.s)) {
-                Row(Modifier.fillMaxWidth().padding(start = space.l, end = space.s, top = space.s), verticalAlignment = Alignment.CenterVertically) {
-                    Text(stringResource(R.string.schedule), Modifier.weight(1f).semantics { heading() }, style = OrbitTheme.type.titleMedium)
-                    OrbitIconButton(OrbitIcons.Close, stringResource(R.string.ui_close), onDismiss)
-                }
-                Column(Modifier.fillMaxWidth().padding(horizontal = space.l), verticalArrangement = Arrangement.spacedBy(space.s)) {
-                    if (failed) Text(stringResource(R.string.schedule_not_saved), Modifier.semantics { liveRegion = LiveRegionMode.Polite },
-                        style = OrbitTheme.type.bodyMedium, color = colors.negative)
-                    val open = editing
-                    if (!state.loaded) return@Column
-                    if (open == null) {
-                        OrbitNote(stringResource(R.string.schedule_note), stringResource(R.string.schedule_note_details))
-                        if (state.unreadable) Text(stringResource(R.string.schedule_unreadable), style = OrbitTheme.type.bodyMedium, color = colors.negative)
-                        state.prompts.forEach { prompt ->
-                            PromptCard(prompt, onSwitch = { on -> scope.launch { failed = !schedule.setOn(prompt.id, on) } },
-                                onEdit = { failed = false; editing = prompt.id }, onRemove = { removing = prompt })
-                        }
-                        OrbitButton(stringResource(R.string.schedule_add), { failed = false; editing = "" }, Modifier.fillMaxWidth(),
-                            enabled = state.prompts.size < ScheduledPrompts.MAX_PROMPTS)
-                    } else {
-                        val old = state.prompts.firstOrNull { it.id == open }
-                        PromptEditor(schedule, old, chosen, onCancel = { failed = false; editing = null }) { name, text, minute, days, use ->
-                            scope.launch {
-                                failed = !schedule.save(old?.id, name, text, minute, days, use)
-                                if (failed) return@launch
-                                editing = null
-                                if (Build.VERSION.SDK_INT >= 33 && ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) !=
-                                    PackageManager.PERMISSION_GRANTED) permission.launch(Manifest.permission.POST_NOTIFICATIONS)
-                            }
+    OrbitPanel({ if (editing != null) editing = null else onDismiss() }) {
+        Column(Modifier.verticalScroll(rememberScrollState()).padding(bottom = space.l), verticalArrangement = Arrangement.spacedBy(space.s)) {
+            OrbitPanelTitle(stringResource(R.string.schedule), stringResource(R.string.ui_close), onDismiss)
+            Column(Modifier.fillMaxWidth().padding(horizontal = space.l), verticalArrangement = Arrangement.spacedBy(space.s)) {
+                if (failed) OrbitProblem(stringResource(R.string.schedule_not_saved))
+                val open = editing
+                if (!state.loaded) return@Column
+                if (open == null) {
+                    OrbitNote(stringResource(R.string.schedule_note), stringResource(R.string.schedule_note_details))
+                    if (state.unreadable) OrbitProblem(stringResource(R.string.schedule_unreadable))
+                    state.prompts.forEach { prompt ->
+                        PromptCard(prompt, onSwitch = { on -> scope.launch { failed = !schedule.setOn(prompt.id, on) } },
+                            onEdit = { failed = false; editing = prompt.id }, onRemove = { removing = prompt })
+                    }
+                    OrbitButton(stringResource(R.string.schedule_add), { failed = false; editing = "" }, Modifier.fillMaxWidth(),
+                        enabled = state.prompts.size < ScheduledPrompts.MAX_PROMPTS)
+                } else {
+                    val old = state.prompts.firstOrNull { it.id == open }
+                    PromptEditor(schedule, old, chosen, onCancel = { failed = false; editing = null }) { name, text, minute, days, use ->
+                        scope.launch {
+                            failed = !schedule.save(old?.id, name, text, minute, days, use)
+                            if (failed) return@launch
+                            editing = null
+                            if (Build.VERSION.SDK_INT >= 33 && ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) !=
+                                PackageManager.PERMISSION_GRANTED) permission.launch(Manifest.permission.POST_NOTIFICATIONS)
                         }
                     }
                 }
@@ -137,7 +124,7 @@ internal fun ScheduledPromptsDialog(schedule: ScheduledPrompts, chosen: ChatConn
 }
 
 @Composable
-private fun PromptCard(prompt: ScheduledPrompt, onSwitch: (Boolean) -> Unit, onEdit: () -> Unit, onRemove: () -> Unit) {
+internal fun PromptCard(prompt: ScheduledPrompt, onSwitch: (Boolean) -> Unit, onEdit: () -> Unit, onRemove: () -> Unit) {
     val space = OrbitTheme.space
     val type = OrbitTheme.type
     val colors = OrbitTheme.colors
@@ -154,13 +141,17 @@ private fun PromptCard(prompt: ScheduledPrompt, onSwitch: (Boolean) -> Unit, onE
             Text(ModelDisplayName.of(prompt.connection.modelId), style = type.bodySmall, color = colors.muted)
             val last = prompt.last
             val at = prompt.lastAt
-            if (last != null && at != null) Text(stringResource(when (last) {
-                RunNote.ANSWERED -> R.string.schedule_last_answered
-                RunNote.FAILED -> R.string.schedule_last_failed
-                RunNote.MISSED -> R.string.schedule_last_missed
-                RunNote.NO_KEY -> R.string.schedule_last_no_key
-                RunNote.NO_CONNECTION -> R.string.schedule_last_no_connection
-            }, moment(at)), style = type.bodySmall, color = if (last == RunNote.ANSWERED) colors.muted else colors.negative)
+            if (last != null && at != null) {
+                val words = stringResource(when (last) {
+                    RunNote.ANSWERED -> R.string.schedule_last_answered
+                    RunNote.FAILED -> R.string.schedule_last_failed
+                    RunNote.MISSED -> R.string.schedule_last_missed
+                    RunNote.NO_KEY -> R.string.schedule_last_no_key
+                    RunNote.NO_CONNECTION -> R.string.schedule_last_no_connection
+                }, moment(at))
+                if (last == RunNote.ANSWERED) Text(words, style = type.bodySmall, color = colors.muted)
+                else OrbitProblem(words, warning = last == RunNote.MISSED, style = type.bodySmall)
+            }
             Row(horizontalArrangement = Arrangement.spacedBy(space.s)) {
                 OrbitButton(stringResource(R.string.schedule_edit), onEdit, style = OrbitButtonStyle.Secondary)
                 OrbitButton(stringResource(R.string.schedule_remove), onRemove, style = OrbitButtonStyle.Ghost)
@@ -200,11 +191,11 @@ private fun PromptEditor(schedule: ScheduledPrompts, old: ScheduledPrompt?, chos
                 label = { Text(DayOfWeek.from(day).getDisplayName(TextStyle.SHORT, locale)) })
         }
     }
-    Text(use?.let { stringResource(R.string.schedule_model, ModelDisplayName.of(it.modelId)) } ?: stringResource(R.string.schedule_no_model),
-        style = type.bodyMedium, color = if (use == null) colors.negative else colors.text)
+    if (use == null) OrbitProblem(stringResource(R.string.schedule_no_model))
+    else Text(stringResource(R.string.schedule_model, ModelDisplayName.of(use.modelId)), style = type.bodyMedium)
     if (old != null && !moved && chosen != null && chosen != old.connection)
         OrbitButton(stringResource(R.string.schedule_move, ModelDisplayName.of(chosen.modelId)), { moved = true }, style = OrbitButtonStyle.Secondary)
-    if (problem != null) Text(stringResource(R.string.schedule_needs_key), style = type.bodyMedium, color = colors.negative)
+    if (problem != null) OrbitProblem(stringResource(R.string.schedule_needs_key))
     Text(stringResource(R.string.schedule_cost), style = type.bodySmall, color = colors.muted)
     OrbitButton(stringResource(R.string.schedule_save), { onSave(name, text, time.hour * 60 + time.minute, days.map { it.digitToInt() }.toSet(), use!!) },
         Modifier.fillMaxWidth(), enabled = use != null && problem == null && text.isNotBlank() && days.isNotEmpty())

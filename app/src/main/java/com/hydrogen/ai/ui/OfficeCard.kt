@@ -46,6 +46,7 @@ import com.hydrogen.ai.ui.components.OrbitButtonStyle
 import com.hydrogen.ai.ui.components.OrbitNotices
 import com.hydrogen.ai.ui.document.OfficeExport
 import com.hydrogen.ai.ui.theme.OrbitIcons
+import com.hydrogen.ai.ui.components.OrbitProblem
 import com.hydrogen.ai.ui.theme.OrbitTheme
 import com.hydrogen.ai.ui.visual.LocalVisualMessage
 import java.io.File
@@ -121,8 +122,8 @@ internal fun OfficeCardBody(part: ReplyPart.Office, title: String, state: Office
                 else Icon(OrbitIcons.File, contentDescription = null, tint = orbit.muted, modifier = Modifier.size(OrbitTheme.icon.m))
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(OrbitTheme.space.xxs)) {
                     Text(title, Modifier.semantics { heading() }, style = OrbitTheme.type.titleSmall)
-                    Text(subtitle, Modifier.semantics { liveRegion = LiveRegionMode.Polite }, style = OrbitTheme.type.bodySmall,
-                        color = if (wrong) orbit.negative else orbit.muted)
+                    if (wrong) OrbitProblem(subtitle, style = OrbitTheme.type.bodySmall)
+                    else Text(subtitle, Modifier.semantics { liveRegion = LiveRegionMode.Polite }, style = OrbitTheme.type.bodySmall, color = orbit.muted)
                     if (state is OfficeState.Mistake) Text(state.where, style = OrbitTheme.type.bodySmall, color = orbit.muted, maxLines = 3, overflow = TextOverflow.Ellipsis)
                     if (cutOff) Text(stringResource(R.string.ui_the_reply_stopped_early_so_the_end_may_be), style = OrbitTheme.type.bodySmall, color = orbit.muted)
                 }

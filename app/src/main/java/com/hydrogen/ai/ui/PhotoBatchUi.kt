@@ -26,6 +26,7 @@ import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import com.hydrogen.ai.model.PhotoCoverage
 import com.hydrogen.ai.ui.theme.OrbitIcons
+import com.hydrogen.ai.ui.components.OrbitProblem
 import com.hydrogen.ai.ui.theme.OrbitTheme
 
 /** The reader reports photo numbers in attachment order. Keep separate gaps distinct. */
@@ -53,8 +54,7 @@ internal fun PhotoCoverageNotice(coverage: PhotoCoverage, canRetry: Boolean, sen
             ))
             if (coverage.maybeCounted) add(res.getString(R.string.photo_may_still_count))
         }.joinToString("\n")
-        Text(warning, style = MaterialTheme.typography.bodyMedium, color = OrbitTheme.colors.warning,
-            modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite })
+        OrbitProblem(warning, warning = true)
         if (canRetry) {
             TextButton(onClick = onRetry, enabled = !sending, modifier = Modifier.heightIn(min = space.touch)) {
                 Text(res.getString(R.string.photo_retry_batches))

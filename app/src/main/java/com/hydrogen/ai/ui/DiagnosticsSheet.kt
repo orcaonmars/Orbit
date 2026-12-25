@@ -8,8 +8,6 @@ import com.hydrogen.ai.R
 
 import com.hydrogen.ai.ui.components.OrbitDialog
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.semantics.liveRegion
-import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalHapticFeedback
@@ -38,6 +36,7 @@ import androidx.compose.ui.text.font.FontWeight
 import com.hydrogen.ai.BuildConfig
 import com.hydrogen.ai.model.ErrorExplainer
 import com.hydrogen.ai.model.ErrorLogEntry
+import com.hydrogen.ai.ui.components.OrbitProblem
 import com.hydrogen.ai.ui.theme.OrbitTheme
 
 /** Local-only diagnostics. The data store redacts secrets before these entries reach UI. */
@@ -93,9 +92,7 @@ fun DiagnosticsSheet(
                     TextButton(onClick = { confirmClear = true }) { Text(uiResources.getString(R.string.ui_clear_history)) }
                 }
                 if (copyProblem) {
-                    Text(uiResources.getString(R.string.ui_couldn_t_copy_the_report_check_clipboard_access_and),
-                        Modifier.semantics { liveRegion = LiveRegionMode.Polite },
-                        style = OrbitTheme.type.bodyMedium, color = OrbitTheme.colors.negative)
+                    OrbitProblem(uiResources.getString(R.string.ui_couldn_t_copy_the_report_check_clipboard_access_and))
                 }
                 entries.take(50).forEach { entry ->
                     val expanded = expandedId == entry.id

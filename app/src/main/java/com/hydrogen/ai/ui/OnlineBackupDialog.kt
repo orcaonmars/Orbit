@@ -4,15 +4,11 @@ import com.hydrogen.ai.ui.components.OrbitNote
 import android.text.format.DateUtils
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -21,20 +17,15 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
-import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
-import androidx.compose.ui.unit.dp
-import androidx.compose.ui.window.Dialog
-import androidx.compose.ui.window.DialogProperties
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.hydrogen.ai.R
 import com.hydrogen.ai.backup.BackupCopy
@@ -46,9 +37,10 @@ import com.hydrogen.ai.model.Conversation
 import com.hydrogen.ai.ui.components.OrbitButton
 import com.hydrogen.ai.ui.components.OrbitButtonStyle
 import com.hydrogen.ai.ui.components.OrbitDialog
-import com.hydrogen.ai.ui.components.OrbitIconButton
 import com.hydrogen.ai.ui.components.OrbitTextField
-import com.hydrogen.ai.ui.theme.OrbitIcons
+import com.hydrogen.ai.ui.components.OrbitPanel
+import com.hydrogen.ai.ui.components.OrbitPanelTitle
+import com.hydrogen.ai.ui.components.OrbitProblem
 import com.hydrogen.ai.ui.theme.OrbitTheme
 
 /** Settings, Online backup. [onOpened] gets a decrypted backup and shows the usual restore preview. */
@@ -64,26 +56,20 @@ internal fun OnlineBackupDialog(
     LaunchedEffect(backup) { backup.load() }
     val close = { backup.dismissQuestions(); onDismiss() }
     fun open(copy: BackupCopy, password: String? = null) = backup.start { fetch(copy, password)?.let(onOpened) }
-    Dialog(onDismissRequest = close, properties = DialogProperties(usePlatformDefaultWidth = false)) {
-        Surface(Modifier.widthIn(max = OrbitTheme.width.sheet).fillMaxWidth().padding(space.l).imePadding(),
-            color = colors.surface, contentColor = colors.text, shape = OrbitTheme.shapes.xl) {
-            Column(Modifier.verticalScroll(rememberScrollState()).padding(bottom = space.l),
-                verticalArrangement = Arrangement.spacedBy(space.s)) {
-                Row(Modifier.fillMaxWidth().padding(start = space.l, end = space.s, top = space.s),
-                    verticalAlignment = Alignment.CenterVertically) {
-                    Text(stringResource(R.string.online_backup), Modifier.weight(1f).semantics { heading() }, style = OrbitTheme.type.titleMedium)
-                    OrbitIconButton(OrbitIcons.Close, stringResource(R.string.ui_close), close)
+    OrbitPanel(close) {
+        Column(Modifier.verticalScroll(rememberScrollState()).padding(bottom = space.l),
+            verticalArrangement = Arrangement.spacedBy(space.s)) {
+            OrbitPanelTitle(stringResource(R.string.online_backup), stringResource(R.string.ui_close), close)
+            Column(Modifier.fillMaxWidth().padding(horizontal = space.l), verticalArrangement = Arrangement.spacedBy(space.s)) {
+                OrbitNote(stringResource(R.string.online_backup_note), stringResource(R.string.online_backup_note_details))
+                state.note?.let { note ->
+                    if (note == OnlineNote.Saved) Text(noteText(note, resources), Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+                        style = OrbitTheme.type.bodyMedium)
+                    else OrbitProblem(noteText(note, resources))
                 }
-                Column(Modifier.fillMaxWidth().padding(horizontal = space.l), verticalArrangement = Arrangement.spacedBy(space.s)) {
-                    OrbitNote(stringResource(R.string.online_backup_note), stringResource(R.string.online_backup_note_details))
-                    state.note?.let { note ->
-                        Text(noteText(note, resources), Modifier.semantics { liveRegion = LiveRegionMode.Polite },
-                            style = OrbitTheme.type.bodyMedium, color = if (note == OnlineNote.Saved) colors.text else colors.negative)
-                    }
-                    if (state.loaded) {
-                        if (state.address == null) ConnectFolder(backup, state)
-                        else ConnectedFolder(state, { backup.start { save(chats()) } }, ::open) { removing = true }
-                    }
+                if (state.loaded) {
+                    if (state.address == null) ConnectFolder(backup, state)
+                    else ConnectedFolder(state, { backup.start { save(chats()) } }, ::open) { removing = true }
                 }
             }
         }
