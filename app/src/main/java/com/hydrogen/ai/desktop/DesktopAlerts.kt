@@ -43,7 +43,7 @@ internal fun alertDigest(value: String): String =
 
 internal fun DeskPair.alertPairingId(): String = alertDigest(deviceId(target.key) + ":" + identity.id)
 
-/** The watch keeps a task's name and state between reads, never its output, prompt or question. */
+/** A task's name goes into its notice. Between reads the watch keeps only states and opaque marks. */
 internal fun alertRows(fleet: List<FleetItem>, projects: List<DeskSummary>, lead: DeskLeadRun? = null): List<DesktopAlertRow> =
     // The lead answers for its own workers, so only the run itself alerts.
     fleet.filter { lead == null || it.plan?.id != lead.id }.map { item ->
