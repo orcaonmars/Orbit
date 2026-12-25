@@ -35,6 +35,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -291,7 +292,12 @@ private fun DeskPrompt(
 internal fun DeskTaskPanel(controller: DeskController, task: DeskTask, navigation: Boolean = true) {
     val uiResources = LocalResources.current
     val space = OrbitTheme.space
-    var review by remember(task.summary.id) { mutableStateOf<DeskReview?>(null) }
+    // Only which step was open is kept while the screen turns. The step itself comes from the PC again.
+    var reviewing by rememberSaveable(task.summary.id) { mutableStateOf<String?>(null) }
+    var review by remember(task.summary.id) {
+        mutableStateOf(task.steps.firstOrNull { it.pending && it.id == reviewing }?.let { DeskReview(task.summary.id, it) })
+    }
+    LaunchedEffect(review) { reviewing = review?.step?.id }
     var plan by remember(task.summary.id) { mutableStateOf<DeskTask?>(null) }
     val pending = task.steps.filter { it.pending }
     val busy = controller.busy

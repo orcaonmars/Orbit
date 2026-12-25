@@ -4,6 +4,7 @@ import com.hydrogen.ai.ui.components.orbitChoice
 import androidx.compose.ui.platform.LocalResources
 import com.hydrogen.ai.R
 
+import androidx.activity.compose.LocalActivity
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.VerticalDivider
 import androidx.compose.foundation.BorderStroke
@@ -74,6 +75,9 @@ import kotlinx.coroutines.withContext
 
 internal object DesktopEntry {
     const val enabled = true
+
+    /** What was open when the screen turned. The next screen takes it, and leaving Orbit never sets it. */
+    internal var turned: DeskResume? = null
     fun forget(context: Context) {
         DesktopAlertService.stop(context, clearNotices = true)
         DeskVault(context).forget()
@@ -107,6 +111,9 @@ internal object DesktopEntry {
         val scope = rememberCoroutineScope()
         val alert = remember(alertToken) { alertToken?.let(DesktopAlertNotifications(context)::lookup) }
         val controller = remember(alert) { DeskController(scope, DeskVault(context), initialAlert = alert) }
+        val activity = LocalActivity.current
+        val resume = remember(controller) { turned.takeIf { alert == null }.also { turned = null } }
+        var resumed by remember(controller) { mutableStateOf(false) }
         val owner = LocalLifecycleOwner.current
         var active by remember { mutableStateOf(false) }
         var attemptedAlert by remember { mutableStateOf(false) }
@@ -114,6 +121,12 @@ internal object DesktopEntry {
             if (alert != null && active && controller.saved != null && !controller.busy && !attemptedAlert) {
                 attemptedAlert = true
                 controller.connect()
+            }
+        }
+        LaunchedEffect(active, controller.saved, controller.busy, resume) {
+            if (resume != null && active && controller.saved != null && !controller.busy && !resumed) {
+                resumed = true
+                controller.resume(resume)
             }
         }
         DisposableEffect(owner, controller) {
@@ -125,6 +138,7 @@ internal object DesktopEntry {
                     }
                     Lifecycle.Event.ON_STOP -> {
                         active = false
+                        if (activity?.isChangingConfigurations == true) turned = controller.resumePoint()
                         controller.disconnect()
                     }
                     else -> Unit
