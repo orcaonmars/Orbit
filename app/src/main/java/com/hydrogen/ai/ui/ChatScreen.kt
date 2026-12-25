@@ -2,6 +2,7 @@ package com.hydrogen.ai.ui
 
 import androidx.compose.animation.core.Animatable
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.vector.ImageVector
 import com.hydrogen.ai.ui.components.OrbitNotices
 import android.app.Activity
 import androidx.activity.compose.BackHandler
@@ -755,7 +756,21 @@ internal fun ComposerBar(
                     stagedAttachments.groupingBy { it.id }.eachCount().filterValues { it == 1 }.keys
                 }
                 val remove = if (!isSending && !importingPhotos) DraftPhotoRemoval(uniqueIds, onRemoveAttachment) else null
-                StagedPhotos(stagedAttachments, importingPhotos, remove, Modifier.weight(1f))
+                val adding = @Composable { room: Modifier ->
+                    Text(
+                        text = if (stagedAttachments.isEmpty()) uiResources.getString(R.string.ui_adding_photos_137e59)
+                        else uiResources.getString(R.string.ui_adding_photos, stagedAttachments.size),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = room.padding(horizontal = OrbitTheme.space.xs)
+                    )
+                }
+                // A short window has room for the words only.
+                if (importingPhotos && tight) adding(Modifier.weight(1f))
+                else Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(space.xs)) {
+                    StagedPhotos(stagedAttachments, importingPhotos, remove)
+                    if (importingPhotos) adding(Modifier)
+                }
                 if (stagedAttachments.size > 1 || importingPhotos) {
                     TextButton(
                         onClick = onClearAttachments,
@@ -767,14 +782,6 @@ internal fun ComposerBar(
                         Text(uiResources.getString(R.string.ui_clear_all), style = MaterialTheme.typography.bodySmall)
                     }
                 }
-            }
-            if (importingPhotos) {
-                Text(
-                    text = if (stagedAttachments.isEmpty()) uiResources.getString(R.string.ui_adding_photos_137e59) else uiResources.getString(R.string.ui_adding_photos, stagedAttachments.size),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(horizontal = OrbitTheme.space.xs)
-                )
             }
             if (!importingPhotos && !isSending && providerReady && maxImagesPerRequest > 0) {
                 onScreenshotPreset?.let { ScreenshotActions(draftText, it) }
@@ -1192,11 +1199,11 @@ private const val TRAY_PHOTOS = 4
 
 /** The first photos, then one tile that opens the rest. A photo still being added turns in a tile of its own. */
 @Composable
-private fun StagedPhotos(photos: List<AttachmentManifestItem>, adding: Boolean, removal: DraftPhotoRemoval?, modifier: Modifier) {
+private fun StagedPhotos(photos: List<AttachmentManifestItem>, adding: Boolean, removal: DraftPhotoRemoval?) {
     val uiResources = LocalResources.current
     val colors = OrbitTheme.colors
     val tile = Modifier.size(OrbitTheme.space.row).clip(OrbitTheme.shapes.thumb).background(colors.surface2)
-    Row(modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(OrbitTheme.space.s)) {
+    Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(OrbitTheme.space.s)) {
         for (index in 0 until minOf(photos.size, TRAY_PHOTOS)) key(index, photos[index].id) { StagedPhoto(photos, index, removal) }
         val more = photos.size - TRAY_PHOTOS
         if (more > 0) PhotoTarget(photos, TRAY_PHOTOS, Modifier.clip(OrbitTheme.shapes.thumb), removal) {

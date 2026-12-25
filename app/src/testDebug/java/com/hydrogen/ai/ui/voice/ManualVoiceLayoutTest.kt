@@ -185,7 +185,7 @@ class ManualVoiceLayoutTest {
             host.lifecycle.currentState = Lifecycle.State.RESUMED
         }
         button("Start talking").assertDoesNotExist()
-        button(MENU).assertIsDisplayed()
+        button(VOICE).assertIsDisplayed()
         compose.runOnIdle { assertTrue(sent.isEmpty()) }
     }
 
@@ -217,10 +217,9 @@ class ManualVoiceLayoutTest {
         compose.onNodeWithText("Push to talk").assertDoesNotExist()
     }
 
-    @Test fun theComposerHasOneMicAndSendNeverTurnsIntoAnother() {
+    @Test fun theMicOnlyDictatesAndSendNeverTurnsIntoAnother() {
         leaveVoiceMode()
         button("Dictate").assertIsDisplayed().assertTouchHeightIsEqualTo(48.dp)
-        button("Start voice chat").assertDoesNotExist()
         // Send keeps its place and name while there is nothing to send.
         button("Send message").assertIsDisplayed().assertIsNotEnabled()
         compose.runOnIdle { vm.updateDraft("A note") }

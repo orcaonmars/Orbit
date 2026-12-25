@@ -263,8 +263,7 @@ class OrbitHapticsTest {
         compose.runOnIdle { engine.triggerOnResults(words) }
         feels(HapticFeedbackType.TextHandleMove)
         compose.runOnIdle { vm.updateDraft("") }
-        compose.onNodeWithContentDescription("Add photos, files or voice chat").performClick()
-        compose.onNodeWithText("Voice chat").performScrollTo().performClick()
+        compose.onNodeWithContentDescription("Start voice chat").performClick()
         feels()
         compose.onNodeWithText("Push to talk").performScrollTo().performClick()
         feels(HapticFeedbackType.TextHandleMove)

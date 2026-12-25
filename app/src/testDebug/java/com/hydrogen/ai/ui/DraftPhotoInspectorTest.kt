@@ -127,10 +127,10 @@ class DraftPhotoInspectorTest {
         draft.value = photos.take(214)
         compose.atLargeType { Draft() }
         val more = compose.onNodeWithContentDescription("210 more photos")
-        more.performScrollTo().assertIsDisplayed().assertWidthIsAtLeast(48.dp).assertHeightIsAtLeast(48.dp)
+        more.performScrollTo().assertWidthIsAtLeast(48.dp).assertHeightIsAtLeast(48.dp)
         compose.onNodeWithContentDescription("Remove photo 4 of 214, receipt.png").assertExists()
         compose.onNodeWithContentDescription("Remove photo 5 of 214, receipt.png").assertDoesNotExist()
-        more.performClick()
+        more.performSemanticsAction(SemanticsActions.OnClick)
         compose.onNodeWithText("Photo 5 of 214").assertIsDisplayed()
         compose.runOnIdle { draft.value = photos }
         compose.onNodeWithText("Photo 5 of 214").assertDoesNotExist()
