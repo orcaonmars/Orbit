@@ -42,6 +42,7 @@ internal object DiagramFiles {
     /** The asset and its type for exactly one of the known addresses, or null for everything else. */
     fun forRequest(method: String, url: String): Pair<String, String>? = if (method == "GET") files[url] else null
 
+    @SuppressLint("ResourceType") // A font opens like any other file in the app. The check only expects res/raw here.
     fun answer(context: Context, method: String, url: String): WebResourceResponse {
         val (name, type) = forRequest(method, url)
             ?: return WebResourceResponse("text/plain", "utf-8", 403, "Refused", emptyMap(), ByteArrayInputStream(ByteArray(0)))
