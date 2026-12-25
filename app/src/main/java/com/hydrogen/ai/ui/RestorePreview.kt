@@ -10,7 +10,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -22,13 +21,13 @@ import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.window.Dialog
 import com.hydrogen.ai.R
 import com.hydrogen.ai.data.BackupCopies
 import com.hydrogen.ai.data.ChatBackupCodec
 import com.hydrogen.ai.model.Conversation
 import com.hydrogen.ai.ui.components.OrbitButton
 import com.hydrogen.ai.ui.components.OrbitButtonStyle
+import com.hydrogen.ai.ui.components.OrbitPanel
 import com.hydrogen.ai.ui.theme.OrbitTheme
 import kotlinx.coroutines.CompletableDeferred
 
@@ -115,41 +114,39 @@ internal fun RestorePreviewDialog(review: RestoreReview) {
     val offered = preview.chats + preview.fullerChats > 0
     val suffix = resources.getString(R.string.restore_copy_suffix)
     val close = { review.answer.complete(null); Unit }
-    Dialog(onDismissRequest = close) {
-        Surface(shape = OrbitTheme.shapes.xl, color = colors.surface) {
-            Column(Modifier.fillMaxWidth().padding(space.l), verticalArrangement = Arrangement.spacedBy(space.s)) {
-                Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()),
-                    verticalArrangement = Arrangement.spacedBy(space.s)) {
-                    Text(preview.title(resources), Modifier.fillMaxWidth().semantics { heading() },
-                        style = OrbitTheme.type.titleMedium, color = colors.text)
-                    preview.lines(resources).forEach { Text(it, Modifier.fillMaxWidth(), color = colors.muted) }
-                    if (preview.fullerChats > 0) {
-                        Row(
-                            Modifier.fillMaxWidth().orbitToggle(review.addCopies, role = Role.Switch) { review.addCopies = it }
-                                .padding(vertical = space.s),
-                            horizontalArrangement = Arrangement.spacedBy(space.m), verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(space.xs)) {
-                                Text(resources.getString(R.string.restore_copy_option), color = colors.text)
-                                Text(resources.getString(R.string.restore_copy_hint, suffix.trim()),
-                                    style = OrbitTheme.type.bodyMedium, color = colors.muted)
-                            }
-                            OrbitSwitch(review.addCopies)
+    OrbitPanel(close) {
+        Column(Modifier.fillMaxWidth().padding(space.l), verticalArrangement = Arrangement.spacedBy(space.s)) {
+            Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(space.s)) {
+                Text(preview.title(resources), Modifier.fillMaxWidth().semantics { heading() },
+                    style = OrbitTheme.type.titleMedium, color = colors.text)
+                preview.lines(resources).forEach { Text(it, Modifier.fillMaxWidth(), color = colors.muted) }
+                if (preview.fullerChats > 0) {
+                    Row(
+                        Modifier.fillMaxWidth().orbitToggle(review.addCopies, role = Role.Switch) { review.addCopies = it }
+                            .padding(vertical = space.s),
+                        horizontalArrangement = Arrangement.spacedBy(space.m), verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(space.xs)) {
+                            Text(resources.getString(R.string.restore_copy_option), color = colors.text)
+                            Text(resources.getString(R.string.restore_copy_hint, suffix.trim()),
+                                style = OrbitTheme.type.bodyMedium, color = colors.muted)
                         }
+                        OrbitSwitch(review.addCopies)
                     }
                 }
-                if (offered) {
-                    OrbitButton(
-                        resources.getString(R.string.restore_confirm),
-                        { review.answer.complete(RestoreChoice(suffix.takeIf { review.addCopies })) },
-                        Modifier.fillMaxWidth(), enabled = preview.chats > 0 || review.addCopies
-                    )
-                }
+            }
+            if (offered) {
                 OrbitButton(
-                    resources.getString(if (offered) R.string.saved_prompts_cancel else R.string.ui_close),
-                    close, Modifier.fillMaxWidth(), style = OrbitButtonStyle.Ghost
+                    resources.getString(R.string.restore_confirm),
+                    { review.answer.complete(RestoreChoice(suffix.takeIf { review.addCopies })) },
+                    Modifier.fillMaxWidth(), enabled = preview.chats > 0 || review.addCopies
                 )
             }
+            OrbitButton(
+                resources.getString(if (offered) R.string.saved_prompts_cancel else R.string.ui_close),
+                close, Modifier.fillMaxWidth(), style = OrbitButtonStyle.Ghost
+            )
         }
     }
 }

@@ -11,14 +11,11 @@ import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Icon
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -32,19 +29,14 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
-import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.dp
-import androidx.compose.ui.window.Dialog
-import androidx.compose.ui.window.DialogProperties
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.hydrogen.ai.R
 import com.hydrogen.ai.mcp.McpNote
@@ -61,10 +53,12 @@ import com.hydrogen.ai.ui.components.OrbitButtonSize
 import com.hydrogen.ai.ui.components.OrbitButtonStyle
 import com.hydrogen.ai.ui.components.OrbitDialog
 import com.hydrogen.ai.ui.components.OrbitDivider
-import com.hydrogen.ai.ui.components.OrbitIconButton
 import com.hydrogen.ai.ui.components.OrbitListRow
 import com.hydrogen.ai.ui.components.OrbitTextField
 import com.hydrogen.ai.ui.theme.OrbitIcons
+import com.hydrogen.ai.ui.components.OrbitProblem
+import com.hydrogen.ai.ui.components.OrbitPanel
+import com.hydrogen.ai.ui.components.OrbitPanelTitle
 import com.hydrogen.ai.ui.theme.OrbitTheme
 
 /** Settings, Tools: which servers a model may use tools from, and what it may do without asking. */
@@ -76,26 +70,19 @@ internal fun ToolServersDialog(servers: McpServers, onDismiss: () -> Unit) {
     var open by rememberSaveable { mutableStateOf<String?>(null) }
     var removing by remember { mutableStateOf<McpServer?>(null) }
     LaunchedEffect(servers) { servers.load() }
-    Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
-        Surface(Modifier.widthIn(max = OrbitTheme.width.sheet).fillMaxWidth().padding(space.l).imePadding(),
-            color = colors.surface, contentColor = colors.text, shape = OrbitTheme.shapes.xl) {
-            Column(Modifier.verticalScroll(rememberScrollState()).padding(bottom = space.l),
-                verticalArrangement = Arrangement.spacedBy(space.s)) {
-                Row(Modifier.fillMaxWidth().padding(start = space.l, end = space.s, top = space.s),
-                    verticalAlignment = Alignment.CenterVertically) {
-                    Text(stringResource(R.string.tools), Modifier.weight(1f).semantics { heading() }, style = OrbitTheme.type.titleMedium)
-                    OrbitIconButton(OrbitIcons.Close, stringResource(R.string.ui_close), onDismiss)
-                }
-                OrbitNote(stringResource(R.string.tools_note), stringResource(R.string.tools_note_details),
-                    Modifier.padding(horizontal = space.l))
-                state.servers.forEach { server ->
-                    OrbitListRow(server.name, { open = if (open == server.id) null else server.id },
-                        subtitle = serverStatus(server, state), leadingIcon = OrbitIcons.Web, selected = open == server.id)
-                    if (open == server.id) ServerPanel(server, state, servers) { removing = server }
-                    OrbitDivider(Modifier.padding(horizontal = space.l))
-                }
-                if (state.loaded && state.servers.size < McpServers.MAX_SERVERS) AddServer(servers) { open = it }
+    OrbitPanel(onDismiss) {
+        Column(Modifier.verticalScroll(rememberScrollState()).padding(bottom = space.l),
+            verticalArrangement = Arrangement.spacedBy(space.s)) {
+            OrbitPanelTitle(stringResource(R.string.tools), stringResource(R.string.ui_close), onDismiss)
+            OrbitNote(stringResource(R.string.tools_note), stringResource(R.string.tools_note_details),
+                Modifier.padding(horizontal = space.l))
+            state.servers.forEach { server ->
+                OrbitListRow(server.name, { open = if (open == server.id) null else server.id },
+                    subtitle = serverStatus(server, state), leadingIcon = OrbitIcons.Web, selected = open == server.id)
+                if (open == server.id) ServerPanel(server, state, servers) { removing = server }
+                OrbitDivider(Modifier.padding(horizontal = space.l))
             }
+            if (state.loaded && state.servers.size < McpServers.MAX_SERVERS) AddServer(servers) { open = it }
         }
     }
     removing?.let { server ->
@@ -134,7 +121,7 @@ private fun ServerPanel(server: McpServer, state: McpState, servers: McpServers,
         Text(server.url.substringBefore('?'), style = OrbitTheme.type.bodySmall, color = colors.muted)
         val problem = if (noBrowser) stringResource(R.string.tools_no_browser) else note?.let { stringResource(noteText(it, server)) }
         problem?.let {
-            Text(it, Modifier.semantics { liveRegion = LiveRegionMode.Polite }, style = OrbitTheme.type.bodyMedium, color = colors.negative)
+            OrbitProblem(it)
         }
         Row(Modifier.fillMaxWidth().heightIn(min = space.row).orbitToggle(server.enabled, enabled = idle, role = Role.Switch) { on ->
             servers.start { setEnabled(server.id, on) }

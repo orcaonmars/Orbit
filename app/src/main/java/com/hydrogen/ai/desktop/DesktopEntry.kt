@@ -67,6 +67,7 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.hydrogen.ai.ui.orbitArrival
+import com.hydrogen.ai.ui.components.OrbitProblem
 import com.hydrogen.ai.ui.theme.OrbitTheme
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.Dispatchers
@@ -371,8 +372,7 @@ internal fun DeskProblem(message: String, retry: (() -> Unit)? = null) {
         Modifier.fillMaxWidth().background(colors.surface2, OrbitTheme.shapes.m).padding(space.m),
         verticalArrangement = Arrangement.spacedBy(space.xs)
     ) {
-        Text(message, Modifier.semantics { liveRegion = LiveRegionMode.Polite },
-            color = colors.negative, style = OrbitTheme.type.bodyMedium)
+        OrbitProblem(message)
         if (retry != null) TextButton(retry) { Text(uiResources.getString(R.string.ui_refresh_tasks)) }
     }
 }

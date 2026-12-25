@@ -57,6 +57,7 @@ import androidx.compose.ui.unit.dp
 import com.hydrogen.ai.BuildConfig
 import com.hydrogen.ai.R
 import com.hydrogen.ai.model.AboutOrbit
+import com.hydrogen.ai.ui.components.OrbitProblem
 import com.hydrogen.ai.ui.theme.OrbitTheme
 
 /**
@@ -308,9 +309,7 @@ private fun LicenseText(title: String, read: () -> List<String>) {
                         Modifier.semantics { liveRegion = LiveRegionMode.Polite },
                         style = OrbitTheme.type.bodyMedium, color = orbit.muted)
                     paragraphs.isEmpty() -> {
-                        Text(uiResources.getString(R.string.ui_couldn_t_open_the_license_on_this_phone),
-                            Modifier.semantics { liveRegion = LiveRegionMode.Polite },
-                            style = OrbitTheme.type.bodyMedium, color = orbit.negative)
+                        OrbitProblem(uiResources.getString(R.string.ui_couldn_t_open_the_license_on_this_phone))
                         TextButton(onClick = { licenseAttempt++ }) { Text(uiResources.getString(R.string.reply_try_again)) }
                     }
                     else -> paragraphs.forEach { paragraph ->

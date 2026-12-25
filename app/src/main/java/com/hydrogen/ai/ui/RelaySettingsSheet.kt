@@ -81,6 +81,7 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
 import com.hydrogen.ai.data.MAX_BACKUP_KEYS
 import com.hydrogen.ai.data.CredentialBinding
+import com.hydrogen.ai.ui.components.OrbitProblem
 import com.hydrogen.ai.ui.theme.OrbitTheme
 import com.hydrogen.ai.model.GoogleModelCatalog
 import com.hydrogen.ai.model.HydrogenDefaults
@@ -642,12 +643,7 @@ internal fun RelaySettingsSheet(
             }
             if (sameEndpoint && hasToken && !onWifi) {
                 if (confirmDeleteCredential) {
-                    Text(
-                        if (backupKeyLabels.isEmpty()) uiResources.getString(R.string.ui_remove_this_service_s_saved_key_other_service_keys)
-                        else uiResources.getString(R.string.ui_remove_this_service_s_saved_key_and_its_backup),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.error
-                    )
+                    OrbitProblem(if (backupKeyLabels.isEmpty()) uiResources.getString(R.string.ui_remove_this_service_s_saved_key_other_service_keys) else uiResources.getString(R.string.ui_remove_this_service_s_saved_key_and_its_backup), warning = true, style = MaterialTheme.typography.bodySmall)
                     Row {
                         TextButton(onClick = { confirmDeleteCredential = false }) { Text(uiResources.getString(R.string.saved_prompts_cancel)) }
                         TextButton(onClick = {
@@ -874,8 +870,7 @@ internal fun RelaySettingsSheet(
                         java.text.NumberFormat.getIntegerInstance().format(HydrogenDefaults.MIN_CONTEXT_BUDGET_TOKENS), com.hydrogen.ai.model.ImageLimits.MAX_SETTING)
                     ConnectionProblem.KEY_FIRST -> uiResources.getString(R.string.ui_paste_your_api_key_first)
                 }
-                Text(text = text, modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
-                    style = OrbitTheme.type.bodySmall, color = OrbitTheme.colors.negative)
+                OrbitProblem(text = text, style = OrbitTheme.type.bodySmall)
             }
             SectionLabel(uiResources.getString(R.string.ui_3_save_and_test))
             Text(

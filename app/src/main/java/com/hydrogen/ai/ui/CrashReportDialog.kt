@@ -1,9 +1,6 @@
 package com.hydrogen.ai.ui
 
 import com.hydrogen.ai.ui.components.OrbitNote
-import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.semantics.liveRegion
-import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -28,6 +25,7 @@ import com.hydrogen.ai.ui.components.OrbitButton
 import com.hydrogen.ai.ui.components.OrbitButtonStyle
 import com.hydrogen.ai.ui.components.OrbitDialog
 import com.hydrogen.ai.ui.theme.OrbitCodeSmall
+import com.hydrogen.ai.ui.components.OrbitProblem
 import com.hydrogen.ai.ui.theme.OrbitTheme
 
 private const val REPORT_TITLE = "Orbit for Android closed unexpectedly"
@@ -67,9 +65,7 @@ internal fun CrashReportDialog(reports: CrashReports) {
         properties = DialogProperties(dismissOnClickOutside = false),
         buttons = {
             Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(OrbitTheme.space.s)) {
-                if (noApp) Text(stringResource(R.string.crash_report_no_app),
-                    Modifier.fillMaxWidth().semantics { liveRegion = LiveRegionMode.Polite },
-                    style = OrbitTheme.type.bodyMedium, color = OrbitTheme.colors.negative)
+                if (noApp) OrbitProblem(stringResource(R.string.crash_report_no_app))
                 OrbitButton(stringResource(R.string.crash_report_github), { open(crashIssueIntent(report)) },
                     Modifier.fillMaxWidth(), OrbitButtonStyle.Secondary)
                 OrbitButton(stringResource(R.string.crash_report_email), { open(crashEmailIntent(report)) },

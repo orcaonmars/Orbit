@@ -33,10 +33,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalResources
-import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.liveRegion
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
@@ -50,6 +47,7 @@ import com.hydrogen.ai.ui.components.OrbitDialog
 import com.hydrogen.ai.ui.components.OrbitDialogAction
 import com.hydrogen.ai.ui.theme.OrbitCodeStyle
 import com.hydrogen.ai.ui.theme.OrbitIcons
+import com.hydrogen.ai.ui.components.OrbitProblem
 import com.hydrogen.ai.ui.theme.OrbitTheme
 
 /** Every change of a finished run. Approving applies exactly this result to the owner's branch on the PC. */
@@ -85,9 +83,7 @@ internal fun DeskLeadReviewPanel(
                     IconButton(onClick = dismiss) { Icon(OrbitIcons.ArrowBack, uiResources.getString(R.string.fleet_lead_review_close)) }
                     DeskHeading(uiResources.getString(R.string.fleet_lead_review_title))
                 }
-                if (problem != null) Text(deskProblemCopy(uiResources, problem),
-                    Modifier.widthIn(max = OrbitTheme.width.chat).fillMaxWidth().padding(horizontal = space.l, vertical = space.s).semantics { liveRegion = LiveRegionMode.Polite },
-                    style = type.bodyMedium, color = colors.negative)
+                if (problem != null) OrbitProblem(deskProblemCopy(uiResources, problem), Modifier.widthIn(max = OrbitTheme.width.chat).fillMaxWidth().padding(horizontal = space.l, vertical = space.s))
                 LazyColumn(Modifier.widthIn(max = OrbitTheme.width.chat).fillMaxWidth().weight(1f), contentPadding = PaddingValues(space.l)) {
                     item(key = "summary") {
                         Column(Modifier.padding(bottom = space.m), verticalArrangement = Arrangement.spacedBy(space.xs)) {
@@ -103,7 +99,7 @@ internal fun DeskLeadReviewPanel(
                             Column(Modifier.fillMaxWidth().padding(vertical = space.m), verticalArrangement = Arrangement.spacedBy(space.xs)) {
                                 HorizontalDivider(color = colors.line)
                                 DeskHeading(shown.path)
-                                if (patch == null) Text(uiResources.getString(R.string.fleet_lead_review_hidden), style = type.bodyMedium, color = colors.warning)
+                                if (patch == null) OrbitProblem(uiResources.getString(R.string.fleet_lead_review_hidden), warning = true)
                                 else if (patch.added || patch.removed) DeskHint(uiResources.getString(
                                     if (patch.added) R.string.fleet_lead_review_added else R.string.fleet_lead_review_removed))
                                 if (place == file to null) box(file, null)
@@ -120,15 +116,14 @@ internal fun DeskLeadReviewPanel(
                         Column(Modifier.fillMaxWidth().padding(top = space.l), verticalArrangement = Arrangement.spacedBy(space.m)) {
                             HorizontalDivider(color = colors.line)
                             if (review.tested == "passed" && review.touched.isNotEmpty()) Column(verticalArrangement = Arrangement.spacedBy(space.xs)) {
-                                Text(uiResources.getString(R.string.fleet_lead_review_touched), style = type.bodyMedium, color = colors.warning)
+                                OrbitProblem(uiResources.getString(R.string.fleet_lead_review_touched), warning = true)
                                 review.touched.forEach { DeskHint(it) }
                             }
                             if (review.review != null) {
                                 DeskHint(uiResources.getString(if (review.tested == "passed") R.string.fleet_lead_review_passed else R.string.fleet_lead_review_untested))
                                 // A comment that is still open contradicts an approval.
                                 OrbitButton(uiResources.getString(R.string.fleet_lead_review_approve), { confirming = true }, enabled = ready && place == null, leadingIcon = OrbitIcons.Check)
-                            } else Text(uiResources.getString(if (review.tested == "needed" && !review.partial) R.string.fleet_lead_review_needed else R.string.fleet_lead_review_pc),
-                                style = type.bodyMedium, color = colors.warning)
+                            } else OrbitProblem(uiResources.getString(if (review.tested == "needed" && !review.partial) R.string.fleet_lead_review_needed else R.string.fleet_lead_review_pc), warning = true)
                             DeskLeadBack(run, session, ready, back, sendBack)
                         }
                     }

@@ -1,7 +1,5 @@
 package com.hydrogen.ai.ui
 
-import androidx.compose.ui.semantics.liveRegion
-import androidx.compose.ui.semantics.LiveRegionMode
 import android.content.ClipData
 import android.content.Context
 import android.content.Intent
@@ -12,11 +10,8 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -38,13 +33,9 @@ import androidx.compose.ui.graphics.drawscope.draw
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalResources
-import androidx.compose.ui.semantics.heading
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.window.Dialog
-import androidx.compose.ui.window.DialogProperties
 import androidx.core.content.ContextCompat
 import androidx.core.content.FileProvider
 import com.hydrogen.ai.R
@@ -55,7 +46,9 @@ import com.hydrogen.ai.model.ModelDisplayName
 import com.hydrogen.ai.model.PdfMarkdown
 import com.hydrogen.ai.model.ReplyPart
 import com.hydrogen.ai.ui.components.OrbitButton
-import com.hydrogen.ai.ui.theme.OrbitIcons
+import com.hydrogen.ai.ui.components.OrbitProblem
+import com.hydrogen.ai.ui.components.OrbitPanel
+import com.hydrogen.ai.ui.components.OrbitPanelTitle
 import com.hydrogen.ai.ui.theme.OrbitTheme
 import java.io.File
 import kotlin.math.roundToInt
@@ -196,32 +189,18 @@ internal fun AnswerPictureDialog(
         }
     }
 
-    Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
-        Surface(
-            modifier = Modifier.widthIn(max = OrbitTheme.width.sheet).fillMaxWidth().padding(space.l),
-            color = colors.raised, contentColor = colors.text, shape = OrbitTheme.shapes.xl
-        ) {
-            Column {
-                Row(Modifier.fillMaxWidth().padding(start = space.l, end = space.s, top = space.s),
-                    verticalAlignment = Alignment.CenterVertically) {
-                    Text(res.getString(R.string.reply_share_picture), Modifier.weight(1f).semantics { heading() },
-                        style = OrbitTheme.type.titleMedium)
-                    IconButton(onClick = onDismiss, modifier = Modifier.size(space.touch)) {
-                        Icon(OrbitIcons.Close, contentDescription = res.getString(R.string.answer_picture_close))
-                    }
-                }
-                Column(Modifier.weight(1f, fill = false).fillMaxWidth().padding(start = space.l, end = space.l, top = space.s)
-                    .verticalScroll(rememberScrollState())) {
-                    AnswerPictureCard(markdown, modelId, taker.modifier())
-                }
-                problem?.let {
-                    Text(res.getString(it), Modifier.fillMaxWidth().padding(start = space.l, end = space.l, top = space.m)
-                        .semantics { liveRegion = LiveRegionMode.Polite },
-                        style = OrbitTheme.type.bodyMedium, color = colors.negative)
-                }
-                OrbitButton(res.getString(R.string.answer_picture_share), ::share,
-                    Modifier.fillMaxWidth().padding(space.l), enabled = !working, loading = slow)
+    OrbitPanel(onDismiss) {
+        Column {
+            OrbitPanelTitle(res.getString(R.string.reply_share_picture), res.getString(R.string.answer_picture_close), onDismiss)
+            Column(Modifier.weight(1f, fill = false).fillMaxWidth().padding(start = space.l, end = space.l, top = space.s)
+                .verticalScroll(rememberScrollState())) {
+                AnswerPictureCard(markdown, modelId, taker.modifier())
             }
+            problem?.let {
+                OrbitProblem(res.getString(it), Modifier.fillMaxWidth().padding(start = space.l, end = space.l, top = space.m))
+            }
+            OrbitButton(res.getString(R.string.answer_picture_share), ::share,
+                Modifier.fillMaxWidth().padding(space.l), enabled = !working, loading = slow)
         }
     }
 }

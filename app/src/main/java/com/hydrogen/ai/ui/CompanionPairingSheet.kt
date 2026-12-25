@@ -62,6 +62,7 @@ import com.hydrogen.ai.companion.WorkActionType
 import com.hydrogen.ai.companion.WorkTask
 import com.hydrogen.ai.companion.WorkTaskResult
 import com.hydrogen.ai.ui.theme.OrbitFonts
+import com.hydrogen.ai.ui.components.OrbitProblem
 import com.hydrogen.ai.ui.theme.OrbitTheme
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
@@ -143,8 +144,7 @@ fun CompanionPairingSheet(
                         style = OrbitButtonStyle.Secondary, enabled = !busy)
                 }
                 companionState.errorMessage?.takeIf { submitted || savedLink == null }?.let { error ->
-                    Text(pcErrorCopy(error).text(uiResources), Modifier.fillMaxWidth().semantics { liveRegion = LiveRegionMode.Polite },
-                        color = OrbitTheme.colors.negative, style = OrbitTheme.type.bodyMedium)
+                    OrbitProblem(pcErrorCopy(error).text(uiResources))
                 }
                 Text(
                     text = uiResources.getString(R.string.ui_on_wi_fi_turn_on_wi_fi_mode_on, CompanionDefaults.defaultUrl()),
@@ -284,15 +284,14 @@ private fun CompanionStatusCard(companionState: CompanionUiState) {
                 Text(note, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
             CompanionStatusText.safetyWarning(health, uiResources)?.let { warning ->
-                Text(warning, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
+                OrbitProblem(warning, style = MaterialTheme.typography.bodySmall)
             }
             companionState.statusMessage?.let { msg ->
                 Text(companionNotice(uiResources, msg, companionState), Modifier.semantics { liveRegion = LiveRegionMode.Polite },
                     style = OrbitTheme.type.bodySmall, color = OrbitTheme.colors.accent)
             }
             companionState.errorMessage?.let { err ->
-                Text(companionNotice(uiResources, err, companionState), Modifier.semantics { liveRegion = LiveRegionMode.Polite },
-                    style = OrbitTheme.type.bodySmall, color = OrbitTheme.colors.negative)
+                OrbitProblem(companionNotice(uiResources, err, companionState), style = OrbitTheme.type.bodySmall)
             }
             CompanionPairingSheetHelper.connectionStatusHint(companionState)?.let { hint ->
                 Text(
@@ -567,11 +566,7 @@ private fun CompanionWorkSection(
     }
 
     companionState.errorMessage?.let { err ->
-        Text(
-            text = err,
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.error
-        )
+        OrbitProblem(text = err, style = MaterialTheme.typography.bodySmall)
     } ?: companionState.statusMessage?.let { msg ->
         Text(
             text = msg,
@@ -740,11 +735,7 @@ private fun CompanionWorkTaskCard(
                 style = MaterialTheme.typography.bodySmall
             )
             task.error?.takeIf { it.isNotBlank() }?.let { err ->
-                Text(
-                    text = err,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.error
-                )
+                OrbitProblem(text = err, style = MaterialTheme.typography.bodySmall)
             }
             Text(
                 text = uiResources.getString(R.string.ui_task, task.taskId, task.status),

@@ -15,10 +15,14 @@ class SharedComponentsSourceTest {
         Regex("""\.toggleable\(""") to "orbitToggle",
         Regex("""\.selectable\(""") to "orbitChoice",
         Regex("""\bFilterChip\(""") to "OrbitFilterChip",
-        Regex("""(?<!\w)Switch\(""") to "OrbitSwitch"
+        Regex("""(?<!\w)Switch\(""") to "OrbitSwitch",
+        Regex("""\bwidth\.sheet\b""") to "OrbitPanel"
     )
     private val icon = Regex("""(?<![A-Za-z.])Icon\(""")
     private val rawSize = Regex("""\b(?:size|width|height|requiredSize)\([^()]*\d\.dp""")
+
+    private val words = Regex("""(?<![A-Za-z.])Text\(""")
+    private val stateColor = Regex("""\bcolor = (?:\w+\.)*(?:negative|error|warning)\b""")
 
     /** The call that starts at [open], up to its closing bracket. */
     private fun call(source: String, open: Int): String {
@@ -33,7 +37,10 @@ class SharedComponentsSourceTest {
     private fun problems(name: String, source: String): List<String> =
         stock.filterKeys { it.containsMatchIn(source) }.map { (rule, use) -> "$name: ${rule.find(source)!!.value} Use $use." } +
             icon.findAll(source).map { call(source, it.range.last) }.mapNotNull(rawSize::find)
-                .map { "$name: Icon with ${it.value} Use OrbitTheme.icon." }
+                .map { "$name: Icon with ${it.value} Use OrbitTheme.icon." } +
+            // A color alone says nothing to someone who can't see it. A red button label announces nothing, so it may.
+            words.findAll(source).map { call(source, it.range.last) }.filter { "liveRegion" in it && stateColor.containsMatchIn(it) }
+                .map { "$name: ${it.take(60)} Use OrbitProblem." }
 
     @Test fun screensUseTheSharedComponents() {
         val root = File("src/main/java/com/hydrogen/ai")
@@ -45,7 +52,8 @@ class SharedComponentsSourceTest {
 
     @Test fun eachRuleCatchesItsStockComponent() {
         val bad = listOf("AlertDialog(onDismissRequest = {})", "OutlinedTextField(value, {})", "Toast.makeText(context, text, 0).show()",
-            "CircularProgressIndicator()", "Modifier.toggleable(on) {}", "Modifier.selectable(on) {}", "FilterChip(on, {}, {})", "Switch(on, null)", "Icon(OrbitIcons.Add, null, Modifier.padding(space.s).size(18.dp))")
+            "CircularProgressIndicator()", "Modifier.toggleable(on) {}", "Modifier.selectable(on) {}", "FilterChip(on, {}, {})", "Switch(on, null)", "Icon(OrbitIcons.Add, null, Modifier.padding(space.s).size(18.dp))",
+            "Surface(Modifier.widthIn(max = OrbitTheme.width.sheet))", "Text(it, Modifier.semantics { liveRegion = LiveRegionMode.Polite }, color = OrbitTheme.colors.negative)")
         assertEquals(bad.map { 1 }, bad.map { problems("Sample.kt", it).size })
         assertEquals(emptyList<String>(), problems("Sample.kt", "OrbitDialog(a) OrbitTextField(b) OrbitIndicator(c) OrbitSwitch(on) onSwitch(e) Icon(d, null, Modifier.size(OrbitTheme.icon.m))"))
     }

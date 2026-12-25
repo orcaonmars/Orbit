@@ -36,6 +36,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import com.hydrogen.ai.model.CompareModelsPolicy
 import com.hydrogen.ai.model.ModelDisplayName
+import com.hydrogen.ai.ui.components.OrbitProblem
 import com.hydrogen.ai.ui.theme.OrbitTheme
 
 /**
@@ -85,8 +86,7 @@ fun CompareModelsDialog(
                     style = OrbitTheme.type.bodyMedium)
             }
             modelList.failed -> {
-                Text(catalogMessage.orEmpty(), Modifier.fillMaxWidth().semantics { liveRegion = LiveRegionMode.Polite },
-                    color = OrbitTheme.colors.negative, style = OrbitTheme.type.bodyMedium)
+                OrbitProblem(catalogMessage.orEmpty())
                 TextButton(onClick = onLoadModels) { Text(uiResources.getString(R.string.reply_try_again)) }
             }
             choices.isEmpty() && (modelList.message != null || modelList.modelIds.isNotEmpty()) -> Text(
