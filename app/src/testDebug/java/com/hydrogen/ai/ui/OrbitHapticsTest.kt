@@ -53,6 +53,7 @@ import com.hydrogen.ai.ui.theme.RunStage
 import com.hydrogen.ai.ui.theme.RunWatch
 import com.hydrogen.ai.ui.theme.confirm
 import com.hydrogen.ai.ui.theme.lightTick
+import com.hydrogen.ai.ui.theme.longPress
 import com.hydrogen.ai.ui.theme.reject
 import com.hydrogen.ai.ui.theme.segmentTick
 import com.hydrogen.ai.ui.theme.toggled
@@ -86,18 +87,22 @@ class OrbitHapticsTest {
         felt.clear()
     }
 
-    @Test fun olderPhonesGetTheClosestCueTheyHave() {
-        recorder.toggled(true, 34); recorder.toggled(false, 34); recorder.toggled(true, 33); recorder.toggled(false, 33)
-        recorder.confirm(30); recorder.confirm(29)
+    @Test fun olderPhonesStayStillExceptForAConfirmation() {
+        recorder.toggled(true, 34); recorder.toggled(false, 34); recorder.segmentTick(34); recorder.reject(30)
         assertEquals(listOf(HapticFeedbackType.ToggleOn, HapticFeedbackType.ToggleOff, HapticFeedbackType.SegmentTick,
-            HapticFeedbackType.SegmentTick, HapticFeedbackType.Confirm, HapticFeedbackType.LongPress), felt)
+            HapticFeedbackType.Reject), felt)
+        felt.clear()
+        recorder.toggled(true, 33); recorder.toggled(false, 33); recorder.segmentTick(33); recorder.reject(29)
+        assertEquals(emptyList<HapticFeedbackType>(), felt)
+        recorder.confirm(30); recorder.confirm(29); recorder.longPress()
+        assertEquals(listOf(HapticFeedbackType.Confirm, HapticFeedbackType.LongPress, HapticFeedbackType.LongPress), felt)
     }
 
     @Test fun aBrokenHapticServiceNeverStopsTheAction() {
         val broken = object : HapticFeedback {
             override fun performHapticFeedback(hapticFeedbackType: HapticFeedbackType) = error("No service")
         }
-        broken.lightTick(); broken.segmentTick(); broken.toggled(true); broken.confirm(); broken.reject()
+        broken.lightTick(); broken.segmentTick(); broken.toggled(true); broken.longPress(); broken.confirm(); broken.reject()
     }
 
     @Test fun switchesAndChoicesAreFeltOnlyWhenTheyChange() {
