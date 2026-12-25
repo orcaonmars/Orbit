@@ -84,7 +84,7 @@ class DeskWideLayoutTest {
                     val wide = isDeskWide()
                     DeskTopBar(controller, {}, {}, wide)
                     if (controller.showingFleet) DeskFleetPanel(controller, wide)
-                    else DeskProjects(controller, controller.info!!, null, null, offerFileReview = false)
+                    else controller.info?.let { DeskProjects(controller, it, null, null, offerFileReview = false) }
                 }
             }
         }

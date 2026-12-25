@@ -46,6 +46,7 @@ Icons: the apps' own sets only, 24 grid, 1.75 stroke; sizes 16, 20, 24.
 Elevation: lighter surface + 1px line hairline. Shadows only on desktop menus, popovers, dialogs:
  0 1px 0 rgba(0,0,0,.12), 0 2px 3px rgba(0,0,0,.12), 0 6px 12px rgba(0,0,0,.08).
 Desktop z-index: --z-bar 10, --z-popover 20, --z-scrim 21, --z-overlay 30, --z-toast 40.
+Wide screens (from 840 dp wide and 480 dp tall, more with larger text): the chat list, and the task list of a paired PC, stay open in a 320 dp pane. What is chosen shows beside it, at most as wide as the chat column.
 Motion durations: instant 0, tap 100, follow 128, enter 150, panel 200, sheet 300, cycle 1200 ms. Exits about 70% of enter.
 Easing: default cubic-bezier(.22,.75,.24,1); strong out (.23,1,.32,1); move (.2,0,0,1); exit (.3,0,1,1); drawer (.32,.72,0,1).
 Springs (Compose spring(dampingRatio, stiffness)): fast 0.9/1400, default 0.9/700, slow 0.9/300; effects 1.0/3800, 1600, 800;
