@@ -14,17 +14,24 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.ViewRootForTest
+import androidx.compose.ui.test.assertHeightIsAtLeast
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.isRoot
 import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.dp
 import com.hydrogen.ai.model.AttachmentManifestItem
 import com.hydrogen.ai.model.ReasoningMode
 import com.hydrogen.ai.model.WebSearch
 import com.hydrogen.ai.ui.theme.HydrogenAITheme
 import com.hydrogen.ai.ui.theme.OrbitTheme
 import java.io.File
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -54,14 +61,15 @@ class ComposerLooksTest {
         }
     }
 
-    private fun show(dark: Boolean, scale: Float, staged: Int = 0, draft: String = "", adding: Boolean = false) = compose.setContent {
+    private fun show(dark: Boolean, scale: Float, staged: Int = 0, draft: String = "", adding: Boolean = false,
+        pastes: List<String> = emptyList(), changed: (String) -> Unit = {}) = compose.setContent {
         CompositionLocalProvider(LocalDensity provides Density(LocalDensity.current.density, scale)) {
             HydrogenAITheme(darkTheme = dark) {
                 Surface(Modifier.fillMaxSize(), color = OrbitTheme.colors.bg) {
                     Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.BottomCenter) {
                         ComposerBar(
                             maxImagesPerRequest = 8, draftText = draft, stagedAttachments = photos.take(staged), isSending = false,
-                            onDraftChange = {}, onPickImages = {}, onTakePhoto = {}, onPickFile = {}, voiceAvailable = true,
+                            onDraftChange = changed, pastes = pastes, onPickImages = {}, onTakePhoto = {}, onPickFile = {}, voiceAvailable = true,
                             onVoiceInput = {}, composerFocus = remember { FocusRequester() }, onRemoveAttachment = {},
                             onClearAttachments = {}, onSend = {}, onCancelSend = {}, importingPhotos = adding,
                             onStartVoiceChat = {}, reasoningChoices = ReasoningMode.entries, searchProvider = WebSearch.entries.first(),
@@ -119,5 +127,43 @@ class ComposerLooksTest {
         show(dark = true, scale = 1f, staged = 2, adding = true)
         keep("adding-dark-100")
         compose.onNodeWithContentDescription("Remove photo 2 of 2", substring = true).assertExists()
+    }
+
+    private val log = (1..42).joinToString("\n") { "12:0$it  worker $it could not open the file" }
+
+    private fun pasted(dark: Boolean, scale: Float, name: String) {
+        show(dark, scale, draft = "Why does this fail?\n\n$log", pastes = listOf(log))
+        keep(name)
+        compose.onNodeWithText("Pasted text, 42 lines").assertExists()
+        compose.onNodeWithText("Why does this fail?").assertExists()
+        inOrder("Add photos", "Web search", "Dictate", "Send message")
+    }
+
+    @Test fun pastedDark() = pasted(true, 1f, "pasted-dark-100")
+    @Test fun pastedLight() = pasted(false, 1f, "pasted-light-100")
+    @Test fun pastedAtTheLargestType() = pasted(true, 2f, "pasted-dark-200")
+
+    private fun words(dark: Boolean, scale: Float, name: String) {
+        show(dark, scale, draft = "Why does this fail?\n\n$log")
+        keep(name)
+        compose.onNodeWithText("Pasted text", substring = true).assertDoesNotExist()
+    }
+
+    @Test fun openedAgainItIsOrdinaryWords() = words(true, 1f, "words-dark-100")
+    @Test fun openedAgainItIsOrdinaryWordsInLight() = words(false, 1f, "words-light-100")
+    @Test fun openedAgainItIsOrdinaryWordsAtTheLargestType() = words(true, 2f, "words-dark-200")
+
+    @Test fun aPastedTextCanBeTakenOut() {
+        val drafts = mutableListOf<String>()
+        show(dark = true, scale = 1f, draft = "Why?\n\n$log", pastes = listOf(log), changed = { drafts += it })
+        compose.onNodeWithContentDescription("Remove pasted text").assertHeightIsAtLeast(48.dp).performClick()
+        assertEquals(listOf("Why?"), drafts)
+    }
+
+    @Test fun aLongPasteBecomesACard() {
+        val drafts = mutableListOf<String>()
+        show(dark = true, scale = 1f, draft = "Why? ", changed = { drafts += it })
+        compose.onNode(hasSetTextAction()).performTextReplacement("Why? $log")
+        assertEquals(listOf("Why? \n\n$log"), drafts)
     }
 }

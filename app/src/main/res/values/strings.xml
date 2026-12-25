@@ -2694,4 +2694,10 @@
     <string name="notice_photos_older">Older photos left out of this request: %1$s. It takes up to %2$s. They stay saved on this phone.</string>
     <string name="notice_photo_not_sendable">\"%1$s\" can\'t be sent: it isn\'t a supported image, or it\'s bigger than %2$s MB. The file is still saved on this phone.</string>
     <string name="notice_request_too_large">This request is too long for the model: about %1$s tokens, limit %2$s. Shorten the message or remove attachments.</string>
+    <string name="paste_open">Show in the message box</string>
+    <string name="paste_remove">Remove pasted text</string>
+    <plurals name="paste_size">
+        <item quantity="one">Pasted text, %d line</item>
+        <item quantity="other">Pasted text, %d lines</item>
+    </plurals>
 </resources>

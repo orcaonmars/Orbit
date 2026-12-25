@@ -106,6 +106,7 @@ import com.hydrogen.ai.desktop.DesktopEntry
 import com.hydrogen.ai.model.AdaptiveLayout
 import com.hydrogen.ai.model.AttachmentManifestItem
 import com.hydrogen.ai.model.ContextUsage
+import com.hydrogen.ai.model.PastedText
 import com.hydrogen.ai.model.PhotoReadingPlan
 import com.hydrogen.ai.model.PromptLibrary
 import com.hydrogen.ai.model.PromptPackCodec
@@ -196,6 +197,7 @@ fun ChatScreen(
         onContentReady()
         onDispose { }
     }
+    androidx.lifecycle.compose.LifecycleEventEffect(androidx.lifecycle.Lifecycle.Event.ON_STOP) { viewModel.saveDraftNow() }
     val drawerState = rememberDrawerState(initialValue = DrawerValue.Closed)
     val scope = rememberCoroutineScope()
     // Opening the chat list (by tap or swipe) puts the keyboard away so it doesn't cover the list.
@@ -440,6 +442,8 @@ fun ChatScreen(
                 }
             },
             onDraftChange = viewModel::updateDraft,
+            onPaste = viewModel::paste,
+            onUnfoldPaste = viewModel::unfoldPaste,
             onFollowUp = if (!followUpsOn) null else { choice ->
                 followUpsOn && !pages.settings && ChatPage.APPEARANCE !in pages && viewModel.stageFollowUp(choice)
             },
@@ -659,6 +663,10 @@ internal fun ComposerBar(
     stagedAttachments: List<AttachmentManifestItem>,
     isSending: Boolean,
     onDraftChange: (String) -> Unit,
+    /** Long pastes known to this session. Those at the end of the draft show as cards. */
+    pastes: List<String> = emptyList(),
+    onPaste: (typed: String, text: String) -> Unit = { typed, text -> onDraftChange(PastedText.join(typed, listOf(text))) },
+    onUnfoldPaste: (String) -> Unit = {},
     onPickImages: () -> Unit,
     onTakePhoto: (() -> Unit)?,
     onPickFile: () -> Unit,
@@ -698,6 +706,9 @@ internal fun ComposerBar(
     picks: Int = 0
 ) {
     val uiResources = LocalResources.current
+    val folded = remember(draftText, pastes) { PastedText.fold(draftText, pastes) }
+    val typed = folded.typed
+    val changeTyped = { text: String -> onDraftChange(PastedText.join(text, folded.pastes)) }
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val haptics = LocalHapticFeedback.current
@@ -818,7 +829,7 @@ internal fun ComposerBar(
                 onReload = { promptLoadAttempt++ },
                 onInsert = { prompt ->
                     if (PromptTemplate.variables(prompt.text).isEmpty()) {
-                        onDraftChange(PromptLibrary.insertIntoDraft(draftText, prompt.text))
+                        changeTyped(PromptLibrary.insertIntoDraft(typed, prompt.text))
                     } else {
                         fillingTemplate = prompt
                     }
@@ -851,7 +862,7 @@ internal fun ComposerBar(
                 prompt = template,
                 onDismiss = { fillingTemplate = null },
                 onUse = { filled ->
-                    onDraftChange(PromptLibrary.insertIntoDraft(draftText, filled))
+                    changeTyped(PromptLibrary.insertIntoDraft(typed, filled))
                     fillingTemplate = null
                 }
             )
@@ -922,7 +933,7 @@ internal fun ComposerBar(
                 val heard = buildAnnotatedString {
                     val committed = dictation.committed.trim()
                     val partial = dictation.partial.trim()
-                    val before = draftText.trimEnd()
+                    val before = typed.trimEnd()
                     if (before.isNotEmpty()) append(before)
                     if (committed.isNotEmpty()) {
                         if (length > 0) append(' ')
@@ -948,8 +959,11 @@ internal fun ComposerBar(
                 }
             } else {
                 BasicTextField(
-                    value = draftText,
-                    onValueChange = onDraftChange,
+                    value = typed,
+                    onValueChange = { text ->
+                        val paste = PastedText.pasted(typed, text)
+                        if (paste == null) changeTyped(text) else onPaste(paste.typed, paste.text)
+                    },
                     enabled = providerReady,
                     textStyle = fieldStyle,
                     cursorBrush = SolidColor(orbit.accent),
@@ -966,7 +980,7 @@ internal fun ComposerBar(
                         .onFocusChanged { composerFocused = it.isFocused },
                     decorationBox = { inner ->
                         Box {
-                            if (draftText.isEmpty()) {
+                            if (typed.isEmpty()) {
                                 Text(
                                     text = when {
                                         !providerReady -> uiResources.getString(R.string.ui_pick_a_service_to_start)
@@ -981,6 +995,13 @@ internal fun ComposerBar(
                             inner()
                         }
                     }
+                )
+            }
+            folded.pastes.forEachIndexed { index, text ->
+                PastedCard(
+                    text,
+                    onOpen = { onUnfoldPaste(text) },
+                    onRemove = { onDraftChange(PastedText.join(typed, folded.pastes.filterIndexed { at, _ -> at != index })) }
                 )
             }
             val modelControls: @Composable RowScope.() -> Unit = {
@@ -1171,6 +1192,36 @@ private fun ComposerViewport(
                 .padding(start = space.m, end = space.m, top = space.xs, bottom = space.s),
             verticalArrangement = Arrangement.spacedBy(space.s)
         ) { content(short, largeFont, compactControls, tight) }
+    }
+}
+
+/** A long paste inside the message box: its first words and its length. A tap turns it back into ordinary words. */
+@Composable
+private fun PastedCard(text: String, onOpen: () -> Unit, onRemove: () -> Unit) {
+    val uiResources = LocalResources.current
+    val space = OrbitTheme.space
+    val colors = OrbitTheme.colors
+    Row(
+        Modifier.fillMaxWidth().padding(horizontal = space.m, vertical = space.xs).clip(OrbitTheme.shapes.m).background(colors.surface2),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Row(
+            Modifier.weight(1f).clickable(role = Role.Button, onClickLabel = uiResources.getString(R.string.paste_open), onClick = onOpen)
+                .heightIn(min = space.touch).padding(horizontal = space.m, vertical = space.xs),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(space.s)
+        ) {
+            Icon(OrbitIcons.File, contentDescription = null, tint = colors.muted, modifier = Modifier.size(OrbitTheme.icon.m))
+            Column {
+                Text(remember(text) { text.trim().take(120).replace('\n', ' ') }, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                    style = OrbitTheme.type.bodyMedium, color = colors.text)
+                val lines = remember(text) { PastedText.lines(text) }
+                Text(uiResources.getQuantityString(R.plurals.paste_size, lines, lines), style = OrbitTheme.type.bodySmall, color = colors.muted)
+            }
+        }
+        IconButton(onClick = onRemove, modifier = Modifier.size(space.touch)) {
+            Icon(OrbitIcons.Close, uiResources.getString(R.string.paste_remove), Modifier.size(space.xl), tint = colors.muted)
+        }
     }
 }
 

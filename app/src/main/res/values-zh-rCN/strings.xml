@@ -2642,4 +2642,9 @@
     <string name="notice_photos_older">本次请求未包含 %1$s 张较早的照片，每次最多 %2$s 张。照片仍保存在本机。</string>
     <string name="notice_photo_not_sendable">无法发送“%1$s”：图片格式不受支持，或大小超过 %2$s MB。文件仍保存在本机。</string>
     <string name="notice_request_too_large">这次请求太长，模型无法一次读完（约 %1$s 个 token，上限 %2$s）。请缩短最新消息或其说明，或移除附件。</string>
+    <string name="paste_open">在消息框中显示</string>
+    <string name="paste_remove">移除粘贴的文本</string>
+    <plurals name="paste_size">
+        <item quantity="other">粘贴的文本，%d 行</item>
+    </plurals>
 </resources>

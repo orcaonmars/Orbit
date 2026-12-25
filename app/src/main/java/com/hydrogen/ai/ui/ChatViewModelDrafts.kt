@@ -5,6 +5,7 @@ import com.hydrogen.ai.data.AttachmentImportResult
 import com.hydrogen.ai.model.AttachmentManifestItem
 import com.hydrogen.ai.model.Conversation
 import com.hydrogen.ai.model.MessageVersions
+import com.hydrogen.ai.model.PastedText
 import com.hydrogen.ai.model.ShareIntentParser
 import com.hydrogen.ai.model.VoiceInputPolicy
 import kotlinx.coroutines.CancellationException
@@ -30,7 +31,9 @@ internal fun ChatViewModel.appendDictation(targetId: String?, heard: String) {
         when {
             targetId == null || state.isDeletingLocalData -> state
             targetId == state.activeConversationId ->
-                state.copy(draftText = VoiceInputPolicy.mergeIntoDraft(state.draftText, heard))
+                PastedText.fold(state.draftText, state.pastes).let { folded ->
+                    state.copy(draftText = PastedText.join(VoiceInputPolicy.mergeIntoDraft(folded.typed, heard), folded.pastes))
+                }
             state.conversations.none { it.id == targetId } -> state
             else -> state.withOpenEditChanged(targetId) { it.copy(text = VoiceInputPolicy.mergeIntoDraft(it.text, heard)) } ?: run {
                 val before = state.parkedDrafts[targetId] ?: ParkedChatDraft("", emptyList())
