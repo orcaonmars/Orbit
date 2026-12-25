@@ -3,6 +3,7 @@ package com.hydrogen.ai.ui
 import androidx.compose.animation.core.Animatable
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import com.hydrogen.ai.ui.components.OrbitNotices
 import android.app.Activity
 import androidx.activity.compose.BackHandler
@@ -13,6 +14,7 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Box
@@ -444,6 +446,11 @@ fun ChatScreen(
             onDraftChange = viewModel::updateDraft,
             onPaste = viewModel::paste,
             onUnfoldPaste = viewModel::unfoldPaste,
+            onQueue = { now ->
+                val id = viewModel.queueDraft()
+                if (now && id != null) viewModel.sendQueuedNow(id)
+            },
+            queueActions = QueueActions(viewModel::editQueued, viewModel::removeQueued, viewModel::sendQueuedNow),
             onFollowUp = if (!followUpsOn) null else { choice ->
                 followUpsOn && !pages.settings && ChatPage.APPEARANCE !in pages && viewModel.stageFollowUp(choice)
             },
@@ -703,7 +710,11 @@ internal fun ComposerBar(
     /** True once there are messages to read above: on a tight window, notes around the composer give way to them. */
     chatOpen: Boolean = false,
     /** Goes up by one with each suggestion picked, whose words then fade in. */
-    picks: Int = 0
+    picks: Int = 0,
+    /** What waits for the reply on its way, and where a message written meanwhile goes. True means send it now. */
+    queued: List<QueuedMessage> = emptyList(),
+    queueActions: QueueActions? = null,
+    onQueue: ((now: Boolean) -> Unit)? = null
 ) {
     val uiResources = LocalResources.current
     val folded = remember(draftText, pastes) { PastedText.fold(draftText, pastes) }
@@ -899,6 +910,7 @@ internal fun ComposerBar(
                 }
             }
         }
+        queueActions?.let { QueueStrip(queued, it) }
         val cardShape = OrbitTheme.shapes.xl
         val borderColor by animateColorAsState(
             targetValue = if (dictation != null || composerFocused) orbit.accent.copy(alpha = 0.65f) else orbit.line,
@@ -1134,6 +1146,12 @@ internal fun ComposerBar(
                         Icon(OrbitIcons.Mic, contentDescription = uiResources.getString(R.string.ui_dictate), tint = orbit.muted)
                     }
                 }
+                if (onQueue != null && isSending && !isEditing && photoReading == null && draftText.isNotBlank()) {
+                    RoundToolButton(OrbitIcons.ArrowUpward, uiResources.getString(R.string.queue_add),
+                        onLongClickLabel = uiResources.getString(R.string.queue_send_now_label),
+                        onLongClick = { haptics.performHapticFeedback(HapticFeedbackType.LongPress); onQueue(true) }
+                    ) { haptics.lightTick(); onQueue(false) }
+                }
                 // One live button, whether it sends or stops. Stop never waits for an outgoing
                 // Send button to disappear and keyboard focus stays on the same target.
                 SunButton(
@@ -1228,7 +1246,8 @@ private fun PastedCard(text: String, onOpen: () -> Unit, onRemove: () -> Unit) {
 /** A quiet round button in the toolbar: 36 dp to see, 48 dp to touch. */
 @Composable
 private fun RoundToolButton(
-    icon: ImageVector, label: String, enabled: Boolean = true, onClickLabel: String? = null, onClick: () -> Unit
+    icon: ImageVector, label: String, enabled: Boolean = true, onClickLabel: String? = null,
+    onLongClickLabel: String? = null, onLongClick: (() -> Unit)? = null, onClick: () -> Unit
 ) {
     val colors = OrbitTheme.colors
     Box(
@@ -1238,7 +1257,8 @@ private fun RoundToolButton(
             .clip(CircleShape)
             .background(colors.surface2)
             .border(1.dp, colors.line, CircleShape)
-            .clickable(enabled = enabled, role = Role.Button, onClickLabel = onClickLabel, onClick = onClick)
+            .combinedClickable(enabled = enabled, role = Role.Button, onClickLabel = onClickLabel,
+                onLongClickLabel = onLongClickLabel, onLongClick = onLongClick, onClick = onClick)
             .semantics { contentDescription = label },
         contentAlignment = Alignment.Center
     ) {

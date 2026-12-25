@@ -446,6 +446,7 @@ fun ChatViewModel.deleteConversation(conversationId: String) {
                 conversations = survivors,
                 parkedDrafts = live.parkedDrafts - conversationId,
                 unsentEdits = live.unsentEdits - conversationId,
+                queued = live.queued.filterNot { it.chatId == conversationId },
                 // The user could have sent a message while the delete was saving. Its
                 // checkpoint will reject the missing target; a different chat stays busy.
                 isSending = live.isSending && activeSendTarget?.let { it.first != conversationId } == true

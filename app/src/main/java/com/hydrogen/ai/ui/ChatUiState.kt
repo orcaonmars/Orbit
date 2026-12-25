@@ -91,6 +91,8 @@ data class ChatUiState(
     /** Long pastes of this session, which the message box shows as cards. Never saved: the draft has every word. */
     val pastes: List<String> = emptyList(),
     val parkedDrafts: Map<String, ParkedChatDraft> = emptyMap(),
+    /** Messages of every chat that wait for a reply to finish, in the order they will go. */
+    val queued: List<QueuedMessage> = emptyList(),
     val stagedAttachments: List<AttachmentManifestItem> = emptyList(),
     val preflightWarnings: List<String> = emptyList(),
     val relayConfig: RelayConfig = RelayConfig(),

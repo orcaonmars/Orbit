@@ -2700,4 +2700,15 @@
         <item quantity="one">Pasted text, %d line</item>
         <item quantity="other">Pasted text, %d lines</item>
     </plurals>
+    <string name="queue_add">Send after this reply</string>
+    <string name="queue_send_now_label">Send now</string>
+    <string name="queue_full">20 messages are waiting. Send or remove one first.</string>
+    <string name="queue_needs_review">A waiting message needs your OK first. Tap Edit and send it from the message box.</string>
+    <string name="queue_edit">Edit “%1$s”</string>
+    <string name="queue_remove">Remove “%1$s”</string>
+    <string name="queue_send_now">Send “%1$s” now</string>
+    <plurals name="queue_more">
+        <item quantity="one">%d more waiting</item>
+        <item quantity="other">%d more waiting</item>
+    </plurals>
 </resources>
