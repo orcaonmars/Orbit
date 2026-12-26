@@ -121,7 +121,13 @@ class ReleaseUiInstrumentation : Instrumentation() {
             }
             val root = uiAutomation.rootInActiveWindow
             captureNodes()
-            check(nodes(root).single { it.className?.toString() == "android.widget.EditText" }.text?.toString() == draftText) {
+            // On a tablet the chat list's search field stays visible beside the composer.
+            val labelMessage = targetContext.getString(R.string.ui_message)
+            val composer = nodes(root).single { field ->
+                field.className?.toString() == "android.widget.EditText" && field.isVisibleToUser &&
+                    nodes(field).any { it.contentDescription?.toString() == labelMessage }
+            }
+            check(composer.text?.toString() == draftText) {
                 "Seeded draft whitespace/newline did not reach the actual composer EditText"
             }
             check(nodes(root).any { it.contentDescription?.toString() == "Remove release-draft.png" }) {
