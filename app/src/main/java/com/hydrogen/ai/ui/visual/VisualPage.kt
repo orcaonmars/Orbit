@@ -202,9 +202,16 @@ internal class VisualPage(context: Context, visual: Visual, colors: VisualColors
     }
 
     companion object {
-        /** False on an old WebView, which can't be closed off well enough. Then the code can still be read. */
-        val supported: Boolean get() = try {
-            WebViewFeature.isFeatureSupported(WebViewFeature.DOCUMENT_START_SCRIPT) && WebViewFeature.isFeatureSupported(WebViewFeature.PROXY_OVERRIDE)
-        } catch (_: RuntimeException) { false }
+        /** Without a usable WebView the code can still be read. */
+        val supported: Boolean get() = supportsVisuals(WebViewFeature::isFeatureSupported)
+
+        fun supportsVisuals(hasFeature: (String) -> Boolean): Boolean = try {
+            hasFeature(WebViewFeature.DOCUMENT_START_SCRIPT) && hasFeature(WebViewFeature.PROXY_OVERRIDE)
+        } catch (_: RuntimeException) {
+            false
+        } catch (_: LinkageError) {
+            // A missing provider can fail AndroidX initialization, then leave its feature class unavailable.
+            false
+        }
     }
 }

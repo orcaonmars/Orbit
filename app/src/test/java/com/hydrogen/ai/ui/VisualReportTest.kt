@@ -4,12 +4,16 @@ import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.webkit.WebViewFeature
 import com.hydrogen.ai.model.ToolCallRecord
 import com.hydrogen.ai.model.VisualSource
 import com.hydrogen.ai.ui.theme.HydrogenAITheme
+import com.hydrogen.ai.ui.visual.VisualPage
 import com.hydrogen.ai.ui.visual.VisualReport
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -21,6 +25,18 @@ import org.robolectric.annotation.Config
 @Config(sdk = [35], qualifiers = "w411dp-h891dp")
 class VisualReportTest {
     @get:Rule val compose = createComposeRule()
+
+    @Test fun anUnavailableProviderLeavesTheFirstAndLaterVisualsInSourceMode() {
+        assertFalse(VisualPage.supportsVisuals { throw ExceptionInInitializerError("No WebView installed") })
+        assertFalse(VisualPage.supportsVisuals { throw NoClassDefFoundError("WebView provider") })
+        assertFalse(VisualPage.supportsVisuals { throw IllegalStateException("WebView is updating") })
+    }
+
+    @Test fun aVisualStillRequiresBothWebViewFeatures() {
+        val required = setOf(WebViewFeature.DOCUMENT_START_SCRIPT, WebViewFeature.PROXY_OVERRIDE)
+        for (missing in required) assertFalse(VisualPage.supportsVisuals { it != missing })
+        assertTrue(VisualPage.supportsVisuals { it in required })
+    }
 
     @Test fun aReportIsCheckedAndCutToSize() {
         assertEquals(VisualReport.Ready, VisualReport.read("""{"is":"ready"}"""))
