@@ -12,6 +12,7 @@ import android.os.SystemClock
 import android.view.accessibility.AccessibilityNodeInfo
 import com.hydrogen.ai.data.FileChatDraftStore
 import com.hydrogen.ai.data.FileConversationStore
+import com.hydrogen.ai.data.SharedPrefsAppVersionStore
 import com.hydrogen.ai.data.SharedPrefsRelayConfigStore
 import com.hydrogen.ai.data.StoredChatDraft
 import com.hydrogen.ai.model.AttachmentManifestItem
@@ -203,18 +204,15 @@ class PhotoFlowInstrumentation : Instrumentation() {
             fake.holds[Kind.PART_2] = secondPartFirstTry
 
             declineUpdateChecks(targetContext)
+            // Seeded history opens the sheet on the first run. A repeat may have dismissed it already.
+            val expectUpdate = SharedPrefsAppVersionStore(targetContext).lastSeenVersion() < BuildConfig.VERSION_CODE
             activity = startActivitySync(Intent(targetContext, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
             waitForIdleSync()
-            // Seeded history opens the update sheet; close it through its own button when it shows.
-            val sheetEnd = SystemClock.uptimeMillis() + 4_000
-            while (SystemClock.uptimeMillis() < sheetEnd) {
-                val startChatting = screen().firstOrNull { it.text?.toString() == "Start chatting" }
-                if (startChatting != null) {
-                    capture("whats-new")
-                    click(startChatting, "Start chatting")
-                    break
-                }
-                Thread.sleep(100)
+            if (expectUpdate) {
+                val label = targetContext.getString(R.string.ui_start_chatting)
+                val startChatting = waitFor(label) { all -> all.firstOrNull { it.isVisibleToUser && it.text?.toString() == label } }
+                capture("whats-new")
+                click(startChatting, label)
             }
 
             // 1. The tray explains the parts before anything is sent.
