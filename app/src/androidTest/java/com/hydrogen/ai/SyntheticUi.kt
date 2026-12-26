@@ -19,15 +19,18 @@ internal class SyntheticUi(private val runner: Instrumentation, optedIn: Boolean
     fun nodes(): List<AccessibilityNodeInfo> = buildList {
         fun collect(node: AccessibilityNodeInfo?) {
             if (node == null) return
+            if (Build.VERSION.SDK_INT < 34 && !node.refresh()) return
             add(node)
             for (index in 0 until node.childCount) collect(node.getChild(index))
         }
+        if (Build.VERSION.SDK_INT >= 34) runner.uiAutomation.clearCache()
         collect(runner.uiAutomation.rootInActiveWindow)
     }
 
     fun waitFor(
         label: String,
         scroll: Boolean = false,
+        scrollBack: Boolean = false,
         match: (AccessibilityNodeInfo) -> Boolean = { it.text?.toString() == label || it.contentDescription?.toString() == label }
     ): AccessibilityNodeInfo {
         val start = SystemClock.uptimeMillis()
@@ -35,11 +38,12 @@ internal class SyntheticUi(private val runner: Instrumentation, optedIn: Boolean
         while (SystemClock.uptimeMillis() - start < 12_000) {
             val all = nodes()
             all.firstOrNull { it.isVisibleToUser && match(it) }?.let { return it }
-            if (scroll && SystemClock.uptimeMillis() - lastScroll > 450) {
+            if ((scroll || scrollBack) && SystemClock.uptimeMillis() - lastScroll > 450) {
                 val target = all.firstOrNull(match)
                 if (target?.performAction(AccessibilityNodeInfo.AccessibilityAction.ACTION_SHOW_ON_SCREEN.id) != true) {
-                    all.firstOrNull { it.isScrollable && !it.isEditable && it.isVisibleToUser }
-                        ?.performAction(AccessibilityNodeInfo.ACTION_SCROLL_FORWARD)
+                    // Lazy lists have no node for a row above the viewport.
+                    val action = if (scrollBack) AccessibilityNodeInfo.ACTION_SCROLL_BACKWARD else AccessibilityNodeInfo.ACTION_SCROLL_FORWARD
+                    all.any { it.isScrollable && !it.isEditable && it.isVisibleToUser && it.performAction(action) }
                 }
                 lastScroll = SystemClock.uptimeMillis()
             }
@@ -48,8 +52,8 @@ internal class SyntheticUi(private val runner: Instrumentation, optedIn: Boolean
         error("Could not find $label")
     }
 
-    fun click(label: String, scroll: Boolean = false) {
-        var node: AccessibilityNodeInfo? = waitFor(label, scroll)
+    fun click(label: String, scroll: Boolean = false, scrollBack: Boolean = false) {
+        var node: AccessibilityNodeInfo? = waitFor(label, scroll, scrollBack)
         while (node != null && !node.isClickable) node = node.parent
         check(node?.isEnabled == true && node.performAction(AccessibilityNodeInfo.ACTION_CLICK)) {
             "Could not press $label (enabled=${node?.isEnabled}, inputs=${nodes().filter { it.isEditable }.map { it.text?.length }}, selected=${nodes().count { it.isSelected }})"
