@@ -2588,7 +2588,15 @@
     <string name="online_backup_storage">Couldn’t save this on your phone. Check your storage, then try again.</string>
     <string name="privacy_card_online_backup">Online backup sends encrypted chats to the folder you set up, only when you tap Back up now.</string>
     <string name="usage">Usage</string>
-    <string name="usage_hint">What your chats cost, by model and by chat</string>
+    <string name="usage_hint">Costs and tokens by provider, model and date</string>
+    <string name="usage_one_request">1 request</string>
+    <string name="usage_summary">Summary</string>
+    <string name="usage_by_day">Daily</string>
+    <string name="usage_by_month">Monthly</string>
+    <string name="usage_by_provider">By provider</string>
+    <string name="usage_period_hint">Choose a date to see providers and models within this range.</string>
+    <string name="usage_tokens">Tokens · %1$,d (%2$s)</string>
+    <string name="usage_partial_tokens">Partial token count · %1$,d (%2$s)</string>
     <string name="usage_days">%1$d days</string>
     <string name="usage_all">All time</string>
     <string name="usage_empty">No requests in this time.</string>

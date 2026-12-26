@@ -2537,7 +2537,15 @@
     <string name="online_backup_storage">没能在手机上保存。请检查存储空间后再试。</string>
     <string name="privacy_card_online_backup">只有在你点按「立即备份」时，在线备份才会把加密的对话发送到你设置的文件夹。</string>
     <string name="usage">用量</string>
-    <string name="usage_hint">按模型和对话查看费用</string>
+    <string name="usage_hint">按服务商、模型和日期查看费用和用量</string>
+    <string name="usage_one_request">1 次请求</string>
+    <string name="usage_summary">汇总</string>
+    <string name="usage_by_day">按天</string>
+    <string name="usage_by_month">按月</string>
+    <string name="usage_by_provider">按服务商</string>
+    <string name="usage_period_hint">选择日期，查看这段时间内各服务商和模型的用量。</string>
+    <string name="usage_tokens">Token 用量 · %1$,d（%2$s）</string>
+    <string name="usage_partial_tokens">部分 token 用量 · %1$,d（%2$s）</string>
     <string name="usage_days">%1$d 天</string>
     <string name="usage_all">全部时间</string>
     <string name="usage_empty">这段时间没有请求。</string>

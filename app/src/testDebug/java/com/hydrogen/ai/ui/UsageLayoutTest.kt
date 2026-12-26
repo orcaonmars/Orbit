@@ -5,10 +5,14 @@ import android.graphics.Canvas
 import android.os.Looper
 import androidx.compose.ui.platform.ViewRootForTest
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.hasScrollToNodeAction
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isRoot
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onLast
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollToNode
 import com.hydrogen.ai.model.ChatMessage
 import com.hydrogen.ai.model.Conversation
 import com.hydrogen.ai.model.MessageRole
@@ -61,7 +65,24 @@ class UsageLayoutTest(private val dark: Boolean, private val scale: Float) {
             compose.onAllNodesWithText(total).fetchSemanticsNodes().isNotEmpty()
         }
         compose.onNodeWithText(total).assertIsDisplayed()
+        compose.onNodeWithText("Tokens · 800 (640 input, 160 output)").assertIsDisplayed()
         capture("usage")
+        val list = compose.onNode(hasScrollToNodeAction())
+        for ((choice, date) in listOf("Daily" to "Dec 3, 2026", "Monthly" to "December 2026")) {
+            list.performScrollToNode(hasText(choice))
+            compose.onNodeWithText(choice).performClick()
+            compose.waitUntil(15_000) {
+                shadowOf(Looper.getMainLooper()).idle()
+                compose.onAllNodesWithText(date).fetchSemanticsNodes().isNotEmpty()
+            }
+            list.performScrollToNode(hasText(date))
+            compose.onNodeWithText(date).performClick()
+            list.performScrollToNode(hasText("Google"))
+            compose.onNodeWithText("Google").assertIsDisplayed()
+            capture(choice.lowercase())
+            list.performScrollToNode(hasText("gemini-2.5-flash", substring = true))
+            compose.onNodeWithText("gemini-2.5-flash", substring = true).assertIsDisplayed()
+        }
     }
 
     private fun capture(stage: String) {

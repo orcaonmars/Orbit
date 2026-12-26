@@ -1,6 +1,7 @@
 package com.hydrogen.ai.model
 
 import java.math.BigDecimal
+import java.time.LocalDate
 import java.time.ZoneId
 import java.time.ZonedDateTime
 import kotlin.random.Random
@@ -47,10 +48,76 @@ class UsageTest {
             assertEquals(same.reported, part.spend.reported)
             assertEquals(same.rows.size, part.spend.rows.size)
         }
-        for (parts in listOf(usage.chats, usage.models)) {
+        for (parts in listOf(usage.chats, usage.models, usage.summary.providers)) {
             assertEquals(usage.total.estimated, parts.map { it.spend.estimated }.sum())
             assertEquals(usage.total.reported, parts.map { it.spend.reported }.sum())
             assertEquals(usage.total.rows.size, parts.sumOf { it.spend.rows.size })
+        }
+    }
+
+    @Test fun providersAndModelsUseEachReceiptOnceIncludingPhotoReadsAndCachedInput() {
+        val message = reply("a", null, model = "one").copy(spend = listOf(
+            SpendReceipt("Pictures", photoRead = true, input = 10, output = 5, reportedNanoCredits = 7),
+            SpendReceipt("Text", input = 30, output = 10, cacheRead = 7, cacheWrite = 2, estimatedNanoUsd = 13)
+        ))
+        val second = reply("b", null, model = "two").copy(spend = listOf(
+            SpendReceipt("Text", input = 3, output = 2, estimatedNanoUsd = 4)
+        ))
+        val chats = listOf(chat("garden", message), chat("trip", second))
+        val usage = Usage(chats, null, grouping = Usage.Grouping.DAY, zone = zone)
+        assertEquals(60L, usage.total.reportedTokens)
+        assertEquals(43L, usage.total.inputTokens)
+        assertEquals(17L, usage.total.outputTokens)
+        assertEquals(chats.sumOf { ChatSpend(it.messages).reportedTokens!! }, usage.total.reportedTokens)
+        for (group in listOf(usage.summary, usage.periods.values.single())) {
+            val providers = group.providers.associate { it.name to it.spend }
+            assertEquals(15L, providers.getValue("Pictures").reportedTokens)
+            assertEquals(BigDecimal.valueOf(7, 9), providers.getValue("Pictures").reported)
+            assertEquals(45L, providers.getValue("Text").reportedTokens)
+            assertEquals(BigDecimal.valueOf(17, 9), providers.getValue("Text").estimated)
+            assertEquals(3, group.models.size)
+            for (parts in listOf(group.providers, group.models, usage.chats)) {
+                assertEquals(usage.total.reportedTokens, parts.sumOf { it.spend.reportedTokens!! })
+                assertEquals(usage.total.estimated, parts.map { it.spend.estimated }.sum())
+                assertEquals(usage.total.reported, parts.map { it.spend.reported }.sum())
+            }
+        }
+    }
+
+    @Test fun missingTokenCountsStayUnknownAndLargeCountsDoNotOverflow() {
+        fun spend(vararg receipts: SpendReceipt) = ChatSpend(listOf(reply("a", null).copy(spend = receipts.toList())))
+        assertNull(spend(SpendReceipt("Local")).reportedTokens)
+        assertEquals(0L, spend(SpendReceipt("Local", input = 0)).reportedTokens)
+        val partial = spend(SpendReceipt("Local", output = 14), SpendReceipt("Local", unfinished = true))
+        assertTrue(partial.partialTokens)
+        assertNull(partial.inputTokens)
+        assertEquals(14L, partial.reportedTokens)
+        val large = SpendReceipt("Local", input = Int.MAX_VALUE, output = Int.MAX_VALUE)
+        assertEquals(4L * Int.MAX_VALUE, spend(large, large).reportedTokens)
+    }
+
+    @Test fun localDaysAndMonthsRespectClockChangesAndTheChosenRange() {
+        val march = LocalDate.of(2026, 3, 29)
+        val april = LocalDate.of(2026, 4, 1)
+        fun start(date: LocalDate) = date.atStartOfDay(zone).toInstant().toEpochMilli()
+        fun paid(id: String, at: Long, count: Int) = reply(id, null, at).copy(
+            spend = listOf(SpendReceipt("Local", input = count, estimatedNanoUsd = count.toLong())))
+        val chats = listOf(
+            chat("a", paid("before", start(march) - 1, 1), paid("start", start(march), 2),
+                paid("late", start(march.plusDays(1)) - 1, 4)),
+            chat("b", paid("yesterday", start(april) - 1, 8), paid("today", start(april), 16)),
+            chat("temp", paid("private", start(april), 32), temporary = true)
+        )
+        val days = Usage(chats, start(march), grouping = Usage.Grouping.DAY, zone = zone)
+        val months = Usage(chats, start(march), grouping = Usage.Grouping.MONTH, zone = zone)
+        assertEquals(listOf(april, april.minusDays(1), march), days.periods.keys.toList())
+        assertEquals(listOf(16L, 8L, 6L), days.periods.values.map { it.spend.reportedTokens })
+        assertEquals(listOf(april, march.withDayOfMonth(1)), months.periods.keys.toList())
+        assertEquals(listOf(16L, 14L), months.periods.values.map { it.spend.reportedTokens })
+        for (usage in listOf(days, months)) {
+            assertEquals(30L, usage.periods.values.sumOf { it.spend.reportedTokens!! })
+            assertEquals(usage.chats.map { it.spend.estimated }.sum(), usage.periods.values.map { it.spend.estimated }.sum())
+            assertEquals(usage.total.rows.size, usage.periods.values.sumOf { it.spend.rows.size })
         }
     }
 

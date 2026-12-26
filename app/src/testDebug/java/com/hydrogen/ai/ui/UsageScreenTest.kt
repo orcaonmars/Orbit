@@ -75,6 +75,15 @@ class UsageScreenTest {
         reach("This isn’t a bill")
     }
 
+    @Test fun partialCountsAndUnknownCountsAreNotPresentedAsZero() {
+        val first = reply("a", null, 0, "model").copy(spend = listOf(SpendReceipt("Local", input = 42)))
+        val second = reply("b", null, 0, "other").copy(spend = listOf(SpendReceipt("Other")))
+        show(list = listOf(Conversation("one", "Garden", 1, 2, messages = listOf(first, second))))
+        until { shown("Partial token count · 42 (42 input)") }
+        reach("Tokens not reported")
+        assertFalse(shown("0 output"))
+    }
+
     @Test fun saysWhenNothingWasSent() {
         show(list = emptyList())
         until { shown("No requests in this time.") }
@@ -84,5 +93,10 @@ class UsageScreenTest {
         show(dark = true)
         until { shown("0.2123") }
         keep("month-zh")
+        reach("按月")
+        compose.onNodeWithText("按月").performClick()
+        until { shown("选择日期") }
+        reach("年")
+        reach("Token 用量")
     }
 }

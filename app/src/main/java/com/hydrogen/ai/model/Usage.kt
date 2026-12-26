@@ -1,6 +1,7 @@
 package com.hydrogen.ai.model
 
 import java.time.Instant
+import java.time.LocalDate
 import java.time.ZoneId
 
 /** How far back the Usage page counts. [days] includes today; null means everything. */
@@ -17,8 +18,16 @@ internal enum class UsageRange(val days: Long?) {
  * Spend across the saved chats. Every figure comes from [ChatSpend], the same rows that Chat info shows, so the whole
  * always equals its chats. Temporary chats are never saved, so they don't count.
  */
-internal class Usage(chats: List<Conversation>, private val since: Long?, labels: ChatSpend.Labels = ChatSpend.Labels()) {
-    /** [id] is a chat, or a service and model together. */
+internal class Usage(
+    chats: List<Conversation>,
+    private val since: Long?,
+    labels: ChatSpend.Labels = ChatSpend.Labels(),
+    val grouping: Grouping = Grouping.SUMMARY,
+    zone: ZoneId = ZoneId.systemDefault()
+) {
+    enum class Grouping { SUMMARY, DAY, MONTH }
+
+    /** [id] names a chat, a service, or a service and model together. */
     class Part(val id: String, val name: String, val service: String?, val spend: ChatSpend)
 
     private val saved = chats.filterNot { it.temporary }
@@ -35,14 +44,25 @@ internal class Usage(chats: List<Conversation>, private val since: Long?, labels
         Part(chat.id, chat.title, null, ChatSpend(replies.getValue(chat.id), labels)).takeIf { it.spend.rows.isNotEmpty() }
     }.sortedWith(mostFirst)
 
-    val models = replies.values.flatten().groupBy { reply ->
-        val service = ChatSpend(listOf(reply), labels).rows.firstOrNull()?.receipt?.service
-        service to reply.modelId
-    }.mapNotNull { (key, messages) ->
-        val (service, model) = key
-        if (service == null) null
-        else Part("$service\n$model", ModelDisplayName.of(model), service, ChatSpend(messages, labels))
-    }.sortedWith(mostFirst)
+    class Breakdown(val spend: ChatSpend) {
+        val providers = spend.groupedBy { it.receipt.service }.map { (service, part) ->
+            Part(service, service, null, part)
+        }.sortedWith(mostFirst)
+
+        val models = spend.groupedBy { it.receipt.service to it.modelId }.map { (key, part) ->
+            val (service, model) = key
+            Part("$service\n$model", ModelDisplayName.of(model), service, part)
+        }.sortedWith(mostFirst)
+    }
+
+    val summary = Breakdown(total)
+    val models get() = summary.models
+
+    /** Only replies inside the selected range count, even in the first partial month. */
+    val periods: Map<LocalDate, Breakdown> = if (grouping == Grouping.SUMMARY) emptyMap() else total.groupedBy {
+        val day = Instant.ofEpochMilli(it.createdAtEpochMs).atZone(zone).toLocalDate()
+        if (grouping == Grouping.MONTH) day.withDayOfMonth(1) else day
+    }.toSortedMap(reverseOrder()).mapValues { Breakdown(it.value) }
 
     private companion object {
         val mostFirst: Comparator<Part> = compareByDescending<Part> { it.spend.estimated ?: java.math.BigDecimal.ZERO }
