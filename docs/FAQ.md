@@ -95,6 +95,27 @@ the phone is offline, and some phones hold back apps you rarely open. More than 
 late, that time is skipped. The provider’s key must be saved on the phone, and only
 prompts of the profile that is open run.
 
+**Why does Orbit stop working in the background on my phone?**
+
+If alerts arrive only when you open Orbit, check **Settings > Apps > Orbit > Notifications**.
+For PC alerts, keep the paired computer awake and connected. If the phone puts Orbit to sleep,
+try the settings below for Orbit alone. They can increase battery use. Names vary by software version.
+
+**Samsung (One UI)**
+
+- Open [Settings > Battery > Background usage limits](https://www.samsung.com/us/support/answer/ANS10002534/).
+  Remove Orbit from **Sleeping apps** or **Deep sleeping apps** if listed.
+  In **Never auto sleeping apps**, tap **+ > Orbit > Add**. Earlier versions call this **Never sleeping apps**.
+- If the phone still pauses Orbit, choose [Settings > Apps > Orbit > Battery > Unrestricted](https://www.samsung.com/us/support/troubleshoot/TSG10001337/).
+
+**Xiaomi (HyperOS)**
+
+- Turn on Orbit under [Settings > Apps > Permissions > Background autostart](https://www.mi.com/uk/support/faq/details/KA-507608/).
+- Choose [Settings > Battery > Orbit > No restrictions](https://www.mi.com/global/support/faq/details/KA-538010/).
+  On phones with **Battery saver** in app info, use **Settings > Apps > Manage apps > Orbit > Battery saver > No restrictions**.
+
+Open Orbit again after changing the settings. Android can still delay background work.
+
 **Why is a chat shown as plain text?**
 
 Orbit crashed while that chat was open. It reopens as plain text so you can still

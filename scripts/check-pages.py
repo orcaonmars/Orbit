@@ -6,6 +6,8 @@ from html.parser import HTMLParser
 from pathlib import Path
 from urllib.parse import unquote, urlsplit
 
+from demo_captions import GUIDE, captions
+
 ROOT = Path(__file__).resolve().parents[1]
 DOCS = ROOT / "docs"
 GITHUB = "https://github.com/orcaonmars/Orbit"
@@ -148,7 +150,25 @@ check(titles, "provider cards")
 for title in titles:
     check(f"| {title} |" in guide or f"**{title}:**" in guide, title)
 
-for file in (ROOT / "CONTRIBUTING.md", DOCS / "FAQ.md", DOCS / "PROVIDERS.md", DOCS / "OLLAMA.md",
+tracks = captions(GUIDE.read_text(encoding="utf-8"))
+for cut in ("desktop", "android", "walkthrough"):
+    english = tracks[f"{cut}.en.srt"]
+    chinese = tracks[f"{cut}.zh-CN.srt"]
+    check("Waits are shortened" in english and "等待时间已缩短" in chinese, cut)
+    check(re.findall(r".+ --> .+", english) == re.findall(r".+ --> .+", chinese), cut)
+    check(english.startswith("1\n00:00:00,000 --> "), cut)
+check("00:01:15,000" in tracks["walkthrough.en.srt"], "walkthrough crosses the minute")
+facts = (DOCS / "launch/FACTS.md").read_text(encoding="utf-8")
+security = (ROOT / "SECURITY.md").read_text(encoding="utf-8")
+for command in ("Get-FileHash <file>", "sha256sum <file>", "apksigner verify --print-certs <file>",
+                "gh attestation verify <file> -R orcaonmars/Orbit"):
+    check(command in facts and command in security, command)
+faq = (DOCS / "FAQ.md").read_text(encoding="utf-8")
+for setting in ("Never auto sleeping apps", "Orbit > Battery > Unrestricted", "Permissions > Background autostart", "Orbit > No restrictions"):
+    check(setting in faq, setting)
+
+for file in (GUIDE, DOCS / "launch/FACTS.md", DOCS / "README.md", DOCS / "INSTALL.md",
+             ROOT / "CONTRIBUTING.md", DOCS / "FAQ.md", DOCS / "PROVIDERS.md", DOCS / "OLLAMA.md",
              DOCS / "DESKTOP-PREVIEW.md", DOCS / "GOOD-FIRST-ISSUES.md"):
     text = file.read_text(encoding="utf-8")
     for link in re.findall(r"\]\(([^)]+)\)", text):
