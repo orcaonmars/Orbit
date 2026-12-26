@@ -24,10 +24,19 @@ To add it by hand, choose **Add app** and fill in:
 | App source URL | `https://github.com/orcaonmars/Orbit` |
 | Filter APKs by regular expression | `Orbit-Android-.*\.apk` |
 
+The filter matches downloads from 1.2.0 onward. The 1.1.0 release uses `Orbit-1.1.0.apk`.
+
+## Check the signing certificate
+
+On a computer with the Android SDK Build Tools, run `apksigner verify --print-certs <file>`.
+Replace `<file>` with the path to the APK. The command must succeed. Compare the **certificate SHA-256 digest**
+with the one in [SECURITY.md](../SECURITY.md#verify-a-download). Stop if they differ.
+The APK checksum changes with each release. The certificate identifies the signer.
+
 ## If Android stops the install
 
 Google is starting to check who makes the apps you install, country by country from January 2027. Orbit's developer isn't
-registered yet, so a phone with that check stops a normal install. Android has a setting for this, and it takes 24 hours the first time:
+registered yet, so a phone with that check stops a normal install. The [Android setup](https://support.google.com/android/answer/17588095?hl=en) takes 24 hours the first time.
 
 1. Turn on developer options: open **Settings → About phone** and tap **Build number** seven times.
 2. Open **Settings → System → Developer options** and turn on **Allow apps from unverified developers**.
