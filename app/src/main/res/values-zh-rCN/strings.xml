@@ -2476,6 +2476,7 @@
     <string name="picture_not_saved">图片已生成，但 Orbit 无法保存到这部手机。请先清理一些空间。</string>
     <string name="picture_no_service">要生成图片，请选择 OpenAI 或 Google Gemini，并使用你自己的 API 密钥。</string>
     <string name="picture_no_key">请先为此服务商添加 API 密钥。没有发送任何内容。</string>
+    <string name="chat_sync_conflict_copy">同步冲突 · 手机副本</string>
     <string name="chat_sync_title">与这台电脑同步所选聊天</string>
     <string name="chat_sync_detail">在这里和电脑的「手机」页面都打开，然后在对话旁的菜单中选择要同步的对话。</string>
     <string name="chat_sync_detail_details">只有消息会直接传到你的电脑。文件、思考过程和工具结果都留在这部手机上。</string>

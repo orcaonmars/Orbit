@@ -319,13 +319,13 @@ fun ChatViewModel.renameConversation(conversationId: String, newTitle: String) {
         val current = _uiState.value
         if (current.conversations.none { it.id == conversationId }) return@launchHistoryChange
         val updated = current.conversations.map {
-            if (it.id == conversationId) it.copy(title = title) else it
+            if (it.id == conversationId) it.copy(title = title, syncConflict = false) else it
         }
         persistConversations(updated)
         _uiState.update { state ->
             state.copy(
                 conversations = state.conversations.map {
-                    if (it.id == conversationId) it.copy(title = title) else it
+                    if (it.id == conversationId) it.copy(title = title, syncConflict = false) else it
                 }
             )
         }

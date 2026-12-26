@@ -796,16 +796,18 @@ class ChatViewModel(
                 (state.editingMessageId != null && state.activeConversationId == chat)
         }
 
-        override suspend fun save(seen: Conversation?, next: Conversation): Boolean = historySaveLock.withLock {
-            fun current() = all() != null && !busy(next.id) && _uiState.value.conversations.firstOrNull { it.id == next.id } === seen
-            if (!current() || !persistConversations(upsertConversation(_uiState.value.conversations, next))) return@withLock false
+        override suspend fun save(seen: Conversation?, next: Conversation, conflict: Conversation?): Boolean = historySaveLock.withLock {
+            fun current() = all() != null && !busy(next.id) && _uiState.value.conversations.firstOrNull { it.id == next.id } === seen &&
+                (conflict == null || _uiState.value.conversations.none { it.id == conflict.id })
+            fun updated(chats: List<Conversation>) = upsertConversation(if (conflict == null) chats else chats + conflict, next)
+            if (!current() || !persistConversations(updated(_uiState.value.conversations))) return@withLock false
             if (!current()) {
                 // A new message was sent during the write. Its own save puts the live chat back.
                 persistConversations(_uiState.value.conversations)
                 return@withLock false
             }
             discardedDraftIds.remove(next.id)
-            _uiState.update { it.copy(conversations = upsertConversation(it.conversations, next)) }
+            _uiState.update { it.copy(conversations = updated(it.conversations)) }
             true
         }
     }

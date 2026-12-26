@@ -359,5 +359,9 @@ data class Conversation(
     /** Device-local endpoint/model choice. Portable backups deliberately strip this field. */
     val preferredConnection: ChatConnectionPreference? = null,
     /** Ask before a send once this chat's estimated cost would reach this, in billionths of a USD; null means no cap. */
-    val costCapNanoUsd: Long? = null
+    val costCapNanoUsd: Long? = null,
+    /** A phone copy kept when a sync would replace local edits. Renaming the copy clears the label. */
+    @OptIn(kotlinx.serialization.ExperimentalSerializationApi::class)
+    @kotlinx.serialization.EncodeDefault(kotlinx.serialization.EncodeDefault.Mode.NEVER)
+    val syncConflict: Boolean = false
 )

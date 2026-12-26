@@ -82,8 +82,13 @@ you arrives about a minute after the last input. This needs a PC that can tell; 
 2. On Android, open **Orbit Desktop** and turn on **Sync chosen chats with this PC**.
 3. Open the menu next to a chat and choose **Sync with PC**, or tick the chat on the PC.
 
-Both copies stay the same while Orbit is open on the phone and the PC is reachable. If you wrote on both sides in the meantime, you see the
-PC's version and yours stays behind the version arrows. Choose a model the first time you write in a chat that came from the PC.
+The chosen chats sync while Orbit is open on the phone and the PC is reachable. Choose a model the first time you write in a chat
+that came from the PC.
+
+A rename and a message edit can sync together. If both devices rename a chat differently, or syncing would replace your edits,
+the chosen chat shows the PC version. Look for **Sync conflict · Phone copy** in the chat list to read your version.
+This copy stays on the phone unless you choose to sync it. Rename it to clear the label. For different conversation branches,
+the version arrows also let you switch paths.
 
 **Stop syncing with PC** keeps both copies. Deleting a chat on one device never deletes it on the other.
 

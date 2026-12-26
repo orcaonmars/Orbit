@@ -69,7 +69,8 @@ class ScheduledPromptsTest {
     private class Chats(var chats: List<Conversation>? = emptyList(), var refuse: Boolean = false) : SyncChats {
         override fun all() = chats
         override fun busy(chat: String) = refuse
-        override suspend fun save(seen: Conversation?, next: Conversation): Boolean {
+        override suspend fun save(seen: Conversation?, next: Conversation, conflict: Conversation?): Boolean {
+            assertNull(conflict)
             if (refuse) return false
             assertNull(seen)
             chats = chats!! + next

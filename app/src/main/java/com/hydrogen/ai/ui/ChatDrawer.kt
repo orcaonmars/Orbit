@@ -995,6 +995,14 @@ private fun DrawerConversationRow(
                     style = MaterialTheme.typography.bodyLarge,
                     fontWeight = if (selected) FontWeight.Medium else FontWeight.Normal
                 )
+                if (conversation.syncConflict) {
+                    Text(
+                        text = uiResources.getString(R.string.chat_sync_conflict_copy),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(top = OrbitTheme.space.xxs)
+                    )
+                }
                 contextLabel?.let { label ->
                     Text(
                         text = label,

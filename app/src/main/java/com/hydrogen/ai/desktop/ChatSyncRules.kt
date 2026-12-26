@@ -6,6 +6,7 @@ import com.hydrogen.ai.model.MessageRole
 import com.hydrogen.ai.model.MessageStatus
 import com.hydrogen.ai.model.MessageVersions
 import java.security.MessageDigest
+import java.util.UUID
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
@@ -70,6 +71,8 @@ internal fun JsonElement.syncedView(expected: String): SyncedView {
 
 internal fun JsonElement.syncReceipt() = jsonObject.let { SyncReceipt(it.string("revision").revision(), it.marked("conflict")) }
 
+internal data class ChatMerge(val current: Conversation, val conflict: Conversation? = null)
+
 internal object ChatSyncRules {
     private val finished = setOf(MessageStatus.COMPLETED, MessageStatus.FAILED, MessageStatus.CANCELLED)
 
@@ -91,11 +94,13 @@ internal object ChatSyncRules {
     }
 
     /** Tells later whether this chat changed on the phone since it last matched the PC. Never sent. */
-    fun digest(chat: Conversation): String {
+    fun digest(chat: Conversation) = digest(title(chat), view(chat))
+
+    private fun digest(title: String, messages: List<SyncedMessage>): String {
         val hash = MessageDigest.getInstance("SHA-256")
         fun add(text: String) { hash.update(text.encodeToByteArray()); hash.update(0) }
-        add(title(chat))
-        view(chat).forEach { add(it.id); add(it.text) }
+        add(title)
+        messages.forEach { add(it.id); add(it.text) }
         return hash.digest().base64Url()
     }
 
@@ -124,10 +129,37 @@ internal object ChatSyncRules {
             mine.zip(theirs.messages).all { (own, other) -> own.id == other.id && (other.hidden || own.text == other.text) }
     }
 
-    /**
-     * Brings the PC's conversation into [chat] and never removes a word from the phone. Where the two differ the PC's
-     * is shown and the phone's stays behind the version arrows. Messages the PC no longer shows stay as they are.
-     */
+    /** [base] is present when the phone changed too. The last shared digest lets a rename and an edit combine. */
+    fun combine(chat: Conversation, theirs: SyncedView, now: Long, base: ChatLink?): ChatMerge {
+        if (base == null) return ChatMerge(merge(chat, theirs, now))
+        val previous = base.title?.syncTitle()
+        val local = title(chat)
+        val titlesClash = local != theirs.title && local != previous && theirs.title != previous
+        val mine = view(chat)
+        val pcOnlyRenamed = previous != null && digest(previous, theirs.messages) == base.digest
+        if (pcOnlyRenamed) {
+            // The digest covers words and ids. The same id must still belong to the same speaker.
+            val roles = mine.associate { it.id to it.role }
+            require(theirs.messages.none { it.id in roles && roles[it.id] != it.role })
+        }
+        val next = merge(chat, if (pcOnlyRenamed) theirs.copy(messages = emptyList()) else theirs, now,
+            takeTitle = theirs.title != previous)
+        if (next === chat) return ChatMerge(chat)
+
+        // A new tail alone costs the phone no words. Keep a separate, unchosen copy if its path would change.
+        val edited = previous == null || digest(previous, mine) != base.digest
+        val shown = view(next)
+        val displaced = edited && mine.indices.any { i -> i >= shown.size || mine[i].id != shown[i].id || mine[i].text != shown[i].text }
+        if (!titlesClash && !displaced) return ChatMerge(next)
+        val copy = chat.copy(
+            id = UUID.randomUUID().toString(), syncConflict = true, pinned = false, archived = false,
+            createdAtEpochMs = now, updatedAtEpochMs = now,
+            messages = MessageVersions.mapEvery(chat.messages) { it.copy(spend = emptyList()) }
+        )
+        return ChatMerge(next, copy)
+    }
+
+    /** Show the PC path. Different message ids keep the phone path behind the version arrows. */
     fun merge(chat: Conversation, theirs: SyncedView, now: Long, takeTitle: Boolean = true): Conversation {
         val title = if (takeTitle && theirs.title != title(chat)) theirs.title else chat.title
         val messages = merged(chat.messages, theirs.messages, now)

@@ -2526,6 +2526,7 @@
     <string name="picture_not_saved">The picture was made, but Orbit couldn’t save it on this phone. Free up some space first.</string>
     <string name="picture_no_service">To make pictures, choose OpenAI or Google Gemini with your own API key.</string>
     <string name="picture_no_key">Add your API key for this provider first. Nothing was sent.</string>
+    <string name="chat_sync_conflict_copy">Sync conflict · Phone copy</string>
     <string name="chat_sync_title">Sync chosen chats with this PC</string>
     <string name="chat_sync_detail">Turn it on here and in Phone on your PC, then choose chats from the menu next to a chat.</string>
     <string name="chat_sync_detail_details">Only the messages travel, straight to your PC. Files, thinking and tool results stay on this phone.</string>

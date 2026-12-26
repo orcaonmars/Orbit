@@ -152,6 +152,29 @@ class ChatViewModelSyncTest {
         assertEquals("Next", model.uiState.value.draftText)
     }
 
+    @Test fun aConflictAndTheSyncedVersionAreSavedTogetherAndRenameClearsTheLabel() = runTest(testDispatcher) {
+        val store = Store(listOf(garden, other))
+        val model = vm(store)
+        advanceUntilIdle()
+        val seen = model.chat("garden")!!
+        val remote = seen.copy(title = "Balcony")
+        val local = seen.copy(id = "copy", syncConflict = true)
+        store.fail = true
+        assertFalse(model.syncChats.save(seen, remote, local))
+        assertEquals("Garden", model.chat("garden")!!.title)
+        assertNull(model.chat("copy"))
+        store.fail = false
+        assertFalse(model.syncChats.save(seen, remote, local.copy(id = "other")))
+        assertTrue(model.syncChats.save(seen, remote, local))
+        assertEquals(store.saved, model.uiState.value.conversations)
+        assertTrue(store.saved.single { it.id == "copy" }.syncConflict)
+        assertEquals("Balcony", model.chat("garden")!!.title)
+        model.renameConversation(local.id, "My plan")
+        advanceUntilIdle()
+        assertFalse(model.chat("copy")!!.syncConflict)
+        assertFalse(store.saved.single { it.id == "copy" }.syncConflict)
+    }
+
     @Test fun aFailedWriteChangesNothing() = runTest(testDispatcher) {
         val store = Store(listOf(garden, other))
         val model = vm(store)

@@ -40,10 +40,11 @@ class ChatSyncTest {
         var beforeSave: () -> Unit = {}
         override fun all() = list.toList().takeIf { loaded }
         override fun busy(chat: String) = chat in busy
-        override suspend fun save(seen: Conversation?, next: Conversation): Boolean {
+        override suspend fun save(seen: Conversation?, next: Conversation, conflict: Conversation?): Boolean {
             beforeSave()
             if (list.firstOrNull { it.id == next.id } !== seen) return false
             list.removeAll { it.id == next.id }
+            if (conflict != null) list.add(conflict)
             list.add(0, next)
             return true
         }
@@ -59,6 +60,7 @@ class ChatSyncTest {
         val unchosen = mutableSetOf<String>()
         val calls = mutableListOf<String>()
         var beforeSave: () -> Unit = {}
+        var beforeRead: suspend () -> Unit = {}
         var refusal: String? = null
         private fun revision(chat: Chat) = "%032x".format((chat.title to chat.messages.map { it.id to it.text }).hashCode().toLong() and 0xffffffffL)
         fun list() = chats.map { (id, chat) -> SyncedChat(id, chat.title, revision(chat)) }
@@ -72,6 +74,7 @@ class ChatSyncTest {
         }
         override suspend fun read(chat: String): SyncedView {
             calls += "read $chat"
+            beforeRead()
             val found = chats[chat] ?: throw DeskRefusal("gone", "not-found")
             return SyncedView(chat, found.title, revision(found), found.messages)
         }
@@ -158,6 +161,55 @@ class ChatSyncTest {
         assertEquals(emptyList<String>(), pc.calls)
     }
 
+    @Test fun simultaneousEditsToTheSameMessageKeepThePhonesWordsInOneUnchosenCopy() = runTest {
+        val phone = Phone(garden)
+        val pc = Pc()
+        val store = Memory()
+        val sync = ready(phone, store, "garden")
+        sync.reconcile(pc, pc.list())
+        phone.put(garden.copy(messages = garden.messages.map { if (it.id == "a1") it.copy(content = "In April.") else it }))
+        pc.chats.getValue("garden").let { it.messages = it.messages.map { m -> if (m.id == "a1") m.copy(text = "In June.") else m } }
+        assertFalse(sync.reconcile(pc, pc.list()))
+        val restarted = ready(phone, store)
+        assertFalse(restarted.reconcile(pc, pc.list()))
+        assertEquals("In June.", texts(phone.chat("garden")).last())
+        assertEquals(2, phone.list.size)
+        val copy = phone.list.single { it.id != "garden" }
+        assertTrue(copy.syncConflict)
+        assertFalse(phone.chat("garden").syncConflict)
+        assertEquals("In April.", texts(copy).last())
+        assertEquals(setOf("garden"), restarted.view.value.chosen)
+        assertEquals(setOf("garden"), pc.chats.keys)
+        assertEquals("In June.", pc.texts("garden").last())
+    }
+
+    @Test fun simultaneousRenamesKeepBothFullTitles() = runTest {
+        val phone = Phone(garden)
+        val pc = Pc()
+        val sync = ready(phone, Memory(), "garden")
+        sync.reconcile(pc, pc.list())
+        val title = "Garden " + "a".repeat(73)
+        phone.put(garden.copy(title = title))
+        pc.chats.getValue("garden").title = "Balcony"
+        sync.reconcile(pc, pc.list())
+        assertEquals("Balcony", pc.chats.getValue("garden").title)
+        assertEquals("Balcony", phone.chat("garden").title)
+        assertEquals(title, phone.list.single { it.id != "garden" }.title)
+    }
+
+    @Test fun aPhoneEditAndPcRenameCombineWithoutMakingACopy() = runTest {
+        val phone = Phone(garden)
+        val pc = Pc()
+        val sync = ready(phone, Memory(), "garden")
+        sync.reconcile(pc, pc.list())
+        phone.put(garden.copy(messages = garden.messages.map { if (it.id == "u1") it.copy(content = "Peas?") else it }))
+        pc.chats.getValue("garden").title = "Balcony"
+        sync.reconcile(pc, pc.list())
+        assertEquals("Balcony", phone.list.single().title)
+        assertEquals("Peas?", texts(phone.list.single()).first())
+        assertEquals("Peas?", pc.texts("garden").first())
+    }
+
     @Test fun aConflictReadsAgainInsteadOfOverwriting() = runTest {
         val phone = Phone(garden)
         val pc = Pc()
@@ -226,6 +278,27 @@ class ChatSyncTest {
         pc.beforeSave = { pc.beforeSave = {}; runBlocking { sync.turnOff() } }
         sync.reconcile(pc, pc.list())
         assertEquals(listOf("save garden"), pc.calls)
+    }
+
+    @Test fun stoppingDuringAReadDropsTheResultAndAnOffPhoneDoesNotFollow() = runTest {
+        val phone = Phone(garden)
+        val sync = ready(phone, Memory(), "garden")
+        val pc = Pc()
+        sync.reconcile(pc, pc.list())
+        phone.put(garden.copy(title = "From here"))
+        pc.chats.getValue("garden").title = "From there"
+        pc.beforeRead = { sync.choose("garden", false) }
+        sync.reconcile(pc, pc.list())
+        assertEquals("From here", phone.list.single().title)
+        assertEquals("From there", pc.chats.getValue("garden").title)
+
+        pc.chats["new"] = Pc.Chat("New", listOf(SyncedMessage("u1", MessageRole.USER, "Pack?")))
+        pc.beforeRead = { sync.turnOff() }
+        sync.reconcile(pc, pc.list())
+        assertEquals("garden", phone.list.single().id)
+        pc.calls.clear()
+        sync.serve(pc, Channel(Channel.CONFLATED))
+        assertTrue(pc.calls.isEmpty())
     }
 
     @Test fun oneRefusedChatIsNamedAndTheOthersGoOn() = runTest {

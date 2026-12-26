@@ -7,6 +7,7 @@ import com.hydrogen.ai.model.GeminiTurnMetadata
 import com.hydrogen.ai.model.MessageRole
 import com.hydrogen.ai.model.MessageStatus
 import com.hydrogen.ai.model.MessageVersions
+import com.hydrogen.ai.model.SpendReceipt
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.jsonObject
@@ -82,6 +83,37 @@ class ChatSyncRulesTest {
         assertEquals(listOf("u1", "a1", "u2"), MessageVersions.switchTo(merged.messages, 1, 0).map { it.id })
         // The PC goes back to the version the phone kept.
         assertEquals(listOf("u1", "a1", "u2"), shown(ChatSyncRules.merge(merged, theirs(said("u1", "Beans?"), said("a1", "Phone answer")), 6L)))
+    }
+
+    @Test fun aConflictKeepsFilesAndEarlierVersionsWithoutCountingTheSameSpendTwice() {
+        val first = said("u1", "Beans?").copy(attachments = listOf(photo))
+        val answer = said("a1", "April.").copy(spend = listOf(SpendReceipt("local", input = 20)))
+        val original = chatOf(first, answer)
+        val local = original.copy(messages = MessageVersions.addVersion(original.messages, 1, answer.copy(id = "a2", content = "May.")))
+        val base = ChatLink(original.id, REV, ChatSyncRules.digest(original), original.title)
+        val result = ChatSyncRules.combine(local, theirs(first, said("a3", "June.")), 7L, base)
+        val copy = checkNotNull(result.conflict)
+        assertNotEquals(original.id, copy.id)
+        assertTrue(copy.syncConflict)
+        assertEquals(listOf(photo), copy.messages.first().attachments)
+        assertEquals(listOf("Beans?", "May.", "April."), MessageVersions.everyMessage(copy.messages).map { it.content }.toList())
+        assertTrue(MessageVersions.everyMessage(copy.messages).all { it.spend.isEmpty() })
+        assertEquals(2, MessageVersions.everyMessage(result.current.messages).sumOf { it.spend.size })
+    }
+
+    @Test fun matchingWordsAndAnIndependentRenameNeedNoCopyButRolesMustStillMatch() {
+        val original = chatOf(said("u1", "Beans?"))
+        val base = ChatLink(original.id, REV, ChatSyncRules.digest(original), original.title)
+        val local = chatOf(said("u1", "Peas?"))
+        assertNull(ChatSyncRules.combine(local, theirs(said("u1", "Peas?")), 1L, base).conflict)
+        val renamed = original.copy(title = "Balcony")
+        val result = ChatSyncRules.combine(renamed, theirs(said("u1", "Corn?")), 1L, base)
+        assertNull(result.conflict)
+        assertEquals("Balcony", result.current.title)
+        assertEquals("Corn?", result.current.messages.single().content)
+        assertThrows(IllegalArgumentException::class.java) {
+            ChatSyncRules.combine(local, theirs(said("u1", "Beans?", MessageRole.ASSISTANT), title = "New"), 1L, base)
+        }
     }
 
     @Test fun neverRemovesAMessageThePcNoLongerShows() {

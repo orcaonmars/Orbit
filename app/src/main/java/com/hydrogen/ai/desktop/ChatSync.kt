@@ -63,8 +63,8 @@ internal interface SyncChats {
     /** Null until the saved chats are loaded, so an empty start never looks like deleted chats. */
     fun all(): List<Conversation>?
     fun busy(chat: String): Boolean
-    /** Stores [next] only while the chat is still exactly [seen]; null means it must not exist yet. */
-    suspend fun save(seen: Conversation?, next: Conversation): Boolean
+    /** Stores [next] and any [conflict] together only while the chat is still exactly [seen]; null means it must not exist yet. */
+    suspend fun save(seen: Conversation?, next: Conversation, conflict: Conversation? = null): Boolean
 }
 
 internal enum class SyncState { OFF, CONNECTING, ON, OFF_ON_PC, UPDATE_PC, OFFLINE }
@@ -186,12 +186,14 @@ internal class ChatSync(
 
     /** Returns when the owner turns sync off on the phone. Throws the PC's refusal when it is off there. */
     suspend fun serve(pc: SyncPc, events: Channel<List<SyncedChat>?>) {
+        if (record?.on != true) return
         var list: List<SyncedChat>? = pc.follow()
         while (record?.on == true) {
             state(SyncState.ON)
             var tries = 0
             // A conflict means the PC moved on in the meantime: read its list again and combine once more.
-            while (reconcile(pc, checkNotNull(list)) && tries++ < 3) list = pc.follow()
+            while (reconcile(pc, checkNotNull(list)) && record?.on == true && tries++ < 3) list = pc.follow()
+            if (record?.on != true) return
             list = select {
                 events.onReceive { it ?: throw DeskRefusal("Chat sync is off on your PC.", PC_OFF) }
                 wake.onReceive { list }
@@ -228,8 +230,8 @@ internal class ChatSync(
     private suspend fun receive(pc: SyncPc, offered: SyncedChat) {
         val theirs = guarded(offered.id) { pc.read(offered.id) } ?: return
         val now = clock()
-        val chat = merge(Conversation(id = offered.id, title = theirs.title, createdAtEpochMs = now, updatedAtEpochMs = now), theirs) ?: return
-        if (chats.save(null, chat)) keep(ChatLink(chat.id, theirs.revision, digest(chat), chat.title))
+        val chat = merge(Conversation(id = offered.id, title = theirs.title, createdAtEpochMs = now, updatedAtEpochMs = now), theirs)?.current ?: return
+        if (wanted(offered.id) && chats.save(null, chat)) keep(ChatLink(chat.id, theirs.revision, digest(chat), chat.title))
     }
 
     private suspend fun sync(pc: SyncPc, link: ChatLink, chat: Conversation, offered: SyncedChat?): Boolean {
@@ -247,10 +249,9 @@ internal class ChatSync(
             return false
         }
         val theirs = guarded(link.chat) { pc.read(link.chat) } ?: return false
-        val renamedHere = link.title != null && chat.title != link.title
-        val merged = merge(chat, theirs, takeTitle = !renamedHere) ?: return false
+        val (merged, conflict) = merge(chat, theirs, link.takeIf { changedHere }) ?: return false
         // The chat changed in the meantime, or the phone couldn't save. Its next change tries again.
-        if (merged !== chat && !chats.save(chat, merged)) return false
+        if (!wanted(chat.id) || (merged !== chat && !chats.save(chat, merged, conflict))) return false
         if (changedHere && !ChatSyncRules.matches(merged, theirs)) return push(pc, link, merged, theirs.revision)
         keep(link.copy(revision = theirs.revision, digest = digest(merged), title = merged.title))
         return false
@@ -267,8 +268,8 @@ internal class ChatSync(
         return false
     }
 
-    private suspend fun merge(chat: Conversation, theirs: SyncedView, takeTitle: Boolean = true): Conversation? = try {
-        withContext(compute) { ChatSyncRules.merge(chat, theirs, clock(), takeTitle) }
+    private suspend fun merge(chat: Conversation, theirs: SyncedView, base: ChatLink? = null): ChatMerge? = try {
+        withContext(compute) { ChatSyncRules.combine(chat, theirs, clock(), base) }
     } catch (_: IllegalArgumentException) {
         // A message that changed sides. Both copies stay as they are.
         refuse(chat.id)
