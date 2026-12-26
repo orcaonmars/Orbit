@@ -35,6 +35,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.mapSaver
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -81,7 +82,8 @@ internal fun DeskProjects(
     info: DeskInfo,
     onOpenPcFiles: (() -> Unit)?,
     onModelDraft: ((DeskModelDraft) -> Unit)?,
-    offerFileReview: Boolean
+    offerFileReview: Boolean,
+    reviews: DeskTaskReviews? = null
 ) {
     val uiResources = LocalResources.current
     val space = OrbitTheme.space
@@ -112,7 +114,7 @@ internal fun DeskProjects(
         }
     }) {
         when {
-            open != null -> DeskTaskPanel(controller, open, navigation = false)
+            open != null -> DeskTaskPanel(controller, open, navigation = false, reviews = reviews)
             controller.opening != null -> Column(Modifier.padding(space.l)) { DeskLoading(uiResources.getString(R.string.ui_updating_desktop)) }
             else -> LazyColumn(contentPadding = PaddingValues(space.l), verticalArrangement = Arrangement.spacedBy(space.m)) {
                 startItems(controller, info, uiResources, folder, { folder = it }, onOpenPcFiles, onModelDraft, offerFileReview)
@@ -287,18 +289,41 @@ private fun DeskPrompt(
     }
 }
 
+internal class DeskTaskReviews {
+    var step by mutableStateOf<DeskReview?>(null)
+    var plan by mutableStateOf<DeskTask?>(null)
+}
+
+/** Save only which review was open. Its contents must come from the PC again, and a decision is never restored. */
+@Composable
+internal fun rememberDeskTaskReviews(task: DeskTask): DeskTaskReviews {
+    val id = task.summary.id
+    return rememberSaveable(id, saver = mapSaver(
+        save = { reviews ->
+            val step = reviews.step?.step
+            when {
+                step != null && step.pending && step in task.steps -> mapOf("task" to id, "step" to step.id)
+                reviews.plan == task && task.canAct -> mapOf("task" to id, "seq" to task.seq, "revision" to task.planRevision)
+                else -> emptyMap()
+            }
+        },
+        restore = { saved ->
+            if (saved["task"] != id) null else DeskTaskReviews().apply {
+                step = task.steps.singleOrNull { it.pending && it.id == saved["step"] }?.let { DeskReview(id, it) }
+                if (task.canAct && task.seq == saved["seq"] && task.planRevision == saved["revision"]) plan = task
+            }
+        }
+    )) { DeskTaskReviews() }
+}
+
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-internal fun DeskTaskPanel(controller: DeskController, task: DeskTask, navigation: Boolean = true) {
+internal fun DeskTaskPanel(
+    controller: DeskController, task: DeskTask, navigation: Boolean = true, reviews: DeskTaskReviews? = null
+) {
     val uiResources = LocalResources.current
     val space = OrbitTheme.space
-    // Only which step was open is kept while the screen turns. The step itself comes from the PC again.
-    var reviewing by rememberSaveable(task.summary.id) { mutableStateOf<String?>(null) }
-    var review by remember(task.summary.id) {
-        mutableStateOf(task.steps.firstOrNull { it.pending && it.id == reviewing }?.let { DeskReview(task.summary.id, it) })
-    }
-    LaunchedEffect(review) { reviewing = review?.step?.id }
-    var plan by remember(task.summary.id) { mutableStateOf<DeskTask?>(null) }
+    val opened = reviews ?: rememberDeskTaskReviews(task)
     val pending = task.steps.filter { it.pending }
     val busy = controller.busy
     val list = rememberLazyListState()
@@ -316,7 +341,7 @@ internal fun DeskTaskPanel(controller: DeskController, task: DeskTask, navigatio
                 if (task.summary.state == "working" && task.summary.pending == 0) {
                     DesktopFollowButton(controller, DesktopTaskKey(AlertArea.PROJECT, task.summary.id))
                 }
-                if (task.canAct) Button({ plan = task }, enabled = !busy, shape = OrbitButtonShape) { Text(uiResources.getString(R.string.ui_review_plan)) }
+                if (task.canAct) Button({ opened.plan = task }, enabled = !busy, shape = OrbitButtonShape) { Text(uiResources.getString(R.string.ui_review_plan)) }
                 if (task.summary.state == "working" || task.summary.state == "waiting" || pending.isNotEmpty()) {
                     OutlinedButton(controller::stop, enabled = !busy, shape = OrbitButtonShape) {
                         Icon(OrbitIcons.Stop, null, Modifier.padding(end = space.xs))
@@ -331,7 +356,7 @@ internal fun DeskTaskPanel(controller: DeskController, task: DeskTask, navigatio
                 Text(uiResources.getString(DeskAnswers.of(step).question), style = OrbitTheme.type.titleMedium)
                 DeskHint(step.command?.take(200) ?: step.title.ifBlank { step.kind.replace('_', ' ') })
                 if (step.risks.isNotEmpty()) DeskWarning(step.risks.joinToString("\n"))
-                OrbitButton(uiResources.getString(R.string.ui_review_step), { review = DeskReview(task.summary.id, step) },
+                OrbitButton(uiResources.getString(R.string.ui_review_step), { opened.step = DeskReview(task.summary.id, step) },
                     Modifier.fillMaxWidth(), enabled = !busy)
             }
         }
@@ -391,18 +416,18 @@ internal fun DeskTaskPanel(controller: DeskController, task: DeskTask, navigatio
             DeskPrompt(controller, DeskDraft.FollowUp, task.summary.id, uiResources.getString(R.string.ui_send_to_pc), controller::followUp)
         }
     }
-    val selected = review
+    val selected = opened.step
     if (selected != null) DeskReviewPanel(
-        review = selected, current = task, busy = busy, dismiss = { review = null },
+        review = selected, current = task, busy = busy, dismiss = { opened.step = null },
         decide = { approve, confirmed, note ->
-            review = null
+            opened.step = null
             controller.decide(selected, approve, confirmed, note)
         }
     )
-    val proposal = plan
+    val proposal = opened.plan
     if (proposal != null) DeskPlanReviewDialog(
-        proposal = proposal, current = task, busy = busy, dismiss = { plan = null },
-        confirm = { plan = null; controller.actOnPlan(proposal) }
+        proposal = proposal, current = task, busy = busy, dismiss = { opened.plan = null },
+        confirm = { opened.plan = null; controller.actOnPlan(proposal) }
     )
 }
 

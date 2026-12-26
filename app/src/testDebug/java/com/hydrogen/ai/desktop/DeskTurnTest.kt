@@ -99,4 +99,55 @@ class DeskTurnTest {
         compose.onNodeWithText("Edit once").assertDoesNotExist()
         scope.cancel()
     }
+
+    @Test fun anEditCanMoveBetweenPanesButCannotFollowAnotherTask() {
+        val scope = MainScope()
+        val controller = DeskController(scope, OnePairing())
+        controller.load()
+        var task = Json.parseToJsonElement(TEST_TASK.replace("\"steps\":[]", "\"steps\":[$TEST_STEP]")).jsonObject.snapshot("t1")
+        var wide = false
+        val restore = StateRestorationTester(compose)
+        restore.setContent {
+            HydrogenAITheme(darkTheme = true) {
+                val reviews = rememberDeskTaskReviews(task)
+                if (wide) DeskTaskPanel(controller, task, navigation = false, reviews = reviews)
+                else DeskTaskPanel(controller, task, reviews = reviews)
+            }
+        }
+        compose.onNodeWithText("Review step").performClick()
+        compose.onNodeWithText("Edit once").assertIsDisplayed()
+        wide = true
+        restore.emulateSavedInstanceStateRestore()
+        compose.onNodeWithText("Edit once").assertIsDisplayed()
+
+        task = task.copy(summary = task.summary.copy(id = "t2"))
+        restore.emulateSavedInstanceStateRestore()
+        compose.onNodeWithText("Edit once").assertDoesNotExist()
+        compose.onNodeWithText("Review step").assertExists()
+        scope.cancel()
+    }
+
+    @Test fun onlyTheSamePlanReopensAfterATurn() {
+        val scope = MainScope()
+        val controller = DeskController(scope, OnePairing())
+        controller.load()
+        val initial = Json.parseToJsonElement(TEST_TASK).jsonObject.snapshot("t1").copy(planRevision = "first")
+        var fresh = initial
+        val restore = StateRestorationTester(compose)
+        restore.setContent { HydrogenAITheme(darkTheme = true) { DeskTaskPanel(controller, fresh) } }
+        compose.onNodeWithText("Review plan").performClick()
+        compose.onNodeWithText("Switch to Act").assertIsDisplayed()
+        restore.emulateSavedInstanceStateRestore()
+        compose.onNodeWithText("Switch to Act").assertIsDisplayed()
+
+        // The PC may have replaced the plan before it supplied the next snapshot.
+        fresh = initial.copy(planRevision = "second")
+        restore.emulateSavedInstanceStateRestore()
+        compose.onNodeWithText("Switch to Act").assertDoesNotExist()
+        compose.onNodeWithText("Review plan").performClick()
+        compose.onNodeWithText("Cancel").performClick()
+        restore.emulateSavedInstanceStateRestore()
+        compose.onNodeWithText("Switch to Act").assertDoesNotExist()
+        scope.cancel()
+    }
 }

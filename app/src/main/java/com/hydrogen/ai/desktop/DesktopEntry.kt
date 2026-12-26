@@ -162,6 +162,8 @@ internal object DesktopEntry {
         }
         val close = { controller.disconnect(); onClose() }
         val task = controller.task
+        // A turn can move the same task between the full screen and the detail pane.
+        val reviews = task?.let { rememberDeskTaskReviews(it) }
         val info = controller.info
         val files = controller.filePage
         val back: () -> Unit = when {
@@ -205,8 +207,8 @@ internal object DesktopEntry {
                         when {
                             info != null && controller.showingFleet -> DeskFleetPanel(controller, wide)
                             info != null && wide -> DeskProjects(controller, info, onOpenPcFiles, onModelDraft,
-                                offerFileReview = alertToken == null)
-                            task != null -> DeskTaskPanel(controller, task)
+                                offerFileReview = alertToken == null, reviews = reviews)
+                            task != null -> DeskTaskPanel(controller, task, reviews = reviews)
                             info != null && files != null -> DeskFilePanel(
                                 info.name, files, controller.busy, back, { controller.rootFolders(files) },
                                 controller::requestFile, controller::checkFile
