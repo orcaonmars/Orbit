@@ -3,6 +3,41 @@
 (() => {
   'use strict';
 
+  // The two offline libraries also need a few methods missing from Android 11's WebView.
+  // Keep these local to the drawing page and leave newer WebViews' own implementations alone.
+  if (!Object.hasOwn) Object.defineProperty(Object, 'hasOwn', {
+    value: (object, key) => Object.prototype.hasOwnProperty.call(object, key)
+  });
+  for (const proto of [Array.prototype, String.prototype]) {
+    if (!proto.at) Object.defineProperty(proto, 'at', {
+      value(index) {
+        const i = Math.trunc(index) || 0;
+        const pos = i < 0 ? this.length + i : i;
+        return pos < 0 || pos >= this.length ? undefined : this[pos];
+      }
+    });
+  }
+  if (!String.prototype.replaceAll) Object.defineProperty(String.prototype, 'replaceAll', {
+    value(search, value) {
+      if (search instanceof RegExp) {
+        if (!search.global) throw new TypeError('global search required');
+        return this.replace(search, value);
+      }
+      const literal = String(search).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+      return this.replace(new RegExp(literal, 'g'), value);
+    }
+  });
+  // Vega-Lite copies JSON chart specifications and the options we supply to it.
+  if (!window.structuredClone) window.structuredClone = function copy(value) {
+    if (Array.isArray(value)) return value.map(copy);
+    if (!value || typeof value !== 'object') return value;
+    if (value instanceof Date) return new Date(value);
+    if (Object.getPrototypeOf(value) !== Object.prototype && Object.getPrototypeOf(value) !== null) {
+      throw new TypeError('Unsupported chart value');
+    }
+    return Object.fromEntries(Object.entries(value).map(([key, item]) => [key, copy(item)]));
+  };
+
   // The page has no use for these, and they are ways out that a content policy doesn't cover everywhere.
   for (const name of ['RTCPeerConnection', 'webkitRTCPeerConnection', 'WebTransport', 'open']) {
     try { delete window[name]; window[name] = undefined; } catch (_) { /* already gone */ }
@@ -38,13 +73,18 @@
 
   // The two libraries, each loaded when the first drawing needs it. Only this can still make a script element.
   const loading = {};
-  const library = (file) => loading[file] ||= new Promise((done, failed) => {
+  const library = (file) => loading[file] || (loading[file] = new Promise((done, failed) => {
     const script = makeElement.call(document, 'script');
     script.onload = done;
     script.onerror = failed;
     script.src = file;
     document.head.append(script);
-  });
+  }));
+
+  function show(element) {
+    document.body.textContent = '';
+    if (element) document.body.append(element);
+  }
 
   // What a drawing may be made of. Pictures, frames, HTML inside SVG and anything that runs or loads is not here.
   const SHAPES = new Set(['svg', 'g', 'defs', 'symbol', 'use', 'marker', 'path', 'rect', 'circle', 'ellipse', 'line', 'polyline',
@@ -120,7 +160,7 @@
     // Some diagrams fill the width they are given, so it is always the same one, whatever size the last picture had.
     const stage = document.createElement('div');
     stage.style.width = '640px';
-    document.body.replaceChildren(stage);
+    show(stage);
     return (await mermaid.render('diagram-' + job.id, job.source, stage)).svg;
   }
 
@@ -158,7 +198,7 @@
       document.documentElement.style.overflow = document.body.style.overflow = 'auto';
       Object.assign(document.body.style, { display: 'grid', placeItems: 'center', minHeight: window.innerHeight + 'px' });
     }
-    document.body.replaceChildren(document.adoptNode(svg));
+    show(document.adoptNode(svg));
     if (svg.getAttribute('aria-roledescription') === 'stateDiagram') centreLabels(svg, zoom);
     return { width, height };
   }
@@ -177,7 +217,7 @@
       try {
         answer = { id: job.id, ok: true, ...(await draw(job)) };
       } catch (_) {
-        document.body.replaceChildren();
+        show();
       }
       port.postMessage(JSON.stringify(answer));
     };

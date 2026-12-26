@@ -1,6 +1,6 @@
 // Writes the drawing libraries that Orbit packs, and their licence texts. With --check it only says whether the files in
 // the repository are the ones this makes. Run `npm ci` in this folder first. See app/src/main/assets/diagram/SOURCE.txt.
-import { build } from 'esbuild';
+import { build, transform } from 'esbuild';
 import { createHash } from 'node:crypto';
 import { readFile, readdir, writeFile } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
@@ -69,6 +69,14 @@ async function notices(intro, results, inside = []) {
 
 const mermaid = join(here, 'node_modules/mermaid');
 const version = JSON.parse(await readFile(join(mermaid, 'package.json'), 'utf8')).version;
+// Check the published input before lowering syntax that older Android WebViews cannot parse.
+const published = await readFile(join(mermaid, 'dist/mermaid.min.js'));
+if (sha256(published) !== 'bf855332d909c8a5ec994c173e012110dea009ff1fc5d562cd736a76d4971bc5') {
+  throw new Error('The published Mermaid file changed. Check its source and notices before updating the checksum.');
+}
+const diagram = await transform(published, {
+  target: 'chrome80', charset: 'ascii', minifyWhitespace: true, legalComments: 'inline'
+});
 const files = {
   'visual/chart.js': insidePage(visuals.chart),
   'visual/three.js': insidePage(visuals.three),
@@ -79,10 +87,11 @@ const files = {
   'document/office.js': Buffer.from(office.outputFiles[0].contents),
   'licenses/office.txt': Buffer.from(await notices('The libraries inside assets/document/office.js. scripts/drawings builds that file.', [office])),
   'diagram/chart.js': Buffer.from(made.outputFiles[0].contents),
-  'diagram/mermaid.min.js': await readFile(join(mermaid, 'dist/mermaid.min.js')),
+  // Escape the two line-ending tabs in the parser's whitespace strings so editors cannot trim them.
+  'diagram/mermaid.min.js': Buffer.from(diagram.code.replaceAll('` \t\n', '` \\t\n')),
   'licenses/charts.txt': Buffer.from(await notices('The libraries inside assets/diagram/chart.js. scripts/drawings builds that file.', [made])),
   'licenses/mermaid.txt': Buffer.from(`Mermaid ${version}\nhttps://github.com/mermaid-js/mermaid\n\n` +
-    'Orbit packs dist/mermaid.min.js from the npm package unchanged, as assets/diagram/mermaid.min.js.\n\n' +
+    'Orbit builds assets/diagram/mermaid.min.js from dist/mermaid.min.js with esbuild for Chrome 80.\n\n' +
     await text(join(mermaid, 'LICENSE')) + '\n\n\n' + await text(join(mermaid, 'THIRD_PARTY_NOTICES')) + '\n')
 };
 

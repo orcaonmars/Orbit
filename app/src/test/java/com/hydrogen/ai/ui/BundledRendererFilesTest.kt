@@ -11,16 +11,20 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-/** The files formulas and diagrams are drawn with: unchanged from their packages, and the only ones the page can get. */
+/** The files formulas and diagrams are drawn with, their checksums and the only requests the page can make. */
 class BundledRendererFilesTest {
     private val assets = File("src/main/assets")
 
     private fun sha256(file: File) = MessageDigest.getInstance("SHA-256").digest(file.readBytes()).joinToString("") { "%02x".format(it) }
 
-    @Test fun mermaidIsThePublishedFileAndTheChartFileIsTheRecordedOne() {
+    @Test fun mermaidHasThePublishedInputAndBothDrawingsHaveTheRecordedChecksums() {
         val source = File(assets, "diagram/SOURCE.txt").readText()
+        val published = "bf855332d909c8a5ec994c173e012110dea009ff1fc5d562cd736a76d4971bc5"
+        assertTrue(source.contains(published))
+        assertTrue(File("../scripts/drawings/build.mjs").readText().contains("sha256(published) !== '$published'"))
+        assertTrue(File(assets, "diagram/mermaid.min.js").readText().contains("Third-party notices for mermaid"))
         for ((name, sum) in mapOf(
-            "mermaid.min.js" to "bf855332d909c8a5ec994c173e012110dea009ff1fc5d562cd736a76d4971bc5",
+            "mermaid.min.js" to "1c07a7eccdea507db467d1fb18a2a2a919bb0cc34ac6e70df2da8622298a984b",
             "chart.js" to "88110dcb62718125ff98badd27c58531ac8bba7e700966868c81ac33843c1a89"
         )) {
             assertEquals(name, sum, sha256(File(assets, "diagram/$name")))
