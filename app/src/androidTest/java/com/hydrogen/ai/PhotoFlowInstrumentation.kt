@@ -15,6 +15,7 @@ import com.hydrogen.ai.data.FileConversationStore
 import com.hydrogen.ai.data.SharedPrefsRelayConfigStore
 import com.hydrogen.ai.data.StoredChatDraft
 import com.hydrogen.ai.model.AttachmentManifestItem
+import com.hydrogen.ai.model.ChatConnectionPreference
 import com.hydrogen.ai.model.ChatMessage
 import com.hydrogen.ai.model.Conversation
 import com.hydrogen.ai.model.MessageRole
@@ -70,13 +71,14 @@ class PhotoFlowInstrumentation : Instrumentation() {
 
     private fun nodes(root: AccessibilityNodeInfo?): List<AccessibilityNodeInfo> {
         if (root == null) return emptyList()
+        // Before clearCache(), a reused node can still report the first part after the next one starts.
+        if (Build.VERSION.SDK_INT < 34 && !root.refresh()) return emptyList()
         val list = mutableListOf(root)
         for (index in 0 until root.childCount) list += nodes(root.getChild(index))
         return list
     }
 
     private fun screen(): List<AccessibilityNodeInfo> {
-        // AnimatedContent replaces Send with Stop. The cached accessibility tree can retain the outgoing button.
         if (Build.VERSION.SDK_INT >= 34) uiAutomation.clearCache()
         return nodes(uiAutomation.rootInActiveWindow)
     }
@@ -131,6 +133,13 @@ class PhotoFlowInstrumentation : Instrumentation() {
         Thread.sleep(300)
     }
 
+    private fun reviewPhotos(accept: Boolean) {
+        val title = targetContext.getString(R.string.photo_job_title)
+        val choice = targetContext.getString(if (accept) R.string.photo_job_send else R.string.photo_job_not_now)
+        waitFor(title) { all -> all.firstOrNull { it.text?.toString() == title } }
+        click(waitFor(choice) { all -> all.firstOrNull { it.text?.toString() == choice } }, choice)
+    }
+
     private fun swatch(dir: File, index: Int): AttachmentManifestItem {
         val file = File(dir, "photo-flow-%02d.png".format(index))
         val bitmap = Bitmap.createBitmap(160, 120, Bitmap.Config.ARGB_8888)
@@ -171,6 +180,7 @@ class PhotoFlowInstrumentation : Instrumentation() {
             SharedPrefsRelayConfigStore(targetContext).saveConfig(config)
             val chat = Conversation(
                 "photo-flow", "Synthetic photo flow", 1L, 2L, modelId = config.modelId,
+                preferredConnection = checkNotNull(ChatConnectionPreference.capture(config)),
                 messages = listOf(
                     ChatMessage("q0", "q0", MessageRole.USER, "Synthetic earlier question", 1L),
                     ChatMessage("a0", "q0", MessageRole.ASSISTANT, "Synthetic earlier answer", 2L)
@@ -213,8 +223,21 @@ class PhotoFlowInstrumentation : Instrumentation() {
             capture("tray")
             check(fake.seen.none { it.kind != Kind.MODELS }) { "Something was sent before Send was pressed" }
 
+            // Declining the review must keep both the draft and the tray, without starting a request.
+            fun send() = click(waitFor("Send") { all ->
+                all.firstOrNull { it.contentDescription?.toString() == "Send message" }
+            }, "Send")
+            send()
+            reviewPhotos(accept = false)
+            waitFor("original photo draft") { all ->
+                all.firstOrNull { it.isEditable && it.text?.toString() == "Sort these swatches by color." }
+            }
+            waitFor("original tray") { all -> all.firstOrNull { it.text?.toString() == trayText } }
+            check(fake.seen.none { it.kind != Kind.MODELS }) { "A photo left before confirmation" }
+
             // 2. Send: the reply shows which photos are being read, with a progress bar.
-            click(waitFor("Send") { all -> all.firstOrNull { it.contentDescription?.toString() == "Send message" } }, "Send")
+            send()
+            reviewPhotos(accept = true)
             waitFor("the first part's label") { all ->
                 all.firstOrNull { it.contentDescription?.toString() == "Orbit is reading photos 1 to 20 of 40" }
             }
@@ -270,6 +293,7 @@ class PhotoFlowInstrumentation : Instrumentation() {
             secondPartFirstTry.countDown()
 
             click(retry, "Retry")
+            reviewPhotos(accept = true)
             val answer = waitFor("the answer", timeoutMs = 30_000) { all ->
                 all.firstOrNull { it.said().contains(ANSWER_TEXT) }
             }
