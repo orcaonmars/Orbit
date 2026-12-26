@@ -2654,8 +2654,7 @@
     <string name="provider_code_trust">Orbit doesn’t know this address. Whoever runs it can read what you send, so use it only if you trust them.</string>
     <string name="provider_code_name">Name in the code: “%1$s”</string>
     <string name="provider_code_model">Choose a model</string>
-    <string name="provider_code_has_key">This code also holds an API key. Everyone who has seen the code can use that key.</string>
-    <string name="provider_code_own_key">The key is mine, use it</string>
+    <string name="provider_code_has_key">This code contains an API key. Use a code without a key, then enter your own.</string>
     <string name="provider_code_nothing_yet">This only fills in the next page. Nothing is saved or sent until you save there.</string>
     <string name="provider_code_use">Fill in</string>
     <string name="provider_code_show">Show as QR code</string>

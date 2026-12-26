@@ -222,11 +222,9 @@ internal fun RelaySettingsSheet(
         ?: "${preset.route.name}|$effectiveUrl"
     // A sheet can stay composed while a saved connection replaces relayConfig. Keep unsaved keys
     // in memory only, and discard them whenever their destination changes, including URL edits.
-    // From a scanned provider code. The key goes into the field for that one address, once; the models stay as its list.
-    var scannedKey by remember { mutableStateOf<String?>(null) }
+    // Scanned models belong to the reviewed address. Only the separate key field supplies credentials.
     var scanned by remember { mutableStateOf<ProviderCode?>(null) }
-    var tokenInput by remember(credentialDraftKey) { mutableStateOf(scannedKey.orEmpty()) }
-    LaunchedEffect(scannedKey) { scannedKey = null }
+    var tokenInput by remember(credentialDraftKey) { mutableStateOf("") }
     var validationError by remember(credentialDraftKey) { mutableStateOf<ConnectionProblem?>(null) }
     var showAdvanced by remember { mutableStateOf(false) }
     var providerSearch by rememberSaveable { mutableStateOf("") }
@@ -276,12 +274,11 @@ internal fun RelaySettingsSheet(
     }
 
     /** Fills in the page from a code the person has just looked over. Saving and testing stay their own taps. */
-    fun useCode(code: ProviderCode, model: String, key: String?) {
+    fun useCode(code: ProviderCode, model: String) {
         choose(code.preset)
         showCatalog = false
         scanned = code
-        scannedKey = key
-        tokenInput = key.orEmpty()
+        tokenInput = ""
         validationError = null
         if (code.preset.showsBaseUrl) baseUrl = code.address
         modelId = model

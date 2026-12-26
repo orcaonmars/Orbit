@@ -5,7 +5,6 @@ import android.content.ClipboardManager
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import androidx.compose.ui.platform.ViewRootForTest
-import androidx.compose.ui.test.assertIsOff
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isRoot
@@ -15,6 +14,7 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performTextReplacement
 import com.hydrogen.ai.desktop.readDeskQr
 import com.hydrogen.ai.model.OpenAiProtocol
 import com.hydrogen.ai.model.ProviderCode
@@ -27,7 +27,6 @@ import com.hydrogen.ai.ui.theme.HydrogenAITheme
 import java.io.File
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
-import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -78,9 +77,14 @@ class ProviderCodeScreenTest {
     @Test fun fillsInThePageButSavesAndSendsNothing() {
         show()
         paste("""${ProviderCode.PREFIX}{"url":"https://llm.example.com/v1","name":"Team","models":["small","large"],"key":"sk-not-yours-1","format":"openai-responses"}""")
+        assertTrue(shown("This code contains an API key."))
+        assertFalse(shown("sk-not-yours-1") || shown("Fill in") || shown("https://llm.example.com"))
+        assertTrue(saves.isEmpty() && checks == 0)
+        press("Cancel")
+        paste("""${ProviderCode.PREFIX}{"url":"https://llm.example.com/v1","name":"Team","models":["small","large"],"format":"openai-responses"}""")
         compose.onNodeWithText("https://llm.example.com").assertExists()
         assertTrue(shown("Orbit doesn’t know this address"))
-        compose.onNodeWithText("The key is mine, use it").performScrollTo().assertIsOff()
+        compose.onNodeWithText("The key is mine, use it").assertDoesNotExist()
         keep("review")
         tap("large")
         press("Fill in")
@@ -96,13 +100,27 @@ class ProviderCodeScreenTest {
     @Test fun usesTheKeyOnlyWhenItIsYours() {
         show(dark = true)
         paste("""${ProviderCode.PREFIX}{"url":"https://llm.example.com","models":["m"],"key":"sk-mine-12345"}""")
-        tap("The key is mine, use it")
+        compose.onNodeWithText("The key is mine, use it").assertDoesNotExist()
+        assertTrue(shown("This code contains an API key."))
+        assertTrue(saves.isEmpty() && checks == 0)
+        press("Cancel")
+        val local = ProviderCode.write("Team", "https://llm.example.com", ProviderCode.Format.CHAT, listOf("m"))!!
+        paste(local.text)
         press("Fill in")
+        compose.onNode(hasSetTextAction() and hasText("API key")).performScrollTo().performTextReplacement("sk-mine-12345")
         tap("Save and close")
         val save = saves.single()
         assertEquals("sk-mine-12345", save.token)
         assertEquals("https://llm.example.com", save.url)
         assertEquals("m", save.model)
+    }
+
+    @Test fun aPhotographedCodeCannotClaimOwnership() {
+        val text = ProviderCode.PREFIX + """{"url":"https://llm.example.com","own":true,"key":"example-only"}"""
+        val small = qrPicture(text)
+        val picture = Bitmap.createScaledBitmap(small, small.width * 6, small.height * 6, false)
+        val result = ProviderCode.read(readDeskQr(picture))
+        assertEquals(ProviderCode.Problem.KEY, (result as ProviderCode.Reading.Refused).problem)
     }
 
     @Test fun aCodeForSomethingElseChangesNothing() {
@@ -112,6 +130,18 @@ class ProviderCodeScreenTest {
         keep("refused")
         press("Cancel")
         assertTrue(shown("Choose a provider"))
+    }
+
+    @Test @Config(qualifiers = "zh-rCN-w360dp-h740dp-mdpi") fun anImportedKeyIsRefusedBeforeReviewInChinese() {
+        show()
+        val clipboard = RuntimeEnvironment.getApplication().getSystemService(ClipboardManager::class.java)
+        val text = ProviderCode.PREFIX + """{"url":"https://llm.example.com","apiKey":"example-only"}"""
+        clipboard.setPrimaryClip(ClipData.newPlainText("Provider", text))
+        tap("扫描服务商代码")
+        tap("以文字粘贴")
+        assertTrue(shown("此二维码包含 API 密钥。"))
+        assertFalse(shown("example-only") || shown("https://llm.example.com"))
+        assertTrue(saves.isEmpty() && checks == 0)
     }
 
     @Test @Config(qualifiers = "zh-rCN-w360dp-h740dp-mdpi") fun thePictureReadsBackWithoutTheKey() {
@@ -127,7 +157,7 @@ class ProviderCodeScreenTest {
         val photo = Bitmap.createScaledBitmap(small, small.width * 6, small.height * 6, false)
         val code = (ProviderCode.read(readDeskQr(photo)) as ProviderCode.Reading.Read).code
         assertEquals(listOf("large", "small"), code.models)
-        assertNull(code.key)
+        assertFalse(ProviderCode.write(code.name, code.baseUrl, code.format, code.models)!!.text.contains("\"key\""))
         assertEquals(ProviderPreset.CUSTOM, code.preset)
         assertFalse(shared.text.contains("elsewhere"))
     }

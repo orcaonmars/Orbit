@@ -1,25 +1,28 @@
 package com.hydrogen.ai.model
 
+import com.hydrogen.ai.network.SecretRedactor
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.decodeFromJsonElement
 
 /**
  * A model service as it travels in a QR code: its address, its format and its models. The text is [PREFIX] and then JSON,
- * so any QR tool can make one (docs/PROVIDERS.md). Reading one only fills in the setup page. A code Orbit makes never
- * holds a key; a code the person made can, and the review asks before using it.
+ * so any QR tool can make one (docs/PROVIDERS.md). Version 1 has no proof of origin. A provider code cannot supply
+ * credentials, even if a field claims it came from this phone.
  */
 internal class ProviderCode(
     val name: String,
     val baseUrl: String,
     val format: Format,
-    val models: List<String>,
-    /** Not in [toString] or any saved state. */
-    val key: String? = null
+    val models: List<String>
 ) {
     enum class Format(val word: String) { CHAT("openai"), RESPONSES("openai-responses"), MESSAGES("anthropic") }
 
-    enum class Problem { NOT_A_CODE, NEWER, ADDRESS }
+    enum class Problem { NOT_A_CODE, NEWER, ADDRESS, KEY }
 
     sealed interface Reading {
         class Read(val code: ProviderCode) : Reading
@@ -31,8 +34,7 @@ internal class ProviderCode(
         val url: String = "",
         val name: String = "",
         val format: String = Format.CHAT.word,
-        val models: List<String> = emptyList(),
-        val key: String? = null
+        val models: List<String> = emptyList()
     )
 
     val route get() = if (format == Format.MESSAGES) ProviderRoute.ANTHROPIC_MESSAGES else ProviderRoute.GEMINI_HYDROGEN_RELAY
@@ -62,15 +64,18 @@ internal class ProviderCode(
             val text = raw.trim()
             if (text.length > MAX_TEXT || !VERSION.containsMatchIn(text)) return Reading.Refused(Problem.NOT_A_CODE)
             if (!text.startsWith(PREFIX)) return Reading.Refused(Problem.NEWER)
-            val wire = try { json.decodeFromString<Wire>(text.removePrefix(PREFIX)) } catch (_: IllegalArgumentException) {
+            val wire = try {
+                val fields = json.parseToJsonElement(text.removePrefix(PREFIX)) as? JsonObject
+                    ?: return Reading.Refused(Problem.NOT_A_CODE)
+                if (hasCredentialField(fields)) return Reading.Refused(Problem.KEY)
+                json.decodeFromJsonElement<Wire>(fields)
+            } catch (_: IllegalArgumentException) {
                 return Reading.Refused(Problem.NOT_A_CODE)
             }
             val format = Format.entries.firstOrNull { it.word == wire.format } ?: return Reading.Refused(Problem.NEWER)
             val url = safeAddress(wire.url, format) ?: return Reading.Refused(Problem.ADDRESS)
-            // Orbit never sends a key over plain Wi-Fi, so one in such a code is dropped here already.
-            val key = wire.key?.let(ProviderPresets::cleanKey)
-                ?.takeIf { it.length in 1..MAX_FIELD && it.all { c -> c in '!'..'~' } && !LocalServerPresets.isWifiServer(url) }
-            return Reading.Read(ProviderCode(plain(wire.name).trim().take(MAX_NAME), url, format, clean(wire.models), key))
+            if (hasSecret(url, wire.name, wire.models)) return Reading.Refused(Problem.KEY)
+            return Reading.Read(ProviderCode(plain(wire.name).trim().take(MAX_NAME), url, format, clean(wire.models)))
         }
 
         /**
@@ -79,6 +84,7 @@ internal class ProviderCode(
          */
         fun write(name: String, baseUrl: String, format: Format, models: List<String>): Shared? {
             val url = safeAddress(baseUrl, format)?.takeUnless(LocalServerPresets::isLocalServer) ?: return null
+            if (hasSecret(url, name, models)) return null
             var kept = clean(models)
             while (true) {
                 val text = PREFIX + json.encodeToString(Wire(url, plain(name).trim().take(MAX_NAME), format.word, kept))
@@ -89,6 +95,35 @@ internal class ProviderCode(
         }
 
         class Shared(val text: String, val models: Int)
+
+        private val credentialFields = setOf(
+            "key", "keys", "apikey", "apikeys", "xapikey", "xgoogapikey", "providerkey", "secretkey",
+            "token", "accesstoken", "apitoken", "authtoken", "bearer", "bearertoken", "refreshtoken",
+            "authorization", "credentials", "password", "secret", "clientsecret"
+        )
+
+        /** Check decoded names, including extensions, before the forward-compatible decoder can ignore them. */
+        private fun hasCredentialField(root: JsonObject): Boolean {
+            val pending = ArrayDeque<JsonElement>()
+            pending.add(root)
+            while (pending.isNotEmpty()) {
+                when (val value = pending.removeLast()) {
+                    is JsonObject -> {
+                        if (value.keys.any { it.filter(Char::isLetterOrDigit).lowercase() in credentialFields }) return true
+                        pending.addAll(value.values)
+                    }
+                    is JsonArray -> pending.addAll(value)
+                    else -> Unit
+                }
+            }
+            return false
+        }
+
+        /** Refuse recognizable credentials in display fields or paths in either direction. */
+        private fun hasSecret(url: String, name: String, models: List<String>): Boolean {
+            fun secret(text: String) = SecretRedactor.redact(text) != text
+            return secret(url) || secret(java.net.URI(url).path.orEmpty()) || secret(plain(name)) || models.any { secret(plain(it)) }
+        }
 
         private fun clean(models: List<String>) = models.map { it.trim() }
             .filter { it.isNotEmpty() && it.length <= MAX_FIELD && plain(it) == it }.distinct().take(MAX_MODELS)

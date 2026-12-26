@@ -18,7 +18,7 @@ class ProviderCodeTest {
         assertEquals(listOf("a-1", "b"), code.models)
         assertEquals(ProviderPreset.CUSTOM, code.preset)
         assertEquals(OpenAiProtocol.CHAT_COMPLETIONS, code.protocol)
-        assertNull(code.key)
+        assertFalse(ProviderCode.write(code.name, code.baseUrl, code.format, code.models)!!.text.contains("\"key\""))
     }
 
     @Test fun aKnownServiceIsRecognizedByItsAddressAndNotItsName() {
@@ -46,6 +46,12 @@ class ProviderCodeTest {
         assertEquals(ProviderCode.Problem.NEWER, problem("""${ProviderCode.PREFIX}{"url":"https://a.example","format":"grpc"}"""))
     }
 
+    @Test fun malformedFieldTypesNeverOpenTheReview() {
+        for (field in listOf(""""models":[1]""", """"models":"m"""", """"name":false""", """"format":null""")) {
+            assertEquals(ProviderCode.Problem.NOT_A_CODE, problem("""${ProviderCode.PREFIX}{"url":"https://a.example",$field}"""))
+        }
+    }
+
     @Test fun hiddenCharactersCannotDisguiseANameOrModel() {
         val code = code("""{"url":"https://a.example","name":"Good\u202elivE\n${"x".repeat(80)}","models":["ok","b\u200bad"]}""")
         assertTrue(code.name.startsWith("GoodlivE"))
@@ -54,11 +60,35 @@ class ProviderCodeTest {
     }
 
     @Test fun aKeyIsCleanedKeptOutOfTextAndDroppedForPlainWifi() {
-        val own = code("""{"url":"https://a.example","key":" Bearer sk-secret-1 "}""")
-        assertEquals("sk-secret-1", own.key)
-        assertFalse(own.toString().contains("secret"))
-        assertNull(code("""{"url":"http://192.168.1.20:1234","key":"sk-secret-1"}""").key)
-        assertNull(code("""{"url":"https://a.example","key":"密钥"}""").key)
+        assertEquals("sk-secret-1", ProviderPresets.cleanKey(" Bearer sk-secret-1 "))
+        val offered = read("""{"url":"https://a.example","key":" Bearer sk-secret-1 "}""")
+        assertEquals(ProviderCode.Problem.KEY, (offered as ProviderCode.Reading.Refused).problem)
+        assertFalse(offered.toString().contains("secret"))
+        assertEquals(ProviderCode.Problem.KEY, problem("""${ProviderCode.PREFIX}{"url":"http://192.168.1.20:1234","key":"sk-secret-1"}"""))
+        assertEquals(ProviderCode.Problem.KEY, problem("""${ProviderCode.PREFIX}{"url":"https://a.example","key":"密钥"}"""))
+    }
+
+    @Test fun aCodeCannotVouchForItsOwnKey() {
+        for (field in listOf("key", "KEY", "api_key", "apiKey", "x-api-key", "Authorization", "access-token", "token", "k\\u0065y", "secretKey")) {
+            val text = """${ProviderCode.PREFIX}{"url":"https://a.example","source":"Orbit","own":true,"$field":"fixture-value"}"""
+            assertEquals(field, ProviderCode.Problem.KEY, problem(text))
+        }
+        for (extra in listOf(""""key":null""", """"key":"first","key":null""",
+            """"headers":{"authorization":"opaque"}""", """"extra":[{"apiKey":"value"}]""")) {
+            assertEquals(ProviderCode.Problem.KEY, problem("""${ProviderCode.PREFIX}{"url":"https://a.example",$extra}"""))
+        }
+    }
+
+    @Test fun recognizableCredentialsAreRefusedInBothDirections() {
+        val sample = "sk-" + "x".repeat(18)
+        val url = "https://a.example"
+        for (text in listOf("""{"url":"$url/$sample"}""", """{"url":"$url/%73k-xxxxxxxxxxxxxxxxxx"}""",
+            """{"url":"$url","name":"$sample"}""", """{"url":"$url","models":["$sample"]}""")) {
+            assertEquals(ProviderCode.Problem.KEY, problem(ProviderCode.PREFIX + text))
+        }
+        assertNull(ProviderCode.write(sample, url, ProviderCode.Format.CHAT, listOf("m")))
+        assertNull(ProviderCode.write("Team", "$url/$sample", ProviderCode.Format.CHAT, listOf("m")))
+        assertNull(ProviderCode.write("Team", url, ProviderCode.Format.CHAT, listOf(sample)))
     }
 
     @Test fun aSharedCodeReadsBackAndHoldsNoKey() {
@@ -68,7 +98,7 @@ class ProviderCodeTest {
         assertEquals("https://a.example", code.baseUrl)
         assertEquals(listOf("m1", "m2"), code.models)
         assertEquals(OpenAiProtocol.RESPONSES, code.protocol)
-        assertNull(code.key)
+        assertFalse(ProviderCode.write(code.name, code.baseUrl, code.format, code.models)!!.text.contains("\"key\""))
         // This phone's own loopback address means another machine elsewhere.
         assertNull(ProviderCode.write("PC", "http://127.0.0.1:1234", ProviderCode.Format.CHAT, listOf("m")))
     }

@@ -2603,8 +2603,7 @@
     <string name="provider_code_trust">Orbit 不认识这个地址。运营它的人能看到你发送的内容，所以只在信任对方时使用。</string>
     <string name="provider_code_name">服务商代码里的名称：「%1$s」</string>
     <string name="provider_code_model">选择模型</string>
-    <string name="provider_code_has_key">这个服务商代码里还有一个 API 密钥。看到过它的人都能使用这个密钥。</string>
-    <string name="provider_code_own_key">这是我的密钥，使用它</string>
+    <string name="provider_code_has_key">此二维码包含 API 密钥。请使用不含密钥的二维码，然后自行输入密钥。</string>
     <string name="provider_code_nothing_yet">这里只会填好下一页。在那里保存之前，不会保存或发送任何内容。</string>
     <string name="provider_code_use">填入</string>
     <string name="provider_code_show">显示为二维码</string>

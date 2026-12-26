@@ -66,7 +66,11 @@ orbit-provider:v1:{"url":"https://llm.example.com","name":"Team server","models"
 | `name` | Optional, up to 40 characters. Shown, but never used to recognize a provider. |
 | `models` | Optional, up to 40 model IDs. |
 | `format` | Optional: `openai` (the default), `openai-responses` or `anthropic`. |
-| `key` | Optional, for a code you make for yourself. Everyone who sees the code can read it. Orbit ignores it unless you turn on **The key is mine, use it**. |
+
+Version 1 cannot verify who made a code. Orbit refuses codes with a key or
+authorization field, even if the code claims you made it. Use a code without
+credentials, check the address, then enter your key in the provider settings.
+The same rules apply to camera scans, saved images and pasted text.
 
 ## Choose which models show
 

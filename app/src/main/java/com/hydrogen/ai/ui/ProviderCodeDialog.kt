@@ -31,8 +31,6 @@ import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.window.DialogProperties
-import androidx.compose.ui.window.SecureFlagPolicy
 import com.google.zxing.BarcodeFormat
 import com.google.zxing.EncodeHintType
 import com.google.zxing.qrcode.QRCodeWriter
@@ -56,10 +54,9 @@ import com.hydrogen.ai.ui.theme.OrbitTheme
 
 /** "Scan a provider code" in the list of services. [onUse] fills in the setup page; nothing is saved or sent here. */
 @Composable
-internal fun ProviderCodeImport(onUse: (ProviderCode, model: String, key: String?) -> Unit) {
+internal fun ProviderCodeImport(onUse: (ProviderCode, model: String) -> Unit) {
     var asking by rememberSaveable { mutableStateOf(false) }
     var problem by remember { mutableStateOf<Int?>(null) }
-    // Kept in memory only: it can hold a key.
     var code by remember { mutableStateOf<ProviderCode?>(null) }
     val onText = { text: String ->
         when (val reading = ProviderCode.read(text)) {
@@ -68,6 +65,7 @@ internal fun ProviderCodeImport(onUse: (ProviderCode, model: String, key: String
                 ProviderCode.Problem.NOT_A_CODE -> R.string.provider_code_not_one
                 ProviderCode.Problem.NEWER -> R.string.provider_code_newer
                 ProviderCode.Problem.ADDRESS -> R.string.provider_code_address
+                ProviderCode.Problem.KEY -> R.string.provider_code_has_key
             }
         }
     }
@@ -92,26 +90,24 @@ internal fun ProviderCodeImport(onUse: (ProviderCode, model: String, key: String
         }
     }
     code?.let { found ->
-        ProviderCodeReview(found, onDismiss = { code = null }) { model, key ->
+        ProviderCodeReview(found, onDismiss = { code = null }) { model ->
             code = null
-            onUse(found, model, key)
+            onUse(found, model)
         }
     }
 }
 
 /** What the code says, before any of it is used. The address leads, because the name can say anything. */
 @Composable
-internal fun ProviderCodeReview(code: ProviderCode, onDismiss: () -> Unit, onUse: (model: String, key: String?) -> Unit) {
+internal fun ProviderCodeReview(code: ProviderCode, onDismiss: () -> Unit, onUse: (model: String) -> Unit) {
     var model by remember(code) { mutableStateOf(code.models.firstOrNull().orEmpty()) }
-    var ownKey by remember(code) { mutableStateOf(false) }
     val service = ProviderPresets.serviceNameFor(code.route, code.baseUrl)
     val muted = OrbitTheme.colors.muted
     OrbitDialog(
         title = stringResource(R.string.provider_code_review),
         onDismiss = onDismiss,
-        confirm = OrbitDialogAction(stringResource(R.string.provider_code_use)) { onUse(model, code.key.takeIf { ownKey }) },
-        dismiss = OrbitDialogAction(stringResource(R.string.saved_prompts_cancel)) { onDismiss() },
-        properties = DialogProperties(securePolicy = if (code.key != null) SecureFlagPolicy.SecureOn else SecureFlagPolicy.Inherit)
+        confirm = OrbitDialogAction(stringResource(R.string.provider_code_use)) { onUse(model) },
+        dismiss = OrbitDialogAction(stringResource(R.string.saved_prompts_cancel)) { onDismiss() }
     ) {
         Text(stringResource(R.string.provider_code_goes_to))
         Text(code.address, style = OrbitTheme.type.titleMedium, color = OrbitTheme.colors.text)
@@ -133,10 +129,6 @@ internal fun ProviderCodeReview(code: ProviderCode, onDismiss: () -> Unit, onUse
                     }
                 }
             }
-        }
-        if (code.key != null) {
-            OrbitProblem(stringResource(R.string.provider_code_has_key), warning = true)
-            SwitchRow(stringResource(R.string.provider_code_own_key), ownKey) { ownKey = it }
         }
         Text(stringResource(R.string.provider_code_nothing_yet), color = muted)
     }

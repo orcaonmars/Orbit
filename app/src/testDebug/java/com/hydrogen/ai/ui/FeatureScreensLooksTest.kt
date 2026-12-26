@@ -156,7 +156,7 @@ class FeatureScreensLooksTest(private val dark: Boolean, private val scale: Floa
 
     @Test fun providerCode() {
         val config = RelayConfig(route = ProviderRoute.GEMINI_HYDROGEN_RELAY, baseUrl = "https://llm.example.com", modelId = "large")
-        show { Column { ProviderCodeShare(config, emptyList(), ProviderPreset.CUSTOM); ProviderCodeImport { _, _, _ -> } } }
+        show { Column { ProviderCodeShare(config, emptyList(), ProviderPreset.CUSTOM); ProviderCodeImport { _, _ -> } } }
         until { shown("Show as QR code") }
         keep("code-buttons")
         compose.onNodeWithText("Scan a provider code").performClick()

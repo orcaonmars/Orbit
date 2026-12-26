@@ -6,7 +6,6 @@ import android.graphics.Bitmap
 import android.graphics.Canvas
 import androidx.compose.ui.platform.ViewRootForTest
 import androidx.compose.ui.test.assertIsDisplayed
-import androidx.compose.ui.test.assertIsOff
 import androidx.compose.ui.test.isRoot
 import androidx.compose.ui.test.onLast
 import androidx.compose.ui.test.onNodeWithText
@@ -43,13 +42,15 @@ class ProviderImportLayoutTest(private val dark: Boolean, private val scale: Flo
         clip.setPrimaryClip(ClipData.newPlainText("Provider", text))
         compose.setContent {
             HydrogenAITheme(darkTheme = dark) {
-                ProviderCodeImport { _, _, _ -> error("Unexpected import") }
+                ProviderCodeImport { _, _ -> error("Unexpected import") }
             }
         }
         compose.onNodeWithText("Scan a provider code").performClick()
         compose.onNodeWithText("Paste it as text").performScrollTo().performClick()
         compose.onNodeWithText("example-only", substring = true).assertDoesNotExist()
-        compose.onNodeWithText("The key is mine, use it").performScrollTo().assertIsOff().assertIsDisplayed()
+        compose.onNodeWithText("The key is mine, use it").assertDoesNotExist()
+        compose.onNodeWithText("Fill in").assertDoesNotExist()
+        compose.onNodeWithText("This code contains an API key.", substring = true).performScrollTo().assertIsDisplayed()
         capture("key")
     }
 
