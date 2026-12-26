@@ -309,7 +309,13 @@ internal fun DeskTaskPanel(controller: DeskController, task: DeskTask, navigatio
         item {
             DeskHeading(task.summary.title.ifBlank { "Untitled task" })
             DeskStatus(task.summary, detailed = true)
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(space.s)) {
+            FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(space.s),
+                verticalArrangement = Arrangement.spacedBy(space.s)
+            ) {
+                if (task.summary.state == "working" && task.summary.pending == 0) {
+                    DesktopFollowButton(controller, DesktopTaskKey(AlertArea.PROJECT, task.summary.id))
+                }
                 if (task.canAct) Button({ plan = task }, enabled = !busy, shape = OrbitButtonShape) { Text(uiResources.getString(R.string.ui_review_plan)) }
                 if (task.summary.state == "working" || task.summary.state == "waiting" || pending.isNotEmpty()) {
                     OutlinedButton(controller::stop, enabled = !busy, shape = OrbitButtonShape) {

@@ -54,11 +54,14 @@ internal class DesktopAlertNotifications(
     private val manager = requireNotNull(context.getSystemService(NotificationManager::class.java))
     private val prefs = context.getSharedPreferences("orbit_desktop_alert_receipts", Context.MODE_PRIVATE)
 
-    fun canNotify(): Boolean =
+    private fun enabled(): Boolean =
         (Build.VERSION.SDK_INT < 33 || ContextCompat.checkSelfPermission(
             context, Manifest.permission.POST_NOTIFICATIONS
-        ) == PackageManager.PERMISSION_GRANTED) && manager.areNotificationsEnabled() &&
-            open(DESKTOP_WATCH_CHANNEL) && (open(NEEDS_YOU_CHANNEL) || open(FINISHED_CHANNEL))
+        ) == PackageManager.PERMISSION_GRANTED) && manager.areNotificationsEnabled()
+
+    fun canNotify() = enabled() && open(DESKTOP_WATCH_CHANNEL) && (open(NEEDS_YOU_CHANNEL) || open(FINISHED_CHANNEL))
+
+    fun canFollow() = enabled() && open(DESKTOP_RUNNING_CHANNEL)
 
     private fun open(channel: String) = manager.getNotificationChannel(channel)?.importance != NotificationManager.IMPORTANCE_NONE
 
@@ -89,6 +92,7 @@ internal class DesktopAlertNotifications(
 
     fun lookup(token: String): DesktopAlertTarget? {
         if (!receiptToken.matches(token)) return null
+        DesktopFollowService.target(token)?.let { return it }
         val now = clock()
         return synchronized(lock) {
             prefs.all.values.firstNotNullOfOrNull { decodeReceipt(it, now)?.takeIf { it.token == token }?.target }
@@ -149,11 +153,15 @@ internal class DesktopAlertNotifications(
             .build())
     }
 
-    /** The task's name shows only on an unlocked phone. The lock screen says what kind of news it is. */
-    private fun notice(alert: DesktopAlert, token: String, pairing: String): Notification {
+    fun openTask(token: String): PendingIntent {
         val review = Intent(context, MainActivity::class.java).setAction(OPEN_REVIEW)
             .setData((REVIEW_URI + token).toUri()).addFlags(launchFlags)
-        val open = PendingIntent.getActivity(context, 0, review, PendingIntent.FLAG_IMMUTABLE)
+        return PendingIntent.getActivity(context, 0, review, PendingIntent.FLAG_IMMUTABLE)
+    }
+
+    /** The task's name shows only on an unlocked phone. The lock screen says what kind of news it is. */
+    private fun notice(alert: DesktopAlert, token: String, pairing: String): Notification {
+        val open = openTask(token)
         val what = context.getString(when (alert.kind) {
             AlertKind.QUESTION -> R.string.ui_a_desktop_task_has_a_question
             AlertKind.REVIEW -> R.string.desktop_task_alert_review_needed

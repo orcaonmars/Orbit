@@ -474,6 +474,12 @@ internal class DeskController(
         return saved?.host
     }
 
+    /** Recheck the row and the connection at tap time, including after a permission prompt. */
+    fun followGeneration(key: DesktopTaskKey): Long? {
+        if (info == null || busy || problem != null || vault.generation != pairingVersion) return null
+        return pairingVersion.takeIf { key.runningRow(fleetItems, task?.summary) != null }
+    }
+
     fun changeDraft(text: String) {
         if (!busy && text.length <= DESK_PROMPT_LIMIT) draft = text
     }

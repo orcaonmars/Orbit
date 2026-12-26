@@ -18,6 +18,7 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.unit.dp
+import androidx.core.app.NotificationCompat
 import com.hydrogen.ai.ui.createNamedComposeRule
 import com.hydrogen.ai.MainActivity
 import com.hydrogen.ai.ui.assertTextFits
@@ -228,6 +229,103 @@ class DesktopAlertAndroidTest {
         see("plan-2")
         assertNotSame(first, posted())
         assertEquals("A silent update would hide the new plan", 0, posted().flags and Notification.FLAG_ONLY_ALERT_ONCE)
+    }
+
+    @Test fun permissionPairingAndAUserTapAreAllRequiredForFollowing() {
+        val store = setupAlerts(grant = false)
+        assertFalse(store.canFollow())
+        val vault = DeskVault(app)
+        assertFalse(DesktopFollowService.start(app, task, vault.generation))
+        shadowOf(app).grantPermissions(Manifest.permission.POST_NOTIFICATIONS)
+        assertTrue(store.canFollow())
+        assertFalse(DesktopFollowService.start(app, task, vault.generation))
+        assertNull(DesktopFollowService.current.value)
+        assertNull(shadowOf(app).nextStartedService)
+
+        val service = Robolectric.buildService(DesktopFollowService::class.java).create()
+        val replay = DesktopFollow(task, vault.generation).intent(app, "com.hydrogen.ai.action.FOLLOW_TASK")
+        assertEquals(android.app.Service.START_NOT_STICKY, service.get().onStartCommand(replay, 0, 1))
+        assertEquals(android.app.Service.START_NOT_STICKY, service.get().onStartCommand(null, 0, 2))
+        assertTrue(notifications.activeNotifications.isEmpty())
+        assertNull(DesktopFollowService.current.value)
+        service.destroy()
+    }
+
+    @Test fun onlyAnAuthenticatedRunningRowRequestsPromotionAndTheLockScreenIsGeneric() {
+        val store = setupAlerts()
+        val follow = DesktopFollow(task, 1)
+        val row = DesktopAlertRow(task, "running", title = "cat payroll.txt", turns = 4)
+        assertFalse(NotificationCompat.isRequestPromotedOngoing(follow.notification(app, null, promote = true)))
+        val ordinary = follow.notification(app, row)
+        assertFalse(NotificationCompat.isRequestPromotedOngoing(ordinary))
+        assertTrue(ordinary.flags and Notification.FLAG_ONGOING_EVENT != 0)
+        val notice = follow.notification(app, row, promote = true)
+        assertTrue(NotificationCompat.isRequestPromotedOngoing(notice))
+        assertEquals("running", notice.channelId)
+        assertTrue(notice.flags and Notification.FLAG_ONGOING_EVENT != 0)
+        assertTrue(notice.flags and Notification.FLAG_ONLY_ALERT_ONCE != 0)
+        assertTrue(notice.extras.getBoolean(Notification.EXTRA_SHOW_CHRONOMETER))
+        assertEquals(Notification.VISIBILITY_PRIVATE, notice.visibility)
+        assertEquals("4 turns", notice.extras.getCharSequence(Notification.EXTRA_TEXT))
+        assertEquals("Running on your PC", notice.publicVersion.extras.getCharSequence(Notification.EXTRA_TITLE))
+        assertNull(notice.publicVersion.extras.getCharSequence(Notification.EXTRA_TEXT))
+        assertTrue(notice.publicVersion.actions.isNullOrEmpty())
+        for (version in listOf(notice, notice.publicVersion)) {
+            assertFalse(version.extras.toString().contains("payroll"))
+            assertFalse(version.extras.toString().contains(task.id))
+        }
+        assertTrue(notice.contentIntent.isImmutable)
+        notice.contentIntent.send()
+        val tap = shadowOf(app).nextStartedActivity
+        assertNull(tap.extras)
+        assertFalse(tap.dataString!!.contains(task.id))
+        assertNull("No active follow means no deep link", store.knownToken(tap))
+        assertEquals("Stop following", notice.actions.single().title)
+        assertTrue(notice.actions.single().actionIntent.isImmutable)
+        notice.actions.single().actionIntent.send()
+        val stop = shadowOf(app).nextStartedService
+        assertEquals(DesktopFollowService::class.java.name, stop.component?.className)
+        assertNull(stop.extras)
+        assertFalse(stop.dataString!!.contains(task.id))
+    }
+
+    @Test fun theQuietRunningChannelIsIndependentAndStoppingRevokesTheTap() {
+        val store = setupAlerts()
+        val vault = DeskVault(app)
+        val record = app.getSharedPreferences("orbit_desktop_link", Context.MODE_PRIVATE)
+        // A placeholder lets the start reach the service. No keys or real network endpoint.
+        record.edit().putString("paired", "fixture").apply()
+        val service = Robolectric.buildService(DesktopFollowService::class.java).create()
+        try {
+            assertFalse(DesktopFollowService.start(app, task, vault.generation + 1))
+            assertTrue(DesktopFollowService.start(app, task, vault.generation))
+            assertFalse(DesktopFollowService.start(app, task.copy(id = "different"), vault.generation))
+            val start = shadowOf(app).nextStartedService
+            assertFalse(start.dataString!!.contains(task.id))
+            val follow = checkNotNull(DesktopFollowService.current.value)
+            follow.target = DesktopAlertTarget(task.area, task.id, pair)
+            assertEquals(follow.target, store.lookup(follow.token))
+            service.get().onStartCommand(start, 0, 1)
+            assertEquals(DESKTOP_RUNNING_ID, shadowOf(service.get()).lastForegroundNotificationId)
+            assertEquals(NotificationManager.IMPORTANCE_LOW, notifications.getNotificationChannel("running").importance)
+            DesktopFollowService.stop(app)
+            service.get().onStartCommand(shadowOf(app).nextStartedService, 0, 2)
+            assertNull(store.lookup(follow.token))
+            assertNull(DesktopFollowService.current.value)
+            assertTrue(notifications.activeNotifications.isEmpty())
+        } finally {
+            service.destroy()
+            record.edit().clear().apply()
+        }
+    }
+
+    @Test fun disablingRunningDoesNotDisableTheSeparateQuestionAndCompletionAlerts() {
+        val store = setupAlerts()
+        notifications.createNotificationChannel(android.app.NotificationChannel(
+            "running", "Running PC task", NotificationManager.IMPORTANCE_NONE
+        ))
+        assertFalse(store.canFollow())
+        assertTrue(store.canNotify())
     }
 
     @Test fun destroyedAndUnpairedServicesAreNotRestarted() {

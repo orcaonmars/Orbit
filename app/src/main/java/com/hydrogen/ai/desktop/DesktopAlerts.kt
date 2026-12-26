@@ -26,7 +26,8 @@ internal data class DesktopAlertRow(
     /** One mark for each thing the owner must decide. A new mark alerts, and a mark that goes away does not. */
     val decisionMarks: Set<String> = emptySet(),
     /** The task's name, for the notice only. */
-    val title: String = ""
+    val title: String = "",
+    val turns: Long? = null
 ) {
     /** An applied run has nothing left to review, so its notice goes away. */
     val finished get() = if (key.area == AlertArea.LEAD) state == "ready" else state == "done" || state == "finished"
@@ -67,6 +68,15 @@ internal fun alertRows(fleet: List<FleetItem>, projects: List<DeskSummary>, lead
             else -> emptySet()
         }, title = it.goal)
     }
+
+/** Retain only the selected running task's state and counter. Never carry task text into a Live Update. */
+internal fun DesktopTaskKey.runningRow(fleet: List<FleetItem>, project: DeskSummary?): DesktopAlertRow? = when (area) {
+    AlertArea.FLEET -> fleet.firstOrNull { it.id == id && it.status == "running" && it.ask == null }
+        ?.let { DesktopAlertRow(this, it.status, turns = it.turns) }
+    AlertArea.PROJECT -> project?.takeIf { it.id == id && it.state == "working" && it.pending == 0 }
+        ?.let { DesktopAlertRow(this, it.state) }
+    AlertArea.LEAD -> null
+}
 
 private fun List<DeskLeadTask>.waitingMarks() = mapNotNull { task ->
     when {
@@ -140,6 +150,7 @@ internal enum class DesktopAlertStatus {
 
 internal const val ALERT_WATCH_MS = 60 * 60 * 1000L
 internal const val ALERT_POLL_MS = 20_000L
+private val ALERT_RETRIES = listOf(10_000L, 30_000L, 60_000L)
 
 internal class StopDesktopAlerts(val status: DesktopAlertStatus) : RuntimeException()
 
@@ -153,7 +164,8 @@ internal suspend fun readDesktopAlertSnapshots(
     vault: DeskStorage,
     allowed: () -> Unit,
     emit: DesktopAlertSnapshot,
-    pollMs: Long = ALERT_POLL_MS
+    pollMs: Long = ALERT_POLL_MS,
+    follow: DesktopTaskKey? = null
 ) {
     var loaded: DeskPair? = null
     try {
@@ -170,12 +182,20 @@ internal suspend fun readDesktopAlertSnapshots(
             pair.close()
             while (true) {
                 allowed()
-                val fleet = client.fleet()
-                val lead = if (info.fleetLead) client.leadRun(info.fleetLeadPicks) else null
-                val projects = client.tasks()
-                val inUse = client.inUse()
-                allowed()
-                emit(identity, alertRows(fleet, projects, lead), inUse)
+                if (follow == null) {
+                    val fleet = client.fleet()
+                    val lead = if (info.fleetLead) client.leadRun(info.fleetLeadPicks) else null
+                    val projects = client.tasks()
+                    val inUse = client.inUse()
+                    allowed()
+                    emit(identity, alertRows(fleet, projects, lead), inUse)
+                } else {
+                    val fleet = if (follow.area == AlertArea.FLEET) client.fleet() else emptyList()
+                    val project = if (follow.area == AlertArea.PROJECT) client.tasks().find { it.id == follow.id } else null
+                    allowed()
+                    val row = follow.runningRow(fleet, project) ?: throw StopDesktopAlerts(DesktopAlertStatus.ENDED)
+                    emit(identity, listOf(row))
+                }
                 delay(pollMs)
             }
         }
@@ -193,9 +213,22 @@ internal suspend fun watchDesktopAlerts(
     status: (DesktopAlertStatus) -> Unit,
     changes: (String, DesktopAlertChanges) -> Unit,
     budgetMs: Long = ALERT_WATCH_MS,
-    retries: List<Long> = listOf(10_000L, 30_000L, 60_000L)
+    retries: List<Long> = ALERT_RETRIES
 ): DesktopAlertStatus {
     val transitions = DesktopAlertTransitions()
+    return watchDesktopSnapshots(read, status, budgetMs, retries) { pairing, rows, pcInUse ->
+        changes(pairing, transitions.update(rows, hold = pcInUse))
+    }
+}
+
+/** Both kinds of watch keep the same pairing across reconnects and stop after an hour. */
+internal suspend fun watchDesktopSnapshots(
+    read: suspend (DesktopAlertSnapshot) -> Unit,
+    status: (DesktopAlertStatus) -> Unit,
+    budgetMs: Long = ALERT_WATCH_MS,
+    retries: List<Long> = ALERT_RETRIES,
+    snapshot: (String, List<DesktopAlertRow>, Boolean) -> Unit
+): DesktopAlertStatus {
     var attempt = 0
     var paired: String? = null
     return withTimeoutOrNull(budgetMs) {
@@ -205,7 +238,7 @@ internal suspend fun watchDesktopAlerts(
                     if (paired != null && pairing != paired) throw StopDesktopAlerts(DesktopAlertStatus.PAIR_CHANGED)
                     paired = pairing
                     attempt = 0
-                    changes(pairing, transitions.update(rows, hold = pcInUse))
+                    snapshot(pairing, rows, pcInUse)
                     status(DesktopAlertStatus.WATCHING)
                 })
                 break

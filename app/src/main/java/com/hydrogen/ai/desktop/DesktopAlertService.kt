@@ -159,7 +159,10 @@ class DesktopAlertService : Service() {
             } else {
                 context.stopService(service)
             }
-            if (clearNotices) DesktopAlertNotifications(context).forgetAll()
+            if (clearNotices) {
+                DesktopFollowService.stop(context)
+                DesktopAlertNotifications(context).forgetAll()
+            }
         }
     }
 }

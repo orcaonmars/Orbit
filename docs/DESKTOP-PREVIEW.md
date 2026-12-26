@@ -52,14 +52,27 @@ step and add a note. Flagged commands need a separate confirmation. Approve only
 shortened previews, unexpected kinds or hidden control characters must be approved on the PC. Choose **Stop task** to
 request cancellation.
 
-Leaving the screen disconnects the phone but does not stop the work on the PC. If the connection drops
+Leaving the screen closes its connection. The PC keeps working. If the connection drops
 while the task screen is open, Orbit can reopen the task after authenticating with the same paired PC and fetching a
 fresh snapshot; after restarting the Android app, choose the task again from the current list or request a fresh view
 with a still-valid alert. If a reply was lost, check the task before you repeat an action.
 The app never resends a write or an approval on its own.
 
+## Follow a running task
+
+Choose **Follow on phone** on a running Fleet or project task. Orbit follows one task at a time for up to an
+hour, even after you leave the screen. Tap the quiet notification to open that task. The timer starts when
+you tap Follow. Fleet also shows its turn count. Task names, file names and commands stay out of the notification.
+On Android 16 and later, Android decides whether to show it as a Live Update.
+
+Choose **Stop following** in Orbit or in the notification to leave the task running on the PC. Following also
+ends when the task stops running, the pairing changes or the phone loses contact after retries. To follow again,
+tap **Follow on phone**.
+
+## Get alerts for questions and results
+
 Choose **Watch for an hour** in Fleet to get a notification when a Fleet plan is ready, a task needs you, or a task or run
-finishes. Tapping it opens the current plan or task; it never approves anything. Notifications don't show task details.
+finishes. Tap to open the current plan or task. You still decide whether to approve a step. The lock screen hides task names.
 While someone types or moves the mouse on the PC, new notifications wait, because the PC shows them there. What still needs
 you arrives about a minute after the last input. This needs a PC that can tell; Linux with Wayland can't.
 

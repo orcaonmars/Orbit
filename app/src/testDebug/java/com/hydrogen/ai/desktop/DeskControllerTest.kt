@@ -574,6 +574,65 @@ class DeskControllerTest {
         }
     }
 
+    @Test fun followReadsOnlyTheSelectedRosterAndEndsAsSoonAsTheTaskStops() = runBlocking {
+        withTimeout(12_000) {
+            for (fleet in listOf(true, false)) DeskTestPeer().use { peer ->
+                val vault = TestStorage()
+                val key = if (fleet) DesktopTaskKey(AlertArea.FLEET, "run-1") else DesktopTaskKey(AlertArea.PROJECT, "links")
+                val fields = """"id":"links","title":"cat private.txt","folder":"docs","mode":"act","state":"working","pending":0"""
+                val project = "{$fields}"
+                val host = async(Dispatchers.IO) {
+                    peer.accept {
+                        read("tasks.list")
+                        reply("[$project]")
+                        if (fleet) {
+                            read("fleet.list")
+                            reply("[$running]")
+                        } else {
+                            read("task.get")
+                            reply("""{"seq":1,"task":{$fields,"messages":[],"steps":[],"planReady":false}}""")
+                        }
+                        expectClose()
+                    }
+                    peer.accept(pairing = false) {
+                        val request = if (fleet) "fleet.list" else "tasks.list"
+                        val first = if (fleet) running else project
+                        val other = first.replace(key.id, "other")
+                        val last = if (fleet) first.replace("running", "done") else first.replace("working", "finished")
+                        read(request)
+                        reply("[$other,$first]")
+                        read(request)
+                        reply("[$other,$last]")
+                        expectClose()
+                    }
+                }
+                val controller = DeskController(this, vault)
+                controller.load()
+                until { !controller.busy }
+                controller.connect(peer.offer, peer.target.address)
+                until { !controller.busy && controller.info != null }
+                assertNull(controller.followGeneration(key))
+                if (fleet) controller.showFleet(true) else controller.open(key.id)
+                until { !controller.busy }
+                assertEquals(vault.generation, controller.followGeneration(key))
+                assertNull(controller.followGeneration(key.copy(id = "other")))
+                controller.disconnect()
+                assertNull(controller.followGeneration(key))
+                val rows = mutableListOf<DesktopAlertRow>()
+                val result = watchDesktopSnapshots(
+                    read = { emit -> readDesktopAlertSnapshots(vault, {}, emit, pollMs = 50, follow = key) },
+                    status = {}
+                ) { _, snapshot, _ -> rows += snapshot.single() }
+                assertEquals(DesktopAlertStatus.ENDED, result)
+                assertEquals(key, rows.single().key)
+                assertEquals("", rows.single().title)
+                assertEquals(if (fleet) 1L else null, rows.single().turns)
+                host.await()
+                vault.forget()
+            }
+        }
+    }
+
     @Test fun desktopWatchReadsOnlyPairedRostersAndStopClosesTheSocket() = runBlocking {
         withTimeout(12_000) {
             DeskTestPeer().use { peer ->

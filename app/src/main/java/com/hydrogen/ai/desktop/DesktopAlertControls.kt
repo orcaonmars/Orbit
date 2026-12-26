@@ -126,3 +126,41 @@ internal fun DesktopAlertCard(
         }
     }
 }
+
+/** Notification permission alone never starts a follow. Returning from Settings needs another tap. */
+@Composable
+internal fun DesktopFollowButton(controller: DeskController, key: DesktopTaskKey) {
+    val resources = LocalResources.current
+    val context = LocalContext.current
+    val current by DesktopFollowService.current.collectAsStateWithLifecycle()
+    val session = controller.draftSession
+    var failure by remember(key, session) { mutableStateOf<Int?>(null) }
+    if (current != null) {
+        if (current?.key == key) {
+            OrbitButton(resources.getString(R.string.desktop_stop_following), {
+                DesktopFollowService.stop(context)
+            }, style = OrbitButtonStyle.Secondary)
+        }
+        return
+    }
+    OrbitButton(resources.getString(R.string.desktop_follow_on_phone), {
+        val generation = controller.followGeneration(key)
+        failure = when {
+            session !== controller.draftSession || generation == null -> R.string.desktop_follow_unavailable
+            !DesktopAlertNotifications(context).canFollow() -> R.string.ui_allow_orbit_notifications_to_get_desktop_task_alerts
+            !DesktopFollowService.start(context, key, generation) -> R.string.desktop_follow_unavailable
+            else -> null
+        }
+    }, enabled = !controller.busy && controller.problem == null, style = OrbitButtonStyle.Secondary)
+    failure?.let { message ->
+        DeskHint(resources.getString(message))
+        if (message == R.string.ui_allow_orbit_notifications_to_get_desktop_task_alerts) {
+            OrbitButton(resources.getString(R.string.ui_open_notification_settings), {
+                failure = if (runCatching {
+                    context.startActivity(Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS)
+                        .putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName))
+                }.isSuccess) null else R.string.ui_open_android_settings_and_allow_orbit_notifications_then_come
+            }, style = OrbitButtonStyle.Secondary)
+        }
+    }
+}

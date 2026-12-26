@@ -23,6 +23,20 @@ class DesktopAlertTransitionsTest {
     private val done = DesktopAlertRow(fleetTask, "done")
     private val pair = alertDigest("paired-device")
 
+    @Test fun onlyTheMatchingRunningTaskIsEligibleAndOnlyItsCounterSurvives() {
+        val item = FleetItem(fleetTask.id, "notes.txt", "running", 3, 7, "cat notes.txt")
+        val project = DeskSummary(projectTask.id, "notes.txt", "private", "act", "working", 0)
+        assertEquals(DesktopAlertRow(fleetTask, "running", turns = 3), fleetTask.runningRow(listOf(item), project))
+        assertEquals(DesktopAlertRow(projectTask, "working"), projectTask.runningRow(listOf(item), project))
+        for (status in listOf("queued", "stopped", "paused", "done", "needs-attention")) {
+            assertEquals(null, fleetTask.runningRow(listOf(item.copy(status = status)), project))
+        }
+        assertEquals(null, fleetTask.runningRow(emptyList(), project))
+        assertEquals(null, projectTask.runningRow(listOf(item), project.copy(pending = 1)))
+        assertEquals(null, projectTask.runningRow(listOf(item), project.copy(state = "waiting")))
+        assertEquals(null, projectTask.runningRow(listOf(item), project.copy(id = "another-task")))
+    }
+
     @Test fun firstReadDoesNotAnnounceBacklogAndRepeatedReadsDoNotRepeatAlerts() {
         val transitions = DesktopAlertTransitions()
         assertTrue(transitions.update(listOf(question, DesktopAlertRow(projectTask, "finished"))).alerts.isEmpty())

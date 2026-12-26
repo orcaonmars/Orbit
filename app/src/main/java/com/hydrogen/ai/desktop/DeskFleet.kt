@@ -455,6 +455,9 @@ internal fun DeskFleetPanel(controller: DeskController, wide: Boolean = false) {
             FleetControls(item, ready, steering == item.id,
                 onGuide = { steering = item.id; guidance = ""; sentTo = null },
                 onAction = { controller.changeFleet(item, it) })
+            if (item.status == "running" && item.ask == null) {
+                DesktopFollowButton(controller, DesktopTaskKey(AlertArea.FLEET, item.id))
+            }
         }
     }
     if (wide) {
