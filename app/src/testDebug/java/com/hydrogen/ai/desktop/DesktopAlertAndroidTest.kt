@@ -271,6 +271,7 @@ class DesktopAlertAndroidTest {
         assertNull(notice.publicVersion.extras.getCharSequence(Notification.EXTRA_TEXT))
         assertTrue(notice.publicVersion.actions.isNullOrEmpty())
         for (version in listOf(notice, notice.publicVersion)) {
+            assertEquals(com.hydrogen.ai.R.drawable.ic_orbit_glyph, version.smallIcon.resId)
             assertFalse(version.extras.toString().contains("payroll"))
             assertFalse(version.extras.toString().contains(task.id))
         }

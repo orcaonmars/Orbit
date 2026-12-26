@@ -163,9 +163,13 @@ class BrandMarkTest {
 
     @Test fun notificationsUseTheMark() {
         val sources = File(root, "app/src/main/java").walkTopDown().filter { it.extension == "kt" }
-            .flatMap { it.readLines() }.filter { ".setSmallIcon(" in it }.toList()
-        assertEquals(6, sources.size)
-        for (line in sources) assertTrue(line, "R.drawable.ic_orbit_glyph" in line)
+            .flatMap { file -> file.readLines().filter { ".setSmallIcon(" in it }.map { file.name to it } }.toList()
+        // Count each source so losing one builder cannot be masked by adding another elsewhere.
+        assertEquals(mapOf(
+            "UpdateNotification.kt" to 1, "ReplyKeepAliveService.kt" to 1, "PromptWorker.kt" to 1,
+            "DesktopAlertNotifications.kt" to 2, "DesktopAlertService.kt" to 1, "DesktopFollowService.kt" to 1
+        ), sources.groupingBy { it.first }.eachCount())
+        for ((file, line) in sources) assertTrue("$file: $line", "R.drawable.ic_orbit_glyph" in line)
     }
 
     /**

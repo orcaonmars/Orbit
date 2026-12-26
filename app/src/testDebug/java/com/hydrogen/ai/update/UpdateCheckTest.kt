@@ -190,7 +190,9 @@ class UpdateCheckTest {
                 "ACCESS_NETWORK_STATE", "INTERNET", "FOREGROUND_SERVICE", "FOREGROUND_SERVICE_DATA_SYNC",
                 "POST_NOTIFICATIONS", "FOREGROUND_SERVICE_CONNECTED_DEVICE", "CHANGE_NETWORK_STATE", "RECORD_AUDIO",
                 // WorkManager, for scheduled prompts: finish a run, and keep the times after a restart.
-                "WAKE_LOCK", "RECEIVE_BOOT_COMPLETED"
+                "WAKE_LOCK", "RECEIVE_BOOT_COMPLETED",
+                // Android 16 can promote the running notification for a task the owner chose to follow.
+                "POST_PROMOTED_NOTIFICATIONS"
             ),
             asked.orEmpty().filter { it.startsWith("android.permission.") }.map { it.substringAfterLast('.') }.toSet()
         )
