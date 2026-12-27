@@ -2,7 +2,6 @@ package com.hydrogen.ai.update
 
 import android.Manifest
 import android.annotation.SuppressLint
-import android.app.Notification
 import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.PendingIntent
@@ -10,6 +9,7 @@ import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.os.Build
+import androidx.core.app.NotificationCompat
 import androidx.core.content.ContextCompat
 import androidx.core.net.toUri
 import com.hydrogen.ai.R
@@ -29,8 +29,11 @@ internal class UpdateNotification(private val context: Context) {
         ) return false
         if (!manager.areNotificationsEnabled()) return false
         manager.createNotificationChannel(
-            NotificationChannel(CHANNEL, context.getString(R.string.update_channel), NotificationManager.IMPORTANCE_DEFAULT)
-                .apply { description = context.getString(R.string.update_channel_description) }
+            NotificationChannel(CHANNEL, context.getString(R.string.update_channel), NotificationManager.IMPORTANCE_LOW).apply {
+                description = context.getString(R.string.update_channel_description)
+                setSound(null, null)
+                enableVibration(false)
+            }
         )
         if (manager.getNotificationChannel(CHANNEL)?.importance == NotificationManager.IMPORTANCE_NONE) return false
         val open = PendingIntent.getActivity(
@@ -38,7 +41,8 @@ internal class UpdateNotification(private val context: Context) {
         )
         manager.notify(
             CHANNEL, 1,
-            Notification.Builder(context, CHANNEL)
+            NotificationCompat.Builder(context, CHANNEL)
+                .setSilent(true) // Older installations may already have a channel with sound.
                 .setSmallIcon(R.drawable.ic_orbit_glyph)
                 .setContentTitle(context.getString(R.string.update_available, version))
                 .setContentText(context.getString(R.string.update_open_page))

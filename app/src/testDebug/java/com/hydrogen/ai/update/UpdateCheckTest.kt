@@ -2,6 +2,7 @@ package com.hydrogen.ai.update
 
 import android.Manifest
 import android.app.Notification
+import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.content.Context
 import android.content.Intent
@@ -163,6 +164,42 @@ class UpdateCheckTest {
         assertNull(exchange("200 OK", "{}").second)
         assertNull(exchange("403 Forbidden", """{"tag_name":"v1.3.0"}""").second)
         assertNull(exchange("302 Found", "", "Location: http://127.0.0.1:9/elsewhere\r\n").second)
+    }
+
+    @Test fun newUpdateChannelsAreQuiet() {
+        val manager = app.getSystemService(NotificationManager::class.java)
+        shadowOf(app).grantPermissions(Manifest.permission.POST_NOTIFICATIONS)
+        assertTrue(UpdateNotification(app).show("1.3.0"))
+        val channel = manager.getNotificationChannel(UpdateNotification.CHANNEL)
+        assertEquals(NotificationManager.IMPORTANCE_LOW, channel.importance)
+        assertNull(channel.sound)
+        assertFalse(channel.shouldVibrate())
+    }
+
+    @Test fun existingUpdateChannelsAlsoGetASilentNotice() {
+        val manager = app.getSystemService(NotificationManager::class.java)
+        manager.createNotificationChannel(
+            NotificationChannel(UpdateNotification.CHANNEL, "Updates", NotificationManager.IMPORTANCE_DEFAULT)
+                .apply { enableVibration(true) }
+        )
+        shadowOf(app).grantPermissions(Manifest.permission.POST_NOTIFICATIONS)
+        assertTrue(UpdateNotification(app).show("1.3.0"))
+        val notice = manager.activeNotifications.single().notification
+        // A silent child can never alert on its own, even if an older channel has sound enabled.
+        assertTrue(notice.group != null)
+        assertEquals(Notification.GROUP_ALERT_SUMMARY, notice.groupAlertBehavior)
+        assertEquals(0, notice.flags and Notification.FLAG_GROUP_SUMMARY)
+        assertEquals(UpdateNotification.CHANNEL, notice.channelId)
+    }
+
+    @Test fun aDisabledUpdateChannelStaysOff() {
+        val manager = app.getSystemService(NotificationManager::class.java)
+        manager.createNotificationChannel(
+            NotificationChannel(UpdateNotification.CHANNEL, "Updates", NotificationManager.IMPORTANCE_NONE)
+        )
+        shadowOf(app).grantPermissions(Manifest.permission.POST_NOTIFICATIONS)
+        assertFalse(UpdateNotification(app).show("1.3.0"))
+        assertTrue(manager.activeNotifications.isEmpty())
     }
 
     @Test fun theNotificationOpensOnlyTheReleasePage() {
