@@ -167,6 +167,32 @@ class TurnMotionTest {
         }
     }
 
+    @Test fun queueButtonOffersSendNowWithoutChangingItsNormalClick() {
+        val choices = mutableListOf<Boolean>()
+        val requester = FocusRequester()
+        compose.atLargeType {
+            Box(Modifier.fillMaxWidth().height(300.dp)) {
+                ComposerBar(
+                    maxImagesPerRequest = 4, draftText = "A note", stagedAttachments = emptyList(),
+                    isSending = true, importingPhotos = false, onDraftChange = {},
+                    onPickImages = {}, onTakePhoto = null, onPickFile = {}, voiceAvailable = false,
+                    onVoiceInput = {}, composerFocus = requester, onRemoveAttachment = {}, onClearAttachments = {},
+                    onSend = {}, onCancelSend = {}, onQueue = { choices.add(it) }
+                )
+            }
+        }
+        val button = compose.onNodeWithContentDescription("Send after this reply")
+        val config = button.fetchSemanticsNode().config
+        assertEquals("Send now", config[SemanticsActions.OnLongClick].label)
+        val sendNow = config[SemanticsActions.CustomActions].single { it.label == "Send now" }
+        button.performClick()
+        compose.runOnIdle {
+            assertEquals(listOf(false), choices)
+            assertTrue(sendNow.action())
+            assertEquals(listOf(false, true), choices)
+        }
+    }
+
     @Test fun liftingAFingerFromStopAfterAReplyEndsCannotSubmitAnotherDraft() {
         val sending = mutableStateOf(true)
         val events = mutableListOf<String>()

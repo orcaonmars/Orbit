@@ -92,9 +92,11 @@ import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.isTraversalGroup
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
@@ -1288,7 +1290,12 @@ private fun RoundToolButton(
             .border(1.dp, colors.line, CircleShape)
             .combinedClickable(enabled = enabled, role = Role.Button, onClickLabel = onClickLabel,
                 onLongClickLabel = onLongClickLabel, onLongClick = onLongClick, onClick = onClick)
-            .semantics { contentDescription = label },
+            .semantics {
+                contentDescription = label
+                if (enabled && onLongClickLabel != null && onLongClick != null) {
+                    customActions = listOf(CustomAccessibilityAction(onLongClickLabel) { onLongClick(); true })
+                }
+            },
         contentAlignment = Alignment.Center
     ) {
         Icon(icon, contentDescription = null, tint = if (enabled) colors.text else colors.faint, modifier = Modifier.size(OrbitTheme.icon.m))
