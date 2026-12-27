@@ -949,13 +949,19 @@ private fun DrawerConversationRow(
 ) {
     val uiResources = LocalResources.current
     var menuOpen by remember { mutableStateOf(false) }
-    // TalkBack reaches the common list actions straight from the row, without opening the menu.
+    // TalkBack reaches the same actions and confirmation dialogs as the row menu.
     val pinLabel = if (conversation.pinned) uiResources.getString(R.string.ui_unpin) else uiResources.getString(R.string.ui_pin)
     val archiveLabel = if (conversation.archived) uiResources.getString(R.string.ui_unarchive) else uiResources.getString(R.string.ui_archive)
     val accessibilityActions = buildList {
         if (!conversation.archived) add(CustomAccessibilityAction(pinLabel) { onTogglePin(); true })
+        add(CustomAccessibilityAction(uiResources.getString(R.string.ui_rename)) { onRename(); true })
         add(CustomAccessibilityAction(uiResources.getString(R.string.ui_move_to_project)) { onMove(); true })
+        if (synced != null) {
+            val label = uiResources.getString(if (synced) R.string.chat_sync_stop else R.string.chat_sync_start)
+            add(CustomAccessibilityAction(label) { onSync(!synced); true })
+        }
         add(CustomAccessibilityAction(archiveLabel) { onArchive(); true })
+        add(CustomAccessibilityAction(uiResources.getString(R.string.saved_prompts_delete)) { onDelete(); true })
     }
     Surface(
         shape = OrbitTheme.shapes.m,

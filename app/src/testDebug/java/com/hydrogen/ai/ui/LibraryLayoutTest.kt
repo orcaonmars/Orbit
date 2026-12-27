@@ -71,16 +71,20 @@ class LibraryLayoutTest {
         onMatch: (String, String) -> Unit = { _, _ -> },
         export: (String) -> Unit = {},
         move: (String, String?) -> Unit = { _, _ -> },
-        retry: () -> Unit = {}
+        retry: () -> Unit = {},
+        delete: (String) -> Unit = {},
+        synced: Set<String>? = null,
+        sync: (String, Boolean) -> Unit = { _, _ -> }
     ) {
         compose.atLargeType {
             var view by remember { mutableStateOf(DrawerView.MAIN) }
             ConversationDrawerContent(
                 state, view = view, backEnabled = true, onViewChange = { view = it },
                 onNewChat = {}, onNewChatInProject = {}, onSelect = {},
-                onDelete = {}, onRename = { _, _ -> }, onTogglePin = {}, onArchive = { _, _ -> },
+                onDelete = delete, onRename = { _, _ -> }, onTogglePin = {}, onArchive = { _, _ -> },
                 onMoveToProject = move, onEditProject = {}, onNewProject = {}, onRetryProjects = retry,
-                onOpenSettings = {}, onSelectMatch = onMatch, onExportProject = export
+                onOpenSettings = {}, onSelectMatch = onMatch, onExportProject = export,
+                synced = synced, onSync = sync
             )
         }
     }
@@ -120,6 +124,39 @@ class LibraryLayoutTest {
         await("Projects")
         compose.onNodeWithContentDescription("Clear search").performClick()
         compose.onNodeWithContentDescription("Clear search").assertDoesNotExist()
+    }
+
+    @Test fun drawerActionsOpenRenameAndAskBeforeDeleting() {
+        val deleted = mutableListOf<String>()
+        drawer(ChatUiState(isLoading = false, conversations = listOf(chat.copy(projectId = null))),
+            delete = { deleted.add(it) })
+        compose.onNode(hasScrollToIndexAction()).performScrollToNode(hasText(chat.title))
+        fun actions() = compose.onNodeWithText(chat.title).fetchSemanticsNode().config[SemanticsActions.CustomActions]
+        val initial = actions()
+        assertFalse(initial.any { it.label == "Sync with PC" || it.label == "Stop syncing with PC" })
+        compose.runOnIdle { assertTrue(initial.single { it.label == "Rename" }.action()) }
+        compose.onNodeWithText("Rename conversation").assertExists()
+        compose.onNodeWithText("Cancel").performClick()
+        val remove = actions().single { it.label == "Delete" }
+        compose.runOnIdle { assertTrue(remove.action()) }
+        compose.onNodeWithText("Delete conversation?").assertExists()
+        compose.runOnIdle { assertTrue(deleted.isEmpty()) }
+        compose.onNodeWithText("Delete").assertIsDisplayed().performClick()
+        compose.runOnIdle { assertEquals(listOf(chat.id), deleted) }
+    }
+
+    @Test fun drawerSyncActionsUseTheSelectedChatAndItsCurrentSetting() {
+        val first = chat.copy(projectId = null)
+        val second = first.copy(id = "two", title = "Summer notebook")
+        val changes = mutableListOf<Pair<String, Boolean>>()
+        drawer(ChatUiState(isLoading = false, conversations = listOf(first, second)),
+            synced = setOf(first.id), sync = { id, on -> changes.add(id to on) })
+        for ((row, label) in listOf(first to "Stop syncing with PC", second to "Sync with PC")) {
+            compose.onNode(hasScrollToIndexAction()).performScrollToNode(hasText(row.title))
+            val actions = compose.onNodeWithText(row.title).fetchSemanticsNode().config[SemanticsActions.CustomActions]
+            compose.runOnIdle { assertTrue(actions.single { it.label == label }.action()) }
+        }
+        compose.runOnIdle { assertEquals(listOf(first.id to false, second.id to true), changes) }
     }
 
     @Test fun anArchivedHitCanBeFiledFromItsAccessibilityAction() {
