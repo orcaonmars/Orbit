@@ -9,6 +9,7 @@ import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.hasSetTextAction
+import androidx.compose.ui.test.junit4.StateRestorationTester
 import androidx.compose.ui.test.isRoot
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onLast
@@ -17,6 +18,7 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.test.performTextReplacement
 import com.hydrogen.ai.model.AttachmentManifestItem
 import com.hydrogen.ai.model.PictureJob
 import com.hydrogen.ai.model.PictureModel
@@ -104,6 +106,49 @@ class PictureSheetScreenTest {
         compose.onNodeWithText("Not now").performScrollTo().assertIsDisplayed()
         compose.onNodeWithText("Make picture").performScrollTo().assertIsDisplayed().performClick()
         assertEquals(PictureShape.WIDE, accepted.single().job.shape)
+    }
+
+    @Test fun aTurnKeepsEditsButRecalculatesTheQuote() {
+        val models = PictureModel.entries.filter { it.service == ProviderPreset.OPENAI }
+        val sheet = PictureSheet("A kite", PictureJob(models.first().id, detail = "low"), models)
+        val accepted = mutableListOf<PictureQuote>()
+        var price = 25_000_000L
+        val restore = StateRestorationTester(compose)
+        restore.setContent {
+            HydrogenAITheme {
+                PictureDialog(sheet, { prompt, job ->
+                    PictureQuote(prompt, job, price, "OpenAI", "chat", 0L, null)
+                }, { accepted += it }) {}
+            }
+        }
+        compose.onNode(hasSetTextAction()).performTextReplacement("A blue kite over the harbour")
+        compose.onNodeWithText("Wide").performScrollTo().performClick()
+        compose.onNodeWithText("High").performScrollTo().performClick()
+        price = 42_000_000L
+        restore.emulateSavedInstanceStateRestore()
+        compose.onNodeWithText("A blue kite over the harbour").assertExists()
+        compose.onNodeWithText("Wide").assertIsSelected()
+        compose.onNodeWithText("High").assertIsSelected()
+        compose.onNodeWithText("About $0.042", substring = true).assertExists()
+        assertEquals(0, accepted.size)
+        compose.onNodeWithText("Make picture").performClick()
+        assertEquals(42_000_000L, accepted.single().nanoUsd)
+        assertEquals("A blue kite over the harbour", accepted.single().prompt)
+        assertEquals(PictureJob(models.first().id, PictureShape.WIDE, "high"), accepted.single().job)
+    }
+
+    @Test fun aNewPictureDoesNotInheritAnEarlierDraftOnRecreation() {
+        val models = PictureModel.entries.filter { it.service == ProviderPreset.OPENAI }
+        val first = PictureSheet("", PictureJob(models.first().id, detail = "low"), models)
+        var open = first
+        val restore = StateRestorationTester(compose)
+        restore.setContent { HydrogenAITheme { PictureDialog(open, { _, _ -> null }, {}) {} } }
+        compose.onNode(hasSetTextAction()).performTextReplacement("A blue kite")
+        compose.onNodeWithText("Wide").performScrollTo().performClick()
+        open = first.copy()
+        restore.emulateSavedInstanceStateRestore()
+        compose.onNodeWithText("A blue kite").assertDoesNotExist()
+        compose.onNodeWithText("Square").assertIsSelected()
     }
 
     @Test fun aMadePictureIsShownLargeAndCanBeSaved() {

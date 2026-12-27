@@ -61,7 +61,11 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 /** The open picture sheet. [replaces] is the reply that Try again was tapped on. */
-data class PictureSheet(val prompt: String, val job: PictureJob, val models: List<PictureModel>, val replaces: String? = null)
+data class PictureSheet(val prompt: String, val job: PictureJob, val models: List<PictureModel>, val replaces: String? = null) {
+    // The view model keeps this sheet across rotation. A new sheet, even for the same picture, starts fresh.
+    internal val draft = mutableStateOf(prompt.take(PictureModel.MAX_PROMPT))
+    internal val options = mutableStateOf(job)
+}
 
 /** One picture with the price that was shown for it. It is only good while everything in it is still true. */
 data class PictureQuote(
@@ -81,8 +85,8 @@ internal fun PictureDialog(sheet: PictureSheet, quote: (String, PictureJob) -> P
     val space = OrbitTheme.space
     val colors = OrbitTheme.colors
     val type = OrbitTheme.type
-    var prompt by remember(sheet) { mutableStateOf(sheet.prompt.take(PictureModel.MAX_PROMPT)) }
-    var job by remember(sheet) { mutableStateOf(sheet.job) }
+    var prompt by sheet.draft
+    var job by sheet.options
     val model = sheet.models.first { it.id == job.model }
     val offer = quote(prompt, job)
     // A stray tap beside the sheet must not lose a long description.
