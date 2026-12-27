@@ -78,14 +78,14 @@ class AnswerPictureTest {
         var closed = false
         compose.setContent {
             HydrogenAITheme(darkTheme = dark) {
-                AnswerPictureDialog(markdown, "Demo Model", prepare = { _, picture -> taken.set(picture); Intent(Intent.ACTION_SEND) }) { closed = true }
+                AnswerPictureDialog(markdown, prepare = { _, picture -> taken.set(picture); Intent(Intent.ACTION_SEND) }) { closed = true }
             }
         }
         compose.waitForIdle()
         assertNull("Opening the preview shares nothing", taken.get())
         if (markdown == ANSWER) {
             compose.onNodeWithText("print(total)", substring = true).assertExists()
-            compose.onNodeWithText("Orbit", substring = true).assertExists()
+            compose.onNodeWithText("Orbit").assertExists()
         }
         compose.onNodeWithText("Share image").assertIsDisplayed().performClick()
         val end = System.nanoTime() + 20_000_000_000L

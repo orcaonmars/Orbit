@@ -117,7 +117,7 @@ internal fun rememberReplyActions(
         if (onBranch != null) add(ReplyAction.BRANCH)
     }
     var picturing by rememberSaveable(message.id) { mutableStateOf(false) }
-    if (picturing && pictureText != null) AnswerPictureDialog(pictureText, message.modelId) { picturing = false }
+    if (picturing && pictureText != null) AnswerPictureDialog(pictureText) { picturing = false }
 
     return ReplyActions(available, isSpeaking, copyMark.on, copyText, isSending) { action ->
         when (action) {

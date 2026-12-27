@@ -42,7 +42,6 @@ import com.hydrogen.ai.R
 import com.hydrogen.ai.model.ChatMessage
 import com.hydrogen.ai.model.MessageRole
 import com.hydrogen.ai.model.MessageStatus
-import com.hydrogen.ai.model.ModelDisplayName
 import com.hydrogen.ai.model.PdfMarkdown
 import com.hydrogen.ai.model.ReplyPart
 import com.hydrogen.ai.ui.components.OrbitButton
@@ -150,7 +149,7 @@ internal class PictureTaker {
 /** Shows the picture first, so nothing goes to another app unseen. */
 @Composable
 internal fun AnswerPictureDialog(
-    markdown: String, modelId: String?, prepare: (Context, Bitmap) -> Intent = AnswerPicture::prepare, onDismiss: () -> Unit
+    markdown: String, prepare: (Context, Bitmap) -> Intent = AnswerPicture::prepare, onDismiss: () -> Unit
 ) {
     val res = LocalResources.current
     val context = LocalContext.current
@@ -194,7 +193,7 @@ internal fun AnswerPictureDialog(
             OrbitPanelTitle(res.getString(R.string.reply_share_picture), res.getString(R.string.answer_picture_close), onDismiss)
             Column(Modifier.weight(1f, fill = false).fillMaxWidth().padding(start = space.l, end = space.l, top = space.s)
                 .verticalScroll(rememberScrollState())) {
-                AnswerPictureCard(markdown, modelId, taker.modifier())
+                AnswerPictureCard(markdown, taker.modifier())
             }
             problem?.let {
                 OrbitProblem(res.getString(it), Modifier.fillMaxWidth().padding(start = space.l, end = space.l, top = space.m))
@@ -206,7 +205,7 @@ internal fun AnswerPictureDialog(
 }
 
 @Composable
-internal fun AnswerPictureCard(markdown: String, modelId: String?, modifier: Modifier = Modifier) {
+internal fun AnswerPictureCard(markdown: String, modifier: Modifier = Modifier) {
     val colors = OrbitTheme.colors
     val space = OrbitTheme.space
     // No rounded corners: they would be see-through in the file.
@@ -217,8 +216,7 @@ internal fun AnswerPictureCard(markdown: String, modelId: String?, modifier: Mod
             }
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(space.s)) {
                 OrbitMark(18.dp)
-                val model = modelId?.let { ModelDisplayName.of(it) }?.takeIf { it.isNotBlank() }
-                Text(if (model == null) LocalResources.current.getString(R.string.app_name) else LocalResources.current.getString(R.string.answer_picture_footer, model), style = OrbitTheme.type.bodySmall, color = colors.muted,
+                Text(LocalResources.current.getString(R.string.app_name), style = OrbitTheme.type.bodySmall, color = colors.muted,
                     maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
         }
