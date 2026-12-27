@@ -100,6 +100,7 @@ class AnswerPictureTest {
         return taken.get()
     }
 
+    @Config(shadows = [SharedFilePaths::class])
     @Test fun onlyThePictureIsHandedOverAndOnlyToRead() {
         val send = AnswerPicture.prepare(app, Bitmap.createBitmap(4, 3, Bitmap.Config.ARGB_8888))
         assertEquals("image/png", send.type)
@@ -109,7 +110,16 @@ class AnswerPictureTest {
         assertEquals(uri, send.clipData?.getItemAt(0)?.uri)
         assertEquals(app.packageName + ".fileprovider", uri.authority)
         val file = shared.single()
-        assertEquals(4, BitmapFactory.decodeFile(file.path).width)
+        assertEquals(listOf("documents", "shared-chats", file.name), uri.pathSegments)
+        // Native decoding can keep the file open on Windows until the bitmap is collected.
+        val bytes = file.readBytes()
+        val saved = BitmapFactory.decodeByteArray(bytes, 0, bytes.size)
+        try {
+            assertEquals(4, saved.width)
+            assertEquals(3, saved.height)
+        } finally {
+            saved.recycle()
+        }
         ChatShare.clearOld(app, file.lastModified() + 25L * 60 * 60 * 1000)
         assertEquals(0, shared.size)
     }

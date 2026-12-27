@@ -33,6 +33,7 @@ import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTextReplacement
 import androidx.core.app.ActivityOptionsCompat
+import androidx.core.content.FileProvider
 import com.hydrogen.ai.model.ChatMessage
 import com.hydrogen.ai.model.Conversation
 import com.hydrogen.ai.model.ConversationMarkdownExporter
@@ -43,6 +44,7 @@ import java.io.File
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Rule
@@ -261,6 +263,7 @@ class LibraryLayoutTest {
         assertEquals(ConversationMarkdownExporter.export(chat), send.getStringExtra(Intent.EXTRA_TEXT))
     }
 
+    @Config(shadows = [SharedFilePaths::class])
     @Test fun shortShareIsTextAndLargeShareGrantsOnlyOneReadOnlyDocument() {
         val context = RuntimeEnvironment.getApplication()
         assertFalse(isExternalDocument(Uri.parse("file:///unavailable"), context.packageName))
@@ -281,6 +284,10 @@ class LibraryLayoutTest {
         assertFalse(isExternalDocument(uri, context.packageName))
         val folder = File(context.cacheDir, "documents/shared-chats")
         val path = File(folder, requireNotNull(uri.lastPathSegment))
+        assertEquals(listOf("documents", "shared-chats", path.name), uri.pathSegments)
+        assertThrows(IllegalArgumentException::class.java) {
+            FileProvider.getUriForFile(context, context.packageName + ".fileprovider", File(context.cacheDir, "documents-other/notes.md"))
+        }
         assertEquals(ConversationMarkdownExporter.export(large), path.readText())
         assertTrue(path.readText().contains(large.messages.single().content.trim()))
         assertNull(ChatShare.prepare(context, large.copy(temporary = true)))
