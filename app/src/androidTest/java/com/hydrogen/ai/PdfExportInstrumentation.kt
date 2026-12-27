@@ -19,6 +19,8 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Modifier
@@ -213,7 +215,10 @@ class PdfExportInstrumentation : Instrumentation() {
                     HydrogenAITheme(darkTheme = dark) {
                         Surface(Modifier.fillMaxSize(), color = OrbitTheme.colors.bg, contentColor = OrbitTheme.colors.text) {
                             CompositionLocalProvider(LocalVisualMessage provides {}) {
-                                Column(Modifier.safeDrawingPadding().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                                Column(
+                                    Modifier.safeDrawingPadding().verticalScroll(rememberScrollState()).padding(16.dp),
+                                    verticalArrangement = Arrangement.spacedBy(12.dp)
+                                ) {
                                     OfficeCard(ReplyPart.Office(OfficeKind.SLIDES, "Tide pools", slides, complete = true), streaming = false)
                                     OfficeCard(ReplyPart.Office(OfficeKind.SHEETS, "", sheets, complete = true), streaming = false)
                                     OfficeCard(ReplyPart.Office(OfficeKind.SHEETS, "Plan", BROKEN, complete = true), streaming = false)
@@ -223,8 +228,8 @@ class PdfExportInstrumentation : Instrumentation() {
                     }
                 }
             }
-            ui.waitFor(targetContext.getString(R.string.office_fix_sheets))
-            ui.waitFor(targetContext.resources.getQuantityString(R.plurals.office_slides, 10, 10))
+            ui.waitFor(targetContext.getString(R.string.office_fix_sheets), scroll = true)
+            ui.waitFor(targetContext.resources.getQuantityString(R.plurals.office_slides, 10, 10), scrollBack = true)
             Thread.sleep(700)
             File(targetContext.filesDir, "documents/office-$theme.png").outputStream().use {
                 uiAutomation.takeScreenshot().compress(Bitmap.CompressFormat.PNG, 100, it)
@@ -242,20 +247,20 @@ class PdfExportInstrumentation : Instrumentation() {
                 activity.setContent {
                     HydrogenAITheme(darkTheme = dark) {
                         Surface(Modifier.fillMaxSize(), color = OrbitTheme.colors.bg, contentColor = OrbitTheme.colors.text) {
-                            Box(Modifier.safeDrawingPadding().padding(16.dp)) {
+                            Box(Modifier.safeDrawingPadding().verticalScroll(rememberScrollState()).padding(16.dp)) {
                                 DocumentCard(ReplyPart.Document(RICH_TITLE, markdown, complete = true), streaming = false)
                             }
                         }
                     }
                 }
             }
-            ui.waitFor(targetContext.getString(R.string.document_save_word))
+            ui.waitFor(targetContext.getString(R.string.document_save_word), scroll = true)
             Thread.sleep(700)
             File(targetContext.filesDir, "documents/card-$theme.png").outputStream().use {
                 uiAutomation.takeScreenshot().compress(Bitmap.CompressFormat.PNG, 100, it)
             }
         }
-        ui.click(targetContext.getString(R.string.document_save_word))
+        ui.click(targetContext.getString(R.string.document_save_word), scroll = true)
         val end = System.nanoTime() + 15_000_000_000
         while (uiAutomation.rootInActiveWindow?.packageName?.contains("documentsui") != true) {
             check(System.nanoTime() < end) { "The file picker didn't open" }
@@ -272,7 +277,7 @@ class PdfExportInstrumentation : Instrumentation() {
                 Thread.sleep(700)
             } else Thread.sleep(100)
         }
-        ui.waitFor(targetContext.getString(R.string.document_save_word))
+        ui.waitFor(targetContext.getString(R.string.document_save_word), scroll = true)
     }
 
     /** Every colour on the first pages, without alpha. */
