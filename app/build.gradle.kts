@@ -1,4 +1,5 @@
 import org.jetbrains.kotlin.gradle.dsl.JvmTarget
+import java.nio.file.Files
 
 plugins {
     alias(libs.plugins.android.application)
@@ -189,7 +190,22 @@ val stageLayoutTestSdk by tasks.registering(Sync::class) {
 tasks.withType<Test>().configureEach {
     if (name == "testDebugUnitTest") {
         inputs.files(stageLayoutTestSdk).withPathSensitivity(PathSensitivity.RELATIVE)
-        systemProperty("robolectric.dependency.dir", testLayoutSdkDir.get().asFile.absolutePath)
+        val sdk = testLayoutSdkDir.get().asFile
+        systemProperty("robolectric.dependency.dir", sdk.absolutePath)
+        // Robolectric 4.18 opens the SDK's jar URL as a file name, leaving %20 in place of spaces.
+        // Ask Windows for the same directory's short name after Sync has created it. The checkout
+        // path is only the working directory and never part of the command.
+        if (File.separatorChar == '\\' && ' ' in sdk.absolutePath) {
+            doFirst {
+                val cmd = File(System.getenv("SystemRoot"), "System32/cmd.exe")
+                val query = ProcessBuilder(cmd.path, "/d", "/u", "/c", "for %I in (.) do @echo %~fsI")
+                    .directory(sdk).start()
+                val short = query.inputStream.bufferedReader(Charsets.UTF_16LE).use { it.readText().trim() }
+                if (query.waitFor() == 0 && short.isNotEmpty() && Files.isSameFile(sdk.toPath(), File(short).toPath())) {
+                    systemProperty("robolectric.dependency.dir", short)
+                }
+            }
+        }
         // Draws the README, page and store pictures. scripts/capture_screens.py sets the folder; other runs leave it out.
         if (!providers.environmentVariable("ORBIT_CAPTURE_DIR").isPresent) exclude("**/DemoCaptures*")
     }
