@@ -308,8 +308,8 @@ internal fun VoiceChatScreen(
                     .heightIn(min = 72.dp),
                 contentAlignment = Alignment.BottomCenter
             ) {
-                Text(
-                    text = caption.orEmpty(),
+                if (!caption.isNullOrBlank()) Text(
+                    text = caption,
                     modifier = Modifier.fillMaxWidth().semantics {
                         // Announce a stopped mic's recovery prompt, not each partial word or spoken caption.
                         if (phase == VoiceConversation.Phase.LISTENING && !listening && !muted) {

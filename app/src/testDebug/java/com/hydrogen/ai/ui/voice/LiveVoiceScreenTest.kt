@@ -101,6 +101,7 @@ class LiveVoiceScreenTest {
         compose.mainClock.autoAdvance = false
         compose.setContent { HydrogenAITheme(darkTheme = true) { LiveVoiceScreen(live) { live.end(LiveEnd.PERSON) } } }
         compose.onNodeWithText("Connecting").assertExists()
+        compose.onAllNodesWithText("", useUnmergedTree = true).assertCountEquals(0)
         compose.runOnUiThread {
             line.connect()
             line.hears("u1", "How far away is the moon?")
