@@ -17,6 +17,7 @@ import android.webkit.WebView
 import android.webkit.WebViewClient
 import androidx.core.graphics.createBitmap
 import androidx.core.net.toUri
+import androidx.webkit.WebViewAssetLoader
 import com.hydrogen.ai.R
 import java.io.ByteArrayInputStream
 import kotlinx.coroutines.CompletableDeferred
@@ -27,7 +28,8 @@ import org.json.JSONObject
 
 /** The only files the diagram page can get. They come from the APK; the address does not exist on any network. */
 internal object DiagramFiles {
-    const val ORIGIN = "https://orbit-diagram.invalid"
+    private const val HOST = "orbit-diagram.invalid"
+    const val ORIGIN = "https://$HOST"
     const val PAGE = "$ORIGIN/page.html"
     /** The app's own typeface, so words in a drawing look like the words around it. */
     const val FONT = "$ORIGIN/orbit.ttf"
@@ -42,12 +44,26 @@ internal object DiagramFiles {
     /** The asset and its type for exactly one of the known addresses, or null for everything else. */
     fun forRequest(method: String, url: String): Pair<String, String>? = if (method == "GET") files[url] else null
 
-    @SuppressLint("ResourceType") // A font opens like any other file in the app. The check only expects res/raw here.
-    fun answer(context: Context, method: String, url: String): WebResourceResponse {
-        val (name, type) = forRequest(method, url)
-            ?: return WebResourceResponse("text/plain", "utf-8", 403, "Refused", emptyMap(), ByteArrayInputStream(ByteArray(0)))
-        if (url == FONT) return WebResourceResponse(type, null, context.resources.openRawResource(R.font.schibsted_grotesk_variable))
-        return WebResourceResponse(type, "utf-8", context.assets.open("diagram/$name"))
+    @SuppressLint("ResourceType") // The typeface is a bundled font resource.
+    fun loader(context: Context): WebViewAssetLoader = WebViewAssetLoader.Builder()
+        .setDomain(HOST)
+        .addPathHandler("/") { path ->
+            val url = "$ORIGIN/$path"
+            val (name, type) = files[url] ?: return@addPathHandler null
+            if (url == FONT) {
+                WebResourceResponse(type, null, context.resources.openRawResource(R.font.schibsted_grotesk_variable))
+            } else {
+                WebResourceResponse(type, "utf-8", context.assets.open("diagram/$name"))
+            }
+        }.build()
+
+    /** Check the exact request before the loader decodes its path. A miss must never fall through to WebView. */
+    fun answer(loader: WebViewAssetLoader, request: WebResourceRequest): WebResourceResponse {
+        val url = request.url
+        if (forRequest(request.method, url.toString()) != null) {
+            loader.shouldInterceptRequest(url)?.let { return it }
+        }
+        return WebResourceResponse("text/plain", "utf-8", 403, "Refused", emptyMap(), ByteArrayInputStream(ByteArray(0)))
     }
 }
 
@@ -103,10 +119,10 @@ internal class DiagramPage(context: Context, onScreen: Boolean = false) {
             displayZoomControls = false
         }
         web.setBackgroundColor(Color.TRANSPARENT)
-        val app = context.applicationContext
+        val loader = DiagramFiles.loader(context.applicationContext)
         web.webViewClient = object : WebViewClient() {
             override fun shouldInterceptRequest(view: WebView, request: WebResourceRequest) =
-                DiagramFiles.answer(app, request.method, request.url.toString())
+                DiagramFiles.answer(loader, request)
 
             override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest) = true
 
