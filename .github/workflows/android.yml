@@ -57,6 +57,7 @@ jobs:
           git status --porcelain > "$RUNNER_TEMP/orbit-worktree.txt"
           mkdir -p ci-results
           git rev-parse HEAD > ci-results/commit.txt
+          echo "SOURCE_DATE_EPOCH=$(git show -s --format=%ct HEAD)" >> "$GITHUB_ENV"
           cp "$RUNNER_TEMP/orbit-worktree.txt" ci-results/worktree.txt
           java -version > ci-results/java.txt 2>&1
           bash gradlew --version > ci-results/gradle.txt

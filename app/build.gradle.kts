@@ -65,6 +65,7 @@ if (orbitSigningRequested && !(orbitSigningStore.isPresent && orbitSigningAlias.
 android {
     namespace = "com.hydrogen.ai"
     compileSdk = 36
+    buildToolsVersion = "36.0.0"
 
     defaultConfig {
         // Permanent public ID of the released app. Never change it: phones treat a new ID as a different app,

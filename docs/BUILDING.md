@@ -93,7 +93,9 @@ python scripts/reproducible_build.py
 ```
 
 This clones the current commit into two temporary folders, builds each with its own Gradle home and no shared build
-cache, and compares the two APKs. If they differ, it lists the entries that do. Uncommitted changes are left out. It
+cache, and compares the two APKs. Both builds use the commit time in `SOURCE_DATE_EPOCH`. The check rejects
+local build paths and timestamps that differ from the Android packager's fixed time. The byte comparison also
+checks the order of entries. If the files differ, it lists the differences. Uncommitted changes are left out. It
 downloads Gradle and the libraries again, so expect it to take 10 minutes or more. Use the exact JDK listed under
 [Toolchain](#toolchain).
 
