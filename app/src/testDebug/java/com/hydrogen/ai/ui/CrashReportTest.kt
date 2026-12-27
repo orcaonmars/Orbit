@@ -10,6 +10,7 @@ import androidx.compose.ui.test.isRoot
 import androidx.compose.ui.test.onLast
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.unit.dp
 import com.hydrogen.ai.data.CrashReports
 import com.hydrogen.ai.ui.theme.HydrogenAITheme
@@ -132,6 +133,22 @@ class CrashReportTest {
         for (label in listOf("Report on GitHub", "Send by email", "Don’t send")) {
             compose.onNodeWithText(label).assertIsDisplayed().assertTextFits()
         }
+    }
+
+    @Test
+    @Config(qualifiers = "en-rUS-w680dp-h240dp-land-mdpi")
+    fun aShortWindowStillLetsYouReadTheReportBeforeDeciding() {
+        val reports = afterACrash()
+        val report = checkNotNull(reports.pending)
+        compose.atLargeType { CrashReportDialog(reports) }
+        compose.onNodeWithText("Orbit closed unexpectedly").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText(report).performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText("Report on GitHub").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText("Send by email").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText("Don’t send").performScrollTo().assertIsDisplayed().performClick()
+        assertNull(shadowOf(app).nextStartedActivity)
+        assertNull(reports.pending)
+        assertFalse(file.exists())
     }
 
     private fun keep() {

@@ -16,7 +16,10 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.DialogProperties
 import androidx.core.net.toUri
 import com.hydrogen.ai.R
@@ -59,25 +62,29 @@ internal fun CrashReportDialog(reports: CrashReports) {
             noApp = true
         }
     }
+    // Three fixed buttons can leave no space to read what would be shared.
+    val short = LocalWindowInfo.current.containerDpSize.height / LocalDensity.current.fontScale.coerceAtLeast(1f) < 340.dp
+    val actions: @Composable () -> Unit = {
+        Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(OrbitTheme.space.s)) {
+            if (noApp) OrbitProblem(stringResource(R.string.crash_report_no_app))
+            OrbitButton(stringResource(R.string.crash_report_github), { open(crashIssueIntent(report)) },
+                Modifier.fillMaxWidth(), OrbitButtonStyle.Secondary)
+            OrbitButton(stringResource(R.string.crash_report_email), { open(crashEmailIntent(report)) },
+                Modifier.fillMaxWidth(), OrbitButtonStyle.Secondary)
+            OrbitButton(stringResource(R.string.crash_report_delete), reports::clear,
+                Modifier.fillMaxWidth(), OrbitButtonStyle.Secondary)
+        }
+    }
     OrbitDialog(
         title = stringResource(R.string.crash_report_title),
         onDismiss = reports::clear,
         properties = DialogProperties(dismissOnClickOutside = false),
-        buttons = {
-            Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(OrbitTheme.space.s)) {
-                if (noApp) OrbitProblem(stringResource(R.string.crash_report_no_app))
-                OrbitButton(stringResource(R.string.crash_report_github), { open(crashIssueIntent(report)) },
-                    Modifier.fillMaxWidth(), OrbitButtonStyle.Secondary)
-                OrbitButton(stringResource(R.string.crash_report_email), { open(crashEmailIntent(report)) },
-                    Modifier.fillMaxWidth(), OrbitButtonStyle.Secondary)
-                OrbitButton(stringResource(R.string.crash_report_delete), reports::clear,
-                    Modifier.fillMaxWidth(), OrbitButtonStyle.Secondary)
-            }
-        }
+        buttons = if (short) null else actions
     ) {
         OrbitNote(stringResource(R.string.crash_report_body), stringResource(R.string.crash_report_body_details), style = OrbitTheme.type.bodyMedium)
         SelectionContainer {
             Text(report, style = OrbitCodeSmall, color = OrbitTheme.colors.muted)
         }
+        if (short) actions()
     }
 }
