@@ -66,8 +66,10 @@ class AnswerPictureTest {
     }
 
     private fun keep(picture: Bitmap, name: String) {
-        val folder = System.getenv("ORBIT_CAPTURE_DIR")?.let { File(it, "answer").apply { mkdirs() } } ?: return
-        File(folder, "$name.png").outputStream().use { picture.compress(Bitmap.CompressFormat.PNG, 100, it) }
+        val root = System.getenv("ORBIT_CAPTURE_DIR")?.let { File(it) }
+            ?: File("../ci-results").takeIf { it.isDirectory && name != "preview" } ?: return
+        val folder = File(root, "answer").apply { mkdirs() }
+        File(folder, "$name.png").outputStream().use { check(picture.compress(Bitmap.CompressFormat.PNG, 100, it)) }
     }
 
     /** Taps the button and returns the picture that goes to the share sheet, or null when there is none. */
@@ -81,6 +83,10 @@ class AnswerPictureTest {
         }
         compose.waitForIdle()
         assertNull("Opening the preview shares nothing", taken.get())
+        if (markdown == ANSWER) {
+            compose.onNodeWithText("print(total)", substring = true).assertExists()
+            compose.onNodeWithText("Orbit", substring = true).assertExists()
+        }
         compose.onNodeWithText("Share image").assertIsDisplayed().performClick()
         val end = System.nanoTime() + 20_000_000_000L
         while (!closed && compose.onAllNodesWithText(TOO_LONG).fetchSemanticsNodes().isEmpty() && System.nanoTime() < end) {
@@ -130,6 +136,25 @@ class AnswerPictureTest {
         val picture = requireNotNull(share(ANSWER, dark = false))
         keep(picture, "answer-light")
         assertTrue(Color.luminance(picture.getPixel(1, 1)) > 0.8f)
+    }
+
+    @Test fun largerTextFitsTheDarkPicture() = shareWithLargerText(dark = true)
+
+    @Test fun largerTextFitsTheLightPicture() = shareWithLargerText(dark = false)
+
+    private fun shareWithLargerText(dark: Boolean) {
+        RuntimeEnvironment.setFontScale(1.3f)
+        val picture = requireNotNull(share(ANSWER, dark))
+        val theme = if (dark) "dark" else "light"
+        keep(picture, "answer-$theme-1.3")
+        assertTrue(picture.height > 1280)
+        assertEquals("Code stays inside the margin", 0, inkInRightMargin(picture))
+        val page = picture.getPixel(1, 1)
+        assertEquals(255, Color.alpha(page))
+        assertEquals(dark, Color.luminance(page) < 0.5f)
+        assertTrue("The footer is drawn", (picture.height - 120 until picture.height).any { y ->
+            (0 until picture.width).any { picture.getPixel(it, y) != page }
+        })
     }
 
     @Test fun anAnswerTooLongForOnePictureSaysSo() {
