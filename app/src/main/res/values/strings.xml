@@ -2072,8 +2072,8 @@
         <item quantity="other">%1$d attachments</item>
     </plurals>
     <!-- Said once by a screen reader when a reply that was being written ends. -->
-    <string name="reply_spoken_started">Writing reply</string>
-    <string name="reply_spoken_ready">Reply done</string>
+    <string name="reply_spoken_started">Responding</string>
+    <string name="reply_spoken_ready">Response complete</string>
     <string name="reply_spoken_stopped">Reply stopped</string>
     <string name="reply_spoken_failed">Reply failed. %1$s</string>
     <string name="reply_note_limit">Asked for a reply limit of %1$d tokens</string>

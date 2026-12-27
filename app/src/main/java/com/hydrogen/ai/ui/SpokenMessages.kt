@@ -73,11 +73,18 @@ internal fun ReplyAnnouncer(chatId: String?, newest: ChatMessage, modifier: Modi
             }
             else -> if (writing == newest.id) {
                 writing = null
+                // A saved partial reply also has COMPLETED status. Say why it stopped.
+                val meta = newest.turnMetadata
                 spoken = when (newest.status) {
                     MessageStatus.CANCELLED -> resources.getString(R.string.reply_spoken_stopped)
                     MessageStatus.FAILED -> resources.getString(R.string.reply_spoken_failed,
                         newest.error?.userMessage?.takeIf { it.isNotBlank() }?.let(errorCopy).orEmpty()).trim()
-                    else -> resources.getString(R.string.reply_spoken_ready)
+                    else -> resources.getString(when {
+                        meta?.isTruncated != true -> R.string.reply_spoken_ready
+                        meta.finishReason == "stream_interrupted" -> R.string.locale_connection_ended_early
+                        meta.finishReason == "tool_call_incomplete" -> R.string.locale_an_incomplete_tool_request_was_discarded
+                        else -> R.string.locale_reply_reached_its_output_limit
+                    })
                 }
                 delay(SPOKEN_MS)
                 spoken = null
