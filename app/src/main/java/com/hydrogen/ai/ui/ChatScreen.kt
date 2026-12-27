@@ -68,16 +68,24 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.FocusDirection
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.isAltPressed
+import androidx.compose.ui.input.key.isCtrlPressed
+import androidx.compose.ui.input.key.isMetaPressed
+import androidx.compose.ui.input.key.isShiftPressed
 import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
@@ -935,6 +943,7 @@ internal fun ComposerBar(
                 .padding(top = space.m, bottom = space.m)
         ) {
             val fieldStyle = MaterialTheme.typography.bodyLarge.copy(color = orbit.text)
+            val focus = LocalFocusManager.current
             val fieldModifier = Modifier
                 .fillMaxWidth()
                 .padding(horizontal = OrbitTheme.space.l, vertical = OrbitTheme.space.xs)
@@ -997,6 +1006,17 @@ internal fun ComposerBar(
                     modifier = fieldModifier
                         .graphicsLayer { alpha = if (seenPicks[0] == picks) words.value else 0f }
                         .semantics { contentDescription = uiResources.getString(R.string.ui_message) }
+                        // A multiline field otherwise writes a tab into the draft before focus can move.
+                        .onPreviewKeyEvent { event ->
+                            if (event.key != Key.Tab || event.isAltPressed || event.isCtrlPressed || event.isMetaPressed) {
+                                false
+                            } else {
+                                if (event.type == KeyEventType.KeyDown) {
+                                    focus.moveFocus(if (event.isShiftPressed) FocusDirection.Previous else FocusDirection.Next)
+                                }
+                                true
+                            }
+                        }
                         .focusRequester(composerFocus)
                         .onFocusChanged { composerFocused = it.isFocused },
                     decorationBox = { inner ->

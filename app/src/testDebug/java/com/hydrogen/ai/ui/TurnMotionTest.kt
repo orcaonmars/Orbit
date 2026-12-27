@@ -72,6 +72,40 @@ class TurnMotionTest {
     }
 
     @OptIn(ExperimentalTestApi::class)
+    @Test fun tabLeavesTheMessageWithoutChangingTheDraft() {
+        val draft = mutableStateOf("A note")
+        val requester = FocusRequester()
+        lateinit var inputMode: InputModeManager
+        compose.atLargeType {
+            inputMode = LocalInputModeManager.current
+            Box(Modifier.fillMaxWidth().height(300.dp)) {
+                ComposerBar(
+                    maxImagesPerRequest = 4, draftText = draft.value, stagedAttachments = emptyList(),
+                    isSending = false, importingPhotos = false, onDraftChange = { draft.value = it },
+                    onPickImages = {}, onTakePhoto = null, onPickFile = {}, voiceAvailable = false,
+                    onVoiceInput = {}, composerFocus = requester, onRemoveAttachment = {}, onClearAttachments = {},
+                    onSend = { fail("Tab must not send the draft") }, onCancelSend = {}
+                )
+            }
+        }
+        compose.runOnIdle {
+            inputMode.requestInputMode(InputMode.Keyboard)
+            requester.requestFocus()
+        }
+        val field = compose.onNodeWithContentDescription("Message")
+        field.assertIsFocused().performKeyInput { pressKey(Key.Tab) }
+        compose.runOnIdle { assertEquals("A note", draft.value) }
+        val add = compose.onNodeWithContentDescription("Add photos and files")
+        add.assertIsFocused().performKeyInput { pressKey(Key.Tab) }
+        compose.onNodeWithContentDescription("Send message").assertIsFocused()
+            .performKeyInput { withKeyDown(Key.ShiftLeft) { pressKey(Key.Tab) } }
+        add.assertIsFocused().performKeyInput { withKeyDown(Key.ShiftLeft) { pressKey(Key.Tab) } }
+        field.assertIsFocused().performKeyInput { withKeyDown(Key.ShiftLeft) { pressKey(Key.Tab) } }
+        field.assertIsNotFocused()
+        compose.runOnIdle { assertEquals("A note", draft.value) }
+    }
+
+    @OptIn(ExperimentalTestApi::class)
     @Test fun sendAndStopShareOneFocusedTargetEvenMidMorph() {
         val sending = mutableStateOf(false)
         val muted = mutableStateOf(false)
