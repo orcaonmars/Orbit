@@ -1,7 +1,7 @@
 Mermaid 13.0.0
 https://github.com/mermaid-js/mermaid
 
-Orbit builds assets/diagram/mermaid.min.js from dist/mermaid.min.js with esbuild for Chrome 80.
+Orbit builds assets/diagram/mermaid.min.js from dist/mermaid.min.js with esbuild for Chrome 69.
 
 The MIT License (MIT)
 

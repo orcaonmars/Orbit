@@ -12,11 +12,13 @@ const sha256 = (data) => createHash('sha256').update(data).digest('hex');
 const text = async (path) => (await readFile(path, 'utf8')).replace(/\r\n/g, '\n').trimEnd();
 const allowed = new Set(['MIT', 'ISC', 'BSD-3-Clause', 'BSD-2-Clause', 'Apache-2.0', '0BSD']);
 
+const compatibility = await text(join(here, 'webview.js'));
+const offline = { banner: { js: compatibility } };
 const bundle = (entry, more) => build({
   absWorkingDir: here, entryPoints: [entry], bundle: true, minify: true, write: false, metafile: true,
-  format: 'iife', platform: 'browser', target: 'chrome80', charset: 'ascii', legalComments: 'none', logLevel: 'warning', ...more
+  format: 'iife', platform: 'browser', target: 'chrome69', charset: 'ascii', legalComments: 'none', logLevel: 'warning', ...more
 });
-const made = await bundle('chart.js');
+const made = await bundle('chart.js', offline);
 
 // The style sheet goes in as text, with its fonts inside. Every WebView reads WOFF2, so the older font files stay out.
 const styleText = { name: 'style-text', setup(build) {
@@ -29,7 +31,7 @@ const styleText = { name: 'style-text', setup(build) {
 } };
 const visuals = {};
 for (const name of ['chart', 'three', 'katex']) visuals[name] = await bundle(`visual/${name}.js`, { target: 'chrome88', plugins: [styleText] });
-const word = await bundle('word/word.js');
+const word = await bundle('word/word.js', offline);
 // exceljs and pptxgenjs come with code for Node: files, streams, downloads, CSV and passwords. Orbit only writes files in a
 // page without a network, so each of those is swapped for a small part of its own, and none of their packages is needed.
 const swaps = [
@@ -44,7 +46,7 @@ const officeParts = { name: 'office-parts', setup(build) {
     return found && { path: join(here, 'office', found[1]) };
   });
 } };
-const office = await bundle('office/page.ts', { plugins: [officeParts], define: { global: 'globalThis' } });
+const office = await bundle('office/page.ts', { ...offline, plugins: [officeParts], define: { global: 'globalThis' } });
 // These scripts sit inside a page, so text that would end or hide their own tag is written with an escape. It only occurs in strings.
 const insidePage = (result) => Buffer.from(result.outputFiles[0].text.replaceAll('<!--', '<\\!--').replaceAll('</script', '<\\/script').trimEnd());
 
@@ -75,7 +77,7 @@ if (sha256(published) !== 'bf855332d909c8a5ec994c173e012110dea009ff1fc5d562cd736
   throw new Error('The published Mermaid file changed. Check its source and notices before updating the checksum.');
 }
 const diagram = await transform(published, {
-  target: 'chrome80', charset: 'ascii', minifyWhitespace: true, legalComments: 'inline'
+  target: 'chrome69', banner: compatibility, charset: 'ascii', minifyWhitespace: true, legalComments: 'inline'
 });
 const files = {
   'visual/chart.js': insidePage(visuals.chart),
@@ -91,7 +93,7 @@ const files = {
   'diagram/mermaid.min.js': Buffer.from(diagram.code.replaceAll('` \t\n', '` \\t\n')),
   'licenses/charts.txt': Buffer.from(await notices('The libraries inside assets/diagram/chart.js. scripts/drawings builds that file.', [made])),
   'licenses/mermaid.txt': Buffer.from(`Mermaid ${version}\nhttps://github.com/mermaid-js/mermaid\n\n` +
-    'Orbit builds assets/diagram/mermaid.min.js from dist/mermaid.min.js with esbuild for Chrome 80.\n\n' +
+    'Orbit builds assets/diagram/mermaid.min.js from dist/mermaid.min.js with esbuild for Chrome 69.\n\n' +
     await text(join(mermaid, 'LICENSE')) + '\n\n\n' + await text(join(mermaid, 'THIRD_PARTY_NOTICES')) + '\n')
 };
 

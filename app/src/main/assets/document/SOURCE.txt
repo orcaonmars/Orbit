@@ -2,13 +2,15 @@ word.js
 Made of:  docx 9.17.0 with fflate 0.8.4 and nanoid 6.0.2 inside it, and scripts/drawings/word/word.js
 License:  MIT, see assets/licenses/word.txt
 Built by: scripts/drawings, with every package version and checksum in its package-lock.json
-SHA-256 of the file:     4f791ef80cf46adf71c22273ec3a18eb3355400da20d9e1980c984ce0b7afb0b
+SHA-256 of the file:     86697c6885bf57bf6677bb7a1ac9c9107ee1df9c0a159f839f59d1fd75d52a92
 
 office.js
 Made of:  pptxgenjs 4.0.1, exceljs 4.4.0 and fflate 0.8.4, and scripts/drawings/office
 License:  MIT, see assets/licenses/office.txt
 Built by: scripts/drawings, as above
-SHA-256 of the file:     9f3267172b342df5e242e0c8ba561c79793fdec72a2956cc0b015f1eafaf6240
+SHA-256 of the file:     3f12947bc105065f0f9ed93ac3bdd09eeaaf1ef7750872ef711b4249015f4799
+
+Both files include scripts/drawings/webview.js for the WebView on Android 8.
 
 To check or update them, see assets/diagram/SOURCE.txt. After an update, change the versions and checksums here and in
 BundledRendererFilesTest.

@@ -24,8 +24,8 @@ class BundledRendererFilesTest {
         assertTrue(File("../scripts/drawings/build.mjs").readText().contains("sha256(published) !== '$published'"))
         assertTrue(File(assets, "diagram/mermaid.min.js").readText().contains("Third-party notices for mermaid"))
         for ((name, sum) in mapOf(
-            "mermaid.min.js" to "1c07a7eccdea507db467d1fb18a2a2a919bb0cc34ac6e70df2da8622298a984b",
-            "chart.js" to "88110dcb62718125ff98badd27c58531ac8bba7e700966868c81ac33843c1a89"
+            "mermaid.min.js" to "be71bdc13d30dc23c11479d3bbed7b94ded88b5ecd84b4c6e11ccc8a17006f7d",
+            "chart.js" to "a631d8f5a6e1c36e2e2032bddd6f03a522b98c7c62a1c0189f16100dfb994c91"
         )) {
             assertEquals(name, sum, sha256(File(assets, "diagram/$name")))
             assertTrue(name, source.contains(sum))
@@ -61,7 +61,7 @@ class BundledRendererFilesTest {
 
     @Test fun theWordScriptIsTheRecordedOneAndItsPageCanGetNothingElse() {
         val folder = File(assets, "document")
-        val sum = "4f791ef80cf46adf71c22273ec3a18eb3355400da20d9e1980c984ce0b7afb0b"
+        val sum = "86697c6885bf57bf6677bb7a1ac9c9107ee1df9c0a159f839f59d1fd75d52a92"
         assertEquals(sum, sha256(File(folder, "word.js")))
         assertTrue(File(folder, "SOURCE.txt").readText().contains(sum))
         assertEquals(setOf("SOURCE.txt", "page.html", "word.js", "office.html", "office.js"), folder.list()!!.toSet())
@@ -80,7 +80,7 @@ class BundledRendererFilesTest {
 
     @Test fun theOfficeScriptIsTheRecordedOneAndItsPageCanGetNothingElse() {
         val folder = File(assets, "document")
-        val sum = "9f3267172b342df5e242e0c8ba561c79793fdec72a2956cc0b015f1eafaf6240"
+        val sum = "3f12947bc105065f0f9ed93ac3bdd09eeaaf1ef7750872ef711b4249015f4799"
         assertEquals(sum, sha256(File(folder, "office.js")))
         assertTrue(File(folder, "SOURCE.txt").readText().contains(sum))
         val notices = File(assets, "licenses/office.txt").readText()
