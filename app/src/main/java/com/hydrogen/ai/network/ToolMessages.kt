@@ -51,6 +51,22 @@ internal object ToolMessages {
         }
     }
 
+    // Preserve the gateway's spelling and nesting. Never forward an arbitrary provider object.
+    private val signatureNames = listOf("thought_signature", "thoughtSignature")
+
+    fun chatSignatures(call: JsonObject): Map<String, String> = buildMap {
+        fun collect(prefix: String, fields: JsonObject?) {
+            for (name in signatureNames) fields?.text(name)?.let { put(prefix + name, it) }
+        }
+        collect("", call)
+        collect("extra_content.google.", (call["extra_content"] as? JsonObject)?.get("google") as? JsonObject)
+        collect("provider_specific_fields.", call["provider_specific_fields"] as? JsonObject)
+    }
+
+    private fun ToolCallRecord.signatureFields(prefix: String) = buildJsonObject {
+        for (name in signatureNames) chatSignatures[prefix + name]?.let { put(name, it) }
+    }
+
     fun chatRound(round: ToolRound): List<JsonObject> = buildList {
         add(buildJsonObject {
             put("role", "assistant")
@@ -60,6 +76,13 @@ internal object ToolMessages {
                     put("id", call.id)
                     put("type", "function")
                     put("function", buildJsonObject { put("name", call.name); put("arguments", arguments(call).toString()) })
+                    if (call.chatSignatures.isNotEmpty()) {
+                        call.signatureFields("").forEach { (name, value) -> put(name, value) }
+                        val google = call.signatureFields("extra_content.google.")
+                        if (google.isNotEmpty()) put("extra_content", buildJsonObject { put("google", google) })
+                        val fields = call.signatureFields("provider_specific_fields.")
+                        if (fields.isNotEmpty()) put("provider_specific_fields", fields)
+                    }
                 }
             }))
         })

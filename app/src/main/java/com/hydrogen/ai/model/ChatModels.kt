@@ -200,7 +200,9 @@ data class ToolCallRecord(
     /** The tool server's name when the tool was used. */
     @OptIn(kotlinx.serialization.ExperimentalSerializationApi::class)
     @kotlinx.serialization.EncodeDefault(kotlinx.serialization.EncodeDefault.Mode.NEVER)
-    val server: String? = null
+    val server: String? = null,
+    /** Opaque fields for the current gateway loop only. Never export them with the chat. */
+    @Transient internal val chatSignatures: Map<String, String> = emptyMap()
 )
 
 @Serializable

@@ -230,7 +230,7 @@ internal object SseStreamReader {
         val toolCalls = mutableListOf<ToolCallRecord>()
         // Index is stable across OpenAI delta events even when subsequent events omit the id and name.
         data class PendingTool(var id: String? = null, val name: StringBuilder = StringBuilder(),
-            val arguments: StringBuilder = StringBuilder())
+            val arguments: StringBuilder = StringBuilder(), val signatures: MutableMap<String, String> = mutableMapOf())
         val pendingTools = sortedMapOf<Int, PendingTool>()
         // Inline <think> blocks from local reasoning models stream to the thought line, not the answer.
         val splitter = ThinkingSplitter()
@@ -258,6 +258,7 @@ internal object SseStreamReader {
                 if (!fragment.id.isNullOrBlank()) pending.id = fragment.id
                 fragment.name?.let { pending.name.append(it) }
                 fragment.arguments?.let { pending.arguments.append(it) }
+                pending.signatures.putAll(fragment.chatSignatures)
             }
             if (!chunk.finishReason.isNullOrBlank()) finishReason = chunk.finishReason
             if (chunk.isTruncated) isTruncated = true
@@ -351,7 +352,7 @@ internal object SseStreamReader {
                     // Never surface a half-assembled request or fabricate missing arguments.
                     val valid = runCatching { Json.parseToJsonElement(arguments) is JsonObject }.getOrDefault(false)
                     if (name.isBlank() || !valid) null
-                    else ToolCallRecord(pending.id ?: "call_stream_$index", name, arguments)
+                    else ToolCallRecord(pending.id ?: "call_stream_$index", name, arguments, chatSignatures = pending.signatures)
                 }
             if (assembled.size < pendingTools.size && !isFiltered && !isTruncated) {
                 isTruncated = true

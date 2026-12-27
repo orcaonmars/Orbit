@@ -66,6 +66,53 @@ class ToolMessagesTest {
 
     private fun JsonObject.list(name: String): JsonArray = getValue(name).jsonArray
 
+    @Test fun signedChatCallsSurviveThreeToolRounds() {
+        val backend = HttpGeminiHydrogenRelayBackend()
+        val config = RelayConfig(route = ProviderRoute.GEMINI_HYDROGEN_RELAY, baseUrl = url, modelId = "gateway-model")
+        // The gateway interleaves identical tools, then sends the first signature after the arguments.
+        replies += events(
+            """{"choices":[{"delta":{"tool_calls":[{"index":1,"id":"b","function":{"name":"notes_find","arguments":"{}"},"thought_signature":"b/+=="},{"index":0,"id":"a","function":{"name":"notes_find","arguments":"{}"}}]}}]}""",
+            """{"choices":[{"delta":{"tool_calls":[{"index":0,"extra_content":{"google":{"thought_signature":"a-01/+=","other":"private"}}}]},"finish_reason":"tool_calls"}]}""", "[DONE]"
+        )
+        replies += events(
+            """{"choices":[{"delta":{"tool_calls":[{"index":0,"id":"c","thoughtSignature":"c-sealed","function":{"name":"notes_find","arguments":"{}"}}]},"finish_reason":"tool_calls"}]}""", "[DONE]"
+        )
+        replies += events(
+            """{"choices":[{"delta":{"tool_calls":[{"index":0,"id":"d","function":{"name":"notes_find","arguments":"{}"}}]},"finish_reason":"tool_calls"}]}""", "[DONE]"
+        )
+        replies += events("""{"choices":[{"delta":{"content":"Found it."},"finish_reason":"stop"}]}""", "[DONE]")
+        val rounds = mutableListOf<ToolRound>()
+        repeat(3) {
+            val result = ask(backend, config, rounds) as ChatDispatchResult.Success
+            val calls = result.turnMetadata!!.toolCalls
+            rounds += ToolRound(result.assistantText, calls, result.toolReply, calls.map { ToolAnswer("answer " + it.id) })
+            assertFalse(Json.encodeToString(result.turnMetadata).contains("a-01/+="))
+        }
+        assertEquals("Found it.", (ask(backend, config, rounds) as ChatDispatchResult.Success).assistantText)
+        for ((index, body) in bodies.drop(1).withIndex()) {
+            val messages = body.list("messages").map { it.jsonObject }
+            val calls = messages.flatMap { (it["tool_calls"] as? JsonArray).orEmpty() }.map { it.jsonObject }
+            val ids = listOf("a", "b", "c", "d").take(index + 2)
+            assertEquals(ids, calls.map { it.getValue("id").jsonPrimitive.content })
+            assertEquals(ids, messages.mapNotNull { it["tool_call_id"]?.jsonPrimitive?.content })
+            assertEquals("""{"google":{"thought_signature":"a-01/+="}}""", calls[0]["extra_content"].toString())
+            assertEquals("b/+==", calls[1].getValue("thought_signature").jsonPrimitive.content)
+            assertFalse("extra_content" in calls[1])
+            if (index >= 1) assertEquals("c-sealed", calls[2].getValue("thoughtSignature").jsonPrimitive.content)
+            if (index == 2) assertEquals(setOf("id", "type", "function"), calls[3].keys)
+        }
+    }
+
+    @Test fun completeChatResponseKeepsOnlyTheSignaturesOnItsOwnCall() {
+        val response = """{"choices":[{"message":{"tool_calls":[{"id":"a","function":{"name":"notes_find","arguments":"{}"},"extra_content":{"google":{"thought_signature":"sealed-a"}}},{"id":"b","function":{"name":"notes_find","arguments":"{}"},"provider_specific_fields":{"thought_signature":"sealed-b","other":"omit"}}]}}]}"""
+        val calls = RelayResponseParser.parseCompleteResponse(response)!!.toolCalls
+        val round = ToolRound("", calls, null, calls.map { ToolAnswer("done") })
+        val sent = ToolMessages.chatRound(round).first().list("tool_calls")
+        assertEquals("""{"google":{"thought_signature":"sealed-a"}}""", sent[0].jsonObject["extra_content"].toString())
+        assertEquals("""{"thought_signature":"sealed-b"}""", sent[1].jsonObject["provider_specific_fields"].toString())
+        assertFalse("extra_content" in sent[1].jsonObject)
+    }
+
     @Test fun chatFormat() {
         bothSteps(HttpGeminiHydrogenRelayBackend(), RelayConfig(route = ProviderRoute.GEMINI_HYDROGEN_RELAY, baseUrl = url, modelId = "local-model"),
             events("""{"choices":[{"delta":{"tool_calls":[{"index":0,"id":"call_1","function":{"name":"notes_find","arguments":"{\"q\":"}}]}}]}""",
