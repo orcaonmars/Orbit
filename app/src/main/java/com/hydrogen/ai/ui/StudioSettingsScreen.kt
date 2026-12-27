@@ -14,6 +14,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.semantics.Role
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.hydrogen.ai.data.LocalCrashReports
 import com.hydrogen.ai.update.LocalUpdateCheck
 import com.hydrogen.ai.update.UpdateCheck
 
@@ -175,6 +176,11 @@ fun StudioSettingsScreen(
             SettingsDestination(stringResource(R.string.studio_settings_privacy),
                 stringResource(R.string.studio_settings_privacy_hint), OrbitIcons.Shield, onPrivacy,
                 searchKeywords = StudioSettingsSearchKeywords.PRIVACY),
+            LocalCrashReports.current?.let { reports ->
+                SettingsDestination(stringResource(R.string.crash_report_setting),
+                    stringResource(R.string.crash_report_setting_hint), OrbitIcons.File, { reports.allow(!reports.enabled) },
+                    searchKeywords = listOf("crash", "report", "diagnostics", "privacy"), checked = reports.enabled)
+            },
             onUsage?.let {
                 SettingsDestination(stringResource(R.string.usage), stringResource(R.string.usage_hint), OrbitIcons.Info, it,
                     searchKeywords = listOf("cost", "spend", "money", "tokens", "bill", "price"))

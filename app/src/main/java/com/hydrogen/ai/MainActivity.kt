@@ -79,8 +79,7 @@ class MainActivity : ComponentActivity() {
         enableEdgeToEdge()
         val crashGuard = com.hydrogen.ai.data.ChatCrashGuard.install(filesDir)
         val crashReports = com.hydrogen.ai.data.CrashReports.install(
-            filesDir, "Orbit ${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE}), Android ${android.os.Build.VERSION.RELEASE}, " +
-                "${android.os.Build.MANUFACTURER} ${android.os.Build.MODEL}"
+            applicationContext, "Orbit ${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE}), Android API ${android.os.Build.VERSION.SDK_INT}"
         )
         // Connection errors say "this phone is offline" instead of blaming the server when there is no network.
         val connectivity = applicationContext.getSystemService(android.net.ConnectivityManager::class.java)

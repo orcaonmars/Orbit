@@ -2406,6 +2406,8 @@
     <string name="update_channel_description">Tells you when a newer Orbit is on GitHub</string>
     <string name="update_no_browser">No browser could open the release page.</string>
     <string name="privacy_card_updates">If you turn on update checks, Orbit asks GitHub for the newest version number at most once a day.</string>
+    <string name="crash_report_setting">Save crash reports</string>
+    <string name="crash_report_setting_hint">Keep the last report on this phone. You decide whether to share it.</string>
     <string name="crash_report_title">Orbit closed unexpectedly</string>
     <string name="crash_report_body">You can send this report to help fix it. It has nothing from your chats or keys. GitHub issues are public.</string>
     <string name="crash_report_body_details">It says where in the app the problem was. You can read and change it before it is sent.</string>

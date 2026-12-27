@@ -90,6 +90,10 @@ Settings turns the check on or off.
 
 ## Crash reports
 
-After a crash, Orbit keeps one short report on the phone and shows it at the next start. It has the app, Android and phone
-version, the type of error and where in the code it happened. It leaves out the error message, because that can quote a
-chat, a key or an address. Nothing is sent unless you choose GitHub or email and then send it there yourself.
+Crash reports are off by default. Turn on **Settings > Data controls > Save crash reports** to keep the most recent
+report on this phone. Turning it off deletes the saved report.
+
+On the next start you can read or delete the report. It lists the Orbit version, Android API level, error types and
+code locations. Orbit leaves out exception messages and file names and filters key patterns. Nothing is shared
+automatically. Choosing email opens a draft. Choosing GitHub sends the report to GitHub to fill in the issue form.
+You can edit or discard the draft. Submitted issues are public.

@@ -263,7 +263,7 @@ private fun PrivacyPage(
                                 LocalDataCleanup.deleteScreenFiles(context.filesDir, context.cacheDir, saved::deleteFile)
                             }
                             attempts.run { crashGuard?.clear() }
-                            attempts.run { crashReports?.clear() }
+                            attempts.run { crashReports?.allow(false) }
                             attempts.finish()
                         }
                     } finally {

@@ -2357,6 +2357,8 @@
     <string name="update_channel_description">GitHub 上有新版 Orbit 时通知你</string>
     <string name="update_no_browser">没有可打开发布页面的浏览器。</string>
     <string name="privacy_card_updates">如果你打开更新检查，Orbit 每天最多向 GitHub 查询一次最新版本号。</string>
+    <string name="crash_report_setting">保存崩溃报告</string>
+    <string name="crash_report_setting_hint">只在本机保留最近一次崩溃的报告。是否分享由你决定。</string>
     <string name="crash_report_title">Orbit 意外关闭</string>
     <string name="crash_report_body">你可以发送此报告来帮助修复问题。其中不含对话或密钥。GitHub 上的问题是公开的。</string>
     <string name="crash_report_body_details">报告说明问题出现在应用的哪个位置。发送前你可以查看和修改。</string>

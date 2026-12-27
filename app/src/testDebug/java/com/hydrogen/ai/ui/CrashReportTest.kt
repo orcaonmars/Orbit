@@ -40,7 +40,39 @@ class CrashReportTest {
     private val app get() = RuntimeEnvironment.getApplication()
     private val file get() = File(folder.root, CrashReports.FILE_NAME)
     private val versions = "Orbit 1.2.0 (14), Android 15, Demo Phone"
-    private fun reports() = CrashReports(file, versions)
+    private fun reports(target: File = file) = CrashReports(app, versions, target).apply { allow(true) }
+
+    @Test fun aFreshInstallAndAnUpgradeBothWaitForConsent() {
+        file.writeText("Earlier report")
+        val off = CrashReports(app, versions, file)
+        assertFalse(off.enabled)
+        assertNull(off.pending)
+        assertFalse(file.exists())
+        val error = crash()
+        var forwarded: Throwable? = null
+        off.handler { _, cause -> forwarded = cause }.uncaughtException(Thread(), error)
+        assertSame(error, forwarded)
+        assertFalse(file.exists())
+        off.allow(true)
+        assertNull(CrashReports(app, versions, file).pending)
+    }
+
+    @Test fun onlyTheLastCrashIsKeptAndTurningItOffForgetsIt() {
+        val active = reports()
+        active.record(IllegalArgumentException("Earlier"))
+        active.record(crash())
+        val restarted = CrashReports(app, versions, file)
+        assertTrue(restarted.enabled)
+        val report = checkNotNull(restarted.pending)
+        assertTrue(report.contains("IllegalStateException"))
+        assertFalse(report.contains("IllegalArgumentException"))
+        restarted.allow(false)
+        assertNull(restarted.pending)
+        assertFalse(file.exists())
+        active.record(crash())
+        assertFalse(file.exists())
+        assertFalse(CrashReports(app, versions, file).enabled)
+    }
 
     private val secret = "sk-ant-demo1234567890"
     private val prompt = "My private question about tide tables"
@@ -56,6 +88,25 @@ class CrashReportTest {
         assertTrue(report.contains("Caused by java.lang.RuntimeException"))
         assertTrue(report.contains("CrashReportTest"))
         for (private in listOf(secret, prompt, "tide", "notes.txt", "192.168")) assertFalse(private, report.contains(private))
+    }
+
+    @Test fun stackFramesCannotQuoteFilePathsKeysOrChatText() {
+        val question = "private words from a chat"
+        val key = "sk-proj-fixture123456789"
+        val error = IllegalStateException(question, RuntimeException(key)).apply {
+            stackTrace = arrayOf(
+                StackTraceElement("com.example.Screen", "open", "/home/someone/Notes.kt", 42),
+                StackTraceElement("com.example.$key", "reply", "Notes.kt", 43),
+                StackTraceElement("com.example.Chat", question, "D:\\home\\someone\\Notes.kt", 44)
+            )
+            addSuppressed(IllegalArgumentException("$question $key"))
+        }
+        reports().record(error)
+        val report = checkNotNull(reports().pending)
+        assertEquals(report, file.readText())
+        assertTrue(report.contains("com.example.Screen.open"))
+        assertTrue(report.contains("42"))
+        for (private in listOf(key, question, "someone", "Notes.kt")) assertFalse(private, report.contains(private))
     }
 
     @Test fun aHugeOrCircularErrorStaysSmall() {
@@ -77,7 +128,7 @@ class CrashReportTest {
         val error = crash()
         reports().handler { _, it -> passedOn += it }.uncaughtException(Thread(), error)
         assertTrue(file.exists())
-        CrashReports(File(folder.newFile("taken"), "report"), versions).handler { _, it -> passedOn += it }
+        reports(File(folder.newFile("taken"), "report")).handler { _, it -> passedOn += it }
             .uncaughtException(Thread(), error)
         assertEquals(2, passedOn.size)
         assertSame(error, passedOn[1])
