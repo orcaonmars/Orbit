@@ -5,6 +5,7 @@ import android.graphics.Canvas
 import android.graphics.Color
 import android.os.Looper
 import androidx.compose.ui.platform.ViewRootForTest
+import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.hasSetTextAction
@@ -79,6 +80,30 @@ class PictureSheetScreenTest {
         keep("sheet")
         compose.onNodeWithText("Make picture").performClick()
         assertEquals(PictureJob(models.first().id, PictureShape.WIDE, "high"), accepted.single().job)
+    }
+
+    @Test
+    @Config(qualifiers = "en-rUS-w680dp-h220dp-land-mdpi")
+    fun aShortWindowStillHasRoomForThePromptPriceAndActions() {
+        RuntimeEnvironment.setFontScale(2f)
+        val models = PictureModel.entries.filter { it.service == ProviderPreset.OPENAI }
+        val sheet = PictureSheet("A red kite", PictureJob(models.first().id, detail = "low"), models)
+        val accepted = mutableListOf<PictureQuote>()
+        compose.setContent {
+            HydrogenAITheme {
+                PictureDialog(sheet, { prompt, job ->
+                    PictureQuote(prompt, job, 25_000_000, "OpenAI", "chat", 1_000_000_000, 1_010_000_000)
+                }, { accepted += it }) {}
+            }
+        }
+        compose.onNodeWithText("Make a picture").performScrollTo().assertIsDisplayed()
+        compose.onNode(hasSetTextAction()).performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText("Wide").performScrollTo().assertIsDisplayed().performClick()
+        compose.onNodeWithText("About $0.025", substring = true).performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText("This chat has used", substring = true).performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText("Not now").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText("Make picture").performScrollTo().assertIsDisplayed().performClick()
+        assertEquals(PictureShape.WIDE, accepted.single().job.shape)
     }
 
     @Test fun aMadePictureIsShownLargeAndCanBeSaved() {

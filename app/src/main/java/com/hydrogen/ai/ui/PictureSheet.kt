@@ -5,6 +5,7 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
@@ -25,6 +26,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
@@ -32,6 +34,7 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.dp
 import com.hydrogen.ai.R
 import com.hydrogen.ai.data.ChatBackupFile
 import com.hydrogen.ai.data.resolveLocalAttachmentFile
@@ -84,27 +87,34 @@ internal fun PictureDialog(sheet: PictureSheet, quote: (String, PictureJob) -> P
     val offer = quote(prompt, job)
     // A stray tap beside the sheet must not lose a long description.
     OrbitPanel(onDismiss, strayTaps = false) {
-        Column(Modifier.padding(space.l), verticalArrangement = Arrangement.spacedBy(space.m)) {
-            Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(space.m)) {
-                Text(stringResource(R.string.picture_title), Modifier.semantics { heading() }, style = type.titleMedium)
-                OrbitTextField(prompt, { prompt = it.take(PictureModel.MAX_PROMPT) }, stringResource(R.string.picture_prompt), singleLine = false)
-                Choices(stringResource(R.string.picture_model), sheet.models, model, { ModelDisplayName.friendly(it.id) }) { chosen ->
-                    job = job.copy(model = chosen.id, detail = job.detail.takeIf { it in chosen.details } ?: chosen.details.keys.first())
+        BoxWithConstraints {
+            // When the keyboard or larger text leaves little room, a fixed quote can hide the entire form.
+            val short = maxHeight / LocalDensity.current.fontScale.coerceAtLeast(1f) < 440.dp
+            val scroll = rememberScrollState()
+            val panel = if (short) Modifier.verticalScroll(scroll) else Modifier
+            Column(panel.padding(space.l), verticalArrangement = Arrangement.spacedBy(space.m)) {
+                val fields = if (short) Modifier else Modifier.weight(1f, fill = false).verticalScroll(scroll)
+                Column(fields, verticalArrangement = Arrangement.spacedBy(space.m)) {
+                    Text(stringResource(R.string.picture_title), Modifier.semantics { heading() }, style = type.titleMedium)
+                    OrbitTextField(prompt, { prompt = it.take(PictureModel.MAX_PROMPT) }, stringResource(R.string.picture_prompt), singleLine = false)
+                    Choices(stringResource(R.string.picture_model), sheet.models, model, { ModelDisplayName.friendly(it.id) }) { chosen ->
+                        job = job.copy(model = chosen.id, detail = job.detail.takeIf { it in chosen.details } ?: chosen.details.keys.first())
+                    }
+                    Choices(stringResource(R.string.picture_shape), PictureShape.entries, job.shape, { shapeName(it) }) { job = job.copy(shape = it) }
+                    if (model.details.size > 1) {
+                        Choices(stringResource(R.string.picture_detail), model.details.keys.toList(), job.detail, { detailName(it) }) { job = job.copy(detail = it) }
+                    }
                 }
-                Choices(stringResource(R.string.picture_shape), PictureShape.entries, job.shape, { shapeName(it) }) { job = job.copy(shape = it) }
-                if (model.details.size > 1) {
-                    Choices(stringResource(R.string.picture_detail), model.details.keys.toList(), job.detail, { detailName(it) }) { job = job.copy(detail = it) }
+                if (offer != null) {
+                    Text(stringResource(R.string.picture_cost, pictureDollars(offer.nanoUsd), offer.service),
+                        Modifier.semantics { liveRegion = LiveRegionMode.Polite }, style = type.bodyMedium)
+                    if (offer.reachesCap) OrbitProblem(stringResource(R.string.picture_cap, PhotoJobCost.dollars(offer.spentNanoUsd), PhotoJobCost.capText(offer.capNanoUsd ?: 0)), warning = true)
                 }
-            }
-            if (offer != null) {
-                Text(stringResource(R.string.picture_cost, pictureDollars(offer.nanoUsd), offer.service),
-                    Modifier.semantics { liveRegion = LiveRegionMode.Polite }, style = type.bodyMedium)
-                if (offer.reachesCap) OrbitProblem(stringResource(R.string.picture_cap, PhotoJobCost.dollars(offer.spentNanoUsd), PhotoJobCost.capText(offer.capNanoUsd ?: 0)), warning = true)
-            }
-            FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(space.s, Alignment.End),
-                verticalArrangement = Arrangement.spacedBy(space.s)) {
-                OrbitButton(stringResource(R.string.photo_job_not_now), onDismiss, style = OrbitButtonStyle.Ghost, size = OrbitButtonSize.M)
-                OrbitButton(stringResource(R.string.picture_make), { offer?.let(onMake) }, enabled = offer != null, size = OrbitButtonSize.M)
+                FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(space.s, Alignment.End),
+                    verticalArrangement = Arrangement.spacedBy(space.s)) {
+                    OrbitButton(stringResource(R.string.photo_job_not_now), onDismiss, style = OrbitButtonStyle.Ghost, size = OrbitButtonSize.M)
+                    OrbitButton(stringResource(R.string.picture_make), { offer?.let(onMake) }, enabled = offer != null, size = OrbitButtonSize.M)
+                }
             }
         }
     }
