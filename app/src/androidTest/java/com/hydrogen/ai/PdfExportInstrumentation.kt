@@ -261,7 +261,18 @@ class PdfExportInstrumentation : Instrumentation() {
             check(System.nanoTime() < end) { "The file picker didn't open" }
             Thread.sleep(100)
         }
-        uiAutomation.performGlobalAction(AccessibilityService.GLOBAL_ACTION_BACK)
+        // On Android 8 the first Back can close only the keyboard. Never send Back to the app.
+        val closeBy = System.nanoTime() + 15_000_000_000
+        while (true) {
+            val owner = uiAutomation.rootInActiveWindow?.packageName?.toString()
+            if (owner == targetContext.packageName) break
+            check(System.nanoTime() < closeBy) { "The file picker didn't return to Orbit" }
+            if (owner?.contains("documentsui") == true) {
+                check(uiAutomation.performGlobalAction(AccessibilityService.GLOBAL_ACTION_BACK))
+                Thread.sleep(700)
+            } else Thread.sleep(100)
+        }
+        ui.waitFor(targetContext.getString(R.string.document_save_word))
     }
 
     /** Every colour on the first pages, without alpha. */
