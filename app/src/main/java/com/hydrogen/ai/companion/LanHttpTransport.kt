@@ -54,7 +54,11 @@ internal object LanHttpTransport {
     private const val MAX_HEADER_BYTES = 64 * 1024
     private const val MAX_CHUNK_LINE_BYTES = 1024
     private val STATUS_LINE = Regex("""^HTTP/1\.[01] (\d{3})(?: .*)?$""")
-    private val TOKEN = Regex("""^[A-Za-z0-9-]+$""")
+    // This socket is outside Android's cleartext policy. Only the two local protocols may add headers.
+    private val requestHeaders = setOf(
+        "accept", "cache-control", "content-type", "idempotency-key", "x-correlation-id",
+        "x-hydrogen-device-id", "x-hydrogen-timestamp", "x-hydrogen-nonce"
+    )
     private val RESPONSE_TOKEN = Regex("""^[!#$%&'*+.^_\x60|~0-9A-Za-z-]+$""")
     private val CHUNK_SIZE = Regex("""^[0-9A-Fa-f]{1,8}$""")
 
@@ -76,11 +80,12 @@ internal object LanHttpTransport {
         onSocket: (Socket) -> Unit = {}
     ): LanHttpResponse {
         require(maxBodyBytes in 1..MAX_RESPONSE_BYTES)
-        val request = buildRequest(address, port, method, pathAndQuery, headers, body)
+        val peer = address.copyOf()
+        val request = buildRequest(peer, port, method, pathAndQuery, headers, body)
         Socket().use { socket ->
             onSocket(socket)
             try {
-                socket.connect(InetSocketAddress(InetAddress.getByAddress(address), port), connectTimeoutMs)
+                socket.connect(InetSocketAddress(InetAddress.getByAddress(peer), port), connectTimeoutMs)
             } catch (e: IOException) {
                 throw LanConnectException(e)
             }
@@ -112,13 +117,15 @@ internal object LanHttpTransport {
         onSocket: (Socket) -> Unit = {},
         onStep: (RequestStep) -> Unit = {}
     ): LanHttpStream {
-        val request = buildRequest(address, port, method, pathAndQuery, headers, body)
+        require(maxBodyBytes in 1..MAX_STREAM_BYTES)
+        val peer = address.copyOf()
+        val request = buildRequest(peer, port, method, pathAndQuery, headers, body)
         val socket = Socket()
         try {
             onSocket(socket)
             onStep(RequestStep.CONNECTING)
             try {
-                socket.connect(InetSocketAddress(InetAddress.getByAddress(address), port), connectTimeoutMs)
+                socket.connect(InetSocketAddress(InetAddress.getByAddress(peer), port), connectTimeoutMs)
             } catch (e: IOException) {
                 throw LanConnectException(e)
             }
@@ -145,23 +152,28 @@ internal object LanHttpTransport {
         headers: Map<String, String>,
         body: ByteArray?
     ): ByteArray {
-        val ipv6Loopback = address.size == 16 && InetAddress.getByAddress(address).isLoopbackAddress
-        require(address.size == 4 || ipv6Loopback) { "Wi-Fi addresses must be IPv4." }
+        val host = when (address.size) {
+            4 -> address.joinToString(".") { (it.toInt() and 0xff).toString() }
+            16 -> if (address.contentEquals(ByteArray(16).apply { this[15] = 1 })) "[::1]" else ""
+            else -> ""
+        }
+        require(host == "[::1]" || host == "127.0.0.1" || CompanionUrlSafety.privateIpv4(host) != null) {
+            "Plain HTTP requires a private Wi-Fi address or loopback."
+        }
         require(port in 1..65535) { "Invalid port." }
         require(method == "GET" || method == "POST") { "Unsupported method." }
         require(pathAndQuery.startsWith("/") && pathAndQuery.none { it.isWhitespace() || it.code < 0x21 || it.code > 0x7e }) {
             "Invalid request path."
         }
-        val host = if (ipv6Loopback) "[::1]" else address.joinToString(".") { (it.toInt() and 0xff).toString() }
         val lines = ArrayList<String>()
         lines += "$method $pathAndQuery HTTP/1.1"
         lines += "Host: $host:$port"
         lines += "Connection: close"
-        val reserved = setOf("host", "connection", "content-length", "transfer-encoding")
+        val seen = mutableSetOf<String>()
         for ((name, value) in headers) {
-            require(TOKEN.matches(name)) { "Invalid header name." }
-            require(name.lowercase() !in reserved) { "Header $name is set by the transport." }
-            require(value.none { it == '\r' || it == '\n' || it.code == 0 }) { "Invalid header value." }
+            val key = name.lowercase()
+            require(key in requestHeaders && seen.add(key)) { "Invalid local request header." }
+            require(value.all { it.code in 0x20..0x7e }) { "Invalid header value." }
             lines += "$name: $value"
         }
         if (body != null) lines += "Content-Length: ${body.size}"

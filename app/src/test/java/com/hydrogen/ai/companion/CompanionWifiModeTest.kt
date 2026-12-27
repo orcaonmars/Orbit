@@ -19,6 +19,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Assert.fail
 import org.junit.Test
@@ -146,6 +147,49 @@ class CompanionWifiModeTest {
         } finally {
             LocalServerPresets.pcHost = saved
         }
+    }
+
+    @Test
+    fun plainTransportAcceptsOnlyThePrivateAndLoopbackDestinations() {
+        fun request(ip: ByteArray) = LanHttpTransport.buildRequest(ip, 18812, "GET", "/health", emptyMap(), null)
+        for (host in listOf("10.0.2.2", "172.16.0.1", "192.168.1.4", "100.64.0.1", "127.0.0.1", "::1")) {
+            val bytes = request(InetAddress.getByName(host).address)
+            val expected = if (host == "::1") "[::1]" else host
+            assertTrue(String(bytes, Charsets.US_ASCII).contains("Host: $expected:18812\r\n"))
+        }
+        for (host in listOf("192.0.2.42", "0.0.0.0", "169.254.0.1", "100.128.0.1", "172.32.0.1", "2001:db8::1")) {
+            assertThrows(IllegalArgumentException::class.java) { request(InetAddress.getByName(host).address) }
+        }
+    }
+
+    @Test
+    fun plainStreamChecksLimitsBeforeCreatingASocket() {
+        for (limit in listOf(0L, LanHttpTransport.MAX_STREAM_BYTES + 1)) {
+            assertThrows(IllegalArgumentException::class.java) {
+                LanHttpTransport.open(
+                    byteArrayOf(127, 0, 0, 1), 18812, "GET", "/health", emptyMap(), null,
+                    connectTimeoutMs = 500, readTimeoutMs = 500, maxBodyBytes = limit,
+                    onSocket = { fail("Invalid stream limit reached the socket") }
+                )
+            }
+        }
+    }
+
+    @Test
+    fun plainTransportOnlyAcceptsTheHeadersUsedByPairingAndLocalModels() {
+        val address = byteArrayOf(10, 0, 2, 2)
+        fun request(headers: Map<String, String>) =
+            LanHttpTransport.buildRequest(address, 18812, "GET", "/health", headers, null)
+        for (name in listOf("Authorization", "proxy-authorization", "X-Api-Key", "Cookie", "X-Provider-Token")) {
+            val error = assertThrows(IllegalArgumentException::class.java) {
+                request(mapOf(name to "private-value"))
+            }
+            assertFalse(error.message.orEmpty().contains("private-value"))
+        }
+        assertThrows(IllegalArgumentException::class.java) {
+            request(mapOf("Accept" to "application/json", "accept" to "text/plain"))
+        }
+        assertThrows(IllegalArgumentException::class.java) { request(mapOf("Accept" to "bad\rvalue")) }
     }
 
     @Test
