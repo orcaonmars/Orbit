@@ -104,7 +104,7 @@ check(titles, "provider cards")
 for title in titles:
     check(f"| {title} |" in guide or f"**{title}:**" in guide, title)
 
-for file in (ROOT / "CONTRIBUTING.md", DOCS / "FAQ.md", DOCS / "PROVIDERS.md", DOCS / "OLLAMA.md",
+for file in (DOCS / "README.md", ROOT / "CONTRIBUTING.md", DOCS / "FAQ.md", DOCS / "PROVIDERS.md", DOCS / "OLLAMA.md",
              DOCS / "DESKTOP-PREVIEW.md", DOCS / "GOOD-FIRST-ISSUES.md"):
     text = file.read_text(encoding="utf-8")
     for link in re.findall(r"\]\(([^)]+)\)", text):
