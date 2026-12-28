@@ -33,8 +33,7 @@ internal class ProviderCopy(context: Context, private val resources: Resources) 
     }
 
     private val serviceTemplates by lazy {
-        serviceCopy.map { id ->
-            val wording = english.getString(id)
+        (serviceCopy.map { it to english.getString(it) } + OlderCopy.named.map { (wording, id) -> id to wording }).map { (id, wording) ->
             val groupBySlot = mutableMapOf<Int, Int>()
             val regex = buildString {
                 var end = 0
@@ -56,14 +55,14 @@ internal class ProviderCopy(context: Context, private val resources: Resources) 
     }
 
     private fun serviceName(name: String): String = when (name.lowercase(Locale.ROOT)) {
-        "the service", "this service", "service" -> resources.getString(R.string.ui_the_service)
+        "the provider", "this provider", "provider", "the service", "this service", "service" -> resources.getString(R.string.ui_the_service)
         "the server" -> resources.getString(R.string.locale_the_server)
         "the ai server" -> resources.getString(R.string.locale_the_ai_server)
         else -> name
     }
 
     private fun known(body: String): String? {
-        literal[body]?.let { return resources.getString(it) }
+        (literal[body] ?: OlderCopy.messages[body])?.let { return resources.getString(it) }
         templates.firstNotNullOfOrNull { (id, regex) ->
             regex?.matchEntire(body)?.let { match -> resources.getString(id, match.groupValues[1]) }
         }?.let { return it }
@@ -104,6 +103,11 @@ internal class ProviderCopy(context: Context, private val resources: Resources) 
         busyWait.matchEntire(body)?.groupValues?.get(1)?.toIntOrNull()?.let {
             return resources.getString(R.string.locale_the_service_is_busy_trying_again_in_seconds, it)
         }
+        longChat.matchEntire(body)?.let {
+            val count = it.groupValues[1].toIntOrNull() ?: 1
+            return if (count == 1) resources.getString(R.string.ui_long_chat_the_oldest_message_isn_t_sent_to) + "。"
+            else resources.getString(R.string.ui_long_chat_the_oldest_1_d_messages_aren_t, count) + "。"
+        }
         backupCount.matchEntire(body)?.groupValues?.get(1)?.toIntOrNull()?.let {
             return resources.getString(R.string.locale_saved_the_first_key_as_your_main_key, it)
         }
@@ -115,7 +119,7 @@ internal class ProviderCopy(context: Context, private val resources: Resources) 
         if (body.startsWith(deletionPrefix) && body.endsWith(deletionSuffix)) {
             val names = body.removePrefix(deletionPrefix).removeSuffix(deletionSuffix)
             // One established category itself contains commas. Match it as one unit.
-            val combined = "saved connections, prompts, personas or cached files"
+            val combined = "saved models, prompts, assistants or cached files"
             val parts = if (names.endsWith(combined)) {
                 names.removeSuffix(combined).removeSuffix(", ").split(", ").filter(String::isNotEmpty) + combined
             } else names.split(", ")
@@ -143,8 +147,9 @@ internal class ProviderCopy(context: Context, private val resources: Resources) 
         if (body.length > 2_048) return null
         known(body)?.let { return it }
         localNotice(body)?.let { return it }
-        if (body.endsWith(NetworkErrorClassifier.MAY_COUNT_IT)) {
-            return explainKnown(body.removeSuffix(NetworkErrorClassifier.MAY_COUNT_IT))
+        val mayCount = listOf(NetworkErrorClassifier.MAY_COUNT_IT, OlderCopy.MAY_COUNT_IT).firstOrNull(body::endsWith)
+        if (mayCount != null) {
+            return explainKnown(body.removeSuffix(mayCount))
                 ?.let { it + resources.getString(R.string.error_may_count_it) }
         }
         triedBackup.find(body)?.let { retry ->
@@ -187,7 +192,7 @@ internal class ProviderCopy(context: Context, private val resources: Resources) 
     private fun photoReadingFailure(body: String, temporary: Boolean): String? {
         val where = readingPhotos.find(body) ?: return null
         val before = body.substring(0, where.range.first)
-        val cause = before.removeSuffix(" " + PhotoBatchReader.MAY_STILL_COUNT)
+        val cause = before.removeSuffix(" " + PhotoBatchReader.MAY_STILL_COUNT).removeSuffix(" " + OlderCopy.MAY_STILL_COUNT)
         val translated = message(cause, temporary)
         if (translated == temporaryFailureWording(cause, temporary)) return null
         val (all, first, last, total) = where.destructured
@@ -262,7 +267,7 @@ internal class ProviderCopy(context: Context, private val resources: Resources) 
         private val sentenceEnd = Regex("""\. """)
         private val reportedQuote = Regex(""" ([^\r\n]{1,256}?) says: "([\s\S]{1,200})""" + '"')
         /** What a connection test found on a server that lists its models, as the relay backend words it. */
-        private val foundServer = Regex("""(Server found|Model server found on your Wi-Fi|Connected\. The service lists)(?: with)? (\d+) models?; (no model picked(?: yet)?|model list is empty|'([^\r\n]{1,256})' (is listed|is available|isn't listed|is not in its list))\. (.*)""")
+        private val foundServer = Regex("""(Server found|Model server found on your Wi-Fi|Connected\. The provider lists)(?: with)? (\d+) models?; (no model picked(?: yet)?|model list is empty|'([^\r\n]{1,256})' (is listed|is available|isn't listed|is not in its list))\. (.*)""")
         private val connectionTails = mapOf(
             "The key isn't checked here. Send a message to test a reply." to
                 listOf(R.string.connection_key_unchecked, R.string.connection_send_test),
@@ -273,6 +278,14 @@ internal class ProviderCopy(context: Context, private val resources: Resources) 
         private val readingPhotos =
             Regex(" This happened while Orbit was reading (?:all (\\d+) photos|photos (\\d+) to (\\d+) of (\\d+))\\.$")
         private val serviceCopy = intArrayOf(
+            R.string.error_reply_cut_off,
+            R.string.error_reply_no_answer,
+            R.string.notice_photos_in_parts,
+            R.string.notice_photos_in_grids,
+            R.string.notice_photos_too_many,
+            R.string.notice_photos_older,
+            R.string.notice_photo_not_sendable,
+            R.string.notice_request_too_large,
             R.string.import_photos_failed_named,
             R.string.import_not_an_image,
             R.string.import_over_limit,
@@ -303,8 +316,9 @@ internal class ProviderCopy(context: Context, private val resources: Resources) 
         )
         private val partialRecovery = Regex("""(?:(\d+) saved chats?(?: and (\d+) messages?)?|(\d+) messages?) couldn't be read and (?:was|were) left out\. A copy is kept on this phone\.""")
         private val triedBackup = Regex(""" Orbit also tried your (\d+) backup keys?\.$""")
-        private val busyWait = Regex("""The service is busy\. Trying again in (\d+) seconds?\.""")
-        private val backupCount = Regex("""Saved the first key as your main key and kept the others as backup keys \((\d+) now\)\. Turn on Use backup keys to try them when the main key stops working\.""")
+        private val busyWait = Regex("""The provider is busy\. Trying again in (\d+) seconds?\.""")
+        private val longChat = Regex("""Long chat: the oldest (?:(\d+) messages aren't|message isn't) sent to this model\. (?:They stay|It stays) in the chat\.""")
+        private val backupCount = Regex("""The first key is your main key\. The others \((\d+)\) are backup keys\. Turn on Use backup keys to try them\.""")
         private val backupChange = listOf(
             Regex("""Your main key for ([^\r\n]{1,256}) was briefly rate-limited, so Orbit used backup key (\d+) for this message\. Your main key was kept\.""") to R.string.locale_your_main_key_for_was_briefly_rate_limited,
             Regex("""Your main key for ([^\r\n]{1,256}) hit a limit or stopped working, so Orbit used backup key (\d+)\. It is now your main key\.""") to R.string.locale_your_main_key_for_hit_a_limit_or,
@@ -314,7 +328,7 @@ internal class ProviderCopy(context: Context, private val resources: Resources) 
         private val privacyCategories = mapOf(
             "PC pairing" to R.string.locale_pc_pairing,
             "API keys" to R.string.locale_api_keys,
-            "connection settings" to R.string.locale_connection_settings,
+            "model settings" to R.string.locale_connection_settings,
             "unsent drafts" to R.string.locale_unsent_drafts,
             "recovery copies" to R.string.locale_recovery_copies,
             "memory" to R.string.locale_memory,
@@ -322,7 +336,7 @@ internal class ProviderCopy(context: Context, private val resources: Resources) 
             "projects" to R.string.locale_projects,
             "error log" to R.string.locale_error_log,
             "attachments" to R.string.locale_attachments,
-            "saved connections, prompts, personas or cached files" to R.string.locale_saved_connections_prompts_personas_or_cached_files,
+            "saved models, prompts, assistants or cached files" to R.string.locale_saved_connections_prompts_personas_or_cached_files,
         )
         private val omittedShare = Regex("""(\d+) unsupported item\(s\) skipped""")
         private val repeatedShare = Regex("""(\d+) repeated photo\(s\) left out""")
@@ -333,6 +347,17 @@ internal class ProviderCopy(context: Context, private val resources: Resources) 
             "adding photos to the draft" to R.string.locale_adding_photos_to_the_draft,
         )
         val fixed = intArrayOf(
+            R.string.model_test_answered,
+            R.string.model_test_slow,
+            R.string.picture_refused,
+            R.string.picture_none,
+            R.string.picture_too_large,
+            R.string.picture_not_offered,
+            R.string.picture_not_saved,
+            R.string.picture_no_service,
+            R.string.picture_no_key,
+            R.string.live_dropped,
+            R.string.live_cap_first,
             R.string.connection_quota_caveat,
             R.string.connection_quota_only,
             R.string.connection_openrouter_free,
@@ -341,6 +366,8 @@ internal class ProviderCopy(context: Context, private val resources: Resources) 
             R.string.locale_couldn_t_restore_unsent_drafts_restart_orbit_before,
             R.string.locale_couldn_t_save_unsent_drafts_free_up_storage,
             R.string.locale_an_unsaved_message_was_recovered_in_its_chat,
+            R.string.queue_full,
+            R.string.queue_needs_review,
             R.string.locale_your_saved_chats_came_from_a_newer_version,
             R.string.locale_your_chats_file_is_too_large_to_read,
             R.string.locale_orbit_couldn_t_back_up_the_damaged_chats,
@@ -377,6 +404,10 @@ internal class ProviderCopy(context: Context, private val resources: Resources) 
             R.string.locale_no_reply_came_back,
             R.string.locale_the_reply_failed_so_voice_chat_stopped,
             R.string.locale_voice_chat_stopped,
+            R.string.tools_voice,
+            R.string.tools_turned_down,
+            R.string.tools_cap_reached,
+            R.string.tools_never_answered,
             R.string.locale_the_reply_had_nothing_to_read_aloud,
             R.string.locale_couldn_t_save_changes_to_your_notes,
             R.string.locale_couldn_t_save_changes_to_your_profile,
@@ -453,6 +484,7 @@ internal class ProviderCopy(context: Context, private val resources: Resources) 
         val shaped = intArrayOf(
             R.string.connection_relay_up,
             R.string.locale_moved_to,
+            R.string.tools_running,
             R.string.locale_answered_this_message_your_chosen_model_is_unchanged,
             R.string.import_failed,
             R.string.import_photos_failed,

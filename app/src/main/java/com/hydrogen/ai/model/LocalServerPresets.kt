@@ -96,7 +96,7 @@ object LocalServerPresets {
             "Running LM Studio or Ollama on your PC? Tap a preset. A phone reaches the PC over USB " +
                 "(adb reverse tcp:1234 tcp:1234) or your home Wi-Fi; other servers need an https:// address."
         isLocalServer(baseUrl) ->
-            "Local server: token optional. Enter the exact model id it lists, then Test connection."
+            "Local server: token optional. Enter the exact model ID it lists, then choose Save and test."
         isWifiServer(baseUrl) ->
             "Server on your Wi-Fi: no key is sent, and chats are not encrypted on your home network. " +
                 "LM Studio needs \"Serve on Local Network\" on."

@@ -98,13 +98,13 @@ class ChatHistoryPickerTest {
     @Test fun thePickerPreviewsCountsAtLargeTypeAndRequiresAnExplicitImport() {
         setup()
         compose.onNodeWithText("Import chats", useUnmergedTree = true).performScrollTo().assertTextFits()
-        compose.onNodeWithText("Choose conversations.json", substring = true, useUnmergedTree = true)
+        compose.onNodeWithText("Choose the export or backup file", substring = true, useUnmergedTree = true)
             .performScrollTo().assertTextFits()
         assertEquals(0, reads)
         choose()
         compose.onNodeWithText("Import \u201cOld notes\u201d?").assertIsDisplayed().assertTextFits()
         compose.onNodeWithText("1 chat is already here and was left out.", substring = true).assertIsDisplayed().assertTextFits()
-        compose.onNodeWithText(".\n\nNothing is sent", substring = true).assertExists()
+        compose.onNodeWithText("Nothing is sent now.", substring = true).assertExists()
         compose.onNodeWithText("Private text", substring = true).assertDoesNotExist()
         compose.onNodeWithText("Cancel").assertIsDisplayed().assertHeightIsAtLeast(48.dp).performClick()
         assertEquals(0, saves)
@@ -133,7 +133,7 @@ class ChatHistoryPickerTest {
             }
             choose()
             compose.onNodeWithText("Orbit can’t import this file", substring = true).assertIsDisplayed().assertTextFits()
-            compose.onNodeWithText("OK").performClick()
+            compose.onNodeWithText("Close").performClick()
         }
         assertEquals(0, reads)
         assertEquals(0, saves)

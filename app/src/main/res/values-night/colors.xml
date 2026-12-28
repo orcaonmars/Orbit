@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <!-- Dark pair for the "Ask Orbit" home-screen widget: Night surface, line and muted. -->
-    <color name="widget_surface">#FF222428</color>
-    <color name="widget_outline">#FF3A3D42</color>
-    <color name="widget_hint_text">#FFC2BAB0</color>
+    <color name="widget_surface">#FF1B1E22</color>
+    <color name="widget_outline">#FF343A40</color>
+    <color name="widget_hint_text">#FFA6ADB4</color>
 </resources>

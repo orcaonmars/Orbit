@@ -1,9 +1,16 @@
 package com.hydrogen.ai.desktop
 
+import com.hydrogen.ai.ui.theme.RunStage
+import com.hydrogen.ai.ui.theme.RunFeedback
+import com.hydrogen.ai.ui.components.OrbitFilterChip
+import com.hydrogen.ai.ui.components.OrbitTextField
 import androidx.compose.ui.platform.LocalResources
 import com.hydrogen.ai.R
 
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.foundation.background
@@ -26,9 +33,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.Button
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -38,14 +43,15 @@ import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.unit.dp
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.style.TextOverflow
 import com.hydrogen.ai.ui.OrbitButtonShape
 import com.hydrogen.ai.ui.theme.OrbitTheme
 import kotlinx.serialization.json.JsonElement
@@ -109,6 +115,14 @@ internal data class FleetItem(
 ) {
     /** The continuity word Orbit Desktop shows for this task: Watching, Restarted, Needs you, Paused or Done. */
     val watch get() = DeskWatch.fleet(status, health)
+
+    /** The PC reports a task that can't go on as "needs-attention", so no status here means it failed for good. */
+    val stage get() = when (status) {
+        "running" -> RunStage.RUNNING
+        "done" -> RunStage.DONE
+        "stopped" -> RunStage.STOPPED
+        else -> RunStage.WAITING
+    }
 
     /** A pending question can still be shown and announced when only the PC can answer. */
     val answerable get() = status == "needs-attention" && question.isNotEmpty()
@@ -261,26 +275,30 @@ internal fun DeskWatchBadge(watch: WatchView, modifier: Modifier = Modifier) {
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(OrbitTheme.space.xs)
     ) {
-        Icon(icon, null, Modifier.size(16.dp), tint = tint)
-        Text(label, style = OrbitTheme.type.labelLarge, color = tint)
+        Icon(icon, null, Modifier.size(OrbitTheme.icon.s), tint = tint)
+        Text(label, style = OrbitTheme.type.bodyMedium, color = tint)
     }
 }
 
 @Composable
-internal fun DeskFleetPanel(controller: DeskController) {
+internal fun DeskFleetPanel(controller: DeskController, wide: Boolean = false) {
     val uiResources = LocalResources.current
     val space = OrbitTheme.space
-    var creating by remember { mutableStateOf(false) }
-    var model by remember { mutableStateOf("") }
-    var goal by remember { mutableStateOf("") }
-    var provider by remember { mutableStateOf("any") }
-    var spendCap by remember { mutableStateOf("") }
-    var steering by remember { mutableStateOf<String?>(null) }
-    var guidance by remember { mutableStateOf("") }
+    var creating by rememberSaveable { mutableStateOf(false) }
+    var model by rememberSaveable { mutableStateOf("") }
+    var goal by rememberSaveable { mutableStateOf("") }
+    var provider by rememberSaveable { mutableStateOf("any") }
+    var spendCap by rememberSaveable { mutableStateOf("") }
+    var steering by rememberSaveable { mutableStateOf<String?>(null) }
+    var guidance by rememberSaveable { mutableStateOf("") }
     var sentTo by remember { mutableStateOf<String?>(null) }
     var sentNote by remember { mutableStateOf("") }
     val session = controller.draftSession
-    var asking by remember(session) { mutableStateOf<FleetAsk?>(null) }
+    var askedAbout by rememberSaveable { mutableStateOf<String?>(null) }
+    var asking by remember(session) {
+        mutableStateOf(controller.fleetItems.firstNotNullOfOrNull { item -> item.ask?.takeIf { it.approval == askedAbout } })
+    }
+    LaunchedEffect(asking) { askedAbout = asking?.approval }
     val review = controller.fleetFolderReview
     val answers = rememberFleetAnswers(session, controller.fleetItems)
     LaunchedEffect(controller.fleetItems) {
@@ -300,8 +318,8 @@ internal fun DeskFleetPanel(controller: DeskController) {
     val latestPending by rememberUpdatedState(pendingFocus)
     LaunchedEffect(controller.problem) { if (controller.problem != null) list.scrollToItem(0) }
     // If the layout changes before the first scroll lands, cancel and use the new exact placement.
-    LaunchedEffect(session, pendingFocus) {
-        val target = pendingFocus ?: return@LaunchedEffect
+    LaunchedEffect(session, pendingFocus, wide) {
+        val target = pendingFocus?.takeUnless { wide } ?: return@LaunchedEffect
         fun currentPlacement(): FleetFocusRow? {
             if (session !== controller.draftSession || latestPending != target) return null
             return controller.fleetItems.planOrdered().fleetFocusRow(controller.alertFocus, creating, controller.lead?.id)
@@ -319,6 +337,8 @@ internal fun DeskFleetPanel(controller: DeskController) {
     }
     val leadReview = controller.leadReview
     val leadRun = controller.lead
+    RunFeedback(controller.fleetItems.associate { "task-${it.id}" to it.stage } +
+        listOfNotNull(leadRun?.let { "lead-${it.id}" to it.stage }))
     if (leadReview != null && leadRun != null) DeskLeadReviewPanel(leadReview, leadRun, session, ready, controller.problem,
         { controller.closeLeadReview(leadReview) }, { controller.applyLead(leadReview) },
         { file, line, note -> controller.commentLead(leadReview, file, line, note) },
@@ -333,116 +353,166 @@ internal fun DeskFleetPanel(controller: DeskController) {
             if (session === controller.draftSession) controller.decideFleet(request, approve, confirmed)
         }
     )
+    val overview: @Composable () -> Unit = {
+        FleetOverview(controller.fleetItems, creating, controller.busy, controller.problem) {
+            if (creating) controller.useTextFleet()
+            creating = !creating
+        }
+    }
+    val leadCard: @Composable (DeskLeadRun) -> Unit = { run ->
+        DeskLeadCard(run, session, ready && controller.problem == null, assign = { task, model ->
+            if (session === controller.draftSession) controller.assignLeadModel(run, task, model)
+        }, allow = { task, raise ->
+            if (session === controller.draftSession) controller.raiseLeadCap(run, task, raise)
+        }, review = {
+            if (session === controller.draftSession) controller.openLeadReview(run)
+        }) { action, note, sent ->
+            if (session === controller.draftSession) controller.actOnLead(run, action, note, sent)
+        }
+    }
+    val newTask: @Composable () -> Unit = {
+        DeskCard {
+            DeskHeading(if (review == null) uiResources.getString(R.string.ui_new_text_task) else uiResources.getString(R.string.ui_new_folder_task))
+            DeskHint(if (provider in localFleetProviders)
+                uiResources.getString(R.string.ui_runs_on_on_your_pc_no_api_key_is, fleetProviders.getValue(provider))
+                else uiResources.getString(R.string.ui_uses_an_api_key_saved_on_your_pc_your))
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(space.s)) {
+                fleetProviders.forEach { (id, label) ->
+                    OrbitFilterChip(provider == id, { provider = id }, { Text(when (id) {
+                        "any" -> uiResources.getString(R.string.ui_any)
+                        "custom" -> uiResources.getString(R.string.ui_custom)
+                        else -> label
+                    }) }, enabled = ready,
+                        modifier = Modifier.heightIn(min = space.touch))
+                }
+            }
+            OrbitTextField(model, { if (it.length <= 256) model = it }, uiResources.getString(R.string.ui_model_id),
+                Modifier.fillMaxWidth(), enabled = ready)
+            val target = Triple(provider, model, review to review?.selected)
+            DeskDraftField(session, DeskDraft.Goal, target, goal, ready) { goal = it }
+            val cap = FleetSpendCap.parse(spendCap)
+            val capValid = spendCap.isBlank() || cap != null
+            OrbitTextField(spendCap, { if (it.length <= 12) spendCap = it }, uiResources.getString(R.string.fleet_spend_cap_label),
+                Modifier.fillMaxWidth(), enabled = ready,
+                placeholder = uiResources.getString(R.string.chat_spend_cap_none),
+                supportingText = uiResources.getString(if (capValid) R.string.fleet_spend_cap_help else R.string.fleet_spend_cap_invalid),
+                isError = !capValid,
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal))
+            val sent = { goal = ""; spendCap = ""; creating = false }
+            FleetStartActions(
+                review, ready, goal.isNotBlank() && model.isNotBlank() && capValid,
+                loadFolders = controller::reviewFleetFolders, useText = controller::useTextFleet,
+                startText = {
+                    if (session === controller.draftSession && capValid) controller.startFleet(goal, model, provider, cap, sent)
+                },
+                startShared = { folder ->
+                    if (session === controller.draftSession && capValid) {
+                        controller.startSharedFleet(folder, goal, model, provider, cap, sent)
+                    }
+                }
+            )
+        }
+    }
+    val taskCard: @Composable (FleetItem) -> Unit = { item ->
+        val fromAlert = item.id == focus?.task
+        DeskCard(highlight = fromAlert || item.watch.tone == WatchTone.Attention) {
+            if (fromAlert) DeskHint(uiResources.getString(R.string.ui_opened_from_your_task_alert))
+            FleetTaskHeading(item)
+            if (item.note.isNotBlank() && item.status !in setOf("done", "stopped", "paused") && !item.answerable) DeskHint(item.note)
+            if (sentTo == item.id && steering != item.id) {
+                Text(sentNote, Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+                    style = OrbitTheme.type.bodyMedium, color = OrbitTheme.colors.positive)
+            }
+            FleetAnswerReview(item, session, answers, ready) { answer, clear ->
+                if (session === controller.draftSession) {
+                    controller.answerFleet(item, answer) {
+                        clear()
+                        sentTo = item.id
+                        sentNote = "Answer sent to your PC."
+                    }
+                }
+            }
+            if (controller.info?.fleetDecide == true) FleetAskReview(item, ready, review = { asking = it }) { ask ->
+                if (session === controller.draftSession) controller.decideFleet(ask, approve = false, confirmedRisk = false)
+            }
+            controller.receipts[item.id]?.let { DeskReceipts(it) }
+            if (steering == item.id && item.steerable) {
+                DeskDraftField(controller.draftSession, DeskDraft.Guidance, item.id, guidance, ready) {
+                    guidance = it
+                }
+                FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(space.s, Alignment.End)) {
+                    TextButton({ steering = null; guidance = "" }, enabled = ready) { Text(uiResources.getString(R.string.saved_prompts_cancel)) }
+                    Button({
+                        controller.steerFleet(item, guidance) {
+                            guidance = ""
+                            steering = null
+                            sentTo = item.id
+                            sentNote = "Guidance sent. The task reads it on its next turn."
+                        }
+                    }, enabled = ready && guidance.isNotBlank(), shape = OrbitButtonShape) { Text(uiResources.getString(R.string.ui_send)) }
+                }
+            }
+            FleetControls(item, ready, steering == item.id,
+                onGuide = { steering = item.id; guidance = ""; sentTo = null },
+                onAction = { controller.changeFleet(item, it) })
+            if (item.status == "running" && item.ask == null) {
+                DesktopFollowButton(controller, DesktopTaskKey(AlertArea.FLEET, item.id))
+            }
+        }
+    }
+    if (wide) {
+        var picked by rememberSaveable { mutableStateOf<String?>(null) }
+        LaunchedEffect(requestedFocus) { if (requestedFocus != null) picked = requestedFocus }
+        val shown = ordered.shownInDetail(picked, leadRun?.id)
+        DeskPanes(list = {
+            LazyColumn(state = list, contentPadding = PaddingValues(space.m), verticalArrangement = Arrangement.spacedBy(space.s)) {
+                item(key = "navigation") { DeskNavigation(controller) }
+                item(key = "overview") { overview() }
+                if (leadRun != null) item(key = "lead") {
+                    DeskPaneRow(!creating && shown == null, ready, { creating = false; picked = leadRun.id }) {
+                        Text(uiResources.getString(R.string.fleet_lead_title), style = OrbitTheme.type.labelMedium, color = OrbitTheme.colors.muted)
+                        Text(leadRun.goal, style = OrbitTheme.type.titleSmall, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                    }
+                }
+                items(ordered, key = { fleetTaskRowKey(it.id) }) { item ->
+                    DeskPaneRow(!creating && item.id == shown?.id, ready, { creating = false; picked = item.id }) {
+                        Text(item.title.ifBlank { uiResources.getString(R.string.ui_untitled_task) }, style = OrbitTheme.type.titleSmall,
+                            maxLines = 2, overflow = TextOverflow.Ellipsis)
+                        DeskWatchBadge(item.watch)
+                    }
+                }
+                item(key = "task-alerts") { DesktopAlertControls() }
+                item(key = "disconnect") { TextButton(controller::disconnect) { Text(uiResources.getString(R.string.ui_disconnect_from_pc)) } }
+            }
+        }) {
+            // Each task starts at its own top.
+            key(if (creating) "new" else shown?.id) {
+                Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(space.l)) {
+                    when {
+                        creating -> newTask()
+                        shown != null -> taskCard(shown)
+                        leadRun != null -> leadCard(leadRun)
+                    }
+                }
+            }
+        }
+        return
+    }
     LazyColumn(state = list, contentPadding = PaddingValues(space.l), verticalArrangement = Arrangement.spacedBy(space.m)) {
         item(key = "navigation") { DeskNavigation(controller) }
-        item(key = "overview") {
-            FleetOverview(controller.fleetItems, creating, controller.busy, controller.problem) {
-                if (creating) controller.useTextFleet()
-                creating = !creating
-            }
-        }
+        item(key = "overview") { overview() }
         item(key = "task-alerts") { DesktopAlertControls() }
-        controller.lead?.let { run ->
-            item(key = "lead") {
-                DeskLeadCard(run, session, ready && controller.problem == null, assign = { task, model ->
-                    if (session === controller.draftSession) controller.assignLeadModel(run, task, model)
-                }, allow = { task, raise ->
-                    if (session === controller.draftSession) controller.raiseLeadCap(run, task, raise)
-                }, review = {
-                    if (session === controller.draftSession) controller.openLeadReview(run)
-                }) { action, note, sent ->
-                    if (session === controller.draftSession) controller.actOnLead(run, action, note, sent)
-                }
-            }
-        }
-        if (creating) item(key = "new-task") {
-            DeskCard {
-                DeskHeading(if (review == null) uiResources.getString(R.string.ui_new_text_task) else uiResources.getString(R.string.ui_new_folder_task))
-                DeskHint(if (provider in localFleetProviders)
-                    uiResources.getString(R.string.ui_runs_on_on_your_pc_no_api_key_is, fleetProviders.getValue(provider))
-                    else uiResources.getString(R.string.ui_uses_an_api_key_saved_on_your_pc_your))
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(space.s)) {
-                    fleetProviders.forEach { (id, label) ->
-                        FilterChip(provider == id, { provider = id }, { Text(when (id) {
-                            "any" -> uiResources.getString(R.string.ui_any)
-                            "custom" -> uiResources.getString(R.string.ui_custom)
-                            else -> label
-                        }) }, enabled = ready,
-                            modifier = Modifier.heightIn(min = space.touch))
-                    }
-                }
-                OutlinedTextField(model, { if (it.length <= 256) model = it }, Modifier.fillMaxWidth(),
-                    enabled = ready, label = { Text(uiResources.getString(R.string.ui_model_id)) }, shape = OrbitTheme.shapes.m, singleLine = true)
-                val target = Triple(provider, model, review to review?.selected)
-                DeskDraftField(session, DeskDraft.Goal, target, goal, ready) { goal = it }
-                val cap = FleetSpendCap.parse(spendCap)
-                val capValid = spendCap.isBlank() || cap != null
-                OutlinedTextField(spendCap, { if (it.length <= 12) spendCap = it }, Modifier.fillMaxWidth(),
-                    enabled = ready, label = { Text(uiResources.getString(R.string.fleet_spend_cap_label)) },
-                    placeholder = { Text(uiResources.getString(R.string.chat_spend_cap_none)) },
-                    supportingText = { Text(uiResources.getString(if (capValid) R.string.fleet_spend_cap_help else R.string.fleet_spend_cap_invalid)) },
-                    isError = !capValid, singleLine = true, shape = OrbitTheme.shapes.m,
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal))
-                val sent = { goal = ""; spendCap = ""; creating = false }
-                FleetStartActions(
-                    review, ready, goal.isNotBlank() && model.isNotBlank() && capValid,
-                    loadFolders = controller::reviewFleetFolders, useText = controller::useTextFleet,
-                    startText = {
-                        if (session === controller.draftSession && capValid) controller.startFleet(goal, model, provider, cap, sent)
-                    },
-                    startShared = { folder ->
-                        if (session === controller.draftSession && capValid) {
-                            controller.startSharedFleet(folder, goal, model, provider, cap, sent)
-                        }
-                    }
-                )
-            }
-        }
-        items(ordered, key = { fleetTaskRowKey(it.id) }, contentType = { "task" }) { item ->
-            val fromAlert = item.id == focus?.task
-            DeskCard(highlight = fromAlert || item.watch.tone == WatchTone.Attention) {
-                if (fromAlert) DeskHint(uiResources.getString(R.string.ui_opened_from_your_task_alert))
-                FleetTaskHeading(item)
-                if (item.note.isNotBlank() && item.status !in setOf("done", "stopped", "paused") && !item.answerable) DeskHint(item.note)
-                if (sentTo == item.id && steering != item.id) {
-                    Text(sentNote, Modifier.semantics { liveRegion = LiveRegionMode.Polite },
-                        style = OrbitTheme.type.bodyMedium, color = OrbitTheme.colors.positive)
-                }
-                FleetAnswerReview(item, session, answers, ready) { answer, clear ->
-                    if (session === controller.draftSession) {
-                        controller.answerFleet(item, answer) {
-                            clear()
-                            sentTo = item.id
-                            sentNote = "Answer sent to your PC."
-                        }
-                    }
-                }
-                if (controller.info?.fleetDecide == true) FleetAskReview(item, ready, review = { asking = it }) { ask ->
-                    if (session === controller.draftSession) controller.decideFleet(ask, approve = false, confirmedRisk = false)
-                }
-                if (steering == item.id && item.steerable) {
-                    DeskDraftField(controller.draftSession, DeskDraft.Guidance, item.id, guidance, ready) {
-                        guidance = it
-                    }
-                    FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(space.s, Alignment.End)) {
-                        TextButton({ steering = null; guidance = "" }, enabled = ready) { Text(uiResources.getString(R.string.saved_prompts_cancel)) }
-                        Button({
-                            controller.steerFleet(item, guidance) {
-                                guidance = ""
-                                steering = null
-                                sentTo = item.id
-                                sentNote = "Guidance sent. The task reads it on its next turn."
-                            }
-                        }, enabled = ready && guidance.isNotBlank(), shape = OrbitButtonShape) { Text(uiResources.getString(R.string.ui_send)) }
-                    }
-                }
-                FleetControls(item, ready, steering == item.id,
-                    onGuide = { steering = item.id; guidance = ""; sentTo = null },
-                    onAction = { controller.changeFleet(item, it) })
-            }
-        }
+        if (leadRun != null) item(key = "lead") { leadCard(leadRun) }
+        if (creating) item(key = "new-task") { newTask() }
+        items(ordered, key = { fleetTaskRowKey(it.id) }, contentType = { "task" }) { taskCard(it) }
         item { TextButton(controller::disconnect) { Text(uiResources.getString(R.string.ui_disconnect_from_pc)) } }
     }
+}
+
+/** The task to show beside the list: the one picked, else one that needs an answer. Null shows the lead's run, if any. */
+internal fun List<FleetItem>.shownInDetail(picked: String?, lead: String?): FleetItem? = when {
+    lead != null && picked == lead -> null
+    else -> firstOrNull { it.id == picked } ?: firstOrNull { it.watch.tone == WatchTone.Attention } ?: if (lead != null) null else firstOrNull()
 }
 
 /** The request itself opens in a full review. What can't be shown whole can only be declined. */

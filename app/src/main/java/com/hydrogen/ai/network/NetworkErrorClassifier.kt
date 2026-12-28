@@ -53,21 +53,21 @@ object NetworkErrorClassifier {
             is SocketTimeoutException ->
                 TIMEOUT to "$who took too long to answer. Try again, or pick a smaller model."
             is SSLException ->
-                TLS to "The secure connection to $who failed. Check the phone's date and time, and try another network."
+                TLS to "Orbit couldn't reach $who securely. Check the phone's date and time, and try another network."
             is NoRouteToHostException ->
                 UNREACHABLE to "This phone can't reach $who from this network. Check the Wi-Fi or the address."
             is ConnectException ->
                 REFUSED to if (ownServer) {
                     "Nothing answered at $who. Check that the server is running and that this phone can reach it."
                 } else {
-                    "$who refused the connection. Check the address, or try again in a moment."
+                    "$who isn't answering at this address. Check it, or try again in a moment."
                 }
             // Over USB the phone's own port forward accepts and then drops the connection when the PC's server is
             // stopped, so it arrives here rather than as a refusal.
             else -> if (ownServer) {
                 REFUSED to "Nothing answered at $who. Check that the server is running and that this phone can reach it."
             } else {
-                OTHER to "Orbit couldn't reach $who. Check your connection, then try again."
+                OTHER to "Orbit couldn't reach $who. Check your network, then try again."
             }
         }
         val sentence = message.replaceFirstChar { if (it == 't' && message.startsWith("the server")) 'T' else it }
@@ -92,13 +92,13 @@ object NetworkErrorClassifier {
     /** [error] from a chat request, saying what the recorded step proves. Unchanged unless [lostAfterSending]. */
     fun afterSending(error: ProviderError, hosted: Boolean): ProviderError {
         if (!lostAfterSending(error)) return error
-        val message = if (error.lastStep == RequestStep.SENT) "Your message was sent, but the connection ended before a reply arrived."
-        else "The reply started, but the connection ended before it was complete."
+        val message = if (error.lastStep == RequestStep.SENT) "Your message was sent, but no reply arrived."
+        else "The reply started, but was cut off before it was complete."
         return error.copy(userMessage = message + (if (hosted) MAY_COUNT_IT else "") + " Your message is saved.")
     }
 
     /** Added for a hosted service that may charge for this request although it brought no full reply. */
-    const val MAY_COUNT_IT = " The service may still count it."
+    const val MAY_COUNT_IT = " The provider may still count it."
 
     /** [failure] from reading photos in parts. Its own line about counting covers every part, so one is enough. */
     internal fun countedOnce(failure: ChatDispatchResult.Failure): ChatDispatchResult.Failure =

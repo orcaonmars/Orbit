@@ -1,6 +1,7 @@
 # How Orbit protects your data
 
 Orbit encrypts saved provider credentials and desktop pairing records with keys held by Android Keystore.
+Each profile has its own keys there. Profiles keep data apart; they are not a lock, and anyone who can open Orbit can open each of them.
 Connection diagnostics hide known credential values before they reach the error log.
 
 ## Pairing with Orbit Desktop
@@ -14,10 +15,54 @@ or file change needs a complete, unchanged preview. Risky commands require a sec
 Fleet guidance and replies do not approve actions. When an agent program on the PC asks for permission,
 the phone can approve only a request it shows in full, and only that one. Every command needs a second yes. You can revoke a phone from the PC.
 
+## Chat sync with your PC
+
+Nothing syncs until you turn it on in both apps and choose a chat. Chosen chats go straight to the paired PC over the same encrypted
+session, only while Orbit is on screen. Finished messages, their file names and the names of the models travel. Files, thinking, tool results,
+instructions, comparisons and temporary chats stay on this phone. The PC hides text that looks like a key before it sends a chat; this
+phone sends your messages as you wrote them. A chat that arrives from the PC asks you to choose a model before you can send from it, so
+nothing in it reaches a provider by surprise. Deleting a chat on one device leaves the other copy alone. Another PC starts with sync off.
+
 ## PC file sharing (Orbit PC Companion)
 
 Use a current version of Orbit PC Companion. Both USB and Wi-Fi pairing verify that the PC knows
 the code without sending the code itself. Subsequent requests use authenticated encryption.
+
+## Live voice
+
+Off until you start it, each time. While it is on, your voice goes straight from the phone to OpenAI with your key, together with your
+instructions and up to 30 recent messages of the chat as text. Photos and files stay on the phone. Orbit keeps the words and never the sound. It ends when
+you leave the screen, after two quiet minutes, when another app needs the sound, or at the chat's spending cap. Without headphones the microphone sends silence while
+the model speaks.
+
+## Tool servers
+
+A tool server (MCP) is someone else's computer: it gets what a model sends to its tools, and its answers go to your model. Add only servers you
+trust. Orbit connects to them over HTTPS, and encrypts their addresses, keys and sign-ins on the phone. Each tool asks before every use, showing all it would send,
+until you choose **Always allow**; when a server changes a tool, that choice ends. A tool is never repeated by itself. If a connection is lost
+halfway, it may have run anyway. A tool's answer can hold text that tries to steer the model, so be careful with **Always allow** for tools that
+change or send something.
+
+## Online backup
+
+Online backup is off until you set up a folder on your own server, and nothing is sent until you tap **Back up now**. Your chats are
+encrypted on the phone with AES-256 and a key made from your backup password. The server never gets that password, and Orbit doesn't
+keep it. If you forget it, the backups can't be opened. Only `https://` addresses are accepted, and Orbit never follows the server to
+another address with your sign-in. The server can still see when you back up and how large the file is.
+
+## Provider codes
+
+A QR code can come from anyone, so reading one only fills in the setup page, after a review that leads with the address.
+Orbit names a provider by its address, never by the name in the code. It refuses the same addresses as the setup page,
+and also ones with a user name, query or fragment. A key in a code is ignored unless you say it is yours. Codes that Orbit
+makes never hold a key.
+
+## Scheduled prompts
+
+A scheduled prompt goes to the provider you chose for it, at the times you set. It carries the message and Orbit's standard
+instructions, not your personal details, memory, projects or tools. The key stays in the Android Keystore. A request that
+was cut off is never sent again by itself, because it may have been billed. The notification shows the prompt's name,
+never the answer.
 
 ## Plain HTTP on your home Wi-Fi
 
@@ -38,12 +83,17 @@ Public hosts always need HTTPS.
 
 ## Checking for new versions
 
-Orbit asks once whether it may check GitHub for new versions, and does nothing before a yes. It then asks for the newest
-version number at most once a day. GitHub sees your IP address and the word "Orbit". The app never downloads or installs
-an update. Settings turns the check on or off.
+Orbit asks once, after your first few replies, whether it may check GitHub for new versions, and does nothing before a yes.
+It then asks for the newest version number at most once a day. GitHub sees your IP address and the word "Orbit". The app
+never downloads or installs an update. Android is asked for notifications only when the first new version is found.
+Settings turns the check on or off.
 
 ## Crash reports
 
-After a crash, Orbit keeps one short report on the phone and shows it at the next start. It has the app, Android and phone
-version, the type of error and where in the code it happened. It leaves out the error message, because that can quote a
-chat, a key or an address. Nothing is sent unless you choose GitHub or email and then send it there yourself.
+Crash reports are off by default. Turn on **Settings > Data controls > Save crash reports** to keep the most recent
+report on this phone. Turning it off deletes the saved report.
+
+On the next start you can read or delete the report. It lists the Orbit version, Android API level, error types and
+code locations. Orbit leaves out exception messages and file names and filters key patterns. Nothing is shared
+automatically. Choosing email opens a draft. Choosing GitHub sends the report to GitHub to fill in the issue form.
+You can edit or discard the draft. Submitted issues are public.

@@ -1,16 +1,18 @@
 package com.hydrogen.ai.desktop
 
+import com.hydrogen.ai.ui.components.orbitChoice
 import androidx.compose.ui.platform.LocalResources
 import com.hydrogen.ai.R
 
+import androidx.activity.compose.LocalActivity
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.VerticalDivider
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
@@ -18,13 +20,16 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.text.style.TextAlign
+import com.hydrogen.ai.model.AdaptiveLayout
 import com.hydrogen.ai.ui.OrbitIndicator
 import com.hydrogen.ai.ui.theme.OrbitIcons
 import android.content.Context
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -48,6 +53,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
@@ -60,11 +67,18 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.hydrogen.ai.ui.orbitArrival
+import com.hydrogen.ai.ui.components.OrbitProblem
 import com.hydrogen.ai.ui.theme.OrbitTheme
 import androidx.compose.ui.unit.dp
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 internal object DesktopEntry {
     const val enabled = true
+
+    /** What was open when the screen turned. The next screen takes it, and leaving Orbit never sets it. */
+    internal var turned: DeskResume? = null
     fun forget(context: Context) {
         DesktopAlertService.stop(context, clearNotices = true)
         DeskVault(context).forget()
@@ -73,18 +87,34 @@ internal object DesktopEntry {
     /** Whether an Orbit Desktop pairing is saved. Used by the privacy page, which must not decrypt anything. */
     fun isPaired(context: Context): Boolean = DeskVault(context).hasPairing()
 
+    /** Names the saved pairing without keeping its keys. Null when no PC is paired. */
+    suspend fun pairingId(context: Context): String? = withContext(Dispatchers.IO) {
+        DeskVault(context).load()?.use { it.alertPairingId() }
+    }
+
+    /** Runs while Orbit is on screen. Nothing connects until the owner turned sync on. */
+    suspend fun syncChats(context: Context, sync: ChatSync) {
+        val vault = DeskVault(context)
+        sync.run({ pairingId(context) }) { events, use -> ChatSync.connect(vault, events, use) }
+    }
+
     @Composable
     fun Panel(
         onClose: () -> Unit,
         alertToken: String? = null,
         onOpenPcFiles: (() -> Unit)? = null,
-        onModelDraft: ((DeskModelDraft) -> Unit)? = null
+        onModelDraft: ((DeskModelDraft) -> Unit)? = null,
+        chatSync: ChatSync? = null,
+        chatTitle: (String) -> String? = { null }
     ) {
         val uiResources = LocalResources.current
         val context = LocalContext.current.applicationContext
         val scope = rememberCoroutineScope()
         val alert = remember(alertToken) { alertToken?.let(DesktopAlertNotifications(context)::lookup) }
         val controller = remember(alert) { DeskController(scope, DeskVault(context), initialAlert = alert) }
+        val activity = LocalActivity.current
+        val resume = remember(controller) { turned.takeIf { alert == null }.also { turned = null } }
+        var resumed by remember(controller) { mutableStateOf(false) }
         val owner = LocalLifecycleOwner.current
         var active by remember { mutableStateOf(false) }
         var attemptedAlert by remember { mutableStateOf(false) }
@@ -92,6 +122,12 @@ internal object DesktopEntry {
             if (alert != null && active && controller.saved != null && !controller.busy && !attemptedAlert) {
                 attemptedAlert = true
                 controller.connect()
+            }
+        }
+        LaunchedEffect(active, controller.saved, controller.busy, resume) {
+            if (resume != null && active && controller.saved != null && !controller.busy && !resumed) {
+                resumed = true
+                controller.resume(resume)
             }
         }
         DisposableEffect(owner, controller) {
@@ -103,6 +139,7 @@ internal object DesktopEntry {
                     }
                     Lifecycle.Event.ON_STOP -> {
                         active = false
+                        if (activity?.isChangingConfigurations == true) turned = controller.resumePoint()
                         controller.disconnect()
                     }
                     else -> Unit
@@ -114,8 +151,19 @@ internal object DesktopEntry {
                 controller.disconnect()
             }
         }
+        AskAfterPairing(controller)
+        val shownTask = controller.task?.summary?.id
+        val fleetShown = controller.showingFleet && shownTask == null
+        DisposableEffect(active, shownTask, fleetShown) {
+            DesktopAlertService.onScreen = { key ->
+                active && if (key.area == AlertArea.PROJECT) key.id == shownTask else fleetShown
+            }
+            onDispose { DesktopAlertService.onScreen = { false } }
+        }
         val close = { controller.disconnect(); onClose() }
         val task = controller.task
+        // A turn can move the same task between the full screen and the detail pane.
+        val reviews = task?.let { rememberDeskTaskReviews(it) }
         val info = controller.info
         val files = controller.filePage
         val back: () -> Unit = when {
@@ -131,31 +179,16 @@ internal object DesktopEntry {
             )
         ) {
             val space = OrbitTheme.space
+            val wide = info != null && files == null && isDeskWide()
+            val widest = if (wide) Modifier.fillMaxWidth() else Modifier.widthIn(max = OrbitTheme.width.chat).fillMaxWidth()
             Surface(Modifier.fillMaxSize(), color = OrbitTheme.colors.bg) {
                 Column(
                     Modifier.fillMaxSize().safeDrawingPadding().imePadding(),
                     horizontalAlignment = Alignment.CenterHorizontally
                 ) {
-                    Row(
-                        Modifier.widthIn(max = 720.dp).fillMaxWidth().padding(horizontal = space.xs, vertical = space.xs),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        if (task != null || files != null) {
-                            IconButton(onClick = back, enabled = !controller.busy) {
-                                Icon(OrbitIcons.ArrowBack, if (files != null) uiResources.getString(R.string.ui_return_to_projects) else uiResources.getString(R.string.ui_all_desktop_tasks))
-                            }
-                        } else {
-                            Icon(OrbitIcons.Computer, null, Modifier.padding(space.m), tint = OrbitTheme.colors.accent)
-                        }
-                        Text(uiResources.getString(R.string.studio_settings_desktop), Modifier.weight(1f).semantics { heading() },
-                            style = OrbitTheme.type.titleMedium)
-                        if (info != null && files == null) IconButton(onClick = controller::refresh, enabled = !controller.busy) {
-                            Icon(OrbitIcons.Refresh, uiResources.getString(R.string.ui_refresh_desktop))
-                        }
-                        IconButton(onClick = close) { Icon(OrbitIcons.Close, uiResources.getString(R.string.ui_close_desktop)) }
-                    }
+                    DeskTopBar(controller, back, close, wide)
                     // A refresh must not push the entire task or pairing form down.
-                    androidx.compose.foundation.layout.Box(Modifier.widthIn(max = 720.dp).fillMaxWidth().height(space.xs)) {
+                    androidx.compose.foundation.layout.Box(widest.height(space.xs)) {
                         if (controller.busy && info != null) {
                             LinearProgressIndicator(Modifier.fillMaxWidth().semantics {
                                 contentDescription = if (files != null) uiResources.getString(R.string.ui_checking_files) else uiResources.getString(R.string.ui_updating_desktop)
@@ -163,16 +196,19 @@ internal object DesktopEntry {
                         }
                     }
                     val page = when {
+                        wide -> if (controller.showingFleet) "fleet" else "tasks"
                         task != null -> task.summary.id
                         files != null -> "shared-files"
                         info == null -> "pair"
                         controller.showingFleet -> "fleet"
                         else -> "tasks"
                     }
-                    Column(Modifier.widthIn(max = 720.dp).fillMaxWidth().weight(1f).orbitArrival(page)) {
+                    Column(widest.weight(1f).orbitArrival(page)) {
                         when {
-                            task != null -> DeskTaskPanel(controller, task)
-                            info != null && controller.showingFleet -> DeskFleetPanel(controller)
+                            info != null && controller.showingFleet -> DeskFleetPanel(controller, wide)
+                            info != null && wide -> DeskProjects(controller, info, onOpenPcFiles, onModelDraft,
+                                offerFileReview = alertToken == null, reviews = reviews)
+                            task != null -> DeskTaskPanel(controller, task, reviews = reviews)
                             info != null && files != null -> DeskFilePanel(
                                 info.name, files, controller.busy, back, { controller.rootFolders(files) },
                                 controller::requestFile, controller::checkFile
@@ -182,6 +218,8 @@ internal object DesktopEntry {
                             else -> DeskPairPanel(
                                 controller, active,
                                 onOpenPcFiles = onOpenPcFiles,
+                                onForget = { if (chatSync != null) scope.launch { runCatching { chatSync.clear() } } },
+                                chatSync = chatSync?.let { sync -> { ChatSyncSection(sync, chatTitle) { pairingId(context) } } },
                                 alertHint = when {
                                     alertToken == null -> null
                                     alert == null -> "This alert expired. Open the task list to see the latest status."
@@ -196,6 +234,68 @@ internal object DesktopEntry {
             }
         }
     }
+}
+
+/** The title of the PC window, with Back on a task or a file page. */
+@Composable
+internal fun DeskTopBar(controller: DeskController, back: () -> Unit, close: () -> Unit, wide: Boolean = false) {
+    val uiResources = LocalResources.current
+    val space = OrbitTheme.space
+    val task = controller.task
+    val info = controller.info
+    val files = controller.filePage
+    Row(
+        (if (wide) Modifier else Modifier.widthIn(max = OrbitTheme.width.chat)).fillMaxWidth()
+            .padding(horizontal = space.xs, vertical = space.xs),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        // With the list beside it, a task has nothing to go back to.
+        if ((task != null && !wide) || files != null) {
+            IconButton(onClick = back, enabled = !controller.busy) {
+                Icon(OrbitIcons.ArrowBack, if (files != null) uiResources.getString(R.string.ui_return_to_projects) else uiResources.getString(R.string.ui_all_desktop_tasks))
+            }
+        } else {
+            Icon(OrbitIcons.Computer, null, Modifier.padding(space.m), tint = OrbitTheme.colors.accent)
+        }
+        Text(uiResources.getString(R.string.studio_settings_desktop), Modifier.weight(1f).semantics { heading() },
+            style = OrbitTheme.type.titleMedium)
+        if (info != null && files == null) IconButton(onClick = controller::refresh, enabled = !controller.busy) {
+            Icon(OrbitIcons.Refresh, uiResources.getString(R.string.ui_refresh_desktop))
+        }
+        IconButton(onClick = close) { Icon(OrbitIcons.Close, uiResources.getString(R.string.ui_close_desktop)) }
+    }
+}
+
+/** The same rule as for the chat list: wide enough for both, and tall enough for the keyboard. */
+@Composable
+internal fun isDeskWide(): Boolean {
+    val window = LocalWindowInfo.current.containerDpSize
+    return AdaptiveLayout.isTwoPane(window.width.value.toInt(), window.height.value.toInt(), LocalDensity.current.fontScale)
+}
+
+/** A list with what is chosen in it beside it, each scrolling on its own. */
+@Composable
+internal fun DeskPanes(list: @Composable () -> Unit, detail: @Composable () -> Unit) {
+    Row(Modifier.fillMaxSize()) {
+        Box(Modifier.width(AdaptiveLayout.CHAT_LIST_PANE_WIDTH_DP.dp).fillMaxHeight()) { list() }
+        VerticalDivider(color = OrbitTheme.colors.line)
+        Box(Modifier.weight(1f).fillMaxHeight(), contentAlignment = Alignment.TopCenter) {
+            Box(Modifier.widthIn(max = OrbitTheme.width.chat).fillMaxSize()) { detail() }
+        }
+    }
+}
+
+/** One row of a list beside its detail. The chosen one is filled, and read out as chosen. */
+@Composable
+internal fun DeskPaneRow(selected: Boolean, enabled: Boolean, choose: () -> Unit, content: @Composable ColumnScope.() -> Unit) {
+    val space = OrbitTheme.space
+    Column(
+        Modifier.fillMaxWidth().clip(OrbitTheme.shapes.m)
+            .background(if (selected) OrbitTheme.colors.surface2 else Color.Transparent)
+            .orbitChoice(selected, enabled = enabled, role = Role.Tab, onClick = choose)
+            .heightIn(min = space.touch).padding(space.m),
+        verticalArrangement = Arrangement.spacedBy(space.xs), content = content
+    )
 }
 
 @Composable
@@ -218,7 +318,7 @@ internal fun DeskHint(text: String) {
 
 /** Keep changing content in the scrolling pane, not above it. This also leaves space for the keyboard. */
 @Composable
-internal fun DeskNavigation(controller: DeskController) {
+internal fun DeskNavigation(controller: DeskController, tabs: Boolean = controller.task == null) {
     val uiResources = LocalResources.current
     val space = OrbitTheme.space
     val colors = OrbitTheme.colors
@@ -228,7 +328,7 @@ internal fun DeskNavigation(controller: DeskController) {
             Icon(OrbitIcons.Lock, null, Modifier.size(space.l), tint = colors.positive)
             Text(uiResources.getString(R.string.ui_connected_to, name), style = OrbitTheme.type.bodySmall, color = colors.muted)
         }
-        if (controller.task == null) {
+        if (tabs) {
             Row(
                 Modifier.fillMaxWidth().selectableGroup().background(colors.surface2, OrbitTheme.shapes.l)
                     .padding(space.xs),
@@ -240,11 +340,11 @@ internal fun DeskNavigation(controller: DeskController) {
                     Box(
                         Modifier.weight(1f).clip(OrbitTheme.shapes.m)
                             .background(if (selected) colors.surface else Color.Transparent)
-                            .selectable(selected, enabled = !controller.busy, role = Role.Tab) { controller.showFleet(fleet) }
+                            .orbitChoice(selected, enabled = !controller.busy, role = Role.Tab) { controller.showFleet(fleet) }
                             .heightIn(min = space.touch).padding(vertical = space.s),
                         contentAlignment = Alignment.Center
                     ) {
-                        Text(label, style = OrbitTheme.type.labelLarge, textAlign = TextAlign.Center,
+                        Text(label, style = OrbitTheme.type.bodyMedium, textAlign = TextAlign.Center,
                             color = if (selected) colors.accent else colors.muted)
                     }
                 }
@@ -274,8 +374,7 @@ internal fun DeskProblem(message: String, retry: (() -> Unit)? = null) {
         Modifier.fillMaxWidth().background(colors.surface2, OrbitTheme.shapes.m).padding(space.m),
         verticalArrangement = Arrangement.spacedBy(space.xs)
     ) {
-        Text(message, Modifier.semantics { liveRegion = LiveRegionMode.Polite },
-            color = colors.negative, style = OrbitTheme.type.bodyMedium)
+        OrbitProblem(message)
         if (retry != null) TextButton(retry) { Text(uiResources.getString(R.string.ui_refresh_tasks)) }
     }
 }
@@ -307,7 +406,7 @@ internal fun DeskIntro(
     ) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(space.s)) {
             Icon(icon, null, Modifier.size(space.xl), tint = colors.accent)
-            Text(overline, style = OrbitTheme.type.labelLarge, color = colors.text)
+            Text(overline, style = OrbitTheme.type.labelMedium, color = colors.text)
         }
         Text(title, Modifier.fillMaxWidth().semantics { heading() }, style = OrbitTheme.type.headlineSmall, color = colors.text)
         Text(detail, style = OrbitTheme.type.bodyMedium, color = colors.text)

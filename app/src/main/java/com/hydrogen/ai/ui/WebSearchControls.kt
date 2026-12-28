@@ -1,10 +1,13 @@
 package com.hydrogen.ai.ui
 
+import com.hydrogen.ai.ui.components.OrbitNote
+import com.hydrogen.ai.ui.components.OrbitNotices
 import androidx.compose.ui.platform.LocalResources
 import com.hydrogen.ai.R
 
+import com.hydrogen.ai.ui.components.OrbitDialog
+import com.hydrogen.ai.ui.components.OrbitDialogAction
 import com.hydrogen.ai.ui.theme.OrbitIcons
-import android.widget.Toast
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.relocation.BringIntoViewRequester
@@ -18,13 +21,9 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.sizeIn
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.withFrameNanos
@@ -90,23 +89,19 @@ internal fun WebSearchButton(
         }
     }
     if (confirm) {
-        AlertDialog(
-            onDismissRequest = { confirm = false },
-            title = { Text(if (paused) uiResources.getString(R.string.ui_web_search_paused) else uiResources.getString(R.string.ui_let_search_the_web, provider.provider)) },
-            text = {
-                Text(
-                    if (paused) uiResources.getString(R.string.ui_this_chat_has_images_start_a_new_text_chat)
-                    else searchDisclosure(provider, uiResources) + "\n\n" + uiResources.getString(R.string.locale_this_choice_is_saved_for_this_connection_tap),
-                    modifier = Modifier.verticalScroll(rememberScrollState())
-                )
-            },
-            confirmButton = {
-                TextButton(onClick = { confirm = false; onChange(!enabled) }) {
-                    Text(if (enabled) uiResources.getString(R.string.ui_turn_off) else uiResources.getString(R.string.ui_allow_search))
-                }
-            },
-            dismissButton = { TextButton(onClick = { confirm = false }) { Text(uiResources.getString(R.string.saved_prompts_cancel)) } }
-        )
+        OrbitDialog(
+            title = if (paused) uiResources.getString(R.string.ui_web_search_paused) else uiResources.getString(R.string.ui_let_search_the_web, provider.provider),
+            onDismiss = { confirm = false },
+            confirm = OrbitDialogAction(uiResources.getString(if (enabled) R.string.ui_turn_off else R.string.ui_allow_search)) { confirm = false; onChange(!enabled) },
+            dismiss = OrbitDialogAction(uiResources.getString(R.string.saved_prompts_cancel)) { confirm = false }
+        ) {
+            if (paused) Text(uiResources.getString(R.string.ui_this_chat_has_images_start_a_new_text_chat))
+            else {
+                OrbitNote(searchDisclosure(provider, uiResources), uiResources.getString(R.string.locale_can_use_this_chat_s_text_including_pasted_details),
+                    style = OrbitTheme.type.bodyMedium)
+                Text(uiResources.getString(R.string.locale_this_choice_is_saved_for_this_connection_tap))
+            }
+        }
     }
 }
 
@@ -155,7 +150,7 @@ internal fun WebSearchSources(result: WebSearchResult?) {
             Icon(OrbitIcons.Web, null, tint = colors.accent, modifier = Modifier.size(space.xl))
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(space.xxs)) {
                 Text(if (sources.size == 1) uiResources.getString(R.string.ui_1_source) else uiResources.getString(R.string.ui_sources, sources.size),
-                    style = OrbitTheme.type.labelLarge, color = colors.text)
+                    style = OrbitTheme.type.labelMedium, color = colors.text)
                 if (!expanded) Text(
                     sources.map { it.domain }.distinct().joinToString(", "),
                     style = OrbitTheme.type.bodySmall, color = colors.muted
@@ -170,7 +165,7 @@ internal fun WebSearchSources(result: WebSearchResult?) {
                         try {
                             handler.openUri(source.url)
                         } catch (_: IllegalArgumentException) {
-                            Toast.makeText(context, uiResources.getString(R.string.ui_no_browser_could_open_this_source), Toast.LENGTH_SHORT).show()
+                            OrbitNotices.show(uiResources.getString(R.string.ui_no_browser_could_open_this_source))
                         }
                     }
                     .padding(horizontal = space.m, vertical = space.s),

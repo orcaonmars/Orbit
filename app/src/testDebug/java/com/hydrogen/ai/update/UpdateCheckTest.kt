@@ -2,6 +2,7 @@ package com.hydrogen.ai.update
 
 import android.Manifest
 import android.app.Notification
+import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.content.Context
 import android.content.Intent
@@ -48,6 +49,28 @@ class UpdateCheckTest {
         updates().checkIfDue()
         assertEquals(0, calls)
         assertTrue(shown.isEmpty())
+    }
+
+    @Test fun theQuestionWaitsForThreeRepliesAndASecondOpening() {
+        updates().opened()
+        assertFalse(updates().mayAsk(3))
+        updates().opened()
+        assertFalse(updates().mayAsk(2))
+        assertTrue(updates().mayAsk(3))
+        repeat(9) { updates().opened() }
+        // Only what the question needs is kept.
+        assertEquals(2, prefs.getInt("opens", 0))
+        updates().allow(false)
+        assertFalse(updates().mayAsk(3))
+    }
+
+    @Test fun androidIsAskedForNotificationsOnceAndOnlyAboutANewVersion() = runBlocking {
+        assertFalse(updates().takePermissionRequest())
+        updates().allow(true)
+        assertFalse(updates().takePermissionRequest())
+        updates().checkIfDue()
+        assertTrue(updates().takePermissionRequest())
+        assertFalse(updates().takePermissionRequest())
     }
 
     @Test fun turningItOffStopsLaterChecks() = runBlocking {
@@ -143,6 +166,42 @@ class UpdateCheckTest {
         assertNull(exchange("302 Found", "", "Location: http://127.0.0.1:9/elsewhere\r\n").second)
     }
 
+    @Test fun newUpdateChannelsAreQuiet() {
+        val manager = app.getSystemService(NotificationManager::class.java)
+        shadowOf(app).grantPermissions(Manifest.permission.POST_NOTIFICATIONS)
+        assertTrue(UpdateNotification(app).show("1.3.0"))
+        val channel = manager.getNotificationChannel(UpdateNotification.CHANNEL)
+        assertEquals(NotificationManager.IMPORTANCE_LOW, channel.importance)
+        assertNull(channel.sound)
+        assertFalse(channel.shouldVibrate())
+    }
+
+    @Test fun existingUpdateChannelsAlsoGetASilentNotice() {
+        val manager = app.getSystemService(NotificationManager::class.java)
+        manager.createNotificationChannel(
+            NotificationChannel(UpdateNotification.CHANNEL, "Updates", NotificationManager.IMPORTANCE_DEFAULT)
+                .apply { enableVibration(true) }
+        )
+        shadowOf(app).grantPermissions(Manifest.permission.POST_NOTIFICATIONS)
+        assertTrue(UpdateNotification(app).show("1.3.0"))
+        val notice = manager.activeNotifications.single().notification
+        // A silent child can never alert on its own, even if an older channel has sound enabled.
+        assertTrue(notice.group != null)
+        assertEquals(Notification.GROUP_ALERT_SUMMARY, notice.groupAlertBehavior)
+        assertEquals(0, notice.flags and Notification.FLAG_GROUP_SUMMARY)
+        assertEquals(UpdateNotification.CHANNEL, notice.channelId)
+    }
+
+    @Test fun aDisabledUpdateChannelStaysOff() {
+        val manager = app.getSystemService(NotificationManager::class.java)
+        manager.createNotificationChannel(
+            NotificationChannel(UpdateNotification.CHANNEL, "Updates", NotificationManager.IMPORTANCE_NONE)
+        )
+        shadowOf(app).grantPermissions(Manifest.permission.POST_NOTIFICATIONS)
+        assertFalse(UpdateNotification(app).show("1.3.0"))
+        assertTrue(manager.activeNotifications.isEmpty())
+    }
+
     @Test fun theNotificationOpensOnlyTheReleasePage() {
         val manager = app.getSystemService(NotificationManager::class.java)
         shadowOf(app).denyPermissions(Manifest.permission.POST_NOTIFICATIONS)
@@ -166,7 +225,11 @@ class UpdateCheckTest {
         assertEquals(
             setOf(
                 "ACCESS_NETWORK_STATE", "INTERNET", "FOREGROUND_SERVICE", "FOREGROUND_SERVICE_DATA_SYNC",
-                "POST_NOTIFICATIONS", "FOREGROUND_SERVICE_CONNECTED_DEVICE", "CHANGE_NETWORK_STATE", "RECORD_AUDIO"
+                "POST_NOTIFICATIONS", "FOREGROUND_SERVICE_CONNECTED_DEVICE", "CHANGE_NETWORK_STATE", "RECORD_AUDIO",
+                // WorkManager, for scheduled prompts: finish a run, and keep the times after a restart.
+                "WAKE_LOCK", "RECEIVE_BOOT_COMPLETED",
+                // Android 16 can promote the running notification for a task the owner chose to follow.
+                "POST_PROMOTED_NOTIFICATIONS"
             ),
             asked.orEmpty().filter { it.startsWith("android.permission.") }.map { it.substringAfterLast('.') }.toSet()
         )

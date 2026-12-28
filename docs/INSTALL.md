@@ -7,7 +7,7 @@ can change your mind later without losing your chats.
 
 1. On your phone, open the [latest release](https://github.com/orcaonmars/Orbit/releases/latest) and download the `.apk` file under **Assets**.
 2. Open the file. If Android asks, allow your browser to install apps.
-3. Open Orbit and [connect a service](PROVIDERS.md).
+3. Open Orbit and [connect a provider](PROVIDERS.md).
 
 To check the file first, follow [Verify a download](../SECURITY.md#verify-a-download).
 
@@ -24,12 +24,19 @@ To add it by hand, choose **Add app** and fill in:
 | App source URL | `https://github.com/orcaonmars/Orbit` |
 | Filter APKs by regular expression | `Orbit-Android-.*\.apk` |
 
-The filter fits version 1.2.0 and later. Version 1.1.0 has another file name, so leave the filter empty for that one.
+The filter matches downloads from 1.2.0 onward. The 1.1.0 release uses `Orbit-1.1.0.apk`.
+
+## Check the signing certificate
+
+On a computer with the Android SDK Build Tools, run `apksigner verify --print-certs <file>`.
+Replace `<file>` with the path to the APK. The command must succeed. Compare the **certificate SHA-256 digest**
+with the one in [SECURITY.md](../SECURITY.md#verify-a-download). Stop if they differ.
+The APK checksum changes with each release. The certificate identifies the signer.
 
 ## If Android stops the install
 
 Google is starting to check who makes the apps you install, country by country from January 2027. Orbit's developer isn't
-registered yet, so a phone with that check stops a normal install. Android has a setting for this, and it takes 24 hours the first time:
+registered yet, so a phone with that check stops a normal install. The [Android setup](https://support.google.com/android/answer/17588095?hl=en) takes 24 hours the first time.
 
 1. Turn on developer options: open **Settings → About phone** and tap **Build number** seven times.
 2. Open **Settings → System → Developer options** and turn on **Allow apps from unverified developers**.

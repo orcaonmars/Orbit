@@ -1,4 +1,5 @@
 import org.jetbrains.kotlin.gradle.dsl.JvmTarget
+import java.nio.file.Files
 
 plugins {
     alias(libs.plugins.android.application)
@@ -38,7 +39,10 @@ val pdfExportRequested = gradle.startParameter.taskNames.any { it.substringAfter
 /** The device test for diagrams (androidTest/DiagramInstrumentation.kt). */
 val DIAGRAM_RUNNER = "com.hydrogen.ai.DiagramInstrumentation"
 val diagramRequested = gradle.startParameter.taskNames.any { it.substringAfterLast(':') == "diagramDeviceTest" }
-if (listOf(photoFlowRequested, securityRequested, pdfExportRequested, diagramRequested).count { it } > 1) {
+/** The device test for interactive visuals (androidTest/VisualInstrumentation.kt). */
+val VISUAL_RUNNER = "com.hydrogen.ai.VisualInstrumentation"
+val visualRequested = gradle.startParameter.taskNames.any { it.substringAfterLast(':') == "visualDeviceTest" }
+if (listOf(photoFlowRequested, securityRequested, pdfExportRequested, diagramRequested, visualRequested).count { it } > 1) {
     throw GradleException("Run the device tests one at a time: each installs its own test runner.")
 }
 
@@ -61,6 +65,7 @@ if (orbitSigningRequested && !(orbitSigningStore.isPresent && orbitSigningAlias.
 android {
     namespace = "com.hydrogen.ai"
     compileSdk = 36
+    buildToolsVersion = "36.0.0"
 
     defaultConfig {
         // Permanent public ID of the released app. Never change it: phones treat a new ID as a different app,
@@ -76,6 +81,7 @@ android {
                 securityRequested -> SECURITY_RUNNER
                 pdfExportRequested -> PDF_EXPORT_RUNNER
                 diagramRequested -> DIAGRAM_RUNNER
+                visualRequested -> VISUAL_RUNNER
                 else -> "com.hydrogen.ai.CredentialStoreInstrumentation"
             }
         )
@@ -185,7 +191,22 @@ val stageLayoutTestSdk by tasks.registering(Sync::class) {
 tasks.withType<Test>().configureEach {
     if (name == "testDebugUnitTest") {
         inputs.files(stageLayoutTestSdk).withPathSensitivity(PathSensitivity.RELATIVE)
-        systemProperty("robolectric.dependency.dir", testLayoutSdkDir.get().asFile.absolutePath)
+        val sdk = testLayoutSdkDir.get().asFile
+        systemProperty("robolectric.dependency.dir", sdk.absolutePath)
+        // Robolectric 4.18 opens the SDK's jar URL as a file name, leaving %20 in place of spaces.
+        // Ask Windows for the same directory's short name after Sync has created it. The checkout
+        // path is only the working directory and never part of the command.
+        if (File.separatorChar == '\\' && ' ' in sdk.absolutePath) {
+            doFirst {
+                val cmd = File(System.getenv("SystemRoot"), "System32/cmd.exe")
+                val query = ProcessBuilder(cmd.path, "/d", "/u", "/c", "for %I in (.) do @echo %~fsI")
+                    .directory(sdk).start()
+                val short = query.inputStream.bufferedReader(Charsets.UTF_16LE).use { it.readText().trim() }
+                if (query.waitFor() == 0 && short.isNotEmpty() && Files.isSameFile(sdk.toPath(), File(short).toPath())) {
+                    systemProperty("robolectric.dependency.dir", short)
+                }
+            }
+        }
         // Draws the README, page and store pictures. scripts/capture_screens.py sets the folder; other runs leave it out.
         if (!providers.environmentVariable("ORBIT_CAPTURE_DIR").isPresent) exclude("**/DemoCaptures*")
     }
@@ -203,20 +224,25 @@ dependencies {
     implementation(libs.androidx.lifecycle.runtime.compose)
     implementation(libs.androidx.lifecycle.viewmodel.compose)
     implementation(libs.androidx.activity.compose)
+    implementation(libs.androidx.work.runtime)
+    implementation(libs.androidx.webkit)
 
     implementation(libs.androidx.compose.ui)
     implementation(libs.androidx.compose.ui.tooling.preview)
     implementation(libs.androidx.compose.material3)
     debugImplementation(libs.androidx.compose.ui.tooling)
     implementation(libs.noise)
+    implementation(libs.okhttp)
     implementation(libs.zxing)
 
     implementation(libs.kotlinx.serialization.json)
 
     debugImplementation(libs.androidx.compose.ui.test.manifest)
     testImplementation(libs.androidx.compose.ui.test)
+    testImplementation(libs.mockwebserver)
     testImplementation(libs.robolectric)
     testImplementation(libs.junit)
+    testImplementation(libs.androidx.work.testing)
     testImplementation(libs.kotlinx.coroutines.test)
 }
 
@@ -284,7 +310,7 @@ registerDeviceTask(
     name = "pdfExportDeviceTest",
     runnerClass = PDF_EXPORT_RUNNER,
     passMarker = "ORBIT_PDF_EXPORT_PASS",
-    what = "Renders a multi-page PDF with a table and code, caches it and previews the first page, on a disposable emulator."
+    what = "Makes PDF, Word, PowerPoint and Excel files with formulas, drawings, code and tables in the real WebView, on a disposable emulator."
 )
 
 registerDeviceTask(
@@ -292,6 +318,13 @@ registerDeviceTask(
     runnerClass = DIAGRAM_RUNNER,
     passMarker = "ORBIT_DIAGRAM_PASS",
     what = "Draws diagrams in the real WebView and checks that nothing leaves it, on a disposable emulator."
+)
+
+registerDeviceTask(
+    name = "visualDeviceTest",
+    runnerClass = VISUAL_RUNNER,
+    passMarker = "ORBIT_VISUAL_PASS",
+    what = "Runs interactive visuals in the real WebView and checks that nothing leaves them, on a disposable emulator."
 )
 
 /**

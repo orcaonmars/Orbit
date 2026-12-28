@@ -1,18 +1,20 @@
 package com.hydrogen.ai.ui
 
+import com.hydrogen.ai.ui.components.OrbitSwitch
+import com.hydrogen.ai.ui.components.orbitToggle
+import com.hydrogen.ai.ui.components.OrbitNoticesOver
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Icon
-import androidx.compose.material3.Switch
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.semantics.Role
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.hydrogen.ai.data.LocalCrashReports
 import com.hydrogen.ai.update.LocalUpdateCheck
 import com.hydrogen.ai.update.UpdateCheck
 
@@ -67,11 +69,13 @@ import com.hydrogen.ai.ui.theme.OrbitTheme
 
 internal object StudioSettingsSearchKeywords {
     val PERSONAL = listOf("profile", "instructions", "prompt", "name")
+    val PROFILES = listOf("work", "private", "account", "switch", "separate")
     val MEMORY = listOf("remember", "facts", "context")
-    val APPEARANCE = listOf("theme", "dark", "light", "font", "text", "follow-up questions", "followup", "suggestions", "chips")
+    val APPEARANCE = listOf("theme", "dark", "light", "font", "text", "follow-up questions", "followup", "suggestions", "chips", "voice", "full-screen")
     val MODELS = listOf("provider", "providers", "api", "key", "openai", "anthropic", "claude", "gemini", "ollama", "local")
     val DESKTOP = listOf("pc", "pair", "qr", "computer", "fleet", "tasks", "review", "plan", "approvals",
         "companion", "sharing", "lan", "local", "server", "address", "browse", "files", "folders")
+    val TOOLS = listOf("mcp", "server", "servers", "plugins", "connectors", "permissions", "allow")
     val PRIVACY = listOf("data", "delete", "clear", "security")
     val BACKUP = listOf("save", "archive", "zip")
     val RESTORE = listOf("import", "recover", "unarchive")
@@ -105,17 +109,24 @@ fun StudioSettingsScreen(
     onQueryChange: (TextFieldValue) -> Unit,
     onPersonal: () -> Unit,
     onMemory: () -> Unit,
+    onProfiles: (() -> Unit)? = null,
     onModels: () -> Unit,
     onBackups: (() -> Unit)? = null,
     onAppearance: (() -> Unit)?,
     onPrivacy: () -> Unit,
+    onTools: (() -> Unit)? = null,
     onDesktop: () -> Unit,
     onAbout: () -> Unit,
     onBackup: () -> Unit,
     onRestore: () -> Unit,
+    onOnlineBackup: (() -> Unit)? = null,
+    onUsage: (() -> Unit)? = null,
+    onSchedule: (() -> Unit)? = null,
     onImportHistory: (() -> Unit)? = null,
     onPasteChatCode: (() -> Unit)? = null,
     onExportMarkdown: () -> Unit,
+    /** Off while the page slides away, so a second Back reaches what is under it. */
+    backEnabled: Boolean = true,
     onDismiss: () -> Unit
 ) {
     val uiResources = LocalResources.current
@@ -132,7 +143,11 @@ fun StudioSettingsScreen(
             searchKeywords = StudioSettingsSearchKeywords.MEMORY),
         if (onAppearance != null) SettingsDestination(stringResource(R.string.studio_settings_appearance),
             stringResource(R.string.studio_settings_appearance_hint), OrbitIcons.Contrast, onAppearance,
-            searchKeywords = StudioSettingsSearchKeywords.APPEARANCE) else null
+            searchKeywords = StudioSettingsSearchKeywords.APPEARANCE) else null,
+        onProfiles?.let {
+            SettingsDestination(stringResource(R.string.profiles), stringResource(R.string.profiles_hint), OrbitIcons.Folder, it,
+                searchKeywords = StudioSettingsSearchKeywords.PROFILES)
+        }
     )
     val sections = listOf(
         stringResource(R.string.studio_settings_preferences) to preferences,
@@ -145,6 +160,14 @@ fun StudioSettingsScreen(
                     stringResource(R.string.studio_settings_backups_hint), OrbitIcons.Refresh, it,
                     searchKeywords = listOf("fallback", "relay", "switch", "busy", "quota", "rate limit"))
             },
+            onTools?.let {
+                SettingsDestination(stringResource(R.string.tools), stringResource(R.string.tools_hint), OrbitIcons.Tune, it,
+                    searchKeywords = StudioSettingsSearchKeywords.TOOLS)
+            },
+            onSchedule?.let {
+                SettingsDestination(stringResource(R.string.schedule), stringResource(R.string.schedule_hint), OrbitIcons.Calendar, it,
+                    searchKeywords = listOf("automatic", "daily", "morning", "reminder", "timer", "repeat"))
+            },
             SettingsDestination(stringResource(R.string.studio_settings_desktop),
                 stringResource(R.string.studio_settings_desktop_hint), OrbitIcons.Computer, onDesktop,
                 searchKeywords = StudioSettingsSearchKeywords.DESKTOP)
@@ -153,15 +176,28 @@ fun StudioSettingsScreen(
             SettingsDestination(stringResource(R.string.studio_settings_privacy),
                 stringResource(R.string.studio_settings_privacy_hint), OrbitIcons.Shield, onPrivacy,
                 searchKeywords = StudioSettingsSearchKeywords.PRIVACY),
+            LocalCrashReports.current?.let { reports ->
+                SettingsDestination(stringResource(R.string.crash_report_setting),
+                    stringResource(R.string.crash_report_setting_hint), OrbitIcons.File, { reports.allow(!reports.enabled) },
+                    searchKeywords = listOf("crash", "report", "diagnostics", "privacy"), checked = reports.enabled)
+            },
+            onUsage?.let {
+                SettingsDestination(stringResource(R.string.usage), stringResource(R.string.usage_hint), OrbitIcons.Info, it,
+                    searchKeywords = listOf("cost", "spend", "money", "tokens", "bill", "price"))
+            },
             SettingsDestination(stringResource(R.string.studio_settings_backup),
                 stringResource(R.string.studio_settings_backup_hint), OrbitIcons.Archive, onBackup, actsHere = true,
                 searchKeywords = StudioSettingsSearchKeywords.BACKUP),
             SettingsDestination(stringResource(R.string.studio_settings_restore),
                 stringResource(R.string.studio_settings_restore_hint), OrbitIcons.Unarchive, onRestore, actsHere = true,
                 searchKeywords = StudioSettingsSearchKeywords.RESTORE),
+            onOnlineBackup?.let {
+                SettingsDestination(stringResource(R.string.online_backup), stringResource(R.string.online_backup_hint), OrbitIcons.Web, it,
+                    searchKeywords = listOf("webdav", "nextcloud", "cloud", "encrypted", "restore"))
+            },
             onImportHistory?.let {
                 SettingsDestination(uiResources.getString(R.string.ui_import_chats), uiResources.getString(R.string.ui_choose_conversations_json_from_a_chatgpt_export_or_a),
-                    OrbitIcons.Book, it, actsHere = true, searchKeywords = listOf("history", "transfer"))
+                    OrbitIcons.Book, it, actsHere = true, searchKeywords = listOf("history", "transfer", "migrate", "zip"))
             },
             onPasteChatCode?.let {
                 SettingsDestination(uiResources.getString(R.string.ui_paste_a_share_code), uiResources.getString(R.string.ui_add_a_chat_copied_from_orbit_desktop_text_only),
@@ -185,7 +221,7 @@ fun StudioSettingsScreen(
     // edge-to-edge) was sized to the display while its frame started below the status bar, clipping the last rows.
     // Predictive back: the page shrinks and fades with the swipe, and a cancelled swipe springs it back.
     var backProgress by remember { mutableFloatStateOf(0f) }
-    PredictiveBackHandler { progress: Flow<BackEventCompat> ->
+    PredictiveBackHandler(backEnabled) { progress: Flow<BackEventCompat> ->
         try {
             progress.collect { backProgress = it.progress }
             onDismiss()
@@ -204,8 +240,8 @@ fun StudioSettingsScreen(
         color = colors.bg,
         contentColor = colors.text
     ) {
-        SettingsViewport { results ->
-            Row(Modifier.widthIn(max = 640.dp).fillMaxWidth().padding(horizontal = space.l, vertical = space.s),
+        OrbitNoticesOver { SettingsViewport { results ->
+            Row(Modifier.widthIn(max = OrbitTheme.width.page).fillMaxWidth().padding(horizontal = space.l, vertical = space.s),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(space.s)) {
                 Text(settingsTitle, style = MaterialTheme.typography.titleLarge,
@@ -214,8 +250,8 @@ fun StudioSettingsScreen(
             }
             OrbitSearchField(query, onQueryChange, stringResource(R.string.studio_settings_search),
                 stringResource(R.string.studio_settings_clear_search),
-                modifier = Modifier.widthIn(max = 640.dp).padding(horizontal = space.l, vertical = space.s))
-            Column(results.widthIn(max = 640.dp).fillMaxWidth()
+                modifier = Modifier.widthIn(max = OrbitTheme.width.page).padding(horizontal = space.l, vertical = space.s))
+            Column(results.widthIn(max = OrbitTheme.width.page).fillMaxWidth()
                 .padding(horizontal = space.l, vertical = space.s),
                 verticalArrangement = Arrangement.spacedBy(space.xs)) {
                 if (sections.isEmpty()) {
@@ -240,7 +276,7 @@ fun StudioSettingsScreen(
                     }
                 }
             }
-        }
+        } }
     }
 }
 
@@ -248,15 +284,14 @@ fun StudioSettingsScreen(
 private fun updateDestinations(updates: UpdateCheck): List<SettingsDestination> {
     val context = LocalContext.current
     val state by updates.state.collectAsStateWithLifecycle()
-    val answer = rememberUpdateAnswer(updates)
     val allowed = state.allowed == true
     return listOfNotNull(
         state.available?.takeIf { allowed }?.let {
             SettingsDestination(stringResource(R.string.update_available, it), stringResource(R.string.update_open_page),
-                OrbitIcons.Sparkle, { openReleasePage(context) }, searchKeywords = StudioSettingsSearchKeywords.UPDATES)
+                OrbitIcons.Info, { openReleasePage(context) }, searchKeywords = StudioSettingsSearchKeywords.UPDATES)
         },
         SettingsDestination(stringResource(R.string.update_setting), stringResource(R.string.update_setting_hint),
-            OrbitIcons.Refresh, { answer(!allowed) }, searchKeywords = StudioSettingsSearchKeywords.UPDATES, checked = allowed)
+            OrbitIcons.Refresh, { updates.allow(!allowed) }, searchKeywords = StudioSettingsSearchKeywords.UPDATES, checked = allowed)
     )
 }
 
@@ -267,21 +302,21 @@ private fun SettingsSwitchRow(row: SettingsDestination, checked: Boolean) {
     val colors = OrbitTheme.colors
     Row(
         Modifier.fillMaxWidth().heightIn(min = space.row)
-            .toggleable(value = checked, role = Role.Switch) { row.open() }
+            .orbitToggle(value = checked, role = Role.Switch) { row.open() }
             .padding(horizontal = space.l, vertical = space.m),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(space.m)
     ) {
         row.icon?.let {
             Box(Modifier.size(36.dp).clip(CircleShape).background(colors.surface2), contentAlignment = Alignment.Center) {
-                Icon(it, contentDescription = null, modifier = Modifier.size(20.dp), tint = colors.muted)
+                Icon(it, contentDescription = null, modifier = Modifier.size(OrbitTheme.icon.m), tint = colors.muted)
             }
         }
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(space.xxs)) {
             Text(row.title, Modifier.fillMaxWidth(), style = MaterialTheme.typography.bodyLarge)
             row.subtitle?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = colors.muted) }
         }
-        Switch(checked = checked, onCheckedChange = null)
+        OrbitSwitch(checked)
     }
 }
 
@@ -289,9 +324,10 @@ private fun SettingsSwitchRow(row: SettingsDestination, checked: Boolean) {
 @Composable
 private fun SettingsViewport(content: @Composable (Modifier) -> Unit) {
     BoxWithConstraints(
-        Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().imePadding().orbitArrival()
+        Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().imePadding()
     ) {
-        val pinnedHeight = (OrbitTheme.space.touch + OrbitTheme.space.row) * 2 * LocalDensity.current.fontScale
+        // The title, the search field and about five rows of text, at the reader's text size.
+        val pinnedHeight = with(LocalDensity.current) { OrbitTheme.type.bodyLarge.lineHeight.toDp() } * 8
         val short = maxHeight < pinnedHeight
         val page = rememberScrollState()
         val list = rememberScrollState()

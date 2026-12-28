@@ -155,7 +155,7 @@ class ComparisonRecoveryTest {
 
         assertEquals(2, calls.size)
         assertEquals(before, shown(restored))
-        assertTrue(restored.uiState.value.notice.orEmpty().contains("service"))
+        assertTrue(restored.uiState.value.notice.orEmpty().contains("provider"))
         assertFalse(restored.uiState.value.isSending)
     }
 }

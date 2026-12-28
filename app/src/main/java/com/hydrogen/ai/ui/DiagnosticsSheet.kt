@@ -1,12 +1,13 @@
 package com.hydrogen.ai.ui
 
+import com.hydrogen.ai.ui.components.OrbitSheet
+import com.hydrogen.ai.ui.components.OrbitButtonStyle
+import com.hydrogen.ai.ui.components.OrbitButton
 import androidx.compose.ui.platform.LocalResources
 import com.hydrogen.ai.R
 
 import com.hydrogen.ai.ui.components.OrbitDialog
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.semantics.liveRegion
-import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalHapticFeedback
@@ -19,12 +20,9 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -38,6 +36,7 @@ import androidx.compose.ui.text.font.FontWeight
 import com.hydrogen.ai.BuildConfig
 import com.hydrogen.ai.model.ErrorExplainer
 import com.hydrogen.ai.model.ErrorLogEntry
+import com.hydrogen.ai.ui.components.OrbitProblem
 import com.hydrogen.ai.ui.theme.OrbitTheme
 
 /** Local-only diagnostics. The data store redacts secrets before these entries reach UI. */
@@ -55,15 +54,11 @@ fun DiagnosticsSheet(
     val haptics = LocalHapticFeedback.current
     var copyProblem by remember { mutableStateOf(false) }
     fun copyReport(report: String) {
-        copyProblem = !copyOrbitText(context, "Orbit connection report", report, haptics)
+        copyProblem = !copyOrbitText(context, "Orbit model report", report, haptics)
     }
     var expandedId by remember { mutableStateOf<String?>(null) }
     var confirmClear by remember { mutableStateOf(false) }
-    ModalBottomSheet(
-        modifier = Modifier.orbitLift(),
-        onDismissRequest = onDismiss,
-        containerColor = MaterialTheme.colorScheme.surface
-    ) {
+    OrbitSheet(onDismiss = onDismiss) {
         Column(
             modifier = Modifier.fillMaxWidth().verticalScroll(rememberScrollState())
                 .padding(horizontal = OrbitTheme.space.xl).padding(bottom = OrbitTheme.space.xxl),
@@ -87,15 +82,17 @@ fun DiagnosticsSheet(
                 }
             } else {
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(OrbitTheme.space.s)) {
-                    OutlinedButton(shape = com.hydrogen.ai.ui.OrbitButtonShape, onClick = {
+                    OrbitButton(
+                        uiResources.getString(R.string.ui_copy_report),
+                        onClick = {
                         copyReport(ErrorExplainer.reportAll(entries, BuildConfig.VERSION_NAME))
-                    }) { Text(uiResources.getString(R.string.ui_copy_report)) }
+                    },
+                        style = OrbitButtonStyle.Secondary
+                    )
                     TextButton(onClick = { confirmClear = true }) { Text(uiResources.getString(R.string.ui_clear_history)) }
                 }
                 if (copyProblem) {
-                    Text(uiResources.getString(R.string.ui_couldn_t_copy_the_report_check_clipboard_access_and),
-                        Modifier.semantics { liveRegion = LiveRegionMode.Polite },
-                        style = OrbitTheme.type.bodyMedium, color = OrbitTheme.colors.negative)
+                    OrbitProblem(uiResources.getString(R.string.ui_couldn_t_copy_the_report_check_clipboard_access_and))
                 }
                 entries.take(50).forEach { entry ->
                     val expanded = expandedId == entry.id
@@ -110,7 +107,7 @@ fun DiagnosticsSheet(
                                 uiResources.getString(R.string.ui_,
                                     entry.service ?: entry.serverHost.ifBlank { uiResources.getString(R.string.ui_local_service) },
                                     ErrorExplainer.formatTime(entry.atEpochMs)),
-                                style = MaterialTheme.typography.labelSmall,
+                                style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
                             Text(errorCopy.message(entry.message), style = MaterialTheme.typography.bodyMedium)
@@ -143,7 +140,11 @@ fun DiagnosticsSheet(
                 }
             }
             Spacer(Modifier.height(OrbitTheme.space.s))
-            Button(shape = com.hydrogen.ai.ui.OrbitButtonShape, onClick = onDismiss, modifier = Modifier.fillMaxWidth()) { Text(uiResources.getString(R.string.studio_settings_done)) }
+            OrbitButton(
+                uiResources.getString(R.string.studio_settings_done),
+                onClick = onDismiss,
+                modifier = Modifier.fillMaxWidth()
+            )
         }
     }
     OrbitDialog(

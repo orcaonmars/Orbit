@@ -172,9 +172,9 @@ abstract class OrbitUserFlows {
             }.toString()
         }
         launch(SharedContent(null, images, declaredImageType = "image/png"))
-        shown(hasContentDescription("Review 51 photos"))
-        compose.onNodeWithContentDescription("Review 51 photos").performClick()
-        shown(hasText("Photo 1 of 51"))
+        shown(hasContentDescription("47 more photos"))
+        compose.onNodeWithContentDescription("47 more photos").performClick()
+        shown(hasText("Photo 5 of 51"))
         val photos = model.uiState.value.stagedAttachments
         assertEquals((1..51).map { "room-$it.png" }, photos.map { it.displayName })
         assertEquals(51, photos.map { it.id }.toSet().size)

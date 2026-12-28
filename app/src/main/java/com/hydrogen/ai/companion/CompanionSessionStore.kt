@@ -4,6 +4,7 @@ import android.content.Context
 import android.security.keystore.KeyGenParameterSpec
 import android.security.keystore.KeyProperties
 import android.util.Base64
+import com.hydrogen.ai.data.profileKeyAlias
 import androidx.core.content.edit
 import java.security.KeyStore
 import javax.crypto.Cipher
@@ -96,6 +97,7 @@ internal fun clearCompanionSessionForPrivacy(revokeKey: () -> Unit, clearPrefere
 class AndroidKeystoreCompanionSessionStore(context: Context) : CompanionSessionStore {
 
     private val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+    private val keyAlias = context.profileKeyAlias(KEY_ALIAS)
 
     override fun loadConfig(): CompanionConfig {
         val url = prefs.getString(KEY_BASE_URL, CompanionDefaults.defaultUrl())
@@ -200,8 +202,8 @@ class AndroidKeystoreCompanionSessionStore(context: Context) : CompanionSessionS
         clearCompanionSessionForPrivacy(
             revokeKey = {
                 val keyStore = KeyStore.getInstance(ANDROID_KEYSTORE).apply { load(null) }
-                if (keyStore.containsAlias(KEY_ALIAS)) keyStore.deleteEntry(KEY_ALIAS)
-                check(!keyStore.containsAlias(KEY_ALIAS)) { "PC pairing encryption key still exists" }
+                if (keyStore.containsAlias(keyAlias)) keyStore.deleteEntry(keyAlias)
+                check(!keyStore.containsAlias(keyAlias)) { "PC pairing encryption key still exists" }
             },
             clearPreferences = {
                 prefs.edit().clear().commit()
@@ -263,7 +265,7 @@ class AndroidKeystoreCompanionSessionStore(context: Context) : CompanionSessionS
 
     private fun getExistingSecretKey(): SecretKey? {
         val keyStore = KeyStore.getInstance(ANDROID_KEYSTORE).apply { load(null) }
-        return keyStore.getKey(KEY_ALIAS, null) as? SecretKey
+        return keyStore.getKey(keyAlias, null) as? SecretKey
     }
 
     private fun getOrCreateSecretKey(): SecretKey {
@@ -271,7 +273,7 @@ class AndroidKeystoreCompanionSessionStore(context: Context) : CompanionSessionS
 
         val generator = KeyGenerator.getInstance(KeyProperties.KEY_ALGORITHM_AES, ANDROID_KEYSTORE)
         val spec = KeyGenParameterSpec.Builder(
-            KEY_ALIAS,
+            keyAlias,
             KeyProperties.PURPOSE_ENCRYPT or KeyProperties.PURPOSE_DECRYPT
         )
             .setBlockModes(KeyProperties.BLOCK_MODE_GCM)
@@ -285,8 +287,8 @@ class AndroidKeystoreCompanionSessionStore(context: Context) : CompanionSessionS
     private fun deleteSecretKey() {
         try {
             val keyStore = KeyStore.getInstance(ANDROID_KEYSTORE).apply { load(null) }
-            if (keyStore.containsAlias(KEY_ALIAS)) {
-                keyStore.deleteEntry(KEY_ALIAS)
+            if (keyStore.containsAlias(keyAlias)) {
+                keyStore.deleteEntry(keyAlias)
             }
         } catch (_: Exception) {
             // Best-effort keystore cleanup

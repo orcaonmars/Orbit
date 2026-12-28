@@ -1,6 +1,6 @@
 # Pair Orbit with Orbit Desktop
 
-Use [Orbit Desktop](https://github.com/orcaonmars/orbit-desktop) on Windows and [build Orbit from the current Android source](BUILDING.md#build) for phone control. The 1.1.0 release APK is for chat and photos. **Orbit PC Companion** is the older, separate Python tool. The app no longer offers it to new users; an existing pairing with it still works and appears as **PC file sharing**.
+Use [Orbit Desktop](https://github.com/orcaonmars/orbit-desktop) on Windows and the [latest Orbit release](INSTALL.md) on your phone. **Orbit PC Companion** is the older, separate Python tool. The app no longer offers it to new users; an existing pairing with it still works and appears as **PC file sharing**.
 
 ## Pair a PC
 
@@ -28,7 +28,7 @@ plan instead. You can also stop a run, or continue one after the PC restarted. I
 approve it on the PC. When the run uses several models, each task shows its model, the reason and a rough cost. Tap
 **Change model** to choose another, also while the task is working. If a task fails twice and needs a stronger model that
 could pass its share of the cap, choose it here or leave the task out. The card says so when that model doesn’t run on
-your PC and its service would receive the task’s files.
+your PC and its provider would receive the task’s files.
 If a task pauses near its spending cap, tap **Continue** to allow the amount shown, choose another model or leave the task out.
 If a request’s real cost never arrived, the card shows how much of the counted amount is held for it. That is a limit, not a bill.
 
@@ -45,21 +45,54 @@ This needs an Orbit Desktop version with the Fleet lead.
 On the PC, open **Phone → Folders your phone can use → Add a folder**. Share only the project you want to work on.
 On Android, choose that folder, describe the task and choose **Create plan**. The PC makes the model call with its own provider
 settings, which can incur charges there. The phone sends only the task text you type. It does not send your chats,
-memories, attachments or API settings.
+memories, attachments or API settings. Chats travel only if you [sync them](#sync-chosen-chats).
 
 Read the plan before you switch to Act. Choose **Review step** to see a proposed change or command. You can reject a
 step and add a note. Flagged commands need a separate confirmation. Approve only changes you understand. Steps with
 shortened previews, unexpected kinds or hidden control characters must be approved on the PC. Choose **Stop task** to
 request cancellation.
 
-Leaving the screen disconnects the phone but does not stop the work on the PC. If the connection drops
+Leaving the screen closes its connection. The PC keeps working. If the connection drops
 while the task screen is open, Orbit can reopen the task after authenticating with the same paired PC and fetching a
 fresh snapshot; after restarting the Android app, choose the task again from the current list or request a fresh view
 with a still-valid alert. If a reply was lost, check the task before you repeat an action.
 The app never resends a write or an approval on its own.
 
+## Follow a running task
+
+Choose **Follow on phone** on a running Fleet or project task. Orbit follows one task at a time for up to an
+hour, even after you leave the screen. Tap the quiet notification to open that task. The timer starts when
+you tap Follow. Fleet also shows its turn count. Task names, file names and commands stay out of the notification.
+On Android 16 and later, Android decides whether to show it as a Live Update.
+
+Choose **Stop following** in Orbit or in the notification to leave the task running on the PC. Following also
+ends when the task stops running, the pairing changes or the phone loses contact after retries. To follow again,
+tap **Follow on phone**.
+
+## Get alerts for questions and results
+
 Choose **Watch for an hour** in Fleet to get a notification when a Fleet plan is ready, a task needs you, or a task or run
-finishes. Tapping it opens the current plan or task; it never approves anything. Notifications don't show task details.
+finishes. Tap to open the current plan or task. You still decide whether to approve a step. The lock screen hides task names.
+While someone types or moves the mouse on the PC, new notifications wait, because the PC shows them there. What still needs
+you arrives about a minute after the last input. This needs a PC that can tell; Linux with Wayland can't.
+
+## Sync chosen chats
+
+1. On the PC, open **Phone** and turn on **Sync the chats I choose**.
+2. On Android, open **Orbit Desktop** and turn on **Sync chosen chats with this PC**.
+3. Open the menu next to a chat and choose **Sync with PC**, or tick the chat on the PC.
+
+The chosen chats sync while Orbit is open on the phone and the PC is reachable. Choose a model the first time you write in a chat
+that came from the PC.
+
+A rename and a message edit can sync together. If both devices rename a chat differently, or syncing would replace your edits,
+the chosen chat shows the PC version. Look for **Sync conflict · Phone copy** in the chat list to read your version.
+This copy stays on the phone unless you choose to sync it. Rename it to clear the label. For different conversation branches,
+the version arrows also let you switch paths.
+
+**Stop syncing with PC** keeps both copies. Deleting a chat on one device never deletes it on the other.
+
+## Remove the pairing
 
 **Forget this PC** removes the saved key from this phone. To revoke access from the PC, use **Revoke** in its list of
 paired phones. If the PC's address changes, revoke the old pairing and pair again.

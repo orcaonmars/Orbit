@@ -82,7 +82,7 @@ class ChatLayoutTest {
                 }
             }
         }
-        for ((action, order) in listOf("Send message" to null, "Stop response" to -1f)) {
+        for ((action, order) in listOf("Send message" to null, "Stop reply" to -1f)) {
             val button = compose.onNodeWithContentDescription(action).assertIsDisplayed().assertHasClickAction()
             val node = button.fetchSemanticsNode()
             // Stop comes first in the composer; the group keeps it from jumping ahead of the rest of the screen.
@@ -159,7 +159,7 @@ class ChatLayoutTest {
             }
         }
         compose.onNodeWithText("Welcome to Orbit").assertTextFits()
-        for (title in listOf("Gemini: free key, no card", "OpenRouter: free models", "A model on your PC", "More providers")) {
+        for (title in listOf("Get a free Gemini key", "OpenRouter: free models", "A model on your PC", "More providers")) {
             compose.onNodeWithText(title, useUnmergedTree = true).performScrollTo().assertIsDisplayed().assertTextFits()
             compose.onNodeWithText(title).performScrollTo().assertHeightIsAtLeast(48.dp)
                 .assertHasClickAction().performClick()

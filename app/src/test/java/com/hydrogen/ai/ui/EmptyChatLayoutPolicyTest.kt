@@ -4,15 +4,8 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
-import java.time.LocalTime
 
 class EmptyChatLayoutPolicyTest {
-    @Test fun clockRefreshesAtTheMinuteBoundaryWithoutBusyWaiting() {
-        assertEquals(60_000L, millisUntilNextMinute(LocalTime.MIDNIGHT))
-        assertEquals(1L, millisUntilNextMinute(LocalTime.of(22, 59, 59, 999_999_999)))
-        assertEquals(751L, millisUntilNextMinute(LocalTime.of(4, 59, 59, 249_000_000)))
-    }
-
     @Test fun compactLandscapeShrinksHeroAndSpacing() {
         val portrait = EmptyChatLayoutPolicy.resolve(
             maxHeightDp = 780f,

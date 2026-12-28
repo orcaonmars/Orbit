@@ -60,7 +60,7 @@ class OpenRouterLimitDiagnosisTest {
         val error = openRouter(429, sharedPool429)
         assertEquals(ProviderErrorCategory.OVERLOADED, error.category)
         assertEquals(RelayErrorClassifier.LAYER_UPSTREAM_SHARED, error.sourceLayer)
-        assertTrue(error.userMessage.contains("not your key or your quota"))
+        assertTrue(error.userMessage.contains("it isn't your key"))
         assertTrue(error.userMessage.contains("openrouter/free"))
         assertFalse(error.userMessage.contains("daily", ignoreCase = true))
         assertTrue(RelayErrorClassifier.isTransientError(error.category))
@@ -132,7 +132,7 @@ class OpenRouterLimitDiagnosisTest {
             """(Free model publication). Configure: https://openrouter.ai/settings/privacy","code":404}}""")
         assertEquals(ProviderErrorCategory.MODEL_NOT_FOUND, error.category)
         assertTrue(error.userMessage.contains("privacy settings"))
-        assertTrue(error.userMessage.contains("This is not a limit."))
+        assertTrue(error.userMessage.contains("rule out this model"))
     }
 
     @Test fun moderation403IsAccessDeniedNotALimit() {
@@ -148,7 +148,7 @@ class OpenRouterLimitDiagnosisTest {
         val error = RelayErrorClassifier.classifyHttpError(429, body, null, ProviderRoute.GOOGLE_AI_STUDIO_DIRECT)
         assertEquals(ProviderErrorCategory.FORBIDDEN_403, error.category)
         assertEquals(RelayErrorClassifier.LAYER_PLAN, error.sourceLayer)
-        assertTrue(error.userMessage.contains("limit is 0"))
+        assertTrue(error.userMessage.contains("no free use of this model"))
         assertFalse(RelayErrorClassifier.isTransientError(error.category))
     }
 

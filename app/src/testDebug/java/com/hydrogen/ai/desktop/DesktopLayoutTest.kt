@@ -29,6 +29,7 @@ import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.junit4.StateRestorationTester
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onLast
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
@@ -107,7 +108,7 @@ class DesktopLayoutTest {
         show { DeskConnectionProgress(reconnecting = true) { cancelled = true } }
         fits("Reconnecting to your PC…")
         fits("Check Wi-Fi or Tailscale and keep Orbit Desktop open. Orbit won’t resend any actions.")
-        press("Cancel connection")
+        press("Cancel pairing")
         compose.runOnIdle { assertEquals(true, cancelled) }
     }
 
@@ -281,20 +282,20 @@ class DesktopLayoutTest {
         }
         compose.onNodeWithText("Agent request").assertIsDisplayed()
         compose.onNodeWithText("npm test").assertIsDisplayed()
-        compose.onNodeWithText("Approve step").assertDoesNotExist()
-        compose.onNodeWithText("Review risks").performClick()
+        compose.onNodeWithText("Edit once").assertDoesNotExist()
+        compose.onNodeWithText("Run once").performClick()
         compose.runOnIdle { assertTrue(answers.isEmpty()) }
-        compose.onNodeWithText("Approve risky step").performClick()
+        compose.onAllNodesWithText("Run once").onLast().performClick()
         compose.onNodeWithText("Cancel").performClick()
-        compose.onNodeWithText("Reject").performClick()
-        compose.onNodeWithText("Send rejection").assertDoesNotExist()
+        compose.onNodeWithText("Don't run").performClick()
+        compose.onNodeWithText("Tell Orbit what to do instead (optional)").assertDoesNotExist()
         compose.runOnIdle {
             assertEquals(listOf(Triple(true, true, ""), Triple(false, false, "")), answers.toList())
             valid.value = false
         }
         compose.onNodeWithText("npm test").assertDoesNotExist()
-        compose.onNodeWithText("Review risks").assertDoesNotExist()
-        compose.onNodeWithText("Reject").assertDoesNotExist()
+        compose.onNodeWithText("Run once").assertDoesNotExist()
+        compose.onNodeWithText("Don't run").assertDoesNotExist()
     }
 
     @Test fun privateAnswerDoesNotSurviveSavedStateRecreationOrSubmitItself() {
@@ -599,9 +600,9 @@ class DesktopLayoutTest {
             .replaceFirst("\"state\":\"waiting\"", "\"state\":\"asking\",\"raise\":1")).leadRun())
         val run = mutableStateOf(asking("LM Studio", "OpenAI"))
         show { DeskLeadCard(run.value, "session", true) { _, _, _ -> } }
-        fits("This task failed twice. gpt-5.5, high reasoning is stronger, but it doesn’t run on your PC: OpenAI would receive the task’s files, and it can cost money.")
+        fits("This task failed twice. gpt-5.5, high reasoning is stronger, but OpenAI would receive its files, and it can cost money.")
         compose.runOnIdle { run.value = asking("LM Studio", "New service") }
-        fits("This task failed twice. gpt-5.5, high reasoning is stronger, but it may not run on your PC: New service could receive the task’s files, and it can cost money.")
+        fits("This task failed twice. gpt-5.5, high reasoning is stronger, but New service could receive its files, and it can cost money.")
         compose.runOnIdle { run.value = asking("Anthropic", "OpenAI") }
         fits("This task failed twice. gpt-5.5, high reasoning is stronger, but it could use more than this task’s share of the cap.")
     }

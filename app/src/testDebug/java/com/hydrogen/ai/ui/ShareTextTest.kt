@@ -24,7 +24,7 @@ import org.robolectric.annotation.Config
 @Config(sdk = [35])
 class ShareTextTest {
     private val app get() = RuntimeEnvironment.getApplication()
-    private val persona = Persona("custom-demo", "Demo 100%", "", "", "Answer briefly.")
+    private val persona = Persona("custom-demo", "Demo 100%", "", "Answer briefly.")
     private val prompts = listOf(PromptPackCodec.SharedPrompt("Trip", "Plan a day"), PromptPackCodec.SharedPrompt("周报", "写一份周报"))
     private val messages = listOf(
         ChatMessage("q", "t", MessageRole.USER, "Hello", 1, attachments = listOf(
@@ -36,12 +36,12 @@ class ShareTextTest {
     @Test fun englishWordsMatchTheDefaults() {
         assertEquals(ShareWords(), shareWords(app.resources))
         assertTrue(promptPackShareText(app.resources, prompts.take(1)).startsWith("Here is 1 prompt for Orbit: open Saved prompts, tap \"Import pack\""))
-        assertTrue(personaShareText(app.resources, persona)!!.startsWith("Try my Orbit AI persona \"Demo 100%\": open Orbit"))
+        assertTrue(personaShareText(app.resources, persona)!!.startsWith("My Orbit assistant \"Demo 100%\"."))
     }
 
     @Test @Config(qualifiers = "zh-rCN") fun chineseInstructionsStillImportAsOneMessage() {
         val assistant = personaShareText(app.resources, persona)!!
-        assertTrue(assistant, assistant.startsWith("试试我的 Orbit 助手“Demo 100%”："))
+        assertTrue(assistant, assistant.startsWith("我的 Orbit 助手“Demo 100%”。"))
         assertEquals("Answer briefly.", PersonaShareCodec.decode(assistant).getOrThrow().instructions)
         val pack = promptPackShareText(app.resources, prompts)
         assertTrue(pack, pack.startsWith("这里有 2 条 Orbit 提示词："))

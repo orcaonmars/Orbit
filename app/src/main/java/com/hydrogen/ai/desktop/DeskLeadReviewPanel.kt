@@ -1,5 +1,6 @@
 package com.hydrogen.ai.desktop
 
+import com.hydrogen.ai.ui.components.orbitToggle
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -17,15 +18,12 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.selection.toggleable
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -35,10 +33,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalResources
-import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.liveRegion
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
@@ -48,8 +43,11 @@ import com.hydrogen.ai.ui.components.OrbitButton
 import com.hydrogen.ai.ui.components.OrbitButtonStyle
 import com.hydrogen.ai.ui.OrbitMenu
 import com.hydrogen.ai.ui.OrbitMenuItem
+import com.hydrogen.ai.ui.components.OrbitDialog
+import com.hydrogen.ai.ui.components.OrbitDialogAction
 import com.hydrogen.ai.ui.theme.OrbitCodeStyle
 import com.hydrogen.ai.ui.theme.OrbitIcons
+import com.hydrogen.ai.ui.components.OrbitProblem
 import com.hydrogen.ai.ui.theme.OrbitTheme
 
 /** Every change of a finished run. Approving applies exactly this result to the owner's branch on the PC. */
@@ -81,14 +79,12 @@ internal fun DeskLeadReviewPanel(
     ) {
         Surface(Modifier.fillMaxSize(), color = colors.bg) {
             Column(Modifier.fillMaxSize().safeDrawingPadding().imePadding(), horizontalAlignment = Alignment.CenterHorizontally) {
-                Row(Modifier.widthIn(max = 720.dp).fillMaxWidth().padding(horizontal = space.s), verticalAlignment = Alignment.CenterVertically) {
+                Row(Modifier.widthIn(max = OrbitTheme.width.chat).fillMaxWidth().padding(horizontal = space.s), verticalAlignment = Alignment.CenterVertically) {
                     IconButton(onClick = dismiss) { Icon(OrbitIcons.ArrowBack, uiResources.getString(R.string.fleet_lead_review_close)) }
                     DeskHeading(uiResources.getString(R.string.fleet_lead_review_title))
                 }
-                if (problem != null) Text(deskProblemCopy(uiResources, problem),
-                    Modifier.widthIn(max = 720.dp).fillMaxWidth().padding(horizontal = space.l, vertical = space.s).semantics { liveRegion = LiveRegionMode.Polite },
-                    style = type.bodyMedium, color = colors.negative)
-                LazyColumn(Modifier.widthIn(max = 720.dp).fillMaxWidth().weight(1f), contentPadding = PaddingValues(space.l)) {
+                if (problem != null) OrbitProblem(deskProblemCopy(uiResources, problem), Modifier.widthIn(max = OrbitTheme.width.chat).fillMaxWidth().padding(horizontal = space.l, vertical = space.s))
+                LazyColumn(Modifier.widthIn(max = OrbitTheme.width.chat).fillMaxWidth().weight(1f), contentPadding = PaddingValues(space.l)) {
                     item(key = "summary") {
                         Column(Modifier.padding(bottom = space.m), verticalArrangement = Arrangement.spacedBy(space.xs)) {
                             Text(run.goal, style = type.titleMedium, color = colors.text)
@@ -103,7 +99,7 @@ internal fun DeskLeadReviewPanel(
                             Column(Modifier.fillMaxWidth().padding(vertical = space.m), verticalArrangement = Arrangement.spacedBy(space.xs)) {
                                 HorizontalDivider(color = colors.line)
                                 DeskHeading(shown.path)
-                                if (patch == null) Text(uiResources.getString(R.string.fleet_lead_review_hidden), style = type.bodyMedium, color = colors.warning)
+                                if (patch == null) OrbitProblem(uiResources.getString(R.string.fleet_lead_review_hidden), warning = true)
                                 else if (patch.added || patch.removed) DeskHint(uiResources.getString(
                                     if (patch.added) R.string.fleet_lead_review_added else R.string.fleet_lead_review_removed))
                                 if (place == file to null) box(file, null)
@@ -120,28 +116,28 @@ internal fun DeskLeadReviewPanel(
                         Column(Modifier.fillMaxWidth().padding(top = space.l), verticalArrangement = Arrangement.spacedBy(space.m)) {
                             HorizontalDivider(color = colors.line)
                             if (review.tested == "passed" && review.touched.isNotEmpty()) Column(verticalArrangement = Arrangement.spacedBy(space.xs)) {
-                                Text(uiResources.getString(R.string.fleet_lead_review_touched), style = type.bodyMedium, color = colors.warning)
+                                OrbitProblem(uiResources.getString(R.string.fleet_lead_review_touched), warning = true)
                                 review.touched.forEach { DeskHint(it) }
                             }
                             if (review.review != null) {
                                 DeskHint(uiResources.getString(if (review.tested == "passed") R.string.fleet_lead_review_passed else R.string.fleet_lead_review_untested))
                                 // A comment that is still open contradicts an approval.
                                 OrbitButton(uiResources.getString(R.string.fleet_lead_review_approve), { confirming = true }, enabled = ready && place == null, leadingIcon = OrbitIcons.Check)
-                            } else Text(uiResources.getString(if (review.tested == "needed" && !review.partial) R.string.fleet_lead_review_needed else R.string.fleet_lead_review_pc),
-                                style = type.bodyMedium, color = colors.warning)
+                            } else OrbitProblem(uiResources.getString(if (review.tested == "needed" && !review.partial) R.string.fleet_lead_review_needed else R.string.fleet_lead_review_pc), warning = true)
                             DeskLeadBack(run, session, ready, back, sendBack)
                         }
                     }
                 }
             }
         }
-        if (confirming) AlertDialog(
-            onDismissRequest = { confirming = false },
-            title = { Text(uiResources.getString(R.string.fleet_lead_review_confirm, review.branch)) },
-            text = { Text(uiResources.getString(R.string.fleet_lead_review_confirm_help)) },
-            confirmButton = { TextButton({ confirming = false; approve() }, enabled = ready) { Text(uiResources.getString(R.string.fleet_lead_review_apply)) } },
-            dismissButton = { TextButton({ confirming = false }) { Text(uiResources.getString(R.string.saved_prompts_cancel)) } }
-        )
+        if (confirming) OrbitDialog(
+            title = uiResources.getString(R.string.fleet_lead_review_confirm, review.branch),
+            onDismiss = { confirming = false },
+            confirm = OrbitDialogAction(uiResources.getString(R.string.fleet_lead_review_apply), enabled = ready) { confirming = false; approve() },
+            dismiss = OrbitDialogAction(uiResources.getString(R.string.saved_prompts_cancel)) { confirming = false }
+        ) {
+            Text(uiResources.getString(R.string.fleet_lead_review_confirm_help))
+        }
     }
 }
 
@@ -151,13 +147,11 @@ private fun DeskLeadLine(line: DeskPatchLine, ready: Boolean, pick: () -> Unit) 
     val uiResources = LocalResources.current
     val colors = OrbitTheme.colors
     val color = when (line.kind) {
-        '+' -> colors.positive
-        '-' -> colors.negative
-        '@' -> colors.accent
+        '@' -> colors.faint
         '\\' -> colors.muted
         else -> colors.text
     }
-    val tint = if (line.kind == '+' || line.kind == '-') color.copy(alpha = 0.09f) else Color.Transparent
+    val tint = colors.changed(line.kind) ?: Color.Transparent
     Row(Modifier.fillMaxWidth().background(colors.code).background(tint)
         .then(if (line.line == null) Modifier else Modifier.clickable(ready, uiResources.getString(R.string.fleet_lead_comment_line, line.line), onClick = pick))
         .padding(horizontal = OrbitTheme.space.s)) {
@@ -174,7 +168,7 @@ private fun DeskLeadComment(
     val uiResources = LocalResources.current
     val space = OrbitTheme.space
     Column(Modifier.fillMaxWidth().padding(vertical = space.s), verticalArrangement = Arrangement.spacedBy(space.s)) {
-        if (line != null) Text(uiResources.getString(R.string.fleet_lead_comment_line, line), style = OrbitTheme.type.labelLarge, color = OrbitTheme.colors.accent)
+        if (line != null) Text(uiResources.getString(R.string.fleet_lead_comment_line, line), style = OrbitTheme.type.labelMedium, color = OrbitTheme.colors.accent)
         DeskDraftField(session, DeskDraft.LeadComment, target, note, ready, change)
         DeskHint(uiResources.getString(R.string.fleet_lead_comment_help))
         FlowRow(horizontalArrangement = Arrangement.spacedBy(space.s), verticalArrangement = Arrangement.spacedBy(space.s)) {
@@ -217,7 +211,7 @@ private fun DeskLeadBack(run: DeskLeadRun, session: Any, ready: Boolean, draft: 
             }
         }
         DeskDraftField(session, DeskDraft.LeadBack, run.id to task.number, draft.note, ready) { draft.note = it }
-        if (failed) Row(Modifier.fillMaxWidth().heightIn(min = space.touch).toggleable(draft.output, ready, Role.Checkbox) { draft.output = it },
+        if (failed) Row(Modifier.fillMaxWidth().heightIn(min = space.touch).orbitToggle(draft.output, ready, Role.Checkbox) { draft.output = it },
             verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(space.s)) {
             Checkbox(draft.output, null, enabled = ready)
             Text(uiResources.getString(R.string.fleet_lead_back_output), Modifier.weight(1f), style = OrbitTheme.type.bodyMedium, color = OrbitTheme.colors.text)

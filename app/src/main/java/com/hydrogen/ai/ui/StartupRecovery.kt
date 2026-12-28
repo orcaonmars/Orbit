@@ -27,7 +27,7 @@ internal fun reconcileInterruptedConversations(
                         userMessage = if (msg.requestProfile?.providerLabel == "Local server") {
                             "Orbit closed before this reply finished. Tap Try again to resend it."
                         } else {
-                            "Orbit closed before this reply finished. The service may still have finished and counted it. Tap Try again to send it again."
+                            "Orbit closed before this reply finished. The provider may still count it. Tap Try again to send it again."
                         },
                         technicalDetail = "Previous status was "+msg.status.name+"; partial response preserved without fabrication.",
                         sourceLayer = "local_lifecycle"

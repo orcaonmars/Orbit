@@ -114,6 +114,23 @@ def sdk_folder():
     return configured
 
 
+def check_metadata(path, roots):
+    """Check the uncompressed contents, including paths shared by both builds."""
+    paths = set()
+    for root in roots:
+        folder = Path(root).absolute()
+        paths.update((str(folder), folder.as_posix(), folder.as_uri()))
+    markers = {s.encode(encoding) for s in paths for encoding in ("utf-8", "utf-16le")}
+    with zipfile.ZipFile(path) as archive:
+        for number, entry in enumerate(archive.infolist(), 1):
+            # The pinned Android packager gives every entry this fixed DOS time.
+            if entry.date_time != (1981, 1, 1, 1, 1, 2):
+                raise Failure(f"Unexpected timestamp in APK entry {number}.")
+            fields = (entry.filename.encode(), entry.comment, archive.read(entry))
+            if any(marker in field for field in fields for marker in markers):
+                raise Failure(f"Local build path in APK entry {number}.")
+
+
 def build(commit, checkout, gradle_home, timezone, seed=None):
     """Build one clean checkout with a Gradle home of its own."""
     checkout.parent.mkdir(parents=True)
@@ -123,7 +140,8 @@ def build(commit, checkout, gradle_home, timezone, seed=None):
     env = {key: value for key, value in os.environ.items()
            if not key.startswith(("ORBIT_SIGNING_", "ORG_GRADLE_PROJECT_"))
            and key not in ("GRADLE_OPTS", "GRADLE_RO_DEP_CACHE")}
-    env.update(GRADLE_USER_HOME=str(gradle_home), ANDROID_HOME=sdk_folder(), TZ=timezone)
+    epoch = subprocess.check_output(["git", "show", "-s", "--format=%ct", commit], cwd=checkout, text=True).strip()
+    env.update(GRADLE_USER_HOME=str(gradle_home), ANDROID_HOME=sdk_folder(), TZ=timezone, SOURCE_DATE_EPOCH=epoch)
     if seed:
         # Reuse downloads only. Nothing Gradle built or transformed is under these two folders.
         shutil.copytree(seed / "wrapper", gradle_home / "wrapper")
@@ -132,6 +150,9 @@ def build(commit, checkout, gradle_home, timezone, seed=None):
     run([*launcher, f"-Dorg.gradle.jvmargs=-Xmx4096m -Dfile.encoding=UTF-8 -Duser.timezone={timezone}",
          "--no-daemon", "--no-build-cache", "--no-configuration-cache", "--max-workers=2", "--console=plain",
          ":app:assembleRelease"], checkout, env)
+    roots = [checkout, gradle_home, Path.home(), env["ANDROID_HOME"]]
+    roots.extend(env[key] for key in ("JAVA_HOME", "GRADLE_RO_DEP_CACHE") if env.get(key))
+    check_metadata(checkout / APK, roots)
     return checkout / APK
 
 
@@ -152,7 +173,7 @@ def self_test():
         data = io.BytesIO()
         with zipfile.ZipFile(data, "w") as archive:
             for name, content in entries:
-                archive.writestr(zipfile.ZipInfo(name, (1981, 1, day, 0, 0, 0)), content)
+                archive.writestr(zipfile.ZipInfo(name, (1981, 1, day, 1, 1, 2)), content)
         return data.getvalue()
 
     base = [("classes.dex", b"one"), ("assets/a.txt", b"text")]
@@ -170,6 +191,22 @@ def self_test():
     ]
     with tempfile.TemporaryDirectory() as directory:
         first, second = Path(directory, "first.apk"), Path(directory, "second.apk")
+        # Two builds can agree even if both contain the same SDK path or timestamp.
+        sdk = Path(directory, "local sdk")
+        first.write_bytes(apk(base))
+        check_metadata(first, [sdk])
+        for label, sample in (
+            ("build time", apk(base, day=2)),
+            ("SDK path", apk([("classes.dex", str(sdk).encode())])),
+            ("resource path", apk([("resources.arsc", sdk.as_posix().encode("utf-16le"))])),
+            ("encoded path", apk([("assets/source", sdk.as_uri().encode())])),
+        ):
+            first.write_bytes(sample)
+            try:
+                check_metadata(first, [sdk])
+            except Failure:
+                continue
+            raise SystemExit(f"Self-test failed to detect {label}.")
         for name, a, b, wanted, text in cases:
             first.write_bytes(a)
             second.write_bytes(b)

@@ -220,6 +220,23 @@ class ChatHistoryImportTest {
         assertEquals("Private draft", model.uiState.value.draftText)
     }
 
+    @Test fun anotherAppsChatsSayWhatStaysBehindBeforeAnythingIsSaved() = runTest(dispatcher) {
+        val session = open().historyImport
+        val resources = org.robolectric.RuntimeEnvironment.getApplication().resources
+        val review = session.preview("""{"session:s":{"id":"s","name":"Garden","messages":[
+            {"id":"1","role":"user","contentParts":[{"type":"text","text":"Hi"},{"type":"image"}],"files":[{"name":"a.txt"}]},
+            {"id":"2","role":"assistant","contentParts":[{"type":"tool-call"},{"type":"text","text":"Hello"}]}]}}""") as Stage.Review
+        val text = review.details.text(resources)
+        assertTrue(text, text.contains("2 files stay in the Chatbox backup. Their messages show what is missing."))
+        assertTrue(text, text.contains("1 tool step is left out."))
+        assertEquals(0, writes)
+        session.confirm(review)
+        advanceUntilIdle()
+        assertEquals(listOf("", "a.txt"), history.loadConversations().single { it.title == "Garden" }.messages.first().missingFiles.map { it.displayName })
+        assertEquals("This Kelivo backup is encrypted, so only Kelivo can open it. Make a new one there without a password, then import that.",
+            (session.preview("KELIVENC and more") as Stage.Notice).text(resources))
+    }
+
     @Test fun anUnexpectedStoreErrorLeavesANonSensitiveDismissibleResult() = runTest(dispatcher) {
         val session = ChatHistoryImport(this, { emptyList() }, { 1L }) { throw IOException("private error") }
         session.confirm(session.preview() as Stage.Review)

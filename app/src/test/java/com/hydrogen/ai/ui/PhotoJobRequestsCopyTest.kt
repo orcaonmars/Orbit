@@ -12,8 +12,8 @@ class PhotoJobRequestsCopyTest {
     fun theRequestCountIsThePlanAndMentionsAutomaticResends() {
         // PhotoBatchReader retries a busy part with a new request, so the count is the plan, not a limit.
         val english = requestsLine("src/main/res/values/strings.xml")
-        assertTrue(english, english.contains("planned requests") && english.contains("send a part again by itself"))
+        assertTrue(english, english.contains("take %2\$d requests") && english.contains("send a part again by itself"))
         val chinese = requestsLine("src/main/res/values-zh-rCN/strings.xml")
-        assertTrue(chinese, chinese.contains("计划需要") && chinese.contains("自动重新发送"))
+        assertTrue(chinese, chinese.contains("需要 %2\$d 次请求") && chinese.contains("自动重新发送"))
     }
 }

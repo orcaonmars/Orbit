@@ -123,12 +123,12 @@ class VoiceInputWorkflowTest {
 
         assertFalse(Dictation.shouldFallBackToService(code, onDevice = false))
         assertEquals(
-            "Your phone's speech service doesn't have your language yet. Add it in the phone's settings, then try again.",
+            "Your phone's speech recognition doesn't have your language yet. Add it in the phone's settings.",
             Dictation.errorMessage(code)
         )
         assertFalse(Dictation.shouldFallBackToService(Dictation.Error.NETWORK, onDevice = true))
         assertEquals(
-            "Your phone's speech service needs a connection. Check it, then try again.",
+            "Your phone's speech recognition needs the internet. Check your network, then try again.",
             Dictation.errorMessage(Dictation.Error.NETWORK)
         )
     }

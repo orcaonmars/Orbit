@@ -85,7 +85,7 @@ class SmallScreenReadingRoomTest {
         open(rows, largeType = true)
         compose.onNodeWithText(latestText, useUnmergedTree = true).assertIsDisplayed()
         compose.onNodeWithContentDescription("Message").assertIsDisplayed()
-        // The reminder gives way to the conversation; the composer keeps its controls.
+        // The composer holds controls only. The reminder is in first run and About.
         compose.onNodeWithText(reminder).assertDoesNotExist()
         val room = transcript().getUnclippedBoundsInRoot().height
         assertTrue("Only $room of 568 dp is left for messages", room >= 260.dp)
@@ -157,8 +157,9 @@ class SmallScreenReadingRoomTest {
         val opened = open(rows, largeType = true, address = "")
         compose.runOnIdle { opened.reportAttachmentImportFailure(photoError) }
         compose.onNode(hasText(photoError) and hasClickAction()).assertIsDisplayed()
-        // A notice with a button is never shortened. It scrolls, and all of its text comes before the button.
-        compose.onNodeWithText("Orbit isn't connected to a model yet. Pick a service to start chatting.", useUnmergedTree = true)
+        // The standing hint waits behind the newer message. A notice with a button is never shortened. It scrolls, and all of its text comes before the button.
+        compose.onNodeWithText("1 more").performScrollTo().performClick()
+        compose.onNodeWithText("Orbit isn't connected to a model yet. Choose a model to start chatting.", useUnmergedTree = true)
             .performScrollTo().assertTextFits()
         compose.onNodeWithText("Set up").performScrollTo().assertIsDisplayed()
     }
@@ -172,7 +173,10 @@ class SmallScreenReadingRoomTest {
         }
         val text = compose.onNodeWithText(notice, substring = true, useUnmergedTree = true)
         text.assertIsDisplayed().assertTextFits()
+        // The photo message is one tap away, below the notice that matters more.
         val photo = compose.onNodeWithText(photoError)
+        photo.assertDoesNotExist()
+        compose.onNodeWithText("1 more").performScrollTo().assertIsDisplayed().performClick()
         assertTrue(text.getUnclippedBoundsInRoot().bottom <= photo.getUnclippedBoundsInRoot().top)
         compose.onNodeWithText("Keep scroll-fixture for this chat").performScrollTo().assertIsDisplayed().performClick()
         compose.onNodeWithText(notice, substring = true).assertDoesNotExist()
@@ -182,10 +186,10 @@ class SmallScreenReadingRoomTest {
 
     @Test fun aChangedModelIsNotHiddenBehindALongPhotoNotice() = whereItGoesIsInViewBeforeThePhotoNotice(
         ChatConnectionPreference(ProviderRoute.GEMINI_HYDROGEN_RELAY, "http://old.example", "old-model"),
-        "Your next message goes to scroll-fixture on 127.0.0.1 instead.")
+        "Your next message goes to scroll-fixture on 127.0.0.1.")
 
     @Test fun aChatWithNoSavedModelIsNotHiddenBehindALongPhotoNotice() = whereItGoesIsInViewBeforeThePhotoNotice(
-        null, "Your next message sends this chat to scroll-fixture on 127.0.0.1.")
+        null, "Your next message sends the chat to scroll-fixture on 127.0.0.1.")
 
     @Test fun tappingTheModelInUseAtTheTopSettlesAChatWithNoSavedModel() = tappingTheModelInUseSettles(null)
 
@@ -240,17 +244,12 @@ class SmallScreenReadingRoomTest {
         compose.onNode(hasText(photoError) and hasClickAction()).assertDoesNotExist()
     }
 
-    @Test fun theReminderStaysAtTheUsualTextSize() {
+    @Test fun theContextNoteIsWholeAtTheUsualTextSize() {
         open(rows, largeType = false)
         compose.onNodeWithText(latestText, useUnmergedTree = true).assertIsDisplayed()
-        compose.onNodeWithText(reminder).assertIsDisplayed()
+        compose.onNodeWithText(reminder).assertDoesNotExist()
         // The whole note fits as before, so it has nothing to open.
         compose.onNode(hasText(contextNote, substring = true) and hasClickAction()).assertDoesNotExist()
-    }
-
-    @Test fun theReminderStaysOnTheStartScreenWithLargeText() {
-        open(emptyList(), largeType = true)
-        compose.onNodeWithText(reminder).assertExists()
     }
 
     private fun transcript() = compose.onNode(

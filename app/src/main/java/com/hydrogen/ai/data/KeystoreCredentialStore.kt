@@ -16,7 +16,7 @@ import javax.crypto.spec.GCMParameterSpec
 class AndroidKeystoreCredentialStore(context: Context) : RelayCredentialStore {
 
     private val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
-
+    private val keyAlias = context.profileKeyAlias(KEY_ALIAS)
 
     override fun getToken(config: RelayConfig): String? {
         return synchronized(CREDENTIAL_LOCK) {
@@ -165,8 +165,8 @@ class AndroidKeystoreCredentialStore(context: Context) : RelayCredentialStore {
                 var failure: Exception? = null
                 try {
                     val keyStore = KeyStore.getInstance(ANDROID_KEYSTORE).apply { load(null) }
-                    if (keyStore.containsAlias(KEY_ALIAS)) keyStore.deleteEntry(KEY_ALIAS)
-                    check(!keyStore.containsAlias(KEY_ALIAS)) { "Credential encryption key still exists" }
+                    if (keyStore.containsAlias(keyAlias)) keyStore.deleteEntry(keyAlias)
+                    check(!keyStore.containsAlias(keyAlias)) { "Credential encryption key still exists" }
                 } catch (e: Exception) {
                     failure = e
                 }
@@ -187,19 +187,19 @@ class AndroidKeystoreCredentialStore(context: Context) : RelayCredentialStore {
 
     private fun getExistingSecretKey(): SecretKey {
         val keyStore = KeyStore.getInstance(ANDROID_KEYSTORE).apply { load(null) }
-        return keyStore.getKey(KEY_ALIAS, null) as? SecretKey
+        return keyStore.getKey(keyAlias, null) as? SecretKey
             ?: throw java.security.KeyStoreException("Credential encryption key is missing")
     }
 
 
     private fun getOrCreateSecretKey(): SecretKey {
         val keyStore = KeyStore.getInstance(ANDROID_KEYSTORE).apply { load(null) }
-        val existing = keyStore.getKey(KEY_ALIAS, null) as? SecretKey
+        val existing = keyStore.getKey(keyAlias, null) as? SecretKey
         if (existing != null) return existing
 
         val generator = KeyGenerator.getInstance(KeyProperties.KEY_ALGORITHM_AES, ANDROID_KEYSTORE)
         val spec = KeyGenParameterSpec.Builder(
-            KEY_ALIAS,
+            keyAlias,
             KeyProperties.PURPOSE_ENCRYPT or KeyProperties.PURPOSE_DECRYPT
         )
             .setBlockModes(KeyProperties.BLOCK_MODE_GCM)

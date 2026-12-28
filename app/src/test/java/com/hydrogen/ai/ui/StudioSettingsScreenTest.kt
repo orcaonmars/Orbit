@@ -48,13 +48,13 @@ class StudioSettingsScreenTest {
     @Test fun searchKeywordsEnableProviderAndCompanionDiscovery() {
         assertTrue(source.contains("*it.searchKeywords.toTypedArray()"))
         val modelKeywords = StudioSettingsSearchKeywords.MODELS.toTypedArray()
-        assertTrue(SettingsSearch.matches("openai", "Connections", "Models", *modelKeywords))
-        assertTrue(SettingsSearch.matches("anthropic", "Connections", "Models", *modelKeywords))
-        assertTrue(SettingsSearch.matches("claude", "Connections", "Models", *modelKeywords))
-        assertTrue(SettingsSearch.matches("gemini", "Connections", "Models", *modelKeywords))
-        assertTrue(SettingsSearch.matches("ollama", "Connections", "Models", *modelKeywords))
-        assertTrue(SettingsSearch.matches("api key", "Connections", "Models", *modelKeywords))
-        assertFalse(SettingsSearch.matches("privacy", "Connections", "Models", *modelKeywords))
+        assertTrue(SettingsSearch.matches("openai", "Models", "Models", *modelKeywords))
+        assertTrue(SettingsSearch.matches("anthropic", "Models", "Models", *modelKeywords))
+        assertTrue(SettingsSearch.matches("claude", "Models", "Models", *modelKeywords))
+        assertTrue(SettingsSearch.matches("gemini", "Models", "Models", *modelKeywords))
+        assertTrue(SettingsSearch.matches("ollama", "Models", "Models", *modelKeywords))
+        assertTrue(SettingsSearch.matches("api key", "Models", "Models", *modelKeywords))
+        assertFalse(SettingsSearch.matches("privacy", "Models", "Models", *modelKeywords))
 
         val desktopKeywords = StudioSettingsSearchKeywords.DESKTOP.toTypedArray()
         for (word in listOf("fleet", "qr", "approvals", "tasks", "pair", "PC file sharing", "browse files", "PC folders", "local server address")) {

@@ -52,7 +52,7 @@ class FailureCardTest {
                     conversations = listOf(Conversation("chat", "Museum", 1, 2, messages = listOf(question, failed),
                         preferredConnection = com.hydrogen.ai.model.ChatConnectionPreference.capture(now))),
                     readiness = ProviderReadiness(configured = true)),
-                onOpenSettings = onSetUp, onSetupProvider = {}, onOpenDesktop = {}, onRetryMessage = onRetry,
+                onOpenSettings = onSetUp, onSetupProvider = {}, onOpenDesktop = {}, onRetryMessage = onRetry, onContinueMessage = {},
                 onShowVersion = { _, _ -> }, onCompare = {}, onBranch = {}, onLoadModels = {},
                 onDraftChange = {}, onEditMessage = {}, onSetSystemPrompt = { _, _ -> }, onAskPcAction = { _, _ -> }
             )
@@ -76,11 +76,11 @@ class FailureCardTest {
 
     @Test fun aStoppedHostedReplySaysItMayStillCountEvenAfterMovingToAnOwnServer() {
         show(error = null, now = ownServer)
-        compose.onNodeWithText("Stopped on this phone. The service may still count this reply.").performScrollTo().assertTextFits()
+        compose.onNodeWithText("Stopped. The provider may still count this reply.").performScrollTo().assertTextFits()
         compose.onNodeWithText("Try again").performScrollTo().assertIsEnabled()
     }
 
-    @Test fun aStoppedReplyFromAnOwnServerOnlySaysStopped() {
+    @Test fun aStoppedReplyFromAnOwnServerOnlySaysStoppedEarly() {
         show(error = null, sentTo = ownServer)
         compose.onNodeWithText("Stopped").performScrollTo()
         compose.onNodeWithText("may still count", substring = true).assertDoesNotExist()
@@ -92,13 +92,13 @@ class FailureCardTest {
             now = RelayConfig(baseUrl = "https://api.groq.com/openai", modelId = "other-model"))
         compose.onNodeWithText("Set up").performScrollTo()
         compose.onNodeWithText("Details").performScrollTo().performClick()
-        compose.onNodeWithText("Service: OpenAI. Model: demo-model.").performScrollTo().assertTextFits()
+        compose.onNodeWithText("Provider: OpenAI. Model: demo-model.").performScrollTo().assertTextFits()
         compose.onNodeWithText("platform.openai.com", substring = true).performScrollTo()
         compose.onNodeWithText("groq", substring = true, ignoreCase = true).assertDoesNotExist()
         compose.onNodeWithText("Copy details").performScrollTo().performClick()
         val copied = (RuntimeEnvironment.getApplication().getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager)
             .primaryClip!!.getItemAt(0).text.toString()
-        for (line in listOf("Service: OpenAI", "Model: demo-model", "Status: 403")) assertTrue(copied, copied.contains(line))
+        for (line in listOf("Provider: OpenAI", "Model: demo-model", "Status: 403")) assertTrue(copied, copied.contains(line))
         assertFalse(copied, copied.contains(secret))
         assertFalse(copied, copied.contains("sundial"))
     }

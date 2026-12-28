@@ -51,7 +51,9 @@ object AboutOrbit {
                 "androidx.activity.compose",
                 "androidx.lifecycle.runtime.ktx",
                 "androidx.lifecycle.runtime.compose",
-                "androidx.lifecycle.viewmodel.compose"
+                "androidx.lifecycle.viewmodel.compose",
+                "androidx.work.runtime",
+                "androidx.webkit"
             )
         ),
         Library(
@@ -66,6 +68,7 @@ object AboutOrbit {
         ),
         Library(name = "ZXing core", by = "ZXing contributors", modules = listOf("zxing")),
         Library(name = "Noise-Java", by = "Signal and Noise-Java contributors", modules = listOf("noise"), license = MIT),
+        Library(name = "OkHttp and Okio", by = "Square", modules = listOf("okhttp")),
         Library(name = "Guava ListenableFuture", by = "Google and Guava contributors", modules = emptyList()),
         Library(name = "JetBrains annotations", by = "JetBrains", modules = emptyList()),
         Library(name = "Kotlin standard library", by = "JetBrains and Kotlin contributors", modules = emptyList()),
@@ -75,22 +78,37 @@ object AboutOrbit {
             by = "JetBrains and Kotlin contributors",
             modules = listOf("kotlinx.serialization.json")
         ),
-        // Not a Gradle dependency: one file in assets/diagram. The full notices are in assets/licenses/mermaid.txt.
+        // Not Gradle dependencies: two files in assets/diagram. The full notices are in assets/licenses, mermaid.txt and charts.txt.
         Library(name = "Mermaid and the libraries inside it", by = "Knut Sveidqvist and Mermaid contributors",
-            modules = emptyList(), license = MIT)
+            modules = emptyList(), license = MIT),
+        Library(name = "Vega, Vega-Lite and the libraries inside them", by = "University of Washington Interactive Data Lab and Mike Bostock",
+            modules = emptyList(), license = "BSD 3-Clause License and ISC License"),
+        // In assets/visual, with the notices in visuals.txt.
+        Library(name = "Chart.js, three.js and KaTeX", by = "Chart.js, three.js and KaTeX contributors", modules = emptyList(), license = MIT),
+        // In assets/document, with the notices in word.txt.
+        Library(name = "docx and the libraries inside it", by = "Dolan Miu and docx contributors", modules = emptyList(), license = MIT),
+        // Also there, with the notices in office.txt.
+        Library(name = "PptxGenJS, ExcelJS and fflate", by = "Brent Ely, Guyon Roche, Arjun Barrett and contributors", modules = emptyList(), license = MIT)
     )
 
     /**
      * Typefaces bundled in res/font, and in assets/math for formulas. Their OFL 1.1 texts ship in assets/licenses
-     * (OFL-Geist.txt, OFL-KaTeX.txt).
+     * (OFL-SchibstedGrotesk.txt, OFL-CommitMono.txt, OFL-KaTeX.txt).
      */
     const val OFL_1_1 = "SIL Open Font License 1.1"
     const val TYPEFACES_HEADING = "Typefaces"
 
     val TYPEFACES: List<Library> = listOf(
-        Library(name = "Geist and Geist Mono", by = "The Geist Project Authors", modules = emptyList(), license = OFL_1_1),
+        Library(name = "Schibsted Grotesk", by = "The Schibsted-Grotesk Project Authors", modules = emptyList(), license = OFL_1_1),
+        Library(name = "Commit Mono", by = "Eigil Nikolajsen", modules = emptyList(), license = OFL_1_1),
         Library(name = "KaTeX fonts, for formulas", by = "Design Science and Khan Academy", modules = emptyList(), license = OFL_1_1)
     )
+
+    /** The license file of each of [TYPEFACES], in the same order. */
+    val FONT_LICENSES: List<String> = listOf("licenses/OFL-SchibstedGrotesk.txt", "licenses/OFL-CommitMono.txt", "licenses/OFL-KaTeX.txt")
+
+    /** One license text for several fonts: the copyright notice each file starts with, then the text they share. */
+    fun fontLicense(files: List<String>): List<String> = files.map { reflow(it).first() } + reflow(files.first()).drop(1)
 
     /**
      * A plain-text license file as paragraphs for a phone screen: blank lines split paragraphs, the hard line breaks

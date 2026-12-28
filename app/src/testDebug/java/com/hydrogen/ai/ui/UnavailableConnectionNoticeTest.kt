@@ -40,14 +40,14 @@ class UnavailableConnectionNoticeTest {
         compose.atLargeType {
             ChatBodyContent(
                 modifier = Modifier.fillMaxSize(), speaker = rememberMessageSpeaker(), state = shown.value,
-                onOpenSettings = {}, onSetupProvider = {}, onOpenDesktop = {}, onRetryMessage = {},
+                onOpenSettings = {}, onSetupProvider = {}, onOpenDesktop = {}, onRetryMessage = {}, onContinueMessage = {},
                 onShowVersion = { _, _ -> }, onCompare = {}, onBranch = {}, onLoadModels = {},
                 onDraftChange = {}, onEditMessage = {}, onSetSystemPrompt = { _, _ -> }, onAskPcAction = { _, _ -> },
                 onKeepConnection = { shown.value = state(ChatConnectionPreference.capture(now)) }
             )
         }
-        val notice = "This chat was saved with old-model on old.example, which can’t be used as saved. " +
-            "Your next message goes to current-model on OpenAI instead. Pick another model at the top, or keep this one."
+        val notice = "This chat can’t use old-model on old.example anymore. " +
+            "Your next message goes to current-model on OpenAI."
         compose.onNodeWithText(notice).performScrollTo().assertTextFits()
         compose.onNodeWithText("demo-secret", substring = true).assertDoesNotExist()
         compose.onNodeWithText("Keep current-model for this chat").performScrollTo().performClick()
@@ -66,7 +66,7 @@ class UnavailableConnectionNoticeTest {
     private fun show(shown: androidx.compose.runtime.MutableState<ChatUiState>) = compose.atLargeType {
         ChatBodyContent(
             modifier = Modifier.fillMaxSize(), speaker = rememberMessageSpeaker(), state = shown.value,
-            onOpenSettings = {}, onSetupProvider = {}, onOpenDesktop = {}, onRetryMessage = {},
+            onOpenSettings = {}, onSetupProvider = {}, onOpenDesktop = {}, onRetryMessage = {}, onContinueMessage = {},
             onShowVersion = { _, _ -> }, onCompare = {}, onBranch = {}, onLoadModels = {},
             onDraftChange = {}, onEditMessage = {}, onSetSystemPrompt = { _, _ -> }, onAskPcAction = { _, _ -> },
             onKeepConnection = { shown.value = undecided(ChatConnectionPreference.capture(shown.value.relayConfig)) }
@@ -76,8 +76,7 @@ class UnavailableConnectionNoticeTest {
     @Test fun aChatWithNoSavedModelNamesWhereItWouldGoUntilAChoice() {
         val shown = mutableStateOf(undecided())
         show(shown)
-        val notice = "This chat has no saved model. Your next message sends this chat to current-model on 192.168.1.9. " +
-            "Pick another model at the top, or keep this one."
+        val notice = "This chat has no saved model. Your next message sends the chat to current-model on 192.168.1.9."
         compose.onNodeWithText(notice).performScrollTo().assertTextFits()
         compose.onNodeWithText("Keep current-model for this chat").performScrollTo().performClick()
         compose.onNodeWithText(notice).assertDoesNotExist()
@@ -86,8 +85,7 @@ class UnavailableConnectionNoticeTest {
     @Config(qualifiers = "+zh-rCN")
     @Test fun theSameNoticeInChinese() {
         show(mutableStateOf(undecided()))
-        compose.onNodeWithText("此对话没有保存模型。下一条消息会把此对话发送到 192.168.1.9 上的 current-model。" +
-            "你可以在顶部选择其他模型，或继续使用当前模型。").performScrollTo().assertTextFits()
+        compose.onNodeWithText("此对话没有保存模型。下一条消息会把对话发送给 192.168.1.9 上的 current-model。").performScrollTo().assertTextFits()
         compose.onNodeWithText("此对话使用 current-model").performScrollTo().assertTextFits()
     }
 

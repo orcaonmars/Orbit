@@ -63,7 +63,7 @@ class CompanionStatusUxWorkflowTest {
             health = health("paired", roots = 2, workEnabled = true, pairedPhones = 1)
         )
 
-        assertEquals(listOf("Not checked yet. Tap Check connection."), before)
+        assertEquals(listOf("Not checked yet. Tap Check pairing."), before)
         assertEquals(
             listOf("Connected to your PC.", "Orbit can ask to look inside 2 shared folders, read-only."),
             after
@@ -90,7 +90,7 @@ class CompanionStatusUxWorkflowTest {
     fun unreachableLanPcThenReachableUnpairedPcShowsPairingPromptAndSafetyNote() {
         val unreachable = CompanionStatusText.unreachable(loopback = false)
         assertEquals(
-            "Can't reach your PC. Check that your PC is sharing files and the address is right, then tap Check connection.",
+            "Can't reach your PC. Check that it is sharing files and the address is right, then tap Check pairing.",
             unreachable
         )
 
@@ -136,7 +136,7 @@ class CompanionStatusUxWorkflowTest {
         assertEquals(emptyList<String>(), CompanionStatusText.summary(paired = true, health = forgotten))
 
         val lines = CompanionStatusText.technicalLines(session, forgotten)
-        assertEquals("Service: hydrogen-windows-work-companion v1.0.0 (unpaired)", lines[0])
+        assertEquals("Server: hydrogen-windows-work-companion v1.0.0 (unpaired)", lines[0])
         assertEquals("Shared folders: 1, PC work: off, Paired phones: 0", lines[1])
         assertEquals("Approval required: true", lines[2])
         assertEquals("This phone: Synthetic Phone (dev-accept-17)", lines[5])
@@ -150,7 +150,7 @@ class CompanionStatusUxWorkflowTest {
 
         assertEquals(
             listOf(
-                "Service: hydrogen-windows-work-companion v1.0.0 (paired)",
+                "Server: hydrogen-windows-work-companion v1.0.0 (paired)",
                 "Shared folders: 2, PC work: on, Paired phones: 1",
                 "Approval required: true",
                 "Offers: pairing, encryption, approvals, folder allowlist",

@@ -1,7 +1,6 @@
 package com.hydrogen.ai.behavior
 
 import com.hydrogen.ai.model.AboutOrbit
-import com.hydrogen.ai.model.StartGreeting
 import com.hydrogen.ai.model.StartIdeas
 import com.hydrogen.ai.model.WhatsNew
 import org.junit.Assert.assertEquals
@@ -10,28 +9,6 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class OnboardingBoundaryTest {
-
-    @Test
-    fun unicodeNamesLoseUnicodeSpacePaddingAndKeepTheirBmpLetters() {
-        assertEquals("Good morning, 山田", StartGreeting.greeting(9, "\u3000山田\u3000"))
-        assertEquals("Good evening, José", StartGreeting.greeting(20, "\u00A0José\t"))
-        assertEquals("Good afternoon, Zoë", StartGreeting.greeting(14, "Zoë"))
-        assertEquals("Good afternoon", StartGreeting.greeting(14, "\u00A0\u2003\u3000\n"))
-
-        val cjk24 = "名".repeat(24)
-        assertEquals("Good morning, $cjk24", StartGreeting.greeting(9, cjk24))
-        assertEquals("Good morning, $cjk24", StartGreeting.greeting(9, "\u3000" + "名".repeat(30)))
-    }
-
-    @Test
-    fun greetingRepeatsEveryTwentyFourHoursUpToIntExtremes() {
-        for (h in -72..72) {
-            assertEquals("hour $h", StartGreeting.greeting(h, "Ana"), StartGreeting.greeting(h + 24, "Ana"))
-        }
-        // Int.MAX_VALUE = 2^31 - 1, and 2^31 mod 24 = 8, so MAX wraps to 07 and MIN wraps to 16.
-        assertEquals(StartGreeting.greeting(7, "Ana"), StartGreeting.greeting(Int.MAX_VALUE, "Ana"))
-        assertEquals(StartGreeting.greeting(16, "Ana"), StartGreeting.greeting(Int.MIN_VALUE, "Ana"))
-    }
 
     @Test
     fun pickHandlesExtremeSeedsAndCountsWithoutLeavingTheCatalog() {
@@ -97,15 +74,10 @@ class OnboardingBoundaryTest {
     }
 
     @Test
-    fun firstRunCopyUsesStraightQuotesAndSublinesAreDistinctSentences() {
-        val copy = StartGreeting.SUBLINES +
-            (0..23).map { StartGreeting.greeting(it) } +
-            StartIdeas.ALL.flatMap { listOf(it.title, it.detail, it.draft) } +
+    fun firstRunCopyUsesStraightQuotes() {
+        val copy = StartIdeas.ALL.flatMap { listOf(it.title, it.detail, it.draft) } +
             listOf(WhatsNew.TITLE, WhatsNew.SUBTITLE, WhatsNew.DONE, AboutOrbit.WHATS_NEW)
         val curly = listOf('\u2018', '\u2019', '\u201C', '\u201D')
         copy.forEach { line -> assertFalse(line, line.any { it in curly }) }
-
-        assertEquals(StartGreeting.SUBLINES.size, StartGreeting.SUBLINES.toSet().size)
-        StartGreeting.SUBLINES.forEach { assertTrue(it, it.endsWith("?") || it.endsWith(".")) }
     }
 }

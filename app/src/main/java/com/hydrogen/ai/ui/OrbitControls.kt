@@ -4,6 +4,7 @@ import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
@@ -42,6 +43,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.hydrogen.ai.ui.theme.OrbitTheme
 import com.hydrogen.ai.ui.theme.OrbitIcons
+import com.hydrogen.ai.ui.theme.accentEdge
 import kotlin.math.round
 
 /** True when the phone's animations are turned off (Settings > Accessibility > Remove animations). */
@@ -58,9 +60,8 @@ internal fun rememberOrbitAngle(spinning: Boolean, reducedMotion: Boolean): andr
     val angle = remember { Animatable(REST_DEGREES) }
     LaunchedEffect(spinning, reducedMotion) {
         if (spinning && !reducedMotion) {
-            while (true) {
-                angle.animateTo(angle.value + 360f, tween(motion.cycleMs, easing = LinearEasing))
-            }
+            // An endless spec, so the system (and tests) know there is nothing to wait for.
+            angle.animateTo(angle.value + 360f, infiniteRepeatable(tween(motion.cycleMs, easing = LinearEasing)))
         } else {
             val turns = round((angle.value - REST_DEGREES) / 360f)
             val target = REST_DEGREES + turns * 360f
@@ -71,7 +72,8 @@ internal fun rememberOrbitAngle(spinning: Boolean, reducedMotion: Boolean): andr
 }
 
 /**
- * The Orbit mark beside a reply. It turns while Orbit is thinking or writing and rests as the logo otherwise.
+ * The sign of life beside a reply. While Orbit is thinking or writing, one dot travels a tilted hairline orbit; at
+ * rest it is the logo. Reduced motion keeps the dot still.
  * Decorative; the caller gives screen readers the words.
  */
 @Composable
@@ -83,10 +85,14 @@ fun OrbitIndicator(
     dotColor: Color = OrbitTheme.colors.accent
 ) {
     val degrees by rememberOrbitAngle(spinning, rememberReducedMotion())
+    val orbit by animateFloatAsState(if (spinning) 1f else 0f, OrbitTheme.motion.enter(), label = "orbit")
     Canvas(modifier.size(size)) {
-        drawOrbitMark(ringColor, dotColor, degrees)
+        if (orbit < 1f) drawOrbitMark(ringColor.faded(1f - orbit), dotColor.faded(1f - orbit))
+        if (orbit > 0f) drawThinkingOrbit(ringColor.faded(orbit), dotColor.faded(orbit), degrees)
     }
 }
+
+private fun Color.faded(by: Float) = copy(alpha = alpha * by)
 
 /**
  * The sun button: Orbit's one filled accent circle. Send, voice chat and the dictation check use it. With
@@ -117,6 +123,7 @@ fun SunButton(
             .size(size)
             .clip(CircleShape)
             .background(fill)
+            .then(if (enabled) Modifier.accentEdge(colors, CircleShape) else Modifier)
             .pointerInput(Unit) {
                 awaitEachGesture {
                     awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)

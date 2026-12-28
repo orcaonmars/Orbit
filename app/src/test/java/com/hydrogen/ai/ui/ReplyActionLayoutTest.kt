@@ -9,14 +9,21 @@ class ReplyActionLayoutTest {
 
     @Test fun familiarActionsRemainInlineOnNormalPhone() {
         val plan = ReplyActionLayout.plan(all, 320f)
-        assertEquals(listOf(ReplyAction.COPY, ReplyAction.READ, ReplyAction.RETRY, ReplyAction.SHARE), plan.inline)
-        assertEquals(listOf(ReplyAction.PICTURE, ReplyAction.COMPARE, ReplyAction.BRANCH), plan.overflow)
+        assertEquals(listOf(ReplyAction.COPY, ReplyAction.RETRY), plan.inline)
+        assertEquals(all - plan.inline.toSet(), plan.overflow)
+    }
+
+    @Test fun stopIsOutsideTheMenuWhileAReplyIsReadAloud() {
+        val plan = ReplyActionLayout.plan(all, 320f, speaking = true)
+        assertEquals(setOf(ReplyAction.COPY, ReplyAction.RETRY, ReplyAction.READ), plan.inline.toSet())
+        assertTrue(ReplyAction.READ !in plan.overflow)
     }
 
     @Test fun narrowWidthMovesActionsIntoOverflowWithoutLosingThem() {
-        val plan = ReplyActionLayout.plan(all, 150f)
+        val plan = ReplyActionLayout.plan(all, 150f, speaking = true)
         assertEquals(2, plan.inline.size)
-        assertEquals(all, plan.inline + plan.overflow)
+        assertEquals(all.toSet(), (plan.inline + plan.overflow).toSet())
+        assertEquals(all.size, plan.inline.size + plan.overflow.size)
         assertTrue((plan.inline.size + 1) * 48 <= 150)
     }
 
@@ -27,7 +34,7 @@ class ReplyActionLayoutTest {
     }
 
     @Test fun noExtraMenuWhenOnlyCommonActionsFit() {
-        val actions = listOf(ReplyAction.COPY, ReplyAction.READ)
+        val actions = listOf(ReplyAction.COPY, ReplyAction.RETRY)
         val plan = ReplyActionLayout.plan(actions, 96f)
         assertEquals(actions, plan.inline)
         assertTrue(plan.overflow.isEmpty())

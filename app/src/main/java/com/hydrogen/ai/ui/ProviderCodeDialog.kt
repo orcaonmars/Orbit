@@ -1,0 +1,186 @@
+package com.hydrogen.ai.ui
+
+import com.hydrogen.ai.ui.components.orbitChoice
+import android.graphics.Bitmap
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.material3.RadioButton
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.FilterQuality
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.platform.LocalResources
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.unit.dp
+import com.google.zxing.BarcodeFormat
+import com.google.zxing.EncodeHintType
+import com.google.zxing.qrcode.QRCodeWriter
+import com.hydrogen.ai.R
+import com.hydrogen.ai.desktop.rememberDeskCamera
+import com.hydrogen.ai.desktop.rememberDeskPicker
+import com.hydrogen.ai.model.LocalServerPresets
+import com.hydrogen.ai.model.OpenAiProtocol
+import com.hydrogen.ai.model.ProviderCode
+import com.hydrogen.ai.model.ProviderPreset
+import com.hydrogen.ai.model.ProviderPresets
+import com.hydrogen.ai.model.ProviderRoute
+import com.hydrogen.ai.model.RelayConfig
+import com.hydrogen.ai.model.SavedConnection
+import com.hydrogen.ai.ui.components.OrbitButton
+import com.hydrogen.ai.ui.components.OrbitButtonStyle
+import com.hydrogen.ai.ui.components.OrbitDialog
+import com.hydrogen.ai.ui.components.OrbitDialogAction
+import com.hydrogen.ai.ui.components.OrbitProblem
+import com.hydrogen.ai.ui.theme.OrbitTheme
+
+/** "Scan a provider code" in the list of services. [onUse] fills in the setup page; nothing is saved or sent here. */
+@Composable
+internal fun ProviderCodeImport(onUse: (ProviderCode, model: String) -> Unit) {
+    var asking by rememberSaveable { mutableStateOf(false) }
+    var problem by remember { mutableStateOf<Int?>(null) }
+    var code by remember { mutableStateOf<ProviderCode?>(null) }
+    val onText = { text: String ->
+        when (val reading = ProviderCode.read(text)) {
+            is ProviderCode.Reading.Read -> { problem = null; asking = false; code = reading.code }
+            is ProviderCode.Reading.Refused -> problem = when (reading.problem) {
+                ProviderCode.Problem.NOT_A_CODE -> R.string.provider_code_not_one
+                ProviderCode.Problem.NEWER -> R.string.provider_code_newer
+                ProviderCode.Problem.ADDRESS -> R.string.provider_code_address
+                ProviderCode.Problem.KEY -> R.string.provider_code_has_key
+            }
+        }
+    }
+    val camera = rememberDeskCamera(onText) { problem = R.string.provider_code_unreadable }
+    val picture = rememberDeskPicker(onText) { problem = R.string.provider_code_unreadable }
+    @Suppress("DEPRECATION")
+    val clipboard = androidx.compose.ui.platform.LocalClipboardManager.current
+    OrbitButton(stringResource(R.string.provider_code_scan), { problem = null; asking = true }, Modifier.fillMaxWidth(),
+        style = OrbitButtonStyle.Secondary)
+    if (asking) OrbitDialog(
+        title = stringResource(R.string.provider_code_scan),
+        onDismiss = { asking = false },
+        dismiss = OrbitDialogAction(stringResource(R.string.saved_prompts_cancel)) { asking = false }
+    ) {
+        Text(stringResource(R.string.provider_code_note))
+        OrbitButton(stringResource(R.string.provider_code_camera), camera, Modifier.fillMaxWidth(), style = OrbitButtonStyle.Secondary)
+        OrbitButton(stringResource(R.string.provider_code_picture), picture, Modifier.fillMaxWidth(), style = OrbitButtonStyle.Secondary)
+        OrbitButton(stringResource(R.string.provider_code_paste), { onText(clipboard.getText()?.text.orEmpty()) },
+            Modifier.fillMaxWidth(), style = OrbitButtonStyle.Secondary)
+        problem?.let {
+            OrbitProblem(stringResource(it))
+        }
+    }
+    code?.let { found ->
+        ProviderCodeReview(found, onDismiss = { code = null }) { model ->
+            code = null
+            onUse(found, model)
+        }
+    }
+}
+
+/** What the code says, before any of it is used. The address leads, because the name can say anything. */
+@Composable
+internal fun ProviderCodeReview(code: ProviderCode, onDismiss: () -> Unit, onUse: (model: String) -> Unit) {
+    var model by remember(code) { mutableStateOf(code.models.firstOrNull().orEmpty()) }
+    val service = ProviderPresets.serviceNameFor(code.route, code.baseUrl)
+    val muted = OrbitTheme.colors.muted
+    OrbitDialog(
+        title = stringResource(R.string.provider_code_review),
+        onDismiss = onDismiss,
+        confirm = OrbitDialogAction(stringResource(R.string.provider_code_use)) { onUse(model) },
+        dismiss = OrbitDialogAction(stringResource(R.string.saved_prompts_cancel)) { onDismiss() }
+    ) {
+        Text(stringResource(R.string.provider_code_goes_to))
+        Text(code.address, style = OrbitTheme.type.titleMedium, color = OrbitTheme.colors.text)
+        if (service != null) Text(stringResource(R.string.provider_code_known, service))
+        else OrbitProblem(stringResource(if (LocalServerPresets.isWifiServer(code.baseUrl)) R.string.provider_code_wifi else R.string.provider_code_trust), warning = true)
+        if (code.name.isNotEmpty()) Text(stringResource(R.string.provider_code_name, code.name), color = muted)
+        if (code.models.isNotEmpty()) {
+            Text(stringResource(R.string.provider_code_model), style = OrbitTheme.type.titleSmall)
+            Column(Modifier.selectableGroup()) {
+                code.models.forEach { id ->
+                    Row(
+                        Modifier.fillMaxWidth().heightIn(min = OrbitTheme.space.touch)
+                            .orbitChoice(id == model, role = Role.RadioButton, onClick = { model = id }),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(OrbitTheme.space.s)
+                    ) {
+                        RadioButton(selected = id == model, onClick = null)
+                        Text(id)
+                    }
+                }
+            }
+        }
+        Text(stringResource(R.string.provider_code_nothing_yet), color = muted)
+    }
+}
+
+/** What "Show as QR code" shares about the saved service: the address and the models used with it. Never the key. */
+internal fun sharedProviderCode(config: RelayConfig, saved: List<SavedConnection>, name: String): ProviderCode.Companion.Shared? {
+    if (!config.isConfigured || config.route == ProviderRoute.GOOGLE_AI_STUDIO_DIRECT || config.route == ProviderRoute.LOCAL_OFFLINE) return null
+    val here = ProviderPresets.endpointIdentity(config.effectiveBaseUrl)
+    val models = listOf(config.modelId) + saved.filter {
+        it.route == config.route && !it.hidden && ProviderPresets.endpointIdentity(it.baseUrl) == here
+    }.map { it.modelId }
+    val format = when {
+        config.route == ProviderRoute.ANTHROPIC_MESSAGES -> ProviderCode.Format.MESSAGES
+        config.openAiProtocol == OpenAiProtocol.RESPONSES -> ProviderCode.Format.RESPONSES
+        else -> ProviderCode.Format.CHAT
+    }
+    return ProviderCode.write(name, config.effectiveBaseUrl, format, models)
+}
+
+@Composable
+internal fun ProviderCodeShare(config: RelayConfig, saved: List<SavedConnection>, preset: ProviderPreset) {
+    val resources = LocalResources.current
+    val shared = remember(config, saved, preset, resources) {
+        val name = if (preset.showsBaseUrl) runCatching { java.net.URI(config.effectiveBaseUrl).host }.getOrNull().orEmpty() else preset.title
+        sharedProviderCode(config, saved, name)
+    } ?: return
+    var open by rememberSaveable { mutableStateOf(false) }
+    OrbitButton(stringResource(R.string.provider_code_show), { open = true }, Modifier.fillMaxWidth(), style = OrbitButtonStyle.Ghost)
+    if (!open) return
+    val context = LocalContext.current
+    val haptics = LocalHapticFeedback.current
+    val picture = remember(shared.text) { qrPicture(shared.text).asImageBitmap() }
+    OrbitDialog(
+        title = stringResource(R.string.provider_code_show),
+        onDismiss = { open = false },
+        confirm = OrbitDialogAction(stringResource(R.string.provider_code_copy)) { copyOrbitText(context, "Orbit provider code", shared.text, haptics) },
+        dismiss = OrbitDialogAction(stringResource(R.string.provider_code_done)) { open = false }
+    ) {
+        // White around the squares in the dark theme too, or cameras can't find the code.
+        Image(picture, stringResource(R.string.provider_code_picture_of, config.effectiveBaseUrl),
+            Modifier.background(Color.White, OrbitTheme.shapes.s).padding(OrbitTheme.space.m).size(232.dp).align(Alignment.CenterHorizontally), filterQuality = FilterQuality.None)
+        Text(resources.getQuantityString(R.plurals.provider_code_contains, shared.models, shared.models), Modifier.fillMaxWidth())
+        Text(stringResource(R.string.provider_code_how), Modifier.fillMaxWidth(), color = OrbitTheme.colors.muted)
+    }
+}
+
+/** One pixel per square; the screen scales it up without blur. */
+internal fun qrPicture(text: String): Bitmap {
+    val grid = QRCodeWriter().encode(text, BarcodeFormat.QR_CODE, 0, 0, mapOf(EncodeHintType.CHARACTER_SET to "UTF-8", EncodeHintType.MARGIN to 1))
+    val pixels = IntArray(grid.width * grid.height) {
+        if (grid[it % grid.width, it / grid.width]) android.graphics.Color.BLACK else android.graphics.Color.WHITE
+    }
+    return Bitmap.createBitmap(pixels, grid.width, grid.height, Bitmap.Config.ARGB_8888)
+}

@@ -1,6 +1,6 @@
 # Get started
 
-1. [Install Orbit](INSTALL.md) from GitHub or with Obtainium, or [build current source](BUILDING.md#build) for the latest features.
+1. [Install Orbit](INSTALL.md) from GitHub or with Obtainium.
 2. To look before setting anything up, tap **See an example** on the first screen. It is made up, works offline and needs no key or photo access.
 3. [Choose a provider](PROVIDERS.md). Use its own API key, or connect a downloaded local model. Never paste credentials into a chat.
 4. Send a short non-sensitive question. For images, choose a vision model and try a small batch before sending hundreds.

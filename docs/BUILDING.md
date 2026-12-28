@@ -74,7 +74,7 @@ Two companion tests skip unless you point them at the external Orbit PC Companio
 
 ## App pictures
 
-The README, page, store and banner pictures are drawn from the real screens, with made-up chats and a fixed clock.
+The README, page, store and social preview pictures are drawn from the real screens, with made-up chats and a fixed clock.
 After a change to a screen, draw them again with Python 3.9 or newer. No phone or emulator is needed:
 
 ```sh
@@ -93,7 +93,9 @@ python scripts/reproducible_build.py
 ```
 
 This clones the current commit into two temporary folders, builds each with its own Gradle home and no shared build
-cache, and compares the two APKs. If they differ, it lists the entries that do. Uncommitted changes are left out. It
+cache, and compares the two APKs. Both builds use the commit time in `SOURCE_DATE_EPOCH`. The check rejects
+local build paths and timestamps that differ from the Android packager's fixed time. The byte comparison also
+checks the order of entries. If the files differ, it lists the differences. Uncommitted changes are left out. It
 downloads Gradle and the libraries again, so expect it to take 10 minutes or more. Use the exact JDK listed under
 [Toolchain](#toolchain).
 
@@ -104,7 +106,7 @@ it without signing variables. Then leave the signature out of the comparison:
 python scripts/reproducible_build.py compare --ignore-signature Orbit-Android-X.Y.Z.apk app/build/outputs/apk/release/app-release-unsigned.apk
 ```
 
-This does not check who signed the file; use `apksigner` for [that](#3-check-the-signature). Releases up to 1.1.0 came
+This does not check who signed the file; use `apksigner` for [that](#3-check-the-signature). Releases before 1.2.0 came
 before this setup and are not expected to match.
 
 ## Device tests
@@ -118,8 +120,9 @@ connected, set `ANDROID_SERIAL` to the emulator first.
 | `:app:photoFlowDeviceTest` | Reading 40 photos in parts, Stop, Retry, and the final answer |
 | `:app:photoCancelDeviceTest` | Stopping during the first part leaves nothing else read or answered |
 | `:app:securityDeviceTest` | FileProvider access, key hiding, and PDF import limits |
-| `:app:pdfExportDeviceTest` | PDF export of a multi-page reply, with a table and code |
-| `:app:diagramDeviceTest` | Mermaid diagrams in the real WebView, and that no network request leaves it |
+| `:app:pdfExportDeviceTest` | PDF and Word files of a reply with formulas, diagrams, a chart, code, a long table and Chinese text, then a 10-slide PowerPoint file and a 3-sheet Excel file with formulas |
+| `:app:diagramDeviceTest` | Diagrams and charts in the real WebView, the full-screen view, and that no network request leaves the page |
+| `:app:visualDeviceTest` | Interactive visuals in the real WebView, and that no script, frame or call gets out of one |
 
 Run each one on its own, for example:
 

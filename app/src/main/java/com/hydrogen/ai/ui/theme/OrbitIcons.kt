@@ -648,16 +648,6 @@ object OrbitIcons {
         }
     }
 
-    /** Four-point spark. */
-    val Sparkle: ImageVector by lazy {
-        line("OrbitSparkle") {
-            moveTo(12f, 3f); curveTo(12.6f, 8.5f, 15.5f, 11.4f, 21f, 12f)
-            curveTo(15.5f, 12.6f, 12.6f, 15.5f, 12f, 21f)
-            curveTo(11.4f, 15.5f, 8.5f, 12.6f, 3f, 12f)
-            curveTo(8.5f, 11.4f, 11.4f, 8.5f, 12f, 3f); close()
-        }
-    }
-
     /** Head and shoulders. */
     val Person: ImageVector by lazy {
         line("OrbitPerson") {
@@ -718,7 +708,7 @@ object OrbitIcons {
         }
     }
 
-    /** Five bars of a sound wave, for voice chat. */
+    /** Five bars of a sound wave, for work that is going on. */
     val Waveform: ImageVector by lazy {
         line("OrbitWaveform") {
             moveTo(4f, 10.5f); lineTo(4f, 13.5f)
@@ -726,6 +716,14 @@ object OrbitIcons {
             moveTo(12f, 4f); lineTo(12f, 20f)
             moveTo(16f, 7f); lineTo(16f, 17f)
             moveTo(20f, 10.5f); lineTo(20f, 13.5f)
+        }
+    }
+
+    /** A ring with a dot at its heart, for voice chat. */
+    val VoiceChat: ImageVector by lazy {
+        line("OrbitVoiceChat") {
+            circle(12f, 12f, 8.5f)
+            circle(12f, 12f, 2f)
         }
     }
 
@@ -744,6 +742,24 @@ object OrbitIcons {
             circle(12f, 12f, 9f)
             moveTo(12f, 11f); lineTo(12f, 16.5f)
             moveTo(12f, 7.5f); lineTo(12f, 7.6f)
+        }
+    }
+
+    /** Triangle with an exclamation mark, for a warning. */
+    val Warning: ImageVector by lazy {
+        line("OrbitWarning") {
+            moveTo(12f, 4f); lineTo(21f, 19.5f); lineTo(3f, 19.5f); close()
+            moveTo(12f, 10f); lineTo(12f, 14f)
+            moveTo(12f, 16.7f); lineTo(12f, 16.8f)
+        }
+    }
+
+    /** Circle with an exclamation mark, for something that went wrong. */
+    val Error: ImageVector by lazy {
+        line("OrbitError") {
+            circle(12f, 12f, 9f)
+            moveTo(12f, 7.5f); lineTo(12f, 13f)
+            moveTo(12f, 16.4f); lineTo(12f, 16.5f)
         }
     }
 
@@ -845,6 +861,17 @@ object OrbitIcons {
         line("OrbitEnvelope") {
             roundRect(3f, 5f, 21f, 19f, 3f)
             moveTo(4f, 7f); lineTo(12f, 13f); lineTo(20f, 7f)
+        }
+    }
+
+    /** A text cursor between the two ends of a line. */
+    val SelectText: ImageVector by lazy {
+        line("OrbitSelectText") {
+            moveTo(9f, 4f); lineTo(15f, 4f)
+            moveTo(12f, 4f); lineTo(12f, 20f)
+            moveTo(9f, 20f); lineTo(15f, 20f)
+            moveTo(4f, 12f); lineTo(8f, 12f)
+            moveTo(16f, 12f); lineTo(20f, 12f)
         }
     }
 

@@ -301,7 +301,7 @@ class ScreenshotShelfTest {
             compose.waitForIdle()
             if (model.uiState.value.whatsNew) compose.onNodeWithText(app.getString(R.string.ui_start_chatting)).performClick()
             compose.runOnIdle { model.updateDraft("Stay in my draft") }
-            compose.onNodeWithContentDescription(app.getString(R.string.ui_add_photos_files_or_voice_chat)).performScrollTo().performClick()
+            compose.onNodeWithContentDescription(app.getString(R.string.ui_add_photos_and_files)).performScrollTo().performClick()
             val recent = app.getString(R.string.ui_recent_screenshots)
             compose.onNodeWithText(recent, useUnmergedTree = true).performScrollTo().assertTextFits()
             assertEquals(0, launches)

@@ -10,6 +10,7 @@ import android.os.Looper
 import androidx.compose.ui.platform.ViewRootForTest
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.isRoot
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.unit.dp
@@ -35,7 +36,6 @@ import org.robolectric.RuntimeEnvironment
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
-import org.robolectric.shadows.ShadowToast
 
 /** An answer shared as an image. With ORBIT_CAPTURE_DIR set the pictures are kept in its `answer` folder. */
 @RunWith(RobolectricTestRunner::class)
@@ -66,8 +66,10 @@ class AnswerPictureTest {
     }
 
     private fun keep(picture: Bitmap, name: String) {
-        val folder = System.getenv("ORBIT_CAPTURE_DIR")?.let { File(it, "answer").apply { mkdirs() } } ?: return
-        File(folder, "$name.png").outputStream().use { picture.compress(Bitmap.CompressFormat.PNG, 100, it) }
+        val root = System.getenv("ORBIT_CAPTURE_DIR")?.let { File(it) }
+            ?: File("../ci-results").takeIf { it.isDirectory && name != "preview" } ?: return
+        val folder = File(root, "answer").apply { mkdirs() }
+        File(folder, "$name.png").outputStream().use { check(picture.compress(Bitmap.CompressFormat.PNG, 100, it)) }
     }
 
     /** Taps the button and returns the picture that goes to the share sheet, or null when there is none. */
@@ -76,14 +78,18 @@ class AnswerPictureTest {
         var closed = false
         compose.setContent {
             HydrogenAITheme(darkTheme = dark) {
-                AnswerPictureDialog(markdown, "Demo Model", prepare = { _, picture -> taken.set(picture); Intent(Intent.ACTION_SEND) }) { closed = true }
+                AnswerPictureDialog(markdown, prepare = { _, picture -> taken.set(picture); Intent(Intent.ACTION_SEND) }) { closed = true }
             }
         }
         compose.waitForIdle()
         assertNull("Opening the preview shares nothing", taken.get())
+        if (markdown == ANSWER) {
+            compose.onNodeWithText("print(total)", substring = true).assertExists()
+            compose.onNodeWithText("Orbit").assertExists()
+        }
         compose.onNodeWithText("Share image").assertIsDisplayed().performClick()
         val end = System.nanoTime() + 20_000_000_000L
-        while (!closed && ShadowToast.getLatestToast() == null && System.nanoTime() < end) {
+        while (!closed && compose.onAllNodesWithText(TOO_LONG).fetchSemanticsNodes().isEmpty() && System.nanoTime() < end) {
             compose.waitForIdle()
             if (taken.get() == null) drawWindows()
             shadowOf(Looper.getMainLooper()).idle()
@@ -94,6 +100,7 @@ class AnswerPictureTest {
         return taken.get()
     }
 
+    @Config(shadows = [SharedFilePaths::class])
     @Test fun onlyThePictureIsHandedOverAndOnlyToRead() {
         val send = AnswerPicture.prepare(app, Bitmap.createBitmap(4, 3, Bitmap.Config.ARGB_8888))
         assertEquals("image/png", send.type)
@@ -103,7 +110,16 @@ class AnswerPictureTest {
         assertEquals(uri, send.clipData?.getItemAt(0)?.uri)
         assertEquals(app.packageName + ".fileprovider", uri.authority)
         val file = shared.single()
-        assertEquals(4, BitmapFactory.decodeFile(file.path).width)
+        assertEquals(listOf("documents", "shared-chats", file.name), uri.pathSegments)
+        // Native decoding can keep the file open on Windows until the bitmap is collected.
+        val bytes = file.readBytes()
+        val saved = BitmapFactory.decodeByteArray(bytes, 0, bytes.size)
+        try {
+            assertEquals(4, saved.width)
+            assertEquals(3, saved.height)
+        } finally {
+            saved.recycle()
+        }
         ChatShare.clearOld(app, file.lastModified() + 25L * 60 * 60 * 1000)
         assertEquals(0, shared.size)
     }
@@ -132,10 +148,29 @@ class AnswerPictureTest {
         assertTrue(Color.luminance(picture.getPixel(1, 1)) > 0.8f)
     }
 
+    @Test fun largerTextFitsTheDarkPicture() = shareWithLargerText(dark = true)
+
+    @Test fun largerTextFitsTheLightPicture() = shareWithLargerText(dark = false)
+
+    private fun shareWithLargerText(dark: Boolean) {
+        RuntimeEnvironment.setFontScale(1.3f)
+        val picture = requireNotNull(share(ANSWER, dark))
+        val theme = if (dark) "dark" else "light"
+        keep(picture, "answer-$theme-1.3")
+        assertTrue(picture.height > 1280)
+        assertEquals("Code stays inside the margin", 0, inkInRightMargin(picture))
+        val page = picture.getPixel(1, 1)
+        assertEquals(255, Color.alpha(page))
+        assertEquals(dark, Color.luminance(page) < 0.5f)
+        assertTrue("The footer is drawn", (picture.height - 120 until picture.height).any { y ->
+            (0 until picture.width).any { picture.getPixel(it, y) != page }
+        })
+    }
+
     @Test fun anAnswerTooLongForOnePictureSaysSo() {
         assertNull(share("A line of the answer.\n\n".repeat(1_500), dark = true))
-        assertEquals("This answer is too long for one image. Share it as text instead.",
-            ShadowToast.getTextOfLatestToast())
+        // Said in the preview itself, which stays open.
+        compose.onNodeWithText(TOO_LONG).assertIsDisplayed()
     }
 
     @Test fun onlyAFinishedSavedAnswerCanBeAPicture() {
@@ -168,6 +203,7 @@ class AnswerPictureTest {
     }
 
     private companion object {
+        const val TOO_LONG = "This reply is too long for one image. Share it as text instead."
         val ANSWER = """
             ## Two ways to total it
 

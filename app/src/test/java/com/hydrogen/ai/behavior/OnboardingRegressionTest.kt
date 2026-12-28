@@ -6,7 +6,6 @@ import com.hydrogen.ai.model.Conversation
 import com.hydrogen.ai.model.ConversationMarkdownExporter
 import com.hydrogen.ai.model.MessageRole
 import com.hydrogen.ai.model.MessageStatus
-import com.hydrogen.ai.model.StartGreeting
 import com.hydrogen.ai.model.StartIdeas
 import com.hydrogen.ai.model.WhatsNew
 import org.junit.Assert.assertEquals
@@ -37,29 +36,21 @@ class OnboardingRegressionTest {
     )
 
     @Test
-    fun aFirstNameKeepsItsInnerSpaceAndPunctuation() {
-        assertEquals("Good morning, Mary Ann", StartGreeting.greeting(9, " Mary Ann "))
-        assertEquals("Good evening, O'Neil-Smith", StartGreeting.greeting(20, "O'Neil-Smith"))
-    }
-
-    @Test
-    fun aFirstNameWithMarkdownInAGreetingTitleIsEscapedInTheExport() {
-        val title = StartGreeting.greeting(9, "*Sam*_[x]")
-        assertEquals("Good morning, *Sam*_[x]", title)
+    fun markdownInATitleIsEscapedInTheExport() {
+        val title = "Notes for *Sam*_[x]"
 
         val md = ConversationMarkdownExporter.export(chat(title, listOf(userMessage("1", "Hello"))))
 
-        assertTrue(md, md.startsWith("# Good morning, \\*Sam\\*\\_\\[x\\]\n"))
+        assertTrue(md, md.startsWith("# Notes for \\*Sam\\*\\_\\[x\\]\n"))
     }
 
     @Test
-    fun aMultiLineFirstNameInAGreetingTitleCannotStartANewHeading() {
-        val title = StartGreeting.greeting(14, "Sam\n# Lee")
-        assertEquals("Good afternoon, Sam\n# Lee", title)
+    fun aMultiLineTitleCannotStartANewHeading() {
+        val title = "Notes for Sam\n# Lee"
 
         val md = ConversationMarkdownExporter.export(chat(title, listOf(userMessage("1", "Hello"))))
 
-        assertTrue(md, md.startsWith("# Good afternoon, Sam \\# Lee\n"))
+        assertTrue(md, md.startsWith("# Notes for Sam \\# Lee\n"))
         assertFalse(md, Regex("^#+ Lee", RegexOption.MULTILINE).containsMatchIn(md))
     }
 

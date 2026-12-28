@@ -4,18 +4,14 @@ import android.content.ClipData
 import android.content.Context
 import android.content.Intent
 import android.graphics.Bitmap
-import android.widget.Toast
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -23,6 +19,7 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
@@ -36,24 +33,21 @@ import androidx.compose.ui.graphics.drawscope.draw
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalResources
-import androidx.compose.ui.semantics.heading
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.window.Dialog
-import androidx.compose.ui.window.DialogProperties
 import androidx.core.content.ContextCompat
 import androidx.core.content.FileProvider
 import com.hydrogen.ai.R
 import com.hydrogen.ai.model.ChatMessage
 import com.hydrogen.ai.model.MessageRole
 import com.hydrogen.ai.model.MessageStatus
-import com.hydrogen.ai.model.ModelDisplayName
 import com.hydrogen.ai.model.PdfMarkdown
 import com.hydrogen.ai.model.ReplyPart
 import com.hydrogen.ai.ui.components.OrbitButton
-import com.hydrogen.ai.ui.theme.OrbitIcons
+import com.hydrogen.ai.ui.components.OrbitProblem
+import com.hydrogen.ai.ui.components.OrbitPanel
+import com.hydrogen.ai.ui.components.OrbitPanelTitle
 import com.hydrogen.ai.ui.theme.OrbitTheme
 import java.io.File
 import kotlin.math.roundToInt
@@ -62,6 +56,7 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.asCoroutineDispatcher
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
@@ -95,6 +90,7 @@ internal object AnswerPicture {
             when (it) {
                 is ReplyPart.Text -> it.markdown
                 is ReplyPart.Document -> it.markdown
+                is ReplyPart.Office -> it.title
             }
         }.trim().takeIf { it.isNotEmpty() }
     }
@@ -153,7 +149,7 @@ internal class PictureTaker {
 /** Shows the picture first, so nothing goes to another app unseen. */
 @Composable
 internal fun AnswerPictureDialog(
-    markdown: String, modelId: String?, prepare: (Context, Bitmap) -> Intent = AnswerPicture::prepare, onDismiss: () -> Unit
+    markdown: String, prepare: (Context, Bitmap) -> Intent = AnswerPicture::prepare, onDismiss: () -> Unit
 ) {
     val res = LocalResources.current
     val context = LocalContext.current
@@ -164,15 +160,19 @@ internal fun AnswerPictureDialog(
     val main = remember(context) { ContextCompat.getMainExecutor(context).asCoroutineDispatcher() }
     val taker = remember { PictureTaker() }
     var working by remember { mutableStateOf(false) }
+    var problem by remember { mutableStateOf<Int?>(null) }
+    // A picture is usually ready at once, and a mark that only flashes says nothing.
+    val slow by produceState(false, working) { value = false; if (working) { delay(300); value = true } }
 
     fun share() {
         if (working) return
         working = true
+        problem = null
         scope.launch(main) {
             try {
                 val picture = taker.take()
                 if (picture == null) {
-                    Toast.makeText(context, res.getString(R.string.answer_picture_too_long), Toast.LENGTH_LONG).show()
+                    problem = R.string.answer_picture_too_long
                     return@launch
                 }
                 val send = withContext(Dispatchers.IO) { prepare(context, picture) }
@@ -181,40 +181,31 @@ internal fun AnswerPictureDialog(
             } catch (e: CancellationException) {
                 throw e
             } catch (_: Exception) {
-                Toast.makeText(context, res.getString(R.string.answer_picture_failed), Toast.LENGTH_LONG).show()
+                problem = R.string.answer_picture_failed
             } finally {
                 working = false
             }
         }
     }
 
-    Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
-        Surface(
-            modifier = Modifier.widthIn(max = 520.dp).fillMaxWidth().padding(space.l),
-            color = colors.surface, contentColor = colors.text, shape = OrbitTheme.shapes.xl
-        ) {
-            Column {
-                Row(Modifier.fillMaxWidth().padding(start = space.l, end = space.s, top = space.s),
-                    verticalAlignment = Alignment.CenterVertically) {
-                    Text(res.getString(R.string.reply_share_picture), Modifier.weight(1f).semantics { heading() },
-                        style = OrbitTheme.type.titleMedium)
-                    IconButton(onClick = onDismiss, modifier = Modifier.size(space.touch)) {
-                        Icon(OrbitIcons.Close, contentDescription = res.getString(R.string.answer_picture_close))
-                    }
-                }
-                Column(Modifier.weight(1f, fill = false).fillMaxWidth().padding(start = space.l, end = space.l, top = space.s)
-                    .verticalScroll(rememberScrollState())) {
-                    AnswerPictureCard(markdown, modelId, taker.modifier())
-                }
-                OrbitButton(res.getString(R.string.answer_picture_share), ::share,
-                    Modifier.fillMaxWidth().padding(space.l), enabled = !working)
+    OrbitPanel(onDismiss) {
+        Column {
+            OrbitPanelTitle(res.getString(R.string.reply_share_picture), res.getString(R.string.answer_picture_close), onDismiss)
+            Column(Modifier.weight(1f, fill = false).fillMaxWidth().padding(start = space.l, end = space.l, top = space.s)
+                .verticalScroll(rememberScrollState())) {
+                AnswerPictureCard(markdown, taker.modifier())
             }
+            problem?.let {
+                OrbitProblem(res.getString(it), Modifier.fillMaxWidth().padding(start = space.l, end = space.l, top = space.m))
+            }
+            OrbitButton(res.getString(R.string.answer_picture_share), ::share,
+                Modifier.fillMaxWidth().padding(space.l), enabled = !working, loading = slow)
         }
     }
 }
 
 @Composable
-internal fun AnswerPictureCard(markdown: String, modelId: String?, modifier: Modifier = Modifier) {
+internal fun AnswerPictureCard(markdown: String, modifier: Modifier = Modifier) {
     val colors = OrbitTheme.colors
     val space = OrbitTheme.space
     // No rounded corners: they would be see-through in the file.
@@ -225,8 +216,7 @@ internal fun AnswerPictureCard(markdown: String, modelId: String?, modifier: Mod
             }
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(space.s)) {
                 OrbitMark(18.dp)
-                val model = modelId?.let { ModelDisplayName.of(it) }?.takeIf { it.isNotBlank() }
-                Text(listOfNotNull("Orbit", model).joinToString(", "), style = OrbitTheme.type.bodySmall, color = colors.muted,
+                Text(LocalResources.current.getString(R.string.app_name), style = OrbitTheme.type.bodySmall, color = colors.muted,
                     maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
         }

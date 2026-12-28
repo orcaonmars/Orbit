@@ -42,12 +42,6 @@ class PersonalTest {
     }
 
     @Test
-    fun greetingUsesFirstNameOnly() {
-        assertEquals("Sam", Personal.greetingName(PersonalProfile(name = " Sam  Lee ")))
-        assertNull(Personal.greetingName(PersonalProfile(name = "  ")))
-    }
-
-    @Test
     fun decodeSurvivesGarbageAndRoundTrips() {
         assertEquals(PersonalProfile(), Personal.decode("not json"))
         assertEquals(PersonalProfile(), Personal.decode(""))

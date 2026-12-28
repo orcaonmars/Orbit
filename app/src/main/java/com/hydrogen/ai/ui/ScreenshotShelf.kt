@@ -241,7 +241,7 @@ private fun ScreenshotStrip(
                     firstChat -> uiResources.getString(R.string.ui_screenshots_from_the_last_24_hours)
                     else -> uiResources.getString(R.string.ui_screenshots_since_your_last_message)
                 },
-                style = OrbitTheme.type.labelLarge, color = colors.text,
+                style = OrbitTheme.type.labelMedium, color = colors.text,
                 modifier = Modifier.weight(1f).semantics { liveRegion = LiveRegionMode.Polite }
             )
             IconButton(dismiss, Modifier.size(space.touch)) { Icon(OrbitIcons.Close, uiResources.getString(R.string.ui_dismiss_screenshots), tint = colors.muted) }

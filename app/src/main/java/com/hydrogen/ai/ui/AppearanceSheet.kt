@@ -1,5 +1,14 @@
 package com.hydrogen.ai.ui
 
+import com.hydrogen.ai.ui.components.OrbitSwitch
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.LaunchedEffect
+import com.hydrogen.ai.ui.theme.toggled
+import com.hydrogen.ai.ui.components.orbitChoice
+import com.hydrogen.ai.ui.components.orbitToggle
+import com.hydrogen.ai.ui.components.OrbitSheet
 import androidx.compose.ui.platform.LocalResources
 import com.hydrogen.ai.R
 import androidx.annotation.StringRes
@@ -33,19 +42,14 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
-import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Surface
-import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
-import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
@@ -53,7 +57,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.semantics.Role
@@ -77,6 +80,8 @@ import com.hydrogen.ai.ui.theme.OrbitAccents
 import com.hydrogen.ai.ui.theme.OrbitPalette
 import com.hydrogen.ai.ui.theme.OrbitPalettes
 import com.hydrogen.ai.ui.theme.OrbitTheme
+import com.hydrogen.ai.ui.theme.accentEdge
+import com.hydrogen.ai.ui.theme.edgeFor
 import com.hydrogen.ai.ui.theme.fillFor
 import com.hydrogen.ai.ui.theme.onFillFor
 
@@ -87,12 +92,7 @@ import com.hydrogen.ai.ui.theme.onFillFor
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun AppearanceSheet(controller: AppearanceController, onDismiss: () -> Unit) {
-    ModalBottomSheet(
-        modifier = Modifier.orbitLift(),
-        onDismissRequest = onDismiss,
-        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
-        containerColor = MaterialTheme.colorScheme.surfaceContainerLow
-    ) {
+    OrbitSheet(onDismiss = onDismiss) {
         AppearancePanel(
             controller = controller,
             modifier = Modifier
@@ -114,6 +114,12 @@ internal fun AppearancePanel(controller: AppearanceController, modifier: Modifie
     val uiResources = LocalResources.current
     val prefs = controller.prefs
     val haptics = LocalHapticFeedback.current
+    // Turning haptics on is felt once they are on: until then the switch's own tap is still silent.
+    var turnedOn by remember { mutableStateOf(false) }
+    LaunchedEffect(prefs.haptics) {
+        if (prefs.haptics && turnedOn) haptics.toggled(true)
+        turnedOn = false
+    }
     val systemDark = isSystemInDarkTheme()
     val dark = prefs.isDark(systemDark)
     val space = OrbitTheme.space
@@ -146,7 +152,7 @@ internal fun AppearancePanel(controller: AppearanceController, modifier: Modifie
                 )
                 Text(
                     uiResources.getString(previewStateLabel(prefs.themeMode, systemDark, prefs.pureBlack)),
-                    style = MaterialTheme.typography.labelSmall,
+                    style = MaterialTheme.typography.bodySmall,
                     color = OrbitTheme.colors.muted
                 )
             }
@@ -159,7 +165,6 @@ internal fun AppearancePanel(controller: AppearanceController, modifier: Modifie
                 prefs = prefs,
                 systemDark = systemDark,
                 onSelect = { mode ->
-                    haptics.performHapticFeedback(HapticFeedbackType.SegmentTick)
                     controller.onChange(prefs.copy(themeMode = mode))
                 }
             )
@@ -199,9 +204,9 @@ internal fun AppearancePanel(controller: AppearanceController, modifier: Modifie
                                 label = uiResources.getString(accentLabel(id)),
                                 fill = accent.fillFor(themeDark),
                                 onFill = accent.onFillFor(themeDark),
+                                edge = accent.edgeFor(themeDark),
                                 selected = id == prefs.accent,
                                 onClick = {
-                                    haptics.performHapticFeedback(HapticFeedbackType.SegmentTick)
                                     controller.onChange(prefs.copy(accent = id))
                                 }
                             )
@@ -223,11 +228,10 @@ internal fun AppearancePanel(controller: AppearanceController, modifier: Modifie
                     modifier = Modifier
                         .fillMaxWidth()
                         .heightIn(min = space.touch)
-                        .toggleable(
+                        .orbitToggle(
                             value = prefs.pureBlack,
                             role = Role.Switch,
                             onValueChange = {
-                                haptics.performHapticFeedback(HapticFeedbackType.SegmentTick)
                                 controller.onChange(prefs.copy(pureBlack = it))
                             }
                         )
@@ -247,7 +251,7 @@ internal fun AppearancePanel(controller: AppearanceController, modifier: Modifie
                         )
                     }
                     Spacer(Modifier.width(space.m))
-                    Switch(checked = prefs.pureBlack, onCheckedChange = null)
+                    OrbitSwitch(prefs.pureBlack)
                 }
             }
         }
@@ -263,12 +267,11 @@ internal fun AppearancePanel(controller: AppearanceController, modifier: Modifie
                     modifier = Modifier
                         .fillMaxWidth()
                         .heightIn(min = space.touch)
-                        .toggleable(
+                        .orbitToggle(
                             value = prefs.haptics,
                             role = Role.Switch,
                             onValueChange = { on ->
-                                // Enabling buzzes once so the change can be felt; the gate is still off until it lands.
-                                if (on) haptics.performHapticFeedback(HapticFeedbackType.SegmentTick)
+                                turnedOn = on
                                 controller.onChange(prefs.copy(haptics = on))
                             }
                         )
@@ -287,7 +290,7 @@ internal fun AppearancePanel(controller: AppearanceController, modifier: Modifie
                         )
                     }
                     Spacer(Modifier.width(space.m))
-                    Switch(checked = prefs.haptics, onCheckedChange = null)
+                    OrbitSwitch(prefs.haptics)
                 }
             }
         }
@@ -300,7 +303,7 @@ internal fun AppearancePanel(controller: AppearanceController, modifier: Modifie
         ) {
             Row(
                 modifier = Modifier.fillMaxWidth().heightIn(min = space.touch)
-                    .toggleable(value = prefs.followUpQuestions, role = Role.Switch) {
+                    .orbitToggle(value = prefs.followUpQuestions, role = Role.Switch) {
                         controller.onChange(prefs.copy(followUpQuestions = it))
                     }
                     .padding(horizontal = space.l, vertical = space.m),
@@ -315,7 +318,34 @@ internal fun AppearancePanel(controller: AppearanceController, modifier: Modifie
                     )
                 }
                 Spacer(Modifier.width(space.m))
-                Switch(checked = prefs.followUpQuestions, onCheckedChange = null)
+                OrbitSwitch(prefs.followUpQuestions)
+            }
+        }
+
+        Surface(
+            shape = shapes.l,
+            color = OrbitTheme.colors.surface,
+            border = BorderStroke(1.dp, OrbitTheme.colors.line),
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth().heightIn(min = space.touch)
+                    .orbitToggle(value = prefs.voiceFullScreen, role = Role.Switch) {
+                        controller.onChange(prefs.copy(voiceFullScreen = it))
+                    }
+                    .padding(horizontal = space.l, vertical = space.m),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(space.xxs)) {
+                    Text(uiResources.getString(R.string.appearance_voice_full), style = MaterialTheme.typography.titleSmall)
+                    Text(
+                        uiResources.getString(R.string.appearance_voice_full_details),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = OrbitTheme.colors.muted
+                    )
+                }
+                Spacer(Modifier.width(space.m))
+                OrbitSwitch(prefs.voiceFullScreen)
             }
         }
 
@@ -351,6 +381,7 @@ internal fun themeLabel(mode: ThemeMode): Int = when (mode) {
 internal fun accentLabel(id: AccentId): Int = when (id) {
     AccentId.WALLPAPER -> R.string.appearance_accent_wallpaper
     AccentId.SUN -> R.string.appearance_accent_sun
+    AccentId.SIGNAL -> R.string.appearance_accent_signal
     AccentId.TIDE -> R.string.appearance_accent_tide
     AccentId.NEBULA -> R.string.appearance_accent_nebula
     AccentId.EMBER -> R.string.appearance_accent_ember
@@ -469,7 +500,7 @@ private fun ThemeChoiceCard(
         border = BorderStroke(if (selected) 2.dp else 1.dp, borderColor),
         modifier = modifier
             .clip(shape)
-            .selectable(selected = selected, role = Role.RadioButton, onClick = onClick)
+            .orbitChoice(selected = selected, role = Role.RadioButton, onClick = onClick)
             .semantics(mergeDescendants = true) { }
     ) {
         Column(
@@ -486,7 +517,7 @@ private fun ThemeChoiceCard(
             )
             Text(
                 LocalResources.current.getString(themeLabel(mode)),
-                style = MaterialTheme.typography.labelLarge,
+                style = MaterialTheme.typography.bodyMedium,
                 color = if (selected) orbit.text else orbit.muted
             )
             Text(
@@ -528,12 +559,13 @@ private fun ThemeSwatch(
                     .size(18.dp)
                     .clip(CircleShape)
                     .background(primary.accentFill)
+                    .accentEdge(primary, CircleShape)
             ) {
                 Icon(
                     OrbitIcons.Check,
                     contentDescription = null,
                     tint = primary.onAccent,
-                    modifier = Modifier.size(12.dp)
+                    modifier = Modifier.size(OrbitTheme.icon.s)
                 )
             }
         }
@@ -588,7 +620,7 @@ private fun SwatchPane(palette: OrbitPalette, modifier: Modifier = Modifier) {
                 modifier = Modifier
                     .size(6.dp)
                     .clip(CircleShape)
-                    .background(palette.accentFill)
+                    .background(palette.accentEdge)
             )
         }
     }
@@ -637,9 +669,9 @@ private fun AppearancePreview() {
                 verticalAlignment = Alignment.CenterVertically,
                 modifier = Modifier
                     .fillMaxWidth()
-                    .clip(shapes.xxl)
+                    .clip(shapes.xl)
                     .background(orbit.raised)
-                    .border(1.dp, orbit.line, shapes.xxl)
+                    .border(1.dp, orbit.line, shapes.xl)
                     .padding(start = space.l, end = space.xs, top = space.xs, bottom = space.xs)
             ) {
                 Text(
@@ -655,6 +687,7 @@ private fun AppearancePreview() {
                         .size(space.xxxl)
                         .clip(CircleShape)
                         .background(orbit.accentFill)
+                        .accentEdge(orbit, CircleShape)
                 ) {
                     Icon(OrbitIcons.ArrowUpward, contentDescription = null, tint = orbit.onAccent, modifier = Modifier.size(space.l))
                 }
@@ -664,7 +697,7 @@ private fun AppearancePreview() {
 }
 
 @Composable
-private fun AccentSwatch(label: String, fill: Color, onFill: Color, selected: Boolean, onClick: () -> Unit) {
+private fun AccentSwatch(label: String, fill: Color, onFill: Color, edge: Color, selected: Boolean, onClick: () -> Unit) {
     val orbit = OrbitTheme.colors
     val ring by animateColorAsState(
         if (selected) orbit.text else Color.Transparent,
@@ -683,7 +716,7 @@ private fun AccentSwatch(label: String, fill: Color, onFill: Color, selected: Bo
             .widthIn(min = 52.dp)
             .heightIn(min = OrbitTheme.space.touch)
             .clip(OrbitTheme.shapes.m)
-            .selectable(selected = selected, role = Role.RadioButton, onClick = onClick)
+            .orbitChoice(selected = selected, role = Role.RadioButton, onClick = onClick)
             .semantics(mergeDescendants = true) { }
             .padding(horizontal = OrbitTheme.space.xxs, vertical = OrbitTheme.space.xs)
     ) {
@@ -695,13 +728,14 @@ private fun AccentSwatch(label: String, fill: Color, onFill: Color, selected: Bo
                 .padding(OrbitTheme.space.xs)
                 .clip(CircleShape)
                 .background(fill)
+                .accentEdge(fill, edge, CircleShape)
         ) {
             Icon(
                 OrbitIcons.Check,
                 contentDescription = null,
                 tint = onFill,
                 modifier = Modifier
-                    .size(18.dp)
+                    .size(OrbitTheme.icon.m)
                     .graphicsLayer { scaleX = check; scaleY = check; alpha = check }
             )
         }

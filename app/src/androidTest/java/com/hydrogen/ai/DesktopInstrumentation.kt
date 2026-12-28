@@ -200,8 +200,14 @@ class DesktopInstrumentation : Instrumentation() {
                 activity = startActivitySync(Intent(targetContext, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
                 waitForIdleSync()
                 sample = true
-                ui.click("Open conversations")
-                ui.click("Profile and settings")
+                val menu = targetContext.getString(R.string.ui_open_conversations)
+                val profile = targetContext.getString(R.string.studio_profile_and_settings)
+                val entry = ui.waitFor("chat list") {
+                    it.contentDescription?.toString() == menu || it.text?.toString() == profile
+                }
+                val compact = entry.contentDescription?.toString() == menu
+                if (compact) ui.click(menu)
+                ui.click(profile)
                 ui.click("Orbit Desktop")
                 stage = "pair and verify"
                 ui.waitFor("On your computer")
@@ -214,12 +220,27 @@ class DesktopInstrumentation : Instrumentation() {
                 screen("verify-pc")
                 val last = peer.target.fingerprint.takeLast(4)
                 ui.text(if (last == "0000") "FFFF" else "0000")
-                ui.waitFor("Fingerprint mismatch. Check the code on your PC.", true)
+                ui.waitFor(targetContext.getString(R.string.ui_those_characters_don_t_match_check_the_code_on), true)
                 screen("mismatch")
                 ui.text(last)
                 // Start the peer's accept timeout only once the UI is ready to connect.
                 val server = pool.submit { peer.scenario() }
+                val expectPrompt = android.os.Build.VERSION.SDK_INT >= 33 &&
+                    targetContext.checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS) !=
+                    android.content.pm.PackageManager.PERMISSION_GRANTED
+                if (expectPrompt) {
+                    uiAutomation.serviceInfo = uiAutomation.serviceInfo.apply {
+                        flags = flags or android.accessibilityservice.AccessibilityServiceInfo.FLAG_REPORT_VIEW_IDS
+                    }
+                }
                 ui.click("Pair this phone", true)
+                if (expectPrompt) {
+                    // The task list can draw before the system dialog. Decline on this fresh install.
+                    val consent = ui.waitFor("notification choice") {
+                        it.viewIdResourceName?.endsWith(":id/permission_deny_button") == true
+                    }
+                    check(consent.performAction(android.view.accessibility.AccessibilityNodeInfo.ACTION_CLICK))
+                }
                 ui.waitFor("Start a plan")
                 val prefs = targetContext.getSharedPreferences("orbit_desktop_link", Context.MODE_PRIVATE)
                 val ciphertext = requireNotNull(prefs.getString("paired", null))
@@ -228,72 +249,80 @@ class DesktopInstrumentation : Instrumentation() {
                 requireNotNull(vault.load()).use { check(it.target.fingerprint == peer.target.fingerprint) }
                 stage = "fleet"
                 screen("projects")
-                ui.click("Task fleet")
-                ui.waitFor("Pause")
+                ui.click("Fleet")
+                fun control(label: String) = targetContext.getString(R.string.ui__13326ca, label, "Check the viewing guide")
+                ui.waitFor(control("Pause"), true)
+                ui.waitFor("New task", scrollBack = true)
                 screen("fleet")
                 if (busy) {
                     repeat(7) { i ->
                         uiAutomation.executeShellCommand(if (i < 3) "input swipe 360 1180 360 480 450" else "input swipe 360 500 360 1210 295").close()
                         Thread.sleep(650)
                     }
-                    ui.waitFor("Pause")
+                    ui.waitFor("New task", scrollBack = true)
+                    ui.waitFor(control("Pause"), true)
                 }
-                ui.click("New task")
+                ui.click("New task", scrollBack = true)
                 ui.waitFor("Cancel")
                 screen("new-task")
                 ui.click("Cancel")
-                ui.click("Pause")
-                ui.waitFor("Resume")
+                ui.click(control("Pause"), true)
+                ui.waitFor(control("Resume"), true)
                 screen("paused")
-                ui.click("Resume")
-                ui.waitFor("Pause")
-                ui.click("Stop")
+                ui.click(control("Resume"))
+                ui.waitFor(control("Pause"), true)
+                ui.click(control("Stop"))
                 ui.waitFor("stopped") { it.text?.contains("Stopped") == true }
                 screen("stopped")
-                ui.click("Projects")
+                ui.click("Projects", scrollBack = true)
                 ui.waitFor("Start a plan")
                 stage = "start and stream"
-                ui.waitFor("Tasks in your shared folders will appear here.")
+                ui.waitFor(targetContext.getString(R.string.ui_tasks_in_shared_folders_will_appear_here_after_you), true)
                 ui.text("Plan a viewing guide")
                 screen("plan-input")
                 ui.click("Create plan", true)
                 ui.waitFor("Plan ready for review.", true)
                 screen("plan")
-                ui.click("Review plan")
+                ui.click("Review plan", scrollBack = true)
                 screen("plan-review")
                 ui.click("Switch to Act")
                 stage = "approve diff"
                 ui.waitFor("guide.md")
                 screen("edit-ready")
-                ui.click("Review step")
+                ui.click("Review step", true)
                 ui.waitFor("diff") { it.text?.contains("+Visit on Friday evening") == true }
                 screen("diff")
-                ui.click("Approve step", true)
+                ui.click("Edit once", true)
                 stage = "reject with note"
                 ui.waitFor("notes.md")
-                ui.click("Review step")
-                ui.click("Reject", true)
+                ui.click("Review step", true)
+                ui.click("Don't edit", true)
                 ui.text("Keep this file")
                 screen("reject")
-                ui.click("Send rejection", true)
+                ui.click("Don't edit", true)
                 stage = "explicit risk confirmation"
-                ui.waitFor("Risky step")
-                ui.click("Review step")
+                ui.waitFor("Run this command?")
+                ui.click("Review step", true)
                 ui.waitFor("display example")
                 screen("risk-review")
-                ui.click("Review risks", true)
-                ui.waitFor("Approve this risky step?")
+                ui.click("Run once", true)
+                ui.waitFor("Cancel")
                 screen("risk")
-                ui.click("Approve risky step")
+                ui.click("Run once")
                 stage = "stop"
-                ui.waitFor("working state") { it.text?.contains("Working") == true }
+                ui.waitFor("working state") {
+                    it.contentDescription?.toString()?.endsWith(targetContext.getString(R.string.ui_running_on_your_pc_865c00f)) == true
+                }
                 ui.waitFor("Running on your PC")
                 screen("working")
-                ui.click("Stop task")
-                ui.waitFor("finished state") { it.text?.contains("Finished") == true }
+                ui.click("Stop task", scrollBack = true)
+                ui.waitFor("finished state") {
+                    it.contentDescription?.toString()?.endsWith(targetContext.getString(R.string.ui_finished)) == true
+                }
                 ui.waitFor("The task finished without a message. Check the shared folder on your PC or send a follow-up.")
                 screen("finished")
-                ui.click("All desktop tasks")
+                if (compact) ui.click("All desktop tasks")
+                else ui.click("Start a plan")
                 ui.click("Disconnect from PC", true)
                 stage = "reconnect"
                 screen("reconnect")

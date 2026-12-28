@@ -13,6 +13,7 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -73,6 +74,19 @@ internal fun DesktopAlertControls() {
     )
 }
 
+/** The first moment notifications make sense: a PC was just paired. Never at launch. */
+@Composable
+internal fun AskAfterPairing(controller: DeskController) {
+    val context = LocalContext.current
+    val permission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { }
+    LaunchedEffect(controller.justPaired) {
+        if (!controller.justPaired) return@LaunchedEffect
+        controller.justPaired = false
+        if (Build.VERSION.SDK_INT >= 33 && ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) !=
+            PackageManager.PERMISSION_GRANTED) permission.launch(Manifest.permission.POST_NOTIFICATIONS)
+    }
+}
+
 @Composable
 internal fun DesktopAlertCard(
     status: DesktopAlertStatus,
@@ -109,6 +123,44 @@ internal fun DesktopAlertCard(
             allowed -> OrbitButton(uiResources.getString(R.string.ui_watch_for_an_hour), onClick = onStart, style = OrbitButtonStyle.Secondary)
             mayAsk -> OrbitButton(uiResources.getString(R.string.ui_allow_notifications), onClick = onAllow, style = OrbitButtonStyle.Secondary)
             else -> OrbitButton(uiResources.getString(R.string.ui_open_notification_settings), onClick = onSettings, style = OrbitButtonStyle.Secondary)
+        }
+    }
+}
+
+/** Notification permission alone never starts a follow. Returning from Settings needs another tap. */
+@Composable
+internal fun DesktopFollowButton(controller: DeskController, key: DesktopTaskKey) {
+    val resources = LocalResources.current
+    val context = LocalContext.current
+    val current by DesktopFollowService.current.collectAsStateWithLifecycle()
+    val session = controller.draftSession
+    var failure by remember(key, session) { mutableStateOf<Int?>(null) }
+    if (current != null) {
+        if (current?.key == key) {
+            OrbitButton(resources.getString(R.string.desktop_stop_following), {
+                DesktopFollowService.stop(context)
+            }, style = OrbitButtonStyle.Secondary)
+        }
+        return
+    }
+    OrbitButton(resources.getString(R.string.desktop_follow_on_phone), {
+        val generation = controller.followGeneration(key)
+        failure = when {
+            session !== controller.draftSession || generation == null -> R.string.desktop_follow_unavailable
+            !DesktopAlertNotifications(context).canFollow() -> R.string.ui_allow_orbit_notifications_to_get_desktop_task_alerts
+            !DesktopFollowService.start(context, key, generation) -> R.string.desktop_follow_unavailable
+            else -> null
+        }
+    }, enabled = !controller.busy && controller.problem == null, style = OrbitButtonStyle.Secondary)
+    failure?.let { message ->
+        DeskHint(resources.getString(message))
+        if (message == R.string.ui_allow_orbit_notifications_to_get_desktop_task_alerts) {
+            OrbitButton(resources.getString(R.string.ui_open_notification_settings), {
+                failure = if (runCatching {
+                    context.startActivity(Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS)
+                        .putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName))
+                }.isSuccess) null else R.string.ui_open_android_settings_and_allow_orbit_notifications_then_come
+            }, style = OrbitButtonStyle.Secondary)
         }
     }
 }

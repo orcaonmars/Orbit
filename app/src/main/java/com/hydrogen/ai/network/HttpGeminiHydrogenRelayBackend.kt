@@ -127,7 +127,7 @@ class HttpGeminiHydrogenRelayBackend(
                             category = ProviderErrorCategory.UNKNOWN_PROTOCOL,
                             httpStatus = code,
                             userMessage = "${service ?: "The server at ${hostAndPort(baseUrl)}"} answered, but not in a way Orbit understands, so the " +
-                                "connection and key weren't checked. Check the address. For a server on another PC, use " +
+                                "address and key weren't checked. Check the address. For a server on another PC, use " +
                                 "https and add its key.",
                             technicalDetail = SecretRedactor.redact(
                                 "GET /v1/gemini/status -> $code; " + body.takeWhole(400), listOf(token)
@@ -181,7 +181,7 @@ class HttpGeminiHydrogenRelayBackend(
             hostedSearch = request.searchFor(config),
             reasoningEffort = com.hydrogen.ai.model.ReasoningPolicy.compatibleEffort(baseUrl, model, config.reasoningMode),
             openRouterReasoningEffort = com.hydrogen.ai.model.ReasoningPolicy.openRouterEffort(baseUrl, model, config.reasoningMode, config.openRouterReasoningModels),
-            completionTokenBudget = com.hydrogen.ai.model.ReasoningPolicy.cleanApisBudget(baseUrl, config.reasoningMode)
+            completionTokenBudget = request.completionTokenBudget ?: com.hydrogen.ai.model.ReasoningPolicy.cleanApisBudget(baseUrl, config.reasoningMode)
         )
         val hasSystem = request.messages.any { it.role == MessageRole.SYSTEM }
         val foldKey = "$baseUrl|$model"
@@ -287,7 +287,7 @@ class HttpGeminiHydrogenRelayBackend(
             }
             val live: HttpURLConnection = conn
             withCancellableConnection(live) {
-                val payload = withStreamUsage(payloadBuild.body!!, baseUrl, useStream)
+                val payload = withStreamUsage(withReplyLimit(payloadBuild.body!!, baseUrl), baseUrl, useStream)
                 val code = live.postOnce(payload.toString().toByteArray(Charsets.UTF_8), steps)
                 if (code !in 200..299) {
                     val body = readStream(live, true)
@@ -332,15 +332,18 @@ class HttpGeminiHydrogenRelayBackend(
         onStreamDelta: suspend (StreamDelta) -> Unit,
         steps: RequestSteps
     ): ChatDispatchResult {
-        val chatMessages = payloadBuild.body?.get("messages") as? JsonArray ?: JsonArray(emptyList())
+        // This format has its own way to say what tools did, so only the chat itself is converted.
+        val chatMessages = JsonArray((payloadBuild.body?.get("messages") as? JsonArray).orEmpty().take(request.messages.size))
         val webSearch = request.hostedSearch == WebSearch.OPENAI
         val body = OpenAiResponsesProtocol.requestBody(
             model = model,
             stream = useStream,
-            input = OpenAiResponsesProtocol.inputItems(chatMessages),
+            input = JsonArray(OpenAiResponsesProtocol.inputItems(chatMessages) + request.toolRounds.flatMap(ToolMessages::responsesRound)),
             maxOutputTokens = request.completionTokenBudget,
             reasoningEffort = request.reasoningEffort,
-            webSearch = webSearch
+            webSearch = webSearch,
+            tools = request.tools,
+            toolsClosed = request.toolsClosed
         )
         val service = serviceNameOf(baseUrl)
         var conn: HttpURLConnection? = null
@@ -375,6 +378,7 @@ class HttpGeminiHydrogenRelayBackend(
                         usedVision = payloadBuild.usedVision,
                         serviceName = service,
                         webSearch = webSearch,
+                        tools = request.tools.isNotEmpty(),
                         onStreamDelta = onStreamDelta
                     )
                 }
@@ -393,6 +397,13 @@ class HttpGeminiHydrogenRelayBackend(
         val usedVision: Boolean = false,
         val error: ProviderError? = null
     )
+
+    /** OpenAI's newer models only take the limit under its newer name; compatible servers mostly know the older one. */
+    internal fun withReplyLimit(body: JsonObject, baseUrl: String): JsonObject {
+        val limit = body["max_tokens"] ?: return body
+        if (ProviderPresets.hostedPresetFor(baseUrl) != com.hydrogen.ai.model.ProviderPreset.OPENAI) return body
+        return JsonObject(body - "max_tokens" + ("max_completion_tokens" to limit))
+    }
 
     /** Only the official chat endpoint needs this opt-in. Do not change requests to compatible servers. */
     internal fun withStreamUsage(body: JsonObject, baseUrl: String, stream: Boolean): JsonObject {
@@ -482,7 +493,11 @@ class HttpGeminiHydrogenRelayBackend(
         val root = buildJsonObject {
             put("model", model)
             put("stream", stream)
-            put("messages", JsonArray(messagesJson))
+            put("messages", JsonArray(messagesJson + request.toolRounds.flatMap(ToolMessages::chatRound)))
+            if (request.tools.isNotEmpty()) {
+                put("tools", ToolMessages.chatTools(request.tools))
+                if (request.toolsClosed) put("tool_choice", "none")
+            }
             request.completionTokenBudget?.let { put("max_tokens", it) }
             request.reasoningEffort?.let { put("reasoning_effort", it) }
             request.openRouterReasoningEffort?.let { effort ->
@@ -649,7 +664,7 @@ class HttpGeminiHydrogenRelayBackend(
                     category = ProviderErrorCategory.UNKNOWN_PROTOCOL,
                     httpStatus = code,
                     userMessage = "${serviceNameOf(baseUrl) ?: hostAndPort(baseUrl)} answered, but not like an " +
-                        "OpenAI-format service. Check the address, or pick the Anthropic format if the service uses it.",
+                        "OpenAI-format server. Check the address, or pick the Anthropic format if the provider uses it.",
                     technicalDetail = SecretRedactor.redact("GET /v1/models -> $code; " + body.takeWhole(400), listOf(token)),
                     sourceLayer = "relay"
                 )
@@ -662,7 +677,7 @@ class HttpGeminiHydrogenRelayBackend(
             }
             return RelayHealthResult.Reachable(
                 authenticated = false,
-                detail = "Connected. The service lists ${modelCount(ids.size)}; $modelNote. " +
+                detail = "Connected. The provider lists ${modelCount(ids.size)}; $modelNote. " +
                     "Your key is confirmed by your first chat."
             )
         } finally {

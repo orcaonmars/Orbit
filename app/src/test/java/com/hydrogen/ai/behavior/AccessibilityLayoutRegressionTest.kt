@@ -31,15 +31,15 @@ class AccessibilityLayoutRegressionTest {
         // 96 dp = 2 slots, 3 primary actions: one slot must be reserved for the menu.
         assertEquals(
             ReplyActionPlan(listOf(ReplyAction.COPY), listOf(ReplyAction.READ, ReplyAction.RETRY)),
-            ReplyActionLayout.plan(actions, 96f)
+            ReplyActionLayout.plan(actions, 96f, speaking = true)
         )
         // 143.9 dp still truncates to 2 slots, so the menu stays.
         assertEquals(
             ReplyActionPlan(listOf(ReplyAction.COPY), listOf(ReplyAction.READ, ReplyAction.RETRY)),
-            ReplyActionLayout.plan(actions, 143.9f)
+            ReplyActionLayout.plan(actions, 143.9f, speaking = true)
         )
         // 144 dp = 3 slots: everything fits, so no menu and no overflow.
-        assertEquals(ReplyActionPlan(actions, emptyList()), ReplyActionLayout.plan(actions, 144f))
+        assertEquals(ReplyActionPlan(actions, emptyList()), ReplyActionLayout.plan(actions, 144f, speaking = true))
     }
 
     @Test
@@ -56,9 +56,9 @@ class AccessibilityLayoutRegressionTest {
 
     @Test
     fun inlineAndOverflowFollowCallerOrderEvenWhenSecondaryActionsComeFirst() {
-        val actions = listOf(ReplyAction.BRANCH, ReplyAction.SHARE, ReplyAction.COMPARE, ReplyAction.COPY)
+        val actions = listOf(ReplyAction.BRANCH, ReplyAction.RETRY, ReplyAction.COMPARE, ReplyAction.COPY)
         val plan = ReplyActionLayout.plan(actions, 320f)
-        assertEquals(listOf(ReplyAction.SHARE, ReplyAction.COPY), plan.inline)
+        assertEquals(listOf(ReplyAction.RETRY, ReplyAction.COPY), plan.inline)
         assertEquals(listOf(ReplyAction.BRANCH, ReplyAction.COMPARE), plan.overflow)
     }
 
@@ -71,12 +71,15 @@ class AccessibilityLayoutRegressionTest {
 
         val wide = ReplyActionLayout.plan(all, Float.POSITIVE_INFINITY)
         assertEquals(
-            listOf(ReplyAction.COPY, ReplyAction.READ, ReplyAction.RETRY, ReplyAction.SHARE),
+            listOf(ReplyAction.COPY, ReplyAction.RETRY),
             wide.inline
         )
-        assertEquals(listOf(ReplyAction.PICTURE, ReplyAction.COMPARE, ReplyAction.BRANCH), wide.overflow)
+        assertEquals(
+            listOf(ReplyAction.READ, ReplyAction.SHARE, ReplyAction.PICTURE, ReplyAction.COMPARE, ReplyAction.BRANCH),
+            wide.overflow
+        )
 
-        val primaryOnly = listOf(ReplyAction.COPY, ReplyAction.READ, ReplyAction.RETRY, ReplyAction.SHARE)
+        val primaryOnly = listOf(ReplyAction.COPY, ReplyAction.RETRY)
         assertEquals(
             ReplyActionPlan(primaryOnly, emptyList()),
             ReplyActionLayout.plan(primaryOnly, Float.POSITIVE_INFINITY)

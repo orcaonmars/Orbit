@@ -38,8 +38,8 @@ class CleanApisErrorTest {
         assertEquals(ProviderErrorCategory.BILLING_NOT_VERIFIED, error.category)
         assertEquals(402, error.httpStatus)
         val msg = error.userMessage
-        assertTrue(msg, msg.startsWith("Clean APIs couldn't verify the billing or payment method"))
-        assertTrue(msg, msg.contains("not used-up usage"))
+        assertTrue(msg, msg.startsWith("Clean APIs couldn't verify your payment method"))
+        assertTrue(msg, msg.contains("so nothing was used"))
         assertTrue(msg, msg.contains("\"Billing verification failed. Please check your payment method.\""))
         assertFalse(msg, msg.contains("out of credits"))
         assertFalse(msg, msg.contains("Add credits"))
@@ -60,8 +60,8 @@ class CleanApisErrorTest {
             """{"error":{"code":"insufficient_funds","message":"Out of balance and plan allowance.","param":null,"type":"insufficient_funds"}}"""
         )
         assertEquals(ProviderErrorCategory.OUT_OF_CREDITS, error.category)
-        assertTrue(error.userMessage, error.userMessage.contains("plan allowance and your balance are both used up"))
-        assertTrue(error.userMessage, error.userMessage.contains("zero balance alone doesn't cause this"))
+        assertTrue(error.userMessage, error.userMessage.contains("your plan allowance and balance are used up"))
+        assertTrue(error.userMessage, error.userMessage.contains("wait for the reset"))
         assertTrue(error.userMessage, error.userMessage.contains("\"Out of balance and plan allowance.\""))
     }
 
@@ -81,7 +81,7 @@ class CleanApisErrorTest {
         val error = classify(502, body)
         assertEquals(ProviderErrorCategory.SERVER_5XX, error.category)
         assertEquals(RelayErrorClassifier.LAYER_UPSTREAM_PROVIDER, error.sourceLayer)
-        assertTrue(error.userMessage, error.userMessage.contains("not your key or your allowance"))
+        assertTrue(error.userMessage, error.userMessage.contains("It isn't your key"))
         assertFalse(error.userMessage.contains("credits"))
         assertTrue(RelayErrorClassifier.isTransientError(error.category))
         assertFalse(error.category in KEY_RELAY_CATEGORIES)

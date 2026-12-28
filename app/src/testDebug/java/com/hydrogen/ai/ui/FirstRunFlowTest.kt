@@ -28,7 +28,9 @@ import com.hydrogen.ai.data.InMemoryRelayCredentialStore
 import com.hydrogen.ai.data.SharedPrefsRelayConfigStore
 import com.hydrogen.ai.model.ProviderErrorCategory
 import com.hydrogen.ai.model.ProviderRoute
+import com.hydrogen.ai.model.ProviderError
 import com.hydrogen.ai.model.RelayConfig
+import com.hydrogen.ai.model.VerificationState
 import com.hydrogen.ai.network.ChatBackend
 import com.hydrogen.ai.network.ChatDispatchRequest
 import com.hydrogen.ai.network.ChatDispatchResult
@@ -104,9 +106,11 @@ class FirstRunFlowTest {
         override suspend fun sendChat(request: ChatDispatchRequest, config: RelayConfig, bearerToken: String?,
             onStreamDelta: suspend (StreamDelta) -> Unit): ChatDispatchResult {
             calls += "send"
+            requests += request
             return ChatDispatchResult.Success("Demo reply", request.modelId, wasStreamed = false)
         }
     }
+    private val requests = CopyOnWriteArrayList<ChatDispatchRequest>()
     private lateinit var host: ActivityScenario<ComponentActivity>
     private lateinit var model: ChatViewModel
 
@@ -171,7 +175,7 @@ class FirstRunFlowTest {
         assertEquals("Coming back must not read the clipboard", 0, CountingClipboard.reads.get())
 
         // What Google may do with free-tier chats is on the same page as the key, before anything is saved.
-        compose.onNodeWithText("On the free tier, Google may use your messages", substring = true).performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText("On the free tier, Google may use and review your messages", substring = true).performScrollTo().assertIsDisplayed()
         tap("Paste key")
         assertEquals(1, CountingClipboard.reads.get())
         shown("Key added and hidden. It is saved when you choose Save below.")
@@ -189,7 +193,29 @@ class FirstRunFlowTest {
         until("Gemini is ready") { model.uiState.value.readiness.configured }
         assertEquals(ProviderRoute.GOOGLE_AI_STUDIO_DIRECT, configs.loadConfig().route)
         assertEquals(KEY, keys.getToken(configs.loadConfig()))
-        assertTrue("Setup calls no service by itself: $calls", calls.isEmpty())
+        // The key is tried once, on the chosen model, the way a chat would use it.
+        until("The new key was tested") { !model.uiState.value.isCheckingHealth && calls.isNotEmpty() }
+        assertEquals(listOf("send"), calls.toList())
+        assertEquals(configs.loadConfig().modelId, requests.single().modelId)
+        assertEquals(1, requests.single().completionTokenBudget)
+        assertEquals("Nothing from a chat goes along", listOf("Hi"), requests.single().messages.map { it.content })
+        assertEquals(VerificationState.PASS, model.uiState.value.readiness.textGeneration)
+        assertTrue("The test is not part of a chat", model.uiState.value.activeConversation?.messages.orEmpty().isEmpty())
+    }
+
+    @Test fun aKeyThatCannotChatIsSaidInTheChatAfterSetupCloses() {
+        copy(KEY)
+        val refusing = object : ChatBackend by backend {
+            override suspend fun sendChat(request: ChatDispatchRequest, config: RelayConfig, bearerToken: String?,
+                onStreamDelta: suspend (StreamDelta) -> Unit): ChatDispatchResult = ChatDispatchResult.Failure(
+                ProviderError(ProviderErrorCategory.UNAUTHORIZED_UPSTREAM_401, 401, "Google didn’t accept this key.", sourceLayer = "upstream_google"))
+        }
+        launch(refusing)
+        tap(GEMINI)
+        tap("Paste key")
+        tap("Save and close")
+        shown("Google didn’t accept this key.")
+        assertEquals(VerificationState.FAIL, model.uiState.value.readiness.authenticated)
     }
 
     @Test fun setupIsStillThereWhenAndroidClosedOrbitBehindTheBrowser() {
@@ -247,7 +273,7 @@ class FirstRunFlowTest {
         tap("OpenRouter: free models")
         shown("OpenRouter API key")
         assertNull(started())
-        compose.onNodeWithText("Services behind free models may log what you send", substring = true).performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText("Companies behind free models may keep what you send", substring = true).performScrollTo().assertIsDisplayed()
         compose.onNode(hasSetTextAction() and hasText("openrouter/free")).assertExists()
         tap("Get a key from OpenRouter")
         assertEquals("https://openrouter.ai/keys", started()?.dataString)
@@ -308,7 +334,7 @@ class FirstRunFlowTest {
             sendAndExpectSetup()
 
             tap(GEMINI)
-            for (button in listOf("Find models for this key", "Save and test connection", "Save and close")) tap(button)
+            for (button in listOf("Find models for this key", "Save and test", "Save and close")) tap(button)
             shown("Paste an API key for Google Gemini first.")
             assertTrue("Without a key nothing may leave the phone: $dialled", dialled.isEmpty())
             compose.onNode(SemanticsMatcher.keyIsDefined(SemanticsActions.Dismiss)).performSemanticsAction(SemanticsActions.Dismiss)
@@ -378,8 +404,7 @@ class FirstRunFlowTest {
     @Test fun theMicrophoneIsAskedForOnlyAfterVoiceChatIsChosen() {
         addRecognizer()
         launch()
-        compose.onNodeWithContentDescription("Add photos, files or voice chat").performClick()
-        tap("Voice chat")
+        compose.onNodeWithContentDescription("Start voice chat").performClick()
         shown("Hands-free")
         assertTrue("Opening the choice asked for ${askedFor()}", askedFor().isEmpty())
         tap("Hands-free")
@@ -387,7 +412,7 @@ class FirstRunFlowTest {
     }
 
     private companion object {
-        const val GEMINI = "Gemini: free key, no card"
+        const val GEMINI = "Get a free Gemini key"
         const val KEY = "made-up-key-for-this-test-0001"
     }
 }

@@ -334,7 +334,8 @@ class HttpGoogleAiStudioBackend(
                         }
                     }
                 }
-                meta?.toolCalls?.forEach { call ->
+                // A request Orbit answered already has its result in the text. A bare request without one would be refused.
+                meta?.toolCalls?.filterNot { it.answered || it.executed }?.forEach { call ->
                     parts += buildJsonObject {
                         put(
                             "functionCall",
@@ -415,14 +416,20 @@ class HttpGoogleAiStudioBackend(
                     }
                 )
             }
-            put("contents", JsonArray(contents))
-            if (!thinkingLevel.isNullOrBlank()) {
+            put("contents", JsonArray(contents + request.toolRounds.flatMap(ToolMessages::googleRound)))
+            if (!thinkingLevel.isNullOrBlank() || request.completionTokenBudget != null) {
                 put("generationConfig", buildJsonObject {
-                    put("thinkingConfig", buildJsonObject { put("thinkingLevel", thinkingLevel) })
+                    request.completionTokenBudget?.let { put("maxOutputTokens", it) }
+                    if (!thinkingLevel.isNullOrBlank()) put("thinkingConfig", buildJsonObject { put("thinkingLevel", thinkingLevel) })
                 })
             }
             if (webSearch) {
                 put("tools", buildJsonArray { add(buildJsonObject { put("google_search", buildJsonObject {}) }) })
+            } else if (request.tools.isNotEmpty()) {
+                put("tools", ToolMessages.googleTools(request.tools))
+                if (request.toolsClosed) put("toolConfig", buildJsonObject {
+                    put("functionCallingConfig", buildJsonObject { put("mode", "NONE") })
+                })
             }
         }
         return PayloadBuildResult(body = root, usedVision = usedVision)

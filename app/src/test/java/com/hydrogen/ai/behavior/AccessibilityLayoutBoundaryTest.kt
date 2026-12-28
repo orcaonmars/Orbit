@@ -16,7 +16,7 @@ import org.junit.Test
 class AccessibilityLayoutBoundaryTest {
 
     private val bools = listOf(false, true)
-    private val secondary = setOf(ReplyAction.PICTURE, ReplyAction.COMPARE, ReplyAction.BRANCH)
+    private val secondary = ReplyAction.entries.toSet() - setOf(ReplyAction.COPY, ReplyAction.RETRY)
 
     private fun command(
         key: Char? = null,
@@ -105,18 +105,19 @@ class AccessibilityLayoutBoundaryTest {
 
     @Test
     fun fractionalWidthJustBelowASlotBoundaryLosesThatSlotAndKeepsInputOrder() {
-        val pair = listOf(ReplyAction.COPY, ReplyAction.READ)
+        val pair = listOf(ReplyAction.COPY, ReplyAction.RETRY)
         val tight = ReplyActionLayout.plan(pair, 95.99f)
         assertTrue(tight.inline.isEmpty())
         assertEquals(pair, tight.overflow)
         assertEquals(pair, ReplyActionLayout.plan(pair, 96f).inline)
 
-        val custom = listOf(ReplyAction.SHARE, ReplyAction.RETRY, ReplyAction.COPY)
-        val fits = ReplyActionLayout.plan(custom, 144f)
+        // Read aloud counts as common only while it is the Stop button.
+        val custom = listOf(ReplyAction.READ, ReplyAction.RETRY, ReplyAction.COPY)
+        val fits = ReplyActionLayout.plan(custom, 144f, speaking = true)
         assertEquals(custom, fits.inline)
         assertTrue(fits.overflow.isEmpty())
-        val short = ReplyActionLayout.plan(custom, 143.9f)
-        assertEquals(listOf(ReplyAction.SHARE), short.inline)
+        val short = ReplyActionLayout.plan(custom, 143.9f, speaking = true)
+        assertEquals(listOf(ReplyAction.READ), short.inline)
         assertEquals(listOf(ReplyAction.RETRY, ReplyAction.COPY), short.overflow)
     }
 

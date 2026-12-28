@@ -140,8 +140,7 @@ object PhotoReadingPlan {
 
     /** The warning shown with the message once it's sent. */
     fun sendNote(total: Int, rounds: Int): String =
-        "This message has $total photos, more than fit clearly in one request, so Orbit will read " +
-            "them in $rounds parts before answering."
+        "$total photos are more than fit clearly in one request. Orbit reads them in $rounds parts, then answers."
 
     /** Apply the limit before retaining notes in memory as well as when formatting a request. */
     internal fun boundedNotes(text: String): String {

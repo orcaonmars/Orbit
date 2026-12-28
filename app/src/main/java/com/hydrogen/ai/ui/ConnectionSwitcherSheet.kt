@@ -1,8 +1,12 @@
 package com.hydrogen.ai.ui
 
+import com.hydrogen.ai.ui.components.orbitChoice
+import com.hydrogen.ai.ui.components.OrbitSheet
 import android.content.res.Resources
 import androidx.compose.ui.platform.LocalResources
 
+import com.hydrogen.ai.ui.components.OrbitDialog
+import com.hydrogen.ai.ui.components.OrbitDialogAction
 import com.hydrogen.ai.ui.components.OrbitEmptyState
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.LiveRegionMode
@@ -27,18 +31,14 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -49,8 +49,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.hapticfeedback.HapticFeedbackType
-import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -69,6 +67,7 @@ import com.hydrogen.ai.model.RelayConfig
 import com.hydrogen.ai.model.SavedConnection
 import com.hydrogen.ai.model.SavedConnections
 import com.hydrogen.ai.ui.components.OrbitSearchField
+import com.hydrogen.ai.ui.components.OrbitProblem
 import com.hydrogen.ai.ui.theme.OrbitTheme
 
 /**
@@ -103,7 +102,6 @@ fun ConnectionSwitcherSheet(
     onDismiss: () -> Unit
 ) {
     val uiResources = LocalResources.current
-    val haptics = LocalHapticFeedback.current
     val orbit = OrbitTheme.colors
     val motion = OrbitTheme.motion
     val space = OrbitTheme.space
@@ -124,12 +122,7 @@ fun ConnectionSwitcherSheet(
         groups.count { isLocalConnection(it.second.first()) } > 1
     }
     val goBack = { selectedServer = null; query = "" }
-    ModalBottomSheet(
-        modifier = Modifier.orbitLift(),
-        onDismissRequest = { if (chosen != null) goBack() else onDismiss() },
-        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
-        containerColor = MaterialTheme.colorScheme.surfaceContainerLow
-    ) {
+    OrbitSheet(onDismiss = { if (chosen != null) goBack() else onDismiss() }) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
@@ -148,7 +141,7 @@ fun ConnectionSwitcherSheet(
                             OrbitIcons.ArrowBack,
                             contentDescription = stringResource(R.string.switcher_back_services),
                             tint = orbit.text,
-                            modifier = Modifier.size(20.dp)
+                            modifier = Modifier.size(OrbitTheme.icon.m)
                         )
                     }
                 }
@@ -197,7 +190,6 @@ fun ConnectionSwitcherSheet(
                             serverOf[connection.key]?.let { providerName(it, isLocalConnection(connection), multipleLocalServers, uiResources) }
                         } else null,
                         onClick = {
-                            haptics.performHapticFeedback(HapticFeedbackType.SegmentTick)
                             if (selected) onKeepCurrent() else onSwitch(connection)
                             onDismiss()
                         },
@@ -284,7 +276,7 @@ fun ConnectionSwitcherSheet(
                     .heightIn(min = OrbitTheme.space.row)
                     .padding(horizontal = OrbitTheme.space.m)
             ) {
-                Icon(OrbitIcons.Tune, contentDescription = null, tint = orbit.muted, modifier = Modifier.size(20.dp))
+                Icon(OrbitIcons.Tune, contentDescription = null, tint = orbit.muted, modifier = Modifier.size(OrbitTheme.icon.m))
                 Spacer(Modifier.width(OrbitTheme.space.m))
                 Text(
                     stringResource(R.string.switcher_manage),
@@ -293,7 +285,7 @@ fun ConnectionSwitcherSheet(
                     modifier = Modifier.weight(1f)
                 )
                 Icon(OrbitIcons.ChevronRight, contentDescription = null, tint = orbit.faint,
-                    modifier = Modifier.size(18.dp))
+                    modifier = Modifier.size(OrbitTheme.icon.m))
             }
         }
     }
@@ -340,7 +332,7 @@ internal fun SwitcherStatus(loading: Boolean, problem: String?, empty: Boolean, 
         loading -> Text(uiResources.getString(R.string.ui_opening_saved_models), status, style = OrbitTheme.type.bodyMedium,
             color = OrbitTheme.colors.muted)
         problem != null -> {
-            Text(problem, status, style = OrbitTheme.type.bodyMedium, color = OrbitTheme.colors.negative)
+            OrbitProblem(problem)
             TextButton(onClick = onRetry) { Text(uiResources.getString(R.string.ui_reload_saved_models)) }
         }
         empty -> OrbitEmptyState(uiResources.getString(R.string.ui_no_saved_models), uiResources.getString(R.string.ui_connect_a_service_to_start_you_can_switch_between))
@@ -383,21 +375,14 @@ private fun DeleteDialog(
     onDismiss: () -> Unit
 ) {
     val uiResources = LocalResources.current
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text(title) },
-        text = { Text(body) },
-        confirmButton = {
-            if (canDelete) {
-                TextButton(onClick = onConfirm) { Text(uiResources.getString(R.string.saved_prompts_delete), color = MaterialTheme.colorScheme.error) }
-            } else {
-                TextButton(onClick = onDismiss) { Text(uiResources.getString(R.string.ui_ok)) }
-            }
-        },
-        dismissButton = if (canDelete) {
-            { TextButton(onClick = onDismiss) { Text(uiResources.getString(R.string.saved_prompts_cancel)) } }
-        } else null
-    )
+    OrbitDialog(
+        title = title,
+        onDismiss = onDismiss,
+        confirm = if (canDelete) OrbitDialogAction(uiResources.getString(R.string.saved_prompts_delete), destructive = true) { onConfirm() } else null,
+        dismiss = OrbitDialogAction(uiResources.getString(if (canDelete) R.string.saved_prompts_cancel else R.string.ui_close)) { onDismiss() }
+    ) {
+        Text(body)
+    }
 }
 
 @Composable
@@ -407,7 +392,7 @@ private fun ProviderMenu(name: String, onDelete: () -> Unit) {
     Box {
         IconButton(modifier = Modifier.size(OrbitTheme.space.touch), onClick = { open = true }) {
             Icon(OrbitIcons.MoreHorizontal, contentDescription = uiResources.getString(R.string.ui_options_for, name), tint = OrbitTheme.colors.muted,
-                modifier = Modifier.size(20.dp))
+                modifier = Modifier.size(OrbitTheme.icon.m))
         }
         OrbitMenu(expanded = open, onDismissRequest = { open = false }) {
             DeleteMenuItem(uiResources.getString(R.string.ui_delete_provider), uiResources.getString(R.string.ui_delete_6f9c757, name)) { open = false; onDelete() }
@@ -421,7 +406,7 @@ private fun DeleteMenuItem(label: String, description: String, onClick: () -> Un
         text = { Text(label, color = MaterialTheme.colorScheme.error) },
         leadingIcon = {
             Icon(OrbitIcons.Delete, contentDescription = description, tint = MaterialTheme.colorScheme.error,
-                modifier = Modifier.size(18.dp))
+                modifier = Modifier.size(OrbitTheme.icon.m))
         },
         onClick = onClick
     )
@@ -517,7 +502,7 @@ private fun ServerLabel(server: String, local: Boolean) {
             if (local) OrbitIcons.Computer else OrbitIcons.Cloud,
             contentDescription = if (local) uiResources.getString(R.string.ui_on_your_network) else uiResources.getString(R.string.ui_remote_server),
             tint = orbit.faint,
-            modifier = Modifier.size(14.dp)
+            modifier = Modifier.size(OrbitTheme.icon.s)
         )
         Spacer(Modifier.width(OrbitTheme.space.s))
         Text(
@@ -562,7 +547,7 @@ private fun ProviderRow(
                 if (local) OrbitIcons.Computer else OrbitIcons.Cloud,
                 contentDescription = if (local) uiResources.getString(R.string.ui_on_your_network) else uiResources.getString(R.string.ui_remote_server),
                 tint = orbit.muted,
-                modifier = Modifier.size(18.dp)
+                modifier = Modifier.size(OrbitTheme.icon.m)
             )
         }
         Spacer(Modifier.width(OrbitTheme.space.m))
@@ -598,7 +583,7 @@ internal fun HiddenModelsRow(count: Int, open: Boolean, onToggle: () -> Unit) {
             .padding(horizontal = OrbitTheme.space.m)
     ) {
         Icon(if (open) OrbitIcons.EyeOff else OrbitIcons.Eye, contentDescription = null, tint = orbit.muted,
-            modifier = Modifier.size(18.dp))
+            modifier = Modifier.size(OrbitTheme.icon.m))
         Spacer(Modifier.width(OrbitTheme.space.m))
         Text(
             if (open) stringResource(R.string.switcher_hide_hidden)
@@ -626,16 +611,13 @@ internal fun ModelRow(
     val name = ModelDisplayName.friendly(connection.modelId)
     val title = displayName(connection)
     var menuOpen by remember { mutableStateOf(false) }
-    // The sheet sits on the sidebar color. In Paper, surface-2 is within a shade of it, so the selected row uses the
-    // lighter surface there; in Night and Midnight surface-2 is the step up.
-    val selectedBand = if (orbit.dark) orbit.surface2 else orbit.surface
     Row(
         verticalAlignment = Alignment.CenterVertically,
         modifier = Modifier
             .fillMaxWidth()
             .clip(OrbitTheme.shapes.m)
-            .background(if (selected) selectedBand else Color.Transparent)
-            .selectable(selected = selected, role = Role.RadioButton, onClick = onClick)
+            .background(if (selected) orbit.surface2 else Color.Transparent)
+            .orbitChoice(selected = selected, role = Role.RadioButton, onClick = onClick)
             .heightIn(min = OrbitTheme.space.row)
             .padding(start = OrbitTheme.space.m)
     ) {
@@ -651,12 +633,12 @@ internal fun ModelRow(
                 if (connection.pinned) {
                     Spacer(Modifier.width(OrbitTheme.space.xs))
                     Icon(OrbitIcons.StarFilled, contentDescription = uiResources.getString(R.string.ui_favorite), tint = orbit.faint,
-                        modifier = Modifier.size(12.dp))
+                        modifier = Modifier.size(OrbitTheme.icon.s))
                 }
                 if (connection.needsKey) {
                     Spacer(Modifier.width(OrbitTheme.space.xs))
                     Icon(OrbitIcons.Key, contentDescription = uiResources.getString(R.string.ui_uses_a_key), tint = orbit.faint,
-                        modifier = Modifier.size(12.dp))
+                        modifier = Modifier.size(OrbitTheme.icon.s))
                 }
             }
             val detail = listOfNotNull(
@@ -671,12 +653,12 @@ internal fun ModelRow(
         }
         if (selected) {
             Icon(OrbitIcons.Check, contentDescription = uiResources.getString(R.string.switcher_in_use), tint = orbit.accent,
-                modifier = Modifier.size(18.dp))
+                modifier = Modifier.size(OrbitTheme.icon.m))
         }
         Box {
             IconButton(modifier = Modifier.size(OrbitTheme.space.touch), onClick = { menuOpen = true }) {
                 Icon(OrbitIcons.MoreHorizontal, contentDescription = uiResources.getString(R.string.ui_options_for, title), tint = orbit.muted,
-                    modifier = Modifier.size(20.dp))
+                    modifier = Modifier.size(OrbitTheme.icon.m))
             }
             OrbitMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
                 OrbitMenuItem(
@@ -685,7 +667,7 @@ internal fun ModelRow(
                         Icon(
                             if (connection.pinned) OrbitIcons.StarFilled else OrbitIcons.StarOutline,
                             contentDescription = null,
-                            modifier = Modifier.size(18.dp)
+                            modifier = Modifier.size(OrbitTheme.icon.m)
                         )
                     },
                     onClick = { menuOpen = false; onPin() }
@@ -693,7 +675,7 @@ internal fun ModelRow(
                 OrbitMenuItem(
                     text = { Text(uiResources.getString(R.string.ui_rename)) },
                     leadingIcon = {
-                        Icon(OrbitIcons.Edit, contentDescription = uiResources.getString(R.string.ui_rename_9b09e0, title), modifier = Modifier.size(18.dp))
+                        Icon(OrbitIcons.Edit, contentDescription = uiResources.getString(R.string.ui_rename_9b09e0, title), modifier = Modifier.size(OrbitTheme.icon.m))
                     },
                     onClick = { menuOpen = false; onRename() }
                 )
@@ -701,7 +683,7 @@ internal fun ModelRow(
                     text = { Text(uiResources.getString(if (connection.hidden) R.string.switcher_show_model else R.string.switcher_hide_model)) },
                     leadingIcon = {
                         Icon(if (connection.hidden) OrbitIcons.Eye else OrbitIcons.EyeOff, contentDescription = null,
-                            modifier = Modifier.size(18.dp))
+                            modifier = Modifier.size(OrbitTheme.icon.m))
                     },
                     onClick = { menuOpen = false; onHide() }
                 )

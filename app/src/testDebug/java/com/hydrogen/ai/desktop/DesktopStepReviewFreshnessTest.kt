@@ -43,7 +43,7 @@ class DesktopStepReviewFreshnessTest {
             )
         }
         compose.onNodeWithText(step.title).assertIsDisplayed()
-        compose.onNodeWithText("Approve step").assertIsEnabled()
+        compose.onNodeWithText("Run once").assertIsEnabled()
         compose.onNodeWithText(warning).assertDoesNotExist()
 
         compose.runOnIdle {
@@ -51,10 +51,10 @@ class DesktopStepReviewFreshnessTest {
         }
         compose.onNodeWithText(warning).assertIsDisplayed()
         compose.onNodeWithText(step.title).assertDoesNotExist()
-        compose.onNodeWithText("Demo  /  run command").assertDoesNotExist()
-        compose.onNodeWithText("Approve step").assertDoesNotExist()
-        compose.onNodeWithText("Reject").assertDoesNotExist()
-        compose.onNodeWithContentDescription("Return to task").assertIsEnabled().performClick()
+        compose.onNodeWithText("Run this command?").assertDoesNotExist()
+        compose.onNodeWithText("Run once").assertDoesNotExist()
+        compose.onNodeWithText("Don't run").assertDoesNotExist()
+        compose.onNodeWithContentDescription("Back, decide later").assertIsEnabled().performClick()
         compose.onNodeWithText(warning).assertDoesNotExist()
         compose.runOnIdle { assertEquals(0, decisions) }
     }

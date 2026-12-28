@@ -7,7 +7,7 @@ import kotlinx.coroutines.CancellationException
 
 /** An empty catalog is a successful response. Do not show a broken-connection warning for one. */
 internal suspend fun loadCatalog(url: String, request: suspend () -> ModelListResult): ModelListUiState {
-    val fallback = "Couldn’t load models. Check your connection and try again."
+    val fallback = "Couldn’t load models. Check your network and try again."
     val result = try {
         request()
     } catch (cancelled: CancellationException) {
@@ -25,7 +25,7 @@ internal suspend fun loadCatalog(url: String, request: suspend () -> ModelListRe
             modelIds = result.modelIds,
             reasoningModelIds = result.reasoningModelIds,
             message = when (val count = result.modelIds.size) {
-                0 -> "This service didn’t list any models. You can still enter a model name."
+                0 -> "This provider didn’t list any models. You can still enter a model name."
                 1 -> "1 model available."
                 else -> "$count models available."
             }

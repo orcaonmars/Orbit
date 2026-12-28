@@ -58,13 +58,51 @@ class TurnMotionTest {
         compose.mainClock.advanceTimeBy(ms)
     }
 
-    @Test fun expressiveSpringsAreSpatialOnlyAndDisabledTogether() {
+    @Test fun springsAreCalmOutsideTheSentMessageAndDisabledTogether() {
         for (fast in listOf(false, true)) {
             val spec = OrbitMotionTokens().spatial(fast) as SpringSpec<Float>
-            assertEquals(if (fast) .6f else .8f, spec.dampingRatio, 0f)
-            assertEquals(if (fast) 800f else 380f, spec.stiffness, 0f)
+            assertEquals(.9f, spec.dampingRatio, 0f)
+            assertEquals(if (fast) 1_400f else 700f, spec.stiffness, 0f)
             assertTrue(OrbitMotionTokens(reduced = true).spatial(fast) is SnapSpec<*>)
         }
+        val sent = OrbitMotionTokens().arrival() as SpringSpec<Float>
+        assertEquals(.8f, sent.dampingRatio, 0f)
+        assertEquals(380f, sent.stiffness, 0f)
+        assertTrue(OrbitMotionTokens(reduced = true).arrival() is SnapSpec<*>)
+    }
+
+    @OptIn(ExperimentalTestApi::class)
+    @Test fun tabLeavesTheMessageWithoutChangingTheDraft() {
+        val draft = mutableStateOf("A note")
+        val requester = FocusRequester()
+        lateinit var inputMode: InputModeManager
+        compose.atLargeType {
+            inputMode = LocalInputModeManager.current
+            Box(Modifier.fillMaxWidth().height(300.dp)) {
+                ComposerBar(
+                    maxImagesPerRequest = 4, draftText = draft.value, stagedAttachments = emptyList(),
+                    isSending = false, importingPhotos = false, onDraftChange = { draft.value = it },
+                    onPickImages = {}, onTakePhoto = null, onPickFile = {}, voiceAvailable = false,
+                    onVoiceInput = {}, composerFocus = requester, onRemoveAttachment = {}, onClearAttachments = {},
+                    onSend = { fail("Tab must not send the draft") }, onCancelSend = {}
+                )
+            }
+        }
+        compose.runOnIdle {
+            inputMode.requestInputMode(InputMode.Keyboard)
+            requester.requestFocus()
+        }
+        val field = compose.onNodeWithContentDescription("Message")
+        field.assertIsFocused().performKeyInput { pressKey(Key.Tab) }
+        compose.runOnIdle { assertEquals("A note", draft.value) }
+        val add = compose.onNodeWithContentDescription("Add photos and files")
+        add.assertIsFocused().performKeyInput { pressKey(Key.Tab) }
+        compose.onNodeWithContentDescription("Send message").assertIsFocused()
+            .performKeyInput { withKeyDown(Key.ShiftLeft) { pressKey(Key.Tab) } }
+        add.assertIsFocused().performKeyInput { withKeyDown(Key.ShiftLeft) { pressKey(Key.Tab) } }
+        field.assertIsFocused().performKeyInput { withKeyDown(Key.ShiftLeft) { pressKey(Key.Tab) } }
+        field.assertIsNotFocused()
+        compose.runOnIdle { assertEquals("A note", draft.value) }
     }
 
     @OptIn(ExperimentalTestApi::class)
@@ -94,7 +132,7 @@ class TurnMotionTest {
         }
         compose.runOnIdle { inputMode.requestInputMode(InputMode.Keyboard) }
         val send = compose.onNodeWithContentDescription("Send message")
-        val stop = compose.onNodeWithContentDescription("Stop response")
+        val stop = compose.onNodeWithContentDescription("Stop reply")
         send.performSemanticsAction(SemanticsActions.RequestFocus).assertIsFocused()
         val original = send.assertIsDisplayed().fetchSemanticsNode().id
         compose.mainClock.autoAdvance = false
@@ -124,7 +162,34 @@ class TurnMotionTest {
         compose.mainClock.autoAdvance = true
         compose.runOnIdle {
             assertEquals(listOf("send", "stop", "send", "stop"), events)
-            assertEquals(listOf(HapticFeedbackType.TextHandleMove), ticks)
+            // One tick to send and one to stop. The second pair was tapped with haptics off.
+            assertEquals(List(2) { HapticFeedbackType.TextHandleMove }, ticks)
+        }
+    }
+
+    @Test fun queueButtonOffersSendNowWithoutChangingItsNormalClick() {
+        val choices = mutableListOf<Boolean>()
+        val requester = FocusRequester()
+        compose.atLargeType {
+            Box(Modifier.fillMaxWidth().height(300.dp)) {
+                ComposerBar(
+                    maxImagesPerRequest = 4, draftText = "A note", stagedAttachments = emptyList(),
+                    isSending = true, importingPhotos = false, onDraftChange = {},
+                    onPickImages = {}, onTakePhoto = null, onPickFile = {}, voiceAvailable = false,
+                    onVoiceInput = {}, composerFocus = requester, onRemoveAttachment = {}, onClearAttachments = {},
+                    onSend = {}, onCancelSend = {}, onQueue = { choices.add(it) }
+                )
+            }
+        }
+        val button = compose.onNodeWithContentDescription("Send after this reply")
+        val config = button.fetchSemanticsNode().config
+        assertEquals("Send now", config[SemanticsActions.OnLongClick].label)
+        val sendNow = config[SemanticsActions.CustomActions].single { it.label == "Send now" }
+        button.performClick()
+        compose.runOnIdle {
+            assertEquals(listOf(false), choices)
+            assertTrue(sendNow.action())
+            assertEquals(listOf(false, true), choices)
         }
     }
 

@@ -63,7 +63,7 @@ class FleetAskTest {
         assertTrue(changes.update(rows(id)).alerts.isEmpty())
         assertTrue(changes.update(rows(id)).alerts.isEmpty())
         val next = changes.update(rows(id.replace("0b9f", "1c2d")))
-        assertEquals(listOf(DesktopAlert(DesktopTaskKey(AlertArea.FLEET, "t"), AlertKind.ATTENTION)), next.alerts)
+        assertEquals(listOf(DesktopAlert(DesktopTaskKey(AlertArea.FLEET, "t"), AlertKind.ATTENTION, "Tidy")), next.alerts)
     }
 
     @Test fun onlyTheLiteralCapabilityOffersAnswers() {

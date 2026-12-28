@@ -46,14 +46,14 @@ class FirstRunExampleTest {
             compose.onNodeWithText(shop).performScrollTo().assertIsDisplayed().assertTextFits()
             // The label stays with the receipt, so a screenshot of it is not mistaken for a real one.
             compose.onNodeWithText(label).assertExists()
-            compose.onNodeWithText("Back to the answer").performScrollTo().performClick()
+            compose.onNodeWithText("Back to the reply").performScrollTo().performClick()
         }
         compose.onNodeWithContentDescription("Close example").performClick()
         compose.onNodeWithText(label).assertDoesNotExist()
     }
 
     @Test fun everyPhotoNumberInTheAnswerOpensItsReceipt() {
-        checkAnswerLinks(listOf("Photo 1", "Photo 2", "Photo 3"), listOf("Riverside Café", "Corner Books", "Station Taxi"), "Back to the answer")
+        checkAnswerLinks(listOf("Photo 1", "Photo 2", "Photo 3"), listOf("Riverside Café", "Corner Books", "Station Taxi"), "Back to the reply")
     }
 
     @Config(qualifiers = "zh-rCN-w320dp-h568dp-mdpi")
@@ -89,7 +89,7 @@ class FirstRunExampleTest {
                 onTryPhotos = { tried++ })
         }
         compose.onNodeWithText("See an example").performScrollTo().performClick()
-        val check = compose.onNodeWithText("A real answer can misread a photo", substring = true).fetchSemanticsNode().positionInRoot.y
+        val check = compose.onNodeWithText("A real reply can misread a photo", substring = true).fetchSemanticsNode().positionInRoot.y
         val own = compose.onNodeWithText("Try it with your own photos")
         assertTrue(own.fetchSemanticsNode().positionInRoot.y > check)
         own.performScrollTo().assertIsDisplayed().assertHeightIsAtLeast(48.dp).performClick()

@@ -133,6 +133,6 @@ class TemporaryProfileLayoutTest {
         restore.emulateSavedInstanceStateRestore()
         compose.onNodeWithText(TemporaryChatCopy.PROFILE_OFF).performClick()
         compose.onNodeWithText(TemporaryChatCopy.ALLOW).assertDoesNotExist()
-        compose.onNodeWithText("OK").assertIsDisplayed().performClick()
+        compose.onNodeWithText("Close").assertIsDisplayed().performClick()
     }
 }

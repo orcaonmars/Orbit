@@ -3,6 +3,7 @@ package com.hydrogen.ai.desktop
 import android.content.Context
 import android.security.keystore.KeyGenParameterSpec
 import android.security.keystore.KeyProperties
+import com.hydrogen.ai.data.profileKeyAlias
 import java.io.ByteArrayInputStream
 import java.io.ByteArrayOutputStream
 import java.io.DataInputStream
@@ -22,17 +23,18 @@ internal class DeskPair(val target: DeskTarget, val identity: DeskIdentity) : Au
 
 /** A single dedicated binding. Codes, proof, task names, prompts and output never enter this record. */
 internal class DeskVault(context: Context) : DeskStorage {
-    private val prefs = context.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+    private val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+    private val keyAlias = context.profileKeyAlias(ALIAS)
 
     override val generation get() = epoch.get()
 
     private fun store() = KeyStore.getInstance("AndroidKeyStore").apply { load(null) }
 
     private fun key(create: Boolean): SecretKey {
-        val existing = store().getKey(ALIAS, null)
+        val existing = store().getKey(keyAlias, null)
         if (existing is SecretKey) return existing
         check(create)
-        val spec = KeyGenParameterSpec.Builder(ALIAS, KeyProperties.PURPOSE_ENCRYPT or KeyProperties.PURPOSE_DECRYPT)
+        val spec = KeyGenParameterSpec.Builder(keyAlias, KeyProperties.PURPOSE_ENCRYPT or KeyProperties.PURPOSE_DECRYPT)
             .setBlockModes(KeyProperties.BLOCK_MODE_GCM)
             .setEncryptionPaddings(KeyProperties.ENCRYPTION_PADDING_NONE)
             .setKeySize(256).build()
@@ -66,7 +68,7 @@ internal class DeskVault(context: Context) : DeskStorage {
             // Keep the commit result. If the rollback also fails, destroy the wrapping key.
             val rollback = prefs.edit()
             rollback.remove(RECORD)
-            if (!rollback.commit()) store().deleteEntry(ALIAS)
+            if (!rollback.commit()) store().deleteEntry(keyAlias)
             throw IOException("Could not store desktop pairing")
         }
         epoch.incrementAndGet()
@@ -103,7 +105,7 @@ internal class DeskVault(context: Context) : DeskStorage {
         epoch.incrementAndGet()
         try {
             val cleared = prefs.edit().clear().commit()
-            store().deleteEntry(ALIAS)
+            store().deleteEntry(keyAlias)
             if (!cleared) throw IOException("Could not clear desktop pairing")
         } catch (_: Exception) {
             throw IOException("Could not remove desktop pairing")

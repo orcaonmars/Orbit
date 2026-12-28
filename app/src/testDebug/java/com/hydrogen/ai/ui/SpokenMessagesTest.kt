@@ -12,6 +12,7 @@ import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasText
 import com.hydrogen.ai.model.ChatMessage
 import com.hydrogen.ai.model.Conversation
+import com.hydrogen.ai.model.GeminiTurnMetadata
 import com.hydrogen.ai.model.MessageA11y
 import com.hydrogen.ai.model.MessageRole
 import com.hydrogen.ai.model.MessageStatus
@@ -64,17 +65,45 @@ class SpokenMessagesTest {
         compose.mainClock.autoAdvance = false
         show(reply("Two", MessageStatus.STREAMING))
         show(reply("Two", MessageStatus.CANCELLED))
-        assertEquals("Response stopped", announced())
+        assertEquals("Reply stopped", announced())
         show(reply("", MessageStatus.DISPATCHED))
         assertEquals("Trying again is news", "Responding", announced())
         val error = ProviderError(ProviderErrorCategory.BAD_REQUEST_400, userMessage = "The fixture server is busy.")
         show(reply("", MessageStatus.FAILED, error))
-        assertEquals("Response failed. The fixture server is busy.", announced())
+        assertEquals("Reply failed. The fixture server is busy.", announced())
+    }
+
+    @Test fun aSavedPartialReplyNeverAnnouncesCompletion() {
+        compose.mainClock.autoAdvance = false
+        for ((reason, expected) in listOf(
+            "stream_interrupted" to "The reply was cut off.",
+            "tool_call_incomplete" to "An incomplete tool request was discarded.",
+            "length" to "Reply reached its output limit"
+        )) {
+            show(reply("Two", MessageStatus.STREAMING))
+            assertEquals("Responding", announced())
+            show(reply("Two", MessageStatus.COMPLETED).copy(
+                turnMetadata = GeminiTurnMetadata(finishReason = reason, isTruncated = true)
+            ))
+            assertEquals(expected, announced())
+            compose.mainClock.advanceTimeBy(5_000)
+            assertEquals(null, announced())
+        }
     }
 
     @Test fun openingAFinishedChatSaysNothing() {
         show(reply("Two kilometres.", MessageStatus.COMPLETED))
         assertEquals(null, announced())
+    }
+
+    @Test @Config(qualifiers = "+zh-rCN") fun partialReplyFollowsThePhoneLanguage() {
+        compose.mainClock.autoAdvance = false
+        show(reply("两", MessageStatus.STREAMING))
+        assertEquals("正在回复", announced())
+        show(reply("两", MessageStatus.COMPLETED).copy(
+            turnMetadata = GeminiTurnMetadata(finishReason = "stream_interrupted", isTruncated = true)
+        ))
+        assertEquals("回复中断了。", announced())
     }
 
     @Test fun aPlainReplyIsOneStopAndYourOwnWordsAreSaidOnce() {
@@ -122,7 +151,7 @@ class SpokenMessagesTest {
                             modifier = Modifier.fillMaxSize(), speaker = rememberMessageSpeaker(),
                             state = ChatUiState(isLoading = false, conversations = listOf(chat), activeConversationId = chat.id,
                                 readiness = ProviderReadiness(configured = true)),
-                            onOpenSettings = {}, onSetupProvider = {}, onOpenDesktop = {}, onRetryMessage = {},
+                            onOpenSettings = {}, onSetupProvider = {}, onOpenDesktop = {}, onRetryMessage = {}, onContinueMessage = {},
                             onShowVersion = { _, _ -> }, onCompare = {}, onBranch = {}, onLoadModels = {},
                             onDraftChange = {}, onEditMessage = {}, onSetSystemPrompt = { _, _ -> }, onAskPcAction = { _, _ -> }
                         )

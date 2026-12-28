@@ -1,5 +1,10 @@
 package com.hydrogen.ai.ui
 
+import com.hydrogen.ai.ui.components.OrbitNote
+import com.hydrogen.ai.ui.components.OrbitSheet
+import com.hydrogen.ai.ui.components.OrbitButtonStyle
+import com.hydrogen.ai.ui.components.OrbitButton
+import com.hydrogen.ai.ui.components.OrbitTextField
 import androidx.compose.ui.platform.LocalResources
 import com.hydrogen.ai.R
 
@@ -12,17 +17,11 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
-import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -35,6 +34,9 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import com.hydrogen.ai.model.PrivacyFacts
 import com.hydrogen.ai.model.PrivacySummary
+import com.hydrogen.ai.ui.components.OrbitDialog
+import com.hydrogen.ai.ui.components.OrbitDialogAction
+import com.hydrogen.ai.ui.components.OrbitProblem
 import com.hydrogen.ai.ui.theme.OrbitTheme
 
 /** The word the user must type before "Delete all local data" runs. */
@@ -51,18 +53,14 @@ fun PrivacySheet(
     loadFailed: Boolean,
     onRetry: () -> Unit,
     onDeleteAll: () -> Unit,
-    onDismiss: () -> Unit
+    onDismiss: () -> Unit,
+    otherProfiles: Boolean = false
 ) {
     val uiResources = LocalResources.current
     var confirming by remember { mutableStateOf(false) }
     var typed by remember { mutableStateOf("") }
 
-    ModalBottomSheet(
-        modifier = Modifier.orbitLift(),
-        onDismissRequest = onDismiss,
-        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
-        containerColor = MaterialTheme.colorScheme.surfaceContainerLow
-    ) {
+    OrbitSheet(onDismiss = onDismiss) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
@@ -74,17 +72,18 @@ fun PrivacySheet(
             Text(uiResources.getString(R.string.studio_settings_privacy), style = MaterialTheme.typography.titleLarge, modifier = Modifier.semantics { heading() })
 
             if (facts == null) {
-                Text(
-                    if (loadFailed) uiResources.getString(R.string.ui_couldn_t_check_what_s_saved_on_this_phone) else uiResources.getString(R.string.ui_checking_what_s_saved_on_this_phone),
+                if (loadFailed) OrbitProblem(uiResources.getString(R.string.ui_couldn_t_check_what_s_saved_on_this_phone))
+                else Text(
+                    uiResources.getString(R.string.ui_checking_what_s_saved_on_this_phone),
                     modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
-                    color = if (loadFailed) OrbitTheme.colors.negative else OrbitTheme.colors.muted,
+                    color = OrbitTheme.colors.muted,
                     style = OrbitTheme.type.bodyMedium
                 )
                 if (loadFailed) TextButton(onClick = onRetry) { Text(uiResources.getString(R.string.reply_try_again)) }
             } else PrivacySummary.sections(facts, uiResources).forEach { section ->
                 Surface(
                     shape = OrbitTheme.shapes.m,
-                    color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                    color = MaterialTheme.colorScheme.surfaceVariant,
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     Column(modifier = Modifier.padding(OrbitTheme.space.m), verticalArrangement = Arrangement.spacedBy(OrbitTheme.space.xs)) {
@@ -105,59 +104,43 @@ fun PrivacySheet(
                 style = MaterialTheme.typography.titleSmall,
                 modifier = Modifier.padding(top = OrbitTheme.space.s).semantics { heading() }
             )
-            Text(
-                uiResources.getString(R.string.privacy_delete_local_data_disclosure),
+            OrbitNote(
+                uiResources.getString(R.string.privacy_delete_local_data_disclosure) +
+                    if (otherProfiles) " " + uiResources.getString(R.string.profile_privacy_note) else "",
+                uiResources.getString(R.string.privacy_delete_local_data_disclosure_details),
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
-            OutlinedButton(
-                shape = com.hydrogen.ai.ui.OrbitButtonShape,
+            OrbitButton(
+                uiResources.getString(R.string.ui_delete_all_local_data),
                 onClick = { typed = ""; confirming = true },
-                colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.error),
-                modifier = Modifier.fillMaxWidth()
-            ) { Text(uiResources.getString(R.string.ui_delete_all_local_data)) }
+                modifier = Modifier.fillMaxWidth(),
+                style = OrbitButtonStyle.Danger
+            )
         }
     }
 
     if (confirming) {
         val matches = typed.trim() == DELETE_ALL_CONFIRM_WORD
-        AlertDialog(
-            onDismissRequest = { confirming = false },
-            // The heading sits in the scrolling body, not the title slot. At large text sizes the dialog runs out of
-            // height, and a fixed title squeezed the field until it vanished. The buttons stay pinned below.
-            text = {
-                Column(
-                    modifier = Modifier.verticalScroll(rememberScrollState()),
-                    verticalArrangement = Arrangement.spacedBy(OrbitTheme.space.s)
-                ) {
-                    Text(
-                        uiResources.getString(R.string.ui_delete_everything_on_this_phone),
-                        style = MaterialTheme.typography.headlineSmall,
-                        color = MaterialTheme.colorScheme.onSurface,
-                        modifier = Modifier.padding(bottom = OrbitTheme.space.s).semantics { heading() }
-                    )
-                    Text(uiResources.getString(R.string.ui_this_can_t_be_undone_export_any_chats_you, DELETE_ALL_CONFIRM_WORD))
-                    OutlinedTextField(
-                        value = typed,
-                        onValueChange = { typed = it.take(20) },
-                        singleLine = true,
-                        label = { Text(uiResources.getString(R.string.ui_type, DELETE_ALL_CONFIRM_WORD)) },
-                        // Done closes the keyboard, so the buttons it covered come back into view.
-                        keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Characters, imeAction = ImeAction.Done),
-                        modifier = Modifier.fillMaxWidth()
-                    )
-                }
+        OrbitDialog(
+            title = uiResources.getString(R.string.ui_delete_everything_on_this_phone),
+            onDismiss = { confirming = false },
+            confirm = OrbitDialogAction(uiResources.getString(R.string.ui_delete_everything), enabled = matches, destructive = true) {
+                confirming = false
+                onDeleteAll()
             },
-            confirmButton = {
-                TextButton(
-                    enabled = matches,
-                    onClick = {
-                        confirming = false
-                        onDeleteAll()
-                    }
-                ) { Text(uiResources.getString(R.string.ui_delete_everything), color = if (matches) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant) }
-            },
-            dismissButton = { TextButton(onClick = { confirming = false }) { Text(uiResources.getString(R.string.saved_prompts_cancel)) } }
-        )
+            dismiss = OrbitDialogAction(uiResources.getString(R.string.saved_prompts_cancel)) { confirming = false }
+        ) {
+            Text(uiResources.getString(R.string.ui_this_can_t_be_undone_export_any_chats_you, DELETE_ALL_CONFIRM_WORD))
+            OrbitTextField(
+                value = typed,
+                onValueChange = { typed = it.take(20) },
+                singleLine = true,
+                label = uiResources.getString(R.string.ui_type, DELETE_ALL_CONFIRM_WORD),
+                // Done closes the keyboard, so the buttons it covered come back into view.
+                keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Characters, imeAction = ImeAction.Done),
+                modifier = Modifier.fillMaxWidth()
+            )
+        }
     }
 }

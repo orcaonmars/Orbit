@@ -54,7 +54,7 @@ interface CompanionClient {
         idempotencyKey: String,
         reason: String?
     ): CompanionResult<CompanionApproval> =
-        CompanionResult.Failure("proposals_unsupported", "This connection can't send AI suggestions to your PC.")
+        CompanionResult.Failure("proposals_unsupported", "This pairing can't send AI suggestions to your PC.")
 
     suspend fun getApprovalStatus(
         session: CompanionSession,

@@ -61,6 +61,8 @@ class MainActivity : ComponentActivity() {
     /** Theme, accent and pure black from the Appearance sheet; saved on every change. */
     private var appearance by mutableStateOf(AppearancePrefs())
 
+    override fun attachBaseContext(newBase: android.content.Context) = super.attachBaseContext(newBase.inOpenProfile())
+
     override fun onCreate(savedInstanceState: Bundle?) {
         val splash = installSplashScreen()
         super.onCreate(savedInstanceState)
@@ -77,8 +79,7 @@ class MainActivity : ComponentActivity() {
         enableEdgeToEdge()
         val crashGuard = com.hydrogen.ai.data.ChatCrashGuard.install(filesDir)
         val crashReports = com.hydrogen.ai.data.CrashReports.install(
-            filesDir, "Orbit ${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE}), Android ${android.os.Build.VERSION.RELEASE}, " +
-                "${android.os.Build.MANUFACTURER} ${android.os.Build.MODEL}"
+            applicationContext, "Orbit ${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE}), Android API ${android.os.Build.VERSION.SDK_INT}"
         )
         // Connection errors say "this phone is offline" instead of blaming the server when there is no network.
         val connectivity = applicationContext.getSystemService(android.net.ConnectivityManager::class.java)
@@ -120,12 +121,18 @@ class MainActivity : ComponentActivity() {
         val appearanceStore = AppearanceStore(applicationContext)
         appearance = appearanceStore.load()
         val updates = com.hydrogen.ai.update.UpdateCheck(applicationContext)
+        if (savedInstanceState == null) updates.opened()
 
         setContent {
             val dark = appearance.isDark(isSystemInDarkTheme())
             // A forced Light/Dark theme must also flip the status and navigation bar icons, or they
             // turn invisible (e.g. light icons on the light theme while the phone itself is dark).
             DisposableEffect(dark) {
+                window.setBackgroundDrawableResource(if (dark) R.color.orbit_night_background else R.color.orbit_paper_background)
+                // Remembered by Android, so the next launch opens on the background this one closed with.
+                if (android.os.Build.VERSION.SDK_INT >= 31) {
+                    splashScreen.setSplashScreenTheme(if (dark) R.style.Theme_Orbit_Starting else R.style.Theme_Orbit_Starting_Paper)
+                }
                 enableEdgeToEdge(
                     statusBarStyle = SystemBarStyle.auto(AndroidColor.TRANSPARENT, AndroidColor.TRANSPARENT) { dark },
                     navigationBarStyle = SystemBarStyle.auto(LightNavScrim, DarkNavScrim) { dark }
@@ -157,11 +164,14 @@ class MainActivity : ComponentActivity() {
                         companionSessionStore = companionSessionStore,
                         onDeleteLocalAttachment = { uri -> attachmentStorage.deleteIfOwned(uri) },
                         memoryStore = com.hydrogen.ai.data.FileUserMemoryStore(filesDir),
+                        toolServers = (application as OrbitApp).toolServers,
                         personalStore = com.hydrogen.ai.data.FilePersonalStore(filesDir),
                         projectStore = com.hydrogen.ai.data.FileProjectStore(filesDir),
                         appVersionStore = com.hydrogen.ai.data.SharedPrefsAppVersionStore(applicationContext),
                         errorLogStore = com.hydrogen.ai.data.FileErrorLogStore(filesDir),
                         draftStore = com.hydrogen.ai.data.FileChatDraftStore(filesDir),
+                        pictureMaker = com.hydrogen.ai.network.HttpPictureMaker(),
+                        pictureStore = attachmentStorage,
                         photoNotes = com.hydrogen.ai.data.FilePhotoNotesStore(filesDir),
                         relayOrderStore = com.hydrogen.ai.data.SharedPrefsRelayOrderStore(applicationContext),
                         imageSheetComposer = com.hydrogen.ai.data.AndroidImageSheetComposer(

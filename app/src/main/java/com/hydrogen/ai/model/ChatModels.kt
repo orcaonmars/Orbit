@@ -123,7 +123,7 @@ data class RelayConfig(
             supportsThinking = true,
             maxContextTokens = maxContextTokensBudget,
             maxImagesPerRequest = ImageLimits.effectiveCap(this),
-            sharedQuotaNote = "Limits and billing come from your account with this service. Orbit never pays for anything."
+            sharedQuotaNote = "Limits and billing come from your account with this provider. Orbit never pays for anything."
         )
         ProviderRoute.GEMINI_HYDROGEN_RELAY -> ProviderCapabilities(
             supportsText = true,
@@ -191,7 +191,18 @@ data class ToolCallRecord(
     val name: String,
     val argumentsJson: String = "{}",
     val thoughtSignature: String? = null,
-    val executed: Boolean = false
+    /** Saved before a tool is started, so it means "ran, or may have run". */
+    val executed: Boolean = false,
+    /** Orbit gave the model an answer for this request, by running the tool or by saying no. */
+    @OptIn(kotlinx.serialization.ExperimentalSerializationApi::class)
+    @kotlinx.serialization.EncodeDefault(kotlinx.serialization.EncodeDefault.Mode.NEVER)
+    val answered: Boolean = false,
+    /** The tool server's name when the tool was used. */
+    @OptIn(kotlinx.serialization.ExperimentalSerializationApi::class)
+    @kotlinx.serialization.EncodeDefault(kotlinx.serialization.EncodeDefault.Mode.NEVER)
+    val server: String? = null,
+    /** Opaque fields for the current gateway loop only. Never export them with the chat. */
+    @Transient internal val chatSignatures: Map<String, String> = emptyMap()
 )
 
 @Serializable
@@ -234,7 +245,7 @@ enum class ProviderErrorCategory(val title: String) {
     MODEL_NOT_FOUND("Model not found"),
     CONTEXT_TOO_LONG("Chat too long for this model"),
     REQUEST_TOO_LARGE("Message too large"),
-    OVERLOADED("Service is busy"),
+    OVERLOADED("Provider is busy"),
     REGION_UNAVAILABLE("Not available in your region"),
     INTERRUPTED("Reply cut off")
 }
@@ -293,6 +304,10 @@ data class ChatMessage(
      * reply wasn't streamed, or the chat was saved before this existed.
      */
     val thinkingMs: Long? = null,
+    /** How long this reply took from sending to its last word, measured on this phone. Null until it finishes. */
+    @OptIn(kotlinx.serialization.ExperimentalSerializationApi::class)
+    @kotlinx.serialization.EncodeDefault(kotlinx.serialization.EncodeDefault.Mode.NEVER)
+    val replyMs: Long? = null,
     /**
      * Earlier and later versions of the turn that starts with this message (an edit, or a regenerated reply), each
      * holding this spot and everything after it. Empty for almost every message. See [MessageVersions].
@@ -314,7 +329,11 @@ data class ChatMessage(
      */
     @OptIn(kotlinx.serialization.ExperimentalSerializationApi::class)
     @kotlinx.serialization.EncodeDefault(kotlinx.serialization.EncodeDefault.Mode.NEVER)
-    val missingFiles: List<AttachmentManifestItem> = emptyList()
+    val missingFiles: List<AttachmentManifestItem> = emptyList(),
+    /** Set on a reply from an image model. The picture itself is its attachment. */
+    @OptIn(kotlinx.serialization.ExperimentalSerializationApi::class)
+    @kotlinx.serialization.EncodeDefault(kotlinx.serialization.EncodeDefault.Mode.NEVER)
+    val picture: PictureJob? = null
 )
 
 @Serializable
@@ -342,5 +361,9 @@ data class Conversation(
     /** Device-local endpoint/model choice. Portable backups deliberately strip this field. */
     val preferredConnection: ChatConnectionPreference? = null,
     /** Ask before a send once this chat's estimated cost would reach this, in billionths of a USD; null means no cap. */
-    val costCapNanoUsd: Long? = null
+    val costCapNanoUsd: Long? = null,
+    /** A phone copy kept when a sync would replace local edits. Renaming the copy clears the label. */
+    @OptIn(kotlinx.serialization.ExperimentalSerializationApi::class)
+    @kotlinx.serialization.EncodeDefault(kotlinx.serialization.EncodeDefault.Mode.NEVER)
+    val syncConflict: Boolean = false
 )

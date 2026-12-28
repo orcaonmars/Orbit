@@ -217,4 +217,14 @@ class ModelDisplayNameTest {
         assertEquals("o3 Mini", ModelDisplayName.friendly("o3-mini"))
         assertEquals("o3 Mini", ModelDisplayName.short("o3-mini"))
     }
+
+    @Test
+    fun answers_side_by_side_get_product_names_that_still_differ() {
+        val hosted = listOf("claude-sonnet-5-5", "gpt-5.5")
+        assertEquals("Claude Sonnet 5.5", ModelDisplayName.friendlyAmong("claude-sonnet-5-5", hosted))
+        assertEquals("GPT-5.5", ModelDisplayName.friendlyAmong("gpt-5.5", hosted))
+        val local = listOf("qwen2.5:7b-instruct-q4_K_M", "qwen2.5:7b-instruct-q8_0")
+        assertEquals("qwen2.5:7b-instruct-q4_K_M", ModelDisplayName.friendlyAmong(local[0], local))
+        assertEquals("qwen2.5:7b-instruct-q8_0", ModelDisplayName.friendlyAmong(local[1], local))
+    }
 }

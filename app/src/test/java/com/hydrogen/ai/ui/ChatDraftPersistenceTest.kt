@@ -57,6 +57,43 @@ class ChatDraftPersistenceTest {
         assertEquals("UNSENT_ACTIVE_DRAFT\nPreserve whitespace. ", restarted.uiState.value.draftText)
         assertEquals(listOf(image), restarted.uiState.value.stagedAttachments)
     }
+    @Test fun typingIsSavedOnceAfterAPauseAndAtOnceWhenOrbitLeavesTheScreen() = runTest(dispatcher) {
+        val root = folder.newFolder(); seed(root)
+        val written = mutableListOf<String>()
+        val store = FileChatDraftStore(root, dispatcher)
+        val vm = model(root, drafts = object : ChatDraftStore by store {
+            override suspend fun save(drafts: Map<String, StoredChatDraft>) { written += drafts["a"]?.text.orEmpty(); store.save(drafts) }
+        }); advanceUntilIdle()
+        written.clear()
+        for (end in 1..5) { vm.updateDraft("Hello".take(end)); advanceTimeBy(100); runCurrent() }
+        assertTrue(written.toString(), written.isEmpty())
+        advanceTimeBy(300); runCurrent()
+        assertEquals(listOf("Hello"), written)
+        vm.updateDraft("Hello you"); runCurrent()
+        vm.saveDraftNow(); runCurrent()
+        assertEquals(listOf("Hello", "Hello you"), written)
+        // Moving to another chat never waits.
+        vm.updateDraft("Hello you two"); vm.selectConversation("b"); runCurrent()
+        assertEquals("Hello you two", written.last())
+        vm.viewModelScope.cancel(); advanceUntilIdle()
+    }
+
+    @Test fun aLongPasteIsPartOfTheDraftAndDictationGoesBeforeIt() = runTest(dispatcher) {
+        val root = folder.newFolder(); seed(root)
+        val vm = model(root); advanceUntilIdle()
+        val log = "line\n".repeat(30).trim()
+        vm.paste("Why does this fail?", log)
+        assertEquals("Why does this fail?\n\n$log", vm.uiState.value.draftText)
+        vm.appendDictation("a", "please")
+        assertEquals("Why does this fail? please\n\n$log", vm.uiState.value.draftText)
+        assertEquals(listOf(log), vm.uiState.value.let { PastedText.fold(it.draftText, it.pastes).pastes })
+        advanceUntilIdle()
+        assertEquals(vm.uiState.value.draftText, FileChatDraftStore(root, dispatcher).load()["a"]?.text)
+        vm.unfoldPaste(log)
+        assertEquals("Why does this fail? please\n\n$log", vm.uiState.value.let { PastedText.fold(it.draftText, it.pastes).typed })
+        vm.viewModelScope.cancel(); advanceUntilIdle()
+    }
+
     @Test fun parkedDraftsRemainBoundToTheirOwnChatsAcrossRestart() = runTest(dispatcher) {
         val root = folder.newFolder(); seed(root)
         val first = model(root); advanceUntilIdle()
@@ -208,7 +245,7 @@ class ChatDraftPersistenceTest {
                 backing.save(drafts)
             }
         }
-        val vm = model(root, delayed); advanceUntilIdle(); vm.updateDraft("PRIVATE_DRAFT"); runCurrent(); assertTrue(entered.isCompleted)
+        val vm = model(root, delayed); advanceUntilIdle(); vm.updateDraft("PRIVATE_DRAFT"); advanceTimeBy(301); runCurrent(); assertTrue(entered.isCompleted)
         vm.deleteAllLocalData(); runCurrent(); release.complete(Unit); advanceUntilIdle()
         assertTrue(backing.load().isEmpty()); assertEquals("", vm.uiState.value.draftText)
         assertTrue(root.walkTopDown().filter { it.isFile }.none { it.readText().contains("PRIVATE_DRAFT") })

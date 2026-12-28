@@ -10,6 +10,7 @@ import com.hydrogen.ai.data.FileConversationStore
 import com.hydrogen.ai.data.SharedPrefsAppVersionStore
 import com.hydrogen.ai.data.SharedPrefsRelayConfigStore
 import com.hydrogen.ai.data.StoredChatDraft
+import com.hydrogen.ai.model.ChatConnectionPreference
 import com.hydrogen.ai.model.ChatMessage
 import com.hydrogen.ai.model.Conversation
 import com.hydrogen.ai.model.MessageRole
@@ -50,7 +51,8 @@ class MotionInstrumentation : Instrumentation() {
                         else "Find a clear view of the **northern sky**. Leave city lights behind and let your eyes adjust.",
                         i + 1L, modelId = config.modelId)
                 }
-                val chat = Conversation("sky", "Stargazing notes", 1L, 1001L, modelId = config.modelId, messages = turns)
+                val chat = Conversation("sky", "Stargazing notes", 1L, 1001L, modelId = config.modelId, messages = turns,
+                    preferredConnection = checkNotNull(ChatConnectionPreference.capture(config)))
                 runBlocking {
                     FileConversationStore(File(targetContext.filesDir, "hydrogen_chats")).saveConversations(listOf(chat))
                     if (!longChat) FileChatDraftStore(targetContext.filesDir).save(
@@ -61,7 +63,9 @@ class MotionInstrumentation : Instrumentation() {
                 startActivitySync(Intent(targetContext, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
                 waitForIdleSync()
                 if (longChat) {
-                    ui.waitFor("last message") { it.text?.contains("night 500") == true }
+                    // The question is exposed once, in the bubble's spoken label.
+                    val lastQuestion = turns[turns.lastIndex - 1].content
+                    ui.waitFor("last question") { it.contentDescription?.endsWith(lastQuestion) == true }
                     stage = "scroll"
                     Thread.sleep(900)
                     val size = targetContext.resources.displayMetrics
@@ -73,6 +77,9 @@ class MotionInstrumentation : Instrumentation() {
                         val to = if (i < 4) low else high
                         uiAutomation.executeShellCommand("input swipe $x $from $x $to 370").close()
                         SystemClock.sleep(620)
+                        if (i == 3) check(ui.nodes().none {
+                            it.isVisibleToUser && it.contentDescription?.endsWith(lastQuestion) == true
+                        }) { "The list did not scroll away from the last question" }
                     }
                 } else {
                     stage = "send"

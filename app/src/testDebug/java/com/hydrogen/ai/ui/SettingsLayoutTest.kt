@@ -66,7 +66,7 @@ class SettingsLayoutTest {
         assertTrue(texts[1], texts[1].contains("switch to Qwen 2.5 first"))
         assertTrue(texts[2], texts[2].contains("Add another model first"))
         assertTrue(texts[3], texts[3].contains("its saved model and any API key saved for LM Studio, 10.0.2.2"))
-        assertTrue(texts[4], texts[4].contains("its 3 saved models") && texts[4].endsWith("switch to Gemini 2.5 Flash first."))
+        assertTrue(texts[4], texts[4].contains("the 3 saved models and API key for LM Studio, 10.0.2.2") && texts[4].endsWith("switch to Gemini 2.5 Flash first."))
         assertTrue(texts[5], texts[5].contains("Add a model from another provider first"))
         for (t in texts) {
             assertFalse(t, t.contains('—') || t.contains('–') || t.contains('!') || t.contains('·') || t.contains('&'))
@@ -217,7 +217,7 @@ class SettingsLayoutTest {
     }
 
     @Test fun modelPickerAnnouncesLoadingAndFailureThenRetriesOnce() {
-        val message = "Couldn’t load models. Check your connection and try again."
+        val message = "Couldn’t load models. Check your network and try again."
         val catalog = mutableStateOf(ModelListUiState(isLoading = true))
         var requests = 0
         compose.atLargeType {

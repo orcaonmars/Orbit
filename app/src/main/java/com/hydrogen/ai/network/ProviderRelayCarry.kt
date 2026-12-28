@@ -140,8 +140,7 @@ internal class RelayPayload private constructor(
                 add(plain(MessageRole.USER, last, chat.messages.lastIndex))
                 if (partial.isNotEmpty()) {
                     add(plain(MessageRole.ASSISTANT, partial, chat.messages.size))
-                    add(plain(MessageRole.USER, "Continue this interrupted reply. Write only the missing text, " +
-                        "starting immediately after the last character. Do not repeat the earlier reply.", chat.messages.size + 1))
+                    add(plain(MessageRole.USER, ReplyContinuation.REQUEST, chat.messages.size + 1))
                 }
             }
             val estimated = messages.sumOf { estimate(it.content) }

@@ -79,6 +79,8 @@ data class PhotoReadingStatus(val replyId: String, val first: Int, val last: Int
 /** A reply that is waiting before it tries again, with the line to show in place of Thinking. */
 data class ReplyWait(val replyId: String, val label: String)
 
+data class ReplyAsked(val replyId: String, val atEpochMs: Long)
+
 data class ChatUiState(
     val isLoading: Boolean = true,
     val isSending: Boolean = false,
@@ -86,7 +88,11 @@ data class ChatUiState(
     val conversations: List<Conversation> = emptyList(),
     val activeConversationId: String? = null,
     val draftText: String = "",
+    /** Long pastes of this session, which the message box shows as cards. Never saved: the draft has every word. */
+    val pastes: List<String> = emptyList(),
     val parkedDrafts: Map<String, ParkedChatDraft> = emptyMap(),
+    /** Messages of every chat that wait for a reply to finish, in the order they will go. */
+    val queued: List<QueuedMessage> = emptyList(),
     val stagedAttachments: List<AttachmentManifestItem> = emptyList(),
     val preflightWarnings: List<String> = emptyList(),
     val relayConfig: RelayConfig = RelayConfig(),
@@ -127,12 +133,17 @@ data class ChatUiState(
     val photoJobPrompt: PhotoJobPrompt? = null,
     /** Set while a reply waits out a busy service before one more try; null otherwise. Never saved. */
     val replyWait: ReplyWait? = null,
+    /** When the newest reply was asked for, so a long wait can say how long it has been. Never saved. */
+    val replyAsked: ReplyAsked? = null,
     /** Picker work lives only for this screen's ViewModel, never in a saved state bundle. */
     val importingPhotoChats: Set<String> = emptySet(),
     /** A fresh opaque, in-memory opt-in for the current temporary chat. Never contains profile text. */
     internal val temporaryProfileGrant: String? = null,
     /** A provider handoff waiting for the person to read what would be sent. */
     val relayReview: RelayReviewPrompt? = null,
+    /** A tool a model wants to use, waiting for a yes or no. */
+    val toolAsk: com.hydrogen.ai.mcp.ToolAsk? = null,
+    val pictureSheet: PictureSheet? = null,
     val relayOrder: com.hydrogen.ai.data.RelayOrder = com.hydrogen.ai.data.RelayOrder()
 ) {
     val importingPhotos: Boolean
@@ -173,7 +184,11 @@ data class ChatUiState(
     internal val activeTemporaryGrant: String?
         get() = temporaryProfileGrant?.takeIf { isTemporaryChat && !personal.isEmpty && !relayConfig.webSearchEnabled }
 
-    internal fun privacyFacts(promptCount: Int, desktopPaired: Boolean) = PrivacyFacts(
+    internal fun privacyFacts(promptCount: Int, desktopPaired: Boolean, toolServers: Int = 0, chatSync: Boolean = false,
+        onlineBackup: Boolean = false, scheduled: Boolean = false) = PrivacyFacts(
+        scheduledPrompts = scheduled,
+        onlineBackup = onlineBackup,
+        chatSync = chatSync,
         route = relayConfig.route,
         endpointUrl = relayConfig.effectiveBaseUrl,
         companionPaired = companion.isPaired,
@@ -182,7 +197,8 @@ data class ChatUiState(
         memoryEnabled = memoryEnabled,
         savedPromptCount = promptCount,
         hasPersonalProfile = !personal.isEmpty,
-        desktopPaired = desktopPaired
+        desktopPaired = desktopPaired,
+        toolServers = toolServers
     )
 }
 
@@ -206,7 +222,8 @@ data class RelayReviewPrompt(
 
 internal sealed interface ChatSend {
     data object Draft : ChatSend
-    data class Retry(val messageId: String) : ChatSend
+    /** [continuing] asks only for the rest of a stopped reply. */
+    data class Retry(val messageId: String, val continuing: Boolean = false) : ChatSend
     data class Compare(val modelId: String) : ChatSend
 }
 

@@ -32,7 +32,7 @@ internal fun deskProblemCopy(resources: Resources, original: String): String {
         "That code could not be read. Use the full pairing code from Orbit Desktop." -> R.string.locale_that_code_could_not_be_read_use_the
         "Couldn't open the saved pairing. Forget it and pair again." -> R.string.locale_couldn_t_open_the_saved_pairing_forget_it
         "Couldn't remove this pairing. Remove this phone on your PC instead." -> R.string.locale_couldn_t_remove_this_pairing_remove_this_phone
-        "Couldn't verify this connection. Check the pairing on your PC." -> R.string.locale_couldn_t_verify_this_connection_check_the_pairing
+        "Orbit couldn't verify your PC. Check the pairing there." -> R.string.locale_couldn_t_verify_this_connection_check_the_pairing
         "This pairing changed. Reopen Orbit Desktop on your phone to check it." -> R.string.locale_this_pairing_changed_reopen_orbit_desktop_on_your
         "Can't reach your PC. Wake it, open Orbit Desktop and check Wi-Fi or Tailscale." -> R.string.locale_can_t_reach_your_pc_wake_it_open
         "This alert is from a different pairing. Open the task list to check your PC." -> R.string.locale_this_alert_is_from_a_different_pairing_open

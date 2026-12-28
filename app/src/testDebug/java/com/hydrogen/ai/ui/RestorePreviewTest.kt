@@ -68,7 +68,7 @@ class RestorePreviewTest {
         compose.onNodeWithText("Nothing to restore").assertIsDisplayed()
         compose.onNodeWithText("1 chat is already on this phone and won’t change.").assertIsDisplayed()
         compose.onNodeWithText("Restore").assertDoesNotExist()
-        compose.onNodeWithText("OK").performClick()
+        compose.onNodeWithText("Close").performClick()
         assertEquals(null, review.answer.getCompleted())
     }
 

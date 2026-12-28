@@ -27,7 +27,7 @@ class AppearanceSheetTest {
         assertTrue(source.contains("controller.onChange(prefs.copy(pureBlack = it))"))
         assertTrue(source.contains("prefs.themeMode == mode"))
         assertTrue(source.contains("id == prefs.accent"))
-        assertTrue(source.contains("Switch(checked = prefs.pureBlack, onCheckedChange = null)"))
+        assertTrue(source.contains("OrbitSwitch(prefs.pureBlack)"))
     }
 
     @Test

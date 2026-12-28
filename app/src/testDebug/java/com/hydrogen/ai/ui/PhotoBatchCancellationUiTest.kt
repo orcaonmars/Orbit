@@ -188,7 +188,7 @@ class PhotoBatchCancellationUiTest {
                     }
                 }
                 fun pick(uris: List<Uri>) {
-                    compose.onNodeWithContentDescription("Add photos, files or voice chat").assertIsDisplayed().performClick()
+                    compose.onNodeWithContentDescription("Add photos and files").assertIsDisplayed().performClick()
                     val photos = compose.onNode(hasText("Photos") and hasClickAction())
                     until("Photos menu item shown") { photos.isDisplayed() }
                     photos.performClick()
@@ -229,7 +229,7 @@ class PhotoBatchCancellationUiTest {
                 compose.onNode(composer).assertTextContains(originalDraft)
                 pick(small)
                 until("Replacement pair finishes staging") { !model.uiState.value.importingPhotos && model.uiState.value.stagedAttachments.size == 2 }
-                compose.onNodeWithContentDescription("Review 2 photos").assertIsDisplayed()
+                compose.onNodeWithContentDescription("Remove photo 2 of 2, hour-marker.png").assertExists()
                 compose.onNode(composer).assertTextContains(originalDraft)
                 val stored = model.uiState.value.stagedAttachments
                 assertEquals(listOf("sundial.png", "hour-marker.png"), stored.map { it.displayName })

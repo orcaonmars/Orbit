@@ -42,6 +42,9 @@ internal class FleetFolderReview(folders: List<DeskFolder>) {
     }
 }
 
+/** Held in memory while the screen turns, never saved. */
+internal data class DeskResume(val pairing: Long, val task: String?, val fleet: Boolean, val draft: String)
+
 private fun DeskPair.display() = SavedDesktop(target.name, target.address.host, target.fingerprint, identity.fingerprint)
 private typealias Operation = suspend DeskClient.() -> Unit
 
@@ -73,6 +76,16 @@ internal class DeskController(
         private set
     var tasks by mutableStateOf(emptyList<DeskSummary>())
         private set
+    /** The list with the open task as it is now. The PC sends changes only for that one. */
+    val listedTasks: List<DeskSummary> get() {
+        val open = task?.summary ?: return tasks
+        return if (tasks.any { it.id == open.id }) tasks.map { if (it.id == open.id) open else it } else listOf(open) + tasks
+    }
+    /** True from the moment a new pairing is saved until the screen has asked about notifications. */
+    var justPaired by mutableStateOf(false)
+    /** Answers given here, by task, until this phone disconnects. */
+    var receipts by mutableStateOf(emptyMap<String, List<DeskReceipt>>())
+        private set
     var fleetItems by mutableStateOf(emptyList<FleetItem>())
         private set
     var lead by mutableStateOf<DeskLeadRun?>(null)
@@ -89,6 +102,9 @@ internal class DeskController(
     var filePage by mutableStateOf<DeskFilePage?>(null)
         private set
     var task by mutableStateOf<DeskTask?>(null)
+        private set
+    /** The task being fetched in place of the open one, so a list beside it can mark the choice. */
+    var opening by mutableStateOf<String?>(null)
         private set
     var problem by mutableStateOf<String?>(null)
         private set
@@ -108,7 +124,7 @@ internal class DeskController(
     var alertFocus by mutableStateOf<String?>(null)
         private set
     private var reviewAlert = initialAlert
-    private data class ReconnectDraft(val task: String, val pairing: Long, val text: String)
+    private data class ReconnectDraft(val task: String?, val pairing: Long, val text: String)
 
     private var resumeTask: String? = null
     private var reconnectDraft: ReconnectDraft? = null
@@ -121,6 +137,19 @@ internal class DeskController(
     private var resync = false
     private var generation = 0
     private var uncertain = false
+
+    /** What to open again after the screen turns. Null when nothing is connected, or when a write may not have arrived. */
+    fun resumePoint(): DeskResume? = if (info == null || uncertain) null
+        else DeskResume(pairingVersion, task?.summary?.id, showingFleet, draft)
+
+    /** Connects again after the screen turned. It only reads, and never sends the draft. */
+    fun resume(point: DeskResume) {
+        if (busy || info != null || saved == null || point.pairing != vault.generation) return
+        resumeTask = point.task
+        resumeFleet = point.fleet
+        reconnectDraft = point.draft.takeIf { it.isNotEmpty() }?.let { ReconnectDraft(point.task, point.pairing, it) }
+        connect()
+    }
 
     fun load() {
         if (job?.isActive == true) return
@@ -205,7 +234,7 @@ internal class DeskController(
                                 error is DeskRefusal -> error.reason
                                 error is DeskFailure && !error.network -> error.description
                                 network -> OFFLINE
-                                else -> "Couldn't verify this connection. Check the pairing on your PC."
+                                else -> "Orbit couldn't verify your PC. Check the pairing there."
                             }
                             problem = if (interrupted) "$reason $CHECK_TASK" else reason
                             break
@@ -270,6 +299,7 @@ internal class DeskController(
                         throw DeskFailure("Couldn't save this pairing. Remove this phone on your PC, then pair again.")
                     }
                     pairingVersion = vault.generation
+                    justPaired = true
                 }
                 pair.close()
                 saved = pair.display()
@@ -290,16 +320,13 @@ internal class DeskController(
                             if (tasks.any { it.id == id }) {
                                 openSnapshot(id)
                                 // The session authenticated the current pinned PC before opening this exact task.
-                                reconnectDraft?.let { retained ->
-                                    if (retained.task == task?.summary?.id && retained.pairing == expected &&
-                                        expected == vault.generation) draft = retained.text
-                                }
+                                restoreDraft(expected)
                             } else {
                                 // The recent list is capped; absence doesn't mean access was revoked.
                                 resumeTask = null
                                 previousTaskNotListed = true
                             }
-                        }
+                        } else restoreDraft(expected)
                         reconnectDraft = null
                         if (resumeFleet) {
                             showingFleet = true
@@ -395,11 +422,19 @@ internal class DeskController(
                 client.unsubscribe(lost)
             }
         }
+        opening = null
         uncertain = false
         busy = false
     }
 
+    /** Only for the same pairing, and only where it was typed. */
+    private fun restoreDraft(pairing: Long) {
+        val retained = reconnectDraft ?: return
+        if (retained.task == task?.summary?.id && retained.pairing == pairing && pairing == vault.generation) draft = retained.text
+    }
+
     private fun clearConnection() {
+        opening = null
         operations = null
         info = null
         task = null
@@ -416,6 +451,7 @@ internal class DeskController(
         resync = false
         uncertain = false
         previousTaskNotListed = false
+        receipts = emptyMap()
         connecting = false
         reconnecting = false
         busy = false
@@ -436,6 +472,12 @@ internal class DeskController(
     fun connectedHost(snapshot: DeskInfo): String? {
         if (info !== snapshot || busy || problem != null || vault.generation != pairingVersion) return null
         return saved?.host
+    }
+
+    /** Recheck the row and the connection at tap time, including after a permission prompt. */
+    fun followGeneration(key: DesktopTaskKey): Long? {
+        if (info == null || busy || problem != null || vault.generation != pairingVersion) return null
+        return pairingVersion.takeIf { key.runningRow(fleetItems, task?.summary) != null }
     }
 
     fun changeDraft(text: String) {
@@ -508,8 +550,9 @@ internal class DeskController(
     }
 
     fun showFleet(open: Boolean) {
-        if (task != null || showingFleet == open) return
+        if (showingFleet == open) return
         submit {
+            leaveTask()
             resumeFleet = open
             showingFleet = open
             if (!open) alertFocus = null
@@ -664,6 +707,7 @@ internal class DeskController(
             uncertain = true
             try {
                 decideFleet(ask, approve, confirmedRisk)
+                ask.step?.let { answered(ask.task, it, approve) }
             } catch (refused: DeskRefusal) {
                 // The PC or another phone may have answered after our read.
                 fleetItems = fleetItems.map { if (it.ask == ask) it.copy(ask = null) else it }
@@ -815,19 +859,30 @@ internal class DeskController(
     }
 
     fun open(id: String) {
-        if (task != null || tasks.none { it.id == id }) return
-        submit { openSnapshot(id) }
+        if (task?.summary?.id == id || tasks.none { it.id == id }) return
+        submit {
+            opening = id
+            leaveTask()
+            openSnapshot(id)
+        }
     }
 
     fun backToTasks() {
-        val id = task?.summary?.id ?: return
+        if (task == null) return
         submit {
-            task = null
-            draft = ""
-            resumeTask = null
-            unsubscribe(id)
+            leaveTask()
             tasks = tasks()
         }
+    }
+
+    /** What was typed for a task never moves on to the next one. */
+    private suspend fun DeskClient.leaveTask() {
+        val id = task?.summary?.id ?: return
+        tasks = listedTasks
+        task = null
+        draft = ""
+        resumeTask = null
+        unsubscribe(id)
     }
 
     fun startTask(folder: String) {
@@ -873,7 +928,12 @@ internal class DeskController(
         }
         uncertain = true
         decide(review, latest, approve, confirmedRisk, note)
+        answered(review.task, review.step, approve)
         openSnapshot(review.task)
+    }
+
+    private fun answered(task: String, step: DeskStep, allowed: Boolean) {
+        receipts = receipts + (task to receipts[task].orEmpty() + DeskReceipt.of(step, allowed))
     }
 
     fun stop() {

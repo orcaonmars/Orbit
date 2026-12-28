@@ -105,12 +105,20 @@ class ChatViewModelThinkingTimeTest {
         assertEquals(12_400L, reply.thinkingMs)
         assertEquals("Thought for 12 seconds", ThoughtLineText.label(live = false, thinkingMs = reply.thinkingMs))
         assertEquals(12_400L, store.saved.first().messages.last().thinkingMs)
+        // The whole reply, from sending at 1 s to the end at 30 s.
+        assertEquals(29_000L, store.saved.first().messages.last().replyMs)
 
         // Asking again: the old thinking stays out of the request (checked in the backend) and the timing restarts.
         vm.updateDraft("Why?")
         vm.sendMessage()
         advanceUntilIdle()
         assertEquals(12_400L, vm.uiState.value.activeConversation!!.messages.last().thinkingMs)
+
+        // A new version is timed from its own start.
+        clock[0] = 25_000
+        vm.retryMessage(vm.uiState.value.activeConversation!!.messages.last().id)
+        advanceUntilIdle()
+        assertEquals(5_000L, vm.uiState.value.activeConversation!!.messages.last().replyMs)
     }
 
     @Test

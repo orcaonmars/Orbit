@@ -20,6 +20,7 @@ import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonObjectBuilder
+import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.put
@@ -75,7 +76,7 @@ internal data class DeskReview(val task: String, val step: DeskStep) {
 internal class DeskClient(
     private val timeoutMs: Long = 15_000,
     private val pingMs: Long = 30_000
-) : AutoCloseable {
+) : AutoCloseable, SyncPc {
     private val socket = Socket(Proxy.NO_PROXY)
     @Volatile private var wire: DeskWire? = null
     private val gate = Mutex()
@@ -85,7 +86,7 @@ internal class DeskClient(
     var fileReads: DeskFileReads? = null
         private set
 
-    private fun disconnected() = DeskFailure("The connection closed. Check the task on your PC before sending again.", network = true)
+    private fun disconnected() = DeskFailure("Disconnected. Check the task on your PC before sending again.", network = true)
 
     private fun closeSocket() {
         try { socket.close() } catch (_: IOException) { }
@@ -189,6 +190,9 @@ internal class DeskClient(
                 pending.compareAndSet(reply, null)
             }
         }
+
+    /** True while someone uses the PC. A PC that can't tell, or an older one, says nothing, which counts as no. */
+    suspend fun inUse() = (request("ping") as? JsonObject)?.get("inUse") == JsonPrimitive(true)
 
     suspend fun fleet() = request("fleet.list").fleetItems()
 
@@ -433,6 +437,19 @@ internal class DeskClient(
             }
         }
     }
+
+    /** The chats the owner chose. The PC then sends an event whenever one changes. */
+    override suspend fun follow() = request("chats.follow").jsonObject.getValue("chats").syncedChats()
+
+    override suspend fun read(chat: String) = request("chats.get") { put("chat", chat.checkedId()) }.syncedView(chat)
+
+    /** Sends the whole conversation, built on the [base] version. Without one it offers a new chat. */
+    override suspend fun save(chat: String, base: String?, title: String, messages: JsonArray) = request("chats.put") {
+        put("chat", chat.checkedId())
+        if (base != null) put("base", base)
+        put("title", title)
+        put("messages", messages)
+    }.syncReceipt()
 
     suspend fun folders() = request("folders.list").folders()
     suspend fun tasks() = request("tasks.list").summaries()

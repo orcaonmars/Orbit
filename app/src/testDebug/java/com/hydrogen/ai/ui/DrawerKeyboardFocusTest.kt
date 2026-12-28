@@ -3,10 +3,14 @@ package com.hydrogen.ai.ui
 import android.os.Looper
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.ExperimentalComposeUiApi
+import androidx.compose.ui.hapticfeedback.HapticFeedback
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.InputMode
 import androidx.compose.ui.input.InputModeManager
 import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalInputModeManager
 import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.semantics.SemanticsActions
@@ -94,6 +98,10 @@ class DrawerKeyboardFocusTest {
         lateinit var model: ChatViewModel
         lateinit var inputMode: InputModeManager
         var widthDp = 0f
+        val felt = mutableListOf<HapticFeedbackType>()
+        val recorder = object : HapticFeedback {
+            override fun performHapticFeedback(hapticFeedbackType: HapticFeedbackType) { felt.add(hapticFeedbackType) }
+        }
         val backendCalls = AtomicInteger()
         val backend = object : ChatBackend {
             override suspend fun checkHealth(config: RelayConfig, bearerToken: String?): Nothing {
@@ -115,7 +123,7 @@ class DrawerKeyboardFocusTest {
                 activity.setContent {
                     inputMode = LocalInputModeManager.current
                     widthDp = LocalWindowInfo.current.containerDpSize.width.value
-                    HydrogenAITheme(darkTheme = true) { ChatScreen(model) }
+                    HydrogenAITheme(darkTheme = true) { CompositionLocalProvider(LocalHapticFeedback provides recorder) { ChatScreen(model) } }
                 }
             }
             try {
@@ -137,6 +145,7 @@ class DrawerKeyboardFocusTest {
 
                 opener.performSemanticsAction(SemanticsActions.RequestFocus).assertIsFocused().performKeyInput { pressKey(Key.Enter) }
                 compose.waitUntil("Drawer search is on screen", 10_000) { searchField.isDisplayed() }
+                assertEquals("Opening the drawer is one light tick", listOf(HapticFeedbackType.TextHandleMove), felt)
                 if (checkOpen) {
                     // #182 covered the reverse direction: a closed drawer attracting focus.
                     // Start here from a real keyboard activation, without manually focusing the drawer first.

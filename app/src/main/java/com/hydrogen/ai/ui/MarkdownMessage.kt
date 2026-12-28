@@ -1,5 +1,10 @@
 package com.hydrogen.ai.ui
 
+import androidx.compose.animation.core.Animatable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.rememberUpdatedState
+import com.hydrogen.ai.ui.components.OrbitNotices
 import com.hydrogen.ai.ui.theme.CodePalette
 import com.hydrogen.ai.ui.theme.OrbitCodeStyle
 import com.hydrogen.ai.ui.theme.codePaletteFor
@@ -24,6 +29,7 @@ import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.runtime.movableContentOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.semantics.heading
 import com.hydrogen.ai.model.CodeExportSnapshot
@@ -42,6 +48,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.appendInlineContent
+import androidx.compose.foundation.text.selection.DisableSelection
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -51,10 +58,8 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
-import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
@@ -63,7 +68,6 @@ import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.em
-import kotlinx.coroutines.delay
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
@@ -98,6 +102,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.hydrogen.ai.model.CodeHighlighter
+import com.hydrogen.ai.model.CodeToken
 import com.hydrogen.ai.model.CodeTokenKind
 import com.hydrogen.ai.model.MdAlign
 import com.hydrogen.ai.model.MarkdownParser
@@ -105,8 +110,11 @@ import com.hydrogen.ai.model.MdBlock
 import com.hydrogen.ai.model.MdSpan
 import com.hydrogen.ai.model.TableCsv
 import com.hydrogen.ai.ui.diagram.DiagramImage
+import com.hydrogen.ai.ui.diagram.DiagramViewer
 import com.hydrogen.ai.ui.diagram.label
 import com.hydrogen.ai.ui.diagram.rememberDiagram
+import com.hydrogen.ai.ui.visual.VisualView
+import com.hydrogen.ai.model.VisualSource
 import com.hydrogen.ai.ui.math.MathDrawing
 import com.hydrogen.ai.ui.math.formulaId
 import com.hydrogen.ai.ui.math.formulaRows
@@ -115,7 +123,6 @@ import com.hydrogen.ai.ui.math.rememberFormulaContent
 import com.hydrogen.ai.ui.math.rememberFormulas
 import com.hydrogen.ai.ui.theme.OrbitFonts
 import com.hydrogen.ai.ui.theme.OrbitTheme
-import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 
@@ -124,8 +131,15 @@ import androidx.activity.result.contract.ActivityResultContracts
  * colored as docs/ORBIT_DESIGN.md ("Markdown") describes.
  */
 @Composable
-fun MarkdownMessage(content: String, modifier: Modifier = Modifier) {
+fun MarkdownMessage(
+    content: String, modifier: Modifier = Modifier, selectable: Boolean = true,
+    /** The reply is still being written: each new paragraph fades in once. */
+    writing: Boolean = false
+) {
     val blocks = remember(content) { MarkdownParser.parse(content) }
+    // How many blocks have been on screen. Text that turns into a list or grows by a word does not fade again.
+    val seen = remember { intArrayOf(blocks.size) }
+    val latestWriting by rememberUpdatedState(writing)
     // Model-written link text can hide where a link goes, so a tap shows the real host before anything opens.
     var pendingLink by remember { mutableStateOf<String?>(null) }
     val uriHandler = androidx.compose.ui.platform.LocalUriHandler.current
@@ -143,17 +157,41 @@ fun MarkdownMessage(content: String, modifier: Modifier = Modifier) {
     }
     val onTap = remember { { link: String -> pendingLink = link } }
     androidx.compose.runtime.CompositionLocalProvider(LocalLinkTap provides onTap) {
-    SelectionContainer(modifier = modifier) {
-        Column {
-            blocks.forEachIndexed { i, block ->
-                if (i > 0) Spacer(Modifier.height(markdownBlockGap(blocks[i - 1], block, OrbitTheme.space).dp))
-                key(markdownBlockKey(i, block)) {
-                    MarkdownBlock(block)
+    // Moved, not rebuilt, when selecting is switched: formulas and diagrams keep their drawings.
+    val body = remember {
+        movableContentOf<List<MdBlock>> { shown ->
+            Column {
+                shown.forEachIndexed { i, block ->
+                    if (i > 0) Spacer(Modifier.height(markdownBlockGap(shown[i - 1], block, OrbitTheme.space).dp))
+                    key(markdownBlockKey(i, block)) {
+                        val arriving = remember { latestWriting && i >= seen[0] }
+                        if (arriving && fadesIn(block)) Box(Modifier.paragraphArrival()) { MarkdownBlock(block) }
+                        else MarkdownBlock(block)
+                    }
                 }
             }
+            SideEffect { seen[0] = maxOf(seen[0], shown.size) }
         }
     }
+    SelectionContainer(modifier = modifier) {
+        if (selectable) body(blocks) else DisableSelection { body(blocks) }
     }
+    }
+}
+
+/** Code, tables and formulas change shape while they are written, so they appear at once. */
+private fun fadesIn(block: MdBlock) = when (block) {
+    is MdBlock.Paragraph -> block.spans.none { it.math != null }
+    is MdBlock.Heading, is MdBlock.ListItem, is MdBlock.Quote -> true
+    else -> false
+}
+
+@Composable
+private fun Modifier.paragraphArrival(): Modifier {
+    val motion = OrbitTheme.motion
+    val shown = remember { Animatable(if (motion.reduced) 1f else 0f) }
+    LaunchedEffect(shown) { shown.animateTo(1f, motion.paragraph()) }
+    return graphicsLayer { alpha = shown.value }
 }
 
 /** Set by [MarkdownMessage]: a link tap asks first. Without it (previews, tests) links open as before. */
@@ -194,7 +232,7 @@ private fun MarkdownBlock(block: MdBlock) {
     val body = MaterialTheme.typography.bodyLarge
     val orbit = OrbitTheme.colors
     when (block) {
-        is MdBlock.Paragraph -> ReplyText(block.spans, style = body)
+        is MdBlock.Paragraph -> ReplyText(block.spans, style = body, color = orbit.textReading)
         is MdBlock.Heading -> ReplyText(
             block.spans,
             style = when (block.level) {
@@ -212,7 +250,7 @@ private fun MarkdownBlock(block: MdBlock) {
                 color = orbit.muted,
                 modifier = Modifier.widthIn(min = OrbitTheme.space.xl).padding(end = OrbitTheme.space.s)
             )
-            ReplyText(block.spans, style = body, modifier = Modifier.weight(1f))
+            ReplyText(block.spans, style = body, color = orbit.textReading, modifier = Modifier.weight(1f))
         }
         // Text with formulas measures itself to its width, which rules out asking for its height first.
         is MdBlock.Quote -> if (block.spans.any { it.math != null }) {
@@ -237,7 +275,7 @@ private fun MarkdownBlock(block: MdBlock) {
         is MdBlock.Math -> if (block.latex == null) {
             Text(block.source, style = OrbitCodeStyle, color = orbit.muted)
         } else {
-            ReplyText(listOf(MdSpan(block.source, math = block.latex, displayMath = true)), style = body)
+            ReplyText(listOf(MdSpan(block.source, math = block.latex, displayMath = true)), style = body, color = orbit.textReading)
         }
     }
 }
@@ -289,13 +327,10 @@ private fun TableView(table: MdBlock.Table) {
     val naturalWidth = widths.fold(0.dp) { a, b -> a + b }
     val context = LocalContext.current
     val haptics = LocalHapticFeedback.current
+    val tableCopied = rememberCopyMark()
+    val csvCopied = rememberCopyMark()
     fun copy(label: String, text: String) {
-        if (!copyOrbitText(context, label, text, haptics)) {
-            Toast.makeText(context, R.string.markdown_copy_failed, Toast.LENGTH_SHORT).show()
-        } else if (android.os.Build.VERSION.SDK_INT < 33) {
-            // Android 13+ shows its own clipboard confirmation.
-            Toast.makeText(context, R.string.markdown_copied, Toast.LENGTH_SHORT).show()
-        }
+        (if (label == "CSV") csvCopied else tableCopied).after(copyOrbitText(context, label, text, haptics))
     }
     val space = OrbitTheme.space
     Column {
@@ -321,18 +356,24 @@ private fun TableView(table: MdBlock.Table) {
             TextButton(
                 onClick = { copy("Table", TableCsv.toTsv(table)) },
                 colors = quietActionColors(),
-                contentPadding = PaddingValues(horizontal = space.s)
+                contentPadding = PaddingValues(horizontal = space.s),
+                modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite }
             ) {
-                Icon(OrbitIcons.Copy, contentDescription = null, modifier = Modifier.size(14.dp))
+                Icon(if (tableCopied.on) OrbitIcons.Check else OrbitIcons.Copy, contentDescription = null, modifier = Modifier.size(OrbitTheme.icon.s))
                 Spacer(Modifier.width(OrbitTheme.space.xs))
-                Text(stringResource(R.string.reply_table_copy), style = MaterialTheme.typography.labelMedium)
+                Text(stringResource(if (tableCopied.on) R.string.reply_code_copied else R.string.reply_table_copy), style = MaterialTheme.typography.labelMedium)
             }
             TextButton(
                 onClick = { copy("CSV", TableCsv.toCsv(table)) },
                 colors = quietActionColors(),
-                contentPadding = PaddingValues(horizontal = space.s)
+                contentPadding = PaddingValues(horizontal = space.s),
+                modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite }
             ) {
-                Text(stringResource(R.string.reply_csv_copy), style = MaterialTheme.typography.labelMedium)
+                if (csvCopied.on) {
+                    Icon(OrbitIcons.Check, contentDescription = null, modifier = Modifier.size(OrbitTheme.icon.s))
+                    Spacer(Modifier.width(OrbitTheme.space.xs))
+                }
+                Text(stringResource(if (csvCopied.on) R.string.reply_code_copied else R.string.reply_csv_copy), style = MaterialTheme.typography.labelMedium)
             }
         }
     }
@@ -391,6 +432,24 @@ internal const val MAX_HIGHLIGHT_CHARS = 20_000
 internal fun shouldHighlightCode(code: String, closed: Boolean): Boolean =
     closed && code.isNotEmpty() && code.length <= MAX_HIGHLIGHT_CHARS
 
+/** Brackets, commas and operators outside strings, comments and the other tokens. Neighbours share one run. */
+internal fun punctuationRuns(code: String, tokens: List<CodeToken>): List<IntRange> {
+    val taken = BooleanArray(code.length)
+    for (token in tokens) if (token.kind != CodeTokenKind.PLAIN) {
+        for (at in token.start.coerceAtLeast(0) until token.end.coerceAtMost(code.length)) taken[at] = true
+    }
+    val runs = mutableListOf<IntRange>()
+    var at = 0
+    while (at < code.length) {
+        val start = at
+        while (at < code.length && !taken[at] && code[at] in PUNCTUATION) at++
+        if (at > start) runs += start until at else at++
+    }
+    return runs
+}
+
+private const val PUNCTUATION = "()[]{}<>.,;:=+-*/%&|!?^~"
+
 private fun highlight(code: String, language: String, palette: CodePalette): AnnotatedString {
     val tokens = runCatching { CodeHighlighter.tokenize(code, language) }.getOrDefault(emptyList())
     if (tokens.isEmpty()) return AnnotatedString(code)
@@ -409,17 +468,19 @@ private fun highlight(code: String, language: String, palette: CodePalette): Ann
             }
             if (style != null) addStyle(style, start, end)
         }
+        for (run in punctuationRuns(code, tokens)) addStyle(SpanStyle(color = palette.punctuation), run.first, run.last + 1)
     }
 }
 
 @OptIn(ExperimentalLayoutApi::class)
+/** [name] stands in the header instead of the language or the visual's own title. */
 @Composable
-private fun CodeBlockView(block: MdBlock.CodeBlock) {
+internal fun CodeBlockView(block: MdBlock.CodeBlock, name: String? = null) {
     val context = LocalContext.current
     val haptics = LocalHapticFeedback.current
     val orbit = OrbitTheme.colors
     val background = orbit.code
-    val palette = codePaletteFor(orbit.dark)
+    val palette = remember(orbit) { codePaletteFor(orbit) }
     val highlighted = remember(block.code, block.language, block.closed, palette) {
         if (shouldHighlightCode(block.code, block.closed)) {
             highlight(block.code, block.language, palette)
@@ -428,8 +489,11 @@ private fun CodeBlockView(block: MdBlock.CodeBlock) {
         }
     }
     val diagram = rememberDiagram(block)
+    val visual = remember(block) { VisualSource.fence(block) }
     val still = LocalStillPicture.current
     var showSource by rememberSaveable { mutableStateOf(false) }
+    var showLarge by rememberSaveable { mutableStateOf(false) }
+    if (diagram != null && showLarge) DiagramViewer(diagram, onClose = { showLarge = false })
     val scope = rememberCoroutineScope()
     var pendingExport by remember { mutableStateOf<CodeExportSnapshot?>(null) }
     var saving by remember { mutableStateOf(false) }
@@ -444,7 +508,7 @@ private fun CodeBlockView(block: MdBlock.CodeBlock) {
         pendingExport = null
         if (uri != null) {
             if (snapshot == null) {
-                Toast.makeText(context, failedMessage, Toast.LENGTH_SHORT).show()
+                OrbitNotices.show(failedMessage)
             } else {
                 saving = true
                 scope.launch {
@@ -456,7 +520,7 @@ private fun CodeBlockView(block: MdBlock.CodeBlock) {
                                 } ?: error("no stream")
                             }.isSuccess
                         }
-                        Toast.makeText(context, if (saved) savedMessage else failedMessage, Toast.LENGTH_SHORT).show()
+                        OrbitNotices.show(if (saved) savedMessage else failedMessage)
                     } finally {
                         saving = false
                     }
@@ -465,14 +529,8 @@ private fun CodeBlockView(block: MdBlock.CodeBlock) {
         }
     }
     // "Copy" reads "Copied" for 1.5 s after a tap (docs/ORBIT_DESIGN.md, "Code block").
-    var copiedAt by remember { mutableLongStateOf(0L) }
-    LaunchedEffect(copiedAt) {
-        if (copiedAt != 0L) {
-            delay(COPIED_LABEL_MS)
-            copiedAt = 0L
-        }
-    }
-    val copied = copiedAt != 0L
+    val copyMark = rememberCopyMark()
+    val copied = copyMark.on
     Surface(
         color = background,
         contentColor = orbit.text,
@@ -482,15 +540,11 @@ private fun CodeBlockView(block: MdBlock.CodeBlock) {
     ) {
         Column {
             val space = OrbitTheme.space
-            val codeLabel = if (diagram != null) stringResource(diagram.kind.label())
+            val codeLabel = if (visual != null) name ?: visual.title ?: stringResource(R.string.visual_label)
+                else if (diagram != null) stringResource(diagram.kind.label())
                 else block.language.ifBlank { stringResource(R.string.reply_code_label) }
             val onCopy: () -> Unit = {
-                if (copyOrbitText(context, "Orbit code", block.code, haptics)) {
-                    copiedAt = System.nanoTime().coerceAtLeast(1L)
-                } else {
-                    copiedAt = 0L
-                    Toast.makeText(context, R.string.markdown_copy_failed, Toast.LENGTH_SHORT).show()
-                }
+                copyMark.after(copyOrbitText(context, "Orbit code", block.code, haptics))
             }
             val onSave: () -> Unit = {
                 val snapshot = CodeExportSnapshot.capture(block)
@@ -500,7 +554,7 @@ private fun CodeBlockView(block: MdBlock.CodeBlock) {
                         saveLauncher.launch(snapshot.fileName)
                     } catch (_: android.content.ActivityNotFoundException) {
                         pendingExport = null
-                        Toast.makeText(context, failedMessage, Toast.LENGTH_SHORT).show()
+                        OrbitNotices.show(failedMessage)
                     }
                 }
             }
@@ -512,10 +566,10 @@ private fun CodeBlockView(block: MdBlock.CodeBlock) {
                         modifier = modifier)
                 }
                 val actions: @Composable () -> Unit = {
-                    if (!still && diagram != null) {
+                    if (!still && (diagram != null || visual != null)) {
                         TextButton(onClick = { showSource = !showSource }, colors = quietActionColors(),
                             contentPadding = PaddingValues(horizontal = space.s)) {
-                            Text(stringResource(if (showSource) R.string.diagram_show else R.string.diagram_show_source),
+                            Text(stringResource(if (!showSource) R.string.diagram_show_source else if (visual != null) R.string.visual_show else R.string.diagram_show),
                                 style = MaterialTheme.typography.labelMedium)
                         }
                     }
@@ -552,8 +606,10 @@ private fun CodeBlockView(block: MdBlock.CodeBlock) {
                     }
                 }
                 .then(inset)
-            if (diagram != null && !showSource) {
-                BoxWithConstraints { DiagramImage(diagram, maxWidth - space.l * 2, if (still) inset.then(Modifier.shrinkToFit()) else frame) }
+            if (visual != null && !showSource && !still) VisualView(visual)
+            else if (diagram != null && !showSource) {
+                BoxWithConstraints { DiagramImage(diagram, maxWidth - space.l * 2,
+                    if (still) inset.then(Modifier.shrinkToFit()) else frame, onOpen = if (still) null else ({ showLarge = true })) }
             }
             else Text(text = highlighted, style = OrbitCodeStyle, color = orbit.text, softWrap = still, modifier = frame)
         }
@@ -572,7 +628,7 @@ private fun CodeHeaderActions(
     TextButton(onClick = onCopy, colors = quietActionColors(), contentPadding = PaddingValues(horizontal = space.s),
         modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite }) {
         Icon(if (copied) OrbitIcons.Check else OrbitIcons.Copy,
-            contentDescription = null, modifier = Modifier.size(16.dp))
+            contentDescription = null, modifier = Modifier.size(OrbitTheme.icon.s))
         Spacer(Modifier.width(space.xs))
         Text(stringResource(if (copied) R.string.reply_code_copied else R.string.reply_code_copy),
             style = MaterialTheme.typography.labelMedium)
@@ -667,8 +723,6 @@ internal fun copyOrbitText(context: Context, label: String, text: String, haptic
         val clipboard = context.getSystemService(ClipboardManager::class.java) ?: return false
         clipboard.setPrimaryClip(ClipData.newPlainText(label, text))
     }.onSuccess { haptics.lightTick() }.isSuccess
-
-private const val COPIED_LABEL_MS = 1_500L
 
 internal fun isSafeLinkUrl(url: String?): Boolean {
     val trimmed = url?.trim() ?: return false

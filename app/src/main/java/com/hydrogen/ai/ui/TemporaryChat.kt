@@ -76,7 +76,7 @@ internal fun temporaryFailureWording(sentence: String, temporary: Boolean): Stri
         .replace("Partial reply saved", TemporaryChatCopy.PARTIAL_KEPT)
 
 /**
- * The temporary chat mark: the Orbit mark's C and dot, with the C broken into dashes, an orbit that leaves no trace.
+ * The temporary chat mark: a dashed ring with a dot in its opening, an orbit that leaves no trace.
  * Off, the dot is an empty outline; [on], both take the accent and the dot fills in. Decorative; callers
  * give screen readers the words.
  */
@@ -94,11 +94,11 @@ fun TemporaryChatGlyph(
         val ringWidth = s * 0.085f
         val dotRadius = s * 0.14f
         val radius = s / 2f - dotRadius
-        // Nine dashes and eight gaps along the C, whatever the size.
+        // Nine dashes and eight gaps along the ring, whatever the size.
         val step = (1.5 * PI * radius).toFloat() / 17f
         drawArc(
             tint,
-            startAngle = 0f,
+            startAngle = REST_DEGREES + 45f,
             sweepAngle = 270f,
             useCenter = false,
             topLeft = center - Offset(radius, radius),
@@ -197,8 +197,14 @@ internal fun TemporaryChatBanner(
                     else uiResources.getString(R.string.ui_orbit_will_stop_adding_it_to_requests_in_this)
                 else -> uiResources.getString(R.string.ui_orbit_will_send_your_saved_name_details_and_reply)
             },
+            details = when {
+                infoOnly -> null
+                included -> if (web) uiResources.getString(R.string.ui_web_search_already_pauses_your_profile_orbit_will_stop_details)
+                    else uiResources.getString(R.string.ui_orbit_will_stop_adding_it_to_requests_in_this_details)
+                else -> uiResources.getString(R.string.ui_orbit_will_send_your_saved_name_details_and_reply_details)
+            },
             confirmLabel = when {
-                infoOnly -> uiResources.getString(R.string.ui_ok)
+                infoOnly -> uiResources.getString(R.string.ui_close)
                 included -> uiResources.getString(R.string.ui_turn_off)
                 else -> uiResources.getString(R.string.ui_use_profile)
             },
