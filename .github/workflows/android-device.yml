@@ -47,6 +47,10 @@ jobs:
         shell: bash
         run: |
           sdk="$ANDROID_HOME/cmdline-tools/latest/bin"
+          # avdmanager and the emulator can look in different folders, so name one for both.
+          export ANDROID_AVD_HOME="$HOME/.android/avd"
+          mkdir -p "$ANDROID_AVD_HOME"
+          echo "ANDROID_AVD_HOME=$ANDROID_AVD_HOME" >> "$GITHUB_ENV"
           yes | "$sdk/sdkmanager" --licenses > /dev/null || true
           "$sdk/sdkmanager" 'platform-tools' 'platforms;android-36' 'build-tools;36.0.0' 'emulator' \
             'system-images;android-35;google_apis;x86_64' < /dev/null > /dev/null
