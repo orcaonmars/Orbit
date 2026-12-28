@@ -59,7 +59,7 @@ Look at a made-up example first, without setting anything up. Then get a [Google
 
 ## Help and contributing
 
-Read the [documentation](docs/README.md), the [FAQ](docs/FAQ.md) or [troubleshooting](docs/TROUBLESHOOTING.md). [Report a bug](https://github.com/orcaonmars/Orbit/issues/new/choose) without keys or private messages, and a security problem [privately](SECURITY.md). To help out, read [Contributing](CONTRIBUTING.md) and pick a [good first issue](docs/GOOD-FIRST-ISSUES.md).
+Read the [documentation](docs/README.md), the [FAQ](docs/FAQ.md) or [troubleshooting](docs/TROUBLESHOOTING.md). [Report a bug](https://github.com/orcaonmars/Orbit/issues/new/choose) without keys or private messages, and a security problem [privately](SECURITY.md). Read how Orbit handles your data in [Privacy](PRIVACY.md). To help out, read [Contributing](CONTRIBUTING.md) and pick a [good first issue](docs/GOOD-FIRST-ISSUES.md).
 
 ## License
 
