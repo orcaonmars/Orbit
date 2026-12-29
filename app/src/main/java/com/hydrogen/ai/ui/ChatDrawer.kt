@@ -107,6 +107,7 @@ import com.hydrogen.ai.ui.components.OrbitEmptyState
 import com.hydrogen.ai.ui.theme.OrbitIcons
 import com.hydrogen.ai.ui.theme.OrbitTheme
 import java.io.File
+import java.text.BreakIterator
 import java.time.ZoneId
 import java.util.Locale
 import kotlinx.coroutines.launch
@@ -652,9 +653,16 @@ internal fun ConversationDrawerContent(
 internal data class DrawerMenuAction(val label: String, val icon: ImageVector, val onClick: () -> Unit, val selected: Boolean = false)
 
 /** Up to two initials from the name in Settings, Personal. Blank when no name is set. */
-internal fun profileInitials(name: String): String =
-    name.trim().split(Regex("\\s+")).filter { it.isNotEmpty() }.take(2)
-        .joinToString("") { it.first().uppercaseChar().toString() }
+internal fun profileInitials(name: String): String {
+    if (name.isBlank()) return ""
+    val letters = BreakIterator.getCharacterInstance(Locale.ROOT)
+    return name.trim().split(Regex("[\\s\\p{Z}]+")).take(2).joinToString("") { word ->
+        letters.setText(word)
+        val first = word.codePointAt(0)
+        // Uppercase one code point and keep any marks that belong to the same letter.
+        String(Character.toChars(Character.toUpperCase(first))) + word.substring(Character.charCount(first), letters.next())
+    }
+}
 
 /**
  * The footer is a local profile, not a simulated signed-in account. Tapping it opens a short menu of the places people
@@ -665,7 +673,7 @@ private fun DrawerSettingsFooter(name: String, onClick: () -> Unit, menu: List<D
     val colors = OrbitTheme.colors
     val space = OrbitTheme.space
     val title = name.trim().ifBlank { stringResource(com.hydrogen.ai.R.string.studio_profile_and_settings) }
-    val initials = profileInitials(name)
+    val initials = remember(name) { profileInitials(name) }
     var menuOpen by remember { mutableStateOf(false) }
     Box(Modifier.fillMaxWidth().padding(horizontal = space.s, vertical = space.s)) {
         Surface(
