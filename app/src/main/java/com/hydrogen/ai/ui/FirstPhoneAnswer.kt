@@ -62,7 +62,7 @@ internal fun PhoneFirstRunEntry(onHosted: (String) -> Unit, gemini: @Composable 
     val model = remember(context, life, factory) {
         factory(context) { life.currentState.isAtLeast(Lifecycle.State.STARTED) }
     }
-    if (model == null) { gemini(false); return }
+    if (model == null) { PhoneModelRecommendation(); gemini(false); return }
     DisposableEffect(model) { onDispose { model.close() } }
     FirstPhoneAnswer(model, onHosted, gemini)
 }
@@ -113,6 +113,9 @@ internal fun FirstPhoneAnswer(model: PhoneModel, onHosted: (String) -> Unit, gem
         Text(stringResource(R.string.first_phone_unavailable), style = OrbitTheme.type.bodySmall, color = OrbitTheme.colors.muted)
         Spacer(Modifier.height(space.s))
     }
+    if (status == PhoneModelStatus.AVAILABLE) Text(stringResource(R.string.phone_model_ready),
+        style = OrbitTheme.type.bodySmall, color = OrbitTheme.colors.muted)
+    PhoneModelRecommendation(stronger = status == PhoneModelStatus.AVAILABLE)
     gemini(available)
     if (!panel || !available) return
     OrbitPanel(onDismiss = ::dismiss, strayTaps = false) {
