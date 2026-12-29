@@ -535,15 +535,22 @@ internal fun EmptyChatPlaceholder(
             }
             if (!configured) {
                 Column(Modifier.widthIn(max = OrbitTheme.width.prose).fillMaxWidth()) {
-                    OrbitButton(uiResources.getString(R.string.setup_gemini), onClick = { onSetupProvider(ProviderPreset.GOOGLE_GEMINI) },
-                        modifier = Modifier.fillMaxWidth(), size = OrbitButtonSize.L)
-                    Text(
-                        text = uiResources.getString(R.string.setup_gemini_detail),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = orbit.muted,
-                        textAlign = TextAlign.Center,
-                        modifier = Modifier.padding(top = spacing.s, bottom = spacing.l).fillMaxWidth()
-                    )
+                    PhoneFirstRunEntry(onHosted = { question ->
+                        if (question.isNotBlank()) onUsePrompt(question)
+                        onOpenSettings()
+                    }) { phoneIsPrimary ->
+                        OrbitButton(uiResources.getString(R.string.setup_gemini), onClick = { onSetupProvider(ProviderPreset.GOOGLE_GEMINI) },
+                            modifier = Modifier.fillMaxWidth(), size = OrbitButtonSize.L,
+                            style = if (phoneIsPrimary) com.hydrogen.ai.ui.components.OrbitButtonStyle.Secondary
+                                else com.hydrogen.ai.ui.components.OrbitButtonStyle.Primary)
+                        Text(
+                            text = uiResources.getString(R.string.setup_gemini_detail),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = orbit.muted,
+                            textAlign = TextAlign.Center,
+                            modifier = Modifier.padding(top = spacing.s, bottom = spacing.l).fillMaxWidth()
+                        )
+                    }
                     OnboardingRows(
                         onOpenRouter = { onSetupProvider(ProviderPreset.OPENROUTER) },
                         onDesktop = onOpenDesktop.takeUnless { temporary },
