@@ -1,6 +1,7 @@
 package com.hydrogen.ai.mcp
 
 import com.hydrogen.ai.mcp.FakeMcpServer.Style
+import com.hydrogen.ai.model.LocalServerPresets
 import kotlin.system.measureTimeMillis
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
@@ -187,5 +188,20 @@ class McpClientTest {
             .forEach { assertNull(it, mcpAddress(it)) }
         assertEquals(McpTrouble.ADDRESS, trouble("http://example.com/mcp").trouble)
         assertFalse(mcpAddress("HTTPS://Example.com/mcp") == null)
+    }
+
+    @Test
+    fun theEmulatorAddressIsPlainHttpOnlyInTheEmulator() {
+        val previous = LocalServerPresets.pcHost
+        try {
+            LocalServerPresets.pcHost = LocalServerPresets.DEVICE_HOST
+            assertNull(mcpAddress("http://10.0.2.2:3000/mcp"))
+            assertEquals(McpTrouble.ADDRESS, trouble("http://10.0.2.2:3000/mcp").trouble)
+            assertNotNull(mcpAddress("https://10.0.2.2:3000/mcp"))
+            LocalServerPresets.pcHost = LocalServerPresets.EMULATOR_HOST
+            assertNotNull(mcpAddress("http://10.0.2.2:3000/mcp"))
+        } finally {
+            LocalServerPresets.pcHost = previous
+        }
     }
 }
