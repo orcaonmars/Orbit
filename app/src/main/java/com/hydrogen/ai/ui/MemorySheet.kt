@@ -200,19 +200,12 @@ fun MemorySheet(
                 )
             }
             if (items.isNotEmpty() && visible.isEmpty()) {
-                Surface(
-                    shape = OrbitTheme.shapes.m,
-                    color = MaterialTheme.colorScheme.surface,
-                    border = BorderStroke(1.dp, orbit.line),
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    Text(
-                        stringResource(R.string.memory_no_matches),
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.padding(OrbitTheme.space.l)
-                    )
-                }
+                Text(
+                    stringResource(R.string.memory_no_matches),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = orbit.muted,
+                    modifier = Modifier.padding(horizontal = space.xs, vertical = space.s)
+                )
             }
             visible.forEach { item ->
                 Surface(

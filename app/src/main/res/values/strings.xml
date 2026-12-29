@@ -15,10 +15,10 @@
     <string name="widget_description">Type, snap a photo or talk. It goes straight to Orbit.</string>
     <string name="switcher_search">Search models</string>
     <string name="switcher_clear_search">Clear model search</string>
-    <string name="switcher_no_matches">No models match that.</string>
+    <string name="switcher_no_matches">No models found. Try a model or provider name.</string>
     <string name="memory_search">Search memory</string>
     <string name="memory_clear_search">Clear memory search</string>
-    <string name="memory_no_matches">No notes match that.</string>
+    <string name="memory_no_matches">No notes found. Try a word from the note.</string>
     <string name="switcher_title">Models</string>
     <string name="switcher_back_services">Back to providers</string>
     <string name="start_recent">Recent</string>
@@ -31,7 +31,7 @@
     <string name="studio_settings_done">Done</string>
     <string name="saved_prompts_search">Search prompts</string>
     <string name="saved_prompts_clear_search">Clear prompt search</string>
-    <string name="saved_prompts_no_results">No prompts match that.</string>
+    <string name="saved_prompts_no_results">No prompts found. Try a title or a word from the prompt.</string>
     <string name="saved_prompts_load_failed">Couldn\'t open your saved prompts. Nothing was changed.</string>
     <string name="saved_prompts_save_failed">Couldn\'t save that. Your last version is still here.</string>
     <string name="saved_prompts_conflict">These prompts changed somewhere else. Reload before you edit.</string>
