@@ -534,7 +534,8 @@ fun ChatScreen(
             LocalVisualMessage provides viewModel::addToDraft,
             LocalFirstPhoneSave provides { question, answer ->
                 viewModel.acceptFirstPhoneAnswer(firstAnswerChat, question, answer)
-            }
+            },
+            LocalFirstRouterSave provides viewModel::saveFirstRouterConnection
         ) {
             ChatPanes(twoPane, drawerState, drawerOpenerFocus, chatList, chatPane)
         }

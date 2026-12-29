@@ -80,7 +80,7 @@ class SetupAccessibilityTest {
         val pc = "A model on your PC"
         // The one filled button comes first, then the other ways as a list.
         target("Get a free Gemini key", Role.Button)
-        val all = listOf("OpenRouter: free models", pc, "More providers")
+        val all = listOf("Sign in with OpenRouter", "OpenRouter: free models", pc, "More providers")
         // A temporary chat has no PC row.
         for (choices in listOf(all, all - pc)) {
             compose.runOnIdle { temporary.value = pc !in choices }
@@ -102,7 +102,7 @@ class SetupAccessibilityTest {
         compose.atLargeType {
             EmptyChatPlaceholder(configured = false, onOpenSettings = {}, onSetupProvider = {}, onOpenDesktop = {}, onUsePrompt = {})
         }
-        for (title in listOf("获取免费的 Gemini 密钥", "OpenRouter：免费模型", "电脑上的模型", "更多服务商")) {
+        for (title in listOf("获取免费的 Gemini 密钥", "使用 OpenRouter 登录", "OpenRouter：免费模型", "电脑上的模型", "更多服务商")) {
             target(title, Role.Button)
             compose.onNodeWithText(title, useUnmergedTree = true).assertTextFits()
         }

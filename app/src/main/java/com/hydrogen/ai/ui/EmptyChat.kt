@@ -104,11 +104,12 @@ private class OnboardingRow(val title: Int, val detail: Int, val icon: ImageVect
 
 /** The other ways to start, as neutral rows in one card. Only the button above them has the accent. */
 @Composable
-private fun OnboardingRows(onOpenRouter: () -> Unit, onDesktop: (() -> Unit)?, onMore: () -> Unit, modifier: Modifier = Modifier) {
+private fun OnboardingRows(onSignIn: () -> Unit, onOpenRouter: () -> Unit, onDesktop: (() -> Unit)?, onMore: () -> Unit, modifier: Modifier = Modifier) {
     val uiResources = LocalResources.current
     val orbit = OrbitTheme.colors
     val shape = LocalOrbitShapeTokens.current.l
     val rows = listOfNotNull(
+        OnboardingRow(R.string.first_router_sign_in, R.string.first_router_summary, OrbitIcons.Key, onSignIn),
         OnboardingRow(R.string.setup_openrouter, R.string.setup_openrouter_detail, OrbitIcons.Key, onOpenRouter),
         // A temporary chat can't move to the PC.
         onDesktop?.let { OnboardingRow(R.string.setup_pc, R.string.setup_pc_detail, OrbitIcons.Computer, it) },
@@ -551,11 +552,14 @@ internal fun EmptyChatPlaceholder(
                             modifier = Modifier.padding(top = spacing.s, bottom = spacing.l).fillMaxWidth()
                         )
                     }
-                    OnboardingRows(
-                        onOpenRouter = { onSetupProvider(ProviderPreset.OPENROUTER) },
-                        onDesktop = onOpenDesktop.takeUnless { temporary },
-                        onMore = onOpenSettings
-                    )
+                    FirstRouterSignIn { signIn ->
+                        OnboardingRows(
+                            onSignIn = signIn,
+                            onOpenRouter = { onSetupProvider(ProviderPreset.OPENROUTER) },
+                            onDesktop = onOpenDesktop.takeUnless { temporary },
+                            onMore = onOpenSettings
+                        )
+                    }
                 }
                 if (!temporary) {
                     var showExample by rememberSaveable { mutableStateOf(false) }
