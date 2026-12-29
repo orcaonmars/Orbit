@@ -15,6 +15,8 @@ import com.hydrogen.ai.data.FileConversationStore
 import com.hydrogen.ai.data.InMemoryRelayCredentialStore
 import com.hydrogen.ai.data.SharedPrefsRelayConfigStore
 import com.hydrogen.ai.model.MessageRole
+import com.hydrogen.ai.model.PhotoJobCost
+import com.hydrogen.ai.model.SpendReceipt
 import com.hydrogen.ai.model.RelayConfig
 import com.hydrogen.ai.network.ChatBackend
 import com.hydrogen.ai.network.ChatDispatchRequest
@@ -185,6 +187,11 @@ class FirstAnswerJourneyTest {
         model.viewModelScope.cancel()
         launch(phone)
         shown(hasText(PHONE_REPLY))
+        val stored = requireNotNull(model.uiState.value.activeConversation).messages
+        assertTrue(stored.first().spend.isEmpty())
+        assertEquals(listOf(SpendReceipt("Offline", estimatedNanoUsd = 0L)), stored.last().spend)
+        assertEquals(0L, PhotoJobCost.spentNanoUsd(stored))
+        assertEquals(0, PhotoJobCost.unpricedRequests(stored))
         assertEquals("Opening a saved chat cannot repeat inference", listOf(QUESTION), phone.questions.toList())
         assertTrue("Local means no hosted request", hostedCalls.isEmpty())
     }
@@ -247,6 +254,8 @@ class FirstAnswerJourneyTest {
         shown(hasText("Use a hosted provider") and hasClickAction())
         assertEquals(listOf(QUESTION), phone.questions.toList())
         assertTrue("No hidden handoff before tap", hostedCalls.isEmpty())
+        assertTrue("An unanswered local question has no receipt", model.uiState.value.conversations
+            .flatMap { it.messages }.all { it.spend.isEmpty() })
         tap("Use a hosted provider")
         until("Hosted setup kept the question as an unsent draft") { model.uiState.value.draftText == QUESTION }
         assertTrue("Choosing setup still isn't consent to send", hostedCalls.isEmpty())

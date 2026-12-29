@@ -4,6 +4,7 @@ import androidx.lifecycle.viewModelScope
 import com.hydrogen.ai.model.ChatMessage
 import com.hydrogen.ai.model.MessageRole
 import com.hydrogen.ai.model.ProviderRoute
+import com.hydrogen.ai.model.SpendReceipt
 import java.util.UUID
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
@@ -16,7 +17,8 @@ internal fun ChatViewModel.acceptFirstPhoneAnswer(target: String?, question: Str
     val turn = UUID.randomUUID().toString()
     val pair = listOf(MessageRole.USER to question, MessageRole.ASSISTANT to answer).map { (role, content) ->
         ChatMessage(id = UUID.randomUUID().toString(), correlationId = turn, role = role, content = content,
-            createdAtEpochMs = now, modelId = model)
+            createdAtEpochMs = now, modelId = model,
+            spend = if (role == MessageRole.ASSISTANT) listOf(SpendReceipt("Offline", estimatedNanoUsd = 0L)) else emptyList())
     }
     var accepted = false
     _uiState.update { state ->
