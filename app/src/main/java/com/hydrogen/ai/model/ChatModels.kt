@@ -151,7 +151,7 @@ data class RelayConfig(
             supportsThinking = false,
             maxContextTokens = if (isConfigured) minOf(maxContextTokensBudget, 4096) else 0,
             maxImagesPerRequest = 0,
-            sharedQuotaNote = "On-device generation uses no provider credits."
+            sharedQuotaNote = "" // A phone model has no external provider quota. The UI supplies localized model details.
         )
     }
 }

@@ -16,6 +16,7 @@ import com.orbit.engine.LocalEngineService
 import java.nio.ByteBuffer
 import java.nio.CharBuffer
 import java.nio.charset.CodingErrorAction
+import java.util.concurrent.atomic.AtomicBoolean
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.withTimeoutOrNull
@@ -23,9 +24,14 @@ import kotlinx.coroutines.withTimeoutOrNull
 /** A binding lives for one reply; disconnect never reconnects or repeats an accepted operation. */
 internal class PhoneEngineConnection(private val context: Context) : ServiceConnection, EngineSession {
     private val connected = CompletableDeferred<Messenger>()
-    private val replies = Channel<Message>(256)
+    private val dead = AtomicBoolean()
+    private val replies = Channel<Message>(256, onUndeliveredElement = { it.recycle() })
     private val receiver = Messenger(Handler(Looper.getMainLooper()) { msg ->
-        if (replies.trySend(Message.obtain(msg)).isFailure) lost()
+        val copy = Message.obtain(msg)
+        if (dead.get() || replies.trySend(copy).isFailure) {
+            copy.recycle()
+            lost()
+        }
         true
     })
     private var bound = false
@@ -33,6 +39,7 @@ internal class PhoneEngineConnection(private val context: Context) : ServiceConn
     private lateinit var remote: Messenger
 
     private fun lost() {
+        dead.set(true)
         val death = PhoneFailure(PhoneIssue.DIED)
         connected.completeExceptionally(death)
         replies.close(death)
@@ -58,7 +65,16 @@ internal class PhoneEngineConnection(private val context: Context) : ServiceConn
         }
     }
 
+    // A closed channel can still contain accepted messages. Do not publish that buffered output after a disconnect.
+    private fun ensureAlive() {
+        if (dead.get() || !remote.binder.isBinderAlive) {
+            lost()
+            throw PhoneFailure(PhoneIssue.DIED)
+        }
+    }
+
     private suspend fun call(what: Int, data: Bundle = Bundle(), bytes: suspend (ByteArray) -> Unit = {}): Bundle {
+        ensureAlive()
         val id = ++nextId
         var done = false
         try {
@@ -66,9 +82,13 @@ internal class PhoneEngineConnection(private val context: Context) : ServiceConn
             while (true) {
                 val reply = withTimeoutOrNull(120_000) { replies.receive() } ?: throw PhoneFailure(PhoneIssue.DIED)
                 try {
+                    ensureAlive()
                     if (reply.arg1 != id) continue
                     when (reply.what) {
-                        EngineWire.CHUNK -> bytes(reply.data.getByteArray("bytes") ?: throw PhoneFailure(PhoneIssue.FORMAT))
+                        EngineWire.CHUNK -> {
+                            bytes(reply.data.getByteArray("bytes") ?: throw PhoneFailure(PhoneIssue.FORMAT))
+                            ensureAlive()
+                        }
                         EngineWire.OK -> { done = true; return reply.data }
                         EngineWire.ERROR -> {
                             done = true
@@ -121,6 +141,7 @@ internal class PhoneEngineConnection(private val context: Context) : ServiceConn
             bound = false
             context.unbindService(this)
         }
-        replies.close()
+        // No receive will follow a closed binding. Cancel drains and recycles already queued Messages.
+        replies.cancel()
     }
 }
