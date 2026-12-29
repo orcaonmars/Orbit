@@ -1,5 +1,6 @@
 package com.hydrogen.ai.mcp
 
+import com.hydrogen.ai.model.LocalServerPresets
 import com.hydrogen.ai.network.RequestSteps
 import com.hydrogen.ai.network.postOnce
 import com.hydrogen.ai.network.withCancellableConnection
@@ -76,15 +77,16 @@ suspend fun <T> withMcpServer(
     }
 }
 
-private val phoneHosts = setOf("localhost", "127.0.0.1", "10.0.2.2")
-
-/** HTTPS, or plain HTTP to this phone itself. Nothing may be hidden in the address. */
+/**
+ * HTTPS, or plain HTTP to this phone itself. 10.0.2.2 counts only inside the emulator: on a real phone it is an
+ * ordinary network address, and a token sent there in plain HTTP could be read. Nothing may be hidden in the address.
+ */
 internal fun mcpAddress(text: String): URL? = runCatching {
     val uri = URI(text.trim())
     val host = uri.host?.lowercase()
     val scheme = uri.scheme?.lowercase()
     if (host.isNullOrEmpty() || uri.rawUserInfo != null || uri.rawFragment != null || text.length > 2048) null
-    else if (scheme == "https" || (scheme == "http" && host in phoneHosts)) uri.toURL() else null
+    else if (scheme == "https" || (scheme == "http" && LocalServerPresets.isLocalHost(host))) uri.toURL() else null
 }.getOrNull()
 
 private fun URL.origin() = Triple(protocol.lowercase(), host.lowercase(), if (port < 0) defaultPort else port)
