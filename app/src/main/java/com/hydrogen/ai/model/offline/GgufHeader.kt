@@ -16,7 +16,7 @@ internal data class MoeExperts(val count: Long, val usedCount: Long) {
 internal data class GgufHeader(
     val architecture: String, val layers: Long?, val embedding: Long?,
     val heads: Long?, val kvHeads: Long?, val keyLength: Long?, val valueLength: Long?,
-    val trainingContext: Long?, val experts: MoeExperts? = null
+    val trainingContext: Long?, val experts: MoeExperts? = null, val weightFileCount: Int = 1
 ) {
     companion object {
         fun read(file: File): GgufHeader = RandomAccessFile(file, "r").use { input ->
@@ -80,6 +80,8 @@ private class MetadataCursor(private val input: RandomAccessFile) {
         val count = number(8)
         if (count !in 1..65_536L) bad()
         var arch: String? = null
+        var declaredFiles: Int? = null
+        var fileIndex: Int? = null
         val dims = mutableMapOf<String,Long>()
         val fields = listOf("block_count", "embedding_length", "attention.head_count", "attention.head_count_kv",
             "attention.key_length", "attention.value_length", "context_length", "expert_count", "expert_used_count")
@@ -91,6 +93,14 @@ private class MetadataCursor(private val input: RandomAccessFile) {
                     if (arch != null || type != 8L) bad()
                     arch = string(128).also { if (!it.matches(Regex("[a-zA-Z0-9_-]+"))) bad() }
                 }
+                key == "split.count" -> {
+                    if (declaredFiles != null || type != 2L) bad()
+                    declaredFiles = number(2).toInt()
+                }
+                key == "split.no" -> {
+                    if (fileIndex != null || type != 2L) bad()
+                    fileIndex = number(2).toInt()
+                }
                 fields.any { key.endsWith("." + it) } -> {
                     // A per-layer array cannot be summarized as a scalar safely.
                     val value = if (type in listOf(0L,2L,4L,10L)) number(width(type)) else { discard(type); -1L }
@@ -99,6 +109,9 @@ private class MetadataCursor(private val input: RandomAccessFile) {
                 else -> discard(type)
             }
         }
+        // A reassembled GGUF can retain split.count=0. Its weights are again in one file.
+        val weightFileCount = maxOf(declaredFiles ?: 1, 1)
+        if ((fileIndex ?: 0) >= weightFileCount) bad()
         val prefix = arch ?: bad()
         fun dim(s: String) = dims["$prefix.$s"]
         val experts = dim("expert_count")?.let { n ->
@@ -106,6 +119,6 @@ private class MetadataCursor(private val input: RandomAccessFile) {
         }
         return GgufHeader(prefix, dim("block_count"), dim("embedding_length"), dim("attention.head_count"),
             dim("attention.head_count_kv"), dim("attention.key_length"), dim("attention.value_length"), dim("context_length"),
-            experts)
+            experts, weightFileCount)
     }
 }

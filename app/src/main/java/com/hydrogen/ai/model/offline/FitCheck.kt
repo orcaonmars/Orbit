@@ -10,6 +10,8 @@ internal object FitCheck {
     fun assess(header: GgufHeader, modelBytes: Long, contextTokens: Int, totalBytes: Long,
                availableBytes: Long, visionBytes: Long = 0): FitResult {
         val unknown = FitResult(FitVerdict.WONT_FIT, null)
+        // modelBytes is for one imported file, not the sum of a multipart weight set.
+        if (header.weightFileCount != 1) return unknown
         if (modelBytes <= 0 || visionBytes < 0 || contextTokens <= 0 || totalBytes <= 0 ||
             availableBytes !in 0..totalBytes) return unknown
         val heads = header.heads ?: return unknown
