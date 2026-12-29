@@ -9,7 +9,7 @@ final class NativeEngine {
     static native void cancel();
     static native void resetCancel();
     static native void generate(byte[] prompt, int maxTokens, Sink sink);
-    static native double bench();
+    static native long[] bench();
     static native byte[] metadata(boolean template);
     static native byte[] render(byte[][] roles, byte[][] contents, byte[] fallback);
     static native int count(byte[] prompt);

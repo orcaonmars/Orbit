@@ -71,7 +71,7 @@ public final class LocalEngineService extends Service {
                             Bundle b=new Bundle();b.putByteArray("bytes",bytes);
                             if(!reply(job,EngineWire.CHUNK,b))throw new IllegalStateException("disconnected");
                         }); break;
-                    case EngineWire.BENCH: result.putDouble("tokensPerSecond",NativeEngine.bench());break;
+                    case EngineWire.BENCH: result=benchResult(NativeEngine.bench());break;
                     case EngineWire.METADATA:
                         result.putString("name",text(NativeEngine.metadata(false)));
                         result.putString("template",text(NativeEngine.metadata(true)));break;
@@ -88,6 +88,15 @@ public final class LocalEngineService extends Service {
             }
             reply(job,kind,result);
         });return true;
+    }
+    static Bundle benchResult(long[] sample) {
+        if (sample == null || sample.length != 2 || sample[0] <= 0 || sample[0] > Integer.MAX_VALUE ||
+            sample[1] < 10_000_000_000L) throw new IllegalArgumentException("invalid");
+        Bundle b = new Bundle();
+        b.putInt("tokens", (int)sample[0]);
+        b.putLong("elapsedMillis", sample[1] / 1_000_000L);
+        b.putDouble("tokensPerSecond", sample[0] * 1_000_000_000.0 / sample[1]);
+        return b;
     }
     private static String safeCode(String s) {
         if(s==null)return "engine_error";
