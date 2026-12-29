@@ -11,10 +11,14 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.viewModelScope
 import androidx.test.core.app.ActivityScenario
 import androidx.test.core.app.ApplicationProvider
+import com.hydrogen.ai.data.ConversationStore
 import com.hydrogen.ai.data.FileConversationStore
+import com.hydrogen.ai.data.SharedPrefsAppVersionStore
+import com.hydrogen.ai.model.Conversation
 import com.hydrogen.ai.data.InMemoryRelayCredentialStore
 import com.hydrogen.ai.data.SharedPrefsRelayConfigStore
 import com.hydrogen.ai.model.MessageRole
+import com.hydrogen.ai.model.MessageStatus
 import com.hydrogen.ai.model.PhotoJobCost
 import com.hydrogen.ai.model.SpendReceipt
 import com.hydrogen.ai.model.RelayConfig
@@ -95,6 +99,26 @@ class FirstAnswerJourneyTest {
         }
     }
 
+    // Observe, never drive the save. A second reader polling conversations.json can hold the file
+    // open during its atomic replacement on Windows. Wait for the real store's write to return.
+    private val persisted = CompletableDeferred<Unit>()
+    private fun recordingStore(): ConversationStore {
+        val file = FileConversationStore(folder.root)
+        return object : ConversationStore by file {
+            override suspend fun saveConversations(conversations: List<Conversation>) {
+                try {
+                    file.saveConversations(conversations)
+                } catch (failure: Exception) {
+                    persisted.completeExceptionally(failure)
+                    throw failure
+                }
+                if (conversations.any { chat -> chat.messages.any { message ->
+                        message.role == MessageRole.ASSISTANT && message.status == MessageStatus.COMPLETED &&
+                            (message.content == PHONE_REPLY || message.content == HOSTED_REPLY)
+                    } }) persisted.complete(Unit)
+            }
+        }
+    }
     private var host: ActivityScenario<ComponentActivity>? = null
     private lateinit var model: ChatViewModel
 
@@ -127,7 +151,7 @@ class FirstAnswerJourneyTest {
     private fun launch(phone: PhoneModel?) {
         host = ActivityScenario.launch(ComponentActivity::class.java).also { activity ->
             activity.onActivity {
-                model = ChatViewModel(FileConversationStore(folder.root), configs, keys, backend)
+                model = ChatViewModel(recordingStore(), configs, keys, backend, appVersionStore = SharedPrefsAppVersionStore(app))
                 it.setContent {
                     CompositionLocalProvider(
                         LocalFirstPhoneFactory provides { _, _ -> phone },
@@ -180,7 +204,9 @@ class FirstAnswerJourneyTest {
         tap("Check this phone")
         askPhone()
         val expected = listOf(MessageRole.USER to QUESTION, MessageRole.ASSISTANT to PHONE_REPLY)
-        until("Both turns were committed to ordinary chat storage") { expected in savedTurns() }
+        until("The real history writer finished") { persisted.isCompleted }
+        runBlocking { persisted.await() } // Propagate the original filesystem error, if any.
+        assertTrue("Both turns reached the ordinary file", expected in savedTurns())
         assertEquals(listOf(QUESTION), phone.questions.toList())
         host!!.close()
         host = null
@@ -311,9 +337,10 @@ class FirstAnswerJourneyTest {
         compose.onNode(box).performTextInput(QUESTION)
         assertFalse(hostedCalls.contains(QUESTION))
         compose.onNodeWithContentDescription("Send message").performClick()
-        until("Hosted reply was saved like a regular chat") {
-            listOf(MessageRole.USER to QUESTION, MessageRole.ASSISTANT to HOSTED_REPLY) in savedTurns()
-        }
+        until("The real history writer finished") { persisted.isCompleted }
+        runBlocking { persisted.await() }
+        assertTrue("Hosted reply reached the ordinary file",
+            listOf(MessageRole.USER to QUESTION, MessageRole.ASSISTANT to HOSTED_REPLY) in savedTurns())
         assertEquals(1, hostedCalls.count { it == QUESTION })
         assertEquals("openrouter/free" to ROUTER_KEY, hostedModels.last())
         assertTrue(savedTurns().flatten().none { it.second.contains(ONE_TIME_CODE) || it.second.contains(ROUTER_KEY) })
