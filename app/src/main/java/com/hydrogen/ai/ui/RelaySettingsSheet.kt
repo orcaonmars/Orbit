@@ -314,7 +314,8 @@ internal fun RelaySettingsSheet(
         initialPreset?.let {
             choose(it)
             // Only the first-run free-key offer starts on Flash-Lite. Never replace a saved choice.
-            if (keyPageOnOpen && it == ProviderPreset.GOOGLE_GEMINI && !relayConfig.isConfigured) {
+            // The auto-open flag is transient; the non-secret page marker survives Android reclaiming the app.
+            if (it == ProviderPreset.GOOGLE_GEMINI && !relayConfig.isConfigured && (keyPageOnOpen || keyPageFrom == it)) {
                 modelId = GoogleModelCatalog.FREE_SETUP_MODEL
             }
             if (keyPageOnOpen && keyPageFrom == null && savedKeyFor(it.route, it.defaultBaseUrl) == null) openKeyPage(it)

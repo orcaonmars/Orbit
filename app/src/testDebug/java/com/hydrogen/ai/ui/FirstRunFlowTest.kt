@@ -241,6 +241,8 @@ class FirstRunFlowTest {
         show()
         shown("Paste key")
         shown("Copy your key on the page that opened. Then come back and tap Paste key.")
+        compose.onNode(hasText("Model ID") and hasSetTextAction()).performScrollTo()
+            .assertTextContains("gemini-3.5-flash-lite")
         assertNull("The page must not open again", started())
         assertEquals(0, CountingClipboard.reads.get())
     }
