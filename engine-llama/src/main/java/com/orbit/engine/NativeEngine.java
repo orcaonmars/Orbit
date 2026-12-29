@@ -1,0 +1,16 @@
+package com.orbit.engine;
+
+final class NativeEngine {
+    static { System.loadLibrary("orbit_engine"); }
+    interface Sink { void chunk(byte[] bytes); }
+    // Only cancel crosses threads; every other native call runs on one service executor.
+    static native void load(byte[] path, int context);
+    static native void unload();
+    static native void cancel();
+    static native void resetCancel();
+    static native void generate(byte[] prompt, int maxTokens, Sink sink);
+    static native double bench();
+    static native byte[] metadata(boolean template);
+    static native byte[] render(byte[][] roles, byte[][] contents, byte[] fallback);
+    static native int count(byte[] prompt);
+}
