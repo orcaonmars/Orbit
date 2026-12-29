@@ -233,8 +233,14 @@ class UpdateCheckTest {
             ),
             asked.orEmpty().filter { it.startsWith("android.permission.") }.map { it.substringAfterLast('.') }.toSet()
         )
-        assertTrue(asked.orEmpty().filterNot { it.startsWith("android.permission.") }
-            .all { it == "${app.packageName}.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION" })
+        assertEquals(
+            setOf(
+                "${app.packageName}.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION",
+                // com.google.mlkit:genai-prompt:1.0.0 binds to AICore for on-device generation.
+                "com.google.android.apps.aicore.service.BIND_SERVICE"
+            ),
+            asked.orEmpty().filterNot { it.startsWith("android.permission.") }.toSet()
+        )
     }
 
     private fun exchange(status: String, body: String, extra: String = ""): Pair<List<String>, String?> = runBlocking {
