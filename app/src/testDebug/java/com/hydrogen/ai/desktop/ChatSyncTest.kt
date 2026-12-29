@@ -404,6 +404,108 @@ class ChatSyncTest {
         job.cancelAndJoin()
     }
 
+    @Test fun aLiveConnectionNeverSendsANewPairingsChoicesToThePreviousPc() = runTest {
+        val sync = ready(Phone(garden))
+        val previous = Pc()
+        val next = Pc()
+        var paired = "pc"
+        val job = launch {
+            sync.run({ paired }) { _, use ->
+                use(DeskInfo("PC", "1", emptyList(), chatSync = true), if (paired == "pc") previous else next)
+            }
+        }
+        delay(1)
+        assertEquals(listOf("follow"), previous.calls)
+        paired = "new"
+        sync.turnOn(paired)
+        sync.choose("garden", true)
+        delay(1)
+        job.cancelAndJoin()
+        assertEquals(listOf("follow"), previous.calls)
+        assertEquals(texts(garden), next.texts("garden"))
+    }
+
+    @Test fun aConflictRefreshCannotContinueWithADifferentPairingsChoices() = runTest {
+        val phone = Phone(garden, garden.copy(id = "private"))
+        val sync = ready(phone, Memory(), "garden")
+        val old = Pc()
+        old.beforeSave = { old.chats["garden"] = Pc.Chat("Old", emptyList()) }
+        var calls = 0
+        val connection = object : SyncPc by old {
+            override suspend fun follow(): List<SyncedChat> {
+                if (++calls == 2) {
+                    sync.turnOn("replacement")
+                    sync.choose("private", true)
+                }
+                return old.follow()
+            }
+        }
+        val job = launch { sync.serve(connection, Channel(Channel.CONFLATED)) }
+        delay(1)
+        job.cancelAndJoin()
+        assertEquals(listOf("follow", "save garden", "follow"), old.calls)
+        assertEquals(setOf("private"), sync.view.value.chosen)
+    }
+
+    @Test fun anOldReadCannotImportAChatAfterSwitchingOrQuicklyRestartingSync() = runTest {
+        for (replacement in listOf("other", "pc")) {
+            val phone = Phone()
+            val sync = ready(phone)
+            val pc = Pc()
+            pc.chats["old"] = Pc.Chat("Old", listOf(SyncedMessage("u1", MessageRole.USER, "old")))
+            pc.beforeRead = { sync.turnOff(); sync.turnOn(replacement) }
+            sync.reconcile(pc, pc.list())
+            assertTrue(phone.list.isEmpty())
+            assertTrue(sync.view.value.chosen.isEmpty())
+        }
+    }
+
+    @Test fun aLateReceiptCannotChooseOrRefuseAChatForAnotherPc() = runTest {
+        for (deny in listOf(false, true)) {
+            val pc = Pc()
+            if (deny) pc.unchosen += "garden"
+            val store = Memory()
+            val sync = ready(Phone(garden), store, "garden")
+            pc.beforeSave = { runBlocking { sync.turnOn("replacement") } }
+            sync.reconcile(pc, pc.list())
+            assertEquals(ChatSyncRecord(true, "replacement"), store.record)
+            assertTrue(sync.view.value.refused.isEmpty())
+        }
+    }
+
+    @Test fun switchingPairingsClearsTheOldPcsRefusals() = runTest {
+        val pc = Pc().apply { unchosen += "garden" }
+        val sync = ready(Phone(garden), Memory(), "garden")
+        sync.reconcile(pc, pc.list())
+        assertEquals(setOf("garden"), sync.view.value.refused)
+        sync.turnOn("replacement")
+        assertTrue(sync.view.value.refused.isEmpty())
+        assertTrue(sync.view.value.chosen.isEmpty())
+    }
+
+    @Test fun changingThePairingDuringConnectionDoesNotSendOrDisableANewChoice() = runTest {
+        val sync = ready(Phone(garden))
+        val previous = Pc()
+        val next = Pc()
+        var paired = "pc"
+        val job = launch {
+            sync.run({ paired }) { _, use ->
+                val first = paired == "pc"
+                if (first) {
+                    paired = "replacement"
+                    sync.turnOn(paired)
+                    sync.choose("garden", true)
+                }
+                use(DeskInfo("PC", "1", emptyList(), chatSync = true), if (first) previous else next)
+            }
+        }
+        delay(1)
+        job.cancelAndJoin()
+        assertTrue(previous.calls.isEmpty())
+        assertTrue(sync.view.value.on)
+        assertEquals(texts(garden), next.texts("garden"))
+    }
+
     @Test fun aNewPairingStartsOffWithNothingChosen() = runTest {
         val pc = Pc()
         val store = Memory()

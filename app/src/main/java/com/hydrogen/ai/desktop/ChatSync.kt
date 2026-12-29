@@ -90,6 +90,9 @@ internal class ChatSync(
     val view = shown.asStateFlow()
     private val lock = Mutex()
     private var record: ChatSyncRecord? = null
+    // Disconnects outstanding reads, writes and retries even after a quick off/on for the same PC.
+    private var generation = 0L
+    private fun active(session: Long) = generation == session && record?.on == true
     private val refused = mutableSetOf<String>()
     private val wake = Channel<Unit>(Channel.CONFLATED)
     /** Ends a pause between two attempts when the owner uses the switch. */
@@ -108,18 +111,25 @@ internal class ChatSync(
 
     private fun state(value: SyncState) { record?.let { show(it, value) } }
 
-    private suspend fun edit(change: (ChatSyncRecord) -> ChatSyncRecord) = lock.withLock {
+    private suspend fun edit(session: Long? = null, change: (ChatSyncRecord) -> ChatSyncRecord) = lock.withLock {
+        if (session != null && !active(session)) return@withLock
         val before = current()
         val next = change(before)
         if (next != before) {
             store.save(next)
+            if (next.on != before.on || next.pc != before.pc) {
+                generation++
+                refused.clear()
+                digests.clear()
+            }
             record = next
         }
         show(next)
+        if (before.on && next.on && next.pc != before.pc) changed()
     }
 
     /** The owner still wants this chat's words to travel. Asked again right before they do. */
-    private fun wanted(chat: String) = record?.let { now -> now.on && now.links.none { it.chat == chat && it.stopped } } == true
+    private fun wanted(session: Long, chat: String) = record?.let { now -> active(session) && now.links.none { it.chat == chat && it.stopped } } == true
 
     suspend fun load() { lock.withLock { current() } }
 
@@ -138,17 +148,20 @@ internal class ChatSync(
     /** The pairing or everything on this phone is being deleted. */
     suspend fun clear() { edit { ChatSyncRecord() }; changed(); switched.trySend(Unit) }
 
-    suspend fun choose(chat: String, sync: Boolean) {
-        edit { old ->
+    suspend fun choose(chat: String, sync: Boolean) = choose(chat, sync, null)
+
+    private suspend fun choose(chat: String, sync: Boolean, session: Long?) {
+        edit(session) { old ->
             // Choosing starts over: compare with what the PC has now, or offer the chat as new.
             old.copy(links = old.links.filterNot { it.chat == chat } + ChatLink(chat, stopped = !sync))
         }
+        if (session != null && !active(session)) return
         refused.remove(chat)
         record?.let { show(it) }
         changed()
     }
 
-    private suspend fun keep(link: ChatLink) = edit { old ->
+    private suspend fun keep(session: Long, link: ChatLink) = edit(session) { old ->
         // The owner may have stopped this chat while its words were on their way.
         val stopped = old.links.firstOrNull { it.chat == link.chat }?.stopped ?: false
         old.copy(links = old.links.filterNot { it.chat == link.chat } + link.copy(stopped = stopped))
@@ -160,15 +173,24 @@ internal class ChatSync(
         var failures = 0
         while (true) {
             if (record?.on != true) { switched.receive(); failures = 0; continue }
+            val session = generation
             if (failures == 0) state(SyncState.CONNECTING)
             try {
                 if (paired() != record?.pc) {
                     // A choice made for one PC never carries over to another.
-                    edit { it.copy(on = false) }
+                    edit(session) { it.copy(on = false) }
                     continue
                 }
+                if (!active(session)) continue
                 val events = Channel<List<SyncedChat>?>(Channel.CONFLATED)
                 connect(events) { info, link ->
+                    // The vault can change between checking the pairing and opening the link.
+                    if (!active(session)) return@connect
+                    if (paired() != record?.pc) {
+                        edit(session) { it.copy(on = false) }
+                        return@connect
+                    }
+                    if (!active(session)) return@connect
                     failures = 0
                     if (!info.chatSync) throw DeskRefusal("Update Orbit on your PC to sync chats.", "unsupported")
                     serve(link, events)
@@ -176,24 +198,26 @@ internal class ChatSync(
             } catch (cancelled: CancellationException) {
                 throw cancelled
             } catch (refusal: DeskRefusal) {
-                state(when (refusal.code) { PC_OFF -> SyncState.OFF_ON_PC; "unsupported" -> SyncState.UPDATE_PC; else -> SyncState.OFFLINE })
+                if (active(session)) state(when (refusal.code) { PC_OFF -> SyncState.OFF_ON_PC; "unsupported" -> SyncState.UPDATE_PC; else -> SyncState.OFFLINE })
             } catch (_: Exception) {
-                state(SyncState.OFFLINE)
+                if (active(session)) state(SyncState.OFFLINE)
             }
-            if (record?.on == true) withTimeoutOrNull(minOf(60_000L, 5_000L shl minOf(failures++, 4))) { switched.receive() }
+            if (!active(session)) { failures = 0; continue }
+            withTimeoutOrNull(minOf(60_000L, 5_000L shl minOf(failures++, 4))) { switched.receive() }
         }
     }
 
     /** Returns when the owner turns sync off on the phone. Throws the PC's refusal when it is off there. */
     suspend fun serve(pc: SyncPc, events: Channel<List<SyncedChat>?>) {
-        if (record?.on != true) return
+        val session = generation
+        if (!active(session)) return
         var list: List<SyncedChat>? = pc.follow()
-        while (record?.on == true) {
+        while (active(session)) {
             state(SyncState.ON)
             var tries = 0
             // A conflict means the PC moved on in the meantime: read its list again and combine once more.
-            while (reconcile(pc, checkNotNull(list)) && record?.on == true && tries++ < 3) list = pc.follow()
-            if (record?.on != true) return
+            while (reconcile(pc, checkNotNull(list), session) && active(session) && tries++ < 3) list = pc.follow()
+            if (!active(session)) return
             list = select {
                 events.onReceive { it ?: throw DeskRefusal("Chat sync is off on your PC.", PC_OFF) }
                 wake.onReceive { list }
@@ -207,72 +231,75 @@ internal class ChatSync(
     }
 
     /** One pass over the chosen chats. True when the PC changed while it ran. */
-    internal suspend fun reconcile(pc: SyncPc, list: List<SyncedChat>): Boolean {
+    internal suspend fun reconcile(pc: SyncPc, list: List<SyncedChat>, session: Long = generation): Boolean {
+        if (!active(session)) return false
         val here = chats.all()?.associateBy { it.id } ?: return false
         val offered = list.associateBy { it.id }
         val known = checkNotNull(record).links.associateBy { it.chat }
         var again = false
         for (link in known.values) {
-            if (link.stopped || !wanted(link.chat)) continue
+            if (link.stopped || !wanted(session, link.chat)) continue
             val chat = here[link.chat]
-            if (chat == null) choose(link.chat, false)
-            else if (!chat.temporary && !chats.busy(chat.id)) again = sync(pc, link, chat, offered[link.chat]) || again
+            if (chat == null) choose(link.chat, false, session)
+            else if (!chat.temporary && !chats.busy(chat.id)) again = sync(session, pc, link, chat, offered[link.chat]) || again
         }
         for (chat in list) {
-            if (chat.id in known || !wanted(chat.id)) continue
+            if (chat.id in known || !wanted(session, chat.id)) continue
             val own = here[chat.id]
-            if (own == null) receive(pc, chat)
-            else if (!own.temporary && !chats.busy(own.id)) again = sync(pc, ChatLink(chat.id), own, chat) || again
+            if (own == null) receive(session, pc, chat)
+            else if (!own.temporary && !chats.busy(own.id)) again = sync(session, pc, ChatLink(chat.id), own, chat) || again
         }
         return again
     }
 
-    private suspend fun receive(pc: SyncPc, offered: SyncedChat) {
-        val theirs = guarded(offered.id) { pc.read(offered.id) } ?: return
+    private suspend fun receive(session: Long, pc: SyncPc, offered: SyncedChat) {
+        val theirs = guarded(session, offered.id) { pc.read(offered.id) } ?: return
         val now = clock()
-        val chat = merge(Conversation(id = offered.id, title = theirs.title, createdAtEpochMs = now, updatedAtEpochMs = now), theirs)?.current ?: return
-        if (wanted(offered.id) && chats.save(null, chat)) keep(ChatLink(chat.id, theirs.revision, digest(chat), chat.title))
+        val incoming = Conversation(id = offered.id, title = theirs.title, createdAtEpochMs = now, updatedAtEpochMs = now)
+        val chat = merge(session, incoming, theirs)?.current ?: return
+        if (wanted(session, offered.id) && chats.save(null, chat)) keep(session, ChatLink(chat.id, theirs.revision, digest(chat), chat.title))
     }
 
-    private suspend fun sync(pc: SyncPc, link: ChatLink, chat: Conversation, offered: SyncedChat?): Boolean {
+    private suspend fun sync(session: Long, pc: SyncPc, link: ChatLink, chat: Conversation, offered: SyncedChat?): Boolean {
         val digest = digest(chat)
+        if (!wanted(session, chat.id)) return false
         val changedHere = digest != link.digest
         // Not offered: the owner unticked or deleted it on the PC. Both copies stay as they are.
         if (offered == null) {
-            if (link.revision == null) return push(pc, link, chat, null)
+            if (link.revision == null) return push(session, pc, link, chat, null)
             refuse(chat.id)
             return false
         }
         if (offered.revision == link.revision) {
-            if (changedHere) return push(pc, link, chat, link.revision)
+            if (changedHere) return push(session, pc, link, chat, link.revision)
             accept(chat.id)
             return false
         }
-        val theirs = guarded(link.chat) { pc.read(link.chat) } ?: return false
-        val (merged, conflict) = merge(chat, theirs, link.takeIf { changedHere }) ?: return false
+        val theirs = guarded(session, link.chat) { pc.read(link.chat) } ?: return false
+        val (merged, conflict) = merge(session, chat, theirs, link.takeIf { changedHere }) ?: return false
         // The chat changed in the meantime, or the phone couldn't save. Its next change tries again.
-        if (!wanted(chat.id) || (merged !== chat && !chats.save(chat, merged, conflict))) return false
-        if (changedHere && !ChatSyncRules.matches(merged, theirs)) return push(pc, link, merged, theirs.revision)
-        keep(link.copy(revision = theirs.revision, digest = digest(merged), title = merged.title))
+        if (!wanted(session, chat.id) || (merged !== chat && !chats.save(chat, merged, conflict))) return false
+        if (changedHere && !ChatSyncRules.matches(merged, theirs)) return push(session, pc, link, merged, theirs.revision)
+        keep(session, link.copy(revision = theirs.revision, digest = digest(merged), title = merged.title))
         return false
     }
 
     /** True on a conflict: the PC saved nothing, because it has something newer. */
-    private suspend fun push(pc: SyncPc, link: ChatLink, chat: Conversation, base: String?): Boolean {
+    private suspend fun push(session: Long, pc: SyncPc, link: ChatLink, chat: Conversation, base: String?): Boolean {
         val messages = withContext(compute) { ChatSyncRules.wire(chat) }
+        if (!wanted(session, chat.id)) return false
         if (messages == null) { refuse(chat.id); return false }
-        if (!wanted(chat.id)) return false
-        val receipt = guarded(chat.id) { pc.save(chat.id, base, ChatSyncRules.title(chat), messages) } ?: return false
+        val receipt = guarded(session, chat.id) { pc.save(chat.id, base, ChatSyncRules.title(chat), messages) } ?: return false
         if (receipt.conflict) return true
-        keep(link.copy(revision = receipt.revision, digest = digest(chat), title = chat.title))
+        keep(session, link.copy(revision = receipt.revision, digest = digest(chat), title = chat.title))
         return false
     }
 
-    private suspend fun merge(chat: Conversation, theirs: SyncedView, base: ChatLink? = null): ChatMerge? = try {
+    private suspend fun merge(session: Long, chat: Conversation, theirs: SyncedView, base: ChatLink? = null): ChatMerge? = try {
         withContext(compute) { ChatSyncRules.combine(chat, theirs, clock(), base) }
     } catch (_: IllegalArgumentException) {
         // A message that changed sides. Both copies stay as they are.
-        refuse(chat.id)
+        if (wanted(session, chat.id)) refuse(chat.id)
         null
     }
 
@@ -280,22 +307,22 @@ internal class ChatSync(
     private fun accept(chat: String) { if (refused.remove(chat)) record?.let { show(it) } }
 
     /** A refusal about one chat doesn't stop the others. The next change tries again. */
-    private suspend fun <T> guarded(chat: String, work: suspend () -> T): T? = try {
-        work().also { accept(chat) }
+    private suspend fun <T> guarded(session: Long, chat: String, work: suspend () -> T): T? = try {
+        work().takeIf { wanted(session, chat) }?.also { accept(chat) }
     } catch (refusal: DeskRefusal) {
         // Busy or just unticked on the PC: its next list says when to look again.
-        if (refusal.code == PC_OFF || refusal.code == "bad-request") refuse(chat)
+        if (wanted(session, chat) && (refusal.code == PC_OFF || refusal.code == "bad-request")) refuse(chat)
         null
     } catch (_: IllegalArgumentException) {
-        refuse(chat)
+        if (wanted(session, chat)) refuse(chat)
         null
     }
 
     companion object {
         /** Opens the saved pairing for one connection. The pairing's keys are gone from memory once it is up. */
         suspend fun connect(vault: DeskStorage, events: Channel<List<SyncedChat>?>, use: suspend (DeskInfo, SyncPc) -> Unit) {
-            val pair = withContext(Dispatchers.IO) { vault.load() } ?: throw IOException("Not paired")
             val expected = vault.generation
+            val pair = withContext(Dispatchers.IO) { vault.load() } ?: throw IOException("Not paired")
             try {
                 DeskClient().use { client ->
                     client.run(pair.target, pair.identity, offer = null, onEvent = { event ->
