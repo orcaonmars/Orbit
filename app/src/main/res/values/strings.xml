@@ -1176,7 +1176,7 @@
     <string name="ui_start_a_plan_in_a_shared_folder_read_the">Start a plan in a shared folder, read the diff and approve or reject changes from your phone.</string>
     <string name="ui_start_a_text_task_check_progress_or_pause_a">Start a text task, check progress or pause a run. Your provider keys stay on the PC.</string>
     <string name="ui_start_chatting">Start chatting</string>
-    <string name="ui_task_fleet">Task fleet</string>
+    <string name="ui_task_fleet">Fleet</string>
     <string name="ui_what_s_new_in_orbit_1_2">What\'s new in Orbit 1.2</string>
     <string name="ui_your_chats_notes_and_settings_stay_as_they_were">Your chats, notes and settings stay as they were.</string>
 

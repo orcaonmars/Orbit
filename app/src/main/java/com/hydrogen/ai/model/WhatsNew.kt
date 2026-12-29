@@ -17,7 +17,7 @@ object WhatsNew {
     val ITEMS: List<Item> = listOf(
         Item(Topic.DESKTOP, "Orbit Desktop", "Pair your phone with a PC using a QR code. Compare the fingerprint on both screens before connecting."),
         Item(Topic.REVIEW, "Review on the go", "Start a plan in a shared folder, read the diff and approve or reject changes from your phone."),
-        Item(Topic.FLEET, "Task fleet", "Start a text task, check progress or pause a run. Your provider keys stay on the PC.")
+        Item(Topic.FLEET, "Fleet", "Start a text task, check progress or pause a run. Your provider keys stay on the PC.")
     )
 
     /**

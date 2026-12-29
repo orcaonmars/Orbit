@@ -1153,7 +1153,7 @@
     <string name="ui_start_a_plan_in_a_shared_folder_read_the">从手机在共享文件夹中启动计划，查看代码改动并批准或拒绝。</string>
     <string name="ui_start_a_text_task_check_progress_or_pause_a">启动纯文本任务，查看进度或暂停运行。服务商密钥仍保存在电脑上。</string>
     <string name="ui_start_chatting">开始对话</string>
-    <string name="ui_task_fleet">任务组</string>
+    <string name="ui_task_fleet">Fleet</string>
     <string name="ui_what_s_new_in_orbit_1_2">Orbit 1.2 更新内容</string>
     <string name="ui_your_chats_notes_and_settings_stay_as_they_were">你的对话、笔记和设置都原样保留。</string>
 
