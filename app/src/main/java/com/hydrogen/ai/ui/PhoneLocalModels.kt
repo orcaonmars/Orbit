@@ -58,9 +58,15 @@ internal val LocalPhoneHardware = staticCompositionLocalOf<(Context) -> PhoneHar
         val manager = context.getSystemService(ActivityManager::class.java)
         val memory = ActivityManager.MemoryInfo()
         manager?.getMemoryInfo(memory)
-        PhoneHardware(Process.is64Bit() && Build.SUPPORTED_64_BIT_ABIS.contains("arm64-v8a"), memory.totalMem)
+        memory.toPhoneHardware(Process.is64Bit() && Build.SUPPORTED_64_BIT_ABIS.contains("arm64-v8a"))
     }
 }
+
+internal fun ActivityManager.MemoryInfo.toPhoneHardware(arm64: Boolean) = PhoneHardware(
+    arm64 = arm64,
+    ramBytes = totalMem,
+    advertisedRamBytes = if (Build.VERSION.SDK_INT >= 34) advertisedMem else 0,
+)
 
 internal data class ReadyPhoneFile(val id: String, val title: String, val bytes: Long)
 

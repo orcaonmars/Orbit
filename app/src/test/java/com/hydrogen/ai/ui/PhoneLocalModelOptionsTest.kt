@@ -70,6 +70,21 @@ class PhoneLocalModelOptionsTest {
         compose.onNodeWithText("Not available in this build.").assertExists()
     }
 
+    @Test fun retailMemorySelectsFourBWithoutEnablingAnUnavailableDownload() {
+        compose.setContent {
+            HydrogenAITheme {
+                CompositionLocalProvider(LocalPhoneHardware provides {
+                    android.app.ActivityManager.MemoryInfo().apply {
+                        totalMem = 11_300_000_000L
+                        advertisedMem = 12_000_000_000L
+                    }.toPhoneHardware(arm64 = true)
+                }) { PhoneModelRecommendation() }
+            }
+        }
+        compose.onNodeWithText("Qwen3.5 4B").assertExists()
+        compose.onNodeWithText("Download model").assertIsNotEnabled()
+    }
+
     @Test fun settingsExposeOnlyRealOperations() {
         var browsed = false
         var pasted = false
