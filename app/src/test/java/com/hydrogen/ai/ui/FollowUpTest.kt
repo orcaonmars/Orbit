@@ -92,7 +92,11 @@ class FollowUpTest {
         ).forEach { assertNull(pick.draftFor(it)) }
     }
 
-    @Test fun olderQuestionsReferToTheVisibleAnswerWithoutQuotingItOrCountingComparisons() {
+    @Test fun aNewerReplyOvertakesAnOlderPressButAComparisonDoesNot() {
+        val compared = chat.copy(messages = chat.messages + answer.copy(id = "c", comparison = true))
+        val first = FollowUp.forAnswer(compared, 1).first()
+        assertEquals(first.question, first.draftFor(state.copy(conversations = listOf(compared))))
+
         val rows = chat.messages + listOf(answer.copy(id = "c", comparison = true),
             user.copy(id = "q2"), answer.copy(id = "a2"))
         var reads = 0
@@ -102,6 +106,6 @@ class FollowUpTest {
         })
         val pick = FollowUp.forAnswer(current, 1).first()
         assertEquals("No transcript scan when displaying suggestions", 2, reads)
-        assertEquals("Looking back 2 replies: " + pick.question, pick.draftFor(state.copy(conversations = listOf(current))))
+        assertNull(pick.draftFor(state.copy(conversations = listOf(current))))
     }
 }
