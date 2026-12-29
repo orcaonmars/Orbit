@@ -1,5 +1,6 @@
 package com.hydrogen.ai.ui
 
+import com.hydrogen.ai.model.WhatsNew
 import java.io.File
 import javax.xml.parsers.DocumentBuilderFactory
 import org.junit.Assert.assertEquals
@@ -34,6 +35,14 @@ class LocaleCatalogTest {
             }
         }
         return result
+    }
+
+    @Test fun whatsNewUsesTheFleetNameInBothLanguages() {
+        val item = WhatsNew.ITEMS.single { it.topic == WhatsNew.Topic.FLEET }
+        assertEquals("Fleet", item.title)
+        for (folder in listOf("values", "values-zh-rCN")) {
+            assertEquals(folder, item.title, catalog(folder).getValue("string/ui_task_fleet").getValue("text"))
+        }
     }
 
     @Test fun simplifiedChineseCoversEnglishAndPreservesFormattingArguments() {
