@@ -56,7 +56,11 @@ internal class OpenRouterSignIn(
 
     suspend fun finish(code: String): Result {
         val pasted = code.trim()
-        if (!CODE.matches(pasted) || pasted.startsWith("sk-")) return Result.Restart
+        // The Gemini onboarding card is adjacent. Never offer a recognizable provider credential to
+        // another provider as a one-time code; opaque codes with no known key shape still work.
+        if (!CODE.matches(pasted) || pasted.startsWith("sk-") || SecretRedactor.isProviderKey(pasted)) {
+            return Result.Restart
+        }
         val (attempt, verifier) = synchronized(this) {
             val attempt = current() ?: return Result.Restart
             val verifier = attempt.verifier ?: return Result.Restart

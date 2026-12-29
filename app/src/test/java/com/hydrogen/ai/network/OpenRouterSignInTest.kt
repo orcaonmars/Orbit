@@ -89,7 +89,10 @@ class OpenRouterSignInTest {
         var now = 0L
         val signIn = OpenRouterSignIn(OpenRouterSignInHttp { error("Must not contact provider") }, now = { now })
         signIn.begin()
-        assertSame(OpenRouterSignIn.Result.Restart, signIn.finish(key))
+        for (secret in listOf(key, "AQ.fixture12345.sig", "AIza" + "z".repeat(35),
+            "gsk_" + "1".repeat(30), "xai-" + "2".repeat(30), "sk-ant-fixture-secret")) {
+            assertSame(OpenRouterSignIn.Result.Restart, signIn.finish(secret))
+        }
         assertSame(OpenRouterSignIn.Result.Restart, signIn.finish("https://example.invalid/?code=test"))
         now = 600_000
         assertSame(OpenRouterSignIn.Result.Restart, signIn.finish(source))
