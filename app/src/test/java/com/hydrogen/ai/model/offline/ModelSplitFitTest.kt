@@ -49,6 +49,7 @@ class ModelSplitFitTest {
 
     @Test fun contradictoryOrUnrecognizedShardMetadataIsNotTreatedAsASingleFile() {
         val order = ByteOrder.LITTLE_ENDIAN
+        assertThrows(IOException::class.java) { header(null,0,order) }
         assertThrows(IOException::class.java) { header(null,1,order) }
         assertThrows(IOException::class.java) { header(2,2,order) }
         assertThrows(IOException::class.java) { header(3,0,order,countType=4) }

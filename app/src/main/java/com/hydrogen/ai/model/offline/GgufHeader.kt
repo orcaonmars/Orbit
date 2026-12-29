@@ -110,6 +110,7 @@ private class MetadataCursor(private val input: RandomAccessFile) {
             }
         }
         // A reassembled GGUF can retain split.count=0. Its weights are again in one file.
+        if (fileIndex != null && declaredFiles == null) bad()
         val weightFileCount = maxOf(declaredFiles ?: 1, 1)
         if ((fileIndex ?: 0) >= weightFileCount) bad()
         val prefix = arch ?: bad()
