@@ -27,6 +27,15 @@ def local(base, ref, root):
     return target
 
 
+def check_links(file):
+    text = file.read_text(encoding="utf-8")
+    for link in re.findall(r"\]\(([^)]+)\)", text):
+        if link.startswith("#"):
+            local(file.parent, file.name + link, ROOT)
+        elif not link.startswith("https://"):
+            local(file.parent, link, ROOT)
+
+
 class Page(HTMLParser):
     def __init__(self):
         super().__init__()
@@ -104,13 +113,13 @@ check(titles, "provider cards")
 for title in titles:
     check(f"| {title} |" in guide or f"**{title}:**" in guide, title)
 
-for file in (DOCS / "README.md", ROOT / "CONTRIBUTING.md", DOCS / "FAQ.md", DOCS / "PROVIDERS.md", DOCS / "OLLAMA.md",
+for file in (ROOT / "CONTRIBUTING.md", DOCS / "FAQ.md", DOCS / "PROVIDERS.md", DOCS / "OLLAMA.md",
              DOCS / "DESKTOP-PREVIEW.md", DOCS / "GOOD-FIRST-ISSUES.md"):
-    text = file.read_text(encoding="utf-8")
-    for link in re.findall(r"\]\(([^)]+)\)", text):
-        if link.startswith("#"):
-            local(file.parent, file.name + link, ROOT)
-        elif not link.startswith("https://"):
-            local(file.parent, link, ROOT)
+    check_links(file)
+
+index = DOCS / "README.md"
+check("](release/IZZYONDROID.md)" in index.read_text(encoding="utf-8"), "store eligibility link")
+check_links(index)
+check_links(DOCS / "release/IZZYONDROID.md")
 
 print("Android page and local links verified.")
