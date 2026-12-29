@@ -210,6 +210,9 @@ class DeskConnectionsLayoutTest {
                 { _, _ -> error("No automatic request") }, { error("No automatic check") })
         }
         compose.onNodeWithText("No folders are shared", substring = true).assertTextFits()
+        compose.runOnIdle { page.value = DeskFilePage.Options(DeskFileChoice(choice.root), emptyList(), false) }
+        compose.onNodeWithText("No items to show. Tap Shared folders to choose another folder.").assertTextFits()
+        compose.onNodeWithText("Shared folders").assertHasClickAction()
         compose.runOnIdle { page.value = DeskFilePage.Options(DeskFileChoice(choice.root), listOf(choice), true) }
         compose.onNode(hasScrollToIndexAction()).performScrollToNode(hasText("Request text preview"))
         compose.onNodeWithText(name, useUnmergedTree = true).assertTextFits()

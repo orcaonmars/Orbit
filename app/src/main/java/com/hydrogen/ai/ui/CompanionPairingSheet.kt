@@ -824,7 +824,7 @@ private fun WorkTaskResultPreview(
                 }
                 if (result.entries.isEmpty()) {
                     Text(
-                        text = uiResources.getString(R.string.ui_this_folder_is_empty),
+                        text = companionEmptyFolderHint(uiResources, result, hasParent = parent != null),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -1062,6 +1062,12 @@ internal object CompanionPairingSheetHelper {
         val normalized = CompanionPairingInputParser.normalize(pairingId, pairingCode)
         return normalized.pairingId.isNotBlank() && normalized.pairingCode.isNotBlank()
     }
+}
+
+internal fun companionEmptyFolderHint(resources: Resources, result: WorkTaskResult, hasParent: Boolean): String = when {
+    result.truncated || (result.entryCount ?: 0) > 0 -> resources.getString(R.string.companion_folder_names_missing)
+    hasParent -> resources.getString(R.string.companion_empty_folder_up, resources.getString(R.string.ui_up))
+    else -> resources.getString(R.string.ui_this_folder_is_empty)
 }
 
 internal fun companionFolderSummary(

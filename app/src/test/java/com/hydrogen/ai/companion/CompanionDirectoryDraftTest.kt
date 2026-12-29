@@ -49,6 +49,15 @@ class CompanionDirectoryDraftTest {
     }
 
     @Test
+    fun missingNamesDoNotTurnAReportedCountIntoAnEmptyDirectory() {
+        val task = listing(emptyList(), entryCount = 15, truncated = true)
+        assertEquals(
+            "[PC Directory: src $dot 15 entries, truncated]\n(entry names unavailable)",
+            CompanionPathHelper.formatWorkResultForDraft(task)
+        )
+    }
+
+    @Test
     fun anEmptyTruncatedListingFallsBackToTheWorkspaceName() {
         val task = listing(
             entries = emptyList(),

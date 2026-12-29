@@ -701,7 +701,9 @@
     <string name="ui_this_deletes_every_memory_note_from_this_phone_it">将从这部手机中删除所有记忆笔记，且无法撤销。</string>
     <string name="ui_this_deletes_saved_error_reports_from_this_device_your">将删除这台设备上的错误报告。对话和密钥会保留。</string>
     <string name="ui_this_deletes_the_pairing_key_on_this_phone_revoke">将删除这部手机上的配对密钥。请同时在电脑上撤销手机的访问权限。正在运行的任务不会停止。</string>
-    <string name="ui_this_folder_is_empty">这个文件夹是空的。</string>
+    <string name="ui_this_folder_is_empty">这个文件夹是空的。请在下方输入其他文件夹的路径。</string>
+    <string name="companion_empty_folder_up">这个文件夹是空的。点按“%1$s”选择上一级文件夹。</string>
+    <string name="companion_folder_names_missing">电脑没有传回条目名称。请重新请求文件夹列表。</string>
     <string name="ui_this_isn_t_a_text_file_so_there_s">这不是文本文件，无法预览。</string>
     <string name="ui_this_photo_isn_t_available_on_this_phone">这部手机上找不到这张照片。</string>
     <string name="ui_this_reply_didn_t_form_a_complete_table_try">这次回复没有生成完整表格，请减少照片数量后重试。</string>
@@ -921,7 +923,7 @@
     <string name="ui_the_pc_shortened_this_preview">电脑仅返回了部分预览。</string>
     <string name="ui_the_task_finished_without_a_message_check_the_shared">任务已结束，没有返回消息。请在电脑上检查共享文件夹，或发送追问。</string>
     <string name="ui_theme">主题</string>
-    <string name="ui_there_are_no_items_to_show_here">这里没有可显示的项目。</string>
+    <string name="ui_there_are_no_items_to_show_here">没有可显示的项目。点按“%1$s”选择其他文件夹。</string>
     <string name="ui_this_file_is_empty">此文件为空。</string>
     <string name="ui_this_phone_can_review_and_approve_changes_in_shared">这部手机可以审核和批准共享文件夹中的更改。</string>
     <string name="ui_those_characters_don_t_match_check_the_code_on">字符不匹配。请核对电脑上的配对码。</string>
