@@ -113,7 +113,8 @@ class MainActivity : ComponentActivity() {
         val backend = RoutingChatBackend(
             relayBackend = HttpGeminiHydrogenRelayBackend(imageLoader = imageLoader),
             googleAiStudioBackend = HttpGoogleAiStudioBackend(imageLoader = imageLoader),
-            anthropicBackend = com.hydrogen.ai.network.HttpAnthropicMessagesBackend(imageLoader = imageLoader)
+            anthropicBackend = com.hydrogen.ai.network.HttpAnthropicMessagesBackend(imageLoader = imageLoader),
+            localBackend = com.hydrogen.ai.network.OnDeviceBackend.create(applicationContext)
         )
         val companionClient = HttpCompanionClient()
         val companionSessionStore = AndroidKeystoreCompanionSessionStore(applicationContext)

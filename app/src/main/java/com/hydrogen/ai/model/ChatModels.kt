@@ -110,7 +110,7 @@ data class RelayConfig(
         get() = when (route) {
             ProviderRoute.GEMINI_HYDROGEN_RELAY -> baseUrl.isNotBlank() && modelId.isNotBlank()
             ProviderRoute.GOOGLE_AI_STUDIO_DIRECT -> modelId.isNotBlank()
-            ProviderRoute.LOCAL_OFFLINE -> false
+            ProviderRoute.LOCAL_OFFLINE -> modelId == "nano" || Regex("gguf:[0-9a-f]{64}").matches(modelId)
             ProviderRoute.ANTHROPIC_MESSAGES -> modelId.isNotBlank()
         }
 
@@ -144,14 +144,14 @@ data class RelayConfig(
             maxImagesPerRequest = ImageLimits.effectiveCap(this)
         )
         ProviderRoute.LOCAL_OFFLINE -> ProviderCapabilities(
-            supportsText = false,
+            supportsText = isConfigured,
             supportsVision = false,
-            supportsStreaming = false,
+            supportsStreaming = isConfigured,
             supportsToolUse = false,
             supportsThinking = false,
-            maxContextTokens = 0,
+            maxContextTokens = if (isConfigured) minOf(maxContextTokensBudget, 4096) else 0,
             maxImagesPerRequest = 0,
-            sharedQuotaNote = "Local offline models require downloaded weights and device hardware check (not installed)."
+            sharedQuotaNote = "On-device generation uses no provider credits."
         )
     }
 }

@@ -33,7 +33,11 @@ data class ChatConnectionPreference(
 
     companion object {
         fun capture(config: RelayConfig): ChatConnectionPreference? {
-            if (!config.isConfigured || config.route == ProviderRoute.LOCAL_OFFLINE) return null
+            if (!config.isConfigured) return null
+            // Pin an offline conversation to its local identifier, not a later global cloud default.
+            if (config.route == ProviderRoute.LOCAL_OFFLINE) return ChatConnectionPreference(
+                config.route, "", config.modelId, config.reasoningMode
+            )
             val model = config.modelId.trim()
             val url = config.effectiveBaseUrl.trimEnd('/')
             if (model.isEmpty() || model.length > 300 || url.length > 500) return null

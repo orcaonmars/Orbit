@@ -104,6 +104,16 @@ jobs:
             exit 1
           fi
 
+      - name: Verify the offline stream survives a stopped engine
+        timeout-minutes: 4
+        shell: bash
+        run: |
+          adb="$ANDROID_HOME/platform-tools/adb"
+          output=$("$adb" shell am instrument -w -e disposableSynthetic true io.github.orcaonmars.orbit.debug.test/com.hydrogen.ai.offline.PhoneEngineInstrumentation)
+          printf '%s\n' "$output"
+          grep -Fq 'result=phone-engine-smoke-passed' <<< "$output"
+          grep -Fq 'INSTRUMENTATION_CODE: -1' <<< "$output"
+
       - name: Collect device logs and receipts
         if: always()
         timeout-minutes: 3
