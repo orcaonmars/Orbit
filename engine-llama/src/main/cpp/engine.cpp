@@ -1,5 +1,6 @@
 #include <jni.h>
 #include <llama.h>
+#include "metadata_text.h"
 #include <algorithm>
 #include <atomic>
 #include <chrono>
@@ -16,7 +17,7 @@ std::once_flag init;
 std::atomic<bool> cancelled{false};
 std::unique_ptr<llama_model, decltype(&llama_model_free)> model(nullptr, llama_model_free);
 std::unique_ptr<llama_context, decltype(&llama_free)> ctx(nullptr, llama_free);
-constexpr int maxText = 120 * 1024;
+constexpr int maxText = orbit::maxText;
 void need(bool ok, const char *code) { if (!ok) throw Err(code); }
 void check() { need(!cancelled.load(), "cancelled"); }
 std::string read(JNIEnv *e, jbyteArray a) {
@@ -72,7 +73,7 @@ extern "C" JNIEXPORT jint JNICALL JNI_FN(count)(JNIEnv* e,jclass,jbyteArray p){
     try{return tokenize(read(e,p)).size();}TRAP(0)
 }
 extern "C" JNIEXPORT jbyteArray JNICALL JNI_FN(metadata)(JNIEnv* e,jclass,jboolean tmpl){
-    try{need(model!=nullptr,"not_loaded");if(tmpl){const char *s=llama_model_chat_template(model.get(),nullptr);return bytes(e,s?s:"");}
+    try{need(model!=nullptr,"not_loaded");if(tmpl){const char *s=llama_model_chat_template(model.get(),nullptr);return bytes(e,orbit::metadataText(s));}
         char s[512]={};
         if(llama_model_meta_val_str(model.get(),"general.name",s,sizeof(s))<0)llama_model_desc(model.get(),s,sizeof(s));
         return bytes(e,s);
@@ -83,9 +84,10 @@ extern "C" JNIEXPORT jbyteArray JNICALL JNI_FN(render)(JNIEnv* e,jclass,jobjectA
         std::vector<std::string> r(n),c(n);std::vector<llama_chat_message> msg(n);
         for(int i=0;i<n;i++){auto a=(jbyteArray)e->GetObjectArrayElement(roles,i);auto b=(jbyteArray)e->GetObjectArrayElement(contents,i);
             r[i]=read(e,a);c[i]=read(e,b);e->DeleteLocalRef(a);e->DeleteLocalRef(b);msg[i]={r[i].c_str(),c[i].c_str()};}
-        std::string f=read(e,fallback);auto tmpl=f.empty()?llama_model_chat_template(model.get(),nullptr):f.c_str();
-        need(tmpl && *tmpl,"unsupported_template");std::vector<char> out(maxText+1);
-        int size=llama_chat_apply_template(tmpl,msg.data(),msg.size(),true,out.data(),out.size());
+        std::string f=read(e,fallback);
+        if(f.empty())f=orbit::metadataText(llama_model_chat_template(model.get(),nullptr));
+        need(!f.empty(),"unsupported_template");std::vector<char> out(maxText+1);
+        int size=llama_chat_apply_template(f.c_str(),msg.data(),msg.size(),true,out.data(),out.size());
         need(size>=0,"unsupported_template");need(size<=maxText,"too_large");return bytes(e,std::string(out.data(),size));
     }TRAP(nullptr)
 }
@@ -108,11 +110,13 @@ extern "C" JNIEXPORT void JNICALL JNI_FN(generate)(JNIEnv* e,jclass,jbyteArray p
         }
     }TRAP()
 }
-extern "C" JNIEXPORT jdouble JNICALL JNI_FN(bench)(JNIEnv* e,jclass){
+extern "C" JNIEXPORT jlongArray JNICALL JNI_FN(bench)(JNIEnv* e,jclass){
     try{need(ctx!=nullptr,"not_loaded");auto t=tokenize("Hello");auto token=t.back();
         using Clock=std::chrono::steady_clock;auto start=Clock::now();int n=0;
         do {if(n%std::max(1u,llama_n_ctx(ctx.get())-1)==0)llama_memory_clear(llama_get_memory(ctx.get()),true);
             decode(&token,1);llama_synchronize(ctx.get());++n;
-        }while(Clock::now()-start<std::chrono::seconds(10));return n/std::chrono::duration<double>(Clock::now()-start).count();
-    }TRAP(0)
+        }while(Clock::now()-start<std::chrono::seconds(10));
+        jlong sample[2]={n,std::chrono::duration_cast<std::chrono::nanoseconds>(Clock::now()-start).count()};
+        auto result=e->NewLongArray(2);need(result!=nullptr,"memory");e->SetLongArrayRegion(result,0,2,sample);return result;
+    }TRAP(nullptr)
 }
