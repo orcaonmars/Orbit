@@ -41,7 +41,8 @@ enum class ProviderPreset(
         keyLabel = "Gemini API key",
         keyRequired = true,
         showsBaseUrl = false,
-        keyPage = "https://aistudio.google.com/apikey"
+        keyPage = "https://aistudio.google.com/apikey",
+        keyPrefixes = listOf("AQ.", "AIza")
     ),
     ANTHROPIC(
         title = "Anthropic",
@@ -364,7 +365,7 @@ object ProviderPresets {
         return if (parts.size > 1) parts.filter { it.length >= 8 } else parts
     }
 
-    private val KEY_HEADER_WORDS = setOf("bearer", "authorization", "x-api-key", "api-key", "key")
+    private val KEY_HEADER_WORDS = setOf("bearer", "authorization", "x-api-key", "x-goog-api-key", "api-key", "key")
 
     /**
      * True when the key in the route's slot must not be reused, because the server it was entered for changed
@@ -398,7 +399,7 @@ object ProviderPresets {
      */
     fun cleanKey(raw: String): String {
         var key = raw.trim().trim('"', '\'', '`').trim()
-        for (prefix in listOf("bearer ", "authorization:", "x-api-key:")) {
+        for (prefix in listOf("bearer ", "authorization:", "x-api-key:", "x-goog-api-key:")) {
             if (key.lowercase().startsWith(prefix)) key = key.substring(prefix.length).trim()
         }
         if (key.lowercase().startsWith("bearer ")) key = key.substring(7).trim()

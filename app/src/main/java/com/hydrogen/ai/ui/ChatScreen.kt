@@ -529,7 +529,14 @@ fun ChatScreen(
         )
     }
     Box(Modifier.fillMaxSize()) {
-        CompositionLocalProvider(LocalVisualMessage provides viewModel::addToDraft) {
+        val firstAnswerChat = state.activeConversationId
+        CompositionLocalProvider(
+            LocalVisualMessage provides viewModel::addToDraft,
+            LocalFirstPhoneSave provides { question, answer ->
+                viewModel.acceptFirstPhoneAnswer(firstAnswerChat, question, answer)
+            },
+            LocalFirstRouterSave provides viewModel::saveFirstRouterConnection
+        ) {
             ChatPanes(twoPane, drawerState, drawerOpenerFocus, chatList, chatPane)
         }
         if (voiceFullScreen) VoiceChatOverlay(voice)

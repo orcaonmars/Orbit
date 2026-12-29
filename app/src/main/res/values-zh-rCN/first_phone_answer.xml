@@ -1,0 +1,21 @@
+<resources>
+    <string name="first_phone_check">检查本机是否支持</string>
+    <string name="first_phone_notice">检查手机是否支持免费的本地模型。Google 可能会收集应用和设备的诊断数据。检查时不会发送任何问题。</string>
+    <string name="first_phone_title">在本机运行：免费、私密，无需密钥</string>
+    <string name="first_phone_small">Gemini Nano 是适合简短文字问答的小模型。回答由你的手机生成。</string>
+    <string name="first_phone_history">如果之后在这段对话中使用在线服务商发送消息，对方也可能收到之前的聊天记录。</string>
+    <string name="first_phone_unavailable">这部手机暂时无法使用 Gemini Nano，请选择其他服务商。</string>
+    <string name="first_phone_question">你的问题</string>
+    <string name="first_phone_ask">在本机提问</string>
+    <string name="first_phone_download">下载模型</string>
+    <string name="first_phone_follow_download">查看下载进度</string>
+    <string name="first_phone_download_size">需要先下载模型。下载开始后，如果 Android 提供了文件大小，这里就会显示。</string>
+    <string name="first_phone_downloading">正在下载模型。Android 尚未提供文件大小。</string>
+    <string name="first_phone_bytes">已下载 %1$s，共 %2$s</string>
+    <string name="first_phone_download_failed">下载未完成。请重试或选择其他服务商。</string>
+    <string name="first_phone_hosted">改用在线服务商</string>
+    <string name="first_phone_busy">本机模型正忙，可以改用在线服务商。</string>
+    <string name="first_phone_quota">Android 已暂停模型以节省电量，可以改用在线服务商。</string>
+    <string name="first_phone_failed">本机模型未能回答。请重试或选择其他服务商。</string>
+    <string name="first_phone_not_saved">未能将这条回答添加到对话中，你仍可在这里查看。</string>
+</resources>
