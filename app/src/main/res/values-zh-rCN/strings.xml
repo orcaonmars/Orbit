@@ -12,10 +12,10 @@
     <string name="widget_description">打字、拍照或说话，直接发给 Orbit。</string>
     <string name="switcher_search">搜索模型</string>
     <string name="switcher_clear_search">清除模型搜索内容</string>
-    <string name="switcher_no_matches">没有匹配的模型。</string>
+    <string name="switcher_no_matches">没有匹配的模型。试试模型或服务商的名称。</string>
     <string name="memory_search">搜索记忆</string>
     <string name="memory_clear_search">清除记忆搜索内容</string>
-    <string name="memory_no_matches">没有匹配的笔记。</string>
+    <string name="memory_no_matches">没有匹配的笔记。试试笔记中的词。</string>
     <string name="switcher_title">模型</string>
     <string name="switcher_back_services">返回服务商列表</string>
     <string name="start_recent">最近对话</string>
@@ -28,7 +28,7 @@
     <string name="studio_settings_done">完成</string>
     <string name="saved_prompts_search">搜索提示词</string>
     <string name="saved_prompts_clear_search">清除提示词搜索内容</string>
-    <string name="saved_prompts_no_results">没有匹配的提示词。</string>
+    <string name="saved_prompts_no_results">没有匹配的提示词。试试标题或提示词中的字词。</string>
     <string name="saved_prompts_load_failed">无法打开已保存的提示词，内容没有改变。</string>
     <string name="saved_prompts_save_failed">未能保存，上一版还在。</string>
     <string name="saved_prompts_conflict">提示词已在别处更改，请重新加载后再编辑。</string>
