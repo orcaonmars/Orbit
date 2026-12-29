@@ -143,6 +143,11 @@ def lines(file):
 
 check(lines(fonts / "OFL-SchibstedGrotesk.txt") == lines(app / "assets/licenses/OFL-SchibstedGrotesk.txt"), "Schibsted Grotesk license")
 
+install = (DOCS / "INSTALL.md").read_text(encoding="utf-8")
+for step in ("Settings > Security and privacy > Auto Blocker", "turn it back on",
+             "Google Play Protect", "Scan this app", "new version"):
+    check(step in install, step)
+
 guide = (DOCS / "PROVIDERS.md").read_text(encoding="utf-8")
 cards = (app / "java/com/hydrogen/ai/model/ProviderPresets.kt").read_text(encoding="utf-8")
 titles = re.findall(r'^\s+title = "([^"]+)"', cards, re.M)
