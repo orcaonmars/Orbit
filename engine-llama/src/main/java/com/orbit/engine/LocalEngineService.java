@@ -6,62 +6,57 @@ import android.os.*;
 import java.io.*;
 import java.nio.charset.StandardCharsets;
 import java.util.*;
-import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
-/** Bound in the private :engine process. Native objects are confined to a single executor. */
+/** Bound in the private :engine process. A recreated service still shares one native runtime. */
 public final class LocalEngineService extends Service {
-    private final ExecutorService worker = Executors.newSingleThreadExecutor();
-    private final Object state = new Object();
-    private Job active;
-    private static final class Job {
-        final int id; final Messenger peer;
-        boolean cancelled, started;
-        Job(Message m) { id=m.arg1; peer=m.replyTo; }
+    // JNI model/context are process-wide. Queue retirement and the next binding on the same worker.
+    // Only this worker accesses loadedLibrary; cancellation is a separate atomic JNI flag.
+    private static boolean loadedLibrary;
+    private static final EngineLifetime lifetime = new EngineLifetime(
+        Executors.newSingleThreadExecutor(),
+        NativeEngine::cancel,
+        () -> { if (loadedLibrary) NativeEngine.unload(); }
+    );
+    private EngineLifetime.Lease binding;
+    @Override public IBinder onBind(Intent intent) {
+        final EngineLifetime.Lease opened = lifetime.open();
+        binding = opened;
+        // Each binding has its own receiver. A queued message from a retired binding cannot use a new lease.
+        return new Messenger(new Handler(Looper.getMainLooper(), m -> handle(opened,m))).getBinder();
     }
-    private final Messenger inbox = new Messenger(new Handler(Looper.getMainLooper(), this::handle));
-    @Override public IBinder onBind(Intent intent) { return inbox.getBinder(); }
     @Override public boolean onUnbind(Intent intent) {
-        stopCurrent();
-        worker.execute(() -> { if (loadedLibrary) NativeEngine.unload(); });
+        retire();
         return false;
     }
-    @Override public void onDestroy() { stopCurrent(); worker.shutdown(); super.onDestroy(); }
-    private boolean loadedLibrary;
-    private void stopCurrent() {
-        synchronized(state) { if (active!=null) cancel(active); }
-    }
-    private void cancel(Job job) {
-        job.cancelled=true;
-        if(job.started) NativeEngine.cancel();
+    @Override public void onDestroy() { retire(); super.onDestroy(); }
+    private void retire() {
+        lifetime.retire(binding);
+        binding=null;
     }
     private static Bundle value(String key, String value) {
         Bundle b=new Bundle(); b.putString(key,value); return b;
     }
-    private static boolean reply(Job job,int kind,Bundle data) {
-        Message m=Message.obtain(null,kind,job.id,0);m.setData(data);
-        try { job.peer.send(m); return true; } catch(RemoteException ex){return false;}
+    private static boolean reply(Messenger peer,int id,int kind,Bundle data) {
+        Message m=Message.obtain(null,kind,id,0);m.setData(data);
+        try { peer.send(m); return true; } catch(RemoteException ex){return false;}
     }
-    private boolean handle(Message m) {
+    private boolean handle(EngineLifetime.Lease lease, Message m) {
         if(m.sendingUid!=android.os.Process.myUid() || m.replyTo==null)return true;
         int op=m.what;
-        Job job=new Job(m);
-        synchronized(state){
-            if(op==EngineWire.CANCEL){
-                if(active!=null && active.id==job.id && active.peer.equals(job.peer))cancel(active);
-                return true;
-            }
-            if(active!=null){reply(job,EngineWire.ERROR,value("code","busy"));return true;}
-            active=job;
+        int id=m.arg1;
+        Messenger peer=m.replyTo;
+        if(op==EngineWire.CANCEL){
+            lifetime.cancel(lease,id,peer);
+            return true;
         }
         Bundle args=m.getData();
-        worker.execute(()->{
+        EngineLifetime.Submission submission=lifetime.submit(lease,id,peer,job->{
             Bundle result=new Bundle(); int kind=EngineWire.OK;
+            boolean cancelled;
             try{
-                synchronized(state){
-                    if(job.cancelled)throw new IllegalStateException("cancelled");
-                    NativeEngine.resetCancel();loadedLibrary=true;job.started=true;
-                }
+                if(!lifetime.begin(job,()->{ NativeEngine.resetCancel();loadedLibrary=true; }))
+                    throw new IllegalStateException("cancelled");
                 switch(op){
                     case EngineWire.LOAD:
                         NativeEngine.load(modelPath(args.getString("path")),args.getInt("context",4096));break;
@@ -69,7 +64,8 @@ public final class LocalEngineService extends Service {
                     case EngineWire.GENERATE:
                         NativeEngine.generate(utf8(args.getString("prompt")),args.getInt("maxTokens",512),bytes->{
                             Bundle b=new Bundle();b.putByteArray("bytes",bytes);
-                            if(!reply(job,EngineWire.CHUNK,b))throw new IllegalStateException("disconnected");
+                            if(!lifetime.canReply(job) || !reply(peer,id,EngineWire.CHUNK,b))
+                                throw new IllegalStateException("disconnected");
                         }); break;
                     case EngineWire.BENCH: result=benchResult(NativeEngine.bench());break;
                     case EngineWire.METADATA:
@@ -82,12 +78,13 @@ public final class LocalEngineService extends Service {
                 }
             }catch(LinkageError ex){kind=EngineWire.ERROR;result=value("code","unavailable");}
              catch(IOException|RuntimeException ex){kind=EngineWire.ERROR;result=value("code",safeCode(ex.getMessage()));}
-            synchronized(state){
-                if(job.cancelled){kind=EngineWire.ERROR;result=value("code","cancelled");}
-                active=null;
-            }
-            reply(job,kind,result);
-        });return true;
+            finally { cancelled=lifetime.finish(job); }
+            if(cancelled){kind=EngineWire.ERROR;result=value("code","cancelled");}
+            reply(peer,id,kind,result);
+        });
+        if(submission!=EngineLifetime.Submission.ACCEPTED)
+            reply(peer,id,EngineWire.ERROR,value("code",submission==EngineLifetime.Submission.BUSY?"busy":"cancelled"));
+        return true;
     }
     static Bundle benchResult(long[] sample) {
         if (sample == null || sample.length != 2 || sample[0] <= 0 || sample[0] > Integer.MAX_VALUE ||
