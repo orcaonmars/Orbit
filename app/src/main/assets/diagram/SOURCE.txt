@@ -12,7 +12,7 @@ chart.js
 Made of:  vega 6.4.4, vega-lite 6.5.0, vega-interpreter 2.3.4 and their dependencies, with scripts/drawings/chart.js
 License:  BSD-3-Clause, ISC and MIT, see assets/licenses/charts.txt
 Built by: scripts/drawings, with every package version and checksum in its package-lock.json
-SHA-256 of the file:     a631d8f5a6e1c36e2e2032bddd6f03a522b98c7c62a1c0189f16100dfb994c91
+SHA-256 of the file:     8f59db7f4ad83836d4475a97a95928fbf3a462cc6f4fa9c9f7c775c06d845952
 
 Both files include scripts/drawings/webview.js for the WebView on Android 8.
 

@@ -1,6 +1,6 @@
 The libraries inside assets/document/word.js. scripts/drawings builds that file.
 
-docx 9.17.0 (MIT)
+docx 9.21.0 (MIT)
 ============================================================
 
 The MIT License (MIT)
