@@ -23,6 +23,11 @@ jobs:
           persist-credentials: false
           submodules: true
 
+      - name: Test the native metadata copy limit
+        run: |
+          c++ -std=c++17 -Wall -Wextra -Werror engine-llama/src/test/cpp/metadata_text_test.cpp -o "$RUNNER_TEMP/metadata-text-test"
+          "$RUNNER_TEMP/metadata-text-test"
+
       - name: Check install configuration and issue labels
         run: python .github/scripts/check_discovery.py
 
