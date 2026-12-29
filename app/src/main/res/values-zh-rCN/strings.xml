@@ -1456,7 +1456,6 @@
     <string name="ui_how_do_i_test_it">该怎么测试？</string>
     <string name="ui_long_chat_the_oldest_1_d_messages_aren_t">对话较长，最早的 %1$d 条消息不会发给此模型，但仍保留在对话中</string>
     <string name="ui_long_chat_the_oldest_message_isn_t_sent_to">对话较长，最早的 1 条消息不会发给此模型，但仍保留在对话中</string>
-    <string name="ui_looking_back_1_d_replies">回到前面的第 %1$d 条回复：%2$s</string>
     <string name="ui_more_providers">更多服务商</string>
     <string name="ui_openai_anthropic_local_models_and_more">OpenAI、Anthropic、本地模型等</string>
     <string name="example_see">查看示例</string>

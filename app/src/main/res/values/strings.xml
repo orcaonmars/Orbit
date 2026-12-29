@@ -1479,7 +1479,6 @@
     <string name="ui_how_do_i_test_it">How do I test it?</string>
     <string name="ui_long_chat_the_oldest_1_d_messages_aren_t">Long chat: the oldest %1$d messages aren\'t sent to this model. They stay in the chat</string>
     <string name="ui_long_chat_the_oldest_message_isn_t_sent_to">Long chat: the oldest message isn\'t sent to this model. It stays in the chat</string>
-    <string name="ui_looking_back_1_d_replies">Looking back %1$d replies: %2$s</string>
     <string name="ui_more_providers">More providers</string>
     <string name="ui_openai_anthropic_local_models_and_more">OpenAI, Anthropic, local models and more</string>
     <string name="example_see">See an example</string>

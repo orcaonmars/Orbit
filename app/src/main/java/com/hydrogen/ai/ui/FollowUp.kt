@@ -19,10 +19,12 @@ internal class FollowUp private constructor(
     private val index: Int,
     private val prompt: ChatMessage,
     private val answer: ChatMessage,
-    val question: String,
-    private val resources: Resources? = null
+    val question: String
 ) {
-    /** A retained press from another chat, version or draft must not affect the current one. */
+    /**
+     * A retained press from another chat, version or draft must not affect the current one. Chips show only under the
+     * newest reply, so a press that a newer reply has overtaken drafts nothing.
+     */
     fun draftFor(state: ChatUiState): String? {
         val active = state.activeConversation ?: return null
         val messages = active.messages
@@ -34,8 +36,7 @@ internal class FollowUp private constructor(
             val item = messages[it]
             item.role == MessageRole.ASSISTANT && item.status == MessageStatus.COMPLETED && !item.comparison
         }
-        return if (later == 0) question else resources?.getString(R.string.ui_looking_back_1_d_replies, later + 1, question)
-            ?: "Looking back ${later + 1} replies: $question"
+        return question.takeIf { later == 0 }
     }
 
     companion object {
@@ -79,7 +80,7 @@ internal class FollowUp private constructor(
                 val text = if (prompt.content.endsWith(english) || prompt.content.endsWith(localized))
                     question(R.string.ui_what_am_i_missing, "What am I missing?").second
                 else localized
-                FollowUp(chat.id, index, prompt, answer, text, resources)
+                FollowUp(chat.id, index, prompt, answer, text)
             }
         }
     }
