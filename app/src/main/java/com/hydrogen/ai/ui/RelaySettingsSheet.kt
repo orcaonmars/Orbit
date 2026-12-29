@@ -313,6 +313,10 @@ internal fun RelaySettingsSheet(
     LaunchedEffect(initialPreset) {
         initialPreset?.let {
             choose(it)
+            // Only the first-run free-key offer starts on Flash-Lite. Never replace a saved choice.
+            if (keyPageOnOpen && it == ProviderPreset.GOOGLE_GEMINI && !relayConfig.isConfigured) {
+                modelId = GoogleModelCatalog.FREE_SETUP_MODEL
+            }
             if (keyPageOnOpen && keyPageFrom == null && savedKeyFor(it.route, it.defaultBaseUrl) == null) openKeyPage(it)
         }
     }

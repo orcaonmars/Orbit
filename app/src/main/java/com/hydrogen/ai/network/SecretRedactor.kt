@@ -18,6 +18,7 @@ object SecretRedactor {
         Regex("""sk-proj-[A-Za-z0-9_\-]{6,}"""),
         Regex("""sk-svcacct-[A-Za-z0-9_\-]{6,}"""),
         Regex("""sk-[A-Za-z0-9_\-*]{12,}"""),
+        Regex("""AQ\.[A-Za-z0-9_-]{8,}(?:\.[A-Za-z0-9_-]+)*"""),
         Regex("""AIza[0-9A-Za-z_\-]{20,}"""),
         Regex("""gsk_[A-Za-z0-9]{10,}"""),
         Regex("""xai-[A-Za-z0-9]{10,}"""),

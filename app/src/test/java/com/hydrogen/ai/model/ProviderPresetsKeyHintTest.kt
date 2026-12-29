@@ -32,6 +32,19 @@ class ProviderPresetsKeyHintTest {
     }
 
     @Test
+    fun googleKeysKeepTheirContentAndTheHeaderLabelIsNotAnotherKey() {
+        for (key in listOf("AQ.demo-token-for-tests", "AIza" + "x".repeat(35))) {
+            assertNull(ProviderPresets.keyFormatHint(ProviderPreset.GOOGLE_GEMINI, key))
+            assertEquals(
+                "This looks like a key for Google Gemini. Check that you picked the right provider.",
+                ProviderPresets.keyFormatHint(ProviderPreset.CUSTOM, key)
+            )
+            assertEquals(key, ProviderPresets.cleanKey("X-Goog-Api-Key: $key"))
+            assertEquals(listOf(key), ProviderPresets.splitPastedKeys("X-Goog-Api-Key: $key"))
+        }
+    }
+
+    @Test
     fun cleanKeyStripsAuthorizationHeaderFollowedByBearer() {
         assertEquals("sk-abc", ProviderPresets.cleanKey("Authorization: Bearer sk-abc"))
     }

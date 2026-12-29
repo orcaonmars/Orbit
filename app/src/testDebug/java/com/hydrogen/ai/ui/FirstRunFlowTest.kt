@@ -50,6 +50,7 @@ import java.net.URL
 import java.util.concurrent.CopyOnWriteArrayList
 import java.util.concurrent.atomic.AtomicInteger
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -192,6 +193,7 @@ class FirstRunFlowTest {
         tap("Save and close")
         until("Gemini is ready") { model.uiState.value.readiness.configured }
         assertEquals(ProviderRoute.GOOGLE_AI_STUDIO_DIRECT, configs.loadConfig().route)
+        assertEquals("gemini-3.5-flash-lite", configs.loadConfig().modelId)
         assertEquals(KEY, keys.getToken(configs.loadConfig()))
         // The key is tried once, on the chosen model, the way a chat would use it.
         until("The new key was tested") { !model.uiState.value.isCheckingHealth && calls.isNotEmpty() }
@@ -201,6 +203,19 @@ class FirstRunFlowTest {
         assertEquals("Nothing from a chat goes along", listOf("Hi"), requests.single().messages.map { it.content })
         assertEquals(VerificationState.PASS, model.uiState.value.readiness.textGeneration)
         assertTrue("The test is not part of a chat", model.uiState.value.activeConversation?.messages.orEmpty().isEmpty())
+
+        val box = hasContentDescription("Message") and hasSetTextAction()
+        until("The message box is ready") { compose.onAllNodes(box).fetchSemanticsNodes().isNotEmpty() }
+        compose.onNode(box).performTextInput("First question")
+        assertEquals("Typing must not send", 1, requests.size)
+        compose.onNodeWithContentDescription("Send message").performClick()
+        until("The first answer is saved on disk") {
+            runBlocking { FileConversationStore(folder.root).loadConversations() }.any { chat ->
+                chat.messages.lastOrNull()?.content == "Demo reply"
+            }
+        }
+        assertEquals("gemini-3.5-flash-lite", requests.last().modelId)
+        assertEquals("First question", requests.last().messages.last().content)
     }
 
     @Test fun aKeyThatCannotChatIsSaidInTheChatAfterSetupCloses() {
@@ -413,6 +428,6 @@ class FirstRunFlowTest {
 
     private companion object {
         const val GEMINI = "Get a free Gemini key"
-        const val KEY = "made-up-key-for-this-test-0001"
+        const val KEY = "AQ.made-up-key-for-this-test-0001"
     }
 }

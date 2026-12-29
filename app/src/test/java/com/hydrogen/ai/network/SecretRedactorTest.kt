@@ -10,6 +10,12 @@ class SecretRedactorTest {
     private val segments = listOf("eyJ" + filler, "eyJ" + filler, filler).joinToString(".")
 
     @Test
+    fun googleAuthorizationKeyIsHiddenEvenWithoutAHeaderOrSavedKey() {
+        val key = "AQ.test-fixture_part.another-part"
+        assertEquals("Rejected [hidden]. Try again.", SecretRedactor.redact("Rejected $key. Try again."))
+    }
+
+    @Test
     fun redactShortKeyShapedPathSegmentsWithoutRemovingRouteSeparators() {
         val cases = listOf(
             "https://example.invalid/sk-test01/models" to "https://example.invalid/[hidden]/models",
