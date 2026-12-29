@@ -339,6 +339,8 @@
     <string name="ui_current_project">Current project</string>
     <string name="ui_delete">Delete %1$s?</string>
     <string name="ui_delete_all_local_data">Delete all local data</string>
+    <string name="privacy_read_policy">Read the privacy policy</string>
+    <string name="privacy_policy_unavailable">No browser could open the privacy policy.</string>
     <string name="ui_delete_conversation">Delete conversation?</string>
     <string name="ui_delete_everything">Delete everything</string>
     <string name="ui_delete_everything_on_this_phone">Delete everything on this phone?</string>
