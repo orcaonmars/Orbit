@@ -65,7 +65,9 @@ internal fun DeskFilePanel(
                     when {
                         page.parent == null && page.choices.isEmpty() ->
                             DeskHint(uiResources.getString(R.string.ui_no_folders_are_shared_for_browsing_choose_a_folder))
-                        page.choices.isEmpty() -> DeskHint(uiResources.getString(R.string.ui_there_are_no_items_to_show_here))
+                        page.choices.isEmpty() -> DeskHint(uiResources.getString(
+                            R.string.ui_there_are_no_items_to_show_here, uiResources.getString(R.string.ui_shared_folders)
+                        ))
                         else -> DeskHint(uiResources.getString(R.string.ui_keep_orbit_open_on_your_pc_each_folder_and))
                     }
                     if (page.limited) DeskHint(uiResources.getString(R.string.ui_only_part_of_this_folder_is_shown))

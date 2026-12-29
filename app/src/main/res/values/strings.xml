@@ -721,7 +721,9 @@
     <string name="ui_this_deletes_every_memory_note_from_this_phone_it">This deletes every memory note from this phone. It can\'t be undone.</string>
     <string name="ui_this_deletes_saved_error_reports_from_this_device_your">This deletes saved error reports from this device. Your chats and keys stay.</string>
     <string name="ui_this_deletes_the_pairing_key_on_this_phone_revoke">This deletes the pairing key on this phone. Revoke the phone on the PC too. Running tasks keep going.</string>
-    <string name="ui_this_folder_is_empty">This folder is empty.</string>
+    <string name="ui_this_folder_is_empty">This folder is empty. Enter another folder path below.</string>
+    <string name="companion_empty_folder_up">This folder is empty. Tap %1$s to select the parent folder.</string>
+    <string name="companion_folder_names_missing">The PC sent no names. Request the folder list again.</string>
     <string name="ui_this_isn_t_a_text_file_so_there_s">This isn\'t a text file, so there\'s no preview.</string>
     <string name="ui_this_photo_isn_t_available_on_this_phone">This photo isn’t available on this phone.</string>
     <string name="ui_this_reply_didn_t_form_a_complete_table_try">This reply didn’t form a complete table. Try a smaller batch.</string>
@@ -943,7 +945,7 @@
     <string name="ui_the_pc_shortened_this_preview">The PC shortened this preview.</string>
     <string name="ui_the_task_finished_without_a_message_check_the_shared">The task finished without a message. Check the shared folder on your PC or send a follow-up.</string>
     <string name="ui_theme">Theme</string>
-    <string name="ui_there_are_no_items_to_show_here">There are no items to show here.</string>
+    <string name="ui_there_are_no_items_to_show_here">No items to show. Tap %1$s to choose another folder.</string>
     <string name="ui_this_file_is_empty">This file is empty.</string>
     <string name="ui_this_phone_can_review_and_approve_changes_in_shared">This phone can review and approve changes in shared folders.</string>
     <string name="ui_those_characters_don_t_match_check_the_code_on">Those characters don’t match. Check the code on your PC.</string>
