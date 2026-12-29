@@ -234,6 +234,7 @@ dependencies {
     implementation(libs.noise)
     implementation(libs.okhttp)
     implementation(libs.zxing)
+    implementation("com.google.mlkit:genai-prompt:1.0.0")
 
     implementation(libs.kotlinx.serialization.json)
 
