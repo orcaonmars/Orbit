@@ -112,10 +112,11 @@ internal class OnDeviceBackend(
         private val ID = Regex("[0-9a-f]{64}")
         fun create(application: Context, nano: ChatBackend? = null): OnDeviceBackend {
             val ctx = application.applicationContext
-            val root = File(ctx.filesDir, "orbit_models")
+            val root = File(ctx.filesDir.canonicalFile, "orbit_models")
             fun resolve(id: String): File? {
                 if (!id.matches(ID)) return null
                 val file = File(root, "$id.gguf")
+                // Android may alias filesDir itself; never follow a link below that verified root.
                 return file.takeIf { it.isFile && it.canonicalFile == it.absoluteFile && it.length() > 0 }
             }
             val prefs = ctx.getSharedPreferences("orbit_phone_load", Context.MODE_PRIVATE)

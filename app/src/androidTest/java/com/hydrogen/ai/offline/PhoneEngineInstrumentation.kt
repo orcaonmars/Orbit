@@ -9,6 +9,14 @@ import android.os.Build
 import android.os.Bundle
 import android.os.Process
 import com.hydrogen.ai.MainActivity
+import com.hydrogen.ai.model.ChatMessage
+import com.hydrogen.ai.model.MessageRole
+import com.hydrogen.ai.model.ProviderRoute
+import com.hydrogen.ai.model.RelayConfig
+import com.hydrogen.ai.network.ChatDispatchRequest
+import com.hydrogen.ai.network.ChatDispatchResult
+import com.hydrogen.ai.network.OnDeviceBackend
+import java.security.MessageDigest
 import com.hydrogen.ai.network.PhoneEngineConnection
 import com.hydrogen.ai.network.PhoneFailure
 import com.hydrogen.ai.network.PhoneIssue
@@ -38,6 +46,21 @@ class PhoneEngineInstrumentation : Instrumentation() {
                 TinyPhoneWeights.write(file)
                 runBlocking {
                     withTimeout(90_000) {
+                        // Start via the same backend selected by the Activity, not just the native interface.
+                        val hash = MessageDigest.getInstance("SHA-256").digest(file.readBytes()).joinToString("") { "%02x".format(it) }
+                        val models = File(ctx.filesDir, "orbit_models").also { it.mkdirs() }
+                        val installed = File(models, "$hash.gguf")
+                        check(installed.createNewFile())
+                        try {
+                            file.copyTo(installed, overwrite = true)
+                            val config = RelayConfig(route = ProviderRoute.LOCAL_OFFLINE, modelId = "gguf:$hash")
+                            val question = ChatMessage("q", "c", MessageRole.USER, "Hello", 1)
+                            val request = ChatDispatchRequest("c", config.modelId, listOf(question), emptyList(),
+                                completionTokenBudget = 4)
+                            val chunks = StringBuilder()
+                            val answer = OnDeviceBackend.create(ctx).sendChat(request, config, null) { chunks.append(it.textDelta) }
+                            check(answer is ChatDispatchResult.Success && chunks.toString().trim() == "aaaa")
+                        } finally { installed.delete() }
                         PhoneEngineConnection(ctx).use { session ->
                             session.connect()
                             session.load(file.absolutePath, 512)
