@@ -13,6 +13,15 @@ class PhoneModelOfferTest {
         assertEquals(PhoneOffers.FOUR, PhoneHardware(true, 12_000_000_000L).recommendation())
     }
 
+    @Test fun retailTierSurvivesReservedMemoryWithoutInventingRamOnOlderPhones() {
+        assertEquals(PhoneOffers.TWO, PhoneHardware(true, 5_600_000_000L, 6_000_000_000L).recommendation())
+        assertEquals(PhoneOffers.FOUR, PhoneHardware(true, 11_300_000_000L, 12_000_000_000L).recommendation())
+        assertEquals(PhoneOffers.TWO, PhoneHardware(true, 11_300_000_000L, 0).recommendation())
+        assertNull(PhoneHardware(true, 5_600_000_000L, -1).recommendation())
+        assertNull(PhoneHardware(false, 11_300_000_000L, 12_000_000_000L).recommendation())
+        assertNull(PhoneHardware(true, 0, 12_000_000_000L).recommendation())
+    }
+
     @Test fun recommendedFilesArePinnedAndWifiOnlyByDefault() {
         for (model in listOf(PhoneOffers.TWO, PhoneOffers.FOUR)) {
             assertTrue(model.revision.matches(Regex("[a-f0-9]{40}")))

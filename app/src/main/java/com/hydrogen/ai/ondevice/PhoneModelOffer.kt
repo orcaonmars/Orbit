@@ -15,11 +15,13 @@ internal data class PhoneModelOffer(
     val url: String get() = "https://huggingface.co/$repo/resolve/$revision/$file"
 }
 
-internal data class PhoneHardware(val arm64: Boolean, val ramBytes: Long) {
-    // Use reported usable RAM, not a guess from the device's marketing name.
+internal data class PhoneHardware(val arm64: Boolean, val ramBytes: Long, val advertisedRamBytes: Long = 0) {
+    // Retail RAM selects an offer; it is never the available-memory budget for loading a model.
+    private val tierBytes: Long get() = advertisedRamBytes.takeIf { it > 0 } ?: ramBytes
+
     fun recommendation(): PhoneModelOffer? = when {
-        !arm64 || ramBytes < 6_000_000_000L -> null
-        ramBytes >= 12_000_000_000L -> PhoneOffers.FOUR
+        !arm64 || ramBytes <= 0 || tierBytes < 6_000_000_000L -> null
+        tierBytes >= 12_000_000_000L -> PhoneOffers.FOUR
         else -> PhoneOffers.TWO
     }
 }
