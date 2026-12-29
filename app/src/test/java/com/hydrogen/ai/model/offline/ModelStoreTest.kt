@@ -53,7 +53,8 @@ class ModelStoreTest {
     @Test fun preservesExpertCountsAndExplicitActiveParametersWithoutGuessingFromRoutingRatio() {
         val root = tmp.newFolder("files")
         val store = ModelStore(root)
-        val routed = entry.copy(parameters = 8_000_000_000L, experts = MoeExperts(64, 4))
+        // Without a measured rate, routed metadata alone must not imply the active parameter count.
+        val routed = entry.copy(parameters = 8_000_000_000L, experts = MoeExperts(64, 4), measuredSpeed = null)
         store.put(routed)
         val reopened = ModelStore(root)
         assertEquals(routed, reopened.list().single())

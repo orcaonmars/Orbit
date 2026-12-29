@@ -2,7 +2,7 @@ package com.hydrogen.ai.model.offline
 
 import java.util.Locale
 
-internal enum class SpeedSource { SOC_ESTIMATE, BENCHMARK, REPLIES }
+internal enum class SpeedSource { SOC_ESTIMATE, BENCHMARK, REPLIES, SAVED_MEASUREMENT }
 internal data class DecodeTiming(val tokens: Int, val milliseconds: Long) {
     fun rate(): Double? = if (tokens > 0 && milliseconds > 0) tokens * 1000.0 / milliseconds else null
 }
@@ -15,8 +15,14 @@ internal object SpeedEstimator {
 
     /** The expert-count ratio alone excludes shared/dense parameters; never multiply total by it. */
     fun estimate(socModel: String?, model: InstalledModel, benchmark: DecodeTiming? = null,
-                 replies: List<DecodeTiming> = emptyList()): SpeedEstimate =
-        estimate(socModel, model.parameters, model.activeParameters, benchmark, replies)
+                 replies: List<DecodeTiming> = emptyList()): SpeedEstimate {
+        val estimate = estimate(socModel, model.parameters, model.activeParameters, benchmark, replies)
+        // The app-private index keeps measurements for this device across process restarts.
+        if (estimate.source != SpeedSource.SOC_ESTIMATE) return estimate
+        return model.measuredSpeed?.takeIf { it.isFinite() && it > 0 }?.let {
+            SpeedEstimate(it, SpeedSource.SAVED_MEASUREMENT)
+        } ?: estimate
+    }
 
     /** Pass Build.SOC_MODEL (or null pre-31). Timings belong to this exact device and model. */
     fun estimate(socModel: String?, parameters: Long, activeParameters: Long? = null,
