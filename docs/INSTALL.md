@@ -11,6 +11,17 @@ can change your mind later without losing your chats.
 
 To check the file first, follow [Verify a download](../SECURITY.md#verify-a-download).
 
+### Samsung Auto Blocker
+
+If your Galaxy blocks the APK, [verify the download](../SECURITY.md#verify-a-download) first.
+Open **Settings > Security and privacy > Auto Blocker**. Turn it off, install Orbit,
+then turn it back on.
+
+### Google Play Protect
+
+If Google Play Protect asks to **Scan this app**, let it scan. You may see the prompt
+again for a new version. Stop if it warns that the app is harmful.
+
 ## With Obtainium
 
 [Obtainium](https://obtainium.imranr.dev/) installs apps from their own release pages and tells you about updates.
