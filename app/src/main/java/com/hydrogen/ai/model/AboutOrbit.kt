@@ -25,6 +25,9 @@ object AboutOrbit {
     const val PRIVACY = "Privacy and data"
     const val LICENSES = "Open source licenses"
 
+    /** The full privacy policy. Fixed here, so nothing in a chat can change where the button goes. */
+    const val PRIVACY_POLICY_URL = "https://github.com/orcaonmars/Orbit/blob/main/PRIVACY.md"
+
     const val APACHE_2 = "Apache License 2.0"
     const val MIT = "MIT License"
     const val ORBIT_LICENSE_LINE = "Orbit itself is free software under the $MIT."

@@ -98,4 +98,12 @@ class AboutOrbitTest {
         assertEquals(original.split(Regex("\\s+")).filter { it.isNotEmpty() }, paragraphs.flatMap { it.split(' ') })
         paragraphs.forEach { assertFalse(it, it.contains('\n')) }
     }
+
+    @Test fun privacyPolicyIsOneFixedHttpsPageInThisRepository() {
+        val url = java.net.URI(AboutOrbit.PRIVACY_POLICY_URL)
+        assertEquals("https", url.scheme)
+        assertEquals("github.com", url.host)
+        assertEquals("/orcaonmars/Orbit/blob/main/PRIVACY.md", url.path)
+        assertEquals(null, url.query)
+    }
 }

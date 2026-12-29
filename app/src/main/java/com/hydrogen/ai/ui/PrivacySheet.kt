@@ -57,7 +57,9 @@ fun PrivacySheet(
     otherProfiles: Boolean = false
 ) {
     val uiResources = LocalResources.current
+    val context = androidx.compose.ui.platform.LocalContext.current
     var confirming by remember { mutableStateOf(false) }
+    var policyFailed by remember { mutableStateOf(false) }
     var typed by remember { mutableStateOf("") }
 
     OrbitSheet(onDismiss = onDismiss) {
@@ -98,6 +100,18 @@ fun PrivacySheet(
                     }
                 }
             }
+
+            OrbitButton(
+                uiResources.getString(R.string.privacy_read_policy),
+                onClick = { policyFailed = !openWebPage(context, com.hydrogen.ai.model.AboutOrbit.PRIVACY_POLICY_URL) },
+                modifier = Modifier.fillMaxWidth(),
+                style = OrbitButtonStyle.Secondary
+            )
+            if (policyFailed) Text(
+                uiResources.getString(R.string.privacy_policy_unavailable),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
 
             Text(
                 uiResources.getString(R.string.ui_delete_all_local_data),
