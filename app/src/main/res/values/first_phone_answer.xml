@@ -1,8 +1,9 @@
 <resources>
     <string name="first_phone_check">Check this phone</string>
-    <string name="first_phone_notice">Check for a free on-device model. Google may collect app and device diagnostics; questions stay on your phone.</string>
+    <string name="first_phone_notice">Check for a free on-device model. Google may collect app and device diagnostics. No question is sent by this check.</string>
     <string name="first_phone_title">On this phone: free, private, no key</string>
-    <string name="first_phone_small">Gemini Nano is a small model for short text questions. Your question stays on this phone.</string>
+    <string name="first_phone_small">Gemini Nano is a small model for short text questions. It generates its answer on your phone.</string>
+    <string name="first_phone_history">If you later send a message to an online provider in this chat, it can receive the earlier messages too.</string>
     <string name="first_phone_unavailable">This phone can’t use Gemini Nano right now. Choose a provider instead.</string>
     <string name="first_phone_question">Your question</string>
     <string name="first_phone_ask">Ask on this phone</string>

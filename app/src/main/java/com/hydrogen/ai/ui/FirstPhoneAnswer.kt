@@ -121,6 +121,7 @@ internal fun FirstPhoneAnswer(model: PhoneModel, onHosted: (String) -> Unit, gem
             Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(space.l),
                 verticalArrangement = Arrangement.spacedBy(space.m)) {
                 Text(stringResource(R.string.first_phone_small), style = OrbitTheme.type.bodySmall)
+                Text(stringResource(R.string.first_phone_history), style = OrbitTheme.type.bodySmall, color = OrbitTheme.colors.muted)
                 if (status != PhoneModelStatus.AVAILABLE) {
                     val size = progress?.totalBytes
                     Text(when {
