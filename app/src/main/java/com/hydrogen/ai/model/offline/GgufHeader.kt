@@ -7,11 +7,16 @@ import java.nio.ByteBuffer
 import java.nio.ByteOrder
 import java.nio.charset.CodingErrorAction
 
+/** Routed experts per token. This is not the fraction of all model weights activated. */
+internal data class MoeExperts(val count: Long, val usedCount: Long) {
+    init { require(count in 1..0xffffffffL && usedCount in 1..count) }
+}
+
 /** Reads metadata, not tensors. Positions and counts are checked before allocating or seeking. */
 internal data class GgufHeader(
     val architecture: String, val layers: Long?, val embedding: Long?,
     val heads: Long?, val kvHeads: Long?, val keyLength: Long?, val valueLength: Long?,
-    val trainingContext: Long?
+    val trainingContext: Long?, val experts: MoeExperts? = null
 ) {
     companion object {
         fun read(file: File): GgufHeader = RandomAccessFile(file, "r").use { input ->
@@ -77,7 +82,7 @@ private class MetadataCursor(private val input: RandomAccessFile) {
         var arch: String? = null
         val dims = mutableMapOf<String,Long>()
         val fields = listOf("block_count", "embedding_length", "attention.head_count", "attention.head_count_kv",
-            "attention.key_length", "attention.value_length", "context_length")
+            "attention.key_length", "attention.value_length", "context_length", "expert_count", "expert_used_count")
         repeat(count.toInt()) {
             val key = string(1024)
             val type = number(4)
@@ -96,7 +101,11 @@ private class MetadataCursor(private val input: RandomAccessFile) {
         }
         val prefix = arch ?: bad()
         fun dim(s: String) = dims["$prefix.$s"]
+        val experts = dim("expert_count")?.let { n ->
+            dim("expert_used_count")?.takeIf { n in 1..0xffffffffL && it in 1..n }?.let { MoeExperts(n, it) }
+        }
         return GgufHeader(prefix, dim("block_count"), dim("embedding_length"), dim("attention.head_count"),
-            dim("attention.head_count_kv"), dim("attention.key_length"), dim("attention.value_length"), dim("context_length"))
+            dim("attention.head_count_kv"), dim("attention.key_length"), dim("attention.value_length"), dim("context_length"),
+            experts)
     }
 }

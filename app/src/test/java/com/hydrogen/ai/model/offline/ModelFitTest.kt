@@ -14,13 +14,13 @@ class ModelFitTest {
     @get:Rule val tmp = TemporaryFolder()
 
     /** Original metadata-only fixture; no model, tokenizer or external corpus. */
-    private fun fixture(big: Boolean = false): ByteArray {
+    private fun fixture(big: Boolean = false, extra: Map<String, Int> = emptyMap()): ByteArray {
         val buf = ByteArrayOutputStream()
         val order = if (big) ByteOrder.BIG_ENDIAN else ByteOrder.LITTLE_ENDIAN
         fun i(n: Int) = buf.write(ByteBuffer.allocate(4).order(order).putInt(n).array())
         fun l(n: Long) = buf.write(ByteBuffer.allocate(8).order(order).putLong(n).array())
         fun s(str: String) { val bytes = str.toByteArray(); l(bytes.size.toLong()); buf.write(bytes) }
-        buf.write("GGUF".toByteArray()); i(3); l(0); l(8)
+        buf.write("GGUF".toByteArray()); i(3); l(0); l(8L + extra.size)
         // Architecture is deliberately last. Skip irrelevant arrays of strings and integers.
         s("tokens.example"); i(9); i(8); l(2); s("alpha"); s("beta")
         s("weights.example"); i(9); i(4); l(2); i(3); i(5)
@@ -28,6 +28,7 @@ class ModelFitTest {
             "attention.head_count" to 16, "attention.head_count_kv" to 4, "context_length" to 8192)) {
             s("unit.$field"); i(4); i(value)
         }
+        for ((key, value) in extra) { s(key); i(4); i(value) }
         s("general.architecture"); i(8); s("unit")
         return buf.toByteArray()
     }
@@ -51,6 +52,18 @@ class ModelFitTest {
         }
         assertThrows(IOException::class.java) { GgufHeader.read(file(source.clone().also { it[0] = 0 })) }
         assertThrows(IOException::class.java) { GgufHeader.read(file(source.clone().also { it[23] = 127 })) }
+    }
+
+    @Test fun readsOnlyValidScalarExpertsForThisArchitecture() {
+        val counts = mapOf("unit.expert_count" to 64, "unit.expert_used_count" to 4)
+        for (big in listOf(false, true)) {
+            assertEquals(MoeExperts(64, 4), GgufHeader.read(file(fixture(big, counts))).experts)
+        }
+        assertNull(GgufHeader.read(file(fixture())).experts)
+        assertNull(GgufHeader.read(file(fixture(extra = counts - "unit.expert_used_count"))).experts)
+        assertNull(GgufHeader.read(file(fixture(extra = counts + ("unit.expert_used_count" to 65)))).experts)
+        assertNull(GgufHeader.read(file(fixture(extra = counts + ("unit.expert_used_count" to 0)))).experts)
+        assertNull(GgufHeader.read(file(fixture(extra = mapOf("other.expert_count" to 64, "other.expert_used_count" to 4)))).experts)
     }
 
     @Test fun considersAvailableAndTotalRamWithSeparateTightAndOversizeVerdicts() {

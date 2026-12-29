@@ -9,7 +9,9 @@ import kotlinx.serialization.json.*
 
 internal data class InstalledModel(
     val repo: String, val file: String, val sha256: String, val size: Long, val licence: String,
-    val quant: String, val parameters: Long, val visionFile: String? = null, val measuredSpeed: Double? = null
+    val quant: String, val parameters: Long, val visionFile: String? = null, val measuredSpeed: Double? = null,
+    // From the model header; the active parameter figure must come from explicit model metadata.
+    val experts: MoeExperts? = null, val activeParameters: Long? = null
 )
 
 /** App-private index. The file name from a remote repository is display metadata, never a local path. */
@@ -62,20 +64,25 @@ internal class ModelStore(filesDir: File) {
         put("repo", repo); put("file", file); put("sha256", sha256); put("size", size)
         put("licence", licence); put("quant", quant); put("parameters", parameters)
         visionFile?.let { put("visionFile", it) }; measuredSpeed?.let { put("measuredSpeed", it) }
+        experts?.let { e -> put("experts", buildJsonObject { put("count", e.count); put("usedCount", e.usedCount) }) }
+        activeParameters?.let { put("activeParameters", it) }
     }
 
     private fun decode(o: JsonObject): InstalledModel {
         fun s(key: String) = o.getValue(key).jsonPrimitive.let { require(it.isString); it.content }
         return InstalledModel(s("repo"), s("file"), s("sha256"), o.getValue("size").jsonPrimitive.long,
             s("licence"), s("quant"), o.getValue("parameters").jsonPrimitive.long,
-            o["visionFile"]?.let { s("visionFile") }, o["measuredSpeed"]?.jsonPrimitive?.double)
+            o["visionFile"]?.let { s("visionFile") }, o["measuredSpeed"]?.jsonPrimitive?.double,
+            o["experts"]?.jsonObject?.let { MoeExperts(it.getValue("count").jsonPrimitive.long, it.getValue("usedCount").jsonPrimitive.long) },
+            o["activeParameters"]?.jsonPrimitive?.long)
     }
 
     private fun valid(m: InstalledModel) = digest.matches(m.sha256) && m.size > 0 && m.parameters > 0 &&
         (m.repo == "" || HubModelLink.validRepo(m.repo)) && HubModelLink.validFile(m.file) &&
         m.licence.length in 1..256 && m.quant.length in 1..64 && m.licence.isNotBlank() && m.quant.isNotBlank() &&
         (m.visionFile == null || HubModelLink.validFile(m.visionFile)) &&
-        (m.measuredSpeed == null || (m.measuredSpeed.isFinite() && m.measuredSpeed > 0))
+        (m.measuredSpeed == null || (m.measuredSpeed.isFinite() && m.measuredSpeed > 0)) &&
+        (m.activeParameters == null || m.activeParameters in 1..m.parameters)
 
     companion object {
         const val FOLDER = "orbit_models"

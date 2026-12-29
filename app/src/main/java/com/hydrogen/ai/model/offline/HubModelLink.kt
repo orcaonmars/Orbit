@@ -25,10 +25,13 @@ internal data class HubModelLink(val repo: String, val revision: String? = null,
             val path = uri.rawPath ?: return null
             if (!path.startsWith("/") || path.contains("%2f", true) || path.contains("%5c", true)) return null
             val parts = uri.path.removePrefix("/").removeSuffix("/").split('/')
-            val marker = (1..2).firstOrNull { i -> parts.getOrNull(i) in listOf("blob", "resolve") && parts.size >= i + 3 }
+            // A canonical namespaced repository takes precedence over a legacy one-part repo.
+            // "blob" and "resolve" are valid repo names as well as route markers.
+            val marker = listOf(2, 1).firstOrNull { i -> parts.getOrNull(i) in listOf("blob", "resolve") && parts.size >= i + 3 }
             val repo = parts.take(marker ?: parts.size).joinToString("/")
             if (!validRepo(repo) || repo.substringBefore('/') in setOf("datasets", "spaces", "api", "models")) return null
             if (marker == null) return HubModelLink(repo)
+            if (path.endsWith('/')) return null
             val revision = parts[marker + 1]
             val file = parts.drop(marker + 2).joinToString("/")
             if (!component.matches(revision) || revision.contains("..") || !validFile(file)) return null

@@ -24,14 +24,47 @@ class ModelStoreTest {
         }
     }
 
+    @Test fun canonicalRepositoryNameWinsOverOnePartLegacyRoute() {
+        for (host in listOf("huggingface.co", "hf.co")) {
+            for (repo in listOf("blob", "resolve")) {
+                assertEquals(HubModelLink("demo/$repo"), HubModelLink.parse("https://$host/demo/$repo"))
+                for (form in listOf("blob", "resolve")) {
+                    assertEquals(HubModelLink("demo/$repo", "main", "q/model.gguf"),
+                        HubModelLink.parse("https://$host/demo/$repo/$form/main/q/model.gguf"))
+                    assertEquals(HubModelLink("gpt2", "main", "model.gguf"),
+                        HubModelLink.parse("https://$host/gpt2/$form/main/model.gguf"))
+                }
+            }
+        }
+    }
+
     @Test fun rejectsOtherOriginsAndAmbiguousPathsWithoutAnyNetworkAccess() {
         for (url in listOf("http://hf.co/a/b","https://hf.co.example/a/b","https://me@hf.co/a/b","https://hf.co:8443/a/b",
             "https://hf.co/datasets/a/b","https://hf.co/a/b/tree/main","https://hf.co/a/b?x=1",
             "https://hf.co/a/b/blob/main/%2e%2e/t.gguf","https://hf.co/a/b/resolve/main/a%2fb",
             "https://hf.co/a/b/resolve/main/%5cdir","https://hf.co/a/b/resolve/main/a%252fb",
-            "https://hf.co/a/b#other","https://huggingface.co/a/b/blob/main/")) {
+            "https://hf.co/a/b#other","https://huggingface.co/a/b/blob/main/",
+            "https://hf.co/demo/blob/resolve/main/model.gguf/","https://hf.co/demo/resolve/blob/main/../model.gguf",
+            "https://hf.co/demo/resolve/blob/main/a%2Fb")) {
             assertNull(url, HubModelLink.parse(url))
         }
+    }
+
+    @Test fun preservesExpertCountsAndExplicitActiveParametersWithoutGuessingFromRoutingRatio() {
+        val root = tmp.newFolder("files")
+        val store = ModelStore(root)
+        val routed = entry.copy(parameters = 8_000_000_000L, experts = MoeExperts(64, 4))
+        store.put(routed)
+        val reopened = ModelStore(root)
+        assertEquals(routed, reopened.list().single())
+        assertEquals(1.5, SpeedEstimator.estimate("SM8750", reopened.list().single()).tokensPerSecond, 0.0)
+        val withActive = routed.copy(activeParameters = 2_000_000_000L)
+        reopened.put(withActive)
+        assertEquals(withActive, ModelStore(root).list().single())
+        assertEquals(6.0, SpeedEstimator.estimate("SM8750", reopened.list().single()).tokensPerSecond, 0.0)
+        assertEquals(SpeedSource.BENCHMARK,
+            SpeedEstimator.estimate("SM8750", withActive, benchmark = DecodeTiming(50, 10_000)).source)
+        assertThrows(IllegalArgumentException::class.java) { store.put(withActive.copy(activeParameters = 9_000_000_000L)) }
     }
 
     @Test fun indexSurvivesReopenChecksSizeAndCleanupOnlyDeletesOwnedFiles() {

@@ -13,6 +13,11 @@ internal object SpeedEstimator {
     // Deliberately conservative 2B CPU starting estimates, not device benchmark results.
     private val seeds = mapOf("SM8750" to 6.0, "SM8650" to 5.0, "SM8550" to 4.0, "TENSOR G4" to 3.0)
 
+    /** The expert-count ratio alone excludes shared/dense parameters; never multiply total by it. */
+    fun estimate(socModel: String?, model: InstalledModel, benchmark: DecodeTiming? = null,
+                 replies: List<DecodeTiming> = emptyList()): SpeedEstimate =
+        estimate(socModel, model.parameters, model.activeParameters, benchmark, replies)
+
     /** Pass Build.SOC_MODEL (or null pre-31). Timings belong to this exact device and model. */
     fun estimate(socModel: String?, parameters: Long, activeParameters: Long? = null,
                  benchmark: DecodeTiming? = null, replies: List<DecodeTiming> = emptyList()): SpeedEstimate {
