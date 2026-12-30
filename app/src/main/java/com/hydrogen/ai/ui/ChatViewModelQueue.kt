@@ -47,7 +47,10 @@ internal fun ChatViewModel.editQueued(id: String) = _uiState.update { state ->
 
 /** Stops the reply on its way and sends this message next. What was already written stays. */
 internal fun ChatViewModel.sendQueuedNow(id: String) {
-    if (_uiState.value.isSending) {
+    val state = _uiState.value
+    // Recheck a retained press before it can interrupt an active reply, not just on delivery.
+    if (state.queued.none { it.id == id && it.chatId == state.activeConversationId }) return
+    if (state.isSending) {
         sendNext = id
         cancelActiveSend()
     } else {
