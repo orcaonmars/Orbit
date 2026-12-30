@@ -142,6 +142,35 @@ class OfflineBackendTest {
         assertEquals(2048, OfflinePrompt.context(8L shl 30))
         assertEquals(4096, OfflinePrompt.context(12L shl 30))
     }
+    @Test fun firstReplyCanFitWithoutLosingThePersonsInstructions() = runBlocking {
+        val question = turn(MessageRole.USER, "Say a.")
+        val notes = "Answer in French.\n\nSaved notes: keep this exact."
+        val content = OrbitInstructions.compose(PersonalProfile(), null, notes)
+        val messages = OrbitInstructions.applyTo(listOf(question), content, 1)
+        val session = Session()
+        // This fixture counts characters like the tiny model's byte vocabulary; the normal
+        // 2048-token phone context reserves 512 tokens for the reply.
+        assertTrue(content.length > 2048 - 512)
+        val prompt = OfflinePrompt.prepare(session, messages, 2048, 512)
+        assertTrue(prompt.endsWith(notes + "|user:Say a."))
+        assertTrue(prompt.length <= 1536)
+        // A larger context keeps Orbit's detailed default unchanged.
+        assertEquals("system:" + content + "|user:Say a.", OfflinePrompt.prepare(session, messages, 4096, 512))
+    }
+
+    @Test fun authoredInstructionsAndOverlongQuestionsAreNeverShortened() = runBlocking {
+        val authored = turn(MessageRole.SYSTEM, OrbitInstructions.DEFAULT_STYLE)
+        val question = turn(MessageRole.USER, "Say a.")
+        val session = Session()
+        suspend fun reason(messages: List<ChatMessage>) =
+            runCatching { OfflinePrompt.prepare(session, messages, 2048, 512) }.exceptionOrNull()
+        assertEquals(PhoneIssue.TOO_LONG, (reason(listOf(authored, question)) as PhoneFailure).issue)
+        val large = OrbitInstructions.compose(PersonalProfile(), null, "x".repeat(1800))
+        assertEquals(PhoneIssue.TOO_LONG, (reason(OrbitInstructions.applyTo(listOf(question), large, 1)) as PhoneFailure).issue)
+        assertEquals(PhoneIssue.TOO_LONG, (reason(OrbitInstructions.applyTo(
+            listOf(turn(MessageRole.USER, "y".repeat(2000))), OrbitInstructions.DEFAULT_STYLE, 1)) as PhoneFailure).issue)
+    }
+
     @Test fun crashDuringLoadPreventsNextStartFromReloadingIt() = runBlocking {
         val session = Session().apply { loadFailure = true }
         val marker = Marker()

@@ -109,6 +109,17 @@ jobs:
             "$adb" exec-out run-as io.github.orcaonmars.orbit.debug cat "files/offline-picker-$frame.png" > "device-results/offline-picker-$frame.png"
           done
 
+      - name: Retain only the cropped picker screenshots
+        if: ${{ steps.first_offline_answer.outcome == 'success' }}
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: offline-picker-${{ github.run_id }}-${{ github.run_attempt }}
+          retention-days: 14
+          if-no-files-found: error
+          path: |
+            device-results/offline-picker-before.png
+            device-results/offline-picker-after.png
+
       - name: Run the device tests one at a time
         if: ${{ always() && !cancelled() && steps.boot_emulator.outcome == 'success' }}
         timeout-minutes: 45

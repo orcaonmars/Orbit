@@ -78,13 +78,16 @@ class OfflineFirstAnswerInstrumentation : Instrumentation() {
                 val persisted = runBlocking {
                     withTimeout(60_000) {
                         val history = FileConversationStore(File(ctx.filesDir, "hydrogen_chats"))
-                        var found = history.loadConversations().firstOrNull { it.messages.lastOrNull()?.status == MessageStatus.COMPLETED &&
-                            it.messages.last().role == MessageRole.ASSISTANT }
-                        while (found == null) {
-                            delay(150)
-                            found = history.loadConversations().firstOrNull { it.messages.lastOrNull()?.status == MessageStatus.COMPLETED &&
-                                it.messages.last().role == MessageRole.ASSISTANT }
+                        suspend fun completed() = history.loadConversations().firstNotNullOfOrNull { chat ->
+                            val last = chat.messages.lastOrNull()
+                            if (last?.role != MessageRole.ASSISTANT) return@firstNotNullOfOrNull null
+                            check(last.status != MessageStatus.FAILED && last.status != MessageStatus.CANCELLED) {
+                                "Offline reply stopped: ${last.status}/${last.error?.category}; no prompt or reply logged"
+                            }
+                            chat.takeIf { last.status == MessageStatus.COMPLETED }
                         }
+                        var found = completed()
+                        while (found == null) { delay(150); found = completed() }
                         checkNotNull(found)
                     }
                 }
