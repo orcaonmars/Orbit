@@ -160,7 +160,9 @@ private fun JsonObject.capped() = DeskLeadCapped(micros("spentMicros", 0..Long.M
 })
 
 /** An empty result means the PC has no run, or none in a folder shared with this phone. */
-internal fun JsonElement.leadRun(programReview: Boolean = false): DeskLeadRun? {
+internal fun JsonElement.leadRun(): DeskLeadRun? = leadRun(programReview = false)
+
+internal fun JsonElement.leadRun(programReview: Boolean): DeskLeadRun? {
     val view = jsonObject["run"]?.jsonObject ?: return null
     // An approval covers these words, so a hidden, shortened or invisible part leaves the decision to the PC.
     var whole = true

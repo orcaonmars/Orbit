@@ -182,7 +182,7 @@ internal fun DeskLeadCard(
                 run.actions.forEach { action ->
                     when (action) {
                         // Written changes and an approval contradict each other, so only one of them is offered.
-                        DeskLeadAction.Approve -> OrbitButton(uiResources.getString(R.string.fleet_lead_approve), { act(action, "") {} },
+                        DeskLeadAction.Approve -> OrbitButton(uiResources.getString(if (run.programs) R.string.fleet_program_plan_approve else R.string.fleet_lead_approve), { act(action, "") {} },
                             enabled = ready && note.isBlank(), leadingIcon = OrbitIcons.Check)
                         DeskLeadAction.Decline -> OrbitButton(
                             uiResources.getString(if (note.isBlank()) R.string.fleet_lead_decline else R.string.fleet_lead_replan),
