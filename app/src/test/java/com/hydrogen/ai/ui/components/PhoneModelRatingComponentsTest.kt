@@ -9,6 +9,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
@@ -21,9 +22,11 @@ import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsNotSelected
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.assertWidthIsAtLeast
+import androidx.compose.ui.test.assertWidthIsEqualTo
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performSemanticsAction
@@ -169,15 +172,20 @@ class PhoneModelRatingComponentsTest {
 
     @Test @Config(qualifiers = "en-rUS-w320dp-h640dp")
     fun priorityChooserWrapsWithoutClippingOrOverlappingAtDoubleFontScale() {
+        // Make wrapping inevitable even with the test runner's font metrics: three 48 dp targets plus
+        // the row gaps cannot fit in 144 dp. Still exercise real layout and text at twice normal size.
+        val narrow = 144.dp
+        val chooserTag = "narrow-phone-priority-chooser"
         compose.setContent {
             var priority by remember { mutableStateOf(ModelPriority.BALANCED) }
             HydrogenAITheme {
                 val density = LocalDensity.current
                 CompositionLocalProvider(LocalDensity provides Density(density.density, fontScale = 2f)) {
-                    PhoneModelPriorityChooser(priority, { priority = it }, Modifier.width(224.dp))
+                    PhoneModelPriorityChooser(priority, { priority = it }, Modifier.width(narrow).testTag(chooserTag))
                 }
             }
         }
+        compose.onNodeWithTag(chooserTag).assertWidthIsEqualTo(narrow)
         val labels = listOf("Fastest", "Balanced", "Best quality")
         val bounds = labels.map { label ->
             compose.onNodeWithText(label).assertIsDisplayed()
@@ -196,6 +204,7 @@ class PhoneModelRatingComponentsTest {
             compose.onNodeWithText(label, useUnmergedTree = true)
                 .performSemanticsAction(SemanticsActions.GetTextLayoutResult) { it(layouts) }
             assertEquals(1, layouts.size)
+            assertEquals("Layout must actually use double font scale", 2f, layouts.single().layoutInput.density.fontScale, 0f)
             assertFalse("Large choice label must not be clipped", layouts.single().hasVisualOverflow)
             compose.onNodeWithText(label).performClick().assertIsSelected()
         }
