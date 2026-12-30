@@ -1,0 +1,4 @@
+<resources>
+    <string name="model_transfer_channel">模型下载</string>
+    <string name="model_transfer_notice">正在下载模型</string>
+</resources>

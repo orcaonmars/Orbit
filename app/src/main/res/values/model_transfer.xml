@@ -1,0 +1,4 @@
+<resources>
+    <string name="model_transfer_channel">Model downloads</string>
+    <string name="model_transfer_notice">Downloading a model</string>
+</resources>
