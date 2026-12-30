@@ -50,7 +50,7 @@ class OfflineFirstAnswerInstrumentation : Instrumentation() {
             check(!SharedPrefsRelayConfigStore(ctx).loadConfig().isConfigured)
             val store = ModelStore(ctx.filesDir)
             check(store.available().isEmpty())
-            val activity = startActivitySync(Intent(ctx, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+            var activity = startActivitySync(Intent(ctx, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
             try {
                 val choose = ctx.getString(R.string.top_bar_choose_model)
                 ui.click(choose)
@@ -118,6 +118,27 @@ class OfflineFirstAnswerInstrumentation : Instrumentation() {
                         }
                     }
                 }
+                // Reopen the real activity, then remove this file using its confirmed picker action.
+                runOnMainSync { activity.finish() }
+                waitForIdleSync()
+                activity = startActivitySync(Intent(ctx, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+                ui.waitFor(question)
+                ui.click(label)
+                val remove = ctx.getString(R.string.offline_remove_title, label)
+                ui.click(remove, scroll = true)
+                ui.click(ctx.getString(R.string.saved_prompts_cancel))
+                check(ModelStore(ctx.filesDir).resolve(hash)?.isFile == true)
+                ui.click(remove, scroll = true)
+                ui.click(ctx.getString(R.string.offline_remove_confirm))
+                runBlocking {
+                    withTimeout(10_000) {
+                        while (ModelStore(ctx.filesDir).list().any { it.sha256 == hash }) delay(50)
+                    }
+                }
+                check(ModelStore(ctx.filesDir).resolve(hash) == null && !installed.exists())
+                val retained = runBlocking { FileConversationStore(File(ctx.filesDir, "hydrogen_chats")).loadConversations() }.single { it.id == persisted.id }
+                check(retained.messages == persisted.messages && retained.preferredConnection == persisted.preferredConnection)
+                check(SharedPrefsRelayConfigStore(ctx).loadConfig().route == ProviderRoute.LOCAL_OFFLINE)
             } finally { runOnMainSync { activity.finish() } }
         }
         finish(if (result.isSuccess) Activity.RESULT_OK else Activity.RESULT_CANCELED,

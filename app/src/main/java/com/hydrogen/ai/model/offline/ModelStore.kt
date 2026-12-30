@@ -29,6 +29,25 @@ internal class ModelStore(filesDir: File) {
         require(valid(model))
         val previous = read()
         val all = previous.filterNot { it.sha256 == model.sha256 } + model
+        write(all)
+    }
+
+    /** Removes only this registered digest, never the original file selected for import. */
+    fun remove(expected: InstalledModel): Boolean = synchronized(lock) {
+        require(digest.matches(expected.sha256))
+        val records = read()
+        if (expected !in records) return false
+        val weight = File(folder, "${expected.sha256}.gguf").toPath()
+        if (!Files.notExists(weight, NOFOLLOW_LINKS) && !Files.isRegularFile(weight, NOFOLLOW_LINKS)) {
+            throw IOException("Invalid installed file")
+        }
+        // If space or permissions prevent cleanup, leave the row intact for a retry.
+        Files.deleteIfExists(weight)
+        write(records.filterNot { it.sha256 == expected.sha256 })
+        true
+    }
+
+    private fun write(all: List<InstalledModel>) {
         require(all.size <= MAX_MODELS)
         val json = buildJsonObject {
             put("version", 1)

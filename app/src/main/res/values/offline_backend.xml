@@ -11,4 +11,9 @@
     <string name="offline_picker_file">On this phone · %1$s</string>
     <string name="offline_picker_privacy">This chat runs on your phone. Orbit does not send these messages to an online provider.</string>
     <string name="offline_picker_model">On this phone</string>
+    <string name="offline_remove_title">Remove %1$s from this phone?</string>
+    <string name="offline_remove_confirm">Remove model</string>
+    <string name="offline_remove_notice">This deletes the downloaded model. Your chats and the original imported file stay. Orbit will not switch to an online service.</string>
+    <string name="offline_remove_changed">The installed model changed. Choose it again before removing it.</string>
+    <string name="offline_remove_failed">Could not remove the model. Check your storage and try again.</string>
 </resources>
