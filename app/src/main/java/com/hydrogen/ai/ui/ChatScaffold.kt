@@ -327,7 +327,9 @@ internal fun ChatScaffold(
                     ) {
                         TopBarModel(
                             // Before a provider works, the default id is an internal placeholder, so the pill asks instead.
-                            name = if (state.readiness.configured) ModelDisplayName.friendly(state.relayConfig.modelId)
+                            name = if (state.readiness.configured && state.relayConfig.route == com.hydrogen.ai.model.ProviderRoute.LOCAL_OFFLINE)
+                                offlinePickerName(state.relayConfig.modelId)
+                            else if (state.readiness.configured) ModelDisplayName.friendly(state.relayConfig.modelId)
                             else uiResources.getString(R.string.top_bar_choose_model),
                             readiness = state.readiness,
                             modifier = Modifier.weight(1f, fill = false)
