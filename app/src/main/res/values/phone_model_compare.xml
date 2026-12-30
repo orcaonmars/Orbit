@@ -1,0 +1,4 @@
+<resources>
+    <string name="phone_model_compare">Compare on-phone models</string>
+    <string name="phone_model_compare_hint">Choose by speed or quality.</string>
+</resources>

@@ -608,6 +608,7 @@ fun ChatScreen(
     }
     if (showSettings || desktopModelDraft != null) {
         RelaySettingsSheet(
+            phoneReplyBusy = state.isSending || state.isDeletingLocalData,
             relayConfig = state.relayConfig,
             hasToken = state.hasToken,
             maskedTokenLabel = state.maskedTokenLabel,

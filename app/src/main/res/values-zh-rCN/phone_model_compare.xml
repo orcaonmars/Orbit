@@ -1,0 +1,4 @@
+<resources>
+    <string name="phone_model_compare">比较本机模型</string>
+    <string name="phone_model_compare_hint">按速度或回答质量选择。</string>
+</resources>

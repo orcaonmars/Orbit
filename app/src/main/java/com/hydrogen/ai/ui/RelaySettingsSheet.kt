@@ -175,7 +175,8 @@ internal fun RelaySettingsSheet(
     backupKeysEnabled: Boolean = false,
     onBackupKeysEnabled: (Boolean) -> Unit = {},
     savedConnections: List<SavedConnection> = emptyList(),
-    onSwitchSaved: (SavedConnection) -> Unit = {}
+    onSwitchSaved: (SavedConnection) -> Unit = {},
+    phoneReplyBusy: Boolean = false
 ) {
     val uiResources = LocalResources.current
     // "Find models" saves the draft first, which changes relayConfig. A blank model is stored as the relay
@@ -427,6 +428,16 @@ internal fun RelaySettingsSheet(
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
+            // Keep deep-linked provider setup, key return and the paired-server review on their own task.
+            if (initialPreset == null && initialPcServer == null && !keyPageOnOpen && providerSearch.isBlank()) {
+                PhoneModelComparison(selected = relayConfig.modelId.takeIf { relayConfig.route == ProviderRoute.LOCAL_OFFLINE }.orEmpty(),
+                    busy = phoneReplyBusy || isCheckingHealth) { id ->
+                    onSave(ProviderRoute.LOCAL_OFFLINE, "", id, null, relayConfig.maxContextTokensBudget,
+                        relayConfig.maxImagesPerRequest, relayConfig.streamingEnabled, relayConfig.rememberTokenInKeystore,
+                        false, ReasoningMode.AUTO, null, OpenAiProtocol.CHAT_COMPLETIONS)
+                    onDismiss()
+                }
+            }
             val draft = matchConnectionDraft(
                 relayConfig, savedPreset, preset, effectiveUrl, modelId, openAiProtocol, tokenInput.isNotBlank()
             )
