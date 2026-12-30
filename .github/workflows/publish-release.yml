@@ -25,6 +25,8 @@ concurrency:
 
 jobs:
   build:
+    # The signing secrets. A person has to approve this job once the environment asks for a review.
+    environment: release
     runs-on: ubuntu-24.04
     timeout-minutes: 45
     steps:
