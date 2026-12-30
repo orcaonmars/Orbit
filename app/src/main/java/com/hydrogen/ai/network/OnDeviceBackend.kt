@@ -18,8 +18,13 @@ internal interface LoadMarker {
     fun begin(id: String, context: Int)
     fun clear(id: String)
 }
+internal data class FittedContext(val tokens: Int, val accepted: Boolean)
 internal fun interface PhoneFit {
-    fun accepts(file: File, context: Int): Boolean
+    fun inspect(file: File, requested: Int): FittedContext
+}
+internal fun fitContext(requested: Int, trained: Long?): Int {
+    if (trained != null && trained < 512L) throw PhoneFailure(PhoneIssue.FORMAT)
+    return minOf(requested.toLong(), trained ?: requested.toLong()).toInt()
 }
 internal class OnDeviceBackend(
     private val nano: ChatBackend?,
@@ -49,10 +54,11 @@ internal class OnDeviceBackend(
         val digest = config.modelId.removePrefix("gguf:")
         if (!config.modelId.startsWith("gguf:") || !digest.matches(ID)) throw PhoneFailure(PhoneIssue.NOT_INSTALLED)
         val file = resolve(digest) ?: throw PhoneFailure(PhoneIssue.NOT_INSTALLED)
-        val context = minOf(contextLimit(), config.maxContextTokensBudget).coerceIn(512, 4096)
-        if (marker.blocked(digest, context)) throw PhoneFailure(PhoneIssue.RESTART)
-        if (!fit.accepts(file, context)) throw PhoneFailure(PhoneIssue.NO_MEMORY)
-        return GgufLoad(digest, file, context)
+        val requested = minOf(contextLimit(), config.maxContextTokensBudget).coerceIn(512, 4096)
+        val fitted = fit.inspect(file, requested)
+        if (marker.blocked(digest, fitted.tokens)) throw PhoneFailure(PhoneIssue.RESTART)
+        if (!fitted.accepted) throw PhoneFailure(PhoneIssue.NO_MEMORY)
+        return GgufLoad(digest, file, fitted.tokens)
     }
 
     override suspend fun checkHealth(config: RelayConfig, bearerToken: String?): RelayHealthResult = withContext(Dispatchers.IO) {
@@ -141,12 +147,14 @@ internal class OnDeviceBackend(
                 }
             }
             fun memory() = ActivityManager.MemoryInfo().also { ctx.getSystemService(ActivityManager::class.java).getMemoryInfo(it) }
-            return OnDeviceBackend(nano, store::resolve, { store.available().map { it.sha256 } }, PhoneFit { file, context ->
+            return OnDeviceBackend(nano, store::resolve, { store.available().map { it.sha256 } }, PhoneFit { file, requested ->
+                val header = try { com.hydrogen.ai.model.offline.GgufHeader.read(file) }
+                    catch (_: IOException) { throw PhoneFailure(PhoneIssue.FORMAT) }
+                val context = fitContext(requested, header.trainingContext)
                 val mem = memory()
-                !mem.lowMemory && com.hydrogen.ai.model.offline.FitCheck.assess(
-                    com.hydrogen.ai.model.offline.GgufHeader.read(file), file.length(), context,
-                    mem.totalMem, mem.availMem
-                ).verdict != com.hydrogen.ai.model.offline.FitVerdict.WONT_FIT
+                FittedContext(context, !mem.lowMemory && com.hydrogen.ai.model.offline.FitCheck.assess(
+                    header, file.length(), context, mem.totalMem, mem.availMem
+                ).verdict != com.hydrogen.ai.model.offline.FitVerdict.WONT_FIT)
             }, { OfflinePrompt.context(memory().totalMem) }, marker, {
                 val session = PhoneEngineConnection(ctx)
                 try { session.connect(); session } catch (e: Throwable) { session.close(); throw e }

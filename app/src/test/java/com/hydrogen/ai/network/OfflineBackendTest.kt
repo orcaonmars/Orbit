@@ -9,6 +9,13 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class OfflineBackendTest {
+    @Test fun smallerTrainingWindowLimitsBothFitAndNativeContext() {
+        assertEquals(2048, fitContext(4096, 2048))
+        assertEquals(2048, fitContext(2048, 8192))
+        assertEquals(4096, fitContext(4096, null))
+        assertThrows(PhoneFailure::class.java) { fitContext(2048, 128) }
+    }
+
     private val digest = "f".repeat(64)
     private val config = RelayConfig(route = ProviderRoute.LOCAL_OFFLINE, modelId = "gguf:$digest")
     private fun turn(role: MessageRole, text: String) = ChatMessage(text, "x", role, text, 1)
@@ -58,7 +65,7 @@ class OfflineBackendTest {
         override fun clear(id: String) { values.remove(id) }
     }
     private fun backend(session: Session, marker: Marker = Marker(), memory: Boolean = true) =
-        OnDeviceBackend(null, { File("/example") }, { listOf(digest) }, PhoneFit { _, _ -> memory },
+        OnDeviceBackend(null, { File("/example") }, { listOf(digest) }, PhoneFit { _, c -> FittedContext(c, memory) },
             { 2048 }, marker, { session }, { it.name })
     private val request = ChatDispatchRequest("x", config.modelId, listOf(turn(MessageRole.USER, "Hello")), emptyList())
     @Test fun routerUsesOnlyLocalStreamAndNoKey() = runBlocking {
@@ -98,7 +105,7 @@ class OfflineBackendTest {
         val marker = Marker()
         var resolutions = 0
         val local = OnDeviceBackend(null, { id -> resolutions++; if (id == digest) File("/example") else null },
-            { listOf(digest) }, PhoneFit { _, _ -> false }, { 2048 }, marker,
+            { listOf(digest) }, PhoneFit { _, c -> FittedContext(c, false) }, { 2048 }, marker,
             { error("health must not bind the service") }, { it.name })
         suspend fun reason(id: String) = (local.checkHealth(config.copy(modelId = id), null) as RelayHealthResult.Failure).error.userMessage
         assertEquals("NO_MEMORY", reason(config.modelId))
@@ -115,7 +122,7 @@ class OfflineBackendTest {
             override suspend fun load(path: String, context: Int) { entered.complete(Unit); release.await() }
         }
         val marker = Marker()
-        val local = OnDeviceBackend(null, { File("/example") }, { listOf(digest) }, PhoneFit { _, _ -> true },
+        val local = OnDeviceBackend(null, { File("/example") }, { listOf(digest) }, PhoneFit { _, c -> FittedContext(c, true) },
             { 2048 }, marker, { session }, { it.name })
         val send = async { local.sendChat(request, config, null) {} }
         try {

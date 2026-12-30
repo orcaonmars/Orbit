@@ -105,13 +105,37 @@ class ProviderRelayFlowTest {
     private val google = RelayConfig(route = ProviderRoute.GOOGLE_AI_STUDIO_DIRECT, modelId = "gemini-2.5-flash")
     private val backup = ChatConnectionPreference(ProviderRoute.GEMINI_HYDROGEN_RELAY, "https://openrouter.ai/api/v1", "openai/gpt-5-mini")
 
-    private fun model(order: RelayOrder, backend: Backend, store: Store = Store()): ChatViewModel {
+    private fun model(order: RelayOrder, backend: ChatBackend, store: Store = Store(), initial: RelayConfig = google): ChatViewModel {
         val keys = InMemoryRelayCredentialStore().apply {
             setToken(google, "google-key")
             setToken(backup.applyTo(RelayConfig())!!, "router-key")
         }
-        return ChatViewModel(store, Config(google), keys, backend,
+        return ChatViewModel(store, Config(initial), keys, backend,
             relayOrderStore = InMemoryRelayOrderStore(order), elapsedMillis = { 0L }) { 5_000L }
+    }
+
+    @Test fun offlineFailureNeverOffersOrCallsAnEnabledHostedBackup() = runTest(dispatcher) {
+        val hosted = Backend()
+        var localCalls = 0
+        val backend = object : ChatBackend by hosted {
+            override suspend fun sendChat(request: ChatDispatchRequest, config: RelayConfig, bearerToken: String?,
+                onStreamDelta: suspend (StreamDelta) -> Unit): ChatDispatchResult {
+                if (config.route != ProviderRoute.LOCAL_OFFLINE) return hosted.sendChat(request, config, bearerToken, onStreamDelta)
+                localCalls++
+                assertNull(bearerToken)
+                return ChatDispatchResult.Failure(ProviderError(ProviderErrorCategory.QUOTA_DAILY_429, userMessage = "Local limit"))
+            }
+        }
+        val vm = model(RelayOrder(enabled = true, backups = listOf(backup)), backend,
+            initial = RelayConfig(route = ProviderRoute.LOCAL_OFFLINE, modelId = "nano"))
+        advanceUntilIdle()
+        vm.updateDraft("Keep this on the phone")
+        vm.sendMessage()
+        settle { localCalls > 0 && !vm.uiState.value.isSending }
+        assertEquals(1, localCalls)
+        assertNull(vm.uiState.value.relayReview)
+        assertTrue(hosted.calls.isEmpty())
+        assertEquals("Keep this on the phone", vm.uiState.value.activeConversation?.messages?.first()?.content)
     }
 
     @Test
