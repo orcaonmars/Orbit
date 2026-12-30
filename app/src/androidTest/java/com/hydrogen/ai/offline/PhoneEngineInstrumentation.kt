@@ -3,6 +3,7 @@ package com.hydrogen.ai.offline
 import android.app.Activity
 import android.app.Instrumentation
 import android.content.Context
+import android.content.ContextWrapper
 import android.content.Intent
 import android.content.pm.ApplicationInfo
 import android.os.Build
@@ -84,26 +85,50 @@ class PhoneEngineInstrumentation : Instrumentation() {
     }
 
     private suspend fun verifyRawEngine(ctx: Context, installed: File, original: File) {
-        PhoneEngineConnection(ctx).use { session ->
-            session.connect()
-            // Both files contain the same tiny synthetic GGUF; only the installed digest is eligible.
-            val refusal = runCatching { session.load(original.absolutePath, 512) }.exceptionOrNull()
-            check(refusal is PhoneFailure && refusal.issue == PhoneIssue.FORMAT)
-            session.load(installed.absolutePath, 512)
-            check(session.metadata().first.contains("Orbit"))
-            check(session.count("hello") > 0)
-            val six = StringBuilder()
-            session.generate("hello", 6) { six.append(it) }
-            check(six.toString().trim() == "aaaaaa")
-            var cancelled = false
-            var sawChunk = false
-            try {
-                session.generate("hello", 128) {
-                    sawChunk = true
-                    throw CancellationException("Stop local reply")
+        // Emulate the two legitimate spellings of Android app storage even on devices with no built-in alias.
+        val aliasDirectory = Files.createTempDirectory(ctx.cacheDir.toPath(), "engine-root-alias-")
+        val alias = aliasDirectory.resolve("profile")
+        val leaf = File(installed.parentFile, "0".repeat(64) + ".gguf")
+        var createdLeaf = false
+        try {
+            Files.createSymbolicLink(alias, ctx.filesDir.toPath())
+            check(!Files.exists(leaf.toPath(), java.nio.file.LinkOption.NOFOLLOW_LINKS))
+            Files.createSymbolicLink(leaf.toPath(), original.toPath())
+            createdLeaf = true
+            val aliasedContext = object : ContextWrapper(ctx) {
+                override fun getFilesDir(): File = alias.toFile()
+            }
+            val aliasedModel = File(File(aliasedContext.filesDir, "orbit_models"), installed.name)
+            check(Files.isSameFile(aliasedModel.toPath(), installed.toPath()))
+            PhoneEngineConnection(aliasedContext).use { session ->
+                session.connect()
+                // The same synthetic GGUF is not eligible outside the installed location or through a leaf link.
+                val traversal = File(aliasedContext.filesDir, "orbit_models/../" + original.name)
+                val linkedModel = File(File(aliasedContext.filesDir, "orbit_models"), leaf.name)
+                for (wrong in listOf(original, traversal, linkedModel)) {
+                    val refusal = runCatching { session.load(wrong.absolutePath, 512) }.exceptionOrNull()
+                    check(refusal is PhoneFailure && refusal.issue == PhoneIssue.FORMAT)
                 }
-            } catch (_: CancellationException) { cancelled = true }
-            check(cancelled && sawChunk)
+                session.load(aliasedModel.absolutePath, 512)
+                check(session.metadata().first.contains("Orbit"))
+                check(session.count("hello") > 0)
+                val six = StringBuilder()
+                session.generate("hello", 6) { six.append(it) }
+                check(six.toString().trim() == "aaaaaa")
+                var cancelled = false
+                var sawChunk = false
+                try {
+                    session.generate("hello", 128) {
+                        sawChunk = true
+                        throw CancellationException("Stop local reply")
+                    }
+                } catch (_: CancellationException) { cancelled = true }
+                check(cancelled && sawChunk)
+            }
+        } finally {
+            if (createdLeaf) Files.deleteIfExists(leaf.toPath())
+            Files.deleteIfExists(alias)
+            Files.deleteIfExists(aliasDirectory)
         }
     }
 

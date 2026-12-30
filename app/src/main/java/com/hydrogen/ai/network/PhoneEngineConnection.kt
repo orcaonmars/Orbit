@@ -110,8 +110,10 @@ internal class PhoneEngineConnection(private val context: Context) : ServiceConn
         }
     }
     override suspend fun load(path: String, context: Int) {
-        val descriptor = try { InstalledModelInput.open(this.context.filesDir, path) }
-            catch (_: java.io.IOException) { throw PhoneFailure(PhoneIssue.FORMAT) }
+        val descriptor = try {
+            val files = this.context.filesDir
+            InstalledModelInput.open(files, installedModelPathForEngine(files, path))
+        } catch (_: java.io.IOException) { throw PhoneFailure(PhoneIssue.FORMAT) }
         descriptor.use { model ->
             call(EngineWire.LOAD, Bundle().apply {
                 putParcelable(EngineWire.MODEL_DESCRIPTOR, model)
