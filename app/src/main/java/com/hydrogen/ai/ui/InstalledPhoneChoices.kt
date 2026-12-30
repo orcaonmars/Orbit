@@ -96,6 +96,7 @@ internal fun InstalledPhoneChoices(inventory: PhoneInventory, query: String, sel
     val scope = rememberCoroutineScope()
     var check by remember { mutableStateOf(false) }
     var checking by remember { mutableStateOf(false) }
+    var removing by remember { mutableStateOf(false) }
     val speedChecks = rememberPickerSpeedChecks()
     val soc = phoneRatingSoc()
     if (query.isBlank()) {
@@ -103,12 +104,12 @@ internal fun InstalledPhoneChoices(inventory: PhoneInventory, query: String, sel
     }
     if (inventory.nanoPossible && "Gemini Nano".contains(query, ignoreCase = true)) {
         OrbitListRow("Gemini Nano", subtitle = stringResource(R.string.first_phone_notice),
-            selected = selected == "nano", enabled = !checking && speedChecks.running == null, onClick = { check = true })
+            selected = selected == "nano", enabled = allowRemoval && !checking && !removing && speedChecks.running == null, onClick = { check = true })
         // The system model does not publish its weight size, quantization or parameter count.
         val nano = PhoneModelCandidate("nano", null, null, null, null, inventory.nanoMeasuredSpeed)
         PhoneModelRatingLines(PhoneModelRatings.rate(nano, soc))
         if (selected == "nano" || inventory.nanoMeasuredSpeed != null) {
-            TestInstalledPhoneSpeed("nano", speedChecks, allowRemoval && !checking, onRemoved)
+            TestInstalledPhoneSpeed("nano", "Gemini Nano", speedChecks, allowRemoval && !checking && !removing, onRemoved)
         }
     }
     if (check) OrbitDialog(title = "Gemini Nano", onDismiss = { check = false },
@@ -128,7 +129,6 @@ internal fun InstalledPhoneChoices(inventory: PhoneInventory, query: String, sel
         }, dismiss = OrbitDialogAction(stringResource(R.string.saved_prompts_cancel)) { check = false }
     ) { Text(stringResource(R.string.first_phone_notice)) }
     var pending by remember { mutableStateOf<InstalledModel?>(null) }
-    var removing by remember { mutableStateOf(false) }
     pending?.let { model ->
         OrbitDialog(title = stringResource(R.string.offline_remove_title, model.file),
             onDismiss = { if (!removing) pending = null },
@@ -155,10 +155,10 @@ internal fun InstalledPhoneChoices(inventory: PhoneInventory, query: String, sel
                 Column(Modifier.fillMaxWidth()) {
                     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                         OrbitListRow(file.file, selected = selected == id, modifier = Modifier.weight(1f),
-                            enabled = !removing && speedChecks.running == null, subtitle = stringResource(
+                            enabled = allowRemoval && !removing && !checking && speedChecks.running == null, subtitle = stringResource(
                                 R.string.offline_picker_file, android.text.format.Formatter.formatShortFileSize(ctx, file.size)
                             ), onClick = { choose(id) })
-                        IconButton(enabled = allowRemoval && !removing && speedChecks.running == null, onClick = { pending = file }) {
+                        IconButton(enabled = allowRemoval && !removing && !checking && speedChecks.running == null, onClick = { pending = file }) {
                             Icon(OrbitIcons.Delete, contentDescription = stringResource(R.string.offline_remove_title, file.file))
                         }
                     }
@@ -166,7 +166,7 @@ internal fun InstalledPhoneChoices(inventory: PhoneInventory, query: String, sel
                         file.quant, file.measuredWordsPerSecond, file.activeParameters)
                     PhoneModelRatingLines(PhoneModelRatings.rate(candidate, soc))
                     val canTry = candidate.fit == FitVerdict.RUNS_WELL || candidate.fit == FitVerdict.TIGHT
-                    TestInstalledPhoneSpeed(id, speedChecks, allowRemoval && !removing && canTry, onRemoved)
+                    TestInstalledPhoneSpeed(id, file.file, speedChecks, allowRemoval && !removing && !checking && canTry, onRemoved)
                 }
             }
         }

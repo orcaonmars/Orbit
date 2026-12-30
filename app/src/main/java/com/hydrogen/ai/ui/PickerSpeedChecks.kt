@@ -46,12 +46,12 @@ internal fun rememberPickerSpeedChecks(): PickerSpeedChecks {
 }
 
 @Composable
-internal fun TestInstalledPhoneSpeed(id: String, checks: PickerSpeedChecks, enabled: Boolean, refresh: () -> Unit) {
+internal fun TestInstalledPhoneSpeed(id: String, name: String, checks: PickerSpeedChecks, enabled: Boolean, refresh: () -> Unit) {
     val ctx = LocalContext.current.applicationContext
     val lifecycle = LocalLifecycleOwner.current.lifecycle
     val scope = rememberCoroutineScope()
     val latestRefresh by rememberUpdatedState(refresh)
-    PhoneModelSpeedTestAction(running = checks.running == id, enabled = enabled && checks.running == null, onTest = {
+    PhoneModelSpeedTestAction(running = checks.running == id, modelName = name, enabled = enabled && checks.running == null, onTest = {
         if (checks.running == null && enabled && lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED)) {
             checks.running = id
             checks.message = null
