@@ -66,8 +66,10 @@ internal class PhoneEngineConnection(private val context: Context) : ServiceConn
     }
 
     // A closed channel can still contain accepted messages. Do not publish that buffered output after a disconnect.
+    override val bindingAlive: Boolean get() = !dead.get() && remote.binder.isBinderAlive
+
     private fun ensureAlive() {
-        if (dead.get() || !remote.binder.isBinderAlive) {
+        if (!bindingAlive) {
             lost()
             throw PhoneFailure(PhoneIssue.DIED)
         }
