@@ -19,6 +19,12 @@ internal data class GgufHeader(
     val trainingContext: Long?, val experts: MoeExperts? = null, val weightFileCount: Int = 1
 ) {
     companion object {
+        /** Count tensor dimensions for a local file without guessing from its size or file name. */
+        fun inspectForImport(file: File): Pair<GgufHeader, Long> = RandomAccessFile(file, "r").use {
+            val cursor = MetadataCursor(it)
+            cursor.readHeader() to cursor.readParameterCount()
+        }
+
         fun read(file: File): GgufHeader = RandomAccessFile(file, "r").use { input ->
             val cursor = MetadataCursor(input)
             cursor.readHeader()
@@ -27,6 +33,7 @@ internal data class GgufHeader(
 }
 
 private class MetadataCursor(private val input: RandomAccessFile) {
+    private var tensorCount = 0L
     private val limit = minOf(input.length(), 64L * 1024 * 1024)
     private var order = ByteOrder.LITTLE_ENDIAN
     private fun bad(): Nothing = throw IOException("Invalid or unsupported GGUF metadata")
@@ -76,7 +83,8 @@ private class MetadataCursor(private val input: RandomAccessFile) {
         if (!bytes(4).contentEquals("GGUF".toByteArray(Charsets.US_ASCII))) bad()
         val v = number(4)
         if (v == 0x03000000L) order = ByteOrder.BIG_ENDIAN else if (v != 2L && v != 3L) bad()
-        if (number(8) !in 0..1_000_000L) bad()
+        tensorCount = number(8)
+        if (tensorCount !in 0..1_000_000L) bad()
         val count = number(8)
         if (count !in 1..65_536L) bad()
         var arch: String? = null
@@ -122,4 +130,33 @@ private class MetadataCursor(private val input: RandomAccessFile) {
             dim("attention.head_count_kv"), dim("attention.key_length"), dim("attention.value_length"), dim("context_length"),
             experts, weightFileCount)
     }
+    fun readParameterCount(): Long {
+        if (tensorCount !in 1..1_000_000L) bad()
+        var total = 0L
+        var largestOffset = 0L
+        var minWeightBytes = 0L
+        repeat(tensorCount.toInt()) {
+            if (string(1024).isBlank()) bad()
+            val rank = number(4)
+            if (rank !in 1..4) bad()
+            var elements = 1L
+            repeat(rank.toInt()) {
+                val dim = number(8)
+                if (dim < 1 || elements > Long.MAX_VALUE / dim) bad()
+                elements *= dim
+            }
+            if (total > Long.MAX_VALUE - elements) bad()
+            total += elements
+            number(4) // Tensor storage kind is interpreted by the native loader.
+            val offset = number(8)
+            if (offset < 0 || offset >= input.length()) bad()
+            largestOffset = maxOf(largestOffset, offset)
+            // A lower bound only. The native loader validates the quantization block layout.
+            minWeightBytes += elements / 8
+        }
+        val payload = input.length() - input.filePointer
+        if (largestOffset >= payload || minWeightBytes > payload) bad()
+        return total
+    }
+
 }
