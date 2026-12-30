@@ -6,6 +6,9 @@ import android.content.pm.ApplicationInfo
 import android.os.Build
 import android.os.Bundle
 import android.accessibilityservice.AccessibilityService
+import android.accessibilityservice.AccessibilityServiceInfo
+import android.view.accessibility.AccessibilityNodeInfo
+import android.view.accessibility.AccessibilityWindowInfo
 import android.content.Intent
 import android.graphics.Bitmap
 import android.graphics.Color
@@ -41,6 +44,7 @@ import com.hydrogen.ai.ui.document.WordExport
 import java.io.ByteArrayOutputStream
 import java.io.File
 import java.util.zip.ZipFile
+import java.util.concurrent.TimeoutException
 import kotlinx.coroutines.runBlocking
 
 /**
@@ -80,6 +84,7 @@ class PdfExportInstrumentation : Instrumentation() {
                 targetContext.applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE != 0) {
                 "This test requires disposableSynthetic=true on a disposable debug emulator"
             }
+            verifyPickerDismissal()
             val markdown = buildString {
                 appendLine("Synthetic export notes")
                 appendLine()
@@ -260,24 +265,131 @@ class PdfExportInstrumentation : Instrumentation() {
                 uiAutomation.takeScreenshot().compress(Bitmap.CompressFormat.PNG, 100, it)
             }
         }
-        ui.click(targetContext.getString(R.string.document_save_word), scroll = true)
-        val end = System.nanoTime() + 15_000_000_000
-        while (uiAutomation.rootInActiveWindow?.packageName?.contains("documentsui") != true) {
-            check(System.nanoTime() < end) { "The file picker didn't open" }
-            Thread.sleep(100)
+        val originalFlags = uiAutomation.serviceInfo.flags
+        fun setWindowFlags(flags: Int) {
+            uiAutomation.serviceInfo = uiAutomation.serviceInfo.apply { this.flags = flags }
         }
-        // On Android 8 the first Back can close only the keyboard. Never send Back to the app.
-        val closeBy = System.nanoTime() + 15_000_000_000
-        while (true) {
-            val owner = uiAutomation.rootInActiveWindow?.packageName?.toString()
-            if (owner == targetContext.packageName) break
-            check(System.nanoTime() < closeBy) { "The file picker didn't return to Orbit" }
-            if (owner?.contains("documentsui") == true) {
-                check(uiAutomation.performGlobalAction(AccessibilityService.GLOBAL_ACTION_BACK))
-                Thread.sleep(700)
-            } else Thread.sleep(100)
+        try {
+            setWindowFlags(originalFlags or AccessibilityServiceInfo.FLAG_RETRIEVE_INTERACTIVE_WINDOWS)
+            ui.click(targetContext.getString(R.string.document_save_word), scroll = true)
+            val end = System.nanoTime() + 15_000_000_000
+            while (pickerState() !in pickerStates) {
+                check(System.nanoTime() < end) { "The file picker didn't open" }
+                Thread.sleep(100)
+            }
+            closePicker()
+        } finally {
+            setWindowFlags(originalFlags)
         }
         ui.waitFor(targetContext.getString(R.string.document_save_word), scroll = true)
+    }
+
+    private enum class PickerState { KEYBOARD, PICKER, ORBIT, TRANSITION }
+
+    /** Confirm the input-focused app, not just an accessibility root cached during an animation. */
+    private fun pickerState(): PickerState {
+        if (Build.VERSION.SDK_INT >= 34) uiAutomation.clearCache()
+        val windows = uiAutomation.windows
+        val focused = windows.singleOrNull { it.type == AccessibilityWindowInfo.TYPE_APPLICATION && it.isFocused }
+        val root = focused?.root ?: return PickerState.TRANSITION
+        if (!root.refresh()) return PickerState.TRANSITION
+        val owner = root.packageName?.toString() ?: return PickerState.TRANSITION
+        if (owner == targetContext.packageName) return PickerState.ORBIT
+        if (!owner.endsWith(".documentsui") || !hasVisibleNameEditor(root)) return PickerState.TRANSITION
+        return if (windows.any { it.type == AccessibilityWindowInfo.TYPE_INPUT_METHOD })
+            PickerState.KEYBOARD else PickerState.PICKER
+    }
+
+    private fun hasVisibleNameEditor(node: AccessibilityNodeInfo): Boolean =
+        (node.isEditable && node.isEnabled && node.isVisibleToUser) ||
+            (0 until node.childCount).any { node.getChild(it)?.let(::hasVisibleNameEditor) == true }
+
+    /**
+     * A focused picker can report no keyboard until its auto-focus request is processed.
+     * Confirm the same fully loaded state over a settling interval, and never press Back twice
+     * in it, even if Android keeps returning a stale accessibility window.
+     */
+    private class PickerDismissal {
+        private var previous = PickerState.TRANSITION
+        private var sinceMs = 0L
+        private var keyboardBackSent = false
+        private var pickerBackSent = false
+
+        fun ready(state: PickerState, nowMs: Long): Boolean {
+            if (state != previous) {
+                previous = state
+                sinceMs = nowMs
+                return false
+            }
+            return nowMs - sinceMs >= 2_000 && !pickerBackSent &&
+                (state == PickerState.PICKER || (state == PickerState.KEYBOARD && !keyboardBackSent))
+        }
+
+        fun sent(state: PickerState) {
+            if (state == PickerState.KEYBOARD) keyboardBackSent = true else pickerBackSent = true
+        }
+
+        fun describe(): String = "$previous, keyboard Back=$keyboardBackSent, picker Back=$pickerBackSent"
+    }
+
+    private fun closePicker() {
+        val end = System.nanoTime() + 15_000_000_000
+        val dismissal = PickerDismissal()
+        while (true) {
+            val state = pickerState()
+            if (state == PickerState.ORBIT) return
+            check(System.nanoTime() < end) { "The file picker didn't return to Orbit (${dismissal.describe()})" }
+            if (dismissal.ready(state, System.nanoTime() / 1_000_000)) {
+                // DocumentsUI auto-opens the IME after its first frame. In addition to the
+                // stable snapshots, require a quiet accessibility window and sample it again.
+                // On Android 8 the first Back may close only the keyboard; only a confirmed
+                // later keyboard-free picker is eligible for the second Back.
+                try {
+                    uiAutomation.waitForIdle(750, 1_500)
+                } catch (_: TimeoutException) {
+                    Thread.sleep(100)
+                    continue
+                }
+                val confirmed = pickerState()
+                if (confirmed == PickerState.ORBIT) return
+                check(System.nanoTime() < end) { "The file picker didn't return to Orbit (${dismissal.describe()})" }
+                if (dismissal.ready(confirmed, System.nanoTime() / 1_000_000) && confirmed == state) {
+                    check(uiAutomation.performGlobalAction(AccessibilityService.GLOBAL_ACTION_BACK))
+                    dismissal.sent(confirmed)
+                }
+            }
+            Thread.sleep(100)
+        }
+    }
+
+    /** The same navigation decisions, with the delayed keyboard sequence from a real emulator. */
+    private fun verifyPickerDismissal() {
+        fun verify(trace: List<Pair<Long, PickerState>>, expected: List<PickerState>) {
+            val dismissal = PickerDismissal()
+            val sent = buildList {
+                for ((time, state) in trace) {
+                    if (dismissal.ready(state, time)) {
+                        add(state)
+                        dismissal.sent(state)
+                    }
+                }
+            }
+            check(sent == expected) { "Unexpected picker navigation: $sent, expected $expected" }
+        }
+        val p = PickerState.PICKER
+        val k = PickerState.KEYBOARD
+        val t = PickerState.TRANSITION
+        val o = PickerState.ORBIT
+        // Initially absent keyboard, then the delayed auto-focus/IME show, then a real dismissal.
+        verify(listOf(0L to p, 100L to p, 800L to p, 1_200L to k, 3_200L to k,
+            3_300L to k, 3_500L to t, 3_600L to p, 5_600L to p, 5_700L to p, 6_000L to o), listOf(k, p))
+        // No keyboard (hardware keyboard), repeated stale picker snapshots, then Orbit.
+        verify(listOf(0L to p, 2_000L to p, 2_100L to p, 5_000L to p, 5_200L to o), listOf(p))
+        // An unrelated or transient window never receives Back.
+        verify(listOf(0L to p, 1_500L to p, 1_700L to t, 3_800L to t, 4_000L to o), emptyList())
+        // A temporary reappearance of the same keyboard cannot cause another Back.
+        verify(listOf(0L to k, 2_000L to k, 2_100L to t, 2_200L to k,
+            4_200L to k, 4_300L to p, 6_300L to p, 8_500L to k), listOf(k, p))
     }
 
     /** Every colour on the first pages, without alpha. */
@@ -300,6 +412,7 @@ class PdfExportInstrumentation : Instrumentation() {
     }
 
     private companion object {
+        val pickerStates = setOf(PickerState.KEYBOARD, PickerState.PICKER)
         const val BROKEN = """{"sheets":[{"name":"Plan","columns":[{"header":"Cost"}],"rows":[["=SUM(B2"]]}]}"""
         const val RICH_TITLE = "Tide pool report"
         const val TITLE = "Synthetic export"
