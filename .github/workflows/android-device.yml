@@ -135,3 +135,14 @@ jobs:
           name: android-device-${{ github.run_id }}-${{ github.run_attempt }}
           retention-days: 14
           path: device-results/
+
+      # Preserve the original failure and its receipts. Trace one disposable run on this PR only.
+      - name: Identify the allocation behind a surface leak
+        if: failure() && github.event.pull_request.number == 491
+        timeout-minutes: 8
+        shell: bash
+        run: |
+          if grep -qx 'leak:LeakedClosableViolation' "$RUNNER_TEMP/orbit-vm.log" &&
+              grep -q 'StrictMode:.*android.view.SurfaceControl.finalize(' device-results/logcat.txt; then
+            bash scripts/trace_device_surface.sh
+          fi
