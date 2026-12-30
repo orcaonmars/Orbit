@@ -7,8 +7,6 @@ import android.graphics.Color as AndroidColor
 import android.graphics.Paint
 import android.graphics.Rect
 import android.os.Looper
-import android.view.View
-import android.view.WindowManager
 import androidx.compose.foundation.Canvas as DrawCanvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -452,44 +450,11 @@ class DemoCaptures(private val shot: String, private val device: String, private
         photograph(shot)
     }
 
-    /** Draws every open window from the bottom up, with the dimming Android puts behind a dialog. */
     private fun photograph(name: String) {
         settle()
-        val windows = compose.onAllNodes(isRoot()).fetchSemanticsNodes().map { (it.root as ViewRootForTest).view.rootView }
-        compose.runOnIdle {
-            val picture = Bitmap.createBitmap(windows.first().width, windows.first().height, Bitmap.Config.ARGB_8888)
-            val canvas = Canvas(picture)
-            windows.forEachIndexed { index, window ->
-                val params = window.layoutParams as? WindowManager.LayoutParams
-                var x = 0f
-                var y = 0f
-                if (index > 0 && params != null) {
-                    if (params.flags and WindowManager.LayoutParams.FLAG_DIM_BEHIND != 0) {
-                        canvas.drawColor(AndroidColor.argb((params.dimAmount * 255).toInt(), 0, 0, 0))
-                    }
-                    if (params.width == WindowManager.LayoutParams.WRAP_CONTENT) asOnAPhone(window, picture)
-                    x = (picture.width - window.width) / 2f
-                    y = (picture.height - window.height) / 2f
-                }
-                canvas.save()
-                canvas.translate(x, y)
-                window.draw(canvas)
-                canvas.restore()
-            }
-            write(picture, "screens/$name.png")
-            for (path in PUBLISHED[name].orEmpty()) write(picture, "publish/$path")
-        }
-    }
-
-    /** Android first tries a dialog at its preferred width, 320 dp. The test runtime skips that and uses the whole screen. */
-    private fun asOnAPhone(dialog: View, screen: Bitmap) {
-        @Suppress("DiscouragedApi")
-        val preferred = app.resources.getDimensionPixelSize(app.resources.getIdentifier("config_prefDialogWidth", "dimen", "android"))
-        dialog.measure(
-            View.MeasureSpec.makeMeasureSpec(minOf(preferred, screen.width), View.MeasureSpec.AT_MOST),
-            View.MeasureSpec.makeMeasureSpec(screen.height, View.MeasureSpec.AT_MOST)
-        )
-        dialog.layout(0, 0, dialog.measuredWidth, dialog.measuredHeight)
+        val picture = compose.phoneBitmap()
+        write(picture, "screens/$name.png")
+        for (path in PUBLISHED[name].orEmpty()) write(picture, "publish/$path")
     }
 
     /** Screens side by side on grey, each [width] pixels wide, for a pull request. */

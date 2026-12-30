@@ -72,6 +72,20 @@ the application ID `io.github.orcaonmars.orbit`.
 Two companion tests skip unless you point them at the external Orbit PC Companion sources. See
 [Companion interop tests](#companion-interop-tests).
 
+## Screen tests
+
+Run the 28 phone views on the JVM in both themes at font scales 1.0 and 1.3.
+
+```sh
+./gradlew :app:testDebugUnitTest --tests '*.ScreenGoldenTest'
+python3 .github/scripts/check_screen_goldens.py app
+```
+
+Review the PNGs in `app/build/reports/screen-goldens/` or the Android verification artifact.
+After an intentional change, copy the matching digest line into
+`app/src/testDebug/resources/screen-goldens.sha256` and attach the images to the pull request.
+Each digest covers the image size and every pixel.
+
 ## App pictures
 
 The README, page, store and social preview pictures are drawn from the real screens, with made-up chats and a fixed clock.
