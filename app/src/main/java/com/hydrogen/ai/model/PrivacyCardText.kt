@@ -55,6 +55,7 @@ internal enum class PrivacyPhrase(val id: Int, val english: String) {
     PC_DESKTOP(R.string.privacy_card_pc_desktop, "Orbit Desktop is paired. Orbit contacts it only while you have it open, over an encrypted session."),
     PC_SYNC(R.string.privacy_card_pc_sync, "While Orbit is open, the chats you chose are kept the same on your PC, encrypted on the way."),
     PC_FILE(R.string.privacy_card_pc_file, "Your PC is paired for file sharing. Orbit contacts it only when you ask, over an encrypted session."),
+    MODEL_BROWSER(R.string.privacy_card_model_browser, "When you browse Hugging Face models in Orbit, the app contacts only huggingface.co."),
     PC_APPROVE(R.string.privacy_card_pc_approve, "Nothing happens on the PC until it's approved there.")
 }
 
