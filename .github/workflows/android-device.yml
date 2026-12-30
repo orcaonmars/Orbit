@@ -92,12 +92,26 @@ jobs:
         shell: bash
         run: |
           # Each task installs its own test runner, so they cannot share one Gradle run.
+          python3 -m unittest discover -s scripts/tests -p test_check_debug_leaks.py
+          adb="$ANDROID_HOME/platform-tools/adb"
+          # Stream across process exits and app-data clears, rather than depending on a final log dump.
+          "$adb" logcat -T 1 -v raw OrbitDebugLeaks:I '*:S' > "$RUNNER_TEMP/orbit-vm.log" &
+          collector=$!
+          trap 'kill "$collector" 2>/dev/null || true' EXIT
           failed=()
           for task in securityDeviceTest photoFlowDeviceTest photoCancelDeviceTest pdfExportDeviceTest diagramDeviceTest visualDeviceTest; do
             echo "::group::$task"
             if ! bash gradlew --console=plain --max-workers=2 ":app:$task"; then failed+=("$task"); fi
             echo "::endgroup::"
           done
+          # Synchronize the pipe with a final marker so a late leak cannot be lost.
+          "$adb" shell log -t OrbitDebugLeaks ci-end
+          for n in $(seq 1 50); do
+            grep -qx ci-end "$RUNNER_TEMP/orbit-vm.log" && break
+            sleep 0.1
+          done
+          grep -qx ci-end "$RUNNER_TEMP/orbit-vm.log" || failed+=(debugMonitorStream)
+          python3 scripts/check_debug_leaks.py "$RUNNER_TEMP/orbit-vm.log" || failed+=(debugVmLeaks)
           if [ ${#failed[@]} -gt 0 ]; then
             echo "::error::Failed device tests: ${failed[*]}"
             exit 1
