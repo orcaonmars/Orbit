@@ -125,12 +125,12 @@ class OfflineFirstAnswerInstrumentation : Instrumentation() {
                 waitForIdleSync()
                 val reopeningAt = System.currentTimeMillis()
                 activity = startActivitySync(Intent(ctx, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
-                // The clickable bubble is one TalkBack stop; its raw Text child is deliberately hidden.
+                // TalkBack exposes the full spoken bubble on a semantics node, not necessarily the action node.
                 val words = SpokenMessageWords(activity.resources)
                 val restoredUser = persisted.messages.first()
                 try {
                     ui.waitFor("restored user message") { node ->
-                        node.isClickable && listOf(reopeningAt, System.currentTimeMillis()).any { at ->
+                        listOf(reopeningAt, System.currentTimeMillis()).any { at ->
                             node.contentDescription?.toString() == MessageA11y.label(
                                 MessageRole.USER, question, restoredUser.createdAtEpochMs, at,
                                 restoredUser.attachments.size, maxBodyChars = Int.MAX_VALUE, words = words,
